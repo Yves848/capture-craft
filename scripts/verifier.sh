@@ -39,6 +39,40 @@ find . -name '*.md' ! -path './.git/*' ! -path './target/*' ! -path './prototype
       done
 done
 
+# Les polices embarquées — ADR 0006. Une police n'est pas une dépendance Rust : `cargo tree`
+# ne la voit pas, le contrôle des licences plus bas non plus. Chaque fichier de police du
+# dépôt doit donc être listé dans un `licences.txt` posé à côté de lui — nom du fichier,
+# licence, fichier qui en porte le texte —, sous une licence admise, avec ce texte présent.
+# Sont admises les licences qui laissent embarquer la police dans un logiciel sous MIT ou
+# Apache-2.0 sans s'étendre à lui (ADR 0003).
+polices_admises=" OFL-1.1 MIT Apache-2.0 "
+find . \( -path ./.git -o -path ./target -o -path ./prototype/target \) -prune -o -type f \
+     \( -iname '*.ttf' -o -iname '*.otf' -o -iname '*.ttc' -o -iname '*.woff' -o -iname '*.woff2' \) \
+     -print | while IFS= read -r police; do
+  dossier=$(dirname "$police")
+  manifeste="$dossier/licences.txt"
+  if [ ! -f "$manifeste" ]; then
+    signaler "police sans licences.txt à côté d’elle : ${police#./}"
+    continue
+  fi
+  ligne=$(awk -v nom="$(basename "$police")" '$1 == nom { print; exit }' "$manifeste")
+  if [ -z "$ligne" ]; then
+    signaler "police absente de ${manifeste#./} : ${police#./}"
+    continue
+  fi
+  licence=$(printf '%s\n' "$ligne" | awk '{ print $2 }')
+  texte=$(printf '%s\n' "$ligne" | awk '{ print $3 }')
+  case "$polices_admises" in
+    *" $licence "*) ;;
+    *) signaler "police sous une licence non admise : ${police#./} — ${licence:-aucune}"; continue ;;
+  esac
+  if [ -z "$texte" ] || [ ! -f "$dossier/$texte" ]; then
+    signaler "texte de la licence introuvable pour ${police#./} : ${texte:-non nommé}"
+  elif [ "$licence" = OFL-1.1 ] && ! grep -q 'SIL OPEN FONT LICENSE Version 1.1' "$dossier/$texte"; then
+    signaler "${dossier#./}/$texte n’est pas le texte de l’OFL 1.1, que déclare ${police#./}"
+  fi
+done
+
 # Le code : l'espace de travail de l'outil, à la racine (Cargo.toml), et le prototype jetable
 # de l'issue #2 (prototype/), qui a son propre verrou de dépendances. Trois contrôles
 # chacun.
