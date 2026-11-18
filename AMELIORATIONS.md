@@ -59,6 +59,17 @@ défauts corrigés, qui auraient faussé le verdict — détail dans son mode d'
 reste ouverte jusqu'aux essais**, et cette entrée en cours avec elle : les deux rapports s'y
 déposent en commentaire.
 
+### A-11 — Finir les annotations du cœur
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #5
+
+Six annotations manquent au cœur : texte, bulle, étape numérotée, projecteur, rognage,
+découpe de bande. Aucune n'attend l'ADR 0002. Le texte est décidé : une police embarquée,
+Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annotations.md).
+Restent à trancher avant le code, chacune proposée dans l'issue : la version du format quand
+un type d'annotation s'ajoute, et la place du rognage et de la découpe de bande par rapport
+aux masques.
+
 ## Fait
 
 ### A-8 — Écrire le cœur de l'outil
