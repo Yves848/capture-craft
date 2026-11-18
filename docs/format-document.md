@@ -5,6 +5,12 @@ contient aucun pixel. Le pourquoi de ce format est dans
 l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit est
 [`coeur/src/document.rs`](../coeur/src/document.rs).
 
+**La version 1 est ouverte** : elle reçoit de nouveaux types d'annotation et de nouveaux
+champs sans changer de numéro, jusqu'au premier exécutable distribué de l'outil, qui la
+figera — [ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md). D'ici là, un
+document qui emploie un type plus récent que l'outil qui le lit est refusé pour « type
+inconnu ».
+
 ## Un exemple
 
 ```json
