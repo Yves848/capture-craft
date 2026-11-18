@@ -17,3 +17,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   réponses consignées dans la synthèse — #1.
 - Licence `MIT OR Apache-2.0` : ADR 0003, `LICENSE-MIT`, `LICENSE-APACHE` — #1.
 - Index du journal des décisions (`docs/adr/README.md`) — #1.
+- Prototype jetable (`prototype/`) : sélection sur écrans figés, capture par ScreenCaptureKit
+  et Windows Graphics Capture, vignette, glisser-déposer, saisie d'accents, rapport
+  d'auto-diagnostic — #2.
+- `scripts/verifier.sh` juge le code : tests, contrôle de types pour Windows et macOS,
+  licences des dépendances — #2.

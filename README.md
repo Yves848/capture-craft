@@ -2,7 +2,8 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-Le projet en est à sa conception : aucun code n'existe encore.
+Le projet en est à sa conception : le seul code est un [prototype jetable](prototype/README.md),
+qui sert à éprouver l'architecture avant de la décider.
 
 ## Par où commencer
 
@@ -21,6 +22,9 @@ Voir aussi la [description du projet](DESCRIPTION.md) et le
 ```sh
 sh scripts/verifier.sh
 ```
+
+Il vérifie les documents, et pour le prototype : ses tests, son contrôle de types pour
+Windows et macOS, les licences de ses dépendances.
 
 ## Licence
 

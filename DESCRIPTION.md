@@ -42,6 +42,7 @@ recommandés dans la proposition, pas décidés.
 
 ## État actuel
 
-**2026-11-18.** Aucun code. Le produit est cadré : analyses, synthèse, proposition,
-brainstorming, spécification. Prochaine étape : un prototype jetable sur les deux machines,
-pour éprouver l'architecture recommandée (A-2 d'`AMELIORATIONS.md`).
+**2026-11-18.** Le produit est cadré : analyses, synthèse, proposition, brainstorming,
+spécification. Aucun code de l'outil. Un [prototype jetable](prototype/README.md) est écrit
+et contrôlé sous Linux ; il attend d'être essayé sur le Mac et sur le PC, pour éprouver
+l'architecture recommandée (A-2 d'`AMELIORATIONS.md`, issue #2).
