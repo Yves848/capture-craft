@@ -19,7 +19,7 @@ la version.
 
 | Fichier | Ce que c'est |
 |---|---|
-| `Capture-Craft.app` | L'éditeur pour macOS 13 ou plus récent — seulement dans la version déposée sur le Mac, voir plus bas |
+| `Capture-Craft.app` | L'éditeur pour macOS, processeur Apple — seulement dans la version déposée sur le Mac, voir plus bas |
 | `windows/capture-craft.exe` | L'éditeur pour Windows 11, processeur Intel ou AMD |
 | `linux/capture-craft` | L'éditeur pour Linux |
 | `macos/ccraft`, `windows/ccraft.exe`, `linux/ccraft` | La ligne de commande |
