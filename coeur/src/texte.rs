@@ -171,10 +171,6 @@ pub(crate) fn mettre_en_page(texte: &str, graisse: Graisse) -> Result<MiseEnPage
 impl MiseEnPage {
     /// La largeur et la hauteur du texte en pixels, pour une taille donnée : la ligne la plus
     /// longue, et autant de hauteurs de ligne que de lignes.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "servira à la bulle et à l'étape numérotée")
-    )]
     pub(crate) fn dimensions(&self, taille: f32) -> (f32, f32) {
         let police = police(self.graisse);
         let echelle = taille / police.unites_par_em;

@@ -10,7 +10,7 @@ use tiny_skia::{
 };
 
 use crate::{
-    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Point, Rect, Trace,
+    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect, Trace,
     decoder_png, masque, texte,
 };
 
@@ -28,17 +28,63 @@ pub struct Aplatie {
 /// pas la sienne en oubliant un contrôle — il n'y a pas d'autre chemin.
 pub fn aplatir(document: &Document, origine_png: &[u8]) -> Result<Aplatie, Erreur> {
     document.valider()?;
-    document.origine.verifier(origine_png)?;
-    let lue = decoder_png(origine_png)?;
+    let origine = OrigineChargee::charger(&document.origine, origine_png)?;
     Ok(Aplatie {
-        image: rendre(document, &lue.image)?,
-        avertissements: lue.avertissements,
+        image: origine.aplatir(document)?,
+        avertissements: origine.avertissements,
     })
+}
+
+/// Une image d'origine lue une fois, son empreinte vérifiée : ce que garde l'éditeur pour
+/// rendre le document à chaque changement, sans relire ni redécoder son fichier.
+///
+/// Elle ne se construit qu'en vérifiant l'empreinte, et ne rend que les documents qui
+/// portent cette empreinte : la promesse d'[`aplatir`] — aucun rendu sur une image qui n'est
+/// pas celle du document — tient aussi par ce chemin.
+#[derive(Clone, Debug)]
+pub struct OrigineChargee {
+    sha256: String,
+    image: ImageRvba,
+    avertissements: Vec<Avertissement>,
+}
+
+impl OrigineChargee {
+    /// Lit l'image d'origine que décrit `origine`, après avoir vérifié que ces octets sont
+    /// bien ceux de son fichier.
+    pub fn charger(origine: &Origine, octets_png: &[u8]) -> Result<Self, Erreur> {
+        origine.verifier(octets_png)?;
+        let lue = decoder_png(octets_png)?;
+        Ok(OrigineChargee {
+            sha256: origine.sha256.clone(),
+            image: lue.image,
+            avertissements: lue.avertissements,
+        })
+    }
+
+    pub fn image(&self) -> &ImageRvba {
+        &self.image
+    }
+
+    /// Ce que la lecture de l'image a laissé de côté.
+    pub fn avertissements(&self) -> &[Avertissement] {
+        &self.avertissements
+    }
+
+    /// Aplatit `document` sur cette image. Refuse un document qui en annote une autre.
+    pub fn aplatir(&self, document: &Document) -> Result<ImageRvba, Erreur> {
+        if document.origine.sha256 != self.sha256 {
+            return Err(Erreur::OrigineDifferente(format!(
+                "l'image chargée a l'empreinte {}, le document annote l'image d'empreinte {}",
+                self.sha256, document.origine.sha256
+            )));
+        }
+        rendre(document, &self.image)
+    }
 }
 
 /// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
 const POINTE_LONGUEUR: f32 = 4.0;
-const POINTE_DEMI_LARGEUR: f32 = 2.0;
+pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
 
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     document.valider()?;
@@ -354,6 +400,36 @@ mod tests {
                 assert_eq!(sortie.pixel(x, y), attendu, "pixel ({x}, {y})");
             }
         }
+    }
+
+    #[test]
+    fn une_origine_chargee_ne_rend_que_les_documents_de_son_image() {
+        let png_a = encoder_png(&bruit(20, 10, 1)).unwrap();
+        let png_b = encoder_png(&bruit(20, 10, 2)).unwrap();
+        let (mut doc_a, _) = Document::nouveau("a.png", &png_a).unwrap();
+        let (doc_b, _) = Document::nouveau("b.png", &png_b).unwrap();
+        doc_a.annotations.push(Annotation::Ligne {
+            de: Point::new(1.0, 1.0),
+            vers: Point::new(15.0, 8.0),
+            trace: trace(ROUGE, 2.0),
+        });
+
+        // Charger refuse des octets qui ne sont pas ceux du document.
+        assert!(matches!(
+            OrigineChargee::charger(&doc_a.origine, &png_b),
+            Err(Erreur::OrigineDifferente(_))
+        ));
+        // Une fois chargée, l'image rend son document comme `aplatir`…
+        let a = OrigineChargee::charger(&doc_a.origine, &png_a).unwrap();
+        assert_eq!(
+            a.aplatir(&doc_a).unwrap(),
+            aplatir(&doc_a, &png_a).unwrap().image
+        );
+        // …et refuse celui d'une autre image, de même taille.
+        assert!(matches!(
+            a.aplatir(&doc_b),
+            Err(Erreur::OrigineDifferente(_))
+        ));
     }
 
     #[test]

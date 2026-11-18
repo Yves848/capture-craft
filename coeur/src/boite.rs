@@ -1,0 +1,271 @@
+//! La boîte d'une annotation : le rectangle, en pixels de l'image, qui contient ce qu'elle
+//! dessine. L'éditeur s'en sert pour désigner une annotation et l'encadrer ; elle vit ici
+//! parce que celle d'un texte dépend de sa mise en page, qui est celle du rendu.
+
+use crate::rendu::POINTE_DEMI_LARGEUR;
+use crate::{Annotation, Point, Rect, texte};
+
+impl Annotation {
+    /// Le plus petit rectangle qui contient ce que l'annotation dessine, trait et liseré
+    /// compris. `None` pour une annotation qui ne se dessine pas — un texte dont la police
+    /// n'a pas un caractère, des points qui ne sont pas des nombres finis.
+    pub fn boite(&self) -> Option<Rect> {
+        let boite = match self {
+            Annotation::Ligne { de, vers, trace } => {
+                englobant(&[*de, *vers])?.agrandi(trace.epaisseur / 2.0)
+            }
+            // La pointe déborde du segment de part et d'autre d'au plus sa demi-largeur, plus
+            // large que le trait ; sa longueur reste entre les deux extrémités.
+            Annotation::Fleche { de, vers, trace } => {
+                englobant(&[*de, *vers])?.agrandi(trace.epaisseur * POINTE_DEMI_LARGEUR)
+            }
+            Annotation::Rectangle { zone, trace, .. } | Annotation::Ellipse { zone, trace, .. } => {
+                zone.agrandi(trace.map_or(0.0, |t| t.epaisseur / 2.0))
+            }
+            Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => {
+                englobant(points)?.agrandi(trace.epaisseur / 2.0)
+            }
+            Annotation::Masque { zone, .. } => Rect {
+                x: zone.x as f32,
+                y: zone.y as f32,
+                largeur: zone.largeur as f32,
+                hauteur: zone.hauteur as f32,
+            },
+            Annotation::Texte {
+                position,
+                texte: contenu,
+                taille,
+                graisse,
+                contour,
+                ..
+            } => {
+                let (largeur, hauteur) = texte::mettre_en_page(contenu, *graisse)
+                    .ok()?
+                    .dimensions(*taille);
+                Rect {
+                    x: position.x,
+                    y: position.y,
+                    largeur,
+                    hauteur,
+                }
+                .agrandi(contour.map_or(0.0, |t| t.epaisseur))
+            }
+        };
+        [boite.x, boite.y, boite.largeur, boite.hauteur]
+            .iter()
+            .all(|v| v.is_finite())
+            .then_some(boite)
+    }
+}
+
+fn englobant(points: &[Point]) -> Option<Rect> {
+    let (premier, suite) = points.split_first()?;
+    let (mut x0, mut y0, mut x1, mut y1) = (premier.x, premier.y, premier.x, premier.y);
+    for p in suite {
+        x0 = x0.min(p.x);
+        y0 = y0.min(p.y);
+        x1 = x1.max(p.x);
+        y1 = y1.max(p.y);
+    }
+    Some(Rect {
+        x: x0,
+        y: y0,
+        largeur: x1 - x0,
+        hauteur: y1 - y0,
+    })
+}
+
+impl Rect {
+    fn agrandi(self, marge: f32) -> Rect {
+        Rect {
+            x: self.x - marge,
+            y: self.y - marge,
+            largeur: self.largeur + 2.0 * marge,
+            hauteur: self.hauteur + 2.0 * marge,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Annotation, Couleur, Document, GenreMasque, Graisse, ImageRvba, Point, Rect, RectPx, Trace,
+        encoder_png,
+    };
+
+    const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
+
+    fn trace(epaisseur: f32) -> Trace {
+        Trace {
+            couleur: ROUGE,
+            epaisseur,
+        }
+    }
+
+    /// La boîte contient-elle chaque pixel que l'annotation peint ? On la rend seule sur
+    /// une image blanche, et on cherche un pixel changé hors de la boîte.
+    fn deborde(annotation: &Annotation) -> Vec<(u32, u32)> {
+        let (largeur, hauteur) = (200, 120);
+        let png = encoder_png(
+            &ImageRvba::new(
+                largeur,
+                hauteur,
+                [255; 4].repeat((largeur * hauteur) as usize),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let (mut document, _) = Document::nouveau("origine.png", &png).unwrap();
+        document.annotations.push(annotation.clone());
+        let image = crate::aplatir(&document, &png).unwrap().image;
+        let boite = annotation.boite().expect("une boîte");
+        let mut dehors = Vec::new();
+        for y in 0..hauteur {
+            for x in 0..largeur {
+                let dedans = (x as f32 + 1.0) > boite.x
+                    && (x as f32) < boite.x + boite.largeur
+                    && (y as f32 + 1.0) > boite.y
+                    && (y as f32) < boite.y + boite.hauteur;
+                if !dedans && image.pixel(x, y) != [255; 4] {
+                    dehors.push((x, y));
+                }
+            }
+        }
+        dehors
+    }
+
+    #[test]
+    fn chaque_boite_contient_tout_ce_que_son_annotation_peint() {
+        let annotations = [
+            Annotation::Ligne {
+                de: Point::new(20.0, 20.0),
+                vers: Point::new(150.0, 90.0),
+                trace: trace(9.0),
+            },
+            Annotation::Fleche {
+                de: Point::new(20.0, 60.0),
+                vers: Point::new(150.0, 60.0),
+                trace: trace(6.0),
+            },
+            Annotation::Fleche {
+                de: Point::new(100.0, 100.0),
+                vers: Point::new(40.0, 20.0),
+                trace: trace(5.0),
+            },
+            Annotation::Rectangle {
+                zone: Rect {
+                    x: 30.0,
+                    y: 30.0,
+                    largeur: 100.0,
+                    hauteur: 50.0,
+                },
+                trace: Some(trace(10.0)),
+                fond: None,
+            },
+            Annotation::Ellipse {
+                zone: Rect {
+                    x: 30.0,
+                    y: 30.0,
+                    largeur: 100.0,
+                    hauteur: 50.0,
+                },
+                trace: Some(trace(10.0)),
+                fond: Some(ROUGE),
+            },
+            Annotation::Crayon {
+                points: vec![
+                    Point::new(20.0, 20.0),
+                    Point::new(60.0, 90.0),
+                    Point::new(120.0, 30.0),
+                ],
+                trace: trace(8.0),
+            },
+            Annotation::Surligneur {
+                points: vec![Point::new(20.0, 50.0), Point::new(160.0, 50.0)],
+                trace: trace(20.0),
+            },
+            Annotation::Masque {
+                zone: RectPx {
+                    x: 40,
+                    y: 30,
+                    largeur: 60,
+                    hauteur: 20,
+                },
+                motif: GenreMasque::Mosaique {
+                    couleur: Couleur::opaque(90, 96, 112),
+                    grain: 6,
+                    graine: 3,
+                },
+            },
+            Annotation::Texte {
+                position: Point::new(10.0, 10.0),
+                texte: "Étape 3 : Âjà\nqgjp ÉÇ « » €".into(),
+                taille: 22.0,
+                couleur: ROUGE,
+                graisse: Graisse::Grasse,
+                contour: Some(Trace {
+                    couleur: Couleur::opaque(0, 0, 255),
+                    epaisseur: 3.0,
+                }),
+            },
+        ];
+        for annotation in &annotations {
+            let dehors = deborde(annotation);
+            assert!(
+                dehors.is_empty(),
+                "{} : {} pixel(s) peints hors de sa boîte {:?}, dont {:?}",
+                annotation.nom(),
+                dehors.len(),
+                annotation.boite(),
+                &dehors[..dehors.len().min(5)]
+            );
+        }
+    }
+
+    #[test]
+    fn la_boite_ne_deborde_pas_de_beaucoup_ce_qui_est_peint() {
+        let ligne = Annotation::Ligne {
+            de: Point::new(10.0, 50.0),
+            vers: Point::new(110.0, 50.0),
+            trace: trace(4.0),
+        };
+        assert_eq!(
+            ligne.boite(),
+            Some(Rect {
+                x: 8.0,
+                y: 48.0,
+                largeur: 104.0,
+                hauteur: 4.0
+            })
+        );
+        let texte = |contenu: &str| Annotation::Texte {
+            position: Point::new(10.0, 20.0),
+            texte: contenu.into(),
+            taille: 20.0,
+            couleur: ROUGE,
+            graisse: Graisse::Normale,
+            contour: None,
+        };
+        let une = texte("Bonjour").boite().unwrap();
+        let deux = texte("Bonjour\nBonjour").boite().unwrap();
+        assert_eq!((une.x, une.y), (10.0, 20.0));
+        assert!(une.largeur > 50.0 && une.largeur < 100.0, "{une:?}");
+        assert!(
+            (deux.hauteur - 2.0 * une.hauteur).abs() < 0.01,
+            "{une:?} {deux:?}"
+        );
+    }
+
+    #[test]
+    fn un_texte_qui_ne_s_ecrit_pas_n_a_pas_de_boite() {
+        let texte = Annotation::Texte {
+            position: Point::new(0.0, 0.0),
+            texte: "😀".into(),
+            taille: 20.0,
+            couleur: ROUGE,
+            graisse: Graisse::Normale,
+            contour: None,
+        };
+        assert_eq!(texte.boite(), None);
+    }
+}

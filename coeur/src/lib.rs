@@ -18,6 +18,7 @@
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
 mod alea;
+mod boite;
 mod couleur;
 mod document;
 mod erreur;
@@ -35,5 +36,5 @@ pub use document::{
 pub use erreur::Erreur;
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
-pub use rendu::{Aplatie, aplatir};
+pub use rendu::{Aplatie, OrigineChargee, aplatir};
 pub use texte::Graisse;
