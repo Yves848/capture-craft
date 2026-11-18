@@ -14,9 +14,14 @@
 
 - Les skills de cycle du kit tagout (`create-issue`, `implement-issue`, `merge-pr`, `auto-dev`)
   sont propres à GitHub et ne fonctionnent pas ici : passer par `forge-cycle`.
-- Branche par défaut `main` ; fusion par commit de fusion ; la branche source est supprimée à
-  la fusion ; une issue citée par `Closes #N` est fermée automatiquement.
+- Branche par défaut `main` ; fusion par commit de fusion ; une issue citée par `Closes #N`
+  est fermée automatiquement.
+- **La branche source n'est pas supprimée à la fusion**, bien que le réglage du projet soit
+  coché : il ne vaut que pour une fusion faite dans l'interface. Fusionnée par `forge-cycle`,
+  la branche reste sur `origin` — constaté sur les demandes !1 à !4. La supprimer est un
+  geste de clôture.
 - Aucun label n'existe encore sur le projet : en poser un le crée en silence.
 - Le dépôt est public : le code, tout l'historique, les issues, les demandes de fusion et
   leurs commentaires se lisent sans compte. Rien de ce qui s'y écrit n'est privé — ni un
-  secret, ni un chemin de machine, ni le texte brut d'une demande.
+  secret, ni un chemin de machine, ni le texte brut d'une demande. `docs/historique/` est
+  écarté par `.gitignore` pour cette raison.
