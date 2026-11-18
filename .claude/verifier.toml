@@ -1,0 +1,2 @@
+# La porte de fusion de forge-cycle : la même commande que celle d'AGENTS.md et de lineside.toml.
+commande = "sh scripts/verifier.sh"
