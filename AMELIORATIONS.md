@@ -9,14 +9,6 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
-### A-2 — Prototype jetable sur les deux machines
-
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1
-
-Éprouver ce qui fonde la recommandation d'architecture et n'a été que lu : sélection gelée sur
-deux écrans de densités différentes, capture par ScreenCaptureKit et Windows Graphics Capture,
-glisser-déposer depuis une vignette, saisie d'accents par touches mortes dans l'éditeur.
-
 ### A-3 — Décider l'architecture
 
 **Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1 · **Dépend de :** A-2
@@ -24,13 +16,6 @@ glisser-déposer depuis une vignette, saisie d'accents par touches mortes dans l
 Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
 réellement disputable : boîte à outils graphique, format éditable. La licence est tranchée —
 ADR 0003.
-
-### A-5 — Faire juger le code par `scripts/verifier.sh`
-
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1 · **Dépend de :** A-3
-
-Dès le premier code : compilation, tests, contrôle de types pour les cibles Windows et macOS,
-contrôle des licences des dépendances — puis passer `MARQUEUR_CONTROLES_A_ECRIRE` à 0.
 
 ### A-6 — Préparer la publication du dépôt
 
@@ -42,6 +27,15 @@ demandes —, dire dans le README sous quelle licence une contribution est reçu
 la signature des exécutables — sans elle, macOS bloque le lancement et Windows avertit.
 
 ## En cours
+
+### A-2 — Prototype jetable sur les deux machines
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1, issue #2
+
+Écrit dans [`prototype/`](prototype/README.md) et contrôlé sous Linux. **En attente des essais
+sur le Mac et sur le PC** : son mode d'emploi dit quoi lancer, quoi regarder et quoi rendre
+dans l'issue #2. Tant que ces essais n'ont pas eu lieu, il n'a rien éprouvé de ce pour quoi il
+existe — capture, fenêtres de sélection, glisser-déposer n'ont jamais été exécutés.
 
 ## Fait
 
@@ -58,3 +52,12 @@ conséquences dans la [spécification](docs/specification.md) et l'[ADR 0003](do
 
 Fait le 2026-11-18 pour le produit. Son § 7 liste ce qui reste ouvert ; l'architecture y
 entrera avec A-3.
+
+### A-5 — Faire juger le code par `scripts/verifier.sh`
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1
+
+Fait le 2026-11-18, avec le premier code — celui du prototype : tests, contrôle de types pour
+Windows et macOS, licences de l'arbre de dépendances. Chaque garde a été vue échouer. Ces
+contrôles portent sur `prototype/` : ils seront à reporter sur le code de l'outil quand il
+existera.
