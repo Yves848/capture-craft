@@ -147,7 +147,7 @@ Dans l'issue #2, pour chaque machine :
 - les neuf réponses ci-dessus ;
 - tout message d'erreur affiché dans le terminal.
 
-L'issue reçoit les commentaires même fermée.
+L'issue reste ouverte jusqu'à ces essais.
 
 Dans le rapport, à lire d'abord : `erreurs`, `avertissements`, et pour chaque écran de `vues`
 le champ `un_pixel_pour_un` — faux, l'image figée n'est pas affichée à sa taille réelle.
