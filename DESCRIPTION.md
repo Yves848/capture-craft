@@ -27,10 +27,12 @@ n'en sont pas.
 
 ## Architecture
 
-À décider : [ADR 0002](docs/adr/0002-architecture.md), après un prototype. La
-[proposition](docs/proposition.md#architecture-proposée) recommande un cœur sans dépendance
-système — modèle, rendu, bibliothèque —, une couche système à contrat avec une réalisation
-par plateforme, une application et une ligne de commande.
+Décidé : un cœur sans dépendance système, qui porte le seul dessin des annotations
+([ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)), et un
+document JSON qui désigne son image et refuse ce qu'il ne connaît pas
+([ADR 0005](docs/adr/0005-le-document-d-une-capture-annotee.md)). À décider après le
+prototype : la boîte à outils graphique, les chemins de capture, le moteur de reconnaissance
+de texte — [ADR 0002](docs/adr/0002-architecture.md).
 
 ## Technologie
 
@@ -43,6 +45,7 @@ recommandés dans la proposition, pas décidés.
 ## État actuel
 
 **2026-11-18.** Le produit est cadré : analyses, synthèse, proposition, brainstorming,
-spécification. Aucun code de l'outil. Un [prototype jetable](prototype/README.md) est écrit
-et contrôlé sous Linux ; il attend d'être essayé sur le Mac et sur le PC, pour éprouver
-l'architecture recommandée (A-2 d'`AMELIORATIONS.md`, issue #2).
+spécification. Le cœur de l'outil existe — document, rendu des sept annotations, masques —,
+avec la commande `ccraft` qui aplatit un document (issue #4). Rien ne capture, rien
+n'affiche : pas d'application, pas d'éditeur. Un [prototype jetable](prototype/README.md)
+attend d'être essayé sur le Mac et sur le PC (A-2 d'`AMELIORATIONS.md`, issue #2).

@@ -2,7 +2,9 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-- **État :** le produit est cadré ; l'architecture ne l'est pas.
+- **État :** le produit est cadré ; l'architecture l'est en partie — le découpage, le rendu
+  et le format du document sont décidés, la boîte à outils et les chemins de capture
+  attendent le prototype.
 - **Source des décisions :** l'issue #1 et le brainstorming du 2026-11-18, dont les réponses
   figurent dans la [synthèse](analyse/synthese.md#réponses-du-brainstorming).
 - **Ce document fait autorité** sur ce que l'outil fait et ne fait pas. La
@@ -163,9 +165,9 @@ fenêtre, **E** écran, **T** texte, **D** défilement, **P** épingler, **L** d
 
 | Sujet | Où il se décide |
 |---|---|
-| L'architecture : découpage, boîte à outils graphique, chemin de capture sous macOS, moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), après le prototype — A-2 et A-3 d'`AMELIORATIONS.md` |
-| La forme du format éditable et de la bibliothèque sur disque | un ADR à écrire, avec le prototype |
-| Les lettres des modes, le nom de la commande | à la première réalisation |
+| L'architecture : boîte à outils graphique, chemin de capture sous macOS, moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), après le prototype — A-2 et A-3 d'`AMELIORATIONS.md`. Le découpage et le rendu sont décidés : [ADR 0004](adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
+| La forme de la bibliothèque sur disque | un ADR à écrire, avec la bibliothèque. Le format du document est décidé : [ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) |
+| Les lettres des modes | à la première réalisation de la sélection. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
 | Tout ce que range le § 4.3 | quand la première version sera en main |

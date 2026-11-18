@@ -23,6 +23,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - `scripts/verifier.sh` juge le code : tests, contrôle de types pour Windows et macOS,
   licences des dépendances — #2.
 - Section « Contribuer » du README : la licence sous laquelle une contribution est reçue — #3.
+- Espace de travail Cargo, et le cœur de l'outil (`coeur/`, paquet `ccraft-coeur`) : le
+  document d'une capture annotée, son rendu — ligne, flèche, rectangle, ellipse, crayon,
+  surligneur —, et les masques en aplat ou en mosaïque, qui ne lisent pas l'image qu'ils
+  couvrent — #4.
+- La ligne de commande `ccraft` (`cli/`) : `nouveau` écrit un document pour une image,
+  `rendre` l'aplatit ; description en JSON et code de retour — #4.
+- ADR 0004, un cœur sans dépendance système et un seul rendu ; ADR 0005, le format du
+  document ; sa référence, `docs/format-document.md` — #4.
+- `scripts/verifier.sh` juge aussi le code de l'outil, et refuse toute dépendance système
+  dans le cœur — #4.
 
 ### Modifié
 

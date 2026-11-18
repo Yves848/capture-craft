@@ -2,8 +2,10 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-Le projet en est à sa conception : le seul code est un [prototype jetable](prototype/README.md),
-qui sert à éprouver l'architecture avant de la décider.
+Le projet en est à ses débuts. Le code de l'outil se limite à son cœur — le document annoté,
+son rendu, ses masques — et à une ligne de commande qui l'aplatit ; rien ne capture encore.
+Un [prototype jetable](prototype/README.md) éprouve à part la capture et les fenêtres, avant
+que l'architecture qui les concerne soit décidée.
 
 ## Par où commencer
 
@@ -17,14 +19,34 @@ qui sert à éprouver l'architecture avant de la décider.
 Voir aussi la [description du projet](DESCRIPTION.md) et le
 [journal des décisions](docs/adr/README.md).
 
+## Ligne de commande
+
+```sh
+cargo run --release -p ccraft -- nouveau capture.png        # écrit capture.json, sans annotation
+cargo run --release -p ccraft -- rendre capture.json --sortie aplatie.png
+```
+
+`rendre` aplatit le document sur son image d'origine et écrit l'image obtenue — la seule
+forme sous laquelle une capture sort de l'outil. Les annotations s'écrivent à la main dans
+le document, en attendant l'éditeur : voir [le format du document](docs/format-document.md).
+Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
+si réussi, 1 si refusé, 2 si mal appelée.
+
+| Dossier | Ce qu'il contient |
+|---|---|
+| `coeur/` | `ccraft-coeur` : document, rendu, masques. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
+| `cli/` | `ccraft`, la ligne de commande |
+| `prototype/` | le prototype jetable de l'issue #2, hors de l'espace de travail |
+
 ## Contrôle
 
 ```sh
 sh scripts/verifier.sh
 ```
 
-Il vérifie les documents, et pour le prototype : ses tests, son contrôle de types pour
-Windows et macOS, les licences de ses dépendances.
+Il vérifie les documents, et pour le code de l'outil comme pour le prototype : les tests, le
+contrôle de types pour Windows et macOS, les licences des dépendances. Il refuse aussi toute
+dépendance système dans le cœur.
 
 ## Licence
 

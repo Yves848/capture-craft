@@ -14,8 +14,9 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 **Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1 · **Dépend de :** A-2
 
 Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
-réellement disputable : boîte à outils graphique, format éditable. La licence est tranchée —
-ADR 0003.
+réellement disputable. Sont tranchés : la licence (ADR 0003), le découpage et le rendu
+(ADR 0004), le format du document (ADR 0005). Restent : la boîte à outils graphique, le
+chemin de capture sous macOS, le moteur de reconnaissance de texte.
 
 ### A-7 — Décider la signature des exécutables
 
@@ -24,6 +25,23 @@ ADR 0003.
 À trancher avant le premier exécutable distribué, pas avant : sans signature, macOS bloque le
 lancement et Windows avertit. Détachée d'A-6 — elle conditionne la distribution de binaires,
 pas la visibilité du dépôt, et il n'existe encore aucun binaire.
+
+### A-9 — Rendu partiel pour l'éditeur
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** ADR 0004 · **Dépend de :** A-3
+
+Le cœur ne sait rendre qu'une image entière : 165 ms de dessin pour 5120 × 2880 pixels,
+mesuré sur le P720. Un éditeur fluide lui demandera une zone, à l'échelle affichée. À écrire
+avec l'éditeur, pas avant : c'est lui qui dira quelle zone et quelle échelle.
+
+### A-10 — Confirmer le format éditable
+
+**Type :** Décision · **Priorité :** Moyenne · **Provenance :** brainstorming du 2026-11-18,
+ADR 0005
+
+La question 8 du brainstorming — une capture annotée se rouvre-t-elle ? — n'a pas été posée
+en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le document n'a plus
+d'objet.
 
 ## En cours
 
@@ -37,6 +55,19 @@ dans l'issue #2. Tant que ces essais n'ont pas eu lieu, il n'a rien éprouvé de
 existe — capture, fenêtres de sélection, glisser-déposer n'ont jamais été exécutés.
 
 ## Fait
+
+### A-8 — Écrire le cœur de l'outil
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #4
+
+Fait le 2026-11-18. Espace de travail Cargo à la racine : `coeur/` (`ccraft-coeur`) et
+`cli/` (`ccraft`). Le cœur lit et écrit le document de l'ADR 0005, dessine les sept
+annotations qui ne demandent ni police ni reconnaissance de texte — ligne, flèche,
+rectangle, ellipse, crayon, surligneur, masque — et aplatit le tout. Les masques ne lisent
+pas l'image qu'ils couvrent. `ccraft nouveau` et `ccraft rendre`. Les contrôles d'A-5 sont
+reportés sur ce code, et `scripts/verifier.sh` refuse toute dépendance système dans le cœur.
+Chaque garde a été vue échouer. Ne sont pas faits : texte, bulle, étape numérotée,
+projecteur, rognage, découpe de bande — le texte attend une police embarquée.
 
 ### A-1 — Brainstorming de cadrage
 
