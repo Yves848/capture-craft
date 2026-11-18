@@ -51,6 +51,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   délai ; les avertissements des bibliothèques entrent dans le rapport ; le rapport est
   réécrit à la sortie ; `Échap` annule la sélection depuis n'importe quelle fenêtre — #2.
 
+- L'éditeur (`app/`, exécutable `capture-craft`), en egui : ouvrir une capture — fichier,
+  document, image glissée ou collée —, y poser à la souris les huit annotations du cœur,
+  les choisir, déplacer, supprimer, annuler, rétablir ; enregistrer le document, exporter
+  et copier l'image annotée. ADR 0008 — #6.
+- Le cœur rend sans relire l'image d'origine (`OrigineChargee`) et donne la boîte de chaque
+  annotation (`Annotation::boite`) — #6.
+- La version testable porte l'éditeur pour Windows et Linux ; `scripts/construire-sur-mac.sh`
+  construit celui de macOS sur un Mac, par SSH, et l'y dépose — #6.
+
 ### Modifié
 
 - Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé

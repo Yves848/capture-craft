@@ -40,14 +40,18 @@ si réussi, 1 si refusé, 2 si mal appelée.
 
 ## Essayer une version
 
-Chaque demande de fusion, et `main`, a sa **version testable** : la ligne de commande pour
-macOS, Windows et Linux, une capture d'essai annotée, et l'image qu'elle doit donner. Elle se
-télécharge depuis la demande de fusion : pipeline, job `version-testable`, artefacts —
-réservés aux membres du projet. `A-ESSAYER.md`, à l'intérieur, dit comment la lancer et
-quoi regarder. Les exécutables ne sont pas signés.
+Chaque demande de fusion, et `main`, a sa **version testable** : l'éditeur, la ligne de
+commande, une capture d'essai annotée, et l'image qu'elle doit donner. `A-ESSAYER.md`, à
+l'intérieur, dit comment la lancer et quoi regarder. Les exécutables ne sont pas signés.
 
-Elle se construit aussi à la main, sous Linux : `sh scripts/version-testable.sh`, qui demande
-[`cargo-zigbuild`](https://github.com/rust-cross/cargo-zigbuild) et zig.
+- **Windows et Linux** — elle se télécharge depuis la demande de fusion : pipeline, job
+  `version-testable`, artefacts, réservés aux membres du projet. Elle se construit aussi à
+  la main, sous Linux : `sh scripts/version-testable.sh`, qui demande
+  [`cargo-zigbuild`](https://github.com/rust-cross/cargo-zigbuild) et zig.
+- **macOS** — l'éditeur lie les bibliothèques d'Apple et se construit sur un Mac :
+  `sh scripts/construire-sur-mac.sh HOTE`, depuis la machine de développement, le construit
+  sur le Mac joignable en SSH sous ce nom et l'y dépose dans Téléchargements. L'archive du
+  pipeline ne contient pour macOS que la ligne de commande.
 
 ## Contrôle
 

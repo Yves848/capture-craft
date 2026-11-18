@@ -15,8 +15,9 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
 réellement disputable. Sont tranchés : la licence (ADR 0003), le découpage et le rendu
-(ADR 0004), le format du document (ADR 0005). Restent : la boîte à outils graphique, le
-chemin de capture sous macOS, le moteur de reconnaissance de texte.
+(ADR 0004), le format du document (ADR 0005), la boîte à outils graphique — egui, sans
+attendre les essais (ADR 0008). Restent : le chemin de capture sous macOS, le moteur de
+reconnaissance de texte.
 
 ### A-7 — Décider la signature des exécutables
 
@@ -43,20 +44,33 @@ La question 8 du brainstorming — une capture annotée se rouvre-t-elle ? — n
 en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le document n'a plus
 d'objet.
 
+## En cours
+
+### A-13 — Écrire l'éditeur
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #6
+
+Devant la version testable de !9, le 2026-11-18 : « il n'y a aucun éditeur, c'est toujours
+la même app jetable ». L'éditeur passe donc avant le reste du cœur, sous egui
+([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)) : `app/`, l'exécutable
+`capture-craft`. Sa première version ouvre une capture — fichier, document, image glissée
+ou collée —, y pose les huit annotations du cœur à la souris, les choisit, les déplace, les
+supprime, annule et rétablit, enregistre, exporte et copie. Vu marcher sous Linux, sur un
+affichage virtuel ; **en attente des essais d'Yves sur le Mac et le PC**, rendus dans
+l'issue #6. Pas encore : la capture, la vignette, le zoom, un rendu partiel pour les grandes
+images (A-9).
+
 ### A-12 — Construire la version testable macOS de l'application
 
-**Type :** Décision · **Priorité :** Moyenne · **Provenance :** demande d'Yves du
-2026-11-18 · **Dépend de :** A-3
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** demande d'Yves du 2026-11-18
 
-La version testable de chaque demande de fusion se construit sur le P720, par croisement :
-zig lie l'exécutable macOS sans le SDK d'Apple, en ne fournissant que `libSystem`. Cela
-suffit à `ccraft`, et ne suffira plus à l'application : ses fenêtres, sa capture et son
-presse-papiers lieront des frameworks d'Apple, que zig ne fournit pas. Le SDK d'Apple, lui,
-ne s'emploie d'après sa licence que sur un ordinateur Apple. À décider quand le premier
-framework entrera : un runner GitLab sur le Mac, ou une construction à la main sur le Mac.
-Ce jour-là, le job `version-testable` échouera à l'édition de liens — bruyamment.
+L'éditeur lie les frameworks d'Apple : zig, qui ne fournit que `libSystem`, ne le lie pas
+depuis le P720, et le SDK d'Apple ne s'emploie d'après sa licence que sur un ordinateur
+Apple. Pour l'instant, `scripts/construire-sur-mac.sh HOTE` le construit sur le Mac d'Yves
+par SSH, à la demande, et l'y dépose dans Téléchargements : chaque demande de fusion qui
+touche l'éditeur doit le lancer. Reste à décider si un runner GitLab sur le Mac le fera de
+lui-même — il occuperait le Mac à chaque poussée.
 
-## En cours
 
 ### A-2 — Prototype jetable sur les deux machines
 
