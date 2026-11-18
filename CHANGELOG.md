@@ -33,6 +33,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   document ; sa référence, `docs/format-document.md` — #4.
 - `scripts/verifier.sh` juge aussi le code de l'outil, et refuse toute dépendance système
   dans le cœur — #4.
+- L'annotation `texte` : une police embarquée, Inter 4.1 en Regular et Bold, façonnée par
+  `harfrust` et dessinée par le cœur ; un caractère que la police n'a pas fait refuser le
+  document. ADR 0006, et ADR 0007 — la version 1 du format reste ouverte jusqu'au premier
+  exécutable distribué — #5.
+- `scripts/verifier.sh` refuse une police sans licence déclarée, sous une licence non
+  admise, ou sans le texte de sa licence — #5.
 
 ### Corrigé
 

@@ -63,12 +63,14 @@ déposent en commentaire.
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #5
 
-Six annotations manquent au cœur : texte, bulle, étape numérotée, projecteur, rognage,
-découpe de bande. Aucune n'attend l'ADR 0002. Le texte est décidé : une police embarquée,
-Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annotations.md).
-Restent à trancher avant le code, chacune proposée dans l'issue : la version du format quand
-un type d'annotation s'ajoute, et la place du rognage et de la découpe de bande par rapport
-aux masques.
+Six annotations manquaient au cœur : texte, bulle, étape numérotée, projecteur, rognage,
+découpe de bande. Aucune n'attend l'ADR 0002. **Le texte est fait** : une police embarquée,
+Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annotations.md) — ;
+les nouveaux types entrent dans la version 1 du format, ouverte jusqu'au premier exécutable
+distribué — [ADR 0007](docs/adr/0007-la-version-1-du-format-reste-ouverte.md). Restent la
+bulle et l'étape numérotée, qui s'appuieront sur le texte ; puis le projecteur, le rognage et
+la découpe de bande, dont la place par rapport aux masques est à trancher avant le code —
+proposé dans l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
 
