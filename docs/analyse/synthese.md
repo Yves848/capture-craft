@@ -5,6 +5,8 @@
   qui portent les sources et ce qui n'a pas été vérifié.
 - **Mène à :** la [proposition](../proposition.md), et au brainstorming dont les questions
   sont posées [en fin de document](#questions-pour-le-brainstorming).
+- **Le brainstorming a eu lieu le 2026-11-18 :** ses [réponses](#réponses-du-brainstorming)
+  sont à la suite des questions, et la [spécification](../specification.md) en découle.
 
 ## Deux outils, deux idées de ce qu'est une capture
 
@@ -178,3 +180,28 @@ se corrige si tu tranches autrement.
     à taper `€`, `@`, `#`, `{`. Le détail est dans la proposition. À confronter à tes
     raccourcis Hammerspoon existants : leur configuration n'est pas sur le P720, je ne l'ai
     pas lue.
+
+## Réponses du brainstorming
+
+Données par Yves le 2026-11-18. Les questions ci-dessus sont laissées telles qu'elles ont été
+posées ; la [spécification](../specification.md) porte ce qui en découle.
+
+| # | Question | Réponse |
+|---|---|---|
+| 1 | À quoi servent les captures ? | Aux quatre usages, toutes les semaines, sans ordre entre eux : preuve dans un ticket, mode opératoire, document d'analyse, référence sous les yeux |
+| 2 | La vignette ou l'éditeur au centre ? | La vignette ; l'éditeur sur demande |
+| 3 | Historique ou bibliothèque ? | Bibliothèque permanente, en fichiers ordinaires |
+| 4 | Jusqu'où va l'éditeur ? | Annoter seulement, pour la première version |
+| 5 | Le masquage assisté, dès le début ? | Oui, par motifs |
+| 6 | La capture défilante ? | Manuelle, après la première version |
+| 7 | La vidéo ? | Plus tard, et courte : GIF ou MP4 sans montage |
+| 8 | Un format éditable ? | Non posée en séance : la recommandation est tenue pour acquise — une capture annotée se rouvre, et tout ce qui sort est aplati. À confirmer |
+| 9 | Où partent les captures ? | Document Markdown, issue GitLab ou GitHub, commande au choix — en plus du presse-papiers, du glisser-déposer et d'un dossier |
+| 10 | Linux, jusqu'où après ? | Tout sauf la capture, dès le début |
+| 11 | Les raccourcis par défaut ? | Ceux du système, déjà dans les doigts : ⌘⇧4 sous macOS, Impr. écran sous Windows |
+| — | Sur quoi tourne Windows ? | Windows 11, sur un PC Intel ou AMD |
+| — | Distribution et licence ? | Logiciel libre, sous `MIT OR Apache-2.0` — [ADR 0003](../adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) |
+
+Toutes les réponses suivent la recommandation. **Ce que la séance n'a pas tranché :** le
+moment où viennent les destinations de la question 9 — la spécification les range après la
+première version, c'est ma lecture — ; et l'architecture, qui attend un prototype.

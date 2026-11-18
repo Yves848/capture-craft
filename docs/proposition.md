@@ -1,12 +1,15 @@
 # Proposition — Capture-Craft
 
 - **Date :** 2026-11-18 (issue #1)
-- **Statut :** proposition, à amender au brainstorming. Rien ici n'est décidé.
+- **Statut :** le produit est décidé — brainstorming du 2026-11-18, dont les réponses sont
+  dans la [synthèse](analyse/synthese.md#réponses-du-brainstorming) et les conséquences dans
+  la [spécification](specification.md). **L'architecture reste une recommandation**, à
+  éprouver par un prototype.
 - **S'appuie sur :** la [synthèse](analyse/synthese.md), elle-même fondée sur les analyses de
   [CleanShot X](analyse/cleanshot-x.md) et de [Snagit](analyse/snagit.md).
-- **Suppose retenues** les recommandations des
-  [questions du brainstorming](analyse/synthese.md#questions-pour-le-brainstorming). Une
-  réponse différente à l'une d'elles déplace la section correspondante, pas l'ensemble.
+- **Supposait retenues** les recommandations des
+  [questions du brainstorming](analyse/synthese.md#questions-pour-le-brainstorming) : elles
+  l'ont toutes été. Les passages que les réponses ont changés sont marqués *Décidé*.
 
 ## L'idée en une phrase
 
@@ -52,6 +55,11 @@ flowchart LR
 
 Trois paliers. L'ordre à l'intérieur du premier se discute ; la frontière entre les trois est
 ce que le brainstorming doit confirmer.
+
+***Décidé :* le socle ci-dessous est la première version.** Pour ce qui vient ensuite, la
+[spécification](specification.md#4-périmètre) fait foi : elle garde « ensuite » la capture
+défilante manuelle, les destinations et la capture sous Linux, et renvoie le reste —
+habillage, mesure, assemblage — à plus tard, la séance ne l'ayant pas placé.
 
 ### Le socle — ce sans quoi l'outil ne remplace aucun des deux
 
@@ -192,7 +200,7 @@ essayée.
 | Système | Recommandation | Pourquoi pas l'alternative |
 |---|---|---|
 | **macOS** | ScreenCaptureKit, par les liaisons brutes `objc2-screen-capture-kit`, derrière notre propre contrat | `xcap`, la bibliothèque multiplateforme la plus répandue, repose encore sur une interface qu'Apple a déclarée obsolète dans macOS 15, et qu'un fil du forum développeurs d'Apple dit rendre une image grise sur macOS 27. `screencapturekit` est plus confortable mais exige Xcode et Swift pour se compiler : il ne se contrôle plus depuis Linux |
-| **Windows** | Windows Graphics Capture, par `windows-capture`, avec repli sur la duplication de bureau | La bordure jaune de capture ne se retire qu'à partir de Windows 11 ; sous Windows 10 il faut l'autre chemin. D'où la question : **faut-il seulement viser Windows 10 ?** |
+| **Windows** | Windows Graphics Capture, par `windows-capture` | La bordure jaune de capture ne se retire qu'à partir de Windows 11 ; sous Windows 10 il aurait fallu un second chemin, la duplication de bureau. ***Décidé :* Windows 11 seulement**, donc un seul chemin |
 | **Linux** | Portail de bureau et PipeWire, plus tard | Wayland ne donne ni coordonnées globales ni fenêtre au-dessus de tout : la sélection gelée ne s'y fait pas comme ailleurs |
 
 Aucune bibliothèque multiplateforme ne fait le travail : on écrit un contrat à nous, et une
@@ -253,11 +261,12 @@ Principes proposés :
 Lettres proposées dans la sélection : **F** fenêtre, **E** écran, **T** texte, **D**
 défilement, **P** épingler, **L** dernière zone, **Échap** annuler.
 
-Raccourci global candidat : **F13**. Le Magic Keyboard à pavé numérique porte cette touche,
-libre sous macOS, et à l'emplacement où un clavier de PC met *Impr. écran* — la touche de
-Snagit. **Ce que Windows en reçoit — F13 ou Impr. écran — dépend du pilote et je ne l'ai pas
-vérifié** ; les deux se prêtent à un raccourci global. Le clavier intégré du MacBook n'a pas
-cette touche : il lui faut un second raccourci, à choisir avec toi.
+***Décidé :* le raccourci global par défaut est celui du système**, que CleanShot X et Snagit
+reprennent déjà — ⌘⇧4 sous macOS, Impr. écran sous Windows. Rien à réapprendre, et les deux
+tombent juste sur AZERTY : ⌘⇧4 porte déjà le ⇧ que le chiffre demande, et Impr. écran ne
+dépend pas de la disposition. La touche F13, que j'avançais, est abandonnée. Reste à
+vérifier : si ton clavier sous Windows est le Magic Keyboard, ce que Windows reçoit de sa
+touche F13 — c'est elle qui occupe la place d'Impr. écran.
 
 #### 7. Les dépendances à licence contraignante
 
@@ -266,6 +275,10 @@ l'autre sous GPL (`imagequant`). Elles n'interdisent rien à un outil personnel,
 un outil distribué sous une autre licence — et elles s'ajoutent d'une ligne. **La licence du
 projet se décide avant la première dépendance**, et un contrôle des licences entre dans
 `scripts/verifier.sh` dès qu'il y a du code.
+
+***Décidé :* logiciel libre, sous `MIT OR Apache-2.0`**, sans dépendance à copyleft fort —
+[ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md). Les deux
+bibliothèques ci-dessus sont donc écartées.
 
 ## Les pannes silencieuses à tenir en respect
 
@@ -286,7 +299,7 @@ une garde avant que la fonction concernée soit dite terminée.
 | 10 | **Image plus haute que la limite du moteur de reconnaissance** | Texte tronqué ou absent sur une capture défilante | Découper en tuiles |
 | 11 | **Assemblage défilant faux mais plausible** | Lignes manquantes ou doublées, en-tête fixe répété | Mesurer la confiance de chaque raccord et signaler les douteux |
 | 12 | **Police absente** | Saisie et dessin qui se traînent — constaté sur Satty, outil d'annotation en Rust | Police embarquée |
-| 13 | **Bordure jaune de capture**, sous Windows 10 | Une bordure dans chaque capture | Autre chemin de capture, ou ne viser que Windows 11 |
+| 13 | **Bordure jaune de capture**, sous Windows 10 | Une bordure dans chaque capture | *Sans objet depuis le brainstorming :* seul Windows 11 est visé. Reste à demander explicitement son retrait, qui n'est pas le comportement par défaut |
 
 **Aucune de ces pannes n'a été observée ici.** Elles viennent de la documentation des
 systèmes, de rapports d'autres projets, ou du raisonnement sur le format. Les lignes 5 et 7
@@ -337,20 +350,15 @@ Elle ne se jugera que sur tes machines, par toi.
 
 ## Suites
 
-1. **Le brainstorming** : les
-   [onze questions de la synthèse](analyse/synthese.md#questions-pour-le-brainstorming), plus
-   celles que cette proposition ajoute —
-   - **Sur quoi tourne ton Windows ?** Un PC, ou une machine virtuelle sur le Mac ? Sous
-     Windows 10 ou 11, sur processeur Intel ou ARM ? La cible de compilation, le chemin de
-     capture et le clavier en dépendent.
-   - **L'outil sera-t-il distribué**, et sous quelle licence ?
+1. ~~Le brainstorming~~ — fait le 2026-11-18 ; ses
+   [réponses](analyse/synthese.md#réponses-du-brainstorming) ont donné la
+   [spécification](specification.md) et l'[ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
 2. **Un prototype jetable**, sur tes deux machines, pour éprouver ce qui fonde la
-   recommandation : la sélection gelée sur deux écrans de densités différentes, la capture
-   par ScreenCaptureKit et Windows Graphics Capture, le glisser-déposer depuis une vignette,
-   la saisie d'accents dans l'éditeur.
-3. **Les décisions**, consignées : l'[ADR 0002](adr/0002-architecture.md), et un ADR par
-   choix structurant de cette proposition.
-4. **La spécification**, réécrite à partir de ce qui aura été tranché.
+   recommandation d'architecture : la sélection figée sur deux écrans de densités
+   différentes, la capture par ScreenCaptureKit et Windows Graphics Capture, le
+   glisser-déposer depuis une vignette, la saisie d'accents dans l'éditeur.
+3. **Les décisions d'architecture**, consignées : l'[ADR 0002](adr/0002-architecture.md), et
+   un ADR pour la boîte à outils graphique et pour le format éditable.
 
 ## Sources techniques
 
