@@ -17,14 +17,13 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 réellement disputable : boîte à outils graphique, format éditable. La licence est tranchée —
 ADR 0003.
 
-### A-6 — Préparer la publication du dépôt
+### A-7 — Décider la signature des exécutables
 
-**Type :** Tâche · **Priorité :** Basse · **Provenance :** brainstorming du 2026-11-18
+**Type :** Décision · **Priorité :** Basse · **Provenance :** A-6 · **Dépend de :** A-3
 
-Le projet est un logiciel libre, mais son dépôt est privé. Avant de le rendre public : relire
-ce qu'il contient — `.claude/forge.md` nomme la forge privée, `docs/historique/` porterait les
-demandes —, dire dans le README sous quelle licence une contribution est reçue, et décider de
-la signature des exécutables — sans elle, macOS bloque le lancement et Windows avertit.
+À trancher avant le premier exécutable distribué, pas avant : sans signature, macOS bloque le
+lancement et Windows avertit. Détachée d'A-6 — elle conditionne la distribution de binaires,
+pas la visibilité du dépôt, et il n'existe encore aucun binaire.
 
 ## En cours
 
@@ -61,3 +60,15 @@ Fait le 2026-11-18, avec le premier code — celui du prototype : tests, contrô
 Windows et macOS, licences de l'arbre de dépendances. Chaque garde a été vue échouer. Ces
 contrôles portent sur `prototype/` : ils seront à reporter sur le code de l'outil quand il
 existera.
+
+### A-6 — Préparer la publication du dépôt
+
+**Type :** Tâche · **Priorité :** Basse · **Provenance :** brainstorming du 2026-11-18, issue #3
+
+Fait le 2026-11-18 : le dépôt est public, sous le nom `yves/capture-craft`. Relus avant la
+bascule : les diffs de tout l'historique, les issues, les demandes de fusion et leurs
+commentaires — aucun secret ; le projet n'avait ni variable d'intégration continue, ni clé de
+déploiement, ni crochet. `.claude/forge.md` nomme la forge, qui est désormais l'adresse
+publique du dépôt ; `docs/historique/` n'existe pas. Le README dit sous quelle licence une
+contribution est reçue. Cette relecture a été faite par motifs et à l'œil, sans outil
+spécialisé : aucun n'est installé sur la machine. La signature des exécutables devient A-7.

@@ -22,3 +22,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   d'auto-diagnostic — #2.
 - `scripts/verifier.sh` juge le code : tests, contrôle de types pour Windows et macOS,
   licences des dépendances — #2.
+- Section « Contribuer » du README : la licence sous laquelle une contribution est reçue — #3.
+
+### Modifié
+
+- Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé
+  privé, sous le nom `yves/yves` — #3.

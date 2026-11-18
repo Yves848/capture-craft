@@ -28,4 +28,18 @@ Windows et macOS, les licences de ses dépendances.
 
 ## Licence
 
-Au choix, [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE).
+Au choix, [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE) — décision de
+l'[ADR 0003](docs/adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
+
+## Contribuer
+
+Le dépôt vit sur <https://gitlab.yg-devworks.com/yves/capture-craft> ; une contribution y
+passe par une issue, puis une demande de fusion.
+
+Sauf mention contraire explicite de ta part, toute contribution que tu soumets
+intentionnellement pour être incluse dans le projet, au sens de la licence Apache 2.0, est
+reçue sous la même double licence — MIT ou Apache 2.0, au choix de qui l'utilise —, sans
+autre condition.
+
+Une dépendance sous GPL, AGPL ou LGPL sans alternative permissive ne peut pas entrer :
+`scripts/verifier.sh` la refuse.
