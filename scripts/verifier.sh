@@ -18,6 +18,27 @@ done
 [ -s docs/specification.md ] || signaler "docs/specification.md est vide"
 
 # --- Contrôles propres au projet -------------------------------------------------
+# Liens internes des documents Markdown. Tant que le projet n'est fait que de documents
+# qui se citent (analyses, synthèse, proposition, ADR), un lien relatif vers un fichier
+# renommé ou jamais écrit est la seule chose qui puisse y casser — et elle casse sans bruit.
+# Portée : l'existence du fichier visé. L'ancre (#titre) n'est pas vérifiée, les liens
+# externes non plus ; les blocs de code et le code en ligne sont ignorés.
+find . -name '*.md' ! -path './.git/*' ! -path './target/*' | while IFS= read -r doc; do
+  dossier=$(dirname "$doc")
+  awk '/^[[:space:]]*```/ { bloc = !bloc; next } !bloc' "$doc" \
+    | sed 's/`[^`]*`//g' \
+    | { grep -o '\]([^)]*)' || true; } \
+    | sed 's/^](//; s/)$//' \
+    | while IFS= read -r cible; do
+        case "$cible" in
+          ''|'#'*|http://*|https://*|mailto:*) continue ;;
+        esac
+        chemin=${cible%%#*}
+        chemin=${chemin%% *}
+        [ -e "$dossier/$chemin" ] || signaler "lien cassé dans ${doc#./} : $cible"
+      done
+done
+
 # Ajouter ici la compilation et les tests, puis passer ce marqueur à 0.
 MARQUEUR_CONTROLES_A_ECRIRE=1
 # ---------------------------------------------------------------------------------
@@ -29,8 +50,8 @@ if [ -s "$echecs" ]; then
 fi
 
 if [ "${MARQUEUR_CONTROLES_A_ECRIRE:-0}" = "1" ]; then
-  echo "Contrôle du projet : structure conforme, mais aucun contrôle propre au projet n’a encore été écrit."
-  echo "Compléter scripts/verifier.sh — sans quoi rien ne juge le code."
+  echo "Contrôle du projet : structure et liens internes conformes, mais aucun contrôle du code n’a encore été écrit."
+  echo "Compléter scripts/verifier.sh (compilation, tests) — sans quoi rien ne juge le code."
   exit 0
 fi
 
