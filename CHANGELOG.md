@@ -24,6 +24,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   licences des dépendances — #2.
 - Section « Contribuer » du README : la licence sous laquelle une contribution est reçue — #3.
 
+### Corrigé
+
+- Prototype, avant ses essais : sous Windows, le processus se déclare conscient de la densité
+  des écrans avant de capturer, et une capture refusée rend sa raison au lieu d'un faux
+  délai ; les avertissements des bibliothèques entrent dans le rapport ; le rapport est
+  réécrit à la sortie ; `Échap` annule la sélection depuis n'importe quelle fenêtre — #2.
+
 ### Modifié
 
 - Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé

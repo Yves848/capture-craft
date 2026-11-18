@@ -36,6 +36,11 @@ sur le Mac et sur le PC** : son mode d'emploi dit quoi lancer, quoi regarder et 
 dans l'issue #2. Tant que ces essais n'ont pas eu lieu, il n'a rien éprouvé de ce pour quoi il
 existe — capture, fenêtres de sélection, glisser-déposer n'ont jamais été exécutés.
 
+Relu le 2026-11-18 contre les sources des bibliothèques appelées, avant les essais : trois
+défauts corrigés, qui auraient faussé le verdict — détail dans son mode d'emploi. L'issue #2
+porte le prototype, et se ferme avec lui ; **cette entrée reste en cours jusqu'aux deux
+rapports**, qui se déposent en commentaire de l'issue.
+
 ## Fait
 
 ### A-1 — Brainstorming de cadrage

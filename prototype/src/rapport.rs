@@ -14,6 +14,10 @@ pub struct Rapport {
     pub realisation_de_capture: String,
     pub mode_des_fenetres: String,
     pub autorisation: Option<Autorisation>,
+    /// Sous Windows : le processus a-t-il pu se déclarer conscient de la densité de chaque
+    /// écran avant de capturer ? Sans cela, le système étire les fenêtres, et l'image figée
+    /// est floue pour une raison qui ne doit rien à l'architecture.
+    pub densite_du_processus: Option<String>,
     pub capture_totale_ms: f64,
     pub ecrans: Vec<RapportEcran>,
     /// Une entrée par fenêtre de sélection réellement affichée.
@@ -25,6 +29,8 @@ pub struct Rapport {
     pub glisser_deposer: Vec<String>,
     pub saisie: RapportSaisie,
     pub erreurs: Vec<String>,
+    /// Ce que les bibliothèques ont écrit dans leur journal, avertissements et erreurs.
+    pub avertissements: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -81,7 +87,9 @@ impl Rapport {
         serde_json::to_string_pretty(self).unwrap_or_else(|e| format!("{{\"erreur\": \"{e}\"}}"))
     }
 
-    pub fn ecrire(&self, dossier: &Path) -> Result<(), String> {
+    /// Écrit le rapport, après y avoir versé ce que le journal a retenu jusqu'ici.
+    pub fn ecrire(&mut self, dossier: &Path) -> Result<(), String> {
+        self.avertissements = crate::journal::lignes();
         std::fs::create_dir_all(dossier).map_err(|e| format!("création de {} : {e}", dossier.display()))?;
         let chemin = dossier.join("rapport.json");
         std::fs::write(&chemin, self.en_json()).map_err(|e| format!("écriture de {} : {e}", chemin.display()))
