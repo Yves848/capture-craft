@@ -45,7 +45,7 @@ Restent à trancher, chacun pesé dans la
 
 1. ~~le découpage~~ — ADR 0004 ;
 2. ~~un seul rendu, dans le cœur~~ — ADR 0004 ;
-3. la boîte à outils graphique — egui recommandé, Tauri écarté ;
+3. ~~la boîte à outils graphique~~ — egui, [ADR 0008](0008-l-interface-s-ecrit-avec-egui.md), sans attendre le prototype ;
 4. le chemin de capture sous macOS ;
 5. le moteur de reconnaissance de texte — celui du système ;
 6. ~~le format éditable~~ — ADR 0005 ; reste la forme de la bibliothèque sur disque.

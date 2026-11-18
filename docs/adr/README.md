@@ -11,6 +11,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0005](0005-le-document-d-une-capture-annotee.md) | Le document d'une capture annotée : un JSON qui désigne son image et refuse l'inconnu | accepté, précisé par ADR 0007 | 2026-11-18 |
 | [0006](0006-le-texte-des-annotations.md) | Le texte des annotations : une police embarquée, façonnée par harfrust et dessinée par le cœur | accepté | 2026-11-18 |
 | [0007](0007-la-version-1-du-format-reste-ouverte.md) | La version 1 du format reste ouverte jusqu'au premier exécutable distribué | accepté | 2026-11-18 |
+| [0008](0008-l-interface-s-ecrit-avec-egui.md) | L'interface s'écrit avec egui, sans attendre les essais du prototype | accepté | 2026-11-18 |
 
-<!-- Dernier numéro attribué : 7 -->
+<!-- Dernier numéro attribué : 8 -->
 
