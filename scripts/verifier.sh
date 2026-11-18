@@ -39,59 +39,96 @@ find . -name '*.md' ! -path './.git/*' ! -path './target/*' ! -path './prototype
       done
 done
 
-# Le code : pour l'instant le seul prototype jetable de l'issue #2. Trois contrôles.
+# Le code : l'espace de travail de l'outil, à la racine (Cargo.toml), et le prototype jetable
+# de l'issue #2 (prototype/), qui a son propre verrou de dépendances. Trois contrôles
+# chacun.
 #
-# 1. Ses tests, sur la machine où tourne ce script.
-# 2. Le contrôle de types pour Windows et pour macOS. C'est ce qui tient lieu de
-#    compilation pour les deux systèmes où le prototype doit tourner et où ce script ne
+# 1. Les tests, sur la machine où tourne ce script.
+# 2. Le contrôle de types pour Windows et pour macOS, tests compris. C'est ce qui tient lieu
+#    de compilation pour les deux systèmes où l'outil doit tourner et où ce script ne
 #    tourne pas. Une cible Rust absente de la machine n'est pas un échec, mais elle est
 #    nommée en fin de contrôle : un contrôle sauté ne doit pas passer pour un contrôle réussi.
-# 3. Les licences de l'arbre de dépendances, pour les trois systèmes — la garde de
-#    l'ADR 0003. Une licence copyleft n'est admise que dans une alternative simple qui
-#    offre aussi une licence permissive.
+# 3. Les licences de l'arbre de dépendances, pour les trois systèmes, dépendances de test
+#    comprises — la garde de l'ADR 0003. Une licence copyleft n'est admise que dans une
+#    alternative simple qui offre aussi une licence permissive. Seuls les paquets du projet
+#    sont exemptés, par leur nom : une dépendance locale venue d'ailleurs est contrôlée.
 cibles_sautees=""
-if [ -f prototype/Cargo.toml ]; then
-  if ! command -v cargo >/dev/null 2>&1; then
-    signaler "cargo introuvable : le code de prototype/ n’est pas contrôlé"
+installees=$(rustup target list --installed 2>/dev/null || true)
+journal=$(mktemp)
+trap 'rm -f "$echecs" "$journal"' EXIT
+
+en_echec() {
+  signaler "$1"
+  sed 's/^/    /' "$journal" | tail -n 25 >> "$echecs"
+}
+
+controler_rust() {
+  dossier=$1
+  nom=$2
+
+  (cd "$dossier" && cargo test --workspace --locked --quiet --no-fail-fast) > "$journal" 2>&1 \
+    || en_echec "$nom : tests en échec"
+
+  for cible in x86_64-pc-windows-msvc aarch64-apple-darwin; do
+    if printf '%s\n' "$installees" | grep -qx "$cible"; then
+      (cd "$dossier" && cargo check --workspace --all-targets --locked --quiet --target "$cible") \
+        > "$journal" 2>&1 || en_echec "$nom : contrôle de types en échec pour $cible"
+    else
+      case " $cibles_sautees " in *" $cible "*) ;; *) cibles_sautees="$cibles_sautees $cible" ;; esac
+    fi
+  done
+
+  for cible in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
+    if (cd "$dossier" && cargo tree --workspace --locked --target "$cible" --prefix none \
+          --format '{p}|{l}') > "$journal" 2>&1; then
+      sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
+        $1 ~ /^(ccraft|ccraft-coeur|ccraft-proto) v/ { next }
+        $1 == "" { next }
+        $2 == "" { print "licence non déclarée : " $1; next }
+        $2 ~ /GPL/ {
+          alternative_simple = ($2 ~ / OR / || $2 ~ /\//) && $2 !~ / AND / && $2 !~ /[()]/
+          permissive = $2 ~ /MIT|Apache-2\.0|BSD|Zlib|ISC|Unlicense|BSL-1\.0/
+          if (!(alternative_simple && permissive)) print "licence copyleft sans alternative permissive : " $1 " — " $2
+        }' | while IFS= read -r ligne; do
+          signaler "$nom, cible $cible : $ligne"
+        done
+    else
+      en_echec "$nom : arbre des dépendances illisible pour $cible"
+    fi
+  done
+}
+
+# Le cœur ne dépend d'aucun système — ADR 0004. Ce qui vit dans le cœur est vérifiable sur
+# la machine de développement ; une dépendance système qui y entre déplace du code de
+# l'autre côté de cette frontière sans qu'aucun test ne le voie. On cherche, dans son arbre
+# pour toutes les cibles, les liaisons aux systèmes et aux boîtes à outils graphiques.
+# `libc` n'en est pas : la bibliothèque standard repose déjà dessus, et `sha2` la tire pour
+# détecter les instructions du processeur. Ce qui est refusé, c'est l'accès à une API du
+# système — fenêtres, presse-papiers, capture —, dont les paquets `-sys` sont la trace.
+controler_coeur() {
+  if cargo tree -p ccraft-coeur --locked --target all -e normal,build --prefix none \
+       --format '{p}' > "$journal" 2>&1; then
+    sed 's/ (\*)$//' "$journal" | sort -u | grep -E \
+      '^([a-z0-9_-]+-sys|windows|windows-[a-z0-9_-]+|objc2|objc2-[a-z0-9_-]+|core-foundation|core-graphics|x11|x11rb|wayland-[a-z0-9_-]+|winit|egui|eframe|wgpu|glow) v' \
+      | while IFS= read -r paquet; do
+          signaler "le cœur dépend d’un système : $paquet — ADR 0004"
+        done
   else
-    journal=$(mktemp)
-    trap 'rm -f "$echecs" "$journal"' EXIT
+    en_echec "cœur : arbre des dépendances illisible"
+  fi
+}
 
-    en_echec() {
-      signaler "$1"
-      sed 's/^/    /' "$journal" | tail -n 25 >> "$echecs"
-    }
-
-    (cd prototype && cargo test --locked --quiet) > "$journal" 2>&1 \
-      || en_echec "prototype : tests en échec"
-
-    installees=$(rustup target list --installed 2>/dev/null || true)
-    for cible in x86_64-pc-windows-msvc aarch64-apple-darwin; do
-      if printf '%s\n' "$installees" | grep -qx "$cible"; then
-        (cd prototype && cargo check --locked --quiet --target "$cible") > "$journal" 2>&1 \
-          || en_echec "prototype : contrôle de types en échec pour $cible"
-      else
-        cibles_sautees="$cibles_sautees $cible"
-      fi
-    done
-
-    for cible in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
-      if (cd prototype && cargo tree --locked --target "$cible" --prefix none --format '{p}|{l}') \
-           > "$journal" 2>&1; then
-        sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
-          $1 ~ /^ccraft-proto / { next }
-          $2 == "" { print "licence non déclarée : " $1; next }
-          $2 ~ /GPL/ {
-            alternative_simple = ($2 ~ / OR / || $2 ~ /\//) && $2 !~ / AND / && $2 !~ /[()]/
-            permissive = $2 ~ /MIT|Apache-2\.0|BSD|Zlib|ISC|Unlicense|BSL-1\.0/
-            if (!(alternative_simple && permissive)) print "licence copyleft sans alternative permissive : " $1 " — " $2
-          }' | while IFS= read -r ligne; do
-            signaler "prototype, cible $cible : $ligne"
-          done
-      else
-        en_echec "prototype : arbre des dépendances illisible pour $cible"
-      fi
-    done
+if ! command -v cargo >/dev/null 2>&1; then
+  signaler "cargo introuvable : le code n’est pas contrôlé"
+else
+  if [ -f Cargo.toml ]; then
+    controler_rust . "outil"
+    controler_coeur
+  else
+    signaler "Cargo.toml absent à la racine : le code de l’outil n’est pas contrôlé"
+  fi
+  if [ -f prototype/Cargo.toml ]; then
+    controler_rust prototype "prototype"
   fi
 fi
 

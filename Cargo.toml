@@ -1,0 +1,17 @@
+# L'espace de travail de l'outil. `prototype/` n'en fait pas partie : il est jetable, garde
+# son propre Cargo.lock, et disparaîtra avec la décision de l'ADR 0002.
+[workspace]
+resolver = "3"
+members = ["coeur", "cli"]
+exclude = ["prototype"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://gitlab.yg-devworks.com/yves/capture-craft"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,761 @@
+//! Le rendu : le seul dessin des annotations qui existe (ADR 0004).
+//!
+//! L'image d'origine est copiée une fois sur une toile, puis chaque annotation s'y dessine
+//! dans l'ordre du document. Rien ne relit l'image d'origine après cette copie, sauf la
+//! dernière passe — qui ne la relit que là où la toile ne s'en distingue pas.
+
+use tiny_skia::{
+    BlendMode, ColorU8, FillRule, IntSize, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap,
+    Stroke, Transform,
+};
+
+use crate::{
+    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Point, Rect, Trace,
+    decoder_png, masque,
+};
+
+/// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Aplatie {
+    pub image: ImageRvba,
+    pub avertissements: Vec<Avertissement>,
+}
+
+/// Aplatit un document sur son image d'origine, donnée par les octets de son fichier PNG.
+///
+/// C'est la seule entrée publique du rendu, et elle ne se contourne pas : l'empreinte est
+/// vérifiée avant tout dessin. On ne peut pas rendre un document sur une image qui n'est
+/// pas la sienne en oubliant un contrôle — il n'y a pas d'autre chemin.
+pub fn aplatir(document: &Document, origine_png: &[u8]) -> Result<Aplatie, Erreur> {
+    document.valider()?;
+    document.origine.verifier(origine_png)?;
+    let lue = decoder_png(origine_png)?;
+    Ok(Aplatie {
+        image: rendre(document, &lue.image)?,
+        avertissements: lue.avertissements,
+    })
+}
+
+/// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
+const POINTE_LONGUEUR: f32 = 4.0;
+const POINTE_DEMI_LARGEUR: f32 = 2.0;
+
+pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
+    document.valider()?;
+    let (largeur, hauteur) = (origine.largeur(), origine.hauteur());
+    if (largeur, hauteur) != (document.origine.largeur, document.origine.hauteur) {
+        return Err(Erreur::OrigineDifferente(format!(
+            "image de {largeur} × {hauteur}, le document annote une image de {} × {}",
+            document.origine.largeur, document.origine.hauteur
+        )));
+    }
+
+    // La toile est prémultipliée : c'est la convention du moteur de dessin.
+    let premultiplie = |p: &[u8; 4]| ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply();
+    let mut octets = Vec::with_capacity(origine.octets().len());
+    for pixel in origine.octets().as_chunks::<4>().0 {
+        let p = premultiplie(pixel);
+        octets.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
+    }
+    let taille = IntSize::from_wh(largeur, hauteur)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
+    let mut toile = Pixmap::from_vec(octets, taille)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
+
+    for annotation in &document.annotations {
+        dessiner(&mut toile, annotation);
+    }
+
+    // Retour à des pixels non prémultipliés. Un pixel que rien n'a touché reprend ses octets
+    // d'origine, exactement : sans cela, l'aller-retour arrondirait les pixels translucides
+    // et effacerait la couleur des pixels transparents, et un document sans annotation ne
+    // rendrait pas son image. Sous un masque, la toile est opaque : elle ne vaut l'origine
+    // prémultipliée que si l'origine a déjà, à l'octet, la couleur du masque.
+    let mut sortie = Vec::with_capacity(origine.octets().len());
+    for (rendu, source) in toile
+        .pixels()
+        .iter()
+        .zip(origine.octets().as_chunks::<4>().0)
+    {
+        if *rendu == premultiplie(source) {
+            sortie.extend_from_slice(source);
+        } else {
+            let c = rendu.demultiply();
+            sortie.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+        }
+    }
+    ImageRvba::new(largeur, hauteur, sortie)
+}
+
+fn peinture(couleur: Couleur) -> Paint<'static> {
+    let mut peinture = Paint::default();
+    peinture.set_color_rgba8(couleur.r, couleur.v, couleur.b, couleur.a);
+    peinture.anti_alias = true;
+    peinture
+}
+
+fn trait_de(trace: Trace, bout: LineCap, angle: LineJoin) -> Stroke {
+    Stroke {
+        width: trace.epaisseur,
+        line_cap: bout,
+        line_join: angle,
+        ..Stroke::default()
+    }
+}
+
+fn tracer(toile: &mut Pixmap, chemin: &Path, trace: Trace, bout: LineCap, angle: LineJoin) {
+    toile.stroke_path(
+        chemin,
+        &peinture(trace.couleur),
+        &trait_de(trace, bout, angle),
+        Transform::identity(),
+        None,
+    );
+}
+
+fn remplir(toile: &mut Pixmap, chemin: &Path, couleur: Couleur) {
+    toile.fill_path(
+        chemin,
+        &peinture(couleur),
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
+}
+
+fn ligne_brisee(points: &[Point]) -> Option<Path> {
+    let mut chemin = PathBuilder::new();
+    let (premier, suite) = points.split_first()?;
+    chemin.move_to(premier.x, premier.y);
+    for p in suite {
+        chemin.line_to(p.x, p.y);
+    }
+    chemin.finish()
+}
+
+fn rectangle(zone: Rect) -> Option<tiny_skia::Rect> {
+    tiny_skia::Rect::from_xywh(zone.x, zone.y, zone.largeur, zone.hauteur)
+}
+
+/// Dessine une annotation. Une forme que le moteur ne sait pas construire — dégénérée au
+/// point de n'avoir pas de contour — ne dessine rien ; la validation du document écarte
+/// celles qui auraient dû dessiner quelque chose.
+fn dessiner(toile: &mut Pixmap, annotation: &Annotation) {
+    match annotation {
+        Annotation::Ligne { de, vers, trace } => {
+            if let Some(chemin) = ligne_brisee(&[*de, *vers]) {
+                tracer(toile, &chemin, *trace, LineCap::Round, LineJoin::Round);
+            }
+        }
+        Annotation::Fleche { de, vers, trace } => fleche(toile, *de, *vers, *trace),
+        Annotation::Rectangle { zone, trace, fond } => {
+            if let Some(r) = rectangle(*zone) {
+                forme(toile, &PathBuilder::from_rect(r), *trace, *fond);
+            }
+        }
+        Annotation::Ellipse { zone, trace, fond } => {
+            if let Some(chemin) = rectangle(*zone).and_then(PathBuilder::from_oval) {
+                forme(toile, &chemin, *trace, *fond);
+            }
+        }
+        Annotation::Crayon { points, trace } => {
+            if let Some(chemin) = ligne_brisee(points) {
+                tracer(toile, &chemin, *trace, LineCap::Round, LineJoin::Round);
+            }
+        }
+        Annotation::Surligneur { points, trace } => {
+            if let Some(chemin) = ligne_brisee(points) {
+                // Multiplier plutôt que recouvrir : le blanc prend la teinte, le noir reste
+                // noir. Le trait est tracé d'un seul tenant, donc un surlignage qui repasse
+                // sur lui-même ne fonce pas.
+                let mut peinture = peinture(trace.couleur);
+                peinture.blend_mode = BlendMode::Multiply;
+                let trait_plat = trait_de(*trace, LineCap::Butt, LineJoin::Round);
+                toile.stroke_path(&chemin, &peinture, &trait_plat, Transform::identity(), None);
+            }
+        }
+        Annotation::Masque { zone, motif } => {
+            let (largeur, hauteur) = (toile.width(), toile.height());
+            masque::poser(toile.data_mut(), largeur, hauteur, *zone, *motif);
+        }
+    }
+}
+
+fn forme(toile: &mut Pixmap, chemin: &Path, trace: Option<Trace>, fond: Option<Couleur>) {
+    if let Some(couleur) = fond {
+        remplir(toile, chemin, couleur);
+    }
+    if let Some(trace) = trace {
+        tracer(toile, chemin, trace, LineCap::Butt, LineJoin::Miter);
+    }
+}
+
+/// Une flèche : un fût qui s'arrête à la base de la pointe, et une pointe pleine dont le
+/// sommet est exactement en `vers`. Un fût mené jusqu'au sommet dépasserait de la pointe et
+/// l'émousserait de toute son épaisseur.
+///
+/// Plus courte que sa pointe, la flèche n'a pas de fût, et sa pointe se réduit à sa
+/// longueur : une flèche ne dessine jamais derrière son point de départ.
+fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
+    let (dx, dy) = (vers.x - de.x, vers.y - de.y);
+    let longueur = (dx * dx + dy * dy).sqrt();
+    if longueur.is_nan() || longueur <= 0.0 {
+        return;
+    }
+    let (ux, uy) = (dx / longueur, dy / longueur);
+    let reduction = (longueur / (POINTE_LONGUEUR * trace.epaisseur)).min(1.0);
+    let pointe = POINTE_LONGUEUR * trace.epaisseur * reduction;
+    let demi = POINTE_DEMI_LARGEUR * trace.epaisseur * reduction;
+    let base = Point::new(vers.x - ux * pointe, vers.y - uy * pointe);
+
+    if longueur > pointe
+        && let Some(chemin) = ligne_brisee(&[de, base])
+    {
+        tracer(toile, &chemin, trace, LineCap::Butt, LineJoin::Round);
+    }
+
+    let mut triangle = PathBuilder::new();
+    triangle.move_to(vers.x, vers.y);
+    triangle.line_to(base.x - uy * demi, base.y + ux * demi);
+    triangle.line_to(base.x + uy * demi, base.y - ux * demi);
+    triangle.close();
+    if let Some(chemin) = triangle.finish() {
+        remplir(toile, &chemin, trace.couleur);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{FORMAT, GenreMasque, Origine, RectPx, VERSION, empreinte_sha256, encoder_png};
+
+    const BLANC: [u8; 4] = [255, 255, 255, 255];
+    const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
+
+    fn unie(largeur: u32, hauteur: u32, pixel: [u8; 4]) -> ImageRvba {
+        ImageRvba::new(largeur, hauteur, pixel.repeat((largeur * hauteur) as usize)).unwrap()
+    }
+
+    /// Une image dont chaque pixel diffère de ses voisins, opaque : un « contenu » qu'on
+    /// reconnaît s'il transparaît.
+    fn bruit(largeur: u32, hauteur: u32, sel: u32) -> ImageRvba {
+        let mut octets = Vec::new();
+        for i in 0..largeur * hauteur {
+            let v = crate::alea::melanger(u64::from(i) << 32 | u64::from(sel));
+            octets.extend_from_slice(&[v as u8, (v >> 8) as u8, (v >> 16) as u8, 255]);
+        }
+        ImageRvba::new(largeur, hauteur, octets).unwrap()
+    }
+
+    fn document(image: &ImageRvba, annotations: Vec<Annotation>) -> Document {
+        Document {
+            format: FORMAT.into(),
+            version: VERSION,
+            origine: Origine {
+                fichier: "origine.png".into(),
+                sha256: "0".repeat(64),
+                largeur: image.largeur(),
+                hauteur: image.hauteur(),
+            },
+            annotations,
+        }
+    }
+
+    fn rendu(image: &ImageRvba, annotations: Vec<Annotation>) -> ImageRvba {
+        rendre(&document(image, annotations), image).unwrap()
+    }
+
+    fn trace(couleur: Couleur, epaisseur: f32) -> Trace {
+        Trace { couleur, epaisseur }
+    }
+
+    fn pixel_de(c: Couleur) -> [u8; 4] {
+        [c.r, c.v, c.b, c.a]
+    }
+
+    fn proche(a: [u8; 4], b: [u8; 4], tolerance: i32) -> bool {
+        a.iter()
+            .zip(b)
+            .all(|(x, y)| (i32::from(*x) - i32::from(y)).abs() <= tolerance)
+    }
+
+    // --- Ce que le rendu ne doit pas toucher ---------------------------------------------
+
+    #[test]
+    fn sans_annotation_l_image_sort_a_l_octet_pres() {
+        // Opaques, translucides, et transparents de couleur non nulle : les deux derniers
+        // ne survivent pas à un aller-retour prémultiplié naïf.
+        let mut octets = Vec::new();
+        for i in 0..64u32 {
+            octets.extend_from_slice(&[(i * 4) as u8, 200, (255 - i) as u8, (i * 4) as u8]);
+        }
+        octets[3] = 0; // transparent, couleur (0, 200, 255)
+        octets[7] = 1; // presque transparent, couleur (4, 200, 254)
+        let image = ImageRvba::new(8, 8, octets).unwrap();
+        assert_eq!(rendu(&image, vec![]), image);
+    }
+
+    #[test]
+    fn hors_d_une_annotation_l_image_sort_a_l_octet_pres() {
+        let image = bruit(40, 30, 1);
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Rectangle {
+                zone: Rect {
+                    x: 10.0,
+                    y: 10.0,
+                    largeur: 10.0,
+                    hauteur: 10.0,
+                },
+                trace: None,
+                fond: Some(ROUGE),
+            }],
+        );
+        for y in 0..30 {
+            for x in 0..40 {
+                let dedans = (10..20).contains(&x) && (10..20).contains(&y);
+                let attendu = if dedans {
+                    pixel_de(ROUGE)
+                } else {
+                    image.pixel(x, y)
+                };
+                assert_eq!(sortie.pixel(x, y), attendu, "pixel ({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
+    fn refuse_une_image_qui_n_a_pas_la_taille_du_document() {
+        let doc = document(&unie(20, 10, BLANC), vec![]);
+        assert!(matches!(
+            rendre(&doc, &unie(10, 20, BLANC)),
+            Err(Erreur::OrigineDifferente(_))
+        ));
+    }
+
+    #[test]
+    fn refuse_de_rendre_un_document_invalide() {
+        let image = unie(20, 10, BLANC);
+        let hors = Annotation::Masque {
+            zone: RectPx {
+                x: 20,
+                y: 0,
+                largeur: 5,
+                hauteur: 5,
+            },
+            motif: GenreMasque::Aplat {
+                couleur: Couleur::opaque(0, 0, 0),
+            },
+        };
+        assert!(matches!(
+            rendre(&document(&image, vec![hors]), &image),
+            Err(Erreur::DocumentInvalide(_))
+        ));
+    }
+
+    // --- Les masques ---------------------------------------------------------------------
+
+    fn aplat(x: u32, y: u32, largeur: u32, hauteur: u32) -> Annotation {
+        Annotation::Masque {
+            zone: RectPx {
+                x,
+                y,
+                largeur,
+                hauteur,
+            },
+            motif: GenreMasque::Aplat {
+                couleur: Couleur::opaque(10, 20, 30),
+            },
+        }
+    }
+
+    fn mosaique(x: u32, y: u32, largeur: u32, hauteur: u32, graine: u32) -> Annotation {
+        Annotation::Masque {
+            zone: RectPx {
+                x,
+                y,
+                largeur,
+                hauteur,
+            },
+            motif: GenreMasque::Mosaique {
+                couleur: Couleur::opaque(128, 128, 128),
+                grain: 4,
+                graine,
+            },
+        }
+    }
+
+    #[test]
+    fn un_aplat_couvre_sa_zone_exactement() {
+        let image = bruit(30, 20, 2);
+        let sortie = rendu(&image, vec![aplat(5, 4, 12, 7)]);
+        for y in 0..20 {
+            for x in 0..30 {
+                let dedans = (5..17).contains(&x) && (4..11).contains(&y);
+                let attendu = if dedans {
+                    [10, 20, 30, 255]
+                } else {
+                    image.pixel(x, y)
+                };
+                assert_eq!(sortie.pixel(x, y), attendu, "pixel ({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
+    fn un_masque_qui_deborde_couvre_ce_qui_est_dans_l_image() {
+        let image = bruit(30, 20, 3);
+        let sortie = rendu(&image, vec![aplat(25, 15, 100, 100)]);
+        assert_eq!(sortie.pixel(24, 15), image.pixel(24, 15));
+        assert_eq!(sortie.pixel(25, 14), image.pixel(25, 14));
+        assert_eq!(sortie.pixel(25, 15), [10, 20, 30, 255]);
+        assert_eq!(sortie.pixel(29, 19), [10, 20, 30, 255]);
+    }
+
+    /// La garde du masque (spécification, § 5.3). Deux images qui ne diffèrent que sous les
+    /// masques doivent donner la même image aplatie, à l'octet : rien de ce qui est couvert
+    /// n'a pesé.
+    #[test]
+    fn ce_qui_est_sous_un_masque_n_influence_pas_l_image_aplatie() {
+        let (une, mut autre) = (bruit(40, 30, 4), bruit(40, 30, 4).octets().to_vec());
+        let secret = bruit(40, 30, 5);
+        let sous_un_masque =
+            |x: u32, y: u32| (3..15).contains(&x) && (2..10).contains(&y) || x >= 20 && y >= 12;
+        for y in 0..30u32 {
+            for x in 0..40u32 {
+                if sous_un_masque(x, y) {
+                    let i = ((y * 40 + x) * 4) as usize;
+                    autre[i..i + 4].copy_from_slice(&secret.pixel(x, y));
+                    // Translucide ici, transparent là : l'opacité de ce qui est couvert ne
+                    // doit pas davantage transparaître que sa couleur.
+                    autre[i + 3] = (x * 7 + y) as u8;
+                }
+            }
+        }
+        let autre = ImageRvba::new(40, 30, autre).unwrap();
+        assert_ne!(une, autre);
+
+        let masques = vec![aplat(3, 2, 12, 8), mosaique(20, 12, 30, 30, 7)];
+        let (a, b) = (rendu(&une, masques.clone()), rendu(&autre, masques));
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn une_mosaique_est_opaque_pavee_et_ne_tient_qu_a_sa_graine() {
+        let image = unie(40, 30, [0, 0, 0, 0]);
+        let sortie = rendu(&image, vec![mosaique(8, 8, 16, 12, 7)]);
+        let mut teintes = std::collections::BTreeSet::new();
+        for y in 8..20 {
+            for x in 8..24 {
+                let p = sortie.pixel(x, y);
+                assert_eq!(p[3], 255, "pixel ({x}, {y}) translucide");
+                // Un pavé de 4 pixels de côté, compté depuis le coin de la zone.
+                assert_eq!(
+                    p,
+                    sortie.pixel(8 + (x - 8) / 4 * 4, 8 + (y - 8) / 4 * 4),
+                    "pixel ({x}, {y})"
+                );
+                teintes.insert(p);
+            }
+        }
+        assert!(
+            teintes.len() >= 6,
+            "12 pavés et seulement {} teintes",
+            teintes.len()
+        );
+        assert_eq!(sortie.pixel(7, 8), [0, 0, 0, 0]);
+        assert_eq!(sortie.pixel(24, 8), [0, 0, 0, 0]);
+
+        assert_eq!(sortie, rendu(&image, vec![mosaique(8, 8, 16, 12, 7)]));
+        assert_ne!(sortie, rendu(&image, vec![mosaique(8, 8, 16, 12, 8)]));
+    }
+
+    #[test]
+    fn le_motif_d_une_mosaique_suit_sa_zone() {
+        let image = unie(40, 30, BLANC);
+        let (ici, la) = (
+            rendu(&image, vec![mosaique(4, 4, 16, 12, 7)]),
+            rendu(&image, vec![mosaique(9, 7, 16, 12, 7)]),
+        );
+        for y in 0..12 {
+            for x in 0..16 {
+                assert_eq!(
+                    ici.pixel(4 + x, 4 + y),
+                    la.pixel(9 + x, 7 + y),
+                    "décalage ({x}, {y})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn l_ordre_des_annotations_est_celui_du_dessin() {
+        let image = unie(30, 20, BLANC);
+        let carre = Annotation::Rectangle {
+            zone: Rect {
+                x: 5.0,
+                y: 5.0,
+                largeur: 10.0,
+                hauteur: 10.0,
+            },
+            trace: None,
+            fond: Some(ROUGE),
+        };
+        let dessus = rendu(&image, vec![aplat(0, 0, 30, 20), carre.clone()]);
+        assert_eq!(dessus.pixel(10, 10), pixel_de(ROUGE));
+        let dessous = rendu(&image, vec![carre, aplat(0, 0, 30, 20)]);
+        assert_eq!(dessous.pixel(10, 10), [10, 20, 30, 255]);
+    }
+
+    // --- Les formes ----------------------------------------------------------------------
+
+    #[test]
+    fn une_ligne_a_l_epaisseur_de_son_trait() {
+        let image = unie(60, 40, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Ligne {
+                de: Point::new(10.0, 20.0),
+                vers: Point::new(50.0, 20.0),
+                trace: trace(ROUGE, 4.0),
+            }],
+        );
+        for y in 18..22 {
+            assert_eq!(sortie.pixel(30, y), pixel_de(ROUGE), "rangée {y}");
+        }
+        assert_eq!(sortie.pixel(30, 17), BLANC);
+        assert_eq!(sortie.pixel(30, 22), BLANC);
+        assert_eq!(sortie.pixel(5, 20), BLANC);
+        assert_eq!(sortie.pixel(55, 20), BLANC);
+    }
+
+    #[test]
+    fn une_fleche_a_sa_pointe_en_vers_et_son_fut_s_arrete_avant() {
+        let image = unie(80, 40, BLANC);
+        let fleche = |de: Point, vers: Point| {
+            rendu(
+                &image,
+                vec![Annotation::Fleche {
+                    de,
+                    vers,
+                    trace: trace(ROUGE, 4.0),
+                }],
+            )
+        };
+        let droite = fleche(Point::new(10.0, 20.0), Point::new(60.0, 20.0));
+        // Le fût : 4 pixels d'épaisseur, pas davantage.
+        assert_eq!(droite.pixel(30, 19), pixel_de(ROUGE));
+        assert_eq!(droite.pixel(30, 14), BLANC);
+        // La pointe : 16 pixels de long, 8 de demi-largeur à sa base, en x = 44.
+        assert_eq!(droite.pixel(45, 14), pixel_de(ROUGE));
+        assert_eq!(droite.pixel(45, 25), pixel_de(ROUGE));
+        assert_eq!(droite.pixel(50, 20), pixel_de(ROUGE));
+        assert_eq!(droite.pixel(43, 14), BLANC);
+        // Rien au-delà du sommet, et le fût ne dépasse pas des flancs près du sommet.
+        assert_eq!(droite.pixel(61, 20), BLANC);
+        assert_ne!(droite.pixel(57, 18), pixel_de(ROUGE));
+
+        // La même, retournée : la pointe change de bout.
+        let gauche = fleche(Point::new(60.0, 20.0), Point::new(10.0, 20.0));
+        assert_eq!(gauche.pixel(24, 14), pixel_de(ROUGE));
+        assert_eq!(gauche.pixel(45, 14), BLANC);
+        assert_eq!(gauche.pixel(8, 20), BLANC);
+    }
+
+    #[test]
+    fn une_fleche_plus_courte_que_sa_pointe_ne_deborde_pas_de_son_depart() {
+        let image = unie(60, 40, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Fleche {
+                de: Point::new(30.0, 20.0),
+                vers: Point::new(36.0, 20.0),
+                trace: trace(ROUGE, 4.0),
+            }],
+        );
+        // Une pointe de 16 pixels aurait sa base en x = 20, 10 pixels derrière le départ.
+        // Réduite à la longueur de la flèche, elle va de x = 30 à x = 36.
+        assert_eq!(sortie.pixel(31, 20), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(28, 20), BLANC);
+        assert_eq!(sortie.pixel(37, 20), BLANC);
+        // Et elle garde la forme d'une pointe : plus large à sa base qu'à son sommet.
+        assert_eq!(sortie.pixel(30, 21), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(35, 22), BLANC);
+    }
+
+    #[test]
+    fn un_rectangle_a_son_contour_a_cheval_sur_sa_zone_et_son_fond_dedans() {
+        let image = unie(60, 40, BLANC);
+        let zone = Rect {
+            x: 10.0,
+            y: 10.0,
+            largeur: 40.0,
+            hauteur: 20.0,
+        };
+        let vert = Couleur::opaque(0, 128, 0);
+        let contour = rendu(
+            &image,
+            vec![Annotation::Rectangle {
+                zone,
+                trace: Some(trace(ROUGE, 4.0)),
+                fond: None,
+            }],
+        );
+        assert_eq!(contour.pixel(7, 20), BLANC);
+        assert_eq!(contour.pixel(8, 20), pixel_de(ROUGE));
+        assert_eq!(contour.pixel(11, 20), pixel_de(ROUGE));
+        assert_eq!(contour.pixel(12, 20), BLANC);
+        assert_eq!(contour.pixel(30, 20), BLANC);
+        assert_eq!(contour.pixel(30, 29), pixel_de(ROUGE));
+        assert_eq!(contour.pixel(8, 8), pixel_de(ROUGE));
+
+        let plein = rendu(
+            &image,
+            vec![Annotation::Rectangle {
+                zone,
+                trace: Some(trace(ROUGE, 4.0)),
+                fond: Some(vert),
+            }],
+        );
+        assert_eq!(plein.pixel(30, 20), pixel_de(vert));
+        assert_eq!(plein.pixel(11, 20), pixel_de(ROUGE));
+        assert_eq!(plein.pixel(7, 20), BLANC);
+    }
+
+    #[test]
+    fn une_ellipse_est_inscrite_dans_sa_zone() {
+        let image = unie(60, 40, BLANC);
+        let zone = Rect {
+            x: 10.0,
+            y: 10.0,
+            largeur: 40.0,
+            hauteur: 20.0,
+        };
+        let contour = rendu(
+            &image,
+            vec![Annotation::Ellipse {
+                zone,
+                trace: Some(trace(ROUGE, 2.0)),
+                fond: None,
+            }],
+        );
+        assert!(
+            proche(contour.pixel(30, 10), pixel_de(ROUGE), 12),
+            "{:?}",
+            contour.pixel(30, 10)
+        );
+        assert!(
+            proche(contour.pixel(10, 20), pixel_de(ROUGE), 12),
+            "{:?}",
+            contour.pixel(10, 20)
+        );
+        assert_eq!(contour.pixel(30, 20), BLANC);
+        // Les coins de la zone sont hors de l'ellipse : c'est ce qui la distingue d'un rectangle.
+        assert_eq!(contour.pixel(11, 11), BLANC);
+        assert_eq!(contour.pixel(48, 28), BLANC);
+
+        let pleine = rendu(
+            &image,
+            vec![Annotation::Ellipse {
+                zone,
+                trace: None,
+                fond: Some(ROUGE),
+            }],
+        );
+        assert_eq!(pleine.pixel(30, 20), pixel_de(ROUGE));
+        assert_eq!(pleine.pixel(11, 11), BLANC);
+    }
+
+    #[test]
+    fn un_crayon_passe_par_tous_ses_points() {
+        let image = unie(60, 40, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Crayon {
+                points: vec![
+                    Point::new(10.0, 10.0),
+                    Point::new(30.0, 10.0),
+                    Point::new(30.0, 30.0),
+                ],
+                trace: trace(ROUGE, 4.0),
+            }],
+        );
+        assert_eq!(sortie.pixel(20, 9), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(20, 10), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(29, 20), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(30, 20), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(20, 20), BLANC);
+        assert_eq!(sortie.pixel(40, 10), BLANC);
+    }
+
+    #[test]
+    fn un_surligneur_teinte_le_clair_et_laisse_le_sombre() {
+        // Une page blanche, une lettre noire.
+        let mut octets = BLANC.repeat(60 * 40);
+        for x in 28..32usize {
+            let i = (20 * 60 + x) * 4;
+            octets[i..i + 4].copy_from_slice(&[0, 0, 0, 255]);
+        }
+        let image = ImageRvba::new(60, 40, octets).unwrap();
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Surligneur {
+                points: vec![Point::new(10.0, 20.0), Point::new(50.0, 20.0)],
+                trace: trace(Couleur::opaque(255, 255, 0), 10.0),
+            }],
+        );
+        assert_eq!(sortie.pixel(20, 20), [255, 255, 0, 255]);
+        assert_eq!(sortie.pixel(30, 20), [0, 0, 0, 255]);
+        assert_eq!(sortie.pixel(20, 14), BLANC);
+        // Un surligneur est plat à ses bouts : il ne déborde pas de ses extrémités.
+        assert_eq!(sortie.pixel(9, 20), BLANC);
+    }
+
+    #[test]
+    fn une_couleur_translucide_se_mele_a_ce_qu_elle_couvre() {
+        let image = unie(30, 20, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![Annotation::Rectangle {
+                zone: Rect {
+                    x: 5.0,
+                    y: 5.0,
+                    largeur: 10.0,
+                    hauteur: 10.0,
+                },
+                trace: None,
+                fond: Some(Couleur {
+                    r: 255,
+                    v: 0,
+                    b: 0,
+                    a: 128,
+                }),
+            }],
+        );
+        assert!(
+            proche(sortie.pixel(10, 10), [255, 127, 127, 255], 2),
+            "{:?}",
+            sortie.pixel(10, 10)
+        );
+    }
+
+    // --- L'entrée publique ---------------------------------------------------------------
+
+    #[test]
+    fn aplatir_refuse_une_image_qui_n_est_pas_celle_du_document() {
+        let png = encoder_png(&bruit(20, 10, 6)).unwrap();
+        let (mut doc, _) = Document::nouveau("origine.png", &png).unwrap();
+        doc.annotations.push(aplat(2, 2, 5, 5));
+        let aplatie = aplatir(&doc, &png).unwrap();
+        assert_eq!(aplatie.image.pixel(3, 3), [10, 20, 30, 255]);
+        assert_eq!(aplatie.avertissements, vec![]);
+
+        // Même taille, autre contenu : seule l'empreinte la distingue.
+        let autre = encoder_png(&bruit(20, 10, 7)).unwrap();
+        assert!(matches!(
+            aplatir(&doc, &autre),
+            Err(Erreur::OrigineDifferente(_))
+        ));
+        assert_eq!(doc.origine.sha256, empreinte_sha256(&png));
+    }
+}
