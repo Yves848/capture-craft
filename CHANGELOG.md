@@ -28,3 +28,5 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 - Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé
   privé, sous le nom `yves/yves` — #3.
+- `.gitignore` écarte `docs/historique/`, le journal brut des demandes, qui n'a pas sa place
+  dans un dépôt public — #3.

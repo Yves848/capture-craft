@@ -69,6 +69,7 @@ Fait le 2026-11-18 : le dépôt est public, sous le nom `yves/capture-craft`. Re
 bascule : les diffs de tout l'historique, les issues, les demandes de fusion et leurs
 commentaires — aucun secret ; le projet n'avait ni variable d'intégration continue, ni clé de
 déploiement, ni crochet. `.claude/forge.md` nomme la forge, qui est désormais l'adresse
-publique du dépôt ; `docs/historique/` n'existe pas. Le README dit sous quelle licence une
-contribution est reçue. Cette relecture a été faite par motifs et à l'œil, sans outil
+publique du dépôt. `docs/historique/` — le journal brut des demandes — n'a jamais été suivi,
+mais il existe sur la machine : `.gitignore` l'écarte désormais, pour qu'un `git add -A` ne
+le publie pas. Le README dit sous quelle licence une contribution est reçue. Cette relecture a été faite par motifs et à l'œil, sans outil
 spécialisé : aucun n'est installé sur la machine. La signature des exécutables devient A-7.

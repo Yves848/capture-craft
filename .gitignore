@@ -2,3 +2,7 @@
 .DS_Store
 /prototype/target/
 ccraft-proto-sortie/
+# Le journal des demandes (hook et skill `historiser`) : le dépôt est public, et ce journal
+# porte le texte brut des demandes. Il reste sur la machine. Le suivre est une décision, pas
+# un `git add -A` : retirer cette ligne, en connaissance de cause.
+/docs/historique/
