@@ -230,6 +230,51 @@ fn rendre_ne_remplace_jamais_l_image_d_origine_ni_le_document() {
     assert_eq!(fs::read(d.join("capture.json")).unwrap(), document);
 }
 
+/// Sous macOS et Windows, `Capture.PNG` et `capture.png` sont le même fichier. Ce cas ne se
+/// produit pas sur un système de fichiers qui distingue la casse ; un lien physique est un
+/// autre nom du même fichier, et il éprouve la même garde : l'identité, pas le chemin.
+#[cfg(unix)]
+#[test]
+fn rendre_reconnait_l_image_d_origine_sous_un_autre_nom() {
+    let d = dossier("autre-nom");
+    let origine = image(30, 20, 10);
+    poser_image(&d.join("capture.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    annoter(&d.join("capture.json"), UN_MASQUE);
+    fs::hard_link(d.join("capture.png"), d.join("Capture.PNG")).unwrap();
+    fs::hard_link(d.join("capture.json"), d.join("Capture.JSON")).unwrap();
+
+    for cible in ["Capture.PNG", "Capture.JSON"] {
+        let sortie = ccraft(&[
+            "rendre",
+            chemin(&d.join("capture.json")),
+            "--sortie",
+            chemin(&d.join(cible)),
+            "--ecraser",
+        ]);
+        assert_eq!(sortie.status.code(), Some(1), "{cible}");
+        assert!(
+            erreur(&sortie).contains("remplacerait"),
+            "{}",
+            erreur(&sortie)
+        );
+    }
+    let nouveau = ccraft(&[
+        "nouveau",
+        chemin(&d.join("capture.png")),
+        "--sortie",
+        chemin(&d.join("Capture.PNG")),
+        "--ecraser",
+    ]);
+    assert_eq!(nouveau.status.code(), Some(1));
+    assert!(
+        erreur(&nouveau).contains("remplacerait"),
+        "{}",
+        erreur(&nouveau)
+    );
+    assert_eq!(lire_image(&d.join("capture.png")), origine);
+}
+
 #[test]
 fn rien_ne_s_ecrase_sans_le_demander() {
     let d = dossier("ecraser");

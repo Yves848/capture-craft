@@ -154,6 +154,14 @@ fn absolu_a_venir(chemin: &Path) -> Result<PathBuf, Echec> {
     Ok(absolu(dossier)?.join(nom))
 }
 
+/// Deux chemins désignent-ils le même fichier ? Comparer les chemins ne suffit pas : sous
+/// macOS et sous Windows, le système de fichiers ignore la casse par défaut, et
+/// `Capture.PNG` y est `capture.png`. On compare donc aussi l'identité des fichiers, quand
+/// les deux existent.
+fn meme_fichier(a: &Path, b: &Path) -> bool {
+    a == b || same_file::is_same_file(a, b).unwrap_or(false)
+}
+
 /// Un chemin tel qu'il s'écrit dans le JSON. Refusé s'il n'est pas de l'UTF-8 : écrit
 /// approximativement, il désignerait un autre fichier — et ce refus vient avant toute
 /// écriture, pas après.
@@ -230,7 +238,7 @@ fn nouveau(arguments: Arguments) -> Result<Value, Echec> {
         Some(sortie) => absolu_a_venir(sortie)?,
         None => image.with_extension("json"),
     };
-    if document == image {
+    if meme_fichier(&document, &image) {
         return Err(Echec::Refus(format!(
             "{} : le document remplacerait l'image",
             image.display()
@@ -268,11 +276,12 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     let sortie = absolu_a_venir(sortie)?;
     // Même avec --ecraser : l'image d'origine est ce que les masques recouvrent, et le
     // document ne se rendrait plus jamais ; le document lui-même serait perdu.
-    if sortie == origine || sortie == chemin_document {
+    let sur_l_origine = meme_fichier(&sortie, &origine);
+    if sur_l_origine || meme_fichier(&sortie, &chemin_document) {
         return Err(Echec::Refus(format!(
             "{} : l'image aplatie remplacerait {}",
             sortie.display(),
-            if sortie == origine {
+            if sur_l_origine {
                 "l'image d'origine du document"
             } else {
                 "le document"
