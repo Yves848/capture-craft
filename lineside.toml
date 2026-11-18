@@ -1,0 +1,7 @@
+# Les commandes de ce projet, que Lineside lance depuis le rail (ADR 0012 de Lineside).
+# Chacune s'écrit en argv, sans shell ; kind : dev, test, lint, build, check, deploy ou other ;
+# succes : un motif attendu dans la sortie, en plus d'un code nul.
+
+[commands.test]
+argv = ["sh", "scripts/verifier.sh"]
+kind = "test"
