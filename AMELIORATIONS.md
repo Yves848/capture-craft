@@ -43,6 +43,19 @@ La question 8 du brainstorming — une capture annotée se rouvre-t-elle ? — n
 en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le document n'a plus
 d'objet.
 
+### A-12 — Construire la version testable macOS de l'application
+
+**Type :** Décision · **Priorité :** Moyenne · **Provenance :** demande d'Yves du
+2026-11-18 · **Dépend de :** A-3
+
+La version testable de chaque demande de fusion se construit sur le P720, par croisement :
+zig lie l'exécutable macOS sans le SDK d'Apple, en ne fournissant que `libSystem`. Cela
+suffit à `ccraft`, et ne suffira plus à l'application : ses fenêtres, sa capture et son
+presse-papiers lieront des frameworks d'Apple, que zig ne fournit pas. Le SDK d'Apple, lui,
+ne s'emploie d'après sa licence que sur un ordinateur Apple. À décider quand le premier
+framework entrera : un runner GitLab sur le Mac, ou une construction à la main sur le Mac.
+Ce jour-là, le job `version-testable` échouera à l'édition de liens — bruyamment.
+
 ## En cours
 
 ### A-2 — Prototype jetable sur les deux machines

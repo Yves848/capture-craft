@@ -39,6 +39,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   exécutable distribué — #5.
 - `scripts/verifier.sh` refuse une police sans licence déclarée, sous une licence non
   admise, ou sans le texte de sa licence — #5.
+- Une version testable à chaque demande de fusion : le job `version-testable` du pipeline
+  construit la ligne de commande pour macOS, Windows et Linux sur le runner du P720
+  (`scripts/version-testable.sh`), avec une capture d'essai annotée (`essai/`) et l'image
+  qu'elle doit donner ; artefacts réservés aux membres du projet — #5.
 
 ### Corrigé
 
