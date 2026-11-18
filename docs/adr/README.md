@@ -7,6 +7,8 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 |---|---|---|---|
 | [0002](0002-architecture.md) | Architecture du projet | proposé | 2026-11-18 |
 | [0003](0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) | Licence MIT ou Apache-2.0, sans dépendance à copyleft fort | accepté | 2026-11-18 |
+| [0004](0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) | Un cœur sans dépendance système, et un seul rendu des annotations | accepté | 2026-11-18 |
+| [0005](0005-le-document-d-une-capture-annotee.md) | Le document d'une capture annotée : un JSON qui désigne son image et refuse l'inconnu | accepté | 2026-11-18 |
 
-<!-- Dernier numéro attribué : 3 -->
+<!-- Dernier numéro attribué : 5 -->
 

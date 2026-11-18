@@ -33,24 +33,30 @@ d'architecture de la proposition n'a été éprouvée par un prototype**. Cet AD
 - Linux — éditeur, bibliothèque, rendu et ligne de commande y tournent dès le début ; seule
   la capture d'écran y attend ;
 - la licence et les dépendances admises —
-  [ADR 0003](0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
+  [ADR 0003](0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) ;
+- le découpage et le rendu unique — un cœur sans dépendance système, qui porte le seul
+  dessin des annotations : [ADR 0004](0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md),
+  décidé le 2026-11-18 sans attendre le prototype, qui ne l'éprouve pas ;
+- le format du document éditable —
+  [ADR 0005](0005-le-document-d-une-capture-annotee.md), le même jour.
 
 Restent à trancher, chacun pesé dans la
 [proposition](../proposition.md#les-choix-structurants-et-ma-recommandation) :
 
-1. le découpage — un cœur sans dépendance système, une couche système à contrat, une
-   application et une ligne de commande ;
-2. un seul rendu, dans le cœur, partagé par l'éditeur et l'export ;
+1. ~~le découpage~~ — ADR 0004 ;
+2. ~~un seul rendu, dans le cœur~~ — ADR 0004 ;
 3. la boîte à outils graphique — egui recommandé, Tauri écarté ;
 4. le chemin de capture sous macOS ;
 5. le moteur de reconnaissance de texte — celui du système ;
-6. le format éditable et la forme de la bibliothèque.
+6. ~~le format éditable~~ — ADR 0005 ; reste la forme de la bibliothèque sur disque.
 
-Les points 3 et 6 sont réellement disputables et difficiles à défaire : chacun recevra son
+Les points 3 et 6 sont réellement disputables et difficiles à défaire : chacun reçoit son
 propre ADR plutôt que d'alourdir celui-ci.
 
 ## Conséquences
 
-Tant que cette décision n'est pas prise, `scripts/verifier.sh` ne juge que la structure
-documentaire et les liens internes des documents — rien ne vérifie le code, puisqu'il n'y en
-a pas.
+`scripts/verifier.sh` juge le code du cœur et de la ligne de commande, et celui du
+prototype : tests, contrôle de types pour Windows et macOS, licences des dépendances, et
+l'absence de toute dépendance système dans le cœur. Ce qui touche à la capture, aux
+fenêtres et au presse-papiers n'a encore été vérifié nulle part : il ne peut l'être que sur
+les machines d'Yves.
