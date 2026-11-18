@@ -1,15 +1,15 @@
 #!/bin/sh
-# Construit une version testable de Capture-Craft (AGENTS.md) : la ligne de commande pour
-# macOS — Apple Silicon et Intel —, Windows et Linux, l'essai d'`essai/`, et ce qu'il doit
-# donner. Usage : sh scripts/version-testable.sh [dossier] — par défaut `version-testable/`.
+# Construit une version testable de Capture-Craft (AGENTS.md) : l'éditeur pour Windows et
+# Linux, la ligne de commande pour macOS — Apple Silicon et Intel —, Windows et Linux,
+# l'essai d'`essai/`, et ce qu'il doit donner. Usage : sh scripts/version-testable.sh
+# [dossier] — par défaut `version-testable/`.
 #
 # Tout se construit sur la machine Linux, par croisement : `cargo zigbuild` lie les
 # exécutables de macOS et de Windows avec zig, sans le SDK d'Apple ni les outils de
 # Microsoft. rustc avertit qu'il ne trouve pas le SDK de macOS (`xcrun`) : c'est attendu,
 # zig fournit lui-même les symboles de `libSystem`, la seule bibliothèque que lie `ccraft`.
-# Cela ne tient que tant que l'outil ne lie aucun framework d'Apple : le jour où une fenêtre
-# ou une capture y entre, la version macOS devra se construire sur un Mac (A-12
-# d'AMELIORATIONS.md).
+# L'éditeur, lui, lie les frameworks d'Apple : sa version macOS se construit sur un Mac,
+# par scripts/construire-sur-mac.sh (A-12 d'AMELIORATIONS.md).
 #
 # Demande : cargo, cargo-zigbuild, zig, et les cibles Rust aarch64-apple-darwin,
 # x86_64-apple-darwin, x86_64-pc-windows-gnu.
@@ -27,15 +27,17 @@ done
 # Une version dont les tests échouent n'est pas à essayer.
 cargo test --workspace --locked --quiet
 
-cargo build --release --locked --quiet -p ccraft --target x86_64-unknown-linux-gnu
+cargo build --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-unknown-linux-gnu
 cargo zigbuild --release --locked --quiet -p ccraft --target universal2-apple-darwin
-cargo zigbuild --release --locked --quiet -p ccraft --target x86_64-pc-windows-gnu
+cargo zigbuild --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-pc-windows-gnu
 
 rm -rf "$sortie"
 mkdir -p "$sortie/macos" "$sortie/windows" "$sortie/linux" "$sortie/essai" "$sortie/attendu"
 cp "$cible/universal2-apple-darwin/release/ccraft" "$sortie/macos/ccraft"
 cp "$cible/x86_64-pc-windows-gnu/release/ccraft.exe" "$sortie/windows/ccraft.exe"
+cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/capture-craft.exe"
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
+cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
 cp essai/capture.png essai/capture.json "$sortie/essai/"
 
 # Ce que l'essai donne ici : l'image, et son empreinte, à laquelle comparer celle des autres
@@ -63,6 +65,7 @@ if grep -q '{{' "$sortie/A-ESSAYER.md"; then
   exit 1
 fi
 
-(cd "$sortie" && sha256sum macos/ccraft windows/ccraft.exe linux/ccraft > SHA256SUMS)
+(cd "$sortie" && sha256sum macos/ccraft windows/ccraft.exe windows/capture-craft.exe \
+  linux/ccraft linux/capture-craft > SHA256SUMS)
 echo "Version testable : $sortie ($version)"
 echo "Empreinte attendue de l'essai : $empreinte"
