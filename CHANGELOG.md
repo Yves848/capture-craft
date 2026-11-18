@@ -13,3 +13,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Contrôle des liens internes des documents Markdown dans `scripts/verifier.sh` — #1.
 - Déclaration de la forge et de la porte de fusion (`.claude/forge.md`,
   `.claude/verifier.toml`) — #1.
+- Spécification du produit, issue du brainstorming du 2026-11-18 (`docs/specification.md`) ;
+  réponses consignées dans la synthèse — #1.
+- Licence `MIT OR Apache-2.0` : ADR 0003, `LICENSE-MIT`, `LICENSE-APACHE` — #1.
+- Index du journal des décisions (`docs/adr/README.md`) — #1.

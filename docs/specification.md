@@ -2,25 +2,179 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-## État
+- **État :** le produit est cadré ; l'architecture ne l'est pas.
+- **Source des décisions :** l'issue #1 et le brainstorming du 2026-11-18, dont les réponses
+  figurent dans la [synthèse](analyse/synthese.md#réponses-du-brainstorming).
+- **Ce document fait autorité** sur ce que l'outil fait et ne fait pas. La
+  [proposition](proposition.md) reste la référence pour le *pourquoi* et pour l'architecture
+  recommandée, qui attend un prototype — [ADR 0002](adr/0002-architecture.md).
 
-**Cette spécification n'est pas encore écrite.** Elle le sera à partir des décisions du
-brainstorming prévu par l'issue #1. D'ici là, rien de ce qui suit ne fait autorité : ce sont
-les documents qui la préparent.
+## 1. Objet
+
+Capturer l'écran, annoter, conserver et retrouver, avec **le même outil sous Windows et sous
+macOS**. Il remplace CleanShot X sur l'un et Snagit sur l'autre.
+
+Quatre usages, tous hebdomadaires, aucun secondaire :
+
+1. **la preuve dans un ticket** — un bug, un écran, un message d'erreur, dans une issue, un
+   courriel ou une conversation ;
+2. **le mode opératoire** — une suite de captures numérotées et commentées ;
+3. **le document d'analyse ou d'architecture** — des captures soignées, masquées, homogènes ;
+4. **la référence sous les yeux** — une capture épinglée pendant qu'on travaille ailleurs, ou
+   le texte récupéré d'un écran qui ne se copie pas.
+
+Les deux premiers demandent un chemin court ; les deux suivants, de la tenue et de la
+mémoire. L'outil doit les deux.
+
+## 2. Cadre
+
+| Sujet | Décision |
+|---|---|
+| Langage | Rust |
+| Plateformes de la première version | macOS ; Windows 11 sur processeur Intel ou AMD |
+| Windows 10 | non visé |
+| Linux | éditeur, bibliothèque, rendu et ligne de commande y tournent dès le début ; la capture d'écran y vient après |
+| Licence | `MIT OR Apache-2.0` — [ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) |
+| Dépendances | aucune sous GPL, AGPL ou LGPL sans alternative permissive |
+| Service, compte, nuage propre | aucun |
+
+## 3. Le parcours
+
+1. Un raccourci global lance la capture. Les écrans sont **figés** à cet instant : la
+   sélection porte sur ce qui était affiché, menus ouverts et infobulles compris.
+2. La sélection est une zone par défaut ; une lettre bascule vers un autre mode. Un réticule,
+   une loupe et les dimensions accompagnent le pointeur.
+3. **Une vignette apparaît** dans un coin de l'écran. La capture est déjà dans la
+   bibliothèque, avec sa provenance.
+4. De la vignette : copier, glisser-déposer vers une autre application, épingler, annoter,
+   envoyer vers une destination, fermer.
+5. **L'éditeur ne s'ouvre que sur demande**, ou si le préréglage utilisé le prévoit.
+
+## 4. Périmètre
+
+### 4.1 Première version
+
+**Capturer**
+
+- Zone, fenêtre, écran entier ; plusieurs écrans, de densités différentes.
+- Écrans figés pendant la sélection ; réticule, loupe, dimensions affichées, taille imposée,
+  rapport d'aspect verrouillé, reprise de la dernière zone.
+- Tout-en-un : un seul raccourci, le mode se choisit dans la sélection.
+- Texte reconnu : un mode de capture dont le résultat est du texte dans le presse-papiers,
+  sans image intermédiaire.
+- Préréglages de capture nommés — mode, traitement, destination —, chacun avec son raccourci.
+
+**Après la capture**
+
+- Vignette : copier, enregistrer, glisser-déposer, épingler, annoter, fermer ; rouvrir une
+  vignette fermée par erreur.
+- Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
+  clics la traversent.
+
+**Annoter**
+
+- Flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée, surligneur, crayon,
+  projecteur, masquage, rognage, découpe de bande.
+- Styles enregistrés et thèmes : un jeu de styles se rappelle d'un geste, et un thème par
+  défaut est fourni.
+- Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
+  IP, courriels, jetons et numéros, par motifs.
+- Une capture annotée se rouvre et ses annotations se modifient.
+
+**Conserver et retrouver**
+
+- Bibliothèque permanente : rien ne s'efface de soi-même.
+- Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
+- Provenance relevée d'office : application, titre de la fenêtre, date.
+- Recherche sur le texte reconnu dans les images.
+
+**Piloter**
+
+- Une ligne de commande qui rend le chemin du fichier produit, une description en JSON et un
+  code de retour.
+
+### 4.2 Ensuite
+
+- Capture défilante **manuelle** : l'utilisateur fait défiler, l'outil assemble.
+- Destinations : document Markdown — l'image rangée à côté du document, le lien dans le
+  presse-papiers — ; issue GitLab ou GitHub — téléversement, lien en retour — ; commande au
+  choix, lancée avec le chemin de l'image.
+- La capture d'écran sous Linux.
+
+### 4.3 Plus tard — non décidé
+
+- Enregistrement court en GIF ou MP4, sans montage.
+- Habillage : fond, marges, ombre, gabarits de mise en page.
+- Outils de mesure ; assemblage de plusieurs captures.
+- Capture défilante automatique.
+- Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
+  simplifier.
+- Mode opératoire enregistré pendant qu'on fait le geste.
+- Détection des visages pour le masquage.
+
+### 4.4 Hors périmètre
+
+Nuage ou service propre à l'outil, comptes, abonnement, activation ; montage vidéo,
+transcription ; Windows 10.
+
+## 5. Exigences qui ne se négocient pas
+
+Elles valent pour toute fonction, présente ou à venir.
+
+1. **Le même outil partout.** Mêmes fonctions, même format, mêmes réglages sur toutes les
+   plateformes. Une seule entorse admise, et nommée : la qualité de la reconnaissance de
+   texte dépend du moteur du système. Pour qu'elle ne se propage pas, le texte est reconnu
+   une fois, à la capture, et conservé avec elle.
+2. **Ce qui sort de l'outil est aplati.** Une capture ré-éditable garde l'image d'origine
+   sous ses annotations, donc sous ses masques. Presse-papiers, glisser-déposer, destinations
+   et fichiers de la bibliothèque ne portent que l'image aplatie.
+3. **Un masque détruit l'information.** L'outil de masquage produit un aplat opaque ou une
+   mosaïque non reconstituable. Un flou qui se déchiffre n'est pas un masque et ne porte pas
+   ce nom.
+4. **Pas de capture sans autorisation.** Si le système n'a pas accordé la capture d'écran,
+   l'outil le dit et ne produit pas d'image.
+5. **Un échec se voit.** Un raccourci qui n'a pas pu être enregistré, une langue de
+   reconnaissance absente, un raccord défilant douteux : chacun est signalé, aucun ne rend un
+   résultat plausible et faux.
+6. **La bibliothèque se lit sans l'outil.** L'index de recherche se reconstruit à partir des
+   fichiers ; il n'est jamais la source.
+7. **Rien ne dépend d'un tiers qui peut s'arrêter.** Pas de compte, pas d'activation, pas de
+   moteur sous licence à échéance, pas de modèle à télécharger pour fonctionner.
+
+## 6. Raccourcis
+
+- **Raccourci global par défaut :** celui que le système réserve à la capture, et que
+  CleanShot X et Snagit reprennent déjà — **⌘⇧4** sous macOS, **Impr. écran** sous Windows.
+  Il faut pour cela désactiver celui du système. Il reste modifiable.
+- **Un seul raccourci global par défaut.** Les modes se choisissent par une lettre dans la
+  sélection ; les autres raccourcis globaux sont ceux des préréglages, au choix de
+  l'utilisateur.
+- **Règles pour tout raccourci proposé par l'outil :** jamais une touche de la rangée des
+  chiffres sans ⇧, jamais un symbole décalé, jamais Ctrl+Alt sous Windows — c'est AltGr sur
+  un clavier français —, et pour un raccourci global, des lettres à la même place en AZERTY
+  et en QWERTY.
+- Un raccourci s'enregistre par la position de la touche et s'affiche par son étiquette sur
+  le clavier actif.
+
+Les lettres des modes dans la sélection ne sont pas arrêtées ; la proposition avance **F**
+fenêtre, **E** écran, **T** texte, **D** défilement, **P** épingler, **L** dernière zone.
+
+## 7. Ce qui reste ouvert
+
+| Sujet | Où il se décide |
+|---|---|
+| L'architecture : découpage, boîte à outils graphique, chemin de capture sous macOS, moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), après le prototype — A-2 et A-3 d'`AMELIORATIONS.md` |
+| La forme du format éditable et de la bibliothèque sur disque | un ADR à écrire, avec le prototype |
+| Les lettres des modes, le nom de la commande | à la première réalisation |
+| L'ordre de réalisation à l'intérieur de la première version | à la planification |
+| Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
+| Tout ce que range le § 4.3 | quand la première version sera en main |
+
+## 8. Documents liés
 
 | Document | Ce qu'il contient |
 |---|---|
-| [Analyse de CleanShot X](analyse/cleanshot-x.md) | Fonctions, points forts, limites de l'outil utilisé sous macOS |
-| [Analyse de Snagit](analyse/snagit.md) | Fonctions, points forts, limites de l'outil utilisé sous Windows |
-| [Synthèse](analyse/synthese.md) | Les deux face à face, ce qu'on prend à chacun, et les questions à trancher |
-| [Proposition](proposition.md) | L'outil proposé : parcours, périmètre, architecture, pannes à prévenir |
-| [ADR 0002](adr/0002-architecture.md) | L'architecture, en attente de décision |
-
-## Ce qui est acquis
-
-Posé par l'issue #1, et par rien d'autre :
-
-- un seul outil, aux mêmes fonctions, sous **Windows** et sous **macOS** ; Linux ensuite ;
-- écrit en **Rust** ;
-- un croisement de CleanShot X et de Snagit, pour un travail d'analyste, de développeur et
-  d'architecte.
+| [Synthèse](analyse/synthese.md) | CleanShot X et Snagit face à face, les questions du brainstorming et leurs réponses |
+| [Proposition](proposition.md) | Le raisonnement, l'architecture recommandée, les pannes silencieuses à prévenir, la façon de vérifier |
+| [Analyse de CleanShot X](analyse/cleanshot-x.md) · [Analyse de Snagit](analyse/snagit.md) | Le détail des deux outils de référence, avec les sources |
+| [Journal des décisions](adr/README.md) | Les ADR |
