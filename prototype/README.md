@@ -24,8 +24,11 @@ Le prototype a été écrit sous Linux, où ni l'une ni l'autre capture n'existe
 |---|---|
 | Le code se contrôle en types pour Linux, Windows et macOS | **vérifié** — `cargo check`, code 0 pour les trois cibles |
 | La géométrie — sélection vers pixels, découpe, lecture du tampon d'image | **vérifié** — 16 tests, chacun vu au rouge sur une mutation du code |
+| Une session de capture refusée rend sa raison, pas un faux délai ; le journal des bibliothèques est retenu sans doublon | **vérifié** — 6 tests, chacun vu au rouge sur une mutation du code |
 | Le parcours entier sous Linux, avec deux écrans inventés | **vérifié** sur un affichage virtuel : zone tracée de (100, 100) à (300, 250) points sur l'écran de densité 2, fichier de 400 × 300 pixels découpé en (200, 200), mire retrouvée au pixel près |
 | Les accents par touches mortes sous Linux (X11) | **vérifié** — `^` puis `e` donne `ê`, un seul point de code U+00EA |
+| Le rapport reçoit les avertissements des bibliothèques, et il est réécrit à la sortie, fenêtre fermée par le système comprise | **vérifié** sur un affichage virtuel, avec contre-épreuve sur la version d'avant |
+| Le réglage de la densité du processus sous Windows, avant la capture | **jamais exécuté** — le rapport dit s'il a été accepté |
 | La capture sous macOS et sous Windows | **jamais exécutée** |
 | Les fenêtres de sélection au-dessus de la barre de menus, du Dock, de la barre des tâches | **jamais exécuté** |
 | Le glisser-déposer | **jamais exécuté** — non réalisé sous Linux |
@@ -33,6 +36,25 @@ Le prototype a été écrit sous Linux, où ni l'une ni l'autre capture n'existe
 
 Autrement dit : tout ce qui touche au système est du code qui compile et n'a jamais tourné.
 Attends-toi à ce qu'un essai échoue ; le rapport est fait pour dire où.
+
+Ce code a été relu contre les sources des bibliothèques qu'il appelle, faute de pouvoir
+l'exécuter. Trois défauts en sont sortis, corrigés avant les essais — ils auraient faussé le
+verdict plutôt que de le bloquer :
+
+- **Windows, netteté.** La capture crée une file de messages avant que la boîte à outils ne
+  déclare le processus conscient de la densité des écrans ; le système peut alors refuser ce
+  réglage, sans bruit, et étirer les fenêtres. L'image figée aurait été floue pour une raison
+  étrangère à l'architecture. Le prototype le déclare maintenant en premier ; le champ
+  `densite_du_processus` du rapport dit si le système l'a accepté.
+- **Windows, capture refusée.** Un refus immédiat du système était rapporté comme « aucune
+  image reçue en 10 secondes », et sa vraie raison perdue.
+- **Partout, journal des bibliothèques.** Un écran introuvable, une fenêtre non créée, un
+  refus de la carte graphique ne donnent pas d'erreur : la boîte à outils écrit une ligne de
+  journal que personne ne lisait. Elles s'affichent maintenant dans le terminal et entrent
+  dans le champ `avertissements` du rapport.
+
+Cette relecture ne remplace pas un essai : elle n'a rien trouvé à redire au code macOS, ce
+qui ne dit pas qu'il marche.
 
 ## Préparer la machine
 
@@ -119,9 +141,17 @@ place le plein écran de la boîte à outils. Dire lequel des deux se comporte l
 
 Dans l'issue #2, pour chaque machine :
 
-- le contenu de `ccraft-proto-sortie/rapport.json`, après le parcours entier ;
+- le contenu de `ccraft-proto-sortie/rapport.json`, après le parcours entier — il est
+  réécrit une dernière fois à la sortie, même si tu fermes la fenêtre sans passer par
+  « Terminer » ;
 - les neuf réponses ci-dessus ;
 - tout message d'erreur affiché dans le terminal.
+
+L'issue reçoit les commentaires même fermée.
+
+Dans le rapport, à lire d'abord : `erreurs`, `avertissements`, et pour chaque écran de `vues`
+le champ `un_pixel_pour_un` — faux, l'image figée n'est pas affichée à sa taille réelle.
+Sous Windows, `densite_du_processus` doit dire « acceptée ».
 
 ## Options
 

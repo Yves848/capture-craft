@@ -13,6 +13,7 @@
 mod appli;
 mod capture;
 mod geometrie;
+mod journal;
 mod plateforme;
 mod rapport;
 
@@ -82,6 +83,7 @@ fn enregistrer(chemin: &Path, image: &geometrie::ImageRvba) -> Result<(), String
 
 fn main() -> ExitCode {
     let depart = Instant::now();
+    journal::installer();
     let options = match lire_options() {
         Ok(Some(o)) => o,
         Ok(None) => {
@@ -100,6 +102,8 @@ fn main() -> ExitCode {
         architecture: std::env::consts::ARCH.into(),
         realisation_de_capture: capture::nom_de_la_realisation(options.factice).into(),
         mode_des_fenetres: options.mode.nom().into(),
+        // Avant toute capture : voir `plateforme::densite_par_ecran`.
+        densite_du_processus: plateforme::densite_par_ecran(),
         ..Rapport::default()
     };
     if let Err(e) = std::fs::create_dir_all(&options.sortie) {
@@ -117,7 +121,7 @@ fn main() -> ExitCode {
     rapport.autorisation = Some(autorisation);
     if !accordee {
         rapport.erreurs.push("capture non tentée : autorisation absente".into());
-        return finir(&rapport, &options.sortie, ExitCode::from(3));
+        return finir(&mut rapport, &options.sortie, ExitCode::from(3));
     }
 
     let debut_capture = Instant::now();
@@ -126,7 +130,7 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("Capture impossible : {e}");
             rapport.erreurs.push(format!("capture : {e}"));
-            return finir(&rapport, &options.sortie, ExitCode::FAILURE);
+            return finir(&mut rapport, &options.sortie, ExitCode::FAILURE);
         }
     };
     rapport.capture_totale_ms = debut_capture.elapsed().as_secs_f64() * 1000.0;
@@ -169,11 +173,11 @@ fn main() -> ExitCode {
 
     if options.diag {
         let code = if figes.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
-        return finir(&rapport, &options.sortie, code);
+        return finir(&mut rapport, &options.sortie, code);
     }
     if figes.is_empty() {
         eprintln!("Aucun écran n'a pu être capturé : voir le rapport.");
-        return finir(&rapport, &options.sortie, ExitCode::FAILURE);
+        return finir(&mut rapport, &options.sortie, ExitCode::FAILURE);
     }
 
     // La vignette, fenêtre racine, se pose dans le coin bas-droit du premier écran quand
@@ -211,7 +215,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn finir(rapport: &Rapport, sortie: &Path, code: ExitCode) -> ExitCode {
+fn finir(rapport: &mut Rapport, sortie: &Path, code: ExitCode) -> ExitCode {
     if let Err(e) = rapport.ecrire(sortie) {
         eprintln!("rapport non écrit : {e}");
     }

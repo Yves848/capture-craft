@@ -79,13 +79,7 @@ pub fn capturer_tout() -> Result<Vec<Prise>, String> {
         );
         // `start` prend le fil courant jusqu'à l'arrêt de la session : un fil par écran.
         let fil = std::thread::spawn(move || UneImage::start(reglages).map_err(|e| e.to_string()));
-        let image = match depuis.recv_timeout(Duration::from_secs(10)) {
-            Ok(r) => r,
-            Err(_) => match fil.is_finished().then(|| fil.join()) {
-                Some(Ok(Err(e))) => Err(format!("la session de capture a échoué : {e}")),
-                _ => Err("aucune image reçue en 10 secondes".into()),
-            },
-        };
+        let image = super::attendre(&depuis, fil, Duration::from_secs(10));
         prises.push(Prise {
             ecran: Ecran { rang, nom, origine_points: None, taille_points: None, densite: None },
             image,

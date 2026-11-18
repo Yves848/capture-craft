@@ -213,25 +213,49 @@ impl Appli {
             self.a_ecrire = true;
         }
         if glisser {
-            let depart = match plateforme::glisser_fichier(frame, fichier, apercu, self.journal_glisser.clone()) {
-                Ok(()) => "glisser lancé".to_string(),
-                Err(e) => format!("glisser refusé : {e}"),
-            };
-            if let Ok(mut journal) = self.journal_glisser.lock() {
-                journal.push(depart);
+            // Noté avant l'appel : sous Windows il ne rend la main qu'une fois l'image
+            // déposée, et le journal doit rester dans l'ordre des faits.
+            self.noter_glisser("glisser demandé".into());
+            if let Err(e) =
+                plateforme::glisser_fichier(frame, fichier, apercu, self.journal_glisser.clone(), ctx.clone())
+            {
+                self.noter_glisser(format!("glisser refusé : {e}"));
             }
         }
         // Le dépôt est signalé depuis le système, hors de la boucle d'egui : on recopie.
-        if let Ok(journal) = self.journal_glisser.lock()
-            && journal.len() != self.rapport.glisser_deposer.len()
-        {
-            self.rapport.glisser_deposer = journal.clone();
+        if self.recopier_le_glisser() {
             self.a_ecrire = true;
         }
         if fermer {
             self.etape = Etape::Terminee;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+    }
+
+    fn noter_glisser(&self, ligne: String) {
+        if let Ok(mut journal) = self.journal_glisser.lock() {
+            journal.push(ligne);
+        }
+    }
+
+    /// Verse dans le rapport ce que le glisser-déposer a noté. Dit s'il y avait du nouveau.
+    fn recopier_le_glisser(&mut self) -> bool {
+        let Ok(journal) = self.journal_glisser.lock() else { return false };
+        if journal.len() == self.rapport.glisser_deposer.len() {
+            return false;
+        }
+        self.rapport.glisser_deposer = journal.clone();
+        true
+    }
+
+    fn ecrire_le_rapport(&mut self) {
+        self.recopier_le_glisser();
+        self.rapport.saisie.texte = self.texte.clone();
+        self.rapport.saisie.points_de_code = points_de_code(&self.texte);
+        if let Err(e) = self.rapport.ecrire(&self.dossier) {
+            eprintln!("rapport non écrit : {e}");
+        }
+        self.a_ecrire = false;
     }
 
     fn copier(&mut self) -> String {
@@ -269,7 +293,9 @@ impl eframe::App for Appli {
                 });
 
                 let mut choix = None;
-                let mut annulee = false;
+                // Le clavier va à la fenêtre qui a le focus, et ce peut être celle-ci
+                // plutôt qu'une fenêtre de sélection : Échap doit annuler d'où qu'il vienne.
+                let mut annulee = ui.input(|i| i.key_pressed(egui::Key::Escape));
                 for indice in 0..self.ecrans.len() {
                     let constructeur = self.constructeur_de_vue(indice);
                     let identifiant = egui::ViewportId::from_hash_of(("selection", indice));
@@ -312,13 +338,15 @@ impl eframe::App for Appli {
         }
 
         if self.a_ecrire {
-            self.rapport.saisie.texte = self.texte.clone();
-            self.rapport.saisie.points_de_code = points_de_code(&self.texte);
-            if let Err(e) = self.rapport.ecrire(&self.dossier) {
-                eprintln!("rapport non écrit : {e}");
-            }
-            self.a_ecrire = false;
+            self.ecrire_le_rapport();
         }
+    }
+
+    /// Dernière écriture, à la sortie — y compris quand la fenêtre est fermée par le système
+    /// plutôt que par « Terminer ». Ce qui est arrivé depuis la dernière passe de
+    /// l'interface, fin d'un glisser ou avertissement d'une bibliothèque, y entre ici.
+    fn on_exit(&mut self) {
+        self.ecrire_le_rapport();
     }
 }
 
