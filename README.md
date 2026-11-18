@@ -38,6 +38,17 @@ si réussi, 1 si refusé, 2 si mal appelée.
 | `cli/` | `ccraft`, la ligne de commande |
 | `prototype/` | le prototype jetable de l'issue #2, hors de l'espace de travail |
 
+## Essayer une version
+
+Chaque demande de fusion, et `main`, a sa **version testable** : la ligne de commande pour
+macOS, Windows et Linux, une capture d'essai annotée, et l'image qu'elle doit donner. Elle se
+télécharge depuis la demande de fusion : pipeline, job `version-testable`, artefacts —
+réservés aux membres du projet. `A-ESSAYER.md`, à l'intérieur, dit comment la lancer et
+quoi regarder. Les exécutables ne sont pas signés.
+
+Elle se construit aussi à la main, sous Linux : `sh scripts/version-testable.sh`, qui demande
+[`cargo-zigbuild`](https://github.com/rust-cross/cargo-zigbuild) et zig.
+
 ## Contrôle
 
 ```sh
