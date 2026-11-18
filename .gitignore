@@ -1,2 +1,4 @@
 /dist/
 .DS_Store
+/prototype/target/
+ccraft-proto-sortie/
