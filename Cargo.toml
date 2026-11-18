@@ -2,7 +2,7 @@
 # son propre Cargo.lock, et disparaîtra avec la décision de l'ADR 0002.
 [workspace]
 resolver = "3"
-members = ["coeur", "cli"]
+members = ["coeur", "cli", "app"]
 exclude = ["prototype"]
 
 [workspace.package]

@@ -116,7 +116,7 @@ controler_rust() {
     if (cd "$dossier" && cargo tree --workspace --locked --target "$cible" --prefix none \
           --format '{p}|{l}') > "$journal" 2>&1; then
       sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
-        $1 ~ /^(ccraft|ccraft-coeur|ccraft-proto) v/ { next }
+        $1 ~ /^(ccraft|ccraft-coeur|ccraft-app|ccraft-proto) v/ { next }
         $1 == "" { next }
         $2 == "" { print "licence non déclarée : " $1; next }
         $2 ~ /GPL/ {
