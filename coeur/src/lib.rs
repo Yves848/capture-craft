@@ -25,12 +25,15 @@ mod geometrie;
 mod image;
 mod masque;
 mod rendu;
+mod texte;
 
 pub use couleur::Couleur;
 pub use document::{
-    Annotation, Document, FORMAT, GenreMasque, Origine, Trace, VERSION, empreinte_sha256,
+    Annotation, Document, FORMAT, GenreMasque, Origine, TAILLE_MAX_TEXTE, Trace, VERSION,
+    empreinte_sha256,
 };
 pub use erreur::Erreur;
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
 pub use rendu::{Aplatie, aplatir};
+pub use texte::Graisse;

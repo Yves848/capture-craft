@@ -27,7 +27,10 @@ inconnu ».
     { "type": "fleche", "de": [400, 300], "vers": [620, 410],
       "trace": { "couleur": "#e5484d", "epaisseur": 6 } },
     { "type": "masque", "zone": { "x": 700, "y": 400, "largeur": 260, "hauteur": 32 },
-      "motif": { "genre": "aplat", "couleur": "#000000" } }
+      "motif": { "genre": "aplat", "couleur": "#000000" } },
+    { "type": "texte", "position": [640, 260], "texte": "Ici, à corriger", "taille": 32,
+      "couleur": "#e5484d", "graisse": "grasse",
+      "contour": { "couleur": "#ffffff", "epaisseur": 3 } }
   ]
 }
 ```
@@ -59,6 +62,7 @@ les annotations à la main, en attendant l'éditeur.
 | `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Détruit ce qu'il couvre — voir plus bas |
+| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour` | Un texte, écrit avec la police de l'outil — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
@@ -81,3 +85,24 @@ a l'allure d'une mosaïque et rien de son contenu : deux images qui ne diffèren
 masque donnent la même image aplatie, à l'octet près — c'est ce que vérifient les tests du
 cœur. La même graine donne les mêmes pavés sur toutes les machines et dans toutes les
 versions : le tirage est écrit dans le cœur, il ne dépend d'aucune bibliothèque.
+
+## Le texte
+
+Il s'écrit avec **la police de l'outil**, Inter 4.1, embarquée dans le cœur, et jamais avec
+une police du système : un document donne la même image sur toutes les machines
+([ADR 0006](adr/0006-le-texte-des-annotations.md)).
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `position` | Le coin haut gauche de la première ligne, sur la ligne d'ascendante de la police |
+| `texte` | Le texte ; `\n` passe à la ligne, et rien d'autre : un texte trop long déborde |
+| `taille` | Le cadratin, en pixels de l'image, plus grand que 0 et d'au plus 10 000. Une ligne occupe 1,21 fois la taille |
+| `couleur` | La couleur des lettres, opaque ou non |
+| `graisse` | `normale` ou `grasse` |
+| `contour` | Facultatif : un liseré autour des lettres, tracé sous elles ; son `epaisseur` est ce qui dépasse des lettres |
+
+**Ce que la police n'a pas est refusé**, en nommant le caractère : un emoji, l'arabe,
+l'hébreu, le chinois, le japonais. Le dessiner autrement mettrait un rectangle à la place
+d'un mot. Inter couvre le français, typographie comprise — espaces insécables, guillemets,
+apostrophe courbe —, le latin étendu, le grec, le cyrillique, les flèches et ✓ ✗ ⚠. Sont
+refusés aussi un caractère de contrôle autre que `\n`, et un texte sans aucun signe visible.

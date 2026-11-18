@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::texte::{self, Graisse};
 use crate::{Avertissement, Couleur, Erreur, Point, Rect, RectPx, decoder_png};
 
 /// Ce que porte le champ `format` de tout document.
@@ -86,7 +87,25 @@ pub enum Annotation {
     Surligneur { points: Vec<Point>, trace: Trace },
     /// Détruit ce qu'il couvre, sans le lire — voir le module `masque`.
     Masque { zone: RectPx, motif: GenreMasque },
+    /// Un texte, écrit avec la police de l'outil (ADR 0006) : `position` est le coin haut
+    /// gauche de sa première ligne, `taille` son cadratin en pixels. Les lignes se séparent
+    /// par `\n`.
+    Texte {
+        position: Point,
+        texte: String,
+        taille: f32,
+        couleur: Couleur,
+        graisse: Graisse,
+        /// Un liseré autour des lettres, tracé sous elles : `epaisseur` pixels dépassent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        contour: Option<Trace>,
+    },
 }
+
+/// La plus grande taille de texte admise, en pixels. Au-delà, aucune image ne contient une
+/// lettre entière, et les coordonnées des contours s'approchent de ce qu'un nombre à virgule
+/// flottante ne représente plus : le texte ne se dessinerait pas, sans le dire.
+pub const TAILLE_MAX_TEXTE: f32 = 10_000.0;
 
 /// Ce qu'un masque met à la place de l'image. Aucun des deux ne lit l'image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +132,7 @@ impl Annotation {
             Annotation::Crayon { .. } => "crayon",
             Annotation::Surligneur { .. } => "surligneur",
             Annotation::Masque { .. } => "masque",
+            Annotation::Texte { .. } => "texte",
         }
     }
 
@@ -372,6 +392,29 @@ impl Annotation {
                 }
                 Ok(())
             }
+            Annotation::Texte {
+                position,
+                texte: contenu,
+                taille,
+                graisse,
+                contour,
+                ..
+            } => {
+                valider_points(&[*position], 1)?;
+                if !taille.is_finite() || *taille <= 0.0 || *taille > TAILLE_MAX_TEXTE {
+                    return Err(format!(
+                        "taille {taille} : elle doit être positive, et d'au plus \
+                         {TAILLE_MAX_TEXTE} pixels"
+                    ));
+                }
+                contour.map_or(Ok(()), |t| t.valider())?;
+                // La même mise en page que le dessin : ce qui est accepté ici s'écrit.
+                let mise = texte::mettre_en_page(contenu, *graisse)?;
+                if mise.chemin(Point::new(0.0, 0.0), 1.0)?.is_none() {
+                    return Err("aucun signe visible : il ne dessinerait rien".into());
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -379,6 +422,7 @@ impl Annotation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::texte::Graisse;
     use crate::{ImageRvba, encoder_png};
 
     fn png() -> Vec<u8> {
@@ -400,7 +444,8 @@ mod tests {
     {{ "type": "crayon", "points": [[0, 0], [1, 2], [3, 1]], "trace": {{ "couleur": "#000000", "epaisseur": 3 }} }},
     {{ "type": "surligneur", "points": [[0, 5], [19, 5]], "trace": {{ "couleur": "#ffff00", "epaisseur": 4 }} }},
     {{ "type": "masque", "zone": {{ "x": 2, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "aplat", "couleur": "#000000" }} }},
-    {{ "type": "masque", "zone": {{ "x": 10, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "mosaique", "couleur": "#808080", "grain": 2, "graine": 42 }} }}
+    {{ "type": "masque", "zone": {{ "x": 10, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "mosaique", "couleur": "#808080", "grain": 2, "graine": 42 }} }},
+    {{ "type": "texte", "position": [1, 1], "texte": "Étape 1\nà vérifier", "taille": 6, "couleur": "#ff0000", "graisse": "grasse", "contour": {{ "couleur": "#ffffff", "epaisseur": 1 }} }}
   ]
 }}"##,
             empreinte_sha256(&png())
@@ -431,8 +476,23 @@ mod tests {
                 "crayon",
                 "surligneur",
                 "masque",
-                "masque"
+                "masque",
+                "texte"
             ]
+        );
+        assert_eq!(
+            document.annotations[8],
+            Annotation::Texte {
+                position: Point::new(1.0, 1.0),
+                texte: "Étape 1\nà vérifier".into(),
+                taille: 6.0,
+                couleur: Couleur::opaque(255, 0, 0),
+                graisse: Graisse::Grasse,
+                contour: Some(Trace {
+                    couleur: Couleur::opaque(255, 255, 255),
+                    epaisseur: 1.0
+                }),
+            }
         );
         assert_eq!(
             document.annotations[1],
@@ -502,6 +562,12 @@ mod tests {
     }
 
     #[test]
+    fn refuse_une_graisse_inconnue() {
+        let json = remplacer(r#""graisse": "grasse""#, r#""graisse": "maigre""#);
+        assert!(matches!(refus(&json), Erreur::Lecture(m) if m.contains("maigre")));
+    }
+
+    #[test]
     fn refuse_un_genre_de_masque_inconnu() {
         let json = remplacer(r#""genre": "aplat""#, r#""genre": "flou""#);
         assert!(matches!(refus(&json), Erreur::Lecture(_)));
@@ -519,6 +585,10 @@ mod tests {
             ),
             (r#""x": 2, "y": 2,"#, r#""x": 2, "y": 2, "z": 1,"#),
             (r#""genre": "aplat","#, r#""genre": "aplat", "flou": 3,"#),
+            (
+                r#""graisse": "grasse","#,
+                r#""graisse": "grasse", "italique": true,"#,
+            ),
             (
                 r#""x": 1, "y": 1, "largeur": 4, "hauteur": 3 }, "fond""#,
                 r#""x": 1, "y": 1, "largeur": 4, "hauteur": 3, "rayon": 2 }, "fond""#,
@@ -617,6 +687,23 @@ mod tests {
                 r#""fichier": "./origine.png""#,
             ),
             (r#""fichier": "origine.png""#, r#""fichier": "captures/..""#),
+            // Un texte qui ne s'écrirait pas, ou pas en entier.
+            (r#""taille": 6"#, r#""taille": 0"#),
+            (r#""taille": 6"#, r#""taille": -6"#),
+            (r#""taille": 6"#, r#""taille": 10001"#),
+            (r#""position": [1, 1]"#, r#""position": [1e39, 1]"#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": """#),
+            (
+                r#""texte": "Étape 1\nà vérifier""#,
+                r#""texte": " \n\u00a0""#,
+            ),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "\u200b""#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "a\tb""#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "ok 😀""#),
+            (
+                r##""couleur": "#ffffff", "epaisseur": 1 }"##,
+                r##""couleur": "#ffffff", "epaisseur": 0 }"##,
+            ),
         ] {
             assert!(
                 matches!(refus(&remplacer(de, par)), Erreur::DocumentInvalide(_)),
@@ -651,6 +738,19 @@ mod tests {
             );
             assert_eq!(Document::lire(&json).unwrap().origine.fichier, chemin);
         }
+    }
+
+    #[test]
+    fn le_refus_d_un_texte_nomme_le_caractere_que_la_police_n_a_pas() {
+        let json = remplacer(
+            r#""texte": "Étape 1\nà vérifier""#,
+            r#""texte": "Étape 1 ✅""#,
+        );
+        let message = refus(&json).to_string();
+        assert!(
+            message.contains("n° 9") && message.contains("✅") && message.contains("U+2705"),
+            "{message}"
+        );
     }
 
     #[test]
