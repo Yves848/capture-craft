@@ -1,9 +1,9 @@
 //! La logique de l'éditeur, sans fenêtre ni egui (ADR 0008) : les outils, les gestes qui
-//! deviennent des annotations, la sélection, le déplacement, l'historique. Tout ici se teste
+//! deviennent des annotations, la sélection, le déplacement, le cadre, l'historique. Tout ici se teste
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Annotation, Couleur, Document, GenreMasque, Graisse, Point, Rect, RectPx, Trace,
+    Annotation, Cadre, Couleur, Document, GenreMasque, Graisse, Point, Rect, RectPx, Trace,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,10 +17,12 @@ pub enum Outil {
     Surligneur,
     Texte,
     Masque,
+    /// Ne dessine rien sur l'image : il règle ce qui l'entoure (issue #18).
+    Cadre,
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 9] = [
+    pub const TOUS: [Outil; 10] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -30,6 +32,7 @@ impl Outil {
         Outil::Surligneur,
         Outil::Texte,
         Outil::Masque,
+        Outil::Cadre,
     ];
 
     pub fn nom(self) -> &'static str {
@@ -43,6 +46,7 @@ impl Outil {
             Outil::Surligneur => "Surligneur",
             Outil::Texte => "Texte",
             Outil::Masque => "Masque",
+            Outil::Cadre => "Cadre",
         }
     }
 
@@ -59,6 +63,8 @@ impl Outil {
             Outil::Surligneur => 's',
             Outil::Texte => 't',
             Outil::Masque => 'm',
+            // B comme bordure — et la lettre de l'outil « fond » de CleanShot X.
+            Outil::Cadre => 'b',
         }
     }
 
@@ -255,11 +261,20 @@ fn nettoyer(contenu: &str) -> String {
         .replace('\t', " ")
 }
 
-/// L'historique des annotations : chaque modification y dépose l'état d'avant.
+/// Ce que l'historique garde et que l'enregistrement fixe : les annotations et le cadre.
+/// L'origine et la provenance ne changent pas dans l'éditeur — sauf le nom d'une image
+/// collée, au premier enregistrement, qu'annuler ne doit pas défaire.
+#[derive(Clone, Debug, PartialEq)]
+struct Etat {
+    annotations: Vec<Annotation>,
+    cadre: Option<Cadre>,
+}
+
+/// L'historique : chaque modification y dépose l'état d'avant.
 #[derive(Default)]
 struct Historique {
-    passe: Vec<Vec<Annotation>>,
-    futur: Vec<Vec<Annotation>>,
+    passe: Vec<Etat>,
+    futur: Vec<Etat>,
 }
 
 const HISTORIQUE_MAX: usize = 500;
@@ -267,8 +282,8 @@ const HISTORIQUE_MAX: usize = 500;
 /// Un document ouvert dans l'éditeur, et tout ce qu'on est en train d'y faire.
 pub struct Edition {
     document: Document,
-    /// Les annotations telles qu'enregistrées : le document est modifié s'il en diffère.
-    enregistrees: Vec<Annotation>,
+    /// Le document tel qu'enregistré : il est modifié s'il en diffère.
+    enregistre: Etat,
     historique: Historique,
     selection: Option<usize>,
     geste: Option<Geste>,
@@ -280,7 +295,10 @@ impl Edition {
     pub fn nouvelle(document: Document) -> Self {
         let graine = document.annotations.len() as u32 + 1;
         Edition {
-            enregistrees: document.annotations.clone(),
+            enregistre: Etat {
+                annotations: document.annotations.clone(),
+                cadre: document.cadre.clone(),
+            },
             document,
             historique: Historique::default(),
             selection: None,
@@ -300,11 +318,25 @@ impl Edition {
     }
 
     pub fn est_modifie(&self) -> bool {
-        self.document.annotations != self.enregistrees
+        self.document.annotations != self.enregistre.annotations
+            || self.document.cadre != self.enregistre.cadre
     }
 
     pub fn marquer_enregistre(&mut self) {
-        self.enregistrees = self.document.annotations.clone();
+        self.enregistre = self.etat();
+    }
+
+    /// Le cadre du document.
+    pub fn cadre(&self) -> Option<&Cadre> {
+        self.document.cadre.as_ref()
+    }
+
+    /// Pose un cadre, ou le retire ; s'annule comme une annotation. Rend vrai si le document
+    /// a changé.
+    pub fn encadrer(&mut self, cadre: Option<Cadre>) -> bool {
+        let avant = self.etat();
+        self.document.poser_cadre(cadre);
+        self.consigner(avant)
     }
 
     pub fn selection(&self) -> Option<usize> {
@@ -389,7 +421,7 @@ impl Edition {
                 outil,
                 points: vec![point],
             }),
-            Outil::Texte => None,
+            Outil::Texte | Outil::Cadre => None,
             Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse | Outil::Masque => {
                 self.selection = None;
                 Some(Geste::Trace {
@@ -745,17 +777,37 @@ impl Edition {
 
     // --- L'historique ------------------------------------------------------------------
 
+    fn etat(&self) -> Etat {
+        Etat {
+            annotations: self.document.annotations.clone(),
+            cadre: self.document.cadre.clone(),
+        }
+    }
+
+    fn remettre(&mut self, etat: Etat) -> Etat {
+        let maintenant = self.etat();
+        self.document.annotations = etat.annotations;
+        self.document.poser_cadre(etat.cadre);
+        maintenant
+    }
+
     fn modifier(&mut self, changement: impl FnOnce(&mut Vec<Annotation>)) {
-        let avant = self.document.annotations.clone();
+        let avant = self.etat();
         changement(&mut self.document.annotations);
-        if self.document.annotations == avant {
-            return;
+        self.consigner(avant);
+    }
+
+    /// Dépose `avant` dans l'historique, si le document en diffère. Rend vrai dans ce cas.
+    fn consigner(&mut self, avant: Etat) -> bool {
+        if self.document.annotations == avant.annotations && self.document.cadre == avant.cadre {
+            return false;
         }
         self.historique.passe.push(avant);
         if self.historique.passe.len() > HISTORIQUE_MAX {
             self.historique.passe.remove(0);
         }
         self.historique.futur.clear();
+        true
     }
 
     pub fn peut_annuler(&self) -> bool {
@@ -770,7 +822,7 @@ impl Edition {
         let Some(avant) = self.historique.passe.pop() else {
             return false;
         };
-        let maintenant = std::mem::replace(&mut self.document.annotations, avant);
+        let maintenant = self.remettre(avant);
         self.historique.futur.push(maintenant);
         self.oublier_le_geste();
         true
@@ -780,7 +832,7 @@ impl Edition {
         let Some(apres) = self.historique.futur.pop() else {
             return false;
         };
-        let maintenant = std::mem::replace(&mut self.document.annotations, apres);
+        let maintenant = self.remettre(apres);
         self.historique.passe.push(maintenant);
         self.oublier_le_geste();
         true
@@ -1340,6 +1392,57 @@ mod tests {
         assert!(e.est_modifie(), "annuler après l'enregistrement modifie");
         e.retablir();
         assert!(!e.est_modifie(), "rétablir revient à l'enregistré");
+    }
+
+    /// Le cadre se pose, s'annule et se rétablit comme une annotation, et il compte pour
+    /// « non enregistré ».
+    #[test]
+    fn le_cadre_s_annule_et_compte_pour_une_modification() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        e.marquer_enregistre();
+        let cadre = Cadre {
+            marge: 12,
+            ..Cadre::default()
+        };
+        assert!(e.encadrer(Some(cadre.clone())));
+        assert!(
+            !e.encadrer(Some(cadre.clone())),
+            "le même cadre ne change rien"
+        );
+        assert!(e.est_modifie());
+        assert_eq!(e.document().version, 2);
+        e.document().valider().unwrap();
+        assert!(e.annuler());
+        assert_eq!(e.cadre(), None);
+        assert_eq!(e.document().version, 1);
+        assert_eq!(
+            e.document().annotations.len(),
+            1,
+            "annuler le cadre garde la ligne"
+        );
+        assert!(!e.est_modifie());
+        assert!(e.retablir());
+        assert_eq!(e.cadre(), Some(&cadre));
+        e.document().valider().unwrap();
+        e.marquer_enregistre();
+        assert!(!e.est_modifie());
+        // Une annotation tracée ensuite s'annule seule, le cadre reste.
+        tracer(&mut e, Outil::Fleche, p(10.0, 10.0), p(60.0, 60.0));
+        assert!(e.annuler());
+        assert_eq!(e.cadre(), Some(&cadre));
+    }
+
+    #[test]
+    fn l_outil_cadre_ne_dessine_rien_sur_l_image() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(!tracer(
+            &mut e,
+            Outil::Cadre,
+            p(10.0, 10.0),
+            p(200.0, 200.0)
+        ));
+        assert!(e.document().annotations.is_empty());
     }
 
     #[test]

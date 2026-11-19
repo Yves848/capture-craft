@@ -9,14 +9,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
+use ccraft_coeur::{Annotation, Document, Emprise, ImageRvba, Point};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, FontId, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
-    Stroke, StrokeKind, TextEdit, TextureOptions, UiBuilder, Vec2, emath,
+    Stroke, StrokeKind, TextEdit, TextureFilter, TextureOptions, TextureWrapMode, UiBuilder, Vec2,
+    emath,
 };
 
 use crate::apparence::{self, ARRONDI, BOUTON, HAUTEUR_ETAT, HAUTEUR_OUTILS, HAUTEUR_REGLAGES};
+use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
 use crate::composants::{self, Message};
 use crate::fichiers::{self, Ouvert};
 use crate::icones::{self, Icone};
@@ -34,12 +36,20 @@ struct Capture {
     premiere_generation: u64,
     affichee: u64,
     erreur_apercu: Option<String>,
-    /// Où l'image est affichée, et combien de points d'écran fait un pixel de l'image.
+    /// Où l'image d'origine est affichée, et combien de points d'écran fait un pixel de
+    /// l'image. Avec un cadre, l'image affichée est plus grande : ce rectangle n'en est que
+    /// la part qui vient de l'origine, celle où pointent les annotations.
     cadre: Option<(Rect, f32)>,
+    /// Où l'origine se pose dans l'image affichée, et si celle-ci a un cadre — d'après le
+    /// rendu affiché, pas le dernier demandé.
+    emprise: Emprise,
+    encadree: bool,
 }
 
 impl Capture {
     fn nouvelle(ouvert: Ouvert, premiere_generation: u64) -> Self {
+        let origine = &ouvert.document.origine;
+        let emprise = Emprise::sans_cadre(origine.largeur, origine.hauteur);
         Capture {
             edition: Edition::nouvelle(ouvert.document.clone()),
             ouvert,
@@ -49,6 +59,8 @@ impl Capture {
             affichee: 0,
             erreur_apercu: None,
             cadre: None,
+            emprise,
+            encadree: false,
         }
     }
 }
@@ -69,6 +81,11 @@ pub struct Appli {
     capture: Option<Capture>,
     outil: Outil,
     reglages: Reglages,
+    /// Le dernier style de cadre choisi, et ses réglages : ce que le cadre d'un document
+    /// ne dit pas — la couleur d'un autre style — en vient.
+    reglages_cadre: ReglagesCadre,
+    /// Le damier qui dit, sous une image encadrée, où elle est transparente.
+    damier: Option<egui::TextureHandle>,
     message: Option<Message>,
     en_attente: Option<EnAttente>,
     fermeture_permise: bool,
@@ -91,6 +108,8 @@ impl Appli {
             capture: None,
             outil: Outil::Fleche,
             reglages: Reglages::default(),
+            reglages_cadre: ReglagesCadre::default(),
+            damier: None,
             message: None,
             en_attente: None,
             fermeture_permise: false,
@@ -694,6 +713,13 @@ impl Appli {
             .and_then(|c| c.edition.selection().map(|i| (i, c)))
             .and_then(|(i, c)| c.edition.document().annotations.get(i).cloned());
         let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        if self.outil == Outil::Cadre && selection.is_none() {
+            let a_gauche = UiBuilder::new()
+                .max_rect(rangee)
+                .layout(Layout::left_to_right(Align::Center));
+            ui.scope_builder(a_gauche, |ui| self.reglages_du_cadre(ui));
+            return;
+        }
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
@@ -800,6 +826,132 @@ impl Appli {
         });
     }
 
+    /// La barre du cadre (issue #18) : le style, puis ce qui agit sur lui — et rien d'autre.
+    /// Elle montre le cadre du document, pas le dernier choisi : après une annulation, ou
+    /// à l'ouverture d'un document encadré, elle dit ce qu'on voit.
+    fn reglages_du_cadre(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons(ui.ctx());
+        let echelle = self.reglages.echelle;
+        let actuels = match &self.capture {
+            Some(c) => ReglagesCadre::reconnaitre(c.edition.cadre(), echelle, &self.reglages_cadre),
+            None => self.reglages_cadre.clone(),
+        };
+        let mut choisis = actuels.clone();
+        let separer = |ui: &mut egui::Ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            composants::filet_vertical(ui, 18.0);
+            ui.spacing_mut().item_spacing.x = 2.0;
+        };
+
+        ui.spacing_mut().item_spacing.x = 6.0;
+        // La même colonne que les autres outils : passer de l'un à l'autre ne déplace pas
+        // le début des réglages.
+        let colonne = ui.min_rect().left() + 132.0;
+        ui.label(RichText::new(Outil::Cadre.nom()).color(j.texte));
+        composants::touche(ui, &Outil::Cadre.touche().to_ascii_uppercase().to_string());
+        ui.add_space((colonne - ui.min_rect().right()).max(4.0));
+        separer(ui);
+        for style in Style::TOUS {
+            if composants::bouton_icone(
+                ui,
+                icone_du_style(style),
+                actuels.style == style,
+                true,
+                style.description(),
+                None,
+            )
+            .clicked()
+            {
+                choisis = actuels.vers(style);
+            }
+        }
+        let options = actuels.style.options();
+        if options.couleur {
+            ui.add_space(4.0);
+            separer(ui);
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for (nom, couleur) in PALETTE_CADRE {
+                let rvb = Color32::from_rgb(couleur.r, couleur.v, couleur.b);
+                if composants::pastille(ui, rvb, actuels.couleur == couleur, nom).clicked() {
+                    choisis.couleur = couleur;
+                }
+            }
+            ui.add_space(4.0);
+        }
+        if options.taille {
+            separer(ui);
+            for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Epaisseur(n as u8),
+                    actuels.taille == taille,
+                    true,
+                    actuels.style.taille(n),
+                    None,
+                )
+                .clicked()
+                {
+                    choisis.taille = taille;
+                }
+            }
+        }
+        if options.coins || options.fond || options.relief {
+            separer(ui);
+        }
+        for (montree, icone, actif, nom) in [
+            (options.coins, Icone::Coins, actuels.coins, "Coins arrondis"),
+            (
+                options.fond,
+                Icone::FondBlanc,
+                actuels.fond_blanc,
+                "Fond blanc — sinon transparent, pour se poser sur toute page",
+            ),
+            (
+                options.relief,
+                Icone::Creux,
+                actuels.creux,
+                "En creux — sinon saillant",
+            ),
+        ] {
+            if montree && composants::bouton_icone(ui, icone, actif, true, nom, None).clicked() {
+                match icone {
+                    Icone::Coins => choisis.coins = !actif,
+                    Icone::FondBlanc => choisis.fond_blanc = !actif,
+                    _ => choisis.creux = !actif,
+                }
+            }
+        }
+        if options.cotes {
+            separer(ui);
+            let noms = [
+                "Bord du haut déchiré",
+                "Bord droit déchiré",
+                "Bord du bas déchiré",
+                "Bord gauche déchiré",
+            ];
+            for (n, nom) in noms.into_iter().enumerate() {
+                let actif = actuels.cotes[n];
+                if composants::bouton_icone(ui, Icone::Cote(n as u8), actif, true, nom, None)
+                    .clicked()
+                {
+                    choisis.cotes[n] = !actif;
+                    // Au moins un côté : sans lui, la déchirure n'aurait rien à déchirer.
+                    if !choisis.cotes.contains(&true) {
+                        choisis.cotes[n] = true;
+                    }
+                }
+            }
+        }
+
+        if choisis != actuels {
+            self.reglages_cadre = choisis.clone();
+            if let Some(c) = &mut self.capture {
+                let graine = cadres::graine(c.edition.document());
+                c.edition.encadrer(choisis.cadre(echelle, graine));
+            }
+        }
+    }
+
     /// La barre d'état : la capture ouverte, son état d'enregistrement, son échelle.
     fn etat(&mut self, ui: &mut egui::Ui) {
         let j = apparence::jetons(ui.ctx());
@@ -819,6 +971,15 @@ impl Appli {
                 format!("{} × {} px", o.largeur, o.hauteur),
                 j.texte_second,
             ));
+            if let Some(cadre) = c.edition.cadre() {
+                let e = cadre.emprise(o.largeur, o.hauteur);
+                if (e.largeur, e.hauteur) != (o.largeur, o.hauteur) {
+                    ui.label(petit(
+                        format!("encadrée : {} × {} px", e.largeur, e.hauteur),
+                        j.texte_second,
+                    ));
+                }
+            }
             ui.label(petit(
                 nombre_d_annotations(c.edition.document().annotations.len()),
                 j.texte_second,
@@ -938,8 +1099,9 @@ impl Appli {
         };
         let ctx = ui.ctx().clone();
         let ppp = ctx.pixels_per_point();
-        let origine = &capture.ouvert.document.origine;
-        let (largeur, hauteur) = (origine.largeur as f32, origine.hauteur as f32);
+        // L'image affichée : l'origine annotée, et son cadre s'il en a un.
+        let emprise = capture.emprise;
+        let (largeur, hauteur) = (emprise.largeur as f32, emprise.hauteur as f32);
         let toute = ui.available_rect_before_wrap();
         // Une marge autour de la capture, pour qu'elle se détache de la toile — moindre
         // dans une petite fenêtre.
@@ -955,38 +1117,80 @@ impl Appli {
         let taille = Vec2::new(largeur * s, hauteur * s);
         let coin = disponible.center() - taille / 2.0;
         let coin = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
-        let cadre = Rect::from_min_size(coin, taille);
+        let affichee = Rect::from_min_size(coin, taille);
+        // L'origine, dans l'image affichée : c'est d'elle que parlent les annotations, et
+        // le pointeur s'y rapporte.
+        let cadre = Rect::from_min_size(
+            coin + Vec2::new(emprise.x as f32 * s, emprise.y as f32 * s),
+            Vec2::new(
+                capture.ouvert.document.origine.largeur as f32 * s,
+                capture.ouvert.document.origine.hauteur as f32 * s,
+            ),
+        );
         capture.cadre = Some((cadre, s));
         let reponse = ui.allocate_rect(cadre, Sense::click_and_drag());
         let peintre = ui.painter_at(toute);
-        peintre.add(
-            Shadow {
-                offset: [0, 6],
-                blur: 26,
-                spread: 0,
-                color: j.ombre_capture,
-            }
-            .as_shape(cadre, CornerRadius::ZERO),
-        );
+        if capture.encadree {
+            // Le cadre est sa propre mise en valeur : une ombre de l'éditeur sous un bord
+            // déchiré ou une marge transparente le contredirait. Un damier dit où l'image
+            // sera transparente — sans lui, l'ombre d'un cadre se perdrait sur une toile
+            // sombre, et on la croirait absente.
+            let damier = self
+                .damier
+                .get_or_insert_with(|| {
+                    let (clair, gris) = (Color32::from_gray(255), Color32::from_gray(232));
+                    ctx.load_texture(
+                        "damier",
+                        egui::ColorImage::new([2, 2], vec![clair, gris, gris, clair]),
+                        TextureOptions {
+                            magnification: TextureFilter::Nearest,
+                            minification: TextureFilter::Nearest,
+                            wrap_mode: TextureWrapMode::Repeat,
+                            mipmap_mode: None,
+                        },
+                    )
+                })
+                .id();
+            // Des cases de 8 points, quelle que soit la taille de l'image.
+            let cases = affichee.size() / 16.0;
+            peintre.image(
+                damier,
+                affichee,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(cases.x, cases.y)),
+                Color32::WHITE,
+            );
+        } else {
+            peintre.add(
+                Shadow {
+                    offset: [0, 6],
+                    blur: 26,
+                    spread: 0,
+                    color: j.ombre_capture,
+                }
+                .as_shape(affichee, CornerRadius::ZERO),
+            );
+        }
         peintre.image(
             texture.id(),
-            cadre,
+            affichee,
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
             Color32::WHITE,
         );
-        peintre.rect_stroke(
-            cadre,
-            0.0,
-            Stroke::new(
-                1.0,
-                if j.sombre {
-                    Color32::from_white_alpha(18)
-                } else {
-                    Color32::from_black_alpha(26)
-                },
-            ),
-            StrokeKind::Outside,
-        );
+        if !capture.encadree {
+            peintre.rect_stroke(
+                affichee,
+                0.0,
+                Stroke::new(
+                    1.0,
+                    if j.sombre {
+                        Color32::from_white_alpha(18)
+                    } else {
+                        Color32::from_black_alpha(26)
+                    },
+                ),
+                StrokeKind::Outside,
+            );
+        }
 
         let vers_image =
             |pos: Pos2| Point::new((pos.x - cadre.min.x) / s, (pos.y - cadre.min.y) / s);
@@ -1053,6 +1257,8 @@ impl Appli {
                 Outil::Selection if survolee.is_some() => CursorIcon::Grab,
                 Outil::Selection => CursorIcon::Default,
                 Outil::Texte => CursorIcon::Text,
+                // Le cadre ne dessine rien sur l'image : sa barre le règle.
+                Outil::Cadre => CursorIcon::Default,
                 _ => CursorIcon::Crosshair,
             });
         }
@@ -1197,6 +1403,8 @@ impl Appli {
                     return;
                 }
                 capture.affichee = rendue.generation;
+                capture.emprise = rendue.emprise;
+                capture.encadree = rendue.encadree;
                 match &mut capture.texture {
                     Some(texture) => texture.set(image, TextureOptions::LINEAR),
                     None => {
@@ -1290,6 +1498,18 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Surligneur => Icone::Surligneur,
         Outil::Texte => Icone::Texte,
         Outil::Masque => Icone::Masque,
+        Outil::Cadre => Icone::Cadre,
+    }
+}
+
+fn icone_du_style(style: Style) -> Icone {
+    match style {
+        Style::Aucun => Icone::SansCadre,
+        Style::Filet => Icone::Filet,
+        Style::Ombre => Icone::Ombre,
+        Style::Dechire => Icone::Dechire,
+        Style::Relief => Icone::Relief,
+        Style::PassePartout => Icone::PassePartout,
     }
 }
 
