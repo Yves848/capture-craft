@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use ccraft_coeur::{Document, OrigineChargee};
+use ccraft_coeur::{Document, Emprise, OrigineChargee};
 use eframe::egui;
 
 struct Demande {
@@ -22,6 +22,11 @@ struct Demande {
 pub struct Rendue {
     pub generation: u64,
     pub image: Result<egui::ColorImage, String>,
+    /// Où l'image d'origine se pose dans l'image rendue : un cadre l'agrandit (issue #18).
+    /// Il vient du document rendu, pas du dernier demandé — la toile qui montre ce rendu
+    /// doit placer le pointeur d'après lui.
+    pub emprise: Emprise,
+    pub encadree: bool,
 }
 
 pub struct Rendeur {
@@ -58,6 +63,8 @@ impl Rendeur {
                     let fini = envoi.send(Rendue {
                         generation: demande.generation,
                         image,
+                        emprise: demande.document.emprise(),
+                        encadree: demande.document.cadre.is_some(),
                     });
                     if fini.is_err() {
                         break;

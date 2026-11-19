@@ -56,7 +56,11 @@ impl Annotation {
                 taille,
                 forme,
                 ..
-            } => etape::pastille(*centre, *numero, *taille, *forme).ok()?.boite,
+            } => {
+                etape::pastille(*centre, *numero, *taille, *forme)
+                    .ok()?
+                    .boite
+            }
         };
         [boite.x, boite.y, boite.largeur, boite.hauteur]
             .iter()
@@ -297,7 +301,10 @@ mod tests {
             })
         );
         let longue = etape(1234).boite().unwrap();
-        assert!(longue.largeur > 30.0 && longue.hauteur == 30.0, "{longue:?}");
+        assert!(
+            longue.largeur > 30.0 && longue.hauteur == 30.0,
+            "{longue:?}"
+        );
         assert!((longue.x + longue.largeur / 2.0 - 50.0).abs() < 0.001);
     }
 

@@ -4,14 +4,17 @@
 //! dans l'ordre du document. Rien ne relit l'image d'origine après cette copie, sauf la
 //! dernière passe — qui ne la relit que là où la toile ne s'en distingue pas.
 
+use std::sync::{Arc, Mutex};
+
 use tiny_skia::{
     BlendMode, ColorU8, FillRule, IntSize, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap,
     Stroke, Transform,
 };
 
+use crate::cadre::Entour;
 use crate::{
-    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect, Trace,
-    decoder_png, etape, masque, texte,
+    Annotation, Avertissement, Cadre, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect,
+    Trace, decoder_png, etape, masque, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -46,6 +49,39 @@ pub struct OrigineChargee {
     sha256: String,
     image: ImageRvba,
     avertissements: Vec<Avertissement>,
+    entour: Memoire,
+}
+
+/// Le dernier entour préparé pour cette image, et le cadre dont il vient. Il ne dépend que
+/// du cadre et de la taille de l'image — le cadre ne lit pas l'image —, et la taille est
+/// celle de l'image chargée : le cadre suffit à dire s'il vaut encore.
+#[derive(Default)]
+struct Memoire(Mutex<Option<(Cadre, Arc<Entour>)>>);
+
+impl Memoire {
+    fn obtenir(&self, cadre: &Cadre, largeur: u32, hauteur: u32) -> Result<Arc<Entour>, Erreur> {
+        let mut garde = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((connu, entour)) = garde.as_ref()
+            && connu == cadre
+        {
+            return Ok(entour.clone());
+        }
+        let entour = Arc::new(Entour::preparer(cadre, largeur, hauteur)?);
+        *garde = Some((cadre.clone(), entour.clone()));
+        Ok(entour)
+    }
+}
+
+impl Clone for Memoire {
+    fn clone(&self) -> Self {
+        Memoire::default()
+    }
+}
+
+impl std::fmt::Debug for Memoire {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Memoire")
+    }
 }
 
 impl OrigineChargee {
@@ -58,6 +94,7 @@ impl OrigineChargee {
             sha256: origine.sha256.clone(),
             image: lue.image,
             avertissements: lue.avertissements,
+            entour: Memoire::default(),
         })
     }
 
@@ -78,7 +115,10 @@ impl OrigineChargee {
                 self.sha256, document.origine.sha256
             )));
         }
-        rendre(document, &self.image)
+        let (largeur, hauteur) = (self.image.largeur(), self.image.hauteur());
+        rendre_avec(document, &self.image, |cadre| {
+            self.entour.obtenir(cadre, largeur, hauteur)
+        })
     }
 }
 
@@ -86,7 +126,20 @@ impl OrigineChargee {
 const POINTE_LONGUEUR: f32 = 4.0;
 pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
 
+#[cfg(test)]
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
+    rendre_avec(document, origine, |cadre| {
+        Entour::preparer(cadre, origine.largeur(), origine.hauteur()).map(Arc::new)
+    })
+}
+
+/// Le rendu, l'entour du cadre venant de `entour` : préparé à chaque fois, ou gardé d'un
+/// rendu à l'autre.
+fn rendre_avec(
+    document: &Document,
+    origine: &ImageRvba,
+    entour: impl FnOnce(&Cadre) -> Result<Arc<Entour>, Erreur>,
+) -> Result<ImageRvba, Erreur> {
     document.valider()?;
     let (largeur, hauteur) = (origine.largeur(), origine.hauteur());
     if (largeur, hauteur) != (document.origine.largeur, document.origine.hauteur) {
@@ -136,7 +189,13 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
             sortie.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
         }
     }
-    ImageRvba::new(largeur, hauteur, sortie)
+    let annotee = ImageRvba::new(largeur, hauteur, sortie)?;
+    // Le cadre vient en dernier, sur l'image annotée et masquée : il ne voit jamais ce
+    // qu'un masque couvre.
+    match &document.cadre {
+        Some(cadre) => entour(cadre)?.poser(&annotee),
+        None => Ok(annotee),
+    }
 }
 
 fn peinture(couleur: Couleur) -> Paint<'static> {
@@ -347,6 +406,7 @@ mod tests {
             },
             provenance: None,
             annotations,
+            cadre: None,
         }
     }
 
@@ -441,6 +501,44 @@ mod tests {
             a.aplatir(&doc_b),
             Err(Erreur::OrigineDifferente(_))
         ));
+    }
+
+    /// L'éditeur garde l'entour du cadre d'un rendu à l'autre : il doit rendre ce que rend
+    /// `aplatir`, et le refaire dès que le cadre change — un entour périmé montrerait un
+    /// cadre et en exporterait un autre.
+    #[test]
+    fn une_origine_chargee_rend_le_cadre_d_aplatir_et_suit_ses_changements() {
+        let png = encoder_png(&bruit(30, 20, 3)).unwrap();
+        let (mut doc, _) = Document::nouveau("a.png", &png).unwrap();
+        let chargee = OrigineChargee::charger(&doc.origine, &png).unwrap();
+        let cadres = [
+            crate::Cadre {
+                marge: 3,
+                fond: Some(ROUGE),
+                ..crate::Cadre::default()
+            },
+            crate::Cadre {
+                marge: 5,
+                fond: Some(ROUGE),
+                ..crate::Cadre::default()
+            },
+            crate::Cadre {
+                bord: crate::Bord::Arrondi { rayon: 4 },
+                marge: 5,
+                fond: Some(ROUGE),
+                ..crate::Cadre::default()
+            },
+        ];
+        for cadre in cadres.iter().chain(cadres.iter().rev()) {
+            doc.cadre = Some(cadre.clone());
+            assert_eq!(
+                chargee.aplatir(&doc).unwrap(),
+                aplatir(&doc, &png).unwrap().image,
+                "{cadre:?}"
+            );
+        }
+        doc.cadre = None;
+        assert_eq!(chargee.aplatir(&doc).unwrap(), bruit(30, 20, 3));
     }
 
     #[test]
@@ -1004,7 +1102,14 @@ mod tests {
 
     // --- L'étape numérotée --------------------------------------------------------------
 
-    fn etape(numero: u32, x: f32, y: f32, taille: f32, forme: FormeEtape, c: Couleur) -> Annotation {
+    fn etape(
+        numero: u32,
+        x: f32,
+        y: f32,
+        taille: f32,
+        forme: FormeEtape,
+        c: Couleur,
+    ) -> Annotation {
         Annotation::Etape {
             numero,
             centre: Point::new(x, y),
@@ -1038,7 +1143,10 @@ mod tests {
         }
         // Sur le jaune, le numéro est presque noir.
         let jaune = Couleur::opaque(0xff, 0xd6, 0x0a);
-        let sortie = rendu(&image, vec![etape(7, 50.0, 30.0, 40.0, FormeEtape::Cercle, jaune)]);
+        let sortie = rendu(
+            &image,
+            vec![etape(7, 50.0, 30.0, 40.0, FormeEtape::Cercle, jaune)],
+        );
         assert!(compter(&sortie, [0x11, 0x11, 0x11, 255]) > 30);
         assert_eq!(compter(&sortie, BLANC), 0);
     }
@@ -1054,8 +1162,22 @@ mod tests {
             &image,
             vec![
                 etape(1, 25.0, 35.0, 30.0, FormeEtape::Cercle, ROUGE),
-                etape(12, 70.0, 35.0, 30.0, FormeEtape::Cercle, Couleur::opaque(0, 0x90, 0xff)),
-                etape(3, 125.0, 35.0, 44.0, FormeEtape::Carre, Couleur::opaque(0xff, 0xd6, 0x0a)),
+                etape(
+                    12,
+                    70.0,
+                    35.0,
+                    30.0,
+                    FormeEtape::Cercle,
+                    Couleur::opaque(0, 0x90, 0xff),
+                ),
+                etape(
+                    3,
+                    125.0,
+                    35.0,
+                    44.0,
+                    FormeEtape::Carre,
+                    Couleur::opaque(0xff, 0xd6, 0x0a),
+                ),
                 etape(
                     1234,
                     210.0,
