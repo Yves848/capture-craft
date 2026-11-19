@@ -18,7 +18,8 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé | 2026-11-19 |
 | [0013](0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md) | La capture d'une fenêtre se découpe dans l'écran figé | proposé | 2026-11-19 |
 | [0014](0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md) | Supprimer une capture : ses trois fichiers à la corbeille, l'original d'abord | proposé | 2026-11-19 |
-| [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | proposé | 2026-11-19 |
+| [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté | 2026-11-19 |
+| [0016](0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md) | Le site est fait de pages statiques construites sans dépendance et servies par le Caddy du homelab | proposé | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 15 -->
+<!-- Dernier numéro attribué : 16 -->
 
