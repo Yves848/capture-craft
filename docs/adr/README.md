@@ -12,6 +12,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0006](0006-le-texte-des-annotations.md) | Le texte des annotations : une police embarquée, façonnée par harfrust et dessinée par le cœur | accepté | 2026-11-18 |
 | [0007](0007-la-version-1-du-format-reste-ouverte.md) | La version 1 du format reste ouverte jusqu'au premier exécutable distribué | accepté | 2026-11-18 |
 | [0008](0008-l-interface-s-ecrit-avec-egui.md) | L'interface s'écrit avec egui, sans attendre les essais du prototype | accepté | 2026-11-18 |
+| [0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) | Les icônes de l'interface se dessinent dans le code, et s'animent au survol | accepté | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 8 -->
+<!-- Dernier numéro attribué : 9 -->
 
