@@ -78,6 +78,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   dans le registre de paquets du projet, téléchargeables sans compte, et crée la release avec
   les notes du CHANGELOG. Le pipeline de chaque demande de fusion la rejoue à blanc. Les tags
   `v*` sont protégés. ADR 0015 — #11.
+- Le site public (`site/`) : présentation jouée au défilement avec un essai de capture à la
+  main, guide en huit étapes, page de téléchargement qui dit qu'aucune version n'est encore
+  publiée, ce que sera celle de chaque système, et renvoie aux sources ; français et anglais ; construit par `site/construire.mjs`, sans
+  dépendance ; contrôles `node --test site/test/`, lancés par `scripts/verifier.sh` ; mise
+  en ligne sur le Caddy du homelab par `site/deploy/mise-en-ligne.sh`. ADR 0016 — #12.
 
 ### Corrigé
 

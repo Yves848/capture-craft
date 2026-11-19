@@ -36,6 +36,9 @@ par ScreenCaptureKit et Windows Graphics Capture
 ([ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)) ;
 la bibliothèque sur disque
 ([ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)).
+Le site public est fait de pages statiques construites sans dépendance et servies par le
+Caddy du homelab
+([ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md)).
 Reste le moteur de reconnaissance de texte — [ADR 0002](docs/adr/0002-architecture.md).
 
 ## Technologie
@@ -54,4 +57,6 @@ la chaîne entière (issue #8) : raccourci global, sélection sur les écrans fi
 bibliothèque, vignette — copier, glisser, annoter —, et l'éditeur (issues #6 et #7) ; la
 bibliothèque a sa fenêtre — recherche, partage, corbeille (issue #10). Sous
 macOS et Windows, elle attend les premiers essais d'Yves ; le prototype jetable de l'issue
-#2 a été retiré sans avoir été essayé.
+#2 a été retiré sans avoir été essayé. Le site public — présentation, guide, téléchargement,
+en français et en anglais — est construit (issue #12) ; il attend son enregistrement DNS pour
+être mis en ligne, et ne propose encore aucune version à télécharger.
