@@ -9,16 +9,6 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
-### A-18 — Un test de la ligne de commande échoue sur un Mac
-
-**Type :** Correctif · **Priorité :** Basse · **Provenance :** issue #9
-
-`rendre_reconnait_l_image_d_origine_sous_un_autre_nom` (`cli/tests/commande.rs`) lie
-`capture.png` sous le nom `Capture.PNG` : sur APFS, insensible à la casse, c'est le même nom,
-et le lien échoue (« File exists »). Constaté en lançant la suite sur le Mac ; le code de
-`ccraft` n'est pas en cause, seul le test. Il devrait vérifier que le système de fichiers
-distingue la casse avant d'essayer, ou prendre un autre nom.
-
 ### A-3 — Décider l'architecture
 
 **Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1
@@ -157,6 +147,18 @@ la découpe de bande, dont la place par rapport aux masques est à trancher avan
 proposé dans l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
+
+### A-18 — Un test de la ligne de commande échoue sur un Mac
+
+**Type :** Correctif · **Priorité :** Basse · **Provenance :** issue #9
+
+`rendre_reconnait_l_image_d_origine_sous_un_autre_nom` (`cli/tests/commande.rs`) liait
+`capture.png` sous le nom `Capture.PNG` : sur APFS, insensible à la casse, c'est le même nom,
+et le lien échouait (« File exists »). Le code de `ccraft` n'était pas en cause. Le test ne
+lie plus que si l'autre nom n'existe pas, et vérifie dans tous les cas qu'il désigne le même
+fichier : sur un Mac, il éprouve ainsi le cas réel — `Capture.PNG` pour `capture.png` —, et
+sous Linux, un lien physique. Toute la suite passe sur le Mac ; le test rougit sur les deux
+systèmes quand la garde de `ccraft` ne compare plus que les chemins.
 
 ### A-2 — Prototype jetable sur les deux machines
 
