@@ -3,12 +3,17 @@
 //! Le document se range à côté de son image, sous le même nom en `.json` (ADR 0005). Rien
 //! ici n'écrase un fichier que l'éditeur n'a pas ouvert : un `.json` voisin qui annote une
 //! autre image est laissé tel quel, et le document prend un autre nom.
+//!
+//! Une capture de la bibliothèque (ADR 0011) a en plus une image visible, aplatie, que
+//! l'enregistrement réécrit — avant le document.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ccraft_coeur::{Document, ImageRvba, OrigineChargee, empreinte_sha256, encoder_png};
+
+use crate::bibliotheque;
 
 /// Une capture ouverte : son document, son image d'origine, et où ils s'enregistrent.
 pub struct Ouvert {
@@ -21,12 +26,23 @@ pub struct Ouvert {
     pub chemin: Option<PathBuf>,
     /// Vrai tant que l'image d'origine n'existe pas sur le disque : une image collée.
     pub image_a_ecrire: bool,
+    /// L'image aplatie de la bibliothèque, à réécrire à chaque enregistrement. `None` hors
+    /// de la bibliothèque.
+    pub visible: Option<PathBuf>,
     pub avertissements: Vec<String>,
 }
 
 impl Ouvert {
     /// Le nom à montrer : celui de l'image d'origine.
     pub fn nom(&self) -> &str {
+        if let Some(nom) = self
+            .visible
+            .as_deref()
+            .and_then(Path::file_name)
+            .and_then(|n| n.to_str())
+        {
+            return nom;
+        }
         self.document
             .origine
             .fichier
@@ -35,9 +51,13 @@ impl Ouvert {
             .unwrap_or(&self.document.origine.fichier)
     }
 
-    /// Le dossier où proposer d'exporter.
+    /// Le dossier où proposer d'exporter : celui de l'image visible, pour une capture de
+    /// la bibliothèque — pas le dossier caché des originaux.
     pub fn dossier(&self) -> Option<&Path> {
-        self.chemin.as_deref().and_then(Path::parent)
+        self.visible
+            .as_deref()
+            .or(self.chemin.as_deref())
+            .and_then(Path::parent)
     }
 
     /// Le nom proposé pour l'image exportée : `capture-annotee.png` pour `capture.png`.
@@ -56,7 +76,12 @@ pub fn ouvrir(chemin: &Path) -> Result<Ouvert, String> {
         .map(str::to_ascii_lowercase);
     match extension.as_deref() {
         Some("json") => ouvrir_document(chemin),
-        _ => ouvrir_image(chemin),
+        // L'image visible d'une capture de la bibliothèque est déjà aplatie : c'est son
+        // document qu'on rouvre, pour ne pas annoter par-dessus des annotations figées.
+        _ => match bibliotheque::document_de_l_image(chemin) {
+            Some(document) => ouvrir_document(&document),
+            None => ouvrir_image(chemin),
+        },
     }
 }
 
@@ -88,6 +113,7 @@ fn ouvrir_document(chemin: &Path) -> Result<Ouvert, String> {
         png,
         chemin: Some(chemin.to_path_buf()),
         image_a_ecrire: false,
+        visible: bibliotheque::visible_du_document(chemin),
     })
 }
 
@@ -126,6 +152,7 @@ fn ouvrir_image(chemin: &Path) -> Result<Ouvert, String> {
         png,
         chemin: Some(nom_libre(dossier, &tronc)),
         image_a_ecrire: false,
+        visible: None,
         avertissements: avertissements.iter().map(|a| a.to_string()).collect(),
     })
 }
@@ -155,6 +182,7 @@ pub fn depuis_image(image: &ImageRvba, horodatage: &str) -> Result<Ouvert, Strin
         png,
         chemin: None,
         image_a_ecrire: true,
+        visible: None,
         avertissements: Vec::new(),
     })
 }
@@ -182,12 +210,28 @@ pub fn placer(ouvert: &mut Ouvert, document: &mut Document, image: &Path) -> Res
 
 /// Enregistre le document — et l'image d'origine, si elle n'existe pas encore. Rend le
 /// chemin du document.
+///
+/// Pour une capture de la bibliothèque, l'image visible est réécrite **d'abord** : si son
+/// écriture échoue, le document reste tel qu'il était, et l'échec se dit. Dans l'ordre
+/// inverse, un masque pourrait être enregistré dans le document et manquer au fichier
+/// qu'on partage, sans que rien ne le montre.
 pub fn enregistrer(ouvert: &mut Ouvert, document: &Document) -> Result<PathBuf, String> {
     let chemin = ouvert
         .chemin
         .clone()
         .ok_or("aucun emplacement choisi pour ce document")?;
     document.valider().map_err(|e| e.to_string())?;
+    if let Some(visible) = &ouvert.visible {
+        let aplatie = ouvert
+            .origine
+            .aplatir(document)
+            .map_err(|e| e.to_string())?;
+        let png = encoder_png(&aplatie).map_err(|e| e.to_string())?;
+        if let Some(dossier) = visible.parent() {
+            fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+        }
+        ecrire(visible, &png)?;
+    }
     if ouvert.image_a_ecrire {
         let dossier = chemin.parent().unwrap_or(Path::new("."));
         let image = dossier.join(&document.origine.fichier);
@@ -206,7 +250,7 @@ pub fn exporter(chemin: &Path, image: &ImageRvba) -> Result<(), String> {
 
 /// Écrit d'un coup : dans un fichier voisin, renommé ensuite. Une écriture interrompue ne
 /// laisse pas un document à moitié écrit à la place du bon.
-fn ecrire(chemin: &Path, octets: &[u8]) -> Result<(), String> {
+pub(crate) fn ecrire(chemin: &Path, octets: &[u8]) -> Result<(), String> {
     let nom = chemin
         .file_name()
         .and_then(|n| n.to_str())

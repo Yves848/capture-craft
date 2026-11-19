@@ -1,0 +1,326 @@
+//! ScreenCaptureKit, par les liaisons brutes `objc2-screen-capture-kit` — ADR 0010.
+//!
+//! Écrit et contrôlé en types sous Linux : ce code ne tourne que sur le Mac d'Yves. Chaque
+//! appel du système est donc entouré de ce qu'il faut pour qu'un échec se lise plutôt que
+//! de se deviner.
+//!
+//! Deux pannes silencieuses sont gardées ici :
+//!
+//! - **sans autorisation**, ScreenCaptureKit rend le fond d'écran seul, ou une image grise,
+//!   sans erreur : l'autorisation se demande avant ([`Capteur::autorisation`]), et la chaîne
+//!   refuse en plus une image unie ;
+//! - **un écran à gamut large** (P3, tous les Mac récents) rendrait des pixels dans son
+//!   propre espace de couleur, qu'un PNG sans profil ferait lire comme du sRGB — des
+//!   couleurs décalées. On demande à ScreenCaptureKit de convertir en sRGB.
+
+use std::sync::mpsc;
+use std::time::Duration;
+
+use block2::RcBlock;
+use ccraft_coeur::ImageRvba;
+use objc2::AllocAnyThread;
+use objc2::rc::Retained;
+use objc2_core_foundation::{CFDictionary, CFNumber, CFString, CFType, CGRect};
+use objc2_core_graphics::{
+    CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
+    CGPreflightScreenCaptureAccess, CGRectMakeWithDictionaryRepresentation,
+    CGRequestScreenCaptureAccess, CGWindowListCopyWindowInfo, CGWindowListOption,
+    kCGColorSpaceSRGB, kCGNullWindowID, kCGWindowBounds, kCGWindowLayer, kCGWindowName,
+    kCGWindowOwnerName, kCGWindowOwnerPID,
+};
+use objc2_foundation::{NSArray, NSError};
+use objc2_screen_capture_kit::{
+    SCContentFilter, SCDisplay, SCRunningApplication, SCScreenshotManager, SCShareableContent,
+    SCStreamConfiguration, SCWindow,
+};
+
+use super::geometrie::{Ordre, en_rvba};
+use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
+
+pub struct ScreenCaptureKit;
+
+/// Un objet du système qu'on fait passer d'un fil à l'autre.
+///
+/// Les blocs de fin de ScreenCaptureKit s'exécutent sur une file du système ; le contenu
+/// qu'ils reçoivent est un instantané immuable, qu'on se contente de relire depuis le fil
+/// principal. C'est ce qui rend le passage sûr, et rien d'autre.
+struct Passe<T>(T);
+unsafe impl<T> Send for Passe<T> {}
+
+fn texte_de(erreur: *mut NSError) -> String {
+    if erreur.is_null() {
+        return "erreur sans description".into();
+    }
+    let erreur = unsafe { &*erreur };
+    format!("{} (code {})", erreur.localizedDescription(), erreur.code())
+}
+
+impl Capteur for ScreenCaptureKit {
+    fn nom(&self) -> &'static str {
+        "ScreenCaptureKit"
+    }
+
+    fn autorisation(&self) -> Autorisation {
+        if CGPreflightScreenCaptureAccess() {
+            return Autorisation {
+                accordee: true,
+                detail: "enregistrement de l'écran autorisé".into(),
+            };
+        }
+        // Affiche l'invite du système si elle ne l'a jamais été ; rend faux tant que
+        // l'utilisateur n'a pas accordé l'autorisation et relancé l'application.
+        let apres_demande = CGRequestScreenCaptureAccess();
+        Autorisation {
+            accordee: apres_demande,
+            detail: "macOS n'autorise pas Capture-Craft à enregistrer l'écran. L'accorder dans \
+                     Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran \
+                     et de l'audio du système, puis quitter et relancer Capture-Craft."
+                .into(),
+        }
+    }
+
+    fn fenetres(&self) -> Vec<Fenetre> {
+        fenetres_a_l_ecran()
+    }
+
+    fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
+        let contenu = contenu_partageable()?;
+        let ecrans = unsafe { contenu.displays() };
+        // Nos propres fenêtres — la vignette d'une capture précédente — ne doivent pas
+        // entrer dans l'image.
+        let pid = std::process::id() as i32;
+        let nous: Vec<Retained<SCRunningApplication>> = unsafe { contenu.applications() }
+            .iter()
+            .filter(|a| unsafe { a.processID() } == pid)
+            .collect();
+        let nous = NSArray::from_retained_slice(&nous);
+        let mut prises = Vec::new();
+        for (rang, ecran) in ecrans.iter().enumerate() {
+            let cadre = unsafe { ecran.frame() };
+            let identifiant = unsafe { ecran.displayID() };
+            let (image, avertissements) = capturer(&ecran, &nous);
+            let rect = [
+                cadre.origin.x,
+                cadre.origin.y,
+                cadre.size.width,
+                cadre.size.height,
+            ];
+            // Le Dock et la barre des menus mangent les bords : la vignette s'en tient à
+            // l'écart d'une marge fixe plutôt que de lire la zone visible d'AppKit, dont le
+            // repère a son origine en bas.
+            let zone_utile = [rect[0], rect[1] + 30.0, rect[2], rect[3] - 30.0 - 80.0];
+            prises.push(Prise {
+                ecran: Ecran {
+                    rang,
+                    nom: format!("écran {identifiant}"),
+                    cadre: Some(rect),
+                    zone_utile: Some(zone_utile),
+                    unite_par_point: 1.0,
+                    placement: Placement::Geometrie {
+                        origine: [rect[0] as f32, rect[1] as f32],
+                        taille: [rect[2] as f32, rect[3] as f32],
+                    },
+                },
+                image,
+                avertissements,
+            });
+        }
+        if prises.is_empty() {
+            return Err("le système ne liste aucun écran".into());
+        }
+        Ok(prises)
+    }
+}
+
+fn contenu_partageable() -> Result<Retained<SCShareableContent>, String> {
+    let (vers, depuis) = mpsc::channel();
+    let bloc = RcBlock::new(
+        move |contenu: *mut SCShareableContent, erreur: *mut NSError| {
+            let resultat = match unsafe { Retained::retain(contenu) } {
+                Some(c) => Ok(Passe(c)),
+                None => Err(texte_de(erreur)),
+            };
+            let _ = vers.send(resultat);
+        },
+    );
+    unsafe { SCShareableContent::getShareableContentWithCompletionHandler(&bloc) };
+    match depuis.recv_timeout(Duration::from_secs(10)) {
+        Ok(Ok(Passe(contenu))) => Ok(contenu),
+        Ok(Err(e)) => Err(format!("liste des écrans refusée : {e}")),
+        Err(_) => Err("liste des écrans : aucune réponse du système en 10 secondes".into()),
+    }
+}
+
+/// Lit les pixels d'une image du système. S'exécute dans le bloc de fin, sur la file du
+/// système : l'image ne quitte pas ce fil, seuls ses octets en sortent.
+fn pixels(image: &CGImage) -> Result<ImageRvba, String> {
+    let largeur = CGImage::width(Some(image));
+    let hauteur = CGImage::height(Some(image));
+    let pas = CGImage::bytes_per_row(Some(image));
+    let bits = CGImage::bits_per_pixel(Some(image));
+    let alpha = CGImage::alpha_info(Some(image));
+    let sens = CGImage::byte_order_info(Some(image));
+    let format = format!(
+        "{largeur}×{hauteur}, {bits} bits par pixel, {pas} octets par ligne, alpha {alpha:?}, sens {sens:?}"
+    );
+    if bits != 32 {
+        return Err(format!("format d'image inattendu : {format}"));
+    }
+    let alpha_en_premier = match alpha {
+        CGImageAlphaInfo::PremultipliedFirst
+        | CGImageAlphaInfo::First
+        | CGImageAlphaInfo::NoneSkipFirst => true,
+        CGImageAlphaInfo::PremultipliedLast
+        | CGImageAlphaInfo::Last
+        | CGImageAlphaInfo::NoneSkipLast => false,
+        _ => return Err(format!("place de l'alpha inattendue : {format}")),
+    };
+    let mot_inverse = match sens {
+        CGImageByteOrderInfo::Order32Little => true,
+        CGImageByteOrderInfo::OrderDefault | CGImageByteOrderInfo::Order32Big => false,
+        _ => return Err(format!("sens des octets inattendu : {format}")),
+    };
+    let ordre = Ordre::depuis(alpha_en_premier, mot_inverse);
+    let fournisseur =
+        CGImage::data_provider(Some(image)).ok_or("image sans fournisseur de données")?;
+    let donnees = CGDataProvider::data(Some(&fournisseur)).ok_or("image sans données")?;
+    en_rvba(
+        &donnees.to_vec(),
+        largeur as u32,
+        hauteur as u32,
+        pas,
+        ordre,
+    )
+    .map_err(|e| format!("{e} — {format}"))
+}
+
+fn capturer(
+    ecran: &SCDisplay,
+    exclues: &NSArray<SCRunningApplication>,
+) -> (Result<ImageRvba, String>, Vec<String>) {
+    let aucune_fenetre = NSArray::<SCWindow>::new();
+    let filtre = unsafe {
+        SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
+            SCContentFilter::alloc(),
+            ecran,
+            exclues,
+            &aucune_fenetre,
+        )
+    };
+
+    // La taille en pixels vient du filtre lui-même : c'est la seule source qui tienne
+    // compte du mode d'affichage réel de l'écran. Une taille lue ailleurs — celle de
+    // l'écran en points, multipliée par la densité d'un autre écran — ferait une image
+    // floue, rééchantillonnée par le système.
+    let info = unsafe { SCShareableContent::infoForFilter(&filtre) };
+    let densite = unsafe { info.pointPixelScale() };
+    let zone = unsafe { info.contentRect() };
+    let densite_utile = if densite > 0.0 {
+        f64::from(densite)
+    } else {
+        1.0
+    };
+    let largeur = (zone.size.width * densite_utile).round() as usize;
+    let hauteur = (zone.size.height * densite_utile).round() as usize;
+    if largeur == 0 || hauteur == 0 {
+        return (
+            Err("le système annonce un écran de taille nulle".into()),
+            Vec::new(),
+        );
+    }
+
+    let reglages = unsafe { SCStreamConfiguration::new() };
+    unsafe {
+        reglages.setWidth(largeur);
+        reglages.setHeight(hauteur);
+        reglages.setShowsCursor(false);
+        // La garde du gamut large : des pixels en sRGB, quel que soit l'écran.
+        reglages.setColorSpaceName(kCGColorSpaceSRGB);
+    }
+
+    let (vers, depuis) = mpsc::channel();
+    let bloc = RcBlock::new(move |image: *mut CGImage, erreur: *mut NSError| {
+        let resultat = match unsafe { image.as_ref() } {
+            Some(image) => pixels(image),
+            None => Err(texte_de(erreur)),
+        };
+        let _ = vers.send(resultat);
+    });
+    unsafe {
+        SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(
+            &filtre,
+            &reglages,
+            Some(&bloc),
+        );
+    }
+    let image = match depuis.recv_timeout(Duration::from_secs(10)) {
+        Ok(resultat) => resultat,
+        Err(_) => Err("aucune image reçue du système en 10 secondes".into()),
+    };
+    (image, Vec::new())
+}
+
+/// Les fenêtres ordinaires à l'écran, de la plus en avant à la plus en arrière — l'ordre
+/// que `CGWindowListCopyWindowInfo` garantit —, les nôtres exceptées.
+///
+/// Le titre d'une fenêtre n'est donné qu'avec l'autorisation d'enregistrer l'écran : sans
+/// elle, il manque, et la provenance n'a que le nom de l'application.
+fn fenetres_a_l_ecran() -> Vec<Fenetre> {
+    let options =
+        CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    let Some(liste) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {
+        return Vec::new();
+    };
+    let pid = i64::from(std::process::id());
+    let mut fenetres = Vec::new();
+    for i in 0..liste.count() {
+        let valeur = unsafe { liste.value_at_index(i) };
+        let Some(dico) = (unsafe { (valeur as *const CFType).as_ref() })
+            .and_then(|t| t.downcast_ref::<CFDictionary>())
+        else {
+            continue;
+        };
+        let champ = |cle: &CFString| -> Option<&CFType> {
+            let v = unsafe { dico.value((cle as *const CFString).cast()) };
+            unsafe { (v as *const CFType).as_ref() }
+        };
+        let nombre = |cle: &CFString| {
+            champ(cle)
+                .and_then(|t| t.downcast_ref::<CFNumber>())
+                .and_then(CFNumber::as_i64)
+        };
+        let texte = |cle: &CFString| {
+            champ(cle)
+                .and_then(|t| t.downcast_ref::<CFString>())
+                .map(|s| s.to_string())
+                .filter(|s| !s.trim().is_empty())
+        };
+        // Les fenêtres des applications sont au niveau 0 ; la barre des menus, le Dock et
+        // les menus déroulants au-dessus.
+        if nombre(unsafe { kCGWindowLayer }) != Some(0)
+            || nombre(unsafe { kCGWindowOwnerPID }) == Some(pid)
+        {
+            continue;
+        }
+        let mut cadre = CGRect::default();
+        let lu = champ(unsafe { kCGWindowBounds })
+            .and_then(|t| t.downcast_ref::<CFDictionary>())
+            .is_some_and(|d| unsafe {
+                CGRectMakeWithDictionaryRepresentation(Some(d), &mut cadre)
+            });
+        if !lu {
+            continue;
+        }
+        fenetres.push(Fenetre {
+            application: texte(unsafe { kCGWindowOwnerName }),
+            titre: texte(unsafe { kCGWindowName }),
+            cadre: [
+                cadre.origin.x,
+                cadre.origin.y,
+                cadre.size.width,
+                cadre.size.height,
+            ],
+        });
+    }
+    fenetres
+}

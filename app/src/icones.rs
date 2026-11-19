@@ -43,6 +43,11 @@ pub enum Icone {
     Image,
     Coche,
     Alerte,
+    /// Les quatre coins d'un viseur : capturer une zone.
+    Viseur,
+    /// Une capture qu'on emporte : la glisser vers une autre application.
+    Glisser,
+    Fermer,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -90,6 +95,9 @@ pub fn dessiner(
         Icone::Image => image(&p, t),
         Icone::Coche => p.trait_(&[(4.5, 10.5), (8.3, 14.3), (15.5, 6.2)], TRAIT),
         Icone::Alerte => alerte(&p),
+        Icone::Viseur => viseur(&p, t),
+        Icone::Glisser => glisser(&p, t, fond),
+        Icone::Fermer => fermer(&p, t),
     }
 }
 
@@ -581,6 +589,58 @@ fn image(p: &Pinceau, t: f32) {
     );
 }
 
+/// Les quatre coins d'un viseur, qui se resserrent sur la zone au survol — l'icône de la
+/// barre des menus, sur la même grille.
+fn viseur(p: &Pinceau, t: f32) {
+    let r = 1.0 * t;
+    let (a, b, bras) = (3.5 + r, 16.5 - r, 4.5);
+    for (x, sx) in [(a, 1.0), (b, -1.0)] {
+        for (y, sy) in [(a, 1.0), (b, -1.0)] {
+            p.trait_(&[(x + sx * bras, y), (x, y), (x, y + sy * bras)], TRAIT);
+        }
+    }
+    p.disque((10.0, 10.0), 1.0 * t, p.couleur);
+}
+
+/// Une capture et le pointeur qui l'emporte ; elle glisse en biais au survol.
+fn glisser(p: &Pinceau, t: f32, fond: Color32) {
+    let d = 1.0 * t;
+    p.rect((2.8 + d, 2.8 + d), (12.6 + d, 10.4 + d), 1.8, None);
+    let pointeur = decaler(
+        &[
+            (9.6, 8.6),
+            (9.6, 17.0),
+            (11.9, 14.9),
+            (13.5, 18.0),
+            (15.0, 17.3),
+            (13.5, 14.3),
+            (16.6, 14.0),
+            (9.6, 8.6),
+        ],
+        (d * 0.6, d * 0.6),
+    );
+    let ecran: Vec<Pos2> = pointeur.iter().map(|&q| p.pt(q)).collect();
+    p.peintre.add(Shape::convex_polygon(
+        ecran[..7].to_vec(),
+        fond,
+        Stroke::NONE,
+    ));
+    p.trait_(&pointeur, 1.3);
+}
+
+/// Une croix, qui tourne d'un huitième de tour au survol.
+fn fermer(p: &Pinceau, t: f32) {
+    let angle = PI / 4.0 * t;
+    p.trait_(
+        &tourner(&[(5.5, 5.5), (14.5, 14.5)], (10.0, 10.0), angle),
+        TRAIT,
+    );
+    p.trait_(
+        &tourner(&[(14.5, 5.5), (5.5, 14.5)], (10.0, 10.0), angle),
+        TRAIT,
+    );
+}
+
 fn alerte(p: &Pinceau) {
     p.cercle((10.0, 10.0), 7.6, p.couleur);
     p.trait_(&[(10.0, 6.2), (10.0, 10.8)], TRAIT);
@@ -592,7 +652,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 29] = [
+    const TOUTES: [Icone; 32] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -622,10 +682,13 @@ mod tests {
         Icone::Image,
         Icone::Coche,
         Icone::Alerte,
+        Icone::Viseur,
+        Icone::Glisser,
+        Icone::Fermer,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 17] = [
+    const ANIMEES: [Icone; 20] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -643,6 +706,9 @@ mod tests {
         Icone::Exporter,
         Icone::Supprimer,
         Icone::Image,
+        Icone::Viseur,
+        Icone::Glisser,
+        Icone::Fermer,
     ];
 
     const CADRE: Rect = Rect {

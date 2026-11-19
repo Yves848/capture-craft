@@ -1,8 +1,12 @@
 //! La fenêtre de l'éditeur : ce qui dépend d'egui (ADR 0008). Elle lit la souris et le
 //! clavier, les passe à [`Edition`], et affiche l'image que rend le cœur — elle n'ajoute que
 //! le cadre de la sélection et le champ de saisie du texte.
+//!
+//! Elle s'ouvre depuis la chaîne (issue #8) — « Annoter » sur la vignette, ou le menu —,
+//! dans une fenêtre à elle : [`Appli::fenetre`] la décrit, [`Appli::afficher`] la dessine
+//! et dit si elle reste ouverte.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
@@ -93,13 +97,18 @@ pub struct Appli {
     donner_le_focus_au_texte: bool,
     /// Où est la toile, pour y poser le bandeau des messages.
     zone_toile: Option<Rect>,
+    /// La fenêtre doit se fermer : sa fermeture a été demandée, et rien n'est à perdre.
+    fermer: bool,
+    /// L'image visible de la bibliothèque que le dernier enregistrement a réécrite : la
+    /// vignette qui la montre la relit.
+    visible_reecrite: Option<PathBuf>,
 }
 
 impl Appli {
-    pub fn new(cc: &eframe::CreationContext<'_>, a_ouvrir: Option<PathBuf>) -> Self {
-        apparence::installer(&cc.egui_ctx);
+    /// L'éditeur, vide. L'apparence doit déjà être installée sur `ctx`.
+    pub fn new(ctx: &egui::Context, a_ouvrir: Option<PathBuf>) -> Self {
         let mut appli = Appli {
-            rendeur: Rendeur::lancer(cc.egui_ctx.clone()),
+            rendeur: Rendeur::lancer(ctx.clone(), Appli::identifiant()),
             capture: None,
             outil: Outil::Fleche,
             reglages: Reglages::default(),
@@ -109,11 +118,59 @@ impl Appli {
             titre: String::new(),
             donner_le_focus_au_texte: false,
             zone_toile: None,
+            fermer: false,
+            visible_reecrite: None,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
         }
         appli
+    }
+
+    /// L'identifiant de la fenêtre de l'éditeur.
+    pub fn identifiant() -> egui::ViewportId {
+        egui::ViewportId::from_hash_of("editeur")
+    }
+
+    /// La fenêtre de l'éditeur, à sa création.
+    pub fn fenetre() -> egui::ViewportBuilder {
+        egui::ViewportBuilder::default()
+            .with_title("Capture-Craft")
+            .with_inner_size([1280.0, 820.0])
+            .with_min_inner_size([720.0, 420.0])
+            .with_drag_and_drop(true)
+    }
+
+    /// Ouvre un fichier — en demandant d'abord d'enregistrer ce qui doit l'être.
+    pub fn ouvrir_fichier(&mut self, chemin: &Path) {
+        self.ouvrir(Source::Fichier(chemin.to_path_buf()));
+    }
+
+    /// Des modifications attendent d'être enregistrées.
+    pub fn est_modifie(&self) -> bool {
+        self.capture
+            .as_ref()
+            .is_some_and(|c| c.edition.est_modifie())
+    }
+
+    /// Demande la fermeture, comme le bouton de la fenêtre : la question d'enregistrer est
+    /// posée s'il le faut.
+    pub fn demander_la_fermeture(&mut self) {
+        if self.est_modifie() {
+            self.en_attente = Some(EnAttente::Fermer);
+        } else {
+            self.fermer = true;
+        }
+    }
+
+    /// La question d'enregistrer avant de fermer est posée, sans réponse encore.
+    pub fn attend_une_reponse(&self) -> bool {
+        matches!(self.en_attente, Some(EnAttente::Fermer))
+    }
+
+    /// L'image visible de la bibliothèque réécrite depuis la dernière fois.
+    pub fn visible_reecrite(&mut self) -> Option<PathBuf> {
+        self.visible_reecrite.take()
     }
 
     fn dire(&mut self, texte: impl Into<String>) {
@@ -214,6 +271,15 @@ impl Appli {
         match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document()) {
             Ok(chemin) => {
                 capture.edition.marquer_enregistre();
+                if let Some(visible) = capture.ouvert.visible.clone() {
+                    let nom = visible
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    self.visible_reecrite = Some(visible);
+                    self.dire(format!("Enregistré dans la bibliothèque : {nom}"));
+                    return true;
+                }
                 let nom = chemin
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -407,15 +473,14 @@ impl Appli {
     }
 
     fn fermeture(&mut self, ctx: &egui::Context) {
-        if ctx.input(|i| i.viewport().close_requested())
-            && !self.fermeture_permise
-            && self
-                .capture
-                .as_ref()
-                .is_some_and(|c| c.edition.est_modifie())
-        {
+        if !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        if !self.fermeture_permise && self.est_modifie() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.en_attente = Some(EnAttente::Fermer);
+        } else {
+            self.fermer = true;
         }
     }
 
@@ -489,7 +554,7 @@ impl Appli {
         match en_attente {
             Some(EnAttente::Fermer) => {
                 self.fermeture_permise = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                self.fermer = true;
             }
             Some(EnAttente::Ouvrir(source)) => self.charger(source),
             None => {}
@@ -1281,8 +1346,9 @@ impl Appli {
     }
 }
 
-impl eframe::App for Appli {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+impl Appli {
+    /// Dessine l'éditeur dans sa fenêtre. Rend faux quand elle doit se fermer.
+    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
         self.reglages.echelle = ctx.pixels_per_point();
         self.recevoir_le_rendu(&ctx);
@@ -1315,6 +1381,7 @@ impl eframe::App for Appli {
         self.confirmation(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
+        !self.fermer
     }
 }
 

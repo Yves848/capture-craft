@@ -1,6 +1,6 @@
 [package]
 name = "ccraft-app"
-description = "L'application de Capture-Craft : l'éditeur, en egui (ADR 0008)."
+description = "L'application de Capture-Craft : la capture, la vignette, la bibliothèque et l'éditeur, en egui (ADR 0008)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,3 +15,40 @@ path = "src/main.rs"
 ccraft-coeur = { path = "../coeur" }
 eframe = "0.37"
 rfd = "0.18"
+# Le raccourci global. Sous Linux, il passe par X11 (x11rb, sans bibliothèque du système).
+global-hotkey = "0.10"
+# L'heure locale, qui date et nomme les captures (ADR 0011).
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Le dossier Images de l'utilisateur, sur les trois systèmes.
+dirs = "6"
+
+# La barre des menus, la zone de notification, et le glisser-déposer : sous Linux, ces deux
+# bibliothèques demandent GTK, que rien d'autre ne lie — l'application s'y passe des deux.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tray-icon = "0.26"
+drag = "2.1"
+
+# ScreenCaptureKit, et ce qu'il faut d'AppKit autour — ADR 0010.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-foundation = "0.3"
+objc2-screen-capture-kit = "0.3"
+block2 = "0.6"
+
+# Windows Graphics Capture — ADR 0010 —, et les fonctions du système autour.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-capture = "2"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Devices_Display",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+] }

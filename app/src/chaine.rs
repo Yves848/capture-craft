@@ -1,0 +1,1159 @@
+//! La chaîne — issue #8 : le raccourci fige les écrans, on trace une zone, la capture entre
+//! dans la bibliothèque, une vignette paraît dans un coin ; de là on la copie, on la glisse,
+//! on l'annote.
+//!
+//! L'application vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
+//! zone de notification (Windows), et on la quitte depuis son menu. La fenêtre principale
+//! d'eframe sert deux fois : à l'accueil, montré à chaque lancement — l'état du raccourci,
+//! la bibliothèque, ce qui a échoué —, puis à la vignette. C'est elle qui porte la vignette
+//! parce que le glisser-déposer a besoin de la fenêtre du système, et qu'eframe ne la donne
+//! que pour celle-là. Les fenêtres de sélection et l'éditeur sont des fenêtres filles,
+//! « différées » (voir `selection.rs`) : leur état est partagé derrière un verrou, et elles
+//! réveillent la fenêtre principale quand elles ont quelque chose à lui dire.
+//!
+//! Fenêtre principale cachée, eframe n'appelle que [`eframe::App::logic`] : le raccourci et
+//! le menu s'y traitent, et la capture s'y fait.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use ccraft_coeur::{Horodatage, Provenance, RectPx, encoder_png};
+use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
+use eframe::egui::{
+    self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, RichText, Sense, TextureOptions,
+    Vec2, ViewportCommand, ViewportId, WindowLevel,
+};
+
+use crate::apparence;
+use crate::appli::Appli;
+use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
+use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
+use crate::capture::{self, Capteur, Ecran, Fenetre};
+use crate::composants;
+use crate::icones::{self, Icone};
+use crate::plateforme::{self, ActionDuMenu, BarreDesMenus};
+use crate::raccourci::{self, Raccourci};
+use crate::selection::{self, Action, EcranFige, Issue, verrou};
+
+/// La taille de l'accueil, en points.
+pub const ACCUEIL: [f32; 2] = [520.0, 330.0];
+/// Le plus grand côté de la vignette affichée, en points.
+const VIGNETTE: [f32; 2] = [280.0, 172.0];
+/// Le temps qu'on laisse à la fenêtre principale pour disparaître avant de capturer : sans
+/// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
+/// pas de la capture).
+const DISPARITION: Duration = Duration::from_millis(250);
+
+/// Les écrans figés, et ce qu'il faut pour ranger la zone qu'on y choisira.
+pub struct Preparation {
+    pub ecrans: Vec<EcranFige>,
+    pub fenetres: Vec<Fenetre>,
+    pub quand: Horodatage,
+    pub date: String,
+    pub avertissements: Vec<String>,
+}
+
+/// L'instant, pour nommer la capture (ADR 0011) et dater sa provenance.
+fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
+    let quand = Horodatage::new(
+        maintenant.year().clamp(1, 9999) as u16,
+        maintenant.month() as u8,
+        maintenant.day() as u8,
+        maintenant.hour() as u8,
+        maintenant.minute() as u8,
+        maintenant.second() as u8,
+    )
+    .expect("une date de l'horloge est une date");
+    (
+        quand,
+        maintenant.to_rfc3339_opts(SecondsFormat::Secs, false),
+    )
+}
+
+/// Vérifie l'autorisation, puis fige les écrans.
+///
+/// Les gardes de la capture sans autorisation : rien n'est capturé si le système ne
+/// l'accorde pas ; et des images toutes unies — ce que macOS rend parfois à sa place, sans
+/// erreur — sont refusées. Dans les deux cas, rien n'entre dans la bibliothèque.
+pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Preparation, String> {
+    let autorisation = capteur.autorisation();
+    if !autorisation.accordee {
+        return Err(autorisation.detail);
+    }
+    let fenetres = capteur.fenetres();
+    let prises = capteur.capturer_tout()?;
+    let mut ecrans = Vec::new();
+    let mut avertissements = Vec::new();
+    let mut echecs = Vec::new();
+    for prise in prises {
+        let nom = prise.ecran.nom.clone();
+        avertissements.extend(prise.avertissements.iter().map(|a| format!("{nom} : {a}")));
+        match prise.image {
+            Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image)),
+            Err(e) => echecs.push(format!("{nom} : {e}")),
+        }
+    }
+    if ecrans.is_empty() {
+        return Err(format!(
+            "Aucun écran n'a pu être capturé — {}",
+            echecs.join(" ; ")
+        ));
+    }
+    if ecrans.iter().all(|e| est_unie(&e.image)) {
+        return Err(format!(
+            "Le système n'a rendu que des images unies ({}) : il refuse sans doute la capture \
+             sans le dire. Aucune image n'a été gardée. {}",
+            capteur.nom(),
+            autorisation.detail
+        ));
+    }
+    avertissements.extend(echecs.into_iter().map(|e| format!("non capturé — {e}")));
+    let (quand, date) = instant(&maintenant);
+    Ok(Preparation {
+        ecrans,
+        fenetres,
+        quand,
+        date,
+        avertissements,
+    })
+}
+
+/// Découpe la zone choisie sur l'écran `indice`, relève sa provenance, et la range.
+pub fn ranger_la_zone(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    bibliotheque: &Bibliotheque,
+) -> Result<Entree, String> {
+    let fige = preparation.ecrans.get(indice).ok_or("écran inconnu")?;
+    let image = rogner(&fige.image, zone)?;
+    let fenetre = fige.ecran.cadre.and_then(|cadre| {
+        let taille = [fige.image.largeur(), fige.image.hauteur()];
+        fenetre_montree(
+            zone_dans_le_repere(zone, taille, cadre),
+            &preparation.fenetres,
+        )
+    });
+    let provenance = Provenance {
+        date: preparation.date.clone(),
+        application: fenetre.and_then(|f| f.application.clone()),
+        fenetre: fenetre.and_then(|f| f.titre.clone()),
+    };
+    bibliotheque.ranger(&image, preparation.quand, provenance)
+}
+
+struct Message {
+    texte: String,
+    erreur: bool,
+    depuis: Instant,
+}
+
+/// La vignette d'une capture rangée.
+struct Vignette {
+    entree: Entree,
+    sortie: Sortie,
+    texture: egui::TextureHandle,
+    /// L'image qui suit le pointeur pendant le glisser, en PNG.
+    apercu: Vec<u8>,
+    ecran: Ecran,
+}
+
+impl Vignette {
+    fn new(ctx: &egui::Context, entree: Entree, ecran: Ecran) -> Result<Vignette, String> {
+        let sortie = bibliotheque::sortie(&entree)?;
+        let (texture, apercu) = Vignette::images(ctx, &sortie)?;
+        Ok(Vignette {
+            entree,
+            sortie,
+            texture,
+            apercu,
+            ecran,
+        })
+    }
+
+    fn images(
+        ctx: &egui::Context,
+        sortie: &Sortie,
+    ) -> Result<(egui::TextureHandle, Vec<u8>), String> {
+        let affichee = reduire(&sortie.image, 720);
+        let texture = ctx.load_texture(
+            "vignette",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [affichee.largeur() as usize, affichee.hauteur() as usize],
+                affichee.octets(),
+            ),
+            TextureOptions::LINEAR,
+        );
+        let apercu = encoder_png(&reduire(&sortie.image, 192)).map_err(|e| e.to_string())?;
+        Ok((texture, apercu))
+    }
+
+    /// Relit l'image après un enregistrement de l'éditeur.
+    fn relire(&mut self, ctx: &egui::Context) -> Result<(), String> {
+        self.sortie = bibliotheque::sortie(&self.entree)?;
+        (self.texture, self.apercu) = Vignette::images(ctx, &self.sortie)?;
+        Ok(())
+    }
+
+    /// La taille de l'image affichée, en points.
+    fn taille_image(&self) -> Vec2 {
+        let (l, h) = (
+            self.sortie.image.largeur() as f32,
+            self.sortie.image.hauteur() as f32,
+        );
+        let echelle = (VIGNETTE[0] / l).min(VIGNETTE[1] / h).min(1.0);
+        Vec2::new((l * echelle).max(24.0), (h * echelle).max(24.0))
+    }
+
+    fn taille_fenetre(&self) -> Vec2 {
+        Vec2::new(
+            VIGNETTE[0] + 24.0,
+            self.taille_image().y + 24.0 + 10.0 + 30.0 + 22.0,
+        )
+    }
+}
+
+enum Etat {
+    Accueil,
+    /// Tout est caché ; l'icône de la barre des menus reste.
+    Repos,
+    Selection {
+        preparation: Preparation,
+        /// Ce que montre chaque fenêtre de sélection.
+        fenetres: Vec<Arc<Mutex<EcranFige>>>,
+        issue: Issue,
+        passes: u32,
+        depuis_l_accueil: bool,
+    },
+    Vignette(Box<Vignette>),
+}
+
+/// L'éditeur, partagé avec sa fenêtre.
+struct Editeur {
+    appli: Appli,
+    ouvert: bool,
+    /// « Quitter » attend que l'éditeur ait fermé — après avoir demandé d'enregistrer.
+    quitter: bool,
+    /// On a répondu « Annuler » à cette question : on ne quitte plus.
+    renonce: bool,
+    /// L'image visible que l'éditeur vient de réécrire.
+    reecrite: Option<PathBuf>,
+}
+
+/// Dessine l'éditeur dans sa fenêtre, et note ce que la chaîne doit en savoir.
+fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
+    let mut editeur = verrou(partage);
+    if !editeur.ouvert {
+        return;
+    }
+    let rester = editeur.appli.afficher(ui);
+    let mut reveiller = false;
+    if let Some(visible) = editeur.appli.visible_reecrite() {
+        editeur.reecrite = Some(visible);
+        reveiller = true;
+    }
+    if !rester {
+        editeur.ouvert = false;
+        reveiller = true;
+    } else if editeur.quitter && !editeur.appli.attend_une_reponse() {
+        // La question d'enregistrer a été posée par « Quitter », et la réponse n'a fermé
+        // ni l'éditeur ni l'application : c'était « Annuler », ou l'enregistrement a échoué.
+        editeur.quitter = false;
+        editeur.renonce = true;
+        reveiller = true;
+    }
+    if reveiller {
+        ui.ctx().request_repaint_of(ViewportId::ROOT);
+    }
+}
+
+pub struct Chaine {
+    capteur: Box<dyn Capteur>,
+    bibliotheque: Result<Bibliotheque, String>,
+    raccourci: Raccourci,
+    barre: Result<BarreDesMenus, String>,
+    etat: Etat,
+    message: Option<Message>,
+    editeur: Option<Arc<Mutex<Editeur>>>,
+    /// Les passes pendant lesquelles on donne encore le clavier à l'éditeur : sa fenêtre
+    /// n'existe qu'à la passe qui suit celle qui l'a montrée, et un `Focus` envoyé avant
+    /// se perd.
+    focaliser_l_editeur: u32,
+    capture_differee: Option<(Instant, bool)>,
+    /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
+    quitter: bool,
+    sortie_permise: bool,
+}
+
+impl Chaine {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        factice: bool,
+        a_ouvrir: Option<PathBuf>,
+        densite: Result<(), String>,
+    ) -> Chaine {
+        let ctx = &cc.egui_ctx;
+        apparence::installer(ctx);
+        plateforme::dans_le_dock(false);
+        plateforme::au_premier_plan();
+        let raccourci = Raccourci::installer(ctx);
+        let barre = BarreDesMenus::installer(ctx, raccourci::etiquette());
+        let mut chaine = Chaine {
+            capteur: capture::du_systeme(factice),
+            bibliotheque: Bibliotheque::du_systeme(),
+            raccourci,
+            barre,
+            etat: Etat::Accueil,
+            message: None,
+            editeur: None,
+            focaliser_l_editeur: 0,
+            capture_differee: None,
+            quitter: false,
+            sortie_permise: false,
+        };
+        if let Err(e) = densite {
+            chaine.signaler(e);
+        }
+        if let Some(chemin) = a_ouvrir {
+            chaine.ouvrir_l_editeur(ctx, Some(&chemin));
+        }
+        chaine
+    }
+
+    fn dire(&mut self, texte: impl Into<String>) {
+        self.message = Some(Message {
+            texte: texte.into(),
+            erreur: false,
+            depuis: Instant::now(),
+        });
+    }
+
+    fn signaler(&mut self, texte: impl Into<String>) {
+        self.message = Some(Message {
+            texte: texte.into(),
+            erreur: true,
+            depuis: Instant::now(),
+        });
+    }
+
+    /// Sans icône dans la barre des menus — sous Linux —, rien ne se cache : l'accueil
+    /// reste, et c'est en le fermant qu'on quitte.
+    fn en_tache_de_fond(&self) -> bool {
+        self.barre.is_ok()
+    }
+
+    // --- La fenêtre principale ------------------------------------------------------------
+
+    fn racine(ctx: &egui::Context, commande: ViewportCommand) {
+        ctx.send_viewport_cmd_to(ViewportId::ROOT, commande);
+    }
+
+    fn montrer_l_accueil(&mut self, ctx: &egui::Context) {
+        self.etat = Etat::Accueil;
+        Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
+        Chaine::racine(ctx, ViewportCommand::Decorations(true));
+        Chaine::racine(ctx, ViewportCommand::InnerSize(ACCUEIL.into()));
+        Chaine::racine(ctx, ViewportCommand::Visible(true));
+        Chaine::racine(ctx, ViewportCommand::Focus);
+        plateforme::au_premier_plan();
+        ctx.request_repaint();
+    }
+
+    fn au_repos(&mut self, ctx: &egui::Context) {
+        if !self.en_tache_de_fond() {
+            self.montrer_l_accueil(ctx);
+            return;
+        }
+        self.etat = Etat::Repos;
+        Chaine::racine(ctx, ViewportCommand::Visible(false));
+    }
+
+    fn montrer_la_vignette(&mut self, ctx: &egui::Context) {
+        let Etat::Vignette(vignette) = &self.etat else {
+            return;
+        };
+        let taille = vignette.taille_fenetre();
+        let zone = vignette.ecran.zone_utile.or(vignette.ecran.cadre);
+        Chaine::racine(ctx, ViewportCommand::Decorations(false));
+        Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
+        Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
+        if let Some(zone) = zone {
+            let coin = capture::geometrie::coin_bas_droit(
+                zone,
+                [taille.x, taille.y],
+                [16.0, 16.0],
+                vignette.ecran.unite_par_point,
+            );
+            let densite = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
+            let [x, y] = plateforme::vers_points(coin, densite);
+            Chaine::racine(ctx, ViewportCommand::OuterPosition(egui::pos2(x, y)));
+        }
+        Chaine::racine(ctx, ViewportCommand::Visible(true));
+        Chaine::racine(ctx, ViewportCommand::Focus);
+        plateforme::au_premier_plan();
+        ctx.request_repaint();
+    }
+
+    fn racine_visible(&self) -> bool {
+        matches!(self.etat, Etat::Accueil | Etat::Vignette(_))
+    }
+
+    // --- La capture -------------------------------------------------------------------------
+
+    fn demander_la_capture(&mut self, ctx: &egui::Context) {
+        if matches!(self.etat, Etat::Selection { .. }) {
+            return;
+        }
+        let depuis_l_accueil = matches!(self.etat, Etat::Accueil);
+        if self.racine_visible() {
+            Chaine::racine(ctx, ViewportCommand::Visible(false));
+            self.etat = Etat::Repos;
+            self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil));
+            ctx.request_repaint_after(DISPARITION);
+        } else {
+            self.capturer(ctx, depuis_l_accueil);
+        }
+    }
+
+    fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool) {
+        match preparer(self.capteur.as_ref(), Local::now()) {
+            Ok(preparation) => {
+                let fenetres = preparation
+                    .ecrans
+                    .iter()
+                    .map(|fige| Arc::new(Mutex::new(fige.clone())))
+                    .collect();
+                self.etat = Etat::Selection {
+                    preparation,
+                    fenetres,
+                    issue: Issue::default(),
+                    passes: 0,
+                    depuis_l_accueil,
+                };
+                plateforme::au_premier_plan();
+                Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+                ctx.request_repaint();
+            }
+            Err(e) => {
+                self.signaler(e);
+                self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    fn selection(&mut self, ctx: &egui::Context) {
+        let Etat::Selection {
+            fenetres,
+            issue,
+            passes,
+            ..
+        } = &mut self.etat
+        else {
+            return;
+        };
+        for (indice, fenetre) in fenetres.iter().enumerate() {
+            selection::montrer(ctx, indice, fenetre, issue);
+        }
+        // Les fenêtres n'existent qu'après leur premier affichage : on les élève, et on
+        // donne le clavier à la première, pendant les premières passes.
+        *passes += 1;
+        if *passes <= 6 {
+            // Fenêtre principale cachée, sa passe complète ne tourne que si on la demande,
+            // ou qu'une fenêtre fille est visible — ce que les fenêtres de sélection ne sont
+            // pas encore. Ensuite, c'est leur visibilité qui la fait tourner : la demander
+            // à chaque passe relancerait une passe sans fin.
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            plateforme::elever_fenetres(selection::TITRE);
+            if *passes == 2
+                && let Some(premiere) = fenetres.first()
+            {
+                let identifiant = verrou(premiere).identifiant();
+                ctx.send_viewport_cmd_to(identifiant, ViewportCommand::Focus);
+            }
+            ctx.request_repaint();
+        }
+        let decision = verrou(issue).take();
+        match decision {
+            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone),
+            Some((_, Action::Annulee)) => {
+                let depuis_l_accueil = matches!(
+                    self.etat,
+                    Etat::Selection {
+                        depuis_l_accueil: true,
+                        ..
+                    }
+                );
+                // Les fenêtres de sélection se ferment à la fin de cette passe, faute
+                // d'y avoir été montrées.
+                if depuis_l_accueil {
+                    self.montrer_l_accueil(ctx);
+                } else {
+                    self.au_repos(ctx);
+                }
+            }
+            Some((_, Action::Rien)) | None => {}
+        }
+    }
+
+    fn choisir(&mut self, ctx: &egui::Context, indice: usize, zone: RectPx) {
+        let Etat::Selection { preparation, .. } = std::mem::replace(&mut self.etat, Etat::Repos)
+        else {
+            return;
+        };
+        let rangee = match &self.bibliotheque {
+            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, bibliotheque),
+            Err(e) => Err(e.clone()),
+        };
+        let ecran = preparation.ecrans[indice].ecran.clone();
+        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
+        // montrées ; les images des écrans partent avec elles.
+        match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran)) {
+            Ok(vignette) => {
+                self.etat = Etat::Vignette(Box::new(vignette));
+                self.message = None;
+                if !preparation.avertissements.is_empty() {
+                    self.dire(preparation.avertissements.join(" ; "));
+                }
+                self.montrer_la_vignette(ctx);
+            }
+            Err(e) => {
+                self.signaler(format!("La capture n'a pas pu être rangée — {e}"));
+                self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    // --- L'éditeur ------------------------------------------------------------------------
+
+    fn ouvrir_l_editeur(&mut self, ctx: &egui::Context, chemin: Option<&Path>) {
+        match (&self.editeur, chemin) {
+            (Some(editeur), Some(chemin)) => verrou(editeur).appli.ouvrir_fichier(chemin),
+            (Some(_), None) => {}
+            (None, chemin) => {
+                self.editeur = Some(Arc::new(Mutex::new(Editeur {
+                    appli: Appli::new(ctx, chemin.map(Path::to_path_buf)),
+                    ouvert: true,
+                    quitter: false,
+                    renonce: false,
+                    reecrite: None,
+                })));
+            }
+        }
+        plateforme::dans_le_dock(true);
+        plateforme::au_premier_plan();
+        self.focaliser_l_editeur = 3;
+        ctx.request_repaint_of(Appli::identifiant());
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+        ctx.request_repaint();
+    }
+
+    /// Montre l'éditeur pour cette passe : la fenêtre principale doit le faire à chacune de
+    /// ses passes, sans quoi eframe ferme sa fenêtre.
+    fn montrer_l_editeur(&mut self, ctx: &egui::Context) {
+        let Some(editeur) = &self.editeur else {
+            self.focaliser_l_editeur = 0;
+            return;
+        };
+        let editeur = Arc::clone(editeur);
+        ctx.show_viewport_deferred(Appli::identifiant(), Appli::fenetre(), move |ui, _| {
+            dessiner_l_editeur(ui, &editeur);
+        });
+        if self.focaliser_l_editeur > 0 {
+            self.focaliser_l_editeur -= 1;
+            ctx.send_viewport_cmd_to(Appli::identifiant(), ViewportCommand::Focus);
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+    }
+
+    /// Ce que l'éditeur a fait depuis la dernière fois : fermé, renoncé à quitter,
+    /// réécrit l'image de la vignette.
+    fn suivre_l_editeur(&mut self, ctx: &egui::Context) {
+        let Some(partage) = &self.editeur else {
+            return;
+        };
+        let (ouvert, renonce, reecrite) = {
+            let mut editeur = verrou(partage);
+            (
+                editeur.ouvert,
+                std::mem::take(&mut editeur.renonce),
+                editeur.reecrite.take(),
+            )
+        };
+        if !ouvert {
+            // Sa fenêtre se ferme à la prochaine passe complète, faute d'y être montrée.
+            self.editeur = None;
+            plateforme::dans_le_dock(false);
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+        if renonce {
+            self.quitter = false;
+        }
+        if let (Some(visible), Etat::Vignette(vignette)) = (reecrite, &mut self.etat)
+            && visible == vignette.entree.visible
+            && let Err(e) = vignette.relire(ctx)
+        {
+            self.signaler(format!("La vignette n'a pas pu relire l'image — {e}"));
+        }
+    }
+
+    // --- Le menu et la sortie ---------------------------------------------------------------
+
+    fn action_du_menu(&mut self, ctx: &egui::Context, action: ActionDuMenu) {
+        match action {
+            ActionDuMenu::Capturer => self.demander_la_capture(ctx),
+            ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(),
+            ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
+            ActionDuMenu::Accueil => {
+                self.raccourci.reessayer();
+                self.montrer_l_accueil(ctx);
+            }
+            ActionDuMenu::Quitter => self.quitter(ctx),
+        }
+    }
+
+    fn quitter(&mut self, ctx: &egui::Context) {
+        self.quitter = true;
+        if let Some(editeur) = &self.editeur {
+            {
+                let mut editeur = verrou(editeur);
+                editeur.quitter = true;
+                editeur.renonce = false;
+                editeur.appli.demander_la_fermeture();
+            }
+            plateforme::au_premier_plan();
+            ctx.send_viewport_cmd_to(Appli::identifiant(), ViewportCommand::Focus);
+            ctx.request_repaint_of(Appli::identifiant());
+        }
+    }
+
+    fn ouvrir_la_bibliotheque(&mut self) {
+        let resultat = match &self.bibliotheque {
+            Ok(b) => std::fs::create_dir_all(b.racine())
+                .map_err(|e| format!("{} : {e}", b.racine().display()))
+                .and_then(|()| plateforme::ouvrir_dossier(b.racine())),
+            Err(e) => Err(e.clone()),
+        };
+        if let Err(e) = resultat {
+            self.signaler(format!("La bibliothèque ne s'ouvre pas — {e}"));
+        }
+    }
+
+    fn fermeture_de_la_racine(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| i.viewport().close_requested()) || self.sortie_permise {
+            return;
+        }
+        if self.en_tache_de_fond() {
+            Chaine::racine(ctx, ViewportCommand::CancelClose);
+            self.au_repos(ctx);
+        } else if self.editeur.is_some() {
+            Chaine::racine(ctx, ViewportCommand::CancelClose);
+            self.quitter(ctx);
+        }
+    }
+
+    // --- Les vues ---------------------------------------------------------------------------
+
+    fn accueil(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let touche = raccourci::etiquette();
+        let mut capturer = false;
+        let mut editeur = false;
+        let mut bibliotheque = false;
+        let mut reessayer = false;
+        Frame::new()
+            .fill(j.chrome)
+            .inner_margin(Margin::same(22))
+            .show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                ui.spacing_mut().item_spacing.y = 10.0;
+                ui.horizontal(|ui| {
+                    let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
+                    icones::dessiner(ui.painter(), carre, Icone::Viseur, j.accent, j.chrome, 0.0);
+                    ui.label(
+                        RichText::new("Capture-Craft")
+                            .size(19.0)
+                            .family(egui::FontFamily::Name(apparence::GRAS.into()))
+                            .color(j.texte),
+                    );
+                });
+                ui.add_space(4.0);
+
+                let verdict = &self.raccourci.verdict;
+                ligne(ui, if verdict.est_pret() { Icone::Coche } else { Icone::Alerte }, !verdict.est_pret(), &verdict.phrase(touche));
+                if !verdict.est_pret() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(30.0);
+                        reessayer = composants::bouton_secondaire(ui, "Réessayer").clicked();
+                    });
+                }
+                match &self.bibliotheque {
+                    Ok(b) => {
+                        ui.horizontal(|ui| {
+                            let texte = format!("Bibliothèque : {}", b.racine().display());
+                            ligne(ui, Icone::Ouvrir, false, &texte);
+                        });
+                    }
+                    Err(e) => ligne(ui, Icone::Alerte, true, &format!("Bibliothèque introuvable : {e}")),
+                }
+                if let Err(e) = &self.barre
+                    && cfg!(any(target_os = "macos", target_os = "windows"))
+                {
+                    ligne(ui, Icone::Alerte, true, &format!("Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre quitte Capture-Craft."));
+                }
+                if let Some(message) = &self.message {
+                    ligne(ui, if message.erreur { Icone::Alerte } else { Icone::Coche }, message.erreur, &message.texte);
+                }
+
+                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                    let note = if self.en_tache_de_fond() {
+                        if cfg!(target_os = "macos") {
+                            "Capture-Craft reste dans la barre des menus : fermer cette fenêtre ne le quitte pas."
+                        } else {
+                            "Capture-Craft reste dans la zone de notification : fermer cette fenêtre ne le quitte pas."
+                        }
+                    } else {
+                        "Fermer cette fenêtre quitte Capture-Craft."
+                    };
+                    ui.label(RichText::new(note).size(12.0).color(j.texte_second));
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 10.0;
+                        capturer = composants::bouton_principal(
+                            ui,
+                            Some(Icone::Viseur),
+                            "Capturer une zone",
+                            true,
+                            Some(touche),
+                            None,
+                        )
+                        .clicked();
+                        editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
+                        bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
+                    });
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(format!("Capture : {}", self.capteur.nom()))
+                            .size(12.0)
+                            .color(j.texte_eteint),
+                    );
+                });
+            });
+        if reessayer {
+            self.raccourci.reessayer();
+        }
+        if capturer {
+            self.message = None;
+            self.demander_la_capture(&ctx);
+        }
+        if editeur {
+            self.ouvrir_l_editeur(&ctx, None);
+        }
+        if bibliotheque {
+            self.ouvrir_la_bibliotheque();
+        }
+    }
+
+    fn vignette(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let Etat::Vignette(vignette) = &self.etat else {
+            return;
+        };
+        let taille = vignette.taille_image();
+        let texture = vignette.texture.id();
+        let dimensions = (
+            vignette.sortie.image.largeur(),
+            vignette.sortie.image.hauteur(),
+        );
+        let nom = vignette
+            .sortie
+            .fichier
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut copier = ctx.input_mut(|i| {
+            i.consume_shortcut(&egui::KeyboardShortcut::new(
+                egui::Modifiers::COMMAND,
+                egui::Key::C,
+            ))
+        });
+        let mut glisser = false;
+        let mut annoter = false;
+        let mut fermer = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut indice_glisser = false;
+        Frame::new()
+            .fill(j.chrome)
+            .inner_margin(Margin::same(12))
+            .stroke(egui::Stroke::new(1.0, j.filet))
+            .show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                ui.vertical_centered(|ui| {
+                    let image = egui::Image::new(egui::load::SizedTexture::new(texture, taille))
+                        .corner_radius(CornerRadius::same(6))
+                        .sense(Sense::click_and_drag());
+                    let reponse = ui.add(image);
+                    if reponse.hovered() {
+                        ctx.set_cursor_icon(CursorIcon::Grab);
+                    }
+                    let reponse = composants::infobulle(
+                        reponse,
+                        "Glisse l'image vers une autre application",
+                        None,
+                    );
+                    glisser |= reponse.drag_started();
+                    annoter |= reponse.double_clicked();
+                });
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    copier |= composants::bouton_icone(
+                        ui,
+                        Icone::Copier,
+                        false,
+                        true,
+                        "Copier",
+                        Some("⌘C"),
+                    )
+                    .clicked();
+                    let poignee = composants::bouton_icone(
+                        ui,
+                        Icone::Glisser,
+                        false,
+                        true,
+                        "Glisser vers une autre application",
+                        None,
+                    )
+                    .interact(Sense::click_and_drag());
+                    glisser |= poignee.drag_started();
+                    indice_glisser |= poignee.clicked();
+                    annoter |=
+                        composants::bouton_icone(ui, Icone::Crayon, false, true, "Annoter", None)
+                            .clicked();
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        fermer |= composants::bouton_icone(
+                            ui,
+                            Icone::Fermer,
+                            false,
+                            true,
+                            "Fermer",
+                            Some("Échap"),
+                        )
+                        .clicked();
+                    });
+                });
+                ui.add_space(2.0);
+                let (texte, couleur) = match &self.message {
+                    Some(m)
+                        if m.depuis.elapsed()
+                            < Duration::from_secs(if m.erreur { 12 } else { 5 }) =>
+                    {
+                        (
+                            m.texte.clone(),
+                            if m.erreur { j.erreur } else { j.texte_second },
+                        )
+                    }
+                    _ => (
+                        format!("{} × {} · {nom}", dimensions.0, dimensions.1),
+                        j.texte_eteint,
+                    ),
+                };
+                ui.add(egui::Label::new(RichText::new(texte).size(11.5).color(couleur)).truncate());
+            });
+
+        if indice_glisser {
+            self.dire("Glisse ce bouton, ou l'image, vers une autre application");
+            ctx.request_repaint_after(Duration::from_secs(5));
+        }
+        if copier {
+            let Etat::Vignette(vignette) = &self.etat else {
+                return;
+            };
+            let image = &vignette.sortie.image;
+            ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(
+                [image.largeur() as usize, image.hauteur() as usize],
+                image.octets(),
+            ));
+            self.dire("Copiée : colle-la où tu veux");
+            ctx.request_repaint_after(Duration::from_secs(5));
+        }
+        if glisser {
+            let Etat::Vignette(vignette) = &self.etat else {
+                return;
+            };
+            // Le glisser-déposer exige un chemin absolu.
+            let fichier = std::fs::canonicalize(&vignette.sortie.fichier)
+                .unwrap_or_else(|_| vignette.sortie.fichier.clone());
+            if let Err(e) =
+                plateforme::glisser_fichier(frame, fichier, vignette.apercu.clone(), ctx.clone())
+            {
+                self.signaler(format!("Glisser impossible — {e}"));
+            }
+        }
+        if annoter {
+            let Etat::Vignette(vignette) = &self.etat else {
+                return;
+            };
+            let document = vignette.entree.document.clone();
+            self.ouvrir_l_editeur(&ctx, Some(&document));
+        }
+        if fermer {
+            self.message = None;
+            self.au_repos(&ctx);
+        }
+    }
+}
+
+/// Une ligne de l'accueil : une icône, un texte qui se replie.
+fn ligne(ui: &mut egui::Ui, icone: Icone, alerte: bool, texte: &str) {
+    let j = apparence::jetons(ui.ctx());
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let (carre, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+        let couleur = if alerte { j.erreur } else { j.texte_second };
+        icones::dessiner(ui.painter(), carre, icone, couleur, j.chrome, 0.0);
+        ui.add(
+            egui::Label::new(RichText::new(texte).color(if alerte {
+                j.texte
+            } else {
+                j.texte_second
+            }))
+            .wrap(),
+        );
+    });
+}
+
+impl eframe::App for Chaine {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.raccourci.presse() {
+            self.demander_la_capture(ctx);
+        }
+        while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
+            self.action_du_menu(ctx, action);
+        }
+        if let Some((quand, depuis_l_accueil)) = self.capture_differee {
+            let maintenant = Instant::now();
+            if maintenant >= quand {
+                self.capture_differee = None;
+                self.capturer(ctx, depuis_l_accueil);
+            } else {
+                ctx.request_repaint_after(quand - maintenant);
+            }
+        }
+        self.suivre_l_editeur(ctx);
+        if self.quitter && self.editeur.is_none() && !self.sortie_permise {
+            self.sortie_permise = true;
+            // `Close` ne fait que déposer une demande, lue à l'image suivante : sans elle,
+            // une fenêtre principale cachée — « Quitter » depuis la barre des menus —
+            // attendrait un événement qui ne vient pas.
+            Chaine::racine(ctx, ViewportCommand::Close);
+            ctx.request_repaint();
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.fermeture_de_la_racine(&ctx);
+        match self.etat {
+            Etat::Accueil => self.accueil(ui),
+            Etat::Vignette(_) => self.vignette(ui, frame),
+            Etat::Selection { .. } => self.selection(&ctx),
+            Etat::Repos => {}
+        }
+        self.montrer_l_editeur(&ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::capture::factice::{Factice, mire};
+    use crate::capture::{Autorisation, Placement, Prise};
+    use ccraft_coeur::{Document, ImageRvba, decoder_png};
+
+    fn dossier(nom: &str) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("capture-craft-chaine-{}-{nom}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn maintenant() -> DateTime<Local> {
+        Local::now()
+    }
+
+    /// Un système qui refuse l'autorisation, mais rendrait de vraies images si on capturait
+    /// quand même — et qui compte les captures qu'on lui demande.
+    struct Refuse {
+        captures: std::sync::atomic::AtomicU32,
+    }
+
+    impl Capteur for Refuse {
+        fn nom(&self) -> &'static str {
+            "refus"
+        }
+        fn autorisation(&self) -> Autorisation {
+            Autorisation {
+                accordee: false,
+                detail: "autorisation refusée par le système".into(),
+            }
+        }
+        fn fenetres(&self) -> Vec<Fenetre> {
+            Vec::new()
+        }
+        fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
+            self.captures
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Factice::accordee().capturer_tout()
+        }
+    }
+
+    /// La garde de la capture sans autorisation : refusée, la capture n'est même pas tentée
+    /// — même là où le système rendrait des pixels —, et l'application dit pourquoi.
+    #[test]
+    fn sans_autorisation_rien_n_est_capture() {
+        let systeme = Refuse {
+            captures: Default::default(),
+        };
+        let erreur = preparer(&systeme, maintenant())
+            .err()
+            .expect("capture sans autorisation acceptée");
+        assert_eq!(erreur, "autorisation refusée par le système");
+        assert_eq!(
+            systeme.captures.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "une capture a été tentée sans autorisation"
+        );
+    }
+
+    /// La capture factice refusée se comporte comme macOS sans autorisation, et elle est
+    /// refusée avant d'avoir rendu ses images grises.
+    #[test]
+    fn la_capture_factice_refusee_ne_fige_rien() {
+        let erreur = preparer(&Factice::refusee(), maintenant())
+            .err()
+            .expect("capture factice refusée acceptée");
+        assert_eq!(erreur, "capture factice refusée");
+    }
+
+    /// Un système qui dit oui et rend du gris : ce que macOS fait parfois sans autorisation.
+    struct Gris;
+
+    impl Capteur for Gris {
+        fn nom(&self) -> &'static str {
+            "gris"
+        }
+        fn autorisation(&self) -> Autorisation {
+            Autorisation {
+                accordee: true,
+                detail: "accordée".into(),
+            }
+        }
+        fn fenetres(&self) -> Vec<Fenetre> {
+            Vec::new()
+        }
+        fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
+            Ok((0..2)
+                .map(|rang| Prise {
+                    ecran: Ecran {
+                        rang,
+                        nom: format!("gris {rang}"),
+                        cadre: None,
+                        zone_utile: None,
+                        unite_par_point: 1.0,
+                        placement: Placement::Moniteur(rang),
+                    },
+                    image: ImageRvba::new(64, 48, [90, 90, 90, 255].repeat(64 * 48))
+                        .map_err(|e| e.to_string()),
+                    avertissements: Vec::new(),
+                })
+                .collect())
+        }
+    }
+
+    #[test]
+    fn des_images_toutes_unies_sont_refusees() {
+        let erreur = preparer(&Gris, maintenant())
+            .err()
+            .expect("images unies acceptées");
+        assert!(erreur.contains("unies"), "{erreur}");
+    }
+
+    /// La garde des densités, de bout en bout : une zone tracée sur l'écran de densité 2
+    /// entre dans la bibliothèque avec deux fois plus de pixels, découpée au bon endroit,
+    /// nette — chaque pixel est celui de la mire, aucun n'est rééchantillonné.
+    #[test]
+    fn une_zone_de_l_ecran_de_densite_2_entre_nette_dans_la_bibliotheque() {
+        let racine = dossier("densite");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        assert_eq!(preparation.ecrans.len(), 2);
+
+        // Sur l'écran B (800 × 600 points, densité 2), de (100, 100) à (300, 250) points.
+        let fige = &preparation.ecrans[1];
+        let zone = crate::capture::geometrie::selection_en_pixels(
+            [100.0, 100.0, 300.0, 250.0],
+            [800.0, 600.0],
+            [fige.image.largeur(), fige.image.hauteur()],
+        )
+        .unwrap();
+        let entree = ranger_la_zone(&preparation, 1, zone, &bibliotheque).unwrap();
+        let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
+            .unwrap()
+            .image;
+        assert_eq!((rangee.largeur(), rangee.hauteur()), (400, 300));
+        let ecran_b = mire(1600, 1200, [180, 110, 70]);
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (199, 149), (399, 299)] {
+            assert_eq!(
+                rangee.pixel(x, y),
+                ecran_b.pixel(200 + x, 200 + y),
+                "({x}, {y})"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn la_provenance_est_celle_de_la_fenetre_sous_la_zone() {
+        let racine = dossier("provenance");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        // Au milieu de la fenêtre « Mire » de l'écran A.
+        let zone = RectPx {
+            x: 300,
+            y: 250,
+            largeur: 100,
+            hauteur: 50,
+        };
+        let entree = ranger_la_zone(&preparation, 0, zone, &bibliotheque).unwrap();
+        let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+        let provenance = document.provenance.unwrap();
+        assert_eq!(provenance.application.as_deref(), Some("Mire"));
+        assert_eq!(provenance.fenetre.as_deref(), Some("Mire de l'écran A"));
+        assert_eq!(provenance.date, preparation.date);
+        assert!(entree.visible.to_string_lossy().ends_with(" Mire.png"));
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn l_instant_nomme_et_date_la_capture() {
+        let (quand, date) = instant(&maintenant());
+        let document = Document {
+            provenance: Some(Provenance {
+                date: date.clone(),
+                application: None,
+                fenetre: None,
+            }),
+            ..Document::nouveau(
+                "a.png",
+                &encoder_png(&ImageRvba::new(1, 1, vec![0, 0, 0, 255]).unwrap()).unwrap(),
+            )
+            .unwrap()
+            .0
+        };
+        document.valider().expect("la date écrite est relue");
+        let _ = quand;
+    }
+}

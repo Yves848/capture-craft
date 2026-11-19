@@ -31,7 +31,10 @@ pub struct Rendeur {
 }
 
 impl Rendeur {
-    pub fn lancer(ctx: egui::Context) -> Self {
+    /// `fenetre` est celle qui montre le rendu : c'est elle que le fil réveille. Sans la
+    /// nommer, `request_repaint` réveille la fenêtre principale, et une fenêtre différée
+    /// comme l'éditeur attendrait le prochain mouvement de souris pour montrer son rendu.
+    pub fn lancer(ctx: egui::Context, fenetre: egui::ViewportId) -> Self {
         let (demandes, recues) = mpsc::channel::<Demande>();
         let (envoi, rendues) = mpsc::channel();
         thread::Builder::new()
@@ -59,7 +62,7 @@ impl Rendeur {
                     if fini.is_err() {
                         break;
                     }
-                    ctx.request_repaint();
+                    ctx.request_repaint_of(fenetre);
                 }
             })
             .expect("le fil de rendu démarre");

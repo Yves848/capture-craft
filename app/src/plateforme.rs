@@ -1,0 +1,393 @@
+//! Les gestes que la boîte à outils ne sait pas faire seule : l'icône dans la barre des menus
+//! ou la zone de notification, le glisser-déposer d'un fichier, les fenêtres de sélection
+//! au-dessus de tout, l'ouverture d'un dossier, l'attribut « caché » de Windows.
+//!
+//! Sous Linux, l'icône et le glisser n'existent pas : les deux bibliothèques qui les
+//! portent demandent GTK. L'accueil y reste à l'écran, et on quitte en le fermant.
+
+use std::path::Path;
+
+/// Sous Windows, déclare le processus conscient de la densité de chaque écran. À faire en
+/// tout premier : le système n'accepte ce réglage qu'en début de vie du processus, et une
+/// fenêtre créée avant serait étirée — l'image figée floue sur un écran à 150 %.
+#[cfg(target_os = "windows")]
+pub fn densite_par_ecran() -> Result<(), String> {
+    use windows::Win32::UI::HiDpi::{
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    };
+    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }
+        .map_err(|e| format!("densité par écran refusée par le système : {e}"))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn densite_par_ecran() -> Result<(), String> {
+    Ok(())
+}
+
+/// Sous macOS : sans icône dans le Dock tant que seul l'accueil, la vignette ou la
+/// sélection sont là ; avec, quand l'éditeur est ouvert — une fenêtre qu'on veut retrouver
+/// par ⌘⇥.
+#[cfg(target_os = "macos")]
+pub fn dans_le_dock(oui: bool) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+    let Some(fil) = MainThreadMarker::new() else {
+        return;
+    };
+    let politique = if oui {
+        NSApplicationActivationPolicy::Regular
+    } else {
+        NSApplicationActivationPolicy::Accessory
+    };
+    NSApplication::sharedApplication(fil).setActivationPolicy(politique);
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn dans_le_dock(_oui: bool) {}
+
+/// Sous macOS, met l'application au premier plan : une application sans icône dans le Dock
+/// ne reçoit pas le clavier — `Échap` irait à l'application d'avant.
+#[cfg(target_os = "macos")]
+pub fn au_premier_plan() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+    if let Some(fil) = MainThreadMarker::new() {
+        #[allow(deprecated)]
+        NSApplication::sharedApplication(fil).activateIgnoringOtherApps(true);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn au_premier_plan() {}
+
+/// Sous macOS, passe les fenêtres dont le titre commence par `prefixe` au-dessus de la
+/// barre des menus et du Dock, sur tous les bureaux. Rend le nombre de fenêtres touchées.
+///
+/// egui ne donne la fenêtre du système que pour la fenêtre principale : les fenêtres de
+/// sélection se retrouvent par leur titre.
+#[cfg(target_os = "macos")]
+pub fn elever_fenetres(prefixe: &str) -> usize {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSWindowCollectionBehavior};
+
+    // Un cran au-dessus de la barre des menus (24) et de ses menus déroulants (25).
+    const NIVEAU: isize = 26;
+
+    let Some(fil) = MainThreadMarker::new() else {
+        return 0;
+    };
+    let mut touchees = 0;
+    for fenetre in NSApplication::sharedApplication(fil).windows().iter() {
+        if fenetre.title().to_string().starts_with(prefixe) {
+            fenetre.setLevel(NIVEAU);
+            fenetre.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::Stationary
+                    | NSWindowCollectionBehavior::FullScreenAuxiliary,
+            );
+            touchees += 1;
+        }
+    }
+    touchees
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn elever_fenetres(_prefixe: &str) -> usize {
+    0
+}
+
+/// Une position du repère du système — celui des écrans — en points d'egui pour la
+/// fenêtre principale. egui la convertit en pixels par la densité de la fenêtre là où elle
+/// est : sous Windows, où le repère est en pixels, on divise d'avance par cette densité ;
+/// sous macOS, le repère est déjà en points.
+pub fn vers_points(position: [f64; 2], densite_de_la_fenetre: f32) -> [f32; 2] {
+    if cfg!(target_os = "windows") {
+        let d = f64::from(densite_de_la_fenetre.max(0.1));
+        [(position[0] / d) as f32, (position[1] / d) as f32]
+    } else {
+        [position[0] as f32, position[1] as f32]
+    }
+}
+
+/// Ouvre un dossier dans le Finder, l'Explorateur, ou le gestionnaire de fichiers.
+pub fn ouvrir_dossier(dossier: &Path) -> Result<(), String> {
+    let programme = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(programme)
+        .arg(dossier)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{programme} : {e}"))
+}
+
+/// Sous Windows, cache un dossier : le point en tête de nom n'y cache rien.
+#[cfg(target_os = "windows")]
+pub fn cacher(dossier: &Path) -> Result<(), String> {
+    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
+    use windows::core::HSTRING;
+    unsafe { SetFileAttributesW(&HSTRING::from(dossier.as_os_str()), FILE_ATTRIBUTE_HIDDEN) }
+        .map_err(|e| format!("{} : {e}", dossier.display()))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn cacher(_dossier: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// Lance le glisser-déposer d'un fichier depuis la fenêtre principale. `apercu` : l'image,
+/// en PNG, qui suit le pointeur. Sous Windows, ne rend la main qu'une fois le fichier
+/// déposé ou le geste abandonné.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub fn glisser_fichier(
+    fenetre: &eframe::Frame,
+    fichier: std::path::PathBuf,
+    apercu: Vec<u8>,
+    interface: eframe::egui::Context,
+) -> Result<(), String> {
+    let au_depot = move |_resultat: drag::DragResult, _position: drag::CursorPosition| {
+        // Le dépôt a lieu chez une autre application : sans ce réveil, l'interface ne
+        // repasse pas avant le prochain mouvement de la souris.
+        interface.request_repaint();
+    };
+    drag::start_drag(
+        fenetre,
+        drag::DragItem::Files(vec![fichier]),
+        drag::Image::Raw(apercu),
+        au_depot,
+        drag::Options::default(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn glisser_fichier(
+    _fenetre: &eframe::Frame,
+    _fichier: std::path::PathBuf,
+    _apercu: Vec<u8>,
+    _interface: eframe::egui::Context,
+) -> Result<(), String> {
+    Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
+}
+
+/// Ce que demande le menu de l'icône.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+pub enum ActionDuMenu {
+    Capturer,
+    Bibliotheque,
+    Editeur,
+    Accueil,
+    Quitter,
+}
+
+/// L'icône de la barre des menus (macOS) ou de la zone de notification (Windows), et son
+/// menu. Absente sous Linux.
+pub struct BarreDesMenus {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    _icone: tray_icon::TrayIcon,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    ids: Vec<(tray_icon::menu::MenuId, ActionDuMenu)>,
+    actions: std::sync::mpsc::Receiver<ActionDuMenu>,
+}
+
+impl BarreDesMenus {
+    /// À appeler une fois la boucle d'événements lancée — à la création de l'application.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn installer(ctx: &eframe::egui::Context, raccourci: &str) -> Result<Self, String> {
+        use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+        use tray_icon::{Icon, TrayIconBuilder};
+
+        let elements = [
+            (
+                format!("Capturer une zone\t{raccourci}"),
+                ActionDuMenu::Capturer,
+            ),
+            (
+                "Ouvrir la bibliothèque".to_owned(),
+                ActionDuMenu::Bibliotheque,
+            ),
+            ("Ouvrir l'éditeur".to_owned(), ActionDuMenu::Editeur),
+            ("Capture-Craft…".to_owned(), ActionDuMenu::Accueil),
+        ];
+        let menu = Menu::new();
+        let mut ids = Vec::new();
+        for (texte, action) in elements {
+            let element = MenuItem::new(texte, true, None);
+            ids.push((element.id().clone(), action));
+            menu.append(&element).map_err(|e| e.to_string())?;
+        }
+        let quitter = MenuItem::new("Quitter Capture-Craft", true, None);
+        ids.push((quitter.id().clone(), ActionDuMenu::Quitter));
+        menu.append_items(&[&PredefinedMenuItem::separator(), &quitter])
+            .map_err(|e| e.to_string())?;
+
+        let modele = cfg!(target_os = "macos");
+        let cote = 36;
+        let icone =
+            Icon::from_rgba(pictogramme(cote, modele), cote, cote).map_err(|e| e.to_string())?;
+        let barre = TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_tooltip(format!("Capture-Craft — {raccourci}"));
+        #[cfg(target_os = "macos")]
+        let barre = barre.with_icon_templated(icone);
+        #[cfg(target_os = "windows")]
+        let barre = barre.with_icon(icone);
+        let barre = barre.build().map_err(|e| e.to_string())?;
+
+        let (vers, actions) = std::sync::mpsc::channel();
+        let table = ids.clone();
+        let reveil = ctx.clone();
+        MenuEvent::set_event_handler(Some(move |evenement: MenuEvent| {
+            if let Some((_, action)) = table.iter().find(|(id, _)| *id == evenement.id) {
+                let _ = vers.send(*action);
+                reveil.request_repaint();
+            }
+        }));
+        Ok(BarreDesMenus {
+            _icone: barre,
+            ids,
+            actions,
+        })
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    pub fn installer(_ctx: &eframe::egui::Context, _raccourci: &str) -> Result<Self, String> {
+        Err("pas d'icône dans la zone de notification sous Linux".into())
+    }
+
+    /// La prochaine action demandée, s'il y en a une.
+    pub fn action(&self) -> Option<ActionDuMenu> {
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        let _ = &self.ids;
+        self.actions.try_recv().ok()
+    }
+}
+
+/// L'icône de la barre des menus : les quatre coins d'un viseur autour d'une zone.
+///
+/// Sous macOS, une icône « modèle » : noire, son opacité seule compte, et le système la
+/// teinte selon le thème de la barre. Sous Windows, la zone de notification ne teinte rien :
+/// un carré de l'accent, les coins en blanc, se voit sur une barre claire comme sombre.
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", test)),
+    allow(dead_code)
+)]
+pub fn pictogramme(cote: u32, modele: bool) -> Vec<u8> {
+    let c = cote as f32;
+    let s = c / 20.0; // la grille de 20 des icônes de l'interface (ADR 0009)
+    let trait_ = 1.75 * s;
+    let (a, b) = (3.5 * s, 16.5 * s);
+    let bras = 4.5 * s;
+    // Les huit segments des quatre coins.
+    let segments = [
+        ([a, a], [a + bras, a]),
+        ([a, a], [a, a + bras]),
+        ([b, a], [b - bras, a]),
+        ([b, a], [b, a + bras]),
+        ([a, b], [a + bras, b]),
+        ([a, b], [a, b - bras]),
+        ([b, b], [b - bras, b]),
+        ([b, b], [b, b - bras]),
+    ];
+    let distance_segment = |p: [f32; 2], (d, f): ([f32; 2], [f32; 2])| {
+        let (vx, vy) = (f[0] - d[0], f[1] - d[1]);
+        let (wx, wy) = (p[0] - d[0], p[1] - d[1]);
+        let t = ((wx * vx + wy * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
+        ((wx - t * vx).powi(2) + (wy - t * vy).powi(2)).sqrt()
+    };
+    // Un carré aux coins arrondis, pour le fond de Windows.
+    let fond = |p: [f32; 2]| {
+        let r = 4.0 * s;
+        let demi = c / 2.0 - 0.5 * s;
+        let q = [
+            (p[0] - c / 2.0).abs() - (demi - r),
+            (p[1] - c / 2.0).abs() - (demi - r),
+        ];
+        let dehors = (q[0].max(0.0).powi(2) + q[1].max(0.0).powi(2)).sqrt();
+        dehors + q[0].max(q[1]).min(0.0) - r
+    };
+    let mut octets = Vec::with_capacity((cote * cote * 4) as usize);
+    for y in 0..cote {
+        for x in 0..cote {
+            let p = [x as f32 + 0.5, y as f32 + 0.5];
+            let d = segments
+                .iter()
+                .map(|&seg| distance_segment(p, seg))
+                .fold(f32::INFINITY, f32::min);
+            let couverture = (trait_ / 2.0 - d + 0.5).clamp(0.0, 1.0);
+            if modele {
+                octets.extend_from_slice(&[0, 0, 0, (couverture * 255.0).round() as u8]);
+            } else {
+                let plein = (0.5 - fond(p)).clamp(0.0, 1.0);
+                // L'accent du thème clair, et le blanc des coins par-dessus.
+                let melange =
+                    |accent: f32| (accent * (1.0 - couverture) + 255.0 * couverture).round() as u8;
+                octets.extend_from_slice(&[
+                    melange(0.0),
+                    melange(104.0),
+                    melange(214.0),
+                    (plein * 255.0).round() as u8,
+                ]);
+            }
+        }
+    }
+    octets
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn alpha(octets: &[u8], cote: u32, x: u32, y: u32) -> u8 {
+        octets[((y * cote + x) * 4 + 3) as usize]
+    }
+
+    #[test]
+    fn le_pictogramme_dessine_quatre_coins_et_rien_au_milieu() {
+        let cote = 36;
+        let octets = pictogramme(cote, true);
+        assert_eq!(octets.len(), (cote * cote * 4) as usize);
+        // Les quatre coins du viseur sont pleins, le centre et les bords vides.
+        for (x, y) in [(7, 6), (28, 6), (7, 29), (28, 29)] {
+            assert!(alpha(&octets, cote, x, y) > 200, "coin ({x}, {y}) vide");
+        }
+        assert_eq!(alpha(&octets, cote, 18, 18), 0);
+        assert_eq!(alpha(&octets, cote, 0, 0), 0);
+        // Symétrique : un coin mal placé se verrait ici.
+        for y in 0..cote {
+            for x in 0..cote {
+                assert_eq!(
+                    alpha(&octets, cote, x, y),
+                    alpha(&octets, cote, cote - 1 - x, y),
+                    "({x}, {y})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn le_pictogramme_de_windows_a_un_fond() {
+        let cote = 32;
+        let octets = pictogramme(cote, false);
+        assert_eq!(alpha(&octets, cote, 16, 16), 255);
+        assert_eq!(
+            &octets[((16 * cote + 16) * 4) as usize..][..3],
+            [0, 104, 214]
+        );
+    }
+
+    #[test]
+    fn une_position_du_systeme_devient_des_points_d_egui() {
+        let p = vers_points([3000.0, 300.0], 1.5);
+        if cfg!(target_os = "windows") {
+            assert_eq!(p, [2000.0, 200.0]);
+        } else {
+            assert_eq!(p, [3000.0, 300.0]);
+        }
+    }
+}
