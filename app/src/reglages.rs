@@ -423,11 +423,11 @@ impl FenetreDesReglages {
 
         section(ui, j, "Ce qu'il dit");
         let dessin = &mut reglage.dessin;
-        ui.add(
-            TextEdit::multiline(&mut dessin.texte)
-                .desired_rows(2)
-                .desired_width(f32::INFINITY)
-                .hint_text("© 2026 Ton nom — une ou plusieurs lignes"),
+        champ_multiligne(
+            ui,
+            j,
+            &mut dessin.texte,
+            "© 2026 Ton nom — une ou plusieurs lignes",
         );
         ui.horizontal(|ui| {
             etiquette(ui, j, "Graisse");
@@ -710,6 +710,73 @@ fn section(ui: &mut egui::Ui, j: &Jetons, titre: &str) {
             .font(apparence::gras(apparence::mesures().texte))
             .color(j.texte),
     );
+}
+
+/// Un champ de plusieurs lignes à l'allure de ceux du système, comme le champ de recherche
+/// de la bibliothèque : le fond et le bord des champs ; quand il a la main, l'anneau
+/// d'accent de macOS et de GNOME, le bas d'accent de Fluent. Le cadre d'egui n'en a pas :
+/// sous macOS, le champ se confondait avec la fenêtre.
+fn champ_multiligne(ui: &mut egui::Ui, j: &Jetons, texte: &mut String, invite: &str) {
+    let m = apparence::mesures();
+    let systeme = apparence::systeme();
+    let id = egui::Id::unique("texte-du-filigrane");
+    let focalise = ui.ctx().memory(|mem| mem.has_focus(id));
+    let arrondi = CornerRadius::same(m.arrondi);
+    let (fond, bord) = match systeme {
+        apparence::Systeme::MacOs => (j.champ, Some(j.bord_champ)),
+        apparence::Systeme::Windows => (
+            if focalise { j.fenetre } else { j.champ },
+            Some(j.bord_champ),
+        ),
+        apparence::Systeme::Linux => (j.champ, None),
+    };
+    let cadre = Frame::new()
+        .fill(fond)
+        .corner_radius(arrondi)
+        .stroke(bord.map_or(Stroke::NONE, |b| Stroke::new(1.0, b)))
+        .inner_margin(Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(texte)
+                    .id(id)
+                    .frame(Frame::NONE)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(RichText::new(invite).color(j.texte_second)),
+            );
+        })
+        .response
+        .rect;
+    let peintre = ui.painter();
+    match systeme {
+        apparence::Systeme::Windows => {
+            let (epaisseur, couleur) = if focalise {
+                (2.0, j.accent)
+            } else {
+                (1.0, j.texte_second)
+            };
+            let r = f32::from(arrondi.sw) * 0.5;
+            peintre.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(cadre.left() + r, cadre.bottom() - epaisseur),
+                    egui::pos2(cadre.right() - r, cadre.bottom()),
+                ),
+                CornerRadius::ZERO,
+                couleur,
+            );
+        }
+        _ if focalise => {
+            let linux = systeme == apparence::Systeme::Linux;
+            let anneau = cadre.expand(if linux { 1.0 } else { 2.0 });
+            peintre.rect_stroke(
+                anneau,
+                CornerRadius::same(m.arrondi.saturating_add(2)),
+                Stroke::new(if linux { 2.0 } else { 3.0 }, j.accent.gamma_multiply(0.5)),
+                StrokeKind::Inside,
+            );
+        }
+        _ => {}
+    }
 }
 
 /// Le nom d'un réglage, dans une colonne de largeur fixe : les contrôles s'alignent.

@@ -1134,6 +1134,8 @@ mod tests {
                 j.selection,
                 sur_accent,
             ),
+            // Le choix en vigueur d'un contrôle segmenté, dans les réglages : un texte.
+            ("texte sur le choix en vigueur", j.sur_actif, j.actif, 4.5),
             ("message sur le bandeau", j.sur_bandeau, bandeau, 4.5),
             ("échec sur le bandeau", j.erreur_sur_bandeau, bandeau, 3.0),
             // Des graphismes, pas du texte : WCAG 1.4.11, 3:1.

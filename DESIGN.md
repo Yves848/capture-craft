@@ -473,6 +473,21 @@ La carte qui suit une capture :
 Copier y répond comme dans l'éditeur. Un échec s'y écrit dans l'encre ordinaire, avec
 l'icône d'alerte.
 
+### Réglages
+La fenêtre du filigrane (`app/src/reglages.rs`) : 1060 × 700, 820 × 560 au moins, sous la
+barre de titre du système.
+- **À gauche**, le formulaire, en sections titrées en gras. Le nom de chaque réglage tient
+  dans une colonne de 72, et les contrôles s'alignent derrière.
+- **Les choix exclusifs** — graisse, hauteur, disposition — sont un contrôle segmenté de
+  texte : un creux `groupe`, le choix en vigueur sur `actif`, écrit en `sur_actif`, tenu à
+  4,5:1 comme un texte.
+- **Le texte du filigrane** est dans un champ à l'allure du système, comme le champ de
+  recherche : bordé sous macOS, souligné sous Windows, gris sous GNOME.
+- **Les couleurs** sont des pastilles ; « aucun liseré » est une pastille barrée.
+- **À droite**, l'aperçu, rendu par le cœur sur une capture inventée.
+- **En bas**, une barre d'état dit où les réglages sont enregistrés. Un échec s'y écrit dans
+  l'encre ordinaire, avec l'icône d'alerte.
+
 ### Barre des modes de la sélection
 - **Windows** : en haut de l'écran, une carte Fluent qui suit le thème.
 - **macOS** : en bas, un HUD sombre de rayon 14.
@@ -546,4 +561,6 @@ Ce qui n'est pas encore à l'image du système, ou pas encore vu :
     fondue.
 - **Bibliothèque** : une capture à la fois ; ni sélection multiple, ni anneau de focus pour
   le clavier sur la case choisie.
+- **Réglages** : une seule page, sans la barre d'onglets d'une fenêtre de réglages de macOS
+  ni la navigation des Paramètres de Windows.
 - **Icônes à l'échelle 1** : seul le coin de leur carré est calé sur les pixels.
