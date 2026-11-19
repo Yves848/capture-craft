@@ -7,6 +7,7 @@ Les consignes des agents qui travaillent sur Capture-Craft. Profil Architecture 
 - Tests : `sh scripts/verifier.sh`
 - Version testable : `sh scripts/version-testable.sh` — demande `cargo-zigbuild` et `zig`
 - Version testable macOS de l'éditeur : `sh scripts/construire-sur-mac.sh HOTE` — sur un Mac, par SSH
+- Publier une version : un tag `vX.Y.Z` sur `main` — [docs/publier-une-version.md](docs/publier-une-version.md)
 
 ## Chaque livraison s'essaie
 
@@ -24,3 +25,19 @@ demande de fusion livre donc une **version testable** :
   `essai/A-ESSAYER.md` dit ce qui est nouveau et quoi regarder ;
 - une demande de fusion n'est prête qu'une fois ce job réussi, et sa description donne le
   lien du job et ce qu'il faut essayer.
+
+## Publier une version
+
+Une version publiée est publique et ne se remplace pas : son numéro, et le moment de la
+poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
+
+- le tag `vX.Y.Z` déclenche tout : le pipeline construit les trois systèmes — macOS sur le
+  runner du Mac d'Yves, signé et notarisé — et **crée lui-même la release**. Le verbe
+  `publier` de `forge-cycle` ne sert pas ici : il créerait une release sans ses fichiers, que
+  le pipeline refuserait ensuite de remplacer ;
+- avant le tag, une demande de fusion porte la version dans `Cargo.toml` et renomme
+  `## [Non publié]` du `CHANGELOG.md` en `## [X.Y.Z] — date` : cette section est le corps de
+  la release ;
+- le premier tag fige la version 1 du format du document (ADR 0007) ;
+- une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
+  `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter.

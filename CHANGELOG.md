@@ -72,6 +72,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   aplatie, annoter, afficher dans le dossier ; la corbeille, qui prend les trois fichiers
   d'une capture, l'original d'abord ; les originaux restés sans leur image visible sont
   signalés, à restaurer ou à jeter. ADR 0014 — #10.
+- La publication d'une version par un tag `vX.Y.Z` : le pipeline construit Windows et Linux
+  sur le runner du P720, macOS sur un runner du Mac — signé Developer ID et notarisé —,
+  dépose les trois archives, avec leur `LISEZMOI.txt` et les licences de leurs composants,
+  dans le registre de paquets du projet, téléchargeables sans compte, et crée la release avec
+  les notes du CHANGELOG. Le pipeline de chaque demande de fusion la rejoue à blanc. Les tags
+  `v*` sont protégés. ADR 0015 — #11.
 
 ### Corrigé
 
@@ -99,6 +105,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
+- `scripts/construire-sur-mac.sh` assemble `Capture-Craft.app` par
+  `scripts/assembler-app-macos.sh`, le même assemblage que la version publiée — #11.
 - L'interface prend la police du système — SF Pro sous macOS, Segoe UI sous Windows —,
   Inter à défaut et pour le texte des annotations ; l'accueil porte l'icône et range ses
   boutons à la façon du système ; le raccourci s'écrit ⇧⌘4, et le menu de l'icône le montre

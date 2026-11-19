@@ -39,11 +39,25 @@ si réussi, 1 si refusé, 2 si mal appelée.
 | `cli/` | `ccraft`, la ligne de commande |
 | `app/` | `capture-craft`, l'application : capture, sélection, bibliothèque, vignette, éditeur — [ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md), [ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) |
 
+## Télécharger
+
+Les versions publiées sont sur la page
+[Releases](https://gitlab.yg-devworks.com/yves/capture-craft/-/releases) du projet, une
+archive par système, chacune avec son `LISEZMOI.txt` :
+
+- **macOS** 14 ou plus récent, Mac à puce Apple — signé et notarisé par Apple ;
+- **Windows** 11 — non signé : Windows avertit au premier lancement ;
+- **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande ; la capture de
+  l'écran n'y existe pas encore.
+
+Une version se publie en posant un tag : voir [Publier une version](docs/publier-une-version.md).
+
 ## Essayer une version
 
 Chaque demande de fusion, et `main`, a sa **version testable** : l'éditeur, la ligne de
 commande, une capture d'essai annotée, et l'image qu'elle doit donner. `A-ESSAYER.md`, à
-l'intérieur, dit comment la lancer et quoi regarder. Les exécutables ne sont pas signés.
+l'intérieur, dit comment la lancer et quoi regarder. Ce n'est pas une version publiée : ses
+exécutables ne sont pas signés pour être distribués.
 
 - **Windows et Linux** — elle se télécharge depuis la demande de fusion : pipeline, job
   `version-testable`, artefacts, réservés aux membres du projet. Elle se construit aussi à

@@ -1,0 +1,100 @@
+# Publier une version
+
+Une version de Capture-Craft se publie en posant un tag `vX.Y.Z` sur `main` : le pipeline de
+ce tag construit les trois systèmes, crée la release et y met les trois archives,
+téléchargeables sans compte. Le pourquoi est dans
+l'[ADR 0015](adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md).
+
+| Job | Où | Ce qu'il fait |
+|---|---|---|
+| `preparer-version` | runner du P720 | refuse un tag mal formé, différent de la version de `Cargo.toml`, hors de `main`, ou sans section dans `CHANGELOG.md` ; en tire les notes et les licences tierces — `scripts/preparer-version.sh` |
+| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, puis les archives Windows et Linux — `scripts/paquets.sh` |
+| `paquet-macos` | runner du Mac | tests, construction, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
+| `publier` | runner du P720 | dépose les archives dans le registre de paquets, crée la release, vérifie qu'on les télécharge sans compte — `scripts/publier-version.sh` |
+
+Le pipeline de chaque demande de fusion rejoue `preparer-version` et la publication à blanc
+pour Windows et Linux : une publication qui casserait se voit avant le tag. La partie macOS
+ne tourne qu'aux tags.
+
+## Préparer le Mac, une fois
+
+Le runner du Mac vit dans ta session : c'est là, et pas par SSH, que ton identité Developer
+ID signe. `gitlab-runner` est installé par Homebrew depuis le 2026-11-19 ; il reste à
+l'enregistrer, à le démarrer et à créer le profil de notarisation. Tout se fait dans le
+Terminal du Mac, ta session ouverte.
+
+1. **Le runner, dans GitLab.** Projet › Paramètres › CI/CD › Runners › *Nouveau runner de
+   projet* :
+   - étiquettes : `macos` ; décocher *Exécuter les jobs sans étiquette* ;
+   - cocher *Protégé* — il ne prend alors que les tags protégés, `v*` ;
+   - description : « MacBook d'Yves — versions macOS ».
+
+   GitLab montre une fois le jeton du runner (`glrt-…`) : il va au coffre.
+2. **L'enregistrer, sur le Mac** :
+
+   ```sh
+   gitlab-runner register --url https://gitlab.yg-devworks.com --executor shell
+   ```
+
+   Il demande le jeton, puis un nom : `macbook-pro`. La configuration est écrite dans
+   `~/.gitlab-runner/config.toml`, qui contient le jeton.
+3. **Le démarrer**, toujours depuis le Terminal du Mac — lancé par SSH, le service ne verrait
+   pas le trousseau de ta session :
+
+   ```sh
+   brew services start gitlab-runner
+   ```
+
+   Il redémarre à chaque ouverture de session. Dans GitLab, le runner passe *en ligne*.
+4. **Le profil de notarisation.** Crée d'abord un mot de passe pour app sur
+   <https://account.apple.com>, *Connexion et sécurité* › *Mots de passe pour app*, puis :
+
+   ```sh
+   xcrun notarytool store-credentials capture-craft-notarisation \
+     --apple-id TON_APPLE_ID --team-id ÉQUIPE
+   ```
+
+   `ÉQUIPE` est l'identifiant entre parenthèses de ton identité « Developer ID Application »
+   (`security find-identity -v -p codesigning`). Le mot de passe pour app va au coffre ; le
+   profil, dans ton trousseau de session.
+
+Le Mac ne travaille qu'aux tags. Un tag posé quand il dort attend ; au-delà d'un jour, GitLab
+abandonne le job, qui se relance depuis le pipeline.
+
+## Publier
+
+1. **Par une demande de fusion**, comme le reste :
+   - la version dans `Cargo.toml`, `[workspace.package]` — `cargo build` met `Cargo.lock` à
+     jour ;
+   - dans `CHANGELOG.md`, `## [Non publié]` devient `## [X.Y.Z] — AAAA-MM-JJ`, et une section
+     `## [Non publié]` vide prend sa place au-dessus. Cette section est le corps de la
+     release : elle se relit comme telle.
+2. **Le tag**, sur `main` une fois la demande fusionnée :
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag -a vX.Y.Z -m "Capture-Craft X.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+   Ou le verbe `taguer` de `forge-cycle`. **Pas son verbe `publier`** : c'est le pipeline qui
+   crée la release, et il refuse d'en remplacer une.
+3. **Le pipeline du tag** : la page *Releases* du projet porte la version quand il a fini.
+
+**Le premier tag fige la version 1 du format** du document (ADR 0007).
+
+## Quand ça échoue
+
+- **Avant `publier`**, rien n'est publié : corriger par une demande de fusion. Le tag peut
+  être retiré et reposé sur le nouveau commit. Protégé, il ne se supprime pas par
+  `git push` : Dépôt › Étiquettes dans GitLab, puis `git tag -d vX.Y.Z` sur le poste.
+- **`paquet-macos` attend** : le Mac dort, ou le runner n'est pas démarré
+  (`brew services info gitlab-runner`).
+- **`paquet-macos` refuse le profil de notarisation** : l'étape 4 ci-dessus, ou un mot de
+  passe pour app révoqué.
+- **La notarisation est refusée** : le journal d'Apple est dans la sortie du job.
+- **`publier` échoue après la création de la release** — les archives ne se téléchargent pas
+  sans compte : la visibilité du registre de paquets du projet (Paramètres › Général ›
+  Visibilité). La release reste ; elle ne se recrée pas.
+- **Une release publiée est fausse** : elle ne se remplace pas. On publie la version
+  suivante.
