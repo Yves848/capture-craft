@@ -10,9 +10,9 @@ pas signés pour être distribués.
 
 **Capture-Craft** — `Capture-Craft.app` sous macOS, `capture-craft.exe` sous Windows : il vit
 en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de notification
-(Windows). Le raccourci — `⌘⇧4` sous macOS, `Impr. écran` sous Windows — fige les écrans ;
-tu traces une zone ; la capture entre dans la bibliothèque, `Images/Capture-Craft`, et une
-vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
+(Windows). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` sous Windows — fige les écrans ;
+tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
+`Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
 annoter dans l'éditeur, fermer. On le quitte depuis le menu de son icône.
 
 **`ccraft`**, la ligne de commande, sans fenêtre : elle rend un document annoté en image. Elle
@@ -35,11 +35,26 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**La chaîne** (issue #8) : le raccourci, la sélection sur les écrans figés, la bibliothèque,
-la vignette, et l'éditeur ouvert depuis elle. **Tout ce qui touche au système — capture,
-raccourci, icône, glisser — n'a jamais tourné ailleurs que chez toi** : sous Linux, il se
-compile et se contrôle, et le parcours entier tourne avec une capture factice. Attends-toi à
-ce qu'un essai échoue ; un échec doit se dire, à l'écran ou dans la fenêtre d'accueil.
+**Le premier retour** (issue #9) :
+
+- **la barre des menus en double**, après `⇧⌘4` : les fenêtres de sélection passent
+  désormais au-dessus de tout, barre des menus comprise, et si elles n'y arrivent pas, la
+  fenêtre d'accueil le dit ;
+- **une fenêtre seule** : dans la sélection, `F` — ou `Espace`, comme après `⇧⌘4` sous
+  macOS — passe en mode fenêtre ; la fenêtre sous le pointeur s'éclaire, un clic la prend.
+  Une barre, en bas de l'écran, montre le mode et se clique. La fenêtre se découpe dans
+  l'écran figé : sans ombre, et ce qui la couvre est dans l'image
+  ([ADR 0013](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md)) ;
+- **une icône**, dans le Dock et le Finder, la barre des tâches et l'Explorateur ;
+- **plus près de macOS** : la police de l'interface est celle du système — SF Pro sous
+  macOS, Segoe UI sous Windows —, l'accueil porte l'icône et range ses boutons à la façon
+  du système, et le menu de l'icône montre le raccourci comme les menus d'Apple.
+
+**La chaîne** (issue #8) reste à essayer en entier. **Tout ce qui touche au système —
+capture, raccourci, icône, glisser, police — n'a jamais tourné ailleurs que chez toi** : sous
+Linux, il se compile et se contrôle, et le parcours entier tourne avec une capture factice ;
+sur le Mac, les tests passent, mais personne n'a regardé l'écran. Attends-toi à ce qu'un
+essai échoue ; un échec doit se dire, à l'écran ou dans la fenêtre d'accueil.
 
 La bibliothèque : une image par capture, déjà aplatie, au nom daté —
 `2026-11/2026-11-19 14.02.11 Safari.png`. L'original et ses annotations sont à part, dans
@@ -49,7 +64,7 @@ La bibliothèque : une image par capture, déjà aplatie, au nom daté —
 
 **macOS** — rien à débloquer si la version a été déposée sur le Mac. Deux réglages :
 
-- **le raccourci** : `⌘⇧4` appartient au système. Dans *Réglages Système › Clavier ›
+- **le raccourci** : `⇧⌘4` appartient au système. Dans *Réglages Système › Clavier ›
   Raccourcis clavier… › Captures d'écran*, décoche « Enregistrer une image de la zone
   sélectionnée dans un fichier ». La fenêtre d'accueil de Capture-Craft dit si c'est fait ;
   `Réessayer` relit le réglage ;
@@ -74,28 +89,37 @@ La fenêtre d'accueil s'ouvre : l'état du raccourci, le dossier de la biblioth�
 échoué. Ferme-la : Capture-Craft reste, son icône dans la barre des menus ou la zone de
 notification.
 
-1. **Le raccourci.** `⌘⇧4`, ou `Impr. écran`. Chaque écran se fige-t-il, entièrement —
-   barre des menus et Dock compris, barre des tâches comprise ? L'image figée est-elle
-   **nette**, indiscernable de l'écran d'avant ? Une bordure jaune paraît-elle sous Windows ?
-   `Échap` doit tout annuler, sans rien ranger.
+1. **Le raccourci.** `⇧⌘4`, ou `Impr. écran`. Chaque écran se fige-t-il, entièrement —
+   barre des menus et Dock compris, barre des tâches comprise ? **La barre des menus
+   paraît-elle une seule fois**, l'image figée, sans la vraie par-dessus — y compris avec
+   plusieurs écrans, et une application en plein écran ? L'image figée est-elle **nette**,
+   indiscernable de l'écran d'avant ? Une bordure jaune paraît-elle sous Windows ? `Échap`
+   doit tout annuler, sans rien ranger.
 2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs ? Les dimensions annoncées
    pendant le tracé sont-elles celles de l'image rangée ?
-3. **Deux écrans de densités différentes** — l'écran du Mac et un écran externe, par exemple.
+3. **Une fenêtre.** `F` ou `Espace`, puis survole les fenêtres : celle qu'on voit sous le
+   pointeur s'éclaire-t-elle — pas une autre, derrière ou à côté —, avec son application ?
+   Un clic : l'image rangée est-elle exactement la fenêtre, et porte-t-elle le nom de son
+   application ? Essaie aussi la barre en bas de l'écran, et un tap du pavé tactile.
+4. **Deux écrans de densités différentes** — l'écran du Mac et un écran externe, par exemple.
    Une zone s'arrête au bord de l'écran où elle commence : c'est voulu, une image composée
    des deux serait floue d'un côté. Commence une zone sur chacun des deux : chaque image
    rangée est-elle nette, et découpée exactement où tu as tracé ?
-4. **La vignette**, dans le coin de l'écran de la capture. `Copier`, puis colle dans Teams,
+5. **La vignette**, dans le coin de l'écran de la capture. `Copier`, puis colle dans Teams,
    Mail, une issue GitLab. Puis **glisse** l'image de la vignette — ou le bouton à côté de
    `Copier` — vers les trois mêmes. L'image arrive-t-elle, et est-ce bien l'image, pas un
    lien ni un fichier vide ?
-5. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
+6. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
    masque, puis enregistre (`⌘S`, `Ctrl+S`). La vignette montre-t-elle l'image annotée ?
-6. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil : le
+7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil : le
    Finder ou l'Explorateur montre-t-il le dossier du mois, l'image **aplatie** — masque
    compris —, et **pas** le dossier `.originaux` ? Le nom porte-t-il la bonne application ?
-7. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
+8. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
    enregistrée : Capture-Craft doit demander d'enregistrer, et `Annuler` doit le garder ouvert.
-8. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
+9. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur
+   ouvert — et dans le Finder, dans la barre des tâches et l'Explorateur ? L'accueil et
+   l'éditeur te semblent-ils encore « hors de l'univers Apple », et où ?
+10. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
    capture doit marcher sans redonner l'autorisation d'enregistrer l'écran
    ([ADR 0012](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
    Dans celle-ci, note seulement si l'autorisation a été demandée une fois, et une seule.
@@ -124,5 +148,5 @@ version. Sinon, rends le JSON.
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux huit points,
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux dix points,
 ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.

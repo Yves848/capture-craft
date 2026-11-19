@@ -16,6 +16,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) | La capture se fait dans l'application, par ScreenCaptureKit et Windows Graphics Capture | accepté | 2026-11-19 |
 | [0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) | La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart | accepté | 2026-11-19 |
 | [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé | 2026-11-19 |
+| [0013](0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md) | La capture d'une fenêtre se découpe dans l'écran figé | proposé | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 12 -->
+<!-- Dernier numéro attribué : 13 -->
 

@@ -141,9 +141,12 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
     exit 1
   fi
   rm -rf \"\$dest\"
-  mkdir -p \"\$dest/Capture-Craft.app/Contents/MacOS\" \"\$dest/macos\" \"\$dest/essai\"
+  mkdir -p \"\$dest/Capture-Craft.app/Contents/MacOS\" \"\$dest/Capture-Craft.app/Contents/Resources\" \\
+    \"\$dest/macos\" \"\$dest/essai\"
   tar -xf - -C \"\$dest\"
   cp \"\$c/target/release/capture-craft\" \"\$dest/Capture-Craft.app/Contents/MacOS/\"
+  # L'icône, tirée du code et versionnée (app/src/icone_application.rs).
+  cp \"\$c/app/icone/capture-craft.icns\" \"\$dest/Capture-Craft.app/Contents/Resources/\"
   cp \"\$c/target/release/ccraft\" \"\$dest/macos/\"
   cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$dest/essai/\"
   cat > \"\$dest/Capture-Craft.app/Contents/Info.plist\" <<PLIST
@@ -156,6 +159,7 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   <key>CFBundleIdentifier</key><string>com.yg-devworks.capture-craft</string>
   <key>CFBundleExecutable</key><string>capture-craft</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>capture-craft</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$commit</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

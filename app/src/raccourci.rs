@@ -1,9 +1,9 @@
-//! Le raccourci global : `⌘⇧4` sous macOS, `Impr. écran` sous Windows et Linux.
+//! Le raccourci global : `⇧⌘4` sous macOS, `Impr. écran` sous Windows et Linux.
 //!
-//! Sur un clavier AZERTY de Mac, le `4` est la valeur majuscule de la touche `'` : `⌘⇧4`
+//! Sur un clavier AZERTY de Mac, le `4` est la valeur majuscule de la touche `'` : `⇧⌘4`
 //! se tape donc tel quel, `⇧` faisant déjà partie de l'accord.
 //!
-//! La panne silencieuse : **le raccourci déjà pris**. Sous macOS, `⌘⇧4` appartient au
+//! La panne silencieuse : **le raccourci déjà pris**. Sous macOS, `⇧⌘4` appartient au
 //! système tant qu'on ne l'a pas désactivé, et l'enregistrement du nôtre réussit quand
 //! même — c'est la capture du système qui part. Sous Windows 11, `Impr. écran` ouvre l'Outil
 //! Capture par défaut. Ni l'un ni l'autre ne se voit à l'enregistrement : on lit le réglage
@@ -155,7 +155,7 @@ pub fn juger(
 /// La touche, pour les messages.
 pub fn etiquette() -> &'static str {
     match Systeme::ICI {
-        Systeme::MacOs => "⌘⇧4",
+        Systeme::MacOs => "⇧⌘4",
         Systeme::Windows | Systeme::Linux => "Impr. écran",
     }
 }
@@ -279,7 +279,7 @@ fn reglage_du_systeme() -> EtatSysteme {
     EtatSysteme::SansObjet
 }
 
-/// ⌘⇧4 dans les raccourcis symboliques de macOS : le code de touche 21 (le `4` du clavier
+/// ⇧⌘4 dans les raccourcis symboliques de macOS : le code de touche 21 (le `4` du clavier
 /// ANSI, à la même place sur un AZERTY), et les modificateurs ⌘ (0x100000) et ⇧ (0x20000).
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 fn macos_de(actif: bool, parametres: Option<(i64, i64)>) -> EtatSysteme {
@@ -366,7 +366,7 @@ mod tests {
     use super::*;
 
     /// La garde du raccourci déjà pris. Sous macOS, l'enregistrement réussit alors que le
-    /// système garde ⌘⇧4 : un verdict tiré du seul enregistrement dirait « prêt », et la
+    /// système garde ⇧⌘4 : un verdict tiré du seul enregistrement dirait « prêt », et la
     /// capture du système partirait à chaque pression.
     #[test]
     fn sous_macos_un_enregistrement_reussi_ne_suffit_pas() {
@@ -448,9 +448,9 @@ mod tests {
 
     #[test]
     fn chaque_verdict_se_dit_avec_la_touche() {
-        let phrase = juger(Systeme::MacOs, Ok(()), &EtatSysteme::ParDefaut).phrase("⌘⇧4");
+        let phrase = juger(Systeme::MacOs, Ok(()), &EtatSysteme::ParDefaut).phrase("⇧⌘4");
         assert!(
-            phrase.starts_with("⌘⇧4") && phrase.contains("Réglages Système"),
+            phrase.starts_with("⇧⌘4") && phrase.contains("Réglages Système"),
             "{phrase}"
         );
         assert!(Verdict::Pret.est_pret());

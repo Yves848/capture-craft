@@ -31,10 +31,11 @@ use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
 use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
+use crate::icone_application;
 use crate::icones::{self, Icone};
-use crate::plateforme::{self, ActionDuMenu, BarreDesMenus};
+use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
-use crate::selection::{self, Action, EcranFige, Issue, verrou};
+use crate::selection::{self, Action, EcranFige, Partage, verrou};
 
 /// La taille de l'accueil, en points.
 pub const ACCUEIL: [f32; 2] = [520.0, 330.0];
@@ -44,6 +45,12 @@ const VIGNETTE: [f32; 2] = [280.0, 172.0];
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
 const DISPARITION: Duration = Duration::from_millis(250);
+/// Où se pose l'action principale d'une rangée de boutons alignée à droite : au bout sous
+/// macOS, en tête sous Windows — et sous Linux, simple banc d'essai, comme sous Windows.
+const ACTION_PRINCIPALE_AU_BOUT: bool = cfg!(target_os = "macos");
+/// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
+/// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
+const LIMITE_DE_POSE: u32 = 60;
 
 /// Les écrans figés, et ce qu'il faut pour ranger la zone qu'on y choisira.
 pub struct Preparation {
@@ -90,7 +97,7 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
         let nom = prise.ecran.nom.clone();
         avertissements.extend(prise.avertissements.iter().map(|a| format!("{nom} : {a}")));
         match prise.image {
-            Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image)),
+            Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image, &fenetres)),
             Err(e) => echecs.push(format!("{nom} : {e}")),
         }
     }
@@ -120,21 +127,29 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
 }
 
 /// Découpe la zone choisie sur l'écran `indice`, relève sa provenance, et la range.
+///
+/// `choisie` : le rang, dans [`Preparation::fenetres`], de la fenêtre qu'on a prise en mode
+/// fenêtre. C'est elle qui fait la provenance ; d'une zone tracée, c'est la fenêtre qu'elle
+/// montre le plus.
 pub fn ranger_la_zone(
     preparation: &Preparation,
     indice: usize,
     zone: RectPx,
+    choisie: Option<usize>,
     bibliotheque: &Bibliotheque,
 ) -> Result<Entree, String> {
     let fige = preparation.ecrans.get(indice).ok_or("écran inconnu")?;
     let image = rogner(&fige.image, zone)?;
-    let fenetre = fige.ecran.cadre.and_then(|cadre| {
-        let taille = [fige.image.largeur(), fige.image.hauteur()];
-        fenetre_montree(
-            zone_dans_le_repere(zone, taille, cadre),
-            &preparation.fenetres,
-        )
-    });
+    let fenetre = match choisie {
+        Some(rang) => preparation.fenetres.get(rang),
+        None => fige.ecran.cadre.and_then(|cadre| {
+            let taille = [fige.image.largeur(), fige.image.hauteur()];
+            fenetre_montree(
+                zone_dans_le_repere(zone, taille, cadre),
+                &preparation.fenetres,
+            )
+        }),
+    };
     let provenance = Provenance {
         date: preparation.date.clone(),
         application: fenetre.and_then(|f| f.application.clone()),
@@ -222,8 +237,12 @@ enum Etat {
         preparation: Preparation,
         /// Ce que montre chaque fenêtre de sélection.
         fenetres: Vec<Arc<Mutex<EcranFige>>>,
-        issue: Issue,
+        /// Le mode, partagé entre les écrans, et la décision qu'on attend.
+        commun: Partage,
         passes: u32,
+        /// Ce que le système a fait de chaque fenêtre de sélection qu'on pose au-dessus de
+        /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
+        poses: Vec<Pose>,
         depuis_l_accueil: bool,
     },
     Vignette(Box<Vignette>),
@@ -284,6 +303,8 @@ pub struct Chaine {
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
+    /// L'icône de l'application, en tête de l'accueil ; chargée à son premier affichage.
+    icone: Option<egui::TextureHandle>,
 }
 
 impl Chaine {
@@ -308,6 +329,7 @@ impl Chaine {
             message: None,
             editeur: None,
             focaliser_l_editeur: 0,
+            icone: None,
             capture_differee: None,
             quitter: false,
             sortie_permise: false,
@@ -419,16 +441,19 @@ impl Chaine {
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool) {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(preparation) => {
-                let fenetres = preparation
+                let fenetres: Vec<_> = preparation
                     .ecrans
                     .iter()
                     .map(|fige| Arc::new(Mutex::new(fige.clone())))
                     .collect();
+                let poses = vec![Pose::Attendue; fenetres.len()];
+                let commun = selection::partage(&preparation.ecrans);
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
-                    issue: Issue::default(),
+                    commun,
                     passes: 0,
+                    poses,
                     depuis_l_accueil,
                 };
                 plateforme::au_premier_plan();
@@ -444,27 +469,59 @@ impl Chaine {
 
     fn selection(&mut self, ctx: &egui::Context) {
         let Etat::Selection {
+            preparation,
             fenetres,
-            issue,
+            commun,
             passes,
+            poses,
             ..
         } = &mut self.etat
         else {
             return;
         };
         for (indice, fenetre) in fenetres.iter().enumerate() {
-            selection::montrer(ctx, indice, fenetre, issue);
+            selection::montrer(ctx, indice, fenetre, commun);
         }
-        // Les fenêtres n'existent qu'après leur premier affichage : on les élève, et on
-        // donne le clavier à la première, pendant les premières passes.
+        // Les fenêtres n'existent qu'après leur premier affichage : on les pose au-dessus de
+        // tout jusqu'à ce que le système l'ait fait pour chacune, et on donne le clavier à la
+        // première.
         *passes += 1;
-        if *passes <= 6 {
+        let mut a_poser = false;
+        if *passes <= LIMITE_DE_POSE {
+            for (fenetre, pose) in fenetres.iter().zip(poses.iter_mut()) {
+                if *pose != Pose::Posee {
+                    let (titre, cadre) = {
+                        let f = verrou(fenetre);
+                        (f.titre(), f.ecran.cadre)
+                    };
+                    *pose = plateforme::poser_au_dessus_de_tout(&titre, cadre);
+                    a_poser |= *pose != Pose::Posee;
+                }
+            }
+            if a_poser && *passes == LIMITE_DE_POSE {
+                // Un échec se voit : il sera dit avec la capture.
+                for (fenetre, pose) in fenetres.iter().zip(poses.iter()) {
+                    let nom = verrou(fenetre).ecran.nom.clone();
+                    match pose {
+                        Pose::Posee => {}
+                        Pose::Attendue => preparation.avertissements.push(format!(
+                            "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser \
+                             au-dessus de la barre des menus"
+                        )),
+                        Pose::Refusee(detail) => preparation.avertissements.push(format!(
+                            "{nom} : la fenêtre de sélection n'a pas pu passer au-dessus de la \
+                             barre des menus ({detail})"
+                        )),
+                    }
+                }
+            }
+        }
+        if *passes <= 6 || (a_poser && *passes < LIMITE_DE_POSE) {
             // Fenêtre principale cachée, sa passe complète ne tourne que si on la demande,
             // ou qu'une fenêtre fille est visible — ce que les fenêtres de sélection ne sont
             // pas encore. Ensuite, c'est leur visibilité qui la fait tourner : la demander
             // à chaque passe relancerait une passe sans fin.
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
-            plateforme::elever_fenetres(selection::TITRE);
             if *passes == 2
                 && let Some(premiere) = fenetres.first()
             {
@@ -473,9 +530,12 @@ impl Chaine {
             }
             ctx.request_repaint();
         }
-        let decision = verrou(issue).take();
+        let decision = verrou(commun).issue.take();
         match decision {
-            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone),
+            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone, None),
+            Some((indice, Action::Fenetre { zone, rang })) => {
+                self.choisir(ctx, indice, zone, Some(rang))
+            }
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -496,13 +556,19 @@ impl Chaine {
         }
     }
 
-    fn choisir(&mut self, ctx: &egui::Context, indice: usize, zone: RectPx) {
+    fn choisir(
+        &mut self,
+        ctx: &egui::Context,
+        indice: usize,
+        zone: RectPx,
+        fenetre: Option<usize>,
+    ) {
         let Etat::Selection { preparation, .. } = std::mem::replace(&mut self.etat, Etat::Repos)
         else {
             return;
         };
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, bibliotheque),
+            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, fenetre, bibliotheque),
             Err(e) => Err(e.clone()),
         };
         let ecran = preparation.ecrans[indice].ecran.clone();
@@ -670,17 +736,35 @@ impl Chaine {
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 ui.spacing_mut().item_spacing.y = 10.0;
-                ui.horizontal(|ui| {
-                    let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-                    icones::dessiner(ui.painter(), carre, Icone::Viseur, j.accent, j.chrome, 0.0);
-                    ui.label(
-                        RichText::new("Capture-Craft")
-                            .size(19.0)
-                            .family(egui::FontFamily::Name(apparence::GRAS.into()))
-                            .color(j.texte),
-                    );
+                // L'icône de l'application en tête, comme une fenêtre « À propos » de macOS.
+                let icone = self.icone.get_or_insert_with(|| {
+                    let image = icone_application::rendre(128, icone_application::Variante::Carre);
+                    ctx.load_texture(
+                        "icone-de-l-application",
+                        egui::ColorImage::from_rgba_unmultiplied([128, 128], image.octets()),
+                        TextureOptions::LINEAR,
+                    )
                 });
-                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    ui.add(egui::Image::new((icone.id(), Vec2::splat(52.0))));
+                    ui.vertical(|ui| {
+                        ui.add_space(5.0);
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(
+                            RichText::new("Capture-Craft")
+                                .size(20.0)
+                                .family(egui::FontFamily::Name(apparence::GRAS.into()))
+                                .color(j.texte),
+                        );
+                        ui.label(
+                            RichText::new("Capturer, annoter, conserver, retrouver.")
+                                .size(13.0)
+                                .color(j.texte_second),
+                        );
+                    });
+                });
+                ui.add_space(6.0);
 
                 let verdict = &self.raccourci.verdict;
                 ligne(ui, if verdict.est_pret() { Icone::Coche } else { Icone::Alerte }, !verdict.est_pret(), &verdict.phrase(touche));
@@ -719,21 +803,44 @@ impl Chaine {
                         "Fermer cette fenêtre quitte Capture-Craft."
                     };
                     ui.label(RichText::new(note).size(12.0).color(j.texte_second));
-                    ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    // Les boutons à droite, comme dans une fenêtre de macOS ou de Windows 11 ;
+                    // l'action principale au bout de la rangée sous macOS, en tête sous
+                    // Windows. Mêmes fonctions partout, mais chaque système à sa façon.
+                    let rangee = Vec2::new(ui.available_width(), 34.0);
+                    ui.allocate_ui_with_layout(rangee, Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
-                        capturer = composants::bouton_principal(
-                            ui,
-                            Some(Icone::Viseur),
-                            "Capturer une zone",
-                            true,
-                            Some(touche),
-                            None,
-                        )
-                        .clicked();
-                        editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
-                        bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
+                        let mut principal = |ui: &mut egui::Ui| {
+                            capturer = composants::bouton_principal(
+                                ui,
+                                Some(Icone::Viseur),
+                                "Capturer une zone",
+                                true,
+                                Some(touche),
+                                None,
+                            )
+                            .clicked();
+                        };
+                        // De droite à gauche : on lit, de gauche à droite, bibliothèque,
+                        // éditeur, capture sous macOS ; capture, éditeur, bibliothèque ailleurs.
+                        let mut secondaires = |ui: &mut egui::Ui, ordre: [bool; 2]| {
+                            for est_l_editeur in ordre {
+                                if est_l_editeur {
+                                    editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
+                                } else {
+                                    bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
+                                }
+                            }
+                        };
+                        if ACTION_PRINCIPALE_AU_BOUT {
+                            principal(ui);
+                            secondaires(ui, [true, false]);
+                        } else {
+                            secondaires(ui, [false, true]);
+                            principal(ui);
+                        }
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                     ui.label(
                         RichText::new(format!("Capture : {}", self.capteur.nom()))
                             .size(12.0)
@@ -1099,7 +1206,7 @@ mod tests {
             [fige.image.largeur(), fige.image.hauteur()],
         )
         .unwrap();
-        let entree = ranger_la_zone(&preparation, 1, zone, &bibliotheque).unwrap();
+        let entree = ranger_la_zone(&preparation, 1, zone, None, &bibliotheque).unwrap();
         let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -1127,13 +1234,52 @@ mod tests {
             largeur: 100,
             hauteur: 50,
         };
-        let entree = ranger_la_zone(&preparation, 0, zone, &bibliotheque).unwrap();
+        let entree = ranger_la_zone(&preparation, 0, zone, None, &bibliotheque).unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Mire"));
         assert_eq!(provenance.fenetre.as_deref(), Some("Mire de l'écran A"));
         assert_eq!(provenance.date, preparation.date);
         assert!(entree.visible.to_string_lossy().ends_with(" Mire.png"));
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// En mode fenêtre, la provenance est la fenêtre choisie, pas celle que montre le milieu
+    /// de sa zone : le bureau factice prend tout l'écran A, et la « Mire » en occupe le
+    /// milieu.
+    #[test]
+    fn la_provenance_d_une_fenetre_choisie_est_cette_fenetre() {
+        let racine = dossier("fenetre-choisie");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let bureau = preparation.ecrans[0]
+            .fenetres
+            .iter()
+            .find(|f| f.application.as_deref() == Some("Bureau factice"))
+            .unwrap()
+            .clone();
+        // Sur l'écran A, il s'arrête à son bord : 1280 points de ses 2080.
+        assert_eq!(
+            bureau.zone,
+            RectPx {
+                x: 0,
+                y: 0,
+                largeur: 1280,
+                hauteur: 720
+            }
+        );
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            bureau.zone,
+            Some(bureau.rang),
+            &bibliotheque,
+        )
+        .unwrap();
+        let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+        let provenance = document.provenance.unwrap();
+        assert_eq!(provenance.application.as_deref(), Some("Bureau factice"));
+        assert_eq!(provenance.fenetre, None);
         let _ = std::fs::remove_dir_all(&racine);
     }
 

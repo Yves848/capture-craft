@@ -11,7 +11,7 @@
 # L'éditeur, lui, lie les frameworks d'Apple : sa version macOS se construit sur un Mac,
 # par scripts/construire-sur-mac.sh (A-12 d'AMELIORATIONS.md).
 #
-# Demande : cargo, cargo-zigbuild, zig, et les cibles Rust aarch64-apple-darwin,
+# Demande : cargo, cargo-zigbuild, zig, objdump, et les cibles Rust aarch64-apple-darwin,
 # x86_64-apple-darwin, x86_64-pc-windows-gnu.
 set -eu
 
@@ -20,7 +20,7 @@ cd "$racine"
 sortie=${1:-version-testable}
 cible=${CARGO_TARGET_DIR:-$racine/target}
 
-for outil in cargo cargo-zigbuild zig; do
+for outil in cargo cargo-zigbuild zig objdump; do
   command -v "$outil" >/dev/null 2>&1 || { echo "version testable : $outil introuvable" >&2; exit 2; }
 done
 
@@ -39,6 +39,14 @@ cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/cap
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
 cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
 cp essai/capture.png essai/capture.json "$sortie/essai/"
+
+# L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de
+# liens qui l'ignorerait rendrait un exécutable sans icône, sans un mot. Le groupe
+# d'icônes (RT_GROUP_ICON, type 14) doit être au premier niveau de ses ressources.
+if ! objdump -p "$sortie/windows/capture-craft.exe" | grep -Eq '^[0-9a-f]{3}   Entry: ID: 0x00000e,'; then
+  echo "version testable : capture-craft.exe n'a pas d'icône (aucune ressource RT_GROUP_ICON)" >&2
+  exit 1
+fi
 
 # Ce que l'essai donne ici : l'image, et son empreinte, à laquelle comparer celle des autres
 # machines.

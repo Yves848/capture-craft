@@ -45,6 +45,8 @@ pub enum Icone {
     Alerte,
     /// Les quatre coins d'un viseur : capturer une zone.
     Viseur,
+    /// Une fenêtre et sa barre de titre : capturer une fenêtre.
+    Fenetre,
     /// Une capture qu'on emporte : la glisser vers une autre application.
     Glisser,
     Fermer,
@@ -96,6 +98,7 @@ pub fn dessiner(
         Icone::Coche => p.trait_(&[(4.5, 10.5), (8.3, 14.3), (15.5, 6.2)], TRAIT),
         Icone::Alerte => alerte(&p),
         Icone::Viseur => viseur(&p, t),
+        Icone::Fenetre => fenetre(&p, t),
         Icone::Glisser => glisser(&p, t, fond),
         Icone::Fermer => fermer(&p, t),
     }
@@ -170,6 +173,18 @@ impl Pinceau<'_> {
             r,
             arrondi,
             self.trait_couleur(TRAIT, self.couleur),
+            StrokeKind::Middle,
+        );
+    }
+
+    /// Un cadre d'un trait d'épaisseur et de couleur données.
+    fn rect_trait(&self, (x0, y0): P, (x1, y1): P, arrondi: f32, epaisseur: f32, couleur: Color32) {
+        let r = Rect::from_min_max(self.pt((x0, y0)), self.pt((x1, y1)));
+        let arrondi = CornerRadius::same((arrondi * self.k).round().clamp(0.0, 255.0) as u8);
+        self.peintre.rect_stroke(
+            r,
+            arrondi,
+            self.trait_couleur(epaisseur, couleur),
             StrokeKind::Middle,
         );
     }
@@ -602,6 +617,26 @@ fn viseur(p: &Pinceau, t: f32) {
     p.disque((10.0, 10.0), 1.0 * t, p.couleur);
 }
 
+/// Une fenêtre, sa barre de titre et ses trois pastilles ; au survol, le cadre de la
+/// sélection se pose autour d'elle, comme sur l'écran figé.
+fn fenetre(p: &Pinceau, t: f32) {
+    p.rect((3.5, 4.5), (16.5, 15.5), 2.2, None);
+    p.trait_(&[(3.5, 7.8), (16.5, 7.8)], 1.1);
+    for x in [5.6, 7.6, 9.6] {
+        p.disque((x, 6.15), 0.55, p.couleur);
+    }
+    if t > 0.0 {
+        let e = 1.6 * t;
+        p.rect_trait(
+            (3.5 - e, 4.5 - e),
+            (16.5 + e, 15.5 + e),
+            2.2 + e,
+            0.9,
+            p.estompee(t),
+        );
+    }
+}
+
 /// Une capture et le pointeur qui l'emporte ; elle glisse en biais au survol.
 fn glisser(p: &Pinceau, t: f32, fond: Color32) {
     let d = 1.0 * t;
@@ -652,7 +687,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 32] = [
+    const TOUTES: [Icone; 33] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -683,12 +718,13 @@ mod tests {
         Icone::Coche,
         Icone::Alerte,
         Icone::Viseur,
+        Icone::Fenetre,
         Icone::Glisser,
         Icone::Fermer,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 20] = [
+    const ANIMEES: [Icone; 21] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -707,6 +743,7 @@ mod tests {
         Icone::Supprimer,
         Icone::Image,
         Icone::Viseur,
+        Icone::Fenetre,
         Icone::Glisser,
         Icone::Fermer,
     ];
