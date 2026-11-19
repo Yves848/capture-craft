@@ -13,7 +13,8 @@ en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de noti
 (Windows). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` sous Windows — fige les écrans ;
 tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
 `Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
-annoter dans l'éditeur, fermer. On le quitte depuis le menu de son icône.
+annoter dans l'éditeur, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
+glisse, annote et jette ses captures. On le quitte depuis le menu de son icône.
 
 **`ccraft`**, la ligne de commande, sans fenêtre : elle rend un document annoté en image. Elle
 sert ici à vérifier que ta machine dessine exactement la même image que celle qui a construit
@@ -35,7 +36,21 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**Le premier retour** (issue #9) :
+**La bibliothèque a sa fenêtre** (issue #10). *Ouvrir la bibliothèque*, depuis le menu de
+l'icône ou l'accueil, ne montre plus le dossier dans le Finder : une fenêtre s'ouvre, les
+captures par mois, la plus récente en tête.
+
+- **chercher** : l'application, le titre de la fenêtre, la date — « safari », « novembre »,
+  « releve » trouve « Relevé ». Pas encore le texte *dans* les images ;
+- **d'une capture**, ce que fait la vignette : copier, glisser, annoter (double-clic ou `↩`),
+  plus *Afficher dans le Finder* ; tout cela aussi au clic droit ;
+- **la corbeille** : une capture y va entière — son image, son original et ses annotations
+  ([ADR 0014](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)) ;
+- **ce qu'on a effacé ailleurs** : une image supprimée dans le Finder laisse son original,
+  masques ôtés, dans le dossier caché. La fenêtre le dit, et offre de restaurer l'image ou
+  de jeter le reste.
+
+**Le premier retour** (issue #9), toujours à essayer :
 
 - **la barre des menus en double**, après `⇧⌘4` : les fenêtres de sélection passent
   désormais au-dessus de tout, barre des menus comprise, et si elles n'y arrivent pas, la
@@ -111,9 +126,22 @@ notification.
    lien ni un fichier vide ?
 6. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
    masque, puis enregistre (`⌘S`, `Ctrl+S`). La vignette montre-t-elle l'image annotée ?
-7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil : le
-   Finder ou l'Explorateur montre-t-il le dossier du mois, l'image **aplatie** — masque
-   compris —, et **pas** le dossier `.originaux` ? Le nom porte-t-il la bonne application ?
+7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil.
+   - Les captures y sont-elles toutes, par mois, la plus récente en tête, avec leur
+     application ? Les aperçus sont-ils nets ? Avec beaucoup de captures, la fenêtre
+     reste-t-elle fluide quand on la fait défiler ?
+   - Cherche une application, un mot du titre d'une fenêtre, un mois. `⌘F` / `Ctrl+F`
+     va au champ, `Échap` l'efface.
+   - Choisis une capture : `Copier` (ou `⌘C`), colle dans Teams ou Mail ; puis **glisse**
+     l'aperçu vers les mêmes. Une capture masquée arrive-t-elle **masquée** ?
+   - Double-clic : l'éditeur s'ouvre-t-il sur elle ? Enregistre une flèche : l'aperçu
+     suit-il ?
+   - *Afficher dans le Finder* (ou l'Explorateur) : montre-t-il l'image, sans le dossier
+     `.originaux` ?
+   - *Mettre à la corbeille* (`⌘⌫`, `Suppr`) : dans la Corbeille, trouves-tu **trois**
+     fichiers — l'image, l'original, le `.json` ? Sous macOS, *Remettre* marche-t-il ?
+   - Efface une image **dans le Finder**, puis reviens à la fenêtre : dit-elle qu'un
+     original reste ? *Restaurer les images* la rend-il, masques compris ?
 8. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
    enregistrée : Capture-Craft doit demander d'enregistrer, et `Annuler` doit le garder ouvert.
 9. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur

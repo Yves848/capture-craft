@@ -399,7 +399,8 @@ ligne montre ses poignées, le rectangle s'étire, l'ellipse pivote, le crayon �
 surligneur étend sa bande, le texte montre son curseur, le masque se pixellise, le dossier
 s'ouvre, la flèche entre dans le bac ou en sort, le demi-tour tourne, la copie se détache,
 le couvercle de la corbeille se soulève. Les icônes de réglage (épaisseur, taille de texte,
-grain) montrent ce qu'elles donnent, sans geste. Deux tests tiennent le jeu : chaque icône
+grain) montrent ce qu'elles donnent, sans geste ; la loupe du champ de recherche non plus,
+qui ne désigne pas une action. Deux tests tiennent le jeu : chaque icône
 reste dans son carré tout au long de son geste, et chaque icône animée change entre le repos
 et le survol.
 
@@ -456,6 +457,30 @@ l'annotation. Aux petites tailles, sous 48 px, le viseur seul, plus épais. Sous
 carreau tient dans la grille d'Apple — 824 sur 1024, ombre portée — ; ailleurs, il occupe le
 carré. L'accueil la montre en tête, à 52 px.
 
+### Bibliothèque
+La fenêtre des captures (issue #10), 1000 × 700 px, 560 × 400 au moins. En haut, la barre
+d'outils de l'éditeur : à gauche le champ de recherche — fond `champ`, filet `bord_bouton`,
+rayon 7, 28 px de haut, jusqu'à 320 px de large, loupe de 16 px `texte_second`, une croix
+pour l'effacer — ; à droite, de droite à gauche, `Copier` en principal, Glisser, Annoter,
+un filet, la corbeille, et le dossier. Au repos, rien n'est choisi : les actions sont
+éteintes, sauf le dossier, qui montre alors la bibliothèque. En bas, la barre d'état : la
+capture choisie — nom, dimensions, application et fenêtre, annotations —, ou le compte.
+
+La toile porte la grille, 20 px de marge. Chaque mois a son en-tête, le mois en 14 px gras
+`texte`, le compte en 12 px `texte_second`, puis ses captures en cases de 188 × 160, à 8 px
+d'écart en largeur et 10 en hauteur. L'aperçu tient dans 172 × 108, entier, jamais agrandi
+au-delà d'un pixel d'écran par pixel d'image, calé sur les pixels, ombré comme la capture
+de l'éditeur. Dessous, l'application en 12,5 px `texte`, puis la date — « 19 nov. · 14:02 »
+— et les annotations en 11 px `texte_second`. Survolée, la case reçoit un voile `survol`,
+rayon 9 ; choisie, le voile `presse`, et l'application passe sur une pastille `accent`,
+rayon 5. Un document illisible se dit par l'icône d'alerte en `erreur`, à 12 px, devant la
+légende : en texte, le rouge ne tient pas 4,5:1 sur la toile claire.
+
+En tête de grille, un avis — carte `chrome`, filet `filet`, rayon 10, alerte de 20 px en
+`erreur` — dit ce qui ne se lit pas et les originaux restés sans leur image, avec deux
+boutons secondaires. Sans capture, ou sans réponse à la recherche, une icône de 44 px, un
+titre et une phrase tiennent lieu de grille, au centre.
+
 ## Écarts connus
 
 Ce que le système ne tient pas encore, constaté dans le code :
@@ -466,5 +491,7 @@ Ce que le système ne tient pas encore, constaté dans le code :
   fenêtre garde sa barre de titre séparée.
 - **Mouvement réduit** : aucun. egui ne lit pas le réglage du système ; les gestes des
   icônes, les fondus du bandeau et de l'accueil jouent toujours.
+- **Bibliothèque** : une capture à la fois ; ni sélection multiple, ni anneau de focus pour
+  le clavier sur la case choisie.
 - **Icônes à l'échelle 1** : seul le coin de leur carré est calé sur les pixels ; leurs traits
   ne le sont pas, et un trait de 1,5 px peut baver sur deux pixels.

@@ -68,6 +68,26 @@ d'objet.
 
 ## En cours
 
+### A-19 — Le gestionnaire de bibliothèque
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #10 · **Dépend de :** A-15
+
+Une fenêtre pour la bibliothèque, à la place du dossier ouvert dans le Finder. Fait : les
+captures par mois, relues sur le disque hors du fil de l'interface — à l'ouverture, au
+retour dans la fenêtre, après une capture ou un enregistrement de l'éditeur ; aperçus
+réduits par moyenne, en tâche de fond, la dernière demande d'abord ; recherche sur
+l'application, la fenêtre et la date, sans accents ; copier et glisser l'image **aplatie** ;
+annoter ; afficher dans le dossier ; la corbeille, les trois fichiers, l'original d'abord, et
+les originaux sans image visible signalés
+([ADR 0014](docs/adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
+Vu marcher sous Linux, sur un affichage virtuel, avec une bibliothèque d'essai. **En attente
+des essais d'Yves** : le glisser et *Afficher dans le Finder* n'ont jamais tourné sous macOS
+ni Windows, et la corbeille de macOS passe par `NSFileManager`, dont *Remettre* n'est pas
+garanti.
+
+Pas encore : la recherche sur le texte des images (le moteur de reconnaissance reste à
+décider, A-3) ; choisir plusieurs captures à la fois ; renommer.
+
 ### A-17 — Le premier retour d'un testeur
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #9 · **Dépend de :** A-15

@@ -64,6 +64,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La capture d'une fenêtre : `F` ou `Espace` dans la sélection, la fenêtre sous le pointeur
   s'éclaire, un clic la prend, et elle fait la provenance. Une barre des modes, en bas de
   l'écran, les montre et se clique. ADR 0013 — #9.
+- La fenêtre de la bibliothèque : les captures par mois, relues sur le disque, avec leurs
+  aperçus ; la recherche sur l'application, la fenêtre et la date ; copier et glisser l'image
+  aplatie, annoter, afficher dans le dossier ; la corbeille, qui prend les trois fichiers
+  d'une capture, l'original d'abord ; les originaux restés sans leur image visible sont
+  signalés, à restaurer ou à jeter. ADR 0014 — #10.
 - Une icône pour l'application, dessinée dans le code : `.icns` dans le paquet macOS,
   ressource de l'exécutable Windows, icône de la fenêtre ; `version-testable.sh` refuse un
   exécutable Windows sans elle — #9.
