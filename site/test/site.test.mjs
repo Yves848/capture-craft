@@ -16,7 +16,7 @@ import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RACINE = process.env.SITE_RACINE || join(dirname(fileURLToPath(import.meta.url)), '..');
-const { construire, ecrire, clesAPlat, lireConfiguration, icones } = await import(pathToFileURL(join(RACINE, 'construire.mjs')).href);
+const { construire, ecrire, clesAPlat, lireConfiguration, icones, cheminDePage } = await import(pathToFileURL(join(RACINE, 'construire.mjs')).href);
 const { ENTETES } = await import(pathToFileURL(join(RACINE, 'servir.mjs')).href);
 
 const { config, dictionnaires } = lireConfiguration(RACINE);
@@ -130,12 +130,40 @@ test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
   assert.deepEqual(fautes, []);
 });
 
-test('aucun lien vers un exécutable tant qu\'aucune version n\'est publiée (ADR 0015)', { skip: config.premiereVersion !== null }, () => {
+// --- La version publiée : ce que la page Télécharger propose, et sous quel nom.
+
+/** Les chemins des archives dans la release, tels que scripts/publier-version.sh les déclare. */
+function archivesDeLaPublication() {
+  const script = readFileSync(join(RACINE, '..', 'scripts', 'publier-version.sh'), 'utf8');
+  const chemins = [...script.matchAll(/^(?:archives=")?capture-craft-\$version-[^|\n]+\|([^|\n]+)\|/gm)].map((m) => m[1]);
+  assert.ok(chemins.length >= 3, 'les archives de scripts/publier-version.sh ne se lisent plus');
+  return chemins.sort();
+}
+
+test('la version du site est une version publiée', () => {
+  assert.match(config.version, /^\d+\.\d+\.\d+$/, 'site.json : version vaut X.Y.Z, sans le v');
+  // La section d'une version naît de la demande qui la publie : sans elle, le tag n'existe pas,
+  // et chaque bouton de téléchargement mènerait à une page introuvable.
+  const journal = readFileSync(join(RACINE, '..', 'CHANGELOG.md'), 'utf8');
+  assert.ok(journal.includes(`\n## [${config.version}] — `), `CHANGELOG.md n'a pas de section [${config.version}]`);
+});
+
+test('la page Télécharger mène aux archives de cette version, sous les noms que la publication leur donne', () => {
+  const release = `${config.depot}/-/releases/v${config.version}`;
+  const attendus = archivesDeLaPublication().map((c) => `${release}/downloads/${c}`);
   const binaires = /\.(dmg|pkg|zip|exe|msi|msix|appimage|deb|rpm|app|tar\.gz|tgz)(?:[?#]|$)/i;
+  for (const langue of config.langues) {
+    const page = `${cheminDePage(dictionnaires[langue], langue, 'telecharger')}index.html`;
+    const archives = liens(fichiers[page]).filter((l) => l.includes('/downloads/')).sort();
+    assert.deepEqual(archives, attendus, page);
+  }
+  // Ailleurs, une release ne se cite que par celle de site.json : jamais une autre, ni « latest ».
   const fautes = [];
   for (const [chemin, html] of pagesHtml) {
-    for (const lien of liens(html)) if (binaires.test(lien)) fautes.push(`${chemin} → ${lien}`);
-    if (/\/-\/releases\//.test(html)) fautes.push(`${chemin} : lien vers une release`);
+    for (const lien of liens(html)) {
+      if (lien.includes('/-/releases') && !(lien === release || lien.startsWith(`${release}/`))) fautes.push(`${chemin} → ${lien}`);
+      if (binaires.test(lien) && !attendus.includes(lien)) fautes.push(`${chemin} → ${lien}`);
+    }
   }
   assert.deepEqual(fautes, []);
 });

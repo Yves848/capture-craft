@@ -123,6 +123,24 @@ grep -q 'site\.js?v=' "$PUBLIE/fr/index.html" || {
   exit 1
 }
 
+# --- La version proposée se télécharge -------------------------------------------------
+# Les contrôles disent que les liens visent la version de site.json, sous les noms que la
+# publication donne aux archives ; seul le réseau dit que cette release existe. Une version
+# portée dans site.json avant la fin du pipeline de son tag publierait des boutons morts.
+liens_release="$(grep -rhoE 'href="https://[^"]*/-/releases/[^"]*"' "$PUBLIE" | sed -e 's/^href="//' -e 's/"$//' | sort -u)"
+[ -n "$liens_release" ] || {
+  echo "Aucun lien vers une release dans le site : rien n'est publié." >&2
+  exit 1
+}
+while IFS= read -r lien; do
+  # Un seul octet : le lien est essayé sans télécharger l'archive.
+  curl --fail --silent --show-error --location --range 0-0 --output /dev/null "$lien" || {
+    echo "$lien ne répond pas : rien n'est publié." >&2
+    exit 1
+  }
+done <<<"$liens_release"
+echo "Liens de la release : $(printf '%s\n' "$liens_release" | wc -l | tr -d ' ') essayés."
+
 tar -czf "$ARCHIVE" -C "$PUBLIE" .
 
 echo "Publication sur ${HOTE}…"

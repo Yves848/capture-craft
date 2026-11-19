@@ -49,6 +49,16 @@ l'élargit en tirant son bord, et le tirer tout à gauche le referme.
 - **pas de corbeille** dans le tiroir : la capture jetée pourrait être celle qu'on annote. Le
   bouton à droite du champ ouvre la fenêtre de la bibliothèque, où elle est.
 
+**`Copier` donne un PNG** (issue #19). Sous macOS, l'image copiée — depuis la vignette, la
+bibliothèque ou l'éditeur — arrivait en TIFF non compressé : collée dans Mail ou Teams, elle
+pouvait devenir un fichier `.tiff` de quatre octets par pixel. Le presse-papiers reçoit
+désormais du PNG, le format de l'export. Sous Windows, il en recevait déjà.
+
+À regarder, sur le Mac : `Copier`, puis colle dans Mail, Teams, une issue GitLab, Aperçu
+(*Fichier › Nouveau depuis le presse-papiers*). La pièce jointe est-elle un `.png`, et de
+quel poids, comparé au fichier de la bibliothèque ? Puis `Copier` et `⌘V` dans l'éditeur :
+l'image s'y ouvre-t-elle encore ?
+
 **La fenêtre de la bibliothèque** (issue #10), toujours à essayer. *Ouvrir la bibliothèque*,
 depuis le menu de l'icône ou l'accueil, ne montre plus le dossier dans le Finder : une
 fenêtre s'ouvre, les captures par mois, la plus récente en tête.

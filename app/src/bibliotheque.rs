@@ -36,10 +36,13 @@ pub struct Entree {
     pub document: PathBuf,
 }
 
-/// Ce qui sort d'une capture : l'image aplatie, et le fichier visible qui la porte.
+/// Ce qui sort d'une capture : l'image aplatie, le fichier visible qui la porte, et les
+/// octets de ce fichier — le PNG que reçoit le presse-papiers (issue #19), sans encoder
+/// l'image une seconde fois.
 pub struct Sortie {
     pub image: ImageRvba,
     pub fichier: PathBuf,
+    pub png: Vec<u8>,
 }
 
 fn sous(racine: &Path, parties: &[String]) -> PathBuf {
@@ -131,15 +134,18 @@ pub fn sortie(entree: &Entree) -> Result<Sortie, String> {
         .fichier
         .split('/')
         .fold(dossier.to_path_buf(), |c, p| c.join(p));
-    let png = fs::read(&originale).map_err(|e| format!("{} : {e}", originale.display()))?;
-    let image = aplatir(&document, &png).map_err(|e| e.to_string())?.image;
-    let attendu = encoder_png(&image).map_err(|e| e.to_string())?;
-    if fs::read(&entree.visible).ok().as_deref() != Some(attendu.as_slice()) {
-        ecrire(&entree.visible, &attendu)?;
+    let d_origine = fs::read(&originale).map_err(|e| format!("{} : {e}", originale.display()))?;
+    let image = aplatir(&document, &d_origine)
+        .map_err(|e| e.to_string())?
+        .image;
+    let png = encoder_png(&image).map_err(|e| e.to_string())?;
+    if fs::read(&entree.visible).ok().as_deref() != Some(png.as_slice()) {
+        ecrire(&entree.visible, &png)?;
     }
     Ok(Sortie {
         image,
         fichier: entree.visible.clone(),
+        png,
     })
 }
 
@@ -548,6 +554,7 @@ pub fn sortie_de(fiche: &Fiche) -> Result<Sortie, String> {
     Ok(Sortie {
         image,
         fichier: fiche.visible.clone(),
+        png,
     })
 }
 
@@ -679,6 +686,11 @@ mod tests {
         assert_eq!(
             glisse, attendue,
             "le fichier glissé n'est pas l'image aplatie"
+        );
+        assert_eq!(
+            decoder_png(&sortie.png).unwrap().image,
+            attendue,
+            "le PNG copié n'est pas l'image aplatie"
         );
         let _ = fs::remove_dir_all(&racine);
     }
@@ -1053,9 +1065,17 @@ mod tests {
             sortie.image
         );
 
+        assert_eq!(
+            decoder_png(&sortie.png).unwrap().image,
+            sortie.image,
+            "le PNG copié n'est pas l'image aplatie"
+        );
+
         fs::remove_file(&entree.document).unwrap();
         let fiche = bibliotheque.inventaire().captures.remove(0);
-        assert_eq!(sortie_de(&fiche).unwrap().image, sortie.image);
+        let sans_document = sortie_de(&fiche).unwrap();
+        assert_eq!(sans_document.image, sortie.image);
+        assert_eq!(sans_document.png, fs::read(&fiche.visible).unwrap());
         let _ = fs::remove_dir_all(&racine);
     }
 
