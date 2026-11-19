@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Corrigé
+
+- `Copier` — dans la vignette, la bibliothèque et l'éditeur — met l'image dans le
+  presse-papiers en PNG sous macOS. Il y mettait un TIFF non compressé, que l'application
+  qui colle gardait tel quel : 6,4 Mo pour une image de 1600 × 1000, contre 350 Ko en
+  PNG — #19.
+
 ## [0.1.0] — 2026-11-19
 
 ### Ajouté
