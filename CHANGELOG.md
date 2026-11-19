@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.1.0] — 2026-11-19
+
 ### Ajouté
 
 - Socle initial du projet, créé par Lineside.
