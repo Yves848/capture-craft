@@ -21,6 +21,7 @@ mod capture;
 mod chaine;
 mod composants;
 mod fichiers;
+mod icone_application;
 mod icones;
 mod modele;
 mod plateforme;
@@ -49,7 +50,8 @@ fn main() -> eframe::Result {
             .with_title("Capture-Craft")
             .with_app_id("capture-craft")
             .with_inner_size(chaine::ACCUEIL)
-            .with_resizable(false),
+            .with_resizable(false)
+            .with_icon(std::sync::Arc::new(icone_application::de_la_fenetre())),
         ..Default::default()
     };
     eframe::run_native(
