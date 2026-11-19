@@ -21,6 +21,13 @@
   la branche reste sur `origin` — constaté sur les demandes !1 à !4. La supprimer est un
   geste de clôture.
 - Aucun label n'existe encore sur le projet : en poser un le crée en silence.
+- **Runners** : celui du P720, d'instance (étiquettes `docker`, `linux`), et celui du Mac
+  d'Yves, de projet (étiquette `macos`, références protégées seulement), qui ne sert qu'aux
+  versions publiées — installé le 2026-11-19, à enregistrer par Yves.
+- **Tags `v*` protégés** depuis le 2026-11-19 : seuls les mainteneurs en posent, et un tag
+  protégé ne se supprime pas par `git push` — par l'interface ou l'API.
+- **Releases** : c'est le pipeline d'un tag `vX.Y.Z` qui les crée (ADR 0015) ; le verbe
+  `publier` de `forge-cycle` ne sert pas sur ce projet.
 - Le dépôt est public : le code, tout l'historique, les issues, les demandes de fusion et
   leurs commentaires se lisent sans compte. Rien de ce qui s'y écrit n'est privé — ni un
   secret, ni un chemin de machine, ni le texte brut d'une demande. `docs/historique/` est
