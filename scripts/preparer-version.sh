@@ -1,0 +1,94 @@
+#!/bin/sh
+# Prépare la publication d'une version de Capture-Craft (ADR 0015), avant toute
+# construction : ce qui se refuse ici ne doit occuper ni le runner du P720 ni le Mac.
+#
+# Usage : sh scripts/preparer-version.sh vX.Y.Z DOSSIER
+#         sh scripts/preparer-version.sh --essai DOSSIER
+#
+# Avec un tag, refuse :
+#   - un tag qui n'est pas exactement vX.Y.Z ;
+#   - une version qui n'est pas celle de Cargo.toml — l'application porte celle-ci ;
+#   - un commit qui n'est pas sur `main` : on ne publie que ce qui a été fusionné ;
+#   - un CHANGELOG.md sans section `## [X.Y.Z]`, ou une section vide.
+# `--essai` fait la même chose à blanc, sur la section `## [Non publié]` et la version de
+# Cargo.toml : c'est ce que le pipeline de chaque demande de fusion rejoue, pour que la
+# publication ne casse pas en silence entre deux versions.
+#
+# Écrit dans DOSSIER : `version` (X.Y.Z), `notes.md` (la section du CHANGELOG, corps de la
+# release) et `LICENCES-TIERCES.txt` (les licences des composants embarqués, joint à chaque
+# archive). Demande : cargo, cargo-about (`cargo install --locked --features cli cargo-about`).
+set -eu
+
+usage="usage : sh scripts/preparer-version.sh (vX.Y.Z | --essai) DOSSIER"
+mode=${1:?$usage}
+sortie=${2:?$usage}
+racine=$(cd "$(dirname "$0")/.." && pwd)
+cd "$racine"
+
+refuser() { echo "préparer la version : $1" >&2; exit 1; }
+
+for outil in cargo cargo-about git; do
+  command -v "$outil" >/dev/null 2>&1 || { echo "préparer la version : $outil introuvable" >&2; exit 2; }
+done
+
+# La version de l'espace de travail : la première ligne `version = "…"` de Cargo.toml, celle
+# de [workspace.package].
+version=$(sed -n '/^\[workspace\.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' \
+  || refuser "version de Cargo.toml illisible : « $version »"
+
+case "$mode" in
+  --essai)
+    section="Non publié"
+    ;;
+  v*)
+    printf '%s\n' "$mode" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' \
+      || refuser "tag « $mode » : une version publiée s'écrit vX.Y.Z"
+    [ "${mode#v}" = "$version" ] \
+      || refuser "tag $mode, mais Cargo.toml dit $version : changer la version dans Cargo.toml, par une demande de fusion, avant de poser le tag"
+    # Le commit du tag doit être sur main. Le clone du pipeline est complet (GIT_DEPTH 0) ;
+    # main y est relue depuis origin.
+    git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main" \
+      || refuser "main illisible sur origin"
+    git merge-base --is-ancestor HEAD origin/main \
+      || refuser "le commit $(git rev-parse --short HEAD) du tag $mode n'est pas sur main : on ne publie que ce qui est fusionné"
+    section=$version
+    ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac
+
+mkdir -p "$sortie"
+
+# La section du CHANGELOG : de `## [section]` à la section suivante, sans les lignes vides
+# du début et de la fin.
+awk -v titre="## [$section]" '
+  index($0, titre) == 1 { dedans = 1; next }
+  dedans && /^## \[/ { exit }
+  dedans { print }
+' CHANGELOG.md | sed -e '/./,$!d' | awk '
+  /^[[:space:]]*$/ { vides = vides $0 "\n"; next }
+  { printf "%s%s\n", vides, $0; vides = "" }
+' > "$sortie/notes.md"
+grep -q '[^[:space:]]' "$sortie/notes.md" \
+  || refuser "CHANGELOG.md n'a pas de section « ## [$section] », ou elle est vide : ses notes sont le corps de la release"
+
+# Les licences des composants tiers. `--fail` : une licence qui ne se lit pas, ou qui n'est
+# pas dans distribution/about.toml, arrête tout plutôt que de manquer à la liste.
+cargo fetch --locked --quiet
+cargo about generate --workspace --locked --offline --fail -c distribution/about.toml \
+  -o "$sortie/LICENCES-TIERCES.txt" distribution/licences-tierces.hbs
+# La police Inter est dans le cœur, un paquet du projet que cargo-about ne liste pas
+# (ADR 0006) : sa licence suit, avec sa mention.
+{
+  printf '\n================================================================================\n'
+  printf 'SIL Open Font License 1.1 (OFL-1.1) — la police Inter\n'
+  printf '================================================================================\n\n'
+  printf 'Employée par :\n  - Inter 4.1, Regular et Bold, embarquée dans Capture-Craft — https://rsms.me/inter/\n\n'
+  cat coeur/polices/OFL.txt
+} >> "$sortie/LICENCES-TIERCES.txt"
+
+printf '%s\n' "$version" > "$sortie/version"
+echo "Version $version préparée dans $sortie ($(grep -c . "$sortie/notes.md") lignes de notes)"

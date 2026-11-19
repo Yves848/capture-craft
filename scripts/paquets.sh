@@ -1,0 +1,53 @@
+#!/bin/sh
+# Emballe les versions Windows et Linux d'une publication (ADR 0015).
+# Usage : sh scripts/paquets.sh VERSION_TESTABLE PREPARATION DOSSIER
+#
+# VERSION_TESTABLE : la sortie de scripts/version-testable.sh. Les exécutables publiés sont
+# ceux-là — construits après les tests, l'icône de l'éditeur Windows vérifiée — : la
+# publication ne recompile rien, elle n'a donc rien à contrôler de plus.
+# PREPARATION : la sortie de scripts/preparer-version.sh (version, licences tierces).
+#
+# Écrit dans DOSSIER capture-craft-X.Y.Z-windows-x86_64.zip et
+# capture-craft-X.Y.Z-linux-x86_64.tar.gz : un dossier du même nom, les exécutables, le
+# LISEZMOI, les licences. La version macOS se fait sur un Mac : scripts/paquet-macos.sh.
+set -eu
+
+usage="usage : sh scripts/paquets.sh VERSION_TESTABLE PREPARATION DOSSIER"
+vt=$(cd "${1:?$usage}" && pwd)
+prep=$(cd "${2:?$usage}" && pwd)
+mkdir -p "${3:?$usage}"
+sortie=$(cd "$3" && pwd)
+racine=$(cd "$(dirname "$0")/.." && pwd)
+cd "$racine"
+
+command -v python3 >/dev/null 2>&1 || { echo "paquets : python3 introuvable" >&2; exit 2; }
+version=$(cat "$prep/version")
+travail=$(mktemp -d)
+trap 'rm -rf "$travail"' EXIT
+
+windows=capture-craft-$version-windows-x86_64
+mkdir "$travail/$windows"
+cp "$vt/windows/capture-craft.exe" "$vt/windows/ccraft.exe" "$travail/$windows/"
+sh scripts/joindre-documents.sh "$prep" "$travail/$windows"
+# Un zip, que l'Explorateur ouvre sans rien installer. L'image du pipeline n'a pas `zip`.
+rm -f "$sortie/$windows.zip"
+(cd "$travail" && python3 - "$sortie/$windows.zip" "$windows" <<'PY'
+import os, sys, zipfile
+archive, dossier = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for base, dossiers, fichiers in os.walk(dossier):
+        dossiers.sort()
+        z.write(base)
+        for nom in sorted(fichiers):
+            z.write(os.path.join(base, nom))
+PY
+)
+
+linux=capture-craft-$version-linux-x86_64
+mkdir "$travail/$linux"
+cp "$vt/linux/capture-craft" "$vt/linux/ccraft" "$travail/$linux/"
+chmod 755 "$travail/$linux/capture-craft" "$travail/$linux/ccraft"
+sh scripts/joindre-documents.sh "$prep" "$travail/$linux"
+tar -C "$travail" --owner=0 --group=0 --numeric-owner -czf "$sortie/$linux.tar.gz" "$linux"
+
+echo "Paquets $version : $sortie/$windows.zip, $sortie/$linux.tar.gz"

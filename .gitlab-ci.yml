@@ -1,41 +1,132 @@
-# La version testable de chaque demande de fusion, et de main (AGENTS.md) : la ligne de
-# commande pour macOS, Windows et Linux, construite sur le runner du P720 par
-# scripts/version-testable.sh, avec l'essai et ce qu'il doit donner.
+# Deux pipelines.
 #
-# Le dépôt est public, et ses pipelines aussi. Les artefacts, eux, ne s'ouvrent qu'aux
-# membres du projet (`access: developer`) : un exécutable téléchargeable par n'importe qui
-# serait une distribution, qui figerait la version 1 du format (ADR 0007) et publierait des
-# binaires non signés (A-7).
+# Chaque demande de fusion, et main : la version testable (AGENTS.md) — l'éditeur pour
+# Windows et Linux, la ligne de commande pour les trois systèmes, construits sur le runner du
+# P720 par scripts/version-testable.sh, avec l'essai et ce qu'il doit donner. Le dépôt est
+# public, et ses pipelines aussi ; ces artefacts-là ne s'ouvrent qu'aux membres du projet
+# (`access: developer`) : ce sont des constructions d'essai, pas des versions. La publication
+# y est rejouée à blanc, pour qu'elle ne casse pas en silence entre deux versions.
+#
+# Chaque tag vX.Y.Z : la version publiée (ADR 0015). Préparée et contrôlée d'abord, construite
+# ensuite — Windows et Linux sur le runner du P720, macOS sur celui du Mac, signée et
+# notarisée —, puis publiée : la release du tag, et ses trois archives, téléchargeables sans
+# compte. docs/publier-une-version.md dit comment.
 
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
 
-version-testable:
+stages: [preparer, construire, publier]
+
+.rust:
   image: docker.io/library/rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
   tags: [docker, linux]
   variables:
     CARGO_HOME: $CI_PROJECT_DIR/.cargo-ci
-    ZIG_VERSION: "0.16.0"
-    # https://ziglang.org/download/index.json, archive x86_64-linux.
-    ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
-    CARGO_ZIGBUILD_VERSION: "0.24.1"
   cache:
     key: cargo-version-testable
     paths:
       - .cargo-ci/
-  script:
+
+# La construction croisée de scripts/version-testable.sh : zig et cargo-zigbuild.
+.croisement:
+  extends: .rust
+  variables:
+    ZIG_VERSION: "0.16.0"
+    # https://ziglang.org/download/index.json, archive x86_64-linux.
+    ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+    CARGO_ZIGBUILD_VERSION: "0.24.1"
+  before_script:
     - curl -sSfL -o /tmp/zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
     - echo "$ZIG_SHA256  /tmp/zig.tar.xz" | sha256sum -c -
     - tar -xJf /tmp/zig.tar.xz -C /opt
     - export PATH="/opt/zig-x86_64-linux-$ZIG_VERSION:$CARGO_HOME/bin:$PATH"
     - cargo-zigbuild --help >/dev/null 2>&1 || cargo install --locked "cargo-zigbuild@$CARGO_ZIGBUILD_VERSION"
     - rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu
+
+# Le tag, la version de Cargo.toml, main, les notes du CHANGELOG, les licences tierces : ce
+# qui se refuse ici n'occupe ni le P720 ni le Mac.
+preparer-version:
+  extends: .rust
+  stage: preparer
+  variables:
+    # Tout l'historique : le commit du tag doit être sur main.
+    GIT_DEPTH: "0"
+    CARGO_ABOUT_VERSION: "0.9.3"
+  script:
+    - export PATH="$CARGO_HOME/bin:$PATH"
+    - cargo-about --version 2>/dev/null | grep -qx "cargo-about $CARGO_ABOUT_VERSION"
+      || cargo install --locked --features cli "cargo-about@$CARGO_ABOUT_VERSION"
+    - if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        sh scripts/preparer-version.sh "$CI_COMMIT_TAG" preparation;
+      else
+        sh scripts/preparer-version.sh --essai preparation;
+      fi
+  artifacts:
+    paths:
+      - preparation/
+    expire_in: 30 days
+
+version-testable:
+  extends: .croisement
+  stage: construire
+  needs: [preparer-version]
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+  script:
     - sh scripts/version-testable.sh "capture-craft-$CI_COMMIT_SHORT_SHA"
+    # La publication, à blanc, sur ces mêmes exécutables.
+    - sh scripts/paquets.sh "capture-craft-$CI_COMMIT_SHORT_SHA" preparation /tmp/publication
+    - sh scripts/publier-version.sh --essai preparation /tmp/publication
   artifacts:
     name: capture-craft-$CI_COMMIT_SHORT_SHA
     paths:
       - capture-craft-$CI_COMMIT_SHORT_SHA/
     expire_in: 30 days
     access: developer
+
+# Windows et Linux : les exécutables de la version testable, testés, l'icône vérifiée.
+paquets-linux-windows:
+  extends: .croisement
+  stage: construire
+  needs: [preparer-version]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - sh scripts/version-testable.sh version-testable
+    - sh scripts/paquets.sh version-testable preparation paquets
+  artifacts:
+    paths:
+      - paquets/
+    expire_in: 30 days
+
+# macOS : sur le runner du Mac, dans la session d'Yves, qui seule signe Developer ID. Il ne
+# prend que les tags protégés ; tant que le Mac dort, ce job attend, et la release avec lui.
+paquet-macos:
+  stage: construire
+  tags: [macos]
+  needs: [preparer-version]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - export PATH="/opt/homebrew/bin:$PATH"
+    - export CARGO_TARGET_DIR="$HOME/Library/Caches/capture-craft/publication"
+    - sh scripts/paquet-macos.sh preparation paquets
+  artifacts:
+    paths:
+      - paquets/
+    expire_in: 30 days
+
+publier:
+  extends: .rust
+  stage: publier
+  needs: [preparer-version, paquets-linux-windows, paquet-macos]
+  rules:
+    - if: $CI_COMMIT_TAG
+  cache: []
+  script:
+    - sh scripts/publier-version.sh preparation paquets
