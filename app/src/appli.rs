@@ -16,15 +16,18 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{Annotation, Document, Emprise, FormeEtape, ImageRvba, Point};
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, FontId, Frame, Id, Key,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
     Stroke, StrokeKind, TextEdit, TextureFilter, TextureOptions, TextureWrapMode, UiBuilder, Vec2,
     emath,
 };
 
-use crate::apparence::{self, ARRONDI, BOUTON, HAUTEUR_ETAT, HAUTEUR_OUTILS, HAUTEUR_REGLAGES};
+use crate::apparence;
 use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
-use crate::composants::{self, Message};
+use crate::composants::{self, Article, Message, Reponse};
+
+/// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
+const COPIE: &str = "copier-editeur";
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
@@ -173,11 +176,12 @@ impl Appli {
 
     /// La fenêtre de l'éditeur, à sa création.
     pub fn fenetre() -> egui::ViewportBuilder {
-        egui::ViewportBuilder::default()
+        let fenetre = egui::ViewportBuilder::default()
             .with_title(TITRE_SANS_CAPTURE)
             .with_inner_size([1280.0, 820.0])
-            .with_min_inner_size([760.0, 420.0])
-            .with_drag_and_drop(true)
+            .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
+            .with_drag_and_drop(true);
+        apparence::barre_de_titre(fenetre)
     }
 
     /// Ouvre un fichier — en demandant d'abord d'enregistrer ce qui doit l'être.
@@ -395,7 +399,10 @@ impl Appli {
             return;
         };
         match plateforme::copier_image(ctx, &image, None) {
-            Ok(()) => self.dire("Image annotée copiée : colle-la où tu veux"),
+            Ok(()) => {
+                composants::confirmer(ctx, composants::cle(COPIE));
+                self.dire("Image annotée copiée : colle-la où tu veux");
+            }
             Err(erreur) => self.signaler(format!("Impossible de copier — {erreur}")),
         }
     }
@@ -566,55 +573,20 @@ impl Appli {
             EnAttente::Fermer => "de fermer",
             EnAttente::Ouvrir(_) => "d'ouvrir l'autre capture",
         };
-        enum Choix {
-            Enregistrer,
-            Jeter,
-            Rester,
-        }
-        let mut choix = None;
-        let j = apparence::jetons(ctx);
-        let cadre = Frame::popup(&ctx.global_style())
-            .inner_margin(Margin::same(22))
-            .corner_radius(CornerRadius::same(12));
-        let modal = egui::Modal::new(Id::unique("confirmation")).frame(cadre).show(ctx, |ui| {
-            ui.set_width(420.0);
-            ui.label(
-                RichText::new(format!("Enregistrer avant {suite} ?"))
-                    .heading()
-                    .color(j.texte),
-            );
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(format!(
-                    "Les annotations de « {nom} » ne sont pas enregistrées. Sans enregistrer, elles sont perdues."
-                ))
-                .color(j.texte_second),
-            );
-            ui.add_space(18.0);
-            ui.horizontal(|ui| {
-                if composants::bouton_secondaire(ui, "Ne pas enregistrer").clicked() {
-                    choix = Some(Choix::Jeter);
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if composants::bouton_principal(ui, None, "Enregistrer", true, None, None)
-                        .clicked()
-                    {
-                        choix = Some(Choix::Enregistrer);
-                    }
-                    if composants::bouton_secondaire(ui, "Annuler").clicked() {
-                        choix = Some(Choix::Rester);
-                    }
-                });
-            });
-        });
-        if modal.should_close() && choix.is_none() {
-            choix = Some(Choix::Rester);
-        }
+        let choix = composants::dialogue(
+            ctx,
+            Id::unique("confirmation"),
+            &format!("Enregistrer avant {suite} ?"),
+            &format!(
+                "Les annotations de «\u{a0}{nom}\u{a0}» ne sont pas enregistrées. Sans enregistrer, elles sont perdues."
+            ),
+            ["Enregistrer", "Ne pas enregistrer", "Annuler"],
+        );
         let poursuivre = match choix {
             None => return,
-            Some(Choix::Rester) => false,
-            Some(Choix::Jeter) => true,
-            Some(Choix::Enregistrer) => self.enregistrer(),
+            Some(Reponse::Annuler) => false,
+            Some(Reponse::Autre) => true,
+            Some(Reponse::Principale) => self.enregistrer(),
         };
         let en_attente = self.en_attente.take();
         if !poursuivre {
@@ -636,7 +608,6 @@ impl Appli {
     /// sortie de l'image à droite.
     fn barre_d_outils(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
@@ -646,109 +617,116 @@ impl Appli {
             Some(c) => (c.edition.peut_annuler(), c.edition.peut_retablir(), true),
             None => (false, false, false),
         };
+        let m = apparence::mesures();
         let rangee = ui.max_rect();
+        // Sous macOS, la barre est aussi la barre de titre : ses vides déplacent la fenêtre,
+        // et les boutons de la fenêtre en occupent la gauche.
+        composants::barre_de_titre(ui, rangee);
+        let retrait_gauche = if m.barre_fondue {
+            plateforme::retrait_des_feux()
+        } else {
+            m.marge_barre
+        };
+        let utile = Rect::from_x_y_ranges(
+            (rangee.left() + retrait_gauche)..=(rangee.right() - m.marge_barre),
+            rangee.y_range(),
+        );
         let a_gauche = UiBuilder::new()
-            .max_rect(rangee.shrink2(Vec2::new(10.0, 0.0)))
+            .max_rect(utile)
             .layout(Layout::left_to_right(Align::Center));
         let fin_gauche = ui
             .scope_builder(a_gauche, |ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                if composants::bouton_icone(
+                ui.spacing_mut().item_spacing.x = 0.0;
+                // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du
+                // bouton de la barre latérale sous macOS et sous GNOME.
+                let tiroir = cmd(Key::B);
+                let nom_du_tiroir = if self.tiroir_ouvert {
+                    "Masquer la bibliothèque"
+                } else {
+                    "Afficher la bibliothèque"
+                };
+                if composants::clique(&composants::groupe(
                     ui,
-                    Icone::Tiroir,
+                    &[Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(&tiroir))],
                     false,
-                    true,
-                    if self.tiroir_ouvert {
-                        "Masquer la bibliothèque"
-                    } else {
-                        "Afficher la bibliothèque"
-                    },
-                    Some(&cmd(Key::B)),
-                )
-                .clicked()
+                ))
+                .is_some()
                 {
                     self.basculer_le_tiroir(&ctx);
                 }
-                composants::filet_vertical(ui, 18.0);
-                if composants::bouton_icone(
+                composants::entre_groupes(ui);
+                let ouvrir = cmd(Key::O);
+                let enregistrer = cmd(Key::S);
+                match composants::clique(&composants::groupe(
                     ui,
-                    Icone::Ouvrir,
+                    &[
+                        Article::new(Icone::Ouvrir, "Ouvrir une capture…").raccourci(Some(&ouvrir)),
+                        Article::new(
+                            Icone::Enregistrer,
+                            "Enregistrer le document, modifiable, à côté de son image",
+                        )
+                        .permis(ouverte)
+                        .raccourci(Some(&enregistrer)),
+                    ],
                     false,
-                    true,
-                    "Ouvrir une capture…",
-                    Some(&cmd(Key::O)),
-                )
-                .clicked()
-                {
-                    self.dialogue_ouvrir();
+                )) {
+                    Some(0) => self.dialogue_ouvrir(),
+                    Some(_) => {
+                        self.enregistrer();
+                    }
+                    None => {}
                 }
-                if composants::bouton_icone(
+                composants::entre_groupes(ui);
+                let annuler = cmd(Key::Z);
+                match composants::clique(&composants::groupe(
                     ui,
-                    Icone::Enregistrer,
+                    &[
+                        Article::new(Icone::Annuler, "Annuler")
+                            .permis(annulable)
+                            .raccourci(Some(&annuler)),
+                        Article::new(Icone::Retablir, "Rétablir")
+                            .permis(retablissable)
+                            .raccourci(Some(&maj_cmd)),
+                    ],
                     false,
-                    ouverte,
-                    "Enregistrer le document, modifiable, à côté de son image",
-                    Some(&cmd(Key::S)),
-                )
-                .clicked()
-                {
-                    self.enregistrer();
-                }
-                composants::filet_vertical(ui, 18.0);
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Annuler,
-                    false,
-                    annulable,
-                    "Annuler",
-                    Some(&cmd(Key::Z)),
-                )
-                .clicked()
-                {
-                    self.annuler();
-                }
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Retablir,
-                    false,
-                    retablissable,
-                    "Rétablir",
-                    Some(&maj_cmd),
-                )
-                .clicked()
-                {
-                    self.retablir();
+                )) {
+                    Some(0) => self.annuler(),
+                    Some(_) => self.retablir(),
+                    None => {}
                 }
                 ui.min_rect().right()
             })
             .inner;
         let a_droite = UiBuilder::new()
-            .max_rect(rangee.shrink2(Vec2::new(10.0, 0.0)))
+            .max_rect(utile)
             .layout(Layout::right_to_left(Align::Center));
         let debut_droite = ui
             .scope_builder(a_droite, |ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                if composants::bouton_principal(
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if composants::bouton_principal_de_barre(
                     ui,
                     Some(Icone::Copier),
                     "Copier",
                     ouverte,
                     Some(&cmd(Key::C)),
                     Some("Copier l'image annotée, à coller ailleurs"),
+                    Some(composants::cle(COPIE)),
                 )
                 .clicked()
                 {
                     self.copier(&ctx);
                 }
-                if composants::bouton_icone(
+                let exporter = cmd(Key::E);
+                if composants::clique(&composants::groupe(
                     ui,
-                    Icone::Exporter,
+                    &[
+                        Article::new(Icone::Exporter, "Exporter l'image annotée en PNG…")
+                            .permis(ouverte)
+                            .raccourci(Some(&exporter)),
+                    ],
                     false,
-                    ouverte,
-                    "Exporter l'image annotée en PNG…",
-                    Some(&cmd(Key::E)),
-                )
-                .clicked()
+                ))
+                .is_some()
                 {
                     self.exporter();
                 }
@@ -757,39 +735,35 @@ impl Appli {
             .inner;
 
         // Les outils, centrés dans la fenêtre tant que les deux autres groupes le permettent.
-        let marge = 3.0;
-        let largeur = Outil::TOUS.len() as f32 * (BOUTON + 2.0) - 2.0 + 2.0 * marge;
-        let x = (rangee.center().x - largeur / 2.0)
-            .min(debut_droite - 16.0 - largeur)
+        let taille = composants::taille_de_groupe(Outil::TOUS.len());
+        let x = (rangee.center().x - taille.x / 2.0)
+            .min(debut_droite - 16.0 - taille.x)
             .max(fin_gauche + 16.0);
-        let groupe = Rect::from_center_size(
-            egui::pos2(x + largeur / 2.0, rangee.center().y),
-            Vec2::new(largeur, BOUTON - 2.0 + 2.0 * marge),
-        );
-        ui.painter()
-            .rect_filled(groupe, CornerRadius::same(ARRONDI + 3), j.groupe);
-        let outils = UiBuilder::new()
-            .max_rect(groupe.shrink(marge))
-            .layout(Layout::left_to_right(Align::Center));
-        ui.scope_builder(outils, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for outil in Outil::TOUS {
-                let touche = outil.touche().to_ascii_uppercase().to_string();
-                if composants::bouton_icone_sur(
-                    ui,
-                    icone_de(outil),
-                    self.outil == outil,
-                    true,
-                    outil.nom(),
-                    Some(&touche),
-                    Some(j.groupe),
-                )
-                .clicked()
-                {
-                    self.choisir_outil(outil);
-                }
-            }
-        });
+        let cadre = Rect::from_min_size(egui::pos2(x, rangee.center().y - taille.y / 2.0), taille);
+        let touches: Vec<String> = Outil::TOUS
+            .iter()
+            .map(|o| o.touche().to_ascii_uppercase().to_string())
+            .collect();
+        let articles: Vec<Article> = Outil::TOUS
+            .iter()
+            .zip(&touches)
+            .map(|(&outil, touche)| {
+                Article::new(icone_de(outil), outil.nom())
+                    .actif(self.outil == outil)
+                    .raccourci(Some(touche))
+            })
+            .collect();
+        let choisi = ui
+            .scope_builder(
+                UiBuilder::new()
+                    .max_rect(cadre)
+                    .layout(Layout::left_to_right(Align::Center)),
+                |ui| composants::clique(&composants::groupe(ui, &articles, true)),
+            )
+            .inner;
+        if let Some(i) = choisi {
+            self.choisir_outil(Outil::TOUS[i]);
+        }
     }
 
     /// La seconde rangée : ce que dessinera l'outil — ou ce qu'est l'annotation choisie.
@@ -1168,7 +1142,8 @@ impl Appli {
             return;
         };
         let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
-        let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
+        let corps = apparence::mesures().etat;
+        let petit = |texte: String, couleur| RichText::new(texte).size(corps).color(couleur);
         const ECART: f32 = 14.0;
         // La droite d'abord : la gauche prend ce qui reste, et ne passe jamais dessous.
         let a_droite = UiBuilder::new()
@@ -1206,7 +1181,11 @@ impl Appli {
         let nombre = nombre_d_annotations(c.edition.document().annotations.len());
         let largeur = |texte: &str| {
             ui.painter()
-                .layout_no_wrap(texte.to_owned(), FontId::proportional(12.0), j.texte_second)
+                .layout_no_wrap(
+                    texte.to_owned(),
+                    egui::FontId::proportional(corps),
+                    j.texte_second,
+                )
                 .size()
                 .x
         };
@@ -1299,7 +1278,11 @@ impl Appli {
             } else {
                 "Ouvre une capture"
             };
-            ui.label(RichText::new(titre).heading().color(j.texte));
+            ui.label(
+                RichText::new(titre)
+                    .font(apparence::gras(apparence::mesures().grand_titre))
+                    .color(j.texte),
+            );
             ui.add_space(2.0);
             ui.label(
                 RichText::new("Glisse un fichier PNG ou un document ici, ou colle une image.")
@@ -1546,7 +1529,7 @@ impl Appli {
                 zone.center(),
                 Align2::CENTER_CENTER,
                 "Dépose pour ouvrir cette capture",
-                FontId::new(15.0, egui::FontFamily::Name(apparence::GRAS.into())),
+                apparence::gras(apparence::mesures().texte + 2.0),
                 j.texte.gamma_multiply(t),
             );
         }
@@ -1598,11 +1581,11 @@ impl Appli {
                 }
                 ui.label(
                     RichText::new("Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler")
-                        .size(11.0)
+                        .small()
                         .color(apparence::jetons(ui.ctx()).texte_second),
                 );
                 if let Some(erreur) = &erreur {
-                    ui.colored_label(apparence::jetons(ui.ctx()).erreur, erreur);
+                    composants::echec(ui, erreur);
                 }
                 valider = champ.has_focus()
                     && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
@@ -1702,22 +1685,26 @@ impl Appli {
         self.fermeture(&ctx);
         self.fichiers_deposes(&ctx);
         self.clavier(&ctx);
+        plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
+        let m = apparence::mesures();
         let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        // Sous macOS, la barre d'outils est la barre de titre : un filet la borde, comme
+        // macOS borde la sienne ; ailleurs, elle ne fait qu'un avec la barre des réglages.
         egui::Panel::top("outils")
-            .exact_size(HAUTEUR_OUTILS)
-            .show_separator_line(false)
+            .exact_size(m.hauteur_outils)
+            .show_separator_line(m.barre_fondue)
             .frame(chrome)
             .show(ui, |ui| self.barre_d_outils(ui));
         egui::Panel::top("reglages")
-            .exact_size(HAUTEUR_REGLAGES)
+            .exact_size(m.hauteur_reglages)
             .frame(chrome)
             .show(ui, |ui| self.barre_de_reglages(ui));
         self.tiroir(ui);
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
-                .exact_size(HAUTEUR_ETAT)
+                .exact_size(m.hauteur_etat)
                 .frame(chrome)
                 .show(ui, |ui| self.etat(ui));
         }
@@ -1744,7 +1731,7 @@ fn sans_bibliotheque(ui: &mut egui::Ui, j: &apparence::Jetons, erreur: &str) {
         ui.add_space(8.0);
         ui.label(RichText::new("La bibliothèque ne s'ouvre pas").color(j.texte));
         ui.add_space(2.0);
-        ui.add(egui::Label::new(RichText::new(erreur).size(12.0).color(j.texte_second)).wrap());
+        ui.add(egui::Label::new(RichText::new(erreur).small().color(j.texte_second)).wrap());
     });
 }
 

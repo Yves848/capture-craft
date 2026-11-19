@@ -11,11 +11,17 @@ related_targets: []
 l'annoter à la souris et au clavier, la sortir (copier, exporter) ou l'enregistrer.
 Fréquence : plusieurs fois par semaine, souvent en quelques secondes pour une preuve de
 ticket. Contraintes : egui (ADR 0008), un seul rendu des annotations — celui du cœur —,
-claviers AZERTY, macOS et Windows à l'identique.
+claviers AZERTY, les mêmes fonctions sur macOS et Windows, dans l'allure de chacun
+(ADR 0021).
 
 **Décisions d'Yves (2026-11-19, issue #7) :** icônes dessinées dans le code, animées au
 survol ; structure « barre unique + réglages » ; pas de maquette, directement l'app ;
 direction visuelle : le standard de la catégorie, au niveau de CleanShot X.
+
+**Décisions d'Yves (2026-11-19, issue #16) :** un aspect vraiment natif sur chaque système,
+qui en reprend les codes exacts ; l'accent est celui du système ; les icônes dessinées
+restent. Le contrat ci-dessous en tient compte : la forme de la catégorie reste, son
+habillage devient celui du système.
 
 ## Direction contract
 
@@ -24,21 +30,24 @@ une barre d'icônes, une barre de réglages qui suit l'outil, la capture posée 
 qui s'efface. Refuse l'interface egui par défaut — boutons texte sur deux rangées, gris
 uniformes, la toile de la couleur du chrome.
 
-OWN-WORLD — Chrome neutre qui suit le thème du système, clair ou sombre ; gris de macOS,
-séparateurs d'un pixel. Un seul accent, un bleu plus sombre que le bleu système pour
-qu'un texte blanc s'y lise à 4,5:1, pour l'outil en main, la sélection et l'action
-principale. Pastilles arrondies (7 px) pour l'actif. Icônes au trait
-de 1,5 px sur une grille de 20, bouts ronds, une seule famille. Inter, 13 px.
+OWN-WORLD — Le monde du système qui fait tourner l'application, dans son thème : macOS 26
+(barre de titre fondue, capsules de verre, outil en main sur une pastille grise, SF Pro
+13), Windows 11 (Fluent 2, Segoe UI Variable 14, coins de 4, l'accent sur l'outil coché),
+GNOME (libadwaita, boutons plats de 34, coins de 6). L'accent est celui des réglages du
+système, son encre recalculée pour rester lisible. Ce qui reste à Capture-Craft : les
+icônes au trait de 1,5 px sur une grille de 20, bouts ronds, et leur geste ; Copier qui
+répond par une coche.
 
 STORY — On ouvre ou on colle une capture, on prend un outil d'une lettre ou d'un clic, on
 annote, on copie l'image annotée et on la colle dans le ticket.
 
-FIRST VIEWPORT — Rangée 1, 46 px : à gauche Ouvrir, Enregistrer, puis Annuler, Rétablir ;
-au centre les dix outils en groupe ; à droite Exporter et « Copier », bouton plein bleu.
-Rangée 2, 36 px : nom de l'outil et sa touche, sept pastilles de couleur, trois traits
+FIRST VIEWPORT — Rangée 1 (52 macOS, 48 Windows, 47 GNOME) : à gauche le tiroir de la
+bibliothèque, Ouvrir et Enregistrer, Annuler et Rétablir, en groupes ; au centre les onze
+outils en groupe ; à droite Exporter et « Copier », l'action principale à l'accent du
+système. Rangée 2 (36 macOS, 40 ailleurs) : nom de l'outil et sa touche, sept pastilles de couleur, trois traits
 d'épaisseur, le motif du masque quand il sert, Supprimer quand une annotation est choisie.
 Toile plus sombre (ou plus claire) que le chrome, capture centrée avec une ombre douce.
-Barre d'état, 26 px : nom, dimensions, annotations, état d'enregistrement. Les messages
+Barre d'état (26, 28, 30) : nom, dimensions, annotations, état d'enregistrement. Les messages
 passent dans un bandeau flottant en bas de la toile.
 
 FORM — Le canon de la catégorie, choisi par Yves contre le tirage ; position : sortie

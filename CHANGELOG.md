@@ -7,6 +7,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- Chaque système chez lui : l'application prend l'allure de macOS 26 sur un Mac, de
+  Windows 11 sur un PC, de GNOME sous Linux — leurs mesures, leur police, leurs boutons et
+  leurs dialogues. Sous macOS, la barre de titre se fond dans la barre d'outils et les
+  boutons vont par capsules ; sous Windows 11, la barre de titre prend la couleur de la
+  fenêtre et la vignette a les coins arrondis. La couleur d'accentuation, le thème, le
+  contraste augmenté de macOS et la réduction des animations viennent des réglages du
+  système. `CAPTURE_CRAFT_SYSTEME` impose l'allure d'un autre système. ADR 0021 — #16.
+- `Copier` répond : son icône devient une coche un instant après une copie réussie, dans
+  l'éditeur, la bibliothèque et la vignette — #16.
 - L'étape numérotée : l'outil **Numéro**, touche `N`, pose d'un clic une pastille numérotée,
   ronde ou carrée, de la couleur et de la taille choisies. Chaque étape prend le numéro de
   la dernière plus un ; le numéro suivant se règle dans la barre — les suivantes continuent
@@ -31,8 +40,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version 2 du format porte aussi le cadre. Un document encadré s'écrit en version 2,
   que la 0.1.0 refuse en le disant trop récent ; son cadre retiré, il revient à la version 1.
   ADR 0018 — #18.
-- L'éditeur ne se réduit plus en deçà de 760 points de large, contre 720 : la barre de
-  réglages d'une étape choisie y tient avec le bouton Supprimer — #17.
+- L'éditeur ne se réduit plus en deçà de la largeur où la barre de réglages d'une étape
+  choisie tient avec le bouton Supprimer — #17 ; depuis que chaque système a ses mesures,
+  et la barre d'outils l'outil Cadre, 920 points sous macOS, 860 sous Windows, 840 sous
+  Linux — #16.
 - Le site propose la version publiée au téléchargement : `version` dans `site/site.json`,
   des boutons qui mènent aux archives de son tag, et une mise en ligne qui essaie chaque
   lien avant de publier — #12.
