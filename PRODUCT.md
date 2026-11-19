@@ -13,7 +13,9 @@ desktop
 
 Une application de bureau pour macOS et Windows 11, et Linux sauf la capture. Son interface
 est dessinée par egui ([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)) : ni page
-web ni contrôles natifs du système.
+web ni contrôles natifs du système. Elle prend néanmoins l'allure du système qui la fait
+tourner — macOS 26, Windows 11, GNOME — : ses mesures, sa police, son accent, ses
+dialogues ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
 
 ## Users
 
@@ -69,9 +71,11 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 - Les icônes sont dessinées pour Capture-Craft, pas prises d'une bibliothèque, et s'animent
   au survol (issue #7, choix d'Yves du 2026-11-19 ;
   [ADR 0009](docs/adr/0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md)).
-- L'allure est celle de la catégorie, au niveau de CleanShot X : chrome neutre qui suit le
-  thème du système, un seul accent bleu, l'élément actif en pastille arrondie (choix d'Yves
-  du 2026-11-19). L'originalité se met dans les icônes et leur geste, pas dans le chrome.
+- L'allure est celle du système, au niveau de ses propres applications : sur un Mac celle de
+  macOS 26, sur un PC celle de Windows 11, sous Linux celle de GNOME, avec leur thème et la
+  couleur d'accentuation choisie dans leurs réglages (issue #16 ; choix d'Yves du
+  2026-11-19 : l'accent du système, les icônes dessinées gardées). L'originalité se met
+  dans les icônes et leur geste, pas dans le chrome.
 
 ## Evidence on Hand
 
@@ -81,7 +85,8 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 
 ## Product Principles
 
-1. Le même outil partout : mêmes fonctions et mêmes gestes sous macOS et sous Windows.
+1. Le même outil partout, chez lui partout : mêmes fonctions et mêmes gestes sous macOS et
+   sous Windows, dans l'allure de chacun.
 2. Le chemin court d'abord : sortir l'image annotée — la copier, l'exporter — se fait d'un
    geste.
 3. L'image de l'utilisateur prime : l'interface s'efface devant la capture.

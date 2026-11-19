@@ -60,7 +60,7 @@ pub fn au_premier_plan() {
 #[cfg(not(target_os = "macos"))]
 pub fn au_premier_plan() {}
 
-// --- La barre de titre (issue #16, ADR 0017) ------------------------------------------------
+// --- La barre de titre (issue #16, ADR 0021) ------------------------------------------------
 
 /// Là où finissent les boutons de la fenêtre de macOS — fermer, réduire, agrandir —, en
 /// points depuis le bord gauche, tels que macOS les a posés ; 0 tant qu'aucune fenêtre n'a

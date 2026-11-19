@@ -1,11 +1,11 @@
-//! L'apparence de l'application : chaque système chez lui (issue #16, ADR 0017).
+//! L'apparence de l'application : chaque système chez lui (issue #16, ADR 0021).
 //!
 //! L'interface est dessinée par egui (ADR 0008), mais elle reprend les codes du système sur
 //! lequel elle tourne : sous macOS ceux de macOS 26 et suivants — la barre de titre fondue
 //! dans la barre d'outils, les boutons en capsules de verre, l'outil en main sur une pastille
 //! grise —, sous Windows ceux de Windows 11 — Fluent, Segoe UI Variable, des coins de 4 px,
 //! l'accent sur ce qui est coché —, sous Linux ceux de GNOME — libadwaita. Les mesures et les
-//! couleurs de chacun ont été relevées sur le système même (ADR 0017) ; au lancement, le
+//! couleurs de chacun ont été relevées sur le système même (ADR 0021) ; au lancement, le
 //! système dit en plus sa couleur d'accentuation et, sous macOS, ses couleurs à lui
 //! (`natif`).
 //!

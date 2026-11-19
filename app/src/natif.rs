@@ -1,4 +1,4 @@
-//! Ce que le système dit de sa propre apparence (issue #16, ADR 0017) : sa couleur
+//! Ce que le système dit de sa propre apparence (issue #16, ADR 0021) : sa couleur
 //! d'accentuation, sous macOS les couleurs mêmes de ses fenêtres et de ses textes, le
 //! contraste accru et le mouvement réduit.
 //!
