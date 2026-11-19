@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- La bibliothèque dans l'éditeur, en tiroir escamotable à gauche (bouton de la barre,
+  `⌘B` / `Ctrl+B`) : les captures par mois, la recherche (`⌘F` / `Ctrl+F`), un clic pour
+  ouvrir une capture, copier, glisser, afficher dans le dossier. La corbeille reste à la
+  fenêtre de la bibliothèque, que le tiroir ouvre — #15.
+
 ## [0.1.0] — 2026-11-19
 
 ### Ajouté
