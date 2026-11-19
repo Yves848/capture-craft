@@ -64,6 +64,8 @@ pub enum Icone {
     /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
     /// elle ne fait pas de geste.
     Chercher,
+    /// Une fenêtre et son tiroir, à gauche : la bibliothèque dans l'éditeur.
+    Tiroir,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -126,6 +128,7 @@ pub fn dessiner(
         Icone::Glisser => glisser(&p, t, fond),
         Icone::Fermer => fermer(&p, t),
         Icone::Chercher => chercher(&p),
+        Icone::Tiroir => tiroir(&p, t),
     }
 }
 
@@ -761,6 +764,17 @@ fn fermer(p: &Pinceau, t: f32) {
     );
 }
 
+/// Une fenêtre, le bord de son tiroir et deux captures rangées dedans ; au survol, le
+/// tiroir s'ouvre d'un cran.
+fn tiroir(p: &Pinceau, t: f32) {
+    p.rect((2.6, 4.0), (17.4, 16.0), 2.2, None);
+    let bord = 7.6 + 1.4 * t;
+    p.trait_(&[(bord, 4.0), (bord, 16.0)], TRAIT);
+    for y in [7.4, 10.2] {
+        p.trait_(&[(4.7, y), (bord - 2.1, y)], TRAIT);
+    }
+}
+
 fn chercher(p: &Pinceau) {
     p.cercle((8.6, 8.6), 5.2, p.couleur);
     p.trait_(&[(12.4, 12.4), (16.6, 16.6)], TRAIT + 0.3);
@@ -777,7 +791,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 45] = [
+    const TOUTES: [Icone; 46] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -823,10 +837,11 @@ mod tests {
         Icone::Glisser,
         Icone::Fermer,
         Icone::Chercher,
+        Icone::Tiroir,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 24] = [
+    const ANIMEES: [Icone; 25] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -851,6 +866,7 @@ mod tests {
         Icone::Fenetre,
         Icone::Glisser,
         Icone::Fermer,
+        Icone::Tiroir,
     ];
 
     const CADRE: Rect = Rect {

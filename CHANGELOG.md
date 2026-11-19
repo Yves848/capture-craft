@@ -13,6 +13,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   après lui —, et annuler une étape rend son numéro. Choisie, une étape change de numéro, de
   forme, de couleur et de taille. Le numéro s'écrit en Inter grasse, en blanc ou en presque
   noir selon le fond, et la pastille s'allonge pour un numéro large — #17.
+- La bibliothèque dans l'éditeur, en tiroir escamotable à gauche (bouton de la barre,
+  `⌘B` / `Ctrl+B`) : les captures par mois, la recherche (`⌘F` / `Ctrl+F`), un clic pour
+  ouvrir une capture, copier, glisser, afficher dans le dossier. La corbeille reste à la
+  fenêtre de la bibliothèque, que le tiroir ouvre — #15.
 
 ### Modifié
 
