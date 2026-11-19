@@ -978,6 +978,38 @@ pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Resp
     infobulle(reponse, nom, None)
 }
 
+/// Un nombre qu'on règle : un de moins, le nombre — qu'on tape, ou qu'on tire de côté —, un
+/// de plus. Rend vrai s'il a changé. Les deux boutons dispensent de taper des chiffres, qui
+/// demandent ⇧ sur la rangée du haut d'un clavier AZERTY.
+///
+/// Le champ n'a pas de borne au-delà de celles du type : une borne plus étroite ramènerait
+/// en silence un nombre plus grand, déjà dans le document, à la borne, au seul affichage.
+pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
+    let avant = *valeur;
+    ui.spacing_mut().item_spacing.x = 2.0;
+    if bouton_icone(ui, Icone::Moins, false, *valeur > 0, "Un de moins", None).clicked() {
+        *valeur = valeur.saturating_sub(1);
+    }
+    let champ = ui.add_sized(
+        Vec2::new(48.0, apparence::mesures().bouton.y - 6.0),
+        egui::DragValue::new(valeur).speed(0.05),
+    );
+    infobulle(champ, nom, None);
+    if bouton_icone(
+        ui,
+        Icone::Plus,
+        false,
+        *valeur < u32::MAX,
+        "Un de plus",
+        None,
+    )
+    .clicked()
+    {
+        *valeur = valeur.saturating_add(1);
+    }
+    *valeur != avant
+}
+
 /// Une touche de clavier, dessinée : un cadre arrondi et son étiquette.
 pub fn touche(ui: &mut Ui, etiquette: &str) -> Response {
     let j = apparence::jetons(ui.ctx());

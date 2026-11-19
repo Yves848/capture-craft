@@ -155,7 +155,7 @@ impl Mesures {
         barre_des_modes_en_haut: false,
         dialogue: Dialogue::Alerte,
         barre_fondue: true,
-        largeur_min_editeur: 860.0,
+        largeur_min_editeur: 880.0,
     };
 
     /// macOS 14 et 15 : la même barre, des boutons nus, des coins plus serrés.
@@ -202,7 +202,7 @@ impl Mesures {
         barre_des_modes_en_haut: true,
         dialogue: Dialogue::Contenu,
         barre_fondue: false,
-        largeur_min_editeur: 760.0,
+        largeur_min_editeur: 820.0,
     };
 
     /// GNOME, d'après libadwaita : barre d'en-tête de 47 px, boutons de 34 aux coins de 6,
@@ -234,7 +234,7 @@ impl Mesures {
         barre_des_modes_en_haut: false,
         dialogue: Dialogue::Adwaita,
         barre_fondue: false,
-        largeur_min_editeur: 760.0,
+        largeur_min_editeur: 800.0,
     };
 
     pub fn de(systeme: Systeme, version: Option<u32>) -> Mesures {

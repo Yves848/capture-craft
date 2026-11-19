@@ -14,7 +14,8 @@ en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de noti
 tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
 `Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
 annoter dans l'éditeur, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
-glisse, annote et jette ses captures. On le quitte depuis le menu de son icône.
+glisse, annote et jette ses captures ; l'éditeur la porte aussi en tiroir, à gauche. On le
+quitte depuis le menu de son icône.
 
 **`ccraft`**, la ligne de commande, sans fenêtre : elle rend un document annoté en image. Elle
 sert ici à vérifier que ta machine dessine exactement la même image que celle qui a construit
@@ -36,6 +37,46 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
+1 au bout de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
+3… La barre de réglages donne sa couleur, sa forme — ronde ou carrée —, sa taille, et le
+numéro **suivant**. À essayer :
+
+- **pose** trois étapes : 1, 2, 3 ? Change le numéro suivant — `+`, `−`, ou tape-le dans le
+  champ — à 10 : la suivante porte-t-elle 10, puis 11 ? Reviens à 1 : la suite repart-elle de
+  là ?
+- **annule** (`⌘Z`, `Ctrl+Z`) une étape posée au mauvais endroit : la suivante reprend-elle
+  le même numéro ?
+- **choisis** une étape (outil Sélection, `V`) : la barre dit « Numéro » ; change-le, ou sa
+  couleur, sa forme, sa taille. Elle se déplace comme le reste ;
+- **un numéro long** — 10, 100 — : la pastille s'allonge-t-elle proprement, les chiffres
+  gardant leur taille ? Sur le jaune et le blanc, le numéro est-il sombre, et blanc sur les
+  autres couleurs ?
+- **enregistre, ferme, rouvre** : les étapes reviennent-elles, et le suivant reprend-il après
+  la dernière ?
+
+Le document passe en **version 2** du format dès qu'il porte une étape
+([ADR 0017](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)).
+Sans étape, il reste en version 1. Si la 0.1.0 publiée est aussi installée, elle partage la
+bibliothèque : une capture qui porte une étape y sera dite illisible — « document en version
+2 du format, inconnue de cet outil » —, sans qu'elle y touche ; les autres s'ouvrent comme
+avant.
+
+L'essai de `ccraft`, plus bas, porte maintenant trois étapes : son empreinte dit aussi si ta
+machine dessine les numéros au pixel près.
+
+**La bibliothèque dans l'éditeur** (issue #15) : un tiroir, à gauche, sous les barres
+d'outils. Il s'ouvre et se ferme par le premier bouton de la barre, ou `⌘B` / `Ctrl+B` ; on
+l'élargit en tirant son bord, et le tirer tout à gauche le referme.
+
+- **un clic** sur une capture l'ouvre dans l'éditeur. Des annotations non enregistrées ?
+  L'éditeur demande d'abord ;
+- **chercher** : `⌘F` / `Ctrl+F` ouvre le tiroir et va au champ ;
+- **au clic droit** : ouvrir, copier, *Afficher dans le Finder* ; et l'on glisse une capture
+  du tiroir vers une autre application ;
+- **pas de corbeille** dans le tiroir : la capture jetée pourrait être celle qu'on annote. Le
+  bouton à droite du champ ouvre la fenêtre de la bibliothèque, où elle est.
+
 **`Copier` donne un PNG** (issue #19). Sous macOS, l'image copiée — depuis la vignette, la
 bibliothèque ou l'éditeur — arrivait en TIFF non compressé : collée dans Mail ou Teams, elle
 pouvait devenir un fichier `.tiff` de quatre octets par pixel. Le presse-papiers reçoit
@@ -46,9 +87,9 @@ désormais du PNG, le format de l'export. Sous Windows, il en recevait déjà.
 quel poids, comparé au fichier de la bibliothèque ? Puis `Copier` et `⌘V` dans l'éditeur :
 l'image s'y ouvre-t-elle encore ?
 
-**La bibliothèque a sa fenêtre** (issue #10). *Ouvrir la bibliothèque*, depuis le menu de
-l'icône ou l'accueil, ne montre plus le dossier dans le Finder : une fenêtre s'ouvre, les
-captures par mois, la plus récente en tête.
+**La fenêtre de la bibliothèque** (issue #10), toujours à essayer. *Ouvrir la bibliothèque*,
+depuis le menu de l'icône ou l'accueil, ne montre plus le dossier dans le Finder : une
+fenêtre s'ouvre, les captures par mois, la plus récente en tête.
 
 - **chercher** : l'application, le titre de la fenêtre, la date — « safari », « novembre »,
   « releve » trouve « Relevé ». Pas encore le texte *dans* les images ;
@@ -135,7 +176,8 @@ notification.
    `Copier` — vers les trois mêmes. L'image arrive-t-elle, et est-ce bien l'image, pas un
    lien ni un fichier vide ?
 6. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
-   masque, puis enregistre (`⌘S`, `Ctrl+S`). La vignette montre-t-elle l'image annotée ?
+   masque, deux étapes numérotées, puis enregistre (`⌘S`, `Ctrl+S`). La vignette
+   montre-t-elle l'image annotée ?
 7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil.
    - Les captures y sont-elles toutes, par mois, la plus récente en tête, avec leur
      application ? Les aperçus sont-ils nets ? Avec beaucoup de captures, la fenêtre
@@ -152,12 +194,21 @@ notification.
      fichiers — l'image, l'original, le `.json` ? Sous macOS, *Remettre* marche-t-il ?
    - Efface une image **dans le Finder**, puis reviens à la fenêtre : dit-elle qu'un
      original reste ? *Restaurer les images* la rend-il, masques compris ?
-8. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
+8. **Le tiroir de l'éditeur.** Ouvre l'éditeur, depuis la vignette ou le menu de l'icône.
+   - Le tiroir est-il là, à gauche, la capture ouverte mise en évidence ? `⌘B` le
+     ferme-t-il et le rouvre-t-il, en glissant ? Et le premier bouton de la barre ?
+   - Clique une autre capture : s'ouvre-t-elle ? Trace une flèche, puis clique-en une
+     troisième : l'éditeur demande-t-il d'enregistrer ? Après `Enregistrer`, l'aperçu de
+     la première montre-t-il la flèche ?
+   - Glisse une capture du tiroir vers Teams ou Mail : arrive-t-elle, masques compris ?
+   - Prends une capture pendant que l'éditeur est ouvert : entre-t-elle dans le tiroir ?
+   - Le tiroir te gêne-t-il pour annoter, sur l'écran du Mac sans écran externe ?
+9. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
    enregistrée : Capture-Craft doit demander d'enregistrer, et `Annuler` doit le garder ouvert.
-9. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur
+10. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur
    ouvert — et dans le Finder, dans la barre des tâches et l'Explorateur ? L'accueil et
    l'éditeur te semblent-ils encore « hors de l'univers Apple », et où ?
-10. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
+11. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
    capture doit marcher sans redonner l'autorisation d'enregistrer l'écran
    ([ADR 0012](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
    Dans celle-ci, note seulement si l'autorisation a été demandée une fois, et une seule.
@@ -186,5 +237,5 @@ version. Sinon, rends le JSON.
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux dix points,
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux onze points,
 ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.

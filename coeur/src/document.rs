@@ -11,26 +11,69 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::etape::{self, FormeEtape, TAILLE_MAX_ETAPE};
 use crate::texte::{self, Graisse};
 use crate::{Avertissement, Couleur, Erreur, Point, Rect, RectPx, decoder_png};
 
 /// Ce que porte le champ `format` de tout document.
 pub const FORMAT: &str = "capture-craft/document";
 
-/// La version du format que ce code écrit, et la seule qu'il lit.
-pub const VERSION: u32 = 1;
+/// La plus récente version du format que ce code connaît. Il lit toutes les versions de 1 à
+/// celle-ci, et écrit chaque document dans la plus ancienne qui contient tout ce qu'il
+/// emploie (ADR 0017) : un document sans étape numérotée reste lisible par la 0.1.0.
+///
+/// - version 1 — figée par la 0.1.0 : ligne, flèche, rectangle, ellipse, crayon,
+///   surligneur, masque, texte, et la provenance ;
+/// - version 2 — ouverte jusqu'à la prochaine version publiée de l'outil : l'étape
+///   numérotée.
+pub const VERSION: u32 = 2;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Une capture annotée. Sa version n'est pas un champ : elle se déduit de ce qu'elle
+/// contient ([`Document::version`]), et s'écrit avec elle. Un état en double pourrait mentir.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     pub format: String,
-    pub version: u32,
     pub origine: Origine,
     /// D'où vient la capture. Absente d'un document fait à partir d'une image quelconque.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Provenance>,
     /// Dans l'ordre où elles se dessinent : la dernière est au-dessus.
     pub annotations: Vec<Annotation>,
+}
+
+/// Le document tel qu'il s'écrit : sa version, déduite, entre son format et son origine.
+#[derive(Serialize)]
+struct Ecrit<'a> {
+    format: &'a str,
+    version: u32,
+    origine: &'a Origine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: &'a Option<Provenance>,
+    annotations: &'a [Annotation],
+}
+
+/// Le document tel qu'il se lit : sa version, déclarée.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lu {
+    format: String,
+    version: u32,
+    origine: Origine,
+    #[serde(default)]
+    provenance: Option<Provenance>,
+    annotations: Vec<Annotation>,
+}
+
+impl Serialize for Document {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        Ecrit {
+            format: &self.format,
+            version: self.version(),
+            origine: &self.origine,
+            provenance: &self.provenance,
+            annotations: &self.annotations,
+        }
+        .serialize(s)
+    }
 }
 
 /// L'image d'origine, désignée et non contenue.
@@ -122,6 +165,16 @@ pub enum Annotation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         contour: Option<Trace>,
     },
+    /// Une étape numérotée (issue #17) : une pastille pleine de `couleur`, haute de
+    /// `taille` pixels et centrée en `centre`, et `numero` dessus, dans l'encre qui se lit sur
+    /// elle — voir le module `etape`. Version 2 du format.
+    Etape {
+        numero: u32,
+        centre: Point,
+        taille: f32,
+        forme: FormeEtape,
+        couleur: Couleur,
+    },
 }
 
 /// La plus grande taille de texte admise, en pixels. Au-delà, aucune image ne contient une
@@ -155,6 +208,23 @@ impl Annotation {
             Annotation::Surligneur { .. } => "surligneur",
             Annotation::Masque { .. } => "masque",
             Annotation::Texte { .. } => "texte",
+            Annotation::Etape { .. } => "etape",
+        }
+    }
+
+    /// La version du format qui a introduit ce type d'annotation (ADR 0017). Pas de cas par
+    /// défaut : un type ajouté ne compile pas tant que sa version n'est pas dite ici.
+    pub fn version_requise(&self) -> u32 {
+        match self {
+            Annotation::Ligne { .. }
+            | Annotation::Fleche { .. }
+            | Annotation::Rectangle { .. }
+            | Annotation::Ellipse { .. }
+            | Annotation::Crayon { .. }
+            | Annotation::Surligneur { .. }
+            | Annotation::Masque { .. }
+            | Annotation::Texte { .. } => 1,
+            Annotation::Etape { .. } => 2,
         }
     }
 
@@ -189,7 +259,6 @@ impl Document {
         let lue = decoder_png(octets_png)?;
         let document = Document {
             format: FORMAT.to_owned(),
-            version: VERSION,
             origine: Origine {
                 fichier: fichier.to_owned(),
                 sha256: empreinte_sha256(octets_png),
@@ -203,8 +272,19 @@ impl Document {
         Ok((document, lue.avertissements))
     }
 
+    /// La version dans laquelle ce document s'écrit : la plus ancienne qui contient tout ce
+    /// qu'il emploie (ADR 0017).
+    pub fn version(&self) -> u32 {
+        self.annotations
+            .iter()
+            .map(Annotation::version_requise)
+            .max()
+            .unwrap_or(1)
+    }
+
     /// Lit un document. Refuse ce qui n'en est pas un, une version inconnue, un champ ou un
-    /// type d'annotation inconnu, et ce qui se lit mais ne se rend pas.
+    /// type d'annotation inconnu, ce que sa version n'a pas, et ce qui se lit mais ne se rend
+    /// pas.
     pub fn lire(json: &str) -> Result<Document, Erreur> {
         let entete: Entete =
             serde_json::from_str(json).map_err(|e| Erreur::Lecture(e.to_string()))?;
@@ -214,11 +294,31 @@ impl Document {
                 entete.format
             )));
         }
-        if entete.version != VERSION {
+        if !(1..=VERSION).contains(&entete.version) {
             return Err(Erreur::VersionInconnue(entete.version));
         }
-        let document: Document =
-            serde_json::from_str(json).map_err(|e| Erreur::Lecture(e.to_string()))?;
+        let lu: Lu = serde_json::from_str(json).map_err(|e| Erreur::Lecture(e.to_string()))?;
+        // Ce que la version déclarée n'a pas, la version de l'outil qui la lit le refuserait
+        // pour « type inconnu » : le rendre ici ferait d'un même document une image dans un
+        // outil et un refus dans l'autre.
+        for (i, annotation) in lu.annotations.iter().enumerate() {
+            let requise = annotation.version_requise();
+            if requise > lu.version {
+                return Err(Erreur::DocumentInvalide(format!(
+                    "annotation n° {} ({}) : ce type est de la version {requise} du format, et \
+                     le document se déclare en version {}",
+                    i + 1,
+                    annotation.nom(),
+                    lu.version
+                )));
+            }
+        }
+        let document = Document {
+            format: lu.format,
+            origine: lu.origine,
+            provenance: lu.provenance,
+            annotations: lu.annotations,
+        };
         document.valider()?;
         Ok(document)
     }
@@ -236,9 +336,6 @@ impl Document {
         let invalide = |m: String| Err(Erreur::DocumentInvalide(m));
         if self.format != FORMAT {
             return invalide(format!("format « {} », attendu « {FORMAT} »", self.format));
-        }
-        if self.version != VERSION {
-            return Err(Erreur::VersionInconnue(self.version));
         }
         let o = &self.origine;
         valider_chemin(&o.fichier).map_err(|raison| {
@@ -474,6 +571,23 @@ impl Annotation {
                 }
                 Ok(())
             }
+            Annotation::Etape {
+                numero,
+                centre,
+                taille,
+                forme,
+                ..
+            } => {
+                valider_points(&[*centre], 1)?;
+                if !taille.is_finite() || *taille <= 0.0 || *taille > TAILLE_MAX_ETAPE {
+                    return Err(format!(
+                        "taille {taille} : elle doit être positive, et d'au plus \
+                         {TAILLE_MAX_ETAPE} pixels"
+                    ));
+                }
+                // La même pastille que le dessin : ce qui est accepté ici se dessine.
+                etape::pastille(*centre, *numero, *taille, *forme).map(|_| ())
+            }
         }
     }
 }
@@ -482,7 +596,7 @@ impl Annotation {
 mod tests {
     use super::*;
     use crate::texte::Graisse;
-    use crate::{ImageRvba, encoder_png};
+    use crate::{FormeEtape, ImageRvba, encoder_png};
 
     fn png() -> Vec<u8> {
         encoder_png(&ImageRvba::new(20, 10, [9, 8, 7, 255].repeat(200)).unwrap()).unwrap()
@@ -511,8 +625,34 @@ mod tests {
         )
     }
 
+    /// Le même document en version 2, avec une étape numérotée de chaque forme à la fin.
+    fn exemple_v2() -> String {
+        exemple()
+            .replacen(r#""version": 1"#, r#""version": 2"#, 1)
+            .replacen(
+                "\n  ]\n}",
+                r##",
+    { "type": "etape", "numero": 12, "centre": [10, 5], "taille": 8, "forme": "cercle", "couleur": "#e5484d" },
+    { "type": "etape", "numero": 0, "centre": [4.5, 4], "taille": 6, "forme": "carre", "couleur": "#ffd60a80" }
+  ]
+}"##,
+                1,
+            )
+    }
+
     fn refus(json: &str) -> Erreur {
         Document::lire(json).expect_err("ce document aurait dû être refusé")
+    }
+
+    fn remplacer_v2(de: &str, par: &str) -> String {
+        let json = exemple_v2();
+        assert!(json.contains(de), "« {de} » absent de l'exemple");
+        json.replacen(de, par, 1)
+    }
+
+    fn version_ecrite(document: &Document) -> u64 {
+        let ecrit: serde_json::Value = serde_json::from_str(&document.ecrire()).unwrap();
+        ecrit["version"].as_u64().unwrap()
     }
 
     fn remplacer(de: &str, par: &str) -> String {
@@ -662,14 +802,124 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 2, 17] {
+        for version in [0, 3, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
-        // Même quand le reste ne se lirait pas en version 1 : la version se lit d'abord,
-        // pour que le refus dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 2, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(2));
+        // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
+        // dise « trop récent » et non « champ inconnu ».
+        let json = remplacer(r#""version": 1,"#, r#""version": 3, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(3));
+        let message = refus(&json).to_string();
+        assert!(message.contains("versions 1 à 2"), "{message}");
+    }
+
+    // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
+
+    #[test]
+    fn lit_une_etape_numerotee_en_version_2() {
+        let document = Document::lire(&exemple_v2()).unwrap();
+        assert_eq!(document.annotations.len(), 11);
+        assert_eq!(
+            document.annotations[9],
+            Annotation::Etape {
+                numero: 12,
+                centre: Point::new(10.0, 5.0),
+                taille: 8.0,
+                forme: FormeEtape::Cercle,
+                couleur: Couleur::opaque(0xe5, 0x48, 0x4d),
+            }
+        );
+        assert!(matches!(
+            document.annotations[10],
+            Annotation::Etape {
+                numero: 0,
+                forme: FormeEtape::Carre,
+                couleur: Couleur { a: 0x80, .. },
+                ..
+            }
+        ));
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        assert_eq!(Document::lire(&document.ecrire()).unwrap().ecrire(), document.ecrire());
+    }
+
+    /// La garde de l'ADR 0017 : un document s'écrit dans la plus ancienne version qui le
+    /// contient. Sans étape, il reste lisible par la 0.1.0, qui ne lit que la version 1.
+    #[test]
+    fn un_document_s_ecrit_dans_la_plus_ancienne_version_qui_le_contient() {
+        let (mut document, _) = Document::nouveau("origine.png", &png()).unwrap();
+        assert_eq!(version_ecrite(&document), 1);
+        assert_eq!(version_ecrite(&Document::lire(&exemple()).unwrap()), 1);
+
+        let mut v2 = Document::lire(&exemple_v2()).unwrap();
+        assert_eq!(version_ecrite(&v2), 2);
+        document.annotations.push(v2.annotations[9].clone());
+        assert_eq!(version_ecrite(&document), 2);
+
+        // Ses étapes retirées, un document de version 2 se réécrit en version 1.
+        v2.annotations.retain(|a| !matches!(a, Annotation::Etape { .. }));
+        assert_eq!(version_ecrite(&v2), 1);
+        // Et un document qui déclare une version plus récente que ce qu'il emploie se lit.
+        let sans_etape = remplacer(r#""version": 1"#, r#""version": 2"#);
+        assert_eq!(version_ecrite(&Document::lire(&sans_etape).unwrap()), 1);
+    }
+
+    /// Chaque type connu en est : un document qui les emploie tous s'écrit dans la plus
+    /// récente version. Un type ajouté à l'exemple sans que sa version soit dite fait échouer
+    /// ce test.
+    #[test]
+    fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
+        let document = Document::lire(&exemple_v2()).unwrap();
+        assert_eq!(version_ecrite(&document), u64::from(VERSION));
+    }
+
+    /// Ce que la version déclarée n'a pas, la 0.1.0 le refuserait : il est refusé ici aussi,
+    /// en le disant.
+    #[test]
+    fn refuse_une_etape_dans_un_document_de_version_1() {
+        let json = exemple_v2().replacen(r#""version": 2"#, r#""version": 1"#, 1);
+        let erreur = refus(&json);
+        let message = erreur.to_string();
+        assert!(matches!(erreur, Erreur::DocumentInvalide(_)), "{message}");
+        assert!(
+            message.contains("n° 10") && message.contains("etape") && message.contains("version 2"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn refuse_ce_qu_une_etape_ne_connait_pas() {
+        for (de, par) in [
+            (r#""forme": "cercle""#, r#""forme": "losange""#),
+            (r#""forme": "cercle","#, r#""forme": "cercle", "contour": 2,"#),
+            (r#""numero": 12"#, r#""numero": -1"#),
+            (r#""numero": 12"#, r#""numero": 1.5"#),
+            (r#""numero": 12"#, r#""numero": 4294967296"#),
+            (r#""numero": 12, "#, ""),
+        ] {
+            assert!(
+                matches!(refus(&remplacer_v2(de, par)), Erreur::Lecture(_)),
+                "accepté : {par}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuse_une_etape_qui_ne_se_dessine_pas() {
+        for (de, par) in [
+            (r#""taille": 8"#, r#""taille": 0"#),
+            (r#""taille": 8"#, r#""taille": -8"#),
+            (r#""taille": 8"#, r#""taille": 10001"#),
+            (r#""centre": [10, 5]"#, r#""centre": [1e39, 5]"#),
+        ] {
+            let erreur = refus(&remplacer_v2(de, par));
+            assert!(
+                matches!(&erreur, Erreur::DocumentInvalide(m) if m.contains("n° 10")),
+                "{par} : {erreur}"
+            );
+        }
+        // Le plus grand numéro se dessine : la pastille s'allonge pour lui.
+        Document::lire(&remplacer_v2(r#""numero": 12"#, r#""numero": 4294967295"#)).unwrap();
     }
 
     #[test]

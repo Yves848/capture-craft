@@ -3,7 +3,7 @@
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Annotation, Couleur, Document, GenreMasque, Graisse, Point, Rect, RectPx, Trace,
+    Annotation, Couleur, Document, FormeEtape, GenreMasque, Graisse, Point, Rect, RectPx, Trace,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,10 +17,12 @@ pub enum Outil {
     Surligneur,
     Texte,
     Masque,
+    /// Pose des étapes numérotées, chacune du numéro qui suit la précédente (issue #17).
+    Numero,
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 9] = [
+    pub const TOUS: [Outil; 10] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -30,6 +32,7 @@ impl Outil {
         Outil::Surligneur,
         Outil::Texte,
         Outil::Masque,
+        Outil::Numero,
     ];
 
     pub fn nom(self) -> &'static str {
@@ -43,6 +46,7 @@ impl Outil {
             Outil::Surligneur => "Surligneur",
             Outil::Texte => "Texte",
             Outil::Masque => "Masque",
+            Outil::Numero => "Numéro",
         }
     }
 
@@ -59,6 +63,7 @@ impl Outil {
             Outil::Surligneur => 's',
             Outil::Texte => 't',
             Outil::Masque => 'm',
+            Outil::Numero => 'n',
         }
     }
 
@@ -116,6 +121,8 @@ pub struct Reglages {
     pub couleur: Couleur,
     pub taille: Taille,
     pub motif: Motif,
+    /// La forme des étapes numérotées.
+    pub forme: FormeEtape,
     pub echelle: f32,
 }
 
@@ -125,6 +132,7 @@ impl Default for Reglages {
             couleur: PALETTE[0].1,
             taille: Taille::Moyenne,
             motif: Motif::Mosaique,
+            forme: FormeEtape::Cercle,
             echelle: 1.0,
         }
     }
@@ -158,6 +166,12 @@ impl Reglages {
         self.par_taille(16.0, 24.0, 36.0)
     }
 
+    /// La hauteur d'une étape numérotée : ses chiffres ont alors à peu près la hauteur des
+    /// lettres d'un texte de la même taille.
+    fn taille_d_etape(&self) -> f32 {
+        self.par_taille(22.0, 30.0, 42.0)
+    }
+
     fn motif_de_masque(&self, graine: u32) -> GenreMasque {
         match self.motif {
             Motif::Mosaique => GenreMasque::Mosaique {
@@ -182,16 +196,11 @@ fn au_dixieme(p: Point) -> Point {
     Point::new(dixieme(p.x), dixieme(p.y))
 }
 
-/// Le liseré d'un texte : clair autour d'un texte sombre, sombre autour d'un texte clair.
+/// Le liseré d'un texte : clair autour d'un texte sombre, sombre autour d'un texte clair —
+/// la règle qui donne leur encre aux chiffres d'une étape.
 fn lisere(couleur: Couleur, taille: f32) -> Trace {
-    let clarte =
-        0.299 * f32::from(couleur.r) + 0.587 * f32::from(couleur.v) + 0.114 * f32::from(couleur.b);
     Trace {
-        couleur: if clarte > 160.0 {
-            Couleur::opaque(0x11, 0x11, 0x11)
-        } else {
-            Couleur::opaque(0xff, 0xff, 0xff)
-        },
+        couleur: couleur.encre_lisible(),
         epaisseur: dixieme((taille * 0.08).max(1.0)),
     }
 }
@@ -207,6 +216,8 @@ enum Geste {
     },
     /// À main levée : crayon, surligneur.
     MainLevee { outil: Outil, points: Vec<Point> },
+    /// Une étape numérotée qu'on pose : elle suit le pointeur jusqu'au relâché.
+    Pose { centre: Point },
     /// Une annotation déplacée : `avant` est sa forme au début du geste.
     Deplacement {
         indice: usize,
@@ -255,11 +266,20 @@ fn nettoyer(contenu: &str) -> String {
         .replace('\t', " ")
 }
 
+/// Ce que l'historique rétablit : les annotations, et le numéro suivant choisi à la main.
+/// Annuler une étape posée sous un numéro choisi rend ce numéro à la suivante : une étape
+/// posée au mauvais endroit se repose sous le même numéro.
+#[derive(Clone, Debug, PartialEq)]
+struct Etat {
+    annotations: Vec<Annotation>,
+    suivant_choisi: Option<u32>,
+}
+
 /// L'historique des annotations : chaque modification y dépose l'état d'avant.
 #[derive(Default)]
 struct Historique {
-    passe: Vec<Vec<Annotation>>,
-    futur: Vec<Vec<Annotation>>,
+    passe: Vec<Etat>,
+    futur: Vec<Etat>,
 }
 
 const HISTORIQUE_MAX: usize = 500;
@@ -274,6 +294,9 @@ pub struct Edition {
     geste: Option<Geste>,
     texte: Option<TexteEnCours>,
     graine: u32,
+    /// Le numéro de la prochaine étape, quand l'utilisateur l'a choisi ; sinon, il suit la
+    /// dernière étape du document.
+    suivant_choisi: Option<u32>,
 }
 
 impl Edition {
@@ -287,6 +310,7 @@ impl Edition {
             geste: None,
             texte: None,
             graine,
+            suivant_choisi: None,
         }
     }
 
@@ -390,6 +414,10 @@ impl Edition {
                 points: vec![point],
             }),
             Outil::Texte => None,
+            Outil::Numero => {
+                self.selection = None;
+                Some(Geste::Pose { centre: point })
+            }
             Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse | Outil::Masque => {
                 self.selection = None;
                 Some(Geste::Trace {
@@ -416,6 +444,7 @@ impl Edition {
                 }
             }
             Some(Geste::Deplacement { actuel, .. }) => *actuel = point,
+            Some(Geste::Pose { centre }) => *centre = point,
             None => {}
         }
     }
@@ -442,15 +471,90 @@ impl Edition {
             }
             geste => match self.annotation_du_geste(&geste, reglages) {
                 Some(annotation) => {
-                    if annotation.est_un_masque() {
-                        self.graine = self.graine.wrapping_add(1);
-                    }
-                    self.modifier(|annotations| annotations.push(annotation));
+                    self.ajouter(annotation);
                     true
                 }
                 None => false,
             },
         }
+    }
+
+    /// Pose une étape numérotée en `centre`, d'un clic : elle prend le numéro suivant.
+    pub fn poser_etape(&mut self, centre: Point, reglages: &Reglages) {
+        self.selection = None;
+        let etape = self.etape_en(au_dixieme(centre), reglages);
+        self.ajouter(etape);
+    }
+
+    fn ajouter(&mut self, annotation: Annotation) {
+        if annotation.est_un_masque() {
+            self.graine = self.graine.wrapping_add(1);
+        }
+        let etape = matches!(annotation, Annotation::Etape { .. });
+        self.modifier(|annotations| annotations.push(annotation));
+        // La suivante suit celle-ci : le numéro choisi n'a servi qu'une fois.
+        if etape {
+            self.suivant_choisi = None;
+        }
+    }
+
+    /// L'étape que poserait un clic en `centre` : le numéro suivant, les réglages. Son centre
+    /// reste dans l'image, pour qu'elle ne disparaisse pas au-delà du bord.
+    fn etape_en(&self, centre: Point, reglages: &Reglages) -> Annotation {
+        let (largeur, hauteur) = self.dimensions();
+        Annotation::Etape {
+            numero: self.numero_suivant(),
+            centre: Point::new(
+                centre.x.clamp(0.0, largeur as f32),
+                centre.y.clamp(0.0, hauteur as f32),
+            ),
+            taille: reglages.taille_d_etape(),
+            forme: reglages.forme,
+            couleur: reglages.couleur,
+        }
+    }
+
+    // --- Les numéros ---------------------------------------------------------------------
+
+    /// Le numéro de la prochaine étape : celui que l'utilisateur a choisi, sinon celui qui
+    /// suit la dernière étape du document — la dernière posée, quel que soit son numéro —,
+    /// sinon 1.
+    pub fn numero_suivant(&self) -> u32 {
+        self.suivant_choisi.unwrap_or_else(|| self.suivant_du_document())
+    }
+
+    fn suivant_du_document(&self) -> u32 {
+        self.document
+            .annotations
+            .iter()
+            .rev()
+            .find_map(|a| match a {
+                Annotation::Etape { numero, .. } => Some(numero.saturating_add(1)),
+                _ => None,
+            })
+            .unwrap_or(1)
+    }
+
+    /// Choisit le numéro de la prochaine étape ; les suivantes continuent à partir de lui.
+    pub fn choisir_numero_suivant(&mut self, numero: u32) {
+        self.suivant_choisi = (numero != self.suivant_du_document()).then_some(numero);
+    }
+
+    /// Le numéro de l'étape choisie, si l'annotation choisie en est une.
+    pub fn numero_de_la_selection(&self) -> Option<u32> {
+        match self.document.annotations.get(self.selection?) {
+            Some(Annotation::Etape { numero, .. }) => Some(*numero),
+            _ => None,
+        }
+    }
+
+    /// Change le numéro de l'étape choisie. Rend vrai s'il a changé.
+    pub fn renumeroter_selection(&mut self, nouveau: u32) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Etape { numero, .. } = a {
+                *numero = nouveau;
+            }
+        })
     }
 
     /// Abandonne le geste en cours, sans rien changer.
@@ -539,6 +643,7 @@ impl Edition {
                     }
                 })
             }
+            Geste::Pose { centre } => Some(self.etape_en(*centre, reglages)),
             Geste::Deplacement { .. } => None,
         }
     }
@@ -593,6 +698,7 @@ impl Edition {
                     *contour = Some(lisere(couleur, *taille));
                 }
             }
+            Annotation::Etape { couleur: c, .. } => *c = couleur,
             Annotation::Masque { .. } => {}
         })
     }
@@ -629,6 +735,16 @@ impl Edition {
                 {
                     *grain = g;
                 }
+            }
+            Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
+        })
+    }
+
+    /// Donne la forme des réglages à l'étape choisie.
+    pub fn changer_forme_selection(&mut self, reglages: &Reglages) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Etape { forme, .. } = a {
+                *forme = reglages.forme;
             }
         })
     }
@@ -746,9 +862,9 @@ impl Edition {
     // --- L'historique ------------------------------------------------------------------
 
     fn modifier(&mut self, changement: impl FnOnce(&mut Vec<Annotation>)) {
-        let avant = self.document.annotations.clone();
+        let avant = self.etat();
         changement(&mut self.document.annotations);
-        if self.document.annotations == avant {
+        if self.document.annotations == avant.annotations {
             return;
         }
         self.historique.passe.push(avant);
@@ -770,7 +886,7 @@ impl Edition {
         let Some(avant) = self.historique.passe.pop() else {
             return false;
         };
-        let maintenant = std::mem::replace(&mut self.document.annotations, avant);
+        let maintenant = self.retrouver(avant);
         self.historique.futur.push(maintenant);
         self.oublier_le_geste();
         true
@@ -780,10 +896,25 @@ impl Edition {
         let Some(apres) = self.historique.futur.pop() else {
             return false;
         };
-        let maintenant = std::mem::replace(&mut self.document.annotations, apres);
+        let maintenant = self.retrouver(apres);
         self.historique.passe.push(maintenant);
         self.oublier_le_geste();
         true
+    }
+
+    fn etat(&self) -> Etat {
+        Etat {
+            annotations: self.document.annotations.clone(),
+            suivant_choisi: self.suivant_choisi,
+        }
+    }
+
+    /// Remet l'état `etat`, et rend celui qu'il remplace.
+    fn retrouver(&mut self, etat: Etat) -> Etat {
+        Etat {
+            annotations: std::mem::replace(&mut self.document.annotations, etat.annotations),
+            suivant_choisi: std::mem::replace(&mut self.suivant_choisi, etat.suivant_choisi),
+        }
     }
 
     fn oublier_le_geste(&mut self) {
@@ -833,6 +964,7 @@ pub fn deplacee(
             zone.y = y.clamp(0.0, hauteur.saturating_sub(1) as f32) as u32;
         }
         Annotation::Texte { position, .. } => *position = decale(*position),
+        Annotation::Etape { centre, .. } => *centre = decale(*centre),
     }
     a
 }
@@ -883,7 +1015,9 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             },
             tolerance,
         ),
-        Annotation::Texte { .. } => annotation.boite().is_some_and(|b| dans(p, b, tolerance)),
+        Annotation::Texte { .. } | Annotation::Etape { .. } => {
+            annotation.boite().is_some_and(|b| dans(p, b, tolerance))
+        }
     }
 }
 
@@ -1357,6 +1491,170 @@ mod tests {
         };
         assert_eq!((*de, *vers), (p(10.0, 20.0), p(110.0, 121.0)));
         assert_eq!(trace.epaisseur, 5.3);
+    }
+
+    // --- Les étapes numérotées (issue #17) ----------------------------------------------
+
+    fn numeros(e: &Edition) -> Vec<u32> {
+        e.document()
+            .annotations
+            .iter()
+            .filter_map(|a| match a {
+                Annotation::Etape { numero, .. } => Some(*numero),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn chaque_etape_posee_prend_le_numero_qui_suit() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages {
+            forme: FormeEtape::Carre,
+            couleur: PALETTE[4].1,
+            ..Reglages::default()
+        };
+        assert_eq!(e.numero_suivant(), 1);
+        e.poser_etape(p(50.04, 60.0), &reglages);
+        e.poser_etape(p(150.0, 60.0), &reglages);
+        // Posée d'un geste : elle suit le pointeur, et se pose au relâché.
+        e.appuyer(Outil::Numero, p(10.0, 10.0), 4.0);
+        e.glisser(p(250.0, 80.0));
+        let (apercu, _) = e.apercu(&reglages);
+        assert!(matches!(
+            apercu.annotations.last(),
+            Some(Annotation::Etape { numero: 3, centre, .. }) if *centre == p(250.0, 80.0)
+        ));
+        assert!(e.relacher(&reglages));
+        assert_eq!(numeros(&e), [1, 2, 3]);
+        assert_eq!(e.numero_suivant(), 4);
+        assert_eq!(
+            e.document().annotations[0],
+            Annotation::Etape {
+                numero: 1,
+                centre: p(50.0, 60.0),
+                taille: 30.0,
+                forme: FormeEtape::Carre,
+                couleur: PALETTE[4].1,
+            }
+        );
+        assert!(e.document().valider().is_ok());
+    }
+
+    /// L'issue #17 : chaque nouvelle étape prend le numéro de la dernière plus un, quelle que
+    /// soit la numérotation choisie.
+    #[test]
+    fn le_numero_choisi_vaut_pour_la_suivante_et_la_suite_continue_apres_lui() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages::default();
+        e.poser_etape(p(10.0, 10.0), &reglages);
+        e.choisir_numero_suivant(10);
+        assert_eq!(e.numero_suivant(), 10);
+        e.poser_etape(p(20.0, 10.0), &reglages);
+        e.poser_etape(p(30.0, 10.0), &reglages);
+        e.choisir_numero_suivant(1);
+        e.poser_etape(p(40.0, 10.0), &reglages);
+        e.poser_etape(p(50.0, 10.0), &reglages);
+        assert_eq!(numeros(&e), [1, 10, 11, 1, 2]);
+        assert_eq!(e.numero_suivant(), 3);
+        // Les autres annotations ne comptent pas.
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        assert_eq!(e.numero_suivant(), 3);
+    }
+
+    /// Une étape posée au mauvais endroit, annulée, se repose sous le même numéro — y compris
+    /// quand ce numéro avait été choisi.
+    #[test]
+    fn annuler_une_etape_rend_son_numero_a_la_suivante() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages::default();
+        e.poser_etape(p(10.0, 10.0), &reglages);
+        e.poser_etape(p(20.0, 10.0), &reglages);
+        assert!(e.annuler());
+        assert_eq!(e.numero_suivant(), 2);
+        e.choisir_numero_suivant(10);
+        e.poser_etape(p(20.0, 10.0), &reglages);
+        assert_eq!(e.numero_suivant(), 11);
+        assert!(e.annuler());
+        assert_eq!(e.numero_suivant(), 10);
+        assert!(e.retablir());
+        assert_eq!(numeros(&e), [1, 10]);
+        assert_eq!(e.numero_suivant(), 11);
+        // Choisir un numéro ne touche pas au document : rien à enregistrer, rien à annuler.
+        e.marquer_enregistre();
+        e.choisir_numero_suivant(40);
+        assert!(!e.est_modifie());
+        assert_eq!(e.numero_suivant(), 40);
+    }
+
+    #[test]
+    fn un_document_rouvert_continue_apres_sa_derniere_etape() {
+        let mut doc = document(400, 300);
+        for numero in [4, 2] {
+            doc.annotations.push(Annotation::Etape {
+                numero,
+                centre: p(50.0, 50.0),
+                taille: 30.0,
+                forme: FormeEtape::Cercle,
+                couleur: PALETTE[0].1,
+            });
+        }
+        let mut e = Edition::nouvelle(doc);
+        // La dernière posée, pas la plus grande.
+        assert_eq!(e.numero_suivant(), 3);
+        // Supprimée, elle ne compte plus.
+        e.selectionner(Some(1));
+        assert!(e.supprimer_selection());
+        assert_eq!(e.numero_suivant(), 5);
+    }
+
+    #[test]
+    fn une_etape_choisie_se_renumerote_se_recolore_se_redimensionne_et_change_de_forme() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.poser_etape(p(100.0, 100.0), &Reglages::default());
+        tracer(&mut e, Outil::Ligne, p(10.0, 200.0), p(200.0, 200.0));
+        assert_eq!(e.numero_de_la_selection(), None);
+        e.selectionner(e.toucher(p(110.0, 105.0), 3.0));
+        assert_eq!(e.numero_de_la_selection(), Some(1));
+        assert!(e.renumeroter_selection(7));
+        assert!(!e.renumeroter_selection(7));
+        assert_eq!(e.numero_suivant(), 8, "la suivante suit l'étape renumérotée");
+        let reglages = Reglages {
+            forme: FormeEtape::Carre,
+            taille: Taille::Grande,
+            ..Reglages::default()
+        };
+        assert!(e.colorer_selection(PALETTE[2].1));
+        assert!(e.dimensionner_selection(&reglages));
+        assert!(e.changer_forme_selection(&reglages));
+        assert_eq!(
+            e.document().annotations[0],
+            Annotation::Etape {
+                numero: 7,
+                centre: p(100.0, 100.0),
+                taille: 42.0,
+                forme: FormeEtape::Carre,
+                couleur: PALETTE[2].1,
+            }
+        );
+        // Elle se déplace d'un geste, comme les autres.
+        assert!(tracer(&mut e, Outil::Selection, p(100.0, 100.0), p(130.0, 90.0)));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Etape { centre, .. } if centre == p(130.0, 90.0)
+        ));
+    }
+
+    #[test]
+    fn une_etape_posee_hors_de_l_image_y_est_ramenee() {
+        let mut e = Edition::nouvelle(document(100, 80));
+        e.appuyer(Outil::Numero, p(50.0, 50.0), 4.0);
+        e.glisser(p(-40.0, 300.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Etape { centre, .. } if centre == p(0.0, 80.0)
+        ));
     }
 
     #[test]

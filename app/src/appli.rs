@@ -5,11 +5,16 @@
 //! Elle s'ouvre depuis la chaîne (issue #8) — « Annoter » sur la vignette, ou le menu —,
 //! dans une fenêtre à elle : [`Appli::fenetre`] la décrit, [`Appli::afficher`] la dessine
 //! et dit si elle reste ouverte.
+//!
+//! La bibliothèque y tient dans un tiroir, à gauche sous les barres — issue #15 : le
+//! gestionnaire de la fenêtre de la bibliothèque, en [`crate::gestionnaire::Forme::Tiroir`].
+//! Un clic y ouvre une capture par le même chemin qu'« Ouvrir » : ce qui n'est pas
+//! enregistré n'est jamais perdu sans qu'on l'ait dit.
 
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
+use ccraft_coeur::{Annotation, Document, FormeEtape, ImageRvba, Point};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
@@ -22,6 +27,9 @@ use crate::composants::{self, Article, Message, Reponse};
 /// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-editeur";
 use crate::fichiers::{self, Ouvert};
+use crate::gestionnaire::{
+    Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
+};
 use crate::icones::{self, Icone};
 use crate::modele::{Edition, Motif, Outil, PALETTE, Reglages, Taille};
 use crate::plateforme;
@@ -30,6 +38,8 @@ use crate::rendu::Rendeur;
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
     ouvert: Ouvert,
+    /// Le fichier qu'on a ouvert, s'il en vient d'un.
+    depuis: Option<PathBuf>,
     edition: Edition,
     texture: Option<egui::TextureHandle>,
     /// Le dernier aperçu demandé au fil de rendu.
@@ -43,10 +53,11 @@ struct Capture {
 }
 
 impl Capture {
-    fn nouvelle(ouvert: Ouvert, premiere_generation: u64) -> Self {
+    fn nouvelle(ouvert: Ouvert, depuis: Option<PathBuf>, premiere_generation: u64) -> Self {
         Capture {
             edition: Edition::nouvelle(ouvert.document.clone()),
             ouvert,
+            depuis,
             texture: None,
             demande: None,
             premiere_generation,
@@ -55,6 +66,21 @@ impl Capture {
             cadre: None,
         }
     }
+
+    /// L'image visible de la bibliothèque qu'elle est : celle de son document, ou, pour
+    /// une image sans document, le fichier ouvert.
+    fn visible(&self) -> Option<&Path> {
+        self.ouvert.visible.as_deref().or(self.depuis.as_deref())
+    }
+}
+
+/// Le titre de l'éditeur sans capture. Il diffère de celui de la fenêtre principale,
+/// « Capture-Craft » : un glisser depuis le tiroir retrouve sa fenêtre par son titre.
+const TITRE_SANS_CAPTURE: &str = "Éditeur — Capture-Craft";
+
+/// Où l'éditeur se souvient, le temps que l'application tourne, du tiroir ouvert ou fermé.
+fn id_du_tiroir() -> Id {
+    Id::unique("tiroir-de-la-bibliotheque-ouvert")
 }
 
 enum Source {
@@ -85,11 +111,21 @@ pub struct Appli {
     /// L'image visible de la bibliothèque que le dernier enregistrement a réécrite : la
     /// vignette qui la montre la relit.
     visible_reecrite: Option<PathBuf>,
+    /// Le tiroir de la bibliothèque, ou ce qui l'empêche : pas de dossier Images.
+    tiroir: Result<Gestionnaire, String>,
+    tiroir_ouvert: bool,
+    /// Le tiroir a demandé la fenêtre de la bibliothèque : la chaîne l'ouvre.
+    bibliotheque_demandee: bool,
 }
 
 impl Appli {
-    /// L'éditeur, vide. L'apparence doit déjà être installée sur `ctx`.
-    pub fn new(ctx: &egui::Context, a_ouvrir: Option<PathBuf>) -> Self {
+    /// L'éditeur, vide. L'apparence doit déjà être installée sur `ctx`. `racine` : celle de
+    /// la bibliothèque, que montre le tiroir.
+    pub fn new(
+        ctx: &egui::Context,
+        a_ouvrir: Option<PathBuf>,
+        racine: Result<PathBuf, String>,
+    ) -> Self {
         let mut appli = Appli {
             rendeur: Rendeur::lancer(ctx.clone(), Appli::identifiant()),
             capture: None,
@@ -103,6 +139,10 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
+            tiroir: racine
+                .map(|racine| Gestionnaire::en_tiroir(ctx, &racine, Appli::identifiant())),
+            tiroir_ouvert: ctx.data(|d| d.get_temp(id_du_tiroir())).unwrap_or(true),
+            bibliotheque_demandee: false,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -118,7 +158,7 @@ impl Appli {
     /// La fenêtre de l'éditeur, à sa création.
     pub fn fenetre() -> egui::ViewportBuilder {
         let fenetre = egui::ViewportBuilder::default()
-            .with_title("Capture-Craft")
+            .with_title(TITRE_SANS_CAPTURE)
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
             .with_drag_and_drop(true);
@@ -157,6 +197,18 @@ impl Appli {
         self.visible_reecrite.take()
     }
 
+    /// Le tiroir a demandé la fenêtre de la bibliothèque depuis la dernière fois.
+    pub fn bibliotheque_demandee(&mut self) -> bool {
+        std::mem::take(&mut self.bibliotheque_demandee)
+    }
+
+    /// Le tiroir relit la bibliothèque : une capture y est entrée sans passer par lui.
+    pub fn relire_la_bibliotheque(&mut self) {
+        if let Ok(tiroir) = &mut self.tiroir {
+            tiroir.relire();
+        }
+    }
+
     fn dire(&mut self, texte: impl Into<String>) {
         self.message = Some(Message {
             texte: texte.into(),
@@ -188,9 +240,9 @@ impl Appli {
     }
 
     fn charger(&mut self, source: Source) {
-        let ouvert = match source {
-            Source::Fichier(chemin) => fichiers::ouvrir(&chemin),
-            Source::Image(image) => fichiers::depuis_image(&image, &horodatage()),
+        let (ouvert, depuis) = match source {
+            Source::Fichier(chemin) => (fichiers::ouvrir(&chemin), Some(chemin)),
+            Source::Image(image) => (fichiers::depuis_image(&image, &horodatage()), None),
         };
         match ouvert {
             Ok(ouvert) => {
@@ -205,6 +257,7 @@ impl Appli {
                 }
                 self.capture = Some(Capture::nouvelle(
                     ouvert,
+                    depuis,
                     self.rendeur.prochaine_generation(),
                 ));
                 self.dire(texte);
@@ -261,6 +314,8 @@ impl Appli {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
                     self.visible_reecrite = Some(visible);
+                    // Son aperçu, dans le tiroir, doit montrer ce qu'on vient d'y ajouter.
+                    self.relire_la_bibliotheque();
                     self.dire(format!("Enregistré dans la bibliothèque : {nom}"));
                     return true;
                 }
@@ -373,6 +428,23 @@ impl Appli {
     // --- Clavier, fichiers déposés, fermeture --------------------------------------------
 
     fn clavier(&mut self, ctx: &egui::Context) {
+        // Le tiroir s'ouvre et se ferme même depuis un champ : `⌘B` n'y écrit rien.
+        let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
+        let (basculer, chercher) = ctx.input_mut(|i| {
+            (
+                i.consume_shortcut(&commande(Key::B)),
+                i.consume_shortcut(&commande(Key::F)),
+            )
+        });
+        if basculer {
+            self.basculer_le_tiroir(ctx);
+        }
+        if chercher && let Ok(tiroir) = &mut self.tiroir {
+            tiroir.chercher();
+            if !self.tiroir_ouvert {
+                self.basculer_le_tiroir(ctx);
+            }
+        }
         let saisie = ctx.egui_wants_keyboard_input();
         let evenements = ctx.input(|i| i.events.clone());
         for evenement in evenements {
@@ -418,7 +490,6 @@ impl Appli {
         if saisie {
             return;
         }
-        let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
         let (retablir, annuler, enregistrer, ouvrir, exporter) = ctx.input_mut(|i| {
             let retablir = i.consume_shortcut(&KeyboardShortcut::new(
                 Modifiers::COMMAND | Modifiers::SHIFT,
@@ -547,6 +618,24 @@ impl Appli {
         let fin_gauche = ui
             .scope_builder(a_gauche, |ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
+                // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du
+                // bouton de la barre latérale sous macOS et sous GNOME.
+                let tiroir = cmd(Key::B);
+                let nom_du_tiroir = if self.tiroir_ouvert {
+                    "Masquer la bibliothèque"
+                } else {
+                    "Afficher la bibliothèque"
+                };
+                if composants::clique(&composants::groupe(
+                    ui,
+                    &[Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(&tiroir))],
+                    false,
+                ))
+                .is_some()
+                {
+                    self.basculer_le_tiroir(&ctx);
+                }
+                composants::entre_groupes(ui);
                 let ouvrir = cmd(Key::O);
                 let enregistrer = cmd(Key::S);
                 match composants::clique(&composants::groupe(
@@ -721,6 +810,31 @@ impl Appli {
                 }
                 ui.add_space(4.0);
             }
+            if reglable == Reglable::Etape {
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (forme, icone, nom) in [
+                    (FormeEtape::Cercle, Icone::EtapeRonde, "Étape ronde"),
+                    (FormeEtape::Carre, Icone::EtapeCarree, "Étape carrée"),
+                ] {
+                    if composants::bouton_icone(
+                        ui,
+                        icone,
+                        self.reglages.forme == forme,
+                        true,
+                        nom,
+                        None,
+                    )
+                    .clicked()
+                    {
+                        self.reglages.forme = forme;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.changer_forme_selection(&self.reglages);
+                        }
+                    }
+                }
+                ui.add_space(4.0);
+            }
             if reglable == Reglable::Masque {
                 composants::filet_vertical(ui, 18.0);
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -752,8 +866,9 @@ impl Appli {
             }
             composants::filet_vertical(ui, 18.0);
             ui.spacing_mut().item_spacing.x = 2.0;
+            let carree = self.reglages.forme == FormeEtape::Carre;
             for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
-                let (icone, nom) = reglable.taille(n as u8, taille);
+                let (icone, nom) = reglable.taille(n as u8, taille, carree);
                 if composants::bouton_icone(
                     ui,
                     icone,
@@ -770,7 +885,102 @@ impl Appli {
                     }
                 }
             }
+            // Le numéro : celui de la prochaine étape, ou celui de l'étape choisie. Il tient
+            // au document ouvert : sans capture, il n'y en a pas.
+            if reglable == Reglable::Etape
+                && let Some(c) = &mut self.capture
+            {
+                ui.add_space(4.0);
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let choisie = c.edition.numero_de_la_selection();
+                let (etiquette, aide) = match choisie {
+                    Some(_) => ("Numéro", "Le numéro de l'étape choisie"),
+                    None => (
+                        "Suivant",
+                        "Le numéro de la prochaine étape — les suivantes continuent après lui",
+                    ),
+                };
+                ui.label(RichText::new(etiquette).color(j.texte_second));
+                let mut numero = choisie.unwrap_or_else(|| c.edition.numero_suivant());
+                if composants::compteur(ui, &mut numero, aide) {
+                    match choisie {
+                        Some(_) => {
+                            c.edition.renumeroter_selection(numero);
+                        }
+                        None => c.edition.choisir_numero_suivant(numero),
+                    }
+                }
+            }
         });
+    }
+
+    /// Le tiroir de la bibliothèque, à gauche sous les barres — issue #15. Il glisse en
+    /// s'ouvrant et en se fermant ; on l'élargit, ou on le referme, en tirant son bord.
+    fn tiroir(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let ouverte = self
+            .capture
+            .as_ref()
+            .and_then(Capture::visible)
+            .map(Path::to_path_buf);
+        let mut ouvert = self.tiroir_ouvert;
+        egui::Panel::left("tiroir-de-la-bibliotheque")
+            .default_size(LARGEUR_DU_TIROIR)
+            .size_range(LARGEUR_DU_TIROIR_MIN..=LARGEUR_DU_TIROIR_MAX)
+            // Fermé, il ne laisse pas de poignée au bord de la fenêtre : un trait commencé
+            // au bord gauche de la toile le rouvrirait.
+            .drag_to_open(false)
+            .frame(Frame::new().fill(j.chrome))
+            .show_collapsible(ui, &mut ouvert, |ui| match &mut self.tiroir {
+                Ok(tiroir) => {
+                    tiroir.titre_de_la_fenetre(&self.titre);
+                    tiroir.montrer_l_ouverte(ouverte.as_deref());
+                    tiroir.afficher_en_tiroir(ui);
+                }
+                Err(e) => sans_bibliotheque(ui, &j, e),
+            });
+        // Refermé en tirant son bord.
+        if ouvert != self.tiroir_ouvert {
+            self.basculer_le_tiroir(&ctx);
+        }
+    }
+
+    fn basculer_le_tiroir(&mut self, ctx: &egui::Context) {
+        self.tiroir_ouvert = !self.tiroir_ouvert;
+        let ouvert = self.tiroir_ouvert;
+        ctx.data_mut(|d| d.insert_temp(id_du_tiroir(), ouvert));
+    }
+
+    /// Ce que le tiroir a demandé et dit à cette passe.
+    fn suivre_le_tiroir(&mut self) {
+        let Ok(tiroir) = &mut self.tiroir else {
+            return;
+        };
+        let requetes = tiroir.requetes();
+        if let Some(message) = tiroir.message() {
+            self.message = Some(message);
+        }
+        self.repondre_au_tiroir(requetes);
+    }
+
+    fn repondre_au_tiroir(&mut self, requetes: Vec<Requete>) {
+        for requete in requetes {
+            match requete {
+                Requete::Annoter(visible) => {
+                    // Un clic sur la capture déjà ouverte ne la rouvre pas : il ne ferait
+                    // que demander d'enregistrer, pour revenir au même endroit.
+                    let deja = self.capture.as_ref().and_then(Capture::visible);
+                    if deja != Some(visible.as_path()) {
+                        // Par `ouvrir`, jamais `charger` : des annotations non enregistrées
+                        // font d'abord poser la question.
+                        self.ouvrir(Source::Fichier(visible));
+                    }
+                }
+                Requete::Fenetre => self.bibliotheque_demandee = true,
+            }
+        }
     }
 
     /// La barre d'état : la capture ouverte, son état d'enregistrement, son échelle.
@@ -1008,6 +1218,7 @@ impl Appli {
                         edition.commencer_texte(point, &self.reglages, tolerance);
                         self.donner_le_focus_au_texte = true;
                     }
+                    Outil::Numero => edition.poser_etape(point, &self.reglages),
                     _ => {}
                 }
             }
@@ -1209,7 +1420,7 @@ impl Appli {
                 c.ouvert.nom(),
                 if c.edition.est_modifie() { " •" } else { "" }
             ),
-            None => "Capture-Craft".to_owned(),
+            None => TITRE_SANS_CAPTURE.to_owned(),
         };
         if titre != self.titre {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(titre.clone()));
@@ -1242,6 +1453,7 @@ impl Appli {
             .exact_size(m.hauteur_reglages)
             .frame(chrome)
             .show(ui, |ui| self.barre_de_reglages(ui));
+        self.tiroir(ui);
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
@@ -1252,6 +1464,7 @@ impl Appli {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(j.toile))
             .show(ui, |ui| self.toile(ui));
+        self.suivre_le_tiroir();
         self.bandeau(&ctx);
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
@@ -1259,6 +1472,20 @@ impl Appli {
         self.titre(&ctx);
         !self.fermer
     }
+}
+
+/// Ce que montre le tiroir quand la bibliothèque n'a pas de dossier où vivre.
+fn sans_bibliotheque(ui: &mut egui::Ui, j: &apparence::Jetons, erreur: &str) {
+    ui.add_space(20.0);
+    ui.vertical_centered(|ui| {
+        ui.set_max_width(ui.available_width() - 24.0);
+        let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
+        ui.add_space(8.0);
+        ui.label(RichText::new("La bibliothèque ne s'ouvre pas").color(j.texte));
+        ui.add_space(2.0);
+        ui.add(egui::Label::new(RichText::new(erreur).small().color(j.texte_second)).wrap());
+    });
 }
 
 fn icone_de(outil: Outil) -> Icone {
@@ -1272,18 +1499,21 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Surligneur => Icone::Surligneur,
         Outil::Texte => Icone::Texte,
         Outil::Masque => Icone::Masque,
+        Outil::Numero => Icone::Numero,
     }
 }
 
 /// Ce que règle la barre de réglages, selon l'annotation choisie ou, à défaut, l'outil en
 /// main. Le modèle n'emploie pas la couleur d'un masque — la mosaïque est grise, l'aplat
 /// noir —, et la taille y est le grain de la mosaïque ; pour un texte, c'est la hauteur des
-/// lettres. Montrer un réglage sans effet, ou sous un autre nom, tromperait.
+/// lettres ; pour une étape, la hauteur de sa pastille, et elle a en plus sa forme et son
+/// numéro. Montrer un réglage sans effet, ou sous un autre nom, tromperait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reglable {
     Trait,
     Texte,
     Masque,
+    Etape,
 }
 
 impl Reglable {
@@ -1291,18 +1521,25 @@ impl Reglable {
         match choisie {
             Some(Annotation::Texte { .. }) => Reglable::Texte,
             Some(Annotation::Masque { .. }) => Reglable::Masque,
+            Some(Annotation::Etape { .. }) => Reglable::Etape,
             Some(_) => Reglable::Trait,
             None => match outil {
                 Outil::Texte => Reglable::Texte,
                 Outil::Masque => Reglable::Masque,
+                Outil::Numero => Reglable::Etape,
                 _ => Reglable::Trait,
             },
         }
     }
 
-    /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord.
-    fn taille(self, n: u8, taille: Taille) -> (Icone, &'static str) {
+    /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord. `carree` : la forme
+    /// des étapes, que leurs icônes de taille reprennent.
+    fn taille(self, n: u8, taille: Taille, carree: bool) -> (Icone, &'static str) {
         match self {
+            Reglable::Etape => (
+                Icone::TailleEtape(n, carree),
+                ["Petite étape", "Étape moyenne", "Grande étape"][n as usize],
+            ),
             Reglable::Trait => (Icone::Epaisseur(n), taille.nom()),
             Reglable::Texte => (
                 Icone::TailleTexte(n),
@@ -1410,7 +1647,9 @@ fn horodatage() -> String {
 mod tests {
     use super::Reglable;
     use crate::modele::Outil;
-    use ccraft_coeur::{Annotation, Couleur, GenreMasque, Graisse, Point, RectPx, Trace};
+    use ccraft_coeur::{
+        Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace,
+    };
 
     /// La barre de réglages ne montre que ce qui agit : la couleur d'un masque n'en a aucune,
     /// et la taille d'un texte est la hauteur de ses lettres. Une annotation choisie l'emporte
@@ -1443,12 +1682,21 @@ mod tests {
                 epaisseur: 4.0,
             },
         };
+        let etape = Annotation::Etape {
+            numero: 3,
+            centre: Point::new(5.0, 5.0),
+            taille: 30.0,
+            forme: FormeEtape::Cercle,
+            couleur: noir,
+        };
         assert_eq!(Reglable::de(Outil::Masque, None), Reglable::Masque);
         assert_eq!(Reglable::de(Outil::Texte, None), Reglable::Texte);
+        assert_eq!(Reglable::de(Outil::Numero, None), Reglable::Etape);
         for outil in Outil::TOUS {
             assert_eq!(Reglable::de(outil, Some(&masque)), Reglable::Masque);
             assert_eq!(Reglable::de(outil, Some(&texte)), Reglable::Texte);
             assert_eq!(Reglable::de(outil, Some(&fleche)), Reglable::Trait);
+            assert_eq!(Reglable::de(outil, Some(&etape)), Reglable::Etape);
         }
     }
 
@@ -1458,5 +1706,122 @@ mod tests {
         assert_eq!(h.len(), 15, "{h}");
         assert_eq!(&h[8..9], "-");
         assert!(h.starts_with("20"), "{h}");
+    }
+
+    // --- Le tiroir de la bibliothèque (issue #15) ------------------------------------------
+
+    use std::path::{Path, PathBuf};
+
+    use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
+    use eframe::egui;
+
+    use super::{Appli, EnAttente};
+    use crate::bibliotheque::Bibliotheque;
+    use crate::gestionnaire::Requete;
+    use crate::modele::Reglages;
+
+    fn dossier(nom: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "capture-craft-editeur-{}-{nom}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    /// Range une capture de `application`, prise à 14 h `minute`, et rend son image visible.
+    fn ranger(racine: &Path, minute: u8, application: &str) -> PathBuf {
+        let image = ImageRvba::new(40, 30, [90u8, 120, 200, 255].repeat(40 * 30)).unwrap();
+        let provenance = Provenance {
+            date: format!("2026-11-19T14:{minute:02}:00+01:00"),
+            application: Some(application.into()),
+            fenetre: None,
+        };
+        let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
+        Bibliotheque::a(racine.to_path_buf())
+            .ranger(&image, quand, provenance)
+            .unwrap()
+            .visible
+    }
+
+    /// Une flèche tracée dans la capture ouverte, comme à la souris.
+    fn annoter(appli: &mut Appli) {
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.appuyer(Outil::Fleche, Point::new(4.0, 4.0), 1.0);
+        edition.glisser(Point::new(30.0, 20.0));
+        assert!(edition.relacher(&Reglages::default()));
+    }
+
+    fn ouverte(appli: &Appli) -> Option<&Path> {
+        appli.capture.as_ref().and_then(super::Capture::visible)
+    }
+
+    /// Un clic dans le tiroir ouvre une capture par le même chemin qu'« Ouvrir » : des
+    /// annotations non enregistrées font d'abord poser la question, au lieu d'être perdues
+    /// sans un mot. Un clic sur la capture déjà ouverte, lui, ne demande rien.
+    #[test]
+    fn un_clic_dans_le_tiroir_n_ecrase_pas_ce_qui_n_est_pas_enregistre() {
+        let racine = dossier("clic-du-tiroir");
+        let safari = ranger(&racine, 2, "Safari");
+        let teams = ranger(&racine, 3, "Microsoft Teams");
+        let ctx = egui::Context::default();
+        let mut appli = Appli::new(&ctx, Some(safari.clone()), Ok(racine.clone()));
+        assert_eq!(ouverte(&appli), Some(safari.as_path()));
+
+        // Sans modification, elle s'ouvre aussitôt.
+        appli.repondre_au_tiroir(vec![Requete::Annoter(teams.clone())]);
+        assert_eq!(ouverte(&appli), Some(teams.as_path()));
+        assert!(appli.en_attente.is_none());
+
+        annoter(&mut appli);
+        appli.repondre_au_tiroir(vec![Requete::Annoter(teams.clone())]);
+        assert!(
+            appli.en_attente.is_none(),
+            "la même capture : rien à demander"
+        );
+        appli.repondre_au_tiroir(vec![Requete::Annoter(safari.clone())]);
+        assert!(matches!(appli.en_attente, Some(EnAttente::Ouvrir(_))));
+        assert_eq!(ouverte(&appli), Some(teams.as_path()));
+        assert!(appli.est_modifie());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Ce que l'éditeur enregistre dans la bibliothèque, son tiroir le montre aussitôt : il
+    /// relit le disque, et l'aperçu de la capture suit — sans attendre que la fenêtre
+    /// reprenne la main.
+    #[test]
+    fn le_tiroir_relit_ce_que_l_editeur_enregistre() {
+        let racine = dossier("enregistrer-relit");
+        let safari = ranger(&racine, 4, "Safari");
+        let ctx = egui::Context::default();
+        let mut appli = Appli::new(&ctx, Some(safari.clone()), Ok(racine.clone()));
+        let annotations = |appli: &mut Appli| {
+            let tiroir = appli.tiroir.as_mut().unwrap();
+            tiroir.attendre_la_lecture();
+            tiroir
+                .fiches()
+                .iter()
+                .find(|f| f.visible == safari)
+                .map(|f| f.annotations)
+        };
+        assert_eq!(annotations(&mut appli), Some(0));
+
+        annoter(&mut appli);
+        assert!(appli.enregistrer());
+        assert_eq!(appli.visible_reecrite(), Some(safari.clone()));
+        assert_eq!(annotations(&mut appli), Some(1));
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Le bouton du tiroir demande la fenêtre de la bibliothèque à la chaîne, une fois.
+    #[test]
+    fn le_tiroir_demande_la_fenetre_de_la_bibliotheque() {
+        let racine = dossier("fenetre-demandee");
+        let mut appli = Appli::new(&egui::Context::default(), None, Ok(racine.clone()));
+        assert!(!appli.bibliotheque_demandee());
+        appli.repondre_au_tiroir(vec![Requete::Fenetre]);
+        assert!(appli.bibliotheque_demandee());
+        assert!(!appli.bibliotheque_demandee());
+        let _ = std::fs::remove_dir_all(&racine);
     }
 }
