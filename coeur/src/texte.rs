@@ -32,8 +32,11 @@ pub enum Graisse {
 /// Le nom de la police, tel que le disent les refus.
 pub(crate) const NOM_POLICE: &str = "Inter";
 
-const INTER_REGULAR: &[u8] = include_bytes!("../polices/Inter-Regular.ttf");
-const INTER_BOLD: &[u8] = include_bytes!("../polices/Inter-Bold.ttf");
+/// Inter Regular, la police des annotations (ADR 0006). Publique pour que l'interface
+/// l'emploie aussi sans l'embarquer une seconde fois.
+pub const INTER_REGULAR: &[u8] = include_bytes!("../polices/Inter-Regular.ttf");
+/// Inter Bold, la graisse grasse des annotations.
+pub const INTER_BOLD: &[u8] = include_bytes!("../polices/Inter-Bold.ttf");
 
 /// Une police prête à servir : ses octets, et ce que `harfrust` en a lu une fois pour toutes.
 struct Police {

@@ -37,4 +37,4 @@ pub use erreur::Erreur;
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
 pub use rendu::{Aplatie, OrigineChargee, aplatir};
-pub use texte::Graisse;
+pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};
