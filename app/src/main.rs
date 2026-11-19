@@ -18,6 +18,7 @@ mod apercus;
 mod apparence;
 mod appli;
 mod bibliotheque;
+mod cadres;
 mod capture;
 mod chaine;
 mod composants;

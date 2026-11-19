@@ -64,6 +64,24 @@ pub enum Icone {
     /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
     /// elle ne fait pas de geste.
     Chercher,
+    /// L'outil cadre (issue #18) : un tableau dans son cadre, qui s'élargit au survol.
+    Cadre,
+    /// Les styles de cadre, dans la barre de réglages. Ils ne font pas de geste : ce sont
+    /// des choix, pas des actions.
+    SansCadre,
+    Filet,
+    Ombre,
+    Dechire,
+    Relief,
+    PassePartout,
+    /// Les coins arrondis d'un cadre.
+    Coins,
+    /// Un fond blanc sous le cadre, plutôt que transparent.
+    FondBlanc,
+    /// Un relief en creux.
+    Creux,
+    /// Un côté déchiré : 0 haut, 1 droite, 2 bas, 3 gauche.
+    Cote(u8),
     /// Une fenêtre et son tiroir, à gauche : la bibliothèque dans l'éditeur.
     Tiroir,
 }
@@ -128,6 +146,17 @@ pub fn dessiner(
         Icone::Glisser => glisser(&p, t, fond),
         Icone::Fermer => fermer(&p, t),
         Icone::Chercher => chercher(&p),
+        Icone::Cadre => cadre_(&p, t),
+        Icone::SansCadre => sans_cadre(&p),
+        Icone::Filet => filet(&p),
+        Icone::Ombre => ombre(&p, fond),
+        Icone::Dechire => dechire(&p),
+        Icone::Relief => relief(&p, false),
+        Icone::Creux => relief(&p, true),
+        Icone::PassePartout => passe_partout(&p, fond),
+        Icone::Coins => coins(&p),
+        Icone::FondBlanc => fond_blanc(&p),
+        Icone::Cote(n) => cote(&p, n),
         Icone::Tiroir => tiroir(&p, t),
     }
 }
@@ -234,6 +263,12 @@ impl Pinceau<'_> {
             rayon * self.k,
             self.trait_couleur(TRAIT, couleur),
         );
+    }
+
+    fn polygone(&self, points: &[P], couleur: Color32) {
+        let points = points.iter().map(|&q| self.pt(q)).collect();
+        self.peintre
+            .add(Shape::convex_polygon(points, couleur, Stroke::NONE));
     }
 
     fn estompee(&self, alpha: f32) -> Color32 {
@@ -470,7 +505,11 @@ fn un(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
     let (haut, bas) = (y - h / 2.0, y + h / 2.0);
     let dx = 0.25 * h;
     p.trait_de(
-        &[(x - dx, haut + 0.28 * h), (x + 0.12 * h, haut), (x + 0.12 * h, bas)],
+        &[
+            (x - dx, haut + 0.28 * h),
+            (x + 0.12 * h, haut),
+            (x + 0.12 * h, bas),
+        ],
         TRAIT,
         couleur,
     );
@@ -491,7 +530,10 @@ fn numero(p: &Pinceau, t: f32) {
     p.cercle((10.0, 10.0), 7.4, p.couleur);
     let h = 6.4;
     let monte = 1.2 * t;
-    let (a, b) = ((1.5 - 2.0 * t).clamp(0.0, 1.0), (2.0 * t - 0.5).clamp(0.0, 1.0));
+    let (a, b) = (
+        (1.5 - 2.0 * t).clamp(0.0, 1.0),
+        (2.0 * t - 0.5).clamp(0.0, 1.0),
+    );
     if a > 0.0 {
         un(p, (10.0, 10.0 - monte), h, p.estompee(a));
     }
@@ -664,7 +706,12 @@ fn taille_d_etape(p: &Pinceau, n: u8, carree: bool) {
         _ => 7.4,
     };
     if carree {
-        p.rect_plein((10.0 - r, 10.0 - r), (10.0 + r, 10.0 + r), r * 0.44, p.couleur);
+        p.rect_plein(
+            (10.0 - r, 10.0 - r),
+            (10.0 + r, 10.0 + r),
+            r * 0.44,
+            p.couleur,
+        );
     } else {
         p.disque((10.0, 10.0), r, p.couleur);
     }
@@ -786,12 +833,135 @@ fn alerte(p: &Pinceau) {
     p.disque((10.0, 13.9), 1.0, p.couleur);
 }
 
+// --- Le cadre ------------------------------------------------------------------------------
+
+/// Un tableau dans son cadre : le cadre s'élargit autour de lui au survol, l'image reste.
+fn cadre_(p: &Pinceau, t: f32) {
+    let e = 0.9 * t;
+    p.rect((3.6 - e, 3.6 - e), (16.4 + e, 16.4 + e), 1.6, None);
+    p.rect((6.9, 6.9), (13.1, 13.1), 0.6, None);
+}
+
+/// Une image sans cadre : barrée.
+fn sans_cadre(p: &Pinceau) {
+    p.rect((4.6, 4.6), (15.4, 15.4), 1.4, None);
+    p.trait_(&[(3.4, 16.6), (16.6, 3.4)], TRAIT);
+}
+
+/// Un filet : un trait plus épais autour d'une image pâle.
+fn filet(p: &Pinceau) {
+    p.rect_plein((5.4, 5.4), (14.6, 14.6), 0.8, p.estompee(0.35));
+    p.rect_trait((4.0, 4.0), (16.0, 16.0), 2.0, 2.2, p.couleur);
+}
+
+/// Une carte posée au-dessus de son ombre.
+fn ombre(p: &Pinceau, fond: Color32) {
+    p.rect_plein((6.2, 6.8), (17.4, 17.6), 2.4, p.estompee(0.4));
+    p.rect((3.0, 3.0), (14.2, 14.2), 2.0, Some(fond));
+}
+
+/// Une feuille au bas arraché.
+fn dechire(p: &Pinceau) {
+    p.trait_(
+        &[
+            (4.0, 12.6),
+            (4.0, 4.0),
+            (16.0, 4.0),
+            (16.0, 12.6),
+            (14.0, 15.4),
+            (12.0, 12.4),
+            (10.0, 15.4),
+            (8.0, 12.4),
+            (6.0, 15.4),
+            (4.0, 12.6),
+        ],
+        TRAIT,
+    );
+}
+
+/// Un cadre en biseau : quatre bandes autour d'une image, l'ombre en bas et à droite s'il
+/// est saillant, en haut et à gauche s'il est en creux.
+fn relief(p: &Pinceau, creux: bool) {
+    let (a, b, c, d) = (3.4, 16.6, 7.6, 12.4);
+    let ombre = p.estompee(0.45);
+    let (premiere, seconde) = if creux {
+        (
+            [(a, a), (b, a), (d, c), (c, c)],
+            [(a, a), (c, c), (c, d), (a, b)],
+        )
+    } else {
+        (
+            [(a, b), (c, d), (d, d), (b, b)],
+            [(b, a), (b, b), (d, d), (d, c)],
+        )
+    };
+    p.polygone(&premiere, ombre);
+    p.polygone(&seconde, ombre);
+    p.rect((a, a), (b, b), 0.6, None);
+    p.rect((c, c), (d, d), 0.4, None);
+    for (de, vers) in [
+        ((a, a), (c, c)),
+        ((b, a), (d, c)),
+        ((a, b), (c, d)),
+        ((b, b), (d, d)),
+    ] {
+        p.trait_(&[de, vers], 1.1);
+    }
+}
+
+/// Une large marge colorée, l'image posée au milieu.
+fn passe_partout(p: &Pinceau, fond: Color32) {
+    p.rect_plein((3.0, 3.0), (17.0, 17.0), 1.6, p.estompee(0.4));
+    p.rect((6.8, 6.8), (13.2, 13.2), 0.6, Some(fond));
+}
+
+/// Un coin arrondi.
+fn coins(p: &Pinceau) {
+    let mut points = vec![(4.2, 16.4)];
+    points.extend(arc((10.2, 10.2), 6.0, PI, 1.5 * PI, 12));
+    points.push((16.4, 4.2));
+    p.courbe(&points, TRAIT, p.couleur);
+}
+
+/// Un fond blanc sous une image : blanc quel que soit le thème, c'est la couleur qu'on
+/// choisit.
+fn fond_blanc(p: &Pinceau) {
+    p.rect((3.4, 3.4), (16.6, 16.6), 1.6, Some(Color32::WHITE));
+    p.rect_trait((7.4, 7.4), (12.6, 12.6), 0.4, 1.1, p.couleur);
+}
+
+/// Une feuille dont un côté, `n` — haut, droite, bas, gauche —, est arraché.
+fn cote(p: &Pinceau, n: u8) {
+    let (a, b) = (4.4, 15.6);
+    // Le tour de la feuille dans le sens des aiguilles d'une montre, à partir du coin d'où
+    // part le côté arraché : celui-ci est le premier des quatre.
+    let coins = [(a, a), (b, a), (b, b), (a, b)];
+    let depart = n as usize % 4;
+    let mut points = Vec::new();
+    for k in 0..4 {
+        let (de, vers) = (coins[(depart + k) % 4], coins[(depart + k + 1) % 4]);
+        points.push(de);
+        if k == 0 {
+            // Les dents, vers l'intérieur de la feuille.
+            let (dx, dy) = (vers.0 - de.0, vers.1 - de.1);
+            let (nx, ny) = (-dy / 11.2, dx / 11.2);
+            for i in 1..6 {
+                let f = i as f32 / 6.0;
+                let creux = if i % 2 == 1 { 2.0 } else { 0.0 };
+                points.push((de.0 + dx * f + nx * creux, de.1 + dy * f + ny * creux));
+            }
+        }
+    }
+    points.push(coins[depart]);
+    p.trait_(&points, TRAIT);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 46] = [
+    const TOUTES: [Icone; 60] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -837,11 +1007,25 @@ mod tests {
         Icone::Glisser,
         Icone::Fermer,
         Icone::Chercher,
+        Icone::Cadre,
+        Icone::SansCadre,
+        Icone::Filet,
+        Icone::Ombre,
+        Icone::Dechire,
+        Icone::Relief,
+        Icone::PassePartout,
+        Icone::Coins,
+        Icone::FondBlanc,
+        Icone::Creux,
+        Icone::Cote(0),
+        Icone::Cote(1),
+        Icone::Cote(2),
+        Icone::Cote(3),
         Icone::Tiroir,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 25] = [
+    const ANIMEES: [Icone; 26] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -866,6 +1050,7 @@ mod tests {
         Icone::Fenetre,
         Icone::Glisser,
         Icone::Fermer,
+        Icone::Cadre,
         Icone::Tiroir,
     ];
 

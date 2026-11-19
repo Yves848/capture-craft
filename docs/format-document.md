@@ -10,13 +10,14 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | Version | Ce qu'elle ajoute | État |
 |---|---|---|
 | 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
-| 2 | L'étape numérotée, `etape` | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
+| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
-document sans étape numérotée s'écrit en version 1, et la 0.1.0 le lit ; dès qu'il en porte
-une, il s'écrit en version 2. Un lecteur lit toutes les versions qu'il connaît, refuse une
-version plus récente en le disant, et refuse un document qui emploie ce que sa version
-déclarée n'a pas — une étape dans un document de version 1.
+document sans étape numérotée ni cadre s'écrit en version 1, et la 0.1.0 le lit ; dès qu'il
+porte l'une ou l'autre, il s'écrit en version 2 ; ses étapes et son cadre retirés, il revient
+à la version 1. Un lecteur lit toutes les versions qu'il connaît, refuse une version plus
+récente en le disant, et refuse un document qui emploie ce que sa version déclarée n'a pas —
+une étape ou un cadre dans un document de version 1.
 
 ## Un exemple
 
@@ -164,3 +165,50 @@ Le reste se déduit, et fait partie du rendu :
   l'étape 12, ils ont la même hauteur ;
 - **l'encre du numéro** est blanche sur un fond sombre, `#111111` sur un fond clair : clair
   quand 0,299 R + 0,587 V + 0,114 B dépasse 160, l'opacité du fond n'y entrant pas.
+
+## Le cadre — version 2
+
+Facultatif : ce qui entoure la capture dans l'image aplatie. Il est fait de cinq éléments,
+chacun facultatif — un cadre qui ne dit rien est refusé. Les styles de l'éditeur (filet,
+ombre, déchiré, relief, passe-partout) n'en sont que des réglages : le document ne connaît
+pas leurs noms ([analyse](analyse/cadres.md)).
+
+```json
+"cadre": {
+  "bord": { "genre": "dechire", "cotes": ["droite", "bas"], "profondeur": 9, "pas": 13,
+            "graine": 4127509307 },
+  "ombre": { "couleur": "#00000050", "flou": 6, "decalage": [1, 2] }
+}
+```
+
+| Champ | Ce qu'il porte | Absent |
+|---|---|---|
+| `bord` | La forme du bord de l'image — voir plus bas | Droit |
+| `bordure` | `{ "couleur", "epaisseur", "relief" }` : une bande autour de l'image, hors d'elle, qui suit son bord. `relief`, facultatif : `saillant` ou `creux`, la lumière venant d'en haut à gauche | Pas de bordure |
+| `ombre` | `{ "couleur", "flou", "decalage" }` : la silhouette de l'image et de sa bordure, décalée de `[x, y]` pixels, estompée sur `flou` pixels ; l'opacité de la couleur fait son intensité | Pas d'ombre |
+| `marge` | L'espace autour de l'image et de sa bordure, en pixels, de chaque côté | 0 |
+| `fond` | La couleur sous tout le reste : la marge, et les pixels transparents de l'image | Transparent |
+
+| `genre` du bord | Champs | Ce qu'il fait |
+|---|---|---|
+| `droit` | — | Rien : la forme par défaut |
+| `arrondi` | `rayon` | Arrondit les quatre coins de l'image ; un rayon plus grand que la moitié du petit côté s'y ramène |
+| `dechire` | `cotes`, `profondeur`, `pas`, `graine` | Arrache les côtés nommés — `haut`, `droite`, `bas`, `gauche`, chacun une fois — de dents d'au plus `profondeur` pixels, espacées de `pas` pixels en moyenne, tirées de `graine`. La profondeur se ramène au tiers du petit côté |
+
+**Les règles du cadre :**
+
+- **Les mesures** sont des pixels de l'image, entiers, d'au plus 1 000 : épaisseur et rayon
+  d'au moins 1, profondeur d'au moins 1, pas d'au moins 2. L'image encadrée ne dépasse pas
+  16 384 × 16 384 pixels.
+- **L'image grandit** de la bordure et de la marge sur chaque côté ; là où l'ombre déborde
+  de la marge, la marge s'élargit pour qu'elle ne soit jamais coupée.
+- **Une déchirure emporte ce qu'elle coupe**, annotations comprises.
+- **Sont refusés** : un cadre vide ; une bordure en relief sur un bord déchiré ; une ombre
+  entièrement transparente.
+- **Le cadre se pose après les annotations, et ne lit pas l'image.** Il en recopie les
+  pixels là où le bord la garde ; la forme, la bordure, son relief et l'ombre ne dépendent
+  que du document. Ce qu'un masque couvre ne peut donc pas passer dans le cadre : deux
+  images qui ne diffèrent que sous un masque donnent la même image encadrée, à l'octet près.
+- **La même image partout** : le cadre se calcule en entiers, ou par les quatre opérations
+  et la racine carrée, qui s'arrondissent de la même façon sur toutes les machines. Les
+  dents d'une déchirure se tirent dans le cœur, comme les pavés d'une mosaïque.

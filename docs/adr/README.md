@@ -21,6 +21,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté | 2026-11-19 |
 | [0016](0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md) | Le site est fait de pages statiques construites sans dépendance et servies par le Caddy du homelab | proposé | 2026-11-19 |
 | [0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md) | Le format passe en version 2, et un document s'écrit dans la plus ancienne version qui le contient | proposé | 2026-11-19 |
+| [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 17 -->
+<!-- Dernier numéro attribué : 18 -->
 
