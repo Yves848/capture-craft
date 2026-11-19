@@ -1,0 +1,55 @@
+CAPTURE-CRAFT {{VERSION}}
+
+Un outil de capture d'écran pour macOS et Windows : un raccourci fige les écrans, on trace
+une zone ou on choisit une fenêtre, la capture entre dans la bibliothèque — le dossier
+Images/Capture-Craft —, et une vignette paraît, d'où on la copie, la glisse vers une autre
+application ou l'annote dans l'éditeur.
+
+Sources, questions et signalements : https://gitlab.yg-devworks.com/yves/capture-craft
+
+
+CE QUE CONTIENT L'ARCHIVE
+
+  Capture-Craft.app        l'application, sous macOS
+  capture-craft.exe        l'application, sous Windows
+  capture-craft            l'application, sous Linux
+  ccraft, ccraft.exe       la ligne de commande : rend un document annoté en image
+  LICENSE-MIT, LICENSE-APACHE
+                           la licence de Capture-Craft, au choix
+  LICENCES-TIERCES.txt     les licences des composants qu'il embarque
+
+
+MACOS — 14 OU PLUS RÉCENT, MAC À PUCE APPLE
+
+L'application est signée et notarisée par Apple : elle s'ouvre d'un double-clic. Glisse-la
+d'abord dans le dossier Applications.
+
+  - Le raccourci ⇧⌘4 appartient au système. Dans Réglages Système › Clavier › Raccourcis
+    clavier… › Captures d'écran, décoche « Enregistrer une image de la zone sélectionnée
+    dans un fichier ». La fenêtre d'accueil de Capture-Craft dit si c'est fait.
+  - À la première capture, macOS demande l'autorisation d'enregistrer l'écran. Accorde-la
+    dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de
+    l'audio du système, puis quitte Capture-Craft et relance-le.
+
+
+WINDOWS 11 — PROCESSEUR INTEL OU AMD
+
+Les exécutables ne sont pas signés : Windows avertit au premier lancement (« Windows a
+protégé votre ordinateur »). Clique sur « Informations complémentaires », puis « Exécuter
+quand même ». Ou, dans PowerShell, depuis le dossier décompressé :
+
+    Unblock-File capture-craft.exe, ccraft.exe
+
+  - Windows 11 garde la touche Impr. écran pour son outil Capture. Dans Paramètres ›
+    Accessibilité › Clavier, désactive « Utiliser la touche Impr. écran pour ouvrir la
+    capture d'écran », puis « Réessayer » dans la fenêtre d'accueil de Capture-Craft.
+
+
+LINUX — X86_64
+
+La capture de l'écran n'existe pas encore sous Linux : l'application la remplace par deux
+écrans inventés. L'éditeur, la bibliothèque et la ligne de commande sont complets.
+
+
+Capture-Craft vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
+zone de notification (Windows). On le quitte depuis le menu de cette icône.

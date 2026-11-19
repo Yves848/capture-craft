@@ -1,0 +1,47 @@
+# Les licences des composants tiers que la version publiée embarque — ADR 0015. Lu par
+# `cargo about generate`, depuis scripts/preparer-version.sh, qui en tire
+# LICENCES-TIERCES.txt, joint à chaque archive : MIT, BSD, Apache-2.0, OFL… demandent que
+# leur texte et leurs mentions accompagnent les exécutables distribués.
+#
+# Ce n'est pas la garde des licences : celle de l'ADR 0003 est scripts/verifier.sh. Cette
+# liste ne dit que les licences dont le texte peut être joint ; une dépendance qui en
+# apporte une autre fait échouer la préparation de la version — dès la demande de fusion,
+# le pipeline la préparant à blanc —, et la licence s'ajoute ici après avoir été lue.
+#
+# L'ordre compte : d'un composant sous plusieurs licences au choix, la première de la liste
+# est retenue. MIT d'abord : elle ne demande que son texte et la mention de l'auteur, quand
+# Apache-2.0 demande aussi le fichier NOTICE du composant, que cargo-about ne recueille pas.
+accepted = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "0BSD",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  # option-ext : copyleft faible, fichier par fichier. Ses sources, non modifiées, sont sur
+  # crates.io ; le texte joint le dit.
+  "MPL-2.0",
+  # La police Inter (coeur/polices) et celles d'egui (epaint_default_fonts).
+  "OFL-1.1",
+  "Ubuntu-font-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+
+# Les trois systèmes des archives publiées.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-pc-windows-gnu",
+  "aarch64-apple-darwin",
+]
+
+# Ce qui n'entre pas dans les exécutables.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Les paquets du projet (`publish = false`) : leur licence est LICENSE-MIT / LICENSE-APACHE.
+private = { ignore = true }

@@ -1,0 +1,25 @@
+LICENCES DES COMPOSANTS TIERS DE CAPTURE-CRAFT
+
+Capture-Craft est distribué sous la licence MIT ou la licence Apache 2.0, au choix
+(LICENSE-MIT, LICENSE-APACHE). Ses exécutables contiennent les composants ci-dessous, chacun
+sous sa propre licence, dont le texte suit. D'un composant qui en offre plusieurs au choix,
+une seule est retenue ici, et c'est sous elle qu'il est redistribué.
+
+Leurs sources, non modifiées, sont publiées sur https://crates.io, à la version indiquée.
+
+{{#each overview}}
+- {{{name}}} : {{count}} composant(s)
+{{/each}}
+{{#each licenses}}
+
+================================================================================
+{{{name}}} ({{{id}}})
+================================================================================
+
+Employée par :
+{{#each used_by}}
+  - {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}} — {{{crate.repository}}}{{/if}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

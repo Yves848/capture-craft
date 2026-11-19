@@ -23,12 +23,13 @@ sur disque (ADR 0011). Reste : le moteur de reconnaissance de texte.
 
 **Type :** Décision · **Priorité :** Basse · **Provenance :** A-6 · **Dépend de :** A-3
 
-À trancher avant le premier exécutable distribué, pas avant : sans signature, macOS bloque le
-lancement et Windows avertit. Détachée d'A-6 — elle conditionne la distribution de binaires,
-pas la visibilité du dépôt. Les versions d'essai macOS ont leur propre signature, stable,
-pour garder l'autorisation d'enregistrer l'écran
-([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)) :
-elle ne vaut pas pour une version distribuée, qui demandera Developer ID et la notarisation.
+**Tranchée pour macOS** le 2026-11-19 : la version publiée est signée de l'identité Developer
+ID d'Yves et notarisée
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)) ;
+les versions d'essai gardent leur identité stable
+([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
+**Reste Windows** : la version publiée n'est pas signée, et Windows avertit au premier
+lancement. Signer demande un certificat de signature de code, à acheter ou à louer.
 
 ### A-16 — Les accents par touches mortes dans l'éditeur
 
@@ -70,6 +71,25 @@ sur un miroir GitHub (D2) ; la signature Developer ID, sans laquelle le lanceur 
 rien sur un Mac (D3, c'est A-7) ; l'interface en anglais (D4). Puis les essais d'Yves.
 
 ## En cours
+
+### A-20 — Publier les versions par un tag
+
+**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-19 · **Provenance :** issue #11
+
+Un tag `vX.Y.Z` sur `main` publie la version : Windows et Linux construits sur le runner du
+P720, macOS sur un runner du Mac, signé Developer ID et notarisé, trois archives publiques
+dans le registre de paquets, et la release, que crée le pipeline
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md),
+[Publier une version](docs/publier-une-version.md)). Fait : le pipeline et ses scripts, les
+licences tierces jointes à chaque archive, les tags `v*` protégés, `gitlab-runner` installé
+sur le Mac. Vu marcher : le pipeline d'un tag dans un projet d'essai privé, supprimé depuis —
+préparation, Windows et Linux, dépôt des archives et release —, avec une archive macOS
+factice ; sur le Mac, depuis la session comme le runner : tests, signature Developer ID en
+runtime renforcé, `ccraft` qui rend l'essai à l'empreinte du P720, l'application qui démarre.
+**Jamais vus** : la notarisation, et le téléchargement sans compte — le projet d'essai était
+privé, la garde l'a refusé. **En attente d'Yves** : enregistrer et démarrer le runner du Mac,
+créer le profil de notarisation — le coffre ne répondait pas, aucun identifiant n'a été créé —,
+puis le premier tag, qui sera le premier essai des deux.
 
 ### A-19 — Le gestionnaire de bibliothèque
 
@@ -162,8 +182,10 @@ L'éditeur lie les frameworks d'Apple : zig, qui ne fournit que `libSystem`, ne 
 depuis le P720, et le SDK d'Apple ne s'emploie d'après sa licence que sur un ordinateur
 Apple. Pour l'instant, `scripts/construire-sur-mac.sh HOTE` le construit sur le Mac d'Yves
 par SSH, à la demande, et l'y dépose dans Téléchargements : chaque demande de fusion qui
-touche l'éditeur doit le lancer. Reste à décider si un runner GitLab sur le Mac le fera de
-lui-même — il occuperait le Mac à chaque poussée.
+touche l'éditeur doit le lancer. Les versions **publiées**, elles, se construisent sur un
+runner GitLab du Mac, aux seuls tags de version — il n'occupe pas le Mac à chaque poussée
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
+Le runner pourrait aussi construire les versions d'essai ; ce n'est pas décidé.
 
 
 ### A-11 — Finir les annotations du cœur

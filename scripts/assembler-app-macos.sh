@@ -1,0 +1,54 @@
+#!/bin/sh
+# Assemble le paquet `Capture-Craft.app` autour de l'exécutable de l'éditeur, sans le signer.
+# Usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION
+#
+# Un seul assemblage pour les deux versions macOS : celle d'essai, que
+# scripts/construire-sur-mac.sh dépose sur le Mac (ADR 0012), et celle qu'on publie,
+# scripts/paquet-macos.sh (ADR 0015). Deux copies de l'Info.plist finiraient par différer, et
+# l'identifiant de l'application est ce à quoi macOS rattache l'autorisation d'enregistrer
+# l'écran.
+#
+# VERSION : CFBundleShortVersionString, celle de Cargo.toml. CONSTRUCTION : CFBundleVersion,
+# le commit pour un essai, la version pour une publication.
+set -eu
+
+executable=${1:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
+app=${2:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
+version=${3:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
+construction=${4:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
+racine=$(cd "$(dirname "$0")/.." && pwd)
+
+# Les deux valeurs entrent telles quelles dans du XML.
+for valeur in "$version" "$construction"; do
+  case "$valeur" in
+    *[!0-9A-Za-z.+-]*) echo "assembler l'app : valeur refusée dans l'Info.plist : $valeur" >&2; exit 2 ;;
+  esac
+done
+if [ -e "$app" ]; then
+  echo "assembler l'app : $app existe déjà" >&2
+  exit 1
+fi
+
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$executable" "$app/Contents/MacOS/capture-craft"
+# L'icône, tirée du code et versionnée (app/src/icone_application.rs).
+cp "$racine/app/icone/capture-craft.icns" "$app/Contents/Resources/"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Capture-Craft</string>
+  <key>CFBundleDisplayName</key><string>Capture-Craft</string>
+  <key>CFBundleIdentifier</key><string>com.yg-devworks.capture-craft</string>
+  <key>CFBundleExecutable</key><string>capture-craft</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>capture-craft</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$construction</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
