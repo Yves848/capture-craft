@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::texte::{self, Graisse};
 use crate::{Avertissement, Couleur, Erreur, Point, Rect, RectPx, decoder_png};
 
 /// Ce que porte le champ `format` de tout document.
@@ -25,6 +26,9 @@ pub struct Document {
     pub format: String,
     pub version: u32,
     pub origine: Origine,
+    /// D'où vient la capture. Absente d'un document fait à partir d'une image quelconque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Provenance>,
     /// Dans l'ordre où elles se dessinent : la dernière est au-dessus.
     pub annotations: Vec<Annotation>,
 }
@@ -39,6 +43,25 @@ pub struct Origine {
     pub sha256: String,
     pub largeur: u32,
     pub hauteur: u32,
+}
+
+/// D'où vient une capture, relevé d'office au moment où elle est prise (spécification,
+/// § 4.1). Elle reste dans le document, que la bibliothèque range à l'écart : le titre d'une
+/// fenêtre peut être aussi confidentiel que ce qu'elle montre, et l'image qui sort de l'outil
+/// ne porte que ses pixels (§ 5.2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provenance {
+    /// La date et l'heure de la capture, à la seconde, et le décalage de l'heure locale :
+    /// RFC 3339, `2026-11-19T14:02:11+01:00`.
+    pub date: String,
+    /// L'application dont une fenêtre était sous la zone capturée — son nom pour
+    /// l'utilisateur, pas celui de son exécutable quand le système les distingue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application: Option<String>,
+    /// Le titre de cette fenêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fenetre: Option<String>,
 }
 
 /// Un trait : sa couleur et son épaisseur, en pixels de l'image.
@@ -86,7 +109,25 @@ pub enum Annotation {
     Surligneur { points: Vec<Point>, trace: Trace },
     /// Détruit ce qu'il couvre, sans le lire — voir le module `masque`.
     Masque { zone: RectPx, motif: GenreMasque },
+    /// Un texte, écrit avec la police de l'outil (ADR 0006) : `position` est le coin haut
+    /// gauche de sa première ligne, `taille` son cadratin en pixels. Les lignes se séparent
+    /// par `\n`.
+    Texte {
+        position: Point,
+        texte: String,
+        taille: f32,
+        couleur: Couleur,
+        graisse: Graisse,
+        /// Un liseré autour des lettres, tracé sous elles : `epaisseur` pixels dépassent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        contour: Option<Trace>,
+    },
 }
+
+/// La plus grande taille de texte admise, en pixels. Au-delà, aucune image ne contient une
+/// lettre entière, et les coordonnées des contours s'approchent de ce qu'un nombre à virgule
+/// flottante ne représente plus : le texte ne se dessinerait pas, sans le dire.
+pub const TAILLE_MAX_TEXTE: f32 = 10_000.0;
 
 /// Ce qu'un masque met à la place de l'image. Aucun des deux ne lit l'image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +154,7 @@ impl Annotation {
             Annotation::Crayon { .. } => "crayon",
             Annotation::Surligneur { .. } => "surligneur",
             Annotation::Masque { .. } => "masque",
+            Annotation::Texte { .. } => "texte",
         }
     }
 
@@ -154,6 +196,7 @@ impl Document {
                 largeur: lue.image.largeur(),
                 hauteur: lue.image.hauteur(),
             },
+            provenance: None,
             annotations: Vec::new(),
         };
         document.valider()?;
@@ -221,6 +264,14 @@ impl Document {
                 o.largeur, o.hauteur
             ));
         }
+        if let Some(provenance) = &self.provenance
+            && !est_une_date_rfc3339(&provenance.date)
+        {
+            return invalide(format!(
+                "date de provenance « {} » : attendue au format 2026-11-19T14:02:11+01:00",
+                provenance.date
+            ));
+        }
         for (i, annotation) in self.annotations.iter().enumerate() {
             if let Err(raison) = annotation.valider(o.largeur, o.hauteur) {
                 return invalide(format!(
@@ -263,6 +314,34 @@ fn valider_chemin(chemin: &str) -> Result<(), String> {
         return Err("il désigne un dossier, pas un fichier".into());
     }
     Ok(())
+}
+
+/// `AAAA-MM-JJTHH:MM:SS`, suivi de `Z` ou d'un décalage `±HH:MM` : la date de provenance
+/// telle que l'outil l'écrit. Une date qu'on ne sait pas relire trierait mal une
+/// bibliothèque, sans que rien ne le dise.
+fn est_une_date_rfc3339(date: &str) -> bool {
+    let octets = date.as_bytes();
+    let chiffres = |de: usize, a: usize| octets[de..a].iter().all(u8::is_ascii_digit);
+    if octets.len() < 20 || !date.is_ascii() {
+        return false;
+    }
+    let corps = chiffres(0, 4)
+        && octets[4] == b'-'
+        && chiffres(5, 7)
+        && octets[7] == b'-'
+        && chiffres(8, 10)
+        && octets[10] == b'T'
+        && chiffres(11, 13)
+        && octets[13] == b':'
+        && chiffres(14, 16)
+        && octets[16] == b':'
+        && chiffres(17, 19);
+    let decalage = match &octets[19..] {
+        [b'Z'] => true,
+        [b'+' | b'-', _, _, b':', _, _] => chiffres(20, 22) && chiffres(23, 25),
+        _ => false,
+    };
+    corps && decalage
 }
 
 impl Origine {
@@ -372,6 +451,29 @@ impl Annotation {
                 }
                 Ok(())
             }
+            Annotation::Texte {
+                position,
+                texte: contenu,
+                taille,
+                graisse,
+                contour,
+                ..
+            } => {
+                valider_points(&[*position], 1)?;
+                if !taille.is_finite() || *taille <= 0.0 || *taille > TAILLE_MAX_TEXTE {
+                    return Err(format!(
+                        "taille {taille} : elle doit être positive, et d'au plus \
+                         {TAILLE_MAX_TEXTE} pixels"
+                    ));
+                }
+                contour.map_or(Ok(()), |t| t.valider())?;
+                // La même mise en page que le dessin : ce qui est accepté ici s'écrit.
+                let mise = texte::mettre_en_page(contenu, *graisse)?;
+                if mise.chemin(Point::new(0.0, 0.0), 1.0)?.is_none() {
+                    return Err("aucun signe visible : il ne dessinerait rien".into());
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -379,6 +481,7 @@ impl Annotation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::texte::Graisse;
     use crate::{ImageRvba, encoder_png};
 
     fn png() -> Vec<u8> {
@@ -400,7 +503,8 @@ mod tests {
     {{ "type": "crayon", "points": [[0, 0], [1, 2], [3, 1]], "trace": {{ "couleur": "#000000", "epaisseur": 3 }} }},
     {{ "type": "surligneur", "points": [[0, 5], [19, 5]], "trace": {{ "couleur": "#ffff00", "epaisseur": 4 }} }},
     {{ "type": "masque", "zone": {{ "x": 2, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "aplat", "couleur": "#000000" }} }},
-    {{ "type": "masque", "zone": {{ "x": 10, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "mosaique", "couleur": "#808080", "grain": 2, "graine": 42 }} }}
+    {{ "type": "masque", "zone": {{ "x": 10, "y": 2, "largeur": 6, "hauteur": 3 }}, "motif": {{ "genre": "mosaique", "couleur": "#808080", "grain": 2, "graine": 42 }} }},
+    {{ "type": "texte", "position": [1, 1], "texte": "Étape 1\nà vérifier", "taille": 6, "couleur": "#ff0000", "graisse": "grasse", "contour": {{ "couleur": "#ffffff", "epaisseur": 1 }} }}
   ]
 }}"##,
             empreinte_sha256(&png())
@@ -431,8 +535,23 @@ mod tests {
                 "crayon",
                 "surligneur",
                 "masque",
-                "masque"
+                "masque",
+                "texte"
             ]
+        );
+        assert_eq!(
+            document.annotations[8],
+            Annotation::Texte {
+                position: Point::new(1.0, 1.0),
+                texte: "Étape 1\nà vérifier".into(),
+                taille: 6.0,
+                couleur: Couleur::opaque(255, 0, 0),
+                graisse: Graisse::Grasse,
+                contour: Some(Trace {
+                    couleur: Couleur::opaque(255, 255, 255),
+                    epaisseur: 1.0
+                }),
+            }
         );
         assert_eq!(
             document.annotations[1],
@@ -502,6 +621,12 @@ mod tests {
     }
 
     #[test]
+    fn refuse_une_graisse_inconnue() {
+        let json = remplacer(r#""graisse": "grasse""#, r#""graisse": "maigre""#);
+        assert!(matches!(refus(&json), Erreur::Lecture(m) if m.contains("maigre")));
+    }
+
+    #[test]
     fn refuse_un_genre_de_masque_inconnu() {
         let json = remplacer(r#""genre": "aplat""#, r#""genre": "flou""#);
         assert!(matches!(refus(&json), Erreur::Lecture(_)));
@@ -519,6 +644,10 @@ mod tests {
             ),
             (r#""x": 2, "y": 2,"#, r#""x": 2, "y": 2, "z": 1,"#),
             (r#""genre": "aplat","#, r#""genre": "aplat", "flou": 3,"#),
+            (
+                r#""graisse": "grasse","#,
+                r#""graisse": "grasse", "italique": true,"#,
+            ),
             (
                 r#""x": 1, "y": 1, "largeur": 4, "hauteur": 3 }, "fond""#,
                 r#""x": 1, "y": 1, "largeur": 4, "hauteur": 3, "rayon": 2 }, "fond""#,
@@ -617,6 +746,23 @@ mod tests {
                 r#""fichier": "./origine.png""#,
             ),
             (r#""fichier": "origine.png""#, r#""fichier": "captures/..""#),
+            // Un texte qui ne s'écrirait pas, ou pas en entier.
+            (r#""taille": 6"#, r#""taille": 0"#),
+            (r#""taille": 6"#, r#""taille": -6"#),
+            (r#""taille": 6"#, r#""taille": 10001"#),
+            (r#""position": [1, 1]"#, r#""position": [1e39, 1]"#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": """#),
+            (
+                r#""texte": "Étape 1\nà vérifier""#,
+                r#""texte": " \n\u00a0""#,
+            ),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "\u200b""#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "a\tb""#),
+            (r#""texte": "Étape 1\nà vérifier""#, r#""texte": "ok 😀""#),
+            (
+                r##""couleur": "#ffffff", "epaisseur": 1 }"##,
+                r##""couleur": "#ffffff", "epaisseur": 0 }"##,
+            ),
         ] {
             assert!(
                 matches!(refus(&remplacer(de, par)), Erreur::DocumentInvalide(_)),
@@ -654,6 +800,19 @@ mod tests {
     }
 
     #[test]
+    fn le_refus_d_un_texte_nomme_le_caractere_que_la_police_n_a_pas() {
+        let json = remplacer(
+            r#""texte": "Étape 1\nà vérifier""#,
+            r#""texte": "Étape 1 ✅""#,
+        );
+        let message = refus(&json).to_string();
+        assert!(
+            message.contains("n° 9") && message.contains("✅") && message.contains("U+2705"),
+            "{message}"
+        );
+    }
+
+    #[test]
     fn le_refus_nomme_l_annotation_fautive() {
         let json = remplacer(r#""grain": 2"#, r#""grain": 0"#);
         let message = refus(&json).to_string();
@@ -661,5 +820,75 @@ mod tests {
             message.contains("n° 8") && message.contains("masque"),
             "{message}"
         );
+    }
+
+    /// La provenance d'une capture prise par l'outil : elle se relit telle qu'écrite, et un
+    /// document qui n'en a pas — fait d'une image quelconque — reste lisible.
+    #[test]
+    fn la_provenance_s_ecrit_et_se_relit() {
+        let avec = remplacer(
+            r#""annotations": ["#,
+            r#""provenance": { "date": "2026-11-19T14:02:11+01:00", "application": "Safari", "fenetre": "Issue #8 · capture-craft" },
+  "annotations": ["#,
+        );
+        let document = Document::lire(&avec).unwrap();
+        assert_eq!(
+            document.provenance,
+            Some(Provenance {
+                date: "2026-11-19T14:02:11+01:00".into(),
+                application: Some("Safari".into()),
+                fenetre: Some("Issue #8 · capture-craft".into()),
+            })
+        );
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        assert_eq!(Document::lire(&exemple()).unwrap().provenance, None);
+        assert!(
+            !Document::lire(&exemple())
+                .unwrap()
+                .ecrire()
+                .contains("provenance")
+        );
+
+        let sans_fenetre = remplacer(
+            r#""annotations": ["#,
+            r#""provenance": { "date": "2026-11-19T13:02:11Z" },
+  "annotations": ["#,
+        );
+        let provenance = Document::lire(&sans_fenetre).unwrap().provenance.unwrap();
+        assert_eq!((provenance.application, provenance.fenetre), (None, None));
+    }
+
+    #[test]
+    fn refuse_une_provenance_inconnue_ou_mal_datee() {
+        let provenance = |contenu: &str| {
+            remplacer(
+                r#""annotations": ["#,
+                &format!(
+                    r#""provenance": {{ {contenu} }},
+  "annotations": ["#
+                ),
+            )
+        };
+        assert!(matches!(
+            refus(&provenance(
+                r#""date": "2026-11-19T14:02:11+01:00", "ecran": 2"#
+            )),
+            Erreur::Lecture(_)
+        ));
+        assert!(matches!(
+            refus(&provenance(r#""application": "Safari""#)),
+            Erreur::Lecture(_)
+        ));
+        for date in [
+            "19/11/2026 14:02:11",
+            "2026-11-19 14:02:11+01:00",
+            "2026-11-19T14:02:11",
+            "2026-11-19T14:02:11+0100",
+            "2026-11-19T14:02:11+01:00 ",
+            "",
+        ] {
+            let message = refus(&provenance(&format!(r#""date": "{date}""#))).to_string();
+            assert!(message.contains("date de provenance"), "{date} : {message}");
+        }
     }
 }

@@ -30,22 +30,27 @@ n'en sont pas.
 Décidé : un cœur sans dépendance système, qui porte le seul dessin des annotations
 ([ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)), et un
 document JSON qui désigne son image et refuse ce qu'il ne connaît pas
-([ADR 0005](docs/adr/0005-le-document-d-une-capture-annotee.md)). À décider après le
-prototype : la boîte à outils graphique, les chemins de capture, le moteur de reconnaissance
-de texte — [ADR 0002](docs/adr/0002-architecture.md).
+([ADR 0005](docs/adr/0005-le-document-d-une-capture-annotee.md)) ; l'interface en egui
+([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)) ; la capture dans l'application,
+par ScreenCaptureKit et Windows Graphics Capture
+([ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)) ;
+la bibliothèque sur disque
+([ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)).
+Reste le moteur de reconnaissance de texte — [ADR 0002](docs/adr/0002-architecture.md).
 
 ## Technologie
 
 Rust. Cibles : macOS, et Windows 11 sur processeur Intel ou AMD ; sous Linux, tout sauf la
 capture d'écran. Logiciel libre sous `MIT OR Apache-2.0`, sans dépendance à copyleft fort —
 [ADR 0003](docs/adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
-Boîte à outils graphique, chemins de capture et moteur de reconnaissance de texte sont
-recommandés dans la proposition, pas décidés.
+Le moteur de reconnaissance de texte est recommandé dans la proposition, pas décidé.
 
 ## État actuel
 
-**2026-11-18.** Le produit est cadré : analyses, synthèse, proposition, brainstorming,
-spécification. Le cœur de l'outil existe — document, rendu des sept annotations, masques —,
-avec la commande `ccraft` qui aplatit un document (issue #4). Rien ne capture, rien
-n'affiche : pas d'application, pas d'éditeur. Un [prototype jetable](prototype/README.md)
-attend d'être essayé sur le Mac et sur le PC (A-2 d'`AMELIORATIONS.md`, issue #2).
+**2026-11-19.** Le produit est cadré : analyses, synthèse, proposition, brainstorming,
+spécification. Le cœur de l'outil existe — document, rendu des annotations, masques —, avec
+la commande `ccraft` qui aplatit un document (issue #4). L'application `capture-craft` porte
+la chaîne entière (issue #8) : raccourci global, sélection sur les écrans figés,
+bibliothèque, vignette — copier, glisser, annoter —, et l'éditeur (issues #6 et #7). Sous
+macOS et Windows, elle attend les premiers essais d'Yves ; le prototype jetable de l'issue
+#2 a été retiré sans avoir été essayé.

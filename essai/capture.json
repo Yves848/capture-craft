@@ -1,0 +1,204 @@
+{
+  "format": "capture-craft/document",
+  "version": 1,
+  "origine": {
+    "fichier": "capture.png",
+    "sha256": "f604cb3ba4dd16349db276e23f08fba5d90cde21bdb37e880166b40f06282039",
+    "largeur": 1280,
+    "hauteur": 560
+  },
+  "provenance": {
+    "date": "2026-11-19T14:02:11+01:00",
+    "application": "Bureau factice",
+    "fenetre": "Capture d'essai"
+  },
+  "annotations": [
+    {
+      "type": "surligneur",
+      "points": [
+        [
+          66,
+          197
+        ],
+        [
+          236,
+          197
+        ]
+      ],
+      "trace": {
+        "couleur": "#ffd60a",
+        "epaisseur": 22
+      }
+    },
+    {
+      "type": "ligne",
+      "de": [
+        360,
+        211
+      ],
+      "vers": [
+        718,
+        211
+      ],
+      "trace": {
+        "couleur": "#ffd60a",
+        "epaisseur": 2
+      }
+    },
+    {
+      "type": "rectangle",
+      "zone": {
+        "x": 268,
+        "y": 222,
+        "largeur": 516,
+        "hauteur": 30
+      },
+      "trace": {
+        "couleur": "#e5484d",
+        "epaisseur": 3
+      }
+    },
+    {
+      "type": "crayon",
+      "points": [
+        [
+          648,
+          250
+        ],
+        [
+          662,
+          256
+        ],
+        [
+          676,
+          249
+        ],
+        [
+          690,
+          256
+        ],
+        [
+          704,
+          249
+        ],
+        [
+          718,
+          256
+        ],
+        [
+          732,
+          249
+        ],
+        [
+          746,
+          256
+        ],
+        [
+          760,
+          249
+        ]
+      ],
+      "trace": {
+        "couleur": "#e5484d",
+        "epaisseur": 2
+      }
+    },
+    {
+      "type": "masque",
+      "zone": {
+        "x": 522,
+        "y": 148,
+        "largeur": 146,
+        "hauteur": 24
+      },
+      "motif": {
+        "genre": "mosaique",
+        "couleur": "#5a6070",
+        "grain": 6,
+        "graine": 7
+      }
+    },
+    {
+      "type": "masque",
+      "zone": {
+        "x": 495,
+        "y": 262,
+        "largeur": 216,
+        "hauteur": 24
+      },
+      "motif": {
+        "genre": "aplat",
+        "couleur": "#000000"
+      }
+    },
+    {
+      "type": "masque",
+      "zone": {
+        "x": 503,
+        "y": 300,
+        "largeur": 181,
+        "hauteur": 24
+      },
+      "motif": {
+        "genre": "mosaique",
+        "couleur": "#5a6070",
+        "grain": 6,
+        "graine": 11
+      }
+    },
+    {
+      "type": "ellipse",
+      "zone": {
+        "x": 58,
+        "y": 370,
+        "largeur": 254,
+        "hauteur": 64
+      },
+      "trace": {
+        "couleur": "#ffd60a",
+        "epaisseur": 3
+      }
+    },
+    {
+      "type": "fleche",
+      "de": [
+        960,
+        330
+      ],
+      "vers": [
+        800,
+        248
+      ],
+      "trace": {
+        "couleur": "#e5484d",
+        "epaisseur": 5
+      }
+    },
+    {
+      "type": "texte",
+      "position": [
+        880,
+        336
+      ],
+      "texte": "Commande perdue :\nla relancer à la main",
+      "taille": 24,
+      "couleur": "#e5484d",
+      "graisse": "grasse",
+      "contour": {
+        "couleur": "#ffffff",
+        "epaisseur": 3
+      }
+    },
+    {
+      "type": "texte",
+      "position": [
+        880,
+        470
+      ],
+      "texte": "Capture d’essai — « rien de réel », 0 €",
+      "taille": 15,
+      "couleur": "#9aa0aa",
+      "graisse": "normale"
+    }
+  ]
+}

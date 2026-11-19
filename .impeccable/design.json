@@ -1,0 +1,924 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-19T12:00:00Z",
+  "title": "Design System: Capture-Craft",
+  "extensions": {
+    "colorMeta": {
+      "accent-clair": {
+        "role": "primary",
+        "displayName": "Bleu d'action (clair)",
+        "canonical": "#0068d6",
+        "tonalRamp": [
+          "#000a20",
+          "#01234f",
+          "#043f84",
+          "#085dbe",
+          "#3681e4",
+          "#6ea7f5",
+          "#a4ccff",
+          "#d9f1ff"
+        ]
+      },
+      "accent_survol-clair": {
+        "role": "primary",
+        "displayName": "Bleu d'action appuyé (clair)",
+        "canonical": "#005bbf",
+        "tonalRamp": [
+          "#010a1f",
+          "#05244c",
+          "#0e4080",
+          "#195eb7",
+          "#3f81dd",
+          "#73a7ef",
+          "#a7ccff",
+          "#dbf0ff"
+        ]
+      },
+      "sur_accent-clair": {
+        "role": "primary",
+        "displayName": "Encre sur l'accent (clair)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "chrome-clair": {
+        "role": "neutral",
+        "displayName": "Chrome (clair)",
+        "canonical": "#f5f5f6",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616162",
+          "#828283",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeef"
+        ]
+      },
+      "toile-clair": {
+        "role": "neutral",
+        "displayName": "Toile (clair)",
+        "canonical": "#dddde0",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "groupe-clair": {
+        "role": "neutral",
+        "displayName": "Creux de groupe (clair)",
+        "canonical": "#e8e8eb",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "filet-clair": {
+        "role": "neutral",
+        "displayName": "Filet (clair)",
+        "canonical": "#d4d4d8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "texte-clair": {
+        "role": "neutral",
+        "displayName": "Encre (clair)",
+        "canonical": "#1d1d1f",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "texte_second-clair": {
+        "role": "neutral",
+        "displayName": "Encre seconde (clair)",
+        "canonical": "#5c5c62",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#414145",
+          "#616166",
+          "#828287",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "texte_eteint-clair": {
+        "role": "neutral",
+        "displayName": "Encre éteinte (clair)",
+        "canonical": "#b2b2b8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424245",
+          "#616165",
+          "#828287",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "survol-clair": {
+        "role": "neutral",
+        "displayName": "Voile de survol (clair)",
+        "canonical": "rgba(0, 0, 0, 0.063)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "presse-clair": {
+        "role": "neutral",
+        "displayName": "Voile d'appui (clair)",
+        "canonical": "rgba(0, 0, 0, 0.11)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "champ-clair": {
+        "role": "neutral",
+        "displayName": "Champ (clair)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "bouton-clair": {
+        "role": "neutral",
+        "displayName": "Bouton (clair)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "bord_bouton-clair": {
+        "role": "neutral",
+        "displayName": "Bord de bouton (clair)",
+        "canonical": "#c8c8cd",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#a5a5a8",
+          "#c9c9cb",
+          "#eeeef0"
+        ]
+      },
+      "erreur-clair": {
+        "role": "error",
+        "displayName": "Échec (clair)",
+        "canonical": "#d70015",
+        "tonalRamp": [
+          "#1f0000",
+          "#4d0002",
+          "#810007",
+          "#b9000f",
+          "#e23e37",
+          "#f77a6e",
+          "#ffaea3",
+          "#ffe0d8"
+        ]
+      },
+      "bandeau-clair": {
+        "role": "neutral",
+        "displayName": "Bandeau (clair)",
+        "canonical": "rgba(44, 44, 47, 0.96)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "sur_bandeau-clair": {
+        "role": "neutral",
+        "displayName": "Encre du bandeau (clair)",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828284",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "ombre_capture-clair": {
+        "role": "neutral",
+        "displayName": "Ombre de la capture (clair)",
+        "canonical": "rgba(0, 0, 0, 0.27)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "accent-sombre": {
+        "role": "primary",
+        "displayName": "Bleu d'action (sombre)",
+        "canonical": "#0a6cff",
+        "tonalRamp": [
+          "#000825",
+          "#001f5a",
+          "#003995",
+          "#0055d5",
+          "#2c7afc",
+          "#68a3ff",
+          "#9fcaff",
+          "#d6f0ff"
+        ]
+      },
+      "accent_survol-sombre": {
+        "role": "primary",
+        "displayName": "Bleu d'action appuyé (sombre)",
+        "canonical": "#005fe0",
+        "tonalRamp": [
+          "#000923",
+          "#022155",
+          "#053c8d",
+          "#0c59ca",
+          "#357df1",
+          "#6da5ff",
+          "#a2cbff",
+          "#d8f0ff"
+        ]
+      },
+      "sur_accent-sombre": {
+        "role": "primary",
+        "displayName": "Encre sur l'accent (sombre)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "chrome-sombre": {
+        "role": "neutral",
+        "displayName": "Chrome (sombre)",
+        "canonical": "#28282b",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "toile-sombre": {
+        "role": "neutral",
+        "displayName": "Toile (sombre)",
+        "canonical": "#19191b",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "groupe-sombre": {
+        "role": "neutral",
+        "displayName": "Creux de groupe (sombre)",
+        "canonical": "#1f1f22",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "filet-sombre": {
+        "role": "neutral",
+        "displayName": "Filet (sombre)",
+        "canonical": "#3a3a3e",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#a5a5a8",
+          "#c9c9cb",
+          "#eeeef0"
+        ]
+      },
+      "texte-sombre": {
+        "role": "neutral",
+        "displayName": "Encre (sombre)",
+        "canonical": "#ececee",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828284",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "texte_second-sombre": {
+        "role": "neutral",
+        "displayName": "Encre seconde (sombre)",
+        "canonical": "#9e9ea5",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#414146",
+          "#616166",
+          "#828288",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "texte_eteint-sombre": {
+        "role": "neutral",
+        "displayName": "Encre éteinte (sombre)",
+        "canonical": "#5d5d63",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#414145",
+          "#616166",
+          "#828287",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "survol-sombre": {
+        "role": "neutral",
+        "displayName": "Voile de survol (sombre)",
+        "canonical": "rgba(255, 255, 255, 0.086)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "presse-sombre": {
+        "role": "neutral",
+        "displayName": "Voile d'appui (sombre)",
+        "canonical": "rgba(255, 255, 255, 0.149)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "champ-sombre": {
+        "role": "neutral",
+        "displayName": "Champ (sombre)",
+        "canonical": "#1c1c1f",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "bouton-sombre": {
+        "role": "neutral",
+        "displayName": "Bouton (sombre)",
+        "canonical": "#3a3a3e",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#a5a5a8",
+          "#c9c9cb",
+          "#eeeef0"
+        ]
+      },
+      "bord_bouton-sombre": {
+        "role": "neutral",
+        "displayName": "Bord de bouton (sombre)",
+        "canonical": "#4a4a4f",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424245",
+          "#616165",
+          "#828287",
+          "#a4a4a8",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "erreur-sombre": {
+        "role": "error",
+        "displayName": "Échec (sombre)",
+        "canonical": "#ff6b61",
+        "tonalRamp": [
+          "#1c0202",
+          "#470d0b",
+          "#771c1a",
+          "#ab2c29",
+          "#d2524a",
+          "#e9847a",
+          "#fdb4ab",
+          "#ffe3dd"
+        ]
+      },
+      "bandeau-sombre": {
+        "role": "neutral",
+        "displayName": "Bandeau (sombre)",
+        "canonical": "rgba(54, 54, 58, 0.96)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#a5a5a8",
+          "#c9c9cb",
+          "#eeeef0"
+        ]
+      },
+      "sur_bandeau-sombre": {
+        "role": "neutral",
+        "displayName": "Encre du bandeau (sombre)",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828284",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "ombre_capture-sombre": {
+        "role": "neutral",
+        "displayName": "Ombre de la capture (sombre)",
+        "canonical": "rgba(0, 0, 0, 0.59)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "erreur_sur_bandeau": {
+        "role": "error",
+        "displayName": "Échec sur le bandeau",
+        "canonical": "#ff7a70",
+        "tonalRamp": [
+          "#1a0303",
+          "#44110f",
+          "#72231f",
+          "#a43531",
+          "#cb5952",
+          "#e3887f",
+          "#f9b6ae",
+          "#ffe4df"
+        ]
+      },
+      "annotation-rouge": {
+        "role": "tertiary",
+        "displayName": "Annotation rouge",
+        "canonical": "#e5484d",
+        "tonalRamp": [
+          "#1d0203",
+          "#48090e",
+          "#79161d",
+          "#ae242e",
+          "#d64d4f",
+          "#ed817d",
+          "#ffb2ad",
+          "#ffe1de"
+        ]
+      },
+      "annotation-orange": {
+        "role": "tertiary",
+        "displayName": "Annotation orange",
+        "canonical": "#f76b15",
+        "tonalRamp": [
+          "#1c0300",
+          "#460f00",
+          "#762000",
+          "#aa3200",
+          "#d15807",
+          "#e8885c",
+          "#fcb798",
+          "#ffe4d2"
+        ]
+      },
+      "annotation-jaune": {
+        "role": "tertiary",
+        "displayName": "Annotation jaune",
+        "canonical": "#ffd60a",
+        "tonalRamp": [
+          "#120a00",
+          "#332300",
+          "#573e00",
+          "#7f5c00",
+          "#a17e00",
+          "#bea43c",
+          "#dbc987",
+          "#f9efca"
+        ]
+      },
+      "annotation-vert": {
+        "role": "tertiary",
+        "displayName": "Annotation vert",
+        "canonical": "#30a46c",
+        "tonalRamp": [
+          "#001006",
+          "#002e18",
+          "#00502e",
+          "#007546",
+          "#359766",
+          "#72b78f",
+          "#a7d6b9",
+          "#dbf6e5"
+        ]
+      },
+      "annotation-bleu": {
+        "role": "tertiary",
+        "displayName": "Annotation bleu",
+        "canonical": "#0090ff",
+        "tonalRamp": [
+          "#000b20",
+          "#002450",
+          "#004185",
+          "#0060be",
+          "#1584e5",
+          "#63a9f5",
+          "#9dceff",
+          "#d6f2ff"
+        ]
+      },
+      "annotation-noir": {
+        "role": "tertiary",
+        "displayName": "Annotation noir",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "annotation-blanc": {
+        "role": "tertiary",
+        "displayName": "Annotation blanc",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Titre d'un dialogue et de l'écran d'accueil (Inter Bold 17)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Libellés, noms d'outil, messages, texte des dialogues."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Texte des boutons principal et secondaire."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "La barre d'état."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Touches dessinées, aide sous le champ de saisie."
+      }
+    },
+    "shadows": [
+      {
+        "name": "capture",
+        "value": "0 6px 26px rgba(0,0,0,0.59) (sombre) / rgba(0,0,0,0.27) (clair)",
+        "purpose": "Sous la capture, sur la toile ; avec un filet extérieur d'un pixel."
+      },
+      {
+        "name": "fenetre",
+        "value": "0 10px 32px rgba(0,0,0,0.47) (sombre) / rgba(0,0,0,0.20) (clair)",
+        "purpose": "Dialogues et fenêtres d'egui."
+      },
+      {
+        "name": "menu",
+        "value": "0 4px 14px rgba(0,0,0,0.43) (sombre) / rgba(0,0,0,0.16) (clair)",
+        "purpose": "Menus, infobulles, champ de saisie flottant."
+      },
+      {
+        "name": "bandeau",
+        "value": "0 4px 16px rgba(0,0,0,0.27)",
+        "purpose": "Le bandeau des messages, fondu avec lui."
+      }
+    ],
+    "motion": [
+      {
+        "name": "survol-entree",
+        "value": "180ms cubic-bezier(0.33, 1, 0.68, 1)",
+        "purpose": "Avancement du survol (cubic-out) : voile et geste de l'icône."
+      },
+      {
+        "name": "survol-sortie",
+        "value": "140ms cubic-bezier(0.33, 1, 0.68, 1)",
+        "purpose": "Retour au repos du survol."
+      },
+      {
+        "name": "appui",
+        "value": "70ms linear",
+        "purpose": "L'icône rétrécit de 8 %, le voile passe à `presse`."
+      },
+      {
+        "name": "egui-standard",
+        "value": "140ms",
+        "purpose": "`animation_time` d'egui pour ses propres widgets."
+      },
+      {
+        "name": "infobulle",
+        "value": "350ms",
+        "purpose": "Délai avant l'infobulle."
+      },
+      {
+        "name": "bandeau",
+        "value": "180ms entrée / 240ms sortie, cubic-out, 8px de montée",
+        "purpose": "Le bandeau des messages ; reste 4 s, 10 s pour un échec."
+      },
+      {
+        "name": "depot",
+        "value": "160ms linear (toile) / 180ms cubic-out (accueil)",
+        "purpose": "Un fichier tenu au-dessus de la fenêtre."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Bouton d'icône",
+      "kind": "button",
+      "refersTo": "bouton-icone",
+      "description": "Une icône dessinée de 20 px dans une case de 30 × 28 ; voile au survol, l'icône fait son geste.",
+      "html": "<button class=\"ds-icone\" aria-label=\"Rectangle\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><rect class=\"ds-icone-forme\" x=\"4\" y=\"5.5\" width=\"12\" height=\"9\" rx=\"2\"/></svg></button>",
+      "css": ".ds-icone { width:30px; height:28px; border:none; border-radius:7px; background:transparent; color:#1d1d1f; display:inline-grid; place-items:center; transition: background .18s cubic-bezier(.33,1,.68,1); } .ds-icone svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; transition: transform .07s linear; } .ds-icone-forme { transition: width .18s cubic-bezier(.33,1,.68,1), height .18s cubic-bezier(.33,1,.68,1); } .ds-icone:hover { background:rgba(0, 0, 0, 0.063); } .ds-icone:hover .ds-icone-forme { width:13.5px; height:10.5px; } .ds-icone:active { background:rgba(0, 0, 0, 0.11); } .ds-icone:active svg { transform:scale(.92); } .ds-icone:focus-visible { outline:2px solid #0068d6; outline-offset:1px; }"
+    },
+    {
+      "name": "Bouton d'icône actif",
+      "kind": "button",
+      "refersTo": "bouton-icone-actif",
+      "description": "L'outil en main : pastille pleine d'accent, icône blanche.",
+      "html": "<button class=\"ds-icone-actif\" aria-pressed=\"true\" aria-label=\"Flèche\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><path d=\"M5 15 L14.5 5.5 M8.5 5.5 H14.5 V11.5\"/></svg></button>",
+      "css": ".ds-icone-actif { width:30px; height:28px; border:none; border-radius:7px; background:#0068d6; color:#fff; display:inline-grid; place-items:center; transition: background .18s cubic-bezier(.33,1,.68,1); } .ds-icone-actif svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; } .ds-icone-actif:hover { background:#005bbf; } .ds-icone-actif:active svg { transform:scale(.92); } .ds-icone-actif:focus-visible { outline:2px solid #0068d6; outline-offset:2px; }"
+    },
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "bouton-principal",
+      "description": "L'action principale, une seule par barre : « Copier ».",
+      "html": "<button class=\"ds-principal\"><svg viewBox=\"0 0 20 20\" width=\"16\" height=\"16\"><rect x=\"7\" y=\"7\" width=\"9\" height=\"9\" rx=\"2\"/><path d=\"M13 4.5 H6 a1.5 1.5 0 0 0 -1.5 1.5 V13\"/></svg>Copier</button>",
+      "css": ".ds-principal { height:28px; padding:0 14px; border:none; border-radius:7px; background:#0068d6; color:#fff; font:400 13px Inter, sans-serif; display:inline-flex; align-items:center; gap:6px; transition: background .18s cubic-bezier(.33,1,.68,1); } .ds-principal svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; } .ds-principal:hover { background:#005bbf; } .ds-principal:active { background:#0068d6; } .ds-principal:focus-visible { outline:2px solid #0068d6; outline-offset:2px; } .ds-principal:disabled { background:#e8e8eb; color:#b2b2b8; }"
+    },
+    {
+      "name": "Bouton secondaire",
+      "kind": "button",
+      "refersTo": "bouton-secondaire",
+      "description": "Les choix secondaires d'un dialogue : fond blanc, filet, texte seul.",
+      "html": "<button class=\"ds-secondaire\">Ne pas enregistrer</button>",
+      "css": ".ds-secondaire { height:28px; padding:0 14px; border:1px solid #c8c8cd; border-radius:7px; background:#ffffff; color:#1d1d1f; font:400 13px Inter, sans-serif; transition: box-shadow .18s cubic-bezier(.33,1,.68,1); } .ds-secondaire:hover { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.063); } .ds-secondaire:active { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.11); } .ds-secondaire:focus-visible { outline:2px solid #0068d6; outline-offset:2px; }"
+    },
+    {
+      "name": "Groupe d'outils",
+      "kind": "nav",
+      "refersTo": "groupe-d-outils",
+      "description": "Le creux qui porte les neuf outils, au centre de la barre d'outils.",
+      "html": "<div class=\"ds-groupe\"><button class=\"ds-g-btn ds-g-actif\" aria-label=\"Flèche\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><path d=\"M5 15 L14.5 5.5 M8.5 5.5 H14.5 V11.5\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Ligne\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><path d=\"M5 15 L15 5\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Rectangle\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><rect x=\"4\" y=\"5.5\" width=\"12\" height=\"9\" rx=\"2\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Ellipse\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><ellipse cx=\"10\" cy=\"10\" rx=\"6.5\" ry=\"4.5\"/></svg></button></div>",
+      "css": ".ds-groupe { display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:#e8e8eb; } .ds-g-btn { width:30px; height:28px; border:none; border-radius:7px; background:transparent; color:#1d1d1f; display:grid; place-items:center; transition: background .18s cubic-bezier(.33,1,.68,1); } .ds-g-btn svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; } .ds-g-btn:hover { background:rgba(0, 0, 0, 0.063); } .ds-g-btn:focus-visible { outline:2px solid #0068d6; } .ds-g-actif, .ds-g-actif:hover { background:#0068d6; color:#fff; }"
+    },
+    {
+      "name": "Pastille de couleur",
+      "kind": "chip",
+      "refersTo": "pastille",
+      "description": "Une couleur d'annotation ; choisie, un anneau d'accent l'entoure à distance.",
+      "html": "<span class=\"ds-pastilles\"><button class=\"ds-pastille ds-choisie\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" style=\"--c:#f76b15\" aria-label=\"Orange\"></button><button class=\"ds-pastille\" style=\"--c:#30a46c\" aria-label=\"Vert\"></button><button class=\"ds-pastille ds-cerne\" style=\"--c:#ffffff\" aria-label=\"Blanc\"></button></span>",
+      "css": ".ds-pastilles { display:inline-flex; } .ds-pastille { width:24px; height:28px; border:none; background:transparent; position:relative; } .ds-pastille::before { content:''; position:absolute; left:4.5px; top:6.5px; width:15px; height:15px; border-radius:50%; background:var(--c); transition: transform .18s cubic-bezier(.33,1,.68,1); } .ds-cerne::before { box-shadow: inset 0 0 0 1px #c8c8cd; } .ds-pastille:hover::before { transform:scale(1.1); } .ds-pastille:hover::after { content:''; position:absolute; left:1.4px; top:3.4px; width:21.2px; height:21.2px; border-radius:50%; box-shadow: inset 0 0 0 1px #5c5c62; } .ds-choisie::after, .ds-choisie:hover::after { content:''; position:absolute; left:1.4px; top:3.4px; width:21.2px; height:21.2px; border-radius:50%; box-shadow: inset 0 0 0 2px #0068d6; } .ds-pastille:active::before { transform:scale(.87); } .ds-pastille:focus-visible { outline:2px solid #0068d6; }"
+    },
+    {
+      "name": "Touche dessinée",
+      "kind": "custom",
+      "refersTo": "touche",
+      "description": "Le raccourci d'un outil ou d'une action, dessiné comme une touche.",
+      "html": "<span class=\"ds-ligne\">Flèche <kbd class=\"ds-touche\">F</kbd></span>",
+      "css": ".ds-ligne { font:400 13px Inter, sans-serif; color:#1d1d1f; display:inline-flex; align-items:center; gap:6px; } .ds-touche { min-width:18px; height:18px; box-sizing:border-box; padding:0 5px; display:inline-grid; place-items:center; border-radius:4px; border:1px solid #d4d4d8; background:#e8e8eb; color:#5c5c62; font:400 11px Inter, sans-serif; }"
+    },
+    {
+      "name": "Bandeau des messages",
+      "kind": "custom",
+      "refersTo": "bandeau",
+      "description": "La gélule sombre qui flotte en bas de la toile, dans les deux thèmes.",
+      "html": "<div class=\"ds-bandeau\" role=\"status\"><svg viewBox=\"0 0 20 20\" width=\"18\" height=\"18\"><path d=\"M4.5 10.5 L8.3 14.3 L15.5 6.2\"/></svg>Image annotée copiée</div>",
+      "css": ".ds-bandeau { display:inline-flex; align-items:center; gap:10px; padding:9px 18px 9px 16px; border-radius:18px; background:rgba(44, 44, 47, 0.96); color:#f5f5f7; font:400 13px Inter, sans-serif; box-shadow:0 4px 16px rgba(0,0,0,.27); animation: ds-monte .18s cubic-bezier(.33,1,.68,1); } .ds-bandeau svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; } @keyframes ds-monte { from { opacity:0; transform:translateY(8px); } }"
+    },
+    {
+      "name": "Champ de saisie",
+      "kind": "input",
+      "refersTo": "champ",
+      "description": "Le texte d'une annotation, saisi sous elle dans un cadre flottant.",
+      "html": "<div class=\"ds-saisie\"><textarea class=\"ds-champ\" rows=\"2\" placeholder=\"Ton texte\"></textarea><small>Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler</small></div>",
+      "css": ".ds-saisie { display:inline-flex; flex-direction:column; gap:6px; padding:8px; border-radius:9px; background:#f5f5f6; border:1px solid #d4d4d8; box-shadow:0 4px 14px rgba(0,0,0,.16); } .ds-saisie small { font:400 11px Inter, sans-serif; color:#5c5c62; } .ds-champ { width:300px; border-radius:7px; border:1px solid #c8c8cd; background:#ffffff; color:#1d1d1f; font:400 13px Inter, sans-serif; padding:5px 8px; caret-color:#0068d6; resize:none; } .ds-champ::selection { background:rgba(0,104,214,.30); } .ds-champ:focus-visible { outline:none; border-color:#0068d6; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "L'établi silencieux",
+    "overview": "Un outil de la catégorie, joué franchement au niveau de CleanShot X : une barre d'icônes, une barre de réglages qui suit l'outil, la capture posée sur une toile qui s'efface. Le chrome est neutre, en gris de macOS, et suit le thème du système, clair ou sombre ; un seul bleu y parle, pour l'outil en main, la sélection et l'action principale. L'image de l'utilisateur est la seule chose vive de l'écran.\n\nL'originalité ne se met pas dans le chrome : elle se met dans les icônes. Chacune est tracée dans le code, au trait, sur une grille de 20 unités, et fait au survol le geste de son outil — la flèche s'allonge, le rectangle s'étire, le masque se pixellise (ADR 0009).\n\nLa densité est celle d'un outil qu'on ouvre plusieurs fois par semaine pour quelques secondes : deux rangées compactes en haut, une barre d'état fine en bas, tout le reste à la toile.",
+    "keyCharacteristics": [
+      "Chrome neutre à deux thèmes, qui suivent celui du système.",
+      "Un seul accent bleu, assez sombre pour porter du texte blanc à 4,5:1.",
+      "L'actif en pastille pleine arrondie (7 px), jamais en soulignement ni en bordure.",
+      "Icônes dessinées au trait de 1,5, bouts ronds, animées au survol.",
+      "Séparation par filets d'un pixel et par l'écart de teinte chrome/toile, pas par l'ombre."
+    ],
+    "rules": [
+      {
+        "name": "The Single Blue Rule",
+        "body": "Le bleu `accent` est la seule couleur saturée du chrome ; il dit « en main, choisi, ou principal », rien d'autre. Une seule action principale pleine par barre.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Floor Rule",
+        "body": "Toute paire texte/fond vaut 4,5:1 au moins dans les deux thèmes, et un test de `apparence.rs` le vérifie ; une couleur nouvelle entre dans ce test ou n'entre pas. Seul le texte des contrôles désactivés en est dispensé.",
+        "section": "colors"
+      },
+      {
+        "name": "The Named Role Rule",
+        "body": "Le code de l'interface ne nomme aucune couleur : il demande ses jetons à `apparence::jetons`. Un jeton dit un rôle, pas une teinte, et existe dans les deux thèmes.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Inter, deux graisses, cinq tailles de 11 à 17 px. Aucune police système, aucune autre famille.",
+        "section": "typography"
+      },
+      {
+        "name": "The Canvas Owns The Window Rule",
+        "body": "Le chrome a une hauteur fixe ; tout ce qui reste est à la toile, et la barre d'état disparaît quand elle n'a rien à dire.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Chrome Rule",
+        "body": "Aucune ombre dans les barres ; une ombre dit « ceci flotte », et seul ce qui flotte en porte.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Drawn Icon Rule",
+        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action ; ni police d'icônes, ni bibliothèque, ni glyphe Unicode (ADR 0009). Une étiquette de touche dans une touche dessinée — « ⌫ », « Ctrl+V » — n'est pas une icône.",
+        "section": "components"
+      },
+      {
+        "name": "The Gesture Not Decoration Rule",
+        "body": "Au survol, une icône fait le geste de son outil, en 180 ms ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do demander chaque couleur à `apparence::jetons`, et donner à tout jeton nouveau sa valeur dans `CLAIR` et dans `SOMBRE`.",
+      "Do ajouter toute paire texte/fond nouvelle au test de contraste de `apparence.rs` (4,5:1 dans les deux thèmes).",
+      "Do marquer l'élément actif d'une pastille pleine `accent`, rayon 7 px, icône blanche.",
+      "Do animer le survol en 180 ms cubic-out à l'entrée, 140 ms à la sortie, et appeler `composants::relancer` pour qu'une animation partie du repos avance sans attendre la souris.",
+      "Do caler sur la grille des pixels ce qui doit être net : coin de la capture, filets verticaux, carré des icônes.",
+      "Do donner un nom et, s'il y en a une, une touche à chaque bouton d'icône (infobulle et accessibilité)."
+    ],
+    "donts": [
+      "Don't introduire une seconde couleur d'accent, ni employer les couleurs d'annotation dans le chrome.",
+      "Don't éclaircir l'accent au survol : il s'assombrit (`accent_survol`), pour garder le texte blanc lisible.",
+      "Don't poser d'ombre dans les barres ; l'ombre est réservée à ce qui flotte.",
+      "Don't remplacer une icône dessinée par une police d'icônes, une bibliothèque ou un glyphe Unicode.",
+      "Don't revenir à l'interface egui par défaut : boutons texte sur deux rangées, gris uniformes, toile de la couleur du chrome.",
+      "Don't arrondir la capture ni la recadrer pour l'interface : c'est l'image de l'utilisateur."
+    ]
+  }
+}

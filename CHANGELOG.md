@@ -33,6 +33,34 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   document ; sa référence, `docs/format-document.md` — #4.
 - `scripts/verifier.sh` juge aussi le code de l'outil, et refuse toute dépendance système
   dans le cœur — #4.
+- L'annotation `texte` : une police embarquée, Inter 4.1 en Regular et Bold, façonnée par
+  `harfrust` et dessinée par le cœur ; un caractère que la police n'a pas fait refuser le
+  document. ADR 0006, et ADR 0007 — la version 1 du format reste ouverte jusqu'au premier
+  exécutable distribué — #5.
+- `scripts/verifier.sh` refuse une police sans licence déclarée, sous une licence non
+  admise, ou sans le texte de sa licence — #5.
+- Une version testable à chaque demande de fusion : le job `version-testable` du pipeline
+  construit la ligne de commande pour macOS, Windows et Linux sur le runner du P720
+  (`scripts/version-testable.sh`), avec une capture d'essai annotée (`essai/`) et l'image
+  qu'elle doit donner ; artefacts réservés aux membres du projet — #5.
+- L'éditeur prend l'allure d'un outil de la catégorie : une barre d'icônes — fichier et
+  historique, outils, `Copier` —, une barre de réglages qui suit l'outil, une barre d'état ;
+  thèmes clair et sombre qui suivent le système (`CAPTURE_CRAFT_THEME` les force) ; police
+  Inter ; message en bandeau ; confirmation en fenêtre. Les icônes sont dessinées dans le
+  code et font, au survol, le geste de leur outil — ADR 0009 — #7.
+- La chaîne Capture → Édition → Stockage → Partage. L'application vit en tâche de fond, son
+  icône dans la barre des menus ou la zone de notification, et se quitte depuis son menu ;
+  une fenêtre d'accueil dit l'état du raccourci et ce qui a échoué. Le raccourci global —
+  `⌘⇧4`, `Impr. écran` — fige les écrans, une fenêtre de sélection par écran, avec loupe et
+  dimensions ; `Échap` annule. La capture passe par ScreenCaptureKit et Windows Graphics
+  Capture, après vérification de l'autorisation ; des images toutes unies sont refusées ;
+  sous Windows, un écran HDR est ramené à son blanc SDR. La capture entre dans la
+  bibliothèque, `Images/Capture-Craft`, avec sa provenance, et une vignette paraît dans un
+  coin : copier, glisser vers une autre application, annoter, fermer. Enregistrer dans
+  l'éditeur met à jour l'image de la bibliothèque et la vignette. ADR 0010 et 0011 — #8.
+- Le champ `provenance` du document : date, application, titre de la fenêtre — #8.
+- `capture-craft --factice` : deux écrans inventés, de densités différentes, à la place de la
+  capture — ce que fait toujours la version Linux — #8.
 
 ### Corrigé
 
@@ -41,9 +69,27 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   délai ; les avertissements des bibliothèques entrent dans le rapport ; le rapport est
   réécrit à la sortie ; `Échap` annule la sélection depuis n'importe quelle fenêtre — #2.
 
+- L'éditeur (`app/`, exécutable `capture-craft`), en egui : ouvrir une capture — fichier,
+  document, image glissée ou collée —, y poser à la souris les huit annotations du cœur,
+  les choisir, déplacer, supprimer, annuler, rétablir ; enregistrer le document, exporter
+  et copier l'image annotée. ADR 0008 — #6.
+- Le cœur rend sans relire l'image d'origine (`OrigineChargee`) et donne la boîte de chaque
+  annotation (`Annotation::boite`) — #6.
+- La version testable porte l'éditeur pour Windows et Linux ; `scripts/construire-sur-mac.sh`
+  construit celui de macOS sur un Mac, par SSH, et l'y dépose — #6.
+
 ### Modifié
 
 - Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé
   privé, sous le nom `yves/yves` — #3.
 - `.gitignore` écarte `docs/historique/`, le journal brut des demandes, qui n'a pas sa place
   dans un dépôt public — #3.
+- La version testable macOS a un identifiant fixe, `com.yg-devworks.capture-craft`, et se
+  signe d'une identité stable, pour que l'autorisation d'enregistrer l'écran survive d'une
+  version à l'autre ; elle demande macOS 14 et n'a pas d'icône dans le Dock tant que
+  l'éditeur est fermé. ADR 0012 — #8.
+
+### Supprimé
+
+- Le prototype jetable de l'issue #2 (`prototype/`), retiré sans avoir été essayé : la
+  capture est dans l'application. ADR 0010 — #8.

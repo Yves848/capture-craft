@@ -8,7 +8,14 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0002](0002-architecture.md) | Architecture du projet | proposé | 2026-11-18 |
 | [0003](0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) | Licence MIT ou Apache-2.0, sans dépendance à copyleft fort | accepté | 2026-11-18 |
 | [0004](0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) | Un cœur sans dépendance système, et un seul rendu des annotations | accepté | 2026-11-18 |
-| [0005](0005-le-document-d-une-capture-annotee.md) | Le document d'une capture annotée : un JSON qui désigne son image et refuse l'inconnu | accepté | 2026-11-18 |
+| [0005](0005-le-document-d-une-capture-annotee.md) | Le document d'une capture annotée : un JSON qui désigne son image et refuse l'inconnu | accepté, précisé par ADR 0007 | 2026-11-18 |
+| [0006](0006-le-texte-des-annotations.md) | Le texte des annotations : une police embarquée, façonnée par harfrust et dessinée par le cœur | accepté | 2026-11-18 |
+| [0007](0007-la-version-1-du-format-reste-ouverte.md) | La version 1 du format reste ouverte jusqu'au premier exécutable distribué | accepté | 2026-11-18 |
+| [0008](0008-l-interface-s-ecrit-avec-egui.md) | L'interface s'écrit avec egui, sans attendre les essais du prototype | accepté | 2026-11-18 |
+| [0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) | Les icônes de l'interface se dessinent dans le code, et s'animent au survol | accepté | 2026-11-19 |
+| [0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) | La capture se fait dans l'application, par ScreenCaptureKit et Windows Graphics Capture | accepté | 2026-11-19 |
+| [0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) | La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart | accepté | 2026-11-19 |
+| [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 5 -->
+<!-- Dernier numéro attribué : 12 -->
 

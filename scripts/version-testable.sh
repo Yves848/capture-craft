@@ -1,0 +1,71 @@
+#!/bin/sh
+# Construit une version testable de Capture-Craft (AGENTS.md) : l'éditeur pour Windows et
+# Linux, la ligne de commande pour macOS — Apple Silicon et Intel —, Windows et Linux,
+# l'essai d'`essai/`, et ce qu'il doit donner. Usage : sh scripts/version-testable.sh
+# [dossier] — par défaut `version-testable/`.
+#
+# Tout se construit sur la machine Linux, par croisement : `cargo zigbuild` lie les
+# exécutables de macOS et de Windows avec zig, sans le SDK d'Apple ni les outils de
+# Microsoft. rustc avertit qu'il ne trouve pas le SDK de macOS (`xcrun`) : c'est attendu,
+# zig fournit lui-même les symboles de `libSystem`, la seule bibliothèque que lie `ccraft`.
+# L'éditeur, lui, lie les frameworks d'Apple : sa version macOS se construit sur un Mac,
+# par scripts/construire-sur-mac.sh (A-12 d'AMELIORATIONS.md).
+#
+# Demande : cargo, cargo-zigbuild, zig, et les cibles Rust aarch64-apple-darwin,
+# x86_64-apple-darwin, x86_64-pc-windows-gnu.
+set -eu
+
+racine=$(cd "$(dirname "$0")/.." && pwd)
+cd "$racine"
+sortie=${1:-version-testable}
+cible=${CARGO_TARGET_DIR:-$racine/target}
+
+for outil in cargo cargo-zigbuild zig; do
+  command -v "$outil" >/dev/null 2>&1 || { echo "version testable : $outil introuvable" >&2; exit 2; }
+done
+
+# Une version dont les tests échouent n'est pas à essayer.
+cargo test --workspace --locked --quiet
+
+cargo build --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-unknown-linux-gnu
+cargo zigbuild --release --locked --quiet -p ccraft --target universal2-apple-darwin
+cargo zigbuild --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-pc-windows-gnu
+
+rm -rf "$sortie"
+mkdir -p "$sortie/macos" "$sortie/windows" "$sortie/linux" "$sortie/essai" "$sortie/attendu"
+cp "$cible/universal2-apple-darwin/release/ccraft" "$sortie/macos/ccraft"
+cp "$cible/x86_64-pc-windows-gnu/release/ccraft.exe" "$sortie/windows/ccraft.exe"
+cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/capture-craft.exe"
+cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
+cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
+cp essai/capture.png essai/capture.json "$sortie/essai/"
+
+# Ce que l'essai donne ici : l'image, et son empreinte, à laquelle comparer celle des autres
+# machines.
+resultat=$("$sortie/linux/ccraft" rendre "$sortie/essai/capture.json" --sortie "$sortie/attendu/aplatie.png")
+empreinte=$(printf '%s\n' "$resultat" | sed -n 's/^ *"sha256": "\([0-9a-f]\{64\}\)",*$/\1/p')
+if [ "$(printf '%s\n' "$empreinte" | grep -c .)" -ne 1 ]; then
+  echo "version testable : empreinte de l'image aplatie introuvable dans :" >&2
+  printf '%s\n' "$resultat" >&2
+  exit 1
+fi
+
+if [ -n "${CI_COMMIT_SHORT_SHA:-}" ]; then
+  version="commit $CI_COMMIT_SHORT_SHA, branche ${CI_COMMIT_REF_NAME:-?}"
+else
+  version="commit $(git rev-parse --short HEAD), branche $(git rev-parse --abbrev-ref HEAD)"
+  # Une version construite avec des modifications non commitées ne correspond à aucun commit :
+  # elle le dit.
+  [ -z "$(git status --porcelain)" ] || version="$version, avec des modifications non commitées"
+fi
+sed -e "s|{{VERSION}}|$version|" -e "s|{{DATE}}|$(date -u '+%Y-%m-%d %H:%M UTC')|" \
+    -e "s|{{EMPREINTE}}|$empreinte|" essai/A-ESSAYER.md > "$sortie/A-ESSAYER.md"
+if grep -q '{{' "$sortie/A-ESSAYER.md"; then
+  echo "version testable : un champ de A-ESSAYER.md n'a pas été rempli" >&2
+  exit 1
+fi
+
+(cd "$sortie" && sha256sum macos/ccraft windows/ccraft.exe windows/capture-craft.exe \
+  linux/ccraft linux/capture-craft > SHA256SUMS)
+echo "Version testable : $sortie ($version)"
+echo "Empreinte attendue de l'essai : $empreinte"

@@ -1,0 +1,16 @@
+# Les polices embarquées dans le cœur — ADR 0006.
+#
+# scripts/verifier.sh refuse, partout dans le dépôt, un fichier de police qui n'est pas listé
+# dans un fichier comme celui-ci, à côté de lui, sous une licence admise, avec le texte de sa
+# licence. Remplacer un de ces fichiers change l'image de tout document qui contient du
+# texte : c'est un changement du format du document (ADR 0006), et le test des empreintes,
+# dans coeur/src/texte.rs, le refuse tant qu'il n'a pas été fait exprès.
+#
+# fichier             licence   texte de la licence
+Inter-Regular.ttf     OFL-1.1   OFL.txt
+Inter-Bold.ttf        OFL-1.1   OFL.txt
+#
+# Source : Inter 4.1 (« Version 4.001;git-9221beed3 »), dossier extras/ttf/ de l'archive
+# https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip, téléchargée le
+# 2026-11-18, SHA-256 9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e.
+# OFL.txt est le LICENSE.txt de cette archive, inchangé. Inter ne réserve aucun nom.

@@ -1,0 +1,1373 @@
+//! La logique de l'éditeur, sans fenêtre ni egui (ADR 0008) : les outils, les gestes qui
+//! deviennent des annotations, la sélection, le déplacement, l'historique. Tout ici se teste
+//! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
+
+use ccraft_coeur::{
+    Annotation, Couleur, Document, GenreMasque, Graisse, Point, Rect, RectPx, Trace,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outil {
+    Selection,
+    Fleche,
+    Ligne,
+    Rectangle,
+    Ellipse,
+    Crayon,
+    Surligneur,
+    Texte,
+    Masque,
+}
+
+impl Outil {
+    pub const TOUS: [Outil; 9] = [
+        Outil::Selection,
+        Outil::Fleche,
+        Outil::Ligne,
+        Outil::Rectangle,
+        Outil::Ellipse,
+        Outil::Crayon,
+        Outil::Surligneur,
+        Outil::Texte,
+        Outil::Masque,
+    ];
+
+    pub fn nom(self) -> &'static str {
+        match self {
+            Outil::Selection => "Sélection",
+            Outil::Fleche => "Flèche",
+            Outil::Ligne => "Ligne",
+            Outil::Rectangle => "Rectangle",
+            Outil::Ellipse => "Ellipse",
+            Outil::Crayon => "Crayon",
+            Outil::Surligneur => "Surligneur",
+            Outil::Texte => "Texte",
+            Outil::Masque => "Masque",
+        }
+    }
+
+    /// La touche qui choisit l'outil : une lettre, que les claviers AZERTY et QWERTY
+    /// donnent sans touche de modification.
+    pub fn touche(self) -> char {
+        match self {
+            Outil::Selection => 'v',
+            Outil::Fleche => 'f',
+            Outil::Ligne => 'l',
+            Outil::Rectangle => 'r',
+            Outil::Ellipse => 'e',
+            Outil::Crayon => 'c',
+            Outil::Surligneur => 's',
+            Outil::Texte => 't',
+            Outil::Masque => 'm',
+        }
+    }
+
+    pub fn de_la_touche(touche: char) -> Option<Outil> {
+        let touche = touche.to_ascii_lowercase();
+        Outil::TOUS.into_iter().find(|o| o.touche() == touche)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Taille {
+    Fine,
+    Moyenne,
+    Grande,
+}
+
+impl Taille {
+    pub const TOUTES: [Taille; 3] = [Taille::Fine, Taille::Moyenne, Taille::Grande];
+
+    pub fn nom(self) -> &'static str {
+        match self {
+            Taille::Fine => "Trait fin",
+            Taille::Moyenne => "Trait moyen",
+            Taille::Grande => "Trait épais",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motif {
+    Mosaique,
+    Aplat,
+}
+
+pub const PALETTE: [(&str, Couleur); 7] = [
+    ("Rouge", Couleur::opaque(0xe5, 0x48, 0x4d)),
+    ("Orange", Couleur::opaque(0xf7, 0x6b, 0x15)),
+    ("Jaune", Couleur::opaque(0xff, 0xd6, 0x0a)),
+    ("Vert", Couleur::opaque(0x30, 0xa4, 0x6c)),
+    ("Bleu", Couleur::opaque(0x00, 0x90, 0xff)),
+    ("Noir", Couleur::opaque(0x11, 0x11, 0x11)),
+    ("Blanc", Couleur::opaque(0xff, 0xff, 0xff)),
+];
+
+const GRIS_MOSAIQUE: Couleur = Couleur::opaque(0x5a, 0x60, 0x70);
+const NOIR_APLAT: Couleur = Couleur::opaque(0, 0, 0);
+
+/// Ce que l'utilisateur a choisi dans la barre d'outils.
+///
+/// Les tailles sont en points d'écran ; `echelle` — les pixels de l'image par point —
+/// les convertit. Une capture Retina compte deux pixels par point : sans elle, un trait
+/// « moyen » y paraîtrait deux fois plus fin que sur une capture ordinaire.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reglages {
+    pub couleur: Couleur,
+    pub taille: Taille,
+    pub motif: Motif,
+    pub echelle: f32,
+}
+
+impl Default for Reglages {
+    fn default() -> Self {
+        Reglages {
+            couleur: PALETTE[0].1,
+            taille: Taille::Moyenne,
+            motif: Motif::Mosaique,
+            echelle: 1.0,
+        }
+    }
+}
+
+impl Reglages {
+    fn par_taille(&self, fine: f32, moyenne: f32, grande: f32) -> f32 {
+        let points = match self.taille {
+            Taille::Fine => fine,
+            Taille::Moyenne => moyenne,
+            Taille::Grande => grande,
+        };
+        dixieme(points * self.echelle.max(0.25))
+    }
+
+    fn trait_(&self) -> Trace {
+        Trace {
+            couleur: self.couleur,
+            epaisseur: self.par_taille(2.0, 4.0, 8.0),
+        }
+    }
+
+    fn trait_de_surligneur(&self) -> Trace {
+        Trace {
+            couleur: self.couleur,
+            epaisseur: self.par_taille(12.0, 20.0, 30.0),
+        }
+    }
+
+    fn taille_de_texte(&self) -> f32 {
+        self.par_taille(16.0, 24.0, 36.0)
+    }
+
+    fn motif_de_masque(&self, graine: u32) -> GenreMasque {
+        match self.motif {
+            Motif::Mosaique => GenreMasque::Mosaique {
+                couleur: GRIS_MOSAIQUE,
+                grain: self.par_taille(4.0, 6.0, 10.0).round().max(2.0) as u32,
+                graine,
+            },
+            Motif::Aplat => GenreMasque::Aplat {
+                couleur: NOIR_APLAT,
+            },
+        }
+    }
+}
+
+/// Une mesure au dixième de pixel : la souris n'est pas plus précise, et le document se
+/// lit mieux avec `883.1` qu'avec `883.03796`.
+fn dixieme(v: f32) -> f32 {
+    (v * 10.0).round() / 10.0
+}
+
+fn au_dixieme(p: Point) -> Point {
+    Point::new(dixieme(p.x), dixieme(p.y))
+}
+
+/// Le liseré d'un texte : clair autour d'un texte sombre, sombre autour d'un texte clair.
+fn lisere(couleur: Couleur, taille: f32) -> Trace {
+    let clarte =
+        0.299 * f32::from(couleur.r) + 0.587 * f32::from(couleur.v) + 0.114 * f32::from(couleur.b);
+    Trace {
+        couleur: if clarte > 160.0 {
+            Couleur::opaque(0x11, 0x11, 0x11)
+        } else {
+            Couleur::opaque(0xff, 0xff, 0xff)
+        },
+        epaisseur: dixieme((taille * 0.08).max(1.0)),
+    }
+}
+
+/// Un geste de la souris en cours, en pixels de l'image.
+#[derive(Clone, Debug, PartialEq)]
+enum Geste {
+    /// D'un point à un autre : flèche, ligne, rectangle, ellipse, masque.
+    Trace {
+        outil: Outil,
+        de: Point,
+        vers: Point,
+    },
+    /// À main levée : crayon, surligneur.
+    MainLevee { outil: Outil, points: Vec<Point> },
+    /// Une annotation déplacée : `avant` est sa forme au début du geste.
+    Deplacement {
+        indice: usize,
+        depart: Point,
+        actuel: Point,
+        avant: Annotation,
+    },
+}
+
+/// Un texte en cours de saisie. Il n'entre dans le document qu'une fois validé.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TexteEnCours {
+    pub position: Point,
+    pub contenu: String,
+    taille: f32,
+    couleur: Couleur,
+    /// L'indice du texte qu'il remplace, quand on modifie un texte existant.
+    remplace: Option<usize>,
+}
+
+impl TexteEnCours {
+    /// Sa taille, en pixels de l'image.
+    pub fn taille(&self) -> f32 {
+        self.taille
+    }
+
+    fn annotation(&self) -> Option<Annotation> {
+        let contenu = nettoyer(&self.contenu);
+        (!contenu.trim().is_empty()).then(|| Annotation::Texte {
+            position: self.position,
+            texte: contenu,
+            taille: self.taille,
+            couleur: self.couleur,
+            graisse: Graisse::Grasse,
+            contour: Some(lisere(self.couleur, self.taille)),
+        })
+    }
+}
+
+/// Ce que le champ de saisie peut laisser passer et que le texte refuserait : une
+/// tabulation, un retour chariot venu d'un copier-coller de Windows.
+fn nettoyer(contenu: &str) -> String {
+    contenu
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\t', " ")
+}
+
+/// L'historique des annotations : chaque modification y dépose l'état d'avant.
+#[derive(Default)]
+struct Historique {
+    passe: Vec<Vec<Annotation>>,
+    futur: Vec<Vec<Annotation>>,
+}
+
+const HISTORIQUE_MAX: usize = 500;
+
+/// Un document ouvert dans l'éditeur, et tout ce qu'on est en train d'y faire.
+pub struct Edition {
+    document: Document,
+    /// Les annotations telles qu'enregistrées : le document est modifié s'il en diffère.
+    enregistrees: Vec<Annotation>,
+    historique: Historique,
+    selection: Option<usize>,
+    geste: Option<Geste>,
+    texte: Option<TexteEnCours>,
+    graine: u32,
+}
+
+impl Edition {
+    pub fn nouvelle(document: Document) -> Self {
+        let graine = document.annotations.len() as u32 + 1;
+        Edition {
+            enregistrees: document.annotations.clone(),
+            document,
+            historique: Historique::default(),
+            selection: None,
+            geste: None,
+            texte: None,
+            graine,
+        }
+    }
+
+    /// Le document tel qu'il s'enregistre : sans geste ni texte en cours.
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    pub fn document_mut_hors_historique(&mut self) -> &mut Document {
+        &mut self.document
+    }
+
+    pub fn est_modifie(&self) -> bool {
+        self.document.annotations != self.enregistrees
+    }
+
+    pub fn marquer_enregistre(&mut self) {
+        self.enregistrees = self.document.annotations.clone();
+    }
+
+    pub fn selection(&self) -> Option<usize> {
+        self.selection
+    }
+
+    pub fn texte_en_cours(&self) -> Option<&TexteEnCours> {
+        self.texte.as_ref()
+    }
+
+    pub fn texte_en_cours_mut(&mut self) -> Option<&mut TexteEnCours> {
+        self.texte.as_mut()
+    }
+
+    pub fn geste_en_cours(&self) -> bool {
+        self.geste.is_some()
+    }
+
+    fn dimensions(&self) -> (u32, u32) {
+        (self.document.origine.largeur, self.document.origine.hauteur)
+    }
+
+    /// Le document à afficher : avec le geste en cours et le texte en cours de saisie. Ce
+    /// qui ne se rendrait pas en est retiré, et la raison rendue — un texte dont la police
+    /// n'a pas un caractère.
+    pub fn apercu(&self, reglages: &Reglages) -> (Document, Option<String>) {
+        let mut apercu = self.document.clone();
+        match &self.geste {
+            Some(Geste::Deplacement {
+                indice,
+                depart,
+                actuel,
+                avant,
+            }) => {
+                apercu.annotations[*indice] = deplacee(
+                    avant,
+                    actuel.x - depart.x,
+                    actuel.y - depart.y,
+                    self.dimensions(),
+                );
+            }
+            Some(geste) => {
+                if let Some(a) = self.annotation_du_geste(geste, reglages) {
+                    apercu.annotations.push(a);
+                }
+            }
+            None => {}
+        }
+        if let Some(texte) = &self.texte {
+            if let Some(i) = texte.remplace {
+                apercu.annotations.remove(i);
+            }
+            if let Some(a) = texte.annotation() {
+                let mut essai = apercu.clone();
+                essai.annotations.push(a);
+                match essai.valider() {
+                    Ok(()) => apercu = essai,
+                    Err(erreur) => return (apercu, Some(raison(&erreur.to_string()))),
+                }
+            }
+        }
+        (apercu, None)
+    }
+
+    // --- La souris ---------------------------------------------------------------------
+
+    /// Le bouton s'enfonce en `point`. `tolerance` : la distance, en pixels de l'image, à
+    /// laquelle un clic touche encore une annotation.
+    pub fn appuyer(&mut self, outil: Outil, point: Point, tolerance: f32) {
+        let point = au_dixieme(point);
+        self.geste = match outil {
+            Outil::Selection => {
+                self.selection = self.toucher(point, tolerance);
+                self.selection.map(|indice| Geste::Deplacement {
+                    indice,
+                    depart: point,
+                    actuel: point,
+                    avant: self.document.annotations[indice].clone(),
+                })
+            }
+            Outil::Crayon | Outil::Surligneur => Some(Geste::MainLevee {
+                outil,
+                points: vec![point],
+            }),
+            Outil::Texte => None,
+            Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse | Outil::Masque => {
+                self.selection = None;
+                Some(Geste::Trace {
+                    outil,
+                    de: point,
+                    vers: point,
+                })
+            }
+        };
+    }
+
+    pub fn glisser(&mut self, point: Point) {
+        let point = au_dixieme(point);
+        match &mut self.geste {
+            Some(Geste::Trace { vers, .. }) => *vers = point,
+            Some(Geste::MainLevee { points, .. }) => {
+                // Un point par pixel parcouru au plus : la souris en donne bien plus, et un
+                // trait de milliers de points ne dessine rien de mieux.
+                if points
+                    .last()
+                    .is_none_or(|d| (d.x - point.x).hypot(d.y - point.y) >= 1.0)
+                {
+                    points.push(point);
+                }
+            }
+            Some(Geste::Deplacement { actuel, .. }) => *actuel = point,
+            None => {}
+        }
+    }
+
+    /// Le bouton se relâche. Rend vrai si le document a changé.
+    pub fn relacher(&mut self, reglages: &Reglages) -> bool {
+        let Some(geste) = self.geste.take() else {
+            return false;
+        };
+        match geste {
+            Geste::Deplacement {
+                indice,
+                depart,
+                actuel,
+                avant,
+            } => {
+                let (dx, dy) = (actuel.x - depart.x, actuel.y - depart.y);
+                if dx.hypot(dy) < 0.5 {
+                    return false;
+                }
+                let deplacee = deplacee(&avant, dx, dy, self.dimensions());
+                self.modifier(|annotations| annotations[indice] = deplacee);
+                true
+            }
+            geste => match self.annotation_du_geste(&geste, reglages) {
+                Some(annotation) => {
+                    if annotation.est_un_masque() {
+                        self.graine = self.graine.wrapping_add(1);
+                    }
+                    self.modifier(|annotations| annotations.push(annotation));
+                    true
+                }
+                None => false,
+            },
+        }
+    }
+
+    /// Abandonne le geste en cours, sans rien changer.
+    pub fn abandonner_geste(&mut self) {
+        self.geste = None;
+    }
+
+    fn annotation_du_geste(&self, geste: &Geste, reglages: &Reglages) -> Option<Annotation> {
+        match geste {
+            Geste::Trace { outil, de, vers } => {
+                let (de, vers) = (*de, *vers);
+                match outil {
+                    Outil::Fleche | Outil::Ligne => {
+                        if (vers.x - de.x).hypot(vers.y - de.y) < 2.0 {
+                            return None;
+                        }
+                        let trace = reglages.trait_();
+                        Some(if *outil == Outil::Fleche {
+                            Annotation::Fleche { de, vers, trace }
+                        } else {
+                            Annotation::Ligne { de, vers, trace }
+                        })
+                    }
+                    Outil::Rectangle | Outil::Ellipse => {
+                        let zone = Rect {
+                            x: de.x.min(vers.x),
+                            y: de.y.min(vers.y),
+                            largeur: (vers.x - de.x).abs(),
+                            hauteur: (vers.y - de.y).abs(),
+                        };
+                        if zone.largeur < 2.0 || zone.hauteur < 2.0 {
+                            return None;
+                        }
+                        let trace = Some(reglages.trait_());
+                        Some(if *outil == Outil::Rectangle {
+                            Annotation::Rectangle {
+                                zone,
+                                trace,
+                                fond: None,
+                            }
+                        } else {
+                            Annotation::Ellipse {
+                                zone,
+                                trace,
+                                fond: None,
+                            }
+                        })
+                    }
+                    Outil::Masque => {
+                        let (largeur, hauteur) = self.dimensions();
+                        let borne = |v: f32, max: u32| v.clamp(0.0, max as f32);
+                        let x0 = borne(de.x.min(vers.x).floor(), largeur) as u32;
+                        let x1 = borne(de.x.max(vers.x).ceil(), largeur) as u32;
+                        let y0 = borne(de.y.min(vers.y).floor(), hauteur) as u32;
+                        let y1 = borne(de.y.max(vers.y).ceil(), hauteur) as u32;
+                        if x1 < x0 + 2 || y1 < y0 + 2 {
+                            return None;
+                        }
+                        Some(Annotation::Masque {
+                            zone: RectPx {
+                                x: x0,
+                                y: y0,
+                                largeur: x1 - x0,
+                                hauteur: y1 - y0,
+                            },
+                            motif: reglages.motif_de_masque(self.graine),
+                        })
+                    }
+                    _ => None,
+                }
+            }
+            Geste::MainLevee { outil, points } => {
+                if points.len() < 2 {
+                    return None;
+                }
+                let points = points.clone();
+                Some(if *outil == Outil::Surligneur {
+                    Annotation::Surligneur {
+                        points,
+                        trace: reglages.trait_de_surligneur(),
+                    }
+                } else {
+                    Annotation::Crayon {
+                        points,
+                        trace: reglages.trait_(),
+                    }
+                })
+            }
+            Geste::Deplacement { .. } => None,
+        }
+    }
+
+    // --- La sélection ------------------------------------------------------------------
+
+    /// L'annotation la plus haute que touche `point`, à `tolerance` pixels près.
+    pub fn toucher(&self, point: Point, tolerance: f32) -> Option<usize> {
+        self.document
+            .annotations
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, a)| touche(a, point, tolerance))
+            .map(|(i, _)| i)
+    }
+
+    pub fn selectionner(&mut self, indice: Option<usize>) {
+        self.selection = indice.filter(|i| *i < self.document.annotations.len());
+    }
+
+    pub fn supprimer_selection(&mut self) -> bool {
+        let Some(indice) = self.selection.take() else {
+            return false;
+        };
+        self.modifier(|annotations| {
+            annotations.remove(indice);
+        });
+        true
+    }
+
+    /// Donne la couleur des réglages à l'annotation choisie. Rend vrai si elle a changé.
+    pub fn colorer_selection(&mut self, couleur: Couleur) -> bool {
+        self.retoucher_selection(|a| match a {
+            Annotation::Ligne { trace, .. }
+            | Annotation::Fleche { trace, .. }
+            | Annotation::Crayon { trace, .. }
+            | Annotation::Surligneur { trace, .. } => trace.couleur = couleur,
+            Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
+                if let Some(t) = trace {
+                    t.couleur = couleur;
+                }
+            }
+            Annotation::Texte {
+                couleur: c,
+                contour,
+                taille,
+                ..
+            } => {
+                *c = couleur;
+                if contour.is_some() {
+                    *contour = Some(lisere(couleur, *taille));
+                }
+            }
+            Annotation::Masque { .. } => {}
+        })
+    }
+
+    /// Donne la taille des réglages à l'annotation choisie.
+    pub fn dimensionner_selection(&mut self, reglages: &Reglages) -> bool {
+        self.retoucher_selection(|a| match a {
+            Annotation::Ligne { trace, .. }
+            | Annotation::Fleche { trace, .. }
+            | Annotation::Crayon { trace, .. } => trace.epaisseur = reglages.trait_().epaisseur,
+            Annotation::Surligneur { trace, .. } => {
+                trace.epaisseur = reglages.trait_de_surligneur().epaisseur;
+            }
+            Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
+                if let Some(t) = trace {
+                    t.epaisseur = reglages.trait_().epaisseur;
+                }
+            }
+            Annotation::Texte {
+                taille,
+                contour,
+                couleur,
+                ..
+            } => {
+                *taille = reglages.taille_de_texte();
+                if contour.is_some() {
+                    *contour = Some(lisere(*couleur, *taille));
+                }
+            }
+            Annotation::Masque { motif, .. } => {
+                if let GenreMasque::Mosaique { grain, graine, .. } = motif
+                    && let GenreMasque::Mosaique { grain: g, .. } =
+                        reglages.motif_de_masque(*graine)
+                {
+                    *grain = g;
+                }
+            }
+        })
+    }
+
+    /// Donne le motif des réglages au masque choisi.
+    pub fn changer_motif_selection(&mut self, reglages: &Reglages) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Masque { motif, .. } = a {
+                let graine = match motif {
+                    GenreMasque::Mosaique { graine, .. } => *graine,
+                    GenreMasque::Aplat { .. } => 1,
+                };
+                *motif = reglages.motif_de_masque(graine);
+            }
+        })
+    }
+
+    fn retoucher_selection(&mut self, retouche: impl FnOnce(&mut Annotation)) -> bool {
+        let Some(indice) = self.selection else {
+            return false;
+        };
+        let mut nouvelle = self.document.annotations[indice].clone();
+        retouche(&mut nouvelle);
+        if nouvelle == self.document.annotations[indice] {
+            return false;
+        }
+        self.modifier(|annotations| annotations[indice] = nouvelle);
+        true
+    }
+
+    // --- Le texte ----------------------------------------------------------------------
+
+    /// Commence un texte en `position`, ou reprend celui que touche ce point.
+    pub fn commencer_texte(&mut self, position: Point, reglages: &Reglages, tolerance: f32) {
+        let position = au_dixieme(position);
+        if let Some(i) = self.toucher(position, tolerance)
+            && matches!(self.document.annotations[i], Annotation::Texte { .. })
+        {
+            self.modifier_texte(i);
+            return;
+        }
+        self.selection = None;
+        self.texte = Some(TexteEnCours {
+            position,
+            contenu: String::new(),
+            taille: reglages.taille_de_texte(),
+            couleur: reglages.couleur,
+            remplace: None,
+        });
+    }
+
+    /// Reprend le texte d'indice `indice` pour le modifier.
+    pub fn modifier_texte(&mut self, indice: usize) {
+        if let Some(Annotation::Texte {
+            position,
+            texte,
+            taille,
+            couleur,
+            ..
+        }) = self.document.annotations.get(indice)
+        {
+            self.selection = None;
+            self.texte = Some(TexteEnCours {
+                position: *position,
+                contenu: texte.clone(),
+                taille: *taille,
+                couleur: *couleur,
+                remplace: Some(indice),
+            });
+        }
+    }
+
+    /// Fait entrer le texte en cours dans le document. Un texte vide n'y entre pas — et,
+    /// s'il remplaçait un texte, le retire. Refuse, en le gardant en saisie, un texte que
+    /// le cœur ne rendrait pas, avec sa raison.
+    pub fn valider_texte(&mut self) -> Result<bool, String> {
+        let Some(texte) = self.texte.as_ref() else {
+            return Ok(false);
+        };
+        let remplace = texte.remplace;
+        match texte.annotation() {
+            None => {
+                self.texte = None;
+                if let Some(i) = remplace {
+                    self.modifier(|annotations| {
+                        annotations.remove(i);
+                    });
+                    return Ok(true);
+                }
+                Ok(false)
+            }
+            Some(annotation) => {
+                let mut essai = self.document.clone();
+                match remplace {
+                    Some(i) => essai.annotations[i] = annotation.clone(),
+                    None => essai.annotations.push(annotation.clone()),
+                }
+                essai
+                    .valider()
+                    .map_err(|erreur| raison(&erreur.to_string()))?;
+                self.texte = None;
+                if essai.annotations == self.document.annotations {
+                    return Ok(false);
+                }
+                self.modifier(|annotations| *annotations = essai.annotations);
+                Ok(true)
+            }
+        }
+    }
+
+    pub fn abandonner_texte(&mut self) {
+        self.texte = None;
+    }
+
+    // --- L'historique ------------------------------------------------------------------
+
+    fn modifier(&mut self, changement: impl FnOnce(&mut Vec<Annotation>)) {
+        let avant = self.document.annotations.clone();
+        changement(&mut self.document.annotations);
+        if self.document.annotations == avant {
+            return;
+        }
+        self.historique.passe.push(avant);
+        if self.historique.passe.len() > HISTORIQUE_MAX {
+            self.historique.passe.remove(0);
+        }
+        self.historique.futur.clear();
+    }
+
+    pub fn peut_annuler(&self) -> bool {
+        !self.historique.passe.is_empty()
+    }
+
+    pub fn peut_retablir(&self) -> bool {
+        !self.historique.futur.is_empty()
+    }
+
+    pub fn annuler(&mut self) -> bool {
+        let Some(avant) = self.historique.passe.pop() else {
+            return false;
+        };
+        let maintenant = std::mem::replace(&mut self.document.annotations, avant);
+        self.historique.futur.push(maintenant);
+        self.oublier_le_geste();
+        true
+    }
+
+    pub fn retablir(&mut self) -> bool {
+        let Some(apres) = self.historique.futur.pop() else {
+            return false;
+        };
+        let maintenant = std::mem::replace(&mut self.document.annotations, apres);
+        self.historique.passe.push(maintenant);
+        self.oublier_le_geste();
+        true
+    }
+
+    fn oublier_le_geste(&mut self) {
+        self.selection = None;
+        self.geste = None;
+        self.texte = None;
+    }
+}
+
+/// Le message d'une erreur du cœur, sans le numéro d'annotation qui n'a pas de sens pour
+/// qui la saisit encore.
+fn raison(message: &str) -> String {
+    match message.split_once(") : ") {
+        Some((avant, apres)) if avant.contains("annotation n°") => apres.to_owned(),
+        _ => message.to_owned(),
+    }
+}
+
+/// Une annotation déplacée de (`dx`, `dy`) pixels. Un masque reste sur la grille des pixels,
+/// et dans l'image : il ne doit jamais cesser de couvrir quelque chose.
+pub fn deplacee(
+    annotation: &Annotation,
+    dx: f32,
+    dy: f32,
+    (largeur, hauteur): (u32, u32),
+) -> Annotation {
+    let decale = |p: Point| Point::new(p.x + dx, p.y + dy);
+    let mut a = annotation.clone();
+    match &mut a {
+        Annotation::Ligne { de, vers, .. } | Annotation::Fleche { de, vers, .. } => {
+            *de = decale(*de);
+            *vers = decale(*vers);
+        }
+        Annotation::Rectangle { zone, .. } | Annotation::Ellipse { zone, .. } => {
+            zone.x += dx;
+            zone.y += dy;
+        }
+        Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => {
+            for p in points {
+                *p = decale(*p);
+            }
+        }
+        Annotation::Masque { zone, .. } => {
+            let x = (zone.x as f32 + dx).round();
+            let y = (zone.y as f32 + dy).round();
+            zone.x = x.clamp(0.0, largeur.saturating_sub(1) as f32) as u32;
+            zone.y = y.clamp(0.0, hauteur.saturating_sub(1) as f32) as u32;
+        }
+        Annotation::Texte { position, .. } => *position = decale(*position),
+    }
+    a
+}
+
+/// `point` touche-t-il ce que l'annotation dessine, à `tolerance` près ? Un rectangle ou
+/// une ellipse sans fond ne se touche que par son contour : cliquer à l'intérieur doit
+/// pouvoir atteindre ce qu'il entoure.
+fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
+    match annotation {
+        Annotation::Ligne { de, vers, trace } => {
+            distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance
+        }
+        Annotation::Fleche { de, vers, trace } => {
+            distance_au_segment(p, *de, *vers) <= trace.epaisseur * 2.0 + tolerance
+        }
+        Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => points
+            .windows(2)
+            .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance),
+        Annotation::Rectangle { zone, trace, fond } => {
+            let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
+            let dehors = !dans(p, *zone, marge);
+            if fond.is_some() {
+                return !dehors;
+            }
+            !dehors && !dans(p, *zone, -marge)
+        }
+        Annotation::Ellipse { zone, trace, fond } => {
+            let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
+            let (rx, ry) = (zone.largeur / 2.0, zone.hauteur / 2.0);
+            let (cx, cy) = (zone.x + rx, zone.y + ry);
+            let (ex, ey) = (p.x - cx, p.y - cy);
+            let rho = ex.hypot(ey);
+            let d = (ex / rx).hypot(ey / ry);
+            // `rho / d` : le rayon de l'ellipse dans la direction du point.
+            let ecart = if d > 0.0 { rho - rho / d } else { -rx.min(ry) };
+            if fond.is_some() {
+                return ecart <= marge;
+            }
+            ecart.abs() <= marge
+        }
+        Annotation::Masque { zone, .. } => dans(
+            p,
+            Rect {
+                x: zone.x as f32,
+                y: zone.y as f32,
+                largeur: zone.largeur as f32,
+                hauteur: zone.hauteur as f32,
+            },
+            tolerance,
+        ),
+        Annotation::Texte { .. } => annotation.boite().is_some_and(|b| dans(p, b, tolerance)),
+    }
+}
+
+/// `p` est-il dans `zone` agrandie de `marge` de chaque côté — rétrécie si elle est
+/// négative ?
+fn dans(p: Point, zone: Rect, marge: f32) -> bool {
+    p.x >= zone.x - marge
+        && p.x <= zone.x + zone.largeur + marge
+        && p.y >= zone.y - marge
+        && p.y <= zone.y + zone.hauteur + marge
+}
+
+fn distance_au_segment(p: Point, a: Point, b: Point) -> f32 {
+    let (abx, aby) = (b.x - a.x, b.y - a.y);
+    let longueur2 = abx * abx + aby * aby;
+    let t = if longueur2 > 0.0 {
+        (((p.x - a.x) * abx + (p.y - a.y) * aby) / longueur2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p.x - (a.x + t * abx)).hypot(p.y - (a.y + t * aby))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ccraft_coeur::{ImageRvba, encoder_png};
+
+    fn document(largeur: u32, hauteur: u32) -> Document {
+        let png = encoder_png(
+            &ImageRvba::new(
+                largeur,
+                hauteur,
+                [200; 4].repeat((largeur * hauteur) as usize),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        Document::nouveau("capture.png", &png).unwrap().0
+    }
+
+    fn p(x: f32, y: f32) -> Point {
+        Point::new(x, y)
+    }
+
+    fn tracer(edition: &mut Edition, outil: Outil, de: Point, vers: Point) -> bool {
+        let reglages = Reglages::default();
+        edition.appuyer(outil, de, 4.0);
+        edition.glisser(vers);
+        edition.relacher(&reglages)
+    }
+
+    #[test]
+    fn un_geste_devient_l_annotation_de_son_outil() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        for outil in [
+            Outil::Fleche,
+            Outil::Ligne,
+            Outil::Rectangle,
+            Outil::Ellipse,
+            Outil::Masque,
+            Outil::Crayon,
+            Outil::Surligneur,
+        ] {
+            assert!(
+                tracer(&mut e, outil, p(50.0, 60.0), p(150.0, 120.0)),
+                "{outil:?}"
+            );
+        }
+        let noms: Vec<_> = e.document().annotations.iter().map(|a| a.nom()).collect();
+        assert_eq!(
+            noms,
+            [
+                "fleche",
+                "ligne",
+                "rectangle",
+                "ellipse",
+                "masque",
+                "crayon",
+                "surligneur"
+            ]
+        );
+        assert_eq!(
+            e.document().annotations[0],
+            Annotation::Fleche {
+                de: p(50.0, 60.0),
+                vers: p(150.0, 120.0),
+                trace: Reglages::default().trait_(),
+            }
+        );
+        // Un rectangle tracé de bas en haut et de droite à gauche a la même zone.
+        assert!(tracer(
+            &mut e,
+            Outil::Rectangle,
+            p(150.0, 120.0),
+            p(50.0, 60.0)
+        ));
+        assert_eq!(
+            e.document().annotations.last(),
+            e.document().annotations.get(2)
+        );
+        assert!(e.document().valider().is_ok());
+    }
+
+    #[test]
+    fn un_clic_sans_mouvement_ne_dessine_rien() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        for outil in [
+            Outil::Fleche,
+            Outil::Rectangle,
+            Outil::Masque,
+            Outil::Crayon,
+        ] {
+            assert!(
+                !tracer(&mut e, outil, p(50.0, 60.0), p(50.5, 60.5)),
+                "{outil:?}"
+            );
+        }
+        assert!(e.document().annotations.is_empty());
+        assert!(!e.est_modifie());
+    }
+
+    #[test]
+    fn un_masque_reste_sur_la_grille_et_dans_l_image() {
+        let mut e = Edition::nouvelle(document(100, 80));
+        assert!(tracer(
+            &mut e,
+            Outil::Masque,
+            p(-20.0, 10.4),
+            p(30.2, 200.0)
+        ));
+        let Annotation::Masque { zone, .. } = &e.document().annotations[0] else {
+            panic!("pas un masque");
+        };
+        assert_eq!(
+            *zone,
+            RectPx {
+                x: 0,
+                y: 10,
+                largeur: 31,
+                hauteur: 70
+            }
+        );
+        // Un masque tracé entièrement hors de l'image n'existe pas : il ne couvrirait rien.
+        assert!(!tracer(
+            &mut e,
+            Outil::Masque,
+            p(120.0, 10.0),
+            p(200.0, 50.0)
+        ));
+    }
+
+    #[test]
+    fn deux_masques_n_ont_pas_la_meme_mosaique() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        tracer(&mut e, Outil::Masque, p(10.0, 10.0), p(50.0, 50.0));
+        tracer(&mut e, Outil::Masque, p(60.0, 10.0), p(100.0, 50.0));
+        let graines: Vec<_> = e
+            .document()
+            .annotations
+            .iter()
+            .map(|a| match a {
+                Annotation::Masque {
+                    motif: GenreMasque::Mosaique { graine, .. },
+                    ..
+                } => *graine,
+                autre => panic!("{autre:?}"),
+            })
+            .collect();
+        assert_ne!(graines[0], graines[1]);
+    }
+
+    #[test]
+    fn le_crayon_garde_un_point_par_pixel_parcouru() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        e.appuyer(Outil::Crayon, p(10.0, 10.0), 4.0);
+        for i in 1..=100 {
+            e.glisser(p(10.0 + i as f32 * 0.1, 10.0));
+        }
+        e.glisser(p(30.0, 10.0));
+        assert!(e.relacher(&Reglages::default()));
+        let Annotation::Crayon { points, .. } = &e.document().annotations[0] else {
+            panic!();
+        };
+        assert_eq!(points.len(), 12, "{points:?}");
+    }
+
+    #[test]
+    fn l_echelle_grossit_les_traits_et_le_texte() {
+        let retina = Reglages {
+            echelle: 2.0,
+            ..Reglages::default()
+        };
+        assert_eq!(
+            retina.trait_().epaisseur,
+            2.0 * Reglages::default().trait_().epaisseur
+        );
+        assert_eq!(
+            retina.taille_de_texte(),
+            2.0 * Reglages::default().taille_de_texte()
+        );
+    }
+
+    #[test]
+    fn un_clic_touche_l_annotation_la_plus_haute_et_pas_l_interieur_d_un_cadre() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Rectangle, p(50.0, 50.0), p(250.0, 200.0));
+        tracer(&mut e, Outil::Fleche, p(100.0, 100.0), p(200.0, 100.0));
+        tracer(&mut e, Outil::Masque, p(300.0, 50.0), p(350.0, 90.0));
+        assert_eq!(e.toucher(p(150.0, 101.0), 3.0), Some(1), "sur la flèche");
+        assert_eq!(
+            e.toucher(p(51.0, 120.0), 3.0),
+            Some(0),
+            "sur le bord du cadre"
+        );
+        assert_eq!(
+            e.toucher(p(150.0, 160.0), 3.0),
+            None,
+            "dans le cadre, loin du bord"
+        );
+        assert_eq!(e.toucher(p(320.0, 70.0), 3.0), Some(2), "dans le masque");
+        assert_eq!(e.toucher(p(380.0, 250.0), 3.0), None);
+    }
+
+    #[test]
+    fn une_ellipse_se_touche_par_son_contour() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Ellipse, p(100.0, 100.0), p(300.0, 200.0));
+        assert_eq!(e.toucher(p(100.0, 150.0), 3.0), Some(0), "bord gauche");
+        assert_eq!(e.toucher(p(200.0, 201.0), 3.0), Some(0), "bord bas");
+        assert_eq!(e.toucher(p(200.0, 150.0), 3.0), None, "centre");
+        assert_eq!(
+            e.toucher(p(105.0, 105.0), 3.0),
+            None,
+            "coin de la boîte, hors du trait"
+        );
+    }
+
+    #[test]
+    fn deplacer_une_annotation_se_fait_d_un_seul_geste_et_s_annule() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        assert!(tracer(
+            &mut e,
+            Outil::Selection,
+            p(150.0, 100.0),
+            p(170.0, 130.0)
+        ));
+        assert_eq!(
+            e.document().annotations[0],
+            Annotation::Ligne {
+                de: p(120.0, 130.0),
+                vers: p(220.0, 130.0),
+                trace: Reglages::default().trait_(),
+            }
+        );
+        assert_eq!(e.selection(), Some(0));
+        assert!(e.annuler());
+        assert!(e.annuler());
+        assert!(e.document().annotations.is_empty());
+        assert!(!e.annuler());
+        assert!(e.retablir());
+        assert!(e.retablir());
+        assert_eq!(e.document().annotations.len(), 1);
+    }
+
+    #[test]
+    fn pendant_un_deplacement_l_apercu_montre_l_annotation_deplacee() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        e.appuyer(Outil::Selection, p(150.0, 100.0), 3.0);
+        e.glisser(p(150.0, 150.0));
+        let (apercu, erreur) = e.apercu(&Reglages::default());
+        assert_eq!(erreur, None);
+        assert!(
+            matches!(apercu.annotations[0], Annotation::Ligne { de, .. } if de == p(100.0, 150.0))
+        );
+        // Le document, lui, n'a pas bougé tant que le bouton n'est pas relâché.
+        assert!(
+            matches!(e.document().annotations[0], Annotation::Ligne { de, .. } if de == p(100.0, 100.0))
+        );
+    }
+
+    #[test]
+    fn un_masque_deplace_ne_sort_pas_de_l_image() {
+        let masque = Annotation::Masque {
+            zone: RectPx {
+                x: 10,
+                y: 10,
+                largeur: 20,
+                hauteur: 20,
+            },
+            motif: GenreMasque::Aplat {
+                couleur: NOIR_APLAT,
+            },
+        };
+        let Annotation::Masque { zone, .. } = deplacee(&masque, -50.4, 500.0, (100, 80)) else {
+            panic!();
+        };
+        assert_eq!((zone.x, zone.y), (0, 79));
+        let Annotation::Masque { zone, .. } = deplacee(&masque, 500.0, -50.4, (100, 80)) else {
+            panic!();
+        };
+        assert_eq!((zone.x, zone.y), (99, 0));
+        let Annotation::Masque { zone, .. } = deplacee(&masque, 3.6, -2.4, (100, 80)) else {
+            panic!();
+        };
+        assert_eq!((zone.x, zone.y), (14, 8));
+    }
+
+    #[test]
+    fn supprimer_retire_la_selection_et_s_annule() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        tracer(&mut e, Outil::Ligne, p(100.0, 200.0), p(200.0, 200.0));
+        assert!(!e.supprimer_selection(), "rien de choisi");
+        e.selectionner(e.toucher(p(150.0, 200.0), 3.0));
+        assert!(e.supprimer_selection());
+        assert_eq!(e.document().annotations.len(), 1);
+        assert!(
+            matches!(e.document().annotations[0], Annotation::Ligne { de, .. } if de.y == 100.0)
+        );
+        assert!(e.annuler());
+        assert_eq!(e.document().annotations.len(), 2);
+    }
+
+    #[test]
+    fn la_couleur_et_la_taille_s_appliquent_a_la_selection() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Rectangle, p(50.0, 50.0), p(150.0, 150.0));
+        assert!(!e.colorer_selection(PALETTE[4].1), "rien de choisi");
+        e.selectionner(Some(0));
+        assert!(e.colorer_selection(PALETTE[4].1));
+        assert!(!e.colorer_selection(PALETTE[4].1), "déjà de cette couleur");
+        let reglages = Reglages {
+            taille: Taille::Grande,
+            ..Reglages::default()
+        };
+        assert!(e.dimensionner_selection(&reglages));
+        let Annotation::Rectangle { trace: Some(t), .. } = &e.document().annotations[0] else {
+            panic!();
+        };
+        assert_eq!((t.couleur, t.epaisseur), (PALETTE[4].1, 8.0));
+        assert!(e.annuler() && e.annuler());
+        assert_eq!(
+            e.document().annotations[0],
+            Annotation::Rectangle {
+                zone: Rect {
+                    x: 50.0,
+                    y: 50.0,
+                    largeur: 100.0,
+                    hauteur: 100.0
+                },
+                trace: Some(Reglages::default().trait_()),
+                fond: None,
+            }
+        );
+    }
+
+    #[test]
+    fn un_texte_se_saisit_puis_se_valide() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages::default();
+        e.commencer_texte(p(20.0, 30.0), &reglages, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Étape 1\tà\r\nvérifier".into();
+        let (apercu, erreur) = e.apercu(&reglages);
+        assert_eq!(erreur, None);
+        assert_eq!(
+            apercu.annotations.len(),
+            1,
+            "l'aperçu montre le texte en saisie"
+        );
+        assert!(
+            e.document().annotations.is_empty(),
+            "le document ne l'a pas encore"
+        );
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert!(e.texte_en_cours().is_none());
+        let Annotation::Texte {
+            texte,
+            taille,
+            contour,
+            ..
+        } = &e.document().annotations[0]
+        else {
+            panic!();
+        };
+        assert_eq!(texte, "Étape 1 à\nvérifier");
+        assert_eq!(*taille, 24.0);
+        assert_eq!(contour.unwrap().couleur, Couleur::opaque(0xff, 0xff, 0xff));
+    }
+
+    #[test]
+    fn un_texte_que_la_police_n_ecrit_pas_reste_en_saisie_avec_sa_raison() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages::default();
+        e.commencer_texte(p(20.0, 30.0), &reglages, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "ok 😀".into();
+        let (apercu, erreur) = e.apercu(&reglages);
+        assert!(apercu.annotations.is_empty());
+        let erreur = erreur.expect("une raison");
+        assert!(erreur.contains("U+1F600"), "{erreur}");
+        assert!(!erreur.contains("annotation n°"), "{erreur}");
+        let refus = e.valider_texte().unwrap_err();
+        assert!(refus.contains("U+1F600"), "{refus}");
+        assert!(e.texte_en_cours().is_some(), "la saisie continue");
+        assert!(e.document().annotations.is_empty());
+    }
+
+    #[test]
+    fn un_texte_existant_se_reprend_et_s_efface_s_il_est_vide() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages::default();
+        e.commencer_texte(p(20.0, 30.0), &reglages, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Bonjour".into();
+        e.valider_texte().unwrap();
+        tracer(&mut e, Outil::Ligne, p(100.0, 200.0), p(200.0, 200.0));
+
+        // Un clic de l'outil texte sur le texte le reprend, au lieu d'en commencer un autre.
+        e.commencer_texte(p(30.0, 40.0), &reglages, 3.0);
+        assert_eq!(e.texte_en_cours().unwrap().contenu, "Bonjour");
+        let (apercu, _) = e.apercu(&reglages);
+        assert_eq!(
+            apercu.annotations.len(),
+            2,
+            "le texte repris n'apparaît pas deux fois"
+        );
+        e.texte_en_cours_mut().unwrap().contenu = "Bonsoir".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert_eq!(e.document().annotations.len(), 2);
+        assert!(
+            matches!(&e.document().annotations[0], Annotation::Texte { texte, .. } if texte == "Bonsoir")
+        );
+
+        e.modifier_texte(0);
+        e.texte_en_cours_mut().unwrap().contenu = "  ".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert_eq!(e.document().annotations.len(), 1);
+        assert!(e.annuler());
+        assert!(
+            matches!(&e.document().annotations[0], Annotation::Texte { texte, .. } if texte == "Bonsoir")
+        );
+    }
+
+    #[test]
+    fn le_document_n_est_modifie_que_s_il_differe_de_l_enregistre() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(!e.est_modifie());
+        tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
+        assert!(e.est_modifie());
+        e.marquer_enregistre();
+        assert!(!e.est_modifie());
+        e.annuler();
+        assert!(e.est_modifie(), "annuler après l'enregistrement modifie");
+        e.retablir();
+        assert!(!e.est_modifie(), "rétablir revient à l'enregistré");
+    }
+
+    #[test]
+    fn le_document_garde_des_mesures_au_dixieme() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let reglages = Reglages {
+            echelle: 1.333_333,
+            ..Reglages::default()
+        };
+        e.appuyer(Outil::Fleche, p(10.034, 20.0499), 3.0);
+        e.glisser(p(110.0, 120.96));
+        assert!(e.relacher(&reglages));
+        let Annotation::Fleche { de, vers, trace } = &e.document().annotations[0] else {
+            panic!();
+        };
+        assert_eq!((*de, *vers), (p(10.0, 20.0), p(110.0, 121.0)));
+        assert_eq!(trace.epaisseur, 5.3);
+    }
+
+    #[test]
+    fn chaque_outil_a_sa_touche() {
+        for outil in Outil::TOUS {
+            assert_eq!(Outil::de_la_touche(outil.touche()), Some(outil));
+            assert_eq!(
+                Outil::de_la_touche(outil.touche().to_ascii_uppercase()),
+                Some(outil)
+            );
+        }
+        assert_eq!(Outil::de_la_touche('z'), None);
+    }
+}

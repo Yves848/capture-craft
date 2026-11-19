@@ -23,7 +23,7 @@ done
 # renommé ou jamais écrit est la seule chose qui puisse y casser — et elle casse sans bruit.
 # Portée : l'existence du fichier visé. L'ancre (#titre) n'est pas vérifiée, les liens
 # externes non plus ; les blocs de code et le code en ligne sont ignorés.
-find . -name '*.md' ! -path './.git/*' ! -path './target/*' ! -path './prototype/target/*' | while IFS= read -r doc; do
+find . -name '*.md' ! -path './.git/*' ! -path './target/*' | while IFS= read -r doc; do
   dossier=$(dirname "$doc")
   awk '/^[[:space:]]*```/ { bloc = !bloc; next } !bloc' "$doc" \
     | sed 's/`[^`]*`//g' \
@@ -39,9 +39,41 @@ find . -name '*.md' ! -path './.git/*' ! -path './target/*' ! -path './prototype
       done
 done
 
-# Le code : l'espace de travail de l'outil, à la racine (Cargo.toml), et le prototype jetable
-# de l'issue #2 (prototype/), qui a son propre verrou de dépendances. Trois contrôles
-# chacun.
+# Les polices embarquées — ADR 0006. Une police n'est pas une dépendance Rust : `cargo tree`
+# ne la voit pas, le contrôle des licences plus bas non plus. Chaque fichier de police du
+# dépôt doit donc être listé dans un `licences.txt` posé à côté de lui — nom du fichier,
+# licence, fichier qui en porte le texte —, sous une licence admise, avec ce texte présent.
+# Sont admises les licences qui laissent embarquer la police dans un logiciel sous MIT ou
+# Apache-2.0 sans s'étendre à lui (ADR 0003).
+polices_admises=" OFL-1.1 MIT Apache-2.0 "
+find . \( -path ./.git -o -path ./target \) -prune -o -type f \
+     \( -iname '*.ttf' -o -iname '*.otf' -o -iname '*.ttc' -o -iname '*.woff' -o -iname '*.woff2' \) \
+     -print | while IFS= read -r police; do
+  dossier=$(dirname "$police")
+  manifeste="$dossier/licences.txt"
+  if [ ! -f "$manifeste" ]; then
+    signaler "police sans licences.txt à côté d’elle : ${police#./}"
+    continue
+  fi
+  ligne=$(awk -v nom="$(basename "$police")" '$1 == nom { print; exit }' "$manifeste")
+  if [ -z "$ligne" ]; then
+    signaler "police absente de ${manifeste#./} : ${police#./}"
+    continue
+  fi
+  licence=$(printf '%s\n' "$ligne" | awk '{ print $2 }')
+  texte=$(printf '%s\n' "$ligne" | awk '{ print $3 }')
+  case "$polices_admises" in
+    *" $licence "*) ;;
+    *) signaler "police sous une licence non admise : ${police#./} — ${licence:-aucune}"; continue ;;
+  esac
+  if [ -z "$texte" ] || [ ! -f "$dossier/$texte" ]; then
+    signaler "texte de la licence introuvable pour ${police#./} : ${texte:-non nommé}"
+  elif [ "$licence" = OFL-1.1 ] && ! grep -q 'SIL OPEN FONT LICENSE Version 1.1' "$dossier/$texte"; then
+    signaler "${dossier#./}/$texte n’est pas le texte de l’OFL 1.1, que déclare ${police#./}"
+  fi
+done
+
+# Le code : l'espace de travail de l'outil, à la racine (Cargo.toml). Trois contrôles.
 #
 # 1. Les tests, sur la machine où tourne ce script.
 # 2. Le contrôle de types pour Windows et pour macOS, tests compris. C'est ce qui tient lieu
@@ -82,7 +114,7 @@ controler_rust() {
     if (cd "$dossier" && cargo tree --workspace --locked --target "$cible" --prefix none \
           --format '{p}|{l}') > "$journal" 2>&1; then
       sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
-        $1 ~ /^(ccraft|ccraft-coeur|ccraft-proto) v/ { next }
+        $1 ~ /^(ccraft|ccraft-coeur|ccraft-app) v/ { next }
         $1 == "" { next }
         $2 == "" { print "licence non déclarée : " $1; next }
         $2 ~ /GPL/ {
@@ -126,9 +158,6 @@ else
     controler_coeur
   else
     signaler "Cargo.toml absent à la racine : le code de l’outil n’est pas contrôlé"
-  fi
-  if [ -f prototype/Cargo.toml ]; then
-    controler_rust prototype "prototype"
   fi
 fi
 

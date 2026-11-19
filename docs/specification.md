@@ -2,14 +2,14 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-- **État :** le produit est cadré ; l'architecture l'est en partie — le découpage, le rendu
-  et le format du document sont décidés, la boîte à outils et les chemins de capture
-  attendent le prototype.
+- **État :** le produit est cadré ; l'architecture l'est presque — le découpage, le rendu,
+  le format du document, la boîte à outils, les chemins de capture et la bibliothèque sur
+  disque sont décidés ; reste le moteur de reconnaissance de texte.
 - **Source des décisions :** l'issue #1 et le brainstorming du 2026-11-18, dont les réponses
   figurent dans la [synthèse](analyse/synthese.md#réponses-du-brainstorming).
 - **Ce document fait autorité** sur ce que l'outil fait et ne fait pas. La
   [proposition](proposition.md) reste la référence pour le *pourquoi* et pour l'architecture
-  recommandée, qui attend un prototype — [ADR 0002](adr/0002-architecture.md).
+  recommandée, que l'[ADR 0002](adr/0002-architecture.md) tranche point par point.
 
 ## 1. Objet
 
@@ -33,7 +33,7 @@ mémoire. L'outil doit les deux.
 | Sujet | Décision |
 |---|---|
 | Langage | Rust |
-| Plateformes de la première version | macOS ; Windows 11 sur processeur Intel ou AMD |
+| Plateformes de la première version | macOS 14 ou plus récent ; Windows 11 sur processeur Intel ou AMD |
 | Windows 10 | non visé |
 | Linux | éditeur, bibliothèque, rendu et ligne de commande y tournent dès le début ; la capture d'écran y vient après |
 | Licence | `MIT OR Apache-2.0` — [ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) |
@@ -165,8 +165,7 @@ fenêtre, **E** écran, **T** texte, **D** défilement, **P** épingler, **L** d
 
 | Sujet | Où il se décide |
 |---|---|
-| L'architecture : boîte à outils graphique, chemin de capture sous macOS, moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), après le prototype — A-2 et A-3 d'`AMELIORATIONS.md`. Le découpage et le rendu sont décidés : [ADR 0004](adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
-| La forme de la bibliothèque sur disque | un ADR à écrire, avec la bibliothèque. Le format du document est décidé : [ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) |
+| Le moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), point 5 — A-3 d'`AMELIORATIONS.md`. Le reste de l'architecture est décidé : le découpage et le rendu ([ADR 0004](adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)), le document ([ADR 0005](adr/0005-le-document-d-une-capture-annotee.md)), la boîte à outils ([ADR 0008](adr/0008-l-interface-s-ecrit-avec-egui.md)), la capture ([ADR 0010](adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)), la bibliothèque sur disque ([ADR 0011](adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)) |
 | Les lettres des modes | à la première réalisation de la sélection. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |

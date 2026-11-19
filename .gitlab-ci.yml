@@ -1,0 +1,41 @@
+# La version testable de chaque demande de fusion, et de main (AGENTS.md) : la ligne de
+# commande pour macOS, Windows et Linux, construite sur le runner du P720 par
+# scripts/version-testable.sh, avec l'essai et ce qu'il doit donner.
+#
+# Le dépôt est public, et ses pipelines aussi. Les artefacts, eux, ne s'ouvrent qu'aux
+# membres du projet (`access: developer`) : un exécutable téléchargeable par n'importe qui
+# serait une distribution, qui figerait la version 1 du format (ADR 0007) et publierait des
+# binaires non signés (A-7).
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+version-testable:
+  image: docker.io/library/rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
+  tags: [docker, linux]
+  variables:
+    CARGO_HOME: $CI_PROJECT_DIR/.cargo-ci
+    ZIG_VERSION: "0.16.0"
+    # https://ziglang.org/download/index.json, archive x86_64-linux.
+    ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+    CARGO_ZIGBUILD_VERSION: "0.24.1"
+  cache:
+    key: cargo-version-testable
+    paths:
+      - .cargo-ci/
+  script:
+    - curl -sSfL -o /tmp/zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+    - echo "$ZIG_SHA256  /tmp/zig.tar.xz" | sha256sum -c -
+    - tar -xJf /tmp/zig.tar.xz -C /opt
+    - export PATH="/opt/zig-x86_64-linux-$ZIG_VERSION:$CARGO_HOME/bin:$PATH"
+    - cargo-zigbuild --help >/dev/null 2>&1 || cargo install --locked "cargo-zigbuild@$CARGO_ZIGBUILD_VERSION"
+    - rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu
+    - sh scripts/version-testable.sh "capture-craft-$CI_COMMIT_SHORT_SHA"
+  artifacts:
+    name: capture-craft-$CI_COMMIT_SHORT_SHA
+    paths:
+      - capture-craft-$CI_COMMIT_SHORT_SHA/
+    expire_in: 30 days
+    access: developer

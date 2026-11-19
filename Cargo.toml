@@ -1,9 +1,7 @@
-# L'espace de travail de l'outil. `prototype/` n'en fait pas partie : il est jetable, garde
-# son propre Cargo.lock, et disparaîtra avec la décision de l'ADR 0002.
+# L'espace de travail de l'outil.
 [workspace]
 resolver = "3"
-members = ["coeur", "cli"]
-exclude = ["prototype"]
+members = ["coeur", "cli", "app"]
 
 [workspace.package]
 version = "0.1.0"

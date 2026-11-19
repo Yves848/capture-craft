@@ -1,0 +1,473 @@
+//! Ce qui relie l'écran à l'image, sans dépendre d'aucun système : c'est la partie de la
+//! capture qui se vérifie ici, et elle porte les erreurs les plus sournoises — une zone
+//! découpée à côté de ce qu'on a sélectionné, une image aux lignes décalées ou aux couleurs
+//! échangées parce qu'on a mal lu le tampon que rend le système, une provenance prise à la
+//! mauvaise fenêtre.
+
+use ccraft_coeur::{ImageRvba, RectPx};
+
+use super::Fenetre;
+
+/// Traduit une sélection tracée à l'écran en rectangle de l'image capturée.
+///
+/// `selection` est `[x0, y0, x1, y1]` en points de la vue, dans n'importe quel ordre ;
+/// `vue` est la taille de la vue en points ; `image` celle de l'image en pixels.
+///
+/// Le rapport pixels par point est **déduit des deux tailles**, pas lu dans la densité
+/// annoncée par la fenêtre : c'est ce qui reste juste si la boîte à outils et le système ne
+/// s'accordent pas sur la densité d'un écran — sur deux écrans de densités différentes,
+/// c'est ce désaccord qui décale la zone ou rend l'image floue.
+pub fn selection_en_pixels(selection: [f32; 4], vue: [f32; 2], image: [u32; 2]) -> Option<RectPx> {
+    if vue[0] <= 0.0 || vue[1] <= 0.0 || image[0] == 0 || image[1] == 0 {
+        return None;
+    }
+    let (ex, ey) = (image[0] as f32 / vue[0], image[1] as f32 / vue[1]);
+    let borne = |v: f32, echelle: f32, max: u32| -> u32 {
+        (v * echelle).round().clamp(0.0, max as f32) as u32
+    };
+    let x0 = borne(selection[0].min(selection[2]), ex, image[0]);
+    let x1 = borne(selection[0].max(selection[2]), ex, image[0]);
+    let y0 = borne(selection[1].min(selection[3]), ey, image[1]);
+    let y1 = borne(selection[1].max(selection[3]), ey, image[1]);
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    Some(RectPx {
+        x: x0,
+        y: y0,
+        largeur: x1 - x0,
+        hauteur: y1 - y0,
+    })
+}
+
+/// Le rectangle `zone` de l'image, rapporté au repère où le système place ses fenêtres :
+/// ce qui permet de dire quelle fenêtre la zone montrait.
+pub fn zone_dans_le_repere(zone: RectPx, image: [u32; 2], ecran: [f64; 4]) -> [f64; 4] {
+    let (ex, ey) = (
+        ecran[2] / f64::from(image[0].max(1)),
+        ecran[3] / f64::from(image[1].max(1)),
+    );
+    [
+        ecran[0] + f64::from(zone.x) * ex,
+        ecran[1] + f64::from(zone.y) * ey,
+        f64::from(zone.largeur) * ex,
+        f64::from(zone.hauteur) * ey,
+    ]
+}
+
+/// La fenêtre que la zone montre : la plus en avant de celles qui contiennent son centre.
+/// `fenetres` va de la plus en avant à la plus en arrière, comme le système les liste.
+///
+/// Le centre plutôt que la plus grande surface : une zone tracée sur une fenêtre déborde
+/// souvent sur ses voisines, et c'est celle qu'on visait qui est au milieu.
+pub fn fenetre_montree(zone: [f64; 4], fenetres: &[Fenetre]) -> Option<&Fenetre> {
+    let (cx, cy) = (zone[0] + zone[2] / 2.0, zone[1] + zone[3] / 2.0);
+    fenetres.iter().find(|f| {
+        let [x, y, l, h] = f.cadre;
+        l > 0.0 && h > 0.0 && cx >= x && cx < x + l && cy >= y && cy < y + h
+    })
+}
+
+/// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image.
+pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
+    if zone.largeur == 0 || zone.hauteur == 0 {
+        return Err("zone vide".into());
+    }
+    if zone.x + zone.largeur > image.largeur() || zone.y + zone.hauteur > image.hauteur() {
+        return Err(format!(
+            "zone {zone:?} hors de l'image {}×{}",
+            image.largeur(),
+            image.hauteur()
+        ));
+    }
+    let ligne = zone.largeur as usize * 4;
+    let mut octets = Vec::with_capacity(ligne * zone.hauteur as usize);
+    for y in zone.y..zone.y + zone.hauteur {
+        let debut = (y as usize * image.largeur() as usize + zone.x as usize) * 4;
+        octets.extend_from_slice(&image.octets()[debut..debut + ligne]);
+    }
+    ImageRvba::new(zone.largeur, zone.hauteur, octets).map_err(|e| e.to_string())
+}
+
+/// L'ordre des quatre composantes d'un pixel de 32 bits, tel qu'il est en mémoire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ordre {
+    Rvba,
+    Bvra,
+    Arvb,
+    Abvr,
+}
+
+impl Ordre {
+    /// Déduit l'ordre en mémoire de ce que le système annonce : la place de l'alpha dans le
+    /// mot de 32 bits, et le sens dans lequel ce mot est écrit.
+    ///
+    /// Un mot « alpha, rouge, vert, bleu » écrit à l'envers donne en mémoire bleu, vert,
+    /// rouge, alpha : c'est le format courant des captures d'écran, et la raison pour
+    /// laquelle le rouge et le bleu s'échangent quand on l'oublie.
+    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))] // seul macOS le demande
+    pub fn depuis(alpha_en_premier: bool, mot_inverse: bool) -> Self {
+        match (alpha_en_premier, mot_inverse) {
+            (false, false) => Ordre::Rvba,
+            (true, false) => Ordre::Arvb,
+            (true, true) => Ordre::Bvra,
+            (false, true) => Ordre::Abvr,
+        }
+    }
+
+    /// Position en mémoire du rouge, du vert et du bleu.
+    fn positions(self) -> [usize; 3] {
+        match self {
+            Ordre::Rvba => [0, 1, 2],
+            Ordre::Bvra => [2, 1, 0],
+            Ordre::Arvb => [1, 2, 3],
+            Ordre::Abvr => [3, 2, 1],
+        }
+    }
+}
+
+/// Convertit un tampon de pixels de 32 bits dont les lignes font `pas` octets — donc avec
+/// un éventuel remplissage en fin de ligne — en image RVBA opaque.
+///
+/// Le remplissage est ce qui se rate en silence : un écran de 1366 pixels de large donne des
+/// lignes de 5464 octets que le système arrondit volontiers à 5504. Lire le tampon comme
+/// s'il était contigu décale alors chaque ligne un peu plus que la précédente, et l'image
+/// sort penchée, sans erreur.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))] // seul macOS rend un tampon brut
+pub fn en_rvba(
+    octets: &[u8],
+    largeur: u32,
+    hauteur: u32,
+    pas: usize,
+    ordre: Ordre,
+) -> Result<ImageRvba, String> {
+    let (l, h) = (largeur as usize, hauteur as usize);
+    if l == 0 || h == 0 {
+        return Err("image vide".into());
+    }
+    if pas < l * 4 {
+        return Err(format!(
+            "pas de ligne {pas} inférieur à la largeur utile {}",
+            l * 4
+        ));
+    }
+    let requis = pas * (h - 1) + l * 4;
+    if octets.len() < requis {
+        return Err(format!(
+            "tampon de {} octets, {requis} attendus",
+            octets.len()
+        ));
+    }
+    let [r, v, b] = ordre.positions();
+    let mut sortie = Vec::with_capacity(l * h * 4);
+    for y in 0..h {
+        let ligne = &octets[y * pas..y * pas + l * 4];
+        for p in ligne.as_chunks::<4>().0 {
+            sortie.extend_from_slice(&[p[r], p[v], p[b], 255]);
+        }
+    }
+    ImageRvba::new(largeur, hauteur, sortie).map_err(|e| e.to_string())
+}
+
+/// Vrai si l'image n'a qu'une seule couleur, sur une grille d'échantillons.
+///
+/// Une capture refusée par le système revient souvent comme une image unie plutôt que
+/// comme une erreur : c'est le seul signe mesurable qu'on en ait (spécification, § 5.4).
+pub fn est_unie(image: &ImageRvba) -> bool {
+    let reference = image.pixel(0, 0);
+    const N: u32 = 48;
+    for j in 0..N {
+        for i in 0..N {
+            let x = (i * (image.largeur() - 1)) / (N - 1);
+            let y = (j * (image.hauteur() - 1)) / (N - 1);
+            if image.pixel(x, y) != reference {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Réduit une image pour qu'elle tienne dans un carré de `cote` pixels, au plus proche
+/// voisin. Sert à la vignette et à l'image qui suit le pointeur pendant le glisser, jamais
+/// à ce qui sort de l'outil.
+pub fn reduire(image: &ImageRvba, cote: u32) -> ImageRvba {
+    let plus_grand = image.largeur().max(image.hauteur());
+    if plus_grand <= cote || cote == 0 {
+        return image.clone();
+    }
+    let largeur =
+        (u64::from(image.largeur()) * u64::from(cote) / u64::from(plus_grand)).max(1) as u32;
+    let hauteur =
+        (u64::from(image.hauteur()) * u64::from(cote) / u64::from(plus_grand)).max(1) as u32;
+    let mut octets = Vec::with_capacity(largeur as usize * hauteur as usize * 4);
+    for y in 0..hauteur {
+        let sy = (u64::from(y) * u64::from(image.hauteur()) / u64::from(hauteur)) as u32;
+        for x in 0..largeur {
+            let sx = (u64::from(x) * u64::from(image.largeur()) / u64::from(largeur)) as u32;
+            octets.extend_from_slice(&image.pixel(sx, sy));
+        }
+    }
+    ImageRvba::new(largeur, hauteur, octets).expect("la réduction garde la taille du tampon")
+}
+
+/// Le coin bas-droit d'un écran où poser une fenêtre de `taille` points, dans le repère du
+/// système. `unite_par_point` : ce que vaut un point d'une fenêtre sur cet écran, dans ce
+/// repère — 1 sous macOS, où le repère est en points ; la densité de l'écran sous Windows,
+/// où il est en pixels.
+pub fn coin_bas_droit(
+    zone_utile: [f64; 4],
+    taille: [f32; 2],
+    marge: [f32; 2],
+    unite_par_point: f64,
+) -> [f64; 2] {
+    let u = unite_par_point.max(0.1);
+    [
+        zone_utile[0] + zone_utile[2] - (f64::from(taille[0]) + f64::from(marge[0])) * u,
+        zone_utile[1] + zone_utile[3] - (f64::from(taille[1]) + f64::from(marge[1])) * u,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une image où chaque pixel dit où il est : rouge = x, vert = y.
+    fn reperee(largeur: u32, hauteur: u32) -> ImageRvba {
+        let mut octets = Vec::new();
+        for y in 0..hauteur {
+            for x in 0..largeur {
+                octets.extend_from_slice(&[x as u8, y as u8, 7, 255]);
+            }
+        }
+        ImageRvba::new(largeur, hauteur, octets).unwrap()
+    }
+
+    fn rect(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+        RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    #[test]
+    fn selection_a_densite_1_garde_les_coordonnees() {
+        let r = selection_en_pixels([10.0, 20.0, 110.0, 70.0], [1920.0, 1080.0], [1920, 1080]);
+        assert_eq!(r, Some(rect(10, 20, 100, 50)));
+    }
+
+    /// Les deux écrans d'un essai : la même zone en points donne deux fois plus de pixels
+    /// sur l'écran de densité 2. Une densité lue au mauvais endroit — celle de l'autre
+    /// écran — décalerait la zone et en changerait la taille.
+    #[test]
+    fn selection_a_densite_2_double_les_coordonnees() {
+        let r = selection_en_pixels([10.0, 20.0, 110.0, 70.0], [1280.0, 720.0], [2560, 1440]);
+        assert_eq!(r, Some(rect(20, 40, 200, 100)));
+    }
+
+    #[test]
+    fn selection_a_densite_fractionnaire() {
+        // Windows à 150 % : 1707×960 points environ pour 2560×1440 pixels.
+        let vue = [2560.0 / 1.5, 1440.0 / 1.5];
+        let r = selection_en_pixels([100.0, 100.0, 300.0, 200.0], vue, [2560, 1440]);
+        assert_eq!(r, Some(rect(150, 150, 300, 150)));
+    }
+
+    #[test]
+    fn selection_tracee_a_l_envers() {
+        let droit = selection_en_pixels([10.0, 20.0, 110.0, 70.0], [800.0, 600.0], [800, 600]);
+        let envers = selection_en_pixels([110.0, 70.0, 10.0, 20.0], [800.0, 600.0], [800, 600]);
+        assert_eq!(droit, envers);
+    }
+
+    #[test]
+    fn selection_qui_deborde_est_bornee_a_l_image() {
+        let r = selection_en_pixels([-50.0, -50.0, 9000.0, 9000.0], [800.0, 600.0], [1600, 1200]);
+        assert_eq!(r, Some(rect(0, 0, 1600, 1200)));
+    }
+
+    #[test]
+    fn selection_vide_ne_donne_rien() {
+        assert_eq!(
+            selection_en_pixels([10.0, 10.0, 10.0, 80.0], [800.0, 600.0], [800, 600]),
+            None
+        );
+        assert_eq!(
+            selection_en_pixels([10.0, 10.0, 80.0, 10.2], [800.0, 600.0], [800, 600]),
+            None
+        );
+        assert_eq!(
+            selection_en_pixels([0.0, 0.0, 10.0, 10.0], [0.0, 600.0], [800, 600]),
+            None
+        );
+    }
+
+    #[test]
+    fn la_zone_se_rapporte_au_repere_des_fenetres() {
+        // Écran de densité 2, placé à droite d'un écran de 1280 points de large.
+        let zone = zone_dans_le_repere(
+            rect(200, 100, 400, 300),
+            [1600, 1200],
+            [1280.0, 0.0, 800.0, 600.0],
+        );
+        assert_eq!(zone, [1380.0, 50.0, 200.0, 150.0]);
+    }
+
+    fn fenetre(application: &str, cadre: [f64; 4]) -> Fenetre {
+        Fenetre {
+            application: Some(application.into()),
+            titre: Some(format!("{application} — titre")),
+            cadre,
+        }
+    }
+
+    #[test]
+    fn la_provenance_est_la_fenetre_la_plus_en_avant_sous_le_centre() {
+        let fenetres = [
+            fenetre("Teams", [0.0, 0.0, 300.0, 300.0]),
+            fenetre("Safari", [100.0, 100.0, 800.0, 600.0]),
+            fenetre("Finder", [0.0, 0.0, 2000.0, 2000.0]),
+        ];
+        // Centre (500, 400) : hors de Teams, dans Safari, devant le Finder.
+        let zone = [300.0, 300.0, 400.0, 200.0];
+        assert_eq!(
+            fenetre_montree(zone, &fenetres)
+                .unwrap()
+                .application
+                .as_deref(),
+            Some("Safari")
+        );
+        // Centre (150, 150) : Teams est devant Safari.
+        assert_eq!(
+            fenetre_montree([100.0, 100.0, 100.0, 100.0], &fenetres)
+                .unwrap()
+                .application
+                .as_deref(),
+            Some("Teams")
+        );
+        assert_eq!(fenetre_montree([3000.0, 0.0, 10.0, 10.0], &fenetres), None);
+    }
+
+    #[test]
+    fn rogner_rend_les_pixels_de_la_zone_et_pas_ceux_d_a_cote() {
+        let image = reperee(40, 30);
+        let r = rogner(&image, rect(5, 7, 3, 2)).unwrap();
+        assert_eq!((r.largeur(), r.hauteur()), (3, 2));
+        assert_eq!(r.pixel(0, 0), [5, 7, 7, 255]);
+        assert_eq!(r.pixel(2, 0), [7, 7, 7, 255]);
+        assert_eq!(r.pixel(0, 1), [5, 8, 7, 255]);
+        assert_eq!(r.pixel(2, 1), [7, 8, 7, 255]);
+    }
+
+    #[test]
+    fn rogner_refuse_une_zone_qui_sort() {
+        let image = reperee(40, 30);
+        assert!(rogner(&image, rect(38, 0, 3, 1)).is_err());
+        assert!(rogner(&image, rect(0, 29, 1, 2)).is_err());
+        assert!(rogner(&image, rect(0, 0, 0, 1)).is_err());
+    }
+
+    #[test]
+    fn chaque_ordre_de_composantes_rend_le_meme_pixel() {
+        // Le même pixel — rouge 1, vert 2, bleu 3, alpha 9 — dans les quatre ordres.
+        let attendu = [1, 2, 3, 255];
+        for (tampon, ordre) in [
+            ([1, 2, 3, 9], Ordre::Rvba),
+            ([3, 2, 1, 9], Ordre::Bvra),
+            ([9, 1, 2, 3], Ordre::Arvb),
+            ([9, 3, 2, 1], Ordre::Abvr),
+        ] {
+            assert_eq!(
+                en_rvba(&tampon, 1, 1, 4, ordre).unwrap().octets(),
+                attendu,
+                "{ordre:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn l_ordre_se_deduit_de_la_place_de_l_alpha_et_du_sens_du_mot() {
+        assert_eq!(Ordre::depuis(false, false), Ordre::Rvba);
+        assert_eq!(Ordre::depuis(true, false), Ordre::Arvb);
+        // Le cas des captures d'écran : alpha en tête du mot, mot écrit à l'envers.
+        assert_eq!(Ordre::depuis(true, true), Ordre::Bvra);
+        assert_eq!(Ordre::depuis(false, true), Ordre::Abvr);
+    }
+
+    #[test]
+    fn la_conversion_saute_le_remplissage_de_fin_de_ligne() {
+        // Image de 1×3, lignes de 12 octets : 4 utiles, 8 de remplissage à 0xEE.
+        let mut tampon = Vec::new();
+        for y in 0..3u8 {
+            tampon.extend_from_slice(&[10 + y, 20 + y, 30 + y, 0]);
+            tampon.extend_from_slice(&[0xEE; 8]);
+        }
+        let rvba = en_rvba(&tampon, 1, 3, 12, Ordre::Bvra).unwrap();
+        assert_eq!(
+            rvba.octets(),
+            [30, 20, 10, 255, 31, 21, 11, 255, 32, 22, 12, 255]
+        );
+    }
+
+    #[test]
+    fn la_conversion_accepte_une_derniere_ligne_sans_remplissage() {
+        let tampon = [1, 2, 3, 0, 0xEE, 0xEE, 0xEE, 0xEE, 4, 5, 6, 0];
+        let rvba = en_rvba(&tampon, 1, 2, 8, Ordre::Bvra).unwrap();
+        assert_eq!(rvba.octets(), [3, 2, 1, 255, 6, 5, 4, 255]);
+    }
+
+    #[test]
+    fn la_conversion_refuse_un_tampon_trop_court_ou_un_pas_trop_petit() {
+        assert!(en_rvba(&[0; 7], 2, 1, 8, Ordre::Bvra).is_err());
+        assert!(en_rvba(&[0; 16], 2, 2, 4, Ordre::Bvra).is_err());
+        assert!(en_rvba(&[], 0, 0, 0, Ordre::Bvra).is_err());
+    }
+
+    #[test]
+    fn une_image_d_une_seule_couleur_est_unie() {
+        let image = ImageRvba::new(64, 64, [40, 40, 40, 255].repeat(64 * 64)).unwrap();
+        assert!(est_unie(&image));
+    }
+
+    #[test]
+    fn un_seul_pixel_different_au_coin_oppose_suffit() {
+        let mut octets = [40, 40, 40, 255].repeat(64 * 64);
+        let dernier = octets.len() - 4;
+        octets[dernier] = 41;
+        assert!(!est_unie(&ImageRvba::new(64, 64, octets).unwrap()));
+    }
+
+    #[test]
+    fn reduire_garde_le_rapport_et_ne_grandit_jamais() {
+        let image = reperee(200, 100);
+        let r = reduire(&image, 50);
+        assert_eq!((r.largeur(), r.hauteur()), (50, 25));
+        assert_eq!(reduire(&image, 400), image);
+    }
+
+    #[test]
+    fn la_vignette_se_pose_dans_le_coin_de_son_ecran() {
+        // macOS : repère en points.
+        assert_eq!(
+            coin_bas_droit(
+                [1280.0, 0.0, 800.0, 600.0],
+                [300.0, 200.0],
+                [20.0, 80.0],
+                1.0
+            ),
+            [1760.0, 320.0]
+        );
+        // Windows à 150 % : repère en pixels, la fenêtre y est une fois et demie plus grande.
+        assert_eq!(
+            coin_bas_droit(
+                [0.0, 0.0, 2560.0, 1392.0],
+                [300.0, 200.0],
+                [20.0, 20.0],
+                1.5
+            ),
+            [2080.0, 1062.0]
+        );
+    }
+}

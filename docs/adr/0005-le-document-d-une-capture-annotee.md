@@ -1,7 +1,7 @@
 # ADR 0005 — Le document d'une capture annotée : un JSON qui désigne son image et refuse l'inconnu
 
 - **Date** : 2026-11-18
-- **Statut** : accepté
+- **Statut** : accepté, précisé par ADR 0007
 - **Portée** : le format du document éditable — ce qu'il contient, comment il désigne son
   image, ce qu'un lecteur fait de ce qu'il ne connaît pas. La forme de la bibliothèque sur
   disque n'en est pas.

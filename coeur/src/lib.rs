@@ -18,6 +18,8 @@
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
 mod alea;
+mod bibliotheque;
+mod boite;
 mod couleur;
 mod document;
 mod erreur;
@@ -25,12 +27,16 @@ mod geometrie;
 mod image;
 mod masque;
 mod rendu;
+mod texte;
 
+pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
 pub use couleur::Couleur;
 pub use document::{
-    Annotation, Document, FORMAT, GenreMasque, Origine, Trace, VERSION, empreinte_sha256,
+    Annotation, Document, FORMAT, GenreMasque, Origine, Provenance, TAILLE_MAX_TEXTE, Trace,
+    VERSION, empreinte_sha256,
 };
 pub use erreur::Erreur;
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
-pub use rendu::{Aplatie, aplatir};
+pub use rendu::{Aplatie, OrigineChargee, aplatir};
+pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};

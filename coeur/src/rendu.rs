@@ -10,8 +10,8 @@ use tiny_skia::{
 };
 
 use crate::{
-    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Point, Rect, Trace,
-    decoder_png, masque,
+    Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect, Trace,
+    decoder_png, masque, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -28,17 +28,63 @@ pub struct Aplatie {
 /// pas la sienne en oubliant un contrôle — il n'y a pas d'autre chemin.
 pub fn aplatir(document: &Document, origine_png: &[u8]) -> Result<Aplatie, Erreur> {
     document.valider()?;
-    document.origine.verifier(origine_png)?;
-    let lue = decoder_png(origine_png)?;
+    let origine = OrigineChargee::charger(&document.origine, origine_png)?;
     Ok(Aplatie {
-        image: rendre(document, &lue.image)?,
-        avertissements: lue.avertissements,
+        image: origine.aplatir(document)?,
+        avertissements: origine.avertissements,
     })
+}
+
+/// Une image d'origine lue une fois, son empreinte vérifiée : ce que garde l'éditeur pour
+/// rendre le document à chaque changement, sans relire ni redécoder son fichier.
+///
+/// Elle ne se construit qu'en vérifiant l'empreinte, et ne rend que les documents qui
+/// portent cette empreinte : la promesse d'[`aplatir`] — aucun rendu sur une image qui n'est
+/// pas celle du document — tient aussi par ce chemin.
+#[derive(Clone, Debug)]
+pub struct OrigineChargee {
+    sha256: String,
+    image: ImageRvba,
+    avertissements: Vec<Avertissement>,
+}
+
+impl OrigineChargee {
+    /// Lit l'image d'origine que décrit `origine`, après avoir vérifié que ces octets sont
+    /// bien ceux de son fichier.
+    pub fn charger(origine: &Origine, octets_png: &[u8]) -> Result<Self, Erreur> {
+        origine.verifier(octets_png)?;
+        let lue = decoder_png(octets_png)?;
+        Ok(OrigineChargee {
+            sha256: origine.sha256.clone(),
+            image: lue.image,
+            avertissements: lue.avertissements,
+        })
+    }
+
+    pub fn image(&self) -> &ImageRvba {
+        &self.image
+    }
+
+    /// Ce que la lecture de l'image a laissé de côté.
+    pub fn avertissements(&self) -> &[Avertissement] {
+        &self.avertissements
+    }
+
+    /// Aplatit `document` sur cette image. Refuse un document qui en annote une autre.
+    pub fn aplatir(&self, document: &Document) -> Result<ImageRvba, Erreur> {
+        if document.origine.sha256 != self.sha256 {
+            return Err(Erreur::OrigineDifferente(format!(
+                "l'image chargée a l'empreinte {}, le document annote l'image d'empreinte {}",
+                self.sha256, document.origine.sha256
+            )));
+        }
+        rendre(document, &self.image)
+    }
 }
 
 /// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
 const POINTE_LONGUEUR: f32 = 4.0;
-const POINTE_DEMI_LARGEUR: f32 = 2.0;
+pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
 
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     document.valider()?;
@@ -62,8 +108,14 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
     let mut toile = Pixmap::from_vec(octets, taille)
         .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
 
-    for annotation in &document.annotations {
-        dessiner(&mut toile, annotation);
+    for (i, annotation) in document.annotations.iter().enumerate() {
+        dessiner(&mut toile, annotation).map_err(|raison| {
+            Erreur::DocumentInvalide(format!(
+                "annotation n° {} ({}) : {raison}",
+                i + 1,
+                annotation.nom()
+            ))
+        })?;
     }
 
     // Retour à des pixels non prémultipliés. Un pixel que rien n'a touché reprend ses octets
@@ -139,8 +191,9 @@ fn rectangle(zone: Rect) -> Option<tiny_skia::Rect> {
 
 /// Dessine une annotation. Une forme que le moteur ne sait pas construire — dégénérée au
 /// point de n'avoir pas de contour — ne dessine rien ; la validation du document écarte
-/// celles qui auraient dû dessiner quelque chose.
-fn dessiner(toile: &mut Pixmap, annotation: &Annotation) {
+/// celles qui auraient dû dessiner quelque chose. Seul le texte peut échouer ici : sa police
+/// est lue au moment du dessin.
+fn dessiner(toile: &mut Pixmap, annotation: &Annotation) -> Result<(), String> {
     match annotation {
         Annotation::Ligne { de, vers, trace } => {
             if let Some(chemin) = ligne_brisee(&[*de, *vers]) {
@@ -178,7 +231,30 @@ fn dessiner(toile: &mut Pixmap, annotation: &Annotation) {
             let (largeur, hauteur) = (toile.width(), toile.height());
             masque::poser(toile.data_mut(), largeur, hauteur, *zone, *motif);
         }
+        Annotation::Texte {
+            position,
+            texte: contenu,
+            taille,
+            couleur,
+            graisse,
+            contour,
+        } => {
+            let mise = texte::mettre_en_page(contenu, *graisse)?;
+            if let Some(chemin) = mise.chemin(*position, *taille)? {
+                if let Some(trace) = contour {
+                    // Tracé de part et d'autre du bord des lettres, puis recouvert à
+                    // l'intérieur par leur remplissage : il en dépasse `epaisseur` pixels.
+                    let lisere = Trace {
+                        epaisseur: trace.epaisseur * 2.0,
+                        ..*trace
+                    };
+                    tracer(toile, &chemin, lisere, LineCap::Round, LineJoin::Round);
+                }
+                remplir(toile, &chemin, *couleur);
+            }
+        }
     }
+    Ok(())
 }
 
 fn forme(toile: &mut Pixmap, chemin: &Path, trace: Option<Trace>, fond: Option<Couleur>) {
@@ -227,7 +303,9 @@ fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{FORMAT, GenreMasque, Origine, RectPx, VERSION, empreinte_sha256, encoder_png};
+    use crate::{
+        FORMAT, GenreMasque, Graisse, Origine, RectPx, VERSION, empreinte_sha256, encoder_png,
+    };
 
     const BLANC: [u8; 4] = [255, 255, 255, 255];
     const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
@@ -257,6 +335,7 @@ mod tests {
                 largeur: image.largeur(),
                 hauteur: image.hauteur(),
             },
+            provenance: None,
             annotations,
         }
     }
@@ -322,6 +401,36 @@ mod tests {
                 assert_eq!(sortie.pixel(x, y), attendu, "pixel ({x}, {y})");
             }
         }
+    }
+
+    #[test]
+    fn une_origine_chargee_ne_rend_que_les_documents_de_son_image() {
+        let png_a = encoder_png(&bruit(20, 10, 1)).unwrap();
+        let png_b = encoder_png(&bruit(20, 10, 2)).unwrap();
+        let (mut doc_a, _) = Document::nouveau("a.png", &png_a).unwrap();
+        let (doc_b, _) = Document::nouveau("b.png", &png_b).unwrap();
+        doc_a.annotations.push(Annotation::Ligne {
+            de: Point::new(1.0, 1.0),
+            vers: Point::new(15.0, 8.0),
+            trace: trace(ROUGE, 2.0),
+        });
+
+        // Charger refuse des octets qui ne sont pas ceux du document.
+        assert!(matches!(
+            OrigineChargee::charger(&doc_a.origine, &png_b),
+            Err(Erreur::OrigineDifferente(_))
+        ));
+        // Une fois chargée, l'image rend son document comme `aplatir`…
+        let a = OrigineChargee::charger(&doc_a.origine, &png_a).unwrap();
+        assert_eq!(
+            a.aplatir(&doc_a).unwrap(),
+            aplatir(&doc_a, &png_a).unwrap().image
+        );
+        // …et refuse celui d'une autre image, de même taille.
+        assert!(matches!(
+            a.aplatir(&doc_b),
+            Err(Erreur::OrigineDifferente(_))
+        ));
     }
 
     #[test]
@@ -736,6 +845,150 @@ mod tests {
             proche(sortie.pixel(10, 10), [255, 127, 127, 255], 2),
             "{:?}",
             sortie.pixel(10, 10)
+        );
+    }
+
+    // --- Le texte ------------------------------------------------------------------------
+
+    fn texte(contenu: &str, x: f32, y: f32, taille: f32, graisse: Graisse) -> Annotation {
+        Annotation::Texte {
+            position: Point::new(x, y),
+            texte: contenu.into(),
+            taille,
+            couleur: ROUGE,
+            graisse,
+            contour: None,
+        }
+    }
+
+    fn compter(image: &ImageRvba, pixel: [u8; 4]) -> usize {
+        image
+            .octets()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| **p == pixel)
+            .count()
+    }
+
+    #[test]
+    fn un_texte_s_ecrit_dans_sa_couleur_et_dans_sa_boite() {
+        let image = unie(200, 80, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![texte("Hé, 12 €", 20.0, 10.0, 32.0, Graisse::Normale)],
+        );
+        let (largeur, hauteur) = texte::mettre_en_page("Hé, 12 €", Graisse::Normale)
+            .unwrap()
+            .dimensions(32.0);
+        assert!(
+            compter(&sortie, pixel_de(ROUGE)) > 200,
+            "presque rien d'écrit"
+        );
+        for y in 0..80 {
+            for x in 0..200 {
+                let dans_la_boite = (19..=21 + largeur as u32).contains(&x)
+                    && (9..=11 + hauteur as u32).contains(&y);
+                if !dans_la_boite {
+                    assert_eq!(sortie.pixel(x, y), BLANC, "pixel ({x}, {y}) hors du texte");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn la_seconde_ligne_s_ecrit_sous_la_premiere() {
+        let image = unie(120, 100, BLANC);
+        let une = rendu(&image, vec![texte("H", 10.0, 10.0, 30.0, Graisse::Normale)]);
+        let deux = rendu(
+            &image,
+            vec![texte("\nH", 10.0, 10.0, 30.0, Graisse::Normale)],
+        );
+        let premiere_ligne_rouge =
+            |i: &ImageRvba| (0..100).find(|&y| (0..120).any(|x| i.pixel(x, y) == pixel_de(ROUGE)));
+        let (a, b) = (
+            premiere_ligne_rouge(&une).unwrap(),
+            premiere_ligne_rouge(&deux).unwrap(),
+        );
+        // Une hauteur de ligne d'Inter à 30 pixels : 30 × 2478 / 2048 = 36,3.
+        assert!((36..=37).contains(&(b - a)), "{a} puis {b}");
+    }
+
+    #[test]
+    fn la_graisse_grasse_ecrit_plus_epais() {
+        let image = unie(200, 60, BLANC);
+        let normale = rendu(
+            &image,
+            vec![texte("Mmm", 10.0, 5.0, 40.0, Graisse::Normale)],
+        );
+        let grasse = rendu(&image, vec![texte("Mmm", 10.0, 5.0, 40.0, Graisse::Grasse)]);
+        let (n, g) = (
+            compter(&normale, pixel_de(ROUGE)),
+            compter(&grasse, pixel_de(ROUGE)),
+        );
+        assert!(g > n * 3 / 2, "{g} pixels gras, {n} normaux");
+    }
+
+    #[test]
+    fn le_contour_entoure_les_lettres_sous_leur_couleur() {
+        let gris = [128, 128, 128, 255];
+        let image = unie(120, 60, gris);
+        let nu = texte("I", 40.0, 5.0, 40.0, Graisse::Grasse);
+        let mut avec = nu.clone();
+        if let Annotation::Texte { contour, .. } = &mut avec {
+            *contour = Some(trace(Couleur::opaque(255, 255, 255), 3.0));
+        }
+        let sans = rendu(&image, vec![nu]);
+        let entoure = rendu(&image, vec![avec]);
+        // Le liseré ne mange pas la lettre : ce qui était rouge l'est encore.
+        assert_eq!(
+            compter(&entoure, pixel_de(ROUGE)),
+            compter(&sans, pixel_de(ROUGE))
+        );
+        // Et il l'entoure : de chaque côté du fût du « I », sur la ligne du milieu.
+        let y = 5 + 20;
+        let rouge: Vec<u32> = (0..120)
+            .filter(|&x| sans.pixel(x, y) == pixel_de(ROUGE))
+            .collect();
+        let (gauche, droite) = (rouge[0], *rouge.last().unwrap());
+        assert_eq!(entoure.pixel(gauche - 2, y), BLANC, "à gauche du fût");
+        assert_eq!(entoure.pixel(droite + 2, y), BLANC, "à droite du fût");
+        assert_eq!(entoure.pixel(gauche - 6, y), gris, "trop loin à gauche");
+    }
+
+    /// Un texte de référence, rendu au pixel près. Cette empreinte change si la police, le
+    /// façonnage ou le moteur de dessin change — et c'est alors un changement du format du
+    /// document, puisque les documents existants ne se rendraient plus de la même façon
+    /// (ADR 0006). Elle change aussi si le même code ne dessine pas les mêmes pixels sur une
+    /// autre machine : passé sous macOS ou sous Windows, ce test dit si « le même outil
+    /// partout » tient pour le texte.
+    #[test]
+    fn le_rendu_d_un_texte_de_reference_est_fige() {
+        let image = unie(560, 90, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![
+                texte(
+                    "Étape 3 : AVATAR « Toyota »\n— 12\u{a0}€ → ✓ œ ï",
+                    10.0,
+                    8.0,
+                    30.0,
+                    Graisse::Grasse,
+                ),
+                Annotation::Texte {
+                    position: Point::new(330.0, 50.0),
+                    texte: "liseré".into(),
+                    taille: 24.0,
+                    couleur: Couleur::opaque(0, 0, 0),
+                    graisse: Graisse::Normale,
+                    contour: Some(trace(Couleur::opaque(255, 200, 0), 2.5)),
+                },
+            ],
+        );
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "83e270da45c79f7ae075fca5ddcdb83dca863c78d74e4742687d4336e863e868",
+            "le rendu du texte a changé : police, façonnage ou moteur de dessin (ADR 0006)"
         );
     }
 

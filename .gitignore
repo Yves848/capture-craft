@@ -1,9 +1,12 @@
 /dist/
 /target/
 .DS_Store
-/prototype/target/
-ccraft-proto-sortie/
+# La version testable construite sur la machine, et le cache de cargo du pipeline.
+/version-testable/
+/.cargo-ci/
 # Le journal des demandes (hook et skill `historiser`) : le dépôt est public, et ce journal
 # porte le texte brut des demandes. Il reste sur la machine. Le suivre est une décision, pas
 # un `git add -A` : retirer cette ligne, en connaissance de cause.
 /docs/historique/
+# Les captures de la relecture d'Impeccable : refaites à chaque relecture, depuis le code.
+/.impeccable/review/

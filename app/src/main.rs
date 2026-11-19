@@ -1,0 +1,64 @@
+//! Capture-Craft, l'application : elle vit en tâche de fond, capture une zone de l'écran au
+//! raccourci, la range dans la bibliothèque, la montre dans une vignette, et l'annote dans
+//! l'éditeur (issue #8).
+//!
+//! `capture-craft [--factice] [FICHIER]`
+//!
+//! - `FICHIER`, une image PNG ou un document `.json`, s'ouvre dans l'éditeur au lancement.
+//! - `--factice` remplace la capture du système par deux écrans inventés, de densités
+//!   différentes — ce que fait toujours la version Linux, où la capture n'existe pas encore.
+//!
+//! La variable `CAPTURE_CRAFT_BIBLIOTHEQUE` déplace la bibliothèque, `Images/Capture-Craft`
+//! par défaut.
+
+// Sous Windows, pas de console noire derrière la fenêtre.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod apparence;
+mod appli;
+mod bibliotheque;
+mod capture;
+mod chaine;
+mod composants;
+mod fichiers;
+mod icones;
+mod modele;
+mod plateforme;
+mod raccourci;
+mod rendu;
+mod selection;
+
+use std::path::PathBuf;
+
+use eframe::egui;
+
+fn main() -> eframe::Result {
+    // Avant toute fenêtre : le système n'accepte ce réglage qu'en début de vie du processus.
+    let densite = plateforme::densite_par_ecran();
+    let mut factice = false;
+    let mut a_ouvrir = None;
+    for argument in std::env::args_os().skip(1) {
+        if argument == "--factice" {
+            factice = true;
+        } else if !argument.to_string_lossy().starts_with("-psn_") {
+            a_ouvrir = Some(PathBuf::from(argument));
+        }
+    }
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Capture-Craft")
+            .with_app_id("capture-craft")
+            .with_inner_size(chaine::ACCUEIL)
+            .with_resizable(false),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "Capture-Craft",
+        options,
+        Box::new(move |cc| {
+            Ok(Box::new(chaine::Chaine::new(
+                cc, factice, a_ouvrir, densite,
+            )))
+        }),
+    )
+}
