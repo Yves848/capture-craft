@@ -56,6 +56,19 @@ La question 8 du brainstorming — une capture annotée se rouvre-t-elle ? — n
 en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le document n'a plus
 d'objet.
 
+### A-20 — Proposer Capture-Craft à la suite ArtCraft
+
+**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #13 · **Dépend de :** A-7,
+A-15
+
+La voie est trouvée : une « community app » du lanceur d'ArtCraft, comme SolidCraft et
+MailCraft, que seul un mainteneur peut accepter — voir
+l'[analyse](docs/analyse/artcraft.md), qui porte le contact, les précédents et deux
+brouillons de message. Aucun contact pris. Avant tout message, quatre décisions d'Yves : le
+nom, déjà porté par un autre outil libre de capture en Rust (D1) ; des *releases* publiques
+sur un miroir GitHub (D2) ; la signature Developer ID, sans laquelle le lanceur n'installe
+rien sur un Mac (D3, c'est A-7) ; l'interface en anglais (D4). Puis les essais d'Yves.
+
 ## En cours
 
 ### A-19 — Le gestionnaire de bibliothèque
