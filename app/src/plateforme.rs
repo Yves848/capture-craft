@@ -455,6 +455,8 @@ pub enum ActionDuMenu {
     Capturer,
     Bibliotheque,
     Editeur,
+    /// Les réglages (issue #21).
+    Reglages,
     Accueil,
     Quitter,
 }
@@ -500,6 +502,10 @@ impl BarreDesMenus {
                 ActionDuMenu::Bibliotheque,
             ),
             ("Ouvrir l'éditeur".to_owned(), ActionDuMenu::Editeur),
+            (
+                format!("{}…", crate::reglages::nom()),
+                ActionDuMenu::Reglages,
+            ),
             ("Capture-Craft…".to_owned(), ActionDuMenu::Accueil),
         ];
         let menu = Menu::new();

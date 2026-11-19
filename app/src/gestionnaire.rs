@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use ccraft_coeur::encoder_png;
+use ccraft_coeur::{SortieDeLImage, encoder_png};
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Event, FontId, Frame, Galley, Id, Key, KeyboardShortcut,
     Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind, TextEdit,
@@ -35,6 +35,7 @@ use crate::bibliotheque::{
     self, Bibliotheque, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
 use crate::composants::{self, Message};
+use crate::configuration::Partage;
 use crate::icones::{self, Icone};
 use crate::plateforme;
 use crate::raccourci;
@@ -72,6 +73,8 @@ enum Geste {
 struct Preparee {
     visible: PathBuf,
     signature: Option<Signature>,
+    /// La configuration avec laquelle elle a été rendue : un autre filigrane la refait.
+    generation: u64,
     sortie: Sortie,
     apercu: Vec<u8>,
 }
@@ -106,10 +109,12 @@ pub struct Gestionnaire {
     avait_la_main: bool,
     defiler_vers_la_choisie: bool,
     zone_toile: Option<Rect>,
+    /// Le filigrane que portent la copie et l'image visible (ADR 0020).
+    configuration: Partage,
 }
 
 impl Gestionnaire {
-    pub fn new(ctx: &egui::Context, racine: &Path) -> Gestionnaire {
+    pub fn new(ctx: &egui::Context, racine: &Path, configuration: Partage) -> Gestionnaire {
         let mut gestionnaire = Gestionnaire {
             ctx: ctx.clone(),
             bibliotheque: Bibliotheque::a(racine.to_path_buf()),
@@ -130,6 +135,7 @@ impl Gestionnaire {
             avait_la_main: true,
             defiler_vers_la_choisie: false,
             zone_toile: None,
+            configuration,
         };
         gestionnaire.relire();
         gestionnaire
@@ -298,17 +304,21 @@ impl Gestionnaire {
     /// Rend ce qui sort de la capture choisie, ou reprend ce qui l'a déjà été.
     fn preparer(&mut self) -> Option<&Preparee> {
         let fiche = self.fiche_choisie()?.clone();
-        let a_jour = self
-            .preparee
-            .as_ref()
-            .is_some_and(|p| p.visible == fiche.visible && p.signature == fiche.signature);
+        let generation = self.configuration.generation();
+        let a_jour = self.preparee.as_ref().is_some_and(|p| {
+            p.visible == fiche.visible
+                && p.signature == fiche.signature
+                && p.generation == generation
+        });
         if !a_jour {
-            let preparee = bibliotheque::sortie_de(&fiche).and_then(|sortie| {
+            let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+            let preparee = bibliotheque::sortie_de(&fiche, &tampon).and_then(|sortie| {
                 let apercu = encoder_png(&reduire_lisse(&sortie.image, [192, 192]))
                     .map_err(|e| e.to_string())?;
                 Ok(Preparee {
                     visible: fiche.visible.clone(),
                     signature: fiche.signature,
+                    generation,
                     sortie,
                     apercu,
                 })
@@ -337,12 +347,13 @@ impl Gestionnaire {
 
     fn copier(&mut self) {
         let ctx = self.ctx.clone();
+        let tampon = self.configuration.tampon(SortieDeLImage::Copie);
         let Some(preparee) = self.preparer() else {
             return;
         };
-        let sortie = &preparee.sortie;
-        match plateforme::copier_image(&ctx, &sortie.image, Some(&sortie.png)) {
-            Ok(()) => self.dire("Copiée : colle-la où tu veux"),
+        match preparee.sortie.copier(&ctx, &tampon) {
+            Ok(texte) if tampon.alerte() => self.signaler(texte),
+            Ok(texte) => self.dire(texte),
             Err(e) => self.signaler(format!("Impossible de copier — {e}")),
         }
     }
@@ -397,9 +408,10 @@ impl Gestionnaire {
             .as_ref()
             .map(|i| i.orphelines.clone())
             .unwrap_or_default();
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let echecs: Vec<String> = orphelines
             .iter()
-            .filter_map(|f| bibliotheque::restaurer(f).err())
+            .filter_map(|f| bibliotheque::restaurer(f, &tampon).err())
             .collect();
         if echecs.is_empty() {
             self.dire(match orphelines.len() {
@@ -1330,6 +1342,8 @@ mod tests {
 
     use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
 
+    use crate::configuration::Tampon;
+
     use super::*;
 
     fn dossier(nom: &str) -> PathBuf {
@@ -1351,7 +1365,7 @@ mod tests {
         };
         let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
         bibliotheque
-            .ranger(&image, quand, provenance)
+            .ranger(&image, quand, provenance, &Tampon::Aucun)
             .unwrap()
             .visible
     }
@@ -1379,7 +1393,11 @@ mod tests {
         let bibliotheque = Bibliotheque::a(racine.clone());
         let safari = ranger(&bibliotheque, 2, "Safari");
         let teams = ranger(&bibliotheque, 3, "Microsoft Teams");
-        let mut gestionnaire = Gestionnaire::new(&egui::Context::default(), &racine);
+        let mut gestionnaire = Gestionnaire::new(
+            &egui::Context::default(),
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
         lire(&mut gestionnaire);
 
         gestionnaire.faire(Geste::Choisir(teams.clone()));
@@ -1421,7 +1439,11 @@ mod tests {
     fn la_fenetre_relit_le_disque() {
         let racine = dossier("relire");
         let bibliotheque = Bibliotheque::a(racine.clone());
-        let mut gestionnaire = Gestionnaire::new(&egui::Context::default(), &racine);
+        let mut gestionnaire = Gestionnaire::new(
+            &egui::Context::default(),
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
         lire(&mut gestionnaire);
         assert!(gestionnaire.filtre.2.is_empty());
 

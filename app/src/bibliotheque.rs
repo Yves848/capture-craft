@@ -8,6 +8,10 @@
 //! presse-papiers et le glisser-déposer ne prennent que ce que rend [`sortie`] : l'image du
 //! document rendue par le cœur, et le fichier visible qui la porte — réécrit s'il ne lui
 //! correspond plus. Un masque posé dans l'éditeur ne peut pas manquer à ce qui part.
+//!
+//! Le filigrane (ADR 0020) suit la même voie : l'image visible est l'aplatie **plus le
+//! filigrane de l'enregistrement**, et la copie part de l'aplatie, avec celui de la copie.
+//! Ni l'une ni l'autre ne repart d'une image qui en porte déjà un : il ne s'empile pas.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,6 +23,7 @@ use ccraft_coeur::{
     decoder_png, encoder_png,
 };
 
+use crate::configuration::{self, Tampon};
 use crate::fichiers::ecrire;
 use crate::plateforme;
 
@@ -36,13 +41,44 @@ pub struct Entree {
     pub document: PathBuf,
 }
 
-/// Ce qui sort d'une capture : l'image aplatie, le fichier visible qui la porte, et les
-/// octets de ce fichier — le PNG que reçoit le presse-papiers (issue #19), sans encoder
-/// l'image une seconde fois.
+/// Ce qui sort d'une capture : l'image aplatie, l'image visible — l'aplatie et le filigrane
+/// de l'enregistrement —, le fichier qui la porte, et les octets de ce fichier — le PNG que
+/// reçoit le presse-papiers (issue #19), sans encoder l'image une seconde fois.
 pub struct Sortie {
+    /// L'image du document, sans filigrane : d'où part la copie.
+    pub aplatie: ImageRvba,
     pub image: ImageRvba,
+    /// Le filigrane que porte `image`.
+    pub tampon: Tampon,
     pub fichier: PathBuf,
     pub png: Vec<u8>,
+}
+
+impl Sortie {
+    /// L'image à copier dans le presse-papiers, avec le filigrane `copie`, et ses octets PNG
+    /// quand ce sont ceux du fichier visible.
+    pub fn pour_la_copie(&self, copie: &Tampon) -> Result<(ImageRvba, Option<&[u8]>), String> {
+        if copie.meme_image(&self.tampon) {
+            return Ok((self.image.clone(), Some(&self.png)));
+        }
+        Ok((copie.poser(&self.aplatie)?, None))
+    }
+
+    /// Copie l'image dans le presse-papiers, avec le filigrane `copie` ; rend le message à
+    /// montrer.
+    pub fn copier(
+        &self,
+        interface: &eframe::egui::Context,
+        copie: &Tampon,
+    ) -> Result<String, String> {
+        let (image, png) = self.pour_la_copie(copie)?;
+        plateforme::copier_image(interface, &image, png)?;
+        Ok(configuration::avec_note(
+            "Copiée",
+            copie,
+            " : colle-la où tu veux",
+        ))
+    }
 }
 
 fn sous(racine: &Path, parties: &[String]) -> PathBuf {
@@ -71,11 +107,14 @@ impl Bibliotheque {
     /// Range une capture prise à `quand` : l'image d'origine et son document à l'écart,
     /// puis l'image aplatie à la vue — dans cet ordre, pour qu'une image visible ait
     /// toujours son document. Le nom ne remplace jamais un fichier existant.
+    ///
+    /// L'image visible porte le filigrane `tampon` — celui de l'enregistrement.
     pub fn ranger(
         &self,
         image: &ImageRvba,
         quand: Horodatage,
         provenance: Provenance,
+        tampon: &Tampon,
     ) -> Result<Entree, String> {
         let png = encoder_png(image).map_err(|e| e.to_string())?;
         let application = provenance.application.clone();
@@ -113,7 +152,8 @@ impl Bibliotheque {
         ecrire(&originale, &png)?;
         ecrire(&document_, document.ecrire().as_bytes())?;
         let aplatie = aplatir(&document, &png).map_err(|e| e.to_string())?.image;
-        ecrire(&visible, &encoder_png(&aplatie).map_err(|e| e.to_string())?)?;
+        let montree = tampon.poser(&aplatie)?;
+        ecrire(&visible, &encoder_png(&montree).map_err(|e| e.to_string())?)?;
         Ok(Entree {
             visible,
             document: document_,
@@ -121,10 +161,11 @@ impl Bibliotheque {
     }
 }
 
-/// Ce qui sort d'une capture rangée : le document rendu sur son image d'origine. Le
-/// fichier visible est réécrit s'il ne porte pas exactement cette image — après une
-/// modification du document hors de l'éditeur, par exemple.
-pub fn sortie(entree: &Entree) -> Result<Sortie, String> {
+/// Ce qui sort d'une capture rangée : le document rendu sur son image d'origine, et le
+/// filigrane `tampon` — celui de l'enregistrement — par-dessus. Le fichier visible est
+/// réécrit s'il ne porte pas exactement cette image — après une modification du document
+/// hors de l'éditeur, par exemple, ou un changement du filigrane.
+pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
     let json = fs::read_to_string(&entree.document)
         .map_err(|e| format!("{} : {e}", entree.document.display()))?;
     let document = Document::lire(&json).map_err(|e| e.to_string())?;
@@ -135,15 +176,18 @@ pub fn sortie(entree: &Entree) -> Result<Sortie, String> {
         .split('/')
         .fold(dossier.to_path_buf(), |c, p| c.join(p));
     let d_origine = fs::read(&originale).map_err(|e| format!("{} : {e}", originale.display()))?;
-    let image = aplatir(&document, &d_origine)
+    let aplatie = aplatir(&document, &d_origine)
         .map_err(|e| e.to_string())?
         .image;
+    let image = tampon.poser(&aplatie)?;
     let png = encoder_png(&image).map_err(|e| e.to_string())?;
     if fs::read(&entree.visible).ok().as_deref() != Some(png.as_slice()) {
         ecrire(&entree.visible, &png)?;
     }
     Ok(Sortie {
+        aplatie,
         image,
+        tampon: tampon.clone(),
         fichier: entree.visible.clone(),
         png,
     })
@@ -524,7 +568,9 @@ pub fn jeter(fiche: &Fiche, corbeille: &dyn Corbeille) -> Result<(), String> {
 /// Récrit l'image visible d'une capture qui l'a perdue : le document rendu sur son
 /// original — la même image que [`sortie`] —, ou, sans document, l'original tel quel, qui
 /// n'a alors aucune annotation à porter.
-pub fn restaurer(fiche: &Fiche) -> Result<(), String> {
+///
+/// Elle porte le filigrane `tampon` — celui de l'enregistrement —, comme toute image visible.
+pub fn restaurer(fiche: &Fiche, tampon: &Tampon) -> Result<(), String> {
     if fiche.visible.exists() {
         return Ok(());
     }
@@ -532,10 +578,17 @@ pub fn restaurer(fiche: &Fiche) -> Result<(), String> {
         fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
     }
     if fiche.document.is_file() {
-        sortie(&fiche.entree()).map(|_| ())
+        sortie(&fiche.entree(), tampon).map(|_| ())
     } else if fiche.originale.is_file() {
         let png = fs::read(&fiche.originale)
             .map_err(|e| format!("{} : {e}", fiche.originale.display()))?;
+        let png = match tampon {
+            Tampon::Filigrane(_) => {
+                let originale = decoder_png(&png).map_err(|e| e.to_string())?.image;
+                encoder_png(&tampon.poser(&originale)?).map_err(|e| e.to_string())?
+            }
+            Tampon::Aucun | Tampon::Inconnu(_) => png,
+        };
         ecrire(&fiche.visible, &png)
     } else {
         Err(format!("{} : ni document ni image d'origine", fiche.nom))
@@ -544,15 +597,19 @@ pub fn restaurer(fiche: &Fiche) -> Result<(), String> {
 
 /// Ce qui sort d'une capture de la bibliothèque : avec son document, l'image qu'il rend
 /// ([`sortie`]) ; sans document — une image renommée, ou rangée par d'autres —, l'image
-/// visible telle qu'elle est, puisqu'il n'existe rien d'autre qu'elle.
-pub fn sortie_de(fiche: &Fiche) -> Result<Sortie, String> {
+/// visible telle qu'elle est, puisqu'il n'existe rien d'autre qu'elle. Elle n'est alors pas
+/// réécrite, et rien ne dit si elle porte déjà un filigrane : la copie pose le sien
+/// par-dessus, comme sur toute image.
+pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
     if fiche.document.is_file() {
-        return sortie(&fiche.entree());
+        return sortie(&fiche.entree(), tampon);
     }
     let png = fs::read(&fiche.visible).map_err(|e| format!("{} : {e}", fiche.visible.display()))?;
     let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
     Ok(Sortie {
+        aplatie: image.clone(),
         image,
+        tampon: Tampon::Aucun,
         fichier: fiche.visible.clone(),
         png,
     })
@@ -615,7 +672,7 @@ mod tests {
         let racine = dossier("ranger");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         assert_eq!(
             entree.visible,
@@ -645,10 +702,10 @@ mod tests {
         let racine = dossier("collision");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let a = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         let b = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         assert_ne!(a.visible, b.visible);
         assert!(b.visible.ends_with("2026-11-19 14.02.11 Safari 2.png"));
@@ -664,7 +721,7 @@ mod tests {
         let racine = dossier("sortie");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
 
         // Un masque ajouté au document seul : le fichier visible montre encore l'original.
@@ -672,7 +729,7 @@ mod tests {
         document.annotations.push(masque());
         fs::write(&entree.document, document.ecrire()).unwrap();
 
-        let sortie = sortie(&entree).unwrap();
+        let sortie = sortie(&entree, &Tampon::Aucun).unwrap();
         let originale =
             fs::read(racine.join(".originaux/2026-11/2026-11-19 14.02.11 Safari.png")).unwrap();
         let attendue = aplatir(&document, &originale).unwrap().image;
@@ -702,7 +759,7 @@ mod tests {
         let racine = dossier("editeur");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
 
         // Ouvrir l'image visible rouvre son document, pas une image quelconque.
@@ -713,7 +770,7 @@ mod tests {
 
         let mut document = ouvert.document.clone();
         document.annotations.push(masque());
-        fichiers::enregistrer(&mut ouvert, &document).unwrap();
+        fichiers::enregistrer(&mut ouvert, &document, &Tampon::Aucun).unwrap();
         let visible = decoder_png(&fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -730,6 +787,155 @@ mod tests {
         // Le document ouvert directement retrouve aussi son image visible.
         let ouvert = fichiers::ouvrir(&entree.document).unwrap();
         assert_eq!(ouvert.visible.as_deref(), Some(entree.visible.as_path()));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    // --- Le filigrane (issue #21) -----------------------------------------------------
+
+    /// Un filigrane à demi transparent, en mosaïque : il couvre toute la petite capture, et
+    /// posé deux fois, il ne donne pas la même image que posé une fois.
+    fn filigrane(texte: &str) -> Tampon {
+        let dessin = ccraft_coeur::Filigrane {
+            texte: texte.into(),
+            opacite: 50,
+            lisere: None,
+            hauteur: ccraft_coeur::Hauteur::Fixe { pixels: 8.0 },
+            disposition: ccraft_coeur::Disposition::Mosaique { ecart: 0.0 },
+            ..ccraft_coeur::Filigrane::default()
+        };
+        Tampon::Filigrane(std::sync::Arc::new(dessin.preparer().unwrap()))
+    }
+
+    fn lire_png(chemin: &Path) -> ImageRvba {
+        decoder_png(&fs::read(chemin).unwrap()).unwrap().image
+    }
+
+    /// Le filigrane de l'enregistrement est sur l'image visible, et nulle part ailleurs :
+    /// l'original et le document restent ce qu'ils étaient — retirer le filigrane, c'est
+    /// changer de réglage, pas retoucher des captures.
+    #[test]
+    fn le_filigrane_est_sur_l_image_visible_jamais_dans_l_original_ni_le_document() {
+        let racine = dossier("filigrane-visible");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let tampon = filigrane("Confidentiel");
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &tampon)
+            .unwrap();
+        let attendue = tampon.poser(&capture()).unwrap();
+        assert_ne!(
+            attendue,
+            capture(),
+            "le filigrane ne change rien : test sans objet"
+        );
+        assert_eq!(lire_png(&entree.visible), attendue);
+
+        let originale = racine.join(".originaux/2026-11/2026-11-19 14.02.11 Safari.png");
+        assert_eq!(
+            lire_png(&originale),
+            capture(),
+            "l'original porte le filigrane"
+        );
+        let json = fs::read_to_string(&entree.document).unwrap();
+        assert!(
+            !json.contains("Confidentiel"),
+            "le document parle du filigrane"
+        );
+        assert!(Document::lire(&json).unwrap().annotations.is_empty());
+
+        // L'éditeur enregistre : l'image visible est l'aplatie plus le filigrane, une fois.
+        let mut ouvert = fichiers::ouvrir(&entree.visible).unwrap();
+        let mut document = ouvert.document.clone();
+        document.annotations.push(masque());
+        fichiers::enregistrer(&mut ouvert, &document, &tampon).unwrap();
+        let aplatie = aplatir(&document, &fs::read(&originale).unwrap())
+            .unwrap()
+            .image;
+        assert_eq!(lire_png(&entree.visible), tampon.poser(&aplatie).unwrap());
+        assert_eq!(lire_png(&originale), capture());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La garde de l'empilement : la copie part toujours de l'image aplatie. Partie de
+    /// l'image visible, qui porte déjà le filigrane de l'enregistrement, elle en porterait
+    /// deux — l'un sur l'autre, plus opaques, ou décalés si les réglages diffèrent.
+    #[test]
+    fn la_copie_ne_porte_jamais_deux_filigranes() {
+        let racine = dossier("filigrane-copie");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let enregistrement = filigrane("Confidentiel");
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &enregistrement)
+            .unwrap();
+        let sortie = sortie(&entree, &enregistrement).unwrap();
+        let une_fois = enregistrement.poser(&capture()).unwrap();
+        assert_ne!(
+            enregistrement.poser(&une_fois).unwrap(),
+            une_fois,
+            "posé deux fois, le filigrane ne se distingue pas : test sans objet"
+        );
+
+        // Le même filigrane aux deux sorties : la copie reprend l'image visible, octets
+        // compris.
+        let (copiee, png) = sortie.pour_la_copie(&enregistrement).unwrap();
+        assert_eq!(copiee, une_fois);
+        assert_eq!(png, Some(sortie.png.as_slice()));
+
+        // Un autre filigrane à la copie : posé sur l'aplatie, pas sur l'image visible.
+        let copie = filigrane("Brouillon");
+        let (copiee, png) = sortie.pour_la_copie(&copie).unwrap();
+        assert_eq!(
+            copiee,
+            copie.poser(&capture()).unwrap(),
+            "filigranes empilés"
+        );
+        assert_eq!(png, None);
+
+        // Aucun filigrane à la copie : l'image aplatie, sans celui de l'enregistrement.
+        let (copiee, _) = sortie.pour_la_copie(&Tampon::Aucun).unwrap();
+        assert_eq!(copiee, capture());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un réglage changé ne laisse pas une image visible d'avant : la prochaine sortie la
+    /// réécrit — c'est elle que le glisser-déposer emporte.
+    #[test]
+    fn un_autre_filigrane_reecrit_l_image_visible() {
+        let racine = dossier("filigrane-change");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let ancien = filigrane("Confidentiel");
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &ancien)
+            .unwrap();
+        let nouveau = filigrane("Brouillon");
+        sortie(&entree, &nouveau).unwrap();
+        assert_eq!(
+            lire_png(&entree.visible),
+            nouveau.poser(&capture()).unwrap()
+        );
+        sortie(&entree, &Tampon::Aucun).unwrap();
+        assert_eq!(lire_png(&entree.visible), capture());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une configuration illisible : l'image sort sans filigrane, et le message le dit.
+    #[test]
+    fn une_configuration_illisible_se_dit_a_chaque_sortie() {
+        let racine = dossier("filigrane-inconnu");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let inconnu = Tampon::Inconnu("la configuration est illisible — version 9".into());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &inconnu)
+            .unwrap();
+        assert_eq!(lire_png(&entree.visible), capture());
+        let sortie = sortie(&entree, &inconnu).unwrap();
+        let (copiee, _) = sortie.pour_la_copie(&inconnu).unwrap();
+        assert_eq!(copiee, capture());
+        let message = configuration::avec_note("Copiée", &inconnu, " : colle-la où tu veux");
+        assert!(
+            message.contains("sans filigrane") && message.contains("version 9"),
+            "{message}"
+        );
+        assert!(inconnu.alerte());
         let _ = fs::remove_dir_all(&racine);
     }
 
@@ -767,16 +973,23 @@ mod tests {
                 &capture(),
                 le(3, 9),
                 provenance_de("Safari", Some("Relevé")),
+                &Tampon::Aucun,
             )
             .unwrap();
         let b = bibliotheque
-            .ranger(&capture(), le(19, 14), provenance_de("Teams", None))
+            .ranger(
+                &capture(),
+                le(19, 14),
+                provenance_de("Teams", None),
+                &Tampon::Aucun,
+            )
             .unwrap();
         let c = bibliotheque
             .ranger(
                 &capture(),
                 Horodatage::new(2026, 12, 1, 8, 0, 0).unwrap(),
                 provenance_de("Mail", None),
+                &Tampon::Aucun,
             )
             .unwrap();
         ajouter_un_masque(&b);
@@ -818,7 +1031,7 @@ mod tests {
         let racine = dossier("illisible");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         fs::write(&entree.document, "{ pas un document").unwrap();
         let fiche = &bibliotheque.inventaire().captures[0];
@@ -842,7 +1055,7 @@ mod tests {
         let racine = dossier("orpheline");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         ajouter_un_masque(&entree);
         fs::remove_file(&entree.visible).unwrap();
@@ -856,7 +1069,7 @@ mod tests {
         assert_eq!(orpheline.signature, None);
         assert_eq!(orpheline.visible, entree.visible);
 
-        restaurer(orpheline).unwrap();
+        restaurer(orpheline, &Tampon::Aucun).unwrap();
         let visible = decoder_png(&fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -872,7 +1085,7 @@ mod tests {
         fs::remove_file(&entree.document).unwrap();
         let orpheline = bibliotheque.inventaire().orphelines.remove(0);
         assert!(!orpheline.avec_document && orpheline.avec_originale);
-        restaurer(&orpheline).unwrap();
+        restaurer(&orpheline, &Tampon::Aucun).unwrap();
         assert_eq!(
             decoder_png(&fs::read(&entree.visible).unwrap())
                 .unwrap()
@@ -919,7 +1132,7 @@ mod tests {
         let racine = dossier("jeter");
         let bibliotheque = Bibliotheque::a(racine.clone());
         bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         let fiche = bibliotheque.inventaire().captures.remove(0);
         let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), None);
@@ -946,7 +1159,7 @@ mod tests {
             let racine = dossier(&format!("interrompue-{refuse}"));
             let bibliotheque = Bibliotheque::a(racine.clone());
             bibliotheque
-                .ranger(&capture(), quand(), provenance())
+                .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
                 .unwrap();
             let fiche = bibliotheque.inventaire().captures.remove(0);
             let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), Some(refuse));
@@ -978,6 +1191,7 @@ mod tests {
                 &capture(),
                 quand(),
                 provenance_de("Safari", Some("Relevé de compte — Écran")),
+                &Tampon::Aucun,
             )
             .unwrap();
         let fiche = bibliotheque.inventaire().captures.remove(0);
@@ -1030,6 +1244,7 @@ mod tests {
                 &capture(),
                 quand(),
                 provenance_de("Visual Studio Code", None),
+                &Tampon::Aucun,
             )
             .unwrap();
         // La provenance d'abord ; sans document, la fin du nom.
@@ -1048,11 +1263,11 @@ mod tests {
         let racine = dossier("sortie-fiche");
         let bibliotheque = Bibliotheque::a(racine.clone());
         let entree = bibliotheque
-            .ranger(&capture(), quand(), provenance())
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
             .unwrap();
         ajouter_un_masque(&entree);
         let fiche = bibliotheque.inventaire().captures.remove(0);
-        let sortie = sortie_de(&fiche).unwrap();
+        let sortie = sortie_de(&fiche, &Tampon::Aucun).unwrap();
         assert_eq!(
             sortie.image.pixel(5, 5),
             [0, 0, 0, 255],
@@ -1073,7 +1288,7 @@ mod tests {
 
         fs::remove_file(&entree.document).unwrap();
         let fiche = bibliotheque.inventaire().captures.remove(0);
-        let sans_document = sortie_de(&fiche).unwrap();
+        let sans_document = sortie_de(&fiche, &Tampon::Aucun).unwrap();
         assert_eq!(sans_document.image, sortie.image);
         assert_eq!(sans_document.png, fs::read(&fiche.visible).unwrap());
         let _ = fs::remove_dir_all(&racine);
