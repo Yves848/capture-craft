@@ -61,8 +61,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Le champ `provenance` du document : date, application, titre de la fenêtre — #8.
 - `capture-craft --factice` : deux écrans inventés, de densités différentes, à la place de la
   capture — ce que fait toujours la version Linux — #8.
+- La capture d'une fenêtre : `F` ou `Espace` dans la sélection, la fenêtre sous le pointeur
+  s'éclaire, un clic la prend, et elle fait la provenance. Une barre des modes, en bas de
+  l'écran, les montre et se clique. ADR 0013 — #9.
+- Une icône pour l'application, dessinée dans le code : `.icns` dans le paquet macOS,
+  ressource de l'exécutable Windows, icône de la fenêtre ; `version-testable.sh` refuse un
+  exécutable Windows sans elle — #9.
 
 ### Corrigé
+
+- La barre des menus paraissait en double après ⇧⌘4 : les fenêtres de sélection n'étaient
+  élevées qu'aux premières passes, sans vérification. Elles sont posées au-dessus de tout,
+  au cadre de leur écran, et un échec se dit — #9.
+- Un clic dont l'appui et le relâché tombent dans la même passe — un tap du pavé tactile —
+  ne prenait rien dans la sélection — #9.
 
 - Prototype, avant ses essais : sous Windows, le processus se déclare conscient de la densité
   des écrans avant de capturer, et une capture refusée rend sa raison au lieu d'un faux
@@ -79,6 +91,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   construit celui de macOS sur un Mac, par SSH, et l'y dépose — #6.
 
 ### Modifié
+
+- L'interface prend la police du système — SF Pro sous macOS, Segoe UI sous Windows —,
+  Inter à défaut et pour le texte des annotations ; l'accueil porte l'icône et range ses
+  boutons à la façon du système ; le raccourci s'écrit ⇧⌘4, et le menu de l'icône le montre
+  en équivalent clavier — #9.
 
 - Le dépôt est public et s'appelle `yves/capture-craft` sur la forge — il avait été créé
   privé, sous le nom `yves/yves` — #3.

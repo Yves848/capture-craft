@@ -9,6 +9,16 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
+### A-18 — Un test de la ligne de commande échoue sur un Mac
+
+**Type :** Correctif · **Priorité :** Basse · **Provenance :** issue #9
+
+`rendre_reconnait_l_image_d_origine_sous_un_autre_nom` (`cli/tests/commande.rs`) lie
+`capture.png` sous le nom `Capture.PNG` : sur APFS, insensible à la casse, c'est le même nom,
+et le lien échoue (« File exists »). Constaté en lançant la suite sur le Mac ; le code de
+`ccraft` n'est pas en cause, seul le test. Il devrait vérifier que le système de fichiers
+distingue la casse avant d'essayer, ou prendre un autre nom.
+
 ### A-3 — Décider l'architecture
 
 **Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1
@@ -57,6 +67,25 @@ en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le documen
 d'objet.
 
 ## En cours
+
+### A-17 — Le premier retour d'un testeur
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #9 · **Dépend de :** A-15
+
+Quatre remarques : l'icône manque ; on ne peut pas prendre une fenêtre seule ; l'interface
+sort de l'univers d'Apple ; la barre des menus paraît en double après ⇧⌘4. Fait : les
+fenêtres de sélection posées au-dessus de tout, et l'échec dit ; le mode fenêtre, découpé
+dans l'écran figé
+([ADR 0013](docs/adr/0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md)), et la
+barre des modes ; l'icône, dans le paquet macOS et l'exécutable Windows ; la police du
+système, l'accueil et le menu de l'icône à la façon de macOS. Les tests passent sur le Mac ;
+**personne n'y a encore regardé l'écran**. L'issue #9 reste ouverte jusqu'aux essais.
+
+Reste, pour « l'univers Apple », ce qui demande de voir l'écran du Mac pour être jugé : une
+vignette flottante, arrondie et ombrée comme celle de CleanShot X, plutôt qu'une fenêtre
+carrée ; la barre de titre de l'éditeur fondue dans sa barre d'outils (voir `DESIGN.md`,
+*Écarts connus*) ; et, si les essais le demandent, l'ombre des fenêtres capturées
+(ADR 0013).
 
 ### A-15 — La chaîne : capture, bibliothèque, vignette, partage
 

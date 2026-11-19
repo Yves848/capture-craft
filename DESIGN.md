@@ -50,23 +50,23 @@ colors:
   annotation-blanc: "#ffffff"
 typography:
   heading:
-    fontFamily: "Inter Bold"
+    fontFamily: "system-ui semibold (SF Pro, Segoe UI), Inter Bold"
     fontSize: "17px"
-    fontWeight: 700
+    fontWeight: 600
   body:
-    fontFamily: "Inter"
+    fontFamily: "system-ui (SF Pro, Segoe UI), Inter"
     fontSize: "13px"
     fontWeight: 400
   button:
-    fontFamily: "Inter"
+    fontFamily: "system-ui (SF Pro, Segoe UI), Inter"
     fontSize: "13px"
     fontWeight: 400
   status:
-    fontFamily: "Inter"
+    fontFamily: "system-ui (SF Pro, Segoe UI), Inter"
     fontSize: "12px"
     fontWeight: 400
   small:
-    fontFamily: "Inter"
+    fontFamily: "system-ui (SF Pro, Segoe UI), Inter"
     fontSize: "11px"
     fontWeight: 400
 rounded:
@@ -247,14 +247,19 @@ thèmes.
 
 ## Typography
 
-**Body Font:** Inter Regular (polices d'egui derrière, pour les signes qu'Inter n'a pas)
-**Display Font:** Inter Bold, famille `inter-gras`
+**Body Font:** la police de l'interface du système — SF Pro sous macOS, en dessin « Text »
+(taille optique 17, graisse 400), Segoe UI sous Windows —, Inter Regular à défaut ; les
+polices d'egui derrière, pour les signes qu'aucune n'a.
+**Display Font:** la même en semi-gras — SF Pro 590, Segoe UI Semibold —, Inter Bold à
+défaut ; famille `gras`.
 
-**Character:** Une seule famille, celle déjà embarquée pour le texte des annotations. La
-hiérarchie tient à la taille et à la graisse, pas à un contraste de familles.
+**Character:** Une seule famille à l'écran, celle du système : l'outil s'y lit comme les
+applications voisines (issue #9). Inter reste celle du texte des annotations, qui doit être
+le même sur toutes les machines (ADR 0006). La hiérarchie tient à la taille et à la
+graisse, pas à un contraste de familles.
 
 ### Hierarchy
-- **Heading** (700, 17 px) : le titre d'un dialogue, celui de l'écran d'accueil.
+- **Heading** (semi-gras — 590 en SF Pro, 700 en Inter —, 17 px) : le titre d'un dialogue, celui de l'écran d'accueil.
 - **Body** (400, 13 px) : libellés, noms d'outil, messages du bandeau, texte des dialogues.
 - **Button** (400, 13 px) : texte des boutons principal et secondaire.
 - **Status** (400, 12 px) : la barre d'état.
@@ -264,8 +269,8 @@ Hors échelle, une fois : « Dépose pour ouvrir cette capture » sur la toile, 
 15 px.
 
 ### Named Rules
-**The One Family Rule.** Inter, deux graisses, cinq tailles de 11 à 17 px. Aucune police
-système, aucune autre famille.
+**The One Family Rule.** La police du système, deux graisses, cinq tailles de 11 à 17 px ;
+Inter seulement à sa place. Aucune autre famille.
 
 ## Layout
 
@@ -436,10 +441,27 @@ touche dessinée — « ⌫ », « Ctrl+V » — n'est pas une icône.
 - **Don't** arrondir la capture ni la recadrer pour l'interface : c'est l'image de
   l'utilisateur.
 
+### Barre des modes
+Dans la sélection, en bas de l'écran du pointeur, centrée, 96 px au-dessus du bord : une
+gélule de 40 px de haut, rayon 12, fond presque noir à 92 % et filet blanc à 13 %, dans les
+deux thèmes — elle se pose sur une image, pas sur le chrome. Deux boutons, « Zone » (viseur)
+et « Fenêtre » (icône `Fenetre`), le mode en cours sur une pastille blanche à 20 %, puis un
+filet et la consigne en 12 px. La fenêtre visée s'éclaire en `accent` à 22 %, bordée de 2 px
+`accent`, le reste de l'écran voilé.
+
+### Icône de l'application
+Tracée dans le code (`app/src/icone_application.rs`) : un carreau au dégradé bleu, de
+`#4C9DFF` à `#0A54D6`, rayon de 22,5 % ; le viseur blanc ; la flèche jaune `#FFCC2E` de
+l'annotation. Aux petites tailles, sous 48 px, le viseur seul, plus épais. Sous macOS, le
+carreau tient dans la grille d'Apple — 824 sur 1024, ombre portée — ; ailleurs, il occupe le
+carré. L'accueil la montre en tête, à 52 px.
+
 ## Écarts connus
 
 Ce que le système ne tient pas encore, constaté dans le code :
 
+- **Vignette** : une fenêtre carrée au chrome gris, pas encore la carte flottante, arrondie
+  et ombrée, qu'on attend sur un Mac (A-17).
 - **Barre de titre de macOS** : elle n'est pas encore fondue dans la barre d'outils ; la
   fenêtre garde sa barre de titre séparée.
 - **Mouvement réduit** : aucun. egui ne lit pas le réglage du système ; les gestes des

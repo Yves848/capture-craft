@@ -146,7 +146,7 @@ Elles valent pour toute fonction, présente ou à venir.
 ## 6. Raccourcis
 
 - **Raccourci global par défaut :** celui que le système réserve à la capture, et que
-  CleanShot X et Snagit reprennent déjà — **⌘⇧4** sous macOS, **Impr. écran** sous Windows.
+  CleanShot X et Snagit reprennent déjà — **⇧⌘4** sous macOS, **Impr. écran** sous Windows.
   Il faut pour cela désactiver celui du système. Il reste modifiable.
 - **Un seul raccourci global par défaut.** Les modes se choisissent par une lettre dans la
   sélection ; les autres raccourcis globaux sont ceux des préréglages, au choix de
@@ -158,15 +158,17 @@ Elles valent pour toute fonction, présente ou à venir.
 - Un raccourci s'enregistre par la position de la touche et s'affiche par son étiquette sur
   le clavier actif.
 
-Les lettres des modes dans la sélection ne sont pas arrêtées ; la proposition avance **F**
-fenêtre, **E** écran, **T** texte, **D** défilement, **P** épingler, **L** dernière zone.
+Dans la sélection, **F** passe en mode fenêtre, et **Espace** aussi — le geste de macOS
+après ⇧⌘4 ; la même touche ramène à la zone (issue #9). Les autres lettres ne sont pas
+arrêtées ; la proposition avance **E** écran, **T** texte, **D** défilement, **P** épingler,
+**L** dernière zone.
 
 ## 7. Ce qui reste ouvert
 
 | Sujet | Où il se décide |
 |---|---|
 | Le moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), point 5 — A-3 d'`AMELIORATIONS.md`. Le reste de l'architecture est décidé : le découpage et le rendu ([ADR 0004](adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)), le document ([ADR 0005](adr/0005-le-document-d-une-capture-annotee.md)), la boîte à outils ([ADR 0008](adr/0008-l-interface-s-ecrit-avec-egui.md)), la capture ([ADR 0010](adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)), la bibliothèque sur disque ([ADR 0011](adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)) |
-| Les lettres des modes | à la première réalisation de la sélection. La commande s'appelle `ccraft` |
+| Les lettres des modes | **F** est arrêtée (issue #9) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
 | Tout ce que range le § 4.3 | quand la première version sera en main |
