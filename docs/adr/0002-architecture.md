@@ -25,7 +25,8 @@ d'architecture de la proposition n'a été éprouvée par un prototype**. Cet AD
 
 ## Décision
 
-À écrire après le prototype. Sont acquis, et bornent la décision :
+Elle se tranche point par point, chacun dans son ADR ; le prototype, qui devait la précéder,
+a été retiré sans avoir été essayé ([ADR 0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)). Sont acquis, et bornent la décision :
 
 - le langage — Rust, par l'issue #1 ;
 - les cibles — macOS et **Windows 11 sur processeur Intel ou AMD** ; Windows 10 n'est pas
@@ -46,17 +47,17 @@ Restent à trancher, chacun pesé dans la
 1. ~~le découpage~~ — ADR 0004 ;
 2. ~~un seul rendu, dans le cœur~~ — ADR 0004 ;
 3. ~~la boîte à outils graphique~~ — egui, [ADR 0008](0008-l-interface-s-ecrit-avec-egui.md), sans attendre le prototype ;
-4. le chemin de capture sous macOS ;
+4. ~~le chemin de capture sous macOS~~ — ScreenCaptureKit, dans l'application, [ADR 0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) ; le prototype est retiré ;
 5. le moteur de reconnaissance de texte — celui du système ;
-6. ~~le format éditable~~ — ADR 0005 ; reste la forme de la bibliothèque sur disque.
+6. ~~le format éditable~~ — ADR 0005 ; ~~la forme de la bibliothèque sur disque~~ —
+   [ADR 0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md).
 
 Les points 3 et 6 sont réellement disputables et difficiles à défaire : chacun reçoit son
 propre ADR plutôt que d'alourdir celui-ci.
 
 ## Conséquences
 
-`scripts/verifier.sh` juge le code du cœur et de la ligne de commande, et celui du
-prototype : tests, contrôle de types pour Windows et macOS, licences des dépendances, et
-l'absence de toute dépendance système dans le cœur. Ce qui touche à la capture, aux
-fenêtres et au presse-papiers n'a encore été vérifié nulle part : il ne peut l'être que sur
-les machines d'Yves.
+`scripts/verifier.sh` juge le code de l'outil — cœur, ligne de commande, application :
+tests, contrôle de types pour Windows et macOS, licences des dépendances, et l'absence de
+toute dépendance système dans le cœur. Ce qui touche à la capture, aux fenêtres et au
+presse-papiers ne se vérifie que sur les machines d'Yves, par les essais de l'issue #8.

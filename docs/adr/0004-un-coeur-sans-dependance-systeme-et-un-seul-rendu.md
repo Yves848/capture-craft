@@ -11,7 +11,7 @@ L'[ADR 0002](0002-architecture.md) laisse ouverts six choix, dont les deux premi
 découpage, et « un seul rendu, dans le cœur ». Ils attendaient le prototype de l'issue #2 avec
 les quatre autres. Or le prototype ne les éprouve pas : ses quatre questions portent sur la
 capture, la sélection figée, le glisser-déposer et la saisie des accents
-([`prototype/README.md`](../../prototype/README.md#les-quatre-questions)). Aucune réponse,
+([`prototype/README.md`](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/16c26358178d30718bd11dec366801951f4ae2e3/prototype/README.md#les-quatre-questions)). Aucune réponse,
 bonne ou mauvaise, ne change ce qu'il faut décider ici. L'issue #4 commence le code de
 l'outil, et ce code doit savoir de quel côté de la frontière il vit.
 

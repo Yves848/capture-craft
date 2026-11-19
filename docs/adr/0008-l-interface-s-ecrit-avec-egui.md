@@ -16,7 +16,7 @@ la version testable de la demande de fusion !9, Yves, le 2026-11-18 : « il n'y 
 éditeur, c'est toujours la même app jetable ». Une version testable à chaque demande de
 fusion (AGENTS.md) ne donne rien à juger tant qu'aucun écran n'existe.
 
-Les quatre questions du prototype ([`prototype/README.md`](../../prototype/README.md))
+Les quatre questions du prototype ([`prototype/README.md`](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/16c26358178d30718bd11dec366801951f4ae2e3/prototype/README.md))
 touchent peu l'éditeur :
 
 | Question du prototype | L'éditeur en dépend-il ? |
