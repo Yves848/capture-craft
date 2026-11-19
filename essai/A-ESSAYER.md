@@ -74,6 +74,9 @@ s'applique tout de suite, et s'enregistre dans
   logo reste-t-il ? Net, petit comme grand ?
 - **la mosaïque**, un angle : l'aperçu suit-il les curseurs sans traîner ? Sur l'écran
   Retina et sur un écran externe, la hauteur « selon l'image » tient-elle la même place ?
+- **un cadre** — *ombre*, *déchiré*, *passe-partout* — sur une capture, puis copie-la : le
+  filigrane reste-t-il sur la capture, sans déborder dans la marge, l'ombre ou au-delà des
+  dents ? Garde-t-il la même taille qu'avant le cadre ?
 - **un texte que la police n'a pas** — du japonais, un emoji : les réglages refusent-ils, en
   disant quel caractère, et le filigrane d'avant reste-t-il posé ?
 - **quitte et relance** : le réglage est-il resté ? Le menu dit-il bien « Réglages… » sous
@@ -326,7 +329,8 @@ Son `sha256` doit être :
 ```
 
 Si c'est le cas, ta machine dessine exactement les mêmes pixels que celle qui a construit la
-version — annotations, puis filigrane. Sinon, rends les deux JSON, et `filigranee.png`.
+version — annotations, filigrane, puis cadre. `filigranee.png` montre la mosaïque arrêtée
+par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigranee.png`.
 
 ## Ce qu'il faut rendre
 

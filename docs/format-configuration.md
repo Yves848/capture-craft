@@ -80,6 +80,11 @@ met le fichier illisible de côté, sous `configuration illisible.json`, et en �
 Les ancres : `haut_gauche`, `haut`, `haut_droite`, `gauche`, `centre`, `droite`,
 `bas_gauche`, `bas`, `bas_droite`.
 
+« L'image », ci-dessus, est la capture annotée : sur une capture encadrée, le filigrane se
+pose sous le cadre, et sa hauteur, sa marge et son écart se mesurent sur la capture, pas
+sur l'image encadrée. Le bord le découpe avec elle : rien de lui ne déborde dans la marge,
+l'ombre ou le creux d'une déchirure.
+
 Un filigrane sans texte ni logo ne pose rien, même demandé. Trop grand pour l'image, un
 filigrane seul est réduit jusqu'à tenir entre ses marges. Une mosaïque pose au plus 4 096
 filigranes : au-delà, l'écart s'élargit.

@@ -74,7 +74,8 @@ mémoire. L'outil doit les deux.
   clics la traversent.
 - Un filigrane, réglé une fois dans les réglages : un texte et un logo, leur allure, leur
   place — un coin ou une mosaïque —, posé à la copie, à l'enregistrement, ou aux deux. Il se
-  pose sur l'image aplatie à sa sortie et n'entre jamais dans le document ni dans l'original
+  pose au rendu de l'image qui sort, sur la capture — après les masques, sous le cadre — et
+  n'entre jamais dans le document ni dans l'original
   ([ADR 0019](adr/0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md),
   [ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) ;
   issue #21).
