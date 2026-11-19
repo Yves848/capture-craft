@@ -26,6 +26,9 @@ pub struct Document {
     pub format: String,
     pub version: u32,
     pub origine: Origine,
+    /// D'où vient la capture. Absente d'un document fait à partir d'une image quelconque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Provenance>,
     /// Dans l'ordre où elles se dessinent : la dernière est au-dessus.
     pub annotations: Vec<Annotation>,
 }
@@ -40,6 +43,25 @@ pub struct Origine {
     pub sha256: String,
     pub largeur: u32,
     pub hauteur: u32,
+}
+
+/// D'où vient une capture, relevé d'office au moment où elle est prise (spécification,
+/// § 4.1). Elle reste dans le document, que la bibliothèque range à l'écart : le titre d'une
+/// fenêtre peut être aussi confidentiel que ce qu'elle montre, et l'image qui sort de l'outil
+/// ne porte que ses pixels (§ 5.2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provenance {
+    /// La date et l'heure de la capture, à la seconde, et le décalage de l'heure locale :
+    /// RFC 3339, `2026-11-19T14:02:11+01:00`.
+    pub date: String,
+    /// L'application dont une fenêtre était sous la zone capturée — son nom pour
+    /// l'utilisateur, pas celui de son exécutable quand le système les distingue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application: Option<String>,
+    /// Le titre de cette fenêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fenetre: Option<String>,
 }
 
 /// Un trait : sa couleur et son épaisseur, en pixels de l'image.
@@ -174,6 +196,7 @@ impl Document {
                 largeur: lue.image.largeur(),
                 hauteur: lue.image.hauteur(),
             },
+            provenance: None,
             annotations: Vec::new(),
         };
         document.valider()?;
@@ -241,6 +264,14 @@ impl Document {
                 o.largeur, o.hauteur
             ));
         }
+        if let Some(provenance) = &self.provenance
+            && !est_une_date_rfc3339(&provenance.date)
+        {
+            return invalide(format!(
+                "date de provenance « {} » : attendue au format 2026-11-19T14:02:11+01:00",
+                provenance.date
+            ));
+        }
         for (i, annotation) in self.annotations.iter().enumerate() {
             if let Err(raison) = annotation.valider(o.largeur, o.hauteur) {
                 return invalide(format!(
@@ -283,6 +314,34 @@ fn valider_chemin(chemin: &str) -> Result<(), String> {
         return Err("il désigne un dossier, pas un fichier".into());
     }
     Ok(())
+}
+
+/// `AAAA-MM-JJTHH:MM:SS`, suivi de `Z` ou d'un décalage `±HH:MM` : la date de provenance
+/// telle que l'outil l'écrit. Une date qu'on ne sait pas relire trierait mal une
+/// bibliothèque, sans que rien ne le dise.
+fn est_une_date_rfc3339(date: &str) -> bool {
+    let octets = date.as_bytes();
+    let chiffres = |de: usize, a: usize| octets[de..a].iter().all(u8::is_ascii_digit);
+    if octets.len() < 20 || !date.is_ascii() {
+        return false;
+    }
+    let corps = chiffres(0, 4)
+        && octets[4] == b'-'
+        && chiffres(5, 7)
+        && octets[7] == b'-'
+        && chiffres(8, 10)
+        && octets[10] == b'T'
+        && chiffres(11, 13)
+        && octets[13] == b':'
+        && chiffres(14, 16)
+        && octets[16] == b':'
+        && chiffres(17, 19);
+    let decalage = match &octets[19..] {
+        [b'Z'] => true,
+        [b'+' | b'-', _, _, b':', _, _] => chiffres(20, 22) && chiffres(23, 25),
+        _ => false,
+    };
+    corps && decalage
 }
 
 impl Origine {
@@ -761,5 +820,75 @@ mod tests {
             message.contains("n° 8") && message.contains("masque"),
             "{message}"
         );
+    }
+
+    /// La provenance d'une capture prise par l'outil : elle se relit telle qu'écrite, et un
+    /// document qui n'en a pas — fait d'une image quelconque — reste lisible.
+    #[test]
+    fn la_provenance_s_ecrit_et_se_relit() {
+        let avec = remplacer(
+            r#""annotations": ["#,
+            r#""provenance": { "date": "2026-11-19T14:02:11+01:00", "application": "Safari", "fenetre": "Issue #8 · capture-craft" },
+  "annotations": ["#,
+        );
+        let document = Document::lire(&avec).unwrap();
+        assert_eq!(
+            document.provenance,
+            Some(Provenance {
+                date: "2026-11-19T14:02:11+01:00".into(),
+                application: Some("Safari".into()),
+                fenetre: Some("Issue #8 · capture-craft".into()),
+            })
+        );
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        assert_eq!(Document::lire(&exemple()).unwrap().provenance, None);
+        assert!(
+            !Document::lire(&exemple())
+                .unwrap()
+                .ecrire()
+                .contains("provenance")
+        );
+
+        let sans_fenetre = remplacer(
+            r#""annotations": ["#,
+            r#""provenance": { "date": "2026-11-19T13:02:11Z" },
+  "annotations": ["#,
+        );
+        let provenance = Document::lire(&sans_fenetre).unwrap().provenance.unwrap();
+        assert_eq!((provenance.application, provenance.fenetre), (None, None));
+    }
+
+    #[test]
+    fn refuse_une_provenance_inconnue_ou_mal_datee() {
+        let provenance = |contenu: &str| {
+            remplacer(
+                r#""annotations": ["#,
+                &format!(
+                    r#""provenance": {{ {contenu} }},
+  "annotations": ["#
+                ),
+            )
+        };
+        assert!(matches!(
+            refus(&provenance(
+                r#""date": "2026-11-19T14:02:11+01:00", "ecran": 2"#
+            )),
+            Erreur::Lecture(_)
+        ));
+        assert!(matches!(
+            refus(&provenance(r#""application": "Safari""#)),
+            Erreur::Lecture(_)
+        ));
+        for date in [
+            "19/11/2026 14:02:11",
+            "2026-11-19 14:02:11+01:00",
+            "2026-11-19T14:02:11",
+            "2026-11-19T14:02:11+0100",
+            "2026-11-19T14:02:11+01:00 ",
+            "",
+        ] {
+            let message = refus(&provenance(&format!(r#""date": "{date}""#))).to_string();
+            assert!(message.contains("date de provenance"), "{date} : {message}");
+        }
     }
 }

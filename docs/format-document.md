@@ -23,6 +23,11 @@ inconnu ».
     "largeur": 1920,
     "hauteur": 1080
   },
+  "provenance": {
+    "date": "2026-11-19T14:02:11+01:00",
+    "application": "Safari",
+    "fenetre": "Issue #42 — GitLab"
+  },
   "annotations": [
     { "type": "fleche", "de": [400, 300], "vers": [620, 410],
       "trace": { "couleur": "#e5484d", "epaisseur": 6 } },
@@ -50,6 +55,21 @@ les annotations à la main, en attendant l'éditeur.
 - **L'image d'origine** se désigne par un chemin relatif au dossier du document, séparé par
   des `/` sur tous les systèmes, et par l'empreinte SHA-256 des octets de son fichier. Une
   image d'une autre empreinte est refusée — y compris la même image ré-encodée.
+
+## La provenance
+
+Facultative : d'où vient la capture, relevé d'office quand l'application la prend. Un
+document écrit par `ccraft nouveau`, ou ouvert sur une image quelconque, n'en a pas.
+
+| Champ | Ce qu'il porte |
+|---|---|
+| `date` | obligatoire — l'instant de la capture, à la seconde, avec le décalage de l'heure locale : `2026-11-19T14:02:11+01:00`, ou `Z` pour l'heure universelle. Une autre forme est refusée |
+| `application` | facultatif — l'application dont une fenêtre était sous la zone capturée, son nom pour l'utilisateur |
+| `fenetre` | facultatif — le titre de cette fenêtre |
+
+La provenance reste dans le document, que la bibliothèque range à l'écart de l'image
+qu'on partage ([ADR 0011](adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)) :
+le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 
 ## Les annotations
 

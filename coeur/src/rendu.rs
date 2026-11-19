@@ -335,6 +335,7 @@ mod tests {
                 largeur: image.largeur(),
                 hauteur: image.hauteur(),
             },
+            provenance: None,
             annotations,
         }
     }
