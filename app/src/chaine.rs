@@ -31,6 +31,7 @@ use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
 use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
+use crate::icone_application;
 use crate::icones::{self, Icone};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
@@ -44,6 +45,9 @@ const VIGNETTE: [f32; 2] = [280.0, 172.0];
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
 const DISPARITION: Duration = Duration::from_millis(250);
+/// Où se pose l'action principale d'une rangée de boutons alignée à droite : au bout sous
+/// macOS, en tête sous Windows — et sous Linux, simple banc d'essai, comme sous Windows.
+const ACTION_PRINCIPALE_AU_BOUT: bool = cfg!(target_os = "macos");
 /// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
@@ -299,6 +303,8 @@ pub struct Chaine {
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
+    /// L'icône de l'application, en tête de l'accueil ; chargée à son premier affichage.
+    icone: Option<egui::TextureHandle>,
 }
 
 impl Chaine {
@@ -323,6 +329,7 @@ impl Chaine {
             message: None,
             editeur: None,
             focaliser_l_editeur: 0,
+            icone: None,
             capture_differee: None,
             quitter: false,
             sortie_permise: false,
@@ -729,17 +736,35 @@ impl Chaine {
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 ui.spacing_mut().item_spacing.y = 10.0;
-                ui.horizontal(|ui| {
-                    let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-                    icones::dessiner(ui.painter(), carre, Icone::Viseur, j.accent, j.chrome, 0.0);
-                    ui.label(
-                        RichText::new("Capture-Craft")
-                            .size(19.0)
-                            .family(egui::FontFamily::Name(apparence::GRAS.into()))
-                            .color(j.texte),
-                    );
+                // L'icône de l'application en tête, comme une fenêtre « À propos » de macOS.
+                let icone = self.icone.get_or_insert_with(|| {
+                    let image = icone_application::rendre(128, icone_application::Variante::Carre);
+                    ctx.load_texture(
+                        "icone-de-l-application",
+                        egui::ColorImage::from_rgba_unmultiplied([128, 128], image.octets()),
+                        TextureOptions::LINEAR,
+                    )
                 });
-                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    ui.add(egui::Image::new((icone.id(), Vec2::splat(52.0))));
+                    ui.vertical(|ui| {
+                        ui.add_space(5.0);
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(
+                            RichText::new("Capture-Craft")
+                                .size(20.0)
+                                .family(egui::FontFamily::Name(apparence::GRAS.into()))
+                                .color(j.texte),
+                        );
+                        ui.label(
+                            RichText::new("Capturer, annoter, conserver, retrouver.")
+                                .size(13.0)
+                                .color(j.texte_second),
+                        );
+                    });
+                });
+                ui.add_space(6.0);
 
                 let verdict = &self.raccourci.verdict;
                 ligne(ui, if verdict.est_pret() { Icone::Coche } else { Icone::Alerte }, !verdict.est_pret(), &verdict.phrase(touche));
@@ -778,21 +803,44 @@ impl Chaine {
                         "Fermer cette fenêtre quitte Capture-Craft."
                     };
                     ui.label(RichText::new(note).size(12.0).color(j.texte_second));
-                    ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    // Les boutons à droite, comme dans une fenêtre de macOS ou de Windows 11 ;
+                    // l'action principale au bout de la rangée sous macOS, en tête sous
+                    // Windows. Mêmes fonctions partout, mais chaque système à sa façon.
+                    let rangee = Vec2::new(ui.available_width(), 34.0);
+                    ui.allocate_ui_with_layout(rangee, Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
-                        capturer = composants::bouton_principal(
-                            ui,
-                            Some(Icone::Viseur),
-                            "Capturer une zone",
-                            true,
-                            Some(touche),
-                            None,
-                        )
-                        .clicked();
-                        editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
-                        bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
+                        let mut principal = |ui: &mut egui::Ui| {
+                            capturer = composants::bouton_principal(
+                                ui,
+                                Some(Icone::Viseur),
+                                "Capturer une zone",
+                                true,
+                                Some(touche),
+                                None,
+                            )
+                            .clicked();
+                        };
+                        // De droite à gauche : on lit, de gauche à droite, bibliothèque,
+                        // éditeur, capture sous macOS ; capture, éditeur, bibliothèque ailleurs.
+                        let mut secondaires = |ui: &mut egui::Ui, ordre: [bool; 2]| {
+                            for est_l_editeur in ordre {
+                                if est_l_editeur {
+                                    editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
+                                } else {
+                                    bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
+                                }
+                            }
+                        };
+                        if ACTION_PRINCIPALE_AU_BOUT {
+                            principal(ui);
+                            secondaires(ui, [true, false]);
+                        } else {
+                            secondaires(ui, [false, true]);
+                            principal(ui);
+                        }
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                     ui.label(
                         RichText::new(format!("Capture : {}", self.capteur.nom()))
                             .size(12.0)

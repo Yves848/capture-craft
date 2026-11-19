@@ -277,11 +277,25 @@ impl BarreDesMenus {
         use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
         use tray_icon::{Icon, TrayIconBuilder};
 
-        let elements = [
+        // Sous macOS, le raccourci se montre en équivalent clavier, aligné à droite comme
+        // dans tout menu d'Apple — c'est celui de `raccourci::touche()`. Sous Windows, une
+        // tabulation l'aligne à droite.
+        #[cfg(target_os = "macos")]
+        let (capturer, equivalent) = {
+            use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
+            let _ = raccourci;
             (
-                format!("Capturer une zone\t{raccourci}"),
-                ActionDuMenu::Capturer,
-            ),
+                "Capturer une zone".to_owned(),
+                Some(Accelerator::new(
+                    Modifiers::SHIFT | Modifiers::META,
+                    Code::Digit4,
+                )),
+            )
+        };
+        #[cfg(not(target_os = "macos"))]
+        let (capturer, equivalent) = (format!("Capturer une zone\t{raccourci}"), None);
+        let elements = [
+            (capturer, ActionDuMenu::Capturer),
             (
                 "Ouvrir la bibliothèque".to_owned(),
                 ActionDuMenu::Bibliotheque,
@@ -292,7 +306,12 @@ impl BarreDesMenus {
         let menu = Menu::new();
         let mut ids = Vec::new();
         for (texte, action) in elements {
-            let element = MenuItem::new(texte, true, None);
+            let raccourci_du_menu = if action == ActionDuMenu::Capturer {
+                equivalent
+            } else {
+                None
+            };
+            let element = MenuItem::new(texte, true, raccourci_du_menu);
             ids.push((element.id().clone(), action));
             menu.append(&element).map_err(|e| e.to_string())?;
         }

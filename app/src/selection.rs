@@ -6,11 +6,11 @@
 //!
 //! - **zone**, par défaut : on trace un rectangle ;
 //! - **fenêtre** (issue #9) : la fenêtre sous le pointeur s'éclaire, un clic la prend. `F`
-//!   y fait passer, et `Espace` aussi — le geste de ⌘⇧4 puis Espace sous macOS ; la même
+//!   y fait passer, et `Espace` aussi — le geste de ⇧⌘4 puis Espace sous macOS ; la même
 //!   touche ramène à la zone.
 //!
 //! Une **barre des modes**, en bas de l'écran du pointeur, les montre et se clique — ce que
-//! fait la barre de ⌘⇧5 sous macOS.
+//! fait la barre de ⇧⌘5 sous macOS.
 //!
 //! Une fenêtre se découpe dans l'image figée de l'écran, comme une zone : ce qu'on voit
 //! éclairé est ce qu'on obtient, menus ouverts et fenêtres posées devant compris
@@ -236,7 +236,7 @@ fn consigne(mode: Mode) -> &'static str {
     }
 }
 
-/// Où se pose la barre des modes : centrée, en bas de l'écran, comme celle de ⌘⇧5.
+/// Où se pose la barre des modes : centrée, en bas de l'écran, comme celle de ⇧⌘5.
 fn barre(ctx: &egui::Context, cadre: Rect, mode: Mode) -> Barre {
     let largeur_texte = |t: &str, taille: f32| {
         ctx.fonts_mut(|f| {
@@ -518,7 +518,7 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
-/// La barre des modes : sombre dans les deux thèmes, comme celle de ⌘⇧5 ; le mode en cours
+/// La barre des modes : sombre dans les deux thèmes, comme celle de ⇧⌘5 ; le mode en cours
 /// sur une pastille claire.
 fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, mode: Mode, pointeur: Option<Pos2>, appuyee: bool) {
     let ctx = ui.ctx();

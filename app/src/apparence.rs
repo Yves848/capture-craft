@@ -12,8 +12,9 @@ use eframe::egui::{
     Stroke, TextStyle, Theme, ThemePreference, Visuals,
 };
 
-/// La famille de la graisse grasse d'Inter.
-pub const GRAS: &str = "inter-gras";
+/// La famille grasse de l'interface : la police du système en semi-gras, Inter Bold à
+/// défaut.
+pub const GRAS: &str = "gras";
 
 /// Hauteur des rangées et des contrôles, en points.
 pub const HAUTEUR_OUTILS: f32 = 46.0;
@@ -158,28 +159,79 @@ pub fn installer(ctx: &egui::Context) {
     }
 }
 
+/// La police de l'interface du système, régulière et grasse : SF Pro sous macOS, Segoe UI
+/// sous Windows (issue #9 : « l'UI me sort un peu de l'univers Apple »). `None` ailleurs, ou
+/// si le fichier n'a pas pu être lu : Inter la remplace, et rien d'autre ne change.
+///
+/// Elle ne sert qu'à l'interface. Le texte d'une annotation est rendu en Inter, embarquée,
+/// pour être le même sur toutes les machines (ADR 0006).
+fn police_du_systeme() -> Option<(FontData, FontData)> {
+    #[cfg(target_os = "macos")]
+    {
+        // Une police variable, dont la taille optique vaut 28 par défaut — le dessin
+        // « Display », serré, des grands titres. macOS passe au dessin « Text » sous 20
+        // points ; l'interface n'emploie guère plus de 17.
+        let sf = FontData::from_owned(std::fs::read("/System/Library/Fonts/SFNS.ttf").ok()?);
+        let graisse = |wght: f32| egui::FontTweak {
+            coords: egui::epaint::text::VariationCoords::new([(b"opsz", 17.0), (b"wght", wght)]),
+            ..egui::FontTweak::default()
+        };
+        Some((sf.clone().tweak(graisse(400.0)), sf.tweak(graisse(590.0))))
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let dossier = std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("Fonts");
+        let lire = |nom: &str| {
+            std::fs::read(dossier.join(nom))
+                .ok()
+                .map(FontData::from_owned)
+        };
+        Some((lire("segoeui.ttf")?, lire("seguisb.ttf")?))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    None
+}
+
 fn installer_la_police(ctx: &egui::Context) {
+    ctx.set_fonts(definitions(police_du_systeme()));
+}
+
+/// Les polices de l'interface : celle du système d'abord, s'il y en a une, puis Inter, puis
+/// celles d'egui, pour les signes qu'aucune n'a.
+fn definitions(systeme: Option<(FontData, FontData)>) -> FontDefinitions {
     let mut polices = FontDefinitions::default();
     polices.font_data.insert(
         "inter".into(),
         Arc::new(FontData::from_static(ccraft_coeur::INTER_REGULAR)),
     );
     polices.font_data.insert(
-        GRAS.into(),
+        "inter-gras".into(),
         Arc::new(FontData::from_static(ccraft_coeur::INTER_BOLD)),
     );
-    // Inter d'abord ; les polices d'egui restent derrière, pour les signes qu'Inter n'a pas.
+    let mut regulieres = vec!["inter".to_owned()];
+    let mut grasses = vec!["inter-gras".to_owned()];
+    if let Some((reguliere, grasse)) = systeme {
+        polices
+            .font_data
+            .insert("systeme".into(), Arc::new(reguliere));
+        polices
+            .font_data
+            .insert("systeme-gras".into(), Arc::new(grasse));
+        regulieres.insert(0, "systeme".to_owned());
+        grasses.insert(0, "systeme-gras".to_owned());
+    }
     let proportionnelle = polices
         .families
         .entry(FontFamily::Proportional)
         .or_default();
-    proportionnelle.insert(0, "inter".into());
-    let mut grasse = vec![GRAS.to_owned()];
-    grasse.extend(proportionnelle.iter().skip(1).cloned());
+    let d_egui = std::mem::take(proportionnelle);
+    regulieres.extend(d_egui.iter().cloned());
+    grasses.extend(d_egui);
+    *proportionnelle = regulieres;
     polices
         .families
-        .insert(FontFamily::Name(GRAS.into()), grasse);
-    ctx.set_fonts(polices);
+        .insert(FontFamily::Name(GRAS.into()), grasses);
+    polices
 }
 
 fn visuels(j: &Jetons) -> Visuals {
@@ -246,6 +298,64 @@ fn visuels(j: &Jetons) -> Visuals {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn largeur(polices: FontDefinitions, famille: FontFamily) -> f32 {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(polices);
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
+        sortie.textures_delta.clear();
+        let largeur = ctx.fonts_mut(|f| {
+            f.layout_no_wrap(
+                "Capture-Craft capture une zone".into(),
+                FontId::new(13.0, famille),
+                Color32::WHITE,
+            )
+            .size()
+            .x
+        });
+        largeur
+    }
+
+    /// La police du système passe devant Inter, dans les deux graisses ; sans elle, Inter
+    /// reste devant, et les deux familles existent toujours.
+    #[test]
+    fn la_police_du_systeme_passe_devant_inter() {
+        let tenant_lieu = || FontData::from_static(ccraft_coeur::INTER_BOLD);
+        let avec = definitions(Some((tenant_lieu(), tenant_lieu())));
+        let familles = |d: &FontDefinitions, f: FontFamily| d.families[&f][..2].to_vec();
+        assert_eq!(
+            familles(&avec, FontFamily::Proportional),
+            ["systeme", "inter"]
+        );
+        assert_eq!(
+            familles(&avec, FontFamily::Name(GRAS.into())),
+            ["systeme-gras", "inter-gras"]
+        );
+        let sans = definitions(None);
+        assert_eq!(sans.families[&FontFamily::Proportional][0], "inter");
+        assert_eq!(
+            sans.families[&FontFamily::Name(GRAS.into())][0],
+            "inter-gras"
+        );
+        // Et c'est bien elle qui dessine : ici, Inter Bold à la place de la régulière.
+        assert!(largeur(avec, FontFamily::Proportional) > largeur(sans, FontFamily::Proportional));
+    }
+
+    /// Sous macOS et Windows, la police du système se lit, et elle dessine autrement
+    /// qu'Inter — sans quoi l'interface garderait Inter sans rien dire.
+    #[test]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    fn la_police_du_systeme_se_lit_et_remplace_inter() {
+        let systeme = police_du_systeme().expect("la police de l'interface du système");
+        let avec = largeur(definitions(Some(systeme.clone())), FontFamily::Proportional);
+        let sans = largeur(definitions(None), FontFamily::Proportional);
+        assert_ne!(avec, sans);
+        let gras = largeur(definitions(Some(systeme)), FontFamily::Name(GRAS.into()));
+        assert!(
+            gras > avec,
+            "la grasse est plus large : {gras} contre {avec}"
+        );
+    }
 
     /// La luminance relative d'une couleur opaque, au sens des WCAG.
     fn luminance(c: Color32) -> f32 {
