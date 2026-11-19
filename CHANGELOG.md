@@ -64,14 +64,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La capture d'une fenêtre : `F` ou `Espace` dans la sélection, la fenêtre sous le pointeur
   s'éclaire, un clic la prend, et elle fait la provenance. Une barre des modes, en bas de
   l'écran, les montre et se clique. ADR 0013 — #9.
+- Une icône pour l'application, dessinée dans le code : `.icns` dans le paquet macOS,
+  ressource de l'exécutable Windows, icône de la fenêtre ; `version-testable.sh` refuse un
+  exécutable Windows sans elle — #9.
 - La fenêtre de la bibliothèque : les captures par mois, relues sur le disque, avec leurs
   aperçus ; la recherche sur l'application, la fenêtre et la date ; copier et glisser l'image
   aplatie, annoter, afficher dans le dossier ; la corbeille, qui prend les trois fichiers
   d'une capture, l'original d'abord ; les originaux restés sans leur image visible sont
   signalés, à restaurer ou à jeter. ADR 0014 — #10.
-- Une icône pour l'application, dessinée dans le code : `.icns` dans le paquet macOS,
-  ressource de l'exécutable Windows, icône de la fenêtre ; `version-testable.sh` refuse un
-  exécutable Windows sans elle — #9.
 
 ### Corrigé
 
@@ -80,6 +80,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   au cadre de leur écran, et un échec se dit — #9.
 - Un clic dont l'appui et le relâché tombent dans la même passe — un tap du pavé tactile —
   ne prenait rien dans la sélection — #9.
+- Un test de `ccraft` échouait sur un Mac, dont le système de fichiers ne distingue pas la
+  casse ; il y éprouve désormais le cas réel. A-18 — #9.
 
 - Prototype, avant ses essais : sous Windows, le processus se déclare conscient de la densité
   des écrans avant de capturer, et une capture refusée rend sa raison au lieu d'un faux
