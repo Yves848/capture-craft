@@ -12,13 +12,19 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::texte::{self, Graisse};
-use crate::{Avertissement, Couleur, Erreur, Point, Rect, RectPx, decoder_png};
+use crate::{Avertissement, Cadre, Couleur, Emprise, Erreur, Point, Rect, RectPx, decoder_png};
 
 /// Ce que porte le champ `format` de tout document.
 pub const FORMAT: &str = "capture-craft/document";
 
-/// La version du format que ce code écrit, et la seule qu'il lit.
-pub const VERSION: u32 = 1;
+/// La version la plus récente du format, la dernière que ce code lit : il les lit toutes
+/// depuis la version 1.
+///
+/// La version 1 est figée depuis la version 0.1.0 de l'outil, le premier exécutable
+/// distribué (ADR 0007) ; la version 2 y ajoute le cadre (ADR 0017). Un document s'écrit
+/// dans la plus ancienne version qui dit tout ce qu'il contient : sans cadre, en version 1,
+/// que la version 0.1.0 lit encore.
+pub const VERSION: u32 = 2;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +37,10 @@ pub struct Document {
     pub provenance: Option<Provenance>,
     /// Dans l'ordre où elles se dessinent : la dernière est au-dessus.
     pub annotations: Vec<Annotation>,
+    /// Ce qui entoure la capture dans l'image aplatie, posé après les annotations. Version 2
+    /// du format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadre: Option<Cadre>,
 }
 
 /// L'image d'origine, désignée et non contenue.
@@ -189,7 +199,9 @@ impl Document {
         let lue = decoder_png(octets_png)?;
         let document = Document {
             format: FORMAT.to_owned(),
-            version: VERSION,
+            // Sans cadre, la version 1 suffit : c'est celle qu'il aura écrit puis relu. En
+            // mémoire comme sur le disque, un document a la plus ancienne version qui le dit.
+            version: 1,
             origine: Origine {
                 fichier: fichier.to_owned(),
                 sha256: empreinte_sha256(octets_png),
@@ -198,6 +210,7 @@ impl Document {
             },
             provenance: None,
             annotations: Vec::new(),
+            cadre: None,
         };
         document.valider()?;
         Ok((document, lue.avertissements))
@@ -214,7 +227,7 @@ impl Document {
                 entete.format
             )));
         }
-        if entete.version != VERSION {
+        if !(1..=VERSION).contains(&entete.version) {
             return Err(Erreur::VersionInconnue(entete.version));
         }
         let document: Document =
@@ -223,11 +236,36 @@ impl Document {
         Ok(document)
     }
 
-    /// Écrit le document, indenté : il doit se lire et se comparer sans l'outil.
+    /// Écrit le document, indenté : il doit se lire et se comparer sans l'outil. Il s'écrit
+    /// dans la plus ancienne version du format qui dit tout ce qu'il contient : un document
+    /// dont on a retiré le cadre redevient lisible par la version 0.1.0 de l'outil.
     pub fn ecrire(&self) -> String {
-        let mut json = serde_json::to_string_pretty(self).expect("un document s'écrit toujours");
+        let mut ecrit = self.clone();
+        ecrit.version = self.version_requise();
+        let mut json = serde_json::to_string_pretty(&ecrit).expect("un document s'écrit toujours");
         json.push('\n');
         json
+    }
+
+    /// La plus ancienne version du format qui dit tout ce que contient ce document.
+    pub fn version_requise(&self) -> u32 {
+        if self.cadre.is_some() { 2 } else { 1 }
+    }
+
+    /// Pose un cadre, ou le retire, et met la version du document à celle qu'il demande.
+    pub fn poser_cadre(&mut self, cadre: Option<Cadre>) {
+        self.cadre = cadre;
+        self.version = self.version_requise();
+    }
+
+    /// Où l'image d'origine se pose dans l'image aplatie, et la taille de celle-ci : ce
+    /// qu'il faut à l'éditeur pour passer d'un point de l'une à un point de l'autre.
+    pub fn emprise(&self) -> Emprise {
+        let (largeur, hauteur) = (self.origine.largeur, self.origine.hauteur);
+        match &self.cadre {
+            Some(cadre) => cadre.emprise(largeur, hauteur),
+            None => Emprise::sans_cadre(largeur, hauteur),
+        }
     }
 
     /// Vérifie que ce que le document décrit se rend. Appelée à la lecture, et de nouveau
@@ -237,8 +275,17 @@ impl Document {
         if self.format != FORMAT {
             return invalide(format!("format « {} », attendu « {FORMAT} »", self.format));
         }
-        if self.version != VERSION {
+        if !(1..=VERSION).contains(&self.version) {
             return Err(Erreur::VersionInconnue(self.version));
+        }
+        // Un document de version 1 doit dire ce qu'y lit la version 0.1.0 de l'outil : elle ne
+        // connaît pas le cadre, et refuserait le document sans dire qu'il est trop récent.
+        if self.version < self.version_requise() {
+            return invalide(format!(
+                "le cadre demande la version {} du format, le document est en version {}",
+                self.version_requise(),
+                self.version
+            ));
         }
         let o = &self.origine;
         valider_chemin(&o.fichier).map_err(|raison| {
@@ -280,6 +327,11 @@ impl Document {
                     annotation.nom()
                 ));
             }
+        }
+        if let Some(cadre) = &self.cadre {
+            cadre
+                .valider(o.largeur, o.hauteur)
+                .map_err(|raison| Erreur::DocumentInvalide(format!("cadre : {raison}")))?;
         }
         Ok(())
     }
@@ -606,6 +658,8 @@ mod tests {
         );
         assert!(document.annotations.is_empty());
         assert!(avertissements.is_empty());
+        assert_eq!(document.version, 1);
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
         document.origine.verifier(&png()).unwrap();
         assert!(matches!(
             document.origine.verifier(b"autre"),
@@ -662,14 +716,150 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 2, 17] {
+        for version in [0, 3, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas en version 1 : la version se lit d'abord,
         // pour que le refus dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 2, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(2));
+        let json = remplacer(r#""version": 1,"#, r#""version": 3, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(3));
+    }
+
+    // --- Le cadre, version 2 du format (ADR 0017) ------------------------------------------
+
+    fn avec_cadre(version: u32, cadre: &str) -> String {
+        remplacer(r#""version": 1"#, &format!(r#""version": {version}"#)).replacen(
+            "\n  ]\n}",
+            &format!("\n  ],\n  \"cadre\": {cadre}\n}}"),
+            1,
+        )
+    }
+
+    const CADRE_COMPLET: &str = r##"{ "bord": { "genre": "arrondi", "rayon": 3 }, "bordure": { "couleur": "#c0c4ca", "epaisseur": 2, "relief": "saillant" }, "ombre": { "couleur": "#00000060", "flou": 6, "decalage": [0, 2] }, "marge": 4, "fond": "#ffffff" }"##;
+
+    #[test]
+    fn un_cadre_se_lit_en_version_2_et_se_relit_a_l_identique() {
+        let document = Document::lire(&avec_cadre(2, CADRE_COMPLET)).unwrap();
+        assert_eq!(
+            document.cadre,
+            Some(Cadre {
+                bord: crate::Bord::Arrondi { rayon: 3 },
+                bordure: Some(crate::Bordure {
+                    couleur: Couleur::opaque(0xc0, 0xc4, 0xca),
+                    epaisseur: 2,
+                    relief: Some(crate::Relief::Saillant),
+                }),
+                ombre: Some(crate::Ombre {
+                    couleur: Couleur {
+                        r: 0,
+                        v: 0,
+                        b: 0,
+                        a: 0x60
+                    },
+                    flou: 6,
+                    decalage: [0, 2],
+                }),
+                marge: 4,
+                fond: Some(Couleur::opaque(255, 255, 255)),
+            })
+        );
+        let ecrit = document.ecrire();
+        assert!(ecrit.contains(r#""version": 2"#), "{ecrit}");
+        assert_eq!(Document::lire(&ecrit).unwrap(), document);
+        assert_eq!(Document::lire(&ecrit).unwrap().ecrire(), ecrit);
+
+        // Un bord déchiré, et un cadre réduit à une bordure : ce qui n'est pas dit est droit,
+        // sans ombre, sans marge, sans fond.
+        let dechire = r##"{ "bord": { "genre": "dechire", "cotes": ["bas", "droite"], "profondeur": 3, "pas": 4, "graine": 9 } }"##;
+        let document = Document::lire(&avec_cadre(2, dechire)).unwrap();
+        assert!(matches!(
+            document.cadre.as_ref().unwrap().bord,
+            crate::Bord::Dechire { ref cotes, .. } if cotes == &[crate::Cote::Bas, crate::Cote::Droite]
+        ));
+        let filet = r##"{ "bordure": { "couleur": "#808080", "epaisseur": 1 } }"##;
+        let document = Document::lire(&avec_cadre(2, filet)).unwrap();
+        let ecrit = document.ecrire();
+        assert!(!ecrit.contains("bord\""), "{ecrit}");
+        assert!(!ecrit.contains("marge"), "{ecrit}");
+    }
+
+    /// La version 1 est figée par la version 0.1.0 de l'outil (ADR 0007) : un document qui
+    /// s'y dit ne peut pas porter de cadre, qu'elle ne connaît pas.
+    #[test]
+    fn un_cadre_en_version_1_est_refuse() {
+        let json = avec_cadre(1, CADRE_COMPLET);
+        assert!(
+            matches!(refus(&json), Erreur::DocumentInvalide(m) if m.contains("version 2")),
+            "accepté : un cadre en version 1"
+        );
+    }
+
+    /// Un document s'écrit dans la plus ancienne version qui dit tout : sans cadre, la
+    /// version 0.1.0 doit pouvoir le lire.
+    #[test]
+    fn sans_cadre_le_document_s_ecrit_en_version_1() {
+        let json = remplacer(r#""version": 1"#, r#""version": 2"#);
+        let mut document = Document::lire(&json).unwrap();
+        assert_eq!(document.version, 2);
+        assert!(document.ecrire().contains(r#""version": 1"#));
+        assert!(!document.ecrire().contains("cadre"));
+
+        document.poser_cadre(Some(Cadre {
+            marge: 2,
+            ..Cadre::default()
+        }));
+        assert_eq!(document.version, 2);
+        document.valider().unwrap();
+        assert!(document.ecrire().contains(r#""version": 2"#));
+        document.poser_cadre(None);
+        assert_eq!(document.version, 1);
+        assert!(document.ecrire().contains(r#""version": 1"#));
+    }
+
+    #[test]
+    fn refuse_un_cadre_inconnu_ou_qui_ne_se_rend_pas() {
+        // Ce qui ne se lit pas.
+        for cadre in [
+            r##"{ "marge": 4, "biseau": 2 }"##,
+            r##"{ "bord": { "genre": "ondule" } }"##,
+            r##"{ "bord": { "genre": "arrondi", "rayon": 3, "lisse": true } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": ["dessous"], "profondeur": 3, "pas": 4, "graine": 1 } }"##,
+            r##"{ "bordure": { "couleur": "#808080", "epaisseur": 1, "relief": "bombe" } }"##,
+            r##"{ "bordure": { "couleur": "#808080", "epaisseur": 1.5 } }"##,
+            r##"{ "ombre": { "couleur": "#00000080", "flou": 4 } }"##,
+            r##"{ "ombre": { "couleur": "#00000080", "flou": 4, "decalage": [0, 2], "angle": 45 } }"##,
+            r##"{ "marge": -2 }"##,
+        ] {
+            assert!(
+                matches!(refus(&avec_cadre(2, cadre)), Erreur::Lecture(_)),
+                "accepté : {cadre}"
+            );
+        }
+        // Ce qui se lit mais ne se rend pas, ou rien.
+        for cadre in [
+            r##"{}"##,
+            r##"{ "bord": { "genre": "droit" } }"##,
+            r##"{ "bord": { "genre": "arrondi", "rayon": 0 } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": [], "profondeur": 3, "pas": 4, "graine": 1 } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": ["bas", "bas"], "profondeur": 3, "pas": 4, "graine": 1 } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": ["bas"], "profondeur": 0, "pas": 4, "graine": 1 } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": ["bas"], "profondeur": 3, "pas": 1, "graine": 1 } }"##,
+            r##"{ "bord": { "genre": "dechire", "cotes": ["bas"], "profondeur": 3, "pas": 4, "graine": 1 }, "bordure": { "couleur": "#808080", "epaisseur": 2, "relief": "creux" } }"##,
+            r##"{ "bordure": { "couleur": "#808080", "epaisseur": 0 } }"##,
+            r##"{ "bordure": { "couleur": "#808080", "epaisseur": 1001 } }"##,
+            r##"{ "ombre": { "couleur": "#00000000", "flou": 4, "decalage": [0, 2] } }"##,
+            r##"{ "ombre": { "couleur": "#00000080", "flou": 4, "decalage": [0, -1001] } }"##,
+            r##"{ "ombre": { "couleur": "#00000080", "flou": 1001, "decalage": [0, 0] } }"##,
+            r##"{ "marge": 1001 }"##,
+        ] {
+            assert!(
+                matches!(refus(&avec_cadre(2, cadre)), Erreur::DocumentInvalide(m) if m.contains("cadre")),
+                "accepté : {cadre}"
+            );
+        }
+        // Un fond seul n'est pas vide : il comble les pixels transparents de l'image.
+        Document::lire(&avec_cadre(2, r##"{ "fond": "#ffffff" }"##)).unwrap();
     }
 
     #[test]

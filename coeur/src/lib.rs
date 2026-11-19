@@ -20,6 +20,7 @@
 mod alea;
 mod bibliotheque;
 mod boite;
+mod cadre;
 mod couleur;
 mod document;
 mod erreur;
@@ -30,6 +31,7 @@ mod rendu;
 mod texte;
 
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
+pub use cadre::{Bord, Bordure, Cadre, Cote, Emprise, MESURE_MAX_CADRE, Ombre, Relief};
 pub use couleur::Couleur;
 pub use document::{
     Annotation, Document, FORMAT, GenreMasque, Origine, Provenance, TAILLE_MAX_TEXTE, Trace,

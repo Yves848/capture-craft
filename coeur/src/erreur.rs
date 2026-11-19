@@ -23,8 +23,8 @@ impl fmt::Display for Erreur {
             Erreur::Lecture(m) => write!(f, "document illisible : {m}"),
             Erreur::VersionInconnue(v) => write!(
                 f,
-                "document en version {v} du format, inconnue de cet outil (il lit la version {}) : \
-                 il n'est pas rendu, plutôt que rendu sans ce que cette version y a ajouté",
+                "document en version {v} du format, inconnue de cet outil (il lit les versions 1 \
+                 à {}) : il n'est pas rendu, plutôt que rendu sans ce que cette version y a ajouté",
                 crate::VERSION
             ),
             Erreur::DocumentInvalide(m) => write!(f, "document invalide : {m}"),
