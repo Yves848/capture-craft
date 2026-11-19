@@ -230,9 +230,33 @@ fn rendre_ne_remplace_jamais_l_image_d_origine_ni_le_document() {
     assert_eq!(fs::read(d.join("capture.json")).unwrap(), document);
 }
 
-/// Sous macOS et Windows, `Capture.PNG` et `capture.png` sont le même fichier. Ce cas ne se
-/// produit pas sur un système de fichiers qui distingue la casse ; un lien physique est un
-/// autre nom du même fichier, et il éprouve la même garde : l'identité, pas le chemin.
+/// Fait de `alias` un autre nom de `original`, et vérifie qu'il l'est.
+///
+/// Sur un système de fichiers qui ne distingue pas la casse — APFS, celui des Mac —,
+/// `Capture.PNG` désigne déjà `capture.png` : c'est le cas même que le test veut éprouver, et
+/// le lier échouerait (A-18). Ailleurs, un lien physique en fait un autre nom du même fichier.
+#[cfg(unix)]
+fn autre_nom(original: &Path, alias: &Path) {
+    use std::os::unix::fs::MetadataExt;
+    if !alias.exists() {
+        fs::hard_link(original, alias).unwrap();
+    }
+    let identite = |p: &Path| {
+        let m = fs::metadata(p).unwrap();
+        (m.dev(), m.ino())
+    };
+    assert_eq!(
+        identite(alias),
+        identite(original),
+        "{} existe déjà, et c'est un autre fichier que {}",
+        alias.display(),
+        original.display()
+    );
+}
+
+/// Sous macOS et Windows, `Capture.PNG` et `capture.png` sont le même fichier. Sur un système
+/// de fichiers qui distingue la casse, un lien physique est un autre nom du même fichier, et
+/// il éprouve la même garde : l'identité, pas le chemin.
 #[cfg(unix)]
 #[test]
 fn rendre_reconnait_l_image_d_origine_sous_un_autre_nom() {
@@ -241,8 +265,8 @@ fn rendre_reconnait_l_image_d_origine_sous_un_autre_nom() {
     poser_image(&d.join("capture.png"), &origine);
     json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
     annoter(&d.join("capture.json"), UN_MASQUE);
-    fs::hard_link(d.join("capture.png"), d.join("Capture.PNG")).unwrap();
-    fs::hard_link(d.join("capture.json"), d.join("Capture.JSON")).unwrap();
+    autre_nom(&d.join("capture.png"), &d.join("Capture.PNG"));
+    autre_nom(&d.join("capture.json"), &d.join("Capture.JSON"));
 
     for cible in ["Capture.PNG", "Capture.JSON"] {
         let sortie = ccraft(&[

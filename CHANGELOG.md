@@ -75,6 +75,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   au cadre de leur écran, et un échec se dit — #9.
 - Un clic dont l'appui et le relâché tombent dans la même passe — un tap du pavé tactile —
   ne prenait rien dans la sélection — #9.
+- Un test de `ccraft` échouait sur un Mac, dont le système de fichiers ne distingue pas la
+  casse ; il y éprouve désormais le cas réel. A-18 — #9.
 
 - Prototype, avant ses essais : sous Windows, le processus se déclare conscient de la densité
   des écrans avant de capturer, et une capture refusée rend sa raison au lieu d'un faux
