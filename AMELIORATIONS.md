@@ -11,13 +11,13 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ### A-3 — Décider l'architecture
 
-**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1 · **Dépend de :** A-2
+**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1
 
 Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
 réellement disputable. Sont tranchés : la licence (ADR 0003), le découpage et le rendu
 (ADR 0004), le format du document (ADR 0005), la boîte à outils graphique — egui, sans
-attendre les essais (ADR 0008). Restent : le chemin de capture sous macOS, le moteur de
-reconnaissance de texte.
+attendre les essais (ADR 0008) —, la capture dans l'application (ADR 0010), la bibliothèque
+sur disque (ADR 0011). Reste : le moteur de reconnaissance de texte.
 
 ### A-7 — Décider la signature des exécutables
 
@@ -25,7 +25,19 @@ reconnaissance de texte.
 
 À trancher avant le premier exécutable distribué, pas avant : sans signature, macOS bloque le
 lancement et Windows avertit. Détachée d'A-6 — elle conditionne la distribution de binaires,
-pas la visibilité du dépôt, et il n'existe encore aucun binaire.
+pas la visibilité du dépôt. Les versions d'essai macOS ont leur propre signature, stable,
+pour garder l'autorisation d'enregistrer l'écran
+([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)) :
+elle ne vaut pas pour une version distribuée, qui demandera Developer ID et la notarisation.
+
+### A-16 — Les accents par touches mortes dans l'éditeur
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #2, ADR 0010
+
+La quatrième question du prototype, retiré sans avoir été essayé : la saisie des accents par
+touches mortes dans un champ egui, sur un clavier AZERTY, sous macOS et sous Windows. Elle
+concerne l'outil texte de l'éditeur ; l'essai figure dans `essai/A-ESSAYER.md` depuis
+l'issue #6, sans réponse encore.
 
 ### A-9 — Rendu partiel pour l'éditeur
 
@@ -46,6 +58,22 @@ d'objet.
 
 ## En cours
 
+### A-15 — La chaîne : capture, bibliothèque, vignette, partage
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #8 · **Dépend de :** A-13
+
+Décisions d'Yves du 2026-11-19 : la capture entre dans l'application
+([ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)),
+la bibliothèque vit dans `Images/Capture-Craft`
+([ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)),
+le partage de cette version est copier et glisser-déposer. Fait : l'application en tâche de
+fond, son icône et son menu ; le raccourci global, et ce qui le dit pris ; la sélection sur
+les écrans figés ; l'autorisation vérifiée avant ; la bibliothèque, avec la provenance ; la
+vignette et ses quatre actions ; l'éditeur ouvert depuis elle. Vu marcher sous Linux, de bout
+en bout, avec la capture factice, sur un affichage virtuel. **En attente des essais d'Yves
+sur le Mac et le PC** — le code de capture, de raccourci, d'icône et de glisser n'y a jamais
+tourné. L'issue #8 reste ouverte jusqu'à ces essais.
+
 ### A-13 — Écrire l'éditeur
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #6
@@ -57,8 +85,8 @@ la même app jetable ». L'éditeur passe donc avant le reste du cœur, sous egu
 ou collée —, y pose les huit annotations du cœur à la souris, les choisit, les déplace, les
 supprime, annule et rétablit, enregistre, exporte et copie. Vu marcher sous Linux, sur un
 affichage virtuel ; **en attente des essais d'Yves sur le Mac et le PC**, rendus dans
-l'issue #6. Pas encore : la capture, la vignette, le zoom, un rendu partiel pour les grandes
-images (A-9).
+l'issue #6. La capture et la vignette sont venues avec A-15. Pas encore : le zoom, un rendu
+partiel pour les grandes images (A-9).
 
 ### A-14 — Donner à l'éditeur l'allure d'un outil de la catégorie
 
@@ -86,20 +114,6 @@ touche l'éditeur doit le lancer. Reste à décider si un runner GitLab sur le M
 lui-même — il occuperait le Mac à chaque poussée.
 
 
-### A-2 — Prototype jetable sur les deux machines
-
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1, issue #2
-
-Écrit dans [`prototype/`](prototype/README.md) et contrôlé sous Linux. **En attente des essais
-sur le Mac et sur le PC** : son mode d'emploi dit quoi lancer, quoi regarder et quoi rendre
-dans l'issue #2. Tant que ces essais n'ont pas eu lieu, il n'a rien éprouvé de ce pour quoi il
-existe — capture, fenêtres de sélection, glisser-déposer n'ont jamais été exécutés.
-
-Relu le 2026-11-18 contre les sources des bibliothèques appelées, avant les essais : trois
-défauts corrigés, qui auraient faussé le verdict — détail dans son mode d'emploi. **L'issue #2
-reste ouverte jusqu'aux essais**, et cette entrée en cours avec elle : les deux rapports s'y
-déposent en commentaire.
-
 ### A-11 — Finir les annotations du cœur
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #5
@@ -114,6 +128,18 @@ la découpe de bande, dont la place par rapport aux masques est à trancher avan
 proposé dans l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
+
+### A-2 — Prototype jetable sur les deux machines
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1, issue #2
+
+**Clos sans avoir été essayé**, le 2026-11-19. Écrit et contrôlé sous Linux, il attendait
+les essais du Mac et du PC, qui n'ont pas eu lieu. Yves a décidé, dans l'issue #8, que la
+capture entre dans l'application et que le prototype soit retiré
+([ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)) :
+ses questions — densités mêlées, capture du système, glisser-déposer — se jugent désormais
+par les essais de l'application (A-15), et la quatrième, les accents, par A-16. Son code reste
+dans l'historique, au [dernier commit qui le porte](https://gitlab.yg-devworks.com/yves/capture-craft/-/tree/16c26358178d30718bd11dec366801951f4ae2e3/prototype).
 
 ### A-8 — Écrire le cœur de l'outil
 
@@ -147,9 +173,9 @@ entrera avec A-3.
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #1
 
 Fait le 2026-11-18, avec le premier code — celui du prototype : tests, contrôle de types pour
-Windows et macOS, licences de l'arbre de dépendances. Chaque garde a été vue échouer. Ces
-contrôles portent sur `prototype/` : ils seront à reporter sur le code de l'outil quand il
-existera.
+Windows et macOS, licences de l'arbre de dépendances. Chaque garde a été vue échouer. Ils
+portent sur le code de l'outil depuis qu'il existe, et sur lui seul depuis le retrait du
+prototype (issue #8).
 
 ### A-6 — Préparer la publication du dépôt
 

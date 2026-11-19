@@ -48,6 +48,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   thèmes clair et sombre qui suivent le système (`CAPTURE_CRAFT_THEME` les force) ; police
   Inter ; message en bandeau ; confirmation en fenêtre. Les icônes sont dessinées dans le
   code et font, au survol, le geste de leur outil — ADR 0009 — #7.
+- La chaîne Capture → Édition → Stockage → Partage. L'application vit en tâche de fond, son
+  icône dans la barre des menus ou la zone de notification, et se quitte depuis son menu ;
+  une fenêtre d'accueil dit l'état du raccourci et ce qui a échoué. Le raccourci global —
+  `⌘⇧4`, `Impr. écran` — fige les écrans, une fenêtre de sélection par écran, avec loupe et
+  dimensions ; `Échap` annule. La capture passe par ScreenCaptureKit et Windows Graphics
+  Capture, après vérification de l'autorisation ; des images toutes unies sont refusées ;
+  sous Windows, un écran HDR est ramené à son blanc SDR. La capture entre dans la
+  bibliothèque, `Images/Capture-Craft`, avec sa provenance, et une vignette paraît dans un
+  coin : copier, glisser vers une autre application, annoter, fermer. Enregistrer dans
+  l'éditeur met à jour l'image de la bibliothèque et la vignette. ADR 0010 et 0011 — #8.
+- Le champ `provenance` du document : date, application, titre de la fenêtre — #8.
+- `capture-craft --factice` : deux écrans inventés, de densités différentes, à la place de la
+  capture — ce que fait toujours la version Linux — #8.
 
 ### Corrigé
 
@@ -71,3 +84,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   privé, sous le nom `yves/yves` — #3.
 - `.gitignore` écarte `docs/historique/`, le journal brut des demandes, qui n'a pas sa place
   dans un dépôt public — #3.
+- La version testable macOS a un identifiant fixe, `com.yg-devworks.capture-craft`, et se
+  signe d'une identité stable, pour que l'autorisation d'enregistrer l'écran survive d'une
+  version à l'autre ; elle demande macOS 14 et n'a pas d'icône dans le Dock tant que
+  l'éditeur est fermé. ADR 0012 — #8.
+
+### Supprimé
+
+- Le prototype jetable de l'issue #2 (`prototype/`), retiré sans avoir été essayé : la
+  capture est dans l'application. ADR 0010 — #8.

@@ -2,10 +2,11 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-Le projet en est à ses débuts. Le code de l'outil se limite à son cœur — le document annoté,
-son rendu, ses masques — et à une ligne de commande qui l'aplatit ; rien ne capture encore.
-Un [prototype jetable](prototype/README.md) éprouve à part la capture et les fenêtres, avant
-que l'architecture qui les concerne soit décidée.
+Le projet en est à ses débuts. L'application `capture-craft` vit en tâche de fond : un
+raccourci fige les écrans, on trace une zone, la capture entre dans la bibliothèque —
+`Images/Capture-Craft` — et une vignette paraît, d'où on la copie, la glisse ou l'annote dans
+l'éditeur. Sous macOS et Windows, cette chaîne attend encore ses premiers essais ; sous
+Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
 
 ## Par où commencer
 
@@ -36,7 +37,7 @@ si réussi, 1 si refusé, 2 si mal appelée.
 |---|---|
 | `coeur/` | `ccraft-coeur` : document, rendu, masques. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
 | `cli/` | `ccraft`, la ligne de commande |
-| `prototype/` | le prototype jetable de l'issue #2, hors de l'espace de travail |
+| `app/` | `capture-craft`, l'application : capture, sélection, bibliothèque, vignette, éditeur — [ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md), [ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) |
 
 ## Essayer une version
 
@@ -59,8 +60,8 @@ l'intérieur, dit comment la lancer et quoi regarder. Les exécutables ne sont p
 sh scripts/verifier.sh
 ```
 
-Il vérifie les documents, et pour le code de l'outil comme pour le prototype : les tests, le
-contrôle de types pour Windows et macOS, les licences des dépendances. Il refuse aussi toute
+Il vérifie les documents, et pour le code de l'outil : les tests, le contrôle de types pour
+Windows et macOS, les licences des dépendances. Il refuse aussi toute
 dépendance système dans le cœur.
 
 ## Licence
