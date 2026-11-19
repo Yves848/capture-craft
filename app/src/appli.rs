@@ -21,6 +21,7 @@ use crate::composants::{self, Message};
 use crate::fichiers::{self, Ouvert};
 use crate::icones::{self, Icone};
 use crate::modele::{Edition, Motif, Outil, PALETTE, Reglages, Taille};
+use crate::plateforme;
 use crate::rendu::Rendeur;
 
 /// Une capture ouverte dans la fenêtre.
@@ -319,11 +320,10 @@ impl Appli {
         let Some(image) = self.aplatie() else {
             return;
         };
-        ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(
-            [image.largeur() as usize, image.hauteur() as usize],
-            image.octets(),
-        ));
-        self.dire("Image annotée copiée : colle-la où tu veux");
+        match plateforme::copier_image(ctx, &image, None) {
+            Ok(()) => self.dire("Image annotée copiée : colle-la où tu veux"),
+            Err(erreur) => self.signaler(format!("Impossible de copier — {erreur}")),
+        }
     }
 
     fn choisir_outil(&mut self, outil: Outil) {

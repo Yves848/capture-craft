@@ -316,6 +316,66 @@ pub fn glisser_depuis(
     Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
 }
 
+/// Met une image aplatie dans le presse-papiers, en PNG — le format de l'export ; il n'en
+/// existe pas d'autre. `png` : la même image déjà encodée, quand on l'a — le fichier
+/// visible d'une capture rangée —, pour ne pas l'encoder deux fois.
+///
+/// Toute copie d'image passe par ici (issue #19). Sous macOS, egui confie l'image à arboard,
+/// qui l'écrit en `NSImage` : le presse-papiers ne reçoit que du TIFF non compressé — 6,4 Mo
+/// pour 1600 × 1000 pixels, contre 350 Ko en PNG, mesuré sur macOS 27 —, et l'application
+/// qui colle en fait un fichier `.tiff`. Ici, le presse-papiers reçoit `public.png`, seul :
+/// une application qui ne lit que le TIFF le reçoit encore, converti par le système à sa
+/// demande — arboard aussi, quand on colle dans l'éditeur.
+///
+/// Sous Windows et Linux, arboard écrit déjà du PNG : le format « PNG » avant `CF_DIBV5`
+/// sous Windows — ce dernier pour les applications qui ne lisent pas le PNG —, `image/png`
+/// sous Linux. La copie y reste celle d'egui.
+#[cfg(target_os = "macos")]
+pub fn copier_image(
+    _interface: &eframe::egui::Context,
+    image: &ccraft_coeur::ImageRvba,
+    png: Option<&[u8]>,
+) -> Result<(), String> {
+    let encodee;
+    let png = match png {
+        Some(png) => png,
+        None => {
+            encodee = ccraft_coeur::encoder_png(image).map_err(|e| e.to_string())?;
+            &encodee
+        }
+    };
+    ecrire_png(&objc2_app_kit::NSPasteboard::generalPasteboard(), png)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn copier_image(
+    interface: &eframe::egui::Context,
+    image: &ccraft_coeur::ImageRvba,
+    _png: Option<&[u8]>,
+) -> Result<(), String> {
+    interface.copy_image(eframe::egui::ColorImage::from_rgba_unmultiplied(
+        [image.largeur() as usize, image.hauteur() as usize],
+        image.octets(),
+    ));
+    Ok(())
+}
+
+/// Remplace le contenu de `presse_papiers` par `png`, sous le seul type `public.png`.
+#[cfg(target_os = "macos")]
+fn ecrire_png(presse_papiers: &objc2_app_kit::NSPasteboard, png: &[u8]) -> Result<(), String> {
+    use objc2_app_kit::NSPasteboardTypePNG;
+    use objc2_foundation::NSData;
+    presse_papiers.clearContents();
+    let donnees = NSData::with_bytes(png);
+    // SAFETY : une constante d'AppKit, lue seulement.
+    let type_png = unsafe { NSPasteboardTypePNG };
+    if presse_papiers.setData_forType(Some(&donnees), type_png) {
+        Ok(())
+    } else {
+        Err("le presse-papiers a refusé l'image".into())
+    }
+}
+
 /// La fenêtre du système d'une fenêtre fille d'egui.
 #[cfg(target_os = "macos")]
 struct Poignee {
@@ -611,6 +671,82 @@ mod tests {
         assert_eq!(
             &octets[((16 * cote + 16) * 4) as usize..][..3],
             [0, 104, 214]
+        );
+    }
+
+    /// Issue #19 : une copie qui passerait par `copy_image` d'egui redonnerait du TIFF sous
+    /// macOS, sans rien signaler. Toute copie d'image passe donc par [`copier_image`].
+    #[test]
+    fn toute_copie_d_image_passe_par_copier_image() {
+        fn sources(dossier: &Path, trouvees: &mut Vec<std::path::PathBuf>) {
+            for entree in std::fs::read_dir(dossier).unwrap() {
+                let chemin = entree.unwrap().path();
+                if chemin.is_dir() {
+                    sources(&chemin, trouvees);
+                } else if chemin.extension().is_some_and(|e| e == "rs") {
+                    trouvees.push(chemin);
+                }
+            }
+        }
+        let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut fichiers = Vec::new();
+        sources(&racine, &mut fichiers);
+        assert!(
+            fichiers.len() > 10,
+            "les sources ne sont pas là : {racine:?}"
+        );
+        let fautifs: Vec<_> = fichiers
+            .iter()
+            .filter(|f| !f.ends_with("plateforme.rs"))
+            .filter(|f| std::fs::read_to_string(f).unwrap().contains("copy_image("))
+            .collect();
+        assert!(
+            fautifs.is_empty(),
+            "copie d'image hors de plateforme::copier_image : {fautifs:?}"
+        );
+    }
+
+    /// Issue #19 : le presse-papiers de macOS reçoit le PNG, pas le TIFF qu'écrit arboard —
+    /// et celui qui demande du TIFF, comme arboard quand on colle dans l'éditeur, en reçoit
+    /// encore. Sur un presse-papiers à part : celui de l'utilisateur n'est pas touché.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn le_presse_papiers_de_macos_recoit_du_png() {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
+        let mut octets = Vec::new();
+        for y in 0..40u32 {
+            for x in 0..60u32 {
+                octets.extend_from_slice(&[(x * 4) as u8, (y * 6) as u8, 90, 255]);
+            }
+        }
+        let image = ccraft_coeur::ImageRvba::new(60, 40, octets).unwrap();
+        let png = ccraft_coeur::encoder_png(&image).unwrap();
+
+        let presse_papiers = NSPasteboard::pasteboardWithUniqueName();
+        let resultat = ecrire_png(&presse_papiers, &png);
+        let (type_png, type_tiff) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeTIFF) };
+        let types: Vec<String> = presse_papiers
+            .types()
+            .map(|t| t.iter().map(|t| t.to_string()).collect())
+            .unwrap_or_default();
+        let lu = presse_papiers.dataForType(type_png).map(|d| d.to_vec());
+        let tiff = presse_papiers.dataForType(type_tiff).map(|d| d.len());
+        let () = unsafe { objc2::msg_send![&presse_papiers, releaseGlobally] };
+
+        assert_eq!(resultat, Ok(()));
+        assert_eq!(
+            types.first().map(String::as_str),
+            Some("public.png"),
+            "le premier type offert n'est pas le PNG : {types:?}"
+        );
+        assert_eq!(
+            lu.as_deref(),
+            Some(png.as_slice()),
+            "le PNG lu n'est pas celui écrit"
+        );
+        assert!(
+            tiff.is_some_and(|n| n > 0),
+            "le TIFF n'est plus offert : coller dans l'éditeur ne marcherait plus"
         );
     }
 
