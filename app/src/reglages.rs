@@ -616,6 +616,12 @@ impl FenetreDesReglages {
                 self.memoire.ecart = *ecart;
             }
         }
+        note(
+            ui,
+            j,
+            "Sur une capture encadrée, il se pose sur la capture, sous le cadre : tailles et \
+             place se mesurent sur elle, et la marge, l'ombre ou la déchirure restent nettes.",
+        );
         ui.add_space(12.0);
         if retirer {
             self.brouillon.filigrane.dessin.logo = None;

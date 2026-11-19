@@ -25,7 +25,7 @@ use eframe::egui::{
 use crate::apparence::{self, ARRONDI, BOUTON, HAUTEUR_ETAT, HAUTEUR_OUTILS, HAUTEUR_REGLAGES};
 use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
 use crate::composants::{self, Message};
-use crate::configuration::{self, Partage};
+use crate::configuration::{self, Partage, Tampon};
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
@@ -364,14 +364,19 @@ impl Appli {
         }
     }
 
-    /// L'image aplatie du document enregistrable — sans geste ni texte en cours.
-    fn aplatie(&mut self) -> Option<ImageRvba> {
+    /// L'image aplatie du document enregistrable — sans geste ni texte en cours —, avec le
+    /// filigrane de `tampon` sur la capture, sous le cadre.
+    fn aplatie(&mut self, tampon: &Tampon) -> Option<ImageRvba> {
         let capture = self.capture.as_mut()?;
         if let Err(raison) = capture.edition.valider_texte() {
             self.signaler(format!("Le texte en cours ne s'écrit pas : {raison}"));
             return None;
         }
-        match capture.ouvert.origine.aplatir(capture.edition.document()) {
+        match capture
+            .ouvert
+            .origine
+            .aplatir_avec(capture.edition.document(), tampon.filigrane())
+        {
             Ok(image) => Some(image),
             Err(erreur) => {
                 self.signaler(format!("Le rendu a échoué — {erreur}"));
@@ -381,16 +386,9 @@ impl Appli {
     }
 
     fn exporter(&mut self) {
-        let Some(aplatie) = self.aplatie() else {
-            return;
-        };
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-        let image = match tampon.poser(&aplatie) {
-            Ok(image) => image,
-            Err(erreur) => {
-                self.signaler(format!("Impossible d'exporter — {erreur}"));
-                return;
-            }
+        let Some(image) = self.aplatie(&tampon) else {
+            return;
         };
         let Some(capture) = &self.capture else {
             return;
@@ -420,14 +418,11 @@ impl Appli {
     }
 
     fn copier(&mut self, ctx: &egui::Context) {
-        let Some(aplatie) = self.aplatie() else {
+        let tampon = self.configuration.tampon(SortieDeLImage::Copie);
+        let Some(image) = self.aplatie(&tampon) else {
             return;
         };
-        let tampon = self.configuration.tampon(SortieDeLImage::Copie);
-        let copie = tampon
-            .poser(&aplatie)
-            .and_then(|image| plateforme::copier_image(ctx, &image, None));
-        match copie {
+        match plateforme::copier_image(ctx, &image, None) {
             Ok(()) => {
                 let texte = configuration::avec_note(
                     "Image annotée copiée",

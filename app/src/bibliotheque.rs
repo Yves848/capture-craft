@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use ccraft_coeur::{
-    DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, Provenance, aplatir,
-    decoder_png, encoder_png,
+    DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, OrigineChargee,
+    Provenance, aplatir_avec, decoder_png, encoder_png,
 };
 
 use crate::configuration::{self, Tampon};
@@ -41,17 +41,27 @@ pub struct Entree {
     pub document: PathBuf,
 }
 
-/// Ce qui sort d'une capture : l'image aplatie, l'image visible — l'aplatie et le filigrane
-/// de l'enregistrement —, le fichier qui la porte, et les octets de ce fichier — le PNG que
-/// reçoit le presse-papiers (issue #19), sans encoder l'image une seconde fois.
+/// Ce qui sort d'une capture : d'où elle se rend, l'image visible — le document rendu avec
+/// le filigrane de l'enregistrement —, le fichier qui la porte, et les octets de ce fichier —
+/// le PNG que reçoit le presse-papiers (issue #19), sans encoder l'image une seconde fois.
 pub struct Sortie {
-    /// L'image du document, sans filigrane : d'où part la copie.
-    pub aplatie: ImageRvba,
+    /// D'où part une copie qui porte un autre filigrane que l'image visible.
+    source: Source,
     pub image: ImageRvba,
     /// Le filigrane que porte `image`.
     pub tampon: Tampon,
     pub fichier: PathBuf,
     pub png: Vec<u8>,
+}
+
+/// D'où se rend une capture.
+enum Source {
+    /// Son document, sur son original déjà lu : la copie le rend avec son propre
+    /// filigrane, posé sur la capture, sous le cadre. Partie de l'image visible, elle en
+    /// porterait deux.
+    Document(Box<(OrigineChargee, Document)>),
+    /// Une image sans document, telle qu'elle est.
+    Image(ImageRvba),
 }
 
 impl Sortie {
@@ -61,7 +71,16 @@ impl Sortie {
         if copie.meme_image(&self.tampon) {
             return Ok((self.image.clone(), Some(&self.png)));
         }
-        Ok((copie.poser(&self.aplatie)?, None))
+        let image = match &self.source {
+            Source::Document(rendu) => {
+                let (origine, document) = &**rendu;
+                origine
+                    .aplatir_avec(document, copie.filigrane())
+                    .map_err(|e| e.to_string())?
+            }
+            Source::Image(image) => copie.poser(image)?,
+        };
+        Ok((image, None))
     }
 
     /// Copie l'image dans le presse-papiers, avec le filigrane `copie` ; rend le message à
@@ -151,8 +170,9 @@ impl Bibliotheque {
         document.valider().map_err(|e| e.to_string())?;
         ecrire(&originale, &png)?;
         ecrire(&document_, document.ecrire().as_bytes())?;
-        let aplatie = aplatir(&document, &png).map_err(|e| e.to_string())?.image;
-        let montree = tampon.poser(&aplatie)?;
+        let montree = aplatir_avec(&document, &png, tampon.filigrane())
+            .map_err(|e| e.to_string())?
+            .image;
         ecrire(&visible, &encoder_png(&montree).map_err(|e| e.to_string())?)?;
         Ok(Entree {
             visible,
@@ -161,8 +181,8 @@ impl Bibliotheque {
     }
 }
 
-/// Ce qui sort d'une capture rangée : le document rendu sur son image d'origine, et le
-/// filigrane `tampon` — celui de l'enregistrement — par-dessus. Le fichier visible est
+/// Ce qui sort d'une capture rangée : le document rendu sur son image d'origine, avec le
+/// filigrane `tampon` — celui de l'enregistrement — sur la capture. Le fichier visible est
 /// réécrit s'il ne porte pas exactement cette image — après une modification du document
 /// hors de l'éditeur, par exemple, ou un changement du filigrane.
 pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
@@ -176,16 +196,18 @@ pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
         .split('/')
         .fold(dossier.to_path_buf(), |c, p| c.join(p));
     let d_origine = fs::read(&originale).map_err(|e| format!("{} : {e}", originale.display()))?;
-    let aplatie = aplatir(&document, &d_origine)
-        .map_err(|e| e.to_string())?
-        .image;
-    let image = tampon.poser(&aplatie)?;
+    document.valider().map_err(|e| e.to_string())?;
+    let origine =
+        OrigineChargee::charger(&document.origine, &d_origine).map_err(|e| e.to_string())?;
+    let image = origine
+        .aplatir_avec(&document, tampon.filigrane())
+        .map_err(|e| e.to_string())?;
     let png = encoder_png(&image).map_err(|e| e.to_string())?;
     if fs::read(&entree.visible).ok().as_deref() != Some(png.as_slice()) {
         ecrire(&entree.visible, &png)?;
     }
     Ok(Sortie {
-        aplatie,
+        source: Source::Document(Box::new((origine, document))),
         image,
         tampon: tampon.clone(),
         fichier: entree.visible.clone(),
@@ -607,7 +629,7 @@ pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
     let png = fs::read(&fiche.visible).map_err(|e| format!("{} : {e}", fiche.visible.display()))?;
     let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
     Ok(Sortie {
-        aplatie: image.clone(),
+        source: Source::Image(image.clone()),
         image,
         tampon: Tampon::Aucun,
         fichier: fiche.visible.clone(),
@@ -619,7 +641,7 @@ pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
 mod tests {
     use super::*;
     use crate::fichiers;
-    use ccraft_coeur::{Annotation, Couleur, GenreMasque, RectPx, decoder_png};
+    use ccraft_coeur::{Annotation, Couleur, GenreMasque, RectPx, aplatir, decoder_png};
 
     fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
@@ -893,6 +915,59 @@ mod tests {
         // Aucun filigrane à la copie : l'image aplatie, sans celui de l'enregistrement.
         let (copiee, _) = sortie.pour_la_copie(&Tampon::Aucun).unwrap();
         assert_eq!(copiee, capture());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une capture encadrée porte le filigrane sur la capture, sous le cadre (ADR 0020) :
+    /// l'image visible comme la copie qui en porte un autre. Posé sur l'image encadrée, il
+    /// remplirait la marge transparente autour d'elle.
+    #[test]
+    fn une_capture_encadree_porte_le_filigrane_sous_son_cadre() {
+        let racine = dossier("filigrane-cadre");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::Aucun)
+            .unwrap();
+        let json = fs::read_to_string(&entree.document).unwrap();
+        let mut document = Document::lire(&json).unwrap();
+        let cadre = ccraft_coeur::Cadre {
+            marge: 6,
+            ..ccraft_coeur::Cadre::default()
+        };
+        let emprise = cadre.emprise(30, 20);
+        document.cadre = Some(cadre);
+        fs::write(&entree.document, document.ecrire()).unwrap();
+
+        let hors_de_la_capture = |image: &ImageRvba| {
+            (0..image.hauteur())
+                .flat_map(|y| (0..image.largeur()).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    !(emprise.x..emprise.x + 30).contains(&x)
+                        || !(emprise.y..emprise.y + 20).contains(&y)
+                })
+                .map(|(x, y)| image.pixel(x, y))
+                .collect::<Vec<_>>()
+        };
+        let enregistrement = filigrane("Confidentiel");
+        let sortie = sortie(&entree, &enregistrement).unwrap();
+        let (copiee, _) = sortie.pour_la_copie(&filigrane("Brouillon")).unwrap();
+        let (nue, _) = sortie.pour_la_copie(&Tampon::Aucun).unwrap();
+        for (quoi, image) in [
+            ("l'image visible", lire_png(&entree.visible)),
+            ("la copie", copiee),
+        ] {
+            assert_eq!(
+                (image.largeur(), image.hauteur()),
+                (emprise.largeur, emprise.hauteur)
+            );
+            assert_ne!(image, nue, "{quoi} : pas de filigrane, test sans objet");
+            assert!(
+                hors_de_la_capture(&image)
+                    .iter()
+                    .all(|p| *p == [0, 0, 0, 0]),
+                "{quoi} : le filigrane déborde sur le cadre"
+            );
+        }
         let _ = fs::remove_dir_all(&racine);
     }
 

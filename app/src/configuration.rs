@@ -42,13 +42,23 @@ pub enum Tampon {
 }
 
 impl Tampon {
-    /// Pose le filigrane, s'il y en a un, sur l'image aplatie.
-    pub fn poser(&self, aplatie: &ImageRvba) -> Result<ImageRvba, String> {
+    /// Le filigrane à poser, s'il y en a un : ce que le rendu d'un document reçoit, pour le
+    /// poser sur la capture, sous son cadre (`aplatir_avec`, ADR 0020).
+    pub fn filigrane(&self) -> Option<&FiligranePret> {
+        match self {
+            Tampon::Filigrane(pret) => Some(pret),
+            Tampon::Aucun | Tampon::Inconnu(_) => None,
+        }
+    }
+
+    /// Pose le filigrane, s'il y en a un, sur une image **sans document** — qui n'a donc
+    /// pas de cadre. Une image qui a son document passe par le rendu ([`Tampon::filigrane`]).
+    pub fn poser(&self, image: &ImageRvba) -> Result<ImageRvba, String> {
         match self {
             Tampon::Filigrane(pret) => pret
-                .poser(aplatie)
+                .poser(image)
                 .map_err(|e| format!("le filigrane ne se pose pas — {e}")),
-            Tampon::Aucun | Tampon::Inconnu(_) => Ok(aplatie.clone()),
+            Tampon::Aucun | Tampon::Inconnu(_) => Ok(image.clone()),
         }
     }
 

@@ -55,5 +55,5 @@ pub use filigrane::{
 };
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
-pub use rendu::{Aplatie, OrigineChargee, aplatir};
+pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};

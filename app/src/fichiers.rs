@@ -229,11 +229,11 @@ pub fn enregistrer(
         .ok_or("aucun emplacement choisi pour ce document")?;
     document.valider().map_err(|e| e.to_string())?;
     if let Some(visible) = &ouvert.visible {
-        let aplatie = ouvert
+        let image = ouvert
             .origine
-            .aplatir(document)
+            .aplatir_avec(document, tampon.filigrane())
             .map_err(|e| e.to_string())?;
-        let png = encoder_png(&tampon.poser(&aplatie)?).map_err(|e| e.to_string())?;
+        let png = encoder_png(&image).map_err(|e| e.to_string())?;
         if let Some(dossier) = visible.parent() {
             fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
         }

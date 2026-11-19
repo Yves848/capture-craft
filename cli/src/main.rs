@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use ccraft_coeur::{Configuration, Document, aplatir, empreinte_sha256, encoder_png};
+use ccraft_coeur::{Configuration, Document, aplatir_avec, empreinte_sha256, encoder_png};
 use serde_json::{Value, json};
 
 const AIDE: &str = "\
@@ -328,11 +328,13 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     };
 
     let (fichier, fichier_document) = (en_texte(&sortie)?, en_texte(&chemin_document)?);
-    let aplatie = aplatir(&document, &lire(&origine)?)?;
-    let image = match &filigrane {
-        Some((_, pret)) => pret.poser(&aplatie.image)?,
-        None => aplatie.image.clone(),
-    };
+    // Le filigrane se pose sur la capture, sous le cadre (ADR 0020).
+    let aplatie = aplatir_avec(
+        &document,
+        &lire(&origine)?,
+        filigrane.as_ref().map(|(_, pret)| pret),
+    )?;
+    let image = aplatie.image;
     let png = encoder_png(&image)?;
     ecrire(&sortie, &png, arguments.ecraser)?;
     let avertissements = signaler(&aplatie.avertissements);
