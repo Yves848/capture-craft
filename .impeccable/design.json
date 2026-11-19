@@ -815,7 +815,7 @@
       "name": "Groupe d'outils",
       "kind": "nav",
       "refersTo": "groupe-d-outils",
-      "description": "Le creux qui porte les neuf outils, au centre de la barre d'outils.",
+      "description": "Le creux qui porte les dix outils, au centre de la barre d'outils.",
       "html": "<div class=\"ds-groupe\"><button class=\"ds-g-btn ds-g-actif\" aria-label=\"Flèche\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><path d=\"M5 15 L14.5 5.5 M8.5 5.5 H14.5 V11.5\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Ligne\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><path d=\"M5 15 L15 5\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Rectangle\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><rect x=\"4\" y=\"5.5\" width=\"12\" height=\"9\" rx=\"2\"/></svg></button><button class=\"ds-g-btn\" aria-label=\"Ellipse\"><svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><ellipse cx=\"10\" cy=\"10\" rx=\"6.5\" ry=\"4.5\"/></svg></button></div>",
       "css": ".ds-groupe { display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:#e8e8eb; } .ds-g-btn { width:30px; height:28px; border:none; border-radius:7px; background:transparent; color:#1d1d1f; display:grid; place-items:center; transition: background .18s cubic-bezier(.33,1,.68,1); } .ds-g-btn svg { fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; } .ds-g-btn:hover { background:rgba(0, 0, 0, 0.063); } .ds-g-btn:focus-visible { outline:2px solid #0068d6; } .ds-g-actif, .ds-g-actif:hover { background:#0068d6; color:#fff; }"
     },

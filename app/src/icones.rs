@@ -26,6 +26,8 @@ pub enum Icone {
     Surligneur,
     Texte,
     Masque,
+    /// L'outil des étapes numérotées : un cercle et son numéro, qui passe au suivant.
+    Numero,
     Ouvrir,
     Enregistrer,
     Annuler,
@@ -40,6 +42,15 @@ pub enum Icone {
     /// Un grain de mosaïque : 0, 1 ou 2, du plus fin au plus gros.
     Grain(u8),
     Aplat,
+    /// Une étape en disque, ou en carré aux coins arrondis : la pastille pleine, son numéro
+    /// en creux.
+    EtapeRonde,
+    EtapeCarree,
+    /// Une taille d'étape : 0, 1 ou 2, de la plus petite à la plus grande ; carrée ou ronde.
+    TailleEtape(u8, bool),
+    /// Un de moins, un de plus : le numéro de l'étape suivante.
+    Moins,
+    Plus,
     Image,
     Coche,
     Alerte,
@@ -86,6 +97,7 @@ pub fn dessiner(
         Icone::Surligneur => surligneur(&p, t),
         Icone::Texte => texte(&p, t),
         Icone::Masque => masque(&p, t),
+        Icone::Numero => numero(&p, t),
         Icone::Ouvrir => ouvrir(&p, t),
         Icone::Enregistrer => bac(&p, t, false),
         Icone::Exporter => bac(&p, t, true),
@@ -97,6 +109,15 @@ pub fn dessiner(
         Icone::TailleTexte(n) => taille_de_texte(&p, n),
         Icone::Grain(n) => grain(&p, n),
         Icone::Aplat => aplat(&p),
+        Icone::EtapeRonde => pastille(&p, false, fond),
+        Icone::EtapeCarree => pastille(&p, true, fond),
+        Icone::TailleEtape(n, carree) => taille_d_etape(&p, n, carree),
+        Icone::Moins => p.trait_(&[(5.0 + 0.8 * t, 10.0), (15.0 - 0.8 * t, 10.0)], TRAIT),
+        Icone::Plus => {
+            let bras = 5.0 + 0.8 * t;
+            p.trait_(&[(10.0 - bras, 10.0), (10.0 + bras, 10.0)], TRAIT);
+            p.trait_(&[(10.0, 10.0 - bras), (10.0, 10.0 + bras)], TRAIT);
+        }
         Icone::Image => image(&p, t),
         Icone::Coche => p.trait_(&[(4.5, 10.5), (8.3, 14.3), (15.5, 6.2)], TRAIT),
         Icone::Alerte => alerte(&p),
@@ -441,6 +462,41 @@ fn masque(p: &Pinceau, t: f32) {
     p.rect((3.6, 3.6), (16.4, 16.4), 1.6, None);
 }
 
+/// Le chiffre 1, haut de `h` unités, centré en `(x, y)`.
+fn un(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
+    let (haut, bas) = (y - h / 2.0, y + h / 2.0);
+    let dx = 0.25 * h;
+    p.trait_de(
+        &[(x - dx, haut + 0.28 * h), (x + 0.12 * h, haut), (x + 0.12 * h, bas)],
+        TRAIT,
+        couleur,
+    );
+}
+
+/// Le chiffre 2, haut de `h` unités, centré en `(x, y)` : une boucle, une diagonale, un pied.
+fn deux(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
+    let r = 0.3 * h;
+    let centre = (x, y - h / 2.0 + r);
+    let mut trace = arc(centre, r, PI * 1.08, PI * 2.18, 16);
+    trace.push((x - 0.36 * h, y + h / 2.0));
+    trace.push((x + 0.38 * h, y + h / 2.0));
+    p.courbe(&trace, TRAIT, couleur);
+}
+
+/// L'étape numérotée : son numéro monte et cède la place au suivant, comme un compteur.
+fn numero(p: &Pinceau, t: f32) {
+    p.cercle((10.0, 10.0), 7.4, p.couleur);
+    let h = 6.4;
+    let monte = 1.2 * t;
+    let (a, b) = ((1.5 - 2.0 * t).clamp(0.0, 1.0), (2.0 * t - 0.5).clamp(0.0, 1.0));
+    if a > 0.0 {
+        un(p, (10.0, 10.0 - monte), h, p.estompee(a));
+    }
+    if b > 0.0 {
+        deux(p, (10.0, 10.0 + 1.2 - monte), h, p.estompee(b));
+    }
+}
+
 // --- Le fichier et l'historique -------------------------------------------------------------
 
 /// Le dossier, dont le rabat s'ouvre.
@@ -586,6 +642,31 @@ fn grain(p: &Pinceau, n: u8) {
     p.rect((3.6, 3.6), (16.4, 16.4), 1.6, None);
 }
 
+/// La pastille d'une étape, pleine de l'encre, et son numéro creusé dans la couleur du fond :
+/// ce qu'elle montre est ce qu'on obtient.
+fn pastille(p: &Pinceau, carree: bool, fond: Color32) {
+    if carree {
+        p.rect_plein((3.0, 3.0), (17.0, 17.0), 3.2, p.couleur);
+    } else {
+        p.disque((10.0, 10.0), 7.2, p.couleur);
+    }
+    un(p, (10.0, 10.0), 7.0, fond);
+}
+
+/// Une pastille pleine, de la taille dite : ce qu'elle montre est ce qu'on obtient.
+fn taille_d_etape(p: &Pinceau, n: u8, carree: bool) {
+    let r = match n {
+        0 => 3.6,
+        1 => 5.4,
+        _ => 7.4,
+    };
+    if carree {
+        p.rect_plein((10.0 - r, 10.0 - r), (10.0 + r, 10.0 + r), r * 0.44, p.couleur);
+    } else {
+        p.disque((10.0, 10.0), r, p.couleur);
+    }
+}
+
 /// L'aplat est noir dans l'image : l'icône aussi, dans les deux thèmes, cernée de l'encre
 /// pour se détacher d'un fond sombre.
 fn aplat(p: &Pinceau) {
@@ -696,7 +777,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 34] = [
+    const TOUTES: [Icone; 45] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -706,6 +787,17 @@ mod tests {
         Icone::Surligneur,
         Icone::Texte,
         Icone::Masque,
+        Icone::Numero,
+        Icone::EtapeRonde,
+        Icone::EtapeCarree,
+        Icone::TailleEtape(0, false),
+        Icone::TailleEtape(1, false),
+        Icone::TailleEtape(2, false),
+        Icone::TailleEtape(0, true),
+        Icone::TailleEtape(1, true),
+        Icone::TailleEtape(2, true),
+        Icone::Moins,
+        Icone::Plus,
         Icone::Ouvrir,
         Icone::Enregistrer,
         Icone::Annuler,
@@ -734,7 +826,7 @@ mod tests {
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 21] = [
+    const ANIMEES: [Icone; 24] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -744,6 +836,9 @@ mod tests {
         Icone::Surligneur,
         Icone::Texte,
         Icone::Masque,
+        Icone::Numero,
+        Icone::Moins,
+        Icone::Plus,
         Icone::Ouvrir,
         Icone::Enregistrer,
         Icone::Annuler,
