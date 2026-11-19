@@ -1079,12 +1079,11 @@ impl Chaine {
             let Etat::Vignette(vignette) = &self.etat else {
                 return;
             };
-            let image = &vignette.sortie.image;
-            ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(
-                [image.largeur() as usize, image.hauteur() as usize],
-                image.octets(),
-            ));
-            self.dire("Copiée : colle-la où tu veux");
+            let sortie = &vignette.sortie;
+            match plateforme::copier_image(&ctx, &sortie.image, Some(&sortie.png)) {
+                Ok(()) => self.dire("Copiée : colle-la où tu veux"),
+                Err(e) => self.signaler(format!("Impossible de copier — {e}")),
+            }
             ctx.request_repaint_after(Duration::from_secs(5));
         }
         if glisser {

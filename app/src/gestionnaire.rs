@@ -340,12 +340,11 @@ impl Gestionnaire {
         let Some(preparee) = self.preparer() else {
             return;
         };
-        let image = &preparee.sortie.image;
-        ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(
-            [image.largeur() as usize, image.hauteur() as usize],
-            image.octets(),
-        ));
-        self.dire("Copiée : colle-la où tu veux");
+        let sortie = &preparee.sortie;
+        match plateforme::copier_image(&ctx, &sortie.image, Some(&sortie.png)) {
+            Ok(()) => self.dire("Copiée : colle-la où tu veux"),
+            Err(e) => self.signaler(format!("Impossible de copier — {e}")),
+        }
     }
 
     fn glisser(&mut self) {
