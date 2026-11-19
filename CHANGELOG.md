@@ -5,6 +5,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- Le site propose la version publiée au téléchargement : `version` dans `site/site.json`,
+  des boutons qui mènent aux archives de son tag, et une mise en ligne qui essaie chaque
+  lien avant de publier — #12.
+
 ## [0.1.0] — 2026-11-19
 
 ### Ajouté
