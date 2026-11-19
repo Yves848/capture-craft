@@ -36,6 +36,34 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
+1 au bout de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
+3… La barre de réglages donne sa couleur, sa forme — ronde ou carrée —, sa taille, et le
+numéro **suivant**. À essayer :
+
+- **pose** trois étapes : 1, 2, 3 ? Change le numéro suivant — `+`, `−`, ou tape-le dans le
+  champ — à 10 : la suivante porte-t-elle 10, puis 11 ? Reviens à 1 : la suite repart-elle de
+  là ?
+- **annule** (`⌘Z`, `Ctrl+Z`) une étape posée au mauvais endroit : la suivante reprend-elle
+  le même numéro ?
+- **choisis** une étape (outil Sélection, `V`) : la barre dit « Numéro » ; change-le, ou sa
+  couleur, sa forme, sa taille. Elle se déplace comme le reste ;
+- **un numéro long** — 10, 100 — : la pastille s'allonge-t-elle proprement, les chiffres
+  gardant leur taille ? Sur le jaune et le blanc, le numéro est-il sombre, et blanc sur les
+  autres couleurs ?
+- **enregistre, ferme, rouvre** : les étapes reviennent-elles, et le suivant reprend-il après
+  la dernière ?
+
+Le document passe en **version 2** du format dès qu'il porte une étape
+([ADR 0017](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)).
+Sans étape, il reste en version 1. Si la 0.1.0 publiée est aussi installée, elle partage la
+bibliothèque : une capture qui porte une étape y sera dite illisible — « document en version
+2 du format, inconnue de cet outil » —, sans qu'elle y touche ; les autres s'ouvrent comme
+avant.
+
+L'essai de `ccraft`, plus bas, porte maintenant trois étapes : son empreinte dit aussi si ta
+machine dessine les numéros au pixel près.
+
 **La bibliothèque a sa fenêtre** (issue #10). *Ouvrir la bibliothèque*, depuis le menu de
 l'icône ou l'accueil, ne montre plus le dossier dans le Finder : une fenêtre s'ouvre, les
 captures par mois, la plus récente en tête.
@@ -125,7 +153,8 @@ notification.
    `Copier` — vers les trois mêmes. L'image arrive-t-elle, et est-ce bien l'image, pas un
    lien ni un fichier vide ?
 6. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
-   masque, puis enregistre (`⌘S`, `Ctrl+S`). La vignette montre-t-elle l'image annotée ?
+   masque, deux étapes numérotées, puis enregistre (`⌘S`, `Ctrl+S`). La vignette
+   montre-t-elle l'image annotée ?
 7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil.
    - Les captures y sont-elles toutes, par mois, la plus récente en tête, avec leur
      application ? Les aperçus sont-ils nets ? Avec beaucoup de captures, la fenêtre

@@ -194,12 +194,14 @@ Le runner pourrait aussi construire les versions d'essai ; ce n'est pas décidé
 
 Six annotations manquaient au cœur : texte, bulle, étape numérotée, projecteur, rognage,
 découpe de bande. Aucune n'attend l'ADR 0002. **Le texte est fait** : une police embarquée,
-Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annotations.md) — ;
-les nouveaux types entrent dans la version 1 du format, ouverte jusqu'au premier exécutable
-distribué — [ADR 0007](docs/adr/0007-la-version-1-du-format-reste-ouverte.md). Restent la
-bulle et l'étape numérotée, qui s'appuieront sur le texte ; puis le projecteur, le rognage et
-la découpe de bande, dont la place par rapport aux masques est à trancher avant le code —
-proposé dans l'issue : en dernier, sur l'image déjà annotée et masquée.
+Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annotations.md).
+**L'étape numérotée aussi** (issue #17) : elle a ouvert la version 2 du format, la 0.1.0
+ayant figé la version 1 ; un nouveau type y entre jusqu'à la prochaine version publiée, et
+déclare sa version dans `Annotation::version_requise` —
+[ADR 0017](docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md).
+Restent la bulle, qui s'appuiera sur le texte ; puis le projecteur, le rognage et la découpe
+de bande, dont la place par rapport aux masques est à trancher avant le code — proposé dans
+l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
 

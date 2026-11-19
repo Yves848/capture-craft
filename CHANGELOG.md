@@ -5,8 +5,23 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- L'étape numérotée : l'outil **Numéro**, touche `N`, pose d'un clic une pastille numérotée,
+  ronde ou carrée, de la couleur et de la taille choisies. Chaque étape prend le numéro de
+  la dernière plus un ; le numéro suivant se règle dans la barre — les suivantes continuent
+  après lui —, et annuler une étape rend son numéro. Choisie, une étape change de numéro, de
+  forme, de couleur et de taille. Le numéro s'écrit en Inter grasse, en blanc ou en presque
+  noir selon le fond, et la pastille s'allonge pour un numéro large — #17.
+
 ### Modifié
 
+- Le format du document passe en version 2, qui ajoute l'étape numérotée. Un document
+  s'écrit dans la plus ancienne version qui le contient : sans étape, il reste en version 1,
+  lisible par la 0.1.0. Le cœur lit les deux versions et refuse une étape dans un document
+  de version 1. ADR 0017 — #17.
+- L'éditeur ne se réduit plus en deçà de 760 points de large, contre 720 : la barre de
+  réglages d'une étape choisie y tient avec le bouton Supprimer — #17.
 - Le site propose la version publiée au téléchargement : `version` dans `site/site.json`,
   des boutons qui mènent aux archives de son tag, et une mise en ligne qui essaie chaque
   lien avant de publier — #12.
