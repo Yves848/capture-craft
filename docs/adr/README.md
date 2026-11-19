@@ -21,6 +21,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté | 2026-11-19 |
 | [0016](0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md) | Le site est fait de pages statiques construites sans dépendance et servies par le Caddy du homelab | proposé | 2026-11-19 |
 | [0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md) | Le format passe en version 2, et un document s'écrit dans la plus ancienne version qui le contient | proposé | 2026-11-19 |
+| [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
 | [0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md) | La configuration de l'outil est un seul fichier JSON, logo compris, dans le dossier de configuration du système | proposé | 2026-11-19 |
 | [0020](0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) | Le filigrane est un tampon de sortie, posé par le cœur sur l'image aplatie, jamais dans le document | proposé | 2026-11-19 |
 

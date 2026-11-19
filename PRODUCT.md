@@ -48,6 +48,9 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
   surligneur, crayon, projecteur, masquage, rognage, découpe de bande. L'éditeur actuel en
   pose neuf : flèche, ligne, rectangle, ellipse, crayon, surligneur, texte, masque, étape
   numérotée.
+- Un cadre autour de la capture, enregistré avec elle : six styles — sans cadre, filet,
+  ombre, déchiré, relief, passe-partout (issue #18). Il se pose après les masques et ne lit
+  pas l'image.
 - Un masque détruit l'information : aplat opaque ou mosaïque, jamais un flou.
 - Un échec se voit : rien ne rend un résultat plausible et faux.
 - Raccourcis : jamais la rangée des chiffres sans ⇧, jamais un symbole décalé, jamais

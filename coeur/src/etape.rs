@@ -150,9 +150,14 @@ mod tests {
             let p = pastille(Point::new(50.0, 30.0), n, 24.0, FormeEtape::Cercle).unwrap();
             let e = p.chiffres.bounds();
             let (cx, cy) = (e.left() + e.width() / 2.0, e.top() + e.height() / 2.0);
-            assert!((cx - 50.0).abs() < 0.01 && (cy - 30.0).abs() < 0.01, "{n} : {e:?}");
+            assert!(
+                (cx - 50.0).abs() < 0.01 && (cy - 30.0).abs() < 0.01,
+                "{n} : {e:?}"
+            );
             let b = p.fond.bounds();
-            assert!((b.left() - p.boite.x).abs() < 0.01 && (b.width() - p.boite.largeur).abs() < 0.01);
+            assert!(
+                (b.left() - p.boite.x).abs() < 0.01 && (b.width() - p.boite.largeur).abs() < 0.01
+            );
         }
     }
 }

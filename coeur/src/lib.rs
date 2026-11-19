@@ -24,6 +24,7 @@ mod alea;
 mod base64;
 mod bibliotheque;
 mod boite;
+mod cadre;
 mod configuration;
 mod couleur;
 mod document;
@@ -37,6 +38,7 @@ mod rendu;
 mod texte;
 
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
+pub use cadre::{Bord, Bordure, Cadre, Cote, Emprise, MESURE_MAX_CADRE, Ombre, Relief};
 pub use configuration::{
     Configuration, FORMAT_CONFIGURATION, ReglageDuFiligrane, SortieDeLImage, VERSION_CONFIGURATION,
 };

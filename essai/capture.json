@@ -233,5 +233,25 @@
       "forme": "carre",
       "couleur": "#0090ff"
     }
-  ]
+  ],
+  "cadre": {
+    "bord": {
+      "genre": "dechire",
+      "cotes": [
+        "droite",
+        "bas"
+      ],
+      "profondeur": 9,
+      "pas": 13,
+      "graine": 4127509307
+    },
+    "ombre": {
+      "couleur": "#00000050",
+      "flou": 6,
+      "decalage": [
+        1,
+        2
+      ]
+    }
+  }
 }

@@ -297,7 +297,16 @@ pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
         egui::DragValue::new(valeur).speed(0.05),
     );
     infobulle(champ, nom, None);
-    if bouton_icone(ui, Icone::Plus, false, *valeur < u32::MAX, "Un de plus", None).clicked() {
+    if bouton_icone(
+        ui,
+        Icone::Plus,
+        false,
+        *valeur < u32::MAX,
+        "Un de plus",
+        None,
+    )
+    .clicked()
+    {
         *valeur = valeur.saturating_add(1);
     }
     *valeur != avant

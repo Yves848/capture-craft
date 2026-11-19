@@ -141,7 +141,11 @@ mod tests {
             ("#ffffff", sombre),
             ("#ffd60a40", sombre),
         ] {
-            assert_eq!(fond.parse::<Couleur>().unwrap().encre_lisible(), encre, "{fond}");
+            assert_eq!(
+                fond.parse::<Couleur>().unwrap().encre_lisible(),
+                encre,
+                "{fond}"
+            );
         }
     }
 

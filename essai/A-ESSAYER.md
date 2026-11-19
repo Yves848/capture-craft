@@ -85,7 +85,7 @@ tien. `ccraft` le pose aussi sur l'essai, plus bas : son empreinte dit si ta mac
 le filigrane au pixel près.
 
 **Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
-1 au bout de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
+1, avant-dernier de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
 3… La barre de réglages donne sa couleur, sa forme — ronde ou carrée —, sa taille, et le
 numéro **suivant**. À essayer :
 
@@ -102,15 +102,44 @@ numéro **suivant**. À essayer :
 - **enregistre, ferme, rouvre** : les étapes reviennent-elles, et le suivant reprend-il après
   la dernière ?
 
-Le document passe en **version 2** du format dès qu'il porte une étape
+Le document passe en **version 2** du format dès qu'il porte une étape ou un cadre
 ([ADR 0017](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)).
-Sans étape, il reste en version 1. Si la 0.1.0 publiée est aussi installée, elle partage la
-bibliothèque : une capture qui porte une étape y sera dite illisible — « document en version
+Sans l'une ni l'autre, il reste en version 1. Si la 0.1.0 publiée est aussi installée, elle partage la
+bibliothèque : une capture qui porte une étape ou un cadre y sera dite illisible — « document en version
 2 du format, inconnue de cet outil » —, sans qu'elle y touche ; les autres s'ouvrent comme
 avant.
 
-L'essai de `ccraft`, plus bas, porte maintenant trois étapes : son empreinte dit aussi si ta
-machine dessine les numéros au pixel près.
+L'essai de `ccraft`, plus bas, porte maintenant trois étapes et un cadre déchiré : son
+empreinte dit aussi si ta machine dessine les numéros et le cadre au pixel près.
+
+**Le cadre** (issue #18). Le dernier outil, **Cadre** — `B`, le carré dans un carré au bout
+de la barre —, ne dessine rien sur l'image : sa barre choisit un style, puis ce qui le règle.
+
+- **six styles** : *sans cadre* ; *filet*, un trait autour ; *ombre*, la capture flotte
+  au-dessus de la page ; *déchiré*, des bords arrachés ; *relief*, un cadre en biseau ;
+  *passe-partout*, une large marge colorée ;
+- **leurs réglages**, selon le style : la couleur, trois tailles, les coins arrondis, les
+  côtés déchirés, un fond blanc plutôt que transparent, le relief en creux ;
+- le cadre **s'enregistre** avec les annotations, se rouvre, s'annule (`⌘Z` / `Ctrl+Z`), et
+  sort avec l'image : `Copier`, l'export, l'image de la bibliothèque ;
+- dans l'éditeur, un **damier** montre ce qui sera transparent, et la barre d'état la
+  taille de l'image encadrée.
+
+À essayer :
+
+1. **Les styles.** Ouvre `essai/capture.json` dans l'éditeur (`⌘O` / `Ctrl+O`) : il porte un
+   cadre déchiré, que la barre du cadre doit reconnaître. Passe en revue les six styles,
+   leurs tailles, leurs options. Lesquels gardes-tu ? Lequel manque ? Les tailles sont-elles
+   les bonnes ?
+2. **La transparence au collage.** Style *ombre*, sans fond blanc : `Copier`, puis colle dans
+   Teams, Mail, une issue GitLab — et sous Windows, dans Paint et Word. L'ombre reste-t-elle
+   une ombre, ou devient-elle un rectangle noir ? Recommence avec le fond blanc.
+3. **Deux écrans.** Sur l'écran du Mac et sur un écran externe ordinaire, un filet moyen
+   a-t-il la même épaisseur à l'œil ?
+4. **Une grande capture.** Sur ta plus grande capture, change de style : combien de temps
+   avant de voir le cadre ? Annoter ensuite reste-t-il fluide ?
+5. **Rouvrir.** Enregistre, ferme l'éditeur, rouvre la capture depuis la bibliothèque : le
+   cadre est-il là, et la barre montre-t-elle son style ?
 
 **La bibliothèque dans l'éditeur** (issue #15) : un tiroir, à gauche, sous les barres
 d'outils. Il s'ouvre et se ferme par le premier bouton de la barre, ou `⌘B` / `Ctrl+B` ; on
@@ -301,5 +330,6 @@ version — annotations, puis filigrane. Sinon, rends les deux JSON, et `filigra
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux douze points,
-ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux douze points
+et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
+la fenêtre d'accueil compris.
