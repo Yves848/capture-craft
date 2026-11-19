@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use ccraft_coeur::{Document, aplatir, empreinte_sha256, encoder_png};
+use ccraft_coeur::{Configuration, Document, aplatir, empreinte_sha256, encoder_png};
 use serde_json::{Value, json};
 
 const AIDE: &str = "\
@@ -22,9 +22,13 @@ USAGE
         Écrit un document sans annotation pour cette image. Par défaut, le document
         est rangé à côté d'elle, sous le même nom, en .json.
 
-    ccraft rendre DOCUMENT.json --sortie IMAGE.png [--ecraser]
+    ccraft rendre DOCUMENT.json --sortie IMAGE.png [--filigrane CONFIGURATION.json]
+                  [--ecraser]
         Aplatit le document sur son image d'origine et écrit l'image obtenue. Refuse
         si l'image d'origine n'est plus celle que le document a annotée.
+        --filigrane pose sur l'image le filigrane d'un fichier de configuration de
+        Capture-Craft, qu'il y soit demandé à l'enregistrement ou non : le demander
+        ici suffit.
 
     ccraft --version | --aide
 
@@ -73,22 +77,34 @@ fn main() -> ExitCode {
 struct Arguments {
     chemin: PathBuf,
     sortie: Option<PathBuf>,
+    filigrane: Option<PathBuf>,
     ecraser: bool,
 }
 
 fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> {
     let mut chemin = None;
     let mut sortie = None;
+    let mut filigrane = None;
     let mut ecraser = false;
     let mut suite = suite.iter();
     while let Some(argument) = suite.next() {
         match argument.as_str() {
-            "--sortie" => {
+            option @ ("--sortie" | "--filigrane") => {
+                if option == "--filigrane" && commande != "rendre" {
+                    return Err(Echec::Usage(format!(
+                        "option inconnue pour « {commande} » : {option}"
+                    )));
+                }
                 let valeur = suite
                     .next()
-                    .ok_or_else(|| Echec::Usage("--sortie attend un chemin".into()))?;
-                if sortie.replace(PathBuf::from(valeur)).is_some() {
-                    return Err(Echec::Usage("--sortie donné deux fois".into()));
+                    .ok_or_else(|| Echec::Usage(format!("{option} attend un chemin")))?;
+                let place = if option == "--sortie" {
+                    &mut sortie
+                } else {
+                    &mut filigrane
+                };
+                if place.replace(PathBuf::from(valeur)).is_some() {
+                    return Err(Echec::Usage(format!("{option} donné deux fois")));
                 }
             }
             "--ecraser" => ecraser = true,
@@ -110,6 +126,7 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
     Ok(Arguments {
         chemin,
         sortie,
+        filigrane,
         ecraser,
     })
 }
@@ -289,18 +306,44 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
         )));
     }
 
+    // Le filigrane se lit et se vérifie avant tout rendu : un filigrane qui ne se dessine
+    // pas refuse le rendu, plutôt que de rendre une image sans lui.
+    let filigrane = match &arguments.filigrane {
+        Some(chemin) => {
+            let chemin = absolu(chemin)?;
+            let texte = fs::read_to_string(&chemin)
+                .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
+            let configuration = Configuration::lire(&texte)
+                .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
+            let dessin = &configuration.filigrane.dessin;
+            if dessin.est_vide() {
+                return Err(Echec::Refus(format!(
+                    "{} : le filigrane n'a ni texte ni logo, il n'y a rien à poser",
+                    chemin.display()
+                )));
+            }
+            Some((en_texte(&chemin)?, dessin.preparer()?))
+        }
+        None => None,
+    };
+
     let (fichier, fichier_document) = (en_texte(&sortie)?, en_texte(&chemin_document)?);
     let aplatie = aplatir(&document, &lire(&origine)?)?;
-    let png = encoder_png(&aplatie.image)?;
+    let image = match &filigrane {
+        Some((_, pret)) => pret.poser(&aplatie.image)?,
+        None => aplatie.image.clone(),
+    };
+    let png = encoder_png(&image)?;
     ecrire(&sortie, &png, arguments.ecraser)?;
     let avertissements = signaler(&aplatie.avertissements);
     Ok(json!({
         "commande": "rendre",
         "fichier": fichier,
-        "largeur": aplatie.image.largeur(),
-        "hauteur": aplatie.image.hauteur(),
+        "largeur": image.largeur(),
+        "hauteur": image.hauteur(),
         "sha256": empreinte_sha256(&png),
         "document": fichier_document,
+        "filigrane": filigrane.as_ref().map(|(chemin, _)| chemin),
         "annotations": document.annotations.len(),
         "masques": document.annotations.iter().filter(|a| a.est_un_masque()).count(),
         "avertissements": avertissements,

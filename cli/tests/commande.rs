@@ -409,6 +409,8 @@ fn un_mauvais_appel_rend_2_et_l_aide() {
         vec!["rendre", "doc.json", "--sortie"],
         vec!["rendre", "a.json", "b.json", "--sortie", "x.png"],
         vec!["nouveau", "a.png", "--force"],
+        vec!["nouveau", "a.png", "--filigrane", "c.json"],
+        vec!["rendre", "doc.json", "--sortie", "x.png", "--filigrane"],
     ] {
         let sortie = ccraft(&arguments);
         assert_eq!(sortie.status.code(), Some(2), "{arguments:?}");
@@ -431,4 +433,96 @@ fn un_fichier_absent_rend_1() {
     ]);
     assert_eq!(sortie.status.code(), Some(1));
     assert!(erreur(&sortie).contains("rien.json"), "{}", erreur(&sortie));
+}
+
+/// Une configuration de Capture-Craft dont le filigrane porte ce texte — demandé nulle part :
+/// `--filigrane` suffit à le poser.
+fn configuration(chemin: &Path, texte: &str) {
+    let json = serde_json::json!({
+        "format": "capture-craft/configuration",
+        "version": 1,
+        "filigrane": {
+            "a_la_copie": false,
+            "a_l_enregistrement": false,
+            "dessin": {
+                "texte": texte,
+                "graisse": "grasse",
+                "couleur": "#ffffff",
+                "lisere": "#000000",
+                "opacite": 100,
+                "hauteur": { "type": "fixe", "pixels": 12 },
+                "angle": 0,
+                "disposition": { "type": "ancre", "ancre": "bas_droite", "marge": 0 }
+            }
+        }
+    });
+    fs::write(chemin, serde_json::to_vec_pretty(&json).unwrap()).unwrap();
+}
+
+#[test]
+fn rendre_pose_le_filigrane_d_une_configuration() {
+    let d = dossier("filigrane");
+    let origine = image(120, 40, 3);
+    poser_image(&d.join("capture.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    annoter(&d.join("capture.json"), UN_MASQUE);
+    configuration(&d.join("configuration.json"), "YG");
+
+    let sans = json(&ccraft(&[
+        "rendre",
+        chemin(&d.join("capture.json")),
+        "--sortie",
+        chemin(&d.join("sans.png")),
+    ]));
+    assert_eq!(sans["filigrane"], Value::Null);
+    let avec = json(&ccraft(&[
+        "rendre",
+        chemin(&d.join("capture.json")),
+        "--sortie",
+        chemin(&d.join("avec.png")),
+        "--filigrane",
+        chemin(&d.join("configuration.json")),
+    ]));
+    assert_eq!(
+        avec["filigrane"],
+        chemin(&fs::canonicalize(d.join("configuration.json")).unwrap())
+    );
+    assert_ne!(avec["sha256"], sans["sha256"]);
+    let (sans, avec) = (
+        lire_image(&d.join("sans.png")),
+        lire_image(&d.join("avec.png")),
+    );
+    // Le masque est sous le filigrane, et le haut gauche de l'image n'a pas bougé.
+    assert_eq!(avec.pixel(2, 3), [0, 0, 0, 255]);
+    for (x, y) in [(0, 0), (10, 10), (59, 19)] {
+        assert_eq!(avec.pixel(x, y), sans.pixel(x, y), "({x}, {y})");
+    }
+    // Le filigrane est en bas à droite.
+    let touche = (28..40).any(|y| (60..120).any(|x| avec.pixel(x, y) != sans.pixel(x, y)));
+    assert!(touche);
+    // L'image d'origine, elle, ne le porte pas.
+    assert_eq!(lire_image(&d.join("capture.png")), origine);
+}
+
+/// Un filigrane qui ne se dessine pas refuse le rendu, avant d'écrire quoi que ce soit : une
+/// image sortie sans lui serait plausible et fausse.
+#[test]
+fn un_filigrane_qui_ne_se_dessine_pas_refuse_le_rendu() {
+    let d = dossier("filigrane-refuse");
+    poser_image(&d.join("capture.png"), &image(30, 20, 4));
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    for (texte, motif) in [("中", "中"), ("", "rien à poser")] {
+        configuration(&d.join("configuration.json"), texte);
+        let sortie = ccraft(&[
+            "rendre",
+            chemin(&d.join("capture.json")),
+            "--sortie",
+            chemin(&d.join("aplatie.png")),
+            "--filigrane",
+            chemin(&d.join("configuration.json")),
+        ]);
+        assert_eq!(sortie.status.code(), Some(1), "{texte:?}");
+        assert!(erreur(&sortie).contains(motif), "{}", erreur(&sortie));
+        assert!(!d.join("aplatie.png").exists());
+    }
 }

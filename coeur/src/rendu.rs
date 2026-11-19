@@ -96,18 +96,7 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
         )));
     }
 
-    // La toile est prémultipliée : c'est la convention du moteur de dessin.
-    let premultiplie = |p: &[u8; 4]| ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply();
-    let mut octets = Vec::with_capacity(origine.octets().len());
-    for pixel in origine.octets().as_chunks::<4>().0 {
-        let p = premultiplie(pixel);
-        octets.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
-    }
-    let taille = IntSize::from_wh(largeur, hauteur)
-        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
-    let mut toile = Pixmap::from_vec(octets, taille)
-        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
-
+    let mut toile = vers_toile(origine)?;
     for (i, annotation) in document.annotations.iter().enumerate() {
         dessiner(&mut toile, annotation).map_err(|raison| {
             Erreur::DocumentInvalide(format!(
@@ -117,12 +106,34 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
             ))
         })?;
     }
+    depuis_toile(&toile, origine)
+}
 
-    // Retour à des pixels non prémultipliés. Un pixel que rien n'a touché reprend ses octets
-    // d'origine, exactement : sans cela, l'aller-retour arrondirait les pixels translucides
-    // et effacerait la couleur des pixels transparents, et un document sans annotation ne
-    // rendrait pas son image. Sous un masque, la toile est opaque : elle ne vaut l'origine
-    // prémultipliée que si l'origine a déjà, à l'octet, la couleur du masque.
+fn premultiplie(p: &[u8; 4]) -> tiny_skia::PremultipliedColorU8 {
+    ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply()
+}
+
+/// Copie une image sur une toile du moteur de dessin. La toile est prémultipliée : c'est la
+/// convention du moteur.
+pub(crate) fn vers_toile(image: &ImageRvba) -> Result<Pixmap, Erreur> {
+    let (largeur, hauteur) = (image.largeur(), image.hauteur());
+    let mut octets = Vec::with_capacity(image.octets().len());
+    for pixel in image.octets().as_chunks::<4>().0 {
+        let p = premultiplie(pixel);
+        octets.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
+    }
+    let taille = IntSize::from_wh(largeur, hauteur)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
+    Pixmap::from_vec(octets, taille)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))
+}
+
+/// Revient d'une toile à des pixels non prémultipliés. Un pixel que rien n'a touché reprend
+/// ses octets d'`origine`, exactement : sans cela, l'aller-retour arrondirait les pixels
+/// translucides et effacerait la couleur des pixels transparents, et un document sans
+/// annotation ne rendrait pas son image. Sous un masque, la toile est opaque : elle ne vaut
+/// l'origine prémultipliée que si l'origine a déjà, à l'octet, la couleur du masque.
+pub(crate) fn depuis_toile(toile: &Pixmap, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     let mut sortie = Vec::with_capacity(origine.octets().len());
     for (rendu, source) in toile
         .pixels()
@@ -136,7 +147,7 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
             sortie.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
         }
     }
-    ImageRvba::new(largeur, hauteur, sortie)
+    ImageRvba::new(origine.largeur(), origine.hauteur(), sortie)
 }
 
 fn peinture(couleur: Couleur) -> Paint<'static> {

@@ -14,15 +14,21 @@
 //!   image d'origine qui n'est pas celle du document : le rendu est refusé, jamais approché
 //!   (ADR 0005).
 //!
+//! Le filigrane ([`Filigrane`]) se pose sur l'image aplatie, à sa sortie, et n'entre jamais
+//! dans le document (ADR 0020) ; il se règle dans la [`Configuration`] (ADR 0019).
+//!
 //! Le cœur ne touche ni aux fichiers ni à l'écran : il travaille sur des octets et des
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
 mod alea;
+mod base64;
 mod bibliotheque;
 mod boite;
+mod configuration;
 mod couleur;
 mod document;
 mod erreur;
+mod filigrane;
 mod geometrie;
 mod image;
 mod masque;
@@ -30,12 +36,19 @@ mod rendu;
 mod texte;
 
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
+pub use configuration::{
+    Configuration, FORMAT_CONFIGURATION, ReglageDuFiligrane, SortieDeLImage, VERSION_CONFIGURATION,
+};
 pub use couleur::Couleur;
 pub use document::{
     Annotation, Document, FORMAT, GenreMasque, Origine, Provenance, TAILLE_MAX_TEXTE, Trace,
     VERSION, empreinte_sha256,
 };
 pub use erreur::Erreur;
+pub use filigrane::{
+    ANGLE, Ancre, CARACTERES_MAX, COTE_MAX_LOGO, Disposition, ECART, Filigrane, FiligranePret,
+    Hauteur, LIGNES_MAX, Logo, MARGE, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
+};
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
 pub use rendu::{Aplatie, OrigineChargee, aplatir};

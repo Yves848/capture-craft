@@ -15,6 +15,10 @@ pub enum Erreur {
     OrigineDifferente(String),
     /// L'image ne se décode pas, ne s'encode pas, ou n'a pas de pixels.
     Image(String),
+    /// Le filigrane décrit ne se dessine pas.
+    Filigrane(String),
+    /// Le fichier de configuration ne se lit pas, ou décrit ce que ce code ne connaît pas.
+    Configuration(String),
 }
 
 impl fmt::Display for Erreur {
@@ -30,6 +34,8 @@ impl fmt::Display for Erreur {
             Erreur::DocumentInvalide(m) => write!(f, "document invalide : {m}"),
             Erreur::OrigineDifferente(m) => write!(f, "image d'origine refusée : {m}"),
             Erreur::Image(m) => write!(f, "image : {m}"),
+            Erreur::Filigrane(m) => write!(f, "filigrane : {m}"),
+            Erreur::Configuration(m) => write!(f, "configuration illisible : {m}"),
         }
     }
 }
