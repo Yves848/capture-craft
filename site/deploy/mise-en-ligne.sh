@@ -14,6 +14,12 @@
 #   — le bloc Caddy entre deux lignes repères, réécrit à chaque publication : écrit seulement
 #     s'il manque, un en-tête changé plus tard ne partirait jamais, sans erreur ;
 #   — le Caddyfile sauvegardé, et restauré si Caddy le refuse.
+# Et les règles du proxy (/etc/caddy/POLITIQUE-SAUVEGARDES.md, YGD-57) :
+#   — la sauvegarde passe par caddy-backup, dans /var/backups/caddy ; jamais de copie dans
+#     /etc/caddy, que le groupe caddy lit, avec les empreintes basicauth des voisins ;
+#   — aucun extrait de configuration dans /tmp : le travail se fait dans /dev/shm, dans un
+#     dossier 0700 effacé au shred ;
+#   — la nouvelle configuration est validée sur sa copie, avant d'écrire celle en service.
 # La politique de sécurité est celle de site/servir.mjs, mot pour mot : une page qui l'enfreint
 # casse dès l'aperçu local. site/test/ vérifie que les deux disent la même chose.
 set -euo pipefail
@@ -120,15 +126,22 @@ grep -q 'site\.js?v=' "$PUBLIE/fr/index.html" || {
 tar -czf "$ARCHIVE" -C "$PUBLIE" .
 
 echo "Publication sur ${HOTE}…"
-scp "${SSH_OPTIONS[@]}" "$ARCHIVE" "${HOTE}:/tmp/capture-craft-site.tar.gz"
+scp "${SSH_OPTIONS[@]}" "$ARCHIVE" "${HOTE}:/root/capture-craft-site.tar.gz"
 
 ssh "${SSH_OPTIONS[@]}" "${HOTE}" bash -s -- "$RELEASE" "$RACINE" "$DOMAINE" "$GARDER" <<'DISTANT'
 set -euo pipefail
 release="$1"; racine="$2"; domaine="$3"; garder="$4"
 cible="$racine/releases/$release"
+# Le dossier de travail : mktemp -d le crée en 0700, et tout y est effacé au shred en sortant.
+travail="$(mktemp -d /dev/shm/capture-craft.XXXXXX)"
+nettoyer() {
+  find "$travail" -type f -exec shred -u {} + 2>/dev/null || true
+  rm -rf "$travail" /root/capture-craft-site.tar.gz
+}
+trap nettoyer EXIT
 
 install -d -m 0755 "$cible"
-tar -xzf /tmp/capture-craft-site.tar.gz -C "$cible"
+tar -xzf /root/capture-craft-site.tar.gz -C "$cible"
 find "$cible" -type d -exec chmod 0755 {} +
 find "$cible" -type f -exec chmod 0644 {} +
 
@@ -140,10 +153,11 @@ mv -Tf "$racine/current.neuf" "$racine/current"
 ls -1dt "$racine"/releases/* | tail -n +"$((garder + 1))" | xargs -r rm -rf
 
 caddyfile=/etc/caddy/Caddyfile
-sauvegarde="${caddyfile}.avant-capture-craft-${release}"
-cp -a "$caddyfile" "$sauvegarde"
+neuf="$travail/Caddyfile"
 
 # --- La réécriture du bloc, rejouée telle quelle par site/test/ ---
+# Elle lit le Caddyfile en service et écrit sa copie de travail, $neuf : elle ne touche jamais
+# au fichier en service, qui n'est réécrit qu'une fois la copie validée.
 debut="# >>> $domaine — écrit par site/deploy/mise-en-ligne.sh de Capture-Craft"
 fin="# <<< $domaine"
 if [ "$(grep -cxF -- "$debut" "$caddyfile" || true)" -gt 1 ]; then
@@ -156,14 +170,14 @@ awk -v d="$debut" -v f="$fin" '
   $0 == d { skip = 1; vides = 0 }
   !skip { if ($0 == "") vides++; else { for (; vides > 0; vides--) print ""; print } }
   $0 == f { skip = 0 }
-  END { for (; vides > 0; vides--) print ""; if (skip) exit 1 }' "$caddyfile" >"$caddyfile.neuf" || {
+  END { for (; vides > 0; vides--) print ""; if (skip) exit 1 }' "$caddyfile" >"$neuf" || {
   # Sans son repère de fin, tout ce qui suit le début serait pris pour le bloc et effacé :
   # les sites voisins disparaîtraient d'un Caddyfile que Caddy jugerait encore valide.
-  rm -f "$caddyfile.neuf"
+  rm -f "$neuf"
   echo "Le repère de fin du bloc de $domaine manque dans $caddyfile : rien n'est modifié." >&2
   exit 1
 }
-cat >>"$caddyfile.neuf" <<BLOC
+cat >>"$neuf" <<BLOC
 
 $debut
 $domaine {
@@ -183,25 +197,36 @@ $domaine {
 }
 $fin
 BLOC
-# Réécrit en place : le Caddyfile garde son propriétaire et son mode, qu'un `mv` remplacerait
-# par ceux du fichier temporaire.
-cat "$caddyfile.neuf" >"$caddyfile"
-rm -f "$caddyfile.neuf"
 # --- Fin de la réécriture ---
 
-# Une configuration refusée est restaurée avant d'avoir servi : les sites voisins continuent.
-if ! caddy validate --config "$caddyfile" --adapter caddyfile; then
-  cp -a "$sauvegarde" "$caddyfile"
-  echo "Configuration Caddy invalide : restauration de $sauvegarde" >&2
+# La copie d'abord : refusée, le Caddyfile en service n'a pas bougé, les voisins continuent.
+if ! caddy validate --config "$neuf" --adapter caddyfile >"$travail/validation.txt" 2>&1; then
+  cat "$travail/validation.txt" >&2
+  echo "Configuration Caddy invalide : le Caddyfile en service n'est pas modifié." >&2
   exit 1
 fi
+# La sauvegarde, par l'outil du proxy. Il refuse (code 1) tant qu'une copie traîne dans
+# /etc/caddy : on s'arrête alors, sans rien modifier, plutôt que de passer outre.
+if ! sortie="$(caddy-backup capture-craft 2>&1)"; then
+  printf '%s\n' "$sortie" >&2
+  echo "caddy-backup refuse : le Caddyfile en service n'est pas modifié." >&2
+  exit 1
+fi
+sauvegarde="$(printf '%s\n' "$sortie" | sed -n 's/^copie: //p')"
+if [ ! -f "$sauvegarde" ]; then
+  printf '%s\n' "$sortie" >&2
+  echo "caddy-backup n'a pas dit où est sa copie : le Caddyfile en service n'est pas modifié." >&2
+  exit 1
+fi
+# Réécrit en place : le Caddyfile garde son propriétaire et son mode (0640 root:caddy), qu'un
+# `mv` remplacerait par ceux de la copie de travail.
+cat "$neuf" >"$caddyfile"
 if ! systemctl reload caddy; then
-  cp -a "$sauvegarde" "$caddyfile"
+  cat "$sauvegarde" >"$caddyfile"
   systemctl reload caddy || true
-  echo "Rechargement de Caddy en échec : restauration de $sauvegarde" >&2
+  echo "Rechargement de Caddy en échec : Caddyfile restauré depuis $sauvegarde" >&2
   exit 1
 fi
-rm -f /tmp/capture-craft-site.tar.gz
 DISTANT
 
 echo "Vérification de https://${DOMAINE}/…"
