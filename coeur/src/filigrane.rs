@@ -860,6 +860,58 @@ mod tests {
         assert!(blancs.into_iter().all(|(x, _)| x > x1));
     }
 
+    /// Le logo garde son sens, qu'il soit réduit avant d'être posé ou posé tel quel : un
+    /// logo rouge à gauche, bleu à droite, deux fois plus large que haut, ressort rouge à
+    /// gauche, bleu à droite, deux fois plus large que haut. Un logo uni ne verrait ni un
+    /// miroir ni une transposition.
+    #[test]
+    fn le_logo_garde_son_sens_reduit_ou_non() {
+        let mut octets = Vec::new();
+        for _y in 0..40u32 {
+            for x in 0..80u32 {
+                octets.extend_from_slice(if x < 40 {
+                    &[255, 0, 0, 255]
+                } else {
+                    &[0, 0, 255, 255]
+                });
+            }
+        }
+        let logo = Logo::depuis_png(encoder_png(&ImageRvba::new(80, 40, octets).unwrap()).unwrap())
+            .unwrap();
+        let image = unie(300, 200, [0, 0, 0, 255]);
+        // Réduit (20 < 40), puis agrandi (100 > 40) : les deux chemins du logo.
+        for pixels in [20.0, 100.0] {
+            let filigrane = Filigrane {
+                logo: Some(logo.clone()),
+                opacite: 100,
+                hauteur: Hauteur::Fixe { pixels },
+                disposition: Disposition::Ancre {
+                    ancre: Ancre::Centre,
+                    marge: 0.0,
+                },
+                ..Filigrane::default()
+            };
+            let sortie = poser(&filigrane, &image);
+            let (x0, y0, x1, y1) = touches(&image, &sortie).unwrap();
+            let (largeur, hauteur) = ((x1 - x0 + 1) as f32, (y1 - y0 + 1) as f32);
+            assert!(
+                (largeur / hauteur - 2.0).abs() < 0.2,
+                "{pixels} px : {largeur} × {hauteur}"
+            );
+            let milieu = (y0 + y1) / 2;
+            let gauche = sortie.pixel(x0 + 2, milieu);
+            let droite = sortie.pixel(x1 - 2, milieu);
+            assert!(
+                gauche[0] > 200 && gauche[2] < 50,
+                "{pixels} px, à gauche : {gauche:?}"
+            );
+            assert!(
+                droite[2] > 200 && droite[0] < 50,
+                "{pixels} px, à droite : {droite:?}"
+            );
+        }
+    }
+
     #[test]
     fn un_logo_seul_se_pose_sans_texte() {
         let image = unie(200, 200, [0, 0, 0, 255]);
