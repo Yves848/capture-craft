@@ -298,6 +298,8 @@ struct Editeur {
     renonce: bool,
     /// L'image visible que l'éditeur vient de réécrire.
     reecrite: Option<PathBuf>,
+    /// Le tiroir de l'éditeur demande la fenêtre de la bibliothèque (issue #15).
+    bibliotheque: bool,
 }
 
 /// La bibliothèque, partagée avec sa fenêtre (issue #10).
@@ -350,6 +352,10 @@ fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
     let mut reveiller = false;
     if let Some(visible) = editeur.appli.visible_reecrite() {
         editeur.reecrite = Some(visible);
+        reveiller = true;
+    }
+    if editeur.appli.bibliotheque_demandee() {
+        editeur.bibliotheque = true;
         reveiller = true;
     }
     if !rester {
@@ -674,6 +680,7 @@ impl Chaine {
         match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran, &configuration)) {
             Ok(vignette) => {
                 self.relire_la_bibliotheque();
+                self.relire_le_tiroir();
                 self.etat = Etat::Vignette(Box::new(vignette));
                 self.message = None;
                 if !preparation.avertissements.is_empty() {
@@ -697,16 +704,23 @@ impl Chaine {
             (Some(editeur), Some(chemin)) => verrou(editeur).appli.ouvrir_fichier(chemin),
             (Some(_), None) => {}
             (None, chemin) => {
+                let racine = self
+                    .bibliotheque
+                    .as_ref()
+                    .map(|b| b.racine().to_path_buf())
+                    .map_err(Clone::clone);
                 self.editeur = Some(Arc::new(Mutex::new(Editeur {
                     appli: Appli::new(
                         ctx,
                         chemin.map(Path::to_path_buf),
+                        racine,
                         self.configuration.clone(),
                     ),
                     ouvert: true,
                     quitter: false,
                     renonce: false,
                     reecrite: None,
+                    bibliotheque: false,
                 })));
             }
         }
@@ -738,19 +752,23 @@ impl Chaine {
     }
 
     /// Ce que l'éditeur a fait depuis la dernière fois : fermé, renoncé à quitter,
-    /// réécrit l'image de la vignette.
+    /// réécrit l'image de la vignette, demandé la fenêtre de la bibliothèque.
     fn suivre_l_editeur(&mut self, ctx: &egui::Context) {
         let Some(partage) = &self.editeur else {
             return;
         };
-        let (ouvert, renonce, reecrite) = {
+        let (ouvert, renonce, reecrite, bibliotheque) = {
             let mut editeur = verrou(partage);
             (
                 editeur.ouvert,
                 std::mem::take(&mut editeur.renonce),
                 editeur.reecrite.take(),
+                std::mem::take(&mut editeur.bibliotheque),
             )
         };
+        if bibliotheque {
+            self.ouvrir_la_bibliotheque(ctx);
+        }
         if !ouvert {
             // Sa fenêtre se ferme à la prochaine passe complète, faute d'y être montrée.
             self.editeur = None;
@@ -761,6 +779,7 @@ impl Chaine {
         if renonce {
             self.quitter = false;
         }
+        // Le tiroir de l'éditeur s'est relu de lui-même : c'est l'éditeur qui a écrit.
         if reecrite.is_some() {
             self.relire_la_bibliotheque();
         }
@@ -842,6 +861,13 @@ impl Chaine {
         }
     }
 
+    /// Le tiroir de l'éditeur relit la bibliothèque : une capture vient d'y entrer.
+    fn relire_le_tiroir(&self) {
+        if let Some(editeur) = &self.editeur {
+            verrou(editeur).appli.relire_la_bibliotheque();
+        }
+    }
+
     /// Montre la bibliothèque pour cette passe, comme l'éditeur.
     fn montrer_la_bibliotheque(&mut self, ctx: &egui::Context) {
         let Some(rayons) = &self.rayons else {
@@ -880,6 +906,8 @@ impl Chaine {
         for requete in requetes {
             match requete {
                 Requete::Annoter(chemin) => self.ouvrir_l_editeur(ctx, Some(&chemin)),
+                // Seul le tiroir de l'éditeur la demande ; la fenêtre est déjà là.
+                Requete::Fenetre => {}
             }
         }
     }

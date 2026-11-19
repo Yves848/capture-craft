@@ -11,7 +11,7 @@ use tiny_skia::{
 
 use crate::{
     Annotation, Avertissement, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect, Trace,
-    decoder_png, masque, texte,
+    decoder_png, etape, masque, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -202,8 +202,8 @@ fn rectangle(zone: Rect) -> Option<tiny_skia::Rect> {
 
 /// Dessine une annotation. Une forme que le moteur ne sait pas construire — dégénérée au
 /// point de n'avoir pas de contour — ne dessine rien ; la validation du document écarte
-/// celles qui auraient dû dessiner quelque chose. Seul le texte peut échouer ici : sa police
-/// est lue au moment du dessin.
+/// celles qui auraient dû dessiner quelque chose. Seuls le texte et l'étape numérotée peuvent
+/// échouer ici : leur police est lue au moment du dessin.
 fn dessiner(toile: &mut Pixmap, annotation: &Annotation) -> Result<(), String> {
     match annotation {
         Annotation::Ligne { de, vers, trace } => {
@@ -264,6 +264,17 @@ fn dessiner(toile: &mut Pixmap, annotation: &Annotation) -> Result<(), String> {
                 remplir(toile, &chemin, *couleur);
             }
         }
+        Annotation::Etape {
+            numero,
+            centre,
+            taille,
+            forme,
+            couleur,
+        } => {
+            let pastille = etape::pastille(*centre, *numero, *taille, *forme)?;
+            remplir(toile, &pastille.fond, *couleur);
+            remplir(toile, &pastille.chiffres, couleur.encre_lisible());
+        }
     }
     Ok(())
 }
@@ -315,7 +326,7 @@ fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
 mod tests {
     use super::*;
     use crate::{
-        FORMAT, GenreMasque, Graisse, Origine, RectPx, VERSION, empreinte_sha256, encoder_png,
+        FORMAT, FormeEtape, GenreMasque, Graisse, Origine, RectPx, empreinte_sha256, encoder_png,
     };
 
     const BLANC: [u8; 4] = [255, 255, 255, 255];
@@ -339,7 +350,6 @@ mod tests {
     fn document(image: &ImageRvba, annotations: Vec<Annotation>) -> Document {
         Document {
             format: FORMAT.into(),
-            version: VERSION,
             origine: Origine {
                 fichier: "origine.png".into(),
                 sha256: "0".repeat(64),
@@ -1000,6 +1010,82 @@ mod tests {
             empreinte_sha256(sortie.octets()),
             "83e270da45c79f7ae075fca5ddcdb83dca863c78d74e4742687d4336e863e868",
             "le rendu du texte a changé : police, façonnage ou moteur de dessin (ADR 0006)"
+        );
+    }
+
+    // --- L'étape numérotée --------------------------------------------------------------
+
+    fn etape(numero: u32, x: f32, y: f32, taille: f32, forme: FormeEtape, c: Couleur) -> Annotation {
+        Annotation::Etape {
+            numero,
+            centre: Point::new(x, y),
+            taille,
+            forme,
+            couleur: c,
+        }
+    }
+
+    #[test]
+    fn une_etape_est_une_pastille_pleine_et_son_numero_dans_l_encre_lisible() {
+        let gris = [128, 128, 128, 255];
+        let image = unie(100, 60, gris);
+        for forme in FormeEtape::TOUTES {
+            let sortie = rendu(&image, vec![etape(7, 50.0, 30.0, 40.0, forme, ROUGE)]);
+            // Le fond, de bord à bord sur la ligne du centre, et rien au-delà.
+            assert_eq!(sortie.pixel(32, 30), pixel_de(ROUGE), "{forme:?}");
+            assert_eq!(sortie.pixel(67, 30), pixel_de(ROUGE), "{forme:?}");
+            assert_eq!(sortie.pixel(28, 30), gris, "{forme:?}");
+            assert_eq!(sortie.pixel(71, 30), gris, "{forme:?}");
+            // Le numéro, en blanc sur le rouge, au milieu.
+            let blancs = compter(&sortie, BLANC);
+            assert!(blancs > 30, "{forme:?} : {blancs} pixels blancs");
+            // Le coin de la boîte : hors du disque ; dans le carré, dont les coins sont
+            // arrondis de moins.
+            let coin = sortie.pixel(34, 14);
+            match forme {
+                FormeEtape::Cercle => assert_eq!(coin, gris),
+                FormeEtape::Carre => assert_eq!(coin, pixel_de(ROUGE)),
+            }
+        }
+        // Sur le jaune, le numéro est presque noir.
+        let jaune = Couleur::opaque(0xff, 0xd6, 0x0a);
+        let sortie = rendu(&image, vec![etape(7, 50.0, 30.0, 40.0, FormeEtape::Cercle, jaune)]);
+        assert!(compter(&sortie, [0x11, 0x11, 0x11, 255]) > 30);
+        assert_eq!(compter(&sortie, BLANC), 0);
+    }
+
+    /// Des étapes de référence, rendues au pixel près : la pastille, la place et la taille du
+    /// numéro, la règle de son encre font partie du format. Cette empreinte change si l'une
+    /// d'elles change — c'est alors un changement du format (ADR 0017) —, ou si une autre
+    /// machine ne dessine pas les mêmes pixels.
+    #[test]
+    fn le_rendu_d_etapes_de_reference_est_fige() {
+        let image = unie(300, 70, [40, 44, 52, 255]);
+        let sortie = rendu(
+            &image,
+            vec![
+                etape(1, 25.0, 35.0, 30.0, FormeEtape::Cercle, ROUGE),
+                etape(12, 70.0, 35.0, 30.0, FormeEtape::Cercle, Couleur::opaque(0, 0x90, 0xff)),
+                etape(3, 125.0, 35.0, 44.0, FormeEtape::Carre, Couleur::opaque(0xff, 0xd6, 0x0a)),
+                etape(
+                    1234,
+                    210.0,
+                    35.0,
+                    26.0,
+                    FormeEtape::Carre,
+                    Couleur {
+                        r: 0x30,
+                        v: 0xa4,
+                        b: 0x6c,
+                        a: 0xb0,
+                    },
+                ),
+            ],
+        );
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "59bd7bb968ddd3c7a9ca5d9095eb36c37590d885d1fc9c09374eb5192aa42289",
+            "le rendu des étapes a changé : pastille, numéro ou encre (ADR 0017)"
         );
     }
 

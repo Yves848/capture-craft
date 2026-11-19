@@ -784,3 +784,4 @@ kbd, .touche {
 .erreur { padding-block: 64px; }
 .chaine.est-animee .est-mesure { visibility: visible !important; opacity: 0 !important; transform: none !important; transition: none !important; }
 .icone .fond { fill: var(--papier); }
+.icone .evide { stroke: var(--papier); }

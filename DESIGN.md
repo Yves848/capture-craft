@@ -277,14 +277,17 @@ Inter seulement à sa place. Aucune autre famille.
 Une fenêtre en quatre zones empilées, toutes de hauteur fixe sauf la toile :
 
 - **Barre d'outils** (46 px) : à gauche Ouvrir, Enregistrer, un filet, Annuler, Rétablir ;
-  au centre les neuf outils dans leur groupe, centrés dans la fenêtre tant que les deux
+  au centre les dix outils dans leur groupe, centrés dans la fenêtre tant que les deux
   autres groupes le permettent (16 px d'écart au moins) ; à droite Exporter puis «
   Copier », le bouton plein. Retrait de 10 px aux bords.
 - **Barre de réglages** (36 px) : le nom de l'outil et sa touche — ou « Annotation choisie »
   —, dans une colonne fixe de 132 px pour que les pastilles ne bougent pas d'un outil à
-  l'autre ; puis, séparés par des filets, les sept pastilles, le motif du masque, les trois
-  tailles ; Supprimer à droite quand une annotation est choisie. Ce qu'elle montre suit
-  l'outil, ou l'annotation choisie (`Reglable` : Trait, Texte, Masque). Retrait de 14 px.
+  l'autre ; puis, séparés par des filets, les sept pastilles, le motif du masque ou la forme
+  de l'étape, les trois tailles, et pour l'étape son numéro — « Suivant », ou « Numéro »
+  quand une étape est choisie — dans un compteur ; Supprimer à droite quand une annotation
+  est choisie. Ce qu'elle montre suit l'outil, ou l'annotation choisie (`Reglable` : Trait,
+  Texte, Masque, Etape). Retrait de 14 px. La fenêtre ne descend pas sous 760 px de large :
+  la barre d'une étape choisie y tient, Supprimer compris.
 - **Toile** : le reste. La capture y est centrée avec une marge de 4 % du petit côté (de 8
   à 28 px), jamais agrandie au-delà d'un pixel d'image par pixel d'écran, son coin calé sur
   la grille des pixels.
@@ -348,8 +351,15 @@ droits : c'est l'image de l'utilisateur. Les pastilles de couleur sont des disqu
   même voile au survol que le bouton d'icône.
 
 ### Groupe d'outils
-Le creux `groupe`, rayon 10 px, 3 px de marge, neuf boutons d'icône à 2 px d'écart. C'est
+Le creux `groupe`, rayon 10 px, 3 px de marge, dix boutons d'icône à 2 px d'écart. C'est
 l'unique conteneur visible de la barre d'outils.
+
+### Compteur
+Un bouton d'icône « un de moins », le nombre dans un champ de 48 × 24 px — il se tape, ou se
+tire de côté —, un bouton « un de plus », à 2 px d'écart. Les deux boutons dispensent de
+taper des chiffres, qui demandent ⇧ sur la rangée du haut d'un clavier AZERTY. Le champ n'a
+d'autre borne que celles de son type : une borne plus étroite ramènerait, à l'affichage et
+sans le dire, un numéro plus grand déjà dans le document.
 
 ### Pastille de couleur
 Un disque de 15 px dans une case de 24 × 28 ; au survol il grossit de 0,8 px de rayon et un
@@ -393,13 +403,14 @@ Enregistrer » (principal) à droite.
 ### Icônes (signature)
 Tracées par `icones::dessiner` sur une grille de 20 unités, trait de 1,5, bouts et angles
 ronds, une seule couleur — l'encre de leur contrôle. `t`, de 0 à 1, est l'avancement du
-survol ; à 0 toutes sont immobiles. Les outils, le fichier, l'historique, Supprimer et
-l'image d'accueil (17 icônes) font un geste : le pointeur s'enfonce, la flèche s'allonge, la
+survol ; à 0 toutes sont immobiles. Les outils, le fichier, l'historique, Supprimer, le
+compteur et l'image d'accueil font un geste : le pointeur s'enfonce, la flèche s'allonge, la
 ligne montre ses poignées, le rectangle s'étire, l'ellipse pivote, le crayon écrit, le
-surligneur étend sa bande, le texte montre son curseur, le masque se pixellise, le dossier
-s'ouvre, la flèche entre dans le bac ou en sort, le demi-tour tourne, la copie se détache,
-le couvercle de la corbeille se soulève. Les icônes de réglage (épaisseur, taille de texte,
-grain) montrent ce qu'elles donnent, sans geste ; la loupe du champ de recherche non plus,
+surligneur étend sa bande, le texte montre son curseur, le masque se pixellise, le numéro
+monte et cède la place au suivant, le dossier s'ouvre, la flèche entre dans le bac ou en
+sort, le demi-tour tourne, la copie se détache, le couvercle de la corbeille se soulève, le
+moins se resserre et le plus s'étend. Les icônes de réglage (épaisseur, taille de texte,
+grain, forme et taille de l'étape) montrent ce qu'elles donnent, sans geste ; la loupe du champ de recherche non plus,
 qui ne désigne pas une action. Deux tests tiennent le jeu : chaque icône
 reste dans son carré tout au long de son geste, et chaque icône animée change entre le repos
 et le survol.

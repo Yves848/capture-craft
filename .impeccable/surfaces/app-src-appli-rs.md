@@ -34,7 +34,7 @@ STORY — On ouvre ou on colle une capture, on prend un outil d'une lettre ou d'
 annote, on copie l'image annotée et on la colle dans le ticket.
 
 FIRST VIEWPORT — Rangée 1, 46 px : à gauche Ouvrir, Enregistrer, puis Annuler, Rétablir ;
-au centre les neuf outils en groupe ; à droite Exporter et « Copier », bouton plein bleu.
+au centre les dix outils en groupe ; à droite Exporter et « Copier », bouton plein bleu.
 Rangée 2, 36 px : nom de l'outil et sa touche, sept pastilles de couleur, trois traits
 d'épaisseur, le motif du masque quand il sert, Supprimer quand une annotation est choisie.
 Toile plus sombre (ou plus claire) que le chrome, capture centrée avec une ombre douce.

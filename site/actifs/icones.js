@@ -130,6 +130,13 @@
       }
       p.rect([3.6, 3.6], [16.4, 16.4], 1.6);
     },
+    numero: function (p, t) {
+      p.cercle([10, 10], 7.4);
+      var h = 6.4, monte = 1.2 * t;
+      var a = Math.max(0, Math.min(1, 1.5 - 2 * t)), b = Math.max(0, Math.min(1, 2 * t - 0.5));
+      if (a > 0) un(p, [10, 10 - monte], h, a);
+      if (b > 0) deux(p, [10, 10 + 1.2 - monte], h, b);
+    },
     // --- le fichier et l'historique ---
     ouvrir: function (p, t) {
       p.trait([[2.6, 15.6], [2.6, 4.9], [7.3, 4.9], [8.9, 6.6], [15.4, 6.6], [15.4, 8.8]]);
@@ -189,12 +196,26 @@
       p.cercle([8.6, 8.6], 5.2);
       p.trait([[12.4, 12.4], [16.6, 16.6]], TRAIT + 0.3);
     },
+    tiroir: function (p, t) {
+      p.rect([2.6, 4], [17.4, 16], 2.2);
+      var bord = 7.6 + 1.4 * t;
+      p.trait([[bord, 4], [bord, 16]]);
+      [7.4, 10.2].forEach(function (y) { p.trait([[4.7, y], [bord - 2.1, y]]); });
+    },
     alerte: function (p) {
       p.cercle([10, 10], 7.6);
       p.trait([[10, 6.2], [10, 10.8]]);
       p.disque([10, 13.9], 1);
     },
     coche: function (p) { p.trait([[4.5, 10.5], [8.3, 14.3], [15.5, 6.2]]); },
+    etaperonde: function (p) { p.disque([10, 10], 7.2); un(p, [10, 10], 7, 1, true); },
+    etapecarree: function (p) { p.plein([3, 3], [17, 17], 3.2); un(p, [10, 10], 7, 1, true); },
+    moins: function (p, t) { p.trait([[5 + 0.8 * t, 10], [15 - 0.8 * t, 10]]); },
+    plus: function (p, t) {
+      var bras = 5 + 0.8 * t;
+      p.trait([[10 - bras, 10], [10 + bras, 10]]);
+      p.trait([[10, 10 - bras], [10, 10 + bras]]);
+    },
     aplat: function (p) { p.rect([3.6, 3.6], [16.4, 16.4], 1.6, false); p.plein([3.6, 3.6], [16.4, 16.4], 1.6, 1, '#000'); }
   };
 
@@ -210,6 +231,25 @@
       p.trait([[10, 3.2 + d], [10, 11.6 + d]]);
       p.trait([[6.6, 8.2 + d], [10, 11.6 + d], [13.4, 8.2 + d]]);
     }
+  }
+
+  /* Les chiffres 1 et 2, hauts de `h`, centrés en `c`. `evide` : le chiffre est découpé
+     dans une pastille pleine, de la couleur du fond. */
+  function un(p, c, h, alpha, evide) {
+    var haut = c[1] - h / 2, bas = c[1] + h / 2;
+    var pts = [[c[0] - 0.25 * h, haut + 0.28 * h], [c[0] + 0.12 * h, haut], [c[0] + 0.12 * h, bas]];
+    if (evide) {
+      p.parts.push('<polyline class="evide" points="' + pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
+        '" stroke-width="' + TRAIT + '" fill="none"/>');
+    } else {
+      p.trait(pts, TRAIT, alpha);
+    }
+  }
+  function deux(p, c, h, alpha) {
+    var r = 0.3 * h;
+    var pts = arc([c[0], c[1] - h / 2 + r], r, PI * 1.08, PI * 2.18, 16);
+    pts.push([c[0] - 0.36 * h, c[1] + h / 2], [c[0] + 0.38 * h, c[1] + h / 2]);
+    p.trait(pts, TRAIT, alpha);
   }
 
   function demiTour(p, t, ret) {

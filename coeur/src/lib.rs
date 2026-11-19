@@ -28,6 +28,7 @@ mod configuration;
 mod couleur;
 mod document;
 mod erreur;
+mod etape;
 mod filigrane;
 mod geometrie;
 mod image;
@@ -45,6 +46,7 @@ pub use document::{
     VERSION, empreinte_sha256,
 };
 pub use erreur::Erreur;
+pub use etape::FormeEtape;
 pub use filigrane::{
     ANGLE, Ancre, CARACTERES_MAX, COTE_MAX_LOGO, Disposition, ECART, Filigrane, FiligranePret,
     Hauteur, LIGNES_MAX, Logo, MARGE, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
