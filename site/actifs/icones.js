@@ -202,6 +202,15 @@
       p.trait([[bord, 4], [bord, 16]]);
       [7.4, 10.2].forEach(function (y) { p.trait([[4.7, y], [bord - 2.1, y]]); });
     },
+    reglages: function (p, t) {
+      // Trois glissières, chacune son bouton ; au survol, les boutons changent de place.
+      [[5, 13, 7], [10, 7, 12.5], [15, 11, 8]].forEach(function (g) {
+        p.trait([[3.5, g[0]], [16.5, g[0]]]);
+        var x = lerp(g[1], g[2], t);
+        p.parts.push('<circle class="fond" cx="' + n(x) + '" cy="' + n(g[0]) + '" r="2.4" stroke="none"/>');
+        p.cercle([x, g[0]], 2.4);
+      });
+    },
     alerte: function (p) {
       p.cercle([10, 10], 7.6);
       p.trait([[10, 6.2], [10, 10.8]]);
