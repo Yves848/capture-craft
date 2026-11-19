@@ -196,14 +196,22 @@ function reecritureCaddy() {
   return script.slice(debut, fin);
 }
 
-/** Rejoue la réécriture sur `contenu` ; rend le code de sortie et le Caddyfile qui en résulte. */
+/**
+ * Rejoue la réécriture sur `contenu`. Elle lit le Caddyfile en service et écrit une copie de
+ * travail ; rend le code de sortie et le Caddyfile qui en résulte : la copie si la réécriture
+ * a réussi, le fichier en service sinon.
+ */
 function reecrire(contenu) {
   const dossier = mkdtempSync(join(tmpdir(), 'cc-caddy-'));
   const fichier = join(dossier, 'Caddyfile');
+  const neuf = join(dossier, 'travail-Caddyfile');
   writeFileSync(fichier, contenu);
-  const tour = spawnSync('bash', ['-c', `set -euo pipefail; caddyfile="$1"; domaine="$2"; racine="$3"\n${reecritureCaddy()}`,
-    '_', fichier, config.domaine, '/var/www/capture-craft'], { encoding: 'utf8' });
-  const caddyfile = readFileSync(fichier, 'utf8');
+  const tour = spawnSync('bash', ['-c', `set -euo pipefail; caddyfile="$1"; domaine="$2"; racine="$3"; neuf="$4"\n${reecritureCaddy()}`,
+    '_', fichier, config.domaine, '/var/www/capture-craft', neuf], { encoding: 'utf8' });
+  // Le fichier en service n'est réécrit qu'après validation de la copie, hors de ce passage :
+  // le passage lui-même ne doit jamais y toucher, même quand il réussit.
+  assert.equal(readFileSync(fichier, 'utf8'), contenu, 'la réécriture a touché au Caddyfile en service');
+  const caddyfile = tour.status === 0 ? readFileSync(neuf, 'utf8') : contenu;
   rmSync(dossier, { recursive: true, force: true });
   return { code: tour.status, caddyfile };
 }

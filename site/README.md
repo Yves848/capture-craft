@@ -1,7 +1,7 @@
 # Le site de Capture-Craft
 
 Le site public de l'outil : une page de présentation, un guide et une page de téléchargement,
-en français et en anglais. Il sera servi sous `https://capture-craft.yg-devworks.com/`. Les
+en français et en anglais. Il est servi sous <https://capture-craft.yg-devworks.com/>. Les
 choix techniques et leurs raisons sont dans
 l'[ADR 0016](../docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md),
 la direction visuelle dans [DESIGN.md](DESIGN.md) et le parcours de la page d'accueil dans
@@ -108,12 +108,21 @@ cp site/deploy/deploy.env.example site/deploy/deploy.env   # puis y écrire SITE
 bash site/deploy/mise-en-ligne.sh
 ```
 
-Le script refuse de publier dans quatre cas :
+Le script refuse de publier dans cinq cas :
 
 - le domaine ne résout pas ;
 - `site/` a des modifications non commitées ;
 - un contrôle échoue ;
-- Caddy refuse la configuration. Le Caddyfile est alors restauré.
+- Caddy refuse la nouvelle configuration, validée sur sa copie : le Caddyfile en service n'est
+  pas touché ;
+- `caddy-backup` refuse de sauvegarder.
+
+Sur le proxy, le script suit sa politique de sauvegarde (`/etc/caddy/POLITIQUE-SAUVEGARDES.md`) :
+la copie du Caddyfile passe par `caddy-backup`, dans `/var/backups/caddy`, et jamais dans
+`/etc/caddy` ; le travail se fait dans `/dev/shm`, effacé au `shred`. `caddy-backup` refuse
+tant qu'une copie traîne dans `/etc/caddy`, même laissée par un autre site : il faut alors la
+ranger, pas passer outre. Si Caddy ne recharge pas, le Caddyfile est restauré depuis cette
+sauvegarde.
 
 Chaque publication est une release datée sous `/var/www/capture-craft/releases/`. Le lien
 `current` bascule d'un coup, et les cinq dernières releases sont gardées. Revenir en

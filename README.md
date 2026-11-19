@@ -77,7 +77,7 @@ vit dans [`site/`](site/README.md). Il ne demande que node :
 node site/construire.mjs && node site/servir.mjs    # aperçu sur http://localhost:4600/
 ```
 
-Il sera servi sous `capture-craft.yg-devworks.com` ; aucune version n'y est encore
+Il est en ligne sous <https://capture-craft.yg-devworks.com/> ; aucune version n'y est encore
 téléchargeable — [ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md).
 
 ## Contrôle
