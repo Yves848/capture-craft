@@ -21,7 +21,7 @@ use eframe::egui::{
     StrokeKind, TextEdit, TextureOptions, Vec2,
 };
 
-use crate::apparence::{self, ARRONDI, HAUTEUR_ETAT, HAUTEUR_OUTILS, Jetons};
+use crate::apparence::{self, Jetons};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
@@ -33,6 +33,9 @@ const DELAI_D_ENREGISTREMENT: Duration = Duration::from_millis(600);
 /// La capture inventée de l'aperçu.
 const EXEMPLE: (u32, u32) = (1280, 800);
 const LARGEUR_DU_FORMULAIRE: f32 = 410.0;
+/// La colonne des noms de réglage : « Opacité », « Couleur »… tiennent aussi dans le texte
+/// plus grand de Windows et de GNOME.
+const LARGEUR_DES_ETIQUETTES: f32 = 72.0;
 
 /// Le nom des réglages, comme chaque système nomme les siens.
 pub fn nom() -> &'static str {
@@ -284,16 +287,21 @@ impl FenetreDesReglages {
             self.fermer = true;
         }
         let j = apparence::jetons(&ctx);
+        let m = apparence::mesures();
         let chrome = Frame::new().fill(j.chrome);
         egui::Panel::top("titre-des-reglages")
-            .exact_size(HAUTEUR_OUTILS + 12.0)
+            .exact_size(m.hauteur_outils + 12.0)
             .frame(chrome.inner_margin(Margin::symmetric(22, 0)))
             .show(ui, |ui| {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
                     let (carre, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
                     icones::dessiner(ui.painter(), carre, Icone::Reglages, j.texte, j.chrome, 0.0);
-                    ui.label(RichText::new("Filigrane").heading().color(j.texte));
+                    ui.label(
+                        RichText::new("Filigrane")
+                            .font(apparence::gras(m.titre))
+                            .color(j.texte),
+                    );
                     ui.label(
                         RichText::new("posé sur l'image qui sort de Capture-Craft")
                             .color(j.texte_second),
@@ -301,7 +309,7 @@ impl FenetreDesReglages {
                 });
             });
         egui::Panel::bottom("etat-des-reglages")
-            .exact_size(HAUTEUR_ETAT)
+            .exact_size(m.hauteur_etat)
             .frame(chrome.inner_margin(Margin::symmetric(14, 0)))
             .show(ui, |ui| self.etat(ui, &j));
         egui::Panel::left("formulaire-des-reglages")
@@ -328,37 +336,58 @@ impl FenetreDesReglages {
         !self.fermer
     }
 
+    /// La barre d'état. Un échec s'y dit par l'icône d'alerte, le texte dans l'encre
+    /// ordinaire : le rouge du système ne se lit pas assez en texte.
     fn etat(&self, ui: &mut egui::Ui, j: &Jetons) {
-        let (texte, couleur) = if let Some(refus) = &self.refus {
+        let (texte, echec, couleur) = if let Some(refus) = &self.refus {
             (
                 format!(
                     "Ce réglage ne s'applique pas — {refus}. Le filigrane d'avant reste en vigueur."
                 ),
-                j.erreur,
+                true,
+                j.texte,
             )
         } else if let Some(echec) = &self.echec_d_enregistrement {
             (
                 format!("Appliqué, mais pas enregistré — {echec}. Il sera perdu en quittant."),
-                j.erreur,
+                true,
+                j.texte,
             )
         } else if let Some(illisible) = self.configuration.illisible() {
             (
                 format!("Rien n'est appliqué : {illisible}. Le premier réglage la met de côté."),
-                j.erreur,
+                true,
+                j.texte,
             )
         } else if self.a_enregistrer.is_some() {
-            ("Appliqué ; enregistrement…".to_owned(), j.texte_second)
+            (
+                "Appliqué ; enregistrement…".to_owned(),
+                false,
+                j.texte_second,
+            )
         } else {
             match self.configuration.fichier() {
                 Ok(fichier) => (
                     format!("Enregistrés dans {}", fichier.display()),
-                    j.texte_eteint,
+                    false,
+                    j.texte_second,
                 ),
-                Err(e) => (format!("Nulle part où les enregistrer : {e}"), j.erreur),
+                Err(e) => (
+                    format!("Nulle part où les enregistrer : {e}"),
+                    true,
+                    j.texte,
+                ),
             }
         };
+        let taille = apparence::mesures().etat;
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            ui.add(egui::Label::new(RichText::new(texte).size(12.0).color(couleur)).truncate());
+            if echec {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let (carre, _) =
+                    ui.allocate_exact_size(Vec2::splat((taille + 3.0).round()), Sense::hover());
+                icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
+            }
+            ui.add(egui::Label::new(RichText::new(texte).size(taille).color(couleur)).truncate());
         });
     }
 
@@ -471,7 +500,7 @@ impl FenetreDesReglages {
                 )));
                 ui.label(
                     RichText::new(format!("{l} × {h}"))
-                        .size(12.0)
+                        .size(apparence::mesures().petit)
                         .color(j.texte_second),
                 );
                 retirer = composants::bouton_secondaire(ui, "Retirer").clicked();
@@ -640,13 +669,14 @@ impl FenetreDesReglages {
         let (l, h) = (EXEMPLE.0 as f32, EXEMPLE.1 as f32);
         let echelle = (disponible.x / l).min(disponible.y / h).max(0.05);
         let reglage = &self.brouillon.filigrane;
+        let m = apparence::mesures();
         ui.vertical_centered(|ui| {
             let image = egui::Image::new((texture.id(), Vec2::new(l * echelle, h * echelle)))
-                .corner_radius(CornerRadius::same(ARRONDI));
+                .corner_radius(CornerRadius::same(m.arrondi));
             let reponse = ui.add(image);
             ui.painter().rect_stroke(
                 reponse.rect,
-                CornerRadius::same(ARRONDI),
+                CornerRadius::same(m.arrondi),
                 Stroke::new(1.0, j.filet),
                 StrokeKind::Outside,
             );
@@ -662,11 +692,11 @@ impl FenetreDesReglages {
                     "Aperçu sur une capture inventée de {} × {} pixels — {ou}",
                     EXEMPLE.0, EXEMPLE.1
                 ))
-                .size(12.0)
+                .size(m.petit)
                 .color(j.texte_second),
             );
             if let Some(refus) = &self.refus {
-                ui.label(RichText::new(format!("Ne s'applique pas : {refus}")).color(j.erreur));
+                composants::echec(ui, &format!("Ne s'applique pas : {refus}"));
             }
         });
     }
@@ -677,20 +707,23 @@ fn section(ui: &mut egui::Ui, j: &Jetons, titre: &str) {
     ui.add_space(10.0);
     ui.label(
         RichText::new(titre)
-            .size(13.0)
-            .family(egui::FontFamily::Name(apparence::GRAS.into()))
+            .font(apparence::gras(apparence::mesures().texte))
             .color(j.texte),
     );
 }
 
 /// Le nom d'un réglage, dans une colonne de largeur fixe : les contrôles s'alignent.
 fn etiquette(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
-    let (cadre, _) = ui.allocate_exact_size(Vec2::new(64.0, 28.0), Sense::hover());
+    let m = apparence::mesures();
+    let (cadre, _) = ui.allocate_exact_size(
+        Vec2::new(LARGEUR_DES_ETIQUETTES, m.hauteur_bouton.max(28.0)),
+        Sense::hover(),
+    );
     ui.painter().text(
         cadre.left_center(),
         egui::Align2::LEFT_CENTER,
         texte,
-        egui::FontId::proportional(13.0),
+        egui::FontId::proportional(m.texte),
         j.texte,
     );
 }
@@ -705,7 +738,7 @@ fn decimal<'a>(valeur: &'a mut f32, (min, max): (f32, f32), suffixe: &str) -> eg
 }
 
 /// Des choix exclusifs côte à côte, comme le contrôle segmenté de macOS : rend celui qu'on
-/// vient de cliquer.
+/// vient de cliquer. Le choix en vigueur se marque comme l'outil en main de l'éditeur.
 fn segments(
     ui: &mut egui::Ui,
     j: &Jetons,
@@ -713,7 +746,8 @@ fn segments(
     choix: &[&str],
     actif: usize,
 ) -> Option<usize> {
-    let police = egui::FontId::proportional(13.0);
+    let m = apparence::mesures();
+    let police = egui::FontId::proportional(m.texte);
     let largeurs: Vec<f32> = choix
         .iter()
         .map(|texte| {
@@ -724,12 +758,12 @@ fn segments(
                 + 24.0
         })
         .collect();
-    let hauteur = 28.0;
+    let hauteur = m.hauteur_bouton.max(28.0);
     let (cadre, _) = ui.allocate_exact_size(
         Vec2::new(largeurs.iter().sum::<f32>() + 4.0, hauteur),
         Sense::hover(),
     );
-    let arrondi = CornerRadius::same(ARRONDI);
+    let arrondi = apparence::arrondi_de(cadre, m.arrondi);
     ui.painter().rect_filled(cadre, arrondi, j.groupe);
     ui.painter().rect_stroke(
         cadre,
@@ -750,10 +784,10 @@ fn segments(
             egui::WidgetInfo::selected(egui::Role::RadioButton, true, rang == actif, *texte)
         });
         let t = composants::survol(ui, &reponse, rang != actif);
-        let interieur = CornerRadius::same(ARRONDI.saturating_sub(2));
+        let interieur = apparence::arrondi_de(case, m.arrondi_actif);
         let couleur = if rang == actif {
-            ui.painter().rect_filled(case, interieur, j.accent);
-            j.sur_accent
+            ui.painter().rect_filled(case, interieur, j.actif);
+            j.sur_actif
         } else {
             if t > 0.0 {
                 ui.painter()
@@ -802,14 +836,28 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
 
 /// Une phrase d'explication, sous un réglage.
 fn note(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
-    ui.add(egui::Label::new(RichText::new(texte).size(12.0).color(j.texte_second)).wrap());
+    ui.add(
+        egui::Label::new(
+            RichText::new(texte)
+                .size(apparence::mesures().petit)
+                .color(j.texte_second),
+        )
+        .wrap(),
+    );
 }
 
 fn avertir(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
     ui.horizontal_top(|ui| {
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
         icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
-        ui.add(egui::Label::new(RichText::new(texte).size(12.0).color(j.texte)).wrap());
+        ui.add(
+            egui::Label::new(
+                RichText::new(texte)
+                    .size(apparence::mesures().petit)
+                    .color(j.texte),
+            )
+            .wrap(),
+        );
     });
 }
 

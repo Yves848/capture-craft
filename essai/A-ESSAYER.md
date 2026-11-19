@@ -87,6 +87,74 @@ Capture-Craft éteint, il te fait partir d'un filigrane réglé, logo compris. I
 tien. `ccraft` le pose aussi sur l'essai, plus bas : son empreinte dit si ta machine dessine
 le filigrane au pixel près.
 
+**Chaque système chez lui** (issue #16). L'application prend l'allure du système qui la fait
+tourner : sur le Mac celle de macOS 26, sur le PC celle de Windows 11. Elle a ses mesures, sa
+police, ses dialogues, et la couleur d'accentuation choisie dans les réglages
+([ADR 0021](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
+Rien de cela n'a encore été vu sur un vrai écran : les tests passent sur le Mac, et les
+écrans n'ont été regardés que sous Linux, l'allure imposée.
+
+Sur le **Mac**, dans l'éditeur et la fenêtre de la bibliothèque :
+
+- **la barre de titre** est fondue dans la barre d'outils. Les trois boutons de la fenêtre
+  sont dedans, à gauche, et il n'y a plus de bande de titre séparée. À essayer :
+  - la fenêtre se tire par un vide de la barre ;
+  - un double-clic sur ce vide agrandit ou réduit, comme le règle *Réglages Système ›
+    Bureau et Dock* ;
+  - **chaque bouton de la barre répond au clic**, jusqu'à son bord du haut : c'est le point
+    le moins sûr ;
+- **les capsules** : les boutons de la barre vont par groupes, dans des capsules claires ;
+  les outils forment un contrôle segmenté, l'outil en main sur une pastille grise ; `Copier`
+  est une capsule bleue. Le tout ressemble-t-il à la barre du Finder ou d'Aperçu sous
+  macOS 26 ? Qu'est-ce qui détonne ?
+- **`Copier` répond** : après une copie — bouton, `⌘C` ou la vignette —, son icône devient
+  une coche un instant ;
+- **le dialogue** : ferme une capture annotée sans l'enregistrer. L'alerte doit être celle
+  de macOS, étroite, avec l'icône et trois boutons empilés : *Enregistrer*, *Annuler*,
+  *Ne pas enregistrer*. `↩` enregistre, `Échap` annule.
+
+Sur le **PC** :
+
+- **la barre de titre** prend le gris du reste de la fenêtre, et non le blanc de Windows,
+  en clair comme en sombre ;
+- **la vignette** a les coins arrondis de Windows 11 ;
+- **l'allure de Fluent** : Segoe UI Variable, des boutons nus aux coins de 4, l'outil en
+  main plein de la couleur d'accentuation ;
+- **le dialogue** : *Enregistrer*, *Ne pas enregistrer*, *Annuler*, côte à côte, dans une
+  bande grise en bas ;
+- **la barre des modes** de la sélection est en haut de l'écran, et les messages paraissent
+  en carte, en bas de la toile.
+
+Sur **les deux machines**, ce que le système dit est lu **au lancement** : quitte
+Capture-Craft depuis le menu de son icône, et relance-le après chaque réglage.
+
+- **la couleur d'accentuation** :
+  - Mac : *Réglages Système › Apparence* ;
+  - PC : *Paramètres › Personnalisation › Couleurs*.
+
+  Prends-en une claire, jaune par exemple : `Copier` et la sélection la prennent-ils, et
+  leur texte reste-t-il lisible ?
+- **moins d'animations** :
+  - Mac : *Accessibilité › Réduire les animations*, sous *Mouvement* ou *Affichage* selon
+    la version ;
+  - PC : *Accessibilité › Effets visuels › Effets d'animation*.
+
+  Les icônes ne font plus leur geste, et la coche de `Copier` paraît sans bouger ;
+- **Mac seulement** : *Accessibilité › Affichage › Augmenter le contraste*. Les textes
+  seconds et les filets sont-ils plus marqués ?
+- **le thème sombre**, dans les deux cas.
+
+Pour voir l'allure d'un autre système, quitte d'abord Capture-Craft, puis lance-le ainsi :
+
+- Mac, dans le Terminal :
+  `CAPTURE_CRAFT_SYSTEME=windows ~/Downloads/capture-craft-*/Capture-Craft.app/Contents/MacOS/capture-craft` ;
+- PC, dans PowerShell :
+  `$env:CAPTURE_CRAFT_SYSTEME='macos'; .\windows\capture-craft.exe`.
+
+Les valeurs possibles sont `macos`, `windows` ou `linux`. `CAPTURE_CRAFT_THEME=clair` ou
+`sombre` impose un thème. La police d'un autre système n'est pas cherchée : sur le Mac,
+l'allure de Windows s'écrit en Inter.
+
 **Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
 1, avant-dernier de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
 3… La barre de réglages donne sa couleur, sa forme — ronde ou carrée —, sa taille, et le

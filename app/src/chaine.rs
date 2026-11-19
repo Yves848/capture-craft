@@ -40,17 +40,24 @@ use crate::raccourci::{self, Raccourci};
 use crate::reglages::{self, FenetreDesReglages};
 use crate::selection::{self, Action, EcranFige, Partage, verrou};
 
-/// La taille de l'accueil, en points.
-pub const ACCUEIL: [f32; 2] = [520.0, 356.0];
+/// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
+/// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
+/// où il se pose.
+pub fn taille_de_l_accueil() -> [f32; 2] {
+    match apparence::Systeme::choisi() {
+        apparence::Systeme::MacOs => [520.0, 356.0],
+        apparence::Systeme::Windows => [580.0, 378.0],
+        apparence::Systeme::Linux => [600.0, 388.0],
+    }
+}
 /// Le plus grand côté de la vignette affichée, en points.
 const VIGNETTE: [f32; 2] = [280.0, 172.0];
 /// Le temps qu'on laisse à la fenêtre principale pour disparaître avant de capturer : sans
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
 const DISPARITION: Duration = Duration::from_millis(250);
-/// Où se pose l'action principale d'une rangée de boutons alignée à droite : au bout sous
-/// macOS, en tête sous Windows — et sous Linux, simple banc d'essai, comme sous Windows.
-const ACTION_PRINCIPALE_AU_BOUT: bool = cfg!(target_os = "macos");
+/// La clé du bouton Copier de la vignette, qui confirme la copie d'une coche.
+const COPIE: &str = "copier-vignette";
 /// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
@@ -474,7 +481,10 @@ impl Chaine {
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
-        Chaine::racine(ctx, ViewportCommand::InnerSize(ACCUEIL.into()));
+        Chaine::racine(
+            ctx,
+            ViewportCommand::InnerSize(taille_de_l_accueil().into()),
+        );
         Chaine::racine(ctx, ViewportCommand::Visible(true));
         Chaine::racine(ctx, ViewportCommand::Focus);
         plateforme::au_premier_plan();
@@ -1003,9 +1013,10 @@ impl Chaine {
                 ui.spacing_mut().item_spacing.y = 10.0;
                 // Les réglages, en haut à droite, comme le rouage d'une fenêtre de macOS ou
                 // de Windows 11 : dans un `Ui` à part, qui ne déplace rien d'autre.
+                let bouton = apparence::mesures().bouton;
                 let coin = Rect::from_min_size(
-                    egui::pos2(ui.max_rect().right() - apparence::BOUTON, ui.max_rect().top()),
-                    Vec2::splat(apparence::BOUTON),
+                    egui::pos2(ui.max_rect().right() - bouton.x, ui.max_rect().top()),
+                    bouton,
                 );
                 let mut rouage = ui.new_child(egui::UiBuilder::new().max_rect(coin));
                 reglages = composants::bouton_icone(
@@ -1040,7 +1051,6 @@ impl Chaine {
                         );
                         ui.label(
                             RichText::new("Capturer, annoter, conserver, retrouver.")
-                                .size(13.0)
                                 .color(j.texte_second),
                         );
                     });
@@ -1088,12 +1098,12 @@ impl Chaine {
                     } else {
                         "Fermer cette fenêtre quitte Capture-Craft."
                     };
-                    ui.label(RichText::new(note).size(12.0).color(j.texte_second));
+                    ui.label(RichText::new(note).small().color(j.texte_second));
                     ui.add_space(4.0);
                     // Les boutons à droite, comme dans une fenêtre de macOS ou de Windows 11 ;
                     // l'action principale au bout de la rangée sous macOS, en tête sous
                     // Windows. Mêmes fonctions partout, mais chaque système à sa façon.
-                    let rangee = Vec2::new(ui.available_width(), 34.0);
+                    let rangee = Vec2::new(ui.available_width(), apparence::mesures().hauteur_bouton + 4.0);
                     ui.allocate_ui_with_layout(rangee, Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
                         let mut principal = |ui: &mut egui::Ui| {
@@ -1118,7 +1128,7 @@ impl Chaine {
                                 }
                             }
                         };
-                        if ACTION_PRINCIPALE_AU_BOUT {
+                        if apparence::mesures().action_principale_au_bout {
                             principal(ui);
                             secondaires(ui, [true, false]);
                         } else {
@@ -1129,8 +1139,8 @@ impl Chaine {
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(format!("Capture : {}", self.capteur.nom()))
-                            .size(12.0)
-                            .color(j.texte_eteint),
+                            .small()
+                            .color(j.texte_second),
                     );
                 });
             });
@@ -1180,10 +1190,16 @@ impl Chaine {
         let mut annoter = false;
         let mut fermer = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let mut indice_glisser = false;
+        // Sous Windows 11, la fenêtre a ses coins arrondis et son liseré à elle (DWM).
+        let liseret = if apparence::systeme() == apparence::Systeme::Windows {
+            egui::Stroke::NONE
+        } else {
+            composants::liseret(&ctx, j.filet)
+        };
         Frame::new()
             .fill(j.chrome)
             .inner_margin(Margin::same(12))
-            .stroke(egui::Stroke::new(1.0, j.filet))
+            .stroke(liseret)
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 ui.vertical_centered(|ui| {
@@ -1205,13 +1221,16 @@ impl Chaine {
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    copier |= composants::bouton_icone(
+                    let copie = ctx.format_shortcut(&egui::KeyboardShortcut::new(
+                        egui::Modifiers::COMMAND,
+                        egui::Key::C,
+                    ));
+                    copier |= composants::bouton_icone_confirme(
                         ui,
                         Icone::Copier,
-                        false,
-                        true,
                         "Copier",
-                        Some("⌘C"),
+                        Some(&copie),
+                        composants::cle(COPIE),
                     )
                     .clicked();
                     let poignee = composants::bouton_icone(
@@ -1246,17 +1265,18 @@ impl Chaine {
                         if m.depuis.elapsed()
                             < Duration::from_secs(if m.erreur { 12 } else { 5 }) =>
                     {
+                        // Un échec s'écrit dans l'encre pleine ; la confirmation, discrète.
                         (
                             m.texte.clone(),
-                            if m.erreur { j.erreur } else { j.texte_second },
+                            if m.erreur { j.texte } else { j.texte_second },
                         )
                     }
                     _ => (
                         format!("{} × {} · {nom}", dimensions.0, dimensions.1),
-                        j.texte_eteint,
+                        j.texte_second,
                     ),
                 };
-                ui.add(egui::Label::new(RichText::new(texte).size(11.5).color(couleur)).truncate());
+                ui.add(egui::Label::new(RichText::new(texte).small().color(couleur)).truncate());
             });
 
         if indice_glisser {
@@ -1273,8 +1293,14 @@ impl Chaine {
                 .a_jour(&ctx, &configuration)
                 .and_then(|()| vignette.sortie.copier(&ctx, &tampon));
             match copie {
-                Ok(texte) if tampon.alerte() => self.signaler(texte),
-                Ok(texte) => self.dire(texte),
+                Ok(texte) => {
+                    composants::confirmer(&ctx, composants::cle(COPIE));
+                    if tampon.alerte() {
+                        self.signaler(texte);
+                    } else {
+                        self.dire(texte);
+                    }
+                }
                 Err(e) => self.signaler(format!("Impossible de copier — {e}")),
             }
             ctx.request_repaint_after(Duration::from_secs(5));
@@ -1354,6 +1380,8 @@ fn ligne(ui: &mut egui::Ui, icone: Icone, alerte: bool, texte: &str) {
 
 impl eframe::App for Chaine {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let j = apparence::jetons(ctx);
+        plateforme::accorder_les_barres_de_titre(j.chrome, j.texte);
         if self.raccourci.presse() {
             self.demander_la_capture(ctx);
         }
@@ -1387,7 +1415,10 @@ impl eframe::App for Chaine {
         self.fermeture_de_la_racine(&ctx);
         match self.etat {
             Etat::Accueil => self.accueil(ui),
-            Etat::Vignette(_) => self.vignette(ui, frame),
+            Etat::Vignette(_) => {
+                plateforme::arrondir_les_coins(frame);
+                self.vignette(ui, frame);
+            }
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::Repos => {}
         }

@@ -24,6 +24,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
 | [0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md) | La configuration de l'outil est un seul fichier JSON, logo compris, dans le dossier de configuration du système | proposé | 2026-11-19 |
 | [0020](0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) | Le filigrane est un tampon de sortie, posé par le cœur sur la capture, sous le cadre, jamais dans le document | proposé | 2026-11-19 |
+| [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé | 2026-11-19 |
 
-<!-- Dernier numéro attribué : 20 -->
+<!-- Dernier numéro attribué : 21 -->
 
