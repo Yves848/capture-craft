@@ -396,6 +396,12 @@ mod tests {
                 ("texte sur le chrome", j.texte, j.chrome),
                 ("texte second sur le chrome", j.texte_second, j.chrome),
                 ("texte second sur la toile", j.texte_second, j.toile),
+                // La bibliothèque (issue #10) : les mois et les légendes sur la toile, le
+                // champ de recherche. Pas d'« erreur sur la toile » : 3,97:1 en clair, la
+                // grille signale un document illisible par une icône.
+                ("texte sur la toile", j.texte, j.toile),
+                ("texte sur un champ", j.texte, j.champ),
+                ("texte second sur un champ", j.texte_second, j.champ),
                 ("touche sur son fond", j.texte_second, j.groupe),
                 ("texte sur un bouton", j.texte, j.bouton),
                 ("texte sur l'accent", j.sur_accent, j.accent),

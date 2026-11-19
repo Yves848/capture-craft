@@ -50,6 +50,9 @@ pub enum Icone {
     /// Une capture qu'on emporte : la glisser vers une autre application.
     Glisser,
     Fermer,
+    /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
+    /// elle ne fait pas de geste.
+    Chercher,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -101,6 +104,7 @@ pub fn dessiner(
         Icone::Fenetre => fenetre(&p, t),
         Icone::Glisser => glisser(&p, t, fond),
         Icone::Fermer => fermer(&p, t),
+        Icone::Chercher => chercher(&p),
     }
 }
 
@@ -676,6 +680,11 @@ fn fermer(p: &Pinceau, t: f32) {
     );
 }
 
+fn chercher(p: &Pinceau) {
+    p.cercle((8.6, 8.6), 5.2, p.couleur);
+    p.trait_(&[(12.4, 12.4), (16.6, 16.6)], TRAIT + 0.3);
+}
+
 fn alerte(p: &Pinceau) {
     p.cercle((10.0, 10.0), 7.6, p.couleur);
     p.trait_(&[(10.0, 6.2), (10.0, 10.8)], TRAIT);
@@ -687,7 +696,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 33] = [
+    const TOUTES: [Icone; 34] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -721,6 +730,7 @@ mod tests {
         Icone::Fenetre,
         Icone::Glisser,
         Icone::Fermer,
+        Icone::Chercher,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.

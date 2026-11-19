@@ -21,12 +21,16 @@ global-hotkey = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # Le dossier Images de l'utilisateur, sur les trois systèmes.
 dirs = "6"
+# La corbeille du système, où le gestionnaire de bibliothèque jette une capture (ADR 0014).
+trash = "5"
 
 # La barre des menus, la zone de notification, et le glisser-déposer : sous Linux, ces deux
 # bibliothèques demandent GTK, que rien d'autre ne lie — l'application s'y passe des deux.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 tray-icon = "0.26"
 drag = "2.1"
+# La fenêtre du système d'une fenêtre fille, d'où part un glisser : la bibliothèque (issue #10).
+raw-window-handle = "0.6"
 
 # ScreenCaptureKit, et ce qu'il faut d'AppKit autour — ADR 0010.
 [target.'cfg(target_os = "macos")'.dependencies]

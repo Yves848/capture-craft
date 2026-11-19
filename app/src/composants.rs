@@ -4,6 +4,8 @@
 //! Un bouton d'icône anime son icône au survol — l'avancement passe de 0 à 1 en 180 ms,
 //! revient en 140 ms — et l'enfonce d'un rien quand on appuie.
 
+use std::time::{Duration, Instant};
+
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Id, Rect, Response, Role, Sense, Stroke,
     StrokeKind, Ui, Vec2, WidgetInfo, emath::easing,
@@ -326,4 +328,127 @@ pub fn infobulle(reponse: Response, nom: &str, raccourci: Option<&str>) -> Respo
 /// Un identifiant stable pour l'animation d'un élément qui n'est pas un contrôle.
 pub fn id_d_animation(nom: &str) -> Id {
     Id::unique(("animation", nom))
+}
+
+/// Combien de temps un message reste affiché : un échec plus longtemps qu'une confirmation.
+const DUREE_MESSAGE: Duration = Duration::from_secs(4);
+const DUREE_ECHEC: Duration = Duration::from_secs(10);
+
+/// Un message du bandeau : une confirmation, ou un échec.
+pub struct Message {
+    pub texte: String,
+    pub erreur: bool,
+    pub depuis: Instant,
+}
+
+impl Message {
+    pub fn info(texte: impl Into<String>) -> Message {
+        Message {
+            texte: texte.into(),
+            erreur: false,
+            depuis: Instant::now(),
+        }
+    }
+
+    pub fn echec(texte: impl Into<String>) -> Message {
+        Message {
+            texte: texte.into(),
+            erreur: true,
+            depuis: Instant::now(),
+        }
+    }
+
+    fn duree(&self) -> Duration {
+        if self.erreur {
+            DUREE_ECHEC
+        } else {
+            DUREE_MESSAGE
+        }
+    }
+
+    pub fn visible(&self) -> bool {
+        self.depuis.elapsed() < self.duree()
+    }
+}
+
+/// Le bandeau des messages, en bas de `zone` : il paraît, reste le temps d'être lu, et
+/// s'efface ; un clic le ferme. `nom` distingue les bandeaux de deux fenêtres.
+pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, nom: &str) {
+    let visible = message.as_ref().is_some_and(Message::visible);
+    let t = ctx.animate_bool_with_time_and_easing(
+        id_d_animation(&format!("bandeau-{nom}")),
+        visible,
+        if visible { 0.18 } else { 0.24 },
+        easing::cubic_out,
+    );
+    relancer(ctx, visible, t);
+    let Some(m) = message.as_ref() else {
+        return;
+    };
+    if visible {
+        ctx.request_repaint_after(m.duree().saturating_sub(m.depuis.elapsed()));
+    }
+    if t <= 0.0 {
+        return;
+    }
+    let j = apparence::jetons(ctx);
+    let police = FontId::proportional(13.0);
+    let largeur_max = (zone.width() - 96.0).clamp(120.0, 620.0);
+    let galee = ctx.fonts_mut(|f| f.layout(m.texte.clone(), police, j.sur_bandeau, largeur_max));
+    let taille = Vec2::new(
+        16.0 + 18.0 + 10.0 + galee.size().x + 18.0,
+        galee.size().y + 18.0,
+    );
+    let haut = zone.bottom() - 20.0 - taille.y + 8.0 * (1.0 - t);
+    let cadre = Rect::from_min_size(egui::pos2(zone.center().x - taille.x / 2.0, haut), taille);
+    let erreur = m.erreur;
+    let mut fermer = false;
+    egui::Area::new(Id::unique(("bandeau-des-messages", nom)))
+        .order(egui::Order::Foreground)
+        .fixed_pos(cadre.min)
+        .interactable(true)
+        .show(ctx, |ui| {
+            let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
+            let peintre = ui.painter();
+            let arrondi = CornerRadius::same((taille.y / 2.0).min(18.0) as u8);
+            peintre.add(
+                egui::Shadow {
+                    offset: [0, 4],
+                    blur: 16,
+                    spread: 0,
+                    color: Color32::from_black_alpha((70.0 * t) as u8),
+                }
+                .as_shape(cadre, arrondi),
+            );
+            peintre.rect_filled(cadre, arrondi, j.bandeau.gamma_multiply(t));
+            let icone = Rect::from_min_size(
+                egui::pos2(cadre.left() + 16.0, cadre.center().y - 9.0),
+                Vec2::splat(18.0),
+            );
+            let (forme, couleur) = if erreur {
+                (Icone::Alerte, j.erreur_sur_bandeau())
+            } else {
+                (Icone::Coche, j.sur_bandeau)
+            };
+            icones::dessiner(
+                peintre,
+                icone,
+                forme,
+                couleur.gamma_multiply(t),
+                j.bandeau,
+                0.0,
+            );
+            peintre.galley_with_override_text_color(
+                egui::pos2(
+                    icone.right() + 10.0,
+                    cadre.center().y - galee.size().y / 2.0,
+                ),
+                galee,
+                j.sur_bandeau.gamma_multiply(t),
+            );
+            fermer = reponse.on_hover_text("Fermer").clicked();
+        });
+    if fermer {
+        *message = None;
+    }
 }

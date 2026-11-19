@@ -31,6 +31,7 @@ use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
 use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
+use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icone_application;
 use crate::icones::{self, Icone};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
@@ -260,6 +261,28 @@ struct Editeur {
     reecrite: Option<PathBuf>,
 }
 
+/// La bibliothèque, partagée avec sa fenêtre (issue #10).
+struct Rayons {
+    gestionnaire: Gestionnaire,
+    ouvert: bool,
+}
+
+/// Dessine la bibliothèque dans sa fenêtre ; réveille la chaîne quand elle se ferme ou lui
+/// demande quelque chose.
+fn dessiner_la_bibliotheque(ui: &mut egui::Ui, partage: &Mutex<Rayons>) {
+    let mut rayons = verrou(partage);
+    if !rayons.ouvert {
+        return;
+    }
+    let rester = rayons.gestionnaire.afficher(ui);
+    if !rester {
+        rayons.ouvert = false;
+    }
+    if !rester || rayons.gestionnaire.attend_la_chaine() {
+        ui.ctx().request_repaint_of(ViewportId::ROOT);
+    }
+}
+
 /// Dessine l'éditeur dans sa fenêtre, et note ce que la chaîne doit en savoir.
 fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
     let mut editeur = verrou(partage);
@@ -295,6 +318,9 @@ pub struct Chaine {
     etat: Etat,
     message: Option<Message>,
     editeur: Option<Arc<Mutex<Editeur>>>,
+    /// La fenêtre de la bibliothèque, quand elle est ouverte.
+    rayons: Option<Arc<Mutex<Rayons>>>,
+    focaliser_la_bibliotheque: u32,
     /// Les passes pendant lesquelles on donne encore le clavier à l'éditeur : sa fenêtre
     /// n'existe qu'à la passe qui suit celle qui l'a montrée, et un `Focus` envoyé avant
     /// se perd.
@@ -328,6 +354,8 @@ impl Chaine {
             etat: Etat::Accueil,
             message: None,
             editeur: None,
+            rayons: None,
+            focaliser_la_bibliotheque: 0,
             focaliser_l_editeur: 0,
             icone: None,
             capture_differee: None,
@@ -576,6 +604,7 @@ impl Chaine {
         // montrées ; les images des écrans partent avec elles.
         match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran)) {
             Ok(vignette) => {
+                self.relire_la_bibliotheque();
                 self.etat = Etat::Vignette(Box::new(vignette));
                 self.message = None;
                 if !preparation.avertissements.is_empty() {
@@ -650,12 +679,15 @@ impl Chaine {
         if !ouvert {
             // Sa fenêtre se ferme à la prochaine passe complète, faute d'y être montrée.
             self.editeur = None;
-            plateforme::dans_le_dock(false);
+            plateforme::dans_le_dock(self.rayons.is_some());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
         if renonce {
             self.quitter = false;
+        }
+        if reecrite.is_some() {
+            self.relire_la_bibliotheque();
         }
         if let (Some(visible), Etat::Vignette(vignette)) = (reecrite, &mut self.etat)
             && visible == vignette.entree.visible
@@ -670,7 +702,7 @@ impl Chaine {
     fn action_du_menu(&mut self, ctx: &egui::Context, action: ActionDuMenu) {
         match action {
             ActionDuMenu::Capturer => self.demander_la_capture(ctx),
-            ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(),
+            ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
             ActionDuMenu::Accueil => {
                 self.raccourci.reessayer();
@@ -695,15 +727,84 @@ impl Chaine {
         }
     }
 
-    fn ouvrir_la_bibliotheque(&mut self) {
-        let resultat = match &self.bibliotheque {
-            Ok(b) => std::fs::create_dir_all(b.racine())
-                .map_err(|e| format!("{} : {e}", b.racine().display()))
-                .and_then(|()| plateforme::ouvrir_dossier(b.racine())),
-            Err(e) => Err(e.clone()),
+    // --- La bibliothèque ------------------------------------------------------------------
+
+    /// Ouvre la fenêtre de la bibliothèque (issue #10), ou la ramène devant.
+    fn ouvrir_la_bibliotheque(&mut self, ctx: &egui::Context) {
+        let racine = match &self.bibliotheque {
+            Ok(b) => b.racine().to_path_buf(),
+            Err(e) => {
+                let e = e.clone();
+                self.signaler(format!("La bibliothèque ne s'ouvre pas — {e}"));
+                self.montrer_l_accueil(ctx);
+                return;
+            }
         };
-        if let Err(e) = resultat {
-            self.signaler(format!("La bibliothèque ne s'ouvre pas — {e}"));
+        // Une fenêtre qu'on vient de fermer, et que la chaîne n'a pas encore vue fermée, ne
+        // compte pas : la rouvrir en refait une, sinon la demande se perdrait.
+        let ouverte = self.rayons.as_ref().is_some_and(|r| verrou(r).ouvert);
+        match &self.rayons {
+            Some(rayons) if ouverte => verrou(rayons).gestionnaire.relire(),
+            _ => {
+                self.rayons = Some(Arc::new(Mutex::new(Rayons {
+                    gestionnaire: Gestionnaire::new(ctx, &racine),
+                    ouvert: true,
+                })));
+            }
+        }
+        plateforme::dans_le_dock(true);
+        plateforme::au_premier_plan();
+        self.focaliser_la_bibliotheque = 3;
+        ctx.request_repaint_of(Gestionnaire::identifiant());
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+        ctx.request_repaint();
+    }
+
+    fn relire_la_bibliotheque(&self) {
+        if let Some(rayons) = &self.rayons {
+            verrou(rayons).gestionnaire.relire();
+        }
+    }
+
+    /// Montre la bibliothèque pour cette passe, comme l'éditeur.
+    fn montrer_la_bibliotheque(&mut self, ctx: &egui::Context) {
+        let Some(rayons) = &self.rayons else {
+            self.focaliser_la_bibliotheque = 0;
+            return;
+        };
+        let rayons = Arc::clone(rayons);
+        ctx.show_viewport_deferred(
+            Gestionnaire::identifiant(),
+            Gestionnaire::fenetre(),
+            move |ui, _| dessiner_la_bibliotheque(ui, &rayons),
+        );
+        if self.focaliser_la_bibliotheque > 0 {
+            self.focaliser_la_bibliotheque -= 1;
+            ctx.send_viewport_cmd_to(Gestionnaire::identifiant(), ViewportCommand::Focus);
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+    }
+
+    /// Ce que la bibliothèque a fait depuis la dernière fois : fermé, demandé l'éditeur.
+    fn suivre_la_bibliotheque(&mut self, ctx: &egui::Context) {
+        let Some(partage) = &self.rayons else {
+            return;
+        };
+        let (ouvert, requetes) = {
+            let mut rayons = verrou(partage);
+            (rayons.ouvert, rayons.gestionnaire.requetes())
+        };
+        if !ouvert {
+            self.rayons = None;
+            plateforme::dans_le_dock(self.editeur.is_some());
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+        for requete in requetes {
+            match requete {
+                Requete::Annoter(chemin) => self.ouvrir_l_editeur(ctx, Some(&chemin)),
+            }
         }
     }
 
@@ -859,7 +960,7 @@ impl Chaine {
             self.ouvrir_l_editeur(&ctx, None);
         }
         if bibliotheque {
-            self.ouvrir_la_bibliotheque();
+            self.ouvrir_la_bibliotheque(&ctx);
         }
     }
 
@@ -1050,6 +1151,7 @@ impl eframe::App for Chaine {
             }
         }
         self.suivre_l_editeur(ctx);
+        self.suivre_la_bibliotheque(ctx);
         if self.quitter && self.editeur.is_none() && !self.sortie_permise {
             self.sortie_permise = true;
             // `Close` ne fait que déposer une demande, lue à l'image suivante : sans elle,
@@ -1069,6 +1171,7 @@ impl eframe::App for Chaine {
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::Repos => {}
         }
+        self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
     }
 }

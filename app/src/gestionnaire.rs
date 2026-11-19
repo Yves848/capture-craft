@@ -1,0 +1,1437 @@
+//! Le gestionnaire de bibliothèque — issue #10 : une fenêtre qui montre toutes les captures
+//! de la bibliothèque, par mois, la plus récente en tête ; on y cherche, et l'on fait d'une
+//! capture ce que fait la vignette — la copier, la glisser, l'annoter —, plus la montrer
+//! dans son dossier et la mettre à la corbeille.
+//!
+//! Elle lit le disque et rien d'autre (ADR 0011, spécification § 5.6) : pas d'index. La
+//! lecture se fait hors du fil de l'interface, à l'ouverture, quand la fenêtre reprend la
+//! main — on a pu effacer ou renommer dans le Finder —, et quand la chaîne le demande —
+//! une capture rangée, un enregistrement de l'éditeur.
+//!
+//! Les pannes silencieuses gardées ici, chacune par `bibliotheque.rs` :
+//!
+//! - **ce qui sort est aplati** : copier et glisser passent par [`bibliotheque::sortie_de`],
+//!   jamais par l'image d'origine ;
+//! - **un original ne reste pas sans qu'on le voie** : la corbeille suit l'ordre de
+//!   l'ADR 0014, et les captures dont l'image visible a disparu sont montrées, avec de quoi
+//!   la restaurer ou jeter le reste.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+use ccraft_coeur::encoder_png;
+use eframe::egui::{
+    self, Align, Color32, CornerRadius, Event, FontId, Frame, Galley, Id, Key, KeyboardShortcut,
+    Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind, TextEdit,
+    UiBuilder, Vec2,
+    text::{LayoutJob, TextFormat, TextWrapping},
+};
+
+use crate::apercus::{Apercu, Apercus, reduire_lisse};
+use crate::apparence::{self, ARRONDI, HAUTEUR_ETAT, HAUTEUR_OUTILS, Jetons};
+use crate::appli::nombre_d_annotations;
+use crate::bibliotheque::{
+    self, Bibliotheque, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
+};
+use crate::composants::{self, Message};
+use crate::icones::{self, Icone};
+use crate::plateforme;
+use crate::raccourci;
+
+/// Le titre de la fenêtre : c'est par lui que la plateforme la retrouve pour un glisser.
+const TITRE: &str = "Bibliothèque — Capture-Craft";
+/// Une case de la grille, et l'image qu'elle porte, en points.
+const TUILE: Vec2 = Vec2::new(188.0, 160.0);
+const CASE_IMAGE: Vec2 = Vec2::new(172.0, 108.0);
+const ECART: Vec2 = Vec2::new(8.0, 10.0);
+const MARGE: f32 = 20.0;
+const ENTETE_MOIS: f32 = 42.0;
+
+/// Ce que la fenêtre demande à la chaîne.
+pub enum Requete {
+    /// Ouvrir l'éditeur sur cette image visible — il retrouve son document.
+    Annoter(PathBuf),
+}
+
+/// Ce qu'on fait d'une capture, ou des orphelines.
+#[derive(Clone, Debug, PartialEq)]
+enum Geste {
+    Choisir(PathBuf),
+    Copier,
+    Glisser,
+    Annoter,
+    Montrer,
+    Jeter,
+    Restaurer,
+    JeterLesOrphelines,
+}
+
+/// Ce qui sort de la capture choisie, déjà rendu : on le garde pour le glisser qui suit
+/// souvent une copie, ou l'inverse.
+struct Preparee {
+    visible: PathBuf,
+    signature: Option<Signature>,
+    sortie: Sortie,
+    apercu: Vec<u8>,
+}
+
+/// Une case de la grille, à sa place.
+enum Case {
+    Avis { hauteur: f32 },
+    Mois { mois: String, nombre: usize },
+    Capture(usize),
+}
+
+pub struct Gestionnaire {
+    ctx: egui::Context,
+    bibliotheque: Bibliotheque,
+    inventaire: Option<Inventaire>,
+    /// Le numéro de la lecture montrée, pour savoir quand refaire le filtre.
+    lecture_montree: u64,
+    lecture: Option<Receiver<Inventaire>>,
+    relire_ensuite: bool,
+    recherche: String,
+    /// Les captures qui répondent à la recherche, et pour quelle recherche et quelle lecture.
+    filtre: (String, u64, Vec<usize>),
+    choisie: Option<PathBuf>,
+    apercus: Apercus,
+    preparee: Option<Preparee>,
+    message: Option<Message>,
+    requetes: Vec<Requete>,
+    fermer: bool,
+    /// Le nombre de colonnes à la dernière image : les flèches haut et bas sautent d'autant.
+    colonnes: usize,
+    focaliser_la_recherche: bool,
+    avait_la_main: bool,
+    defiler_vers_la_choisie: bool,
+    zone_toile: Option<Rect>,
+}
+
+impl Gestionnaire {
+    pub fn new(ctx: &egui::Context, racine: &Path) -> Gestionnaire {
+        let mut gestionnaire = Gestionnaire {
+            ctx: ctx.clone(),
+            bibliotheque: Bibliotheque::a(racine.to_path_buf()),
+            inventaire: None,
+            lecture_montree: 0,
+            lecture: None,
+            relire_ensuite: false,
+            recherche: String::new(),
+            filtre: (String::new(), 0, Vec::new()),
+            choisie: None,
+            apercus: Apercus::lancer(ctx, Gestionnaire::identifiant()),
+            preparee: None,
+            message: None,
+            requetes: Vec::new(),
+            fermer: false,
+            colonnes: 1,
+            focaliser_la_recherche: false,
+            avait_la_main: true,
+            defiler_vers_la_choisie: false,
+            zone_toile: None,
+        };
+        gestionnaire.relire();
+        gestionnaire
+    }
+
+    pub fn identifiant() -> egui::ViewportId {
+        egui::ViewportId::from_hash_of("bibliotheque")
+    }
+
+    pub fn fenetre() -> egui::ViewportBuilder {
+        egui::ViewportBuilder::default()
+            .with_title(TITRE)
+            .with_app_id("capture-craft")
+            .with_inner_size([1000.0, 700.0])
+            .with_min_inner_size([560.0, 400.0])
+    }
+
+    /// Relit la bibliothèque sur le disque, hors du fil de l'interface. Une lecture déjà en
+    /// cours est suivie d'une autre : elle a pu commencer avant ce qu'on veut voir.
+    pub fn relire(&mut self) {
+        if self.lecture.is_some() {
+            self.relire_ensuite = true;
+            return;
+        }
+        let (envoi, recu) = mpsc::channel();
+        let racine = self.bibliotheque.racine().to_path_buf();
+        let ctx = self.ctx.clone();
+        let lancee = std::thread::Builder::new()
+            .name("lecture-de-la-bibliotheque".into())
+            .spawn(move || {
+                let _ = envoi.send(Bibliotheque::a(racine).inventaire());
+                ctx.request_repaint_of(Gestionnaire::identifiant());
+            });
+        match lancee {
+            Ok(_) => self.lecture = Some(recu),
+            Err(e) => self.signaler(format!("La bibliothèque ne se relit pas — {e}")),
+        }
+    }
+
+    /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
+    pub fn requetes(&mut self) -> Vec<Requete> {
+        std::mem::take(&mut self.requetes)
+    }
+
+    /// Une demande attend que la chaîne la lise.
+    pub fn attend_la_chaine(&self) -> bool {
+        !self.requetes.is_empty()
+    }
+
+    fn dire(&mut self, texte: impl Into<String>) {
+        self.message = Some(Message::info(texte));
+    }
+
+    fn signaler(&mut self, texte: impl Into<String>) {
+        self.message = Some(Message::echec(texte));
+    }
+
+    fn recevoir_la_lecture(&mut self) {
+        let Some(lecture) = &self.lecture else {
+            return;
+        };
+        let inventaire = match lecture.try_recv() {
+            Ok(inventaire) => inventaire,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                self.lecture = None;
+                self.signaler("La lecture de la bibliothèque s'est arrêtée sans rien rendre");
+                return;
+            }
+        };
+        self.lecture = None;
+        self.lecture_montree += 1;
+        if let Some(choisie) = &self.choisie
+            && !inventaire.captures.iter().any(|f| &f.visible == choisie)
+        {
+            self.choisie = None;
+        }
+        if let Some(preparee) = &self.preparee
+            && !inventaire
+                .captures
+                .iter()
+                .any(|f| f.visible == preparee.visible && f.signature == preparee.signature)
+        {
+            self.preparee = None;
+        }
+        self.inventaire = Some(inventaire);
+        if std::mem::take(&mut self.relire_ensuite) {
+            self.relire();
+        }
+    }
+
+    /// Les rangs des captures qui répondent à la recherche, refaits seulement quand la
+    /// recherche ou la lecture changent.
+    fn filtrer(&mut self) {
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        if self.filtre.0 == self.recherche && self.filtre.1 == self.lecture_montree {
+            return;
+        }
+        let rangs = inventaire
+            .captures
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| bibliotheque::correspond(f, &self.recherche))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        // Une capture que la recherche cache n'est plus choisie : la barre agirait sur une
+        // image qu'on ne voit pas — la corbeille surtout.
+        if let Some(choisie) = &self.choisie
+            && !rangs
+                .iter()
+                .any(|&i| &inventaire.captures[i].visible == choisie)
+        {
+            self.choisie = None;
+        }
+        self.filtre = (self.recherche.clone(), self.lecture_montree, rangs);
+    }
+
+    fn fiche_choisie(&self) -> Option<&Fiche> {
+        let choisie = self.choisie.as_ref()?;
+        self.inventaire
+            .as_ref()?
+            .captures
+            .iter()
+            .find(|f| &f.visible == choisie)
+    }
+
+    // --- Les gestes ------------------------------------------------------------------------
+
+    fn faire(&mut self, geste: Geste) {
+        match geste {
+            Geste::Choisir(visible) => {
+                self.choisie = Some(visible);
+            }
+            Geste::Copier => self.copier(),
+            Geste::Glisser => self.glisser(),
+            Geste::Annoter => {
+                if let Some(fiche) = self.fiche_choisie() {
+                    self.requetes.push(Requete::Annoter(fiche.visible.clone()));
+                    self.ctx.request_repaint_of(egui::ViewportId::ROOT);
+                }
+            }
+            Geste::Montrer => {
+                // La capture choisie dans son dossier ; sans choix, le dossier de la
+                // bibliothèque lui-même.
+                let resultat = match self.fiche_choisie() {
+                    Some(fiche) => plateforme::montrer_dans_le_dossier(&fiche.visible),
+                    None => {
+                        let racine = self.bibliotheque.racine();
+                        std::fs::create_dir_all(racine)
+                            .map_err(|e| format!("{} : {e}", racine.display()))
+                            .and_then(|()| plateforme::ouvrir_dossier(racine))
+                    }
+                };
+                if let Err(e) = resultat {
+                    self.signaler(format!("Le dossier ne s'ouvre pas — {e}"));
+                }
+            }
+            Geste::Jeter => self.jeter(),
+            Geste::Restaurer => self.restaurer(),
+            Geste::JeterLesOrphelines => self.jeter_les_orphelines(),
+        }
+    }
+
+    /// Rend ce qui sort de la capture choisie, ou reprend ce qui l'a déjà été.
+    fn preparer(&mut self) -> Option<&Preparee> {
+        let fiche = self.fiche_choisie()?.clone();
+        let a_jour = self
+            .preparee
+            .as_ref()
+            .is_some_and(|p| p.visible == fiche.visible && p.signature == fiche.signature);
+        if !a_jour {
+            let preparee = bibliotheque::sortie_de(&fiche).and_then(|sortie| {
+                let apercu = encoder_png(&reduire_lisse(&sortie.image, [192, 192]))
+                    .map_err(|e| e.to_string())?;
+                Ok(Preparee {
+                    visible: fiche.visible.clone(),
+                    signature: fiche.signature,
+                    sortie,
+                    apercu,
+                })
+            });
+            match preparee {
+                Ok(preparee) => {
+                    // L'image visible ne portait plus ce que rend son document : elle vient
+                    // d'être réécrite, son aperçu aussi doit changer.
+                    if std::fs::metadata(&fiche.visible)
+                        .ok()
+                        .map(|m| (m.len(), m.modified().ok()))
+                        != fiche.signature
+                    {
+                        self.relire();
+                    }
+                    self.preparee = Some(preparee);
+                }
+                Err(e) => {
+                    self.signaler(format!("La capture ne se lit pas — {e}"));
+                    return None;
+                }
+            }
+        }
+        self.preparee.as_ref()
+    }
+
+    fn copier(&mut self) {
+        let ctx = self.ctx.clone();
+        let Some(preparee) = self.preparer() else {
+            return;
+        };
+        let image = &preparee.sortie.image;
+        ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(
+            [image.largeur() as usize, image.hauteur() as usize],
+            image.octets(),
+        ));
+        self.dire("Copiée : colle-la où tu veux");
+    }
+
+    fn glisser(&mut self) {
+        let ctx = self.ctx.clone();
+        let Some(preparee) = self.preparer() else {
+            return;
+        };
+        // Le glisser-déposer exige un chemin absolu.
+        let fichier = std::fs::canonicalize(&preparee.sortie.fichier)
+            .unwrap_or_else(|_| preparee.sortie.fichier.clone());
+        let apercu = preparee.apercu.clone();
+        if let Err(e) = plateforme::glisser_depuis(TITRE, fichier, apercu, ctx) {
+            self.signaler(format!("Glisser impossible — {e}"));
+        }
+    }
+
+    fn jeter(&mut self) {
+        let Some(fiche) = self.fiche_choisie().cloned() else {
+            return;
+        };
+        // La suivante dans la grille prend sa place, ou la précédente au bout.
+        let rangs = &self.filtre.2;
+        let captures = self.inventaire.as_ref().map(|i| &i.captures);
+        let suivante = captures.and_then(|captures| {
+            let ici = rangs
+                .iter()
+                .position(|&i| captures[i].visible == fiche.visible)?;
+            rangs
+                .get(ici + 1)
+                .or_else(|| ici.checked_sub(1).and_then(|p| rangs.get(p)))
+                .map(|&i| captures[i].visible.clone())
+        });
+        match bibliotheque::jeter(&fiche, &CorbeilleDuSysteme) {
+            Ok(()) => {
+                self.dire(format!("« {} » est dans la corbeille", fiche.nom));
+                self.choisie = suivante;
+                self.preparee = None;
+            }
+            Err(e) => self.signaler(format!(
+                "Mise à la corbeille interrompue — {e}. La capture reste dans la \
+                 bibliothèque : réessaie pour jeter ce qui en reste."
+            )),
+        }
+        self.relire();
+    }
+
+    fn restaurer(&mut self) {
+        let orphelines = self
+            .inventaire
+            .as_ref()
+            .map(|i| i.orphelines.clone())
+            .unwrap_or_default();
+        let echecs: Vec<String> = orphelines
+            .iter()
+            .filter_map(|f| bibliotheque::restaurer(f).err())
+            .collect();
+        if echecs.is_empty() {
+            self.dire(match orphelines.len() {
+                1 => "Image visible restaurée".to_owned(),
+                n => format!("{n} images visibles restaurées"),
+            });
+        } else {
+            self.signaler(format!("Restauration incomplète — {}", echecs.join(" ; ")));
+        }
+        self.relire();
+    }
+
+    fn jeter_les_orphelines(&mut self) {
+        let orphelines = self
+            .inventaire
+            .as_ref()
+            .map(|i| i.orphelines.clone())
+            .unwrap_or_default();
+        let echecs: Vec<String> = orphelines
+            .iter()
+            .filter_map(|f| bibliotheque::jeter(f, &CorbeilleDuSysteme).err())
+            .collect();
+        if echecs.is_empty() {
+            self.dire("Les originaux sans image visible sont dans la corbeille");
+        } else {
+            self.signaler(format!(
+                "Mise à la corbeille incomplète — {}",
+                echecs.join(" ; ")
+            ));
+        }
+        self.relire();
+    }
+
+    /// Avance le choix de `pas` captures dans la grille.
+    fn deplacer(&mut self, pas: isize) {
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        let rangs = &self.filtre.2;
+        if rangs.is_empty() {
+            return;
+        }
+        let ici = self.choisie.as_ref().and_then(|choisie| {
+            rangs
+                .iter()
+                .position(|&i| &inventaire.captures[i].visible == choisie)
+        });
+        let la = match ici {
+            Some(ici) => (ici as isize + pas).clamp(0, rangs.len() as isize - 1) as usize,
+            None => 0,
+        };
+        self.choisie = Some(inventaire.captures[rangs[la]].visible.clone());
+        self.defiler_vers_la_choisie = true;
+    }
+
+    fn clavier(&mut self, ctx: &egui::Context) {
+        let saisie = ctx.egui_wants_keyboard_input();
+        let copier = !saisie && ctx.input(|i| i.events.iter().any(|e| matches!(e, Event::Copy)));
+        let chercher = ctx
+            .input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::F)));
+        if chercher {
+            self.focaliser_la_recherche = true;
+        }
+        if copier {
+            self.faire(Geste::Copier);
+        }
+        if saisie {
+            return;
+        }
+        let (jeter, annoter, gauche, droite, haut, bas, echap) = ctx.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::NONE, Key::Delete)
+                    || i.consume_shortcut(&KeyboardShortcut::new(
+                        Modifiers::COMMAND,
+                        Key::Backspace,
+                    )),
+                i.consume_key(Modifiers::NONE, Key::Enter),
+                i.consume_key(Modifiers::NONE, Key::ArrowLeft),
+                i.consume_key(Modifiers::NONE, Key::ArrowRight),
+                i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                i.consume_key(Modifiers::NONE, Key::Escape),
+            )
+        });
+        let colonnes = self.colonnes.max(1) as isize;
+        for (oui, pas) in [
+            (gauche, -1),
+            (droite, 1),
+            (haut, -colonnes),
+            (bas, colonnes),
+        ] {
+            if oui {
+                self.deplacer(pas);
+            }
+        }
+        if jeter {
+            self.faire(Geste::Jeter);
+        }
+        if annoter {
+            self.faire(Geste::Annoter);
+        }
+        if echap {
+            if self.recherche.is_empty() {
+                self.choisie = None;
+            } else {
+                self.recherche.clear();
+            }
+        }
+    }
+
+    // --- Les vues --------------------------------------------------------------------------
+
+    /// La barre du haut : la recherche à gauche ; à droite, ce qu'on fait de la capture
+    /// choisie, la copie en bouton plein comme dans l'éditeur.
+    fn barre(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let mut gestes = Vec::new();
+        let choisie = self.fiche_choisie().is_some();
+        let rangee = ui.max_rect().shrink2(Vec2::new(10.0, 0.0));
+        let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::right_to_left(Align::Center));
+        let debut_droite = ui
+            .scope_builder(a_droite, |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                if composants::bouton_principal(
+                    ui,
+                    Some(Icone::Copier),
+                    "Copier",
+                    choisie,
+                    Some(&cmd(Key::C)),
+                    Some("Copier l'image annotée, à coller ailleurs"),
+                )
+                .clicked()
+                {
+                    gestes.push(Geste::Copier);
+                }
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let poignee = composants::bouton_icone(
+                    ui,
+                    Icone::Glisser,
+                    false,
+                    choisie,
+                    "Glisser vers une autre application",
+                    None,
+                );
+                if choisie {
+                    let poignee = poignee.interact(Sense::click_and_drag());
+                    if poignee.drag_started() {
+                        gestes.push(Geste::Glisser);
+                    }
+                    if poignee.clicked() {
+                        self.message = Some(Message::info(
+                            "Glisse ce bouton, ou l'image, vers une autre application",
+                        ));
+                    }
+                }
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Crayon,
+                    false,
+                    choisie,
+                    "Annoter dans l'éditeur",
+                    Some("↩"),
+                )
+                .clicked()
+                {
+                    gestes.push(Geste::Annoter);
+                }
+                composants::filet_vertical(ui, 18.0);
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Supprimer,
+                    false,
+                    choisie,
+                    "Mettre à la corbeille",
+                    Some(if cfg!(target_os = "macos") {
+                        "⌘⌫"
+                    } else {
+                        "Suppr"
+                    }),
+                )
+                .clicked()
+                {
+                    gestes.push(Geste::Jeter);
+                }
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Ouvrir,
+                    false,
+                    true,
+                    nom_du_gestionnaire_de_fichiers(),
+                    None,
+                )
+                .clicked()
+                {
+                    gestes.push(Geste::Montrer);
+                }
+                ui.min_rect().left()
+            })
+            .inner;
+
+        // Le champ de recherche, à gauche, aussi large que la place le permet jusqu'à 320.
+        let largeur = (debut_droite - rangee.left() - 16.0).clamp(140.0, 320.0);
+        let champ = Rect::from_min_size(
+            Pos2::new(rangee.left(), rangee.center().y - 14.0),
+            Vec2::new(largeur, 28.0),
+        );
+        let peintre = ui.painter();
+        peintre.rect_filled(champ, CornerRadius::same(ARRONDI), j.champ);
+        peintre.rect_stroke(
+            champ,
+            CornerRadius::same(ARRONDI),
+            Stroke::new(1.0, j.bord_bouton),
+            StrokeKind::Inside,
+        );
+        let loupe = Rect::from_min_size(
+            Pos2::new(champ.left() + 8.0, champ.center().y - 8.0),
+            Vec2::splat(16.0),
+        );
+        icones::dessiner(
+            peintre,
+            loupe,
+            Icone::Chercher,
+            j.texte_second,
+            j.champ,
+            0.0,
+        );
+        let effacer = !self.recherche.is_empty();
+        let saisie = Rect::from_min_max(
+            Pos2::new(loupe.right() + 6.0, champ.top()),
+            Pos2::new(
+                champ.right() - if effacer { 28.0 } else { 8.0 },
+                champ.bottom(),
+            ),
+        );
+        // Le champ de saisie, d'une ligne, centré sur la hauteur du cadre.
+        let hauteur = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
+        let saisie = Rect::from_center_size(saisie.center(), Vec2::new(saisie.width(), hauteur));
+        let reponse = ui.put(
+            saisie,
+            TextEdit::singleline(&mut self.recherche)
+                .id(Id::unique("recherche-de-la-bibliotheque"))
+                .frame(egui::Frame::NONE)
+                .margin(Margin::symmetric(0, 2))
+                .hint_text(
+                    RichText::new("Chercher : application, fenêtre, date").color(j.texte_second),
+                )
+                .desired_width(saisie.width()),
+        );
+        if std::mem::take(&mut self.focaliser_la_recherche) {
+            reponse.request_focus();
+        }
+        if reponse.has_focus() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.recherche.clear();
+        }
+        if effacer {
+            let croix = Rect::from_center_size(
+                Pos2::new(champ.right() - 15.0, champ.center().y),
+                Vec2::splat(22.0),
+            );
+            let reponse = ui.interact(croix, Id::unique("effacer-la-recherche"), Sense::click());
+            let t = composants::survol(ui, &reponse, true);
+            if t > 0.0 {
+                ui.painter()
+                    .circle_filled(croix.center(), 10.0, j.survol.gamma_multiply(t));
+            }
+            icones::dessiner(
+                ui.painter(),
+                Rect::from_center_size(croix.center(), Vec2::splat(14.0)),
+                Icone::Fermer,
+                j.texte_second,
+                j.champ,
+                t,
+            );
+            if reponse.on_hover_text("Effacer la recherche").clicked() {
+                self.recherche.clear();
+            }
+        }
+        gestes
+    }
+
+    /// La barre d'état : la capture choisie, ou ce que contient la bibliothèque.
+    fn etat(&self, ui: &mut egui::Ui) {
+        let j = apparence::jetons(ui.ctx());
+        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::right_to_left(Align::Center));
+        let debut_droite = ui
+            .scope_builder(a_droite, |ui| {
+                if self.lecture.is_some() {
+                    ui.label(petit("Lecture…".to_owned(), j.texte_second));
+                }
+                ui.min_rect().left()
+            })
+            .inner;
+        let a_gauche = UiBuilder::new()
+            .max_rect(Rect::from_min_max(
+                rangee.min,
+                Pos2::new(debut_droite - 14.0, rangee.bottom()),
+            ))
+            .layout(Layout::left_to_right(Align::Center));
+        ui.scope_builder(a_gauche, |ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            if let Some(fiche) = self.fiche_choisie() {
+                let mut details = Vec::new();
+                if let Some((l, h)) = fiche.dimensions {
+                    details.push(format!("{l} × {h} px"));
+                }
+                match (
+                    fiche.application(),
+                    fiche.provenance.as_ref().and_then(|p| p.fenetre.clone()),
+                ) {
+                    (Some(a), Some(f)) => details.push(format!("{a} — {f}")),
+                    (Some(a), None) => details.push(a),
+                    (None, Some(f)) => details.push(f),
+                    (None, None) => {}
+                }
+                details.push(match (&fiche.probleme, fiche.avec_document) {
+                    (Some(probleme), _) => probleme.clone(),
+                    (None, true) => nombre_d_annotations(fiche.annotations),
+                    (None, false) => {
+                        "sans document : ses annotations ne se modifient plus".to_owned()
+                    }
+                });
+                let nom = fiche
+                    .visible
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                ui.add(egui::Label::new(petit(nom, j.texte)).truncate());
+                ui.add(egui::Label::new(petit(details.join("  ·  "), j.texte_second)).truncate());
+            } else if let Some(inventaire) = &self.inventaire {
+                let total = inventaire.captures.len();
+                let mut texte = match total {
+                    0 => "Aucune capture".to_owned(),
+                    1 => "1 capture".to_owned(),
+                    n => format!("{n} captures"),
+                };
+                if !self.recherche.trim().is_empty() {
+                    texte.push_str(&format!(", {} affichées", self.filtre.2.len()));
+                }
+                ui.label(petit(texte, j.texte_second));
+                ui.add(
+                    egui::Label::new(petit(
+                        self.bibliotheque.racine().display().to_string(),
+                        j.texte_second,
+                    ))
+                    .truncate(),
+                );
+            }
+        });
+    }
+
+    /// Le milieu de la fenêtre : la grille, ou ce qui en tient lieu.
+    fn toile(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        self.zone_toile = Some(ui.max_rect());
+        let j = apparence::jetons(ui.ctx());
+        let Some(inventaire) = &self.inventaire else {
+            centre(ui, &j, Icone::Image, "Lecture de la bibliothèque…", "");
+            return Vec::new();
+        };
+        if inventaire.captures.is_empty()
+            && inventaire.orphelines.is_empty()
+            && inventaire.echecs.is_empty()
+        {
+            centre(
+                ui,
+                &j,
+                Icone::Image,
+                "Aucune capture pour l'instant",
+                &format!(
+                    "{} fige les écrans ; ce que tu captures vient ici, rangé par mois.",
+                    raccourci::etiquette()
+                ),
+            );
+            return Vec::new();
+        }
+        if self.filtre.2.is_empty() && !inventaire.captures.is_empty() {
+            centre(
+                ui,
+                &j,
+                Icone::Chercher,
+                &format!("Rien ne répond à « {} »", self.recherche.trim()),
+                "La recherche porte sur l'application, le titre de la fenêtre et la date.",
+            );
+            return Vec::new();
+        }
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.grille(ui))
+            .inner
+    }
+
+    fn grille(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let ppp = ctx.pixels_per_point();
+        let Some(inventaire) = &self.inventaire else {
+            return Vec::new();
+        };
+        let largeur = ui.available_width();
+        let utile = largeur - 2.0 * MARGE;
+        let colonnes = (((utile + ECART.x) / (TUILE.x + ECART.x)).floor() as usize).max(1);
+        self.colonnes = colonnes;
+
+        // L'avis, en tête : ce qui ne se lit pas, et les originaux sans image visible.
+        let avis = texte_de_l_avis(inventaire, self.recherche.trim().is_empty());
+        let largeur_avis = utile.min(760.0);
+        let galee_avis = avis.as_ref().map(|texte| {
+            ctx.fonts_mut(|f| {
+                f.layout(
+                    texte.clone(),
+                    FontId::proportional(13.0),
+                    j.texte,
+                    largeur_avis - 14.0 - 20.0 - 12.0 - 14.0,
+                )
+            })
+        });
+
+        // Où va chaque case : on les place toutes, on ne dessine que celles qu'on voit.
+        let mut cases: Vec<(Rect, Case)> = Vec::new();
+        let mut y = MARGE * 0.6;
+        if let Some(galee) = &galee_avis {
+            let boutons = !inventaire.orphelines.is_empty() && self.recherche.trim().is_empty();
+            let hauteur = 14.0 + galee.size().y + if boutons { 10.0 + 28.0 } else { 0.0 } + 14.0;
+            cases.push((
+                Rect::from_min_size(Pos2::new(MARGE, y), Vec2::new(largeur_avis, hauteur)),
+                Case::Avis { hauteur },
+            ));
+            y += hauteur + 8.0;
+        }
+        let rangs = &self.filtre.2;
+        let mut i = 0;
+        while i < rangs.len() {
+            let mois = &inventaire.captures[rangs[i]].mois;
+            let fin = rangs[i..]
+                .iter()
+                .position(|&r| &inventaire.captures[r].mois != mois)
+                .map_or(rangs.len(), |n| i + n);
+            cases.push((
+                Rect::from_min_size(Pos2::new(MARGE, y), Vec2::new(utile, ENTETE_MOIS)),
+                Case::Mois {
+                    mois: mois.clone(),
+                    nombre: fin - i,
+                },
+            ));
+            y += ENTETE_MOIS;
+            for (n, &rang) in rangs[i..fin].iter().enumerate() {
+                let (ligne, colonne) = (n / colonnes, n % colonnes);
+                let coin = Pos2::new(
+                    MARGE + colonne as f32 * (TUILE.x + ECART.x),
+                    y + ligne as f32 * (TUILE.y + ECART.y),
+                );
+                cases.push((Rect::from_min_size(coin, TUILE), Case::Capture(rang)));
+            }
+            let lignes = (fin - i).div_ceil(colonnes);
+            y += lignes as f32 * (TUILE.y + ECART.y) + 6.0;
+            i = fin;
+        }
+        let (cadre, _) = ui.allocate_exact_size(Vec2::new(largeur, y + MARGE), Sense::hover());
+        let origine = cadre.min.to_vec2();
+
+        let mut gestes = Vec::new();
+        let defiler = std::mem::take(&mut self.defiler_vers_la_choisie);
+        for (rect, case) in &cases {
+            let rect = rect.translate(origine);
+            match case {
+                Case::Capture(rang) => {
+                    let fiche = &inventaire.captures[*rang];
+                    let choisie = self.choisie.as_ref() == Some(&fiche.visible);
+                    if choisie && defiler {
+                        ui.scroll_to_rect(rect.expand(ECART.y), None);
+                    }
+                    if !ui.is_rect_visible(rect) {
+                        continue;
+                    }
+                    let apercu = fiche
+                        .signature
+                        .map(|s| self.apercus.apercu(&fiche.visible, s));
+                    gestes.extend(tuile(ui, &j, ppp, rect, fiche, choisie, apercu));
+                }
+                Case::Mois { mois, nombre } => {
+                    if ui.is_rect_visible(rect) {
+                        entete(ui, &j, rect, mois, *nombre);
+                    }
+                }
+                Case::Avis { hauteur } => {
+                    if let Some(galee) = &galee_avis
+                        && ui.is_rect_visible(rect)
+                    {
+                        let boutons =
+                            !inventaire.orphelines.is_empty() && self.recherche.trim().is_empty();
+                        gestes.extend(dessiner_l_avis(
+                            ui,
+                            &j,
+                            rect,
+                            *hauteur,
+                            Arc::clone(galee),
+                            boutons,
+                        ));
+                    }
+                }
+            }
+        }
+        gestes
+    }
+
+    /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
+    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        let ctx = ui.ctx().clone();
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.fermer = true;
+        }
+        // Reprendre la main, c'est peut-être revenir du Finder : on relit.
+        let a_la_main = ctx.input(|i| i.viewport().focused.unwrap_or(false));
+        if a_la_main && !self.avait_la_main {
+            self.relire();
+        }
+        self.avait_la_main = a_la_main;
+        self.recevoir_la_lecture();
+        self.filtrer();
+        self.apercus.nouvelle_image();
+        self.clavier(&ctx);
+
+        let j = apparence::jetons(&ctx);
+        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        let mut gestes = Vec::new();
+        egui::Panel::top("barre-de-la-bibliotheque")
+            .exact_size(HAUTEUR_OUTILS)
+            .frame(chrome)
+            .show(ui, |ui| gestes.extend(self.barre(ui)));
+        egui::Panel::bottom("etat-de-la-bibliotheque")
+            .exact_size(HAUTEUR_ETAT)
+            .frame(chrome)
+            .show(ui, |ui| self.etat(ui));
+        egui::CentralPanel::default()
+            .frame(Frame::new().fill(j.toile))
+            .show(ui, |ui| gestes.extend(self.toile(ui)));
+        for geste in gestes {
+            self.faire(geste);
+        }
+        if let Some(zone) = self.zone_toile {
+            composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
+        }
+        !self.fermer
+    }
+}
+
+/// Le gestionnaire de fichiers du système, tel qu'on le nomme dans un menu.
+fn nom_du_gestionnaire_de_fichiers() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Afficher dans le Finder"
+    } else if cfg!(target_os = "windows") {
+        "Afficher dans l'Explorateur"
+    } else {
+        "Ouvrir son dossier"
+    }
+}
+
+/// Une icône, un titre et une phrase, au milieu de la toile : ce qui tient lieu de grille.
+fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str) {
+    let zone = ui.max_rect();
+    let interieur = UiBuilder::new()
+        .max_rect(Rect::from_center_size(
+            zone.center(),
+            Vec2::new(zone.width().min(460.0), 140.0),
+        ))
+        .layout(Layout::top_down(Align::Center));
+    ui.scope_builder(interieur, |ui| {
+        let (carre, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+        icones::dessiner(ui.painter(), carre, icone, j.texte_second, j.toile, 0.0);
+        ui.add_space(10.0);
+        ui.label(RichText::new(titre).heading().color(j.texte));
+        if !phrase.is_empty() {
+            ui.add_space(2.0);
+            ui.add(egui::Label::new(RichText::new(phrase).color(j.texte_second)).wrap());
+        }
+    });
+}
+
+/// Le texte de l'avis en tête de grille, s'il y a quelque chose à dire.
+fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool) -> Option<String> {
+    let mut lignes = Vec::new();
+    let n = inventaire.orphelines.len();
+    if n > 0 && sans_recherche {
+        lignes.push(if n == 1 {
+            "Une capture n'a plus d'image visible — effacée hors de Capture-Craft ? Son \
+             original, avec ce que cachaient ses masques, reste dans le dossier caché \
+             .originaux."
+                .to_owned()
+        } else {
+            format!(
+                "{n} captures n'ont plus d'image visible — effacées hors de Capture-Craft ? \
+                 Leurs originaux, avec ce que cachaient leurs masques, restent dans le dossier \
+                 caché .originaux."
+            )
+        });
+    }
+    if !inventaire.echecs.is_empty() {
+        lignes.push(format!("Ne se lit pas : {}", inventaire.echecs.join(" ; ")));
+    }
+    (!lignes.is_empty()).then(|| lignes.join("\n"))
+}
+
+/// L'avis en tête de grille, et ses deux boutons quand il parle des orphelines.
+fn dessiner_l_avis(
+    ui: &mut egui::Ui,
+    j: &Jetons,
+    rect: Rect,
+    hauteur: f32,
+    galee: Arc<Galley>,
+    boutons: bool,
+) -> Vec<Geste> {
+    let rect = Rect::from_min_size(rect.min, Vec2::new(rect.width(), hauteur));
+    let peintre = ui.painter();
+    peintre.rect_filled(rect, CornerRadius::same(10), j.chrome);
+    peintre.rect_stroke(
+        rect,
+        CornerRadius::same(10),
+        Stroke::new(1.0, j.filet),
+        StrokeKind::Inside,
+    );
+    let icone = Rect::from_min_size(rect.min + Vec2::new(14.0, 14.0), Vec2::splat(20.0));
+    icones::dessiner(peintre, icone, Icone::Alerte, j.erreur, j.chrome, 0.0);
+    let texte = Pos2::new(icone.right() + 12.0, rect.top() + 14.0);
+    peintre.galley(texte, Arc::clone(&galee), j.texte);
+    let mut gestes = Vec::new();
+    if boutons {
+        let rangee = Rect::from_min_size(
+            Pos2::new(texte.x, texte.y + galee.size().y + 10.0),
+            Vec2::new(rect.right() - texte.x - 14.0, 28.0),
+        );
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(rangee)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if composants::bouton_secondaire(ui, "Restaurer les images").clicked() {
+                    gestes.push(Geste::Restaurer);
+                }
+                if composants::bouton_secondaire(ui, "Mettre les originaux à la corbeille")
+                    .clicked()
+                {
+                    gestes.push(Geste::JeterLesOrphelines);
+                }
+            },
+        );
+    }
+    gestes
+}
+
+/// L'en-tête d'un mois : « Novembre 2026 », et combien de captures il compte.
+fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
+    let lettres = bibliotheque::mois_en_lettres(mois);
+    let mut caracteres = lettres.chars();
+    let titre: String = caracteres
+        .next()
+        .map(|c| c.to_uppercase().chain(caracteres).collect())
+        .unwrap_or_default();
+    let peintre = ui.painter();
+    let base = rect.bottom() - 12.0;
+    let galee = peintre.layout_no_wrap(
+        titre,
+        FontId::new(14.0, egui::FontFamily::Name(apparence::GRAS.into())),
+        j.texte,
+    );
+    let largeur = galee.size().x;
+    peintre.galley(
+        Pos2::new(rect.left(), base - galee.size().y),
+        galee,
+        j.texte,
+    );
+    let compte = peintre.layout_no_wrap(
+        match nombre {
+            1 => "1 capture".to_owned(),
+            n => format!("{n} captures"),
+        },
+        FontId::proportional(12.0),
+        j.texte_second,
+    );
+    peintre.galley(
+        Pos2::new(rect.left() + largeur + 10.0, base - compte.size().y - 1.0),
+        compte,
+        j.texte_second,
+    );
+}
+
+/// Une ligne de texte coupée d'un « … » à `largeur`.
+fn ligne(ui: &egui::Ui, texte: &str, taille: f32, couleur: Color32, largeur: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::single_section(
+        texte.to_owned(),
+        TextFormat::simple(FontId::proportional(taille), couleur),
+    );
+    job.wrap = TextWrapping::truncate_at_width(largeur);
+    ui.ctx().fonts_mut(|f| f.layout_job(job))
+}
+
+/// `19 nov. · 14:02` : quand la capture a été prise, d'après son nom.
+fn quand(fiche: &Fiche) -> Option<String> {
+    const MOIS: [&str; 12] = [
+        "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+        "déc.",
+    ];
+    let [_, mois, jour, heure, minute, _] = bibliotheque::instant_du_nom(&fiche.nom)?;
+    let mois = MOIS.get(usize::from(mois).checked_sub(1)?)?;
+    Some(format!("{jour} {mois} · {heure:02}:{minute:02}"))
+}
+
+/// Une capture dans la grille : son aperçu, son application, sa date.
+fn tuile(
+    ui: &mut egui::Ui,
+    j: &Jetons,
+    ppp: f32,
+    rect: Rect,
+    fiche: &Fiche,
+    choisie: bool,
+    apercu: Option<Apercu<'_>>,
+) -> Vec<Geste> {
+    let mut gestes = Vec::new();
+    let reponse = ui.interact(
+        rect,
+        Id::unique(("capture", &fiche.visible)),
+        Sense::click_and_drag(),
+    );
+    let t = composants::survol(ui, &reponse, true);
+    let peintre = ui.painter();
+
+    // Le fond de la case de l'image : un voile au survol, plus franc pour la choisie.
+    let case = Rect::from_min_size(
+        rect.min + Vec2::new((TUILE.x - CASE_IMAGE.x) / 2.0, 6.0),
+        CASE_IMAGE,
+    );
+    let fond = case.expand(5.0);
+    if choisie {
+        peintre.rect_filled(fond, CornerRadius::same(9), j.presse);
+    } else if t > 0.0 {
+        peintre.rect_filled(fond, CornerRadius::same(9), j.survol.gamma_multiply(t));
+    }
+
+    // L'image, entière dans sa case, sans être agrandie, et calée sur les pixels.
+    let taille_source = match &apercu {
+        Some(Apercu::Pret(texture)) | Some(Apercu::Attente(Some(texture))) => {
+            Some(texture.size_vec2())
+        }
+        _ => fiche.dimensions.map(|(l, h)| Vec2::new(l as f32, h as f32)),
+    };
+    let image = match taille_source {
+        Some(taille) if taille.x > 0.0 && taille.y > 0.0 => {
+            // Jamais plus d'un pixel d'écran par pixel de l'image, comme dans l'éditeur.
+            let s = (CASE_IMAGE.x / taille.x)
+                .min(CASE_IMAGE.y / taille.y)
+                .min(1.0 / ppp);
+            let taille = (taille * s).max(Vec2::splat(4.0));
+            let coin = case.center() - taille / 2.0;
+            let coin = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
+            Rect::from_min_size(coin, taille)
+        }
+        _ => case,
+    };
+    let texture = match &apercu {
+        Some(Apercu::Pret(texture)) | Some(Apercu::Attente(Some(texture))) => Some(texture.id()),
+        _ => None,
+    };
+    if texture.is_some() {
+        peintre.add(
+            Shadow {
+                offset: [0, 2],
+                blur: 8,
+                spread: 0,
+                color: j.ombre_capture.gamma_multiply(0.6),
+            }
+            .as_shape(image, CornerRadius::ZERO),
+        );
+    }
+    match texture {
+        Some(id) => {
+            peintre.image(
+                id,
+                image,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+        None => {
+            peintre.rect_filled(image, CornerRadius::ZERO, j.groupe);
+        }
+    }
+    peintre.rect_stroke(
+        image,
+        0.0,
+        Stroke::new(
+            1.0,
+            if j.sombre {
+                Color32::from_white_alpha(18)
+            } else {
+                Color32::from_black_alpha(26)
+            },
+        ),
+        StrokeKind::Outside,
+    );
+    let mut infobulle = fiche.nom.clone();
+    if let Some(fenetre) = fiche.provenance.as_ref().and_then(|p| p.fenetre.as_deref()) {
+        infobulle.push('\n');
+        infobulle.push_str(fenetre);
+    }
+    if let Some(Apercu::Echec(echec)) = &apercu {
+        icones::dessiner(
+            peintre,
+            Rect::from_center_size(image.center(), Vec2::splat(22.0)),
+            Icone::Alerte,
+            j.erreur,
+            j.groupe,
+            0.0,
+        );
+        infobulle.push_str(&format!("\nAperçu illisible — {echec}"));
+    }
+
+    // La légende : l'application, puis la date et ce que porte la capture.
+    let largeur = TUILE.x - 12.0;
+    let titre = fiche.application().unwrap_or_else(|| fiche.nom.clone());
+    let haut = case.bottom() + 9.0;
+    if choisie {
+        let galee = ligne(ui, &titre, 12.5, j.sur_accent, largeur - 12.0);
+        let pastille = Rect::from_center_size(
+            Pos2::new(rect.center().x, haut + 9.0),
+            Vec2::new(galee.size().x + 12.0, 18.0),
+        );
+        let peintre = ui.painter();
+        peintre.rect_filled(pastille, CornerRadius::same(5), j.accent);
+        peintre.galley(pastille.center() - galee.size() / 2.0, galee, j.sur_accent);
+    } else {
+        let galee = ligne(ui, &titre, 12.5, j.texte, largeur);
+        ui.painter().galley(
+            Pos2::new(
+                rect.center().x - galee.size().x / 2.0,
+                haut + 9.0 - galee.size().y / 2.0,
+            ),
+            galee,
+            j.texte,
+        );
+    }
+    // Un document illisible se signale par une icône rouge : le rouge en texte ne se lit
+    // pas assez sur la toile claire (test de contraste d'`apparence`).
+    let alerte = fiche.probleme.is_some();
+    let detail = match quand(fiche) {
+        _ if alerte => "document illisible".to_owned(),
+        Some(quand) if fiche.annotations > 0 => {
+            format!("{quand} · {}", nombre_d_annotations(fiche.annotations))
+        }
+        Some(quand) => quand,
+        None if !fiche.avec_document => "sans document".to_owned(),
+        None => fiche.nom.clone(),
+    };
+    let icone = if alerte { 12.0 + 4.0 } else { 0.0 };
+    let galee = ligne(ui, &detail, 11.0, j.texte_second, largeur - icone);
+    let gauche = rect.center().x - (galee.size().x + icone) / 2.0;
+    if alerte {
+        icones::dessiner(
+            ui.painter(),
+            Rect::from_min_size(
+                Pos2::new(gauche, haut + 21.0 + galee.size().y / 2.0 - 6.0),
+                Vec2::splat(12.0),
+            ),
+            Icone::Alerte,
+            j.erreur,
+            j.toile,
+            0.0,
+        );
+    }
+    ui.painter().galley(
+        Pos2::new(gauche + icone, haut + 21.0),
+        galee,
+        j.texte_second,
+    );
+    if let Some(probleme) = &fiche.probleme {
+        infobulle.push('\n');
+        infobulle.push_str(probleme);
+    }
+
+    let reponse = reponse.on_hover_text(infobulle);
+    let choisir = Geste::Choisir(fiche.visible.clone());
+    if reponse.clicked() || reponse.secondary_clicked() {
+        gestes.push(choisir.clone());
+    }
+    if reponse.double_clicked() {
+        gestes.push(choisir.clone());
+        gestes.push(Geste::Annoter);
+    }
+    if reponse.drag_started() {
+        gestes.push(choisir.clone());
+        gestes.push(Geste::Glisser);
+    }
+    reponse.context_menu(|ui| {
+        let elements = [
+            Some(("Copier", Geste::Copier)),
+            Some(("Annoter", Geste::Annoter)),
+            Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
+            None,
+            Some(("Mettre à la corbeille", Geste::Jeter)),
+        ];
+        for element in elements {
+            match element {
+                Some((texte, geste)) => {
+                    if ui.button(texte).clicked() {
+                        gestes.push(choisir.clone());
+                        gestes.push(geste);
+                        ui.close();
+                    }
+                }
+                None => {
+                    ui.separator();
+                }
+            }
+        }
+    });
+    gestes
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
+
+    use super::*;
+
+    fn dossier(nom: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "capture-craft-gestionnaire-{}-{nom}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    /// Range une capture de `application`, prise à 14 h `minute`.
+    fn ranger(bibliotheque: &Bibliotheque, minute: u8, application: &str) -> PathBuf {
+        let image = ImageRvba::new(4, 3, [90u8, 120, 200, 255].repeat(12)).unwrap();
+        let provenance = Provenance {
+            date: format!("2026-11-19T14:{minute:02}:00+01:00"),
+            application: Some(application.into()),
+            fenetre: None,
+        };
+        let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
+        bibliotheque
+            .ranger(&image, quand, provenance)
+            .unwrap()
+            .visible
+    }
+
+    /// Attend que la lecture lancée hors du fil arrive, puis filtre.
+    fn lire(gestionnaire: &mut Gestionnaire) {
+        let debut = Instant::now();
+        while gestionnaire.inventaire.is_none() || gestionnaire.lecture.is_some() {
+            gestionnaire.recevoir_la_lecture();
+            assert!(
+                debut.elapsed() < Duration::from_secs(10),
+                "lecture sans fin"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        gestionnaire.filtrer();
+    }
+
+    /// La barre agit sur la capture choisie — la corbeille comprise. Une recherche qui la
+    /// cache doit la faire tomber : sinon un clic sur la corbeille jette une image qu'on ne
+    /// voit plus.
+    #[test]
+    fn une_capture_que_la_recherche_cache_n_est_plus_choisie() {
+        let racine = dossier("recherche");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 2, "Safari");
+        let teams = ranger(&bibliotheque, 3, "Microsoft Teams");
+        let mut gestionnaire = Gestionnaire::new(&egui::Context::default(), &racine);
+        lire(&mut gestionnaire);
+
+        gestionnaire.faire(Geste::Choisir(teams.clone()));
+        gestionnaire.filtrer();
+        assert_eq!(
+            gestionnaire.fiche_choisie().map(|f| &f.visible),
+            Some(&teams)
+        );
+
+        // Une recherche qui la garde ne change rien.
+        gestionnaire.recherche = "teams".into();
+        gestionnaire.filtrer();
+        assert_eq!(
+            gestionnaire.fiche_choisie().map(|f| &f.visible),
+            Some(&teams)
+        );
+
+        gestionnaire.recherche = "safari".into();
+        gestionnaire.filtrer();
+        assert!(gestionnaire.fiche_choisie().is_none());
+
+        // Les flèches ne parcourent que ce qu'on voit.
+        gestionnaire.deplacer(1);
+        assert_eq!(
+            gestionnaire.fiche_choisie().map(|f| &f.visible),
+            Some(&safari)
+        );
+        gestionnaire.deplacer(1);
+        assert_eq!(
+            gestionnaire.fiche_choisie().map(|f| &f.visible),
+            Some(&safari)
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Ce que relit la fenêtre suit le disque : une capture rangée après l'ouverture y
+    /// entre, la plus récente en tête.
+    #[test]
+    fn la_fenetre_relit_le_disque() {
+        let racine = dossier("relire");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let mut gestionnaire = Gestionnaire::new(&egui::Context::default(), &racine);
+        lire(&mut gestionnaire);
+        assert!(gestionnaire.filtre.2.is_empty());
+
+        let nouvelle = ranger(&bibliotheque, 4, "Mail");
+        gestionnaire.relire();
+        lire(&mut gestionnaire);
+        let inventaire = gestionnaire.inventaire.as_ref().unwrap();
+        assert_eq!(inventaire.captures[0].visible, nouvelle);
+        assert_eq!(gestionnaire.filtre.2, [0]);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+}

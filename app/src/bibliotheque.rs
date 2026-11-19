@@ -9,11 +9,14 @@
 //! document rendue par le cœur, et le fichier visible qui la porte — réécrit s'il ne lui
 //! correspond plus. Un masque posé dans l'éditeur ne peut pas manquer à ce qui part.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ccraft_coeur::{
-    Document, Emplacement, Horodatage, ImageRvba, Provenance, aplatir, encoder_png,
+    DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, Provenance, aplatir,
+    decoder_png, encoder_png,
 };
 
 use crate::fichiers::ecrire;
@@ -163,6 +166,389 @@ pub fn document_de_l_image(image: &Path) -> Option<PathBuf> {
     let emplacement = Emplacement::de_l_image_visible(mois.file_name()?.to_str()?, fichier)?;
     let document = sous(racine, &emplacement.document());
     document.is_file().then_some(document)
+}
+
+// --- Le gestionnaire de bibliothèque (issue #10) : lire, chercher, jeter ---------------------
+//
+// Il n'y a pas d'index : la bibliothèque se relit sur le disque à chaque fois, d'après les
+// noms de l'ADR 0011 (spécification, § 5.6 — un index n'est jamais la source).
+
+/// Ce qui change quand un fichier est réécrit : sa taille et sa date. L'aperçu d'une image
+/// visible se recharge quand elle change — après un enregistrement de l'éditeur.
+pub type Signature = (u64, Option<SystemTime>);
+
+fn signature(chemin: &Path) -> Option<Signature> {
+    let meta = fs::metadata(chemin).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+/// Une capture telle que la bibliothèque la trouve sur le disque. Les trois chemins sont
+/// ceux de l'ADR 0011, que le fichier existe ou non : une suppression ou une restauration
+/// les reprend par le nom, pas d'après ce que la lecture a trouvé.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fiche {
+    /// `2026-11`.
+    pub mois: String,
+    /// `2026-11-19 14.02.11 Safari`.
+    pub nom: String,
+    pub visible: PathBuf,
+    pub document: PathBuf,
+    pub originale: PathBuf,
+    /// Ce que la lecture a trouvé de l'image visible : sa signature, `None` si elle manque.
+    pub signature: Option<Signature>,
+    pub avec_document: bool,
+    pub avec_originale: bool,
+    /// Ce que dit le document, s'il a pu être lu.
+    pub provenance: Option<Provenance>,
+    pub annotations: usize,
+    pub dimensions: Option<(u32, u32)>,
+    /// Le document existe mais ne se lit pas : un échec se voit.
+    pub probleme: Option<String>,
+}
+
+impl Fiche {
+    /// L'entrée qui sert à [`sortie`] : l'image visible et son document.
+    pub fn entree(&self) -> Entree {
+        Entree {
+            visible: self.visible.clone(),
+            document: self.document.clone(),
+        }
+    }
+
+    /// L'application d'où vient la capture : celle de sa provenance, sinon la fin de son
+    /// nom, après la date.
+    pub fn application(&self) -> Option<String> {
+        if let Some(application) = self.provenance.as_ref().and_then(|p| p.application.clone()) {
+            return Some(application);
+        }
+        let reste = self.nom.get(INSTANT.len()..)?.trim();
+        (instant_du_nom(&self.nom).is_some() && !reste.is_empty()).then(|| reste.to_owned())
+    }
+}
+
+/// `2026-11-19 14.02.11` : la date et l'heure en tête du nom d'une capture.
+const INSTANT: &str = "AAAA-MM-JJ HH.MM.SS";
+
+/// La date et l'heure qu'un nom de capture porte en tête : `[année, mois, jour, heure,
+/// minute, seconde]`. `None` pour un nom qui ne commence pas ainsi — une image renommée.
+pub fn instant_du_nom(nom: &str) -> Option<[u16; 6]> {
+    let tete = nom.get(..INSTANT.len())?;
+    let o = tete.as_bytes();
+    let separateurs = [(4, b'-'), (7, b'-'), (10, b' '), (13, b'.'), (16, b'.')];
+    if separateurs.iter().any(|&(i, c)| o[i] != c) {
+        return None;
+    }
+    let nombre = |de: usize, a: usize| -> Option<u16> {
+        let texte = tete.get(de..a)?;
+        texte
+            .bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| texte.parse().ok())?
+    };
+    let instant = [
+        nombre(0, 4)?,
+        nombre(5, 7)?,
+        nombre(8, 10)?,
+        nombre(11, 13)?,
+        nombre(14, 16)?,
+        nombre(17, 19)?,
+    ];
+    let suite = nom[INSTANT.len()..].chars().next();
+    matches!(suite, None | Some(' ')).then_some(instant)
+}
+
+/// Ce que la lecture de la bibliothèque a trouvé.
+#[derive(Debug, Default, PartialEq)]
+pub struct Inventaire {
+    /// Les captures qui ont leur image visible, de la plus récente à la plus ancienne.
+    pub captures: Vec<Fiche>,
+    /// Les captures dont il ne reste que l'original ou le document : l'image visible a été
+    /// effacée hors de l'outil, ou n'a jamais été écrite. Ce qu'elles cachent reste sur le
+    /// disque sans qu'on le voie — ADR 0014.
+    pub orphelines: Vec<Fiche>,
+    /// Les dossiers ou fichiers qui n'ont pas pu être lus.
+    pub echecs: Vec<String>,
+}
+
+/// Ce que la lecture trouve d'une capture, avant d'en lire le document.
+#[derive(Default)]
+struct Trouve {
+    visible: Option<PathBuf>,
+    document: bool,
+    originale: bool,
+}
+
+impl Bibliotheque {
+    /// Lit la bibliothèque sur le disque. Une racine qui n'existe pas encore est une
+    /// bibliothèque vide.
+    pub fn inventaire(&self) -> Inventaire {
+        let mut inventaire = Inventaire::default();
+        let mut trouves: BTreeMap<(String, String), Trouve> = BTreeMap::new();
+        if !self.racine.exists() {
+            return inventaire;
+        }
+        for (mois, fichier, chemin) in lister_les_mois(&self.racine, &mut inventaire.echecs) {
+            if let Some(e) = Emplacement::de_l_image_visible(&mois, &fichier) {
+                trouves
+                    .entry((mois, e.nom().to_owned()))
+                    .or_default()
+                    .visible = Some(chemin);
+            }
+        }
+        let originaux = self.racine.join(ccraft_coeur::DOSSIER_DES_ORIGINAUX);
+        if originaux.is_dir() {
+            for (mois, fichier, _) in lister_les_mois(&originaux, &mut inventaire.echecs) {
+                if let Some(e) = Emplacement::du_document(DOSSIER_DES_ORIGINAUX, &mois, &fichier) {
+                    trouves
+                        .entry((mois, e.nom().to_owned()))
+                        .or_default()
+                        .document = true;
+                } else if let Some(e) = Emplacement::de_l_image_visible(&mois, &fichier) {
+                    trouves
+                        .entry((mois, e.nom().to_owned()))
+                        .or_default()
+                        .originale = true;
+                }
+            }
+        }
+        // Du plus récent au plus ancien : le mois, puis le nom, qui commence par l'instant.
+        // Une image renommée à la main n'en dit rien : elle va au bout de son mois.
+        let mut trouves: Vec<_> = trouves.into_iter().collect();
+        trouves.sort_by(|((mois_a, nom_a), _), ((mois_b, nom_b), _)| {
+            let date = |nom: &str| instant_du_nom(nom).is_some();
+            (mois_b, date(nom_b), nom_b).cmp(&(mois_a, date(nom_a), nom_a))
+        });
+        for ((mois, nom), trouve) in trouves {
+            let fiche = self.fiche(mois, nom, trouve);
+            if fiche.signature.is_some() {
+                inventaire.captures.push(fiche);
+            } else {
+                inventaire.orphelines.push(fiche);
+            }
+        }
+        inventaire
+    }
+
+    fn fiche(&self, mois: String, nom: String, trouve: Trouve) -> Fiche {
+        let e = Emplacement::de_l_image_visible(&mois, &format!("{nom}.png"))
+            .expect("un nom trouvé dans la bibliothèque s'y reconnaît");
+        let mut fiche = Fiche {
+            // Le fichier trouvé, tel qu'il s'écrit — `.PNG` compris.
+            visible: trouve
+                .visible
+                .clone()
+                .unwrap_or_else(|| sous(&self.racine, &e.image_visible())),
+            document: sous(&self.racine, &e.document()),
+            originale: sous(&self.racine, &e.image_originale()),
+            signature: trouve.visible.as_deref().and_then(signature),
+            avec_document: trouve.document,
+            avec_originale: trouve.originale,
+            provenance: None,
+            annotations: 0,
+            dimensions: None,
+            probleme: None,
+            mois,
+            nom,
+        };
+        if trouve.document {
+            let lu = fs::read_to_string(&fiche.document)
+                .map_err(|e| e.to_string())
+                .and_then(|json| Document::lire(&json).map_err(|e| e.to_string()));
+            match lu {
+                Ok(document) => {
+                    fiche.annotations = document.annotations.len();
+                    fiche.dimensions = Some((document.origine.largeur, document.origine.hauteur));
+                    fiche.provenance = document.provenance;
+                }
+                // L'erreur de lecture se présente déjà : « document illisible : … ».
+                Err(e) => fiche.probleme = Some(e),
+            }
+        }
+        fiche
+    }
+}
+
+/// Les fichiers des dossiers de mois sous `racine` : `(mois, fichier, chemin)`. Ce qui
+/// n'est ni un dossier de mois ni un fichier au nom lisible est ignoré ; un dossier qui ne
+/// se lit pas est noté dans `echecs`.
+fn lister_les_mois(racine: &Path, echecs: &mut Vec<String>) -> Vec<(String, String, PathBuf)> {
+    let mut fichiers = Vec::new();
+    let dossiers = match fs::read_dir(racine) {
+        Ok(d) => d,
+        Err(e) => {
+            echecs.push(format!("{} : {e}", racine.display()));
+            return fichiers;
+        }
+    };
+    for dossier in dossiers.flatten() {
+        let Some(mois) = dossier.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        // Un dossier de mois : le cœur le reconnaît sur un nom de fichier quelconque.
+        if Emplacement::de_l_image_visible(&mois, "x.png").is_none()
+            || !dossier.file_type().is_ok_and(|t| t.is_dir())
+        {
+            continue;
+        }
+        match fs::read_dir(dossier.path()) {
+            Ok(contenu) => {
+                for entree in contenu.flatten() {
+                    if let Some(fichier) = entree.file_name().to_str()
+                        && entree.file_type().is_ok_and(|t| t.is_file())
+                    {
+                        fichiers.push((mois.clone(), fichier.to_owned(), entree.path()));
+                    }
+                }
+            }
+            Err(e) => echecs.push(format!("{} : {e}", dossier.path().display())),
+        }
+    }
+    fichiers
+}
+
+/// Le mois d'un dossier, en toutes lettres : `2026-11` donne `novembre 2026`.
+pub fn mois_en_lettres(mois: &str) -> String {
+    const NOMS: [&str; 12] = [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    ];
+    match (
+        mois.get(..4),
+        mois.get(5..).and_then(|m| m.parse::<usize>().ok()),
+    ) {
+        (Some(annee), Some(m @ 1..=12)) => format!("{} {annee}", NOMS[m - 1]),
+        _ => mois.to_owned(),
+    }
+}
+
+/// Le texte d'une recherche, ou de ce qu'on y cherche : en minuscules, sans accents —
+/// « ecran » trouve « Écran », « releve » trouve « Relevé ».
+pub fn normaliser(texte: &str) -> String {
+    let mut sortie = String::with_capacity(texte.len());
+    for c in texte.chars().flat_map(char::to_lowercase) {
+        match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => sortie.push('a'),
+            'ç' | 'ć' | 'č' => sortie.push('c'),
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => sortie.push('e'),
+            'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' => sortie.push('i'),
+            'ñ' | 'ń' | 'ň' => sortie.push('n'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ő' => sortie.push('o'),
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => sortie.push('u'),
+            'ý' | 'ÿ' => sortie.push('y'),
+            'œ' => sortie.push_str("oe"),
+            'æ' => sortie.push_str("ae"),
+            'ß' => sortie.push_str("ss"),
+            c => sortie.push(c),
+        }
+    }
+    sortie
+}
+
+/// Une capture répond à une recherche si chacun de ses mots se trouve dans son nom — date,
+/// heure, application —, son mois en lettres, ou sa provenance : application, titre de la
+/// fenêtre. Le texte reconnu dans l'image viendra s'y ajouter (spécification, § 4.1).
+pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
+    let mots: Vec<String> = normaliser(recherche)
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    if mots.is_empty() {
+        return true;
+    }
+    let mut botte = vec![fiche.nom.clone(), mois_en_lettres(&fiche.mois)];
+    if let Some(p) = &fiche.provenance {
+        botte.extend(p.application.clone());
+        botte.extend(p.fenetre.clone());
+    }
+    let botte = normaliser(&botte.join("\n"));
+    mots.iter().all(|mot| botte.contains(mot.as_str()))
+}
+
+/// Où va un fichier qu'on jette.
+pub trait Corbeille {
+    fn jeter(&self, chemin: &Path) -> Result<(), String>;
+}
+
+/// La corbeille du système : celle du Finder, de l'Explorateur, ou celle de freedesktop.org
+/// sous Linux. Sous macOS, par `NSFileManager` plutôt qu'en pilotant le Finder : sans
+/// autorisation de plus à demander — ADR 0014.
+pub struct CorbeilleDuSysteme;
+
+impl Corbeille for CorbeilleDuSysteme {
+    fn jeter(&self, chemin: &Path) -> Result<(), String> {
+        #[allow(unused_mut)]
+        let mut contexte = trash::TrashContext::default();
+        #[cfg(target_os = "macos")]
+        {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos};
+            contexte.set_delete_method(DeleteMethod::NsFileManager);
+        }
+        contexte
+            .delete(chemin)
+            .map_err(|e| format!("{} : {e}", chemin.display()))
+    }
+}
+
+/// Met une capture à la corbeille — ADR 0014 : l'image d'origine, puis le document, puis
+/// l'image visible, chacun repris par son nom, et l'on s'arrête au premier échec.
+///
+/// La panne gardée ici : **un original qui reste sans qu'on le voie**. L'image visible part
+/// en dernier : tant qu'elle est là, la capture reste dans la bibliothèque, et une
+/// suppression interrompue se voit et se reprend. Dans l'ordre inverse, un échec laisserait
+/// dans le dossier caché ce que les masques cachent, et plus rien ne le montrerait.
+pub fn jeter(fiche: &Fiche, corbeille: &dyn Corbeille) -> Result<(), String> {
+    for chemin in [&fiche.originale, &fiche.document, &fiche.visible] {
+        if fs::symlink_metadata(chemin).is_ok() {
+            corbeille.jeter(chemin)?;
+        }
+    }
+    Ok(())
+}
+
+/// Récrit l'image visible d'une capture qui l'a perdue : le document rendu sur son
+/// original — la même image que [`sortie`] —, ou, sans document, l'original tel quel, qui
+/// n'a alors aucune annotation à porter.
+pub fn restaurer(fiche: &Fiche) -> Result<(), String> {
+    if fiche.visible.exists() {
+        return Ok(());
+    }
+    if let Some(dossier) = fiche.visible.parent() {
+        fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+    }
+    if fiche.document.is_file() {
+        sortie(&fiche.entree()).map(|_| ())
+    } else if fiche.originale.is_file() {
+        let png = fs::read(&fiche.originale)
+            .map_err(|e| format!("{} : {e}", fiche.originale.display()))?;
+        ecrire(&fiche.visible, &png)
+    } else {
+        Err(format!("{} : ni document ni image d'origine", fiche.nom))
+    }
+}
+
+/// Ce qui sort d'une capture de la bibliothèque : avec son document, l'image qu'il rend
+/// ([`sortie`]) ; sans document — une image renommée, ou rangée par d'autres —, l'image
+/// visible telle qu'elle est, puisqu'il n'existe rien d'autre qu'elle.
+pub fn sortie_de(fiche: &Fiche) -> Result<Sortie, String> {
+    if fiche.document.is_file() {
+        return sortie(&fiche.entree());
+    }
+    let png = fs::read(&fiche.visible).map_err(|e| format!("{} : {e}", fiche.visible.display()))?;
+    let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
+    Ok(Sortie {
+        image,
+        fichier: fiche.visible.clone(),
+    })
 }
 
 #[cfg(test)]
@@ -332,6 +718,344 @@ mod tests {
         // Le document ouvert directement retrouve aussi son image visible.
         let ouvert = fichiers::ouvrir(&entree.document).unwrap();
         assert_eq!(ouvert.visible.as_deref(), Some(entree.visible.as_path()));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    // --- Le gestionnaire (issue #10) ---------------------------------------------------
+
+    fn le(jour: u8, heure: u8) -> Horodatage {
+        Horodatage::new(2026, 11, jour, heure, 0, 0).unwrap()
+    }
+
+    fn provenance_de(application: &str, fenetre: Option<&str>) -> Provenance {
+        Provenance {
+            date: "2026-11-19T14:02:11+01:00".into(),
+            application: Some(application.into()),
+            fenetre: fenetre.map(str::to_owned),
+        }
+    }
+
+    fn ajouter_un_masque(entree: &Entree) {
+        let mut document = Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+        document.annotations.push(masque());
+        fs::write(&entree.document, document.ecrire()).unwrap();
+    }
+
+    #[test]
+    fn la_bibliotheque_se_relit_sur_le_disque_de_la_plus_recente_a_la_plus_ancienne() {
+        let racine = dossier("inventaire");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        assert_eq!(
+            bibliotheque.inventaire(),
+            Inventaire::default(),
+            "une bibliothèque qui n'existe pas encore est vide"
+        );
+        let a = bibliotheque
+            .ranger(
+                &capture(),
+                le(3, 9),
+                provenance_de("Safari", Some("Relevé")),
+            )
+            .unwrap();
+        let b = bibliotheque
+            .ranger(&capture(), le(19, 14), provenance_de("Teams", None))
+            .unwrap();
+        let c = bibliotheque
+            .ranger(
+                &capture(),
+                Horodatage::new(2026, 12, 1, 8, 0, 0).unwrap(),
+                provenance_de("Mail", None),
+            )
+            .unwrap();
+        ajouter_un_masque(&b);
+        // Ce qui n'est pas rangé ainsi n'y entre pas.
+        fs::write(racine.join("perdue.png"), b"x").unwrap();
+        fs::create_dir_all(racine.join("Bureau")).unwrap();
+        fs::write(racine.join("Bureau/autre.png"), b"x").unwrap();
+        fs::write(racine.join("2026-11/notes.txt"), b"x").unwrap();
+        fs::write(racine.join("2026-11/.cachee.png"), b"x").unwrap();
+        // Une image renommée à la main : sans date dans son nom, au bout de son mois.
+        let renommee = racine.join("2026-11/zut.png");
+        fs::write(&renommee, encoder_png(&capture()).unwrap()).unwrap();
+
+        let inventaire = bibliotheque.inventaire();
+        let visibles: Vec<_> = inventaire.captures.iter().map(|f| &f.visible).collect();
+        assert_eq!(visibles, [&c.visible, &b.visible, &a.visible, &renommee]);
+        assert!(!inventaire.captures[3].avec_document);
+        assert!(inventaire.orphelines.is_empty() && inventaire.echecs.is_empty());
+        let fiche_a = &inventaire.captures[2];
+        assert_eq!(fiche_a.mois, "2026-11");
+        assert_eq!(fiche_a.nom, "2026-11-03 09.00.00 Safari");
+        assert_eq!(fiche_a.document, a.document);
+        assert!(fiche_a.avec_document && fiche_a.avec_originale);
+        assert_eq!(
+            fiche_a.provenance,
+            Some(provenance_de("Safari", Some("Relevé")))
+        );
+        assert_eq!(fiche_a.dimensions, Some((30, 20)));
+        assert_eq!(fiche_a.annotations, 0);
+        assert_eq!(inventaire.captures[1].annotations, 1);
+        assert!(fiche_a.signature.is_some());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un échec se voit : un document qui ne se lit pas n'est pas pris pour une absence de
+    /// document.
+    #[test]
+    fn un_document_illisible_se_dit() {
+        let racine = dossier("illisible");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance())
+            .unwrap();
+        fs::write(&entree.document, "{ pas un document").unwrap();
+        let fiche = &bibliotheque.inventaire().captures[0];
+        assert!(fiche.avec_document);
+        assert!(
+            fiche
+                .probleme
+                .as_deref()
+                .is_some_and(|p| p.starts_with("document illisible")),
+            "{:?}",
+            fiche.probleme
+        );
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La panne de l'ADR 0014 : une image visible effacée dans le Finder laisse son original
+    /// dans le dossier caché. La bibliothèque le montre, et sait rendre l'image — aplatie,
+    /// masque compris.
+    #[test]
+    fn une_image_effacee_hors_de_l_outil_laisse_une_orpheline_qui_se_restaure() {
+        let racine = dossier("orpheline");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance())
+            .unwrap();
+        ajouter_un_masque(&entree);
+        fs::remove_file(&entree.visible).unwrap();
+
+        let inventaire = bibliotheque.inventaire();
+        assert!(inventaire.captures.is_empty());
+        let [orpheline] = inventaire.orphelines.as_slice() else {
+            panic!("{:?}", inventaire.orphelines);
+        };
+        assert!(orpheline.avec_document && orpheline.avec_originale);
+        assert_eq!(orpheline.signature, None);
+        assert_eq!(orpheline.visible, entree.visible);
+
+        restaurer(orpheline).unwrap();
+        let visible = decoder_png(&fs::read(&entree.visible).unwrap())
+            .unwrap()
+            .image;
+        assert_eq!(
+            visible.pixel(5, 5),
+            [0, 0, 0, 255],
+            "restaurée sans son masque"
+        );
+        assert_eq!(bibliotheque.inventaire().captures.len(), 1);
+
+        // Sans document, l'original — qui n'a rien à masquer — redevient l'image visible.
+        fs::remove_file(&entree.visible).unwrap();
+        fs::remove_file(&entree.document).unwrap();
+        let orpheline = bibliotheque.inventaire().orphelines.remove(0);
+        assert!(!orpheline.avec_document && orpheline.avec_originale);
+        restaurer(&orpheline).unwrap();
+        assert_eq!(
+            decoder_png(&fs::read(&entree.visible).unwrap())
+                .unwrap()
+                .image,
+            capture()
+        );
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une corbeille d'essai : elle range ce qu'on jette dans un dossier, dans l'ordre, et
+    /// refuse le fichier de rang `refuse`.
+    struct CorbeilleDEssai {
+        dossier: PathBuf,
+        jetes: std::cell::RefCell<Vec<PathBuf>>,
+        refuse: Option<usize>,
+    }
+
+    impl CorbeilleDEssai {
+        fn new(dossier: PathBuf, refuse: Option<usize>) -> CorbeilleDEssai {
+            let _ = fs::remove_dir_all(&dossier);
+            fs::create_dir_all(&dossier).unwrap();
+            CorbeilleDEssai {
+                dossier,
+                jetes: Default::default(),
+                refuse,
+            }
+        }
+    }
+
+    impl Corbeille for CorbeilleDEssai {
+        fn jeter(&self, chemin: &Path) -> Result<(), String> {
+            let rang = self.jetes.borrow().len();
+            if self.refuse == Some(rang) {
+                return Err(format!("{} : refusé", chemin.display()));
+            }
+            fs::rename(chemin, self.dossier.join(rang.to_string())).map_err(|e| e.to_string())?;
+            self.jetes.borrow_mut().push(chemin.to_path_buf());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn jeter_met_les_trois_fichiers_a_la_corbeille_l_original_d_abord() {
+        let racine = dossier("jeter");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        bibliotheque
+            .ranger(&capture(), quand(), provenance())
+            .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), None);
+        jeter(&fiche, &corbeille).unwrap();
+        assert_eq!(
+            *corbeille.jetes.borrow(),
+            [
+                fiche.originale.clone(),
+                fiche.document.clone(),
+                fiche.visible.clone()
+            ]
+        );
+        assert_eq!(bibliotheque.inventaire(), Inventaire::default());
+        let _ = fs::remove_dir_all(&racine);
+        let _ = fs::remove_dir_all(&corbeille.dossier);
+    }
+
+    /// La garde de l'ADR 0014 : une suppression qui échoue à mi-chemin laisse l'image
+    /// visible — la capture reste dans la bibliothèque, l'échec se dit, et la reprise jette
+    /// ce qui reste. Jamais un original seul, que plus rien ne montrerait.
+    #[test]
+    fn une_suppression_interrompue_laisse_la_capture_visible_et_se_reprend() {
+        for refuse in [0, 1, 2] {
+            let racine = dossier(&format!("interrompue-{refuse}"));
+            let bibliotheque = Bibliotheque::a(racine.clone());
+            bibliotheque
+                .ranger(&capture(), quand(), provenance())
+                .unwrap();
+            let fiche = bibliotheque.inventaire().captures.remove(0);
+            let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), Some(refuse));
+            assert!(jeter(&fiche, &corbeille).is_err(), "échec non dit");
+            let inventaire = bibliotheque.inventaire();
+            assert!(
+                inventaire.orphelines.is_empty(),
+                "refus au rang {refuse} : un original reste sans image visible"
+            );
+            assert_eq!(inventaire.captures.len(), 1, "refus au rang {refuse}");
+
+            // La reprise, par le nom, jette ce qui reste.
+            let reste = inventaire.captures[0].clone();
+            let reprise = CorbeilleDEssai::new(racine.with_extension("reprise"), None);
+            jeter(&reste, &reprise).unwrap();
+            assert_eq!(bibliotheque.inventaire(), Inventaire::default());
+            let _ = fs::remove_dir_all(&racine);
+            let _ = fs::remove_dir_all(&corbeille.dossier);
+            let _ = fs::remove_dir_all(&reprise.dossier);
+        }
+    }
+
+    #[test]
+    fn la_recherche_trouve_par_le_nom_le_mois_et_la_provenance_sans_accents() {
+        let racine = dossier("recherche");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        bibliotheque
+            .ranger(
+                &capture(),
+                quand(),
+                provenance_de("Safari", Some("Relevé de compte — Écran")),
+            )
+            .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        for oui in [
+            "",
+            "  ",
+            "safari",
+            "SAFARI",
+            "releve",
+            "Relevé",
+            "ecran",
+            "safari releve",
+            "2026-11-19",
+            "14.02",
+            "novembre",
+            "novembre 2026",
+        ] {
+            assert!(
+                correspond(&fiche, oui),
+                "« {oui} » ne trouve pas la capture"
+            );
+        }
+        for non in ["teams", "safari teams", "octobre", "2025"] {
+            assert!(!correspond(&fiche, non), "« {non} » trouve la capture");
+        }
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn le_nom_d_une_capture_dit_son_instant_et_son_application() {
+        assert_eq!(
+            instant_du_nom("2026-11-19 14.02.11 Safari 2"),
+            Some([2026, 11, 19, 14, 2, 11])
+        );
+        assert_eq!(
+            instant_du_nom("2026-11-19 14.02.11"),
+            Some([2026, 11, 19, 14, 2, 11])
+        );
+        assert_eq!(instant_du_nom("capture du matin"), None);
+        assert_eq!(instant_du_nom("2026-11-19 14.02.11Safari"), None);
+        assert_eq!(instant_du_nom("2026-11-19 14:02:11 Safari"), None);
+        assert_eq!(instant_du_nom("2026-1é-19 14.02.11"), None);
+        assert_eq!(mois_en_lettres("2026-11"), "novembre 2026");
+        assert_eq!(mois_en_lettres("2027-02"), "février 2027");
+
+        let racine = dossier("application");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(
+                &capture(),
+                quand(),
+                provenance_de("Visual Studio Code", None),
+            )
+            .unwrap();
+        // La provenance d'abord ; sans document, la fin du nom.
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(fiche.application().as_deref(), Some("Visual Studio Code"));
+        fs::remove_file(&entree.document).unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(fiche.application().as_deref(), Some("Visual Studio Code"));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Ce qui sort d'une capture de la bibliothèque passe par son document quand elle en a
+    /// un — masque compris, même ajouté hors de l'éditeur —, et sinon par l'image visible.
+    #[test]
+    fn ce_qui_sort_d_une_fiche_est_l_image_aplatie() {
+        let racine = dossier("sortie-fiche");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance())
+            .unwrap();
+        ajouter_un_masque(&entree);
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        let sortie = sortie_de(&fiche).unwrap();
+        assert_eq!(
+            sortie.image.pixel(5, 5),
+            [0, 0, 0, 255],
+            "l'original est sorti"
+        );
+        assert_eq!(
+            decoder_png(&fs::read(&sortie.fichier).unwrap())
+                .unwrap()
+                .image,
+            sortie.image
+        );
+
+        fs::remove_file(&entree.document).unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(sortie_de(&fiche).unwrap().image, sortie.image);
         let _ = fs::remove_dir_all(&racine);
     }
 
