@@ -10,3 +10,7 @@
 /docs/historique/
 # Les captures de la relecture d'Impeccable : refaites à chaque relecture, depuis le code.
 /.impeccable/review/
+# Le site construit (node site/construire.mjs), et la cible de sa mise en ligne, qui décrit
+# un réseau privé.
+/site/dist/
+/site/deploy/deploy.env

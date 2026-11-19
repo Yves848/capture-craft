@@ -1,0 +1,10 @@
+{
+  "domaine": "capture-craft.yg-devworks.com",
+  "langueSource": "fr",
+  "langues": ["fr", "en"],
+  "depot": "https://gitlab.yg-devworks.com/yves/capture-craft",
+  "flux": "https://gitlab.yg-devworks.com/yves/capture-craft/-/tags?format=atom",
+  "issues": "https://gitlab.yg-devworks.com/yves/capture-craft/-/issues",
+  "premiereVersion": null,
+  "pages": ["accueil", "guide", "telecharger"]
+}

@@ -161,13 +161,34 @@ else
   fi
 fi
 
+# Le site (site/, ADR 0015) : ses tests construisent toutes les pages et vérifient ce qui y
+# casserait en silence, comme les clés de traduction, les liens, la CSP ou un lien vers un
+# exécutable non publié. Ils ne demandent que node. Sans lui, le site n'est pas contrôlé, et
+# c'est dit en fin de contrôle, comme une cible Rust absente.
+site_saute=""
+if [ -d site/test ]; then
+  if command -v node >/dev/null 2>&1; then
+    node --test site/test/ > "$journal" 2>&1 || en_echec "site : tests en échec"
+  else
+    site_saute="le site (node introuvable)"
+  fi
+fi
+
 # Le code est désormais jugé par les contrôles ci-dessus : le marqueur est à 0.
 MARQUEUR_CONTROLES_A_ECRIRE=0
 # ---------------------------------------------------------------------------------
 
+# Dit en échec comme en réussite : un contrôle sauté ne doit pas se perdre derrière un autre.
+site_non_controle() {
+  if [ -n "$site_saute" ]; then
+    echo "Non contrôlé ici : $site_saute. Installer node pour lancer node --test site/test/."
+  fi
+}
+
 if [ -s "$echecs" ]; then
   echo "Contrôle du projet : échec"
   cat "$echecs"
+  site_non_controle
   exit 1
 fi
 
@@ -182,3 +203,4 @@ if [ -n "$cibles_sautees" ]; then
   echo "Non contrôlé ici, la cible Rust n’étant pas installée :$cibles_sautees"
   echo "Pour l’installer : rustup target add$cibles_sautees"
 fi
+site_non_controle

@@ -1,0 +1,242 @@
+// Les gardes du site (ADR 0016). Ce qu'elles protègent casse en silence : une clé oubliée
+// dans une langue, un lien mort, un script en ligne que la CSP bloquera en ligne et pas en
+// local, un lien vers un exécutable alors qu'aucun n'est publié (ADR 0015).
+//
+//   node --test site/test/
+//
+// SITE_RACINE désigne un autre dossier site/ : c'est ainsi que chaque garde a été vue
+// échouer, sur une copie jetable où le défaut qu'elle surveille avait été introduit.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, posix } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const RACINE = process.env.SITE_RACINE || join(dirname(fileURLToPath(import.meta.url)), '..');
+const { construire, ecrire, clesAPlat, lireConfiguration, icones } = await import(pathToFileURL(join(RACINE, 'construire.mjs')).href);
+const { ENTETES } = await import(pathToFileURL(join(RACINE, 'servir.mjs')).href);
+
+const { config, dictionnaires } = lireConfiguration(RACINE);
+const { fichiers } = construire(RACINE);
+const pagesHtml = Object.entries(fichiers).filter(([chemin]) => chemin.endsWith('.html'));
+
+function gabarits() {
+  const dossiers = [join(RACINE, 'gabarits'), join(RACINE, 'gabarits', 'fragments')];
+  return dossiers.flatMap((d) => readdirSync(d).filter((n) => n.endsWith('.html')).map((n) => readFileSync(join(d, n), 'utf8')));
+}
+
+/** Les attributs href et src d'une page, hors liens absolus vers d'autres sites. */
+function liens(html) {
+  return [...html.matchAll(/\s(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
+}
+
+/** Une page construite, ou celle qu'un dossier sert (index.html). */
+function cible(depuis, lien) {
+  const [chemin] = lien.split('#');
+  if (chemin === '') return depuis;
+  const base = chemin.startsWith('/') ? '' : posix.dirname(depuis) + '/';
+  let r = posix.normalize(base + chemin).replace(/^\/+/, '');
+  if (r === '.' || r === './') r = '';
+  if (r === '' || r.endsWith('/')) r += 'index.html';
+  return r;
+}
+
+const ACTIFS = join(RACINE, 'actifs');
+function existe(chemin) {
+  if (chemin in fichiers) return true;
+  return chemin.startsWith('actifs/') && existsSync(join(ACTIFS, chemin.slice('actifs/'.length)));
+}
+
+test('chaque langue a exactement les clés de la langue source', () => {
+  const source = new Set(clesAPlat(dictionnaires[config.langueSource]));
+  for (const langue of config.langues) {
+    const cles = new Set(clesAPlat(dictionnaires[langue]));
+    const manquantes = [...source].filter((c) => !cles.has(c));
+    const enTrop = [...cles].filter((c) => !source.has(c));
+    assert.deepEqual({ manquantes, enTrop }, { manquantes: [], enTrop: [] }, `dictionnaire ${langue}`);
+  }
+});
+
+test('aucune clé de dictionnaire ne dort', () => {
+  const textes = gabarits().join('\n');
+  const employees = new Set([...textes.matchAll(/\{\{t ([\w.-]+)\}\}/g)].map((m) => m[1]));
+  const dormantes = clesAPlat(dictionnaires[config.langueSource])
+    .filter((c) => !employees.has(c))
+    // Lues par la construction elle-même, pas par un gabarit.
+    .filter((c) => !/^pages\.\w+\.(chemin|titre|description)$/.test(c) && c !== 'langue.code');
+  assert.deepEqual(dormantes, []);
+});
+
+test('chaque page existe dans chaque langue, plus la racine, la 404 et le plan du site', () => {
+  for (const langue of config.langues) {
+    for (const page of config.pages) {
+      const segment = dictionnaires[langue].pages[page].chemin;
+      const chemin = segment === '' ? `${langue}/index.html` : `${langue}/${segment}/index.html`;
+      assert.ok(chemin in fichiers, chemin);
+    }
+  }
+  for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt']) assert.ok(f in fichiers, f);
+});
+
+test('chaque lien interne mène à une page, un actif ou une ancre qui existe', () => {
+  const morts = [];
+  for (const [chemin, html] of pagesHtml) {
+    for (const lien of liens(html)) {
+      if (/^(https?:|mailto:|data:)/.test(lien)) continue;
+      const page = cible(chemin, lien);
+      if (!existe(page)) { morts.push(`${chemin} → ${lien}`); continue; }
+      const ancre = lien.split('#')[1];
+      if (ancre && page.endsWith('.html') && !new RegExp(`\\sid="${ancre}"`).test(fichiers[page])) {
+        morts.push(`${chemin} → ${lien} (ancre absente)`);
+      }
+    }
+  }
+  assert.deepEqual(morts, []);
+});
+
+test('les versions d\'une page se désignent les unes les autres (hreflang)', () => {
+  const origine = `https://${config.domaine}/`;
+  const ecarts = [];
+  for (const [chemin, html] of pagesHtml) {
+    if (!/^[a-z]{2}\//.test(chemin)) continue;
+    const ici = origine + chemin.replace(/index\.html$/, '');
+    const alternatives = [...html.matchAll(/<link rel="alternate" hreflang="([\w-]+)" href="([^"]+)">/g)];
+    if (alternatives.filter(([, h]) => h !== 'x-default').length !== config.langues.length) {
+      ecarts.push(`${chemin} : ${alternatives.length} alternatives`);
+    }
+    for (const [, langue, href] of alternatives) {
+      if (langue === 'x-default') continue;
+      const autre = fichiers[href.slice(origine.length) + 'index.html'];
+      if (!autre) { ecarts.push(`${chemin} → ${href} : page absente`); continue; }
+      if (!autre.includes(`href="${ici}"`)) ecarts.push(`${href} ne désigne pas ${ici}`);
+    }
+  }
+  assert.deepEqual(ecarts, []);
+});
+
+test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
+  const fautes = [];
+  for (const [chemin, html] of pagesHtml) {
+    for (const m of html.matchAll(/<script\b([^>]*)>/g)) if (!/\ssrc=/.test(m[1])) fautes.push(`${chemin} : <script> en ligne`);
+    if (/<style\b/.test(html)) fautes.push(`${chemin} : <style>`);
+    if (/\sstyle="/.test(html)) fautes.push(`${chemin} : attribut style`);
+    const evenement = html.match(/\son[a-z]+="/);
+    if (evenement) fautes.push(`${chemin} : ${evenement[0].trim()}`);
+    if (/javascript:/i.test(html)) fautes.push(`${chemin} : javascript:`);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test('aucun lien vers un exécutable tant qu\'aucune version n\'est publiée (ADR 0015)', { skip: config.premiereVersion !== null }, () => {
+  const binaires = /\.(dmg|pkg|zip|exe|msi|msix|appimage|deb|rpm|app|tar\.gz|tgz)(?:[?#]|$)/i;
+  const fautes = [];
+  for (const [chemin, html] of pagesHtml) {
+    for (const lien of liens(html)) if (binaires.test(lien)) fautes.push(`${chemin} → ${lien}`);
+    if (/\/-\/releases\//.test(html)) fautes.push(`${chemin} : lien vers une release`);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test('aucun tiret cadratin dans le texte visible', () => {
+  const fautes = [];
+  for (const langue of config.langues) {
+    const plats = clesAPlat(dictionnaires[langue]);
+    for (const cle of plats) {
+      const valeur = cle.split('.').reduce((o, c) => o[c], dictionnaires[langue]);
+      if (valeur.includes('—')) fautes.push(`${langue} : ${cle}`);
+    }
+  }
+  for (const [chemin, html] of pagesHtml) {
+    const visible = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '');
+    if (visible.includes('—')) fautes.push(chemin);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test('les icônes de l\'application sont toutes transcrites pour le site', () => {
+  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'icones.rs'), 'utf8');
+  const corps = rust.slice(rust.indexOf('pub enum Icone {'), rust.indexOf('}', rust.indexOf('pub enum Icone {')));
+  // Les variantes à paramètre (épaisseur, taille, grain) sont des réglages, absents du site.
+  const unitaires = [...corps.matchAll(/^\s{4}([A-Z]\w*),/gm)].map((m) => m[1].toLowerCase());
+  assert.ok(unitaires.length > 10, 'la liste des icônes de l\'app n\'a pas été lue');
+  const site = icones(RACINE).noms;
+  assert.deepEqual(unitaires.filter((n) => !site.includes(n)), []);
+});
+
+test('l\'aperçu local et la mise en ligne envoient la même politique de sécurité', () => {
+  const script = readFileSync(join(RACINE, 'deploy', 'mise-en-ligne.sh'), 'utf8');
+  const csp = script.match(/Content-Security-Policy "([^"]+)"/);
+  assert.ok(csp, 'mise-en-ligne.sh n\'écrit pas de Content-Security-Policy');
+  assert.equal(csp[1], ENTETES['Content-Security-Policy']);
+});
+
+test('l\'écriture produit un dossier complet, actifs compris', () => {
+  const sortie = mkdtempSync(join(tmpdir(), 'site-cc-'));
+  try {
+    ecrire(sortie, RACINE);
+    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/polices/archivo.woff2']) {
+      assert.ok(existsSync(join(sortie, f)), f);
+    }
+  } finally {
+    rmSync(sortie, { recursive: true, force: true });
+  }
+});
+
+// --- La mise en ligne : la réécriture du bloc Caddy, sur un Caddyfile que d'autres sites partagent.
+
+/** Le passage du script qui réécrit le bloc, extrait tel quel entre ses deux commentaires repères. */
+function reecritureCaddy() {
+  const script = readFileSync(join(RACINE, 'deploy', 'mise-en-ligne.sh'), 'utf8');
+  const debut = script.indexOf('# --- La réécriture du bloc');
+  const fin = script.indexOf('# --- Fin de la réécriture ---');
+  assert.ok(debut >= 0 && fin > debut, 'les repères de la réécriture manquent dans mise-en-ligne.sh');
+  return script.slice(debut, fin);
+}
+
+/** Rejoue la réécriture sur `contenu` ; rend le code de sortie et le Caddyfile qui en résulte. */
+function reecrire(contenu) {
+  const dossier = mkdtempSync(join(tmpdir(), 'cc-caddy-'));
+  const fichier = join(dossier, 'Caddyfile');
+  writeFileSync(fichier, contenu);
+  const tour = spawnSync('bash', ['-c', `set -euo pipefail; caddyfile="$1"; domaine="$2"; racine="$3"\n${reecritureCaddy()}`,
+    '_', fichier, config.domaine, '/var/www/capture-craft'], { encoding: 'utf8' });
+  const caddyfile = readFileSync(fichier, 'utf8');
+  rmSync(dossier, { recursive: true, force: true });
+  return { code: tour.status, caddyfile };
+}
+
+const VOISIN = 'portfolio.example.org {\n\troot * /var/www/portfolio/current\n\tfile_server\n}\n';
+const SUIVANT = 'jigger.example.org {\n\treverse_proxy 192.0.2.11:80\n}\n';
+const unix = { skip: process.platform === 'win32' ? 'bash et awk : la mise en ligne part d\'un poste Unix' : false };
+
+test('la mise en ligne réécrit son bloc sans en ajouter un, ni toucher aux voisins', unix, () => {
+  const une = reecrire(VOISIN);
+  assert.equal(une.code, 0);
+  const deux = reecrire(une.caddyfile + SUIVANT);
+  const trois = reecrire(deux.caddyfile);
+  assert.equal(trois.caddyfile, deux.caddyfile, 'une publication de plus ne change plus rien');
+  const tete = new RegExp(`^${config.domaine.replaceAll('.', '\\.')} \\{$`, 'gm');
+  assert.equal(trois.caddyfile.match(tete)?.length, 1);
+  assert.ok(trois.caddyfile.includes(VOISIN) && trois.caddyfile.includes(SUIVANT), 'les sites voisins restent');
+  assert.ok(trois.caddyfile.includes(`Content-Security-Policy "${ENTETES['Content-Security-Policy']}"`));
+  assert.match(trois.caddyfile, /rewrite \* \/404\.html/);
+});
+
+test('un repère de fin abîmé arrête la mise en ligne au lieu d\'effacer les sites qui suivent', unix, () => {
+  const publie = reecrire(VOISIN).caddyfile + SUIVANT;
+  const abime = publie.replace(`# <<< ${config.domaine}\n`, `# <<< ${config.domaine} \n`);
+  assert.notEqual(abime, publie);
+  const tour = reecrire(abime);
+  assert.notEqual(tour.code, 0);
+  assert.equal(tour.caddyfile, abime, 'le Caddyfile reste tel qu\'il était');
+});
+
+test('un bloc en double arrête la mise en ligne', unix, () => {
+  const bloc = reecrire('').caddyfile;
+  const tour = reecrire(bloc + VOISIN + bloc);
+  assert.notEqual(tour.code, 0);
+  assert.equal(tour.caddyfile, bloc + VOISIN + bloc);
+});

@@ -1,0 +1,122 @@
+# Le site de Capture-Craft
+
+Le site public de l'outil : une page de présentation, un guide et une page de téléchargement,
+en français et en anglais. Il sera servi sous `https://capture-craft.yg-devworks.com/`. Les
+choix techniques et leurs raisons sont dans
+l'[ADR 0016](../docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md),
+la direction visuelle dans [DESIGN.md](DESIGN.md) et le parcours de la page d'accueil dans
+[BRIEF.md](BRIEF.md).
+
+Il ne faut que node, sans aucun paquet à installer. Le site est construit et contrôlé sous
+node 26 ; une version plus ancienne n'a pas été essayée.
+
+## Commandes
+
+```sh
+node site/construire.mjs          # construit site/dist/
+node site/servir.mjs              # aperçu sur http://localhost:4600/, avec les en-têtes de production
+node site/servir.mjs --lan        # le même, joignable depuis le Mac ou le PC du réseau local
+node --test site/test/            # les contrôles, que lance aussi scripts/verifier.sh
+bash site/deploy/mise-en-ligne.sh # publie (voir plus bas)
+```
+
+L'aperçu ne construit pas : relancer `construire.mjs` après chaque modification.
+`servir.mjs` envoie la même politique de sécurité que le serveur en ligne. Une page qui
+l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
+
+## Ce qu'il y a dedans
+
+| Chemin | Rôle |
+|---|---|
+| `site.json` | Le domaine, les langues, les pages, les adresses du dépôt et du flux des versions, `premiereVersion` |
+| `langues/fr.json`, `langues/en.json` | Tout le texte, une clé par phrase. Le français est la langue source |
+| `gabarits/page.html` | L'enveloppe commune : tête, en-tête, pied |
+| `gabarits/accueil.html`, `guide.html`, `telecharger.html` | Le contenu des trois pages |
+| `gabarits/racine.html`, `404.html` | Le choix de la langue à la racine, et la page d'erreur bilingue |
+| `gabarits/fragments/` | Les morceaux inclus, dont les dessins (`symboles.html` porte les scènes) |
+| `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site |
+| `actifs/icones.js` | Les icônes de l'application, transcrites d'`app/src/icones.rs` |
+| `actifs/vendor/scrollcraft/` | Le moteur de défilement ScrollCraft, copié tel quel (MIT) : ne pas le modifier |
+| `actifs/polices/` | Archivo (OFL 1.1), avec sa licence et `licences.txt` |
+| `test/site.test.mjs` | Les contrôles |
+| `deploy/` | La mise en ligne |
+
+## Les gabarits
+
+Huit formes, toutes entre doubles accolades. Une forme inconnue ou une clé absente arrête la
+construction, qui dit où.
+
+| Forme | Ce qu'elle rend |
+|---|---|
+| `{{t accueil.titre}}` | Le texte de la clé, dans la langue de la page (le HTML y est permis) |
+| `{{lien guide#annoter}}` | Un lien relatif vers une page du site, dans la même langue |
+| `{{actif site.css}}` | Un lien relatif vers un fichier de `actifs/` |
+| `{{config depot}}` | Une valeur de `site.json` |
+| `{{#si premiereVersion}}…{{sinon}}…{{/si}}` | L'un ou l'autre, selon une valeur de `site.json` |
+| `{{inclure entete}}` | Un fragment de `gabarits/fragments/` |
+| `{{icone viseur}}` | Une icône de l'application, au repos. Elle s'anime au survol |
+| `{{var contenu}}` | Une valeur calculée par la construction |
+
+Un texte de dictionnaire peut lui-même contenir `{{lien …}}` ou `{{config …}}`.
+
+## Ce qui est interdit, et pourquoi
+
+- **Pas de script, de `<style>`, d'attribut `style` ni d'attribut `on…` dans le HTML.** La
+  politique de sécurité (`default-src 'self'`) les bloque en ligne, sans erreur visible ailleurs
+  que dans la console. Le script pose les styles par `element.style.setProperty`.
+- **Pas de lien vers un exécutable** tant que `premiereVersion` vaut `null` : aucune version
+  n'est encore publiée ([ADR 0015](../docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)), et un lien vers une release qui n'existe pas
+  casserait sans bruit.
+- **Pas de tiret cadratin** dans le texte.
+- **Pas de raccourci sur la rangée des chiffres ni sur un symbole décalé** : les claviers
+  visés sont aussi des AZERTY. Les touches de l'essai sont des lettres.
+
+Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
+
+- mêmes clés dans chaque langue, aucune clé inutilisée ;
+- tous les liens et ancres internes résolus ;
+- `hreflang` réciproques ;
+- même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
+- la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé.
+
+## Ajouter une langue
+
+1. Copier `langues/fr.json` en `langues/<code>.json` et traduire chaque valeur, y compris les
+   segments d'adresse `pages.*.chemin`.
+2. Ajouter le code à `langues` dans `site.json`.
+3. `node --test site/test/` : une clé oubliée ou en trop est nommée.
+
+## Le jour de la première version
+
+Une version se publie par un tag, dont le pipeline crée la release et dépose les archives des
+trois systèmes ([Publier une version](../docs/publier-une-version.md)). Le site ne le voit
+pas de lui-même. Une fois la release en ligne sur la page *Releases* du projet :
+
+1. donner à `premiereVersion` le tag publié (par exemple `"v1.0.0"`), par une demande de
+   fusion. Les boutons de téléchargement de macOS, Windows et Linux mènent alors à cette
+   release, et le contrôle des liens vers un exécutable s'efface de lui-même ;
+2. republier le site.
+
+Avant que la release existe, ces boutons mèneraient à une page introuvable.
+
+## La mise en ligne
+
+Le site est servi par le Caddy du homelab, comme celui de Lineside.
+
+```sh
+cp site/deploy/deploy.env.example site/deploy/deploy.env   # puis y écrire SITE_HOST, la cible SSH
+bash site/deploy/mise-en-ligne.sh
+```
+
+Le script refuse de publier dans quatre cas :
+
+- le domaine ne résout pas ;
+- `site/` a des modifications non commitées ;
+- un contrôle échoue ;
+- Caddy refuse la configuration. Le Caddyfile est alors restauré.
+
+Chaque publication est une release datée sous `/var/www/capture-craft/releases/`. Le lien
+`current` bascule d'un coup, et les cinq dernières releases sont gardées. Revenir en
+arrière, c'est refaire ce lien vers une release précédente.
+
+`deploy.env` décrit un réseau privé : il n'est pas versionné.

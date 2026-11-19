@@ -8,6 +8,8 @@ Les consignes des agents qui travaillent sur Capture-Craft. Profil Architecture 
 - Version testable : `sh scripts/version-testable.sh` — demande `cargo-zigbuild` et `zig`
 - Version testable macOS de l'éditeur : `sh scripts/construire-sur-mac.sh HOTE` — sur un Mac, par SSH
 - Publier une version : un tag `vX.Y.Z` sur `main` — [docs/publier-une-version.md](docs/publier-une-version.md)
+- Site : `node site/construire.mjs`, aperçu `node site/servir.mjs`, contrôles `node --test site/test/`,
+  mise en ligne `bash site/deploy/mise-en-ligne.sh` — voir [site/README.md](site/README.md)
 
 ## Chaque livraison s'essaie
 
@@ -26,6 +28,10 @@ demande de fusion livre donc une **version testable** :
 - une demande de fusion n'est prête qu'une fois ce job réussi, et sa description donne le
   lien du job et ce qu'il faut essayer.
 
+Le site (`site/`) suit la même règle : une demande de fusion qui le touche dit comment le
+voir. `node site/servir.mjs --lan` le rend joignable depuis le Mac et le PC du réseau local,
+et la description donne l'adresse et les pages à regarder.
+
 ## Publier une version
 
 Une version publiée est publique et ne se remplace pas : son numéro, et le moment de la
@@ -40,4 +46,7 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   la release ;
 - le premier tag fige la version 1 du format du document (ADR 0007) ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
-  `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter.
+  `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
+- une fois la release en ligne, le site ne le sait pas de lui-même : `premiereVersion`
+  reçoit le tag dans `site/site.json`, puis le site est republié
+  ([site/README.md](site/README.md)).

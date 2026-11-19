@@ -80,6 +80,10 @@ abandonne le job, qui se relance depuis le pipeline.
    Ou le verbe `taguer` de `forge-cycle`. **Pas son verbe `publier`** : c'est le pipeline qui
    crée la release, et il refuse d'en remplacer une.
 3. **Le pipeline du tag** : la page *Releases* du projet porte la version quand il a fini.
+4. **Le site**, une fois la release en ligne : il ne la voit pas de lui-même et dirait encore
+   « pas encore publiée ». Par une demande de fusion, `premiereVersion` reçoit le tag dans
+   `site/site.json` ; les boutons de téléchargement mènent alors à la release. Puis
+   `bash site/deploy/mise-en-ligne.sh` ([site/README.md](../site/README.md)).
 
 **Le premier tag fige la version 1 du format** du document (ADR 0007).
 

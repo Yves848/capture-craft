@@ -68,6 +68,18 @@ exécutables ne sont pas signés pour être distribués.
   sur le Mac joignable en SSH sous ce nom et l'y dépose dans Téléchargements. L'archive du
   pipeline ne contient pour macOS que la ligne de commande.
 
+## Le site
+
+Le site public de l'outil (présentation, guide, téléchargement, en français et en anglais)
+vit dans [`site/`](site/README.md). Il ne demande que node :
+
+```sh
+node site/construire.mjs && node site/servir.mjs    # aperçu sur http://localhost:4600/
+```
+
+Il sera servi sous `capture-craft.yg-devworks.com` ; aucune version n'y est encore
+téléchargeable — [ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md).
+
 ## Contrôle
 
 ```sh
@@ -76,7 +88,8 @@ sh scripts/verifier.sh
 
 Il vérifie les documents, et pour le code de l'outil : les tests, le contrôle de types pour
 Windows et macOS, les licences des dépendances. Il refuse aussi toute
-dépendance système dans le cœur.
+dépendance système dans le cœur. Quand node est présent, il lance aussi les contrôles du
+site ; sinon il dit que le site n'a pas été contrôlé.
 
 ## Licence
 
