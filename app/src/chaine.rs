@@ -32,7 +32,7 @@ use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
 use crate::icones::{self, Icone};
-use crate::plateforme::{self, ActionDuMenu, BarreDesMenus};
+use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
 use crate::selection::{self, Action, EcranFige, Issue, verrou};
 
@@ -44,6 +44,9 @@ const VIGNETTE: [f32; 2] = [280.0, 172.0];
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
 const DISPARITION: Duration = Duration::from_millis(250);
+/// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
+/// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
+const LIMITE_DE_POSE: u32 = 60;
 
 /// Les écrans figés, et ce qu'il faut pour ranger la zone qu'on y choisira.
 pub struct Preparation {
@@ -224,6 +227,9 @@ enum Etat {
         fenetres: Vec<Arc<Mutex<EcranFige>>>,
         issue: Issue,
         passes: u32,
+        /// Ce que le système a fait de chaque fenêtre de sélection qu'on pose au-dessus de
+        /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
+        poses: Vec<Pose>,
         depuis_l_accueil: bool,
     },
     Vignette(Box<Vignette>),
@@ -419,16 +425,18 @@ impl Chaine {
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool) {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(preparation) => {
-                let fenetres = preparation
+                let fenetres: Vec<_> = preparation
                     .ecrans
                     .iter()
                     .map(|fige| Arc::new(Mutex::new(fige.clone())))
                     .collect();
+                let poses = vec![Pose::Attendue; fenetres.len()];
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
                     issue: Issue::default(),
                     passes: 0,
+                    poses,
                     depuis_l_accueil,
                 };
                 plateforme::au_premier_plan();
@@ -444,9 +452,11 @@ impl Chaine {
 
     fn selection(&mut self, ctx: &egui::Context) {
         let Etat::Selection {
+            preparation,
             fenetres,
             issue,
             passes,
+            poses,
             ..
         } = &mut self.etat
         else {
@@ -455,16 +465,46 @@ impl Chaine {
         for (indice, fenetre) in fenetres.iter().enumerate() {
             selection::montrer(ctx, indice, fenetre, issue);
         }
-        // Les fenêtres n'existent qu'après leur premier affichage : on les élève, et on
-        // donne le clavier à la première, pendant les premières passes.
+        // Les fenêtres n'existent qu'après leur premier affichage : on les pose au-dessus de
+        // tout jusqu'à ce que le système l'ait fait pour chacune, et on donne le clavier à la
+        // première.
         *passes += 1;
-        if *passes <= 6 {
+        let mut a_poser = false;
+        if *passes <= LIMITE_DE_POSE {
+            for (fenetre, pose) in fenetres.iter().zip(poses.iter_mut()) {
+                if *pose != Pose::Posee {
+                    let (titre, cadre) = {
+                        let f = verrou(fenetre);
+                        (f.titre(), f.ecran.cadre)
+                    };
+                    *pose = plateforme::poser_au_dessus_de_tout(&titre, cadre);
+                    a_poser |= *pose != Pose::Posee;
+                }
+            }
+            if a_poser && *passes == LIMITE_DE_POSE {
+                // Un échec se voit : il sera dit avec la capture.
+                for (fenetre, pose) in fenetres.iter().zip(poses.iter()) {
+                    let nom = verrou(fenetre).ecran.nom.clone();
+                    match pose {
+                        Pose::Posee => {}
+                        Pose::Attendue => preparation.avertissements.push(format!(
+                            "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser \
+                             au-dessus de la barre des menus"
+                        )),
+                        Pose::Refusee(detail) => preparation.avertissements.push(format!(
+                            "{nom} : la fenêtre de sélection n'a pas pu passer au-dessus de la \
+                             barre des menus ({detail})"
+                        )),
+                    }
+                }
+            }
+        }
+        if *passes <= 6 || (a_poser && *passes < LIMITE_DE_POSE) {
             // Fenêtre principale cachée, sa passe complète ne tourne que si on la demande,
             // ou qu'une fenêtre fille est visible — ce que les fenêtres de sélection ne sont
             // pas encore. Ensuite, c'est leur visibilité qui la fait tourner : la demander
             // à chaque passe relancerait une passe sans fin.
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
-            plateforme::elever_fenetres(selection::TITRE);
             if *passes == 2
                 && let Some(premiere) = fenetres.first()
             {

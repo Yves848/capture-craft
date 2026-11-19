@@ -211,6 +211,25 @@ pub fn reduire(image: &ImageRvba, cote: u32) -> ImageRvba {
     ImageRvba::new(largeur, hauteur, octets).expect("la réduction garde la taille du tampon")
 }
 
+/// Un cadre du repère des écrans de macOS — celui de ScreenCaptureKit et de la liste des
+/// fenêtres : origine au coin haut-gauche de l'écran principal, y vers le bas — dans le
+/// repère d'AppKit, où se posent les fenêtres : origine au coin bas-gauche de l'écran
+/// principal, y vers le haut. `hauteur_principal` : la hauteur de l'écran principal, en
+/// points.
+///
+/// L'erreur qu'on garde ici : une fenêtre de sélection posée d'après le mauvais bord. Sur un
+/// écran plus petit que l'écran principal, ou placé au-dessus de lui, elle laisserait voir
+/// la vraie barre des menus au-dessus de l'image figée, et en couperait autant en bas.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))] // seul macOS le demande
+pub fn cadre_appkit(cadre: [f64; 4], hauteur_principal: f64) -> [f64; 4] {
+    [
+        cadre[0],
+        hauteur_principal - cadre[1] - cadre[3],
+        cadre[2],
+        cadre[3],
+    ]
+}
+
 /// Le coin bas-droit d'un écran où poser une fenêtre de `taille` points, dans le repère du
 /// système. `unite_par_point` : ce que vaut un point d'une fenêtre sur cet écran, dans ce
 /// repère — 1 sous macOS, où le repère est en points ; la densité de l'écran sous Windows,
@@ -445,6 +464,28 @@ mod tests {
         let r = reduire(&image, 50);
         assert_eq!((r.largeur(), r.hauteur()), (50, 25));
         assert_eq!(reduire(&image, 400), image);
+    }
+
+    /// L'issue #9 : « ma barre des menus apparaît en double ». Une fenêtre de sélection
+    /// posée un cran trop bas laisse la vraie barre au-dessus de l'image figée de la barre.
+    #[test]
+    fn le_cadre_d_un_ecran_passe_dans_le_repere_d_appkit() {
+        // L'écran principal, 1512 × 982 points : il garde son origine.
+        assert_eq!(
+            cadre_appkit([0.0, 0.0, 1512.0, 982.0], 982.0),
+            [0.0, 0.0, 1512.0, 982.0]
+        );
+        // Un écran externe plus petit, à droite, aligné en haut : son bas est plus haut que
+        // celui de l'écran principal.
+        assert_eq!(
+            cadre_appkit([1512.0, 0.0, 1280.0, 720.0], 982.0),
+            [1512.0, 262.0, 1280.0, 720.0]
+        );
+        // Un écran au-dessus de l'écran principal : y négatif dans le repère des écrans.
+        assert_eq!(
+            cadre_appkit([-200.0, -1080.0, 1920.0, 1080.0], 982.0),
+            [-200.0, 982.0, 1920.0, 1080.0]
+        );
     }
 
     #[test]

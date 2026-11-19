@@ -60,40 +60,115 @@ pub fn au_premier_plan() {
 #[cfg(not(target_os = "macos"))]
 pub fn au_premier_plan() {}
 
-/// Sous macOS, passe les fenêtres dont le titre commence par `prefixe` au-dessus de la
-/// barre des menus et du Dock, sur tous les bureaux. Rend le nombre de fenêtres touchées.
+/// Ce que le système a fait d'une fenêtre de sélection qu'on voulait poser sur son écran,
+/// au-dessus de tout.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pose {
+    /// La fenêtre n'existe pas encore : eframe ne la crée qu'après la passe qui la montre.
+    Attendue,
+    Posee,
+    /// Le système l'a laissée ailleurs, ou plus bas, que demandé : le détail dit où.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Refusee(String),
+}
+
+/// Sous macOS, pose la fenêtre de sélection titrée `titre` exactement sur `cadre` — le
+/// cadre de son écran, dans le repère des écrans —, au-dessus de la barre des menus, du
+/// Dock et de tout le reste, sur tous les bureaux ; puis relit ce que le système en a fait.
+///
+/// La panne de l'issue #9 : « ma barre des menus apparaît en double ». Une fenêtre de
+/// sélection restée sous la barre des menus — au niveau « flottant » qu'egui lui donne, ou
+/// à un niveau que la barre de macOS 26 dépasse — laisse la vraie barre par-dessus l'image
+/// figée de la barre, et cette vraie barre est celle de Capture-Craft, passé au premier
+/// plan. Le niveau de l'économiseur d'écran est au-dessus des deux. Avant cette issue, la
+/// fenêtre n'était élevée qu'aux six premières passes, et rien ne vérifiait qu'elle l'avait
+/// été.
 ///
 /// egui ne donne la fenêtre du système que pour la fenêtre principale : les fenêtres de
 /// sélection se retrouvent par leur titre.
 #[cfg(target_os = "macos")]
-pub fn elever_fenetres(prefixe: &str) -> usize {
+pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSWindowCollectionBehavior};
-
-    // Un cran au-dessus de la barre des menus (24) et de ses menus déroulants (25).
-    const NIVEAU: isize = 26;
+    use objc2_app_kit::{
+        NSApplication, NSScreen, NSScreenSaverWindowLevel, NSWindowCollectionBehavior,
+    };
+    use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 
     let Some(fil) = MainThreadMarker::new() else {
-        return 0;
+        return Pose::Refusee("appelée hors du fil principal".into());
     };
-    let mut touchees = 0;
-    for fenetre in NSApplication::sharedApplication(fil).windows().iter() {
-        if fenetre.title().to_string().starts_with(prefixe) {
-            fenetre.setLevel(NIVEAU);
-            fenetre.setCollectionBehavior(
-                NSWindowCollectionBehavior::CanJoinAllSpaces
-                    | NSWindowCollectionBehavior::Stationary
-                    | NSWindowCollectionBehavior::FullScreenAuxiliary,
-            );
-            touchees += 1;
+    let Some(fenetre) = NSApplication::sharedApplication(fil)
+        .windows()
+        .iter()
+        .find(|f| f.title().to_string() == titre)
+    else {
+        return Pose::Attendue;
+    };
+    fenetre.setLevel(NSScreenSaverWindowLevel);
+    fenetre.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::Stationary
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
+            | NSWindowCollectionBehavior::IgnoresCycle,
+    );
+    let voulu = match cadre {
+        Some(cadre) => {
+            // L'écran d'indice 0 est l'écran principal : celui de la barre des menus, dont
+            // l'origine est (0, 0) dans les deux repères.
+            let Some(principal) = NSScreen::screens(fil).firstObject() else {
+                return Pose::Refusee("macOS ne liste aucun écran".into());
+            };
+            let [x, y, l, h] =
+                crate::capture::geometrie::cadre_appkit(cadre, principal.frame().size.height);
+            Some(CGRect::new(CGPoint::new(x, y), CGSize::new(l, h)))
         }
+        None => None,
+    };
+    let proche = |a: CGRect, b: CGRect| {
+        (a.origin.x - b.origin.x).abs() < 0.5
+            && (a.origin.y - b.origin.y).abs() < 0.5
+            && (a.size.width - b.size.width).abs() < 0.5
+            && (a.size.height - b.size.height).abs() < 0.5
+    };
+    if let Some(voulu) = voulu
+        && !proche(fenetre.frame(), voulu)
+    {
+        fenetre.setFrame_display(voulu, true);
     }
-    touchees
+    let (niveau, obtenu) = (fenetre.level(), fenetre.frame());
+    let mut ecarts = Vec::new();
+    if niveau != NSScreenSaverWindowLevel {
+        ecarts.push(format!(
+            "niveau {niveau} au lieu de {NSScreenSaverWindowLevel}"
+        ));
+    }
+    if let Some(voulu) = voulu
+        && !proche(obtenu, voulu)
+    {
+        let dire = |r: CGRect| {
+            format!(
+                "({:.0}, {:.0}) {:.0} × {:.0}",
+                r.origin.x, r.origin.y, r.size.width, r.size.height
+            )
+        };
+        ecarts.push(format!(
+            "posée en {} au lieu de {}",
+            dire(obtenu),
+            dire(voulu)
+        ));
+    }
+    if ecarts.is_empty() {
+        Pose::Posee
+    } else {
+        Pose::Refusee(ecarts.join(", "))
+    }
 }
 
+/// Ailleurs que sous macOS, la boîte à outils pose la fenêtre en plein écran sur son
+/// moniteur, au premier plan : il n'y a rien à reprendre.
 #[cfg(not(target_os = "macos"))]
-pub fn elever_fenetres(_prefixe: &str) -> usize {
-    0
+pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
+    Pose::Posee
 }
 
 /// Une position du repère du système — celui des écrans — en points d'egui pour la

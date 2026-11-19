@@ -24,7 +24,7 @@ use crate::capture::{Ecran, Placement};
 
 /// Le début du titre des fenêtres de sélection : c'est par lui que macOS les retrouve pour
 /// les passer au-dessus de la barre des menus.
-pub const TITRE: &str = "capture-craft-selection";
+const TITRE: &str = "capture-craft-selection";
 
 /// Un écran figé : l'écran, son image, et ce qu'on y trace.
 #[derive(Clone)]
@@ -50,9 +50,14 @@ impl EcranFige {
         ViewportId::from_hash_of(("selection", self.ecran.rang))
     }
 
+    /// Le titre de la fenêtre : c'est par lui que macOS la retrouve.
+    pub fn titre(&self) -> String {
+        format!("{TITRE}-{}", self.ecran.rang)
+    }
+
     pub fn constructeur(&self) -> ViewportBuilder {
         let base = ViewportBuilder::default()
-            .with_title(format!("{TITRE}-{}", self.ecran.rang))
+            .with_title(self.titre())
             .with_decorations(false)
             .with_resizable(false)
             .with_taskbar(false)
