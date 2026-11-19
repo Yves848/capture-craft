@@ -10,9 +10,11 @@
 #   - une version qui n'est pas celle de Cargo.toml — l'application porte celle-ci ;
 #   - un commit qui n'est pas sur `main` : on ne publie que ce qui a été fusionné ;
 #   - un CHANGELOG.md sans section `## [X.Y.Z]`, ou une section vide.
-# `--essai` fait la même chose à blanc, sur la section `## [Non publié]` et la version de
-# Cargo.toml : c'est ce que le pipeline de chaque demande de fusion rejoue, pour que la
-# publication ne casse pas en silence entre deux versions.
+# `--essai` fait la même chose à blanc, avec la version de Cargo.toml : c'est ce que le
+# pipeline de chaque demande de fusion rejoue, pour que la publication ne casse pas en
+# silence entre deux versions. Il lit la section `## [Non publié]` quand elle a du contenu,
+# sinon celle de la version de Cargo.toml — la demande de fusion d'une version vide la
+# première et nomme la seconde, que son tag lira.
 #
 # Écrit dans DOSSIER : `version` (X.Y.Z), `notes.md` (la section du CHANGELOG, corps de la
 # release) et `LICENCES-TIERCES.txt` (les licences des composants embarqués, joint à chaque
@@ -62,18 +64,29 @@ esac
 
 mkdir -p "$sortie"
 
-# La section du CHANGELOG : de `## [section]` à la section suivante, sans les lignes vides
+# La section du CHANGELOG : de `## [titre]` à la section suivante, sans les lignes vides
 # du début et de la fin.
-awk -v titre="## [$section]" '
-  index($0, titre) == 1 { dedans = 1; next }
-  dedans && /^## \[/ { exit }
-  dedans { print }
-' CHANGELOG.md | sed -e '/./,$!d' | awk '
-  /^[[:space:]]*$/ { vides = vides $0 "\n"; next }
-  { printf "%s%s\n", vides, $0; vides = "" }
-' > "$sortie/notes.md"
-grep -q '[^[:space:]]' "$sortie/notes.md" \
-  || refuser "CHANGELOG.md n'a pas de section « ## [$section] », ou elle est vide : ses notes sont le corps de la release"
+extraire() {
+  awk -v titre="## [$1]" '
+    index($0, titre) == 1 { dedans = 1; next }
+    dedans && /^## \[/ { exit }
+    dedans { print }
+  ' CHANGELOG.md | sed -e '/./,$!d' | awk '
+    /^[[:space:]]*$/ { vides = vides $0 "\n"; next }
+    { printf "%s%s\n", vides, $0; vides = "" }
+  ' > "$sortie/notes.md"
+  grep -q '[^[:space:]]' "$sortie/notes.md"
+}
+if ! extraire "$section"; then
+  [ "$mode" = --essai ] \
+    || refuser "CHANGELOG.md n'a pas de section « ## [$section] », ou elle est vide : ses notes sont le corps de la release"
+  # À blanc, une section « Non publié » vide n'est pas une faute : la version vient d'être
+  # nommée, ou rien n'a changé depuis. On se rabat sur la section de la version.
+  section=$version
+  extraire "$section" \
+    || refuser "CHANGELOG.md n'a de contenu ni sous « ## [Non publié] » ni sous « ## [$version] » : l'une des deux sera le corps de la prochaine release"
+fi
+echo "Notes de la version : section « ## [$section] » du CHANGELOG"
 
 # Les licences des composants tiers. `--fail` : une licence qui ne se lit pas, ou qui n'est
 # pas dans distribution/about.toml, arrête tout plutôt que de manquer à la liste.
