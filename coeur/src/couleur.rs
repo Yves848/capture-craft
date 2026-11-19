@@ -23,6 +23,23 @@ impl Couleur {
     pub fn est_opaque(self) -> bool {
         self.a == 255
     }
+
+    /// L'encre qui se lit sur ce fond : blanche sur un fond sombre, presque noire sur un fond
+    /// clair. La clarté est celle de la télévision, 0,299 R + 0,587 V + 0,114 B, et le seuil
+    /// 160 sur 255 : le jaune et le blanc de la palette prennent l'encre sombre, le rouge,
+    /// l'orange, le vert et le bleu la blanche. L'opacité du fond n'y entre pas.
+    ///
+    /// Elle fait partie du rendu : les chiffres d'une étape numérotée prennent cette encre.
+    /// Changer la règle change l'image des documents existants.
+    pub fn encre_lisible(self) -> Couleur {
+        let clarte =
+            0.299 * f32::from(self.r) + 0.587 * f32::from(self.v) + 0.114 * f32::from(self.b);
+        if clarte > 160.0 {
+            Couleur::opaque(0x11, 0x11, 0x11)
+        } else {
+            Couleur::opaque(0xff, 0xff, 0xff)
+        }
+    }
 }
 
 impl FromStr for Couleur {
@@ -104,6 +121,30 @@ mod tests {
             assert!(
                 faux.parse::<Couleur>().is_err(),
                 "« {faux} » aurait dû être refusé"
+            );
+        }
+    }
+
+    /// L'encre des chiffres d'une étape, sur chacune des couleurs de l'éditeur : blanche sur
+    /// le rouge, l'orange, le vert, le bleu et le noir ; sombre sur le jaune et le blanc.
+    #[test]
+    fn l_encre_lisible_tranche_entre_le_blanc_et_le_presque_noir() {
+        let blanc = Couleur::opaque(255, 255, 255);
+        let sombre = Couleur::opaque(0x11, 0x11, 0x11);
+        for (fond, encre) in [
+            ("#e5484d", blanc),
+            ("#f76b15", blanc),
+            ("#30a46c", blanc),
+            ("#0090ff", blanc),
+            ("#111111", blanc),
+            ("#ffd60a", sombre),
+            ("#ffffff", sombre),
+            ("#ffd60a40", sombre),
+        ] {
+            assert_eq!(
+                fond.parse::<Couleur>().unwrap().encre_lisible(),
+                encre,
+                "{fond}"
             );
         }
     }

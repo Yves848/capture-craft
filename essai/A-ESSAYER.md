@@ -37,8 +37,36 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**Le cadre** (issue #18). Un dixième outil, **Cadre** — `B`, ou le dernier bouton des
-outils —, ne dessine rien sur l'image : sa barre choisit un style, puis ce qui le règle.
+**Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
+1, avant-dernier de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
+3… La barre de réglages donne sa couleur, sa forme — ronde ou carrée —, sa taille, et le
+numéro **suivant**. À essayer :
+
+- **pose** trois étapes : 1, 2, 3 ? Change le numéro suivant — `+`, `−`, ou tape-le dans le
+  champ — à 10 : la suivante porte-t-elle 10, puis 11 ? Reviens à 1 : la suite repart-elle de
+  là ?
+- **annule** (`⌘Z`, `Ctrl+Z`) une étape posée au mauvais endroit : la suivante reprend-elle
+  le même numéro ?
+- **choisis** une étape (outil Sélection, `V`) : la barre dit « Numéro » ; change-le, ou sa
+  couleur, sa forme, sa taille. Elle se déplace comme le reste ;
+- **un numéro long** — 10, 100 — : la pastille s'allonge-t-elle proprement, les chiffres
+  gardant leur taille ? Sur le jaune et le blanc, le numéro est-il sombre, et blanc sur les
+  autres couleurs ?
+- **enregistre, ferme, rouvre** : les étapes reviennent-elles, et le suivant reprend-il après
+  la dernière ?
+
+Le document passe en **version 2** du format dès qu'il porte une étape ou un cadre
+([ADR 0017](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)).
+Sans l'une ni l'autre, il reste en version 1. Si la 0.1.0 publiée est aussi installée, elle partage la
+bibliothèque : une capture qui porte une étape ou un cadre y sera dite illisible — « document en version
+2 du format, inconnue de cet outil » —, sans qu'elle y touche ; les autres s'ouvrent comme
+avant.
+
+L'essai de `ccraft`, plus bas, porte maintenant trois étapes et un cadre déchiré : son
+empreinte dit aussi si ta machine dessine les numéros et le cadre au pixel près.
+
+**Le cadre** (issue #18). Le dernier outil, **Cadre** — `B`, le carré dans un carré au bout
+de la barre —, ne dessine rien sur l'image : sa barre choisit un style, puis ce qui le règle.
 
 - **six styles** : *sans cadre* ; *filet*, un trait autour ; *ombre*, la capture flotte
   au-dessus de la page ; *déchiré*, des bords arrachés ; *relief*, un cadre en biseau ;
@@ -177,7 +205,8 @@ notification.
    `Copier` — vers les trois mêmes. L'image arrive-t-elle, et est-ce bien l'image, pas un
    lien ni un fichier vide ?
 6. **Annoter.** Le crayon de la vignette ouvre l'éditeur sur la capture. Une flèche, un
-   masque, puis enregistre (`⌘S`, `Ctrl+S`). La vignette montre-t-elle l'image annotée ?
+   masque, deux étapes numérotées, puis enregistre (`⌘S`, `Ctrl+S`). La vignette
+   montre-t-elle l'image annotée ?
 7. **La bibliothèque.** *Ouvrir la bibliothèque*, depuis le menu de l'icône ou l'accueil.
    - Les captures y sont-elles toutes, par mois, la plus récente en tête, avec leur
      application ? Les aperçus sont-ils nets ? Avec beaucoup de captures, la fenêtre
@@ -233,10 +262,10 @@ Le JSON affiché doit avoir pour `sha256` :
 ```
 
 Si c'est le cas, ta machine dessine exactement les mêmes pixels que celle qui a construit la
-version. Sinon, rends le JSON. Le document d'essai porte un cadre déchiré et son ombre :
-l'empreinte vérifie aussi le cadre.
+version. Sinon, rends le JSON.
 
 ## Ce qu'il faut rendre
 
 Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux onze points
-et aux cinq essais du cadre, ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.
+et aux cinq essais du cadre, ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la
+fenêtre d'accueil compris.

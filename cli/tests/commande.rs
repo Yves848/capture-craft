@@ -350,8 +350,6 @@ fn rendre_refuse_un_document_trop_recent_en_le_disant() {
     let texte = fs::read_to_string(d.join("capture.json")).unwrap();
     fs::write(
         d.join("capture.json"),
-        // La version 2 est celle du cadre (issue #18) : la première que cet outil ne lit pas
-        // est la 3.
         texte.replace("\"version\": 1", "\"version\": 3"),
     )
     .unwrap();

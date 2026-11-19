@@ -4,7 +4,7 @@
 - **Méthode :** lecture des pages publiques et des documentations des outils voisins, et de
   retours d'utilisateurs. **Aucune prise en main** : écrite depuis le P720, sous Linux. Ce qui
   n'a pas pu être recoupé est dit tel.
-- **Ce qui en découle :** l'[ADR 0017](../adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md)
+- **Ce qui en découle :** l'[ADR 0018](../adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)
   pour le format, et les six styles de l'éditeur décrits plus bas.
 
 L'issue demande d'« encadrer » la capture suivant des styles sélectionnables et configurables
@@ -49,7 +49,7 @@ donc comme cinq éléments facultatifs — **le bord** (droit, arrondi, déchir�
 (éventuellement en relief), **l'ombre**, **la marge**, **le fond** — et l'éditeur propose des
 **styles** qui ne sont que des réglages de ces éléments. Le document n'enregistre que les
 éléments : un style peut changer d'allure, ou un nouveau style s'ajouter, sans que le format
-change ni qu'un document existant se rende autrement (ADR 0017).
+change ni qu'un document existant se rende autrement (ADR 0018).
 
 ## Les styles proposés
 
@@ -86,7 +86,7 @@ d'une capture à l'autre.
   marques, et un autre métier.
 - **Une ombre qui suit la transparence de l'image**, comme celle d'une fenêtre détourée.
   Elle devrait lire l'image, et le cadre ne la lit pas : rien de ce qu'un masque couvre ne
-  doit pouvoir passer dans le cadre (ADR 0017).
+  doit pouvoir passer dans le cadre (ADR 0018).
 
 ## Ce qui casse en silence
 

@@ -86,7 +86,7 @@ mémoire. L'outil doit les deux.
   comme elles. Six styles — sans cadre, filet, ombre, déchiré, relief, passe-partout —, chacun
   réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou transparent. Le
   cadre se pose après les masques et ne lit pas l'image
-  ([ADR 0017](adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md),
+  ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md),
   [analyse](analyse/cadres.md) ; issue #18).
 
 **Conserver et retrouver**

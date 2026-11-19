@@ -1,12 +1,11 @@
-# ADR 0017 — Le cadre entre au format en version 2, posé après les annotations sans lire l'image
+# ADR 0018 — Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image
 
 - **Date** : 2026-11-19
 - **Statut** : proposé
-- **Portée** : le format du document (`coeur/src/document.rs`, `coeur/src/cadre.rs`), son
-  numéro de version, et ce que le rendu du cadre a le droit de lire. Applique la règle de
-  l'[ADR 0005](0005-le-document-d-une-capture-annotee.md) que
-  l'[ADR 0007](0007-la-version-1-du-format-reste-ouverte.md) suspendait jusqu'au premier
-  exécutable distribué.
+- **Portée** : ce que le format du document dit d'un cadre (`coeur/src/document.rs`,
+  `coeur/src/cadre.rs`), et ce que le rendu du cadre a le droit de lire. Le numéro de
+  version suit l'[ADR 0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md),
+  dont la règle ne change pas.
 
 ## Contexte
 
@@ -17,10 +16,12 @@ relief, passe-partout.
 
 Trois faits contraignent la place du cadre :
 
-- **La version 1 du format est figée.** La version 0.1.0 de l'outil est publiée (tag
-  `v0.1.0`, 2026-11-19) : c'est le premier exécutable distribué de l'ADR 0007. Son lecteur
-  refuse tout champ inconnu (ADR 0005) : un document qui porte `cadre` sous `"version": 1`
-  y serait refusé pour « champ inconnu », sans dire qu'il est trop récent.
+- **La version 1 du format est figée, la version 2 ouverte.** La 0.1.0 a figé la version 1
+  ([ADR 0007](0007-la-version-1-du-format-reste-ouverte.md)) ; la version 2, ouverte par
+  l'étape numérotée, reçoit tout ajout jusqu'à la prochaine version publiée de l'outil, et
+  chaque document s'écrit dans la plus ancienne version qui le contient
+  ([ADR 0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)). Tout ce
+  qui entre au format pour le cadre entre donc en version 2, et la 0.1.0 le refusera.
 - **Un document se rouvre et se modifie.** Les annotations y restent modifiables ; c'est
   la raison d'être du format (ADR 0005). Un cadre qu'on ne pourrait plus changer après
   l'enregistrement serait le seul élément figé de l'image.
@@ -38,19 +39,21 @@ Trois faits contraignent la place du cadre :
 | Des styles nommés dans le format : `"cadre": {"style": "dechire", "taille": "moyenne"}` | Un document plus court, qui dit ce que l'utilisateur a choisi | Chaque style ajouté ou retouché est un changement de format : changer l'allure d'un « filet moyen » changerait l'image de tous les documents existants, ce que l'ADR 0005 interdit sans nouvelle version. Les mesures dépendraient d'une échelle d'écran que le document ne connaît pas | écartée : fige l'allure des styles dans le format |
 | Le cadre comme réglage d'export, hors du document — ce que fait l'outil Capture de Windows 11 avec sa bordure | Aucun changement de format, la 0.1.0 lit tout | Le cadre ne se rouvre pas ; deux exports du même document diffèrent selon les réglages de la machine ; l'image de la bibliothèque, aplatie à l'enregistrement (ADR 0011), ne le porterait pas | écartée : le cadre deviendrait le seul élément qui ne survit pas à l'enregistrement |
 | Le cadre comme type d'annotation | Pas de champ nouveau : un type de plus dans `annotations` | Il agrandit l'image, ce qu'aucune annotation ne fait ; un ordre parmi les annotations qui n'a pas de sens (deux cadres ? un cadre sous une flèche ?) ; et c'est de toute façon une version 2 | écartée : même coût de version, et un modèle faux |
-| Écrire toujours la version 2, cadre ou non | Une seule version à écrire | Un document sans cadre, écrit par la version qui suit, devient illisible pour la 0.1.0 sans rien contenir qu'elle ne sache rendre | écartée : le document s'écrit dans la plus ancienne version qui dit tout ce qu'il contient |
 
 ## Décision
 
-Le cadre est un champ facultatif `cadre` du document, introduit par la version 2 du format,
-fait d'éléments — forme du bord, bordure, ombre, marge, fond — et non de styles nommés ; un
-document s'écrit dans la plus ancienne version qui dit tout ce qu'il contient ; le cœur pose
-le cadre après les annotations, et ne lit l'image que pour la recopier là où le bord la garde.
+Le cadre est un champ facultatif `cadre` du document, de la version 2 du format, fait
+d'éléments — forme du bord, bordure, ombre, marge, fond — et non de styles nommés ; un
+document qui le porte s'écrit en version 2, et un document de version 1 qui le porte est
+refusé (ADR 0017) ; le cœur pose le cadre après les annotations, et ne lit l'image que pour
+la recopier là où le bord la garde.
 
 ## Conséquences
 
 - **Ce que ça coûte** : la version 0.1.0 refuse un document encadré, en le disant trop
-  récent. Le lecteur accepte les versions 1 et 2, et refuse un cadre sous `"version": 1`.
+  récent ; son cadre retiré, il s'écrit de nouveau en version 1. La version du cadre est dite
+  une fois, `VERSION_DU_CADRE` dans `coeur/src/document.rs`, pour l'écriture comme pour la
+  lecture — c'est un champ, que le `match` sans cas par défaut de l'ADR 0017 ne garde pas.
   Les styles de l'éditeur (`app/src/cadres.rs`) doivent reconnaître un cadre pour montrer
   le style qui l'a fait ; un cadre écrit à la main, qu'aucun style ne fait, s'affiche sous
   le style le plus proche et reste tel qu'écrit tant qu'on ne touche pas aux réglages.

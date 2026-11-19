@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- L'étape numérotée : l'outil **Numéro**, touche `N`, pose d'un clic une pastille numérotée,
+  ronde ou carrée, de la couleur et de la taille choisies. Chaque étape prend le numéro de
+  la dernière plus un ; le numéro suivant se règle dans la barre — les suivantes continuent
+  après lui —, et annuler une étape rend son numéro. Choisie, une étape change de numéro, de
+  forme, de couleur et de taille. Le numéro s'écrit en Inter grasse, en blanc ou en presque
+  noir selon le fond, et la pastille s'allonge pour un numéro large — #17.
 - La bibliothèque dans l'éditeur, en tiroir escamotable à gauche (bouton de la barre,
   `⌘B` / `Ctrl+B`) : les captures par mois, la recherche (`⌘F` / `Ctrl+F`), un clic pour
   ouvrir une capture, copier, glisser, afficher dans le dossier. La corbeille reste à la
@@ -18,9 +24,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
-- Le format du document passe en version 2 pour porter le cadre. Un document sans cadre
-  s'écrit toujours en version 1, que la 0.1.0 lit ; un document encadré est refusé par la
-  0.1.0, qui le dit trop récent (ADR 0017) — #18.
+- Le format du document passe en version 2, qui ajoute l'étape numérotée. Un document
+  s'écrit dans la plus ancienne version qui le contient : sans étape, il reste en version 1,
+  lisible par la 0.1.0. Le cœur lit les deux versions et refuse une étape dans un document
+  de version 1. ADR 0017 — #17.
+- La version 2 du format porte aussi le cadre. Un document encadré s'écrit en version 2,
+  que la 0.1.0 refuse en le disant trop récent ; son cadre retiré, il revient à la version 1.
+  ADR 0018 — #18.
+- L'éditeur ne se réduit plus en deçà de 760 points de large, contre 720 : la barre de
+  réglages d'une étape choisie y tient avec le bouton Supprimer — #17.
 - Le site propose la version publiée au téléchargement : `version` dans `site/site.json`,
   des boutons qui mènent aux archives de son tag, et une mise en ligne qui essaie chaque
   lien avant de publier — #12.

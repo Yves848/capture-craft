@@ -3,7 +3,7 @@
 //! parce que celle d'un texte dépend de sa mise en page, qui est celle du rendu.
 
 use crate::rendu::POINTE_DEMI_LARGEUR;
-use crate::{Annotation, Point, Rect, texte};
+use crate::{Annotation, Point, Rect, etape, texte};
 
 impl Annotation {
     /// Le plus petit rectangle qui contient ce que l'annotation dessine, trait et liseré
@@ -50,6 +50,17 @@ impl Annotation {
                 }
                 .agrandi(contour.map_or(0.0, |t| t.epaisseur))
             }
+            Annotation::Etape {
+                numero,
+                centre,
+                taille,
+                forme,
+                ..
+            } => {
+                etape::pastille(*centre, *numero, *taille, *forme)
+                    .ok()?
+                    .boite
+            }
         };
         [boite.x, boite.y, boite.largeur, boite.hauteur]
             .iter()
@@ -89,8 +100,8 @@ impl Rect {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Annotation, Couleur, Document, GenreMasque, Graisse, ImageRvba, Point, Rect, RectPx, Trace,
-        encoder_png,
+        Annotation, Couleur, Document, FormeEtape, GenreMasque, Graisse, ImageRvba, Point, Rect,
+        RectPx, Trace, encoder_png,
     };
 
     const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
@@ -208,6 +219,20 @@ mod tests {
                     epaisseur: 3.0,
                 }),
             },
+            Annotation::Etape {
+                numero: 1234,
+                centre: Point::new(100.3, 60.7),
+                taille: 31.0,
+                forme: FormeEtape::Cercle,
+                couleur: ROUGE,
+            },
+            Annotation::Etape {
+                numero: 8,
+                centre: Point::new(30.5, 90.2),
+                taille: 40.0,
+                forme: FormeEtape::Carre,
+                couleur: Couleur::opaque(255, 255, 0),
+            },
         ];
         for annotation in &annotations {
             let dehors = deborde(annotation);
@@ -254,6 +279,33 @@ mod tests {
             (deux.hauteur - 2.0 * une.hauteur).abs() < 0.01,
             "{une:?} {deux:?}"
         );
+    }
+
+    /// La boîte d'une étape est sa pastille : haute de sa taille, centrée sur son centre.
+    #[test]
+    fn la_boite_d_une_etape_est_sa_pastille() {
+        let etape = |numero| Annotation::Etape {
+            numero,
+            centre: Point::new(50.0, 40.0),
+            taille: 30.0,
+            forme: FormeEtape::Cercle,
+            couleur: ROUGE,
+        };
+        assert_eq!(
+            etape(5).boite(),
+            Some(Rect {
+                x: 35.0,
+                y: 25.0,
+                largeur: 30.0,
+                hauteur: 30.0
+            })
+        );
+        let longue = etape(1234).boite().unwrap();
+        assert!(
+            longue.largeur > 30.0 && longue.hauteur == 30.0,
+            "{longue:?}"
+        );
+        assert!((longue.x + longue.largeur / 2.0 - 50.0).abs() < 0.001);
     }
 
     #[test]

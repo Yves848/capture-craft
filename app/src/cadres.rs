@@ -426,7 +426,7 @@ mod tests {
             for echelle in [1.0, 2.0] {
                 let cadre = reglages.cadre(echelle, graine(&doc));
                 assert_eq!(cadre.is_none(), reglages.style == Style::Aucun);
-                doc.poser_cadre(cadre);
+                doc.cadre = cadre;
                 doc.valider()
                     .unwrap_or_else(|e| panic!("{reglages:?} à l'échelle {echelle} : {e}"));
             }
@@ -437,7 +437,7 @@ mod tests {
             cotes: [false; 4],
             ..ReglagesCadre::default()
         };
-        doc.poser_cadre(sans_cote.cadre(1.0, 7));
+        doc.cadre = sans_cote.cadre(1.0, 7);
         doc.valider().unwrap();
     }
 

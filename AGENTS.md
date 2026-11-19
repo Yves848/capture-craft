@@ -44,7 +44,9 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
 - avant le tag, une demande de fusion porte la version dans `Cargo.toml` et renomme
   `## [Non publié]` du `CHANGELOG.md` en `## [X.Y.Z] — date` : cette section est le corps de
   la release ;
-- le premier tag fige la version 1 du format du document (ADR 0007) ;
+- chaque tag fige la version du format du document qui était ouverte : la 0.1.0 a figé la
+  version 1, le prochain figera la version 2 (ADR 0007, ADR 0017). Un ajout au format,
+  ensuite, ouvre la version suivante et déclare sa version dans le cœur ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
   `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
 - une fois la release en ligne, le site ne le sait pas de lui-même : `version` reçoit le

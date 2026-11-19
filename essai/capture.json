@@ -199,6 +199,39 @@
       "taille": 15,
       "couleur": "#9aa0aa",
       "graisse": "normale"
+    },
+    {
+      "type": "etape",
+      "numero": 1,
+      "centre": [
+        752,
+        196
+      ],
+      "taille": 30,
+      "forme": "cercle",
+      "couleur": "#ffd60a"
+    },
+    {
+      "type": "etape",
+      "numero": 2,
+      "centre": [
+        814,
+        218
+      ],
+      "taille": 30,
+      "forme": "cercle",
+      "couleur": "#e5484d"
+    },
+    {
+      "type": "etape",
+      "numero": 3,
+      "centre": [
+        338,
+        402
+      ],
+      "taille": 30,
+      "forme": "carre",
+      "couleur": "#0090ff"
     }
   ],
   "cadre": {

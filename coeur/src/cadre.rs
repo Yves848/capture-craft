@@ -1,4 +1,4 @@
-//! Le cadre : ce qui entoure une capture dans l'image aplatie (issue #18, ADR 0017).
+//! Le cadre : ce qui entoure une capture dans l'image aplatie (issue #18, ADR 0018).
 //!
 //! Un cadre se compose de cinq éléments, chacun facultatif : la forme du **bord** de
 //! l'image — droit, arrondi ou déchiré —, une **bordure** qui suit ce bord, éventuellement
@@ -1013,7 +1013,6 @@ mod tests {
     fn document(image: &ImageRvba, annotations: Vec<Annotation>, cadre: Cadre) -> Document {
         Document {
             format: FORMAT.into(),
-            version: 2,
             origine: Origine {
                 fichier: "origine.png".into(),
                 sha256: "0".repeat(64),

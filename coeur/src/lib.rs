@@ -24,6 +24,7 @@ mod cadre;
 mod couleur;
 mod document;
 mod erreur;
+mod etape;
 mod geometrie;
 mod image;
 mod masque;
@@ -38,6 +39,7 @@ pub use document::{
     VERSION, empreinte_sha256,
 };
 pub use erreur::Erreur;
+pub use etape::FormeEtape;
 pub use geometrie::{Point, Rect, RectPx};
 pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
 pub use rendu::{Aplatie, OrigineChargee, aplatir};

@@ -5,19 +5,19 @@ contient aucun pixel. Le pourquoi de ce format est dans
 l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit est
 [`coeur/src/document.rs`](../coeur/src/document.rs).
 
-**Deux versions.** La version 1 est figée depuis la version 0.1.0 de l'outil, son premier
-exécutable distribué ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)). La
-version 2 lui ajoute le [cadre](#le-cadre--version-2), et rien d'autre
-([ADR 0017](adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md)).
+## Les versions
 
-- L'outil lit les deux versions.
-- Il écrit **la plus ancienne qui dit tout** : un document sans cadre s'écrit en version 1,
-  et la version 0.1.0 le lit ; un document encadré s'écrit en version 2. Retirer le cadre
-  d'un document le ramène à la version 1.
-- Un document de version 1 qui porte un cadre est refusé : la version 0.1.0 le refuserait
-  pour « champ inconnu », sans dire qu'il est trop récent.
-- La version 0.1.0 refuse un document de version 2 en disant qu'elle ne connaît pas cette
-  version.
+| Version | Ce qu'elle ajoute | État |
+|---|---|---|
+| 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
+| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
+
+**Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
+document sans étape numérotée ni cadre s'écrit en version 1, et la 0.1.0 le lit ; dès qu'il
+porte l'une ou l'autre, il s'écrit en version 2 ; ses étapes et son cadre retirés, il revient
+à la version 1. Un lecteur lit toutes les versions qu'il connaît, refuse une version plus
+récente en le disant, et refuse un document qui emploie ce que sa version déclarée n'a pas —
+une étape ou un cadre dans un document de version 1.
 
 ## Un exemple
 
@@ -59,7 +59,8 @@ les annotations à la main, en attendant l'éditeur.
 - **Ordre** : les annotations se dessinent dans l'ordre de la liste ; la dernière est
   au-dessus.
 - **Ce qui n'est pas connu est refusé** : un champ en trop, un type d'annotation ou une
-  version inconnus, et le document n'est pas rendu du tout.
+  version inconnus, et le document n'est pas rendu du tout. Une version connue qui n'a pas
+  le type employé l'est aussi.
 - **L'image d'origine** se désigne par un chemin relatif au dossier du document, séparé par
   des `/` sur tous les systèmes, et par l'empreinte SHA-256 des octets de son fichier. Une
   image d'une autre empreinte est refusée — y compris la même image ré-encodée.
@@ -91,6 +92,7 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Détruit ce qu'il couvre — voir plus bas |
 | `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour` | Un texte, écrit avec la police de l'outil — voir plus bas |
+| `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
@@ -134,6 +136,35 @@ l'hébreu, le chinois, le japonais. Le dessiner autrement mettrait un rectangle 
 d'un mot. Inter couvre le français, typographie comprise — espaces insécables, guillemets,
 apostrophe courbe —, le latin étendu, le grec, le cyrillique, les flèches et ✓ ✗ ⚠. Sont
 refusés aussi un caractère de contrôle autre que `\n`, et un texte sans aucun signe visible.
+
+## L'étape numérotée
+
+Version 2. Une pastille pleine et, dessus, son numéro : les étapes d'un mode opératoire.
+
+```json
+{ "type": "etape", "numero": 3, "centre": [640, 260], "taille": 30, "forme": "cercle",
+  "couleur": "#e5484d" }
+```
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `numero` | Un entier de 0 à 4 294 967 295 |
+| `centre` | Le centre de la pastille |
+| `taille` | La hauteur de la pastille, en pixels de l'image, plus grande que 0 et d'au plus 10 000 |
+| `forme` | `cercle` — un disque — ou `carre` — un carré aux coins arrondis du cinquième de la taille environ (22 %) |
+| `couleur` | Le fond de la pastille, opaque ou non |
+
+Le reste se déduit, et fait partie du rendu :
+
+- **le numéro** s'écrit en chiffres arabes, avec la police de l'outil en grasse, d'un
+  cadratin de 0,6 fois la taille ; il est centré sur la pastille par son encre, et non par
+  l'avance de ses chiffres ;
+- **la pastille s'allonge** quand le numéro ne tient plus : elle est large de la taille, ou
+  de l'encre du numéro plus la moitié de la taille si c'est plus. Le cercle devient une
+  gélule, le carré un rectangle ; les chiffres, eux, ne rapetissent pas — de l'étape 1 à
+  l'étape 12, ils ont la même hauteur ;
+- **l'encre du numéro** est blanche sur un fond sombre, `#111111` sur un fond clair : clair
+  quand 0,299 R + 0,587 V + 0,114 B dépasse 160, l'opacité du fond n'y entrant pas.
 
 ## Le cadre — version 2
 
