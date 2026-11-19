@@ -17,7 +17,7 @@
     "telecharger": {
       "chemin": "telecharger",
       "titre": "Télécharger · Capture-Craft",
-      "description": "Capture-Craft n'est pas encore publié. Ce qu'il faut pour le construire depuis les sources, et comment savoir quand la première version sortira."
+      "description": "Capture-Craft pour macOS, Windows et Linux, à télécharger sans compte, ou à construire depuis les sources."
     }
   },
   "commun": {
@@ -32,7 +32,8 @@
       "impr": "Impr. écran"
     },
     "action": {
-      "suivre": "Suivre la première version",
+      "suivre": "Suivre les versions",
+      "telecharger": "Télécharger",
       "guide": "Lire le guide",
       "sources": "Construire depuis les sources"
     },
@@ -53,7 +54,7 @@
       "scenes": "Les écrans montrés sont dessinés ; noms, adresses et tickets sont inventés.",
       "credits": "Police Archivo (SIL OFL 1.1). Défilement : scrollcraft (MIT)."
     },
-    "etat": "Version publique : pas encore publiée.",
+    "etat": "Version publique : {{config version}}.",
     "langue": "L'application parle français."
   },
   "scene": {
@@ -270,7 +271,7 @@
       },
       "essai": {
         "titre": "À l'essai",
-        "texte": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n'a encore tourné que sur les machines de l'auteur. Les essais ont lieu maintenant ; la version publique les attend."
+        "texte": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n'a encore tourné que sur les machines de l'auteur. Les essais ont lieu maintenant, sur la version publique : ce qui cloche se signale <a href=\"{{config issues}}\">par un ticket</a>."
       },
       "prevu": {
         "titre": "Prévu",
@@ -278,9 +279,9 @@
       }
     },
     "plaque": {
-      "titre": "La première version n'est pas encore publiée.",
-      "chapeau": "Elle le sera quand la capture aura fait ses preuves ailleurs que chez l'auteur. Le flux des versions l'annoncera, sans compte ni courriel.",
-      "note": "Le flux s'ouvre dans n'importe quel lecteur de flux Atom. D'ici là, le code se construit depuis les sources."
+      "titre": "La version {{config version}} est publiée.",
+      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran, à télécharger sans compte. Le flux des versions annonce les suivantes, sans courriel.",
+      "note": "Le flux s'ouvre dans n'importe quel lecteur de flux Atom."
     }
   },
   "guide": {
@@ -295,7 +296,7 @@
       "win1": "<strong>Le raccourci.</strong> Windows 11 garde <kbd>Impr. écran</kbd> pour son outil Capture. Dans <em>Paramètres › Accessibilité › Clavier</em>, désactivez « Utiliser la touche Impr. écran pour ouvrir la capture d'écran ».",
       "win2": "<strong>Le reste.</strong> Aucune autorisation à accorder.",
       "accueil": "La fenêtre d'accueil de Capture-Craft dit si le raccourci est libre ; <em>Réessayer</em> relit le réglage.",
-      "avis": "<strong>Pas encore de version publiée.</strong> Pour l'essayer aujourd'hui, il faut <a href=\"{{lien telecharger#sources}}\">le construire depuis les sources</a>."
+      "avis": "<strong>D'abord, l'installer.</strong> La page <a href=\"{{lien telecharger}}\">Télécharger</a> donne l'archive de chaque système, et ce qu'il demande au premier lancement."
     },
     "zone": {
       "titre": "Capturer une zone",
@@ -390,27 +391,22 @@
     }
   },
   "telecharger": {
-    "titre": "Pas encore publié.",
-    "chapeau": "Aucune version de Capture-Craft n'est encore distribuée. Le code est ouvert et se construit depuis les sources ; le flux des versions dira quand la première sortira.",
-    "mac": "macOS 14 ou plus récent, sur processeur Apple. L'application est signée et notarisée : macOS l'ouvre sans passer par les Réglages.",
-    "win": "Windows 11, sur processeur Intel ou AMD. L'application n'est pas signée : au premier lancement, Windows avertit, et il faut confirmer.",
+    "titre": "Capture-Craft {{config version}}",
+    "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
+    "mac": "macOS 14 ou plus récent, sur processeur Apple. L'application est signée et notarisée : glissez-la dans le dossier Applications, puis ouvrez-la d'un double-clic.",
+    "win": "Windows 11, sur processeur Intel ou AMD. L'application n'est pas signée : au premier lancement, Windows avertit. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
     "linux": "L'éditeur, la bibliothèque et la ligne de commande, sur processeur Intel ou AMD. La capture d'écran sous Linux viendra plus tard.",
-    "pas-encore": "Pas encore publié",
     "bouton-mac": "Télécharger pour macOS",
     "bouton-win": "Télécharger pour Windows",
     "bouton-linux": "Télécharger pour Linux",
+    "release": "Les notes de la version et les empreintes SHA-256 des archives sont sur <a href=\"{{config depot}}/-/releases/v{{config version}}\">sa page, chez GitLab</a>.",
     "sources": {
       "titre": "Construire depuis les sources",
-      "chapeau": "Pour l'essayer dès aujourd'hui, avec Rust.",
+      "chapeau": "Pour le modifier, ou pour une machine que les archives ne couvrent pas, avec Rust.",
       "texte": "Il faut git et <a href=\"https://rustup.rs\">Rust</a>, dans une version qui connaît l'édition 2024. Puis :",
       "code": "git clone {{config depot}}.git\ncd capture-craft\n\n<span class=\"commentaire\"># l'application</span>\ncargo build --release -p ccraft-app\n\n<span class=\"commentaire\"># la ligne de commande</span>\ncargo build --release -p ccraft",
       "mac": "Les exécutables sont dans <code>target/release/</code> : <code>capture-craft</code> et <code>ccraft</code>. L'application pour macOS se construit sur un Mac, avec les outils de ligne de commande d'Xcode ; pour une application signée qui garde l'autorisation d'enregistrer l'écran, le dépôt fournit <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "Un problème, une question ? <a href=\"{{config issues}}\">Ouvrez un ticket</a>."
-    },
-    "pourquoi": {
-      "titre": "Pourquoi pas encore",
-      "p1": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n'a encore tourné que sur les machines de l'auteur. Les premiers essais doivent d'abord dire si la chaîne tient.",
-      "p2": "Le premier exécutable distribué fige la première version du format des documents annotés : ce qui sera publié devra pouvoir se relire ensuite. Ce format doit être sûr avant."
     }
   }
 }

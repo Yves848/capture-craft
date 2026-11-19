@@ -76,5 +76,9 @@ Relevés par la relecture finale, et tranchés contre le contrat initial :
 - **L'index des étapes n'entre pas dans l'en-tête.** L'en-tête porte les trois parties du
   site, qui sont la demande de l'issue #12 (présentation, guide, téléchargement). Six
   pastilles de plus n'y tiennent pas à 390 px sans en chasser une.
+- **La version 0.1.0 est sortie le jour même (2026-11-19).** L'état « pas encore publié »
+  décidé par Yves n'a plus d'objet : la vignette et la plaque mènent à Télécharger, la plaque
+  dit la version publiée, et Suivre les versions passe au second rang. L'état « À l'essai »
+  reste : la version publique est celle des essais.
 - **La chaîne reste une miniature sur téléphone.** Grossir l'écran rognerait l'éditeur et la
   bibliothèque, qui sont le contenu des étapes 4 et 5.

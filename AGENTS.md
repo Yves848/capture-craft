@@ -47,6 +47,6 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
 - le premier tag fige la version 1 du format du document (ADR 0007) ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
   `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
-- une fois la release en ligne, le site ne le sait pas de lui-même : `premiereVersion`
-  reçoit le tag dans `site/site.json`, puis le site est republié
-  ([site/README.md](site/README.md)).
+- une fois la release en ligne, le site ne le sait pas de lui-même : `version` reçoit le
+  numéro dans `site/site.json`, les textes du site changent si la version change ce qu'ils
+  décrivent, puis le site est republié ([site/README.md](site/README.md#quand-une-version-sort)).

@@ -42,7 +42,8 @@ avec ses interdits :
 - **Séquence.** Figure, comparaison, silence, procédure épinglée, essai, nomenclature des
   fichiers, fiche technique, plaque.
 - **Fermeture.** La plaque du constructeur : l'état réel (pas encore publiée) et les deux
-  actions.
+  actions. Depuis la version 0.1.0 (2026-11-19), l'état réel est la version publiée, et les
+  actions sont Télécharger et Suivre les versions.
 - **Interdits.** Pas de vidéo pilotée par le défilement, pas de dégradé continu, pas de
   bouton aimanté, pas de texte cinétique, pas de fond photographique, pas d'indication
   « faites défiler ».

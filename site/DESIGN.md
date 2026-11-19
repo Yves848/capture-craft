@@ -233,8 +233,8 @@ Un papier, une encre, un bleu qui possède des régions, et deux couleurs d'anno
 ### Neutral
 - **Papier** (`papier`) : fond des pages et des actes clairs ; texte et traits posés sur le
   bleu.
-- **Papier 2** (`papier-2`) : fond de la chaîne, de « Pourquoi » sur Télécharger, de l'avis
-  ordinaire, du survol des boutons seconds, du bouton désactivé, du `code` en ligne.
+- **Papier 2** (`papier-2`) : fond de la chaîne, de l'avis ordinaire, du survol des boutons
+  seconds, du `code` en ligne.
 - **Papier 3** (`papier-3`) : fond de l'écran de la chaîne et de la surface de l'essai ;
   gris des moniteurs dans le dessin « avant ».
 - **Encre** (`encre`) : texte des titres, bord des touches, filet fort de 2 px, fond de la
@@ -316,7 +316,7 @@ sortent de la boîte : la couverture va d'un bord à l'autre, la scène de la ch
 **Grilles.** La couverture est une grille de 12 colonnes (gouttière de colonne
 `clamp(12px, 2vw, 32px)`) : le cadre sur 8 colonnes, la vignette sur les 4 dernières, les
 touches sur 6. Les actes de lecture sont à deux colonnes asymétriques : 5/7 (avant),
-4/8 (fiche, sources, pourquoi), 6/5 (tête des fichiers), 7/5 (plaque), 3/9 (guide :
+4/8 (fiche, sources), 6/5 (tête des fichiers), 7/5 (plaque), 3/9 (guide :
 sommaire et notice), avec des écarts en `clamp(24px … 28px, 5vw, 80px … 88px)`. L'état et
 les systèmes de Télécharger sont en trois colonnes séparées par des filets verticaux.
 
@@ -449,7 +449,7 @@ visibles.
 La vignette de l'application, en grand : papier, rayon 14 px, 12 px de marge intérieure,
 ombre « vignette ». Elle porte un aperçu 16/9 sur le bleu (coins de sélection blancs,
 lignes blanches, flèche jaune) et les deux actions de l'accueil empilées pleine largeur :
-« Suivre la première version » (principal) et « Lire le guide » (second). Le renvoi 3 est
+« Télécharger » (principal) et « Lire le guide » (second). Le renvoi 3 est
 posé au-dessus, en blanc sur le bleu.
 
 ### Boutons
@@ -461,8 +461,6 @@ posé au-dessus, en blanc sur le bleu.
 - **Inversé** (sur le bleu) : blanc, texte bleu foncé ; survol `papier-2`.
 - **Sur bleu** : transparent, texte blanc, bord blanc à 55 % ; survol bord blanc plein et
   voile blanc à 8 %.
-- **Désactivé** (Télécharger, tant qu'aucune version n'est publiée) : bouton second en
-  `aria-disabled`, fond `papier-2`, texte `encre-3`, sans pointeur.
 - **Appui** : `translateY(1px) scale(0.985)` en 120 ms.
 - **Focus** : contour bleu de 2,5 px décalé de 3 px ; blanc sur la couverture, la plaque,
   l'en-tête de Télécharger et les mentions.
@@ -503,9 +501,9 @@ taille du contenu, deux sous 861 px.
 
 ### Plaque
 La plaque du constructeur ferme l'accueil : aplat bleu plein, deux colonnes 7/5. À gauche,
-l'état réel en titre de 122 % (« La première version n'est pas encore publiée. ») et son
-chapeau ; à droite, le bouton inversé « Suivre la première version », le bouton sur bleu
-« Construire depuis les sources », et une note en petit. L'en-tête de Télécharger est la
+la version publiée en titre de 122 % (« La version 0.1.0 est publiée. ») et son chapeau ; à
+droite, le bouton inversé « Télécharger », le bouton sur bleu « Suivre les versions », et une
+note en petit. L'en-tête de Télécharger est la
 même plaque, en tête de page.
 
 ### Mentions
@@ -642,9 +640,9 @@ position. Remonter défait, image par image.
   système que l'application reprend, et il est montré tel quel.
 - **Don't** promettre une fonction absente. Texte reconnu, épingles, préréglages, capture
   de l'écran entier et le reste sont « Prévu », nulle part ailleurs.
-- **Don't** lier vers un exécutable. Aucun binaire n'est encore publié (ADR 0015) ; les boutons de
-  Télécharger restent désactivés tant que `premiereVersion` n'est pas renseigné, et mènent
-  alors à la page de la version sur GitLab, pas à un fichier.
+- **Don't** lier une autre version que celle de `site.json`, ni `permalink/latest` : le
+  site dirait une version et en servirait une autre. Les boutons de Télécharger mènent aux
+  archives du tag, alignés en bas de leur colonne quelle que soit la longueur du texte.
 - **Don't** poser de dégradé sur un aplat, de fond photographique, de vidéo pilotée par le
   défilement, de texte cinétique, de bouton aimanté, ni d'indication « faites défiler ».
 - **Don't** mettre d'ombre sous une surface de papier ; l'ombre est aux objets d'écran.
