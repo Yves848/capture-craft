@@ -23,7 +23,7 @@
 - Aucun label n'existe encore sur le projet : en poser un le crée en silence.
 - **Runners** : celui du P720, d'instance (étiquettes `docker`, `linux`), et celui du Mac
   d'Yves, de projet (étiquette `macos`, références protégées seulement), qui ne sert qu'aux
-  versions publiées — installé le 2026-11-19, à enregistrer par Yves.
+  versions publiées — en service depuis le 2026-11-19.
 - **Tags `v*` protégés** depuis le 2026-11-19 : seuls les mainteneurs en posent, et un tag
   protégé ne se supprime pas par `git push` — par l'interface ou l'API.
 - **Releases** : c'est le pipeline d'un tag `vX.Y.Z` qui les crée (ADR 0015) ; le verbe

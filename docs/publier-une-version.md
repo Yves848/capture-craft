@@ -19,9 +19,9 @@ ne tourne qu'aux tags.
 ## Préparer le Mac, une fois
 
 Le runner du Mac vit dans ta session : c'est là, et pas par SSH, que ton identité Developer
-ID signe. `gitlab-runner` est installé par Homebrew depuis le 2026-11-19 ; il reste à
-l'enregistrer, à le démarrer et à créer le profil de notarisation. Tout se fait dans le
-Terminal du Mac, ta session ouverte.
+ID signe. Le Mac est prêt depuis le 2026-11-19 : `gitlab-runner` installé par Homebrew,
+enregistré et démarré, profil de notarisation créé. Ce qui suit sert à le refaire, ou à
+préparer un autre Mac. Tout se fait dans le Terminal du Mac, ta session ouverte.
 
 1. **Le runner, dans GitLab.** Projet › Paramètres › CI/CD › Runners › *Nouveau runner de
    projet* :
@@ -68,7 +68,8 @@ abandonne le job, qui se relance depuis le pipeline.
      jour ;
    - dans `CHANGELOG.md`, `## [Non publié]` devient `## [X.Y.Z] — AAAA-MM-JJ`, et une section
      `## [Non publié]` vide prend sa place au-dessus. Cette section est le corps de la
-     release : elle se relit comme telle.
+     release : elle se relit comme telle. Le pipeline de la demande la prépare à blanc,
+     comme le fera le tag.
 2. **Le tag**, sur `main` une fois la demande fusionnée :
 
    ```sh
@@ -95,7 +96,10 @@ abandonne le job, qui se relance depuis le pipeline.
 - **`paquet-macos` attend** : le Mac dort, ou le runner n'est pas démarré
   (`brew services info gitlab-runner`).
 - **`paquet-macos` refuse le profil de notarisation** : l'étape 4 ci-dessus, ou un mot de
-  passe pour app révoqué.
+  passe pour app révoqué. Une erreur 401 d'Apple : l'Apple ID ou le mot de passe est faux.
+  Une 403 « A required agreement is missing or has expired » : un contrat de l'Apple
+  Developer Program mis à jour attend d'être accepté, sur
+  <https://developer.apple.com/account> — rencontré à la création du profil.
 - **La notarisation est refusée** : le journal d'Apple est dans la sortie du job.
 - **`publier` échoue après la création de la release** — les archives ne se téléchargent pas
   sans compte : la visibilité du registre de paquets du projet (Paramètres › Général ›
