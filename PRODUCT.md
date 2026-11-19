@@ -1,0 +1,85 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+Fiche produit pour le travail de design (skill Impeccable, issue #7). Tout ce qui suit vient
+de la [spécification](docs/specification.md), qui fait foi, et de la
+[synthèse](docs/analyse/synthese.md#réponses-du-brainstorming) ; cette fiche n'ajoute rien.
+Elle a été écrite le 2026-11-19, sur le choix d'Yves de la tirer de la spécification.
+
+## Platform
+
+desktop
+
+Une application de bureau pour macOS et Windows 11, et Linux sauf la capture. Son interface
+est dessinée par egui ([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)) : ni page
+web ni contrôles natifs du système.
+
+## Users
+
+Yves, analyste, développeur et architecte, sur un Mac et sur un PC Windows, avec des claviers
+AZERTY. Il capture, annote et range des captures toutes les semaines, pour quatre usages sans
+ordre entre eux : la preuve dans un ticket, le mode opératoire, le document d'analyse ou
+d'architecture, la référence gardée sous les yeux.
+
+## Product Purpose
+
+Capturer l'écran, annoter, conserver et retrouver, avec le même outil sous Windows et sous
+macOS. Il remplace CleanShot X sur l'un et Snagit sur l'autre. Les deux premiers usages
+demandent un chemin court ; les deux suivants, de la tenue et de la mémoire.
+
+## Positioning
+
+Le chemin court de CleanShot X — une vignette après la capture, et on décide — posé sur la
+mémoire et la cohérence de Snagit : une bibliothèque qui dure, des styles tenus. Le même
+outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
+
+## Operating Context
+
+- L'éditeur s'ouvre sur demande, depuis la vignette ou sur un fichier ; il annote, il ne
+  retouche pas l'image.
+- Ce qui sort de l'outil — presse-papiers, fichier exporté — part dans une issue GitLab ou
+  GitHub, un courriel, une conversation, un document Markdown.
+- Une capture annotée se rouvre, et ses annotations se modifient.
+
+## Capabilities and Constraints
+
+- Annotations prévues : flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée,
+  surligneur, crayon, projecteur, masquage, rognage, découpe de bande. L'éditeur actuel en
+  pose huit : flèche, ligne, rectangle, ellipse, crayon, surligneur, texte, masque.
+- Un masque détruit l'information : aplat opaque ou mosaïque, jamais un flou.
+- Un échec se voit : rien ne rend un résultat plausible et faux.
+- Raccourcis : jamais la rangée des chiffres sans ⇧, jamais un symbole décalé, jamais
+  Ctrl+Alt sous Windows. Les outils se choisissent par une lettre.
+- Un seul rendu des annotations, celui du cœur
+  ([ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)) :
+  l'éditeur affiche l'image qu'il rend.
+- Pas de compte, pas de nuage, pas d'abonnement. Logiciel libre, `MIT OR Apache-2.0`.
+
+## Brand Commitments
+
+- Le nom : Capture-Craft. La commande : `ccraft`.
+- L'interface et les textes sont en français, et tutoient.
+- La police Inter est déjà embarquée pour le texte des annotations
+  ([ADR 0006](docs/adr/0006-le-texte-des-annotations.md)).
+- Les icônes sont dessinées pour Capture-Craft, pas prises d'une bibliothèque, et s'animent
+  au survol (issue #7, choix d'Yves du 2026-11-19 ;
+  [ADR 0009](docs/adr/0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md)).
+- L'allure est celle de la catégorie, au niveau de CleanShot X : chrome neutre qui suit le
+  thème du système, un seul accent bleu, l'élément actif en pastille arrondie (choix d'Yves
+  du 2026-11-19). L'originalité se met dans les icônes et leur geste, pas dans le chrome.
+
+## Evidence on Hand
+
+- `essai/capture.png` et `essai/capture.json` : une capture d'essai annotée, synthétique —
+  « rien de réel ».
+- Aucun logo, aucune icône d'application, aucune capture d'utilisateur réel.
+
+## Product Principles
+
+1. Le même outil partout : mêmes fonctions et mêmes gestes sous macOS et sous Windows.
+2. Le chemin court d'abord : sortir l'image annotée — la copier, l'exporter — se fait d'un
+   geste.
+3. L'image de l'utilisateur prime : l'interface s'efface devant la capture.
+4. Un échec se voit, et se nomme.
+5. Ce qui sort est aplati ; ce qui se garde se rouvre.
