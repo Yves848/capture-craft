@@ -17,7 +17,7 @@
     "telecharger": {
       "chemin": "download",
       "titre": "Download · Capture-Craft",
-      "description": "Capture-Craft is not released yet. What you need to build it from source, and how to hear when the first version is out."
+      "description": "Capture-Craft for macOS, Windows and Linux, downloaded without an account, or built from source."
     }
   },
   "commun": {
@@ -32,7 +32,8 @@
       "impr": "Print Screen"
     },
     "action": {
-      "suivre": "Follow the first release",
+      "suivre": "Follow releases",
+      "telecharger": "Download",
       "guide": "Read the guide",
       "sources": "Build from source"
     },
@@ -53,7 +54,7 @@
       "scenes": "The screens shown are drawings; names, addresses and tickets are made up.",
       "credits": "Archivo typeface (SIL OFL 1.1). Scrolling: scrollcraft (MIT)."
     },
-    "etat": "Public release: not yet.",
+    "etat": "Public release: {{config version}}.",
     "langue": "The app's interface is in French only, for now."
   },
   "scene": {
@@ -270,7 +271,7 @@
       },
       "essai": {
         "titre": "Being tried",
-        "texte": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author's machines so far. Trials are happening now; the public release waits for them."
+        "texte": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author's machines so far. Trials are happening now, on the public release: if something misbehaves, <a href=\"{{config issues}}\">open an issue</a>."
       },
       "prevu": {
         "titre": "Planned",
@@ -278,9 +279,9 @@
       }
     },
     "plaque": {
-      "titre": "The first release isn't out yet.",
-      "chapeau": "It will be once capture has proved itself beyond the author's machines. The release feed will announce it, with no account and no email.",
-      "note": "The feed opens in any Atom feed reader. Until then, the code builds from source."
+      "titre": "Version {{config version}} is out.",
+      "chapeau": "For macOS and Windows, and for Linux without screen capture, downloaded without an account. The release feed announces the next ones, no email needed.",
+      "note": "The feed opens in any Atom feed reader."
     }
   },
   "guide": {
@@ -295,7 +296,7 @@
       "win1": "<strong>The shortcut.</strong> Windows 11 keeps <kbd>Print Screen</kbd> for its Snipping Tool. In <em>Settings › Accessibility › Keyboard</em>, turn off “Use the Print screen key to open screen capture”.",
       "win2": "<strong>The rest.</strong> No permission to grant.",
       "accueil": "Capture-Craft's welcome window tells you whether the shortcut is free; <em>Réessayer</em> (Retry) reads the setting again.",
-      "avis": "<strong>No release yet.</strong> To try it today, you need to <a href=\"{{lien telecharger#sources}}\">build it from source</a>."
+      "avis": "<strong>First, install it.</strong> The <a href=\"{{lien telecharger}}\">Download</a> page has the archive for each system, and what it asks on first launch."
     },
     "zone": {
       "titre": "Capture a region",
@@ -390,27 +391,22 @@
     }
   },
   "telecharger": {
-    "titre": "Not released yet.",
-    "chapeau": "No version of Capture-Craft is distributed yet. The code is open and builds from source; the release feed will tell you when the first one is out.",
-    "mac": "macOS 14 or later, on Apple silicon. The app is signed and notarized: macOS opens it without a trip to System Settings.",
-    "win": "Windows 11, on Intel or AMD processors. The app isn't signed: on first launch, Windows shows a warning you have to confirm.",
+    "titre": "Capture-Craft {{config version}}",
+    "chapeau": "For macOS and Windows, and for Linux without screen capture. The archives download without an account; the code is open, and also builds from source.",
+    "mac": "macOS 14 or later, on Apple silicon. The app is signed and notarized: drag it into the Applications folder, then open it with a double-click.",
+    "win": "Windows 11, on Intel or AMD processors. The app isn't signed: on first launch, Windows shows a warning. Click “More info”, then “Run anyway”.",
     "linux": "The editor, the library and the command line, on Intel or AMD processors. Screen capture on Linux will come later.",
-    "pas-encore": "Not released yet",
     "bouton-mac": "Download for macOS",
     "bouton-win": "Download for Windows",
     "bouton-linux": "Download for Linux",
+    "release": "Release notes and the SHA-256 checksums of the archives are on <a href=\"{{config depot}}/-/releases/v{{config version}}\">its GitLab page</a>.",
     "sources": {
       "titre": "Build from source",
-      "chapeau": "To try it today, with Rust.",
+      "chapeau": "To change it, or for a machine the archives don't cover, with Rust.",
       "texte": "You need git and <a href=\"https://rustup.rs\">Rust</a>, in a version that knows the 2024 edition. Then:",
       "code": "git clone {{config depot}}.git\ncd capture-craft\n\n<span class=\"commentaire\"># the app</span>\ncargo build --release -p ccraft-app\n\n<span class=\"commentaire\"># the command line</span>\ncargo build --release -p ccraft",
       "mac": "The executables are in <code>target/release/</code>: <code>capture-craft</code> and <code>ccraft</code>. The macOS app builds on a Mac, with Xcode's command line tools; for a signed app that keeps its screen recording permission, the repository provides <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "A problem, a question? <a href=\"{{config issues}}\">Open a ticket</a>."
-    },
-    "pourquoi": {
-      "titre": "Why not yet",
-      "p1": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author's machines so far. The first trials must show that the chain holds.",
-      "p2": "The first distributed executable freezes the first version of the annotated document format: whatever is published must stay readable afterwards. That format has to be right first."
     }
   }
 }

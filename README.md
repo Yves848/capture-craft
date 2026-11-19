@@ -5,8 +5,9 @@ Outil de capture d'écran (screen-shot) commun à macOs et Windows
 Le projet en est à ses débuts. L'application `capture-craft` vit en tâche de fond : un
 raccourci fige les écrans, on trace une zone, la capture entre dans la bibliothèque —
 `Images/Capture-Craft` — et une vignette paraît, d'où on la copie, la glisse ou l'annote dans
-l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses captures. Sous macOS et Windows, cette chaîne attend encore ses premiers essais ; sous
-Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
+l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses captures, et
+l'éditeur la porte en tiroir, à gauche. Sous macOS et Windows, cette chaîne attend encore ses
+premiers essais ; sous Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
 
 ## Par où commencer
 
@@ -77,8 +78,8 @@ vit dans [`site/`](site/README.md). Il ne demande que node :
 node site/construire.mjs && node site/servir.mjs    # aperçu sur http://localhost:4600/
 ```
 
-Il est en ligne sous <https://capture-craft.yg-devworks.com/> ; aucune version n'y est encore
-téléchargeable — [ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md).
+Il est en ligne sous <https://capture-craft.yg-devworks.com/>, et propose la dernière version
+publiée — [ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md).
 
 ## Contrôle
 

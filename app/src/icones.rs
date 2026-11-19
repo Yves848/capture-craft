@@ -71,6 +71,8 @@ pub enum Icone {
     Creux,
     /// Un côté déchiré : 0 haut, 1 droite, 2 bas, 3 gauche.
     Cote(u8),
+    /// Une fenêtre et son tiroir, à gauche : la bibliothèque dans l'éditeur.
+    Tiroir,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -134,6 +136,7 @@ pub fn dessiner(
         Icone::Coins => coins(&p),
         Icone::FondBlanc => fond_blanc(&p),
         Icone::Cote(n) => cote(&p, n),
+        Icone::Tiroir => tiroir(&p, t),
     }
 }
 
@@ -715,6 +718,17 @@ fn fermer(p: &Pinceau, t: f32) {
     );
 }
 
+/// Une fenêtre, le bord de son tiroir et deux captures rangées dedans ; au survol, le
+/// tiroir s'ouvre d'un cran.
+fn tiroir(p: &Pinceau, t: f32) {
+    p.rect((2.6, 4.0), (17.4, 16.0), 2.2, None);
+    let bord = 7.6 + 1.4 * t;
+    p.trait_(&[(bord, 4.0), (bord, 16.0)], TRAIT);
+    for y in [7.4, 10.2] {
+        p.trait_(&[(4.7, y), (bord - 2.1, y)], TRAIT);
+    }
+}
+
 fn chercher(p: &Pinceau) {
     p.cercle((8.6, 8.6), 5.2, p.couleur);
     p.trait_(&[(12.4, 12.4), (16.6, 16.6)], TRAIT + 0.3);
@@ -854,7 +868,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 48] = [
+    const TOUTES: [Icone; 49] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -903,10 +917,11 @@ mod tests {
         Icone::Cote(1),
         Icone::Cote(2),
         Icone::Cote(3),
+        Icone::Tiroir,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 22] = [
+    const ANIMEES: [Icone; 23] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -929,6 +944,7 @@ mod tests {
         Icone::Glisser,
         Icone::Fermer,
         Icone::Cadre,
+        Icone::Tiroir,
     ];
 
     const CADRE: Rect = Rect {
