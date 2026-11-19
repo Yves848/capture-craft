@@ -68,6 +68,48 @@ pub fn fenetre_montree(zone: [f64; 4], fenetres: &[Fenetre]) -> Option<&Fenetre>
     })
 }
 
+/// Le rectangle qu'occupe, dans l'image d'un écran, une fenêtre de cadre `cadre` — l'inverse
+/// de [`zone_dans_le_repere`] —, rogné aux bords de l'image. `None` si la fenêtre n'est pas
+/// sur cet écran.
+///
+/// Une fenêtre à cheval sur deux écrans s'arrête au bord de celui où on la choisit, comme
+/// une zone : la composer des deux images demanderait d'en rééchantillonner une.
+pub fn zone_dans_l_image(cadre: [f64; 4], image: [u32; 2], ecran: [f64; 4]) -> Option<RectPx> {
+    if ecran[2] <= 0.0 || ecran[3] <= 0.0 || image[0] == 0 || image[1] == 0 {
+        return None;
+    }
+    let (ex, ey) = (
+        f64::from(image[0]) / ecran[2],
+        f64::from(image[1]) / ecran[3],
+    );
+    let borne = |v: f64, max: u32| v.round().clamp(0.0, f64::from(max)) as u32;
+    let x0 = borne((cadre[0] - ecran[0]) * ex, image[0]);
+    let y0 = borne((cadre[1] - ecran[1]) * ey, image[1]);
+    let x1 = borne((cadre[0] + cadre[2] - ecran[0]) * ex, image[0]);
+    let y1 = borne((cadre[1] + cadre[3] - ecran[1]) * ey, image[1]);
+    (x1 > x0 && y1 > y0).then(|| RectPx {
+        x: x0,
+        y: y0,
+        largeur: x1 - x0,
+        hauteur: y1 - y0,
+    })
+}
+
+/// La fenêtre que montre le pixel `point` d'un écran figé : la plus en avant de celles qui
+/// le couvrent. `fenetres` va de la plus en avant à la plus en arrière ; on rend son indice.
+///
+/// C'est la fenêtre qu'on voit sous le pointeur, pas celle dont la zone est la plus
+/// grande : une fenêtre d'arrière-plan en déborde souvent une plus petite, posée devant.
+pub fn fenetre_sous(point: [f32; 2], fenetres: &[RectPx]) -> Option<usize> {
+    let (x, y) = (point[0], point[1]);
+    fenetres.iter().position(|z| {
+        x >= z.x as f32
+            && y >= z.y as f32
+            && x < (z.x + z.largeur) as f32
+            && y < (z.y + z.hauteur) as f32
+    })
+}
+
 /// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image.
 pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
     if zone.largeur == 0 || zone.hauteur == 0 {
@@ -367,6 +409,64 @@ mod tests {
             Some("Teams")
         );
         assert_eq!(fenetre_montree([3000.0, 0.0, 10.0, 10.0], &fenetres), None);
+    }
+
+    /// Une fenêtre de l'écran de densité 2 occupe deux fois plus de pixels que de points,
+    /// à partir du bord de son écran — pas de celui de l'écran principal.
+    #[test]
+    fn une_fenetre_se_rapporte_a_l_image_de_son_ecran() {
+        let ecran_b = [1280.0, 0.0, 800.0, 600.0];
+        assert_eq!(
+            zone_dans_l_image([1380.0, 50.0, 200.0, 150.0], [1600, 1200], ecran_b),
+            Some(rect(200, 100, 400, 300))
+        );
+        // L'aller et le retour se rejoignent.
+        let zone = rect(200, 100, 400, 300);
+        assert_eq!(
+            zone_dans_l_image(
+                zone_dans_le_repere(zone, [1600, 1200], ecran_b),
+                [1600, 1200],
+                ecran_b
+            ),
+            Some(zone)
+        );
+    }
+
+    #[test]
+    fn une_fenetre_a_cheval_s_arrete_au_bord_de_l_ecran() {
+        // Une fenêtre de 1200 à 1500 points, sur deux écrans : 1280 points les séparent.
+        let fenetre = [1200.0, 50.0, 300.0, 200.0];
+        assert_eq!(
+            zone_dans_l_image(fenetre, [1280, 720], [0.0, 0.0, 1280.0, 720.0]),
+            Some(rect(1200, 50, 80, 200))
+        );
+        assert_eq!(
+            zone_dans_l_image(fenetre, [1600, 1200], [1280.0, 0.0, 800.0, 600.0]),
+            Some(rect(0, 100, 440, 400))
+        );
+        // Ailleurs, elle n'est pas.
+        assert_eq!(
+            zone_dans_l_image(
+                [3000.0, 0.0, 100.0, 100.0],
+                [1280, 720],
+                [0.0, 0.0, 1280.0, 720.0]
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn la_fenetre_sous_le_pointeur_est_la_plus_en_avant() {
+        // De la plus en avant à la plus en arrière : une petite devant une grande.
+        let fenetres = [rect(300, 200, 100, 100), rect(0, 0, 1000, 800)];
+        assert_eq!(fenetre_sous([350.0, 250.0], &fenetres), Some(0));
+        assert_eq!(fenetre_sous([50.0, 50.0], &fenetres), Some(1));
+        assert_eq!(
+            fenetre_sous([400.0, 250.0], &fenetres),
+            Some(1),
+            "bord droit exclu"
+        );
+        assert_eq!(fenetre_sous([2000.0, 50.0], &fenetres), None);
     }
 
     #[test]

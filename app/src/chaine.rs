@@ -34,7 +34,7 @@ use crate::composants;
 use crate::icones::{self, Icone};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
-use crate::selection::{self, Action, EcranFige, Issue, verrou};
+use crate::selection::{self, Action, EcranFige, Partage, verrou};
 
 /// La taille de l'accueil, en points.
 pub const ACCUEIL: [f32; 2] = [520.0, 330.0];
@@ -93,7 +93,7 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
         let nom = prise.ecran.nom.clone();
         avertissements.extend(prise.avertissements.iter().map(|a| format!("{nom} : {a}")));
         match prise.image {
-            Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image)),
+            Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image, &fenetres)),
             Err(e) => echecs.push(format!("{nom} : {e}")),
         }
     }
@@ -123,21 +123,29 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
 }
 
 /// Découpe la zone choisie sur l'écran `indice`, relève sa provenance, et la range.
+///
+/// `choisie` : le rang, dans [`Preparation::fenetres`], de la fenêtre qu'on a prise en mode
+/// fenêtre. C'est elle qui fait la provenance ; d'une zone tracée, c'est la fenêtre qu'elle
+/// montre le plus.
 pub fn ranger_la_zone(
     preparation: &Preparation,
     indice: usize,
     zone: RectPx,
+    choisie: Option<usize>,
     bibliotheque: &Bibliotheque,
 ) -> Result<Entree, String> {
     let fige = preparation.ecrans.get(indice).ok_or("écran inconnu")?;
     let image = rogner(&fige.image, zone)?;
-    let fenetre = fige.ecran.cadre.and_then(|cadre| {
-        let taille = [fige.image.largeur(), fige.image.hauteur()];
-        fenetre_montree(
-            zone_dans_le_repere(zone, taille, cadre),
-            &preparation.fenetres,
-        )
-    });
+    let fenetre = match choisie {
+        Some(rang) => preparation.fenetres.get(rang),
+        None => fige.ecran.cadre.and_then(|cadre| {
+            let taille = [fige.image.largeur(), fige.image.hauteur()];
+            fenetre_montree(
+                zone_dans_le_repere(zone, taille, cadre),
+                &preparation.fenetres,
+            )
+        }),
+    };
     let provenance = Provenance {
         date: preparation.date.clone(),
         application: fenetre.and_then(|f| f.application.clone()),
@@ -225,7 +233,8 @@ enum Etat {
         preparation: Preparation,
         /// Ce que montre chaque fenêtre de sélection.
         fenetres: Vec<Arc<Mutex<EcranFige>>>,
-        issue: Issue,
+        /// Le mode, partagé entre les écrans, et la décision qu'on attend.
+        commun: Partage,
         passes: u32,
         /// Ce que le système a fait de chaque fenêtre de sélection qu'on pose au-dessus de
         /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
@@ -431,10 +440,11 @@ impl Chaine {
                     .map(|fige| Arc::new(Mutex::new(fige.clone())))
                     .collect();
                 let poses = vec![Pose::Attendue; fenetres.len()];
+                let commun = selection::partage(&preparation.ecrans);
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
-                    issue: Issue::default(),
+                    commun,
                     passes: 0,
                     poses,
                     depuis_l_accueil,
@@ -454,7 +464,7 @@ impl Chaine {
         let Etat::Selection {
             preparation,
             fenetres,
-            issue,
+            commun,
             passes,
             poses,
             ..
@@ -463,7 +473,7 @@ impl Chaine {
             return;
         };
         for (indice, fenetre) in fenetres.iter().enumerate() {
-            selection::montrer(ctx, indice, fenetre, issue);
+            selection::montrer(ctx, indice, fenetre, commun);
         }
         // Les fenêtres n'existent qu'après leur premier affichage : on les pose au-dessus de
         // tout jusqu'à ce que le système l'ait fait pour chacune, et on donne le clavier à la
@@ -513,9 +523,12 @@ impl Chaine {
             }
             ctx.request_repaint();
         }
-        let decision = verrou(issue).take();
+        let decision = verrou(commun).issue.take();
         match decision {
-            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone),
+            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone, None),
+            Some((indice, Action::Fenetre { zone, rang })) => {
+                self.choisir(ctx, indice, zone, Some(rang))
+            }
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -536,13 +549,19 @@ impl Chaine {
         }
     }
 
-    fn choisir(&mut self, ctx: &egui::Context, indice: usize, zone: RectPx) {
+    fn choisir(
+        &mut self,
+        ctx: &egui::Context,
+        indice: usize,
+        zone: RectPx,
+        fenetre: Option<usize>,
+    ) {
         let Etat::Selection { preparation, .. } = std::mem::replace(&mut self.etat, Etat::Repos)
         else {
             return;
         };
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, bibliotheque),
+            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, fenetre, bibliotheque),
             Err(e) => Err(e.clone()),
         };
         let ecran = preparation.ecrans[indice].ecran.clone();
@@ -1139,7 +1158,7 @@ mod tests {
             [fige.image.largeur(), fige.image.hauteur()],
         )
         .unwrap();
-        let entree = ranger_la_zone(&preparation, 1, zone, &bibliotheque).unwrap();
+        let entree = ranger_la_zone(&preparation, 1, zone, None, &bibliotheque).unwrap();
         let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -1167,13 +1186,52 @@ mod tests {
             largeur: 100,
             hauteur: 50,
         };
-        let entree = ranger_la_zone(&preparation, 0, zone, &bibliotheque).unwrap();
+        let entree = ranger_la_zone(&preparation, 0, zone, None, &bibliotheque).unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Mire"));
         assert_eq!(provenance.fenetre.as_deref(), Some("Mire de l'écran A"));
         assert_eq!(provenance.date, preparation.date);
         assert!(entree.visible.to_string_lossy().ends_with(" Mire.png"));
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// En mode fenêtre, la provenance est la fenêtre choisie, pas celle que montre le milieu
+    /// de sa zone : le bureau factice prend tout l'écran A, et la « Mire » en occupe le
+    /// milieu.
+    #[test]
+    fn la_provenance_d_une_fenetre_choisie_est_cette_fenetre() {
+        let racine = dossier("fenetre-choisie");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let bureau = preparation.ecrans[0]
+            .fenetres
+            .iter()
+            .find(|f| f.application.as_deref() == Some("Bureau factice"))
+            .unwrap()
+            .clone();
+        // Sur l'écran A, il s'arrête à son bord : 1280 points de ses 2080.
+        assert_eq!(
+            bureau.zone,
+            RectPx {
+                x: 0,
+                y: 0,
+                largeur: 1280,
+                hauteur: 720
+            }
+        );
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            bureau.zone,
+            Some(bureau.rang),
+            &bibliotheque,
+        )
+        .unwrap();
+        let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+        let provenance = document.provenance.unwrap();
+        assert_eq!(provenance.application.as_deref(), Some("Bureau factice"));
+        assert_eq!(provenance.fenetre, None);
         let _ = std::fs::remove_dir_all(&racine);
     }
 
