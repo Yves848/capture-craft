@@ -47,6 +47,14 @@ if [ "$(printf '%s\n' "$empreinte" | grep -c .)" -ne 1 ]; then
   printf '%s\n' "$resultat" >&2
   exit 1
 fi
+resultat=$("$cible/release/ccraft" rendre essai/capture.json \
+  --filigrane essai/configuration.json --sortie "$local/attendu/filigranee.png")
+empreinte_filigrane=$(printf '%s\n' "$resultat" | sed -n 's/^ *"sha256": "\([0-9a-f]\{64\}\)",*$/\1/p')
+if [ "$(printf '%s\n' "$empreinte_filigrane" | grep -c .)" -ne 1 ]; then
+  echo "construire sur le Mac : empreinte de l'essai filigrané introuvable dans :" >&2
+  printf '%s\n' "$resultat" >&2
+  exit 1
+fi
 # La signature, faite sur le Mac (ADR 0012). Écrite ici, et envoyée avec la notice : elle
 # n'a ainsi rien à échapper dans une commande SSH entre guillemets.
 cat > "$local/signer.sh" <<'SIGNER'
@@ -116,7 +124,8 @@ SIGNER
 
 sed -e "s|{{VERSION}}|commit $commit, branche $branche|" \
     -e "s|{{DATE}}|$(date -u '+%Y-%m-%d %H:%M UTC')|" \
-    -e "s|{{EMPREINTE}}|$empreinte|" essai/A-ESSAYER.md > "$local/A-ESSAYER.md"
+    -e "s|{{EMPREINTE}}|$empreinte|" -e "s|{{EMPREINTE_FILIGRANE}}|$empreinte_filigrane|" \
+    essai/A-ESSAYER.md > "$local/A-ESSAYER.md"
 
 # Les sources, sur le Mac, à la place des précédentes ; `target/` reste.
 git archive --format=tar HEAD | ssh "$hote" '
@@ -147,7 +156,7 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   sh \"\$c/scripts/assembler-app-macos.sh\" \"\$c/target/release/capture-craft\" \\
     \"\$dest/Capture-Craft.app\" \"$version\" \"$commit\"
   cp \"\$c/target/release/ccraft\" \"\$dest/macos/\"
-  cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$dest/essai/\"
+  cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$c/essai/configuration.json\" \"\$dest/essai/\"
   sh \"\$dest/signer.sh\" \"\$dest/Capture-Craft.app\"
   rm \"\$dest/signer.sh\"
   cd \"\$dest\"
@@ -156,3 +165,4 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
 "
 echo "Version testable déposée sur $hote (commit $commit)"
 echo "Empreinte attendue de l'essai : $empreinte"
+echo "Empreinte attendue de l'essai filigrané : $empreinte_filigrane"

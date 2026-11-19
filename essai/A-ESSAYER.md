@@ -28,7 +28,9 @@ la version.
 | `linux/capture-craft` | Pour Linux : tout sauf la capture, remplacée par deux écrans inventés |
 | `macos/ccraft`, `windows/ccraft.exe`, `linux/ccraft` | La ligne de commande |
 | `essai/capture.png`, `essai/capture.json` | Une capture factice — rien de réel — et son document annoté |
+| `essai/configuration.json` | Un filigrane tout réglé, fictif lui aussi — texte, liseré, logo, mosaïque inclinée |
 | `attendu/aplatie.png` | L'image que donne ce document sur la machine qui a construit la version |
+| `attendu/filigranee.png` | La même, avec le filigrane de `essai/configuration.json` |
 | `SHA256SUMS` | Les empreintes des exécutables |
 
 Capture-Craft pour macOS ne se construit pas sur la machine de développement : il lie les
@@ -36,6 +38,51 @@ bibliothèques d'Apple, qui ne s'emploient que sur un Mac. Il se construit donc 
 y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
+
+**Le filigrane** (issue #21). *Réglages…* sous macOS, *Paramètres…* sous Windows — dans le
+menu de l'icône, ou le rouage en haut à droite de l'accueil — ouvre une fenêtre qui règle un
+filigrane : un texte d'une à cinq lignes, un logo PNG à sa gauche, ou les deux. Il se pose
+**à la copie**, **à l'enregistrement**, ou aux deux :
+
+- *à la copie* : l'image copiée depuis la vignette, la bibliothèque, le tiroir et l'éditeur ;
+- *à l'enregistrement* : l'image de la bibliothèque — celle que le Finder montre et que le
+  glisser-déposer emporte — et l'image exportée.
+
+L'original, dans `.originaux`, et les annotations ne le portent jamais : retirer le
+filigrane, c'est changer le réglage, pas retoucher les captures
+([ADR 0020](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)).
+Son allure : graisse, couleur, liseré, opacité, hauteur — selon la taille de l'image, ou en
+pixels —, angle. Sa place : un des neuf coins et bords, avec une marge, ou en mosaïque sur
+toute l'image. L'aperçu, à droite, est rendu comme l'image qui sortira. Un réglage
+s'applique tout de suite, et s'enregistre dans
+`~/Library/Application Support/Capture-Craft/configuration.json` sous macOS,
+`%APPDATA%\Capture-Craft\configuration.json` sous Windows
+([ADR 0019](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)).
+À essayer :
+
+- **à la copie seulement** : règle un texte, coche « À la copie ». `Copier` depuis la
+  vignette, la bibliothèque, l'éditeur, puis colle dans Mail ou Teams : l'image porte-t-elle
+  le filigrane, et le message dit-il « avec le filigrane » ? Le fichier de la bibliothèque,
+  lui, ne le porte pas ;
+- **à l'enregistrement** : coche-le, prends une capture. Son image, dans le Finder ou
+  l'Explorateur, le porte-t-elle ? Glissée vers Mail ? Exportée depuis l'éditeur ?
+- **les deux** : l'image copiée porte-t-elle le filigrane **une seule fois** — pas plus
+  opaque que celle de la bibliothèque ?
+- **change le réglage**, puis copie ou glisse une capture prise avant : porte-t-elle le
+  nouveau ? Une capture qu'on ne sort pas garde l'ancien dans le Finder : c'est voulu ;
+- **un logo** : *Choisir une image PNG…*, puis déplace ou efface le fichier choisi. Le
+  logo reste-t-il ? Net, petit comme grand ?
+- **la mosaïque**, un angle : l'aperçu suit-il les curseurs sans traîner ? Sur l'écran
+  Retina et sur un écran externe, la hauteur « selon l'image » tient-elle la même place ?
+- **un texte que la police n'a pas** — du japonais, un emoji : les réglages refusent-ils, en
+  disant quel caractère, et le filigrane d'avant reste-t-il posé ?
+- **quitte et relance** : le réglage est-il resté ? Le menu dit-il bien « Réglages… » sous
+  macOS, « Paramètres… » sous Windows ?
+
+`essai/configuration.json` est un filigrane tout fait : copié à l'emplacement ci-dessus,
+Capture-Craft éteint, il te fait partir d'un filigrane réglé, logo compris. Il remplace le
+tien. `ccraft` le pose aussi sur l'essai, plus bas : son empreinte dit si ta machine dessine
+le filigrane au pixel près.
 
 **Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
 1 au bout de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis
@@ -203,12 +250,16 @@ notification.
    - Glisse une capture du tiroir vers Teams ou Mail : arrive-t-elle, masques compris ?
    - Prends une capture pendant que l'éditeur est ouvert : entre-t-elle dans le tiroir ?
    - Le tiroir te gêne-t-il pour annoter, sur l'écran du Mac sans écran externe ?
-9. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
+9. **Le filigrane**, réglé à la copie et à l'enregistrement : les points 5 à 8 refaits — la
+   vignette, l'éditeur, la bibliothèque, le tiroir —, l'image collée et l'image glissée
+   portent-elles le filigrane, une seule fois ? Puis décoche les deux : plus rien ne le
+   porte, même une capture prise pendant qu'il était coché, une fois copiée ou glissée ?
+10. **Quitter**, depuis le menu de l'icône, l'éditeur ouvert avec une annotation non
    enregistrée : Capture-Craft doit demander d'enregistrer, et `Annuler` doit le garder ouvert.
-10. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur
+11. **L'icône et l'allure.** L'icône de Capture-Craft paraît-elle dans le Dock — l'éditeur
    ouvert — et dans le Finder, dans la barre des tâches et l'Explorateur ? L'accueil et
    l'éditeur te semblent-ils encore « hors de l'univers Apple », et où ?
-11. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
+12. *macOS* — **la version suivante** : quand une nouvelle version sera déposée, la première
    capture doit marcher sans redonner l'autorisation d'enregistrer l'écran
    ([ADR 0012](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
    Dans celle-ci, note seulement si l'autorisation a été demandée une fois, et une seule.
@@ -232,10 +283,23 @@ Le JSON affiché doit avoir pour `sha256` :
 {{EMPREINTE}}
 ```
 
+Puis le même essai, avec le filigrane d'`essai/configuration.json` :
+
+```sh
+macos/ccraft rendre essai/capture.json --filigrane essai/configuration.json --sortie filigranee.png
+windows\ccraft.exe rendre essai\capture.json --filigrane essai\configuration.json --sortie filigranee.png
+```
+
+Son `sha256` doit être :
+
+```
+{{EMPREINTE_FILIGRANE}}
+```
+
 Si c'est le cas, ta machine dessine exactement les mêmes pixels que celle qui a construit la
-version. Sinon, rends le JSON.
+version — annotations, puis filigrane. Sinon, rends les deux JSON, et `filigranee.png`.
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux onze points,
-ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux douze points,
+ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.
