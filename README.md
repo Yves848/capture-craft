@@ -5,7 +5,7 @@ Outil de capture d'écran (screen-shot) commun à macOs et Windows
 Le projet en est à ses débuts. L'application `capture-craft` vit en tâche de fond : un
 raccourci fige les écrans, on trace une zone, la capture entre dans la bibliothèque —
 `Images/Capture-Craft` — et une vignette paraît, d'où on la copie, la glisse ou l'annote dans
-l'éditeur. Sous macOS et Windows, cette chaîne attend encore ses premiers essais ; sous
+l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses captures. Sous macOS et Windows, cette chaîne attend encore ses premiers essais ; sous
 Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
 
 ## Par où commencer

@@ -14,6 +14,7 @@
 // Sous Windows, pas de console noire derrière la fenêtre.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod apercus;
 mod apparence;
 mod appli;
 mod bibliotheque;
@@ -21,6 +22,7 @@ mod capture;
 mod chaine;
 mod composants;
 mod fichiers;
+mod gestionnaire;
 mod icone_application;
 mod icones;
 mod modele;

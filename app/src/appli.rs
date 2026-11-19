@@ -7,7 +7,7 @@
 //! et dit si elle reste ouverte.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
 use eframe::egui::{
@@ -17,15 +17,11 @@ use eframe::egui::{
 };
 
 use crate::apparence::{self, ARRONDI, BOUTON, HAUTEUR_ETAT, HAUTEUR_OUTILS, HAUTEUR_REGLAGES};
-use crate::composants;
+use crate::composants::{self, Message};
 use crate::fichiers::{self, Ouvert};
 use crate::icones::{self, Icone};
 use crate::modele::{Edition, Motif, Outil, PALETTE, Reglages, Taille};
 use crate::rendu::Rendeur;
-
-/// Combien de temps un message reste affiché : un échec plus longtemps qu'une confirmation.
-const DUREE_MESSAGE: Duration = Duration::from_secs(4);
-const DUREE_ECHEC: Duration = Duration::from_secs(10);
 
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
@@ -66,23 +62,6 @@ enum Source {
 enum EnAttente {
     Fermer,
     Ouvrir(Source),
-}
-
-struct Message {
-    texte: String,
-    erreur: bool,
-    depuis: Instant,
-}
-
-impl Message {
-    fn visible(&self) -> bool {
-        self.depuis.elapsed()
-            < if self.erreur {
-                DUREE_ECHEC
-            } else {
-                DUREE_MESSAGE
-            }
-    }
 }
 
 pub struct Appli {
@@ -1187,95 +1166,10 @@ impl Appli {
         }
     }
 
-    /// Le bandeau des messages, en bas de la toile : il paraît, reste le temps d'être lu,
-    /// et s'efface ; un clic le ferme.
+    /// Le bandeau des messages, en bas de la toile.
     fn bandeau(&mut self, ctx: &egui::Context) {
-        let Some(zone) = self.zone_toile else {
-            return;
-        };
-        let visible = self.message.as_ref().is_some_and(Message::visible);
-        let t = ctx.animate_bool_with_time_and_easing(
-            composants::id_d_animation("bandeau"),
-            visible,
-            if visible { 0.18 } else { 0.24 },
-            emath::easing::cubic_out,
-        );
-        composants::relancer(ctx, visible, t);
-        let Some(message) = &self.message else {
-            return;
-        };
-        if visible {
-            let reste = if message.erreur {
-                DUREE_ECHEC
-            } else {
-                DUREE_MESSAGE
-            }
-            .saturating_sub(message.depuis.elapsed());
-            ctx.request_repaint_after(reste);
-        }
-        if t <= 0.0 {
-            return;
-        }
-        let j = apparence::jetons(ctx);
-        let police = FontId::proportional(13.0);
-        let largeur_max = (zone.width() - 96.0).clamp(120.0, 620.0);
-        let galee =
-            ctx.fonts_mut(|f| f.layout(message.texte.clone(), police, j.sur_bandeau, largeur_max));
-        let taille = Vec2::new(
-            16.0 + 18.0 + 10.0 + galee.size().x + 18.0,
-            galee.size().y + 18.0,
-        );
-        let haut = zone.bottom() - 20.0 - taille.y + 8.0 * (1.0 - t);
-        let cadre = Rect::from_min_size(Pos2::new(zone.center().x - taille.x / 2.0, haut), taille);
-        let erreur = message.erreur;
-        let mut fermer = false;
-        egui::Area::new(Id::unique("bandeau-des-messages"))
-            .order(Order::Foreground)
-            .fixed_pos(cadre.min)
-            .interactable(true)
-            .show(ctx, |ui| {
-                let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
-                let peintre = ui.painter();
-                let arrondi = CornerRadius::same((taille.y / 2.0).min(18.0) as u8);
-                peintre.add(
-                    Shadow {
-                        offset: [0, 4],
-                        blur: 16,
-                        spread: 0,
-                        color: Color32::from_black_alpha((70.0 * t) as u8),
-                    }
-                    .as_shape(cadre, arrondi),
-                );
-                peintre.rect_filled(cadre, arrondi, j.bandeau.gamma_multiply(t));
-                let icone = Rect::from_min_size(
-                    Pos2::new(cadre.left() + 16.0, cadre.center().y - 9.0),
-                    Vec2::splat(18.0),
-                );
-                let (forme, couleur) = if erreur {
-                    (Icone::Alerte, j.erreur_sur_bandeau())
-                } else {
-                    (Icone::Coche, j.sur_bandeau)
-                };
-                icones::dessiner(
-                    peintre,
-                    icone,
-                    forme,
-                    couleur.gamma_multiply(t),
-                    j.bandeau,
-                    0.0,
-                );
-                peintre.galley_with_override_text_color(
-                    Pos2::new(
-                        icone.right() + 10.0,
-                        cadre.center().y - galee.size().y / 2.0,
-                    ),
-                    galee,
-                    j.sur_bandeau.gamma_multiply(t),
-                );
-                fermer = reponse.on_hover_text("Fermer").clicked();
-            });
-        if fermer {
-            self.message = None;
+        if let Some(zone) = self.zone_toile {
+            composants::bandeau(ctx, zone, &mut self.message, "editeur");
         }
     }
 
@@ -1440,7 +1334,7 @@ impl Reglable {
     }
 }
 
-fn nombre_d_annotations(n: usize) -> String {
+pub(crate) fn nombre_d_annotations(n: usize) -> String {
     match n {
         0 => "aucune annotation".to_owned(),
         1 => "1 annotation".to_owned(),

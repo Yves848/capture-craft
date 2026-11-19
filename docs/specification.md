@@ -88,6 +88,9 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
+- Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance ;
+  d'une capture, ce que fait la vignette ; la corbeille, qui prend une capture entière
+  ([ADR 0014](adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
 - Recherche sur le texte reconnu dans les images.
 
 **Piloter**

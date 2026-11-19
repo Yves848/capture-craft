@@ -200,6 +200,37 @@ pub fn ouvrir_dossier(dossier: &Path) -> Result<(), String> {
         .map_err(|e| format!("{programme} : {e}"))
 }
 
+/// Montre un fichier dans le Finder ou l'Explorateur, choisi dans son dossier. Sous Linux,
+/// où rien ne le permet de façon commune, ouvre seulement son dossier.
+pub fn montrer_dans_le_dossier(fichier: &Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let commande = {
+        let mut c = std::process::Command::new("open");
+        c.arg("-R").arg(fichier);
+        c
+    };
+    #[cfg(target_os = "windows")]
+    let commande = {
+        // `explorer` lit `/select,` et le chemin d'un seul tenant, entre guillemets : la mise
+        // entre guillemets de la bibliothèque standard l'entourerait tout entier.
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("explorer");
+        c.raw_arg(format!("/select,\"{}\"", fichier.display()));
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let commande = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(fichier.parent().unwrap_or(Path::new(".")));
+        c
+    };
+    let mut commande = commande;
+    commande
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{:?} : {e}", commande.get_program()))
+}
+
 /// Sous Windows, cache un dossier : le point en tête de nom n'y cache rien.
 #[cfg(target_os = "windows")]
 pub fn cacher(dossier: &Path) -> Result<(), String> {
@@ -247,6 +278,114 @@ pub fn glisser_fichier(
     _interface: eframe::egui::Context,
 ) -> Result<(), String> {
     Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
+}
+
+/// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
+/// `titre` : eframe ne donne la fenêtre du système que pour la fenêtre principale, et la
+/// bibliothèque est une fenêtre à elle (issue #10). Sous macOS, la session de glisser part
+/// de la vue de cette fenêtre ; sous Windows, `DoDragDrop` ne lit pas la fenêtre, mais la
+/// bibliothèque de glisser en demande une.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub fn glisser_depuis(
+    titre: &str,
+    fichier: std::path::PathBuf,
+    apercu: Vec<u8>,
+    interface: eframe::egui::Context,
+) -> Result<(), String> {
+    let poignee = Poignee::de_la_fenetre(titre)?;
+    let au_depot = move |_resultat: drag::DragResult, _position: drag::CursorPosition| {
+        interface.request_repaint();
+    };
+    drag::start_drag(
+        &poignee,
+        drag::DragItem::Files(vec![fichier]),
+        drag::Image::Raw(apercu),
+        au_depot,
+        drag::Options::default(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn glisser_depuis(
+    _titre: &str,
+    _fichier: std::path::PathBuf,
+    _apercu: Vec<u8>,
+    _interface: eframe::egui::Context,
+) -> Result<(), String> {
+    Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
+}
+
+/// La fenêtre du système d'une fenêtre fille d'egui.
+#[cfg(target_os = "macos")]
+struct Poignee {
+    /// Gardée tant que la poignée vit : le pointeur ci-dessous en dépend.
+    _vue: objc2::rc::Retained<objc2_app_kit::NSView>,
+    vue: std::ptr::NonNull<std::ffi::c_void>,
+}
+
+#[cfg(target_os = "macos")]
+impl Poignee {
+    fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::NSApplication;
+        let fil = MainThreadMarker::new().ok_or("appelée hors du fil principal")?;
+        let fenetre = NSApplication::sharedApplication(fil)
+            .windows()
+            .iter()
+            .find(|f| f.title().to_string() == titre)
+            .ok_or_else(|| format!("fenêtre « {titre} » introuvable"))?;
+        let vue = fenetre
+            .contentView()
+            .ok_or_else(|| format!("fenêtre « {titre} » sans contenu"))?;
+        let pointeur = std::ptr::NonNull::from(&*vue).cast();
+        Ok(Poignee {
+            _vue: vue,
+            vue: pointeur,
+        })
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl raw_window_handle::HasWindowHandle for Poignee {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let brute = raw_window_handle::RawWindowHandle::AppKit(
+            raw_window_handle::AppKitWindowHandle::new(self.vue),
+        );
+        // La vue est retenue par `_vue` aussi longtemps que la poignée.
+        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(brute) })
+    }
+}
+
+#[cfg(target_os = "windows")]
+struct Poignee(std::num::NonZeroIsize);
+
+#[cfg(target_os = "windows")]
+impl Poignee {
+    fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
+        use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+        use windows::core::{HSTRING, PCWSTR};
+        let fenetre = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }
+            .map_err(|e| format!("fenêtre « {titre} » introuvable : {e}"))?;
+        std::num::NonZeroIsize::new(fenetre.0 as isize)
+            .map(Poignee)
+            .ok_or_else(|| format!("fenêtre « {titre} » introuvable"))
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl raw_window_handle::HasWindowHandle for Poignee {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let brute = raw_window_handle::RawWindowHandle::Win32(
+            raw_window_handle::Win32WindowHandle::new(self.0),
+        );
+        // La fenêtre appartient à ce processus, et vit tant que la bibliothèque est ouverte.
+        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(brute) })
+    }
 }
 
 /// Ce que demande le menu de l'icône.
