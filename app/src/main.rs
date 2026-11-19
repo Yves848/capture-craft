@@ -7,8 +7,11 @@
 // Sous Windows, pas de console noire derrière la fenêtre.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod apparence;
 mod appli;
+mod composants;
 mod fichiers;
+mod icones;
 mod modele;
 mod rendu;
 

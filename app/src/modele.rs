@@ -80,9 +80,9 @@ impl Taille {
 
     pub fn nom(self) -> &'static str {
         match self {
-            Taille::Fine => "Fin",
-            Taille::Moyenne => "Moyen",
-            Taille::Grande => "Épais",
+            Taille::Fine => "Trait fin",
+            Taille::Moyenne => "Trait moyen",
+            Taille::Grande => "Trait épais",
         }
     }
 }

@@ -60,6 +60,20 @@ affichage virtuel ; **en attente des essais d'Yves sur le Mac et le PC**, rendus
 l'issue #6. Pas encore : la capture, la vignette, le zoom, un rendu partiel pour les grandes
 images (A-9).
 
+### A-14 — Donner à l'éditeur l'allure d'un outil de la catégorie
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #7 · **Dépend de :** A-13
+
+« Ça commence à me plaire », et : des icônes, pas les glyphes qu'on voit partout, animées au
+survol. Choix d'Yves du 2026-11-19 : les icônes dessinées dans le code
+([ADR 0009](docs/adr/0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md)),
+une seule barre d'outils et une barre de réglages qui suit l'outil, l'allure de la
+catégorie — CleanShot X —, sans maquette préalable. Fait : les deux thèmes, clair et sombre,
+qui suivent le système ; les icônes et leur geste ; la toile, le bandeau des messages, la
+confirmation. Vu sous Linux, sur un affichage virtuel ; **en attente des essais d'Yves sur
+le Mac et le PC**. Pas encore : la barre de titre fondue dans la fenêtre sous macOS, le
+mouvement réduit quand le système le demande — egui ne le lit pas.
+
 ### A-12 — Construire la version testable macOS de l'application
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** demande d'Yves du 2026-11-18

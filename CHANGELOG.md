@@ -43,6 +43,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   construit la ligne de commande pour macOS, Windows et Linux sur le runner du P720
   (`scripts/version-testable.sh`), avec une capture d'essai annotée (`essai/`) et l'image
   qu'elle doit donner ; artefacts réservés aux membres du projet — #5.
+- L'éditeur prend l'allure d'un outil de la catégorie : une barre d'icônes — fichier et
+  historique, outils, `Copier` —, une barre de réglages qui suit l'outil, une barre d'état ;
+  thèmes clair et sombre qui suivent le système (`CAPTURE_CRAFT_THEME` les force) ; police
+  Inter ; message en bandeau ; confirmation en fenêtre. Les icônes sont dessinées dans le
+  code et font, au survol, le geste de leur outil — ADR 0009 — #7.
 
 ### Corrigé
 

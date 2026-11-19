@@ -33,10 +33,18 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**L'allure de l'éditeur** (issue #7). Une seule barre d'icônes : à gauche le fichier et
+l'historique, au centre les outils, à droite `Copier` et l'export. Dessous, une barre de
+réglages qui suit l'outil — couleur, épaisseur, motif du masque. En bas, l'état : le
+fichier, sa taille, le nombre d'annotations, le zoom. L'éditeur prend le thème clair ou
+sombre du système. Les icônes sont dessinées pour Capture-Craft, et chacune fait, au survol,
+le geste de son outil : la flèche s'allonge, le rectangle s'étire, le crayon écrit, le
+masque se pixellise.
+
 **L'éditeur.** Les outils : flèche, ligne, rectangle, ellipse, crayon, surligneur, texte,
 masque — mosaïque ou aplat noir. Chaque outil a sa lettre, sans touche de modification :
 `V` sélection, `F` flèche, `L` ligne, `R` rectangle, `E` ellipse, `C` crayon,
-`S` surligneur, `T` texte, `M` masque.
+`S` surligneur, `T` texte, `M` masque. Survole un outil : sa bulle donne sa lettre.
 
 ## Préparer, une fois
 
@@ -58,7 +66,8 @@ Unblock-File windows\capture-craft.exe, windows\ccraft.exe
 
 Lance-le : double-clic sur `Capture-Craft.app`, ou sur `windows\capture-craft.exe`.
 
-1. **Ouvrir.** `Ouvrir…`, puis `essai/capture.png` — ou glisse le fichier dans la fenêtre.
+1. **Ouvrir.** `Ouvrir une image…`, au milieu de la fenêtre vide, puis `essai/capture.png` —
+   ou glisse le fichier dans la fenêtre.
    Ouvre ensuite une vraie capture : prends-la avec l'outil du système, copie-la, et colle-la
    dans l'éditeur (`⌘V`, `Ctrl+V` sous Windows).
 2. **Annoter.** Une flèche, un cadre autour d'une ligne, un masque sur une donnée sensible,
@@ -69,10 +78,14 @@ Lance-le : double-clic sur `Capture-Craft.app`, ou sur `windows\capture-craft.ex
    `ê` ? `Entrée` valide, `Maj+Entrée` passe à la ligne, `Échap` annule.
 4. **Corriger.** Sélection (`V`) : clique une annotation, déplace-la, supprime-la (`⌫`).
    Annule (`⌘Z`), rétablis (`⌘⇧Z`). Double-clic sur un texte : il se modifie.
-5. **Sortir l'image.** `Copier`, puis colle dans Teams, Mail, ou une issue GitLab. `Exporter…`
-   écrit un PNG. `Enregistrer` écrit le document à côté de l'image : rouvrir l'image le
-   reprend, annotations comprises.
+5. **Sortir l'image.** `Copier`, puis colle dans Teams, Mail, ou une issue GitLab. L'icône à
+   droite de `Copier` exporte un PNG (`⌘E`). L'icône d'enregistrement, en haut à gauche
+   (`⌘S`), écrit le document à côté de l'image : rouvrir l'image le reprend, annotations
+   comprises.
 6. **Ferme** avec des annotations non enregistrées : l'éditeur doit le demander.
+7. **L'allure.** Passe le système en clair, puis en sombre : l'éditeur suit-il ? Survole
+   les icônes une à une : le geste se lit-il, ou distrait-il ? Une icône dont on ne devine
+   pas l'outil sans sa bulle, dis laquelle. Et sur l'écran du Mac, le trait est-il net ?
 
 Et dis ce qui gêne : ce qui manque, ce qui est lent, ce qui surprend.
 
@@ -94,5 +107,5 @@ version. Sinon, rends le JSON.
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux six points,
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux sept points,
 ce qui gêne, le `sha256`, et tout message d'erreur.

@@ -7,17 +7,21 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
 use eframe::egui::{
-    self, Color32, CursorIcon, Event, Id, Key, KeyboardShortcut, Modifiers, Order, Pos2, Rect,
-    Sense, Stroke, StrokeKind, TextEdit, TextureOptions, Vec2,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, FontId, Frame, Id, Key,
+    KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
+    Stroke, StrokeKind, TextEdit, TextureOptions, UiBuilder, Vec2, emath,
 };
 
+use crate::apparence::{self, ARRONDI, BOUTON, HAUTEUR_ETAT, HAUTEUR_OUTILS, HAUTEUR_REGLAGES};
+use crate::composants;
 use crate::fichiers::{self, Ouvert};
+use crate::icones::{self, Icone};
 use crate::modele::{Edition, Motif, Outil, PALETTE, Reglages, Taille};
 use crate::rendu::Rendeur;
 
-const ACCENT: Color32 = Color32::from_rgb(0x00, 0x90, 0xff);
-const ROUGE: Color32 = Color32::from_rgb(0xe5, 0x48, 0x4d);
-const DUREE_MESSAGE: Duration = Duration::from_secs(8);
+/// Combien de temps un message reste affiché : un échec plus longtemps qu'une confirmation.
+const DUREE_MESSAGE: Duration = Duration::from_secs(4);
+const DUREE_ECHEC: Duration = Duration::from_secs(10);
 
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
@@ -66,6 +70,17 @@ struct Message {
     depuis: Instant,
 }
 
+impl Message {
+    fn visible(&self) -> bool {
+        self.depuis.elapsed()
+            < if self.erreur {
+                DUREE_ECHEC
+            } else {
+                DUREE_MESSAGE
+            }
+    }
+}
+
 pub struct Appli {
     rendeur: Rendeur,
     capture: Option<Capture>,
@@ -76,10 +91,13 @@ pub struct Appli {
     fermeture_permise: bool,
     titre: String,
     donner_le_focus_au_texte: bool,
+    /// Où est la toile, pour y poser le bandeau des messages.
+    zone_toile: Option<Rect>,
 }
 
 impl Appli {
     pub fn new(cc: &eframe::CreationContext<'_>, a_ouvrir: Option<PathBuf>) -> Self {
+        apparence::installer(&cc.egui_ctx);
         let mut appli = Appli {
             rendeur: Rendeur::lancer(cc.egui_ctx.clone()),
             capture: None,
@@ -90,6 +108,7 @@ impl Appli {
             fermeture_permise: false,
             titre: String::new(),
             donner_le_focus_au_texte: false,
+            zone_toile: None,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -139,10 +158,9 @@ impl Appli {
                     texte = format!("{texte} — {}", ouvert.avertissements.join(" ; "));
                 }
                 if !ouvert.document.annotations.is_empty() {
-                    texte = format!(
-                        "{texte} — {} annotation(s) reprise(s)",
-                        ouvert.document.annotations.len()
-                    );
+                    let n = ouvert.document.annotations.len();
+                    let accord = if n > 1 { "s" } else { "" };
+                    texte = format!("{texte} — {} reprise{accord}", nombre_d_annotations(n));
                 }
                 self.capture = Some(Capture::nouvelle(
                     ouvert,
@@ -411,8 +429,8 @@ impl Appli {
             .map(|c| c.ouvert.nom().to_owned())
             .unwrap_or_default();
         let suite = match en_attente {
-            EnAttente::Fermer => "fermer",
-            EnAttente::Ouvrir(_) => "ouvrir l'autre capture",
+            EnAttente::Fermer => "de fermer",
+            EnAttente::Ouvrir(_) => "d'ouvrir l'autre capture",
         };
         enum Choix {
             Enregistrer,
@@ -420,22 +438,39 @@ impl Appli {
             Rester,
         }
         let mut choix = None;
-        let modal = egui::Modal::new(Id::unique("confirmation")).show(ctx, |ui| {
-            ui.heading(format!("Enregistrer avant de {suite} ?"));
-            ui.label(format!(
-                "Les annotations de « {nom} » ne sont pas enregistrées."
-            ));
-            ui.add_space(8.0);
+        let j = apparence::jetons(ctx);
+        let cadre = Frame::popup(&ctx.global_style())
+            .inner_margin(Margin::same(22))
+            .corner_radius(CornerRadius::same(12));
+        let modal = egui::Modal::new(Id::unique("confirmation")).frame(cadre).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.label(
+                RichText::new(format!("Enregistrer avant {suite} ?"))
+                    .heading()
+                    .color(j.texte),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(format!(
+                    "Les annotations de « {nom} » ne sont pas enregistrées. Sans enregistrer, elles sont perdues."
+                ))
+                .color(j.texte_second),
+            );
+            ui.add_space(18.0);
             ui.horizontal(|ui| {
-                if ui.button("Enregistrer").clicked() {
-                    choix = Some(Choix::Enregistrer);
-                }
-                if ui.button("Ne pas enregistrer").clicked() {
+                if composants::bouton_secondaire(ui, "Ne pas enregistrer").clicked() {
                     choix = Some(Choix::Jeter);
                 }
-                if ui.button("Annuler").clicked() {
-                    choix = Some(Choix::Rester);
-                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if composants::bouton_principal(ui, None, "Enregistrer", true, None, None)
+                        .clicked()
+                    {
+                        choix = Some(Choix::Enregistrer);
+                    }
+                    if composants::bouton_secondaire(ui, "Annuler").clicked() {
+                        choix = Some(Choix::Rester);
+                    }
+                });
             });
         });
         if modal.should_close() && choix.is_none() {
@@ -463,142 +498,228 @@ impl Appli {
 
     // --- Les panneaux --------------------------------------------------------------------
 
-    fn barre(&mut self, ui: &mut egui::Ui) {
+    /// La première rangée : le fichier et l'historique à gauche, les outils au centre, la
+    /// sortie de l'image à droite.
+    fn barre_d_outils(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let raccourci =
-            |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
-        let (annulable, retablissable, selection, ouverte) = match &self.capture {
-            Some(c) => (
-                c.edition.peut_annuler(),
-                c.edition.peut_retablir(),
-                c.edition.selection().is_some(),
-                true,
-            ),
-            None => (false, false, false, false),
+        let j = apparence::jetons(&ctx);
+        let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
+        let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
+            Modifiers::COMMAND | Modifiers::SHIFT,
+            Key::Z,
+        ));
+        let (annulable, retablissable, ouverte) = match &self.capture {
+            Some(c) => (c.edition.peut_annuler(), c.edition.peut_retablir(), true),
+            None => (false, false, false),
         };
-        ui.add_space(4.0);
-        // Première ligne : le fichier et l'historique ; seconde : de quoi dessiner.
-        ui.horizontal(|ui| {
-            if ui
-                .button("Ouvrir…")
-                .on_hover_text(raccourci(Key::O))
+        let rangee = ui.max_rect();
+        let a_gauche = UiBuilder::new()
+            .max_rect(rangee.shrink2(Vec2::new(10.0, 0.0)))
+            .layout(Layout::left_to_right(Align::Center));
+        let fin_gauche = ui
+            .scope_builder(a_gauche, |ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Ouvrir,
+                    false,
+                    true,
+                    "Ouvrir une capture…",
+                    Some(&cmd(Key::O)),
+                )
                 .clicked()
-            {
-                self.dialogue_ouvrir();
-            }
-            if ui
-                .add_enabled(ouverte, egui::Button::new("Enregistrer"))
-                .on_hover_text(format!(
-                    "{} — le document, modifiable, à côté de son image",
-                    raccourci(Key::S)
-                ))
+                {
+                    self.dialogue_ouvrir();
+                }
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Enregistrer,
+                    false,
+                    ouverte,
+                    "Enregistrer le document, modifiable, à côté de son image",
+                    Some(&cmd(Key::S)),
+                )
                 .clicked()
-            {
-                self.enregistrer();
-            }
-            if ui
-                .add_enabled(ouverte, egui::Button::new("Exporter…"))
-                .on_hover_text(format!("{} — l'image annotée, en PNG", raccourci(Key::E)))
+                {
+                    self.enregistrer();
+                }
+                composants::filet_vertical(ui, 18.0);
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Annuler,
+                    false,
+                    annulable,
+                    "Annuler",
+                    Some(&cmd(Key::Z)),
+                )
                 .clicked()
-            {
-                self.exporter();
-            }
-            if ui
-                .add_enabled(ouverte, egui::Button::new("Copier"))
-                .on_hover_text(format!(
-                    "{} — l'image annotée, à coller ailleurs",
-                    raccourci(Key::C)
-                ))
+                {
+                    self.annuler();
+                }
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Retablir,
+                    false,
+                    retablissable,
+                    "Rétablir",
+                    Some(&maj_cmd),
+                )
                 .clicked()
-            {
-                self.copier(&ctx);
-            }
-            ui.separator();
-            if ui
-                .add_enabled(annulable, egui::Button::new("Annuler"))
-                .on_hover_text(raccourci(Key::Z))
+                {
+                    self.retablir();
+                }
+                ui.min_rect().right()
+            })
+            .inner;
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee.shrink2(Vec2::new(10.0, 0.0)))
+            .layout(Layout::right_to_left(Align::Center));
+        let debut_droite = ui
+            .scope_builder(a_droite, |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                if composants::bouton_principal(
+                    ui,
+                    Some(Icone::Copier),
+                    "Copier",
+                    ouverte,
+                    Some(&cmd(Key::C)),
+                    Some("Copier l'image annotée, à coller ailleurs"),
+                )
                 .clicked()
-            {
-                self.annuler();
-            }
-            if ui
-                .add_enabled(retablissable, egui::Button::new("Rétablir"))
-                .on_hover_text(ctx.format_shortcut(&KeyboardShortcut::new(
-                    Modifiers::COMMAND | Modifiers::SHIFT,
-                    Key::Z,
-                )))
+                {
+                    self.copier(&ctx);
+                }
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Exporter,
+                    false,
+                    ouverte,
+                    "Exporter l'image annotée en PNG…",
+                    Some(&cmd(Key::E)),
+                )
                 .clicked()
-            {
-                self.retablir();
-            }
-            if ui
-                .add_enabled(selection, egui::Button::new("Supprimer"))
-                .on_hover_text("Touche Suppr ou ⌫")
-                .clicked()
-            {
-                self.supprimer();
-            }
-        });
-        ui.add_space(2.0);
-        ui.horizontal_wrapped(|ui| {
+                {
+                    self.exporter();
+                }
+                ui.min_rect().left()
+            })
+            .inner;
+
+        // Les outils, centrés dans la fenêtre tant que les deux autres groupes le permettent.
+        let marge = 3.0;
+        let largeur = Outil::TOUS.len() as f32 * (BOUTON + 2.0) - 2.0 + 2.0 * marge;
+        let x = (rangee.center().x - largeur / 2.0)
+            .min(debut_droite - 16.0 - largeur)
+            .max(fin_gauche + 16.0);
+        let groupe = Rect::from_center_size(
+            egui::pos2(x + largeur / 2.0, rangee.center().y),
+            Vec2::new(largeur, BOUTON - 2.0 + 2.0 * marge),
+        );
+        ui.painter()
+            .rect_filled(groupe, CornerRadius::same(ARRONDI + 3), j.groupe);
+        let outils = UiBuilder::new()
+            .max_rect(groupe.shrink(marge))
+            .layout(Layout::left_to_right(Align::Center));
+        ui.scope_builder(outils, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
             for outil in Outil::TOUS {
-                if ui
-                    .selectable_label(self.outil == outil, outil.nom())
-                    .on_hover_text(format!("Touche {}", outil.touche().to_ascii_uppercase()))
-                    .clicked()
+                let touche = outil.touche().to_ascii_uppercase().to_string();
+                if composants::bouton_icone_sur(
+                    ui,
+                    icone_de(outil),
+                    self.outil == outil,
+                    true,
+                    outil.nom(),
+                    Some(&touche),
+                    Some(j.groupe),
+                )
+                .clicked()
                 {
                     self.choisir_outil(outil);
                 }
             }
-            ui.separator();
-            for (nom, couleur) in PALETTE {
-                let (cadre, reponse) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-                let peintre = ui.painter();
-                let choisie = self.reglages.couleur == couleur;
-                peintre.circle_filled(
-                    cadre.center(),
-                    8.0,
-                    Color32::from_rgb(couleur.r, couleur.v, couleur.b),
-                );
-                peintre.circle_stroke(
-                    cadre.center(),
-                    if choisie { 10.0 } else { 8.0 },
-                    Stroke::new(
-                        if choisie { 2.0 } else { 1.0 },
-                        if choisie { ACCENT } else { Color32::GRAY },
-                    ),
-                );
-                if reponse.on_hover_text(nom).clicked() {
-                    self.reglages.couleur = couleur;
-                    if let Some(c) = &mut self.capture {
-                        c.edition.colorer_selection(couleur);
-                    }
-                }
-            }
-            ui.separator();
-            for taille in Taille::TOUTES {
-                if ui
-                    .selectable_label(self.reglages.taille == taille, taille.nom())
-                    .clicked()
+        });
+    }
+
+    /// La seconde rangée : ce que dessinera l'outil — ou ce qu'est l'annotation choisie.
+    fn barre_de_reglages(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons(ui.ctx());
+        let selection = self
+            .capture
+            .as_ref()
+            .and_then(|c| c.edition.selection().map(|i| (i, c)))
+            .and_then(|(i, c)| c.edition.document().annotations.get(i).cloned());
+        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::right_to_left(Align::Center));
+        ui.scope_builder(a_droite, |ui| {
+            if selection.is_some() {
+                let supprimer = if cfg!(target_os = "macos") {
+                    "⌫"
+                } else {
+                    "Suppr"
+                };
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Supprimer,
+                    false,
+                    true,
+                    "Supprimer l'annotation",
+                    Some(supprimer),
+                )
+                .clicked()
                 {
-                    self.reglages.taille = taille;
-                    if let Some(c) = &mut self.capture {
-                        c.edition.dimensionner_selection(&self.reglages);
-                    }
+                    self.supprimer();
                 }
             }
-            let masque_choisi = self.capture.as_ref().is_some_and(|c| {
-                c.edition
-                    .selection()
-                    .and_then(|i| c.edition.document().annotations.get(i))
-                    .is_some_and(Annotation::est_un_masque)
-            });
-            if self.outil == Outil::Masque || masque_choisi {
-                ui.separator();
-                for (motif, nom) in [(Motif::Mosaique, "Mosaïque"), (Motif::Aplat, "Aplat noir")] {
-                    if ui
-                        .selectable_label(self.reglages.motif == motif, nom)
-                        .clicked()
+        });
+        let a_gauche = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::left_to_right(Align::Center));
+        ui.scope_builder(a_gauche, |ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            // Une colonne de largeur fixe : changer d'outil ne déplace pas les pastilles.
+            let colonne = ui.min_rect().left() + 132.0;
+            if selection.is_some() {
+                ui.label(RichText::new("Annotation choisie").color(j.texte));
+            } else {
+                ui.label(RichText::new(self.outil.nom()).color(j.texte));
+                composants::touche(ui, &self.outil.touche().to_ascii_uppercase().to_string());
+            }
+            ui.add_space((colonne - ui.min_rect().right()).max(4.0));
+            let reglable = Reglable::de(self.outil, selection.as_ref());
+            if reglable != Reglable::Masque {
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for (nom, couleur) in PALETTE {
+                    let rvb = Color32::from_rgb(couleur.r, couleur.v, couleur.b);
+                    let choisie = self.reglages.couleur == couleur;
+                    if composants::pastille(ui, rvb, choisie, nom).clicked() {
+                        self.reglages.couleur = couleur;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.colorer_selection(couleur);
+                        }
+                    }
+                }
+                ui.add_space(4.0);
+            }
+            if reglable == Reglable::Masque {
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (motif, icone, nom) in [
+                    (Motif::Mosaique, Icone::Masque, "Mosaïque"),
+                    (Motif::Aplat, Icone::Aplat, "Aplat noir"),
+                ] {
+                    if composants::bouton_icone(
+                        ui,
+                        icone,
+                        self.reglages.motif == motif,
+                        true,
+                        nom,
+                        None,
+                    )
+                    .clicked()
                     {
                         self.reglages.motif = motif;
                         if let Some(c) = &mut self.capture {
@@ -606,61 +727,163 @@ impl Appli {
                         }
                     }
                 }
+                ui.add_space(4.0);
+            }
+            // L'aplat n'a pas de taille : il couvre, d'un noir uni.
+            if reglable == Reglable::Masque && self.reglages.motif == Motif::Aplat {
+                return;
+            }
+            composants::filet_vertical(ui, 18.0);
+            ui.spacing_mut().item_spacing.x = 2.0;
+            for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
+                let (icone, nom) = reglable.taille(n as u8, taille);
+                if composants::bouton_icone(
+                    ui,
+                    icone,
+                    self.reglages.taille == taille,
+                    true,
+                    nom,
+                    None,
+                )
+                .clicked()
+                {
+                    self.reglages.taille = taille;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.dimensionner_selection(&self.reglages);
+                    }
+                }
             }
         });
-        ui.add_space(4.0);
     }
 
+    /// La barre d'état : la capture ouverte, son état d'enregistrement, son échelle.
     fn etat(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if let Some(c) = &self.capture {
-                let o = &c.ouvert.document.origine;
-                ui.label(c.ouvert.nom());
-                ui.weak(format!("{} × {} px", o.largeur, o.hauteur));
-                ui.weak(format!(
-                    "{} annotation(s)",
-                    c.edition.document().annotations.len()
-                ));
-                if c.edition.est_modifie() {
-                    ui.label("● non enregistré");
-                }
+        let j = apparence::jetons(ui.ctx());
+        let Some(c) = &self.capture else {
+            return;
+        };
+        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
+        let a_gauche = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::left_to_right(Align::Center));
+        ui.scope_builder(a_gauche, |ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            let o = &c.ouvert.document.origine;
+            ui.add(egui::Label::new(petit(c.ouvert.nom().to_owned(), j.texte)).truncate());
+            ui.label(petit(
+                format!("{} × {} px", o.largeur, o.hauteur),
+                j.texte_second,
+            ));
+            ui.label(petit(
+                nombre_d_annotations(c.edition.document().annotations.len()),
+                j.texte_second,
+            ));
+        });
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::right_to_left(Align::Center));
+        ui.scope_builder(a_droite, |ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            if let Some((_, s)) = c.cadre {
+                let echelle = (s * ui.ctx().pixels_per_point() * 100.0).round();
+                ui.label(petit(format!("{echelle}\u{202f}%"), j.texte_second))
+                    .on_hover_text("Taille d'affichage de l'image : à 100 %, un pixel de l'image occupe un pixel de l'écran");
             }
-            if let Some(m) = &self.message
-                && m.depuis.elapsed() < DUREE_MESSAGE
-            {
-                ui.separator();
-                if m.erreur {
-                    ui.colored_label(ROUGE, &m.texte);
-                } else {
-                    ui.label(&m.texte);
-                }
-                ui.ctx().request_repaint_after(DUREE_MESSAGE);
+            if c.edition.est_modifie() {
+                ui.label(petit("Non enregistré".to_owned(), j.texte_second));
+                let (point, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
+                ui.painter().circle_filled(point.center(), 3.5, j.accent);
             }
         });
     }
 
+    /// L'écran d'accueil : une zone où déposer, ou de quoi ouvrir et coller.
     fn accueil(&mut self, ui: &mut egui::Ui) {
-        let coller = ui
-            .ctx()
-            .format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::V));
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.3);
-            ui.heading("Capture-Craft");
-            ui.add_space(8.0);
-            ui.label("Ouvre une capture pour l'annoter.");
-            ui.add_space(8.0);
-            if ui.button("Ouvrir une image…").clicked() {
-                self.dialogue_ouvrir();
-            }
-            ui.add_space(8.0);
-            ui.weak(format!(
-                "ou glisse un fichier PNG dans cette fenêtre, ou colle une image ({coller})"
-            ));
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let ouvrir = ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::O));
+        let coller = ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::V));
+        let survol = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        let t = ctx.animate_bool_with_time_and_easing(
+            composants::id_d_animation("depot"),
+            survol,
+            0.18,
+            emath::easing::cubic_out,
+        );
+        composants::relancer(&ctx, survol, t);
+        let zone = ui.max_rect();
+        let taille = Vec2::new(
+            440.0_f32.min(zone.width() - 48.0),
+            270.0_f32.min(zone.height() - 48.0),
+        );
+        let cadre = Rect::from_center_size(zone.center(), taille);
+        let peintre = ui.painter();
+        peintre.rect_filled(
+            cadre,
+            CornerRadius::same(14),
+            j.chrome.gamma_multiply(lerp(0.55, 1.0, t)),
+        );
+        pointille_arrondi(
+            peintre,
+            cadre,
+            14.0,
+            Stroke::new(1.5, j.filet.lerp_to_gamma(j.accent, t)),
+        );
+        let interieur = UiBuilder::new()
+            .max_rect(cadre.shrink(24.0))
+            .layout(Layout::top_down(Align::Center));
+        ui.scope_builder(interieur, |ui| {
+            ui.add_space((cadre.height() - 48.0 - 142.0).max(0.0) / 2.0);
+            let (carre, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+            icones::dessiner(
+                ui.painter(),
+                carre,
+                Icone::Image,
+                j.texte_second.lerp_to_gamma(j.accent, t),
+                j.chrome,
+                t,
+            );
+            ui.add_space(10.0);
+            let titre = if survol {
+                "Dépose ta capture"
+            } else {
+                "Ouvre une capture"
+            };
+            ui.label(RichText::new(titre).heading().color(j.texte));
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new("Glisse un fichier PNG ou un document ici, ou colle une image.")
+                    .color(j.texte_second),
+            );
+            ui.add_space(16.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                // Centrés : le groupe a la largeur de ses deux contrôles.
+                let largeur = 150.0 + 10.0 + 120.0;
+                ui.add_space(((ui.available_width() - largeur) / 2.0).max(0.0));
+                if composants::bouton_principal(
+                    ui,
+                    Some(Icone::Ouvrir),
+                    "Ouvrir une image…",
+                    true,
+                    Some(&ouvrir),
+                    None,
+                )
+                .clicked()
+                {
+                    self.dialogue_ouvrir();
+                }
+                ui.label(RichText::new("ou coller").color(j.texte_second));
+                composants::touche(ui, &coller);
+            });
         });
     }
 
     /// L'image, et ce que la souris y fait.
     fn toile(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons(ui.ctx());
+        self.zone_toile = Some(ui.max_rect());
         let Some(capture) = &mut self.capture else {
             self.accueil(ui);
             return;
@@ -673,7 +896,11 @@ impl Appli {
         let ppp = ctx.pixels_per_point();
         let origine = &capture.ouvert.document.origine;
         let (largeur, hauteur) = (origine.largeur as f32, origine.hauteur as f32);
-        let disponible = ui.available_rect_before_wrap();
+        let toute = ui.available_rect_before_wrap();
+        // Une marge autour de la capture, pour qu'elle se détache de la toile — moindre
+        // dans une petite fenêtre.
+        let marge = (toute.width().min(toute.height()) * 0.04).clamp(8.0, 28.0);
+        let disponible = toute.shrink(marge);
         // Des points d'écran par pixel de l'image : l'image entière, et jamais plus grande
         // qu'un pixel de l'écran par pixel — elle resterait nette, mais serait plus grande
         // que ce qu'elle montre.
@@ -687,7 +914,16 @@ impl Appli {
         let cadre = Rect::from_min_size(coin, taille);
         capture.cadre = Some((cadre, s));
         let reponse = ui.allocate_rect(cadre, Sense::click_and_drag());
-        let peintre = ui.painter_at(disponible);
+        let peintre = ui.painter_at(toute);
+        peintre.add(
+            Shadow {
+                offset: [0, 6],
+                blur: 26,
+                spread: 0,
+                color: j.ombre_capture,
+            }
+            .as_shape(cadre, CornerRadius::ZERO),
+        );
         peintre.image(
             texture.id(),
             cadre,
@@ -697,7 +933,14 @@ impl Appli {
         peintre.rect_stroke(
             cadre,
             0.0,
-            Stroke::new(1.0, Color32::from_gray(90)),
+            Stroke::new(
+                1.0,
+                if j.sombre {
+                    Color32::from_white_alpha(18)
+                } else {
+                    Color32::from_black_alpha(26)
+                },
+            ),
             StrokeKind::Outside,
         );
 
@@ -783,13 +1026,40 @@ impl Appli {
                 Vec2::new(boite.largeur * s, boite.hauteur * s),
             )
             .expand(3.0);
-            peintre.rect_stroke(r, 2.0, Stroke::new(3.0, Color32::WHITE), StrokeKind::Middle);
-            peintre.rect_stroke(r, 2.0, Stroke::new(1.5, ACCENT), StrokeKind::Middle);
+            peintre.rect_stroke(r, 3.0, Stroke::new(3.5, Color32::WHITE), StrokeKind::Middle);
+            peintre.rect_stroke(r, 3.0, Stroke::new(1.5, j.accent), StrokeKind::Middle);
+        }
+
+        // Un fichier tenu au-dessus de la fenêtre : la toile dit qu'elle le prendra.
+        let depot = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, 0.16);
+        composants::relancer(&ctx, depot, t);
+        if t > 0.0 {
+            let zone = toute.shrink(6.0);
+            peintre.rect_filled(
+                zone,
+                CornerRadius::same(12),
+                j.accent.gamma_multiply(0.10 * t),
+            );
+            peintre.rect_stroke(
+                zone,
+                CornerRadius::same(12),
+                Stroke::new(2.0, j.accent.gamma_multiply(t)),
+                StrokeKind::Inside,
+            );
+            peintre.text(
+                zone.center(),
+                Align2::CENTER_CENTER,
+                "Dépose pour ouvrir cette capture",
+                FontId::new(15.0, egui::FontFamily::Name(apparence::GRAS.into())),
+                j.texte.gamma_multiply(t),
+            );
         }
     }
 
     /// Le champ où s'écrit le texte en cours, sous lui.
     fn saisie_de_texte(&mut self, ctx: &egui::Context) {
+        let zone = self.zone_toile;
         let Some(capture) = &mut self.capture else {
             return;
         };
@@ -809,38 +1079,138 @@ impl Appli {
         let mut abandonner = false;
         let focus = std::mem::take(&mut self.donner_le_focus_au_texte);
         let erreur = capture.erreur_apercu.clone();
-        egui::Area::new(Id::unique("saisie-du-texte"))
+        let mut champ_de_saisie = egui::Area::new(Id::unique("saisie-du-texte"))
             .fixed_pos(dessous)
-            .order(Order::Foreground)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    let Some(texte) = capture.edition.texte_en_cours_mut() else {
-                        return;
-                    };
-                    let champ = ui.add(
-                        TextEdit::multiline(&mut texte.contenu)
-                            .desired_rows(2)
-                            .desired_width(300.0)
-                            .hint_text("Ton texte")
-                            .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
-                    );
-                    if focus {
-                        champ.request_focus();
-                    }
-                    ui.weak("Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler");
-                    if let Some(erreur) = &erreur {
-                        ui.colored_label(ROUGE, erreur);
-                    }
-                    valider = champ.has_focus()
-                        && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
-                    abandonner = ui.input(|i| i.key_pressed(Key::Escape));
-                });
+            .order(Order::Foreground);
+        // Près du bord de la toile, le champ glisse vers l'intérieur au lieu de s'y coller.
+        if let Some(zone) = zone {
+            champ_de_saisie = champ_de_saisie.constrain_to(zone.shrink(12.0));
+        }
+        champ_de_saisie.show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                let Some(texte) = capture.edition.texte_en_cours_mut() else {
+                    return;
+                };
+                let champ = ui.add(
+                    TextEdit::multiline(&mut texte.contenu)
+                        .desired_rows(2)
+                        .desired_width(300.0)
+                        .hint_text("Ton texte")
+                        .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
+                );
+                if focus {
+                    champ.request_focus();
+                }
+                ui.label(
+                    RichText::new("Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler")
+                        .size(11.0)
+                        .color(apparence::jetons(ui.ctx()).texte_second),
+                );
+                if let Some(erreur) = &erreur {
+                    ui.colored_label(apparence::jetons(ui.ctx()).erreur, erreur);
+                }
+                valider = champ.has_focus()
+                    && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
+                abandonner = ui.input(|i| i.key_pressed(Key::Escape));
             });
+        });
         if abandonner {
             capture.edition.abandonner_texte();
         } else if valider && let Err(raison) = capture.edition.valider_texte() {
             self.signaler(format!("Ce texte ne s'écrit pas : {raison}"));
             self.donner_le_focus_au_texte = true;
+        }
+    }
+
+    /// Le bandeau des messages, en bas de la toile : il paraît, reste le temps d'être lu,
+    /// et s'efface ; un clic le ferme.
+    fn bandeau(&mut self, ctx: &egui::Context) {
+        let Some(zone) = self.zone_toile else {
+            return;
+        };
+        let visible = self.message.as_ref().is_some_and(Message::visible);
+        let t = ctx.animate_bool_with_time_and_easing(
+            composants::id_d_animation("bandeau"),
+            visible,
+            if visible { 0.18 } else { 0.24 },
+            emath::easing::cubic_out,
+        );
+        composants::relancer(ctx, visible, t);
+        let Some(message) = &self.message else {
+            return;
+        };
+        if visible {
+            let reste = if message.erreur {
+                DUREE_ECHEC
+            } else {
+                DUREE_MESSAGE
+            }
+            .saturating_sub(message.depuis.elapsed());
+            ctx.request_repaint_after(reste);
+        }
+        if t <= 0.0 {
+            return;
+        }
+        let j = apparence::jetons(ctx);
+        let police = FontId::proportional(13.0);
+        let largeur_max = (zone.width() - 96.0).clamp(120.0, 620.0);
+        let galee =
+            ctx.fonts_mut(|f| f.layout(message.texte.clone(), police, j.sur_bandeau, largeur_max));
+        let taille = Vec2::new(
+            16.0 + 18.0 + 10.0 + galee.size().x + 18.0,
+            galee.size().y + 18.0,
+        );
+        let haut = zone.bottom() - 20.0 - taille.y + 8.0 * (1.0 - t);
+        let cadre = Rect::from_min_size(Pos2::new(zone.center().x - taille.x / 2.0, haut), taille);
+        let erreur = message.erreur;
+        let mut fermer = false;
+        egui::Area::new(Id::unique("bandeau-des-messages"))
+            .order(Order::Foreground)
+            .fixed_pos(cadre.min)
+            .interactable(true)
+            .show(ctx, |ui| {
+                let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
+                let peintre = ui.painter();
+                let arrondi = CornerRadius::same((taille.y / 2.0).min(18.0) as u8);
+                peintre.add(
+                    Shadow {
+                        offset: [0, 4],
+                        blur: 16,
+                        spread: 0,
+                        color: Color32::from_black_alpha((70.0 * t) as u8),
+                    }
+                    .as_shape(cadre, arrondi),
+                );
+                peintre.rect_filled(cadre, arrondi, j.bandeau.gamma_multiply(t));
+                let icone = Rect::from_min_size(
+                    Pos2::new(cadre.left() + 16.0, cadre.center().y - 9.0),
+                    Vec2::splat(18.0),
+                );
+                let (forme, couleur) = if erreur {
+                    (Icone::Alerte, j.erreur_sur_bandeau())
+                } else {
+                    (Icone::Coche, j.sur_bandeau)
+                };
+                icones::dessiner(
+                    peintre,
+                    icone,
+                    forme,
+                    couleur.gamma_multiply(t),
+                    j.bandeau,
+                    0.0,
+                );
+                peintre.galley_with_override_text_color(
+                    Pos2::new(
+                        icone.right() + 10.0,
+                        cadre.center().y - galee.size().y / 2.0,
+                    ),
+                    galee,
+                    j.sur_bandeau.gamma_multiply(t),
+                );
+                fermer = reponse.on_hover_text("Fermer").clicked();
+            });
+        if fermer {
+            self.message = None;
         }
     }
 
@@ -919,13 +1289,153 @@ impl eframe::App for Appli {
         self.fermeture(&ctx);
         self.fichiers_deposes(&ctx);
         self.clavier(&ctx);
-        egui::Panel::top("outils").show(ui, |ui| self.barre(ui));
-        egui::Panel::bottom("etat").show(ui, |ui| self.etat(ui));
-        egui::CentralPanel::default().show(ui, |ui| self.toile(ui));
+        let j = apparence::jetons(&ctx);
+        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        egui::Panel::top("outils")
+            .exact_size(HAUTEUR_OUTILS)
+            .show_separator_line(false)
+            .frame(chrome)
+            .show(ui, |ui| self.barre_d_outils(ui));
+        egui::Panel::top("reglages")
+            .exact_size(HAUTEUR_REGLAGES)
+            .frame(chrome)
+            .show(ui, |ui| self.barre_de_reglages(ui));
+        // Sans capture, la barre d'état n'aurait rien à dire.
+        if self.capture.is_some() {
+            egui::Panel::bottom("etat")
+                .exact_size(HAUTEUR_ETAT)
+                .frame(chrome)
+                .show(ui, |ui| self.etat(ui));
+        }
+        egui::CentralPanel::default()
+            .frame(Frame::new().fill(j.toile))
+            .show(ui, |ui| self.toile(ui));
+        self.bandeau(&ctx);
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
+    }
+}
+
+fn icone_de(outil: Outil) -> Icone {
+    match outil {
+        Outil::Selection => Icone::Selection,
+        Outil::Fleche => Icone::Fleche,
+        Outil::Ligne => Icone::Ligne,
+        Outil::Rectangle => Icone::Rectangle,
+        Outil::Ellipse => Icone::Ellipse,
+        Outil::Crayon => Icone::Crayon,
+        Outil::Surligneur => Icone::Surligneur,
+        Outil::Texte => Icone::Texte,
+        Outil::Masque => Icone::Masque,
+    }
+}
+
+/// Ce que règle la barre de réglages, selon l'annotation choisie ou, à défaut, l'outil en
+/// main. Le modèle n'emploie pas la couleur d'un masque — la mosaïque est grise, l'aplat
+/// noir —, et la taille y est le grain de la mosaïque ; pour un texte, c'est la hauteur des
+/// lettres. Montrer un réglage sans effet, ou sous un autre nom, tromperait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reglable {
+    Trait,
+    Texte,
+    Masque,
+}
+
+impl Reglable {
+    fn de(outil: Outil, choisie: Option<&Annotation>) -> Reglable {
+        match choisie {
+            Some(Annotation::Texte { .. }) => Reglable::Texte,
+            Some(Annotation::Masque { .. }) => Reglable::Masque,
+            Some(_) => Reglable::Trait,
+            None => match outil {
+                Outil::Texte => Reglable::Texte,
+                Outil::Masque => Reglable::Masque,
+                _ => Reglable::Trait,
+            },
+        }
+    }
+
+    /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord.
+    fn taille(self, n: u8, taille: Taille) -> (Icone, &'static str) {
+        match self {
+            Reglable::Trait => (Icone::Epaisseur(n), taille.nom()),
+            Reglable::Texte => (
+                Icone::TailleTexte(n),
+                ["Petit texte", "Texte moyen", "Grand texte"][n as usize],
+            ),
+            Reglable::Masque => (
+                Icone::Grain(n),
+                ["Grain fin", "Grain moyen", "Gros grain"][n as usize],
+            ),
+        }
+    }
+}
+
+fn nombre_d_annotations(n: usize) -> String {
+    match n {
+        0 => "aucune annotation".to_owned(),
+        1 => "1 annotation".to_owned(),
+        n => format!("{n} annotations"),
+    }
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// Le pourtour pointillé d'un rectangle arrondi : la zone où déposer.
+fn pointille_arrondi(peintre: &egui::Painter, cadre: Rect, rayon: f32, trait_: Stroke) {
+    use std::f32::consts::FRAC_PI_2;
+    let r = rayon.min(cadre.width() / 2.0).min(cadre.height() / 2.0);
+    let mut contour = Vec::new();
+    let coins = [
+        (Pos2::new(cadre.right() - r, cadre.top() + r), -FRAC_PI_2),
+        (Pos2::new(cadre.right() - r, cadre.bottom() - r), 0.0),
+        (Pos2::new(cadre.left() + r, cadre.bottom() - r), FRAC_PI_2),
+        (
+            Pos2::new(cadre.left() + r, cadre.top() + r),
+            2.0 * FRAC_PI_2,
+        ),
+    ];
+    for (centre, depart) in coins {
+        for i in 0..=8 {
+            let a = depart + FRAC_PI_2 * i as f32 / 8.0;
+            contour.push(centre + Vec2::new(a.cos(), a.sin()) * r);
+        }
+    }
+    contour.push(contour[0]);
+    // Des tirets de 6 points, espacés de 5, posés le long du contour.
+    let (tiret, vide) = (6.0_f32, 5.0_f32);
+    let mut dans_le_tiret = true;
+    let mut reste = tiret;
+    let mut courant = vec![contour[0]];
+    for paire in contour.windows(2) {
+        let (mut a, b) = (paire[0], paire[1]);
+        let mut longueur = (b - a).length();
+        while longueur > 0.0 {
+            let pas = reste.min(longueur);
+            let suivant = a + (b - a).normalized() * pas;
+            if dans_le_tiret {
+                courant.push(suivant);
+            }
+            reste -= pas;
+            longueur -= pas;
+            a = suivant;
+            if reste <= 0.0 {
+                if dans_le_tiret {
+                    peintre.add(egui::Shape::line(std::mem::take(&mut courant), trait_));
+                } else {
+                    courant = vec![a];
+                }
+                dans_le_tiret = !dans_le_tiret;
+                reste = if dans_le_tiret { tiret } else { vide };
+            }
+        }
+    }
+    if dans_le_tiret && courant.len() > 1 {
+        peintre.add(egui::Shape::line(courant, trait_));
     }
 }
 
@@ -955,6 +1465,50 @@ fn horodatage() -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::Reglable;
+    use crate::modele::Outil;
+    use ccraft_coeur::{Annotation, Couleur, GenreMasque, Graisse, Point, RectPx, Trace};
+
+    /// La barre de réglages ne montre que ce qui agit : la couleur d'un masque n'en a aucune,
+    /// et la taille d'un texte est la hauteur de ses lettres. Une annotation choisie l'emporte
+    /// sur l'outil en main.
+    #[test]
+    fn les_reglages_montrent_ce_qui_agit_sur_l_annotation() {
+        let noir = Couleur::opaque(0, 0, 0);
+        let masque = Annotation::Masque {
+            zone: RectPx {
+                x: 0,
+                y: 0,
+                largeur: 8,
+                hauteur: 8,
+            },
+            motif: GenreMasque::Aplat { couleur: noir },
+        };
+        let texte = Annotation::Texte {
+            position: Point::new(0.0, 0.0),
+            texte: "a".into(),
+            taille: 24.0,
+            couleur: noir,
+            graisse: Graisse::Grasse,
+            contour: None,
+        };
+        let fleche = Annotation::Fleche {
+            de: Point::new(0.0, 0.0),
+            vers: Point::new(9.0, 9.0),
+            trace: Trace {
+                couleur: noir,
+                epaisseur: 4.0,
+            },
+        };
+        assert_eq!(Reglable::de(Outil::Masque, None), Reglable::Masque);
+        assert_eq!(Reglable::de(Outil::Texte, None), Reglable::Texte);
+        for outil in Outil::TOUS {
+            assert_eq!(Reglable::de(outil, Some(&masque)), Reglable::Masque);
+            assert_eq!(Reglable::de(outil, Some(&texte)), Reglable::Texte);
+            assert_eq!(Reglable::de(outil, Some(&fleche)), Reglable::Trait);
+        }
+    }
+
     #[test]
     fn l_horodatage_a_la_forme_attendue() {
         let h = super::horodatage();
