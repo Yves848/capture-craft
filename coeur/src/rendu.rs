@@ -12,6 +12,7 @@ use tiny_skia::{
 };
 
 use crate::cadre::Entour;
+use crate::filigrane::FiligranePret;
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect,
     Trace, decoder_png, etape, masque, texte,
@@ -26,14 +27,24 @@ pub struct Aplatie {
 
 /// Aplatit un document sur son image d'origine, donnée par les octets de son fichier PNG.
 ///
-/// C'est la seule entrée publique du rendu, et elle ne se contourne pas : l'empreinte est
-/// vérifiée avant tout dessin. On ne peut pas rendre un document sur une image qui n'est
-/// pas la sienne en oubliant un contrôle — il n'y a pas d'autre chemin.
+/// Avec [`aplatir_avec`], c'est la seule entrée publique du rendu, et elle ne se contourne
+/// pas : l'empreinte est vérifiée avant tout dessin. On ne peut pas rendre un document sur
+/// une image qui n'est pas la sienne en oubliant un contrôle — il n'y a pas d'autre chemin.
 pub fn aplatir(document: &Document, origine_png: &[u8]) -> Result<Aplatie, Erreur> {
+    aplatir_avec(document, origine_png, None)
+}
+
+/// Aplatit un document comme [`aplatir`], et pose `filigrane` sur la capture : par-dessus
+/// les annotations, sous le cadre (ADR 0020).
+pub fn aplatir_avec(
+    document: &Document,
+    origine_png: &[u8],
+    filigrane: Option<&FiligranePret>,
+) -> Result<Aplatie, Erreur> {
     document.valider()?;
     let origine = OrigineChargee::charger(&document.origine, origine_png)?;
     Ok(Aplatie {
-        image: origine.aplatir(document)?,
+        image: origine.aplatir_avec(document, filigrane)?,
         avertissements: origine.avertissements,
     })
 }
@@ -109,6 +120,15 @@ impl OrigineChargee {
 
     /// Aplatit `document` sur cette image. Refuse un document qui en annote une autre.
     pub fn aplatir(&self, document: &Document) -> Result<ImageRvba, Erreur> {
+        self.aplatir_avec(document, None)
+    }
+
+    /// Aplatit `document` sur cette image, `filigrane` posé sur la capture, sous le cadre.
+    pub fn aplatir_avec(
+        &self,
+        document: &Document,
+        filigrane: Option<&FiligranePret>,
+    ) -> Result<ImageRvba, Erreur> {
         if document.origine.sha256 != self.sha256 {
             return Err(Erreur::OrigineDifferente(format!(
                 "l'image chargée a l'empreinte {}, le document annote l'image d'empreinte {}",
@@ -116,9 +136,12 @@ impl OrigineChargee {
             )));
         }
         let (largeur, hauteur) = (self.image.largeur(), self.image.hauteur());
-        rendre_avec(document, &self.image, |cadre| {
-            self.entour.obtenir(cadre, largeur, hauteur)
-        })
+        rendre_avec(
+            document,
+            &self.image,
+            |cadre| self.entour.obtenir(cadre, largeur, hauteur),
+            filigrane,
+        )
     }
 }
 
@@ -128,9 +151,12 @@ pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
 
 #[cfg(test)]
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
-    rendre_avec(document, origine, |cadre| {
-        Entour::preparer(cadre, origine.largeur(), origine.hauteur()).map(Arc::new)
-    })
+    rendre_avec(
+        document,
+        origine,
+        |cadre| Entour::preparer(cadre, origine.largeur(), origine.hauteur()).map(Arc::new),
+        None,
+    )
 }
 
 /// Le rendu, l'entour du cadre venant de `entour` : préparé à chaque fois, ou gardé d'un
@@ -139,6 +165,7 @@ fn rendre_avec(
     document: &Document,
     origine: &ImageRvba,
     entour: impl FnOnce(&Cadre) -> Result<Arc<Entour>, Erreur>,
+    filigrane: Option<&FiligranePret>,
 ) -> Result<ImageRvba, Erreur> {
     document.valider()?;
     let (largeur, hauteur) = (origine.largeur(), origine.hauteur());
@@ -149,18 +176,7 @@ fn rendre_avec(
         )));
     }
 
-    // La toile est prémultipliée : c'est la convention du moteur de dessin.
-    let premultiplie = |p: &[u8; 4]| ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply();
-    let mut octets = Vec::with_capacity(origine.octets().len());
-    for pixel in origine.octets().as_chunks::<4>().0 {
-        let p = premultiplie(pixel);
-        octets.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
-    }
-    let taille = IntSize::from_wh(largeur, hauteur)
-        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
-    let mut toile = Pixmap::from_vec(octets, taille)
-        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
-
+    let mut toile = vers_toile(origine)?;
     for (i, annotation) in document.annotations.iter().enumerate() {
         dessiner(&mut toile, annotation).map_err(|raison| {
             Erreur::DocumentInvalide(format!(
@@ -170,12 +186,47 @@ fn rendre_avec(
             ))
         })?;
     }
+    let annotee = depuis_toile(&toile, origine)?;
+    // Le filigrane marque la capture, pas son cadre : posé avant lui, il se mesure sur elle
+    // et le bord le découpe avec elle — rien de lui ne flotte dans une marge transparente
+    // ni au-delà d'une déchirure (ADR 0020).
+    let annotee = match filigrane {
+        Some(filigrane) => filigrane.poser(&annotee)?,
+        None => annotee,
+    };
+    // Le cadre vient en dernier, sur l'image annotée et masquée : il ne voit jamais ce
+    // qu'un masque couvre.
+    match &document.cadre {
+        Some(cadre) => entour(cadre)?.poser(&annotee),
+        None => Ok(annotee),
+    }
+}
 
-    // Retour à des pixels non prémultipliés. Un pixel que rien n'a touché reprend ses octets
-    // d'origine, exactement : sans cela, l'aller-retour arrondirait les pixels translucides
-    // et effacerait la couleur des pixels transparents, et un document sans annotation ne
-    // rendrait pas son image. Sous un masque, la toile est opaque : elle ne vaut l'origine
-    // prémultipliée que si l'origine a déjà, à l'octet, la couleur du masque.
+fn premultiplie(p: &[u8; 4]) -> tiny_skia::PremultipliedColorU8 {
+    ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply()
+}
+
+/// Copie une image sur une toile du moteur de dessin. La toile est prémultipliée : c'est la
+/// convention du moteur.
+pub(crate) fn vers_toile(image: &ImageRvba) -> Result<Pixmap, Erreur> {
+    let (largeur, hauteur) = (image.largeur(), image.hauteur());
+    let mut octets = Vec::with_capacity(image.octets().len());
+    for pixel in image.octets().as_chunks::<4>().0 {
+        let p = premultiplie(pixel);
+        octets.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
+    }
+    let taille = IntSize::from_wh(largeur, hauteur)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
+    Pixmap::from_vec(octets, taille)
+        .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))
+}
+
+/// Revient d'une toile à des pixels non prémultipliés. Un pixel que rien n'a touché reprend
+/// ses octets d'`origine`, exactement : sans cela, l'aller-retour arrondirait les pixels
+/// translucides et effacerait la couleur des pixels transparents, et un document sans
+/// annotation ne rendrait pas son image. Sous un masque, la toile est opaque : elle ne vaut
+/// l'origine prémultipliée que si l'origine a déjà, à l'octet, la couleur du masque.
+pub(crate) fn depuis_toile(toile: &Pixmap, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     let mut sortie = Vec::with_capacity(origine.octets().len());
     for (rendu, source) in toile
         .pixels()
@@ -189,13 +240,7 @@ fn rendre_avec(
             sortie.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
         }
     }
-    let annotee = ImageRvba::new(largeur, hauteur, sortie)?;
-    // Le cadre vient en dernier, sur l'image annotée et masquée : il ne voit jamais ce
-    // qu'un masque couvre.
-    match &document.cadre {
-        Some(cadre) => entour(cadre)?.poser(&annotee),
-        None => Ok(annotee),
-    }
+    ImageRvba::new(origine.largeur(), origine.hauteur(), sortie)
 }
 
 fn peinture(couleur: Couleur) -> Paint<'static> {
@@ -539,6 +584,75 @@ mod tests {
         }
         doc.cadre = None;
         assert_eq!(chargee.aplatir(&doc).unwrap(), bruit(30, 20, 3));
+    }
+
+    /// Le filigrane marque la capture, pas son cadre (ADR 0020) : un pixel que la capture ne
+    /// fait pas varier — la marge transparente, l'ombre, le creux d'une déchirure — ne varie
+    /// pas non plus avec le filigrane. Posé sur l'image encadrée, une mosaïque flotterait
+    /// au-delà des dents, dans le vide autour de la capture.
+    #[test]
+    fn le_filigrane_se_pose_sur_la_capture_sous_son_cadre() {
+        let cadre = crate::Cadre {
+            bord: crate::Bord::Dechire {
+                cotes: crate::Cote::TOUS.to_vec(),
+                profondeur: 6,
+                pas: 10,
+                graine: 7,
+            },
+            ombre: Some(crate::Ombre {
+                couleur: Couleur {
+                    r: 0,
+                    v: 0,
+                    b: 0,
+                    a: 0x50,
+                },
+                flou: 4,
+                decalage: [1, 2],
+            }),
+            marge: 12,
+            ..crate::Cadre::default()
+        };
+        let rendre = |pixel: [u8; 4], filigrane: Option<&FiligranePret>| {
+            let png = encoder_png(&unie(120, 80, pixel)).unwrap();
+            let (mut doc, _) = Document::nouveau("a.png", &png).unwrap();
+            doc.cadre = Some(cadre.clone());
+            aplatir_avec(&doc, &png, filigrane).unwrap().image
+        };
+        let filigrane = crate::Filigrane {
+            texte: "Confidentiel".into(),
+            couleur: Couleur::opaque(255, 255, 255),
+            lisere: None,
+            opacite: 100,
+            hauteur: crate::Hauteur::Fixe { pixels: 14.0 },
+            angle: 30.0,
+            disposition: crate::Disposition::Mosaique { ecart: 0.0 },
+            ..crate::Filigrane::default()
+        }
+        .preparer()
+        .unwrap();
+        let noire = rendre([0, 0, 0, 255], None);
+        let blanche = rendre(BLANC, None);
+        let marquee = rendre([0, 0, 0, 255], Some(&filigrane));
+        assert_eq!(
+            (marquee.largeur(), marquee.hauteur()),
+            (noire.largeur(), noire.hauteur())
+        );
+        let mut touches = 0;
+        for y in 0..noire.hauteur() {
+            for x in 0..noire.largeur() {
+                let (avant, apres) = (noire.pixel(x, y), marquee.pixel(x, y));
+                if avant == apres {
+                    continue;
+                }
+                touches += 1;
+                assert_ne!(
+                    avant,
+                    blanche.pixel(x, y),
+                    "({x}, {y}) : le filigrane touche un pixel que la capture ne touche pas"
+                );
+            }
+        }
+        assert!(touches > 500, "{touches} pixels marqués");
     }
 
     #[test]

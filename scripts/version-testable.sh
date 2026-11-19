@@ -38,7 +38,7 @@ cp "$cible/x86_64-pc-windows-gnu/release/ccraft.exe" "$sortie/windows/ccraft.exe
 cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/capture-craft.exe"
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
 cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
-cp essai/capture.png essai/capture.json "$sortie/essai/"
+cp essai/capture.png essai/capture.json essai/configuration.json "$sortie/essai/"
 
 # L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de
 # liens qui l'ignorerait rendrait un exécutable sans icône, sans un mot. Le groupe
@@ -57,6 +57,16 @@ if [ "$(printf '%s\n' "$empreinte" | grep -c .)" -ne 1 ]; then
   printf '%s\n' "$resultat" >&2
   exit 1
 fi
+# Le même essai, filigrane de essai/configuration.json posé (issue #21) : texte, liseré,
+# logo, mosaïque inclinée.
+resultat=$("$sortie/linux/ccraft" rendre "$sortie/essai/capture.json" \
+  --filigrane "$sortie/essai/configuration.json" --sortie "$sortie/attendu/filigranee.png")
+empreinte_filigrane=$(printf '%s\n' "$resultat" | sed -n 's/^ *"sha256": "\([0-9a-f]\{64\}\)",*$/\1/p')
+if [ "$(printf '%s\n' "$empreinte_filigrane" | grep -c .)" -ne 1 ]; then
+  echo "version testable : empreinte de l'image filigranée introuvable dans :" >&2
+  printf '%s\n' "$resultat" >&2
+  exit 1
+fi
 
 if [ -n "${CI_COMMIT_SHORT_SHA:-}" ]; then
   version="commit $CI_COMMIT_SHORT_SHA, branche ${CI_COMMIT_REF_NAME:-?}"
@@ -67,7 +77,8 @@ else
   [ -z "$(git status --porcelain)" ] || version="$version, avec des modifications non commitées"
 fi
 sed -e "s|{{VERSION}}|$version|" -e "s|{{DATE}}|$(date -u '+%Y-%m-%d %H:%M UTC')|" \
-    -e "s|{{EMPREINTE}}|$empreinte|" essai/A-ESSAYER.md > "$sortie/A-ESSAYER.md"
+    -e "s|{{EMPREINTE}}|$empreinte|" -e "s|{{EMPREINTE_FILIGRANE}}|$empreinte_filigrane|" \
+    essai/A-ESSAYER.md > "$sortie/A-ESSAYER.md"
 if grep -q '{{' "$sortie/A-ESSAYER.md"; then
   echo "version testable : un champ de A-ESSAYER.md n'a pas été rempli" >&2
   exit 1
@@ -77,3 +88,4 @@ fi
   linux/ccraft linux/capture-craft > SHA256SUMS)
 echo "Version testable : $sortie ($version)"
 echo "Empreinte attendue de l'essai : $empreinte"
+echo "Empreinte attendue de l'essai filigrané : $empreinte_filigrane"

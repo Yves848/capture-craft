@@ -84,6 +84,8 @@ pub enum Icone {
     Cote(u8),
     /// Une fenêtre et son tiroir, à gauche : la bibliothèque dans l'éditeur.
     Tiroir,
+    /// Trois curseurs : les réglages. Au survol, ils glissent.
+    Reglages,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -158,6 +160,7 @@ pub fn dessiner(
         Icone::FondBlanc => fond_blanc(&p),
         Icone::Cote(n) => cote(&p, n),
         Icone::Tiroir => tiroir(&p, t),
+        Icone::Reglages => reglages(&p, t, fond),
     }
 }
 
@@ -827,6 +830,16 @@ fn chercher(p: &Pinceau) {
     p.trait_(&[(12.4, 12.4), (16.6, 16.6)], TRAIT + 0.3);
 }
 
+/// Trois glissières, chacune son bouton ; au survol, les boutons changent de place.
+fn reglages(p: &Pinceau, t: f32, fond: Color32) {
+    for (y, repos, survol) in [(5.0, 13.0, 7.0), (10.0, 7.0, 12.5), (15.0, 11.0, 8.0)] {
+        p.trait_(&[(3.5, y), (16.5, y)], TRAIT);
+        let x = repos + (survol - repos) * t;
+        p.disque((x, y), 2.4, fond);
+        p.cercle((x, y), 2.4, p.couleur);
+    }
+}
+
 fn alerte(p: &Pinceau) {
     p.cercle((10.0, 10.0), 7.6, p.couleur);
     p.trait_(&[(10.0, 6.2), (10.0, 10.8)], TRAIT);
@@ -961,7 +974,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 60] = [
+    const TOUTES: [Icone; 61] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1022,10 +1035,11 @@ mod tests {
         Icone::Cote(2),
         Icone::Cote(3),
         Icone::Tiroir,
+        Icone::Reglages,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 26] = [
+    const ANIMEES: [Icone; 27] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1052,6 +1066,7 @@ mod tests {
         Icone::Fermer,
         Icone::Cadre,
         Icone::Tiroir,
+        Icone::Reglages,
     ];
 
     const CADRE: Rect = Rect {

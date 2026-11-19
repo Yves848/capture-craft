@@ -209,6 +209,8 @@ pas leurs noms ([analyse](analyse/cadres.md)).
   pixels là où le bord la garde ; la forme, la bordure, son relief et l'ombre ne dépendent
   que du document. Ce qu'un masque couvre ne peut donc pas passer dans le cadre : deux
   images qui ne diffèrent que sous un masque donnent la même image encadrée, à l'octet près.
+  Le filigrane d'une sortie, quand il y en a un, se pose entre les deux : sur la capture
+  annotée, sous le cadre ([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)).
 - **La même image partout** : le cadre se calcule en entiers, ou par les quatre opérations
   et la racine carrée, qui s'arrondissent de la même façon sur toutes les machines. Les
   dents d'une déchirure se tirent dans le cœur, comme les pavés d'une mosaïque.

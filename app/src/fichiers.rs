@@ -5,7 +5,8 @@
 //! autre image est laissé tel quel, et le document prend un autre nom.
 //!
 //! Une capture de la bibliothèque (ADR 0011) a en plus une image visible, aplatie, que
-//! l'enregistrement réécrit — avant le document.
+//! l'enregistrement réécrit — avant le document —, avec le filigrane de l'enregistrement
+//! (ADR 0020).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use ccraft_coeur::{Document, ImageRvba, OrigineChargee, empreinte_sha256, encoder_png};
 
 use crate::bibliotheque;
+use crate::configuration::Tampon;
 
 /// Une capture ouverte : son document, son image d'origine, et où ils s'enregistrent.
 pub struct Ouvert {
@@ -211,22 +213,27 @@ pub fn placer(ouvert: &mut Ouvert, document: &mut Document, image: &Path) -> Res
 /// Enregistre le document — et l'image d'origine, si elle n'existe pas encore. Rend le
 /// chemin du document.
 ///
-/// Pour une capture de la bibliothèque, l'image visible est réécrite **d'abord** : si son
-/// écriture échoue, le document reste tel qu'il était, et l'échec se dit. Dans l'ordre
-/// inverse, un masque pourrait être enregistré dans le document et manquer au fichier
-/// qu'on partage, sans que rien ne le montre.
-pub fn enregistrer(ouvert: &mut Ouvert, document: &Document) -> Result<PathBuf, String> {
+/// Pour une capture de la bibliothèque, l'image visible est réécrite **d'abord**, avec le
+/// filigrane `tampon` : si son écriture échoue, le document reste tel qu'il était, et
+/// l'échec se dit. Dans l'ordre inverse, un masque pourrait être enregistré dans le
+/// document et manquer au fichier qu'on partage, sans que rien ne le montre. Le document,
+/// lui, ne porte jamais le filigrane.
+pub fn enregistrer(
+    ouvert: &mut Ouvert,
+    document: &Document,
+    tampon: &Tampon,
+) -> Result<PathBuf, String> {
     let chemin = ouvert
         .chemin
         .clone()
         .ok_or("aucun emplacement choisi pour ce document")?;
     document.valider().map_err(|e| e.to_string())?;
     if let Some(visible) = &ouvert.visible {
-        let aplatie = ouvert
+        let image = ouvert
             .origine
-            .aplatir(document)
+            .aplatir_avec(document, tampon.filigrane())
             .map_err(|e| e.to_string())?;
-        let png = encoder_png(&aplatie).map_err(|e| e.to_string())?;
+        let png = encoder_png(&image).map_err(|e| e.to_string())?;
         if let Some(dossier) = visible.parent() {
             fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
         }
@@ -308,7 +315,7 @@ mod tests {
         let mut document = ouvert.document.clone();
         document.annotations.push(ligne());
         assert_eq!(
-            enregistrer(&mut ouvert, &document).unwrap(),
+            enregistrer(&mut ouvert, &document, &Tampon::Aucun).unwrap(),
             d.join("capture.json")
         );
 
@@ -336,7 +343,7 @@ mod tests {
         let mut premier = ouvrir(&png).unwrap();
         let mut document = premier.document.clone();
         document.annotations.push(ligne());
-        enregistrer(&mut premier, &document).unwrap();
+        enregistrer(&mut premier, &document, &Tampon::Aucun).unwrap();
         let json_avant = fs::read_to_string(d.join("capture.json")).unwrap();
 
         // L'image a changé sous le même nom : son ancien document ne la décrit plus.
@@ -348,7 +355,7 @@ mod tests {
             Some(d.join("capture-2.json").as_path())
         );
         let document = second.document.clone();
-        enregistrer(&mut second, &document).unwrap();
+        enregistrer(&mut second, &document, &Tampon::Aucun).unwrap();
         assert_eq!(
             fs::read_to_string(d.join("capture.json")).unwrap(),
             json_avant
@@ -362,7 +369,7 @@ mod tests {
         fs::write(&png, encoder_png(&image(1)).unwrap()).unwrap();
         let mut ouvert = ouvrir(&png).unwrap();
         let document = ouvert.document.clone();
-        enregistrer(&mut ouvert, &document).unwrap();
+        enregistrer(&mut ouvert, &document, &Tampon::Aucun).unwrap();
         fs::write(&png, encoder_png(&image(2)).unwrap()).unwrap();
         let erreur = ouvrir(&d.join("capture.json")).err().expect("un refus");
         assert!(
@@ -378,13 +385,13 @@ mod tests {
         assert_eq!(ouvert.nom(), "capture-20261118-221500.png");
         let mut document = ouvert.document.clone();
         assert!(
-            enregistrer(&mut ouvert, &document).is_err(),
+            enregistrer(&mut ouvert, &document, &Tampon::Aucun).is_err(),
             "sans emplacement"
         );
         placer(&mut ouvert, &mut document, &d.join("erreur 404")).unwrap();
         document.annotations.push(ligne());
         assert_eq!(
-            enregistrer(&mut ouvert, &document).unwrap(),
+            enregistrer(&mut ouvert, &document, &Tampon::Aucun).unwrap(),
             d.join("erreur 404.json")
         );
         let rouvert = ouvrir(&d.join("erreur 404.json")).unwrap();

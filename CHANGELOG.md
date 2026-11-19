@@ -7,6 +7,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- Le filigrane : un texte d'une à cinq lignes et un logo PNG, posés à la copie, à
+  l'enregistrement — l'image de la bibliothèque, celle que le glisser-déposer emporte, et
+  l'export —, ou aux deux. Graisse, couleur, liseré, opacité, hauteur relative à l'image ou
+  en pixels, angle ; un des neuf coins et bords, ou une mosaïque sur toute l'image. Il se
+  règle dans une fenêtre de réglages — *Réglages…* sous macOS, *Paramètres…* ailleurs —, avec
+  un aperçu, et s'enregistre dans `configuration.json`, logo compris. Il se pose sur la
+  capture, sous le cadre. Le document et l'original ne le portent jamais, et la copie ne le
+  porte qu'une fois. `ccraft rendre --filigrane` le pose aussi. ADR 0019, ADR 0020 — #21.
 - Chaque système chez lui : l'application prend l'allure de macOS 26 sur un Mac, de
   Windows 11 sur un PC, de GNOME sous Linux — leurs mesures, leur police, leurs boutons et
   leurs dialogues. Sous macOS, la barre de titre se fond dans la barre d'outils et les

@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use ccraft_coeur::{Annotation, Document, Emprise, FormeEtape, ImageRvba, Point};
+use ccraft_coeur::{Annotation, Document, Emprise, FormeEtape, ImageRvba, Point, SortieDeLImage};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
@@ -25,6 +25,7 @@ use eframe::egui::{
 use crate::apparence;
 use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
 use crate::composants::{self, Article, Message, Reponse};
+use crate::configuration::{self, Partage, Tampon};
 
 /// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-editeur";
@@ -133,15 +134,18 @@ pub struct Appli {
     tiroir_ouvert: bool,
     /// Le tiroir a demandé la fenêtre de la bibliothèque : la chaîne l'ouvre.
     bibliotheque_demandee: bool,
+    /// Le filigrane que portent la copie, l'export et l'image visible (ADR 0020).
+    configuration: Partage,
 }
 
 impl Appli {
     /// L'éditeur, vide. L'apparence doit déjà être installée sur `ctx`. `racine` : celle de
-    /// la bibliothèque, que montre le tiroir.
+    /// la bibliothèque, que montre le tiroir ; `configuration` : le filigrane.
     pub fn new(
         ctx: &egui::Context,
         a_ouvrir: Option<PathBuf>,
         racine: Result<PathBuf, String>,
+        configuration: Partage,
     ) -> Self {
         let mut appli = Appli {
             rendeur: Rendeur::lancer(ctx.clone(), Appli::identifiant()),
@@ -158,10 +162,12 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
-            tiroir: racine
-                .map(|racine| Gestionnaire::en_tiroir(ctx, &racine, Appli::identifiant())),
+            tiroir: racine.map(|racine| {
+                Gestionnaire::en_tiroir(ctx, &racine, Appli::identifiant(), configuration.clone())
+            }),
             tiroir_ouvert: ctx.data(|d| d.get_temp(id_du_tiroir())).unwrap_or(true),
             bibliotheque_demandee: false,
+            configuration,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -324,7 +330,8 @@ impl Appli {
                 return false;
             }
         }
-        match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document()) {
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document(), &tampon) {
             Ok(chemin) => {
                 capture.edition.marquer_enregistre();
                 if let Some(visible) = capture.ouvert.visible.clone() {
@@ -335,7 +342,16 @@ impl Appli {
                     self.visible_reecrite = Some(visible);
                     // Son aperçu, dans le tiroir, doit montrer ce qu'on vient d'y ajouter.
                     self.relire_la_bibliotheque();
-                    self.dire(format!("Enregistré dans la bibliothèque : {nom}"));
+                    let texte = configuration::avec_note(
+                        "Enregistré dans la bibliothèque",
+                        &tampon,
+                        &format!(" : {nom}"),
+                    );
+                    if tampon.alerte() {
+                        self.signaler(texte);
+                    } else {
+                        self.dire(texte);
+                    }
                     return true;
                 }
                 let nom = chemin
@@ -352,14 +368,19 @@ impl Appli {
         }
     }
 
-    /// L'image aplatie du document enregistrable — sans geste ni texte en cours.
-    fn aplatie(&mut self) -> Option<ImageRvba> {
+    /// L'image aplatie du document enregistrable — sans geste ni texte en cours —, avec le
+    /// filigrane de `tampon` sur la capture, sous le cadre.
+    fn aplatie(&mut self, tampon: &Tampon) -> Option<ImageRvba> {
         let capture = self.capture.as_mut()?;
         if let Err(raison) = capture.edition.valider_texte() {
             self.signaler(format!("Le texte en cours ne s'écrit pas : {raison}"));
             return None;
         }
-        match capture.ouvert.origine.aplatir(capture.edition.document()) {
+        match capture
+            .ouvert
+            .origine
+            .aplatir_avec(capture.edition.document(), tampon.filigrane())
+        {
             Ok(image) => Some(image),
             Err(erreur) => {
                 self.signaler(format!("Le rendu a échoué — {erreur}"));
@@ -369,7 +390,8 @@ impl Appli {
     }
 
     fn exporter(&mut self) {
-        let Some(image) = self.aplatie() else {
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        let Some(image) = self.aplatie(&tampon) else {
             return;
         };
         let Some(capture) = &self.capture else {
@@ -386,22 +408,37 @@ impl Appli {
             return;
         };
         match fichiers::exporter(&chemin, &image) {
-            Ok(()) => self.dire(format!(
-                "Exporté : {}",
-                chemin.file_name().unwrap_or_default().to_string_lossy()
-            )),
+            Ok(()) => {
+                let nom = chemin.file_name().unwrap_or_default().to_string_lossy();
+                let texte = configuration::avec_note("Exporté", &tampon, &format!(" : {nom}"));
+                if tampon.alerte() {
+                    self.signaler(texte);
+                } else {
+                    self.dire(texte);
+                }
+            }
             Err(erreur) => self.signaler(format!("Impossible d'exporter — {erreur}")),
         }
     }
 
     fn copier(&mut self, ctx: &egui::Context) {
-        let Some(image) = self.aplatie() else {
+        let tampon = self.configuration.tampon(SortieDeLImage::Copie);
+        let Some(image) = self.aplatie(&tampon) else {
             return;
         };
         match plateforme::copier_image(ctx, &image, None) {
             Ok(()) => {
                 composants::confirmer(ctx, composants::cle(COPIE));
-                self.dire("Image annotée copiée : colle-la où tu veux");
+                let texte = configuration::avec_note(
+                    "Image annotée copiée",
+                    &tampon,
+                    " : colle-la où tu veux",
+                );
+                if tampon.alerte() {
+                    self.signaler(texte);
+                } else {
+                    self.dire(texte);
+                }
             }
             Err(erreur) => self.signaler(format!("Impossible de copier — {erreur}")),
         }
@@ -1976,6 +2013,7 @@ mod tests {
 
     use super::{Appli, EnAttente};
     use crate::bibliotheque::Bibliotheque;
+    use crate::configuration::{Partage, Tampon};
     use crate::gestionnaire::Requete;
     use crate::modele::Reglages;
 
@@ -1998,9 +2036,13 @@ mod tests {
         };
         let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
         Bibliotheque::a(racine.to_path_buf())
-            .ranger(&image, quand, provenance)
+            .ranger(&image, quand, provenance, &Tampon::Aucun)
             .unwrap()
             .visible
+    }
+
+    fn sans_configuration() -> Partage {
+        Partage::depuis(Err("pas de configuration".into()))
     }
 
     /// Une flèche tracée dans la capture ouverte, comme à la souris.
@@ -2024,7 +2066,12 @@ mod tests {
         let safari = ranger(&racine, 2, "Safari");
         let teams = ranger(&racine, 3, "Microsoft Teams");
         let ctx = egui::Context::default();
-        let mut appli = Appli::new(&ctx, Some(safari.clone()), Ok(racine.clone()));
+        let mut appli = Appli::new(
+            &ctx,
+            Some(safari.clone()),
+            Ok(racine.clone()),
+            sans_configuration(),
+        );
         assert_eq!(ouverte(&appli), Some(safari.as_path()));
 
         // Sans modification, elle s'ouvre aussitôt.
@@ -2053,7 +2100,12 @@ mod tests {
         let racine = dossier("enregistrer-relit");
         let safari = ranger(&racine, 4, "Safari");
         let ctx = egui::Context::default();
-        let mut appli = Appli::new(&ctx, Some(safari.clone()), Ok(racine.clone()));
+        let mut appli = Appli::new(
+            &ctx,
+            Some(safari.clone()),
+            Ok(racine.clone()),
+            sans_configuration(),
+        );
         let annotations = |appli: &mut Appli| {
             let tiroir = appli.tiroir.as_mut().unwrap();
             tiroir.attendre_la_lecture();
@@ -2076,7 +2128,12 @@ mod tests {
     #[test]
     fn le_tiroir_demande_la_fenetre_de_la_bibliotheque() {
         let racine = dossier("fenetre-demandee");
-        let mut appli = Appli::new(&egui::Context::default(), None, Ok(racine.clone()));
+        let mut appli = Appli::new(
+            &egui::Context::default(),
+            None,
+            Ok(racine.clone()),
+            sans_configuration(),
+        );
         assert!(!appli.bibliotheque_demandee());
         appli.repondre_au_tiroir(vec![Requete::Fenetre]);
         assert!(appli.bibliotheque_demandee());

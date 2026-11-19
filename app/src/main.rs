@@ -9,7 +9,8 @@
 //!   différentes — ce que fait toujours la version Linux, où la capture n'existe pas encore.
 //!
 //! La variable `CAPTURE_CRAFT_BIBLIOTHEQUE` déplace la bibliothèque, `Images/Capture-Craft`
-//! par défaut.
+//! par défaut ; `CAPTURE_CRAFT_CONFIGURATION` désigne un autre fichier de configuration
+//! (ADR 0019).
 
 // Sous Windows, pas de console noire derrière la fenêtre.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -22,6 +23,7 @@ mod cadres;
 mod capture;
 mod chaine;
 mod composants;
+mod configuration;
 mod fichiers;
 mod gestionnaire;
 mod icone_application;
@@ -30,6 +32,7 @@ mod modele;
 mod natif;
 mod plateforme;
 mod raccourci;
+mod reglages;
 mod rendu;
 mod selection;
 

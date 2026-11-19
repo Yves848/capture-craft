@@ -18,11 +18,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ccraft_coeur::{Horodatage, Provenance, RectPx, encoder_png};
+use ccraft_coeur::{Horodatage, Provenance, RectPx, SortieDeLImage, encoder_png};
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{
-    self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, RichText, Sense, TextureOptions,
-    Vec2, ViewportCommand, ViewportId, WindowLevel,
+    self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, Rect, RichText, Sense,
+    TextureOptions, Vec2, ViewportCommand, ViewportId, WindowLevel,
 };
 
 use crate::apparence;
@@ -31,20 +31,23 @@ use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
 use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
+use crate::configuration::{self, Tampon};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icone_application;
 use crate::icones::{self, Icone};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
+use crate::reglages::{self, FenetreDesReglages};
 use crate::selection::{self, Action, EcranFige, Partage, verrou};
 
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
-/// celui de macOS, leurs boutons plus hauts.
+/// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
+/// où il se pose.
 pub fn taille_de_l_accueil() -> [f32; 2] {
     match apparence::Systeme::choisi() {
-        apparence::Systeme::MacOs => [520.0, 330.0],
-        apparence::Systeme::Windows => [580.0, 350.0],
-        apparence::Systeme::Linux => [600.0, 360.0],
+        apparence::Systeme::MacOs => [520.0, 356.0],
+        apparence::Systeme::Windows => [580.0, 378.0],
+        apparence::Systeme::Linux => [600.0, 388.0],
     }
 }
 /// Le plus grand côté de la vignette affichée, en points.
@@ -133,7 +136,8 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
     })
 }
 
-/// Découpe la zone choisie sur l'écran `indice`, relève sa provenance, et la range.
+/// Découpe la zone choisie sur l'écran `indice`, relève sa provenance, et la range — son
+/// image visible avec le filigrane `tampon` (ADR 0020).
 ///
 /// `choisie` : le rang, dans [`Preparation::fenetres`], de la fenêtre qu'on a prise en mode
 /// fenêtre. C'est elle qui fait la provenance ; d'une zone tracée, c'est la fenêtre qu'elle
@@ -144,6 +148,7 @@ pub fn ranger_la_zone(
     zone: RectPx,
     choisie: Option<usize>,
     bibliotheque: &Bibliotheque,
+    tampon: &Tampon,
 ) -> Result<Entree, String> {
     let fige = preparation.ecrans.get(indice).ok_or("écran inconnu")?;
     let image = rogner(&fige.image, zone)?;
@@ -162,7 +167,7 @@ pub fn ranger_la_zone(
         application: fenetre.and_then(|f| f.application.clone()),
         fenetre: fenetre.and_then(|f| f.titre.clone()),
     };
-    bibliotheque.ranger(&image, preparation.quand, provenance)
+    bibliotheque.ranger(&image, preparation.quand, provenance, tampon)
 }
 
 struct Message {
@@ -179,11 +184,23 @@ struct Vignette {
     /// L'image qui suit le pointeur pendant le glisser, en PNG.
     apercu: Vec<u8>,
     ecran: Ecran,
+    /// La configuration avec laquelle l'image visible a été écrite : un autre filigrane la
+    /// fait réécrire avant qu'on la copie ou la glisse.
+    generation: u64,
 }
 
 impl Vignette {
-    fn new(ctx: &egui::Context, entree: Entree, ecran: Ecran) -> Result<Vignette, String> {
-        let sortie = bibliotheque::sortie(&entree)?;
+    fn new(
+        ctx: &egui::Context,
+        entree: Entree,
+        ecran: Ecran,
+        configuration: &configuration::Partage,
+    ) -> Result<Vignette, String> {
+        let generation = configuration.generation();
+        let sortie = bibliotheque::sortie(
+            &entree,
+            &configuration.tampon(SortieDeLImage::Enregistrement),
+        )?;
         let (texture, apercu) = Vignette::images(ctx, &sortie)?;
         Ok(Vignette {
             entree,
@@ -191,6 +208,7 @@ impl Vignette {
             texture,
             apercu,
             ecran,
+            generation,
         })
     }
 
@@ -211,11 +229,33 @@ impl Vignette {
         Ok((texture, apercu))
     }
 
-    /// Relit l'image après un enregistrement de l'éditeur.
-    fn relire(&mut self, ctx: &egui::Context) -> Result<(), String> {
-        self.sortie = bibliotheque::sortie(&self.entree)?;
+    /// Relit l'image après un enregistrement de l'éditeur, ou un changement du filigrane —
+    /// qui réécrit l'image visible.
+    fn relire(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Result<(), String> {
+        let generation = configuration.generation();
+        self.sortie = bibliotheque::sortie(
+            &self.entree,
+            &configuration.tampon(SortieDeLImage::Enregistrement),
+        )?;
         (self.texture, self.apercu) = Vignette::images(ctx, &self.sortie)?;
+        self.generation = generation;
         Ok(())
+    }
+
+    /// Relit l'image si le filigrane a changé depuis qu'elle a été écrite.
+    fn a_jour(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Result<(), String> {
+        if self.generation == configuration.generation() {
+            return Ok(());
+        }
+        self.relire(ctx, configuration)
     }
 
     /// La taille de l'image affichée, en points.
@@ -273,6 +313,24 @@ struct Editeur {
 struct Rayons {
     gestionnaire: Gestionnaire,
     ouvert: bool,
+}
+
+/// Les réglages, partagés avec leur fenêtre (issue #21).
+struct Reglages {
+    fenetre: FenetreDesReglages,
+    ouvert: bool,
+}
+
+/// Dessine les réglages dans leur fenêtre ; réveille la chaîne quand elle se ferme.
+fn dessiner_les_reglages(ui: &mut egui::Ui, partage: &Mutex<Reglages>) {
+    let mut reglages = verrou(partage);
+    if !reglages.ouvert {
+        return;
+    }
+    if !reglages.fenetre.afficher(ui) {
+        reglages.ouvert = false;
+        ui.ctx().request_repaint_of(ViewportId::ROOT);
+    }
 }
 
 /// Dessine la bibliothèque dans sa fenêtre ; réveille la chaîne quand elle se ferme ou lui
@@ -333,6 +391,11 @@ pub struct Chaine {
     /// La fenêtre de la bibliothèque, quand elle est ouverte.
     rayons: Option<Arc<Mutex<Rayons>>>,
     focaliser_la_bibliotheque: u32,
+    /// La fenêtre des réglages, quand elle est ouverte.
+    reglages: Option<Arc<Mutex<Reglages>>>,
+    focaliser_les_reglages: u32,
+    /// Le filigrane, et le reste de ce qui se règle : partagé avec chaque fenêtre.
+    configuration: configuration::Partage,
     /// Les passes pendant lesquelles on donne encore le clavier à l'éditeur : sa fenêtre
     /// n'existe qu'à la passe qui suit celle qui l'a montrée, et un `Focus` envoyé avant
     /// se perd.
@@ -368,6 +431,9 @@ impl Chaine {
             editeur: None,
             rayons: None,
             focaliser_la_bibliotheque: 0,
+            reglages: None,
+            focaliser_les_reglages: 0,
+            configuration: configuration::Partage::du_systeme(),
             focaliser_l_editeur: 0,
             icone: None,
             capture_differee: None,
@@ -610,14 +676,18 @@ impl Chaine {
         else {
             return;
         };
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => ranger_la_zone(&preparation, indice, zone, fenetre, bibliotheque),
+            Ok(bibliotheque) => {
+                ranger_la_zone(&preparation, indice, zone, fenetre, bibliotheque, &tampon)
+            }
             Err(e) => Err(e.clone()),
         };
         let ecran = preparation.ecrans[indice].ecran.clone();
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
-        match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran)) {
+        let configuration = self.configuration.clone();
+        match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran, &configuration)) {
             Ok(vignette) => {
                 self.relire_la_bibliotheque();
                 self.relire_le_tiroir();
@@ -625,6 +695,8 @@ impl Chaine {
                 self.message = None;
                 if !preparation.avertissements.is_empty() {
                     self.dire(preparation.avertissements.join(" ; "));
+                } else if tampon.alerte() {
+                    self.signaler(configuration::avec_note("Rangée", &tampon, ""));
                 }
                 self.montrer_la_vignette(ctx);
             }
@@ -648,7 +720,12 @@ impl Chaine {
                     .map(|b| b.racine().to_path_buf())
                     .map_err(Clone::clone);
                 self.editeur = Some(Arc::new(Mutex::new(Editeur {
-                    appli: Appli::new(ctx, chemin.map(Path::to_path_buf), racine),
+                    appli: Appli::new(
+                        ctx,
+                        chemin.map(Path::to_path_buf),
+                        racine,
+                        self.configuration.clone(),
+                    ),
                     ouvert: true,
                     quitter: false,
                     renonce: false,
@@ -705,7 +782,7 @@ impl Chaine {
         if !ouvert {
             // Sa fenêtre se ferme à la prochaine passe complète, faute d'y être montrée.
             self.editeur = None;
-            plateforme::dans_le_dock(self.rayons.is_some());
+            plateforme::dans_le_dock(self.fenetre_ouverte());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -718,7 +795,7 @@ impl Chaine {
         }
         if let (Some(visible), Etat::Vignette(vignette)) = (reecrite, &mut self.etat)
             && visible == vignette.entree.visible
-            && let Err(e) = vignette.relire(ctx)
+            && let Err(e) = vignette.relire(ctx, &self.configuration)
         {
             self.signaler(format!("La vignette n'a pas pu relire l'image — {e}"));
         }
@@ -731,6 +808,7 @@ impl Chaine {
             ActionDuMenu::Capturer => self.demander_la_capture(ctx),
             ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
+            ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
             ActionDuMenu::Accueil => {
                 self.raccourci.reessayer();
                 self.montrer_l_accueil(ctx);
@@ -774,7 +852,7 @@ impl Chaine {
             Some(rayons) if ouverte => verrou(rayons).gestionnaire.relire(),
             _ => {
                 self.rayons = Some(Arc::new(Mutex::new(Rayons {
-                    gestionnaire: Gestionnaire::new(ctx, &racine),
+                    gestionnaire: Gestionnaire::new(ctx, &racine, self.configuration.clone()),
                     ouvert: true,
                 })));
             }
@@ -831,7 +909,7 @@ impl Chaine {
         };
         if !ouvert {
             self.rayons = None;
-            plateforme::dans_le_dock(self.editeur.is_some());
+            plateforme::dans_le_dock(self.fenetre_ouverte());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -841,6 +919,65 @@ impl Chaine {
                 // Seul le tiroir de l'éditeur la demande ; la fenêtre est déjà là.
                 Requete::Fenetre => {}
             }
+        }
+    }
+
+    // --- Les réglages ----------------------------------------------------------------------
+
+    /// Une fenêtre fille est ouverte : l'application se montre dans le Dock.
+    fn fenetre_ouverte(&self) -> bool {
+        self.editeur.is_some() || self.rayons.is_some() || self.reglages.is_some()
+    }
+
+    /// Ouvre la fenêtre des réglages (issue #21), ou la ramène devant.
+    fn ouvrir_les_reglages(&mut self, ctx: &egui::Context) {
+        let ouverte = self.reglages.as_ref().is_some_and(|r| verrou(r).ouvert);
+        match &self.reglages {
+            Some(reglages) if ouverte => verrou(reglages).fenetre.relire(),
+            _ => {
+                self.reglages = Some(Arc::new(Mutex::new(Reglages {
+                    fenetre: FenetreDesReglages::new(ctx, self.configuration.clone()),
+                    ouvert: true,
+                })));
+            }
+        }
+        plateforme::dans_le_dock(true);
+        plateforme::au_premier_plan();
+        self.focaliser_les_reglages = 3;
+        ctx.request_repaint_of(FenetreDesReglages::identifiant());
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+        ctx.request_repaint();
+    }
+
+    /// Montre les réglages pour cette passe, comme l'éditeur.
+    fn montrer_les_reglages(&mut self, ctx: &egui::Context) {
+        let Some(reglages) = &self.reglages else {
+            self.focaliser_les_reglages = 0;
+            return;
+        };
+        let reglages = Arc::clone(reglages);
+        ctx.show_viewport_deferred(
+            FenetreDesReglages::identifiant(),
+            FenetreDesReglages::fenetre(),
+            move |ui, _| dessiner_les_reglages(ui, &reglages),
+        );
+        if self.focaliser_les_reglages > 0 {
+            self.focaliser_les_reglages -= 1;
+            ctx.send_viewport_cmd_to(FenetreDesReglages::identifiant(), ViewportCommand::Focus);
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+    }
+
+    fn suivre_les_reglages(&mut self, ctx: &egui::Context) {
+        let Some(partage) = &self.reglages else {
+            return;
+        };
+        if !verrou(partage).ouvert {
+            self.reglages = None;
+            plateforme::dans_le_dock(self.fenetre_ouverte());
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
         }
     }
 
@@ -866,6 +1003,7 @@ impl Chaine {
         let mut capturer = false;
         let mut editeur = false;
         let mut bibliotheque = false;
+        let mut reglages = false;
         let mut reessayer = false;
         Frame::new()
             .fill(j.chrome)
@@ -873,6 +1011,23 @@ impl Chaine {
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 ui.spacing_mut().item_spacing.y = 10.0;
+                // Les réglages, en haut à droite, comme le rouage d'une fenêtre de macOS ou
+                // de Windows 11 : dans un `Ui` à part, qui ne déplace rien d'autre.
+                let bouton = apparence::mesures().bouton;
+                let coin = Rect::from_min_size(
+                    egui::pos2(ui.max_rect().right() - bouton.x, ui.max_rect().top()),
+                    bouton,
+                );
+                let mut rouage = ui.new_child(egui::UiBuilder::new().max_rect(coin));
+                reglages = composants::bouton_icone(
+                    &mut rouage,
+                    Icone::Reglages,
+                    false,
+                    true,
+                    reglages::nom(),
+                    None,
+                )
+                .clicked();
                 // L'icône de l'application en tête, comme une fenêtre « À propos » de macOS.
                 let icone = self.icone.get_or_insert_with(|| {
                     let image = icone_application::rendre(128, icone_application::Variante::Carre);
@@ -918,6 +1073,11 @@ impl Chaine {
                         });
                     }
                     Err(e) => ligne(ui, Icone::Alerte, true, &format!("Bibliothèque introuvable : {e}")),
+                }
+                if let Some(illisible) = self.configuration.illisible() {
+                    ligne(ui, Icone::Alerte, true, &format!("Configuration illisible, aucun filigrane n'est posé : {illisible}"));
+                } else if let Some(ou) = filigrane_en_vigueur(&self.configuration) {
+                    ligne(ui, Icone::Reglages, false, &format!("Filigrane posé {ou}"));
                 }
                 if let Err(e) = &self.barre
                     && cfg!(any(target_os = "macos", target_os = "windows"))
@@ -996,6 +1156,9 @@ impl Chaine {
         }
         if bibliotheque {
             self.ouvrir_la_bibliotheque(&ctx);
+        }
+        if reglages {
+            self.ouvrir_les_reglages(&ctx);
         }
     }
 
@@ -1121,20 +1284,37 @@ impl Chaine {
             ctx.request_repaint_after(Duration::from_secs(5));
         }
         if copier {
-            let Etat::Vignette(vignette) = &self.etat else {
+            let configuration = self.configuration.clone();
+            let Etat::Vignette(vignette) = &mut self.etat else {
                 return;
             };
-            let sortie = &vignette.sortie;
-            match plateforme::copier_image(&ctx, &sortie.image, Some(&sortie.png)) {
-                Ok(()) => {
+            let tampon = configuration.tampon(SortieDeLImage::Copie);
+            let copie = vignette
+                .a_jour(&ctx, &configuration)
+                .and_then(|()| vignette.sortie.copier(&ctx, &tampon));
+            match copie {
+                Ok(texte) => {
                     composants::confirmer(&ctx, composants::cle(COPIE));
-                    self.dire("Copiée : colle-la où tu veux");
+                    if tampon.alerte() {
+                        self.signaler(texte);
+                    } else {
+                        self.dire(texte);
+                    }
                 }
                 Err(e) => self.signaler(format!("Impossible de copier — {e}")),
             }
             ctx.request_repaint_after(Duration::from_secs(5));
         }
         if glisser {
+            let configuration = self.configuration.clone();
+            let Etat::Vignette(vignette) = &mut self.etat else {
+                return;
+            };
+            // L'image glissée est le fichier visible : il doit porter le filigrane réglé.
+            if let Err(e) = vignette.a_jour(&ctx, &configuration) {
+                self.signaler(format!("Glisser impossible — {e}"));
+                return;
+            }
             let Etat::Vignette(vignette) = &self.etat else {
                 return;
             };
@@ -1158,6 +1338,24 @@ impl Chaine {
             self.message = None;
             self.au_repos(&ctx);
         }
+    }
+}
+
+/// Où le filigrane est posé, s'il l'est quelque part.
+fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<&'static str> {
+    let copie = matches!(
+        configuration.tampon(SortieDeLImage::Copie),
+        Tampon::Filigrane(_)
+    );
+    let enregistrement = matches!(
+        configuration.tampon(SortieDeLImage::Enregistrement),
+        Tampon::Filigrane(_)
+    );
+    match (copie, enregistrement) {
+        (true, true) => Some("à la copie et à l'enregistrement"),
+        (true, false) => Some("à la copie"),
+        (false, true) => Some("à l'enregistrement"),
+        (false, false) => None,
     }
 }
 
@@ -1201,6 +1399,7 @@ impl eframe::App for Chaine {
         }
         self.suivre_l_editeur(ctx);
         self.suivre_la_bibliotheque(ctx);
+        self.suivre_les_reglages(ctx);
         if self.quitter && self.editeur.is_none() && !self.sortie_permise {
             self.sortie_permise = true;
             // `Close` ne fait que déposer une demande, lue à l'image suivante : sans elle,
@@ -1225,6 +1424,7 @@ impl eframe::App for Chaine {
         }
         self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
+        self.montrer_les_reglages(&ctx);
     }
 }
 
@@ -1361,7 +1561,8 @@ mod tests {
             [fige.image.largeur(), fige.image.hauteur()],
         )
         .unwrap();
-        let entree = ranger_la_zone(&preparation, 1, zone, None, &bibliotheque).unwrap();
+        let entree =
+            ranger_la_zone(&preparation, 1, zone, None, &bibliotheque, &Tampon::Aucun).unwrap();
         let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -1389,7 +1590,8 @@ mod tests {
             largeur: 100,
             hauteur: 50,
         };
-        let entree = ranger_la_zone(&preparation, 0, zone, None, &bibliotheque).unwrap();
+        let entree =
+            ranger_la_zone(&preparation, 0, zone, None, &bibliotheque, &Tampon::Aucun).unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Mire"));
@@ -1429,6 +1631,7 @@ mod tests {
             bureau.zone,
             Some(bureau.rang),
             &bibliotheque,
+            &Tampon::Aucun,
         )
         .unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();

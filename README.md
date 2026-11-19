@@ -29,14 +29,15 @@ cargo run --release -p ccraft -- rendre capture.json --sortie aplatie.png
 ```
 
 `rendre` aplatit le document sur son image d'origine et écrit l'image obtenue — la seule
-forme sous laquelle une capture sort de l'outil. Les annotations s'écrivent à la main dans
+forme sous laquelle une capture sort de l'outil. `--filigrane CONFIGURATION.json` y pose le
+filigrane d'une configuration : voir [le format de la configuration](docs/format-configuration.md). Les annotations s'écrivent à la main dans
 le document, en attendant l'éditeur : voir [le format du document](docs/format-document.md).
 Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
 si réussi, 1 si refusé, 2 si mal appelée.
 
 | Dossier | Ce qu'il contient |
 |---|---|
-| `coeur/` | `ccraft-coeur` : document, rendu, masques. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
+| `coeur/` | `ccraft-coeur` : document, rendu, masques, filigrane, configuration. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
 | `cli/` | `ccraft`, la ligne de commande |
 | `app/` | `capture-craft`, l'application : capture, sélection, bibliothèque, vignette, éditeur — [ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md), [ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) |
 
