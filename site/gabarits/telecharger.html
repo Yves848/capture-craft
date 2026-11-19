@@ -14,34 +14,20 @@
     <article aria-labelledby="sys-mac">
       <h2 id="sys-mac">macOS</h2>
       <p>{{t telecharger.mac}}</p>
-      {{#si premiereVersion}}
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-mac}}</a>
-      {{sinon}}
-      <p class="statut">{{t telecharger.pas-encore}}</p>
-      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-mac}}</span>
-      {{/si}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-macos-arm64.zip">{{t telecharger.bouton-mac}}</a>
     </article>
     <article aria-labelledby="sys-win">
       <h2 id="sys-win">Windows</h2>
       <p>{{t telecharger.win}}</p>
-      {{#si premiereVersion}}
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-win}}</a>
-      {{sinon}}
-      <p class="statut">{{t telecharger.pas-encore}}</p>
-      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-win}}</span>
-      {{/si}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-windows-x86_64.zip">{{t telecharger.bouton-win}}</a>
     </article>
     <article aria-labelledby="sys-linux">
       <h2 id="sys-linux">Linux</h2>
       <p>{{t telecharger.linux}}</p>
-      {{#si premiereVersion}}
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-linux}}</a>
-      {{sinon}}
-      <p class="statut">{{t telecharger.pas-encore}}</p>
-      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-linux}}</span>
-      {{/si}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-linux-x86_64.tar.gz">{{t telecharger.bouton-linux}}</a>
     </article>
   </div>
+  <p class="texte systemes__release">{{t telecharger.release}}</p>
 </div>
 
 <section class="sources" id="sources" aria-labelledby="titre-sources">
@@ -59,12 +45,3 @@
   </div>
 </section>
 
-<section class="pourquoi" aria-labelledby="titre-pourquoi">
-  <div class="boite pourquoi__grille">
-    <h2 id="titre-pourquoi">{{t telecharger.pourquoi.titre}}</h2>
-    <div>
-      <p class="texte">{{t telecharger.pourquoi.p1}}</p>
-      <p class="texte">{{t telecharger.pourquoi.p2}}</p>
-    </div>
-  </div>
-</section>
