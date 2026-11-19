@@ -58,5 +58,5 @@ bibliothèque, vignette — copier, glisser, annoter —, et l'éditeur (issues 
 bibliothèque a sa fenêtre — recherche, partage, corbeille (issue #10). Sous
 macOS et Windows, elle attend les premiers essais d'Yves ; le prototype jetable de l'issue
 #2 a été retiré sans avoir été essayé. Le site public — présentation, guide, téléchargement,
-en français et en anglais — est en ligne depuis le 2026-11-19 sous `capture-craft.yg-devworks.com` (issue #12), et ne
-propose encore aucune version à télécharger.
+en français et en anglais — est en ligne depuis le 2026-11-19 sous `capture-craft.yg-devworks.com` (issue #12), et propose
+la version 0.1.0, publiée le même jour, pour macOS, Windows et Linux.

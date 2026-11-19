@@ -28,7 +28,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 
 | Chemin | Rôle |
 |---|---|
-| `site.json` | Le domaine, les langues, les pages, les adresses du dépôt et du flux des versions, `premiereVersion` |
+| `site.json` | Le domaine, les langues, les pages, les adresses du dépôt et du flux des versions, et `version`, la version publiée que le site propose |
 | `langues/fr.json`, `langues/en.json` | Tout le texte, une clé par phrase. Le français est la langue source |
 | `gabarits/page.html` | L'enveloppe commune : tête, en-tête, pied |
 | `gabarits/accueil.html`, `guide.html`, `telecharger.html` | Le contenu des trois pages |
@@ -52,7 +52,7 @@ construction, qui dit où.
 | `{{lien guide#annoter}}` | Un lien relatif vers une page du site, dans la même langue |
 | `{{actif site.css}}` | Un lien relatif vers un fichier de `actifs/` |
 | `{{config depot}}` | Une valeur de `site.json` |
-| `{{#si premiereVersion}}…{{sinon}}…{{/si}}` | L'un ou l'autre, selon une valeur de `site.json` |
+| `{{#si cle}}…{{sinon}}…{{/si}}` | L'un ou l'autre, selon une valeur de `site.json`, nulle ou non |
 | `{{inclure entete}}` | Un fragment de `gabarits/fragments/` |
 | `{{icone viseur}}` | Une icône de l'application, au repos. Elle s'anime au survol |
 | `{{var contenu}}` | Une valeur calculée par la construction |
@@ -64,9 +64,10 @@ Un texte de dictionnaire peut lui-même contenir `{{lien …}}` ou `{{config …
 - **Pas de script, de `<style>`, d'attribut `style` ni d'attribut `on…` dans le HTML.** La
   politique de sécurité (`default-src 'self'`) les bloque en ligne, sans erreur visible ailleurs
   que dans la console. Le script pose les styles par `element.style.setProperty`.
-- **Pas de lien vers un exécutable** tant que `premiereVersion` vaut `null` : aucune version
-  n'est encore publiée ([ADR 0015](../docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)), et un lien vers une release qui n'existe pas
-  casserait sans bruit.
+- **Pas de lien vers un exécutable, ni vers une release, hors de la version de `site.json`.**
+  Les boutons de Télécharger mènent aux archives de son tag, sous les noms que leur donne
+  `scripts/publier-version.sh` ([ADR 0015](../docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
+  Pas de `permalink/latest` : le site dirait une version et en servirait une autre.
 - **Pas de tiret cadratin** dans le texte.
 - **Pas de raccourci sur la rangée des chiffres ni sur un symbole décalé** : les claviers
   visés sont aussi des AZERTY. Les touches de l'essai sont des lettres.
@@ -77,6 +78,7 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - tous les liens et ancres internes résolus ;
 - `hreflang` réciproques ;
 - même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
+- `version` a sa section dans `CHANGELOG.md`, donc un tag ;
 - la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé.
 
 ## Ajouter une langue
@@ -86,18 +88,23 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 2. Ajouter le code à `langues` dans `site.json`.
 3. `node --test site/test/` : une clé oubliée ou en trop est nommée.
 
-## Le jour de la première version
+## Quand une version sort
 
 Une version se publie par un tag, dont le pipeline crée la release et dépose les archives des
 trois systèmes ([Publier une version](../docs/publier-une-version.md)). Le site ne le voit
-pas de lui-même. Une fois la release en ligne sur la page *Releases* du projet :
+pas de lui-même : il proposerait encore la précédente. Une fois la release en ligne sur la
+page *Releases* du projet, par une demande de fusion :
 
-1. donner à `premiereVersion` le tag publié (par exemple `"v1.0.0"`), par une demande de
-   fusion. Les boutons de téléchargement de macOS, Windows et Linux mènent alors à cette
-   release, et le contrôle des liens vers un exécutable s'efface de lui-même ;
-2. republier le site.
+1. `version` reçoit le numéro publié dans `site.json`, sans le `v` (`"0.2.0"`). Les boutons
+   de téléchargement mènent aux archives de ce tag ; les textes qui citent la version
+   (`{{config version}}`) la suivent ;
+2. si la version change ce que le site décrit (un système de plus, la signature sous
+   Windows, la capture sous Linux), les textes changent dans la même demande, en français et
+   en anglais : `telecharger.*`, `accueil.plaque`, `accueil.etat`, `accueil.fiche`.
 
-Avant que la release existe, ces boutons mèneraient à une page introuvable.
+Puis republier. Avant d'envoyer quoi que ce soit, la mise en ligne essaie chaque lien vers
+la release : une version portée dans `site.json` avant la fin du pipeline de son tag est
+refusée, plutôt que publiée avec des boutons morts.
 
 ## La mise en ligne
 
