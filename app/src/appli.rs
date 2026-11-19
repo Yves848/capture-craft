@@ -1169,35 +1169,12 @@ impl Appli {
         };
         let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
         let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
-        let a_gauche = UiBuilder::new()
-            .max_rect(rangee)
-            .layout(Layout::left_to_right(Align::Center));
-        ui.scope_builder(a_gauche, |ui| {
-            ui.spacing_mut().item_spacing.x = 14.0;
-            let o = &c.ouvert.document.origine;
-            ui.add(egui::Label::new(petit(c.ouvert.nom().to_owned(), j.texte)).truncate());
-            ui.label(petit(
-                format!("{} × {} px", o.largeur, o.hauteur),
-                j.texte_second,
-            ));
-            if let Some(cadre) = c.edition.cadre() {
-                let e = cadre.emprise(o.largeur, o.hauteur);
-                if (e.largeur, e.hauteur) != (o.largeur, o.hauteur) {
-                    ui.label(petit(
-                        format!("encadrée : {} × {} px", e.largeur, e.hauteur),
-                        j.texte_second,
-                    ));
-                }
-            }
-            ui.label(petit(
-                nombre_d_annotations(c.edition.document().annotations.len()),
-                j.texte_second,
-            ));
-        });
+        const ECART: f32 = 14.0;
+        // La droite d'abord : la gauche prend ce qui reste, et ne passe jamais dessous.
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
-        ui.scope_builder(a_droite, |ui| {
+        let droite = ui.scope_builder(a_droite, |ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
             if let Some((_, s)) = c.cadre {
                 let echelle = (s * ui.ctx().pixels_per_point() * 100.0).round();
@@ -1209,6 +1186,64 @@ impl Appli {
                 let (point, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
                 ui.painter().circle_filled(point.center(), 3.5, j.accent);
             }
+        });
+        let fin = if droite.response.rect.width() > 1.0 {
+            droite.response.rect.min.x - ECART
+        } else {
+            rangee.max.x
+        };
+        let gauche = Rect::from_min_max(rangee.min, Pos2::new(fin.max(rangee.min.x), rangee.max.y));
+
+        // Les tailles et le nombre d'annotations gardent leur largeur ; le nom se tronque.
+        // La taille encadrée ne s'affiche que si elle tient, et reste au survol de la taille.
+        let o = &c.ouvert.document.origine;
+        let taille = format!("{} × {} px", o.largeur, o.hauteur);
+        let encadree = c.edition.cadre().and_then(|cadre| {
+            let e = cadre.emprise(o.largeur, o.hauteur);
+            ((e.largeur, e.hauteur) != (o.largeur, o.hauteur))
+                .then(|| format!("encadrée : {} × {} px", e.largeur, e.hauteur))
+        });
+        let nombre = nombre_d_annotations(c.edition.document().annotations.len());
+        let largeur = |texte: &str| {
+            ui.painter()
+                .layout_no_wrap(texte.to_owned(), FontId::proportional(12.0), j.texte_second)
+                .size()
+                .x
+        };
+        let fixe = largeur(&taille) + largeur(&nombre) + 2.0 * ECART;
+        const NOM_MIN: f32 = 72.0;
+        let encadree_tient = encadree
+            .as_deref()
+            .is_some_and(|e| fixe + largeur(e) + ECART + NOM_MIN <= gauche.width());
+        let pour_le_nom = gauche.width()
+            - fixe
+            - encadree
+                .as_deref()
+                .filter(|_| encadree_tient)
+                .map_or(0.0, |e| largeur(e) + ECART);
+        let a_gauche = UiBuilder::new()
+            .max_rect(gauche)
+            .layout(Layout::left_to_right(Align::Center));
+        ui.scope_builder(a_gauche, |ui| {
+            ui.set_clip_rect(gauche.intersect(ui.clip_rect()));
+            ui.spacing_mut().item_spacing.x = ECART;
+            if pour_le_nom > 0.0 {
+                let nom = petit(c.ouvert.nom().to_owned(), j.texte);
+                ui.allocate_ui(Vec2::new(pour_le_nom, gauche.height()), |ui| {
+                    ui.add(egui::Label::new(nom).truncate());
+                });
+            }
+            let survol = ui.label(petit(taille, j.texte_second));
+            match encadree {
+                Some(e) if encadree_tient => {
+                    ui.label(petit(e, j.texte_second));
+                }
+                Some(e) => {
+                    survol.on_hover_text(e);
+                }
+                None => {}
+            }
+            ui.label(petit(nombre, j.texte_second));
         });
     }
 
