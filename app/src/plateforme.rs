@@ -60,6 +60,171 @@ pub fn au_premier_plan() {
 #[cfg(not(target_os = "macos"))]
 pub fn au_premier_plan() {}
 
+// --- La barre de titre (issue #16, ADR 0017) ------------------------------------------------
+
+/// Là où finissent les boutons de la fenêtre de macOS — fermer, réduire, agrandir —, en
+/// points depuis le bord gauche, tels que macOS les a posés ; 0 tant qu'aucune fenêtre n'a
+/// été fondue. Ranger les bits d'un `f32` dans un atomique évite un verrou.
+static FIN_DES_FEUX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Le retrait que la barre d'outils laisse aux boutons de la fenêtre, sous macOS : là où
+/// ils finissent, plus l'écart que macOS met entre eux et le premier élément de sa barre
+/// (17,5 pt, relevé sur macOS 27). Avant qu'une fenêtre ait été fondue, la valeur relevée.
+pub fn retrait_des_feux() -> f32 {
+    let fin = f32::from_bits(FIN_DES_FEUX.load(std::sync::atomic::Ordering::Relaxed));
+    (if fin > 0.0 { fin } else { 79.0 }) + 13.0
+}
+
+/// Sous macOS, fond la barre de titre dans la barre d'outils des fenêtres qui le demandent
+/// — celles dont le contenu passe sous la barre de titre, l'éditeur et la bibliothèque : une
+/// barre d'outils vide, au style « unifié », donne à la barre de titre la hauteur de celle
+/// de macOS, 52 pt, et y centre les boutons de la fenêtre ; egui dessine la barre dessous.
+/// Une fenêtre déjà fondue n'est pas reprise : l'appeler à chaque passe ne coûte presque
+/// rien.
+#[cfg(target_os = "macos")]
+pub fn fondre_les_barres_de_titre() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{
+        NSApplication, NSToolbar, NSWindowButton, NSWindowStyleMask, NSWindowTitleVisibility,
+        NSWindowToolbarStyle,
+    };
+    let Some(fil) = MainThreadMarker::new() else {
+        return;
+    };
+    for fenetre in NSApplication::sharedApplication(fil).windows().iter() {
+        if !fenetre
+            .styleMask()
+            .contains(NSWindowStyleMask::FullSizeContentView)
+            || fenetre.toolbar().is_some()
+        {
+            continue;
+        }
+        let barre = NSToolbar::new(fil);
+        fenetre.setToolbar(Some(&barre));
+        fenetre.setToolbarStyle(NSWindowToolbarStyle::Unified);
+        fenetre.setTitlebarAppearsTransparent(true);
+        fenetre.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+        if let Some(agrandir) = fenetre.standardWindowButton(NSWindowButton::ZoomButton) {
+            let cadre = agrandir.convertRect_toView(agrandir.bounds(), None);
+            let fin = (cadre.origin.x + cadre.size.width) as f32;
+            FIN_DES_FEUX.store(fin.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn fondre_les_barres_de_titre() {}
+
+/// Un double-clic sur la barre de titre : sous macOS, ce que le réglage « Double-cliquer
+/// sur la barre de titre d'une fenêtre pour… » demande — agrandir, réduire, ou rien.
+pub fn double_clic_sur_la_barre_de_titre(ctx: &eframe::egui::Context) {
+    use eframe::egui::ViewportCommand;
+    #[cfg(target_os = "macos")]
+    let action = {
+        use objc2_foundation::{NSString, NSUserDefaults};
+        NSUserDefaults::standardUserDefaults()
+            .stringForKey(&NSString::from_str("AppleActionOnDoubleClick"))
+            .map(|s| s.to_string())
+    };
+    #[cfg(not(target_os = "macos"))]
+    let action: Option<String> = None;
+    match action.as_deref() {
+        Some("Minimize") => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+        Some("None") => {}
+        _ => {
+            let agrandie = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(!agrandie));
+        }
+    }
+}
+
+/// Sous Windows 11, peint la barre de titre de chaque fenêtre de l'application de la couleur
+/// de sa barre d'outils, et son titre de son encre : la barre de titre et la barre d'outils
+/// ne font qu'une, comme dans l'Outil Capture ou Paint. Windows 10 ignore la demande ; la
+/// barre garde alors sa couleur. Les fenêtres déjà peintes de ces couleurs ne sont pas
+/// reprises.
+#[cfg(target_os = "windows")]
+pub fn accorder_les_barres_de_titre(fond: eframe::egui::Color32, encre: eframe::egui::Color32) {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DwmSetWindowAttribute,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId};
+    use windows::core::BOOL;
+
+    static PEINTES: Mutex<Option<HashMap<isize, (u32, u32)>>> = Mutex::new(None);
+
+    unsafe extern "system" fn une(hwnd: HWND, donnees: LPARAM) -> BOOL {
+        let mut processus = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut processus)) };
+        if processus == std::process::id() {
+            let fenetres = unsafe { &mut *(donnees.0 as *mut Vec<HWND>) };
+            fenetres.push(hwnd);
+        }
+        BOOL(1)
+    }
+    let mut fenetres: Vec<HWND> = Vec::new();
+    let _ = unsafe { EnumWindows(Some(une), LPARAM(&mut fenetres as *mut Vec<HWND> as isize)) };
+    // COLORREF : 0x00BBGGRR.
+    let colorref = |c: eframe::egui::Color32| {
+        u32::from(c.r()) | u32::from(c.g()) << 8 | u32::from(c.b()) << 16
+    };
+    let voulu = (colorref(fond), colorref(encre));
+    let mut peintes = PEINTES.lock().unwrap_or_else(|e| e.into_inner());
+    let peintes = peintes.get_or_insert_with(HashMap::new);
+    for hwnd in fenetres {
+        if peintes.get(&(hwnd.0 as isize)) == Some(&voulu) {
+            continue;
+        }
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_CAPTION_COLOR,
+                (&voulu.0 as *const u32).cast(),
+                4,
+            );
+            let _ =
+                DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, (&voulu.1 as *const u32).cast(), 4);
+        }
+        peintes.insert(hwnd.0 as isize, voulu);
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn accorder_les_barres_de_titre(_fond: eframe::egui::Color32, _encre: eframe::egui::Color32) {}
+
+/// Sous Windows 11, arrondit les coins de la fenêtre principale même sans bordure — la
+/// vignette —, comme Windows arrondit les siennes, avec son ombre.
+#[cfg(target_os = "windows")]
+pub fn arrondir_les_coins(fenetre: &impl raw_window_handle::HasWindowHandle) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+        DwmSetWindowAttribute,
+    };
+    let Ok(poignee) = fenetre.window_handle() else {
+        return;
+    };
+    let raw_window_handle::RawWindowHandle::Win32(w) = poignee.as_raw() else {
+        return;
+    };
+    let hwnd = HWND(w.hwnd.get() as *mut std::ffi::c_void);
+    let preference = DWMWCP_ROUND;
+    let _ = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&preference as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        )
+    };
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn arrondir_les_coins<T>(_fenetre: &T) {}
+
 /// Ce que le système a fait d'une fenêtre de sélection qu'on voulait poser sur son écran,
 /// au-dessus de tout.
 #[derive(Clone, Debug, PartialEq)]

@@ -23,24 +23,27 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use ccraft_coeur::encoder_png;
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Event, FontId, Frame, Galley, Id, Key, KeyboardShortcut,
-    Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind, TextEdit,
-    UiBuilder, Vec2,
+    Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind, UiBuilder,
+    Vec2,
     text::{LayoutJob, TextFormat, TextWrapping},
 };
 
 use crate::apercus::{Apercu, Apercus, reduire_lisse};
-use crate::apparence::{self, ARRONDI, HAUTEUR_ETAT, HAUTEUR_OUTILS, Jetons};
+use crate::apparence::{self, Jetons};
 use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
     self, Bibliotheque, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
-use crate::composants::{self, Message};
+use crate::composants::{self, Article, Message};
 use crate::icones::{self, Icone};
 use crate::plateforme;
 use crate::raccourci;
 
 /// Le titre de la fenêtre : c'est par lui que la plateforme la retrouve pour un glisser.
 const TITRE: &str = "Bibliothèque — Capture-Craft";
+
+/// La clé du bouton Copier de la bibliothèque, qui confirme la copie d'une coche.
+const COPIE: &str = "copier-bibliotheque";
 /// Une case de la grille, et l'image qu'elle porte, en points.
 const TUILE: Vec2 = Vec2::new(188.0, 160.0);
 const CASE_IMAGE: Vec2 = Vec2::new(172.0, 108.0);
@@ -140,11 +143,13 @@ impl Gestionnaire {
     }
 
     pub fn fenetre() -> egui::ViewportBuilder {
-        egui::ViewportBuilder::default()
-            .with_title(TITRE)
-            .with_app_id("capture-craft")
-            .with_inner_size([1000.0, 700.0])
-            .with_min_inner_size([560.0, 400.0])
+        apparence::barre_de_titre(
+            egui::ViewportBuilder::default()
+                .with_title(TITRE)
+                .with_app_id("capture-craft")
+                .with_inner_size([1000.0, 700.0])
+                .with_min_inner_size([620.0, 400.0]),
+        )
     }
 
     /// Relit la bibliothèque sur le disque, hors du fil de l'interface. Une lecture déjà en
@@ -342,7 +347,10 @@ impl Gestionnaire {
         };
         let sortie = &preparee.sortie;
         match plateforme::copier_image(&ctx, &sortie.image, Some(&sortie.png)) {
-            Ok(()) => self.dire("Copiée : colle-la où tu veux"),
+            Ok(()) => {
+                composants::confirmer(&ctx, composants::cle(COPIE));
+                self.dire("Copiée : colle-la où tu veux");
+            }
             Err(e) => self.signaler(format!("Impossible de copier — {e}")),
         }
     }
@@ -516,40 +524,59 @@ impl Gestionnaire {
     /// choisie, la copie en bouton plein comme dans l'éditeur.
     fn barre(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
+        let m = apparence::mesures();
         let mut gestes = Vec::new();
         let choisie = self.fiche_choisie().is_some();
-        let rangee = ui.max_rect().shrink2(Vec2::new(10.0, 0.0));
+        let barre = ui.max_rect();
+        composants::barre_de_titre(ui, barre);
+        let retrait_gauche = if m.barre_fondue {
+            plateforme::retrait_des_feux()
+        } else {
+            m.marge_barre
+        };
+        let rangee = Rect::from_x_y_ranges(
+            (barre.left() + retrait_gauche)..=(barre.right() - m.marge_barre),
+            barre.y_range(),
+        );
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
         let debut_droite = ui
             .scope_builder(a_droite, |ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                if composants::bouton_principal(
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if composants::bouton_principal_de_barre(
                     ui,
                     Some(Icone::Copier),
                     "Copier",
                     choisie,
                     Some(&cmd(Key::C)),
                     Some("Copier l'image annotée, à coller ailleurs"),
+                    Some(composants::cle(COPIE)),
                 )
                 .clicked()
                 {
                     gestes.push(Geste::Copier);
                 }
-                ui.spacing_mut().item_spacing.x = 2.0;
-                let poignee = composants::bouton_icone(
+                ui.spacing_mut().item_spacing.x = 0.0;
+                // De droite à gauche : le groupe le plus proche de Copier d'abord. On lit,
+                // de gauche à droite : le dossier, la corbeille | annoter, glisser | Copier.
+                let reponses = composants::groupe(
                     ui,
-                    Icone::Glisser,
+                    &[
+                        Article::new(Icone::Crayon, "Annoter dans l'éditeur")
+                            .permis(choisie)
+                            .raccourci(Some("↩")),
+                        Article::new(Icone::Glisser, "Glisser vers une autre application")
+                            .permis(choisie),
+                    ],
                     false,
-                    choisie,
-                    "Glisser vers une autre application",
-                    None,
                 );
+                if reponses[0].clicked() {
+                    gestes.push(Geste::Annoter);
+                }
                 if choisie {
-                    let poignee = poignee.interact(Sense::click_and_drag());
+                    let poignee = reponses[1].clone().interact(Sense::click_and_drag());
                     if poignee.drag_started() {
                         gestes.push(Geste::Glisser);
                     }
@@ -559,46 +586,25 @@ impl Gestionnaire {
                         ));
                     }
                 }
-                if composants::bouton_icone(
+                composants::entre_groupes(ui);
+                let jeter = if cfg!(target_os = "macos") {
+                    "⌘⌫"
+                } else {
+                    "Suppr"
+                };
+                match composants::clique(&composants::groupe(
                     ui,
-                    Icone::Crayon,
+                    &[
+                        Article::new(Icone::Ouvrir, nom_du_gestionnaire_de_fichiers()),
+                        Article::new(Icone::Supprimer, "Mettre à la corbeille")
+                            .permis(choisie)
+                            .raccourci(Some(jeter)),
+                    ],
                     false,
-                    choisie,
-                    "Annoter dans l'éditeur",
-                    Some("↩"),
-                )
-                .clicked()
-                {
-                    gestes.push(Geste::Annoter);
-                }
-                composants::filet_vertical(ui, 18.0);
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Supprimer,
-                    false,
-                    choisie,
-                    "Mettre à la corbeille",
-                    Some(if cfg!(target_os = "macos") {
-                        "⌘⌫"
-                    } else {
-                        "Suppr"
-                    }),
-                )
-                .clicked()
-                {
-                    gestes.push(Geste::Jeter);
-                }
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Ouvrir,
-                    false,
-                    true,
-                    nom_du_gestionnaire_de_fichiers(),
-                    None,
-                )
-                .clicked()
-                {
-                    gestes.push(Geste::Montrer);
+                )) {
+                    Some(0) => gestes.push(Geste::Montrer),
+                    Some(_) => gestes.push(Geste::Jeter),
+                    None => {}
                 }
                 ui.min_rect().left()
             })
@@ -606,80 +612,27 @@ impl Gestionnaire {
 
         // Le champ de recherche, à gauche, aussi large que la place le permet jusqu'à 320.
         let largeur = (debut_droite - rangee.left() - 16.0).clamp(140.0, 320.0);
+        let hauteur = if m.plateaux {
+            m.hauteur_plateau
+        } else {
+            m.hauteur_bouton
+        };
         let champ = Rect::from_min_size(
-            Pos2::new(rangee.left(), rangee.center().y - 14.0),
-            Vec2::new(largeur, 28.0),
+            Pos2::new(rangee.left(), rangee.center().y - hauteur / 2.0),
+            Vec2::new(largeur, hauteur),
         );
-        let peintre = ui.painter();
-        peintre.rect_filled(champ, CornerRadius::same(ARRONDI), j.champ);
-        peintre.rect_stroke(
+        let reponse = composants::champ_de_recherche(
+            ui,
             champ,
-            CornerRadius::same(ARRONDI),
-            Stroke::new(1.0, j.bord_bouton),
-            StrokeKind::Inside,
-        );
-        let loupe = Rect::from_min_size(
-            Pos2::new(champ.left() + 8.0, champ.center().y - 8.0),
-            Vec2::splat(16.0),
-        );
-        icones::dessiner(
-            peintre,
-            loupe,
-            Icone::Chercher,
-            j.texte_second,
-            j.champ,
-            0.0,
-        );
-        let effacer = !self.recherche.is_empty();
-        let saisie = Rect::from_min_max(
-            Pos2::new(loupe.right() + 6.0, champ.top()),
-            Pos2::new(
-                champ.right() - if effacer { 28.0 } else { 8.0 },
-                champ.bottom(),
-            ),
-        );
-        // Le champ de saisie, d'une ligne, centré sur la hauteur du cadre.
-        let hauteur = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
-        let saisie = Rect::from_center_size(saisie.center(), Vec2::new(saisie.width(), hauteur));
-        let reponse = ui.put(
-            saisie,
-            TextEdit::singleline(&mut self.recherche)
-                .id(Id::unique("recherche-de-la-bibliotheque"))
-                .frame(egui::Frame::NONE)
-                .margin(Margin::symmetric(0, 2))
-                .hint_text(
-                    RichText::new("Chercher : application, fenêtre, date").color(j.texte_second),
-                )
-                .desired_width(saisie.width()),
+            &mut self.recherche,
+            Id::unique("recherche-de-la-bibliotheque"),
+            "Chercher : application, fenêtre, date",
         );
         if std::mem::take(&mut self.focaliser_la_recherche) {
             reponse.request_focus();
         }
         if reponse.has_focus() && ctx.input(|i| i.key_pressed(Key::Escape)) {
             self.recherche.clear();
-        }
-        if effacer {
-            let croix = Rect::from_center_size(
-                Pos2::new(champ.right() - 15.0, champ.center().y),
-                Vec2::splat(22.0),
-            );
-            let reponse = ui.interact(croix, Id::unique("effacer-la-recherche"), Sense::click());
-            let t = composants::survol(ui, &reponse, true);
-            if t > 0.0 {
-                ui.painter()
-                    .circle_filled(croix.center(), 10.0, j.survol.gamma_multiply(t));
-            }
-            icones::dessiner(
-                ui.painter(),
-                Rect::from_center_size(croix.center(), Vec2::splat(14.0)),
-                Icone::Fermer,
-                j.texte_second,
-                j.champ,
-                t,
-            );
-            if reponse.on_hover_text("Effacer la recherche").clicked() {
-                self.recherche.clear();
-            }
         }
         gestes
     }
@@ -688,7 +641,11 @@ impl Gestionnaire {
     fn etat(&self, ui: &mut egui::Ui) {
         let j = apparence::jetons(ui.ctx());
         let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
-        let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
+        let petit = |texte: String, couleur| {
+            RichText::new(texte)
+                .size(apparence::mesures().etat)
+                .color(couleur)
+        };
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
@@ -817,7 +774,7 @@ impl Gestionnaire {
             ctx.fonts_mut(|f| {
                 f.layout(
                     texte.clone(),
-                    FontId::proportional(13.0),
+                    FontId::proportional(apparence::mesures().texte),
                     j.texte,
                     largeur_avis - 14.0 - 20.0 - 12.0 - 14.0,
                 )
@@ -929,15 +886,17 @@ impl Gestionnaire {
         self.apercus.nouvelle_image();
         self.clavier(&ctx);
 
+        plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
+        let m = apparence::mesures();
         let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
         let mut gestes = Vec::new();
         egui::Panel::top("barre-de-la-bibliotheque")
-            .exact_size(HAUTEUR_OUTILS)
+            .exact_size(m.hauteur_outils)
             .frame(chrome)
             .show(ui, |ui| gestes.extend(self.barre(ui)));
         egui::Panel::bottom("etat-de-la-bibliotheque")
-            .exact_size(HAUTEUR_ETAT)
+            .exact_size(m.hauteur_etat)
             .frame(chrome)
             .show(ui, |ui| self.etat(ui));
         egui::CentralPanel::default()
@@ -977,7 +936,11 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
         icones::dessiner(ui.painter(), carre, icone, j.texte_second, j.toile, 0.0);
         ui.add_space(10.0);
-        ui.label(RichText::new(titre).heading().color(j.texte));
+        ui.label(
+            RichText::new(titre)
+                .font(apparence::gras(apparence::mesures().grand_titre))
+                .color(j.texte),
+        );
         if !phrase.is_empty() {
             ui.add_space(2.0);
             ui.add(egui::Label::new(RichText::new(phrase).color(j.texte_second)).wrap());
@@ -1069,7 +1032,7 @@ fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
     let base = rect.bottom() - 12.0;
     let galee = peintre.layout_no_wrap(
         titre,
-        FontId::new(14.0, egui::FontFamily::Name(apparence::GRAS.into())),
+        apparence::gras(apparence::mesures().texte + 1.0),
         j.texte,
     );
     let largeur = galee.size().x;
@@ -1083,7 +1046,7 @@ fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
             1 => "1 capture".to_owned(),
             n => format!("{n} captures"),
         },
-        FontId::proportional(12.0),
+        FontId::proportional(apparence::mesures().petit),
         j.texte_second,
     );
     peintre.galley(
@@ -1091,6 +1054,14 @@ fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
         compte,
         j.texte_second,
     );
+}
+
+/// Le fond d'une case choisie sous Windows et GNOME : l'accent, léger, sur la toile.
+fn accent_de_selection(j: &Jetons) -> Color32 {
+    apparence::pose_sur(
+        j.toile,
+        j.accent.gamma_multiply(if j.sombre { 0.30 } else { 0.16 }),
+    )
 }
 
 /// Une ligne de texte coupée d'un « … » à `largeur`.
@@ -1133,13 +1104,33 @@ fn tuile(
     let t = composants::survol(ui, &reponse, true);
     let peintre = ui.painter();
 
-    // Le fond de la case de l'image : un voile au survol, plus franc pour la choisie.
+    // Le fond de la case de l'image : un voile au survol, plus franc pour la choisie — comme
+    // le Finder. Sous Windows et GNOME, la case entière se teinte de l'accent, comme dans
+    // l'Explorateur et Fichiers, et le nom garde son encre.
+    let m = apparence::mesures();
+    let teinte = apparence::systeme() != apparence::Systeme::MacOs;
     let case = Rect::from_min_size(
         rect.min + Vec2::new((TUILE.x - CASE_IMAGE.x) / 2.0, 6.0),
         CASE_IMAGE,
     );
     let fond = case.expand(5.0);
-    if choisie {
+    if teinte {
+        let entiere = rect.shrink2(Vec2::new(2.0, 0.0));
+        let arrondi = CornerRadius::same(m.arrondi.max(4));
+        if choisie {
+            peintre.rect_filled(entiere, arrondi, accent_de_selection(j));
+            if apparence::systeme() == apparence::Systeme::Windows {
+                peintre.rect_stroke(
+                    entiere,
+                    arrondi,
+                    Stroke::new(1.0, j.accent.gamma_multiply(0.6)),
+                    StrokeKind::Inside,
+                );
+            }
+        } else if t > 0.0 {
+            peintre.rect_filled(entiere, arrondi, j.survol.gamma_multiply(t));
+        }
+    } else if choisie {
         peintre.rect_filled(fond, CornerRadius::same(9), j.presse);
     } else if t > 0.0 {
         peintre.rect_filled(fond, CornerRadius::same(9), j.survol.gamma_multiply(t));
@@ -1227,17 +1218,22 @@ fn tuile(
     let largeur = TUILE.x - 12.0;
     let titre = fiche.application().unwrap_or_else(|| fiche.nom.clone());
     let haut = case.bottom() + 9.0;
-    if choisie {
-        let galee = ligne(ui, &titre, 12.5, j.sur_accent, largeur - 12.0);
+    let taille_titre = m.texte - 0.5;
+    if choisie && !teinte {
+        let galee = ligne(ui, &titre, taille_titre, j.sur_selection, largeur - 12.0);
         let pastille = Rect::from_center_size(
             Pos2::new(rect.center().x, haut + 9.0),
             Vec2::new(galee.size().x + 12.0, 18.0),
         );
         let peintre = ui.painter();
-        peintre.rect_filled(pastille, CornerRadius::same(5), j.accent);
-        peintre.galley(pastille.center() - galee.size() / 2.0, galee, j.sur_accent);
+        peintre.rect_filled(pastille, CornerRadius::same(5), j.selection);
+        peintre.galley(
+            pastille.center() - galee.size() / 2.0,
+            galee,
+            j.sur_selection,
+        );
     } else {
-        let galee = ligne(ui, &titre, 12.5, j.texte, largeur);
+        let galee = ligne(ui, &titre, taille_titre, j.texte, largeur);
         ui.painter().galley(
             Pos2::new(
                 rect.center().x - galee.size().x / 2.0,
@@ -1260,7 +1256,7 @@ fn tuile(
         None => fiche.nom.clone(),
     };
     let icone = if alerte { 12.0 + 4.0 } else { 0.0 };
-    let galee = ligne(ui, &detail, 11.0, j.texte_second, largeur - icone);
+    let galee = ligne(ui, &detail, m.petit, j.texte_second, largeur - icone);
     let gauche = rect.center().x - (galee.size().x + icone) / 2.0;
     if alerte {
         icones::dessiner(

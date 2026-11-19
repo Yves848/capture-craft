@@ -236,8 +236,10 @@ fn consigne(mode: Mode) -> &'static str {
     }
 }
 
-/// Où se pose la barre des modes : centrée, en bas de l'écran, comme celle de ⇧⌘5.
+/// Où se pose la barre des modes : centrée, en bas de l'écran comme celle de ⇧⌘5 et de
+/// GNOME, ou en haut comme celle de l'Outil Capture de Windows.
 fn barre(ctx: &egui::Context, cadre: Rect, mode: Mode) -> Barre {
+    let m = apparence::mesures();
     let largeur_texte = |t: &str, taille: f32| {
         ctx.fonts_mut(|f| {
             f.layout_no_wrap(t.to_owned(), FontId::proportional(taille), Color32::WHITE)
@@ -245,18 +247,22 @@ fn barre(ctx: &egui::Context, cadre: Rect, mode: Mode) -> Barre {
                 .x
         })
     };
-    let bouton = |m: Mode| 10.0 + 18.0 + 6.0 + largeur_texte(libelle(m), 13.0) + 12.0;
-    let texte = largeur_texte(consigne(mode), 12.0);
+    let bouton = |mode: Mode| 10.0 + 18.0 + 6.0 + largeur_texte(libelle(mode), m.texte) + 12.0;
+    let texte = largeur_texte(consigne(mode), m.petit);
     let largeur = 4.0 + bouton(Mode::Zone) + 2.0 + bouton(Mode::Fenetre) + 14.0 + texte + 16.0;
-    let bas = (cadre.bottom() - ESPACE_BARRE).max(cadre.top() + HAUTEUR_BARRE + 8.0);
+    let centre_y = if m.barre_des_modes_en_haut {
+        cadre.top() + 24.0 + HAUTEUR_BARRE / 2.0
+    } else {
+        (cadre.bottom() - ESPACE_BARRE).max(cadre.top() + HAUTEUR_BARRE + 8.0) - HAUTEUR_BARRE / 2.0
+    };
     let cadre_barre = Rect::from_center_size(
-        egui::pos2(cadre.center().x, bas - HAUTEUR_BARRE / 2.0),
+        egui::pos2(cadre.center().x, centre_y),
         Vec2::new(largeur, HAUTEUR_BARRE),
     );
     let mut x = cadre_barre.left() + 4.0;
     let mut modes = [(Mode::Zone, Rect::NOTHING), (Mode::Fenetre, Rect::NOTHING)];
-    for (m, r) in &mut modes {
-        let l = bouton(*m);
+    for (mode, r) in &mut modes {
+        let l = bouton(*mode);
         *r = Rect::from_min_size(
             egui::pos2(x, cadre_barre.top() + 4.0),
             Vec2::new(l, HAUTEUR_BARRE - 8.0),
@@ -518,40 +524,69 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
-/// La barre des modes : sombre dans les deux thèmes, comme celle de ⇧⌘5 ; le mode en cours
-/// sur une pastille claire.
+/// La barre des modes. Sous macOS et GNOME, sombre dans les deux thèmes, comme celle de
+/// ⇧⌘5 et de la capture d'écran de GNOME ; sous Windows, une carte de Fluent qui suit le
+/// thème, comme celle de l'Outil Capture. Le mode en cours sur une pastille.
 fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, mode: Mode, pointeur: Option<Pos2>, appuyee: bool) {
     let ctx = ui.ctx();
     let peintre = ui.painter();
-    let blanc = Color32::from_rgb(0xf5, 0xf5, 0xf7);
-    let fond = Color32::from_rgba_unmultiplied(30, 30, 32, 236);
-    peintre.rect_filled(
-        b.cadre.translate(Vec2::new(0.0, 6.0)).expand(2.0),
-        14.0,
-        Color32::from_black_alpha(50),
+    let j = apparence::jetons(ctx);
+    let m = apparence::mesures();
+    let carte = m.dialogue == apparence::Dialogue::Contenu;
+    let (fond, encre, consigne_encre, bord, choisi, survol) = if carte {
+        (
+            j.fenetre,
+            j.texte,
+            j.texte_second,
+            j.filet,
+            apparence::pose_sur(j.fenetre, j.presse.gamma_multiply(2.5)),
+            j.survol,
+        )
+    } else {
+        (
+            Color32::from_rgba_unmultiplied(30, 30, 32, 236),
+            Color32::from_rgb(0xf5, 0xf5, 0xf7),
+            Color32::from_white_alpha(170),
+            Color32::from_white_alpha(34),
+            Color32::from_white_alpha(if appuyee { 70 } else { 52 }),
+            Color32::from_white_alpha(22),
+        )
+    };
+    let rayon = match m.dialogue {
+        apparence::Dialogue::Alerte => 14,
+        apparence::Dialogue::Contenu => m.arrondi_fenetre,
+        apparence::Dialogue::Adwaita => (HAUTEUR_BARRE / 2.0) as u8,
+    };
+    let pastille_rayon = match m.dialogue {
+        apparence::Dialogue::Adwaita => ((HAUTEUR_BARRE - 8.0) / 2.0) as u8,
+        _ => rayon.saturating_sub(4),
+    };
+    peintre.add(
+        egui::Shadow {
+            offset: [0, if carte { 8 } else { 6 }],
+            blur: 16,
+            spread: 0,
+            color: Color32::from_black_alpha(if carte { 46 } else { 60 }),
+        }
+        .as_shape(b.cadre, CornerRadius::same(rayon)),
     );
-    peintre.rect_filled(b.cadre, 12.0, fond);
-    peintre.rect_stroke(
-        b.cadre,
-        12.0,
-        Stroke::new(1.0, Color32::from_white_alpha(34)),
-        StrokeKind::Inside,
-    );
-    for &(m, r) in &b.modes {
+    peintre.rect_filled(b.cadre, rayon, fond);
+    peintre.rect_stroke(b.cadre, rayon, Stroke::new(1.0, bord), StrokeKind::Inside);
+    for &(mode_ici, r) in &b.modes {
         let survole = pointeur.is_some_and(|p| r.contains(p));
         let t = ctx.animate_bool_with_time(
-            egui::Id::unique(("barre-des-modes", libelle(m))),
+            egui::Id::unique(("barre-des-modes", libelle(mode_ici))),
             survole,
-            0.18,
+            apparence::duree(0.18),
         );
         crate::composants::relancer(ctx, survole, t);
-        let pastille = if m == mode {
-            Color32::from_white_alpha(if appuyee && survole { 70 } else { 52 })
+        let pastille = if mode_ici == mode {
+            choisi
         } else {
-            Color32::from_white_alpha((22.0 * t) as u8)
+            survol.gamma_multiply(t)
         };
-        peintre.rect_filled(r, CornerRadius::same(8), pastille);
-        let icone = match m {
+        peintre.rect_filled(r, CornerRadius::same(pastille_rayon), pastille);
+        let icone = match mode_ici {
             Mode::Zone => Icone::Viseur,
             Mode::Fenetre => Icone::Fenetre,
         };
@@ -559,27 +594,34 @@ fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, mode: Mode, pointeur: Option<Pos2
             egui::pos2(r.left() + 10.0, r.center().y - 9.0),
             Vec2::splat(18.0),
         );
-        icones::dessiner(peintre, carre, icone, blanc, fond, t);
+        icones::dessiner(peintre, carre, icone, encre, fond, t);
         peintre.text(
             egui::pos2(carre.right() + 6.0, r.center().y),
             Align2::LEFT_CENTER,
-            libelle(m),
-            FontId::proportional(13.0),
-            blanc,
+            libelle(mode_ici),
+            FontId::proportional(m.texte),
+            encre,
         );
     }
     let filet_x = b.modes[1].1.right() + 7.0;
     peintre.vline(
         filet_x,
         (b.cadre.top() + 10.0)..=(b.cadre.bottom() - 10.0),
-        Stroke::new(1.0, Color32::from_white_alpha(40)),
+        Stroke::new(
+            1.0,
+            if carte {
+                j.filet
+            } else {
+                Color32::from_white_alpha(40)
+            },
+        ),
     );
     peintre.text(
         b.consigne,
         Align2::LEFT_CENTER,
         consigne(mode),
-        FontId::proportional(12.0),
-        Color32::from_white_alpha(170),
+        FontId::proportional(m.petit),
+        consigne_encre,
     );
 }
 

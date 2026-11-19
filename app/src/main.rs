@@ -26,6 +26,7 @@ mod gestionnaire;
 mod icone_application;
 mod icones;
 mod modele;
+mod natif;
 mod plateforme;
 mod raccourci;
 mod rendu;
@@ -51,7 +52,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("Capture-Craft")
             .with_app_id("capture-craft")
-            .with_inner_size(chaine::ACCUEIL)
+            .with_inner_size(chaine::taille_de_l_accueil())
             .with_resizable(false)
             .with_icon(std::sync::Arc::new(icone_application::de_la_fenetre())),
         ..Default::default()
