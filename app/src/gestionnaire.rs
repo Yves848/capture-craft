@@ -15,6 +15,13 @@
 //! - **un original ne reste pas sans qu'on le voie** : la corbeille suit l'ordre de
 //!   l'ADR 0014, et les captures dont l'image visible a disparu sont montrées, avec de quoi
 //!   la restaurer ou jeter le reste.
+//!
+//! Le même gestionnaire se montre aussi en **tiroir**, à gauche de l'éditeur — issue #15 :
+//! [`Forme::Tiroir`]. Il y lit le même disque, de la même façon, et fait venir une capture
+//! dans l'éditeur d'un clic. Il n'y jette rien : la capture qu'on jetterait peut être celle
+//! que l'éditeur a ouverte, et l'enregistrer ensuite referait une image visible et un
+//! document sans leur original. La corbeille et les originaux sans image restent à la
+//! fenêtre, que le tiroir ouvre d'un bouton.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,7 +39,7 @@ use crate::apercus::{Apercu, Apercus, reduire_lisse};
 use crate::apparence::{self, ARRONDI, HAUTEUR_ETAT, HAUTEUR_OUTILS, Jetons};
 use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
-    self, Bibliotheque, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
+    self, Bibliotheque, Corbeille, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
 use crate::composants::{self, Message};
 use crate::icones::{self, Icone};
@@ -46,12 +53,33 @@ const TUILE: Vec2 = Vec2::new(188.0, 160.0);
 const CASE_IMAGE: Vec2 = Vec2::new(172.0, 108.0);
 const ECART: Vec2 = Vec2::new(8.0, 10.0);
 const MARGE: f32 = 20.0;
+/// La marge du tiroir, plus étroite : une colonne de cases y tient dès 212 points.
+const MARGE_DU_TIROIR: f32 = 12.0;
 const ENTETE_MOIS: f32 = 42.0;
+/// La rangée du haut du tiroir : la recherche, et la fenêtre de la bibliothèque.
+pub const HAUTEUR_ENTETE_DU_TIROIR: f32 = 44.0;
+/// La largeur du tiroir : une colonne de cases au moins, trois au plus.
+pub const LARGEUR_DU_TIROIR: f32 = 228.0;
+pub const LARGEUR_DU_TIROIR_MIN: f32 = TUILE.x + 2.0 * MARGE_DU_TIROIR;
+pub const LARGEUR_DU_TIROIR_MAX: f32 = 3.0 * TUILE.x + 2.0 * ECART.x + 2.0 * MARGE_DU_TIROIR;
 
-/// Ce que la fenêtre demande à la chaîne.
+/// Où se montre le gestionnaire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Forme {
+    /// Sa fenêtre, issue #10 : tout ce qu'on fait d'une capture, la corbeille comprise.
+    Fenetre,
+    /// Le tiroir de l'éditeur, issue #15 : retrouver une capture, l'ouvrir d'un clic, la
+    /// copier ou la glisser. Il ne jette rien.
+    Tiroir,
+}
+
+/// Ce que le gestionnaire demande à qui le porte : la chaîne pour la fenêtre, l'éditeur
+/// pour le tiroir.
 pub enum Requete {
     /// Ouvrir l'éditeur sur cette image visible — il retrouve son document.
     Annoter(PathBuf),
+    /// Ouvrir la fenêtre de la bibliothèque : le tiroir y renvoie pour ce qu'il ne fait pas.
+    Fenetre,
 }
 
 /// Ce qu'on fait d'une capture, ou des orphelines.
@@ -65,6 +93,7 @@ enum Geste {
     Jeter,
     Restaurer,
     JeterLesOrphelines,
+    Fenetre,
 }
 
 /// Ce qui sort de la capture choisie, déjà rendu : on le garde pour le glisser qui suit
@@ -85,6 +114,14 @@ enum Case {
 
 pub struct Gestionnaire {
     ctx: egui::Context,
+    forme: Forme,
+    /// La fenêtre qui le montre : celle que réveillent la lecture et les aperçus.
+    hote: egui::ViewportId,
+    /// Son titre : c'est par lui que la plateforme la retrouve pour un glisser.
+    titre_hote: String,
+    /// Dans le tiroir, la capture ouverte dans l'éditeur : c'est elle qu'il met en évidence.
+    ouverte: Option<PathBuf>,
+    corbeille: Box<dyn Corbeille + Send>,
     bibliotheque: Bibliotheque,
     inventaire: Option<Inventaire>,
     /// Le numéro de la lecture montrée, pour savoir quand refaire le filtre.
@@ -109,9 +146,36 @@ pub struct Gestionnaire {
 }
 
 impl Gestionnaire {
+    /// Le gestionnaire de sa fenêtre.
     pub fn new(ctx: &egui::Context, racine: &Path) -> Gestionnaire {
+        Gestionnaire::creer(
+            ctx,
+            racine,
+            Forme::Fenetre,
+            Gestionnaire::identifiant(),
+            TITRE,
+        )
+    }
+
+    /// Le gestionnaire du tiroir de l'éditeur, dont `hote` est la fenêtre.
+    pub fn en_tiroir(ctx: &egui::Context, racine: &Path, hote: egui::ViewportId) -> Gestionnaire {
+        Gestionnaire::creer(ctx, racine, Forme::Tiroir, hote, "")
+    }
+
+    fn creer(
+        ctx: &egui::Context,
+        racine: &Path,
+        forme: Forme,
+        hote: egui::ViewportId,
+        titre_hote: &str,
+    ) -> Gestionnaire {
         let mut gestionnaire = Gestionnaire {
             ctx: ctx.clone(),
+            forme,
+            hote,
+            titre_hote: titre_hote.to_owned(),
+            ouverte: None,
+            corbeille: Box::new(CorbeilleDuSysteme),
             bibliotheque: Bibliotheque::a(racine.to_path_buf()),
             inventaire: None,
             lecture_montree: 0,
@@ -120,7 +184,7 @@ impl Gestionnaire {
             recherche: String::new(),
             filtre: (String::new(), 0, Vec::new()),
             choisie: None,
-            apercus: Apercus::lancer(ctx, Gestionnaire::identifiant()),
+            apercus: Apercus::lancer(ctx, hote),
             preparee: None,
             message: None,
             requetes: Vec::new(),
@@ -157,11 +221,12 @@ impl Gestionnaire {
         let (envoi, recu) = mpsc::channel();
         let racine = self.bibliotheque.racine().to_path_buf();
         let ctx = self.ctx.clone();
+        let hote = self.hote;
         let lancee = std::thread::Builder::new()
             .name("lecture-de-la-bibliotheque".into())
             .spawn(move || {
                 let _ = envoi.send(Bibliotheque::a(racine).inventaire());
-                ctx.request_repaint_of(Gestionnaire::identifiant());
+                ctx.request_repaint_of(hote);
             });
         match lancee {
             Ok(_) => self.lecture = Some(recu),
@@ -177,6 +242,41 @@ impl Gestionnaire {
     /// Une demande attend que la chaîne la lise.
     pub fn attend_la_chaine(&self) -> bool {
         !self.requetes.is_empty()
+    }
+
+    /// Le titre de la fenêtre qui porte le tiroir, tel qu'elle l'a reçu en dernier.
+    pub fn titre_de_la_fenetre(&mut self, titre: &str) {
+        if self.titre_hote != titre {
+            titre.clone_into(&mut self.titre_hote);
+        }
+    }
+
+    /// La capture ouverte dans l'éditeur : le tiroir la met en évidence, et la fait venir
+    /// sous les yeux quand elle change.
+    pub fn montrer_l_ouverte(&mut self, visible: Option<&Path>) {
+        if self.ouverte.as_deref() != visible {
+            self.ouverte = visible.map(Path::to_path_buf);
+            self.defiler_vers_la_choisie = self.ouverte.is_some();
+        }
+    }
+
+    /// Donne le clavier au champ de recherche.
+    pub fn chercher(&mut self) {
+        self.focaliser_la_recherche = true;
+    }
+
+    /// Le message à dire depuis la dernière fois : le tiroir n'a pas de bandeau à lui,
+    /// l'éditeur le montre dans le sien.
+    pub fn message(&mut self) -> Option<Message> {
+        self.message.take()
+    }
+
+    /// La capture que la fenêtre montre choisie, ou celle que le tiroir montre ouverte.
+    fn en_evidence(&self) -> Option<&PathBuf> {
+        match self.forme {
+            Forme::Fenetre => self.choisie.as_ref(),
+            Forme::Tiroir => self.ouverte.as_ref(),
+        }
     }
 
     fn dire(&mut self, texte: impl Into<String>) {
@@ -262,6 +362,11 @@ impl Gestionnaire {
 
     fn faire(&mut self, geste: Geste) {
         match geste {
+            // Le tiroir ne jette rien : la capture jetée pourrait être celle que l'éditeur a
+            // ouverte, et l'y enregistrer referait une image visible et un document sans
+            // original. Aucun de ses contrôles ne le propose ; ceci tient si l'un venait à
+            // le faire.
+            Geste::Jeter | Geste::JeterLesOrphelines if self.forme == Forme::Tiroir => {}
             Geste::Choisir(visible) => {
                 self.choisie = Some(visible);
             }
@@ -270,9 +375,14 @@ impl Gestionnaire {
             Geste::Annoter => {
                 if let Some(fiche) = self.fiche_choisie() {
                     self.requetes.push(Requete::Annoter(fiche.visible.clone()));
-                    self.ctx.request_repaint_of(egui::ViewportId::ROOT);
+                    // La chaîne lit les demandes de la fenêtre à sa passe à elle ; l'éditeur,
+                    // celles du tiroir à la passe qui le dessine.
+                    if self.forme == Forme::Fenetre {
+                        self.ctx.request_repaint_of(egui::ViewportId::ROOT);
+                    }
                 }
             }
+            Geste::Fenetre => self.requetes.push(Requete::Fenetre),
             Geste::Montrer => {
                 // La capture choisie dans son dossier ; sans choix, le dossier de la
                 // bibliothèque lui-même.
@@ -357,7 +467,8 @@ impl Gestionnaire {
         let fichier = std::fs::canonicalize(&preparee.sortie.fichier)
             .unwrap_or_else(|_| preparee.sortie.fichier.clone());
         let apercu = preparee.apercu.clone();
-        if let Err(e) = plateforme::glisser_depuis(TITRE, fichier, apercu, ctx) {
+        let titre = self.titre_hote.clone();
+        if let Err(e) = plateforme::glisser_depuis(&titre, fichier, apercu, ctx) {
             self.signaler(format!("Glisser impossible — {e}"));
         }
     }
@@ -378,7 +489,7 @@ impl Gestionnaire {
                 .or_else(|| ici.checked_sub(1).and_then(|p| rangs.get(p)))
                 .map(|&i| captures[i].visible.clone())
         });
-        match bibliotheque::jeter(&fiche, &CorbeilleDuSysteme) {
+        match bibliotheque::jeter(&fiche, self.corbeille.as_ref()) {
             Ok(()) => {
                 self.dire(format!("« {} » est dans la corbeille", fiche.nom));
                 self.choisie = suivante;
@@ -421,7 +532,7 @@ impl Gestionnaire {
             .unwrap_or_default();
         let echecs: Vec<String> = orphelines
             .iter()
-            .filter_map(|f| bibliotheque::jeter(f, &CorbeilleDuSysteme).err())
+            .filter_map(|f| bibliotheque::jeter(f, self.corbeille.as_ref()).err())
             .collect();
         if echecs.is_empty() {
             self.dire("Les originaux sans image visible sont dans la corbeille");
@@ -517,7 +628,6 @@ impl Gestionnaire {
     /// choisie, la copie en bouton plein comme dans l'éditeur.
     fn barre(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
         let mut gestes = Vec::new();
         let choisie = self.fiche_choisie().is_some();
         let rangee = ui.max_rect().shrink2(Vec2::new(10.0, 0.0));
@@ -611,6 +721,47 @@ impl Gestionnaire {
             Pos2::new(rangee.left(), rangee.center().y - 14.0),
             Vec2::new(largeur, 28.0),
         );
+        self.champ_de_recherche(ui, champ, "Chercher : application, fenêtre, date");
+        gestes
+    }
+
+    /// La rangée du haut du tiroir : la recherche, et de quoi ouvrir la fenêtre de la
+    /// bibliothèque — la corbeille, les originaux sans image.
+    fn entete_du_tiroir(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        let mut gestes = Vec::new();
+        let rangee = ui.max_rect().shrink2(Vec2::new(MARGE_DU_TIROIR, 0.0));
+        let a_droite = UiBuilder::new()
+            .max_rect(rangee)
+            .layout(Layout::right_to_left(Align::Center));
+        let debut_droite = ui
+            .scope_builder(a_droite, |ui| {
+                if composants::bouton_icone(
+                    ui,
+                    Icone::Fenetre,
+                    false,
+                    true,
+                    "Ouvrir la fenêtre de la bibliothèque — la corbeille y est",
+                    None,
+                )
+                .clicked()
+                {
+                    gestes.push(Geste::Fenetre);
+                }
+                ui.min_rect().left()
+            })
+            .inner;
+        let champ = Rect::from_min_max(
+            Pos2::new(rangee.left(), rangee.center().y - 14.0),
+            Pos2::new(debut_droite - 6.0, rangee.center().y + 14.0),
+        );
+        self.champ_de_recherche(ui, champ, "Chercher");
+        gestes
+    }
+
+    /// Le champ de recherche, dans `champ` : une loupe, la saisie, et une croix qui l'efface.
+    fn champ_de_recherche(&mut self, ui: &mut egui::Ui, champ: Rect, indication: &str) {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
         let peintre = ui.painter();
         peintre.rect_filled(champ, CornerRadius::same(ARRONDI), j.champ);
         peintre.rect_stroke(
@@ -645,12 +796,10 @@ impl Gestionnaire {
         let reponse = ui.put(
             saisie,
             TextEdit::singleline(&mut self.recherche)
-                .id(Id::unique("recherche-de-la-bibliotheque"))
+                .id(Id::unique(("recherche-de-la-bibliotheque", self.forme)))
                 .frame(egui::Frame::NONE)
                 .margin(Margin::symmetric(0, 2))
-                .hint_text(
-                    RichText::new("Chercher : application, fenêtre, date").color(j.texte_second),
-                )
+                .hint_text(RichText::new(indication).color(j.texte_second))
                 .desired_width(saisie.width()),
         );
         if std::mem::take(&mut self.focaliser_la_recherche) {
@@ -664,7 +813,11 @@ impl Gestionnaire {
                 Pos2::new(champ.right() - 15.0, champ.center().y),
                 Vec2::splat(22.0),
             );
-            let reponse = ui.interact(croix, Id::unique("effacer-la-recherche"), Sense::click());
+            let reponse = ui.interact(
+                croix,
+                Id::unique(("effacer-la-recherche", self.forme)),
+                Sense::click(),
+            );
             let t = composants::survol(ui, &reponse, true);
             if t > 0.0 {
                 ui.painter()
@@ -682,13 +835,17 @@ impl Gestionnaire {
                 self.recherche.clear();
             }
         }
-        gestes
     }
 
-    /// La barre d'état : la capture choisie, ou ce que contient la bibliothèque.
+    /// La barre d'état : la capture choisie, ou ce que contient la bibliothèque. Le tiroir,
+    /// étroit, ne dit que le nombre : la capture ouverte, la barre de l'éditeur la décrit.
     fn etat(&self, ui: &mut egui::Ui) {
         let j = apparence::jetons(ui.ctx());
-        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        let marge = match self.forme {
+            Forme::Fenetre => 14.0,
+            Forme::Tiroir => MARGE_DU_TIROIR,
+        };
+        let rangee = ui.max_rect().shrink2(Vec2::new(marge, 0.0));
         let petit = |texte: String, couleur| RichText::new(texte).size(12.0).color(couleur);
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
@@ -709,7 +866,10 @@ impl Gestionnaire {
             .layout(Layout::left_to_right(Align::Center));
         ui.scope_builder(a_gauche, |ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
-            if let Some(fiche) = self.fiche_choisie() {
+            let choisie = self
+                .fiche_choisie()
+                .filter(|_| self.forme == Forme::Fenetre);
+            if let Some(fiche) = choisie {
                 let mut details = Vec::new();
                 if let Some((l, h)) = fiche.dimensions {
                     details.push(format!("{l} × {h} px"));
@@ -747,14 +907,16 @@ impl Gestionnaire {
                 if !self.recherche.trim().is_empty() {
                     texte.push_str(&format!(", {} affichées", self.filtre.2.len()));
                 }
-                ui.label(petit(texte, j.texte_second));
-                ui.add(
-                    egui::Label::new(petit(
-                        self.bibliotheque.racine().display().to_string(),
-                        j.texte_second,
-                    ))
-                    .truncate(),
-                );
+                ui.add(egui::Label::new(petit(texte, j.texte_second)).truncate());
+                if self.forme == Forme::Fenetre {
+                    ui.add(
+                        egui::Label::new(petit(
+                            self.bibliotheque.racine().display().to_string(),
+                            j.texte_second,
+                        ))
+                        .truncate(),
+                    );
+                }
             }
         });
     }
@@ -806,13 +968,18 @@ impl Gestionnaire {
         let Some(inventaire) = &self.inventaire else {
             return Vec::new();
         };
+        let forme = self.forme;
+        let marge = match forme {
+            Forme::Fenetre => MARGE,
+            Forme::Tiroir => MARGE_DU_TIROIR,
+        };
         let largeur = ui.available_width();
-        let utile = largeur - 2.0 * MARGE;
+        let utile = largeur - 2.0 * marge;
         let colonnes = (((utile + ECART.x) / (TUILE.x + ECART.x)).floor() as usize).max(1);
         self.colonnes = colonnes;
 
         // L'avis, en tête : ce qui ne se lit pas, et les originaux sans image visible.
-        let avis = texte_de_l_avis(inventaire, self.recherche.trim().is_empty());
+        let avis = texte_de_l_avis(inventaire, self.recherche.trim().is_empty(), forme);
         let largeur_avis = utile.min(760.0);
         let galee_avis = avis.as_ref().map(|texte| {
             ctx.fonts_mut(|f| {
@@ -827,12 +994,12 @@ impl Gestionnaire {
 
         // Où va chaque case : on les place toutes, on ne dessine que celles qu'on voit.
         let mut cases: Vec<(Rect, Case)> = Vec::new();
-        let mut y = MARGE * 0.6;
+        let mut y = marge * 0.6;
         if let Some(galee) = &galee_avis {
             let boutons = !inventaire.orphelines.is_empty() && self.recherche.trim().is_empty();
             let hauteur = 14.0 + galee.size().y + if boutons { 10.0 + 28.0 } else { 0.0 } + 14.0;
             cases.push((
-                Rect::from_min_size(Pos2::new(MARGE, y), Vec2::new(largeur_avis, hauteur)),
+                Rect::from_min_size(Pos2::new(marge, y), Vec2::new(largeur_avis, hauteur)),
                 Case::Avis { hauteur },
             ));
             y += hauteur + 8.0;
@@ -846,7 +1013,7 @@ impl Gestionnaire {
                 .position(|&r| &inventaire.captures[r].mois != mois)
                 .map_or(rangs.len(), |n| i + n);
             cases.push((
-                Rect::from_min_size(Pos2::new(MARGE, y), Vec2::new(utile, ENTETE_MOIS)),
+                Rect::from_min_size(Pos2::new(marge, y), Vec2::new(utile, ENTETE_MOIS)),
                 Case::Mois {
                     mois: mois.clone(),
                     nombre: fin - i,
@@ -856,7 +1023,7 @@ impl Gestionnaire {
             for (n, &rang) in rangs[i..fin].iter().enumerate() {
                 let (ligne, colonne) = (n / colonnes, n % colonnes);
                 let coin = Pos2::new(
-                    MARGE + colonne as f32 * (TUILE.x + ECART.x),
+                    marge + colonne as f32 * (TUILE.x + ECART.x),
                     y + ligne as f32 * (TUILE.y + ECART.y),
                 );
                 cases.push((Rect::from_min_size(coin, TUILE), Case::Capture(rang)));
@@ -865,17 +1032,18 @@ impl Gestionnaire {
             y += lignes as f32 * (TUILE.y + ECART.y) + 6.0;
             i = fin;
         }
-        let (cadre, _) = ui.allocate_exact_size(Vec2::new(largeur, y + MARGE), Sense::hover());
+        let (cadre, _) = ui.allocate_exact_size(Vec2::new(largeur, y + marge), Sense::hover());
         let origine = cadre.min.to_vec2();
 
         let mut gestes = Vec::new();
         let defiler = std::mem::take(&mut self.defiler_vers_la_choisie);
+        let en_evidence = self.en_evidence().cloned();
         for (rect, case) in &cases {
             let rect = rect.translate(origine);
             match case {
                 Case::Capture(rang) => {
                     let fiche = &inventaire.captures[*rang];
-                    let choisie = self.choisie.as_ref() == Some(&fiche.visible);
+                    let choisie = en_evidence.as_ref() == Some(&fiche.visible);
                     if choisie && defiler {
                         ui.scroll_to_rect(rect.expand(ECART.y), None);
                     }
@@ -885,7 +1053,7 @@ impl Gestionnaire {
                     let apercu = fiche
                         .signature
                         .map(|s| self.apercus.apercu(&fiche.visible, s));
-                    gestes.extend(tuile(ui, &j, ppp, rect, fiche, choisie, apercu));
+                    gestes.extend(tuile(ui, &j, ppp, rect, fiche, choisie, apercu, forme));
                 }
                 Case::Mois { mois, nombre } => {
                     if ui.is_rect_visible(rect) {
@@ -905,6 +1073,7 @@ impl Gestionnaire {
                             *hauteur,
                             Arc::clone(galee),
                             boutons,
+                            forme,
                         ));
                     }
                 }
@@ -919,15 +1088,7 @@ impl Gestionnaire {
         if ctx.input(|i| i.viewport().close_requested()) {
             self.fermer = true;
         }
-        // Reprendre la main, c'est peut-être revenir du Finder : on relit.
-        let a_la_main = ctx.input(|i| i.viewport().focused.unwrap_or(false));
-        if a_la_main && !self.avait_la_main {
-            self.relire();
-        }
-        self.avait_la_main = a_la_main;
-        self.recevoir_la_lecture();
-        self.filtrer();
-        self.apercus.nouvelle_image();
+        self.suivre_le_disque(&ctx);
         self.clavier(&ctx);
 
         let j = apparence::jetons(&ctx);
@@ -951,6 +1112,72 @@ impl Gestionnaire {
             composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
         }
         !self.fermer
+    }
+
+    /// Dessine le tiroir dans `ui`, la colonne que l'éditeur lui donne. Le clavier reste à
+    /// l'éditeur — `Suppr`, `Échap`, `⌘C` y agissent sur l'annotation et l'image ouverte —,
+    /// sauf quand le champ de recherche l'a ; ses messages, l'éditeur les reprend par
+    /// [`Gestionnaire::message`].
+    pub fn afficher_en_tiroir(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.suivre_le_disque(&ctx);
+        let j = apparence::jetons(&ctx);
+        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        let mut gestes = Vec::new();
+        egui::Panel::top("entete-du-tiroir")
+            .exact_size(HAUTEUR_ENTETE_DU_TIROIR)
+            .show_separator_line(false)
+            .frame(chrome)
+            .show(ui, |ui| gestes.extend(self.entete_du_tiroir(ui)));
+        egui::Panel::bottom("etat-du-tiroir")
+            .exact_size(HAUTEUR_ETAT)
+            .frame(chrome)
+            .show(ui, |ui| self.etat(ui));
+        egui::CentralPanel::default()
+            .frame(chrome)
+            .show(ui, |ui| gestes.extend(self.toile(ui)));
+        for geste in gestes {
+            self.faire(geste);
+        }
+    }
+
+    /// Ce que le disque a changé : relu quand la fenêtre reprend la main — on revient
+    /// peut-être du Finder —, reçu quand la lecture aboutit, filtré, et les aperçus lus
+    /// depuis la dernière image.
+    fn suivre_le_disque(&mut self, ctx: &egui::Context) {
+        let a_la_main = ctx.input(|i| i.viewport().focused.unwrap_or(false));
+        if a_la_main && !self.avait_la_main {
+            self.relire();
+        }
+        self.avait_la_main = a_la_main;
+        self.recevoir_la_lecture();
+        self.filtrer();
+        self.apercus.nouvelle_image();
+    }
+}
+
+/// De quoi attendre et lire ce que le gestionnaire a lu, dans les tests de ce module et de
+/// l'éditeur.
+#[cfg(test)]
+impl Gestionnaire {
+    /// Attend que la lecture lancée hors du fil arrive — et celle qui la suit, s'il y en a
+    /// une —, puis filtre.
+    pub(crate) fn attendre_la_lecture(&mut self) {
+        let debut = std::time::Instant::now();
+        while self.inventaire.is_none() || self.lecture.is_some() {
+            self.recevoir_la_lecture();
+            assert!(
+                debut.elapsed() < std::time::Duration::from_secs(10),
+                "lecture sans fin"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        self.filtrer();
+    }
+
+    /// Les captures de la dernière lecture.
+    pub(crate) fn fiches(&self) -> &[Fiche] {
+        self.inventaire.as_ref().map_or(&[], |i| &i.captures)
     }
 }
 
@@ -986,11 +1213,22 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
     });
 }
 
-/// Le texte de l'avis en tête de grille, s'il y a quelque chose à dire.
-fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool) -> Option<String> {
+/// Le texte de l'avis en tête de grille, s'il y a quelque chose à dire. Celui du tiroir est
+/// court : il tient dans une colonne, et renvoie à la fenêtre, où l'on s'en occupe.
+fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool, forme: Forme) -> Option<String> {
     let mut lignes = Vec::new();
     let n = inventaire.orphelines.len();
-    if n > 0 && sans_recherche {
+    if n > 0 && sans_recherche && forme == Forme::Tiroir {
+        lignes.push(if n == 1 {
+            "Un original reste sans son image visible, masques ôtés, dans le dossier caché."
+                .to_owned()
+        } else {
+            format!(
+                "{n} originaux restent sans leur image visible, masques ôtés, dans le dossier \
+                 caché."
+            )
+        });
+    } else if n > 0 && sans_recherche {
         lignes.push(if n == 1 {
             "Une capture n'a plus d'image visible — effacée hors de Capture-Craft ? Son \
              original, avec ce que cachaient ses masques, reste dans le dossier caché \
@@ -1010,7 +1248,9 @@ fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool) -> Option<Stri
     (!lignes.is_empty()).then(|| lignes.join("\n"))
 }
 
-/// L'avis en tête de grille, et ses deux boutons quand il parle des orphelines.
+/// L'avis en tête de grille, et ses boutons quand il parle des orphelines : restaurer ou
+/// jeter dans la fenêtre ; dans le tiroir, ouvrir la fenêtre.
+#[allow(clippy::too_many_arguments)]
 fn dessiner_l_avis(
     ui: &mut egui::Ui,
     j: &Jetons,
@@ -1018,6 +1258,7 @@ fn dessiner_l_avis(
     hauteur: f32,
     galee: Arc<Galley>,
     boutons: bool,
+    forme: Forme,
 ) -> Vec<Geste> {
     let rect = Rect::from_min_size(rect.min, Vec2::new(rect.width(), hauteur));
     let peintre = ui.painter();
@@ -1033,7 +1274,23 @@ fn dessiner_l_avis(
     let texte = Pos2::new(icone.right() + 12.0, rect.top() + 14.0);
     peintre.galley(texte, Arc::clone(&galee), j.texte);
     let mut gestes = Vec::new();
-    if boutons {
+    if boutons && forme == Forme::Tiroir {
+        // Sous l'icône aussi : la colonne du texte est trop étroite pour le bouton.
+        let rangee = Rect::from_min_size(
+            Pos2::new(icone.left(), texte.y + galee.size().y + 10.0),
+            Vec2::new(rect.right() - icone.left() - 14.0, 28.0),
+        );
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(rangee)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                if composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked() {
+                    gestes.push(Geste::Fenetre);
+                }
+            },
+        );
+    } else if boutons {
         let rangee = Rect::from_min_size(
             Pos2::new(texte.x, texte.y + galee.size().y + 10.0),
             Vec2::new(rect.right() - texte.x - 14.0, 28.0),
@@ -1115,7 +1372,9 @@ fn quand(fiche: &Fiche) -> Option<String> {
     Some(format!("{jour} {mois} · {heure:02}:{minute:02}"))
 }
 
-/// Une capture dans la grille : son aperçu, son application, sa date.
+/// Une capture dans la grille : son aperçu, son application, sa date. `choisie` : mise en
+/// évidence — la capture choisie dans la fenêtre, celle de l'éditeur dans le tiroir.
+#[allow(clippy::too_many_arguments)]
 fn tuile(
     ui: &mut egui::Ui,
     j: &Jetons,
@@ -1124,11 +1383,14 @@ fn tuile(
     fiche: &Fiche,
     choisie: bool,
     apercu: Option<Apercu<'_>>,
+    forme: Forme,
 ) -> Vec<Geste> {
     let mut gestes = Vec::new();
+    // L'identifiant porte la forme : la fenêtre et le tiroir peuvent montrer la même
+    // capture en même temps, et leurs animations de survol ne doivent pas se mêler.
     let reponse = ui.interact(
         rect,
-        Id::unique(("capture", &fiche.visible)),
+        Id::unique(("capture", forme, &fiche.visible)),
         Sense::click_and_drag(),
     );
     let t = composants::survol(ui, &reponse, true);
@@ -1288,31 +1550,50 @@ fn tuile(
 
     let reponse = reponse.on_hover_text(infobulle);
     let choisir = Geste::Choisir(fiche.visible.clone());
-    if reponse.clicked() || reponse.secondary_clicked() {
-        gestes.push(choisir.clone());
-    }
-    if reponse.double_clicked() {
-        gestes.push(choisir.clone());
-        gestes.push(Geste::Annoter);
+    match forme {
+        Forme::Fenetre => {
+            if reponse.clicked() || reponse.secondary_clicked() {
+                gestes.push(choisir.clone());
+            }
+            if reponse.double_clicked() {
+                gestes.push(choisir.clone());
+                gestes.push(Geste::Annoter);
+            }
+        }
+        // Dans le tiroir, un clic ouvre la capture dans l'éditeur : c'est pour ça qu'il est
+        // là. L'éditeur demande d'enregistrer avant, s'il le faut.
+        Forme::Tiroir => {
+            if reponse.clicked() {
+                gestes.push(choisir.clone());
+                gestes.push(Geste::Annoter);
+            }
+        }
     }
     if reponse.drag_started() {
         gestes.push(choisir.clone());
         gestes.push(Geste::Glisser);
     }
     reponse.context_menu(|ui| {
-        let elements = [
-            Some(("Copier", Geste::Copier)),
-            Some(("Annoter", Geste::Annoter)),
-            Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
-            None,
-            Some(("Mettre à la corbeille", Geste::Jeter)),
-        ];
+        let elements: &[Option<(&str, Geste)>] = match forme {
+            Forme::Fenetre => &[
+                Some(("Copier", Geste::Copier)),
+                Some(("Annoter", Geste::Annoter)),
+                Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
+                None,
+                Some(("Mettre à la corbeille", Geste::Jeter)),
+            ],
+            Forme::Tiroir => &[
+                Some(("Ouvrir dans l'éditeur", Geste::Annoter)),
+                Some(("Copier", Geste::Copier)),
+                Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
+            ],
+        };
         for element in elements {
             match element {
                 Some((texte, geste)) => {
-                    if ui.button(texte).clicked() {
+                    if ui.button(*texte).clicked() {
                         gestes.push(choisir.clone());
-                        gestes.push(geste);
+                        gestes.push(geste.clone());
                         ui.close();
                     }
                 }
@@ -1327,7 +1608,7 @@ fn tuile(
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::sync::Mutex;
 
     use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
 
@@ -1357,18 +1638,85 @@ mod tests {
             .visible
     }
 
-    /// Attend que la lecture lancée hors du fil arrive, puis filtre.
     fn lire(gestionnaire: &mut Gestionnaire) {
-        let debut = Instant::now();
-        while gestionnaire.inventaire.is_none() || gestionnaire.lecture.is_some() {
-            gestionnaire.recevoir_la_lecture();
-            assert!(
-                debut.elapsed() < Duration::from_secs(10),
-                "lecture sans fin"
-            );
-            std::thread::sleep(Duration::from_millis(5));
+        gestionnaire.attendre_la_lecture();
+    }
+
+    /// Une corbeille qui note ce qu'on lui jette, sans rien déplacer.
+    #[derive(Clone, Default)]
+    struct Carnet(Arc<Mutex<Vec<PathBuf>>>);
+
+    impl Corbeille for Carnet {
+        fn jeter(&self, chemin: &Path) -> Result<(), String> {
+            self.0.lock().unwrap().push(chemin.to_path_buf());
+            Ok(())
         }
-        gestionnaire.filtrer();
+    }
+
+    impl Carnet {
+        fn jetes(&self) -> Vec<PathBuf> {
+            self.0.lock().unwrap().clone()
+        }
+    }
+
+    /// Issue #15 : le tiroir de l'éditeur ne jette rien — ni une capture, ni les originaux
+    /// sans image. La capture jetée pourrait être celle que l'éditeur a ouverte ; l'y
+    /// enregistrer ensuite referait une image visible et un document sans leur original, et
+    /// rien ne le montrerait. Les mêmes gestes, dans la fenêtre, vont bien à la corbeille :
+    /// ce n'est pas faute d'y arriver que le tiroir ne jette pas.
+    #[test]
+    fn le_tiroir_ne_jette_rien() {
+        let racine = dossier("tiroir-ne-jette-rien");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 5, "Safari");
+        let mail = ranger(&bibliotheque, 6, "Mail");
+        // Une orpheline : son image visible effacée hors de l'outil.
+        std::fs::remove_file(&mail).unwrap();
+        let ctx = egui::Context::default();
+
+        let carnet = Carnet::default();
+        let mut tiroir = Gestionnaire::en_tiroir(&ctx, &racine, egui::ViewportId::ROOT);
+        tiroir.corbeille = Box::new(carnet.clone());
+        lire(&mut tiroir);
+        assert_eq!(tiroir.inventaire.as_ref().unwrap().orphelines.len(), 1);
+        tiroir.faire(Geste::Choisir(safari.clone()));
+        tiroir.faire(Geste::Jeter);
+        tiroir.faire(Geste::JeterLesOrphelines);
+        assert_eq!(carnet.jetes(), Vec::<PathBuf>::new());
+
+        let carnet = Carnet::default();
+        let mut fenetre = Gestionnaire::new(&ctx, &racine);
+        fenetre.corbeille = Box::new(carnet.clone());
+        lire(&mut fenetre);
+        fenetre.faire(Geste::Choisir(safari.clone()));
+        fenetre.faire(Geste::Jeter);
+        assert!(carnet.jetes().contains(&safari));
+        fenetre.faire(Geste::JeterLesOrphelines);
+        assert!(
+            carnet
+                .jetes()
+                .iter()
+                .any(|j| j.file_name() == mail.file_name() && j != &mail)
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Dans le tiroir, la capture en évidence est celle de l'éditeur, pas la dernière qu'on
+    /// a copiée ou glissée : c'est elle que la barre de l'éditeur décrit.
+    #[test]
+    fn le_tiroir_montre_la_capture_de_l_editeur() {
+        let racine = dossier("tiroir-en-evidence");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 7, "Safari");
+        let teams = ranger(&bibliotheque, 8, "Microsoft Teams");
+        let mut tiroir =
+            Gestionnaire::en_tiroir(&egui::Context::default(), &racine, egui::ViewportId::ROOT);
+        lire(&mut tiroir);
+        tiroir.montrer_l_ouverte(Some(&safari));
+        tiroir.faire(Geste::Choisir(teams.clone()));
+        assert_eq!(tiroir.en_evidence(), Some(&safari));
+        assert_eq!(tiroir.fiche_choisie().map(|f| &f.visible), Some(&teams));
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// La barre agit sur la capture choisie — la corbeille comprise. Une recherche qui la

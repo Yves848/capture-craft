@@ -189,6 +189,12 @@
       p.cercle([8.6, 8.6], 5.2);
       p.trait([[12.4, 12.4], [16.6, 16.6]], TRAIT + 0.3);
     },
+    tiroir: function (p, t) {
+      p.rect([2.6, 4], [17.4, 16], 2.2);
+      var bord = 7.6 + 1.4 * t;
+      p.trait([[bord, 4], [bord, 16]]);
+      [7.4, 10.2].forEach(function (y) { p.trait([[4.7, y], [bord - 2.1, y]]); });
+    },
     alerte: function (p) {
       p.cercle([10, 10], 7.6);
       p.trait([[10, 6.2], [10, 10.8]]);
