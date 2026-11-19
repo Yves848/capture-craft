@@ -1,6 +1,6 @@
 {
   "format": "capture-craft/document",
-  "version": 1,
+  "version": 2,
   "origine": {
     "fichier": "capture.png",
     "sha256": "f604cb3ba4dd16349db276e23f08fba5d90cde21bdb37e880166b40f06282039",
@@ -200,5 +200,25 @@
       "couleur": "#9aa0aa",
       "graisse": "normale"
     }
-  ]
+  ],
+  "cadre": {
+    "bord": {
+      "genre": "dechire",
+      "cotes": [
+        "droite",
+        "bas"
+      ],
+      "profondeur": 9,
+      "pas": 13,
+      "graine": 4127509307
+    },
+    "ombre": {
+      "couleur": "#00000050",
+      "flou": 6,
+      "decalage": [
+        1,
+        2
+      ]
+    }
+  }
 }

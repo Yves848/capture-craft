@@ -11,9 +11,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   `⌘B` / `Ctrl+B`) : les captures par mois, la recherche (`⌘F` / `Ctrl+F`), un clic pour
   ouvrir une capture, copier, glisser, afficher dans le dossier. La corbeille reste à la
   fenêtre de la bibliothèque, que le tiroir ouvre — #15.
+- Le cadre d'une capture : l'outil **Cadre** de l'éditeur (`B`) pose un cadre autour de
+  l'image — sans cadre, filet, ombre, déchiré, relief, passe-partout —, réglable en couleur,
+  taille, coins, côtés déchirés et fond. Il s'enregistre dans le document, se rouvre et
+  s'annule comme une annotation, et sort avec l'image aplatie — #18.
 
 ### Modifié
 
+- Le format du document passe en version 2 pour porter le cadre. Un document sans cadre
+  s'écrit toujours en version 1, que la 0.1.0 lit ; un document encadré est refusé par la
+  0.1.0, qui le dit trop récent (ADR 0017) — #18.
 - Le site propose la version publiée au téléchargement : `version` dans `site/site.json`,
   des boutons qui mènent aux archives de son tag, et une mise en ligne qui essaie chaque
   lien avant de publier — #12.

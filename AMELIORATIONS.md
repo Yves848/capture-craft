@@ -72,6 +72,24 @@ rien sur un Mac (D3, c'est A-7) ; l'interface en anglais (D4). Puis les essais d
 
 ## En cours
 
+### A-21 — Le cadre d'une capture
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #18
+
+Six styles de cadre dans l'éditeur — sans cadre, filet, ombre, déchiré, relief,
+passe-partout —, réglages des cinq éléments que le format connaît depuis sa version 2
+([ADR 0017](docs/adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md),
+[analyse](docs/analyse/cadres.md)). Vu marcher sous Linux, sur un affichage virtuel : chaque
+style, l'annulation, une flèche tracée sur une image encadrée. **En attente des essais
+d'Yves** : les styles eux-mêmes — sont-ce les bons, aux bonnes tailles ? —, et ce que
+deviennent les pixels transparents d'un cadre collé dans Teams, Mail et les applications de
+Windows, qui peuvent les rendre noirs.
+
+Le coût : sur une capture de 5120 × 2880, préparer un cadre complet prend 0,5 s sur le P720,
+dont 0,3 s pour estomper l'ombre, et l'éditeur la garde tant que le cadre ne change pas.
+Changer de réglage sur une très grande capture se sent ; estomper l'ombre sur plusieurs fils,
+ou à l'échelle affichée (A-9), le réduirait.
+
 ### A-20 — Publier les versions par un tag
 
 **Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-19 · **Provenance :** issue #11

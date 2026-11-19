@@ -201,8 +201,61 @@
       p.disque([10, 13.9], 1);
     },
     coche: function (p) { p.trait([[4.5, 10.5], [8.3, 14.3], [15.5, 6.2]]); },
+    // --- le cadre (issue #18) : l'outil, ses styles et leurs options ---
+    cadre: function (p, t) {
+      var e = 0.9 * t;
+      p.rect([3.6 - e, 3.6 - e], [16.4 + e, 16.4 + e], 1.6);
+      p.rect([6.9, 6.9], [13.1, 13.1], 0.6);
+    },
+    sanscadre: function (p) {
+      p.rect([4.6, 4.6], [15.4, 15.4], 1.4);
+      p.trait([[3.4, 16.6], [16.6, 3.4]]);
+    },
+    filet: function (p) {
+      p.plein([5.4, 5.4], [14.6, 14.6], 0.8, 0.35);
+      p.rect([4, 4], [16, 16], 2, false, 2.2);
+    },
+    ombre: function (p) {
+      p.plein([6.2, 6.8], [17.4, 17.6], 2.4, 0.4);
+      p.rect([3, 3], [14.2, 14.2], 2, true);
+    },
+    dechire: function (p) {
+      p.trait([[4, 12.6], [4, 4], [16, 4], [16, 12.6], [14, 15.4], [12, 12.4], [10, 15.4], [8, 12.4], [6, 15.4], [4, 12.6]]);
+    },
+    relief: function (p) { relief(p, false); },
+    creux: function (p) { relief(p, true); },
+    passepartout: function (p) {
+      p.plein([3, 3], [17, 17], 1.6, 0.4);
+      p.rect([6.8, 6.8], [13.2, 13.2], 0.6, true);
+    },
+    coins: function (p) {
+      p.trait([[4.2, 16.4]].concat(arc([10.2, 10.2], 6, PI, 1.5 * PI, 12), [[16.4, 4.2]]));
+    },
+    fondblanc: function (p) {
+      p.plein([3.4, 3.4], [16.6, 16.6], 1.6, 1, '#fff');
+      p.rect([3.4, 3.4], [16.6, 16.6], 1.6);
+      p.rect([7.4, 7.4], [12.6, 12.6], 0.4, false, 1.1);
+    },
     aplat: function (p) { p.rect([3.6, 3.6], [16.4, 16.4], 1.6, false); p.plein([3.6, 3.6], [16.4, 16.4], 1.6, 1, '#000'); }
   };
+
+  /* Un cadre en biseau : l'ombre en bas et à droite s'il est saillant, en haut et à gauche
+     s'il est en creux. */
+  function relief(p, creux) {
+    var a = 3.4, b = 16.6, c = 7.6, d = 12.4;
+    var bandes = creux
+      ? [[[a, a], [b, a], [d, c], [c, c]], [[a, a], [c, c], [c, d], [a, b]]]
+      : [[[a, b], [c, d], [d, d], [b, b]], [[b, a], [b, b], [d, d], [d, c]]];
+    bandes.forEach(function (pts) {
+      p.parts.push('<polygon stroke="none" fill="currentColor" fill-opacity="0.45" points="' +
+        pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') + '"/>');
+    });
+    p.rect([a, a], [b, b], 0.6);
+    p.rect([c, c], [d, d], 0.4);
+    [[[a, a], [c, c]], [[b, a], [d, c]], [[a, b], [c, d]], [[b, b], [d, d]]].forEach(function (s) {
+      p.trait(s, 1.1);
+    });
+  }
 
   function bac(p, t, sortir) {
     p.trait([[3.4, 11.8], [3.4, 15.8], [16.6, 15.8], [16.6, 11.8]]);

@@ -37,6 +37,35 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Le cadre** (issue #18). Un dixième outil, **Cadre** — `B`, ou le dernier bouton des
+outils —, ne dessine rien sur l'image : sa barre choisit un style, puis ce qui le règle.
+
+- **six styles** : *sans cadre* ; *filet*, un trait autour ; *ombre*, la capture flotte
+  au-dessus de la page ; *déchiré*, des bords arrachés ; *relief*, un cadre en biseau ;
+  *passe-partout*, une large marge colorée ;
+- **leurs réglages**, selon le style : la couleur, trois tailles, les coins arrondis, les
+  côtés déchirés, un fond blanc plutôt que transparent, le relief en creux ;
+- le cadre **s'enregistre** avec les annotations, se rouvre, s'annule (`⌘Z` / `Ctrl+Z`), et
+  sort avec l'image : `Copier`, l'export, l'image de la bibliothèque ;
+- dans l'éditeur, un **damier** montre ce qui sera transparent, et la barre d'état la
+  taille de l'image encadrée.
+
+À essayer :
+
+1. **Les styles.** Ouvre `essai/capture.json` dans l'éditeur (`⌘O` / `Ctrl+O`) : il porte un
+   cadre déchiré, que la barre du cadre doit reconnaître. Passe en revue les six styles,
+   leurs tailles, leurs options. Lesquels gardes-tu ? Lequel manque ? Les tailles sont-elles
+   les bonnes ?
+2. **La transparence au collage.** Style *ombre*, sans fond blanc : `Copier`, puis colle dans
+   Teams, Mail, une issue GitLab — et sous Windows, dans Paint et Word. L'ombre reste-t-elle
+   une ombre, ou devient-elle un rectangle noir ? Recommence avec le fond blanc.
+3. **Deux écrans.** Sur l'écran du Mac et sur un écran externe ordinaire, un filet moyen
+   a-t-il la même épaisseur à l'œil ?
+4. **Une grande capture.** Sur ta plus grande capture, change de style : combien de temps
+   avant de voir le cadre ? Annoter ensuite reste-t-il fluide ?
+5. **Rouvrir.** Enregistre, ferme l'éditeur, rouvre la capture depuis la bibliothèque : le
+   cadre est-il là, et la barre montre-t-elle son style ?
+
 **La bibliothèque dans l'éditeur** (issue #15) : un tiroir, à gauche, sous les barres
 d'outils. Il s'ouvre et se ferme par le premier bouton de la barre, ou `⌘B` / `Ctrl+B` ; on
 l'élargit en tirant son bord, et le tirer tout à gauche le referme.
@@ -204,9 +233,10 @@ Le JSON affiché doit avoir pour `sha256` :
 ```
 
 Si c'est le cas, ta machine dessine exactement les mêmes pixels que celle qui a construit la
-version. Sinon, rends le JSON.
+version. Sinon, rends le JSON. Le document d'essai porte un cadre déchiré et son ombre :
+l'empreinte vérifie aussi le cadre.
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux onze points,
-ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux onze points
+et aux cinq essais du cadre, ce qui gêne, le `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil compris.

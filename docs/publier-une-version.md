@@ -93,7 +93,10 @@ abandonne le job, qui se relance depuis le pipeline.
    Puis `bash site/deploy/mise-en-ligne.sh`, qui essaie chaque lien vers la release avant de
    publier ([site/README.md](../site/README.md#quand-une-version-sort)).
 
-**Le premier tag fige la version 1 du format** du document (ADR 0007).
+**Le premier tag fige la version 1 du format** du document (ADR 0007). De même, le premier
+tag qui porte le cadre fige la version 2
+([ADR 0017](adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md)) :
+ce qui change ensuite le dessin d'un cadre est une version 3.
 
 ## Quand ça échoue
 

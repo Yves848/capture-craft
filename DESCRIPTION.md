@@ -55,7 +55,8 @@ spécification. Le cœur de l'outil existe — document, rendu des annotations, 
 la commande `ccraft` qui aplatit un document (issue #4). L'application `capture-craft` porte
 la chaîne entière (issue #8) : raccourci global, sélection sur les écrans figés,
 bibliothèque, vignette — copier, glisser, annoter —, et l'éditeur (issues #6 et #7) ; la
-bibliothèque a sa fenêtre — recherche, partage, corbeille (issue #10). Sous
+bibliothèque a sa fenêtre — recherche, partage, corbeille (issue #10) ; l'éditeur encadre
+les captures, en six styles (issue #18). Sous
 macOS et Windows, elle attend les premiers essais d'Yves ; le prototype jetable de l'issue
 #2 a été retiré sans avoir été essayé. Le site public — présentation, guide, téléchargement,
 en français et en anglais — est en ligne depuis le 2026-11-19 sous `capture-craft.yg-devworks.com` (issue #12), et propose

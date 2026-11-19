@@ -82,6 +82,12 @@ mémoire. L'outil doit les deux.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
   IP, courriels, jetons et numéros, par motifs.
 - Une capture annotée se rouvre et ses annotations se modifient.
+- Encadrer : un cadre autour de la capture, enregistré avec ses annotations et modifiable
+  comme elles. Six styles — sans cadre, filet, ombre, déchiré, relief, passe-partout —, chacun
+  réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou transparent. Le
+  cadre se pose après les masques et ne lit pas l'image
+  ([ADR 0017](adr/0017-le-cadre-entre-au-format-en-version-2-pose-apres-les-annotat.md),
+  [analyse](analyse/cadres.md) ; issue #18).
 
 **Conserver et retrouver**
 
@@ -114,7 +120,8 @@ mémoire. L'outil doit les deux.
 ### 4.3 Plus tard — non décidé
 
 - Enregistrement court en GIF ou MP4, sans montage.
-- Habillage : fond, marges, ombre, gabarits de mise en page.
+- Habillage au-delà du cadre : fonds dégradés ou papier peint, rapports d'aspect imposés,
+  gabarits de mise en page.
 - Outils de mesure ; assemblage de plusieurs captures.
 - Capture défilante automatique.
 - Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
@@ -188,4 +195,5 @@ arrêtées ; la proposition avance **E** écran, **T** texte, **D** défilement,
 | [Synthèse](analyse/synthese.md) | CleanShot X et Snagit face à face, les questions du brainstorming et leurs réponses |
 | [Proposition](proposition.md) | Le raisonnement, l'architecture recommandée, les pannes silencieuses à prévenir, la façon de vérifier |
 | [Analyse de CleanShot X](analyse/cleanshot-x.md) · [Analyse de Snagit](analyse/snagit.md) | Le détail des deux outils de référence, avec les sources |
+| [Analyse des cadres](analyse/cadres.md) | Les cadres des outils voisins, les six styles proposés, ce qui casse en silence |
 | [Journal des décisions](adr/README.md) | Les ADR |
