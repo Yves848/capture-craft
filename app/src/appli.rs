@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use ccraft_coeur::{Annotation, Document, ImageRvba, Point};
+use ccraft_coeur::{Annotation, Document, FormeEtape, ImageRvba, Point};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, FontId, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
@@ -157,7 +157,7 @@ impl Appli {
         egui::ViewportBuilder::default()
             .with_title(TITRE_SANS_CAPTURE)
             .with_inner_size([1280.0, 820.0])
-            .with_min_inner_size([720.0, 420.0])
+            .with_min_inner_size([760.0, 420.0])
             .with_drag_and_drop(true)
     }
 
@@ -836,6 +836,31 @@ impl Appli {
                 }
                 ui.add_space(4.0);
             }
+            if reglable == Reglable::Etape {
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (forme, icone, nom) in [
+                    (FormeEtape::Cercle, Icone::EtapeRonde, "Étape ronde"),
+                    (FormeEtape::Carre, Icone::EtapeCarree, "Étape carrée"),
+                ] {
+                    if composants::bouton_icone(
+                        ui,
+                        icone,
+                        self.reglages.forme == forme,
+                        true,
+                        nom,
+                        None,
+                    )
+                    .clicked()
+                    {
+                        self.reglages.forme = forme;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.changer_forme_selection(&self.reglages);
+                        }
+                    }
+                }
+                ui.add_space(4.0);
+            }
             if reglable == Reglable::Masque {
                 composants::filet_vertical(ui, 18.0);
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -867,8 +892,9 @@ impl Appli {
             }
             composants::filet_vertical(ui, 18.0);
             ui.spacing_mut().item_spacing.x = 2.0;
+            let carree = self.reglages.forme == FormeEtape::Carre;
             for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
-                let (icone, nom) = reglable.taille(n as u8, taille);
+                let (icone, nom) = reglable.taille(n as u8, taille, carree);
                 if composants::bouton_icone(
                     ui,
                     icone,
@@ -882,6 +908,33 @@ impl Appli {
                     self.reglages.taille = taille;
                     if let Some(c) = &mut self.capture {
                         c.edition.dimensionner_selection(&self.reglages);
+                    }
+                }
+            }
+            // Le numéro : celui de la prochaine étape, ou celui de l'étape choisie. Il tient
+            // au document ouvert : sans capture, il n'y en a pas.
+            if reglable == Reglable::Etape
+                && let Some(c) = &mut self.capture
+            {
+                ui.add_space(4.0);
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let choisie = c.edition.numero_de_la_selection();
+                let (etiquette, aide) = match choisie {
+                    Some(_) => ("Numéro", "Le numéro de l'étape choisie"),
+                    None => (
+                        "Suivant",
+                        "Le numéro de la prochaine étape — les suivantes continuent après lui",
+                    ),
+                };
+                ui.label(RichText::new(etiquette).color(j.texte_second));
+                let mut numero = choisie.unwrap_or_else(|| c.edition.numero_suivant());
+                if composants::compteur(ui, &mut numero, aide) {
+                    match choisie {
+                        Some(_) => {
+                            c.edition.renumeroter_selection(numero);
+                        }
+                        None => c.edition.choisir_numero_suivant(numero),
                     }
                 }
             }
@@ -1186,6 +1239,7 @@ impl Appli {
                         edition.commencer_texte(point, &self.reglages, tolerance);
                         self.donner_le_focus_au_texte = true;
                     }
+                    Outil::Numero => edition.poser_etape(point, &self.reglages),
                     _ => {}
                 }
             }
@@ -1462,18 +1516,21 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Surligneur => Icone::Surligneur,
         Outil::Texte => Icone::Texte,
         Outil::Masque => Icone::Masque,
+        Outil::Numero => Icone::Numero,
     }
 }
 
 /// Ce que règle la barre de réglages, selon l'annotation choisie ou, à défaut, l'outil en
 /// main. Le modèle n'emploie pas la couleur d'un masque — la mosaïque est grise, l'aplat
 /// noir —, et la taille y est le grain de la mosaïque ; pour un texte, c'est la hauteur des
-/// lettres. Montrer un réglage sans effet, ou sous un autre nom, tromperait.
+/// lettres ; pour une étape, la hauteur de sa pastille, et elle a en plus sa forme et son
+/// numéro. Montrer un réglage sans effet, ou sous un autre nom, tromperait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reglable {
     Trait,
     Texte,
     Masque,
+    Etape,
 }
 
 impl Reglable {
@@ -1481,18 +1538,25 @@ impl Reglable {
         match choisie {
             Some(Annotation::Texte { .. }) => Reglable::Texte,
             Some(Annotation::Masque { .. }) => Reglable::Masque,
+            Some(Annotation::Etape { .. }) => Reglable::Etape,
             Some(_) => Reglable::Trait,
             None => match outil {
                 Outil::Texte => Reglable::Texte,
                 Outil::Masque => Reglable::Masque,
+                Outil::Numero => Reglable::Etape,
                 _ => Reglable::Trait,
             },
         }
     }
 
-    /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord.
-    fn taille(self, n: u8, taille: Taille) -> (Icone, &'static str) {
+    /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord. `carree` : la forme
+    /// des étapes, que leurs icônes de taille reprennent.
+    fn taille(self, n: u8, taille: Taille, carree: bool) -> (Icone, &'static str) {
         match self {
+            Reglable::Etape => (
+                Icone::TailleEtape(n, carree),
+                ["Petite étape", "Étape moyenne", "Grande étape"][n as usize],
+            ),
             Reglable::Trait => (Icone::Epaisseur(n), taille.nom()),
             Reglable::Texte => (
                 Icone::TailleTexte(n),
@@ -1600,7 +1664,9 @@ fn horodatage() -> String {
 mod tests {
     use super::Reglable;
     use crate::modele::Outil;
-    use ccraft_coeur::{Annotation, Couleur, GenreMasque, Graisse, Point, RectPx, Trace};
+    use ccraft_coeur::{
+        Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace,
+    };
 
     /// La barre de réglages ne montre que ce qui agit : la couleur d'un masque n'en a aucune,
     /// et la taille d'un texte est la hauteur de ses lettres. Une annotation choisie l'emporte
@@ -1633,12 +1699,21 @@ mod tests {
                 epaisseur: 4.0,
             },
         };
+        let etape = Annotation::Etape {
+            numero: 3,
+            centre: Point::new(5.0, 5.0),
+            taille: 30.0,
+            forme: FormeEtape::Cercle,
+            couleur: noir,
+        };
         assert_eq!(Reglable::de(Outil::Masque, None), Reglable::Masque);
         assert_eq!(Reglable::de(Outil::Texte, None), Reglable::Texte);
+        assert_eq!(Reglable::de(Outil::Numero, None), Reglable::Etape);
         for outil in Outil::TOUS {
             assert_eq!(Reglable::de(outil, Some(&masque)), Reglable::Masque);
             assert_eq!(Reglable::de(outil, Some(&texte)), Reglable::Texte);
             assert_eq!(Reglable::de(outil, Some(&fleche)), Reglable::Trait);
+            assert_eq!(Reglable::de(outil, Some(&etape)), Reglable::Etape);
         }
     }
 
