@@ -11,8 +11,9 @@
 
 Jusqu'ici, rien ne se règle durablement : l'application ne persiste aucun réglage — pas de
 stockage d'eframe, pas de fichier ; la seule mémoire est celle d'egui, le temps d'une
-session (`app/src/appli.rs:146`). L'issue #21 demande un filigrane qui « fera l'objet d'une
-configuration complexe et poussée dans la partie configuration de l'application » : un
+session (`get_temp`, `app/src/appli.rs`). L'issue #21 demande un filigrane qui « fera
+l'objet d'une configuration complexe et poussée dans la partie configuration de
+l'application » : un
 texte, un logo, une allure, une place, et les sorties qui le portent. C'est le premier
 réglage qui survit à l'application ; il en appelle d'autres (les préréglages de capture,
 spécification § 4.1).
@@ -64,7 +65,7 @@ base64.
   précédente de l'outil refuse alors le fichier entier plutôt que de l'appliquer à moitié.
   Le refus se dit — à l'accueil, dans les réglages, et à chaque sortie de l'image —, et le
   fichier illisible est mis de côté, jamais écrasé, au premier réglage
-  (`app/src/configuration.rs:230`).
+  (`Partage::enregistrer`, `app/src/configuration.rs`).
 - **Ce que ça ferme** : des réglages différents selon le système, et des réglages qui
   suivent la bibliothèque d'une machine à l'autre. Les deux demanderaient un nouvel ADR.
 - **Ce qui la remettrait en cause** : des réglages lourds ou nombreux — plusieurs logos,
