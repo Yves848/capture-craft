@@ -1,0 +1,187 @@
+<!-- Les scènes dessinées, définies une fois et reprises par <use> : l'écran de la chaîne, la
+     loupe, la vignette, l'éditeur, la bibliothèque et l'essai montrent tous la même image.
+     Rien n'y est une vraie capture ; les noms et adresses sont inventés. -->
+<svg class="symboles" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <clipPath id="clip-zone"><rect x="360" y="225" width="750" height="565"/></clipPath>
+    <filter id="mosaique" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="400" y="530" width="420" height="46">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="flou"/>
+      <feFlood x="405" y="535" width="2" height="2" flood-color="#000"/>
+      <feComposite x="400" y="530" width="12" height="12"/>
+      <feTile result="grille"/>
+      <feComposite in="flou" in2="grille" operator="in"/>
+      <feMorphology operator="dilate" radius="5"/>
+    </filter>
+
+    <g id="scene-ticket" font-family="Archivo, system-ui, sans-serif">
+      <rect width="1600" height="1000" fill="#d9e1ec"/>
+      <rect width="1600" height="34" fill="#f7f9fc"/>
+      <text x="56" y="23" font-size="15" font-weight="700" fill="#0f1724">Firefox</text>
+      <text x="134" y="23" font-size="15" fill="#0f1724">{{t scene.menu}}</text>
+      <text x="1564" y="23" font-size="15" fill="#0f1724" text-anchor="end" data-horloge>{{t scene.horloge}}</text>
+
+      <g>
+        <rect x="40" y="196" width="300" height="520" rx="14" fill="#fff" stroke="#c3ccd9" stroke-width="1.5"/>
+        <path d="M40 246 H340" stroke="#e1e6ee" stroke-width="1.5"/>
+        <text x="64" y="228" font-size="16" font-weight="700" fill="#0f1724">{{t scene.discussion}}</text>
+        <rect x="64" y="272" width="180" height="40" rx="14" fill="#eef1f6"/>
+        <rect x="120" y="328" width="150" height="40" rx="14" fill="#d8e6fd"/>
+        <rect x="64" y="384" width="196" height="58" rx="14" fill="#eef1f6"/>
+        <rect x="98" y="458" width="170" height="40" rx="14" fill="#d8e6fd"/>
+      </g>
+
+      <g>
+        <rect x="282" y="86" width="1040" height="826" rx="16" fill="#fff" stroke="#b9c3d2" stroke-width="1.5"/>
+        <path d="M298 86 H1306 A16 16 0 0 1 1322 102 V150 H282 V102 A16 16 0 0 1 298 86 Z" fill="#f2f4f8"/>
+        <path d="M282 150 H1322" stroke="#dbe1ea" stroke-width="1.5"/>
+        <circle cx="312" cy="118" r="7" fill="#ff5f57"/><circle cx="336" cy="118" r="7" fill="#febc2e"/><circle cx="360" cy="118" r="7" fill="#28c840"/>
+        <rect x="470" y="103" width="660" height="31" rx="15" fill="#fff" stroke="#d6dce6" stroke-width="1.5"/>
+        <text x="492" y="124" font-size="16" fill="#4b5568">tickets.example.org/atelier/42</text>
+
+        <rect x="282" y="151" width="70" height="760" fill="#f7f9fc"/>
+        <rect x="302" y="186" width="30" height="30" rx="8" fill="#1662e0"/>
+        <rect x="302" y="236" width="30" height="30" rx="8" fill="#dfe5ee"/>
+        <rect x="302" y="286" width="30" height="30" rx="8" fill="#dfe5ee"/>
+
+        <text x="384" y="204" font-size="15" fill="#6b7489">{{t scene.ticket.fil}}</text>
+        <text x="384" y="274" font-size="31" font-weight="760" fill="#0f1724"><tspan fill="#8a93a6">#42 </tspan>{{t scene.ticket.titre}}</text>
+        <rect x="384" y="300" width="94" height="30" rx="15" fill="#e3f4e8"/>
+        <text x="431" y="321" font-size="15" font-weight="650" fill="#1a7f37" text-anchor="middle">{{t scene.ticket.ouvert}}</text>
+        <text x="492" y="321" font-size="16" fill="#4b5568">{{t scene.ticket.meta}}</text>
+        <path d="M384 354 H1090" stroke="#e1e6ee" stroke-width="1.5"/>
+        <text x="384" y="394" font-size="18" fill="#0f1724">{{t scene.ticket.ligne1}}</text>
+        <text x="384" y="424" font-size="18" fill="#0f1724">{{t scene.ticket.ligne2}}</text>
+
+        <rect x="384" y="454" width="706" height="346" rx="12" fill="#f8fafc" stroke="#e1e6ee" stroke-width="1.5"/>
+        <text x="400" y="492" font-size="18" font-weight="700" fill="#0f1724">{{t scene.ticket.profil}}</text>
+        <text x="400" y="520" font-size="14" fill="#6b7489">{{t scene.ticket.courriel}}</text>
+        <rect x="400" y="530" width="420" height="46" rx="8" fill="#fff" stroke="#c9d1dd" stroke-width="1.5"/>
+        <text x="416" y="560" font-size="18" fill="#0f1724">camille.durand@example.org</text>
+        <text x="400" y="604" font-size="14" fill="#6b7489">{{t scene.ticket.nom}}</text>
+        <rect x="400" y="614" width="420" height="46" rx="8" fill="#fff" stroke="#c9d1dd" stroke-width="1.5"/>
+        <text x="416" y="644" font-size="18" fill="#0f1724">Camille D.</text>
+        <rect x="400" y="706" width="190" height="60" rx="10" fill="#1662e0"/>
+        <text x="495" y="743" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">{{t scene.ticket.enregistrer}}</text>
+        <circle cx="626" cy="736" r="13" fill="none" stroke="#1662e0" stroke-width="4" stroke-dasharray="52 30" stroke-linecap="round" transform="rotate(-40 626 736)"/>
+        <circle cx="968" cy="560" r="54" fill="#e6eaf1"/>
+        <circle cx="968" cy="544" r="18" fill="#c3ccd9"/>
+        <path d="M934 594 C944 570 992 570 1002 594" fill="#c3ccd9"/>
+
+        <text x="1118" y="204" font-size="14" font-weight="700" fill="#4b5568">{{t scene.ticket.assigne}}</text>
+        <rect x="1118" y="220" width="170" height="14" rx="7" fill="#e6eaf1"/>
+        <text x="1118" y="276" font-size="14" font-weight="700" fill="#4b5568">{{t scene.ticket.etiquettes}}</text>
+        <rect x="1118" y="292" width="68" height="24" rx="12" fill="#fde2e2"/>
+        <rect x="1194" y="292" width="90" height="24" rx="12" fill="#fff1c2"/>
+        <rect x="1118" y="348" width="170" height="14" rx="7" fill="#e6eaf1"/>
+        <rect x="1118" y="376" width="130" height="14" rx="7" fill="#e6eaf1"/>
+      </g>
+
+      <rect x="560" y="930" width="480" height="58" rx="18" fill="#f7f9fc" fill-opacity=".85"/>
+      <rect x="580" y="939" width="40" height="40" rx="10" fill="#1662e0"/>
+      <rect x="636" y="939" width="40" height="40" rx="10" fill="#f76b15"/>
+      <rect x="692" y="939" width="40" height="40" rx="10" fill="#30a46c"/>
+      <rect x="748" y="939" width="40" height="40" rx="10" fill="#8a93a6"/>
+      <rect x="804" y="939" width="40" height="40" rx="10" fill="#0f1724"/>
+      <rect x="860" y="939" width="40" height="40" rx="10" fill="#e5484d"/>
+      <rect x="916" y="939" width="40" height="40" rx="10" fill="#ffd60a"/>
+      <rect x="972" y="939" width="40" height="40" rx="10" fill="#0090ff"/>
+    </g>
+
+    <g id="annotations-ticket" font-family="Archivo, system-ui, sans-serif">
+      <rect x="372" y="238" width="684" height="48" rx="4" fill="#ffd60a" fill-opacity=".45"/>
+      <rect x="400" y="530" width="420" height="46" rx="8" fill="#e6eaf1"/>
+      <g filter="url(#mosaique)"><use href="#scene-ticket"/></g>
+      <rect x="386" y="696" width="218" height="80" rx="10" fill="none" stroke="#e5484d" stroke-width="7"/>
+      <path d="M930 700 L648 733 M672 712 L648 733 L676 748" stroke="#e5484d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="756" y="684" fill="#e5484d" font-size="30" font-weight="700">{{t scene.annotation}}</text>
+    </g>
+
+    <g id="scene-schema" font-family="Archivo, system-ui, sans-serif">
+      <rect width="800" height="500" fill="#fff"/>
+      <g fill="none" stroke="#0f1724" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M84 96 C150 92 214 94 262 98 C266 140 264 176 260 204 C200 208 140 206 86 202 C82 160 82 128 84 96 Z"/>
+        <path d="M494 80 C560 78 640 80 702 84 C706 126 704 160 700 190 C640 194 560 192 498 188 C494 150 494 116 494 80 Z"/>
+        <path d="M300 320 C370 316 440 318 504 322 C508 362 506 398 502 426 C440 430 370 428 304 424 C300 386 298 352 300 320 Z"/>
+        <path d="M266 150 C340 146 410 140 488 136"/><path d="M466 122 L490 136 L468 152"/>
+        <path d="M600 196 C590 250 540 300 508 340"/><path d="M506 312 L506 342 L534 334"/>
+      </g>
+      <rect x="112" y="136" width="120" height="14" rx="7" fill="#c3ccd9"/>
+      <rect x="524" y="122" width="140" height="14" rx="7" fill="#c3ccd9"/>
+      <rect x="330" y="364" width="140" height="14" rx="7" fill="#c3ccd9"/>
+      <rect x="84" y="96" width="178" height="108" fill="#ffd60a" fill-opacity=".28"/>
+    </g>
+
+    <g id="scene-agenda" font-family="Archivo, system-ui, sans-serif">
+      <rect width="800" height="500" fill="#fff"/>
+      <rect width="800" height="64" fill="#f2f4f8"/>
+      <rect x="32" y="22" width="150" height="20" rx="10" fill="#c3ccd9"/>
+      <g stroke="#e1e6ee" stroke-width="2">
+        <path d="M32 96 H768 M32 176 H768 M32 256 H768 M32 336 H768 M32 416 H768"/>
+        <path d="M179 96 V480 M326 96 V480 M473 96 V480 M620 96 V480"/>
+      </g>
+      <rect x="40" y="104" width="130" height="64" rx="8" fill="#d8e6fd"/>
+      <rect x="187" y="184" width="130" height="144" rx="8" fill="#1662e0"/>
+      <rect x="334" y="104" width="130" height="64" rx="8" fill="#d8e6fd"/>
+      <rect x="481" y="264" width="130" height="64" rx="8" fill="#ffe8a3"/>
+      <rect x="628" y="184" width="130" height="64" rx="8" fill="#d8e6fd"/>
+      <rect x="334" y="344" width="130" height="64" rx="8" fill="#d6f0df"/>
+      <rect x="473" y="256" width="147" height="80" fill="none" stroke="#e5484d" stroke-width="6" rx="6"/>
+    </g>
+
+    <g id="scene-courriel" font-family="Archivo, system-ui, sans-serif">
+      <rect width="800" height="500" fill="#fff"/>
+      <rect width="230" height="500" fill="#f2f4f8"/>
+      <rect x="24" y="30" width="120" height="16" rx="8" fill="#c3ccd9"/>
+      <rect x="24" y="80" width="182" height="54" rx="8" fill="#d8e6fd"/>
+      <rect x="24" y="146" width="182" height="54" rx="8" fill="#fff"/>
+      <rect x="24" y="212" width="182" height="54" rx="8" fill="#fff"/>
+      <rect x="24" y="278" width="182" height="54" rx="8" fill="#fff"/>
+      <rect x="270" y="40" width="300" height="22" rx="11" fill="#0f1724"/>
+      <rect x="270" y="82" width="200" height="14" rx="7" fill="#c3ccd9"/>
+      <rect x="270" y="134" width="480" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="270" y="160" width="450" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="270" y="186" width="470" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="270" y="230" width="300" height="190" rx="10" fill="#e6eaf1"/>
+      <path d="M300 390 L380 300 L450 370 L490 330 L540 390" stroke="#8a93a6" stroke-width="5" fill="none" stroke-linejoin="round"/>
+      <path d="M640 330 L560 282 M582 278 L560 282 L568 302" stroke="#e5484d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g id="scene-tableau" font-family="Archivo, system-ui, sans-serif">
+      <rect width="800" height="500" fill="#fff"/>
+      <rect width="800" height="52" fill="#f2f4f8"/>
+      <g stroke="#e1e6ee" stroke-width="1.5">
+        <path d="M0 92 H800 M0 132 H800 M0 172 H800 M0 212 H800 M0 252 H800"/>
+        <path d="M120 52 V252 M280 52 V252 M440 52 V252 M600 52 V252"/>
+      </g>
+      <rect x="40" y="290" width="720" height="180" rx="8" fill="#f8fafc"/>
+      <rect x="90" y="400" width="60" height="50" fill="#1662e0"/>
+      <rect x="200" y="350" width="60" height="100" fill="#1662e0"/>
+      <rect x="310" y="380" width="60" height="70" fill="#1662e0"/>
+      <rect x="420" y="320" width="60" height="130" fill="#f76b15"/>
+      <rect x="530" y="360" width="60" height="90" fill="#1662e0"/>
+      <rect x="640" y="340" width="60" height="110" fill="#1662e0"/>
+      <ellipse cx="450" cy="380" rx="66" ry="84" fill="none" stroke="#e5484d" stroke-width="6"/>
+    </g>
+
+    <g id="scene-notes" font-family="Archivo, system-ui, sans-serif">
+      <rect width="800" height="500" fill="#fff"/>
+      <rect width="200" height="500" fill="#f2f4f8"/>
+      <rect x="24" y="40" width="130" height="12" rx="6" fill="#c3ccd9"/>
+      <rect x="24" y="70" width="110" height="12" rx="6" fill="#c3ccd9"/>
+      <rect x="24" y="100" width="140" height="12" rx="6" fill="#c3ccd9"/>
+      <rect x="240" y="44" width="320" height="26" rx="6" fill="#0f1724"/>
+      <rect x="240" y="104" width="500" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="240" y="130" width="470" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="240" y="156" width="420" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="240" y="200" width="200" height="18" rx="6" fill="#4b5568"/>
+      <rect x="260" y="240" width="380" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="260" y="266" width="340" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="260" y="292" width="360" height="12" rx="6" fill="#dfe5ee"/>
+      <rect x="236" y="230" width="420" height="84" fill="#ffd60a" fill-opacity=".3"/>
+      <rect x="240" y="350" width="480" height="110" rx="8" fill="#0f1724"/>
+      <rect x="262" y="376" width="240" height="10" rx="5" fill="#8fb8ff"/>
+      <rect x="262" y="400" width="300" height="10" rx="5" fill="#8a93a6"/>
+      <rect x="262" y="424" width="200" height="10" rx="5" fill="#8a93a6"/>
+    </g>
+  </defs>
+</svg>

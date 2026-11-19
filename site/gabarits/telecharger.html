@@ -1,0 +1,70 @@
+<section class="telecharger-tete" aria-labelledby="titre-telecharger">
+  <div class="boite">
+    <h1 id="titre-telecharger">{{t telecharger.titre}}</h1>
+    <p class="chapeau">{{t telecharger.chapeau}}</p>
+    <p class="actions">
+      <a class="bouton bouton--inverse" href="{{config flux}}">{{t commun.action.suivre}}</a>
+      <a class="bouton bouton--sur-bleu" href="#sources">{{t commun.action.sources}}</a>
+    </p>
+  </div>
+</section>
+
+<div class="boite">
+  <div class="systemes">
+    <article aria-labelledby="sys-mac">
+      <h2 id="sys-mac">macOS</h2>
+      <p>{{t telecharger.mac}}</p>
+      {{#si premiereVersion}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-mac}}</a>
+      {{sinon}}
+      <p class="statut">{{t telecharger.pas-encore}}</p>
+      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-mac}}</span>
+      {{/si}}
+    </article>
+    <article aria-labelledby="sys-win">
+      <h2 id="sys-win">Windows</h2>
+      <p>{{t telecharger.win}}</p>
+      {{#si premiereVersion}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-win}}</a>
+      {{sinon}}
+      <p class="statut">{{t telecharger.pas-encore}}</p>
+      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-win}}</span>
+      {{/si}}
+    </article>
+    <article aria-labelledby="sys-linux">
+      <h2 id="sys-linux">Linux</h2>
+      <p>{{t telecharger.linux}}</p>
+      {{#si premiereVersion}}
+      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/{{config premiereVersion}}">{{t telecharger.bouton-linux}}</a>
+      {{sinon}}
+      <p class="statut">{{t telecharger.pas-encore}}</p>
+      <span class="bouton bouton--second" aria-disabled="true">{{t telecharger.bouton-linux}}</span>
+      {{/si}}
+    </article>
+  </div>
+</div>
+
+<section class="sources" id="sources" aria-labelledby="titre-sources">
+  <div class="boite sources__grille">
+    <div>
+      <h2 id="titre-sources">{{t telecharger.sources.titre}}</h2>
+      <p class="chapeau">{{t telecharger.sources.chapeau}}</p>
+    </div>
+    <div>
+      <p class="texte">{{t telecharger.sources.texte}}</p>
+      <pre class="code" data-copiable><code>{{t telecharger.sources.code}}</code></pre>
+      <p class="texte">{{t telecharger.sources.mac}}</p>
+      <p class="texte">{{t telecharger.sources.suite}}</p>
+    </div>
+  </div>
+</section>
+
+<section class="pourquoi" aria-labelledby="titre-pourquoi">
+  <div class="boite pourquoi__grille">
+    <h2 id="titre-pourquoi">{{t telecharger.pourquoi.titre}}</h2>
+    <div>
+      <p class="texte">{{t telecharger.pourquoi.p1}}</p>
+      <p class="texte">{{t telecharger.pourquoi.p2}}</p>
+    </div>
+  </div>
+</section>

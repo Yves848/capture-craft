@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr" data-page="racine">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capture-Craft</title>
+  <meta name="description" content="{{t pages.accueil.description}}">
+  <link rel="alternate" hreflang="fr" href="https://{{config domaine}}/{{var accueil-fr}}">
+  <link rel="alternate" hreflang="en" href="https://{{config domaine}}/{{var accueil-en}}">
+  <link rel="alternate" hreflang="x-default" href="https://{{config domaine}}/{{var accueil-fr}}">
+  <link rel="icon" href="{{actif images/icone-32.png}}" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="{{actif site.css}}">
+  <script src="{{actif site.js}}" defer></script>
+</head>
+<body class="racine">
+  <main class="boite erreur">
+    <div>
+      <img src="{{actif images/icone-180.png}}" alt="" width="72" height="72">
+      <h1>Capture-Craft</h1>
+      <p class="actions" data-racine-langues>
+        <a class="bouton bouton--principal" href="{{var accueil-fr}}" hreflang="fr" lang="fr" data-langue="fr">Français</a>
+        <a class="bouton bouton--second" href="{{var accueil-en}}" hreflang="en" lang="en" data-langue="en">English</a>
+      </p>
+    </div>
+  </main>
+</body>
+</html>

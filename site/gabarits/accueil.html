@@ -1,0 +1,378 @@
+{{inclure symboles}}
+
+<nav class="index" aria-label="{{t accueil.index.nom}}" data-index>
+  <ol>
+    <li><a href="#etape-1" data-etape="1"><span class="pastille">1</span><span class="index__nom">{{t accueil.chaine.e1.court}}</span></a></li>
+    <li><a href="#etape-2" data-etape="2"><span class="pastille">2</span><span class="index__nom">{{t accueil.chaine.e2.court}}</span></a></li>
+    <li><a href="#etape-3" data-etape="3"><span class="pastille">3</span><span class="index__nom">{{t accueil.chaine.e3.court}}</span></a></li>
+    <li><a href="#etape-4" data-etape="4"><span class="pastille">4</span><span class="index__nom">{{t accueil.chaine.e4.court}}</span></a></li>
+    <li><a href="#etape-5" data-etape="5"><span class="pastille">5</span><span class="index__nom">{{t accueil.chaine.e5.court}}</span></a></li>
+    <li><a href="#etape-6" data-etape="6"><span class="pastille">6</span><span class="index__nom">{{t accueil.essai.court}}</span></a></li>
+  </ol>
+</nav>
+
+<!-- La couverture de la notice. -->
+<section class="couverture" data-sc-act="flow" aria-labelledby="titre-couverture">
+  <div class="couverture__bureau" data-sc-parallax="2.4" aria-hidden="true">
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+      <rect class="f" x="1010" y="96" width="560" height="380" rx="16"/>
+      <path class="t" d="M1010 144 H1570"/>
+      <circle class="p" cx="1038" cy="120" r="7"/><circle class="p" cx="1062" cy="120" r="7"/><circle class="p" cx="1086" cy="120" r="7"/>
+      <rect class="p" x="1050" y="190" width="240" height="16" rx="8"/>
+      <rect class="p" x="1050" y="232" width="470" height="10" rx="5"/>
+      <rect class="p" x="1050" y="258" width="430" height="10" rx="5"/>
+      <rect class="p" x="1050" y="306" width="150" height="40" rx="10"/>
+      <rect class="f" x="440" y="800" width="470" height="300" rx="16"/>
+      <path class="t" d="M440 848 H910"/>
+      <path class="t" d="M480 900 h120 v70 h-120 z M670 900 h150 v70 h-150 z M600 935 h70"/>
+    </svg>
+  </div>
+
+  <div class="couverture__scene">
+    <div class="cadre" data-cadre>
+      <span class="cadre__coin cadre__coin--hg"></span><span class="cadre__coin cadre__coin--hd"></span>
+      <span class="cadre__coin cadre__coin--bg"></span><span class="cadre__coin cadre__coin--bd"></span>
+      <span class="renvoi" aria-hidden="true"><span class="pastille">2</span><span class="renvoi__trait"></span>{{t accueil.couverture.renvoi-zone}}</span>
+      <h1 id="titre-couverture">{{t accueil.couverture.titre}}</h1>
+      <p class="couverture__phrase">{{t accueil.couverture.phrase}}</p>
+      <span class="cadre__cote" data-cote aria-hidden="true"></span>
+      <svg class="couverture__fleche" viewBox="0 0 200 200" data-sc-parallax="-2" aria-hidden="true">
+        <path d="M176 24 L32 168 M32 92 V168 H108"/>
+      </svg>
+    </div>
+
+    <p class="couverture__touches">
+      <span class="renvoi" aria-hidden="true"><span class="pastille">1</span><span class="renvoi__trait"></span></span>
+      <span data-systeme="mac"><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> <span class="ou">{{t accueil.couverture.sous-macos}}</span></span>
+      <span data-systeme="win"><kbd>{{t commun.touches.impr}}</kbd> <span class="ou">{{t accueil.couverture.sous-windows}}</span></span>
+    </p>
+
+    <div class="vignette">
+      <span class="renvoi" aria-hidden="true"><span class="pastille">3</span><span class="renvoi__trait"></span>{{t accueil.couverture.renvoi-vignette}}</span>
+      <div class="vignette__apercu" aria-hidden="true">
+        <svg viewBox="0 0 320 180">
+          <rect width="320" height="180" fill="#1d68e6"/>
+          <path d="M28 46 V30 H44 M276 30 H292 V46 M292 134 V150 H276 M44 150 H28 V134" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="46" y="56" width="196" height="22" rx="4" fill="#fff"/>
+          <rect x="46" y="86" width="156" height="22" rx="4" fill="#fff"/>
+          <rect x="46" y="120" width="132" height="8" rx="4" fill="#fff" opacity=".8"/>
+          <path d="M214 150 L262 104 M240 104 H262 V126" stroke="#ffd60a" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="vignette__actions">
+        <a class="bouton bouton--principal" href="{{config flux}}">{{t commun.action.suivre}}</a>
+        <a class="bouton bouton--second" href="{{lien guide}}">{{t commun.action.guide}}</a>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- Avant de commencer : deux outils, deux gestes. -->
+<section class="avant section" id="avant" data-sc-act="flow" aria-labelledby="titre-avant">
+  <div class="boite">
+    <div class="avant__haut">
+      <div>
+        <h2 id="titre-avant">{{t accueil.avant.titre}}</h2>
+        <p class="chapeau">{{t accueil.avant.chapeau}}</p>
+      </div>
+      <figure class="avant__dessin">
+        <div class="avant__calque">
+          {{inclure dessin-avant}}
+          <div class="avant__calque--apres" data-sc-reveal="left" data-sc-reveal-at="0.3 0.58">
+            {{inclure dessin-apres}}
+          </div>
+        </div>
+        <figcaption>{{t accueil.avant.legende}}</figcaption>
+      </figure>
+    </div>
+
+    <div class="contenu">
+      <h3>{{t accueil.interdits.titre}}</h3>
+      <ul class="interdits">
+        <li>{{inclure interdit-compte}}{{t accueil.interdits.compte}}</li>
+        <li>{{inclure interdit-nuage}}{{t accueil.interdits.nuage}}</li>
+        <li>{{inclure interdit-abonnement}}{{t accueil.interdits.abonnement}}</li>
+        <li>{{inclure interdit-video}}{{t accueil.interdits.video}}</li>
+      </ul>
+      <p class="contenu__note">{{t accueil.interdits.note}}</p>
+    </div>
+  </div>
+</section>
+
+<!-- Le silence avant le raccourci. -->
+<section class="silence" data-silence aria-labelledby="titre-silence">
+  <div>
+    <h2 id="titre-silence" class="visuellement-cache">{{t accueil.silence.titre}}</h2>
+    <p class="silence__touches" data-systeme="mac"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>4</kbd></p>
+    <p class="silence__touches" data-systeme="win"><kbd>{{t commun.touches.impr}}</kbd></p>
+    <p class="silence__legende" data-systeme="mac">{{t accueil.silence.sous-windows}}</p>
+    <p class="silence__legende" data-systeme="win">{{t accueil.silence.sous-macos}}</p>
+  </div>
+</section>
+
+<!-- La chaîne, jouée au défilement : le moment fort. -->
+<section class="chaine" id="chaine" data-sc-act="pin" data-sc-span="5.6" aria-labelledby="titre-chaine" data-chaine>
+  <span class="chaine__ancre" id="etape-1" data-ancre="0.12"></span>
+  <span class="chaine__ancre" id="etape-2" data-ancre="0.30"></span>
+  <span class="chaine__ancre" id="etape-3" data-ancre="0.46"></span>
+  <span class="chaine__ancre" id="etape-4" data-ancre="0.79"></span>
+  <span class="chaine__ancre" id="etape-5" data-ancre="0.92"></span>
+  <div class="chaine__scene" data-sc-stage>
+    <div>
+      <h2 id="titre-chaine" class="visuellement-cache">{{t accueil.chaine.titre}}</h2>
+      <ol class="etapes" data-etapes>
+        <li data-etape="1"><span class="pastille pastille--grande">1</span><h3>{{t accueil.chaine.e1.titre}}</h3><p>{{t accueil.chaine.e1.texte}}</p></li>
+        <li data-etape="2"><span class="pastille pastille--grande">2</span><h3>{{t accueil.chaine.e2.titre}}</h3><p>{{t accueil.chaine.e2.texte}}</p></li>
+        <li data-etape="3"><span class="pastille pastille--grande">3</span><h3>{{t accueil.chaine.e3.titre}}</h3><p>{{t accueil.chaine.e3.texte}}</p></li>
+        <li data-etape="4"><span class="pastille pastille--grande">4</span><h3>{{t accueil.chaine.e4.titre}}</h3><p>{{t accueil.chaine.e4.texte}}</p>
+          <p class="touches-etape"><kbd>S</kbd><kbd>R</kbd><kbd>F</kbd><kbd>M</kbd><kbd>T</kbd></p></li>
+        <li data-etape="5"><span class="pastille pastille--grande">5</span><h3>{{t accueil.chaine.e5.titre}}</h3><p>{{t accueil.chaine.e5.texte}}</p></li>
+      </ol>
+      <p class="chaine__compteur" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p>
+    </div>
+
+    <div class="ecran" data-ecran role="img" aria-label="{{t accueil.chaine.ecran-alt}}">
+      <svg viewBox="0 0 1600 1000" data-ecran-scene>
+        <use href="#scene-ticket"/>
+        <g data-toupie transform="translate(626 736)"><circle r="18" fill="#f8fafc"/><circle class="toupie" r="13" fill="none" stroke="#1662e0" stroke-width="4" stroke-dasharray="52 30" stroke-linecap="round"/></g>
+      </svg>
+      <svg class="ecran__couche" viewBox="0 0 1600 1000" data-couche-gel>
+        <filter id="pixels-loupe" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160">
+          <feFlood x="-71" y="-71" width="2" height="2" flood-color="#000"/>
+          <feComposite x="-80" y="-80" width="20" height="20"/>
+          <feTile result="grille"/>
+          <feComposite in="SourceGraphic" in2="grille" operator="in"/>
+          <feMorphology operator="dilate" radius="9"/>
+        </filter>
+        <path class="voile" data-voile fill-rule="evenodd" d=""/>
+        <g data-selection>
+          <rect class="selection-ombre" data-sel-ombre x="0" y="0" width="0" height="0"/>
+          <rect class="selection-cadre" data-sel-cadre x="0" y="0" width="0" height="0"/>
+          <g class="cote-etiquette" data-sel-cote><rect rx="6" width="150" height="30"/><text x="12" y="21" data-sel-cote-texte></text></g>
+        </g>
+        <g data-reticule>
+          <line class="reticule" data-ret-h x1="0" y1="0" x2="1600" y2="0"/>
+          <line class="reticule" data-ret-v x1="0" y1="0" x2="0" y2="1000"/>
+        </g>
+        <g data-loupe>
+          <clipPath id="clip-loupe"><circle r="78" cx="0" cy="0"/></clipPath>
+          <g data-loupe-pos>
+            <circle class="loupe-ombre" r="80"/>
+            <g clip-path="url(#clip-loupe)">
+              <rect x="-80" y="-80" width="160" height="160" fill="#fff"/>
+              <g filter="url(#pixels-loupe)"><g data-loupe-image><use href="#scene-ticket"/></g></g>
+              <path class="loupe-grille" d="M-80 -60 H80 M-80 -40 H80 M-80 -20 H80 M-80 0 H80 M-80 20 H80 M-80 40 H80 M-80 60 H80 M-60 -80 V80 M-40 -80 V80 M-20 -80 V80 M0 -80 V80 M20 -80 V80 M40 -80 V80 M60 -80 V80"/>
+              <rect x="-10" y="-10" width="20" height="20" fill="none" stroke="#e5484d" stroke-width="2.5"/>
+            </g>
+            <circle class="loupe-bord" r="78"/>
+          </g>
+        </g>
+      </svg>
+
+      <div class="mini-vignette" data-mini-vignette>
+        <div class="mini-vignette__apercu"><svg viewBox="360 225 750 565"><use href="#scene-ticket"/></svg></div>
+        <div class="mini-vignette__boutons">
+          <span class="mini-vignette__copier">{{t accueil.chaine.copier}}</span>
+          {{icone glisser}}{{icone crayon}}{{icone fermer}}
+        </div>
+      </div>
+
+      <div class="editeur" data-editeur data-format-nom="{{t accueil.chaine.format-nom}}">
+        <div class="editeur__outils">
+          <div class="editeur__gauche">{{icone ouvrir}}{{icone enregistrer}}{{icone annuler}}{{icone retablir}}</div>
+          <div class="editeur__groupe" data-outils>
+            <span data-outil="selection" data-nom="{{t accueil.chaine.outil.selection}}">{{icone selection}}</span><span data-outil="fleche" data-nom="{{t accueil.chaine.outil.fleche}}">{{icone fleche}}</span><span data-outil="ligne" data-nom="{{t accueil.chaine.outil.ligne}}">{{icone ligne}}</span><span data-outil="rectangle" data-nom="{{t accueil.chaine.outil.rectangle}}">{{icone rectangle}}</span><span data-outil="ellipse" data-nom="{{t accueil.chaine.outil.ellipse}}">{{icone ellipse}}</span><span data-outil="crayon" data-nom="{{t accueil.chaine.outil.crayon}}">{{icone crayon}}</span><span data-outil="surligneur" data-nom="{{t accueil.chaine.outil.surligneur}}">{{icone surligneur}}</span><span data-outil="texte" data-nom="{{t accueil.chaine.outil.texte}}">{{icone texte}}</span><span data-outil="masque" data-nom="{{t accueil.chaine.outil.masque}}">{{icone masque}}</span>
+          </div>
+          <span class="editeur__copier" data-copier>{{t accueil.chaine.copier}}</span>
+        </div>
+        <div class="editeur__reglages"><span data-outil-nom>{{t accueil.chaine.outil.masque}}</span><span class="touche" data-outil-touche>M</span>
+          <span class="editeur__couleur" data-couleur="rouge"></span><span class="editeur__couleur" data-couleur="orange"></span><span class="editeur__couleur" data-couleur="jaune"></span><span class="editeur__couleur" data-couleur="vert"></span><span class="editeur__couleur" data-couleur="bleu"></span><span class="editeur__couleur" data-couleur="noir"></span><span class="editeur__couleur" data-couleur="blanc"></span>
+        </div>
+        <div class="editeur__toile">
+          <svg viewBox="360 225 750 565" data-toile>
+            <g clip-path="url(#clip-zone)">
+            <use href="#scene-ticket"/>
+            <rect data-a="surligneur" x="372" y="238" width="684" height="48" rx="4" fill="#ffd60a" fill-opacity=".45"/>
+            <clipPath id="clip-masque"><rect data-masque-clip x="400" y="530" width="420" height="46"/></clipPath>
+            <g data-a="masque" clip-path="url(#clip-masque)">
+              <rect x="400" y="530" width="420" height="46" rx="8" fill="#e6eaf1"/>
+              <g filter="url(#mosaique)"><use href="#scene-ticket"/></g>
+            </g>
+            <rect data-a="rectangle" x="386" y="696" width="218" height="80" rx="10" fill="none" stroke="#e5484d" stroke-width="7" pathLength="100"/>
+            <g data-a="fleche" stroke="#e5484d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path data-fleche-corps d="M930 700 L648 733" pathLength="100"/>
+              <path data-fleche-tete d="M672 712 L648 733 L676 748"/>
+            </g>
+            <text data-a="texte" x="756" y="684" fill="#e5484d" font-size="30" font-weight="700" font-family="Archivo, system-ui, sans-serif">{{t scene.annotation}}</text>
+            </g>
+          </svg>
+        </div>
+        <div class="editeur__etat"><span data-etat-nom>{{t accueil.chaine.etat-nom}}</span><span data-etat-annotations>{{t accueil.chaine.etat-annotations}}</span></div>
+      </div>
+
+      <div class="bibliotheque" data-bibliotheque>
+        <div class="bibliotheque__entete"><span>{{t accueil.chaine.bibliotheque}}</span><span class="bibliotheque__recherche">{{icone chercher}}{{t accueil.chaine.chercher}}</span></div>
+        <p class="bibliotheque__mois">{{t accueil.chaine.mois}}</p>
+        <div class="bibliotheque__grille">
+          <figure class="est-nouvelle" data-nouvelle><div class="apercu"><svg viewBox="360 225 750 565"><g clip-path="url(#clip-zone)"><use href="#scene-ticket"/><use href="#annotations-ticket"/></g></svg></div><figcaption>Firefox<span data-provenance>{{t accueil.chaine.provenance}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-schema"/></svg></div><figcaption>Excalidraw<span>{{t scene.dates.schema}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-agenda"/></svg></div><figcaption>{{t scene.apps.agenda}}<span>{{t scene.dates.agenda}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-courriel"/></svg></div><figcaption>{{t scene.apps.courriel}}<span>{{t scene.dates.courriel}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-tableau"/></svg></div><figcaption>{{t scene.apps.tableau}}<span>{{t scene.dates.tableau}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-notes"/></svg></div><figcaption>Obsidian<span>{{t scene.dates.notes}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-schema"/></svg></div><figcaption>Excalidraw<span>{{t scene.dates.schema2}}</span></figcaption></figure>
+          <figure><div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-courriel"/></svg></div><figcaption>{{t scene.apps.courriel}}<span>{{t scene.dates.courriel2}}</span></figcaption></figure>
+        </div>
+      </div>
+      <svg class="ecran__couche" viewBox="0 0 1600 1000" aria-hidden="true">
+        <g class="pointeur" data-pointeur transform="translate(1180 860)">
+          <path d="M0 0 V30 L8 23 L14 36 L20 33 L14 21 L25 21 Z" fill="#0f1724" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- À vous : l'essai à la main. -->
+<section class="essai section" id="etape-6" aria-labelledby="titre-essai" data-essai-section>
+  <div class="boite">
+    <div class="essai__tete">
+      <span class="pastille pastille--grande">6</span>
+      <h2 id="titre-essai">{{t accueil.essai.titre}}</h2>
+      <p class="chapeau">{{t accueil.essai.chapeau}}</p>
+    </div>
+    <div class="surface" data-essai data-msg-trace="{{t accueil.essai.msg.trace}}" data-msg-outil="{{t accueil.essai.msg.outil}}" data-msg-annule="{{t accueil.essai.msg.annule}}" data-msg-une="{{t accueil.essai.msg.une}}" data-msg-plusieurs="{{t accueil.essai.msg.plusieurs}}" data-msg-depart="{{t accueil.essai.etat-depart}}">
+      <div class="surface__barre">
+        <div class="surface__outils" role="toolbar" aria-label="{{t accueil.essai.outils}}">
+          <button type="button" data-essai-outil="zone" aria-pressed="true">{{icone viseur}}<span>{{t accueil.essai.zone}}</span></button>
+          <button type="button" data-essai-outil="fleche" aria-pressed="false" disabled>{{icone fleche}}<span>{{t accueil.essai.fleche}}</span><kbd>F</kbd></button>
+          <button type="button" data-essai-outil="rectangle" aria-pressed="false" disabled>{{icone rectangle}}<span>{{t accueil.essai.rectangle}}</span><kbd>R</kbd></button>
+          <button type="button" data-essai-outil="surligneur" aria-pressed="false" disabled>{{icone surligneur}}<span>{{t accueil.essai.surligneur}}</span><kbd>S</kbd></button>
+          <button type="button" data-essai-outil="masque" aria-pressed="false" disabled>{{icone masque}}<span>{{t accueil.essai.masque}}</span><kbd>M</kbd></button>
+        </div>
+        <div class="surface__couleurs" role="group" aria-label="{{t accueil.essai.couleurs}}">
+          <button type="button" data-essai-couleur="#e5484d" aria-pressed="true" aria-label="{{t accueil.essai.rouge}}"><span class="c-rouge"></span></button>
+          <button type="button" data-essai-couleur="#ffd60a" aria-pressed="false" aria-label="{{t accueil.essai.jaune}}"><span class="c-jaune"></span></button>
+          <button type="button" data-essai-couleur="#0090ff" aria-pressed="false" aria-label="{{t accueil.essai.bleu}}"><span class="c-bleu"></span></button>
+        </div>
+        <div class="surface__actions">
+          <button type="button" data-essai-annuler disabled>{{t accueil.essai.annuler}}</button>
+          <button type="button" data-essai-recommencer>{{t accueil.essai.recommencer}}</button>
+        </div>
+      </div>
+      <div class="surface__toile" data-essai-toile tabindex="0" aria-label="{{t accueil.essai.toile}}" aria-describedby="essai-etat">
+        <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" data-essai-svg>
+          <defs data-essai-defs><clipPath id="essai-clip"><rect data-essai-clip x="0" y="0" width="0" height="0"/></clipPath></defs>
+          <use href="#scene-ticket"/>
+          <g data-essai-masques clip-path="url(#essai-clip)"></g>
+          <path class="voile" data-essai-voile fill-rule="evenodd" d=""/>
+          <g data-essai-annotations clip-path="url(#essai-clip)"></g>
+          <rect class="selection-ombre" data-essai-ombre x="0" y="0" width="0" height="0"/>
+          <rect class="selection-cadre" data-essai-cadre x="0" y="0" width="0" height="0"/>
+          <g class="cote-etiquette" data-essai-cote><rect rx="6" width="150" height="30"/><text x="12" y="21" data-essai-cote-texte></text></g>
+        </svg>
+        <p class="surface__aide" data-essai-aide>{{t accueil.essai.aide}}</p>
+        <noscript><p>{{t accueil.essai.sans-script}}</p></noscript>
+      </div>
+      <p class="surface__etat" id="essai-etat"><span data-essai-etat aria-live="polite">{{t accueil.essai.etat-depart}}</span><span data-essai-dimensions aria-hidden="true"></span></p>
+    </div>
+    <p class="essai__note">{{t accueil.essai.note}}</p>
+  </div>
+</section>
+
+<!-- Des fichiers, pas un service. -->
+<section class="fichiers" data-sc-act="pan" data-sc-span="2.6" aria-labelledby="titre-fichiers">
+  <div class="fichiers__scene" data-sc-stage>
+    <div class="boite fichiers__tete">
+      <h2 id="titre-fichiers">{{t accueil.fichiers.titre}}</h2>
+      <p class="chapeau">{{t accueil.fichiers.chapeau}}</p>
+    </div>
+    <div class="rail" data-sc-pan="0.35">
+      <figure>
+        <div class="apercu"><svg viewBox="360 225 750 565"><g clip-path="url(#clip-zone)"><use href="#scene-ticket"/><use href="#annotations-ticket"/></g></svg></div>
+        <figcaption><span class="mono" data-provenance-nom>{{t accueil.fichiers.f1.nom}}</span>
+          <dl><dt>{{t accueil.fichiers.app}}</dt><dd>Firefox</dd><dt>{{t accueil.fichiers.fenetre}}</dt><dd>{{t accueil.fichiers.f1.fenetre}}</dd><dt>{{t accueil.fichiers.date}}</dt><dd data-provenance-date>{{t accueil.fichiers.f1.date}}</dd></dl></figcaption>
+      </figure>
+      <figure>
+        <div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-schema"/></svg></div>
+        <figcaption><span class="mono">{{t accueil.fichiers.f2.nom}}</span>
+          <dl><dt>{{t accueil.fichiers.app}}</dt><dd>Excalidraw</dd><dt>{{t accueil.fichiers.fenetre}}</dt><dd>{{t accueil.fichiers.f2.fenetre}}</dd><dt>{{t accueil.fichiers.date}}</dt><dd>{{t accueil.fichiers.f2.date}}</dd></dl></figcaption>
+      </figure>
+      <figure>
+        <div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-tableau"/></svg></div>
+        <figcaption><span class="mono">{{t accueil.fichiers.f3.nom}}</span>
+          <dl><dt>{{t accueil.fichiers.app}}</dt><dd>{{t scene.apps.tableau}}</dd><dt>{{t accueil.fichiers.fenetre}}</dt><dd>{{t accueil.fichiers.f3.fenetre}}</dd><dt>{{t accueil.fichiers.date}}</dt><dd>{{t accueil.fichiers.f3.date}}</dd></dl></figcaption>
+      </figure>
+      <figure>
+        <div class="apercu"><svg viewBox="0 0 800 500"><use href="#scene-notes"/></svg></div>
+        <figcaption><span class="mono">{{t accueil.fichiers.f4.nom}}</span>
+          <dl><dt>{{t accueil.fichiers.app}}</dt><dd>Obsidian</dd><dt>{{t accueil.fichiers.fenetre}}</dt><dd>{{t accueil.fichiers.f4.fenetre}}</dd><dt>{{t accueil.fichiers.date}}</dt><dd>{{t accueil.fichiers.f4.date}}</dd></dl></figcaption>
+      </figure>
+      <div class="arbre">
+        <ul>
+          <li>{{t accueil.fichiers.arbre.racine}}
+            <ul>
+              <li><span data-provenance-mois>2026-11/</span>
+                <ul>
+                  <li data-provenance-nom>{{t accueil.fichiers.f1.nom}}</li>
+                  <li class="discret">…</li>
+                </ul>
+              </li>
+              <li class="discret">.originaux/</li>
+            </ul>
+          </li>
+        </ul>
+        <p>{{t accueil.fichiers.arbre.texte}}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Caractéristiques, et où on en est. -->
+<section class="fiche section" id="fiche" aria-labelledby="titre-fiche">
+  <div class="boite">
+    <div class="fiche__grille">
+      <h2 id="titre-fiche">{{t accueil.fiche.titre}}</h2>
+      <dl class="caracteristiques">
+        <div><dt>{{t accueil.fiche.systemes.nom}}</dt><dd>{{t accueil.fiche.systemes.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.raccourci.nom}}</dt><dd>{{t accueil.fiche.raccourci.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.fichiers.nom}}</dt><dd>{{t accueil.fiche.fichiers.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.masque.nom}}</dt><dd>{{t accueil.fiche.masque.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.commande.nom}}</dt><dd>{{t accueil.fiche.commande.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.interface.nom}}</dt><dd>{{t accueil.fiche.interface.texte}}</dd></div>
+        <div><dt>{{t accueil.fiche.licence.nom}}</dt><dd>{{t accueil.fiche.licence.texte}}</dd></div>
+      </dl>
+    </div>
+
+    <div class="etat" id="etat">
+      <section aria-labelledby="etat-fait">
+        <h3 id="etat-fait"><span class="marque-etat fait"></span>{{t accueil.etat.fait.titre}}</h3>
+        <ul>{{t accueil.etat.fait.liste}}</ul>
+      </section>
+      <section aria-labelledby="etat-essai">
+        <h3 id="etat-essai"><span class="marque-etat essai-m"></span>{{t accueil.etat.essai.titre}}</h3>
+        <p>{{t accueil.etat.essai.texte}}</p>
+      </section>
+      <section aria-labelledby="etat-prevu">
+        <h3 id="etat-prevu"><span class="marque-etat prevu"></span>{{t accueil.etat.prevu.titre}}</h3>
+        <ul>{{t accueil.etat.prevu.liste}}</ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- La plaque : la fin de la notice. -->
+<section class="plaque section" aria-labelledby="titre-plaque">
+  <div class="boite">
+    <div>
+      <h2 id="titre-plaque">{{t accueil.plaque.titre}}</h2>
+      <p class="chapeau">{{t accueil.plaque.chapeau}}</p>
+    </div>
+    <div class="plaque__actions">
+      <a class="bouton bouton--inverse" href="{{config flux}}">{{t commun.action.suivre}}</a>
+      <a class="bouton bouton--sur-bleu" href="{{lien telecharger#sources}}">{{t commun.action.sources}}</a>
+      <p>{{t accueil.plaque.note}}</p>
+    </div>
+  </div>
+</section>
