@@ -184,11 +184,9 @@ fn pixeliser(
         let debut = y as usize * ligne;
         for (pave, a, b) in troncons(y, x0, x1) {
             if let Some(pixel) = moyennes[pave] {
-                for octets in
-                    toile[debut + a as usize * 4..debut + b as usize * 4].chunks_exact_mut(4)
-                {
-                    octets.copy_from_slice(&pixel);
-                }
+                let (pixels, _) =
+                    toile[debut + a as usize * 4..debut + b as usize * 4].as_chunks_mut::<4>();
+                pixels.fill(pixel);
             }
         }
     }

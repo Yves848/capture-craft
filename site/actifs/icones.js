@@ -55,6 +55,13 @@
   Pinceau.prototype.cercle = function (c, r, alpha) {
     this.parts.push('<circle cx="' + n(c[0]) + '" cy="' + n(c[1]) + '" r="' + n(r) + '" stroke-width="' + TRAIT + '" fill="none"' + opacite('stroke', alpha) + '/>');
   };
+  /* Un trait pointillé, refermé si `ferme` : des tirets de 2 unités, des vides de 1,6, comme
+     le bord d'une sélection. */
+  Pinceau.prototype.pointilles = function (pts, ferme) {
+    this.parts.push('<' + (ferme ? 'polygon' : 'polyline') + ' points="' +
+      pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
+      '" stroke-width="' + n(TRAIT * 0.85) + '" stroke-dasharray="2 1.6" stroke-linecap="butt" fill="none"/>');
+  };
   function opacite(quoi, alpha) {
     return alpha === undefined || alpha >= 0.999 ? '' : ' ' + quoi + '-opacity="' + n(Math.max(0, Math.min(1, alpha))) + '"';
   }
@@ -260,7 +267,34 @@
       p.rect([3.4, 3.4], [16.6, 16.6], 1.6);
       p.rect([7.4, 7.4], [12.6, 12.6], 0.4, false, 1.1);
     },
-    aplat: function (p) { p.rect([3.6, 3.6], [16.4, 16.4], 1.6, false); p.plein([3.6, 3.6], [16.4, 16.4], 1.6, 1, '#000'); }
+    aplat: function (p) { p.rect([3.6, 3.6], [16.4, 16.4], 1.6, false); p.plein([3.6, 3.6], [16.4, 16.4], 1.6, 1, '#000'); },
+    /* La pixelisation : seize carreaux dont les teintes gardent une forme floue. */
+    pixelisation: function (p) {
+      var teintes = [0.20, 0.42, 0.48, 0.24, 0.44, 0.90, 0.82, 0.46, 0.40, 0.78, 0.94, 0.50, 0.18, 0.36, 0.44, 0.22];
+      var x0 = 3.6, cote = 12.8 / 4;
+      teintes.forEach(function (alpha, i) {
+        var debut = [x0 + (i % 4) * cote, x0 + Math.floor(i / 4) * cote];
+        p.plein(debut, [debut[0] + cote, debut[1] + cote], 0, alpha);
+      });
+      p.rect([3.6, 3.6], [16.4, 16.4], 1.6);
+    },
+    /* Les formes d'une zone de masque ou de sélection, en pointillé. */
+    zonerectangle: function (p) { p.pointilles([[3.4, 4.6], [16.6, 4.6], [16.6, 15.4], [3.4, 15.4]], true); },
+    zoneellipse: function (p) { p.pointilles(arc([10, 10], 6.8, 0, TAU, 48), false); },
+    zonelasso: function (p) {
+      var sommets = [[4, 6], [11.6, 3.6], [16.4, 9], [12.4, 16.2], [5.2, 13.6]];
+      p.pointilles(sommets, true);
+      sommets.forEach(function (s) { p.disque(s, 1.3); });
+    },
+    zonelibre: function (p) {
+      var pts = [];
+      for (var i = 0; i <= 60; i++) {
+        var a = i / 60 * TAU;
+        var r = 6 + 0.9 * Math.sin(3 * a) + 0.5 * Math.cos(5 * a + 1);
+        pts.push([10 + r * Math.cos(a), 10 + 0.92 * r * Math.sin(a)]);
+      }
+      p.pointilles(pts, false);
+    }
   };
 
   /* Un cadre en biseau : l'ombre en bas et à droite s'il est saillant, en haut et à gauche

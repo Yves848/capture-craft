@@ -34,7 +34,7 @@ use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
 };
 use crate::icones::{self, Icone};
-use crate::modele::{Edition, Motif, Outil, PALETTE, Reglages, Taille};
+use crate::modele::{Edition, FormeDeZone, Motif, Outil, PALETTE, Reglages, Taille};
 use crate::plateforme;
 use crate::rendu::Rendeur;
 
@@ -447,6 +447,8 @@ impl Appli {
     fn choisir_outil(&mut self, outil: Outil) {
         self.outil = outil;
         if let Some(capture) = &mut self.capture {
+            // Un lasso ouvert appartient à l'outil qui l'a commencé.
+            capture.edition.abandonner_geste();
             if outil != Outil::Selection {
                 capture.edition.selectionner(None);
             }
@@ -525,11 +527,29 @@ impl Appli {
                         self.choisir_outil(outil);
                     }
                 }
+                // Pendant un lasso, l'effacement retire le dernier sommet posé.
                 Event::Key {
                     key: Key::Delete | Key::Backspace,
                     pressed: true,
                     ..
-                } if !saisie => self.supprimer(),
+                } if !saisie => {
+                    let sommet = self
+                        .capture
+                        .as_mut()
+                        .is_some_and(|c| c.edition.retirer_dernier_sommet());
+                    if !sommet {
+                        self.supprimer();
+                    }
+                }
+                Event::Key {
+                    key: Key::Enter,
+                    pressed: true,
+                    ..
+                } if !saisie => {
+                    if let Some(c) = &mut self.capture {
+                        c.edition.fermer_lasso(&self.reglages);
+                    }
+                }
                 Event::Key {
                     key: Key::Escape,
                     pressed: true,
@@ -806,13 +826,19 @@ impl Appli {
     /// La seconde rangée : ce que dessinera l'outil — ou ce qu'est l'annotation choisie.
     fn barre_de_reglages(&mut self, ui: &mut egui::Ui) {
         let j = apparence::jetons(ui.ctx());
-        let selection = self
+        let choisies: Vec<Annotation> = self
             .capture
             .as_ref()
-            .and_then(|c| c.edition.selection().map(|i| (i, c)))
-            .and_then(|(i, c)| c.edition.document().annotations.get(i).cloned());
+            .map(|c| {
+                c.edition
+                    .selection()
+                    .iter()
+                    .filter_map(|&i| c.edition.document().annotations.get(i).cloned())
+                    .collect()
+            })
+            .unwrap_or_default();
         let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
-        if self.outil == Outil::Cadre && selection.is_none() {
+        if self.outil == Outil::Cadre && choisies.is_empty() {
             let a_gauche = UiBuilder::new()
                 .max_rect(rangee)
                 .layout(Layout::left_to_right(Align::Center));
@@ -823,21 +849,19 @@ impl Appli {
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
         ui.scope_builder(a_droite, |ui| {
-            if selection.is_some() {
+            if !choisies.is_empty() {
                 let supprimer = if cfg!(target_os = "macos") {
                     "⌫"
                 } else {
                     "Suppr"
                 };
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Supprimer,
-                    false,
-                    true,
-                    "Supprimer l'annotation",
-                    Some(supprimer),
-                )
-                .clicked()
+                let nom = if choisies.len() > 1 {
+                    "Supprimer les annotations choisies"
+                } else {
+                    "Supprimer l'annotation"
+                };
+                if composants::bouton_icone(ui, Icone::Supprimer, false, true, nom, Some(supprimer))
+                    .clicked()
                 {
                     self.supprimer();
                 }
@@ -850,14 +874,75 @@ impl Appli {
             ui.spacing_mut().item_spacing.x = 6.0;
             // Une colonne de largeur fixe : changer d'outil ne déplace pas les pastilles.
             let colonne = ui.min_rect().left() + 132.0;
-            if selection.is_some() {
-                ui.label(RichText::new("Annotation choisie").color(j.texte));
-            } else {
-                ui.label(RichText::new(self.outil.nom()).color(j.texte));
-                composants::touche(ui, &self.outil.touche().to_ascii_uppercase().to_string());
+            match choisies.len() {
+                0 => {
+                    ui.label(RichText::new(self.outil.nom()).color(j.texte));
+                    composants::touche(ui, &self.outil.touche().to_ascii_uppercase().to_string());
+                }
+                1 => {
+                    ui.label(RichText::new("Annotation choisie").color(j.texte));
+                }
+                n => {
+                    ui.label(RichText::new(format!("{n} annotations choisies")).color(j.texte));
+                }
             }
             ui.add_space((colonne - ui.min_rect().right()).max(4.0));
-            let reglable = Reglable::de(self.outil, selection.as_ref());
+            let reglable = Reglable::de(self.outil, &choisies);
+            // La forme de la zone : celle d'un masque à tracer, ou celle qui choisit des
+            // annotations. Un masque déjà posé garde la sienne.
+            if choisies.is_empty() && matches!(self.outil, Outil::Masque | Outil::Selection) {
+                composants::filet_vertical(ui, 18.0);
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let actuelle = if self.outil == Outil::Masque {
+                    self.reglages.zone_du_masque
+                } else {
+                    self.reglages.zone_de_selection
+                };
+                for forme in FormeDeZone::TOUTES {
+                    let (icone, nom) = match (forme, self.outil) {
+                        (FormeDeZone::Rectangle, Outil::Masque) => {
+                            (Icone::ZoneRectangle, "Masque rectangulaire")
+                        }
+                        (FormeDeZone::Rectangle, _) => (
+                            Icone::ZoneRectangle,
+                            "Choisir dans un rectangle — ce qu'il entoure entièrement",
+                        ),
+                        (FormeDeZone::Ellipse, Outil::Masque) => {
+                            (Icone::ZoneEllipse, "Masque en ellipse")
+                        }
+                        (FormeDeZone::Ellipse, _) => (
+                            Icone::ZoneEllipse,
+                            "Choisir dans une ellipse — ce qu'elle entoure entièrement",
+                        ),
+                        (FormeDeZone::Lasso, _) => (
+                            Icone::ZoneLasso,
+                            "Lasso — un clic par sommet ; double-clic, Entrée ou clic sur le \
+                             premier sommet pour le fermer ; ⌫ retire le dernier",
+                        ),
+                        (FormeDeZone::Libre, _) => (
+                            Icone::ZoneLibre,
+                            "Main levée — le tracé se referme au relâché",
+                        ),
+                    };
+                    if composants::bouton_icone(ui, icone, actuelle == forme, true, nom, None)
+                        .clicked()
+                        && actuelle != forme
+                    {
+                        if self.outil == Outil::Masque {
+                            self.reglages.zone_du_masque = forme;
+                        } else {
+                            self.reglages.zone_de_selection = forme;
+                        }
+                        if let Some(c) = &mut self.capture {
+                            c.edition.abandonner_geste();
+                        }
+                    }
+                }
+                ui.add_space(4.0);
+            }
+            if reglable == Reglable::Selection {
+                return;
+            }
             if reglable != Reglable::Masque {
                 composants::filet_vertical(ui, 18.0);
                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -902,8 +987,22 @@ impl Appli {
                 composants::filet_vertical(ui, 18.0);
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (motif, icone, nom) in [
-                    (Motif::Mosaique, Icone::Masque, "Mosaïque"),
-                    (Motif::Aplat, Icone::Aplat, "Aplat noir"),
+                    (
+                        Motif::Mosaique,
+                        Icone::Masque,
+                        "Mosaïque — ne garde rien de ce qu'elle couvre",
+                    ),
+                    (
+                        Motif::Aplat,
+                        Icone::Aplat,
+                        "Aplat noir — ne garde rien de ce qu'il couvre",
+                    ),
+                    (
+                        Motif::Pixelisation,
+                        Icone::Pixelisation,
+                        "Pixelisation — garde la teinte de la zone ; un texte court se \
+                         reconstitue : pour un secret, la mosaïque ou l'aplat",
+                    ),
                 ] {
                     if composants::bouton_icone(
                         ui,
@@ -1478,7 +1577,7 @@ impl Appli {
             if reponse.drag_started()
                 && let Some(depart) = ctx.input(|i| i.pointer.press_origin())
             {
-                edition.appuyer(self.outil, vers_image(depart), tolerance);
+                edition.appuyer(self.outil, vers_image(depart), tolerance, &self.reglages);
             }
             if reponse.dragged()
                 && let Some(pos) = reponse.interact_pointer_pos()
@@ -1492,7 +1591,14 @@ impl Appli {
                 && let Some(pos) = reponse.interact_pointer_pos()
             {
                 let point = vers_image(pos);
+                // Le lasso prend les clics : un sommet chacun. Avec l'outil masque, le premier
+                // clic le commence ; avec la sélection, un glissé hors des annotations.
+                let lasso_du_masque = self.outil == Outil::Masque
+                    && self.reglages.zone_du_masque == FormeDeZone::Lasso;
                 match self.outil {
+                    _ if edition.lasso_en_cours() || lasso_du_masque => {
+                        edition.poser_sommet(self.outil, point, tolerance, &self.reglages);
+                    }
                     Outil::Selection => edition.selectionner(edition.toucher(point, tolerance)),
                     Outil::Texte => {
                         edition.commencer_texte(point, &self.reglages, tolerance);
@@ -1502,7 +1608,9 @@ impl Appli {
                     _ => {}
                 }
             }
-            if reponse.double_clicked()
+            if reponse.double_clicked() && edition.lasso_en_cours() {
+                edition.fermer_lasso(&self.reglages);
+            } else if reponse.double_clicked()
                 && self.outil == Outil::Selection
                 && let Some(pos) = reponse.interact_pointer_pos()
                 && let Some(i) = edition.toucher(vers_image(pos), tolerance)
@@ -1514,10 +1622,14 @@ impl Appli {
         }
 
         if reponse.hovered() {
+            if let Some(pos) = reponse.hover_pos() {
+                edition.survoler(vers_image(pos));
+            }
             let survolee = reponse
                 .hover_pos()
                 .and_then(|pos| edition.toucher(vers_image(pos), tolerance));
             ctx.set_cursor_icon(match self.outil {
+                _ if edition.lasso_en_cours() => CursorIcon::Crosshair,
                 Outil::Selection if edition.geste_en_cours() => CursorIcon::Grabbing,
                 Outil::Selection if survolee.is_some() => CursorIcon::Grab,
                 Outil::Selection => CursorIcon::Default,
@@ -1528,14 +1640,17 @@ impl Appli {
             });
         }
 
-        // Le cadre de la sélection, d'après le dernier aperçu : il suit un déplacement.
-        if let Some(i) = edition.selection()
-            && let Some(boite) = capture
+        // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
+        // déplacement.
+        for &i in edition.selection() {
+            let Some(boite) = capture
                 .demande
                 .as_ref()
                 .and_then(|d| d.annotations.get(i))
                 .and_then(Annotation::boite)
-        {
+            else {
+                continue;
+            };
             let r = Rect::from_min_size(
                 cadre.min + Vec2::new(boite.x * s, boite.y * s),
                 Vec2::new(boite.largeur * s, boite.hauteur * s),
@@ -1543,6 +1658,50 @@ impl Appli {
             .expand(3.0);
             peintre.rect_stroke(r, 3.0, Stroke::new(3.5, Color32::WHITE), StrokeKind::Middle);
             peintre.rect_stroke(r, 3.0, Stroke::new(1.5, j.accent), StrokeKind::Middle);
+        }
+
+        // Le bord de la zone qu'on trace : l'aperçu montre le masque, mais il arrive après le
+        // rendu, et une zone de sélection n'en a pas.
+        if let Some((forme, points)) = edition.zone_en_cours() {
+            let vers_ecran = |p: &Point| cadre.min + Vec2::new(p.x * s, p.y * s);
+            let contour: Vec<Pos2> = match (forme, points.as_slice()) {
+                (FormeDeZone::Rectangle, [de, vers]) => {
+                    let r = Rect::from_two_pos(vers_ecran(de), vers_ecran(vers));
+                    vec![
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                    ]
+                }
+                (FormeDeZone::Ellipse, [de, vers]) => {
+                    let r = Rect::from_two_pos(vers_ecran(de), vers_ecran(vers));
+                    (0..64)
+                        .map(|i| {
+                            let a = i as f32 / 64.0 * std::f32::consts::TAU;
+                            r.center()
+                                + Vec2::new(r.width() / 2.0 * a.cos(), r.height() / 2.0 * a.sin())
+                        })
+                        .collect()
+                }
+                _ => points.iter().map(vers_ecran).collect(),
+            };
+            if contour.len() >= 2 {
+                for trait_ in [
+                    Stroke::new(3.0, Color32::from_black_alpha(110)),
+                    Stroke::new(1.5, Color32::WHITE),
+                ] {
+                    peintre.add(egui::Shape::closed_line(contour.clone(), trait_));
+                }
+            }
+            if forme == FormeDeZone::Lasso {
+                // Les sommets posés ; le premier, plus gros, referme le lasso d'un clic.
+                let poses = &contour[..contour.len().saturating_sub(1)];
+                for (n, sommet) in poses.iter().enumerate() {
+                    let rayon = if n == 0 && poses.len() >= 3 { 5.0 } else { 3.0 };
+                    peintre.circle(*sommet, rayon, Color32::WHITE, Stroke::new(1.5, j.accent));
+                }
+            }
         }
 
         // Un fichier tenu au-dessus de la fenêtre : la toile dit qu'elle le prendra.
@@ -1810,21 +1969,37 @@ enum Reglable {
     Texte,
     Masque,
     Etape,
+    /// La sélection, rien de choisi : la forme de la zone qui choisit, et rien d'autre.
+    Selection,
 }
 
 impl Reglable {
-    fn de(outil: Outil, choisie: Option<&Annotation>) -> Reglable {
-        match choisie {
-            Some(Annotation::Texte { .. }) => Reglable::Texte,
-            Some(Annotation::Masque { .. }) => Reglable::Masque,
-            Some(Annotation::Etape { .. }) => Reglable::Etape,
-            Some(_) => Reglable::Trait,
-            None => match outil {
+    /// Plusieurs annotations choisies de la même sorte se règlent comme une seule ; de
+    /// sortes mêlées, comme des traits — la couleur et la taille, que chacune prend à sa
+    /// façon.
+    fn de(outil: Outil, choisies: &[Annotation]) -> Reglable {
+        let sorte = |a: &Annotation| match a {
+            Annotation::Texte { .. } => Reglable::Texte,
+            Annotation::Masque { .. } => Reglable::Masque,
+            Annotation::Etape { .. } => Reglable::Etape,
+            _ => Reglable::Trait,
+        };
+        match choisies {
+            [] => match outil {
                 Outil::Texte => Reglable::Texte,
                 Outil::Masque => Reglable::Masque,
                 Outil::Numero => Reglable::Etape,
+                Outil::Selection => Reglable::Selection,
                 _ => Reglable::Trait,
             },
+            [premiere, autres @ ..] => {
+                let sorte_de_la_premiere = sorte(premiere);
+                if autres.iter().all(|a| sorte(a) == sorte_de_la_premiere) {
+                    sorte_de_la_premiere
+                } else {
+                    Reglable::Trait
+                }
+            }
         }
     }
 
@@ -1836,7 +2011,7 @@ impl Reglable {
                 Icone::TailleEtape(n, carree),
                 ["Petite étape", "Étape moyenne", "Grande étape"][n as usize],
             ),
-            Reglable::Trait => (Icone::Epaisseur(n), taille.nom()),
+            Reglable::Trait | Reglable::Selection => (Icone::Epaisseur(n), taille.nom()),
             Reglable::Texte => (
                 Icone::TailleTexte(n),
                 ["Petit texte", "Texte moyen", "Grand texte"][n as usize],
@@ -1985,14 +2160,30 @@ mod tests {
             forme: FormeEtape::Cercle,
             couleur: noir,
         };
-        assert_eq!(Reglable::de(Outil::Masque, None), Reglable::Masque);
-        assert_eq!(Reglable::de(Outil::Texte, None), Reglable::Texte);
-        assert_eq!(Reglable::de(Outil::Numero, None), Reglable::Etape);
+        assert_eq!(Reglable::de(Outil::Masque, &[]), Reglable::Masque);
+        assert_eq!(Reglable::de(Outil::Texte, &[]), Reglable::Texte);
+        assert_eq!(Reglable::de(Outil::Numero, &[]), Reglable::Etape);
+        assert_eq!(Reglable::de(Outil::Selection, &[]), Reglable::Selection);
+        assert_eq!(Reglable::de(Outil::Fleche, &[]), Reglable::Trait);
         for outil in Outil::TOUS {
-            assert_eq!(Reglable::de(outil, Some(&masque)), Reglable::Masque);
-            assert_eq!(Reglable::de(outil, Some(&texte)), Reglable::Texte);
-            assert_eq!(Reglable::de(outil, Some(&fleche)), Reglable::Trait);
-            assert_eq!(Reglable::de(outil, Some(&etape)), Reglable::Etape);
+            for (choisie, reglable) in [
+                (&masque, Reglable::Masque),
+                (&texte, Reglable::Texte),
+                (&fleche, Reglable::Trait),
+                (&etape, Reglable::Etape),
+            ] {
+                assert_eq!(Reglable::de(outil, std::slice::from_ref(choisie)), reglable);
+                // Plusieurs de la même sorte se règlent comme une seule.
+                assert_eq!(
+                    Reglable::de(outil, &[choisie.clone(), choisie.clone()]),
+                    reglable
+                );
+            }
+            // Des sortes mêlées : la couleur et la taille, que chacune prend à sa façon.
+            assert_eq!(
+                Reglable::de(outil, &[masque.clone(), etape.clone()]),
+                Reglable::Trait
+            );
         }
     }
 
@@ -2048,7 +2239,12 @@ mod tests {
     /// Une flèche tracée dans la capture ouverte, comme à la souris.
     fn annoter(appli: &mut Appli) {
         let edition = &mut appli.capture.as_mut().unwrap().edition;
-        edition.appuyer(Outil::Fleche, Point::new(4.0, 4.0), 1.0);
+        edition.appuyer(
+            Outil::Fleche,
+            Point::new(4.0, 4.0),
+            1.0,
+            &Reglages::default(),
+        );
         edition.glisser(Point::new(30.0, 20.0));
         assert!(edition.relacher(&Reglages::default()));
     }

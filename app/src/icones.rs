@@ -42,6 +42,16 @@ pub enum Icone {
     /// Un grain de mosaïque : 0, 1 ou 2, du plus fin au plus gros.
     Grain(u8),
     Aplat,
+    /// La pixelisation : des carreaux qui gardent la forme floue de ce qu'ils couvrent.
+    Pixelisation,
+    /// Les formes d'une zone de masque ou de sélection, en pointillé : ce sont des choix,
+    /// elles ne font pas de geste.
+    ZoneRectangle,
+    ZoneEllipse,
+    /// Un polygone, sommet par sommet.
+    ZoneLasso,
+    /// Un tracé à main levée, refermé.
+    ZoneLibre,
     /// Une étape en disque, ou en carré aux coins arrondis : la pastille pleine, son numéro
     /// en creux.
     EtapeRonde,
@@ -131,6 +141,13 @@ pub fn dessiner(
         Icone::TailleTexte(n) => taille_de_texte(&p, n),
         Icone::Grain(n) => grain(&p, n),
         Icone::Aplat => aplat(&p),
+        Icone::Pixelisation => pixelisation(&p),
+        Icone::ZoneRectangle => {
+            p.pointilles(&[(3.4, 4.6), (16.6, 4.6), (16.6, 15.4), (3.4, 15.4)], true)
+        }
+        Icone::ZoneEllipse => p.pointilles(&arc((10.0, 10.0), 6.8, 0.0, TAU, 48), false),
+        Icone::ZoneLasso => zone_lasso(&p),
+        Icone::ZoneLibre => zone_libre(&p),
         Icone::EtapeRonde => pastille(&p, false, fond),
         Icone::EtapeCarree => pastille(&p, true, fond),
         Icone::TailleEtape(n, carree) => taille_d_etape(&p, n, carree),
@@ -272,6 +289,46 @@ impl Pinceau<'_> {
         let points = points.iter().map(|&q| self.pt(q)).collect();
         self.peintre
             .add(Shape::convex_polygon(points, couleur, Stroke::NONE));
+    }
+
+    /// Un trait pointillé le long de `points`, refermé si `ferme` : des tirets de 2 unités,
+    /// des vides de 1,6, comme le bord d'une sélection.
+    fn pointilles(&self, points: &[P], ferme: bool) {
+        const TIRET: f32 = 2.0;
+        const VIDE: f32 = 1.6;
+        let mut chemin = points.to_vec();
+        if ferme && let Some(&premier) = points.first() {
+            chemin.push(premier);
+        }
+        let trait_ = self.trait_couleur(TRAIT * 0.85, self.couleur);
+        // La position dans le motif tiret-vide, reportée d'un segment au suivant.
+        let mut phase = 0.0;
+        for paire in chemin.windows(2) {
+            let ((x0, y0), (x1, y1)) = (paire[0], paire[1]);
+            let longueur = (x1 - x0).hypot(y1 - y0);
+            let mut fait = 0.0;
+            while fait < longueur {
+                let dans_le_tiret = phase < TIRET;
+                let reste = if dans_le_tiret {
+                    TIRET - phase
+                } else {
+                    TIRET + VIDE - phase
+                };
+                let pas = reste.min(longueur - fait);
+                if dans_le_tiret {
+                    let (a, b) = (fait / longueur, (fait + pas) / longueur);
+                    self.peintre.line_segment(
+                        [
+                            self.pt((lerp(x0, x1, a), lerp(y0, y1, a))),
+                            self.pt((lerp(x0, x1, b), lerp(y0, y1, b))),
+                        ],
+                        trait_,
+                    );
+                }
+                fait += pas;
+                phase = (phase + pas) % (TIRET + VIDE);
+            }
+        }
     }
 
     fn estompee(&self, alpha: f32) -> Color32 {
@@ -720,6 +777,56 @@ fn taille_d_etape(p: &Pinceau, n: u8, carree: bool) {
     }
 }
 
+/// La pixelisation : seize carreaux dont les teintes gardent une forme floue — un disque
+/// clair au centre, qui s'estompe vers les coins. Ce qu'elle couvre se devine encore.
+fn pixelisation(p: &Pinceau) {
+    const TEINTES: [f32; 16] = [
+        0.20, 0.42, 0.48, 0.24, //
+        0.44, 0.90, 0.82, 0.46, //
+        0.40, 0.78, 0.94, 0.50, //
+        0.18, 0.36, 0.44, 0.22,
+    ];
+    let (x0, cote) = (3.6, 12.8 / 4.0);
+    for (i, &alpha) in TEINTES.iter().enumerate() {
+        let (cx, cy) = ((i % 4) as f32, (i / 4) as f32);
+        let debut = (x0 + cx * cote, x0 + cy * cote);
+        p.rect_plein(
+            debut,
+            (debut.0 + cote, debut.1 + cote),
+            0.0,
+            p.estompee(alpha),
+        );
+    }
+    p.rect((3.6, 3.6), (16.4, 16.4), 1.6, None);
+}
+
+/// Le lasso : un polygone pointillé, et ses sommets, posés un à un.
+fn zone_lasso(p: &Pinceau) {
+    let sommets = [
+        (4.0, 6.0),
+        (11.6, 3.6),
+        (16.4, 9.0),
+        (12.4, 16.2),
+        (5.2, 13.6),
+    ];
+    p.pointilles(&sommets, true);
+    for sommet in sommets {
+        p.disque(sommet, 1.3, p.couleur);
+    }
+}
+
+/// La main levée : une boucle pointillée aux bords irréguliers.
+fn zone_libre(p: &Pinceau) {
+    let points: Vec<P> = (0..=60)
+        .map(|i| {
+            let a = i as f32 / 60.0 * TAU;
+            let r = 6.0 + 0.9 * (3.0 * a).sin() + 0.5 * (5.0 * a + 1.0).cos();
+            (10.0 + r * a.cos(), 10.0 + 0.92 * r * a.sin())
+        })
+        .collect();
+    p.pointilles(&points, false);
+}
+
 /// L'aplat est noir dans l'image : l'icône aussi, dans les deux thèmes, cernée de l'encre
 /// pour se détacher d'un fond sombre.
 fn aplat(p: &Pinceau) {
@@ -974,7 +1081,7 @@ mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 61] = [
+    const TOUTES: [Icone; 66] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1012,6 +1119,11 @@ mod tests {
         Icone::Grain(1),
         Icone::Grain(2),
         Icone::Aplat,
+        Icone::Pixelisation,
+        Icone::ZoneRectangle,
+        Icone::ZoneEllipse,
+        Icone::ZoneLasso,
+        Icone::ZoneLibre,
         Icone::Image,
         Icone::Coche,
         Icone::Alerte,
