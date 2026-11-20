@@ -25,7 +25,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   copies de plus d'un jour s'effacent à la copie suivante, jamais la dernière. Sous Windows,
   le presse-papiers reçoit le PNG de Capture-Craft, densité comprise, puis `CF_DIBV5` et le
   fichier — ADR 0029, #32.
-
+- Les réglages ont une section *Vignette* : son côté de l'écran, à gauche ou à droite, et sa
+  fermeture une fois la capture déposée ailleurs par un glisser — un glisser abandonné la
+  laisse ouverte. Changer l'un ou l'autre écrit `configuration.json` en version 4 — #33.
 - Un skill pour les agents, `skills/capture-craft` : il apprend à Claude Code — ou à tout
   agent qui a un terminal — à annoter une capture avec `ccraft` — flèches, encadrés, textes,
   étapes, cadre —, à en passer les secrets en revue et à les masquer en aplat ou en mosaïque,

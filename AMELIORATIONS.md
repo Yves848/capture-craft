@@ -108,6 +108,19 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-32 — La vignette : son côté, et sa fermeture après un glisser
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #33, analyse de CleanShot X
+
+La vignette paraissait en bas à droite et restait ouverte après un glisser-déposer. Deux
+réglages, dans la version 4 de la configuration : son côté, et sa fermeture une fois la
+capture déposée ailleurs — pas après un glisser abandonné. **Vu marcher** : sous Linux, sur
+un écran virtuel, la vignette à gauche.
+
+**Jamais vu** : un vrai glisser, sur le Mac comme sur le PC.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-31 — Copier pose le fichier et l'image
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #32, analyse de CleanShot X
