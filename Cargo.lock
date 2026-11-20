@@ -645,6 +645,7 @@ dependencies = [
  "block2 0.6.2",
  "ccraft-coeur",
  "chrono",
+ "clipboard-win",
  "dirs 6.0.0",
  "drag",
  "eframe",

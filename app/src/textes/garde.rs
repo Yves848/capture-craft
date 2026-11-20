@@ -62,6 +62,8 @@ const PERMISES: &[&str] = &[
     "/AppTranslocation/",
     "Capture-Craft/{}",
     r#"=identifier "{identifiant}" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "{EQUIPE}""#,
+    // Le nom du fichier d'une copie qui n'a pas de nom (ADR 0029) : celui de l'application.
+    "Capture-Craft.png",
     // Ce que `capture-craft --version` écrit, que lisent les scripts de publication.
     "capture-craft {}{marque}",
     // Le début des messages du cœur qui nomment une annotation : on l'ôte pour qui la saisit

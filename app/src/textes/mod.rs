@@ -527,8 +527,12 @@ pub struct Systeme {
     pub posee_au_lieu_de: fn(&str, &str) -> String,
     #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
     pub glisser_sous_linux: S,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub presse_papiers_refuse: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub dossier_des_copies_inconnu: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub fichier_de_la_copie: fn(&str) -> String,
     #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub fenetre_introuvable: fn(&str) -> String,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

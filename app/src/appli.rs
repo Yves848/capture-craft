@@ -455,7 +455,11 @@ impl Appli {
         let Some(image) = self.aplatie(&tampon) else {
             return;
         };
-        match plateforme::copier_image(ctx, &image, None) {
+        let Some(capture) = &self.capture else {
+            return;
+        };
+        let nom = capture.ouvert.nom_d_export();
+        match plateforme::copier_image(ctx, &image, None, &nom) {
             Ok(()) => {
                 composants::confirmer(ctx, composants::cle(COPIE));
                 let texte = configuration::avec_note(

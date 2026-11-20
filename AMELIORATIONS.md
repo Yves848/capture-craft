@@ -108,6 +108,22 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-31 — Copier pose le fichier et l'image
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #32, analyse de CleanShot X
+
+Copier posait l'image seule ; un champ de téléversement, le Finder ou l'Explorateur veulent
+un fichier. La copie pose maintenant l'image et un fichier écrit pour elle, avec les mêmes
+octets, dans les caches de l'utilisateur ; sous Windows, le PNG de Capture-Craft, densité
+comprise
+([ADR 0029](docs/adr/0029-copier-pose-l-image-et-un-fichier-ecrit-pour-chaque-copie.md)).
+**Vu marcher** : sur le Mac, un presse-papiers à part reçoit un seul élément, le PNG et
+l'adresse d'un fichier aux mêmes octets.
+
+**Jamais vus** : la copie sous Windows, seulement compilée ; une vraie application qui colle.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-30 — La densité des captures, et leur réduction à 1×
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #31, analyse de CleanShot X
