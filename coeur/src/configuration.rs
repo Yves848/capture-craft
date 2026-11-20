@@ -1,12 +1,13 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
 //! ses captures — le filigrane (issue #21) — ou pour toute l'application — sa langue
-//! (issue #27).
+//! (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
 //! se copie tel quel d'une machine à l'autre (ADR 0019). Comme le document (ADR 0005), elle
 //! refuse ce qu'elle ne connaît pas : un réglage ignoré en silence pourrait être celui qui
 //! pose le filigrane. Et comme lui (ADR 0017), elle s'écrit dans la plus ancienne version qui
-//! la contient : qui ne choisit pas de langue garde un fichier que la version d'avant lit.
+//! la contient : qui ne choisit pas de langue garde un fichier que la version d'avant lit, et
+//! qui garde les mises à jour automatiques, un fichier que lit celle d'avant encore.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,9 +17,11 @@ use crate::{Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 2;
+pub const VERSION_CONFIGURATION: u32 = 3;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
+/// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
+const VERSION_DE_LA_MISE_A_JOUR: u32 = 3;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +36,40 @@ pub struct Configuration {
     /// (ADR 0025). Refuser le fichier entier pour une langue venue d'une version plus
     /// récente ôterait le filigrane, en silence, à toutes les images qui sortent.
     pub langue: Option<String>,
+    /// Comment l'application se met à jour (ADR 0026). Le mode par défaut, `automatique`,
+    /// ne s'écrit pas : le fichier reste dans la plus ancienne version qui le contient.
+    pub mise_a_jour: ModeDeMiseAJour,
+}
+
+/// Comment l'application apprend qu'une version est sortie, et la prend (ADR 0026).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModeDeMiseAJour {
+    /// Elle cherche au lancement puis chaque jour, et installe ce qu'elle trouve ; la
+    /// nouvelle version prend au relancement.
+    #[default]
+    Automatique,
+    /// Elle cherche de même, et demande avant d'installer.
+    Proposee,
+    /// Elle ne contacte aucun serveur d'elle-même : on cherche depuis les réglages.
+    Manuelle,
+}
+
+impl ModeDeMiseAJour {
+    pub const TOUS: [ModeDeMiseAJour; 3] = [
+        ModeDeMiseAJour::Automatique,
+        ModeDeMiseAJour::Proposee,
+        ModeDeMiseAJour::Manuelle,
+    ];
+
+    /// Cherche-t-elle d'elle-même ?
+    pub fn cherche_seule(self) -> bool {
+        self != ModeDeMiseAJour::Manuelle
+    }
+
+    fn est_par_defaut(&self) -> bool {
+        *self == ModeDeMiseAJour::default()
+    }
 }
 
 /// La configuration telle qu'elle s'écrit : sa version est celle qu'elle demande.
@@ -43,6 +80,8 @@ struct Ecrite<'a> {
     filigrane: &'a ReglageDuFiligrane,
     #[serde(skip_serializing_if = "Option::is_none")]
     langue: &'a Option<String>,
+    #[serde(skip_serializing_if = "ModeDeMiseAJour::est_par_defaut")]
+    mise_a_jour: &'a ModeDeMiseAJour,
 }
 
 impl Serialize for Configuration {
@@ -52,6 +91,7 @@ impl Serialize for Configuration {
             version: self.version(),
             filigrane: &self.filigrane,
             langue: &self.langue,
+            mise_a_jour: &self.mise_a_jour,
         }
         .serialize(s)
     }
@@ -78,12 +118,13 @@ pub enum SortieDeLImage {
 }
 
 impl Default for Configuration {
-    /// Aucun filigrane posé nulle part, la langue du système.
+    /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: ReglageDuFiligrane::default(),
             langue: None,
+            mise_a_jour: ModeDeMiseAJour::default(),
         }
     }
 }
@@ -106,6 +147,9 @@ struct Lue {
     filigrane: ReglageDuFiligrane,
     #[serde(default)]
     langue: Option<String>,
+    /// Lu tel quel : sa seule présence demande la version 3, même s'il vaut le défaut.
+    #[serde(default)]
+    mise_a_jour: Option<ModeDeMiseAJour>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -118,7 +162,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if self.langue.is_some() {
+        if !self.mise_a_jour.est_par_defaut() {
+            VERSION_DE_LA_MISE_A_JOUR
+        } else if self.langue.is_some() {
             VERSION_DE_LA_LANGUE
         } else {
             1
@@ -161,10 +207,19 @@ impl Configuration {
                 )));
             }
         }
+        // Comme la langue : la version 2 de l'outil refuserait ce champ.
+        if lue.mise_a_jour.is_some() && lue.version < VERSION_DE_LA_MISE_A_JOUR {
+            return Err(illisible(format!(
+                "le champ « mise_a_jour » est de la version {VERSION_DE_LA_MISE_A_JOUR} du format, \
+                 et la configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
             langue: lue.langue,
+            mise_a_jour: lue.mise_a_jour.unwrap_or_default(),
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -248,9 +303,9 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 3");
+        let plus_recente = json.replace("\"version\": 1", "\"version\": 4");
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 3"), "{erreur}");
+        assert!(erreur.contains("version 4"), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -335,5 +390,71 @@ mod tests {
             let lue = Configuration::lire(&avec_langue(admis).ecrire()).unwrap();
             assert_eq!(lue.langue.as_deref(), Some(admis));
         }
+    }
+
+    fn avec_mode(mode: ModeDeMiseAJour) -> Configuration {
+        Configuration {
+            mise_a_jour: mode,
+            ..avec_texte("Confidentiel")
+        }
+    }
+
+    /// Qui garde les mises à jour automatiques garde le fichier de la version d'avant :
+    /// la 0.3.0 le lit encore, filigrane compris. Choisir un autre mode le fait passer en
+    /// version 3, et y revenir le fait redescendre.
+    #[test]
+    fn le_mode_par_defaut_ne_s_ecrit_pas() {
+        let defaut = avec_texte("Confidentiel");
+        assert_eq!(defaut.mise_a_jour, ModeDeMiseAJour::Automatique);
+        assert!(
+            !defaut.ecrire().contains("mise_a_jour"),
+            "{}",
+            defaut.ecrire()
+        );
+        assert_eq!(version_ecrite(&defaut), 1);
+        let avec_langue = Configuration {
+            langue: Some("en".into()),
+            ..defaut.clone()
+        };
+        assert_eq!(version_ecrite(&avec_langue), 2);
+
+        for mode in [ModeDeMiseAJour::Proposee, ModeDeMiseAJour::Manuelle] {
+            let choisi = avec_mode(mode);
+            assert_eq!(version_ecrite(&choisi), 3, "{mode:?}");
+            assert_eq!(Configuration::lire(&choisi.ecrire()).unwrap(), choisi);
+        }
+        assert!(
+            avec_mode(ModeDeMiseAJour::Manuelle)
+                .ecrire()
+                .contains("\"manuelle\"")
+        );
+        assert!(
+            avec_mode(ModeDeMiseAJour::Proposee)
+                .ecrire()
+                .contains("\"proposee\"")
+        );
+    }
+
+    /// Écrit à la main, `automatique` se lit — c'est le défaut —, mais demande la version 3
+    /// comme les autres : la 0.3.0 refuserait le champ.
+    #[test]
+    fn le_mode_demande_la_version_3() {
+        let json = avec_mode(ModeDeMiseAJour::Manuelle).ecrire();
+        for ancienne in [1, 2] {
+            let declare = json.replace("\"version\": 3", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("mise_a_jour") && erreur.contains("version 3"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let explicite = json.replace("\"manuelle\"", "\"automatique\"");
+        let lue = Configuration::lire(&explicite).unwrap();
+        assert_eq!(lue.mise_a_jour, ModeDeMiseAJour::Automatique);
+        assert_eq!(version_ecrite(&lue), 1, "réécrite, elle redescend");
+
+        let inconnu = json.replace("\"manuelle\"", "\"hebdomadaire\"");
+        let erreur = Configuration::lire(&inconnu).unwrap_err().to_string();
+        assert!(erreur.contains("hebdomadaire"), "{erreur}");
     }
 }

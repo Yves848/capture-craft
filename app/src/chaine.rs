@@ -39,6 +39,7 @@ use crate::configuration::{self, Tampon};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
+use crate::mise_a_jour::{self, MiseAJour};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
 use crate::reglages::{self, FenetreDesReglages};
@@ -63,6 +64,12 @@ const BIBLIOTHEQUE: &str = "bibliotheque";
 const EDITEUR: &str = "editeur";
 const CAPTURER: &str = "capturer";
 const REGLAGES: &str = "reglages";
+const INSTALLER: &str = "installer";
+const RELANCER: &str = "relancer";
+/// L'écart que l'accueil dessiné par egui garde entre sa dernière ligne et le bas du
+/// panneau : quand ses lignes — une mise à jour, un message — ne laissent plus ce jour, la
+/// fenêtre grandit d'autant.
+const JOUR_DE_L_ACCUEIL: f32 = 12.0;
 /// Le temps qu'on laisse à la fenêtre principale pour disparaître avant de capturer : sans
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
@@ -434,6 +441,14 @@ pub struct Chaine {
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
+    /// La mise à jour (ADR 0026) : son veilleur, et ce que le menu en montre.
+    mise_a_jour: MiseAJour,
+    menu_de_mise_a_jour: Option<mise_a_jour::Etat>,
+    /// « Relancer » a été demandé : on quitte comme « Quitter », puis la nouvelle version
+    /// démarre.
+    relancer: bool,
+    /// La hauteur ajoutée à l'accueil dessiné par egui pour ses lignes de plus.
+    hauteur_en_plus: f32,
 }
 
 impl Chaine {
@@ -450,6 +465,11 @@ impl Chaine {
         plateforme::au_premier_plan();
         let raccourci = Raccourci::installer(ctx);
         let barre = BarreDesMenus::installer(ctx, raccourci::etiquette());
+        let reveil = ctx.clone();
+        let mise_a_jour = MiseAJour::demarrer(configuration.clone(), move || {
+            reveil.request_repaint_of(ViewportId::ROOT);
+            reveil.request_repaint_of(FenetreDesReglages::identifiant());
+        });
         let mut chaine = Chaine {
             capteur: capture::du_systeme(factice),
             bibliotheque: Bibliotheque::du_systeme(),
@@ -467,6 +487,10 @@ impl Chaine {
             capture_differee: None,
             quitter: false,
             sortie_permise: false,
+            mise_a_jour,
+            menu_de_mise_a_jour: None,
+            relancer: false,
+            hauteur_en_plus: 0.0,
         };
         if let Err(e) = densite {
             chaine.signaler((tr().accueil.densite_refusee)(&e));
@@ -510,10 +534,7 @@ impl Chaine {
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
-        Chaine::racine(
-            ctx,
-            ViewportCommand::InnerSize(taille_de_l_accueil().into()),
-        );
+        Chaine::racine(ctx, ViewportCommand::InnerSize(self.taille_de_l_accueil()));
         Chaine::racine(ctx, ViewportCommand::Visible(true));
         Chaine::racine(ctx, ViewportCommand::Focus);
         plateforme::au_premier_plan();
@@ -819,7 +840,10 @@ impl Chaine {
             ctx.request_repaint();
         }
         if renonce {
+            // Une relance à laquelle on renonce ne reste pas en attente : le « Quitter »
+            // suivant quitterait, et relancerait sans qu'on l'ait demandé.
             self.quitter = false;
+            self.relancer = false;
         }
         // Le tiroir de l'éditeur s'est relu de lui-même : c'est l'éditeur qui a écrit.
         if reecrite.is_some() {
@@ -846,6 +870,109 @@ impl Chaine {
                 self.montrer_l_accueil(ctx);
             }
             ActionDuMenu::Quitter => self.quitter(ctx),
+            ActionDuMenu::MiseAJour => match self.mise_a_jour.etat() {
+                mise_a_jour::Etat::Installee(_) => self.mise_a_jour.demander_la_relance(),
+                // L'accueil montre où en est l'installation.
+                _ => {
+                    self.mise_a_jour.installer();
+                    self.montrer_l_accueil(ctx);
+                }
+            },
+        }
+    }
+
+    // --- La mise à jour (ADR 0026) --------------------------------------------------------
+
+    /// La taille de l'accueil, ses lignes de plus comprises.
+    fn taille_de_l_accueil(&self) -> Vec2 {
+        let [l, h] = taille_de_l_accueil();
+        Vec2::new(l, h + self.hauteur_en_plus)
+    }
+
+    /// Ce que l'accueil dit de la mise à jour : une version à installer, installée, en
+    /// cours, ou un échec. Rien quand tout est à jour : ce n'est pas une nouvelle.
+    fn ligne_de_mise_a_jour(&self) -> Option<chrome::Ligne> {
+        let m = &tr().mise_a_jour;
+        let ligne = |icone, texte, alerte, bouton: Option<(&'static str, &str)>| chrome::Ligne {
+            icone,
+            texte,
+            alerte,
+            bouton: bouton.map(|(cle, texte)| (cle, texte.to_owned())),
+        };
+        match self.mise_a_jour.etat() {
+            mise_a_jour::Etat::Disponible(p) => Some(ligne(
+                Icone::Enregistrer,
+                (m.accueil_disponible)(&p.version.to_string()),
+                false,
+                Some((INSTALLER, m.installer)),
+            )),
+            mise_a_jour::Etat::Telechargement(v) => Some(ligne(
+                Icone::Enregistrer,
+                (m.telechargement)(&v.to_string()),
+                false,
+                None,
+            )),
+            mise_a_jour::Etat::Installee(v) => Some(ligne(
+                Icone::Coche,
+                (m.accueil_installee)(&v.to_string()),
+                false,
+                Some((RELANCER, m.relancer)),
+            )),
+            mise_a_jour::Etat::Echec {
+                raison,
+                publication,
+                ..
+            } => Some(ligne(
+                Icone::Alerte,
+                (m.accueil_echec)(&raison),
+                true,
+                publication.map(|_| (INSTALLER, m.installer)),
+            )),
+            _ => None,
+        }
+    }
+
+    /// Accorde le menu de l'icône à l'état de la mise à jour, quand il a changé.
+    fn suivre_la_mise_a_jour(&mut self, ctx: &egui::Context) {
+        if self.mise_a_jour.relance_demandee() {
+            self.relancer = true;
+            self.quitter(ctx);
+        }
+        let etat = self.mise_a_jour.etat();
+        if self.menu_de_mise_a_jour.as_ref() == Some(&etat) {
+            return;
+        }
+        if let Ok(barre) = &self.barre {
+            let m = &tr().mise_a_jour;
+            let element = match &etat {
+                mise_a_jour::Etat::Installee(v) => Some((m.menu_relancer)(&v.to_string())),
+                autre => autre
+                    .a_installer()
+                    .map(|p| (m.menu_installer)(&p.version.to_string())),
+            };
+            barre.mise_a_jour(element.as_deref());
+        }
+        self.menu_de_mise_a_jour = Some(etat);
+        if matches!(self.etat, Etat::Accueil) {
+            ctx.request_repaint();
+        }
+    }
+
+    /// Le moment de quitter pour relancer : la nouvelle version démarre, et attend la fin de
+    /// celle-ci. Si elle ne démarre pas, on ne quitte pas, et l'accueil le dit.
+    fn lancer_la_nouvelle_version(&mut self, ctx: &egui::Context) -> bool {
+        if !self.relancer {
+            return true;
+        }
+        self.relancer = false;
+        match self.mise_a_jour.relancer() {
+            Ok(()) => true,
+            Err(e) => {
+                self.quitter = false;
+                self.signaler(e);
+                self.montrer_l_accueil(ctx);
+                false
+            }
         }
     }
 
@@ -968,7 +1095,11 @@ impl Chaine {
             Some(reglages) if ouverte => verrou(reglages).fenetre.relire(),
             _ => {
                 self.reglages = Some(Arc::new(Mutex::new(Reglages {
-                    fenetre: FenetreDesReglages::new(ctx, self.configuration.clone()),
+                    fenetre: FenetreDesReglages::new(
+                        ctx,
+                        self.configuration.clone(),
+                        self.mise_a_jour.clone(),
+                    ),
                     ouvert: true,
                 })));
             }
@@ -1093,6 +1224,10 @@ impl Chaine {
                 message.texte.clone(),
             );
         }
+        // La mise à jour en dernier : sa ligne peut porter un bouton.
+        if let Some(ligne) = self.ligne_de_mise_a_jour() {
+            lignes.push(ligne);
+        }
         let a = &tr().accueil;
         let note = if self.en_tache_de_fond() {
             if cfg!(target_os = "macos") {
@@ -1140,6 +1275,9 @@ impl Chaine {
     fn accueil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let panneau = self.panneau();
+        let hauteur = ctx
+            .input(|i| i.viewport().inner_rect)
+            .map_or(ui.max_rect().height(), |r| r.height());
         // Sous macOS, des vues d'AppKit posées sur la fenêtre, egui n'en peignant que le
         // fond ; fenêtre introuvable, egui dessine tout.
         let natifs = if chrome::natif() {
@@ -1155,7 +1293,20 @@ impl Chaine {
                     .show(ui, |ui| ui.set_min_size(ui.available_size()));
                 evenements
             }
-            None => chrome::dessiner_panneau(ui, &panneau),
+            None => {
+                // Dessiné par egui, l'accueil ne grandit pas de lui-même avec ses lignes :
+                // il prend la hauteur que demande ce qu'il vient de dessiner, jamais moins que
+                // sa taille d'origine. AppKit, lui, mesure ses vues.
+                let (evenements, ecart) = chrome::dessiner_panneau(ui, &panneau);
+                let en_plus = (hauteur + JOUR_DE_L_ACCUEIL - ecart - taille_de_l_accueil()[1])
+                    .max(0.0)
+                    .ceil();
+                if (en_plus - self.hauteur_en_plus).abs() > 1.0 {
+                    self.hauteur_en_plus = en_plus;
+                    Chaine::racine(&ctx, ViewportCommand::InnerSize(self.taille_de_l_accueil()));
+                }
+                evenements
+            }
         };
         for evenement in evenements {
             match evenement {
@@ -1169,6 +1320,8 @@ impl Chaine {
                     cle: BIBLIOTHEQUE, ..
                 } => self.ouvrir_la_bibliotheque(&ctx),
                 Evenement::Clic { cle: REGLAGES, .. } => self.ouvrir_les_reglages(&ctx),
+                Evenement::Clic { cle: INSTALLER, .. } => self.mise_a_jour.installer(),
+                Evenement::Clic { cle: RELANCER, .. } => self.mise_a_jour.demander_la_relance(),
                 _ => {}
             }
         }
@@ -1391,7 +1544,12 @@ impl eframe::App for Chaine {
         self.suivre_l_editeur(ctx);
         self.suivre_la_bibliotheque(ctx);
         self.suivre_les_reglages(ctx);
-        if self.quitter && self.editeur.is_none() && !self.sortie_permise {
+        self.suivre_la_mise_a_jour(ctx);
+        if self.quitter
+            && self.editeur.is_none()
+            && !self.sortie_permise
+            && self.lancer_la_nouvelle_version(ctx)
+        {
             self.sortie_permise = true;
             // `Close` ne fait que déposer une demande, lue à l'image suivante : sans elle,
             // une fenêtre principale cachée — « Quitter » depuis la barre des menus —

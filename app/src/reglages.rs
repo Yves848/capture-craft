@@ -1,6 +1,7 @@
 //! La fenêtre des réglages — issue #21 : la « configuration » de Capture-Craft. Elle règle
-//! la langue de l'application (issue #27), et le filigrane : où il se pose — à la copie, à
-//! l'enregistrement —, ce qu'il dit — un texte, un logo —, son allure et sa place.
+//! la langue de l'application (issue #27), ses mises à jour (issue #28), et le filigrane : où
+//! il se pose — à la copie, à l'enregistrement —, ce qu'il dit — un texte, un logo —, son
+//! allure et sa place.
 //!
 //! La langue choisie s'enregistre comme le reste, mais ne prend qu'au prochain lancement
 //! (ADR 0025) : la fenêtre le dit tant que la langue en vigueur n'est pas celle qui sera
@@ -18,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
     ANGLE, Ancre, Configuration, Couleur, Disposition, ECART, Filigrane, Graisse, Hauteur,
-    ImageRvba, Logo, MARGE, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
+    ImageRvba, Logo, MARGE, ModeDeMiseAJour, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
@@ -30,6 +31,7 @@ use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
 use crate::langue::{self, Langue, Origine, tr};
+use crate::mise_a_jour::{self, Inactive, MiseAJour};
 use crate::modele::palette;
 use crate::textes;
 
@@ -73,6 +75,7 @@ fn vers_egui(c: Couleur) -> Color32 {
 pub struct FenetreDesReglages {
     ctx: egui::Context,
     configuration: Partage,
+    mise_a_jour: MiseAJour,
     /// Ce que montrent les contrôles : la configuration en vigueur, et ce qu'on vient d'y
     /// changer — qui peut ne pas se dessiner.
     brouillon: Configuration,
@@ -107,7 +110,11 @@ struct Memoire {
 }
 
 impl FenetreDesReglages {
-    pub fn new(ctx: &egui::Context, configuration: Partage) -> FenetreDesReglages {
+    pub fn new(
+        ctx: &egui::Context,
+        configuration: Partage,
+        mise_a_jour: MiseAJour,
+    ) -> FenetreDesReglages {
         let brouillon = configuration.configuration();
         let mut fenetre = FenetreDesReglages {
             ctx: ctx.clone(),
@@ -131,6 +138,7 @@ impl FenetreDesReglages {
             zone_apercu: None,
             fermer: false,
             configuration,
+            mise_a_jour,
         };
         fenetre.retenir();
         fenetre
@@ -412,11 +420,100 @@ impl FenetreDesReglages {
         }
     }
 
+    /// Les mises à jour (ADR 0026) : le mode, ce que la mise à jour fait, et où elle en est.
+    fn mises_a_jour(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let m = &tr().mise_a_jour;
+        groupe(ui, j, m.titre, Some(m.detail));
+        let rang = |mode| {
+            ModeDeMiseAJour::TOUS
+                .iter()
+                .position(|m| *m == mode)
+                .unwrap_or(0)
+        };
+        if let Some(choisi) = segments(
+            ui,
+            j,
+            "mise-a-jour",
+            &m.modes,
+            rang(self.brouillon.mise_a_jour),
+        ) {
+            self.brouillon.mise_a_jour = ModeDeMiseAJour::TOUS[choisi];
+        }
+        note(ui, j, m.modes_detail[rang(self.brouillon.mise_a_jour)]);
+
+        let version = self.mise_a_jour.version().to_string();
+        let etat = self.mise_a_jour.etat();
+        match etat {
+            mise_a_jour::Etat::Inactive(Inactive::Essai) => {
+                return note(ui, j, &(m.version_d_essai)(&version));
+            }
+            mise_a_jour::Etat::Inactive(Inactive::SansVersionPubliee) => {
+                return note(ui, j, &(m.sans_version_publiee)(&version));
+            }
+            _ => {}
+        }
+        match self.mise_a_jour.reelle() {
+            Some(reelle) => avertir(ui, j, &(m.version_simulee)(&version, &reelle.to_string())),
+            None => note(ui, j, &(m.version_installee)(&version)),
+        }
+        if self.configuration.illisible().is_some() {
+            avertir(ui, j, m.configuration_illisible);
+        }
+        let (texte, echec) = match &etat {
+            mise_a_jour::Etat::Inactive(_) | mise_a_jour::Etat::Attente => {
+                (m.pas_encore.to_owned(), false)
+            }
+            mise_a_jour::Etat::Recherche => (m.recherche.to_owned(), false),
+            mise_a_jour::Etat::AJour { quand } => ((m.a_jour)(&mise_a_jour::quand(*quand)), false),
+            mise_a_jour::Etat::Disponible(p) => ((m.disponible)(&p.version.to_string()), false),
+            mise_a_jour::Etat::Telechargement(v) => ((m.telechargement)(&v.to_string()), false),
+            mise_a_jour::Etat::Installee(v) => ((m.installee)(&v.to_string()), false),
+            mise_a_jour::Etat::Echec { raison, quand, .. } => {
+                ((m.echec)(raison, &mise_a_jour::quand(*quand)), true)
+            }
+        };
+        if echec {
+            avertir(ui, j, &texte);
+        } else {
+            note(ui, j, &texte);
+        }
+        ui.horizontal(|ui| {
+            if matches!(etat, mise_a_jour::Etat::Installee(_)) {
+                if composants::bouton_secondaire(ui, m.relancer).clicked() {
+                    self.mise_a_jour.demander_la_relance();
+                }
+                return;
+            }
+            let libre = !etat.occupe();
+            if ui
+                .add_enabled_ui(libre, |ui| composants::bouton_secondaire(ui, m.rechercher))
+                .inner
+                .clicked()
+            {
+                self.mise_a_jour.rechercher();
+            }
+            if libre
+                && etat.a_installer().is_some()
+                && composants::bouton_secondaire(ui, m.installer).clicked()
+            {
+                self.mise_a_jour.installer();
+            }
+        });
+        // Une recherche ou une installation en cours se suit sans qu'on bouge la souris.
+        if etat.occupe() {
+            self.ctx.request_repaint_after_for(
+                Duration::from_millis(500),
+                FenetreDesReglages::identifiant(),
+            );
+        }
+    }
+
     fn formulaire(&mut self, ui: &mut egui::Ui, j: &Jetons) {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.spacing_mut().slider_width = 170.0;
         let r = &tr().reglages;
         self.langue(ui, j);
+        self.mises_a_jour(ui, j);
 
         groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
 
@@ -1037,9 +1134,11 @@ mod tests {
     use super::*;
 
     fn fenetre() -> FenetreDesReglages {
+        let partage = Partage::depuis(Err("pas de fichier".into()));
         FenetreDesReglages::new(
             &egui::Context::default(),
-            Partage::depuis(Err("pas de fichier".into())),
+            partage.clone(),
+            MiseAJour::demarrer(partage, || {}),
         )
     }
 
