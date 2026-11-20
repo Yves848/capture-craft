@@ -411,6 +411,26 @@ fn un_mauvais_appel_rend_2_et_l_aide() {
         vec!["nouveau", "a.png", "--force"],
         vec!["nouveau", "a.png", "--filigrane", "c.json"],
         vec!["rendre", "doc.json", "--sortie", "x.png", "--filigrane"],
+        vec![
+            "rendre", "doc.json", "--sortie", "x.png", "--zone", "0,0,1,1",
+        ],
+        vec!["reperer", "a.png"],
+        vec!["reperer", "a.png", "--sortie", "x.png", "--zone"],
+        vec!["reperer", "a.png", "--sortie", "x.png", "--zone", "1,2,3"],
+        vec!["reperer", "a.png", "--sortie", "x.png", "--zone", "1,2,0,4"],
+        vec![
+            "reperer", "a.png", "--sortie", "x.png", "--zone", "-1,2,3,4",
+        ],
+        vec![
+            "reperer",
+            "a.png",
+            "--sortie",
+            "x.png",
+            "--filigrane",
+            "c.json",
+        ],
+        vec!["aide", "inconnu"],
+        vec!["aide", "document", "configuration"],
     ] {
         let sortie = ccraft(&arguments);
         assert_eq!(sortie.status.code(), Some(2), "{arguments:?}");
@@ -525,4 +545,258 @@ fn un_filigrane_qui_ne_se_dessine_pas_refuse_le_rendu() {
         assert!(erreur(&sortie).contains(motif), "{}", erreur(&sortie));
         assert!(!d.join("aplatie.png").exists());
     }
+}
+
+/// Un agent lit le format dans le `ccraft` qu'il a sous la main (ADR 0027) : l'aide rend la
+/// documentation du dépôt telle quelle, précédée de la version qui la lit.
+#[test]
+fn l_aide_rend_le_format_que_lit_cette_version() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs");
+    for (sujet, fichier) in [
+        ("document", "format-document.md"),
+        ("configuration", "format-configuration.md"),
+    ] {
+        let sortie = ccraft(&["aide", sujet]);
+        assert!(sortie.status.success(), "{sujet}");
+        let texte = String::from_utf8(sortie.stdout).unwrap();
+        let attendu = fs::read_to_string(docs.join(fichier)).unwrap();
+        assert!(texte.ends_with(&attendu), "aide {sujet} : pas {fichier}");
+        assert!(
+            texte.starts_with(&format!(
+                "<!-- ccraft {} : docs/{fichier}",
+                env!("CARGO_PKG_VERSION")
+            )),
+            "{sujet}"
+        );
+    }
+    let aide = String::from_utf8(ccraft(&["aide"]).stdout).unwrap();
+    assert!(aide.contains("ccraft reperer"));
+    assert!(aide.contains("ccraft aide [document | configuration]"));
+}
+
+/// Ce que `reperer` écrit, lu de sa sortie en JSON : l'agrandissement, le pas de la grille
+/// en largeur, et où tombe le coin de la zone dans l'image de travail.
+fn planche(sortie: &Value) -> (u32, u32, u32, u32) {
+    let n = |v: &Value| u32::try_from(v.as_u64().unwrap()).unwrap();
+    (
+        n(&sortie["echelle"]),
+        n(&sortie["pas"]["x"]),
+        n(&sortie["decalage"][0]),
+        n(&sortie["decalage"][1]),
+    )
+}
+
+/// Un pixel de l'image, au milieu de son agrandissement dans l'image de travail : loin des
+/// traits de la grille, qui tombent sur la frontière des pixels.
+fn agrandi(travail: &ImageRvba, sortie: &Value, zone: (u32, u32), x: u32, y: u32) -> [u8; 4] {
+    let (echelle, _, gauche, haut) = planche(sortie);
+    travail.pixel(
+        gauche + (x - zone.0) * echelle + echelle / 2,
+        haut + (y - zone.1) * echelle + echelle / 2,
+    )
+}
+
+#[test]
+fn reperer_montre_la_zone_pixel_pour_pixel_sous_sa_grille() {
+    let d = dossier("reperer-zone");
+    let origine = image(300, 200, 5);
+    poser_image(&d.join("capture.png"), &origine);
+    let sortie = json(&ccraft(&[
+        "reperer",
+        chemin(&d.join("capture.png")),
+        "--zone",
+        "40,30,50,20",
+        "--sortie",
+        chemin(&d.join("reperes.png")),
+    ]));
+    assert_eq!(sortie["commande"], "reperer");
+    assert_eq!(
+        sortie["zone"],
+        serde_json::json!({ "x": 40, "y": 30, "largeur": 50, "hauteur": 20 })
+    );
+    assert_eq!(
+        sortie["image"],
+        serde_json::json!({ "largeur": 300, "hauteur": 200 })
+    );
+    let (echelle, pas, gauche, haut) = planche(&sortie);
+    assert!(echelle > 1, "une zone de 50 pixels s'agrandit");
+    let travail = lire_image(&d.join("reperes.png"));
+    assert_eq!(
+        (travail.largeur(), travail.hauteur()),
+        (gauche + 50 * echelle, haut + 20 * echelle)
+    );
+    assert_eq!(sortie["largeur"], travail.largeur());
+
+    // Chaque pixel de la zone est là, à sa place, tel quel : ni lissé, ni décalé.
+    for y in 30..50 {
+        for x in 40..90 {
+            assert_eq!(
+                agrandi(&travail, &sortie, (40, 30), x, y),
+                origine.pixel(x, y),
+                "({x}, {y})"
+            );
+        }
+    }
+    // La grille passe sur les multiples du pas, à la frontière des pixels.
+    let ligne = 40u32.div_ceil(pas) * pas;
+    assert!(ligne < 90, "une ligne au moins traverse la zone");
+    let xs = gauche + (ligne - 40) * echelle;
+    let ys = haut + 5 * echelle + echelle / 2;
+    assert_ne!(travail.pixel(xs, ys), origine.pixel(ligne, 35));
+    // Les bandeaux sont blancs, hors des chiffres.
+    assert_eq!(
+        travail.pixel(0, travail.hauteur() - 1),
+        [255, 255, 255, 255]
+    );
+    assert_eq!(
+        travail.pixel(travail.largeur() - 1, 0),
+        [255, 255, 255, 255]
+    );
+}
+
+/// Un document se repère rendu : ses masques posés, mais pas son cadre, pour que les
+/// coordonnées de la grille soient celles qu'on écrit dans le document.
+#[test]
+fn reperer_un_document_montre_ses_masques_sans_son_cadre() {
+    let d = dossier("reperer-document");
+    let origine = image(60, 40, 6);
+    poser_image(&d.join("capture.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    let document = d.join("capture.json");
+    let mut contenu: Value = serde_json::from_slice(&fs::read(&document).unwrap()).unwrap();
+    contenu["version"] = 2.into();
+    contenu["annotations"] = serde_json::from_str(UN_MASQUE).unwrap();
+    contenu["cadre"] = serde_json::json!({ "marge": 10, "fond": "#ff0000" });
+    fs::write(&document, serde_json::to_vec_pretty(&contenu).unwrap()).unwrap();
+
+    let sortie = json(&ccraft(&[
+        "reperer",
+        chemin(&document),
+        "--sortie",
+        chemin(&d.join("reperes.png")),
+    ]));
+    assert_eq!(
+        sortie["zone"],
+        serde_json::json!({ "x": 0, "y": 0, "largeur": 60, "hauteur": 40 })
+    );
+    let (echelle, _, gauche, haut) = planche(&sortie);
+    let travail = lire_image(&d.join("reperes.png"));
+    assert_eq!(
+        (travail.largeur(), travail.hauteur()),
+        (gauche + 60 * echelle, haut + 40 * echelle),
+        "le cadre et sa marge n'y sont pas"
+    );
+    // Le masque couvre x 2..7, y 3..7.
+    for (x, y) in [(2, 3), (6, 6), (4, 5)] {
+        assert_eq!(agrandi(&travail, &sortie, (0, 0), x, y), [0, 0, 0, 255]);
+    }
+    for (x, y) in [(7, 6), (1, 3), (30, 20)] {
+        assert_eq!(
+            agrandi(&travail, &sortie, (0, 0), x, y),
+            origine.pixel(x, y)
+        );
+    }
+}
+
+#[test]
+fn reperer_ramene_une_zone_qui_deborde_et_refuse_une_zone_dehors() {
+    let d = dossier("reperer-limites");
+    poser_image(&d.join("capture.png"), &image(300, 200, 7));
+    let deborde = ccraft(&[
+        "reperer",
+        chemin(&d.join("capture.png")),
+        "--zone",
+        "290,190,50,50",
+        "--sortie",
+        chemin(&d.join("bord.png")),
+    ]);
+    assert!(erreur(&deborde).contains("dépasse"), "{}", erreur(&deborde));
+    let deborde = json(&deborde);
+    assert_eq!(
+        deborde["zone"],
+        serde_json::json!({ "x": 290, "y": 190, "largeur": 10, "hauteur": 10 })
+    );
+    assert_eq!(deborde["avertissements"].as_array().unwrap().len(), 1);
+
+    let dehors = ccraft(&[
+        "reperer",
+        chemin(&d.join("capture.png")),
+        "--zone",
+        "300,0,10,10",
+        "--sortie",
+        chemin(&d.join("dehors.png")),
+    ]);
+    assert_eq!(dehors.status.code(), Some(1));
+    assert!(
+        erreur(&dehors).contains("hors de l'image"),
+        "{}",
+        erreur(&dehors)
+    );
+    assert!(!d.join("dehors.png").exists());
+}
+
+/// L'image de travail ne remplace jamais ce qu'elle montre : ni l'image, ni le document, ni
+/// son image d'origine — même avec --ecraser.
+#[test]
+fn reperer_ne_remplace_ni_l_image_ni_le_document() {
+    let d = dossier("reperer-garde");
+    let origine = image(30, 20, 8);
+    poser_image(&d.join("capture.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    let document = fs::read(d.join("capture.json")).unwrap();
+    for (source, sortie) in [
+        ("capture.png", "capture.png"),
+        ("capture.json", "capture.png"),
+        ("capture.json", "capture.json"),
+    ] {
+        let refus = ccraft(&[
+            "reperer",
+            chemin(&d.join(source)),
+            "--sortie",
+            chemin(&d.join(sortie)),
+            "--ecraser",
+        ]);
+        assert_eq!(refus.status.code(), Some(1), "{source} → {sortie}");
+    }
+    assert_eq!(lire_image(&d.join("capture.png")), origine);
+    assert_eq!(fs::read(d.join("capture.json")).unwrap(), document);
+
+    let reperes = d.join("reperes.png");
+    fs::write(&reperes, b"autre chose").unwrap();
+    let refus = ccraft(&[
+        "reperer",
+        chemin(&d.join("capture.png")),
+        "--sortie",
+        chemin(&reperes),
+    ]);
+    assert_eq!(refus.status.code(), Some(1));
+    assert_eq!(fs::read(&reperes).unwrap(), b"autre chose");
+}
+
+/// Une bande large et basse — une ligne de texte — a des lignes dans sa hauteur aussi : avec
+/// le pas de son grand côté, elle n'en aurait aucune, et rien n'y situerait un bord haut ou
+/// bas. Constaté par un agent qui suivait le skill, sur une zone de 800 × 60.
+#[test]
+fn reperer_quadrille_aussi_une_bande_etroite() {
+    let d = dossier("reperer-bande");
+    let origine = image(300, 200, 9);
+    poser_image(&d.join("capture.png"), &origine);
+    let sortie = json(&ccraft(&[
+        "reperer",
+        chemin(&d.join("capture.png")),
+        "--zone",
+        "0,30,300,24",
+        "--sortie",
+        chemin(&d.join("bande.png")),
+    ]));
+    let pas_y = u32::try_from(sortie["pas"]["y"].as_u64().unwrap()).unwrap();
+    assert!(
+        pas_y * 2 <= 24,
+        "deux lignes au moins dans 24 pixels de haut — pas de {pas_y}"
+    );
+    // La ligne d'ordonnée 30 + pas_y est tracée, au milieu de la bande.
+    let (echelle, _, gauche, haut) = planche(&sortie);
+    let travail = lire_image(&d.join("bande.png"));
+    let (x, y) = (gauche + 150 * echelle + echelle / 2, haut + pas_y * echelle);
+    assert_ne!(travail.pixel(x, y), origine.pixel(150, 30 + pas_y));
 }
