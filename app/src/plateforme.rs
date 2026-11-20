@@ -309,6 +309,19 @@ pub fn en_carte(fenetre: &impl raw_window_handle::HasWindowHandle, carte: Option
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn en_carte<T>(_fenetre: &T, _carte: Option<bool>) {}
 
+/// La forme de carte, comme [`en_carte`], pour la fenêtre fille titrée `titre` : une carte de
+/// la pile (issue #40). Rien tant que la fenêtre n'existe pas — eframe ne la crée qu'après la
+/// passe qui la montre.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub fn carte_par_titre(titre: &str, refaire_l_ombre: bool) {
+    if let Ok(poignee) = Poignee::de_la_fenetre(titre) {
+        en_carte(&poignee, Some(refaire_l_ombre));
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn carte_par_titre(_titre: &str, _refaire_l_ombre: bool) {}
+
 /// Ce que le système a fait d'une fenêtre de sélection qu'on voulait poser sur son écran,
 /// au-dessus de tout.
 #[derive(Clone, Debug, PartialEq)]
@@ -536,47 +549,6 @@ pub fn cacher(_dossier: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Lance le glisser-déposer d'un fichier depuis la fenêtre principale. `apercu` : l'image,
-/// en PNG, qui suit le pointeur. `deposee` passe à vrai quand le fichier est déposé
-/// quelque part — pas quand le geste est abandonné. Sous Windows, ne rend la main qu'une
-/// fois le fichier déposé ou le geste abandonné ; sous macOS, aussitôt.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-pub fn glisser_fichier(
-    fenetre: &eframe::Frame,
-    fichier: std::path::PathBuf,
-    apercu: Vec<u8>,
-    interface: eframe::egui::Context,
-    deposee: std::sync::Arc<std::sync::atomic::AtomicBool>,
-) -> Result<(), String> {
-    let au_depot = move |resultat: drag::DragResult, _position: drag::CursorPosition| {
-        if est_un_depot(&resultat) {
-            deposee.store(true, std::sync::atomic::Ordering::Release);
-        }
-        // Le dépôt a lieu chez une autre application : sans ce réveil, l'interface ne
-        // repasse pas avant le prochain mouvement de la souris.
-        interface.request_repaint();
-    };
-    drag::start_drag(
-        fenetre,
-        drag::DragItem::Files(vec![fichier]),
-        drag::Image::Raw(apercu),
-        au_depot,
-        drag::Options::default(),
-    )
-    .map_err(|e| e.to_string())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub fn glisser_fichier(
-    _fenetre: &eframe::Frame,
-    _fichier: std::path::PathBuf,
-    _apercu: Vec<u8>,
-    _interface: eframe::egui::Context,
-    _deposee: std::sync::Arc<std::sync::atomic::AtomicBool>,
-) -> Result<(), String> {
-    Err(crate::langue::tr().systeme.glisser_sous_linux.into())
-}
-
 /// Le glisser a-t-il déposé le fichier quelque part ? Lâché hors de toute cible, sur une
 /// cible qui le refuse, ou annulé par Échap, non : macOS le dit par une opération nulle,
 /// Windows par `DRAGDROP_S_CANCEL`.
@@ -587,19 +559,33 @@ fn est_un_depot(resultat: &drag::DragResult) -> bool {
 
 /// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
 /// `titre` : eframe ne donne la fenêtre du système que pour la fenêtre principale, et la
-/// bibliothèque est une fenêtre à elle (issue #10). Sous macOS, la session de glisser part
-/// de la vue de cette fenêtre ; sous Windows, `DoDragDrop` ne lit pas la fenêtre, mais la
-/// bibliothèque de glisser en demande une.
+/// bibliothèque comme chaque carte de la pile sont des fenêtres à elles (issues #10, #40).
+/// Sous macOS, la session de glisser part de la vue de cette fenêtre ; sous Windows,
+/// `DoDragDrop` ne lit pas la fenêtre, mais la bibliothèque de glisser en demande une.
+///
+/// `apercu` : l'image, en PNG, qui suit le pointeur. `deposee`, s'il est donné, passe à vrai
+/// quand le fichier est déposé quelque part — pas quand le geste est abandonné. Sous Windows,
+/// ne rend la main qu'une fois le fichier déposé ou le geste abandonné ; sous macOS, aussitôt.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn glisser_depuis(
     titre: &str,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
     interface: eframe::egui::Context,
+    deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 ) -> Result<(), String> {
     let poignee = Poignee::de_la_fenetre(titre)?;
-    let au_depot = move |_resultat: drag::DragResult, _position: drag::CursorPosition| {
+    let au_depot = move |resultat: drag::DragResult, _position: drag::CursorPosition| {
+        if let Some(deposee) = &deposee
+            && est_un_depot(&resultat)
+        {
+            deposee.store(true, std::sync::atomic::Ordering::Release);
+        }
+        // Le dépôt a lieu chez une autre application : sans ce réveil, l'interface ne
+        // repasse pas avant le prochain mouvement de la souris. La fenêtre principale lit
+        // le dépôt.
         interface.request_repaint();
+        interface.request_repaint_of(eframe::egui::ViewportId::ROOT);
     };
     drag::start_drag(
         &poignee,
@@ -617,6 +603,7 @@ pub fn glisser_depuis(
     _fichier: std::path::PathBuf,
     _apercu: Vec<u8>,
     _interface: eframe::egui::Context,
+    _deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 ) -> Result<(), String> {
     Err(crate::langue::tr().systeme.glisser_sous_linux.into())
 }

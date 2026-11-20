@@ -282,6 +282,7 @@ pub struct Accueil {
 pub struct Vignette {
     pub glisse_l_image: S,
     pub copiee: S,
+    pub tout_fermer: S,
 }
 
 /// La bibliothèque : sa fenêtre et le tiroir de l'éditeur.

@@ -1,39 +1,36 @@
 //! La chaîne — issue #8 : le raccourci fige les écrans, on trace une zone, la capture entre
 //! dans la bibliothèque, une vignette paraît dans un coin ; de là on la copie, on la glisse,
-//! on l'annote.
+//! on l'annote. Les vignettes s'empilent (issue #40, `pile.rs`).
 //!
 //! L'application vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
 //! zone de notification (Windows), et on la quitte depuis son menu. La fenêtre principale
-//! d'eframe sert deux fois : à l'accueil, montré à chaque lancement — l'état du raccourci,
-//! la bibliothèque, ce qui a échoué —, puis à la vignette. C'est elle qui porte la vignette
-//! parce que le glisser-déposer a besoin de la fenêtre du système, et qu'eframe ne la donne
-//! que pour celle-là. Les fenêtres de sélection et l'éditeur sont des fenêtres filles,
-//! « différées » (voir `selection.rs`) : leur état est partagé derrière un verrou, et elles
-//! réveillent la fenêtre principale quand elles ont quelque chose à lui dire.
+//! d'eframe porte l'accueil, montré à chaque lancement — l'état du raccourci, la
+//! bibliothèque, ce qui a échoué. Les fenêtres de sélection, les cartes de la pile et
+//! l'éditeur sont des fenêtres filles, « différées » (voir `selection.rs`) : leur état est
+//! partagé derrière un verrou, et elles réveillent la fenêtre principale quand elles ont
+//! quelque chose à lui dire. Celles qu'il faut retrouver dans le système — pour un glisser,
+//! une forme — le sont par leur titre.
 //!
 //! Fenêtre principale cachée, eframe n'appelle que [`eframe::App::logic`] : le raccourci et
 //! le menu s'y traitent, et la capture s'y fait.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ccraft_coeur::{
-    Horodatage, Provenance, RectPx, ReglageDeLaVignette, SortieDeLImage, encoder_png,
-};
+use ccraft_coeur::{Horodatage, Provenance, RectPx, SortieDeLImage};
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
-use eframe::egui::{self, Frame, TextureOptions, Vec2, ViewportCommand, ViewportId, WindowLevel};
+use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
 
 use crate::apparence;
 use crate::appkit;
 use crate::appli::Appli;
-use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
+use crate::bibliotheque::{Bibliotheque, Entree};
 use crate::cadres::{self, Habillage};
 use crate::capture::geometrie::{
-    ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, reduire, rogner, zone_dans_le_repere,
+    ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, rogner, zone_dans_le_repere,
 };
-use crate::capture::{self, Capteur, Ecran, Fenetre};
+use crate::capture::{self, Capteur, Fenetre};
 use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
@@ -41,6 +38,7 @@ use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
 use crate::mise_a_jour::{self, MiseAJour};
+use crate::pile::{Message, Pile, Vignette};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
 use crate::reglages::{self, FenetreDesReglages};
@@ -217,139 +215,6 @@ pub fn ranger_la_zone(
     })
 }
 
-struct Message {
-    texte: String,
-    erreur: bool,
-    depuis: Instant,
-}
-
-/// La vignette d'une capture rangée.
-struct Vignette {
-    entree: Entree,
-    sortie: Sortie,
-    texture: egui::TextureHandle,
-    /// L'image qui suit le pointeur pendant le glisser, en PNG.
-    apercu: Vec<u8>,
-    ecran: Ecran,
-    /// La configuration avec laquelle l'image visible a été écrite : un autre filigrane la
-    /// fait réécrire avant qu'on la copie ou la glisse.
-    generation: u64,
-    /// Un glisser parti de cette vignette a déposé la capture quelque part (issue #33).
-    deposee: Arc<AtomicBool>,
-    /// Les cadres des autres écrans au moment de la capture : la vignette n'entre pas en
-    /// passant sur l'un d'eux (issue #39).
-    voisins: Vec<[f64; 4]>,
-    /// L'entrée en glissant, tant qu'elle dure.
-    arrivee: Option<Arrivee>,
-    /// Les passes où macOS doit encore recalculer l'ombre de la fenêtre, d'après la forme de
-    /// la carte qu'on vient d'y dessiner.
-    ombre_a_refaire: u8,
-}
-
-/// La vignette glisse de `depart` à `fin`, dans le repère des écrans, en [`carte::ENTREE`].
-struct Arrivee {
-    debut: Instant,
-    depart: [f64; 2],
-    fin: [f64; 2],
-}
-
-/// Où en est une entrée commencée il y a `ecoule` secondes : ralentie vers la fin, finie à
-/// `duree` — tout de suite si elle est nulle.
-fn glissement(depart: [f64; 2], fin: [f64; 2], ecoule: f32, duree: f32) -> ([f64; 2], bool) {
-    if ecoule >= duree {
-        return (fin, true);
-    }
-    let t = f64::from((ecoule / duree).clamp(0.0, 1.0));
-    let k = 1.0 - (1.0 - t).powi(3);
-    (
-        [
-            depart[0] + (fin[0] - depart[0]) * k,
-            depart[1] + (fin[1] - depart[1]) * k,
-        ],
-        false,
-    )
-}
-
-impl Vignette {
-    fn new(
-        ctx: &egui::Context,
-        entree: Entree,
-        ecran: Ecran,
-        voisins: Vec<[f64; 4]>,
-        configuration: &configuration::Partage,
-    ) -> Result<Vignette, String> {
-        let generation = configuration.generation();
-        let sortie = bibliotheque::sortie(
-            &entree,
-            &configuration.tampon(SortieDeLImage::Enregistrement),
-        )?;
-        let (texture, apercu) = Vignette::images(ctx, &sortie)?;
-        Ok(Vignette {
-            entree,
-            sortie,
-            texture,
-            apercu,
-            ecran,
-            generation,
-            deposee: Arc::default(),
-            voisins,
-            arrivee: None,
-            ombre_a_refaire: 0,
-        })
-    }
-
-    fn images(
-        ctx: &egui::Context,
-        sortie: &Sortie,
-    ) -> Result<(egui::TextureHandle, Vec<u8>), String> {
-        let affichee = reduire(&sortie.image, 720);
-        let texture = ctx.load_texture(
-            "vignette",
-            egui::ColorImage::from_rgba_unmultiplied(
-                [affichee.largeur() as usize, affichee.hauteur() as usize],
-                affichee.octets(),
-            ),
-            TextureOptions::LINEAR,
-        );
-        let apercu = encoder_png(&reduire(&sortie.image, 192)).map_err(|e| e.to_string())?;
-        Ok((texture, apercu))
-    }
-
-    /// Relit l'image après un enregistrement de l'éditeur, ou un changement du filigrane —
-    /// qui réécrit l'image visible.
-    fn relire(
-        &mut self,
-        ctx: &egui::Context,
-        configuration: &configuration::Partage,
-    ) -> Result<(), String> {
-        let generation = configuration.generation();
-        self.sortie = bibliotheque::sortie(
-            &self.entree,
-            &configuration.tampon(SortieDeLImage::Enregistrement),
-        )?;
-        (self.texture, self.apercu) = Vignette::images(ctx, &self.sortie)?;
-        self.generation = generation;
-        Ok(())
-    }
-
-    /// Relit l'image si le filigrane a changé depuis qu'elle a été écrite.
-    fn a_jour(
-        &mut self,
-        ctx: &egui::Context,
-        configuration: &configuration::Partage,
-    ) -> Result<(), String> {
-        if self.generation == configuration.generation() {
-            return Ok(());
-        }
-        self.relire(ctx, configuration)
-    }
-
-    /// La carte et l'image qu'elle porte, en points.
-    fn dimensions(&self) -> carte::Dimensions {
-        carte::dimensions(self.sortie.image.largeur(), self.sortie.image.hauteur())
-    }
-}
-
 enum Etat {
     Accueil,
     /// Tout est caché ; l'icône de la barre des menus reste.
@@ -366,7 +231,6 @@ enum Etat {
         poses: Vec<Pose>,
         depuis_l_accueil: bool,
     },
-    Vignette(Box<Vignette>),
 }
 
 /// L'éditeur, partagé avec sa fenêtre.
@@ -461,6 +325,11 @@ pub struct Chaine {
     barre: Result<BarreDesMenus, String>,
     etat: Etat,
     message: Option<Message>,
+    /// Les vignettes posées (issue #40).
+    pile: Pile,
+    /// La pile a été montrée à la passe d'avant : cachée le temps d'une capture, ses fenêtres
+    /// reviennent neuves.
+    pile_montree: bool,
     editeur: Option<Arc<Mutex<Editeur>>>,
     /// La fenêtre de la bibliothèque, quand elle est ouverte.
     rayons: Option<Arc<Mutex<Rayons>>>,
@@ -514,6 +383,8 @@ impl Chaine {
             barre,
             etat: Etat::Accueil,
             message: None,
+            pile: Pile::default(),
+            pile_montree: false,
             editeur: None,
             rayons: None,
             focaliser_la_bibliotheque: 0,
@@ -539,20 +410,8 @@ impl Chaine {
         chaine
     }
 
-    fn dire(&mut self, texte: impl Into<String>) {
-        self.message = Some(Message {
-            texte: texte.into(),
-            erreur: false,
-            depuis: Instant::now(),
-        });
-    }
-
     fn signaler(&mut self, texte: impl Into<String>) {
-        self.message = Some(Message {
-            texte: texte.into(),
-            erreur: true,
-            depuis: Instant::now(),
-        });
+        self.message = Some(Message::signaler(texte));
     }
 
     /// Sans icône dans la barre des menus — sous Linux —, rien ne se cache : l'accueil
@@ -587,80 +446,60 @@ impl Chaine {
         Chaine::racine(ctx, ViewportCommand::Visible(false));
     }
 
-    /// Pose la vignette dans le coin de son écran, à la taille de sa carte : en y entrant
-    /// en glissant si `entrer`, et si le système ne demande pas de réduire les animations.
-    fn poser_la_vignette(&mut self, ctx: &egui::Context, entrer: bool) {
-        let cote = self.configuration.vignette().cote;
-        let Etat::Vignette(vignette) = &mut self.etat else {
-            return;
-        };
-        let taille = vignette.dimensions().carte;
-        let zone = vignette.ecran.zone_utile.or(vignette.ecran.cadre);
-        Chaine::racine(ctx, ViewportCommand::Decorations(false));
-        Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
-        Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
-        vignette.arrivee = None;
-        vignette.ombre_a_refaire = 3;
-        if let Some(zone) = zone {
-            let u = vignette.ecran.unite_par_point;
-            let fin =
-                capture::geometrie::coin_bas(zone, [taille.x, taille.y], [16.0, 16.0], u, cote);
-            let depart = match vignette.ecran.cadre {
-                Some(cadre) if entrer && apparence::duree(carte::ENTREE) > 0.0 => {
-                    capture::geometrie::depart_de_la_vignette(
-                        fin,
-                        [taille.x, taille.y],
-                        u,
-                        cadre,
-                        &vignette.voisins,
-                        cote,
-                    )
-                }
-                _ => fin,
-            };
-            if depart != fin {
-                vignette.arrivee = Some(Arrivee {
-                    debut: Instant::now(),
-                    depart,
-                    fin,
-                });
-            }
-            let densite = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
-            let [x, y] = plateforme::vers_points(depart, densite);
-            Chaine::racine(ctx, ViewportCommand::OuterPosition(egui::pos2(x, y)));
-        }
-        Chaine::racine(ctx, ViewportCommand::Visible(true));
-        Chaine::racine(ctx, ViewportCommand::Focus);
-        plateforme::au_premier_plan();
+    // --- La pile des vignettes (issue #40) ------------------------------------------------
+
+    /// Donne à chaque carte sa place dans la pile, en glissant si le système ne demande pas
+    /// de réduire les animations ; une nouvelle entre du bord de son côté.
+    fn disposer_la_pile(&mut self, ctx: &egui::Context) {
+        let anime = apparence::duree(carte::ENTREE) > 0.0;
+        self.pile
+            .disposer(self.configuration.vignette().cote, anime);
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
         ctx.request_repaint();
     }
 
-    /// Une passe de l'entrée de la vignette, si elle glisse encore.
-    fn faire_entrer_la_vignette(&mut self, ctx: &egui::Context) {
-        let Etat::Vignette(vignette) = &mut self.etat else {
-            return;
-        };
-        let Some(arrivee) = &vignette.arrivee else {
-            return;
-        };
-        let (position, finie) = glissement(
-            arrivee.depart,
-            arrivee.fin,
-            arrivee.debut.elapsed().as_secs_f32(),
-            apparence::duree(carte::ENTREE),
-        );
-        if finie {
-            vignette.arrivee = None;
-        } else {
+    /// Montre la pile pour cette passe, sauf le temps d'une capture : elle entrerait dans
+    /// l'image (Windows ne l'en exclut pas), et sous les fenêtres de sélection.
+    fn montrer_la_pile(&mut self, ctx: &egui::Context) {
+        let montree = !self.pile.est_vide()
+            && self.capture_differee.is_none()
+            && !matches!(self.etat, Etat::Selection { .. });
+        if montree && !self.pile_montree {
+            self.pile.reparaitre();
+        }
+        self.pile_montree = montree;
+        if montree && self.pile.montrer(ctx, &self.configuration) {
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
-        let densite = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
-        let [x, y] = plateforme::vers_points(position, densite);
-        Chaine::racine(ctx, ViewportCommand::OuterPosition(egui::pos2(x, y)));
+    }
+
+    /// Ce que les cartes ont demandé depuis la dernière passe : copier au clavier, annoter,
+    /// fermer — l'une, la plus récente, toutes —, et ce qu'un glisser a déposé.
+    fn suivre_la_pile(&mut self, ctx: &egui::Context) {
+        let suite = self.pile.suivre(self.configuration.vignette());
+        if let Some(carte) = suite.copier {
+            let mut vignette = verrou(&carte);
+            vignette.copier(ctx, &self.configuration);
+            ctx.request_repaint_of(vignette.identifiant());
+        }
+        if let Some(document) = suite.annoter {
+            self.ouvrir_l_editeur(ctx, Some(&document));
+        }
+        if !suite.changee {
+            return;
+        }
+        if !self.pile.est_vide() {
+            self.disposer_la_pile(ctx);
+        } else if matches!(self.etat, Etat::Repos) {
+            // La dernière carte fermée : sans icône dans la barre des menus, l'accueil
+            // revient, comme après la vignette seule.
+            self.au_repos(ctx);
+        }
     }
 
     fn racine_visible(&self) -> bool {
-        matches!(self.etat, Etat::Accueil | Etat::Vignette(_))
+        matches!(self.etat, Etat::Accueil)
     }
 
     // --- La capture -------------------------------------------------------------------------
@@ -670,7 +509,8 @@ impl Chaine {
             return;
         }
         let depuis_l_accueil = matches!(self.etat, Etat::Accueil);
-        if self.racine_visible() {
+        // L'accueil et la pile disparaissent avant que les écrans soient figés.
+        if self.racine_visible() || !self.pile.est_vide() {
             Chaine::racine(ctx, ViewportCommand::Visible(false));
             self.etat = Etat::Repos;
             self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil));
@@ -840,14 +680,23 @@ impl Chaine {
             Ok(vignette) => {
                 self.relire_la_bibliotheque();
                 self.relire_le_tiroir();
-                self.etat = Etat::Vignette(Box::new(vignette));
                 self.message = None;
-                if !preparation.avertissements.is_empty() {
-                    self.dire(preparation.avertissements.join(tr().commun.separateur));
-                } else if tampon.alerte() {
-                    self.signaler(configuration::avec_note(tr().accueil.rangee, &tampon, ""));
+                let carte = self.pile.poser(vignette);
+                {
+                    // Ce que la capture a à dire se lit sur sa carte.
+                    let mut vignette = verrou(&carte);
+                    if !preparation.avertissements.is_empty() {
+                        vignette.dire(preparation.avertissements.join(tr().commun.separateur));
+                    } else if tampon.alerte() {
+                        vignette.signaler(configuration::avec_note(
+                            tr().accueil.rangee,
+                            &tampon,
+                            "",
+                        ));
+                    }
                 }
-                self.poser_la_vignette(ctx, true);
+                self.disposer_la_pile(ctx);
+                plateforme::au_premier_plan();
             }
             Err(e) => {
                 self.signaler((tr().accueil.capture_non_rangee)(&e));
@@ -945,13 +794,13 @@ impl Chaine {
         if reecrite.is_some() {
             self.relire_la_bibliotheque();
         }
-        if let (Some(visible), Etat::Vignette(vignette)) = (reecrite, &mut self.etat)
-            && visible == vignette.entree.visible
-        {
-            match vignette.relire(ctx, &self.configuration) {
+        // La carte relue est celle du document enregistré, où qu'elle soit dans la pile.
+        if let Some(carte) = reecrite.and_then(|visible| self.pile.relue(&visible)) {
+            let relue = verrou(&carte).relire(ctx, &self.configuration);
+            match relue {
                 // Un cadre posé dans l'éditeur change la taille de l'image, donc de la carte.
-                Ok(()) => self.poser_la_vignette(ctx, false),
-                Err(e) => self.signaler((tr().accueil.vignette_ne_relit_pas)(&e)),
+                Ok(()) => self.disposer_la_pile(ctx),
+                Err(e) => verrou(&carte).signaler((tr().accueil.vignette_ne_relit_pas)(&e)),
             }
         }
     }
@@ -1425,107 +1274,6 @@ impl Chaine {
             }
         }
     }
-
-    fn vignette(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        let Etat::Vignette(vignette) = &self.etat else {
-            return;
-        };
-        let dimensions = vignette.dimensions();
-        let texture = vignette.texture.id();
-        let legende = format!(
-            "{} × {}",
-            vignette.sortie.image.largeur(),
-            vignette.sortie.image.hauteur()
-        );
-        let mut copier = ctx.input_mut(|i| {
-            i.consume_shortcut(&egui::KeyboardShortcut::new(
-                egui::Modifiers::COMMAND,
-                egui::Key::C,
-            ))
-        });
-        let mut fermer = ctx.input(|i| i.key_pressed(egui::Key::Escape))
-            || fermer_apres_le_glisser(&vignette.deposee, self.configuration.vignette());
-        let message = self
-            .message
-            .as_ref()
-            .filter(|m| m.depuis.elapsed() < Duration::from_secs(if m.erreur { 12 } else { 5 }))
-            .map(|m| carte::Message {
-                texte: &m.texte,
-                echec: m.erreur,
-            });
-        let gestes = carte::carte(ui, texture, dimensions, message, &legende);
-        copier |= gestes.copier;
-        fermer |= gestes.fermer;
-        let glisser = gestes.glisser;
-        let annoter = gestes.annoter;
-
-        if copier {
-            let configuration = self.configuration.clone();
-            let Etat::Vignette(vignette) = &mut self.etat else {
-                return;
-            };
-            let tampon = configuration.tampon(SortieDeLImage::Copie);
-            let copie = vignette
-                .a_jour(&ctx, &configuration)
-                .and_then(|()| vignette.sortie.copier(&ctx, &tampon));
-            match copie {
-                Ok(texte) => {
-                    if tampon.alerte() {
-                        self.signaler(texte);
-                    } else {
-                        self.dire(texte);
-                    }
-                }
-                Err(e) => self.signaler((tr().commun.impossible_de_copier)(&e)),
-            }
-            ctx.request_repaint_after(Duration::from_secs(5));
-        }
-        if glisser {
-            let configuration = self.configuration.clone();
-            let Etat::Vignette(vignette) = &mut self.etat else {
-                return;
-            };
-            // L'image glissée est le fichier visible : il doit porter le filigrane réglé.
-            if let Err(e) = vignette.a_jour(&ctx, &configuration) {
-                self.signaler((tr().commun.glisser_impossible)(&e));
-                return;
-            }
-            let Etat::Vignette(vignette) = &self.etat else {
-                return;
-            };
-            // Le glisser-déposer exige un chemin absolu.
-            let fichier = std::fs::canonicalize(&vignette.sortie.fichier)
-                .unwrap_or_else(|_| vignette.sortie.fichier.clone());
-            if let Err(e) = plateforme::glisser_fichier(
-                frame,
-                fichier,
-                vignette.apercu.clone(),
-                ctx.clone(),
-                Arc::clone(&vignette.deposee),
-            ) {
-                self.signaler((tr().commun.glisser_impossible)(&e));
-            }
-        }
-        if annoter {
-            let Etat::Vignette(vignette) = &self.etat else {
-                return;
-            };
-            let document = vignette.entree.document.clone();
-            self.ouvrir_l_editeur(&ctx, Some(&document));
-        }
-        if fermer {
-            self.message = None;
-            self.au_repos(&ctx);
-        }
-    }
-}
-
-/// La vignette se ferme-t-elle parce qu'un glisser a déposé sa capture ? Seulement si les
-/// réglages le demandent (issue #33). Le dépôt se lit une fois, que la vignette se ferme ou
-/// non : régler la fermeture après coup ne ferme pas sur un dépôt d'avant.
-fn fermer_apres_le_glisser(deposee: &AtomicBool, reglage: ReglageDeLaVignette) -> bool {
-    deposee.swap(false, Ordering::AcqRel) && reglage.fermer_apres_glisser
 }
 
 /// Où le filigrane est posé, s'il l'est quelque part : à la copie, à l'enregistrement.
@@ -1588,22 +1336,11 @@ impl eframe::App for Chaine {
                 plateforme::en_carte(frame, None);
                 self.accueil(ui);
             }
-            Etat::Vignette(_) => {
-                self.faire_entrer_la_vignette(&ctx);
-                let refaire_l_ombre = match &mut self.etat {
-                    Etat::Vignette(vignette) if vignette.ombre_a_refaire > 0 => {
-                        vignette.ombre_a_refaire -= 1;
-                        ctx.request_repaint();
-                        true
-                    }
-                    _ => false,
-                };
-                plateforme::en_carte(frame, Some(refaire_l_ombre));
-                self.vignette(ui, frame);
-            }
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::Repos => {}
         }
+        self.suivre_la_pile(&ctx);
+        self.montrer_la_pile(&ctx);
         self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
         self.montrer_les_reglages(&ctx);
@@ -1616,8 +1353,8 @@ mod tests {
     use crate::cadres::ReglagesCadre;
     use crate::capture::factice::{Factice, mire};
     use crate::capture::geometrie::zone_dans_l_image;
-    use crate::capture::{Autorisation, Placement, Prise};
-    use ccraft_coeur::{Document, ImageRvba, decoder_png};
+    use crate::capture::{Autorisation, Ecran, Placement, Prise};
+    use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
 
     fn dossier(nom: &str) -> PathBuf {
         let d =
@@ -1951,51 +1688,6 @@ mod tests {
     /// en chemin, ou une entrée qui ne s'arrête pas, laisserait la vignette à côté de sa place
     /// ou ferait repeindre sans fin. Elle ralentit vers la fin, et sans durée — le mouvement
     /// réduit — elle est au coin d'emblée.
-    #[test]
-    fn l_entree_de_la_vignette_finit_au_coin() {
-        let (depart, fin) = ([1512.0, 834.0], [1288.0, 834.0]);
-        assert_eq!(glissement(depart, fin, 0.0, 0.0), (fin, true));
-        assert_eq!(glissement(depart, fin, 0.0, 0.24), (depart, false));
-        assert_eq!(glissement(depart, fin, 0.24, 0.24), (fin, true));
-        assert_eq!(glissement(depart, fin, 3.0, 0.24), (fin, true));
-        let mut avant = depart[0];
-        for i in 1..24 {
-            let (p, finie) = glissement(depart, fin, i as f32 * 0.01, 0.24);
-            assert!(!finie && p[0] < avant && p[0] > fin[0] && p[1] == fin[1]);
-            avant = p[0];
-        }
-        let (milieu, _) = glissement(depart, fin, 0.12, 0.24);
-        assert!(
-            depart[0] - milieu[0] > (depart[0] - fin[0]) * 0.75,
-            "à mi-temps, la vignette a fait l'essentiel du chemin : {milieu:?}"
-        );
-    }
-
-    #[test]
-    fn seule_une_capture_deposee_ferme_la_vignette_et_si_on_le_demande() {
-        let fermer = ReglageDeLaVignette {
-            fermer_apres_glisser: true,
-            ..ReglageDeLaVignette::default()
-        };
-        let rester = ReglageDeLaVignette::default();
-
-        let deposee = AtomicBool::new(false);
-        assert!(!fermer_apres_le_glisser(&deposee, fermer), "sans dépôt");
-
-        deposee.store(true, Ordering::Release);
-        assert!(
-            !fermer_apres_le_glisser(&deposee, rester),
-            "sans le réglage"
-        );
-        assert!(
-            !fermer_apres_le_glisser(&deposee, fermer),
-            "un dépôt d'avant le réglage a fermé la vignette"
-        );
-
-        deposee.store(true, Ordering::Release);
-        assert!(fermer_apres_le_glisser(&deposee, fermer), "déposée");
-    }
-
     #[test]
     fn la_provenance_est_celle_de_la_fenetre_sous_la_zone() {
         let racine = dossier("provenance");
