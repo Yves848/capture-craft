@@ -40,6 +40,32 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Copier pose aussi le fichier** (issue #32). Copier — vignette, bibliothèque, tiroir,
+éditeur — pose l'image, comme avant, **et** un fichier qui la porte, au nom de la capture :
+ce que fait ton CleanShot X, *File & Image*. Les destinations qui ne prennent qu'un fichier
+le prennent
+([ADR 0029](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0029-copier-pose-l-image-et-un-fichier-ecrit-pour-chaque-copie.md)).
+Le fichier s'écrit dans `~/Library/Caches/Capture-Craft/copies` — `%LOCALAPPDATA%` sous
+Windows —, un par copie ; ceux de plus d'un jour s'effacent à la copie suivante.
+
+À essayer, sur le Mac puis sur le PC, une capture copiée depuis la vignette, puis la même
+annotée et copiée depuis l'éditeur :
+
+- **le Finder, l'Explorateur** : colle dans un dossier. Un fichier au nom de la capture
+  apparaît-il ? Ouvre-le : est-ce l'image copiée, annotations comprises ?
+- **un champ de téléversement** : colle dans un commentaire d'issue GitLab. L'image se
+  téléverse-t-elle ?
+- **Mail, Pages, Notes ; Word, Teams** : l'image s'y montre-t-elle comme avant, ou en pièce
+  jointe ? Une pièce jointe là où tu voulais l'image, dis-le : un réglage *l'image seule*
+  suivrait ;
+- **la corbeille** : copie une capture, mets-la à la corbeille depuis la bibliothèque, puis
+  colle dans le Finder. Le fichier vient-il encore ?
+- **un filigrane à la copie seulement** : le fichier collé porte-t-il le filigrane ?
+
+Vu sur le Mac, sur un presse-papiers à part : un seul élément, le PNG en tête, le TIFF
+encore offert, et l'adresse d'un fichier qui porte les octets mêmes du PNG. **Jamais vu** :
+la copie sous Windows, seulement compilée ; une vraie application qui colle.
+
 **Les captures Retina à leur taille** (issue #31). Une capture d'un écran Retina garde tous
 ses pixels, deux fois plus de chaque côté que de points. Elle ne le disait pas, et une
 application qui l'affichait la montrait au double de sa taille d'écran. Elle le dit
@@ -59,8 +85,8 @@ lisent pas la densité — ton réglage de CleanShot X. L'original, lui, garde t
   pixels ;
 - **le réglage retiré** : la capture suivante sort avec tous ses pixels, et celle d'avant
   aussi, la prochaine fois qu'on la copie ;
-- **sur le PC, avec un écran à 150 %** : une capture collée dans Word et dans Teams. La copie
-  sous Windows ne dit pas encore la densité (#32) ; la réduction, si ;
+- **sur le PC, avec un écran à 150 %** : une capture collée dans Word et dans Teams. A-t-elle
+  sa taille d'écran ? Puis avec la réduction ;
 - **l'essai porte maintenant 144 ppp** : `sips -g dpiWidth attendu/aplatie.png` doit dire
   144 ; l'empreinte que rend ton `ccraft` la compte.
 

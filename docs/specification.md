@@ -79,6 +79,10 @@ mémoire. L'outil doit les deux.
   lisent pas ; l'original garde ses pixels
   ([ADR 0028](adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md) ;
   issue #31).
+- Copier pose l'image et un fichier qui la porte, pour les destinations qui ne prennent qu'un
+  fichier — un champ de téléversement, le Finder, l'Explorateur
+  ([ADR 0029](adr/0029-copier-pose-l-image-et-un-fichier-ecrit-pour-chaque-copie.md) ;
+  issue #32).
 - Un filigrane, réglé une fois dans les réglages : un texte et un logo, leur allure, leur
   place — un coin ou une mosaïque —, posé à la copie, à l'enregistrement, ou aux deux. Il se
   pose au rendu de l'image qui sort, sur la capture — après les masques, sous le cadre — et

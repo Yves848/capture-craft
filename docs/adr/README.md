@@ -32,6 +32,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0026](0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) | La mise à jour se fait dans l'application, par les outils du système, et prend au relancement | proposé | 2026-11-20 |
 | [0027](0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) | Les agents pilotent Capture-Craft par un skill qui appelle ccraft, pas par un serveur MCP | proposé | 2026-11-20 |
 | [0028](0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md) | Une image dit sa densité dans son PNG, et l'image qui sort se réduit à 1× au choix | proposé | 2026-11-20 |
+| [0029](0029-copier-pose-l-image-et-un-fichier-ecrit-pour-chaque-copie.md) | Copier pose l'image et un fichier, écrit pour chaque copie | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 28 -->
+<!-- Dernier numéro attribué : 29 -->
 
