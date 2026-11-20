@@ -97,17 +97,16 @@ abandonne le job, qui se relance depuis le pipeline.
    publier ([site/README.md](../site/README.md#quand-une-version-sort)).
 
 **Chaque tag fige les versions de format qui étaient ouvertes** : la 0.1.0 a figé la version 1
-du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration (ADR 0007,
-ADR 0017, ADR 0025). Les fichiers ne changent pas : chacun s'écrit toujours dans la plus
-ancienne version qui le contient. Ce qui change, c'est la règle pour la suite — un ajout au
-document ouvre sa version 3, et `VERSION` passe à 3 dans `coeur/src/document.rs`. La
-version 3 de la configuration est ouverte, par le mode des mises à jour (ADR 0026) : le
-prochain tag la fige, et un ajout suivant ouvre la 4, `VERSION_CONFIGURATION` dans
-`coeur/src/configuration.rs`.
+du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, la 0.4.0 sa
+version 3 (ADR 0007, ADR 0017, ADR 0025, ADR 0026). Les fichiers ne changent pas : chacun
+s'écrit toujours dans la plus ancienne version qui le contient. Ce qui change, c'est la règle
+pour la suite — un ajout au document ouvre sa version 3, et `VERSION` passe à 3 dans
+`coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 4, et
+`VERSION_CONFIGURATION` passe à 4 dans `coeur/src/configuration.rs`.
 
 ## Une version publiée part chez chacun
 
-Depuis la version qui suit la 0.3.0, chaque installation cherche la dernière release au
+Depuis la 0.4.0, chaque installation cherche la dernière release au
 lancement puis chaque jour, et en mode automatique l'installe
 ([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)). Un tag
 ne rend donc plus seulement une version téléchargeable : dans la journée, elle remplace la

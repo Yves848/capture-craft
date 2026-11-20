@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.4.0] — 2026-11-20
+
 ### Ajouté
 
 - Capture-Craft se met à jour : au lancement puis chaque jour, il cherche une nouvelle version
@@ -18,8 +20,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   dernière recherche, et *Rechercher maintenant*. Un échec — un dossier où l'on n'écrit pas,
   une archive qui ne correspond pas à son empreinte, le réseau — se dit à l'accueil et dans
   les réglages. Choisir un autre mode qu'*Automatiques* écrit `configuration.json` en
-  version 3, que la 0.3.0 refuse. Les versions d'essai ne se mettent pas à jour. ADR 0026 —
-  #28.
+  version 3, que la 0.3.0 refuse. Les versions d'essai ne se mettent pas à jour. La 0.4.0
+  elle-même s'installe encore à la main, une dernière fois : la 0.3.0 ne sait pas se mettre à
+  jour ; les versions suivantes viendront seules. ADR 0026 — #28.
 
 ## [0.3.0] — 2026-11-20
 

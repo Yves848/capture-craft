@@ -42,7 +42,7 @@ langue qui manque, si.
 |---|---|---|
 | 1 | Le filigrane | 0.2.0 |
 | 2 | La langue de l'application, `langue` | 0.3.0 |
-| 3 | Le mode des mises à jour, `mise_a_jour` | à venir |
+| 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
