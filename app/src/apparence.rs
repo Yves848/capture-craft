@@ -251,6 +251,11 @@ impl Mesures {
 /// sous la barre de titre, que la barre d'outils remplace (`plateforme`) ; ailleurs, le
 /// système garde sa barre de titre.
 pub fn barre_de_titre(fenetre: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    // Le chrome d'AppKit (ADR 0024) a sa barre de titre, sa barre d'outils dessous : la
+    // fenêtre garde celle du système.
+    if crate::chrome::natif() {
+        return fenetre;
+    }
     if cfg!(target_os = "macos") && mesures().barre_fondue {
         fenetre
             .with_fullsize_content_view(true)
