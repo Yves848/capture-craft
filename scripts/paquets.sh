@@ -22,6 +22,16 @@ cd "$racine"
 
 command -v python3 >/dev/null 2>&1 || { echo "paquets : python3 introuvable" >&2; exit 2; }
 version=$(cat "$prep/version")
+
+# La marque de publication (ADR 0026) : publiée sans elle, une version ne se mettrait jamais à
+# jour, et rien ne le dirait ; essayée avec elle, elle se remplacerait par la dernière
+# publiée. L'exécutable de Linux, qui se lance ici, en répond pour celui de Windows : le
+# même script les construit sous la même variable.
+marque=$("$vt/linux/capture-craft" --version)
+[ "$marque" = "$(cat "$prep/marque")" ] || {
+  echo "paquets : capture-craft --version écrit « $marque », la préparation attend « $(cat "$prep/marque") »" >&2
+  exit 1
+}
 travail=$(mktemp -d)
 trap 'rm -rf "$travail"' EXIT
 

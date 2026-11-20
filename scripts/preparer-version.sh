@@ -16,9 +16,11 @@
 # sinon celle de la version de Cargo.toml — la demande de fusion d'une version vide la
 # première et nomme la seconde, que son tag lira.
 #
-# Écrit dans DOSSIER : `version` (X.Y.Z), `notes.md` (la section du CHANGELOG, corps de la
-# release) et `LICENCES-TIERCES.txt` (les licences des composants embarqués, joint à chaque
-# archive). Demande : cargo, cargo-about (`cargo install --locked --features cli cargo-about`).
+# Écrit dans DOSSIER : `version` (X.Y.Z), `marque` (ce que `capture-craft --version` doit
+# écrire : `capture-craft X.Y.Z` pour un tag, suivi de ` essai` à blanc — la marque de
+# publication, sans laquelle une version ne se met pas à jour, ADR 0026), `notes.md` (la
+# section du CHANGELOG, corps de la release) et `LICENCES-TIERCES.txt` (les licences des
+# composants embarqués, joint à chaque archive). Demande : cargo, cargo-about (`cargo install --locked --features cli cargo-about`).
 set -eu
 
 usage="usage : sh scripts/preparer-version.sh (vX.Y.Z | --essai) DOSSIER"
@@ -42,6 +44,7 @@ printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' \
 case "$mode" in
   --essai)
     section="Non publié"
+    marque="capture-craft $version essai"
     ;;
   v*)
     printf '%s\n' "$mode" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' \
@@ -55,6 +58,7 @@ case "$mode" in
     git merge-base --is-ancestor HEAD origin/main \
       || refuser "le commit $(git rev-parse --short HEAD) du tag $mode n'est pas sur main : on ne publie que ce qui est fusionné"
     section=$version
+    marque="capture-craft $version"
     ;;
   *)
     echo "$usage" >&2
@@ -104,4 +108,5 @@ cargo about generate --workspace --locked --offline --fail -c distribution/about
 } >> "$sortie/LICENCES-TIERCES.txt"
 
 printf '%s\n' "$version" > "$sortie/version"
+printf '%s\n' "$marque" > "$sortie/marque"
 echo "Version $version préparée dans $sortie ($(grep -c . "$sortie/notes.md") lignes de notes)"
