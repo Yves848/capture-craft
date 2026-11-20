@@ -91,6 +91,11 @@ pub trait Capteur {
     /// Capture-Craft exceptées.
     fn fenetres(&self) -> Vec<Fenetre>;
 
+    /// Où est le pointeur, dans le repère de [`Ecran::cadre`] : l'écran où la capture
+    /// commence (issue #23). `None` si le système ne le dit pas — la sélection commence
+    /// alors sur le premier écran.
+    fn pointeur(&self) -> Option<[f64; 2]>;
+
     /// Capture tous les écrans.
     fn capturer_tout(&self) -> Result<Vec<Prise>, String>;
 }

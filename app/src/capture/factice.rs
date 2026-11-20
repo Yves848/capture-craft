@@ -12,16 +12,33 @@ use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
 /// La capture factice. Refusée, elle se comporte comme macOS sans autorisation.
 pub struct Factice {
     accordee: bool,
+    /// Où les tests posent le pointeur ; sous Linux, l'application ne le sait pas.
+    pointeur: Option<[f64; 2]>,
 }
 
 impl Factice {
     pub fn accordee() -> Self {
-        Factice { accordee: true }
+        Factice {
+            accordee: true,
+            pointeur: None,
+        }
     }
 
     #[cfg(test)]
     pub fn refusee() -> Self {
-        Factice { accordee: false }
+        Factice {
+            accordee: false,
+            pointeur: None,
+        }
+    }
+
+    /// Le pointeur en `point`, dans le repère des cadres des écrans inventés.
+    #[cfg(test)]
+    pub fn avec_le_pointeur(self, point: [f64; 2]) -> Self {
+        Factice {
+            pointeur: Some(point),
+            ..self
+        }
     }
 }
 
@@ -77,6 +94,10 @@ impl Capteur for Factice {
                 cadre: [0.0, 0.0, 2080.0, 720.0],
             },
         ]
+    }
+
+    fn pointeur(&self) -> Option<[f64; 2]> {
+        self.pointeur
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {

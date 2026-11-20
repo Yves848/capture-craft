@@ -11,6 +11,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   le cadre dans le guide, le filigrane, le tiroir de la bibliothèque. Seules la mosaïque et
   l'aplat y sont encore dits détruire ce qu'ils couvrent ; la pixelisation, non.
 
+### Corrigé
+
+- Sur plusieurs écrans, la capture commence sur l'écran où est le pointeur : sa fenêtre de
+  sélection prend le clavier et montre la barre des modes dès la première image, et la
+  sélection suit le pointeur d'un écran à l'autre. Sous macOS, la sélection de chaque écran
+  reçoit les mouvements du pointeur sans être au premier plan ; avant, l'écran où l'on
+  voulait capturer restait inerte — ni réticule, ni loupe, ni fenêtre éclairée — #23.
+
 ## [0.2.0] — 2026-11-20
 
 ### Ajouté
