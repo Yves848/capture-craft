@@ -318,10 +318,10 @@ impl Partage {
         self.etat().configuration.vignette
     }
 
-    /// Une fenêtre capturée reçoit-elle d'office ses coins, un fond transparent et une
-    /// ombre (issue #41) ?
-    pub fn fenetres_detourees(&self) -> bool {
-        self.etat().configuration.fenetres_detourees
+    /// Ce qui se pose sur une capture rangée : le détourage d'une fenêtre (issue #41), le
+    /// cadre de chaque capture (issue #42).
+    pub fn habillage(&self) -> crate::cadres::Habillage {
+        crate::cadres::Habillage::de(&self.etat().configuration)
     }
 
     /// Pourquoi le fichier ne se lit pas, tant qu'aucun réglage ne l'a remplacé.

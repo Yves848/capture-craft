@@ -1,5 +1,6 @@
 //! La fenêtre des réglages — issue #21 : la « configuration » de Capture-Craft. Elle règle
-//! la langue de l'application (issue #27), ses mises à jour (issue #28), et le filigrane : où
+//! la langue de l'application (issue #27), ses mises à jour (issue #28), les captures — leur
+//! densité, les fenêtres détourées, le cadre de chacune (issue #42) —, et le filigrane : où
 //! il se pose — à la copie, à l'enregistrement —, ce qu'il dit — un texte, un logo —, son
 //! allure et sa place.
 //!
@@ -27,12 +28,13 @@ use eframe::egui::{
 };
 
 use crate::apparence::{self, Jetons};
+use crate::cadres::{self, ReglagesCadre, Style};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
 use crate::langue::{self, Langue, Origine, tr};
 use crate::mise_a_jour::{self, Inactive, MiseAJour};
-use crate::modele::palette;
+use crate::modele::{Taille, palette};
 use crate::textes;
 
 /// Le temps qu'on laisse passer après un changement avant d'écrire le fichier : un curseur
@@ -102,6 +104,8 @@ pub struct FenetreDesReglages {
 }
 
 struct Memoire {
+    /// Le cadre d'office qu'on retrouve en revenant de « Aucun ».
+    cadre: ReglagesCadre,
     marge: f32,
     ecart: f32,
     ancre: Ancre,
@@ -124,6 +128,7 @@ impl FenetreDesReglages {
             a_enregistrer: None,
             echec_d_enregistrement: None,
             memoire: Memoire {
+                cadre: ReglagesCadre::default().vers(Style::Filet),
                 marge: 2.0,
                 ecart: 8.0,
                 ancre: Ancre::BasDroite,
@@ -167,6 +172,9 @@ impl FenetreDesReglages {
 
     /// Garde de quoi retrouver les valeurs d'un choix qu'on quitte.
     fn retenir(&mut self) {
+        if let Some(cadre) = &self.brouillon.cadre {
+            self.memoire.cadre = ReglagesCadre::d_office(cadre);
+        }
         let dessin = &self.brouillon.filigrane.dessin;
         match dessin.disposition {
             Disposition::Ancre { ancre, marge } => {
@@ -508,6 +516,100 @@ impl FenetreDesReglages {
         }
     }
 
+    /// Le cadre posé d'office sur chaque capture (issue #42) : un style de cadre de l'éditeur
+    /// et les réglages que ce style montre dans l'éditeur.
+    fn cadre_d_office(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let r = &tr().reglages;
+        let mut choisis = match &self.brouillon.cadre {
+            Some(cadre) => ReglagesCadre::d_office(cadre),
+            None => ReglagesCadre {
+                style: Style::Aucun,
+                ..self.memoire.cadre.clone()
+            },
+        };
+        section(ui, j, r.cadre_de_chaque_capture);
+        // Six styles ne tiennent pas sur une ligne de la colonne : deux rangées de trois.
+        let rang = Style::TOUS
+            .iter()
+            .position(|s| *s == choisis.style)
+            .unwrap_or(0);
+        for debut in [0, 3] {
+            let actif = rang.checked_sub(debut).filter(|n| *n < 3);
+            if let Some(n) = segments(
+                ui,
+                j,
+                &format!("style-du-cadre-{debut}"),
+                &r.styles_du_cadre[debut..debut + 3],
+                actif.unwrap_or(usize::MAX),
+            ) {
+                let style = Style::TOUS[debut + n];
+                choisis = if choisis.style == Style::Aucun {
+                    ReglagesCadre {
+                        style,
+                        ..self.memoire.cadre.vers(style)
+                    }
+                } else {
+                    choisis.vers(style)
+                };
+            }
+        }
+        let style = choisis.style;
+        if style != Style::Aucun {
+            note(ui, j, style.description());
+            let options = style.options();
+            if options.taille {
+                let tailles = [style.taille(0), style.taille(1), style.taille(2)];
+                let actuelle = Taille::TOUTES
+                    .iter()
+                    .position(|t| *t == choisis.taille)
+                    .unwrap_or(1);
+                if let Some(n) = segments(ui, j, "taille-du-cadre", &tailles, actuelle) {
+                    choisis.taille = Taille::TOUTES[n];
+                }
+            }
+            if options.couleur {
+                ui.horizontal(|ui| {
+                    etiquette(ui, j, r.couleur);
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    for (nom, couleur) in cadres::palette_du_cadre() {
+                        if composants::pastille(
+                            ui,
+                            vers_egui(couleur),
+                            choisis.couleur == couleur,
+                            nom,
+                        )
+                        .clicked()
+                        {
+                            choisis.couleur = couleur;
+                        }
+                    }
+                });
+            }
+            let o = &tr().outils;
+            if options.coins {
+                ui.checkbox(&mut choisis.coins, o.coins_arrondis);
+            }
+            if options.fond {
+                ui.checkbox(&mut choisis.fond_blanc, o.fond_blanc);
+            }
+            if options.relief {
+                ui.checkbox(&mut choisis.creux, o.en_creux);
+            }
+            if options.cotes {
+                for (rang, nom) in o.cotes_dechires.iter().enumerate() {
+                    ui.checkbox(&mut choisis.cotes[rang], *nom);
+                }
+                // Une déchirure a un côté au moins : le dernier ne se décoche pas.
+                if !choisis.cotes.contains(&true) {
+                    choisis.cotes = self.memoire.cadre.cotes;
+                }
+            }
+            self.memoire.cadre = choisis.clone();
+        }
+        note(ui, j, r.cadre_de_chaque_capture_detail);
+        self.brouillon.cadre = choisis.vers_la_configuration();
+    }
+
     fn formulaire(&mut self, ui: &mut egui::Ui, j: &Jetons) {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.spacing_mut().slider_width = 170.0;
@@ -538,6 +640,7 @@ impl FenetreDesReglages {
                 r.fenetres_brutes_detail
             },
         );
+        self.cadre_d_office(ui, j);
 
         // La vignette (issue #33).
         groupe(ui, j, r.vignette, None);

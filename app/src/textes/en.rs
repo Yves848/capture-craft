@@ -368,6 +368,12 @@ pub static TEXTES: Textes = Textes {
                                     editor changes or removes it.",
         fenetres_brutes_detail: "A captured window comes out as the screen showed it, desktop \
                                  corners included.",
+        cadre_de_chaque_capture: "Frame on every capture",
+        styles_du_cadre: ["None", "Rule", "Shadow", "Torn", "Bevel", "Mat"],
+        cadre_de_chaque_capture_detail: "Laid in each capture's document: the editor changes or \
+                                         removes it, the original keeps none of it. On a cut-out \
+                                         window, it takes the window's rounded corners and, if it \
+                                         has none of its own, its shadow.",
         vignette: "Thumbnail",
         cotes_de_la_vignette: ["Left", "Right"],
         cote_de_la_vignette_detail: "The bottom corner of the screen where the thumbnail appears \

@@ -1,6 +1,7 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
-//! (issue #33), les fenêtres détourées (issue #41) — ou pour toute l'application — sa langue (issue #27), la façon dont elle se
+//! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42) — ou
+//! pour toute l'application — sa langue (issue #27), la façon dont elle se
 //! met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -12,7 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Erreur, Filigrane, FiligranePret};
+use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 
 /// Ce que porte le champ `format` de toute configuration.
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
@@ -29,6 +30,8 @@ const VERSION_DE_LA_REDUCTION: u32 = 4;
 const VERSION_DE_LA_VIGNETTE: u32 = 4;
 /// La version qui a ajouté le choix de ne pas détourer les fenêtres capturées (issue #41).
 const VERSION_DES_FENETRES: u32 = 5;
+/// La version qui a ajouté le cadre posé d'office sur chaque capture (issue #42).
+const VERSION_DU_CADRE: u32 = 5;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,6 +61,60 @@ pub struct Configuration {
     /// système, un fond transparent, une ombre portée (issue #41). Activé par défaut, et
     /// alors pas écrit : seul le refus s'écrit, et demande la version 5.
     pub fenetres_detourees: bool,
+    /// Le cadre posé d'office sur chaque capture, dans son document (issue #42). Absent, rien
+    /// n'est posé, et il ne s'écrit pas.
+    pub cadre: Option<CadreDOffice>,
+}
+
+/// Le cadre posé d'office sur chaque capture (issue #42) : un style de cadre de l'éditeur et
+/// ses réglages, tels que l'éditeur les montre. Le format nomme le style sans dire à quoi il
+/// ressemble : l'application le dessine, en points, à la densité de chaque capture.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CadreDOffice {
+    pub style: StyleDuCadre,
+    #[serde(default)]
+    pub taille: TailleDuCadre,
+    /// Absente, celle du style.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub couleur: Option<Couleur>,
+    /// Les coins arrondis, pour les styles qui en ont.
+    #[serde(default = "vrai")]
+    pub coins: bool,
+    /// Un fond blanc sous la marge, plutôt que transparent, pour les styles qui en ont.
+    #[serde(default)]
+    pub fond_blanc: bool,
+    /// Un relief en creux plutôt que saillant.
+    #[serde(default)]
+    pub creux: bool,
+    /// Les côtés déchirés ; aucun, le bas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cotes: Vec<Cote>,
+}
+
+fn vrai() -> bool {
+    true
+}
+
+/// Les styles de cadre de l'éditeur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StyleDuCadre {
+    Filet,
+    Ombre,
+    Dechire,
+    Relief,
+    PassePartout,
+}
+
+/// Les trois tailles de chaque style.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TailleDuCadre {
+    Fine,
+    #[default]
+    Moyenne,
+    Grande,
 }
 
 /// La vignette qui paraît après une capture (issue #33).
@@ -141,6 +198,8 @@ struct Ecrite<'a> {
     vignette: &'a ReglageDeLaVignette,
     #[serde(skip_serializing_if = "est_vrai")]
     fenetres_detourees: &'a bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cadre: &'a Option<CadreDOffice>,
 }
 
 fn est_faux(valeur: &&bool) -> bool {
@@ -162,6 +221,7 @@ impl Serialize for Configuration {
             reduire_a_1x: &self.reduire_a_1x,
             vignette: &self.vignette,
             fenetres_detourees: &self.fenetres_detourees,
+            cadre: &self.cadre,
         }
         .serialize(s)
     }
@@ -190,7 +250,7 @@ pub enum SortieDeLImage {
 impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
-    /// glisser, les fenêtres détourées.
+    /// glisser, les fenêtres détourées, aucun cadre posé d'office.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -200,6 +260,7 @@ impl Default for Configuration {
             reduire_a_1x: false,
             vignette: ReglageDeLaVignette::default(),
             fenetres_detourees: true,
+            cadre: None,
         }
     }
 }
@@ -234,6 +295,9 @@ struct Lue {
     /// De même, la version 5.
     #[serde(default)]
     fenetres_detourees: Option<bool>,
+    /// De même, la version 5.
+    #[serde(default)]
+    cadre: Option<CadreDOffice>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -246,7 +310,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.fenetres_detourees {
+        if self.cadre.is_some() {
+            VERSION_DU_CADRE
+        } else if !self.fenetres_detourees {
             VERSION_DES_FENETRES
         } else if !self.vignette.est_par_defaut() {
             VERSION_DE_LA_VIGNETTE
@@ -329,6 +395,14 @@ impl Configuration {
                 lue.version
             )));
         }
+        // Et pour le cadre posé d'office.
+        if lue.cadre.is_some() && lue.version < VERSION_DU_CADRE {
+            return Err(illisible(format!(
+                "le champ « cadre » est de la version {VERSION_DU_CADRE} du format, et la \
+                 configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
@@ -337,6 +411,7 @@ impl Configuration {
             reduire_a_1x: lue.reduire_a_1x.unwrap_or_default(),
             vignette: lue.vignette.unwrap_or_default(),
             fenetres_detourees: lue.fenetres_detourees.unwrap_or(true),
+            cadre: lue.cadre,
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -721,6 +796,69 @@ mod tests {
             "\"fenetres_detourees\": true",
         );
         assert!(Configuration::lire(&explicite).unwrap().fenetres_detourees);
+    }
+
+    /// Le cadre posé d'office demande la version 5, et se relit tel qu'écrit. Écrit à la main,
+    /// seul son style est exigé : le reste prend les valeurs de l'éditeur — taille moyenne,
+    /// couleur du style, coins arrondis. Une configuration qui l'écrit en se déclarant plus
+    /// ancienne est refusée, comme un style inconnu.
+    #[test]
+    fn le_cadre_d_office_demande_la_version_5() {
+        let avec = Configuration {
+            cadre: Some(CadreDOffice {
+                style: StyleDuCadre::PassePartout,
+                taille: TailleDuCadre::Grande,
+                couleur: Some(Couleur::opaque(0x12, 0x34, 0x56)),
+                coins: false,
+                fond_blanc: true,
+                creux: true,
+                cotes: vec![Cote::Haut, Cote::Gauche],
+            }),
+            ..Configuration::default()
+        };
+        let json = avec.ecrire();
+        assert_eq!(version_ecrite(&avec), 5);
+        assert!(
+            json.contains("\"passe_partout\"") && json.contains("#123456"),
+            "{json}"
+        );
+        assert_eq!(Configuration::lire(&json).unwrap(), avec);
+        assert!(!Configuration::default().ecrire().contains("cadre"));
+
+        // Le défaut écrit, en version 5, avec un cadre réduit à son style.
+        let defaut = Configuration::default().ecrire();
+        let a_la_main = format!(
+            "{},\n  \"cadre\": {{ \"style\": \"filet\" }}\n}}",
+            defaut
+                .replacen("\"version\": 1", "\"version\": 5", 1)
+                .trim_end()
+                .strip_suffix('}')
+                .unwrap()
+                .trim_end()
+        );
+        let lue = Configuration::lire(&a_la_main).unwrap();
+        assert_eq!(
+            lue.cadre,
+            Some(CadreDOffice {
+                style: StyleDuCadre::Filet,
+                taille: TailleDuCadre::Moyenne,
+                couleur: None,
+                coins: true,
+                fond_blanc: false,
+                creux: false,
+                cotes: Vec::new(),
+            })
+        );
+        for ancienne in [1, 2, 3, 4] {
+            let declare = a_la_main.replace("\"version\": 5", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« cadre »") && erreur.contains("version 5"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let inconnu = a_la_main.replace("\"filet\"", "\"neon\"");
+        assert!(Configuration::lire(&inconnu).is_err());
     }
 
     /// Écrite à la main, même à ses valeurs par défaut, la vignette demande la version 4 : la

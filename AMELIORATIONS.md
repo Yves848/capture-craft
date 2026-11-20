@@ -108,6 +108,21 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-35 — Un cadre sur chaque capture
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #42, analyse de CleanShot X
+
+Le cadre ne se posait qu'à la main, dans l'éditeur. Un réglage pose l'un de ses styles sur
+chaque capture, dans le document ; la configuration en garde le style et ses réglages, en
+version 5 (ADR 0032). Sur une fenêtre détourée, il en prend les coins et l'ombre. **Vu
+marcher** : sous Linux, les tests du rangement ; le formulaire et ses captures sur un écran
+virtuel.
+
+**Jamais vu** : sur le Mac ou le PC. **Reste** : l'aperçu des réglages ne montre pas le
+cadre.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-34 — La fenêtre avec son ombre
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #41, retour d'Yves sur la
