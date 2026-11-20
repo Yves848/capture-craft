@@ -40,6 +40,30 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La fenêtre avec son ombre** (issue #41). Une fenêtre prise en mode fenêtre — **F** ou
+**Espace** dans la sélection — sort détourée : ses coins arrondis, sur un fond transparent, et
+une ombre portée, comme une capture de fenêtre de CleanShot X. C'est un cadre : l'éditeur le
+montre dans *Cadre*, style *Ombre*, et le retire. Les réglages ont une case *Détourer les
+fenêtres capturées*, cochée.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **les coins** : capture une fenêtre du Finder, de Safari, de l'Explorateur, puis ouvre
+  l'image dans Aperçu ou la visionneuse. Les coins suivent-ils ceux de la fenêtre, sans
+  liseré du bureau ni bout de fenêtre rogné ? Regarde de près, à 400 % ;
+- **l'ombre** : colle l'image dans Pages, Word, Teams, une issue GitLab, sur fond clair puis
+  sombre. L'ombre et les coins sont-ils transparents, ou sur du noir ou du blanc ?
+- **ce qui ne se détoure pas** : une zone tracée sur une fenêtre ; une fenêtre à cheval sur
+  le bord de l'écran ; une fenêtre en plein écran, ou maximisée sous Windows. Toutes doivent
+  sortir sans cadre ;
+- **le réglage** : décoche la case, capture une fenêtre ; elle sort telle que l'écran la
+  montrait.
+
+Vu sous Linux : les tests rangent la fenêtre de la mire détourée, et ni sa zone tracée, ni le
+bureau factice coupé par le bord. Relevé sur le Mac, par AppKit : 16 points de rayon aux
+fenêtres titrées de macOS 27. **Jamais vu** : une fenêtre détourée à l'écran, sur le Mac comme
+sur le PC.
+
 **La vignette en carte** (issue #39). Après une capture, la vignette est l'image seule : coins
 arrondis, ombre, plus de barre d'icônes. Survole-la : un voile porte *Copier* et *Annoter*, et
 une croix dans le coin haut gauche. Glisse la carte elle-même vers une autre application. Elle

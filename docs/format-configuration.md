@@ -46,12 +46,14 @@ langue qui manque, si.
 | 2 | La langue de l'application, `langue` | 0.3.0 |
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
+| 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` | non publiée |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
 version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
-réduites à 1× ou que la vignette change de côté ou se ferme après un glisser. Une version précédente de l'outil lit
+réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
+que les fenêtres capturées ne sont plus détourées. Une version précédente de l'outil lit
 donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
 choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
@@ -82,8 +84,8 @@ choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1`, `2`, `3` ou
-`4` — voir *Les versions*.
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `5` —
+voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
 trois lettres minuscules — `fr`, `en`. Absent, l'application parle la première langue du
@@ -120,6 +122,13 @@ facultatif, et ne s'écrit que s'il change :
 |---|---|---|
 | `cote` | `gauche`, `droite` | Le coin bas de l'écran où elle paraît ; `droite` par défaut |
 | `fermer_apres_glisser` | `true`, `false` | Elle se ferme une fois la capture déposée ailleurs par un glisser ; un glisser abandonné — lâché hors de toute cible, annulé par Échap — la laisse ouverte. `false` par défaut |
+
+**`fenetres_detourees`** — version 5, facultatif : une fenêtre prise en mode fenêtre reçoit
+d'office un cadre — ses coins arrondis au rayon des fenêtres du système, un fond transparent,
+une ombre portée ([ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md)).
+Absent ou `true`, elle le reçoit : c'est le défaut, qui ne s'écrit pas. `false` range la
+fenêtre telle que l'écran la montrait, coins de bureau compris. Le cadre est dans le
+document : l'éditeur le change ou le retire, et l'original ne le connaît pas.
 
 **`filigrane`** :
 

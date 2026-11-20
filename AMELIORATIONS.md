@@ -108,6 +108,20 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-34 — La fenêtre avec son ombre
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #41, retour d'Yves sur la
+0.5.0
+
+Une fenêtre capturée sortait en rectangle, les coins de bureau compris (ADR 0013). Elle reçoit
+d'office un cadre : coins arrondis au rayon du système, fond transparent, ombre (ADR 0031).
+Un réglage le retire ; la configuration passe en version 5. **Vu marcher** : sous Linux, les
+tests du rangement ; le rayon de macOS, relevé par AppKit sur le Mac.
+
+**Jamais vu** : une fenêtre détourée à l'écran, sur le Mac ou le PC.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-33 — La vignette en carte
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #39, retour d'Yves sur la
