@@ -259,6 +259,10 @@
         "nom": "Interface language",
         "texte": "English and French: the system's language, or the one chosen in its settings."
       },
+      "mises-a-jour": {
+        "nom": "Updates",
+        "texte": "At launch and then daily, Capture-Craft asks the project's releases whether a newer version exists, installs it, and switches to it on relaunch. In its settings, it can ask first, or contact no server at all."
+      },
       "licence": {
         "nom": "Licence",
         "texte": "Open source, under the MIT or Apache 2.0 licence, your choice."
@@ -267,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy, drag, annotate, close</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy, drag, annotate, close</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -280,7 +284,7 @@
     },
     "plaque": {
       "titre": "Version {{config version}} is out.",
-      "chapeau": "For macOS and Windows, and for Linux without screen capture, downloaded without an account. The release feed announces the next ones, no email needed.",
+      "chapeau": "For macOS and Windows, and for Linux without screen capture, downloaded without an account. After that, Capture-Craft installs the next versions itself; the release feed announces them too, no email needed.",
       "note": "The feed opens in any Atom feed reader."
     }
   },
