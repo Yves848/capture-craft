@@ -39,6 +39,47 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Capture-Craft parle anglais** (issue #27). Toute l'interface existe en français et en
+anglais britannique : accueil, vignette, sélection, éditeur, bibliothèque, réglages, menu de
+l'icône, messages d'erreur. L'application prend la langue de ton système si elle la parle,
+l'anglais sinon
+([ADR 0025](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)).
+Les réglages — *Réglages…* sous macOS, *Paramètres…* sous Windows — ont une section
+**Langue** en tête : *Système*, *Français*, *English*. Le choix prend **au lancement
+suivant** : la langue ne change jamais dans une fenêtre ouverte, et les réglages le disent
+tant que ce n'est pas fait.
+
+Pour passer en anglais, au choix :
+
+- dans les réglages, *English*, puis quitte Capture-Craft par le menu de son icône et
+  relance-le ;
+- sous macOS, *Réglages Système › Général › Langue et région › Applications* : ajoute
+  Capture-Craft, *English*. C'est le chemin qui traduit aussi les textes que macOS pose
+  lui-même dans l'application, comme le menu du clic droit dans un champ de texte.
+
+À essayer, en anglais puis de retour en français :
+
+- **chaque fenêtre**, de l'accueil à la sélection : reste-t-il du français quelque part ?
+  Note où ;
+- **les textes qui débordent** : l'anglais est plus court ou plus long selon la phrase.
+  Les boutons de l'accueil, les contrôles segmentés de la barre des réglages et des
+  réglages eux-mêmes, la barre d'état — rien de coupé, rien qui chevauche ?
+- **les tournures** : une phrase qui sonne traduite, un terme qui n'est pas celui du site
+  anglais (*region*, *thumbnail*, *library*, *drawer*, *watermark*, *frame*, *bin*) ;
+- **la section Langue** : choisis l'autre langue, la phrase « au prochain lancement »
+  paraît ; reviens à celle en vigueur, elle part ;
+- **la recherche de la bibliothèque** : `novembre` et `November` trouvent les mêmes
+  captures, quelle que soit la langue de l'interface ;
+- **sous macOS**, en anglais par le réglage de macOS : le clic droit dans le champ de
+  recherche de la bibliothèque donne-t-il *Cut, Copy, Paste* ?
+
+Ce qui reste en français, voulu : les messages de `ccraft`, et le détail de quelques erreurs
+qui viennent du cœur — un document illisible, par exemple. Sous macOS, une langue choisie
+dans *nos* réglages, différente de celle du système, ne gagne pas les textes de macOS : ils
+suivent le système. Choisir une langue écrit `configuration.json` en version 2 : la 0.2.0 ne
+le lirait plus, filigrane compris — elle le dirait. Revenir à *Système* le rend lisible.
+
+
 **Sur le Mac, les vrais contrôles de macOS** (issue #16). Ton essai de la 0.2.0 : tout
 sonnait faux. L'application imitait macOS en dessinant ; elle prend maintenant les contrôles
 de macOS eux-mêmes, et egui ne dessine plus que le contenu — la capture, la grille de la

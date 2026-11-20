@@ -5,7 +5,22 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- L'application parle anglais : toute l'interface — accueil, vignette, éditeur, bibliothèque,
+  réglages, menu de la barre, messages d'erreur — existe en français et en anglais
+  britannique. Elle prend la langue du système si elle la parle, l'anglais sinon. Les
+  réglages ont une section *Langue* — *Système*, *Français*, *English* — qui prend au
+  lancement suivant, et le disent. Le choix s'enregistre dans `configuration.json`, qui passe
+  en version 2 seulement quand une langue est choisie : la 0.2.0 continue de lire celle de
+  qui n'en choisit pas. Sous macOS, les textes du système dans l'application — le menu des
+  champs de texte — suivent la même langue, et Capture-Craft paraît dans *Langue et région ›
+  Applications*. La recherche de la bibliothèque trouve un mois en toutes lettres dans les
+  deux langues. Les messages de `ccraft`, et les erreurs du cœur qui remontent dans
+  l'interface, restent en français. ADR 0025 — #27.
+
 ### Modifié
+
 
 - Sur le Mac, le chrome est fait des contrôles de macOS au lieu de les imiter : la barre
   d'outils de l'éditeur et de la bibliothèque est une `NSToolbar` — SF Symbols, outils en

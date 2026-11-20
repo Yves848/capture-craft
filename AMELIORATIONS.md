@@ -106,16 +106,24 @@ paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit
 GitLab reste la source. **En attente d'Yves** : le dépôt GitHub, et le jeton du pipeline,
 qu'il dépose lui-même au coffre.
 
+## En cours
+
 ### A-27 — L'interface en anglais et en français
 
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #26, issue #13
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #26, issue #27, issue #13
 
-Les chaînes de l'application sont écrites en dur, en français. Décision d'Yves du
-2026-11-20 : l'anglais et le français, selon la langue du système, avant la demande au
-lanceur d'ArtCraft. Le site parle déjà les deux langues ; son vocabulaire anglais sert de
-base. Sous macOS, le chrome en contrôles AppKit (ADR 0024) porte aussi des chaînes.
+Décision d'Yves du 2026-11-20 : l'anglais et le français, selon la langue du système, avant
+la demande au lanceur d'ArtCraft. **Faite** le 2026-11-20 (#27) : toute l'interface passe
+par deux catalogues typés, `app/src/textes/fr.rs` et `en.rs`, que le compilateur oblige à
+être complets ; un test refuse toute phrase écrite ailleurs dans `app/src`. La langue se
+décide au lancement — le choix des réglages, sinon la langue du système, sinon l'anglais —
+et se choisit dans une section *Langue* des réglages
+([ADR 0025](docs/adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)).
+L'anglais suit le vocabulaire du site. **En attente d'Yves** : l'essai sur le Mac et le PC —
+textes coupés, tournures, français oublié. Restent en français, voulu : `ccraft` et les
+messages du cœur ; et, sous macOS, les textes d'AppKit quand la langue choisie dans nos
+réglages n'est pas celle du système.
 
-## En cours
 
 ### A-25 — Proposer Capture-Craft à la suite ArtCraft
 
