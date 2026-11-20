@@ -318,6 +318,12 @@ impl Partage {
         self.etat().configuration.vignette
     }
 
+    /// Une fenêtre capturée reçoit-elle d'office ses coins, un fond transparent et une
+    /// ombre (issue #41) ?
+    pub fn fenetres_detourees(&self) -> bool {
+        self.etat().configuration.fenetres_detourees
+    }
+
     /// Pourquoi le fichier ne se lit pas, tant qu'aucun réglage ne l'a remplacé.
     pub fn illisible(&self) -> Option<String> {
         self.etat().illisible.clone()

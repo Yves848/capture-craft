@@ -134,12 +134,26 @@ impl Bibliotheque {
     /// toujours son document. Le nom ne remplace jamais un fichier existant.
     ///
     /// L'image visible porte le filigrane `tampon` — celui de l'enregistrement.
+    #[cfg(test)]
     pub fn ranger(
         &self,
         image: &ImageRvba,
         quand: Horodatage,
         provenance: Provenance,
         tampon: &Tampon,
+    ) -> Result<Entree, String> {
+        self.ranger_encadree(image, quand, provenance, tampon, None)
+    }
+
+    /// Comme [`Bibliotheque::ranger`], le document portant d'emblée `cadre` : l'image visible
+    /// le montre, l'original ne le connaît pas (issue #41).
+    pub fn ranger_encadree(
+        &self,
+        image: &ImageRvba,
+        quand: Horodatage,
+        provenance: Provenance,
+        tampon: &Tampon,
+        cadre: Option<ccraft_coeur::Cadre>,
     ) -> Result<Entree, String> {
         let png = encoder_png(image).map_err(|e| e.to_string())?;
         let application = provenance.application.clone();
@@ -173,6 +187,7 @@ impl Bibliotheque {
         let (mut document, _) =
             Document::nouveau(&emplacement.fichier_d_origine(), &png).map_err(|e| e.to_string())?;
         document.provenance = Some(provenance);
+        document.cadre = cadre;
         document.valider().map_err(|e| e.to_string())?;
         ecrire(&originale, &png)?;
         ecrire(&document_, document.ecrire().as_bytes())?;

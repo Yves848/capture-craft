@@ -527,6 +527,17 @@ impl FenetreDesReglages {
                 r.sans_reduction_detail
             },
         );
+        // Les fenêtres détourées (issue #41).
+        ui.checkbox(&mut self.brouillon.fenetres_detourees, r.fenetres_detourees);
+        note(
+            ui,
+            j,
+            if self.brouillon.fenetres_detourees {
+                r.fenetres_detourees_detail
+            } else {
+                r.fenetres_brutes_detail
+            },
+        );
 
         // La vignette (issue #33).
         groupe(ui, j, r.vignette, None);

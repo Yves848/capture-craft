@@ -380,6 +380,12 @@ pub static TEXTES: Textes = Textes {
         sans_reduction_detail: "L'image qui sort garde tous ses pixels, et dit sa densité : les \
                                 applications qui la lisent l'affichent à sa taille d'écran ; une \
                                 page web, au double.",
+        fenetres_detourees: "Détourer les fenêtres capturées",
+        fenetres_detourees_detail: "Une fenêtre capturée garde ses coins arrondis, sur un fond \
+                                    transparent, avec son ombre. C'est un cadre : l'éditeur le \
+                                    change ou le retire.",
+        fenetres_brutes_detail: "Une fenêtre capturée sort telle que l'écran la montrait, \
+                                 coins de bureau compris.",
         vignette: "Vignette",
         cotes_de_la_vignette: ["À gauche", "À droite"],
         cote_de_la_vignette_detail: "Le coin bas de l'écran où paraît la vignette, après une \

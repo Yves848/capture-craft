@@ -1,6 +1,6 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
-//! (issue #33) — ou pour toute l'application — sa langue (issue #27), la façon dont elle se
+//! (issue #33), les fenêtres détourées (issue #41) — ou pour toute l'application — sa langue (issue #27), la façon dont elle se
 //! met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -18,7 +18,7 @@ use crate::{Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 4;
+pub const VERSION_CONFIGURATION: u32 = 5;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
@@ -27,6 +27,8 @@ const VERSION_DE_LA_MISE_A_JOUR: u32 = 3;
 const VERSION_DE_LA_REDUCTION: u32 = 4;
 /// La version qui a ajouté les réglages de la vignette (issue #33).
 const VERSION_DE_LA_VIGNETTE: u32 = 4;
+/// La version qui a ajouté le choix de ne pas détourer les fenêtres capturées (issue #41).
+const VERSION_DES_FENETRES: u32 = 5;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +54,10 @@ pub struct Configuration {
     /// Où paraît la vignette, et si elle se ferme après un glisser-déposer. Par défaut, elle
     /// ne s'écrit pas.
     pub vignette: ReglageDeLaVignette,
+    /// Une fenêtre capturée reçoit d'office un cadre : les coins arrondis des fenêtres du
+    /// système, un fond transparent, une ombre portée (issue #41). Activé par défaut, et
+    /// alors pas écrit : seul le refus s'écrit, et demande la version 5.
+    pub fenetres_detourees: bool,
 }
 
 /// La vignette qui paraît après une capture (issue #33).
@@ -133,10 +139,16 @@ struct Ecrite<'a> {
     reduire_a_1x: &'a bool,
     #[serde(skip_serializing_if = "ReglageDeLaVignette::est_par_defaut")]
     vignette: &'a ReglageDeLaVignette,
+    #[serde(skip_serializing_if = "est_vrai")]
+    fenetres_detourees: &'a bool,
 }
 
 fn est_faux(valeur: &&bool) -> bool {
     !**valeur
+}
+
+fn est_vrai(valeur: &&bool) -> bool {
+    **valeur
 }
 
 impl Serialize for Configuration {
@@ -149,6 +161,7 @@ impl Serialize for Configuration {
             mise_a_jour: &self.mise_a_jour,
             reduire_a_1x: &self.reduire_a_1x,
             vignette: &self.vignette,
+            fenetres_detourees: &self.fenetres_detourees,
         }
         .serialize(s)
     }
@@ -177,7 +190,7 @@ pub enum SortieDeLImage {
 impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
-    /// glisser.
+    /// glisser, les fenêtres détourées.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -186,6 +199,7 @@ impl Default for Configuration {
             mise_a_jour: ModeDeMiseAJour::default(),
             reduire_a_1x: false,
             vignette: ReglageDeLaVignette::default(),
+            fenetres_detourees: true,
         }
     }
 }
@@ -217,6 +231,9 @@ struct Lue {
     /// De même, la version 4.
     #[serde(default)]
     vignette: Option<ReglageDeLaVignette>,
+    /// De même, la version 5.
+    #[serde(default)]
+    fenetres_detourees: Option<bool>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -229,7 +246,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.vignette.est_par_defaut() {
+        if !self.fenetres_detourees {
+            VERSION_DES_FENETRES
+        } else if !self.vignette.est_par_defaut() {
             VERSION_DE_LA_VIGNETTE
         } else if self.reduire_a_1x {
             VERSION_DE_LA_REDUCTION
@@ -302,6 +321,14 @@ impl Configuration {
                 lue.version
             )));
         }
+        // De même pour les fenêtres détourées : la 0.5.0, en version 4, refuserait le champ.
+        if lue.fenetres_detourees.is_some() && lue.version < VERSION_DES_FENETRES {
+            return Err(illisible(format!(
+                "le champ « fenetres_detourees » est de la version {VERSION_DES_FENETRES} du \
+                 format, et la configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
@@ -309,6 +336,7 @@ impl Configuration {
             mise_a_jour: lue.mise_a_jour.unwrap_or_default(),
             reduire_a_1x: lue.reduire_a_1x.unwrap_or_default(),
             vignette: lue.vignette.unwrap_or_default(),
+            fenetres_detourees: lue.fenetres_detourees.unwrap_or(true),
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -392,9 +420,9 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 5");
+        let plus_recente = json.replace("\"version\": 1", "\"version\": 6");
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 5"), "{erreur}");
+        assert!(erreur.contains("version 6"), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -651,6 +679,48 @@ mod tests {
         let defaut = Configuration::default();
         assert!(!defaut.ecrire().contains("vignette"), "{}", defaut.ecrire());
         assert_eq!(version_ecrite(&defaut), 1);
+    }
+
+    /// Les fenêtres détourées sont le défaut, qui ne s'écrit pas : un fichier qui les garde
+    /// reste lisible par la 0.5.0. Seul le refus s'écrit, en version 5 ; et une configuration
+    /// qui l'écrit en se déclarant plus ancienne est refusée — la version qui la lirait y
+    /// perdrait le réglage.
+    #[test]
+    fn les_fenetres_non_detourees_demandent_la_version_5() {
+        let defaut = Configuration::default();
+        assert!(defaut.fenetres_detourees);
+        assert!(
+            !defaut.ecrire().contains("fenetres_detourees"),
+            "{}",
+            defaut.ecrire()
+        );
+        assert_eq!(version_ecrite(&defaut), 1);
+        // Absent, il se relit à son défaut.
+        assert_eq!(Configuration::lire(&defaut.ecrire()).unwrap(), defaut);
+
+        let brutes = Configuration {
+            fenetres_detourees: false,
+            ..Configuration::default()
+        };
+        let json = brutes.ecrire();
+        assert_eq!(version_ecrite(&brutes), 5);
+        assert!(json.contains("\"fenetres_detourees\": false"), "{json}");
+        assert_eq!(Configuration::lire(&json).unwrap(), brutes);
+
+        for ancienne in [1, 2, 3, 4] {
+            let declare = json.replace("\"version\": 5", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« fenetres_detourees »") && erreur.contains("version 5"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        // Écrit à la main à sa valeur par défaut, en version 5, il se lit.
+        let explicite = json.replace(
+            "\"fenetres_detourees\": false",
+            "\"fenetres_detourees\": true",
+        );
+        assert!(Configuration::lire(&explicite).unwrap().fenetres_detourees);
     }
 
     /// Écrite à la main, même à ses valeurs par défaut, la vignette demande la version 4 : la

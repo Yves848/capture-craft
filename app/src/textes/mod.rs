@@ -352,6 +352,10 @@ pub struct Reglages {
     pub reduire_a_1x: S,
     pub reduire_a_1x_detail: S,
     pub sans_reduction_detail: S,
+    /// Les fenêtres détourées (issue #41).
+    pub fenetres_detourees: S,
+    pub fenetres_detourees_detail: S,
+    pub fenetres_brutes_detail: S,
     pub vignette: S,
     /// Les deux côtés de l'écran, dans l'ordre : gauche, droite.
     pub cotes_de_la_vignette: [S; 2],

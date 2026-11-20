@@ -388,6 +388,24 @@ pub fn depart_de_la_vignette(
     }
 }
 
+/// Une fenêtre capturée se détoure-t-elle (issue #41) ? Seulement si elle tient entière dans
+/// son écran sans le couvrir ; `fenetre` et `ecran` sont dans le même repère.
+///
+/// La découpe vient de l'écran figé (ADR 0013) : une fenêtre coupée par le bord de l'écran y
+/// perd des coins, et arrondir sa découpe rognerait le contenu de son bord coupé. Une fenêtre
+/// qui couvre son écran de gauche à droite depuis le haut — plein écran sous macOS, maximisée
+/// sous Windows — a des angles droits, que le système n'arrondit pas non plus. Une demi-unité
+/// de tolérance : les cadres arrivent en flottants, convertis des pixels du système.
+pub fn fenetre_a_detourer(fenetre: [f64; 4], ecran: [f64; 4]) -> bool {
+    const JEU: f64 = 0.5;
+    let [fx, fy, fl, fh] = fenetre;
+    let [ex, ey, el, eh] = ecran;
+    let dedans =
+        fx >= ex - JEU && fy >= ey - JEU && fx + fl <= ex + el + JEU && fy + fh <= ey + eh + JEU;
+    let couvre = fx <= ex + JEU && fy <= ey + JEU && fx + fl >= ex + el - JEU;
+    dedans && !couvre
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -792,6 +810,38 @@ mod tests {
             coin_bas(ecran, [300.0, 200.0], [20.0, 20.0], 1.5, Gauche),
             [30.0, 1062.0]
         );
+    }
+
+    /// Se détoure la fenêtre qui tient dans son écran, même collée à un bord ; pas celle que
+    /// le bord coupe, d'un côté ou de l'autre, ni celle qui couvre l'écran depuis le haut.
+    #[test]
+    fn seule_une_fenetre_entiere_et_pas_plein_ecran_se_detoure() {
+        let ecran = [1440.0, -200.0, 1280.0, 800.0];
+        let [ex, ey, el, eh] = ecran;
+        let a_detourer = |f: [f64; 4]| fenetre_a_detourer(f, ecran);
+        // Au milieu, et collée à chacun des quatre bords, à l'arrondi des flottants près.
+        assert!(a_detourer([ex + 100.0, ey + 100.0, 600.0, 400.0]));
+        assert!(a_detourer([ex, ey + 100.0, 600.0, 400.0]));
+        assert!(a_detourer([
+            ex + el - 600.0 + 0.2,
+            ey + 100.0,
+            600.0,
+            400.0
+        ]));
+        assert!(a_detourer([ex + 100.0, ey - 0.2, 600.0, 400.0]));
+        assert!(a_detourer([ex + 100.0, ey + eh - 400.0, 600.0, 400.0]));
+        // Coupée par un bord : à gauche, à droite, en haut, en bas.
+        assert!(!a_detourer([ex - 50.0, ey + 100.0, 600.0, 400.0]));
+        assert!(!a_detourer([ex + el - 550.0, ey + 100.0, 600.0, 400.0]));
+        assert!(!a_detourer([ex + 100.0, ey - 50.0, 600.0, 400.0]));
+        assert!(!a_detourer([ex + 100.0, ey + eh - 350.0, 600.0, 400.0]));
+        // Plein écran, et maximisée au-dessus d'une barre des tâches.
+        assert!(!a_detourer(ecran));
+        assert!(!a_detourer([ex, ey, el, eh - 48.0]));
+        // Pleine hauteur sans pleine largeur, pleine largeur sous la barre des menus : des
+        // fenêtres posées, aux coins arrondis.
+        assert!(a_detourer([ex, ey, el / 2.0, eh]));
+        assert!(a_detourer([ex, ey + 25.0, el, eh - 25.0]));
     }
 
     /// La vignette entre du bord de son côté, hors de l'écran ; jamais en passant sur un
