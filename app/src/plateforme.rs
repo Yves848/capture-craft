@@ -534,25 +534,30 @@ pub fn glisser_depuis(
     Err(crate::langue::tr().systeme.glisser_sous_linux.into())
 }
 
-/// Met une image aplatie dans le presse-papiers, en PNG — le format de l'export ; il n'en
-/// existe pas d'autre. `png` : la même image déjà encodée, quand on l'a — le fichier
-/// visible d'une capture rangée —, pour ne pas l'encoder deux fois.
+/// Copie une image aplatie : son PNG — le format de l'export ; il n'en existe pas d'autre —,
+/// et, sous macOS et Windows, un fichier qui porte ces mêmes octets, sous `nom`, pour les
+/// destinations qui ne prennent qu'un fichier (issue #32, ADR 0029). `png` : la même image
+/// déjà encodée, quand on l'a — le fichier visible d'une capture rangée —, pour ne pas
+/// l'encoder deux fois.
 ///
 /// Toute copie d'image passe par ici (issue #19). Sous macOS, egui confie l'image à arboard,
 /// qui l'écrit en `NSImage` : le presse-papiers ne reçoit que du TIFF non compressé — 6,4 Mo
 /// pour 1600 × 1000 pixels, contre 350 Ko en PNG, mesuré sur macOS 27 —, et l'application
-/// qui colle en fait un fichier `.tiff`. Ici, le presse-papiers reçoit `public.png`, seul :
-/// une application qui ne lit que le TIFF le reçoit encore, converti par le système à sa
-/// demande — arboard aussi, quand on colle dans l'éditeur.
+/// qui colle en fait un fichier `.tiff`. Ici, le presse-papiers reçoit un seul élément,
+/// `public.png` puis `public.file-url` : une application qui ne lit que le TIFF le reçoit
+/// encore, converti par le système à sa demande — arboard aussi, quand on colle dans
+/// l'éditeur.
 ///
-/// Sous Windows et Linux, arboard écrit déjà du PNG : le format « PNG » avant `CF_DIBV5`
-/// sous Windows — ce dernier pour les applications qui ne lisent pas le PNG —, `image/png`
-/// sous Linux. La copie y reste celle d'egui.
-#[cfg(target_os = "macos")]
+/// Sous Windows, arboard écrit son propre PNG, qui perd la densité (ADR 0028) : le
+/// presse-papiers reçoit ici celui de Capture-Craft, sous le format « PNG », puis `CF_DIBV5`
+/// pour les applications qui ne lisent pas le PNG, puis le fichier, en `CF_HDROP`. Sous
+/// Linux, la copie reste celle d'egui, en `image/png`, sans fichier.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn copier_image(
     _interface: &eframe::egui::Context,
     image: &ccraft_coeur::ImageRvba,
     png: Option<&[u8]>,
+    nom: &str,
 ) -> Result<(), String> {
     let encodee;
     let png = match png {
@@ -562,14 +567,22 @@ pub fn copier_image(
             &encodee
         }
     };
-    ecrire_png(&objc2_app_kit::NSPasteboard::generalPasteboard(), png)
+    let dossier = crate::copie::dossier_du_systeme()?;
+    let maintenant = std::time::SystemTime::now();
+    let fichier = crate::copie::ecrire(&dossier, nom, png, maintenant)?;
+    poser_la_copie(image, png, &fichier)?;
+    // Après la pose seulement : une copie refusée laisse au presse-papiers la précédente,
+    // qui doit pouvoir se coller encore.
+    crate::copie::elaguer(&dossier, &fichier, maintenant);
+    Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn copier_image(
     interface: &eframe::egui::Context,
     image: &ccraft_coeur::ImageRvba,
     _png: Option<&[u8]>,
+    _nom: &str,
 ) -> Result<(), String> {
     interface.copy_image(eframe::egui::ColorImage::from_rgba_unmultiplied(
         [image.largeur() as usize, image.hauteur() as usize],
@@ -578,20 +591,77 @@ pub fn copier_image(
     Ok(())
 }
 
-/// Remplace le contenu de `presse_papiers` par `png`, sous le seul type `public.png`.
 #[cfg(target_os = "macos")]
-fn ecrire_png(presse_papiers: &objc2_app_kit::NSPasteboard, png: &[u8]) -> Result<(), String> {
-    use objc2_app_kit::NSPasteboardTypePNG;
-    use objc2_foundation::NSData;
+fn poser_la_copie(
+    _image: &ccraft_coeur::ImageRvba,
+    png: &[u8],
+    fichier: &Path,
+) -> Result<(), String> {
+    ecrire_png_et_fichier(
+        &objc2_app_kit::NSPasteboard::generalPasteboard(),
+        png,
+        fichier,
+    )
+}
+
+/// Remplace le contenu de `presse_papiers` par un seul élément : `png` sous `public.png`, puis
+/// l'adresse de `fichier` sous `public.file-url`.
+#[cfg(target_os = "macos")]
+fn ecrire_png_et_fichier(
+    presse_papiers: &objc2_app_kit::NSPasteboard,
+    png: &[u8],
+    fichier: &Path,
+) -> Result<(), String> {
+    use objc2::runtime::ProtocolObject;
+    use objc2_app_kit::{
+        NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardWriting,
+    };
+    use objc2_foundation::{NSArray, NSData, NSString, NSURL};
+    let refus = || crate::langue::tr().systeme.presse_papiers_refuse.to_owned();
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&fichier.to_string_lossy()));
+    let adresse = url.absoluteString().ok_or_else(refus)?;
+    let element = NSPasteboardItem::new();
+    // SAFETY : des constantes d'AppKit, lues seulement.
+    let (type_png, type_fichier) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeFileURL) };
+    if !(element.setData_forType(&NSData::with_bytes(png), type_png)
+        && element.setString_forType(&adresse, type_fichier))
+    {
+        return Err(refus());
+    }
+    let elements: objc2::rc::Retained<NSArray<ProtocolObject<dyn NSPasteboardWriting>>> =
+        NSArray::from_retained_slice(&[ProtocolObject::from_retained(element)]);
     presse_papiers.clearContents();
-    let donnees = NSData::with_bytes(png);
-    // SAFETY : une constante d'AppKit, lue seulement.
-    let type_png = unsafe { NSPasteboardTypePNG };
-    if presse_papiers.setData_forType(Some(&donnees), type_png) {
+    if presse_papiers.writeObjects(&elements) {
         Ok(())
     } else {
-        Err(crate::langue::tr().systeme.presse_papiers_refuse.into())
+        Err(refus())
     }
+}
+
+/// Remplace le contenu du presse-papiers de Windows par `png` sous « PNG », l'image en
+/// `CF_DIBV5`, puis `fichier` en `CF_HDROP` — dans cet ordre, celui de la préférence : une
+/// application prend le premier format qu'elle sait lire.
+#[cfg(target_os = "windows")]
+fn poser_la_copie(
+    image: &ccraft_coeur::ImageRvba,
+    png: &[u8],
+    fichier: &Path,
+) -> Result<(), String> {
+    use clipboard_win::{Clipboard, formats, options::NoClear, raw};
+    let refus = |e: clipboard_win::ErrorCode| {
+        format!(
+            "{} — {e}",
+            crate::langue::tr().systeme.presse_papiers_refuse
+        )
+    };
+    let _ouvert = Clipboard::new_attempts(10).map_err(refus)?;
+    raw::empty().map_err(refus)?;
+    let format_png = clipboard_win::register_format("PNG")
+        .ok_or_else(|| crate::langue::tr().systeme.presse_papiers_refuse.to_owned())?;
+    raw::set_without_clear(format_png.get(), png).map_err(refus)?;
+    raw::set_without_clear(formats::CF_DIBV5, &crate::copie::dibv5(image)).map_err(refus)?;
+    raw::set_file_list_with(&[fichier.to_string_lossy()], NoClear).map_err(refus)?;
+    Ok(())
 }
 
 /// La fenêtre du système d'une fenêtre fille d'egui.
@@ -986,11 +1056,15 @@ mod tests {
 
     /// Issue #19 : le presse-papiers de macOS reçoit le PNG, pas le TIFF qu'écrit arboard —
     /// et celui qui demande du TIFF, comme arboard quand on colle dans l'éditeur, en reçoit
-    /// encore. Sur un presse-papiers à part : celui de l'utilisateur n'est pas touché.
+    /// encore. Issue #32 : il reçoit aussi le fichier, et ce fichier est le PNG posé. Sur un
+    /// presse-papiers à part : celui de l'utilisateur n'est pas touché.
     #[cfg(target_os = "macos")]
     #[test]
-    fn le_presse_papiers_de_macos_recoit_du_png() {
-        use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
+    fn le_presse_papiers_de_macos_recoit_le_png_et_son_fichier() {
+        use objc2_app_kit::{
+            NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardTypeTIFF,
+        };
+        use objc2_foundation::NSURL;
         let mut octets = Vec::new();
         for y in 0..40u32 {
             for x in 0..60u32 {
@@ -999,16 +1073,39 @@ mod tests {
         }
         let image = ccraft_coeur::ImageRvba::new(60, 40, octets).unwrap();
         let png = ccraft_coeur::encoder_png(&image).unwrap();
+        let dossier = std::env::temp_dir().join(format!(
+            "capture-craft-presse-papiers-{}",
+            std::process::id()
+        ));
+        let fichier = crate::copie::ecrire(
+            &dossier,
+            "2026-11-20 09.15.00 Safari.png",
+            &png,
+            std::time::SystemTime::now(),
+        )
+        .unwrap();
 
         let presse_papiers = NSPasteboard::pasteboardWithUniqueName();
-        let resultat = ecrire_png(&presse_papiers, &png);
-        let (type_png, type_tiff) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeTIFF) };
+        let resultat = ecrire_png_et_fichier(&presse_papiers, &png, &fichier);
+        let (type_png, type_tiff, type_fichier) = unsafe {
+            (
+                NSPasteboardTypePNG,
+                NSPasteboardTypeTIFF,
+                NSPasteboardTypeFileURL,
+            )
+        };
         let types: Vec<String> = presse_papiers
             .types()
             .map(|t| t.iter().map(|t| t.to_string()).collect())
             .unwrap_or_default();
         let lu = presse_papiers.dataForType(type_png).map(|d| d.to_vec());
         let tiff = presse_papiers.dataForType(type_tiff).map(|d| d.len());
+        let chemin = presse_papiers
+            .stringForType(type_fichier)
+            .and_then(|adresse| NSURL::URLWithString(&adresse))
+            .and_then(|url| url.path())
+            .map(|chemin| std::path::PathBuf::from(chemin.to_string()));
+        let elements = presse_papiers.pasteboardItems().map_or(0, |e| e.count());
         let () = unsafe { objc2::msg_send![&presse_papiers, releaseGlobally] };
 
         assert_eq!(resultat, Ok(()));
@@ -1026,6 +1123,18 @@ mod tests {
             tiff.is_some_and(|n| n > 0),
             "le TIFF n'est plus offert : coller dans l'éditeur ne marcherait plus"
         );
+        assert_eq!(
+            elements, 1,
+            "l'image et le fichier ne sont plus un seul élément"
+        );
+        let chemin = chemin.expect("le presse-papiers ne porte pas le fichier");
+        assert_eq!(
+            std::fs::read(&chemin).unwrap(),
+            png,
+            "le fichier posé n'est pas le PNG posé : {}",
+            chemin.display()
+        );
+        let _ = std::fs::remove_dir_all(&dossier);
     }
 
     #[test]

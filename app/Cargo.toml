@@ -52,6 +52,9 @@ block2 = "0.6"
 # Windows Graphics Capture — ADR 0010 —, et les fonctions du système autour.
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-capture = "2"
+# Le presse-papiers : le PNG de Capture-Craft, `CF_DIBV5` et le fichier — issue #32. Déjà
+# compilé pour arboard, par egui.
+clipboard-win = { version = "5.4", features = ["std"] }
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Devices_Display",

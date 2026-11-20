@@ -587,6 +587,8 @@ pub static TEXTES: Textes = Textes {
         glisser_sous_linux: "le glisser-déposer vers une autre application n'existe pas encore \
                              sous Linux",
         presse_papiers_refuse: "le presse-papiers a refusé l'image",
+        dossier_des_copies_inconnu: "le système ne dit pas où écrire le fichier de la copie",
+        fichier_de_la_copie: |e| format!("le fichier de la copie ne s'écrit pas — {e}"),
         fenetre_introuvable: |titre| format!("fenêtre « {titre} » introuvable"),
         fenetre_sans_contenu: |titre| format!("fenêtre « {titre} » sans contenu"),
         fenetre_introuvable_car: |titre, e| format!("fenêtre « {titre} » introuvable : {e}"),

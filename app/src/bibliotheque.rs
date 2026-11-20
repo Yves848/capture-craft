@@ -93,7 +93,12 @@ impl Sortie {
         copie: &Tampon,
     ) -> Result<String, String> {
         let (image, png) = self.pour_la_copie(copie)?;
-        plateforme::copier_image(interface, &image, png)?;
+        let nom = self
+            .fichier
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        plateforme::copier_image(interface, &image, png, &nom)?;
         Ok(configuration::avec_note(
             tr().vignette.copiee,
             copie,

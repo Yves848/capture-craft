@@ -558,6 +558,8 @@ pub static TEXTES: Textes = Textes {
         posee_au_lieu_de: |obtenu, voulu| format!("placed at {obtenu} instead of {voulu}"),
         glisser_sous_linux: "drag and drop into another app doesn't exist under Linux yet",
         presse_papiers_refuse: "the clipboard refused the image",
+        dossier_des_copies_inconnu: "the system doesn't say where to write the copy's file",
+        fichier_de_la_copie: |e| format!("the copy's file can't be written — {e}"),
         fenetre_introuvable: |titre| format!("window “{titre}” not found"),
         fenetre_sans_contenu: |titre| format!("window “{titre}” has no content"),
         fenetre_introuvable_car: |titre, e| format!("window “{titre}” not found: {e}"),

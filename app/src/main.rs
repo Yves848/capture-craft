@@ -36,6 +36,7 @@ mod chaine;
 mod chrome;
 mod composants;
 mod configuration;
+mod copie;
 mod fichiers;
 mod gestionnaire;
 mod icone_application;
