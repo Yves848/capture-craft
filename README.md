@@ -26,6 +26,8 @@ Voir aussi la [description du projet](DESCRIPTION.md) et le
 ```sh
 cargo run --release -p ccraft -- nouveau capture.png        # écrit capture.json, sans annotation
 cargo run --release -p ccraft -- rendre capture.json --sortie aplatie.png
+cargo run --release -p ccraft -- reperer capture.json --sortie grille.png   # où tombent les coordonnées
+cargo run --release -p ccraft -- aide document              # le format que lit ce ccraft
 ```
 
 `rendre` aplatit le document sur son image d'origine et écrit l'image obtenue — la seule
@@ -35,10 +37,22 @@ le document, en attendant l'éditeur : voir [le format du document](docs/format-
 Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
 si réussi, 1 si refusé, 2 si mal appelée.
 
+`reperer` écrit une image de travail quadrillée, chaque ligne marquée de sa coordonnée en
+pixels de l'image — `--zone X,Y,LARGEUR,HAUTEUR` en agrandit une région ; `aide document`
+et `aide configuration` rendent les deux formats, tels que cette version les lit.
+
+**Pour les agents.** [`skills/capture-craft`](skills/capture-craft/SKILL.md) apprend à un
+agent qui a un terminal — Claude Code — à annoter et masquer une capture avec `ccraft`, à
+vérifier ses masques, à monter un mode opératoire, à retrouver une capture dans la
+bibliothèque. Il s'installe en copiant le dossier dans `~/.claude/skills/` ; chaque archive le
+porte. `cli/tests/skill.rs` le tient contre `ccraft` : ses exemples se rendent, ses commandes
+existent — [ADR 0027](docs/adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md).
+
 | Dossier | Ce qu'il contient |
 |---|---|
 | `coeur/` | `ccraft-coeur` : document, rendu, masques, filigrane, configuration. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
 | `cli/` | `ccraft`, la ligne de commande |
+| `skills/` | `capture-craft`, le skill des agents qui pilotent `ccraft` |
 | `app/` | `capture-craft`, l'application : capture, sélection, bibliothèque, vignette, éditeur — [ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md), [ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) |
 
 ## Télécharger

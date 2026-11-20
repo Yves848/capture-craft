@@ -11,6 +11,15 @@ Les consignes des agents qui travaillent sur Capture-Craft. Profil Architecture 
 - Site : `node site/construire.mjs`, aperçu `node site/servir.mjs`, contrôles `node --test site/test/`,
   mise en ligne `bash site/deploy/mise-en-ligne.sh` — voir [site/README.md](site/README.md)
 
+## Le skill suit `ccraft`
+
+`skills/capture-craft` dit aux agents comment se servir de `ccraft` ([ADR 0027](docs/adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md)).
+Une commande, une option ou un champ du format qui change, ou un réglage par défaut qui ne
+vaut plus, le change aussi, dans la même demande de fusion. `cli/tests/skill.rs` refuse un
+exemple JSON que `ccraft` ne rend pas et une commande qu'il ne connaît pas ; la méthode, elle,
+ne se relit qu'à la main. Le format ne s'y recopie pas : le skill le fait lire par
+`ccraft aide document`, qui embarque `docs/format-document.md`.
+
 ## Chaque livraison s'essaie
 
 Yves essaie l'outil sur son Mac et sur son PC, pas sur la machine de développement. Chaque

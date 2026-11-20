@@ -5,6 +5,23 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Un skill pour les agents, `skills/capture-craft` : il apprend à Claude Code — ou à tout
+  agent qui a un terminal — à annoter une capture avec `ccraft` — flèches, encadrés, textes,
+  étapes, cadre —, à en passer les secrets en revue et à les masquer en aplat ou en mosaïque,
+  à vérifier chaque masque de près, à monter un mode opératoire en plusieurs captures, et à
+  retrouver une capture dans la bibliothèque sans y toucher. Il voyage dans chaque archive ;
+  il s'installe en copiant le dossier dans `~/.claude/skills/`. Pas de serveur MCP.
+  ADR 0027 — #29.
+- `ccraft reperer IMAGE.png|DOCUMENT.json --sortie REPERES.png [--zone X,Y,LARGEUR,HAUTEUR]` :
+  une image de travail quadrillée, chaque ligne marquée de sa coordonnée en pixels de l'image,
+  les chiffres dans des bandeaux hors de l'image. Un document s'y voit rendu, masques posés,
+  sans son cadre ; `--zone` découpe une région et l'agrandit pixel pour pixel. De quoi placer
+  une annotation sans deviner, et vérifier qu'un masque couvre ce qu'il doit — #29.
+- `ccraft aide document` et `ccraft aide configuration` rendent le format du document et celui
+  de la configuration, tels que cette version de `ccraft` les lit — #29.
+
 ## [0.4.0] — 2026-11-20
 
 ### Ajouté

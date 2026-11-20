@@ -19,7 +19,7 @@ quitte depuis le menu de son icône.
 
 **`ccraft`**, la ligne de commande, sans fenêtre : elle rend un document annoté en image. Elle
 sert ici à vérifier que ta machine dessine exactement la même image que celle qui a construit
-la version.
+la version — et c'est elle qu'appelle **le skill** des agents, `skills/capture-craft`.
 
 | Fichier | Ce que c'est |
 |---|---|
@@ -27,6 +27,7 @@ la version.
 | `windows/capture-craft.exe` | Capture-Craft pour Windows 11, processeur Intel ou AMD |
 | `linux/capture-craft` | Pour Linux : tout sauf la capture, remplacée par deux écrans inventés |
 | `macos/ccraft`, `windows/ccraft.exe`, `linux/ccraft` | La ligne de commande |
+| `skills/capture-craft` | Le skill qui apprend à Claude Code à annoter et masquer une capture avec `ccraft` |
 | `essai/capture.png`, `essai/capture.json` | Une capture factice — rien de réel — et son document annoté |
 | `essai/configuration.json` | Un filigrane tout réglé, fictif lui aussi — texte, liseré, logo, mosaïque inclinée |
 | `attendu/aplatie.png` | L'image que donne ce document sur la machine qui a construit la version |
@@ -38,6 +39,59 @@ bibliothèques d'Apple, qui ne s'emploient que sur un Mac. Il se construit donc 
 y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
+
+**Un skill pour Claude Code** (issue #29). Ta question — skill ou MCP ? — a sa réponse : un
+skill, qui fait appeler `ccraft` à Claude Code. Pas de serveur MCP : il n'apporterait rien à
+un agent qui a un terminal, et ce qui fait échouer un agent n'est pas d'appeler `ccraft`, mais
+de savoir où poser un masque et de vérifier qu'il couvre
+([ADR 0027](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md)). Le skill apprend à
+Claude à annoter une capture — flèches, encadrés, textes, étapes, cadre —, à en passer les
+secrets en revue sans qu'on le lui demande, à les masquer en aplat ou en mosaïque, à
+**vérifier chaque masque de près**, à monter un mode opératoire en plusieurs captures, et à
+retrouver une capture dans ta bibliothèque sans y toucher.
+
+Pour cela, `ccraft` a deux commandes de plus, à essayer aussi seules :
+
+- `ccraft reperer IMAGE.png --sortie grille.png` : l'image quadrillée, chaque ligne marquée
+  de sa coordonnée. Claude voit tes captures réduites ; il lit ses coordonnées sur la grille
+  au lieu de les deviner. `--zone X,Y,LARGEUR,HAUTEUR` agrandit une région — c'est ainsi
+  qu'il vérifie un masque. Sur un document, la grille passe sur le document rendu ;
+- `ccraft aide document` : le format du document, tel que ce `ccraft` le lit. Le skill le
+  fait lire là plutôt que d'en garder une copie, qui vieillirait.
+
+**L'installer**, une fois, depuis le dossier de cette version :
+
+- sur le Mac : `mkdir -p ~/.claude/skills && cp -R skills/capture-craft ~/.claude/skills/` ;
+- sur le PC, dans PowerShell :
+
+  ```powershell
+  New-Item -ItemType Directory -Force $HOME\.claude\skills | Out-Null
+  Copy-Item -Recurse skills\capture-craft $HOME\.claude\skills\
+  ```
+
+Claude doit trouver `ccraft` : mets-le dans un dossier de ton `PATH`, ou dis-lui où il est en
+début de conversation — sinon, le skill lui fait te le demander. Le skill se charge au
+**démarrage** d'une session de Claude Code : ouvre-en une nouvelle après l'avoir copié.
+
+À essayer, dans une session neuve, sans nommer le skill :
+
+- **la preuve de bug** : une vraie capture de ton travail, en PNG — « prépare cette capture
+  pour une issue publique : qu'on voie l'erreur ». Claude passe-t-il par le skill ? Passe-t-il
+  les secrets en revue sans qu'on le lui demande ? Ouvre l'image rendue et **zoome sur chaque
+  masque** : un morceau de lettre dépasse-t-il ? La flèche et le texte tombent-ils juste ?
+- **masquer seulement** : « floute le jeton sur cette capture » — il doit proposer la
+  mosaïque, et dire pourquoi un flou n'est pas un masque ;
+- **un mode opératoire** : trois ou quatre captures d'un geste réel — « fais-en un mode
+  opératoire ». Les numéros des pastilles sont-ils ceux du texte, sur le bon élément ?
+- **la bibliothèque** : « retrouve la capture que j'ai faite de … hier, et donne-la-moi pour
+  l'issue » — il doit la trouver sans rien écrire dans `Images/Capture-Craft` ;
+- **la grille seule** : `macos/ccraft reperer essai/capture.json --sortie grille.png` —
+  `windows\ccraft.exe` sur le PC —, puis la même avec `--zone 470,250,270,50`, et avec
+  `--zone 40,205,800,60`, une bande : les chiffres se lisent-ils ? La grille gêne-t-elle ?
+
+Vu sous Linux seulement, et par un agent qui n'avait que le skill, sur la capture d'essai.
+Jamais vu : le skill chargé par Claude Code sur ton Mac ou ton PC, ni `ccraft.exe` appelé par
+lui sous Windows.
 
 **Capture-Craft se met à jour** (issue #28). Une version publiée cherche la suivante dans
 les releases du projet — au lancement, puis chaque jour —, la télécharge, la vérifie, et se
@@ -661,6 +715,12 @@ par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigran
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : l'essai du dialogue et du
-glisser, tes réponses aux six essais des deux écrans, aux six essais du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
-la fenêtre d'accueil compris.
+Dans l'issue que cite la demande de fusion, pour chaque machine :
+
+- pour le skill, à chaque essai : s'il s'est chargé de lui-même, l'image rendue, ce qui
+  clochait — et si c'est ce que tu attendais de l'issue, ou s'il te faut aussi un serveur
+  MCP, pour Claude Desktop par exemple ;
+- l'essai du dialogue et du glisser, tes réponses aux six essais des deux écrans, aux six
+  essais du masque, aux douze points et aux cinq essais du cadre ;
+- ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
+  compris.

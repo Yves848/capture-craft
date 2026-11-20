@@ -108,6 +108,27 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-29 — Un skill pour les agents
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #29
+
+Un agent qui a un terminal — Claude Code — se sert de Capture-Craft par le skill
+`skills/capture-craft`, qui lui fait appeler `ccraft` ; pas de serveur MCP
+([ADR 0027](docs/adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md)).
+Le skill porte la méthode : la boucle `nouveau` → `reperer` → annotations → `rendre`, la
+revue des secrets avant qu'une capture sorte, la vérification de chaque masque de près, le
+mode opératoire, la recherche dans la bibliothèque. `ccraft` porte ce que l'agent ne peut pas
+savoir seul : le format qu'il lit (`aide document`, `aide configuration`) et où tombent les
+coordonnées (`reperer`, une image quadrillée, `--zone` pour agrandir). Le skill voyage dans
+chaque archive et chaque version testable ; `cli/tests/skill.rs` le tient contre `ccraft`.
+**Vu marcher** : sous Linux, un agent qui n'avait que le skill a préparé la capture d'essai
+pour une issue publique — trois secrets masqués en mosaïque, vérifiés de près, la ligne
+d'erreur encadrée et légendée ; ses retours ont corrigé la grille d'une zone en bande et
+précisé le skill. **Jamais vus** : le skill chargé de lui-même par Claude Code sur le Mac ou
+le PC ; `ccraft.exe` appelé par un agent ; un mode opératoire ou une recherche dans la
+bibliothèque menés par un agent. **En attente d'Yves** : l'essai sur le Mac et le PC
+(`essai/A-ESSAYER.md`) — et s'il faut aussi un serveur MCP pour un client sans terminal.
+
 ### A-28 — Les mises à jour de l'application
 
 **Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-20 · **Provenance :** issue #28
