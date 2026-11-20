@@ -529,7 +529,7 @@ impl Forme {
 
 /// Un rectangle aux coins arrondis de rayon `r`, chaque quart de cercle approché par une
 /// courbe de Bézier cubique.
-fn rectangle_arrondi(rect: tiny_skia::Rect, r: f32) -> Option<Path> {
+pub(crate) fn rectangle_arrondi(rect: tiny_skia::Rect, r: f32) -> Option<Path> {
     // 4/3 (√2 − 1) : la poignée qui approche le mieux un quart de cercle.
     const K: f32 = 0.552_284_8;
     let c = r * K;

@@ -23,9 +23,18 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   l'écran. Chaque carte garde ses actions ; *Tout fermer*, au survol, les ferme toutes. ⌘C ou
   Ctrl+C copie la carte sous le pointeur, sinon la plus récente ; Échap ferme la plus récente.
   Chaque carte est une fenêtre à elle. ADR 0033 — #40.
+- Des styles de flèche et de texte. La flèche se courbe — tirer la poignée de son milieu la
+  plie, sa pointe suit la courbe — et prend une double pointe : deux bascules de sa barre.
+  Le texte s'écrit à liseré, simple, ou encadré, sur un fond aux coins arrondis de la couleur
+  choisie. Le style choisi s'applique à ce qui est sélectionné et reste pour les suivants.
+  `ccraft` les rend comme l'éditeur. ADR 0034 — #43.
 
 ### Modifié
 
+- Le format du document passe en version 3 : la flèche courbe (`milieu`) ou à double pointe
+  (`double`), et le texte sur un fond (`fond`). Un document qui ne les emploie pas s'écrit
+  toujours en version 1 ou 2 ; un document qui les emploie s'écrit en version 3, que la 0.5.0
+  refuse en le disant trop récent. ADR 0034 — #43.
 - La vignette est une carte : l'image seule, aux coins arrondis et à l'ombre du système, sans
   barre d'icônes ni légende. Au survol, un voile porte *Copier*, *Annoter* et le bouton qui
   ferme ; la carte entière se glisse vers une autre application. Les messages — une copie, un

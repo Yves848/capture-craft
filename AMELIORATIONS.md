@@ -108,6 +108,19 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-37 — Les styles de flèche et de texte
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #43, analyse de CleanShot X
+
+L'éditeur n'avait qu'une flèche droite et un texte à liseré. La flèche se courbe — sa poignée
+la plie, sa pointe suit la courbe — et prend une double pointe ; le texte s'écrit aussi
+simple, ou encadré sur un fond. Le format passe en version 3 (ADR 0034). **Vu marcher** : sous
+Linux, les tests, le rendu de `ccraft`, et l'éditeur sur un écran virtuel.
+
+**Jamais vu** : sur le Mac ou le PC.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-36 — Les vignettes empilées
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #40, analyse de CleanShot X

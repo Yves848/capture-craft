@@ -19,7 +19,7 @@ use skrifa::{
 };
 use tiny_skia::{Path, PathBuilder, Transform};
 
-use crate::Point;
+use crate::{Point, Rect};
 
 /// La graisse d'un texte : l'un des deux fichiers de la police embarquée.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,6 +169,28 @@ pub(crate) fn mettre_en_page(texte: &str, graisse: Graisse) -> Result<MiseEnPage
         largeur,
         lignes,
     })
+}
+
+/// La marge du fond d'un texte autour de ses lignes, en largeur et en hauteur, et le rayon
+/// de ses coins, en cadratins (ADR 0034). Une ligne d'Inter haute de 1,21 cadratin a 0,24
+/// cadratin vide au-dessus de ses capitales et autant sous sa ligne de base : la marge
+/// verticale, plus courte, les centre dans le fond.
+const MARGE_DU_FOND: [f32; 2] = [0.35, 0.15];
+const RAYON_DU_FOND: f32 = 0.25;
+
+/// Le fond d'un texte posé en `position`, de `dimensions` en pixels pour une `taille` donnée
+/// : son rectangle, et le rayon de ses coins.
+pub(crate) fn fond(position: Point, (largeur, hauteur): (f32, f32), taille: f32) -> (Rect, f32) {
+    let (mx, my) = (MARGE_DU_FOND[0] * taille, MARGE_DU_FOND[1] * taille);
+    (
+        Rect {
+            x: position.x - mx,
+            y: position.y - my,
+            largeur: largeur + 2.0 * mx,
+            hauteur: hauteur + 2.0 * my,
+        },
+        RAYON_DU_FOND * taille,
+    )
 }
 
 impl MiseEnPage {

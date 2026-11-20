@@ -27,10 +27,14 @@ pub const FORMAT: &str = "capture-craft/document";
 ///
 /// - version 1 — figée par la 0.1.0 : ligne, flèche, rectangle, ellipse, crayon,
 ///   surligneur, masque, texte, et la provenance ;
-/// - version 2 — ouverte jusqu'à la prochaine version publiée de l'outil : l'étape
-///   numérotée, le cadre (ADR 0018), le masque en ellipse ou en contour, et la
-///   pixelisation (ADR 0022, ADR 0023).
-pub const VERSION: u32 = 2;
+/// - version 2 — figée par la 0.2.0 : l'étape numérotée, le cadre (ADR 0018), le masque en
+///   ellipse ou en contour, et la pixelisation (ADR 0022, ADR 0023) ;
+/// - version 3 — ouverte jusqu'à la prochaine version publiée de l'outil : la flèche courbe
+///   et la flèche à double pointe, le texte sur un fond (ADR 0034).
+pub const VERSION: u32 = 3;
+
+/// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
+const VERSION_DES_STYLES: u32 = 3;
 
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
 /// et pour la lecture : elles ne peuvent pas se contredire.
@@ -139,11 +143,17 @@ pub enum Annotation {
         vers: Point,
         trace: Trace,
     },
-    /// La pointe est en `vers`.
+    /// La pointe est en `vers`. Droite, ou courbe : elle passe alors par `milieu` à
+    /// mi-chemin — voir le module `fleche`. `double` : une pointe en `de` aussi. Ces deux
+    /// champs sont de la version 3 du format.
     Fleche {
         de: Point,
         vers: Point,
         trace: Trace,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        milieu: Option<Point>,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        double: bool,
     },
     /// Un contour, un fond, ou les deux.
     Rectangle {
@@ -184,6 +194,11 @@ pub enum Annotation {
         /// Un liseré autour des lettres, tracé sous elles : `epaisseur` pixels dépassent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         contour: Option<Trace>,
+        /// Un fond plein aux coins arrondis, sous le texte et son liseré, qui le déborde
+        /// d'une marge proportionnelle à `taille` — voir le module `texte`. Version 3 du
+        /// format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fond: Option<Couleur>,
     },
     /// Une étape numérotée (issue #17) : une pastille pleine de `couleur`, haute de
     /// `taille` pixels et centrée en `centre`, et `numero` dessus, dans l'encre qui se lit sur
@@ -195,6 +210,10 @@ pub enum Annotation {
         forme: FormeEtape,
         couleur: Couleur,
     },
+}
+
+fn est_faux(b: &bool) -> bool {
+    !b
 }
 
 /// La plus grande taille de texte admise, en pixels. Au-delà, aucune image ne contient une
@@ -398,17 +417,30 @@ impl Annotation {
     }
 
     /// La version du format qui a introduit ce qu'emploie cette annotation (ADR 0017) : son
-    /// type, et pour un masque sa zone et son motif. Pas de cas par défaut : un type, une
-    /// zone ou un motif ajouté ne compile pas tant que sa version n'est pas dite ici.
+    /// type, pour un masque sa zone et son motif, pour une flèche et un texte leur style.
+    /// Pas de cas par défaut : un type, une zone ou un motif ajouté ne compile pas tant que
+    /// sa version n'est pas dite ici. Un champ ajouté, lui, se dit à la main.
     pub fn version_requise(&self) -> u32 {
         match self {
             Annotation::Ligne { .. }
-            | Annotation::Fleche { .. }
             | Annotation::Rectangle { .. }
             | Annotation::Ellipse { .. }
             | Annotation::Crayon { .. }
-            | Annotation::Surligneur { .. }
-            | Annotation::Texte { .. } => 1,
+            | Annotation::Surligneur { .. } => 1,
+            Annotation::Fleche { milieu, double, .. } => {
+                if milieu.is_some() || *double {
+                    VERSION_DES_STYLES
+                } else {
+                    1
+                }
+            }
+            Annotation::Texte { fond, .. } => {
+                if fond.is_some() {
+                    VERSION_DES_STYLES
+                } else {
+                    1
+                }
+            }
             Annotation::Masque { zone, motif } => {
                 let zone = match zone {
                     ZoneMasque::Rectangle(_) => 1,
@@ -503,11 +535,13 @@ impl Document {
         for (i, annotation) in lu.annotations.iter().enumerate() {
             let requise = annotation.version_requise();
             if requise > lu.version {
-                // Un masque est de la version 1 ; sa zone ou son motif peut ne pas l'être.
-                let quoi = if annotation.est_un_masque() {
-                    "cette zone ou ce motif de masque"
-                } else {
-                    "ce type"
+                // Un masque, une flèche, un texte sont de la version 1 ; une zone, un motif,
+                // un style peut ne pas l'être.
+                let quoi = match annotation {
+                    Annotation::Masque { .. } => "cette zone ou ce motif de masque",
+                    Annotation::Fleche { .. } => "cette courbe ou cette double pointe",
+                    Annotation::Texte { .. } => "ce fond de texte",
+                    _ => "ce type",
                 };
                 return Err(Erreur::DocumentInvalide(format!(
                     "annotation n° {} ({}) : {quoi} est de la version {requise} du format, et \
@@ -730,10 +764,26 @@ fn valider_points(points: &[Point], minimum: usize) -> Result<(), String> {
 impl Annotation {
     fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
         match self {
-            Annotation::Ligne { de, vers, trace } | Annotation::Fleche { de, vers, trace } => {
+            Annotation::Ligne { de, vers, trace } => {
                 valider_points(&[*de, *vers], 2)?;
                 if de == vers {
                     return Err("ses deux extrémités sont confondues".into());
+                }
+                trace.valider()
+            }
+            Annotation::Fleche {
+                de,
+                vers,
+                trace,
+                milieu,
+                ..
+            } => {
+                valider_points(&[*de, *vers], 2)?;
+                if de == vers {
+                    return Err("ses deux extrémités sont confondues".into());
+                }
+                if milieu.is_some_and(|m| !m.est_fini()) {
+                    return Err("son milieu n'est pas fait de nombres finis".into());
                 }
                 trace.valider()
             }
@@ -886,6 +936,23 @@ mod tests {
             )
     }
 
+    /// Le même document en version 3 : une flèche courbe à double pointe, une flèche
+    /// droite à double pointe, et un texte sur un fond, à la fin.
+    fn exemple_v3() -> String {
+        exemple_v2()
+            .replacen(r#""version": 2"#, r#""version": 3"#, 1)
+            .replacen(
+                "\n  ]\n}",
+                r##",
+    { "type": "fleche", "de": [1, 8], "vers": [19, 8], "trace": { "couleur": "#0090ff", "epaisseur": 1 }, "milieu": [10, 2], "double": true },
+    { "type": "fleche", "de": [1, 9], "vers": [19, 9], "trace": { "couleur": "#0090ff", "epaisseur": 1 }, "double": true },
+    { "type": "texte", "position": [2, 2], "texte": "Ok", "taille": 5, "couleur": "#ffffff", "graisse": "grasse", "fond": "#e5484d" }
+  ]
+}"##,
+                1,
+            )
+    }
+
     fn refus(json: &str) -> Erreur {
         Document::lire(json).expect_err("ce document aurait dû être refusé")
     }
@@ -937,6 +1004,7 @@ mod tests {
                     couleur: Couleur::opaque(255, 255, 255),
                     epaisseur: 1.0
                 }),
+                fond: None,
             }
         );
         assert_eq!(
@@ -953,6 +1021,8 @@ mod tests {
                     },
                     epaisseur: 1.5
                 },
+                milieu: None,
+                double: false,
             }
         );
         assert_eq!(
@@ -1049,16 +1119,16 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 3, 17] {
+        for version in [0, 4, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 3, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(3));
+        let json = remplacer(r#""version": 1,"#, r#""version": 4, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(4));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 2"), "{message}");
+        assert!(message.contains("versions 1 à 3"), "{message}");
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1120,8 +1190,133 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v2()).unwrap();
+        let document = Document::lire(&exemple_v3()).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
+    }
+
+    // --- La version 3 et les styles de la flèche et du texte (ADR 0034) ----------------
+
+    #[test]
+    fn lit_les_styles_en_version_3_et_les_reecrit() {
+        let document = Document::lire(&exemple_v3()).unwrap();
+        let n = document.annotations.len();
+        let [courbe, droite, texte] = &document.annotations[n - 3..] else {
+            unreachable!()
+        };
+        assert!(matches!(
+            courbe,
+            Annotation::Fleche { milieu: Some(m), double: true, .. } if *m == Point::new(10.0, 2.0)
+        ));
+        assert!(matches!(
+            droite,
+            Annotation::Fleche {
+                milieu: None,
+                double: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            texte,
+            Annotation::Texte { fond: Some(c), contour: None, .. } if *c == Couleur::opaque(0xe5, 0x48, 0x4d)
+        ));
+        assert_eq!(version_ecrite(&document), 3);
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+    }
+
+    /// Chaque style, seul, fait écrire le document en version 3 ; retirés, il revient à la
+    /// version de ce qu'il emploie encore. Une flèche droite et un texte sans fond s'écrivent
+    /// sans les champs nouveaux : la 0.1.0 les lit.
+    #[test]
+    fn chaque_style_seul_fait_la_version_3() {
+        let fleche = |milieu, double| Annotation::Fleche {
+            de: Point::new(1.0, 1.0),
+            vers: Point::new(9.0, 1.0),
+            trace: Trace {
+                couleur: Couleur::opaque(255, 0, 0),
+                epaisseur: 1.0,
+            },
+            milieu,
+            double,
+        };
+        let texte = |fond| Annotation::Texte {
+            position: Point::new(1.0, 1.0),
+            texte: "Ok".into(),
+            taille: 5.0,
+            couleur: Couleur::opaque(255, 255, 255),
+            graisse: Graisse::Grasse,
+            contour: None,
+            fond,
+        };
+        let (document, _) = Document::nouveau("origine.png", &png()).unwrap();
+        for (annotation, version) in [
+            (fleche(None, false), 1),
+            (fleche(Some(Point::new(5.0, 0.0)), false), 3),
+            (fleche(None, true), 3),
+            (texte(None), 1),
+            (texte(Some(Couleur::opaque(0, 0, 0))), 3),
+        ] {
+            let mut d = document.clone();
+            d.annotations.push(annotation.clone());
+            assert_eq!(version_ecrite(&d), version, "{annotation:?}");
+            let ecrit = d.ecrire();
+            if version == 1 {
+                for champ in ["milieu", "double", "\"fond\""] {
+                    assert!(!ecrit.contains(champ), "{champ} écrit : {ecrit}");
+                }
+            }
+            assert_eq!(Document::lire(&ecrit).unwrap(), d);
+        }
+    }
+
+    /// Un style dans un document qui se déclare en version 2 : la 0.5.0 le refuserait pour
+    /// « champ inconnu », il est refusé ici aussi, en nommant l'annotation et la version.
+    #[test]
+    fn refuse_un_style_dans_un_document_de_version_2() {
+        let trace = r##""trace": { "couleur": "#0090ff", "epaisseur": 1 }"##;
+        for (style, quoi) in [
+            (
+                format!(r#"{{ "type": "fleche", "de": [1, 8], "vers": [19, 8], {trace}, "milieu": [10, 2] }}"#),
+                "courbe",
+            ),
+            (
+                format!(r#"{{ "type": "fleche", "de": [1, 8], "vers": [19, 8], {trace}, "double": true }}"#),
+                "double pointe",
+            ),
+            (
+                r##"{ "type": "texte", "position": [2, 2], "texte": "Ok", "taille": 5, "couleur": "#ffffff", "graisse": "grasse", "fond": "#e5484d" }"##.to_owned(),
+                "fond",
+            ),
+        ] {
+            let json = exemple_v2().replacen("\n  ]\n}", &format!(",\n    {style}\n  ]\n}}"), 1);
+            let erreur = refus(&json);
+            let message = erreur.to_string();
+            assert!(matches!(erreur, Erreur::DocumentInvalide(_)), "{message}");
+            assert!(
+                message.contains("n° 12") && message.contains("version 3") && message.contains(quoi),
+                "{message}"
+            );
+            // Le même, déclaré en version 3, se lit.
+            Document::lire(&json.replacen(r#""version": 2"#, r#""version": 3"#, 1)).unwrap();
+        }
+    }
+
+    #[test]
+    fn refuse_un_milieu_qui_ne_se_lit_pas() {
+        for par in [r#""milieu": [10],"#, r#""milieu": [1e39, 2],"#] {
+            let json = exemple_v3().replacen(r#""milieu": [10, 2],"#, par, 1);
+            assert!(Document::lire(&json).is_err(), "accepté : {par}");
+        }
+        // Un milieu qui n'est pas un nombre fini ne vient pas que d'un fichier : la
+        // validation le refuse aussi.
+        let mut document = Document::lire(&exemple_v3()).unwrap();
+        let n = document.annotations.len();
+        for mauvais in [f32::NAN, f32::INFINITY] {
+            if let Annotation::Fleche { milieu, .. } = &mut document.annotations[n - 3] {
+                *milieu = Some(Point::new(mauvais, 2.0));
+            }
+            let erreur = document.valider().expect_err("milieu accepté").to_string();
+            assert!(erreur.contains("milieu"), "{erreur}");
+        }
     }
 
     /// Ce que la version déclarée n'a pas, la 0.1.0 le refuserait : il est refusé ici aussi,

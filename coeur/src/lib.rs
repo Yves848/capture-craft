@@ -33,6 +33,7 @@ mod document;
 mod erreur;
 mod etape;
 mod filigrane;
+mod fleche;
 mod geometrie;
 mod image;
 mod masque;
@@ -57,6 +58,7 @@ pub use filigrane::{
     ANGLE, Ancre, CARACTERES_MAX, COTE_MAX_LOGO, Disposition, ECART, Filigrane, FiligranePret,
     Hauteur, LIGNES_MAX, Logo, MARGE, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
 };
+pub use fleche::trace_de_fleche;
 pub use geometrie::{Point, PointPx, Rect, RectPx};
 pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,

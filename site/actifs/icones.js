@@ -127,6 +127,28 @@
       p.trait(decaler([[7.8, 15.8], [12.2, 15.8]], [dx, 0]));
       if (t > 0.01) p.trait([[16.6, 9], [16.6, 16.4]], 1.3, t);
     },
+    /* Les styles de la flèche et du texte (issue #43) : immobiles, comme dans l'application. */
+    flechecourbe: function (p) {
+      var de = [4, 15.5], c = [5, 5], vers = [15.8, 6], pts = [];
+      for (var i = 0; i <= 16; i++) {
+        var v = i / 16, u = 1 - v;
+        pts.push([u * u * de[0] + 2 * u * v * c[0] + v * v * vers[0], u * u * de[1] + 2 * u * v * c[1] + v * v * vers[1]]);
+      }
+      p.trait(pts);
+      // La pointe suit la tangente au bout, qui va du contrôle à `vers`.
+      var dx = vers[0] - c[0], dy = vers[1] - c[1], l = Math.sqrt(dx * dx + dy * dy), ux = dx / l, uy = dy / l;
+      var bras = 4.2, ecart = 3.2, base = [vers[0] - ux * bras, vers[1] - uy * bras];
+      p.trait([[base[0] - uy * ecart, base[1] + ux * ecart], vers, [base[0] + uy * ecart, base[1] - ux * ecart]]);
+    },
+    doublepointe: function (p) {
+      var a = [4.5, 15.5], b = [15.5, 4.5], bras = 5;
+      p.trait([a, b]);
+      p.trait([[b[0] - bras, b[1]], b, [b[0], b[1] + bras]]);
+      p.trait([[a[0] + bras, a[1]], a, [a[0], a[1] - bras]]);
+    },
+    textecontour: function (p) { lettreT(p, true, false); },
+    textesimple: function (p) { lettreT(p, false, false); },
+    texteencadre: function (p) { lettreT(p, true, true); },
     masque: function (p, t) {
       var repos = [0.85, 0.30, 0.62, 0.22, 0.75, 0.40, 0.55, 0.26, 0.90];
       var survol = [0.30, 0.80, 0.36, 0.70, 0.24, 0.86, 0.32, 0.78, 0.46];
@@ -327,6 +349,27 @@
       p.trait([[10, 3.2 + d], [10, 11.6 + d]]);
       p.trait([[6.6, 8.2 + d], [10, 11.6 + d], [13.4, 8.2 + d]]);
     }
+  }
+
+  /* Le T des styles de texte : simple ; à liseré, un trait épais évidé de la couleur du
+     fond ; ou évidé dans un fond plein aux coins arrondis. */
+  function lettreT(p, creux, encadre) {
+    var evide = function (pts, e) {
+      p.parts.push('<polyline class="evide" points="' + pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
+        '" stroke-width="' + e + '" fill="none"/>');
+    };
+    if (encadre) {
+      p.plein([2.6, 3], [17.4, 17], 3);
+      evide([[6.2, 6.8], [13.8, 6.8]], TRAIT);
+      evide([[10, 6.8], [10, 13.6]], TRAIT);
+      return;
+    }
+    var barre = [[5, 5], [15, 5]], jambage = [[10, 5], [10, 15.2]];
+    if (!creux) { p.trait(barre); p.trait(jambage); return; }
+    p.trait(barre, 4.2);
+    p.trait(jambage, 4.2);
+    evide(barre, 1.6);
+    evide(jambage, 1.6);
   }
 
   /* Les chiffres 1 et 2, hauts de `h`, centrés en `c`. `evide` : le chiffre est découpé

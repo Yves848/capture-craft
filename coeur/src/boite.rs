@@ -2,7 +2,7 @@
 //! dessine. L'éditeur s'en sert pour désigner une annotation et l'encadrer ; elle vit ici
 //! parce que celle d'un texte dépend de sa mise en page, qui est celle du rendu.
 
-use crate::rendu::POINTE_DEMI_LARGEUR;
+use crate::fleche::{self, POINTE_DEMI_LARGEUR};
 use crate::{Annotation, Point, Rect, etape, texte};
 
 impl Annotation {
@@ -16,8 +16,31 @@ impl Annotation {
             }
             // La pointe déborde du segment de part et d'autre d'au plus sa demi-largeur, plus
             // large que le trait ; sa longueur reste entre les deux extrémités.
-            Annotation::Fleche { de, vers, trace } => {
-                englobant(&[*de, *vers])?.agrandi(trace.epaisseur * POINTE_DEMI_LARGEUR)
+            Annotation::Fleche {
+                de,
+                vers,
+                trace,
+                milieu: None,
+                ..
+            } => englobant(&[*de, *vers])?.agrandi(trace.epaisseur * POINTE_DEMI_LARGEUR),
+            // Courbe, sa pointe suit la tangente, et sa base peut sortir de l'englobant de la
+            // courbe : les coins des pointes y entrent, et le fût déborde de sa demi-épaisseur.
+            Annotation::Fleche {
+                de,
+                vers,
+                trace,
+                milieu: Some(milieu),
+                double,
+            } => {
+                let mut points = fleche::bornes(*de, *vers, *milieu);
+                let forme = fleche::forme(*de, *vers, Some(*milieu), *double, trace.epaisseur)?;
+                points.extend(
+                    forme
+                        .pointes
+                        .iter()
+                        .flat_map(|p| [p.sommet, p.gauche, p.droite]),
+                );
+                englobant(&points)?.agrandi(trace.epaisseur / 2.0)
             }
             Annotation::Rectangle { zone, trace, .. } | Annotation::Ellipse { zone, trace, .. } => {
                 zone.agrandi(trace.map_or(0.0, |t| t.epaisseur / 2.0))
@@ -40,18 +63,34 @@ impl Annotation {
                 taille,
                 graisse,
                 contour,
+                fond,
                 ..
             } => {
-                let (largeur, hauteur) = texte::mettre_en_page(contenu, *graisse)
+                let dimensions = texte::mettre_en_page(contenu, *graisse)
                     .ok()?
                     .dimensions(*taille);
-                Rect {
+                let lettres = Rect {
                     x: position.x,
                     y: position.y,
-                    largeur,
-                    hauteur,
+                    largeur: dimensions.0,
+                    hauteur: dimensions.1,
                 }
-                .agrandi(contour.map_or(0.0, |t| t.epaisseur))
+                .agrandi(contour.map_or(0.0, |t| t.epaisseur));
+                match fond {
+                    None => lettres,
+                    Some(_) => {
+                        let (fond, _) = texte::fond(*position, dimensions, *taille);
+                        let coins = |r: Rect| {
+                            [
+                                Point::new(r.x, r.y),
+                                Point::new(r.x + r.largeur, r.y + r.hauteur),
+                            ]
+                        };
+                        let [a, b] = coins(lettres);
+                        let [c, d] = coins(fond);
+                        englobant(&[a, b, c, d])?
+                    }
+                }
             }
             Annotation::Etape {
                 numero,
@@ -160,11 +199,15 @@ mod tests {
                 de: Point::new(20.0, 60.0),
                 vers: Point::new(150.0, 60.0),
                 trace: trace(6.0),
+                milieu: None,
+                double: false,
             },
             Annotation::Fleche {
                 de: Point::new(100.0, 100.0),
                 vers: Point::new(40.0, 20.0),
                 trace: trace(5.0),
+                milieu: None,
+                double: false,
             },
             Annotation::Rectangle {
                 zone: Rect {
@@ -221,6 +264,51 @@ mod tests {
                     couleur: Couleur::opaque(0, 0, 255),
                     epaisseur: 3.0,
                 }),
+                fond: None,
+            },
+            // Courbe, et pliée près de sa pointe : la base de la pointe sort de l'englobant
+            // de la courbe.
+            Annotation::Fleche {
+                de: Point::new(20.0, 90.0),
+                vers: Point::new(150.0, 90.0),
+                trace: trace(6.0),
+                milieu: Some(Point::new(120.0, 20.0)),
+                double: false,
+            },
+            Annotation::Fleche {
+                de: Point::new(30.0, 30.0),
+                vers: Point::new(140.0, 80.0),
+                trace: trace(5.0),
+                milieu: Some(Point::new(40.0, 90.0)),
+                double: true,
+            },
+            Annotation::Fleche {
+                de: Point::new(150.0, 20.0),
+                vers: Point::new(40.0, 70.0),
+                trace: trace(7.0),
+                milieu: None,
+                double: true,
+            },
+            Annotation::Texte {
+                position: Point::new(20.0, 30.0),
+                texte: "Encadré\nqgjp".into(),
+                taille: 24.0,
+                couleur: Couleur::opaque(255, 255, 255),
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: Some(ROUGE),
+            },
+            Annotation::Texte {
+                position: Point::new(20.0, 30.0),
+                texte: "Liseré épais".into(),
+                taille: 10.0,
+                couleur: ROUGE,
+                graisse: Graisse::Grasse,
+                contour: Some(Trace {
+                    couleur: Couleur::opaque(0, 0, 255),
+                    epaisseur: 4.0,
+                }),
+                fond: Some(Couleur::opaque(0, 255, 0)),
             },
             Annotation::Etape {
                 numero: 1234,
@@ -273,6 +361,7 @@ mod tests {
             couleur: ROUGE,
             graisse: Graisse::Normale,
             contour: None,
+            fond: None,
         };
         let une = texte("Bonjour").boite().unwrap();
         let deux = texte("Bonjour\nBonjour").boite().unwrap();
@@ -320,6 +409,7 @@ mod tests {
             couleur: ROUGE,
             graisse: Graisse::Normale,
             contour: None,
+            fond: None,
         };
         assert_eq!(texte.boite(), None);
     }

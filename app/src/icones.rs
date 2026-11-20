@@ -96,6 +96,14 @@ pub enum Icone {
     Tiroir,
     /// Trois curseurs : les réglages. Au survol, ils glissent.
     Reglages,
+    /// Les bascules de la flèche (issue #43) : courbe, à double pointe. Ce sont des choix,
+    /// elles ne font pas de geste.
+    FlecheCourbe,
+    DoublePointe,
+    /// Les styles du texte : à liseré, simple, encadré.
+    TexteContour,
+    TexteSimple,
+    TexteEncadre,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -178,6 +186,11 @@ pub fn dessiner(
         Icone::Cote(n) => cote(&p, n),
         Icone::Tiroir => tiroir(&p, t),
         Icone::Reglages => reglages(&p, t, fond),
+        Icone::FlecheCourbe => fleche_courbe(&p),
+        Icone::DoublePointe => double_pointe(&p),
+        Icone::TexteContour => lettre_t(&p, Some(fond), false),
+        Icone::TexteSimple => lettre_t(&p, None, false),
+        Icone::TexteEncadre => lettre_t(&p, Some(fond), true),
     }
 }
 
@@ -538,6 +551,68 @@ fn texte(p: &Pinceau, t: f32) {
     p.trait_(&decaler(&[(7.8, 15.8), (12.2, 15.8)], (dx, 0.0)), TRAIT);
     if t > 0.01 {
         p.trait_de(&[(16.6, 9.0), (16.6, 16.4)], 1.3, p.estompee(t));
+    }
+}
+
+/// La flèche courbe : elle monte en arc, et sa pointe suit la courbe à son bout.
+fn fleche_courbe(p: &Pinceau) {
+    let (de, c, vers) = ((4.0, 15.5), (5.0, 5.0), (15.8, 6.0));
+    let point = |t: f32| {
+        let (u, v) = (1.0 - t, t);
+        (
+            u * u * de.0 + 2.0 * u * v * c.0 + v * v * vers.0,
+            u * u * de.1 + 2.0 * u * v * c.1 + v * v * vers.1,
+        )
+    };
+    let points: Vec<P> = (0..=16).map(|i| point(i as f32 / 16.0)).collect();
+    p.courbe(&points, TRAIT, p.couleur);
+    // La tangente au bout va du contrôle à `vers`.
+    let (dx, dy) = (vers.0 - c.0, vers.1 - c.1);
+    let longueur = dx.hypot(dy);
+    let (ux, uy) = (dx / longueur, dy / longueur);
+    let (bras, ecart) = (4.2, 3.2);
+    let base = (vers.0 - ux * bras, vers.1 - uy * bras);
+    p.trait_(
+        &[
+            (base.0 - uy * ecart, base.1 + ux * ecart),
+            vers,
+            (base.0 + uy * ecart, base.1 - ux * ecart),
+        ],
+        TRAIT,
+    );
+}
+
+/// La flèche à double pointe : une pointe à chaque bout.
+fn double_pointe(p: &Pinceau) {
+    let (a, b) = ((4.5, 15.5), (15.5, 4.5));
+    let bras = 5.0;
+    p.trait_(&[a, b], TRAIT);
+    p.trait_(&[(b.0 - bras, b.1), b, (b.0, b.1 + bras)], TRAIT);
+    p.trait_(&[(a.0 + bras, a.1), a, (a.0, a.1 - bras)], TRAIT);
+}
+
+/// Un T, le style d'un texte : simple ; évidé, son liseré seul (`creux` : la couleur du
+/// fond, qui l'évide) ; ou en creux dans une pastille pleine, `encadre`.
+fn lettre_t(p: &Pinceau, creux: Option<Color32>, encadre: bool) {
+    if encadre {
+        p.rect_plein((2.6, 3.0), (17.4, 17.0), 3.0, p.couleur);
+        let fond = creux.unwrap_or(Color32::TRANSPARENT);
+        p.trait_de(&[(6.2, 6.8), (13.8, 6.8)], TRAIT, fond);
+        p.trait_de(&[(10.0, 6.8), (10.0, 13.6)], TRAIT, fond);
+        return;
+    }
+    let (barre, jambage) = ([(5.0, 5.0), (15.0, 5.0)], [(10.0, 5.0), (10.0, 15.2)]);
+    match creux {
+        None => {
+            p.trait_(&barre, TRAIT);
+            p.trait_(&jambage, TRAIT);
+        }
+        Some(fond) => {
+            p.trait_(&barre, 4.2);
+            p.trait_(&jambage, 4.2);
+            p.trait_de(&barre, 1.6, fond);
+            p.trait_de(&jambage, 1.6, fond);
+        }
     }
 }
 
@@ -1152,7 +1227,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 66] = [
+    pub(crate) const TOUTES: [Icone; 71] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1219,6 +1294,11 @@ pub(crate) mod tests {
         Icone::Cote(3),
         Icone::Tiroir,
         Icone::Reglages,
+        Icone::FlecheCourbe,
+        Icone::DoublePointe,
+        Icone::TexteContour,
+        Icone::TexteSimple,
+        Icone::TexteEncadre,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.

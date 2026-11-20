@@ -1,4 +1,4 @@
-# Le format du document — versions 1 et 2
+# Le format du document — versions 1 à 3
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel. Le pourquoi de ce format est dans
@@ -10,15 +10,17 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | Version | Ce qu'elle ajoute | État |
 |---|---|---|
 | 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
-| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
+| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **figée** par la 0.2.0 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
+| 3 | La [flèche](#la-flèche--version-3-pour-ses-styles) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
 qu'il porte une étape, un cadre, un masque en ellipse ou en contour, ou une pixelisation, il
-s'écrit en version 2 ; ceux-ci retirés, il revient à la version 1. Un lecteur lit toutes les
-versions qu'il connaît, refuse une version plus récente en le disant, et refuse un document
-qui emploie ce que sa version déclarée n'a pas — une étape, un cadre ou une pixelisation dans
-un document de version 1.
+s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur un fond, le fait
+passer en version 3. Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
+lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
+et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
+document de version 1, une flèche courbe dans un document de version 2.
 
 ## Un exemple
 
@@ -86,17 +88,39 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `type` | Champs | Ce qu'elle dessine |
 |---|---|---|
 | `ligne` | `de`, `vers`, `trace` | Un trait aux bouts arrondis |
-| `fleche` | `de`, `vers`, `trace` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte |
+| `fleche` | `de`, `vers`, `trace`, `milieu`, `double` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
 | `rectangle` | `zone`, `trace`, `fond` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins |
 | `ellipse` | `zone`, `trace`, `fond` | Inscrite dans la zone ; mêmes règles que le rectangle |
 | `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Cache ce qu'il couvre : l'aplat et la mosaïque le détruisent, la pixelisation le brouille — voir plus bas |
-| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour` | Un texte, écrit avec la police de l'outil — voir plus bas |
+| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond` | Un texte, écrit avec la police de l'outil, sur un fond en version 3 — voir plus bas |
 | `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
+
+## La flèche — version 3 pour ses styles
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `de`, `vers` | Ses deux bouts ; la pointe est en `vers` |
+| `trace` | Sa couleur et l'épaisseur de son fût |
+| `milieu` | Facultatif, version 3 : la flèche est **courbe**, et passe par ce point à mi-chemin. Absent, elle est droite |
+| `double` | Facultatif, version 3 : `true` pose une pointe en `de` aussi |
+
+Une flèche courbe est une courbe de Bézier quadratique de `de` à `vers` : son point de
+contrôle vaut `2 × milieu − (de + vers) / 2`. **Chaque pointe suit la tangente de la courbe
+à son bout** — la droite qui va du point de contrôle à ce bout —, et non la corde : sans
+quoi la flèche montrerait à côté de ce qu'elle désigne. Les pointes se réduisent quand la
+corde est plus courte qu'elles, deux pointes se partageant la corde. Une flèche translucide
+se pose d'un seul tenant : là où le fût passe sous une pointe, la couleur ne fonce pas. Un
+`milieu` qui n'est pas fait de deux nombres finis est refusé.
+
+```json
+{ "type": "fleche", "de": [40, 300], "vers": [420, 120], "milieu": [120, 140], "double": true,
+  "trace": { "couleur": "#e5484d", "epaisseur": 6 } }
+```
 
 ## Le masque
 
@@ -162,6 +186,13 @@ une police du système : un document donne la même image sur toutes les machine
 | `couleur` | La couleur des lettres, opaque ou non |
 | `graisse` | `normale` ou `grasse` |
 | `contour` | Facultatif : un liseré autour des lettres, tracé sous elles ; son `epaisseur` est ce qui dépasse des lettres |
+| `fond` | Facultatif, version 3 : une couleur, celle d'un fond plein aux coins arrondis, sous les lettres et leur liseré |
+
+**Le fond** déborde des lignes de 0,35 fois la `taille` à gauche et à droite, de 0,15 fois
+en haut et en bas, et ses coins sont arrondis de 0,25 fois la `taille`. Ces proportions sont
+celles de la version 3 : elles ne changeront pas sans une autre version. La couleur des
+lettres reste celle de `couleur` : le document ne la déduit pas du fond. L'éditeur y met
+l'encre qui se lit sur lui — blanche sur un fond sombre, sombre sur un fond clair.
 
 **Ce que la police n'a pas est refusé**, en nommant le caractère : un emoji, l'arabe,
 l'hébreu, le chinois, le japonais. Le dessiner autrement mettrait un rectangle à la place
