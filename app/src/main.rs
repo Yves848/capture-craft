@@ -30,6 +30,7 @@ mod fichiers;
 mod gestionnaire;
 mod icone_application;
 mod icones;
+mod langue;
 mod modele;
 mod natif;
 mod plateforme;
@@ -37,6 +38,7 @@ mod raccourci;
 mod reglages;
 mod rendu;
 mod selection;
+mod textes;
 
 use std::path::PathBuf;
 
@@ -45,6 +47,16 @@ use eframe::egui;
 fn main() -> eframe::Result {
     // Avant toute fenêtre : le système n'accepte ce réglage qu'en début de vie du processus.
     let densite = plateforme::densite_par_ecran();
+    // La langue, avant le premier texte : elle se décide une fois pour toute la vie de
+    // l'application (ADR 0025). Une configuration illisible ne la choisit pas : on suit le
+    // système, et l'accueil dit qu'elle est illisible — dans la langue prise, d'où la
+    // configuration lue après.
+    langue::installer(
+        configuration::langue_choisie().as_deref(),
+        langue::du_systeme(),
+    );
+    let configuration = configuration::Partage::du_systeme();
+
     let mut factice = false;
     let mut a_ouvrir = None;
     for argument in std::env::args_os().skip(1) {
@@ -68,7 +80,11 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             Ok(Box::new(chaine::Chaine::new(
-                cc, factice, a_ouvrir, densite,
+                cc,
+                factice,
+                a_ouvrir,
+                densite,
+                configuration,
             )))
         }),
     )

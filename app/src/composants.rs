@@ -18,6 +18,7 @@ use eframe::egui::{
 
 use crate::apparence::{self, Dialogue, Jetons, arrondi_de, pose_sur};
 use crate::icones::{self, Icone};
+use crate::langue::tr;
 
 const DUREE_SURVOL: f32 = 0.18;
 
@@ -1003,7 +1004,16 @@ pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Resp
 pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
     let avant = *valeur;
     ui.spacing_mut().item_spacing.x = 2.0;
-    if bouton_icone(ui, Icone::Moins, false, *valeur > 0, "Un de moins", None).clicked() {
+    if bouton_icone(
+        ui,
+        Icone::Moins,
+        false,
+        *valeur > 0,
+        tr().commun.un_de_moins,
+        None,
+    )
+    .clicked()
+    {
         *valeur = valeur.saturating_sub(1);
     }
     let champ = ui.add_sized(
@@ -1016,7 +1026,7 @@ pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
         Icone::Plus,
         false,
         *valeur < u32::MAX,
-        "Un de plus",
+        tr().commun.un_de_plus,
         None,
     )
     .clicked()
@@ -1215,7 +1225,10 @@ pub fn champ_de_recherche(
             fond,
             t,
         );
-        if effacer.on_hover_text("Effacer la recherche").clicked() {
+        if effacer
+            .on_hover_text(tr().commun.effacer_la_recherche)
+            .clicked()
+        {
             texte.clear();
         }
     }
@@ -1409,7 +1422,7 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
                 galee,
                 j.sur_bandeau.gamma_multiply(t),
             );
-            fermer = reponse.on_hover_text("Fermer").clicked();
+            fermer = reponse.on_hover_text(tr().commun.fermer).clicked();
         });
     if fermer {
         *message = None;

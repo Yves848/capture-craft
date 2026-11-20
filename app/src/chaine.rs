@@ -38,10 +38,12 @@ use crate::composants;
 use crate::configuration::{self, Tampon};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
+use crate::langue::tr;
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
 use crate::reglages::{self, FenetreDesReglages};
 use crate::selection::{self, Action, EcranFige, Partage, verrou};
+use crate::textes;
 
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
 /// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
@@ -120,27 +122,29 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
     let mut echecs = Vec::new();
     for prise in prises {
         let nom = prise.ecran.nom.clone();
-        avertissements.extend(prise.avertissements.iter().map(|a| format!("{nom} : {a}")));
+        avertissements.extend(
+            prise
+                .avertissements
+                .iter()
+                .map(|a| textes::deux_points(&nom, a)),
+        );
         match prise.image {
             Ok(image) => ecrans.push(EcranFige::new(prise.ecran, image, &fenetres)),
-            Err(e) => echecs.push(format!("{nom} : {e}")),
+            Err(e) => echecs.push(textes::deux_points(&nom, e)),
         }
     }
     if ecrans.is_empty() {
-        return Err(format!(
-            "Aucun écran n'a pu être capturé — {}",
-            echecs.join(" ; ")
+        return Err((tr().accueil.aucun_ecran_capture)(
+            &echecs.join(tr().commun.separateur),
         ));
     }
     if ecrans.iter().all(|e| est_unie(&e.image)) {
-        return Err(format!(
-            "Le système n'a rendu que des images unies ({}) : il refuse sans doute la capture \
-             sans le dire. Aucune image n'a été gardée. {}",
-            capteur.nom(),
-            autorisation.detail
+        return Err((tr().accueil.images_unies)(
+            &capteur.nom(),
+            &autorisation.detail,
         ));
     }
-    avertissements.extend(echecs.into_iter().map(|e| format!("non capturé — {e}")));
+    avertissements.extend(echecs.into_iter().map(|e| (tr().accueil.non_capture)(&e)));
     // Parmi les écrans capturés : celui du pointeur a pu échouer, le plus proche le remplace.
     let ecran_du_pointeur = pointeur
         .and_then(|p| {
@@ -173,7 +177,10 @@ pub fn ranger_la_zone(
     bibliotheque: &Bibliotheque,
     tampon: &Tampon,
 ) -> Result<Entree, String> {
-    let fige = preparation.ecrans.get(indice).ok_or("écran inconnu")?;
+    let fige = preparation
+        .ecrans
+        .get(indice)
+        .ok_or(tr().accueil.ecran_inconnu)?;
     let image = rogner(&fige.image, zone)?;
     let fenetre = match choisie {
         Some(rang) => preparation.fenetres.get(rang),
@@ -435,6 +442,7 @@ impl Chaine {
         factice: bool,
         a_ouvrir: Option<PathBuf>,
         densite: Result<(), String>,
+        configuration: configuration::Partage,
     ) -> Chaine {
         let ctx = &cc.egui_ctx;
         apparence::installer(ctx);
@@ -454,15 +462,16 @@ impl Chaine {
             focaliser_la_bibliotheque: 0,
             reglages: None,
             focaliser_les_reglages: 0,
-            configuration: configuration::Partage::du_systeme(),
+            configuration,
             focaliser_l_editeur: 0,
             capture_differee: None,
             quitter: false,
             sortie_permise: false,
         };
         if let Err(e) = densite {
-            chaine.signaler(e);
+            chaine.signaler((tr().accueil.densite_refusee)(&e));
         }
+
         if let Some(chemin) = a_ouvrir {
             chaine.ouvrir_l_editeur(ctx, Some(&chemin));
         }
@@ -634,14 +643,16 @@ impl Chaine {
                     let nom = verrou(fenetre).ecran.nom.clone();
                     match pose {
                         Pose::Posee => {}
-                        Pose::Attendue => preparation.avertissements.push(format!(
-                            "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser \
-                             au-dessus de la barre des menus"
-                        )),
-                        Pose::Refusee(detail) => preparation.avertissements.push(format!(
-                            "{nom} : la fenêtre de sélection n'a pas pu passer au-dessus de la \
-                             barre des menus ({detail})"
-                        )),
+                        Pose::Attendue => {
+                            preparation
+                                .avertissements
+                                .push((tr().accueil.selection_introuvable)(&nom))
+                        }
+                        Pose::Refusee(detail) => {
+                            preparation
+                                .avertissements
+                                .push((tr().accueil.selection_sous_la_barre)(&nom, detail))
+                        }
                     }
                 }
             }
@@ -715,14 +726,14 @@ impl Chaine {
                 self.etat = Etat::Vignette(Box::new(vignette));
                 self.message = None;
                 if !preparation.avertissements.is_empty() {
-                    self.dire(preparation.avertissements.join(" ; "));
+                    self.dire(preparation.avertissements.join(tr().commun.separateur));
                 } else if tampon.alerte() {
-                    self.signaler(configuration::avec_note("Rangée", &tampon, ""));
+                    self.signaler(configuration::avec_note(tr().accueil.rangee, &tampon, ""));
                 }
                 self.montrer_la_vignette(ctx);
             }
             Err(e) => {
-                self.signaler(format!("La capture n'a pas pu être rangée — {e}"));
+                self.signaler((tr().accueil.capture_non_rangee)(&e));
                 self.montrer_l_accueil(ctx);
             }
         }
@@ -818,7 +829,7 @@ impl Chaine {
             && visible == vignette.entree.visible
             && let Err(e) = vignette.relire(ctx, &self.configuration)
         {
-            self.signaler(format!("La vignette n'a pas pu relire l'image — {e}"));
+            self.signaler((tr().accueil.vignette_ne_relit_pas)(&e));
         }
     }
 
@@ -861,7 +872,7 @@ impl Chaine {
             Ok(b) => b.racine().to_path_buf(),
             Err(e) => {
                 let e = e.clone();
-                self.signaler(format!("La bibliothèque ne s'ouvre pas — {e}"));
+                self.signaler((tr().accueil.bibliotheque_ne_s_ouvre_pas)(&e));
                 self.montrer_l_accueil(ctx);
                 return;
             }
@@ -1031,7 +1042,7 @@ impl Chaine {
             },
             texte: verdict.phrase(touche),
             alerte: !verdict.est_pret(),
-            bouton: (!verdict.est_pret()).then(|| (REESSAYER, "Réessayer".to_owned())),
+            bouton: (!verdict.est_pret()).then(|| (REESSAYER, tr().accueil.reessayer.to_owned())),
         });
         let mut ligne = |icone, alerte, texte: String| {
             lignes.push(chrome::Ligne {
@@ -1045,34 +1056,31 @@ impl Chaine {
             Ok(b) => ligne(
                 Icone::Ouvrir,
                 false,
-                format!("Bibliothèque : {}", b.racine().display()),
+                (tr().accueil.bibliotheque)(&b.racine().display().to_string()),
             ),
             Err(e) => ligne(
                 Icone::Alerte,
                 true,
-                format!("Bibliothèque introuvable : {e}"),
+                (tr().accueil.bibliotheque_introuvable)(e),
             ),
         }
         if let Some(illisible) = self.configuration.illisible() {
             ligne(
                 Icone::Alerte,
                 true,
-                format!("Configuration illisible, aucun filigrane n'est posé : {illisible}"),
+                (tr().accueil.configuration_illisible)(&illisible),
             );
-        } else if let Some(ou) = filigrane_en_vigueur(&self.configuration) {
-            ligne(Icone::Reglages, false, format!("Filigrane posé {ou}"));
+        } else if let Some((copie, enregistrement)) = filigrane_en_vigueur(&self.configuration) {
+            ligne(
+                Icone::Reglages,
+                false,
+                (tr().accueil.filigrane_pose)(copie, enregistrement),
+            );
         }
         if let Err(e) = &self.barre
             && cfg!(any(target_os = "macos", target_os = "windows"))
         {
-            ligne(
-                Icone::Alerte,
-                true,
-                format!(
-                    "Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre \
-                     quitte Capture-Craft."
-                ),
-            );
+            ligne(Icone::Alerte, true, (tr().accueil.icone_indisponible)(e));
         }
         if let Some(message) = &self.message {
             ligne(
@@ -1085,44 +1093,46 @@ impl Chaine {
                 message.texte.clone(),
             );
         }
+        let a = &tr().accueil;
         let note = if self.en_tache_de_fond() {
             if cfg!(target_os = "macos") {
-                "Capture-Craft reste dans la barre des menus : fermer cette fenêtre ne le quitte pas."
+                a.reste_dans_la_barre_des_menus
             } else {
-                "Capture-Craft reste dans la zone de notification : fermer cette fenêtre ne le quitte pas."
+                a.reste_dans_la_zone_de_notification
             }
         } else {
-            "Fermer cette fenêtre quitte Capture-Craft."
+            a.fermer_quitte
         };
+        let c = &tr().commun;
         chrome::Panneau {
             titre: "Capture-Craft".into(),
-            sous_titre: "Capturer, annoter, conserver, retrouver.".into(),
+            sous_titre: a.sous_titre.into(),
             lignes,
             boutons: vec![
                 chrome::BoutonDePanneau {
                     cle: BIBLIOTHEQUE,
-                    texte: "Ouvrir la bibliothèque".into(),
+                    texte: c.ouvrir_la_bibliotheque.into(),
                     icone: None,
                     principal: false,
                     raccourci: None,
                 },
                 chrome::BoutonDePanneau {
                     cle: EDITEUR,
-                    texte: "Ouvrir l'éditeur".into(),
+                    texte: c.ouvrir_l_editeur.into(),
                     icone: None,
                     principal: false,
                     raccourci: None,
                 },
                 chrome::BoutonDePanneau {
                     cle: CAPTURER,
-                    texte: "Capturer une zone".into(),
+                    texte: c.capturer_une_zone.into(),
                     icone: Some(Icone::Viseur),
                     principal: true,
                     raccourci: Some(touche.to_owned()),
                 },
             ],
             note: note.into(),
-            pied: format!("Capture : {}", self.capteur.nom()),
+            pied: (a.capture_par)(&self.capteur.nom()),
             reglages: Some((REGLAGES, reglages::nom().to_owned())),
         }
     }
@@ -1212,11 +1222,8 @@ impl Chaine {
                     if reponse.hovered() {
                         ctx.set_cursor_icon(CursorIcon::Grab);
                     }
-                    let reponse = composants::infobulle(
-                        reponse,
-                        "Glisse l'image vers une autre application",
-                        None,
-                    );
+                    let reponse =
+                        composants::infobulle(reponse, tr().vignette.glisse_l_image, None);
                     glisser |= reponse.drag_started();
                     annoter |= reponse.double_clicked();
                 });
@@ -1230,7 +1237,7 @@ impl Chaine {
                     copier |= composants::bouton_icone_confirme(
                         ui,
                         Icone::Copier,
-                        "Copier",
+                        tr().commun.copier,
                         Some(&copie),
                         composants::cle(COPIE),
                     )
@@ -1240,23 +1247,29 @@ impl Chaine {
                         Icone::Glisser,
                         false,
                         true,
-                        "Glisser vers une autre application",
+                        tr().commun.glisser_vers_une_application,
                         None,
                     )
                     .interact(Sense::click_and_drag());
                     glisser |= poignee.drag_started();
                     indice_glisser |= poignee.clicked();
-                    annoter |=
-                        composants::bouton_icone(ui, Icone::Crayon, false, true, "Annoter", None)
-                            .clicked();
+                    annoter |= composants::bouton_icone(
+                        ui,
+                        Icone::Crayon,
+                        false,
+                        true,
+                        tr().commun.annoter,
+                        None,
+                    )
+                    .clicked();
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         fermer |= composants::bouton_icone(
                             ui,
                             Icone::Fermer,
                             false,
                             true,
-                            "Fermer",
-                            Some("Échap"),
+                            tr().commun.fermer,
+                            Some(tr().commun.touche_echap),
                         )
                         .clicked();
                     });
@@ -1282,7 +1295,7 @@ impl Chaine {
             });
 
         if indice_glisser {
-            self.dire("Glisse ce bouton, ou l'image, vers une autre application");
+            self.dire(tr().commun.glisse_ce_bouton);
             ctx.request_repaint_after(Duration::from_secs(5));
         }
         if copier {
@@ -1303,7 +1316,7 @@ impl Chaine {
                         self.dire(texte);
                     }
                 }
-                Err(e) => self.signaler(format!("Impossible de copier — {e}")),
+                Err(e) => self.signaler((tr().commun.impossible_de_copier)(&e)),
             }
             ctx.request_repaint_after(Duration::from_secs(5));
         }
@@ -1314,7 +1327,7 @@ impl Chaine {
             };
             // L'image glissée est le fichier visible : il doit porter le filigrane réglé.
             if let Err(e) = vignette.a_jour(&ctx, &configuration) {
-                self.signaler(format!("Glisser impossible — {e}"));
+                self.signaler((tr().commun.glisser_impossible)(&e));
                 return;
             }
             let Etat::Vignette(vignette) = &self.etat else {
@@ -1326,7 +1339,7 @@ impl Chaine {
             if let Err(e) =
                 plateforme::glisser_fichier(frame, fichier, vignette.apercu.clone(), ctx.clone())
             {
-                self.signaler(format!("Glisser impossible — {e}"));
+                self.signaler((tr().commun.glisser_impossible)(&e));
             }
         }
         if annoter {
@@ -1343,8 +1356,8 @@ impl Chaine {
     }
 }
 
-/// Où le filigrane est posé, s'il l'est quelque part.
-fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<&'static str> {
+/// Où le filigrane est posé, s'il l'est quelque part : à la copie, à l'enregistrement.
+fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<(bool, bool)> {
     let copie = matches!(
         configuration.tampon(SortieDeLImage::Copie),
         Tampon::Filigrane(_)
@@ -1353,12 +1366,7 @@ fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<&'stat
         configuration.tampon(SortieDeLImage::Enregistrement),
         Tampon::Filigrane(_)
     );
-    match (copie, enregistrement) {
-        (true, true) => Some("à la copie et à l'enregistrement"),
-        (true, false) => Some("à la copie"),
-        (false, true) => Some("à l'enregistrement"),
-        (false, false) => None,
-    }
+    (copie || enregistrement).then_some((copie, enregistrement))
 }
 
 impl eframe::App for Chaine {

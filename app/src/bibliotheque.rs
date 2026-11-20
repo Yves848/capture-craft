@@ -25,7 +25,9 @@ use ccraft_coeur::{
 
 use crate::configuration::{self, Tampon};
 use crate::fichiers::ecrire;
+use crate::langue::{Langue, tr};
 use crate::plateforme;
+use crate::textes::{self, Textes};
 
 /// La variable qui déplace la racine de la bibliothèque.
 pub const VARIABLE: &str = "CAPTURE_CRAFT_BIBLIOTHEQUE";
@@ -93,9 +95,9 @@ impl Sortie {
         let (image, png) = self.pour_la_copie(copie)?;
         plateforme::copier_image(interface, &image, png)?;
         Ok(configuration::avec_note(
-            "Copiée",
+            tr().vignette.copiee,
             copie,
-            " : colle-la où tu veux",
+            tr().editeur.colle_la,
         ))
     }
 }
@@ -110,8 +112,7 @@ impl Bibliotheque {
         if let Some(racine) = std::env::var_os(VARIABLE).filter(|v| !v.is_empty()) {
             return Ok(Bibliotheque::a(PathBuf::from(racine)));
         }
-        let images = dirs::picture_dir()
-            .ok_or("le système ne dit pas où est le dossier Images de l'utilisateur")?;
+        let images = dirs::picture_dir().ok_or(tr().bibliotheque.dossier_images_inconnu)?;
         Ok(Bibliotheque::a(images.join("Capture-Craft")))
     }
 
@@ -148,7 +149,7 @@ impl Bibliotheque {
                 .iter()
                 .any(|c| c.exists())
             })
-            .ok_or("dix mille captures sous le même nom : aucun nom libre")?;
+            .ok_or(tr().bibliotheque.aucun_nom_libre)?;
 
         let originale = sous(&self.racine, &emplacement.image_originale());
         let document_ = sous(&self.racine, &emplacement.document());
@@ -156,7 +157,7 @@ impl Bibliotheque {
         let originaux = self.racine.join(ccraft_coeur::DOSSIER_DES_ORIGINAUX);
         let cree = !originaux.exists();
         for dossier in [originale.parent(), visible.parent()].into_iter().flatten() {
-            fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
         }
         if cree {
             // Le point ne cache rien sous Windows. Un échec n'empêche pas de ranger : le
@@ -187,7 +188,7 @@ impl Bibliotheque {
 /// hors de l'éditeur, par exemple, ou un changement du filigrane.
 pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
     let json = fs::read_to_string(&entree.document)
-        .map_err(|e| format!("{} : {e}", entree.document.display()))?;
+        .map_err(|e| textes::deux_points(entree.document.display(), e))?;
     let document = Document::lire(&json).map_err(|e| e.to_string())?;
     let dossier = entree.document.parent().unwrap_or(Path::new("."));
     let originale = document
@@ -195,7 +196,8 @@ pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
         .fichier
         .split('/')
         .fold(dossier.to_path_buf(), |c, p| c.join(p));
-    let d_origine = fs::read(&originale).map_err(|e| format!("{} : {e}", originale.display()))?;
+    let d_origine =
+        fs::read(&originale).map_err(|e| textes::deux_points(originale.display(), e))?;
     document.valider().map_err(|e| e.to_string())?;
     let origine =
         OrigineChargee::charger(&document.origine, &d_origine).map_err(|e| e.to_string())?;
@@ -448,7 +450,7 @@ fn lister_les_mois(racine: &Path, echecs: &mut Vec<String>) -> Vec<(String, Stri
     let dossiers = match fs::read_dir(racine) {
         Ok(d) => d,
         Err(e) => {
-            echecs.push(format!("{} : {e}", racine.display()));
+            echecs.push(textes::deux_points(racine.display(), e));
             return fichiers;
         }
     };
@@ -478,27 +480,19 @@ fn lister_les_mois(racine: &Path, echecs: &mut Vec<String>) -> Vec<(String, Stri
     fichiers
 }
 
-/// Le mois d'un dossier, en toutes lettres : `2026-11` donne `novembre 2026`.
+/// Le mois d'un dossier, en toutes lettres dans la langue de l'interface : `2026-11` donne
+/// `novembre 2026`.
 pub fn mois_en_lettres(mois: &str) -> String {
-    const NOMS: [&str; 12] = [
-        "janvier",
-        "février",
-        "mars",
-        "avril",
-        "mai",
-        "juin",
-        "juillet",
-        "août",
-        "septembre",
-        "octobre",
-        "novembre",
-        "décembre",
-    ];
+    mois_en_lettres_en(mois, tr())
+}
+
+/// Le mois d'un dossier, en toutes lettres dans la langue de ces textes.
+fn mois_en_lettres_en(mois: &str, textes: &Textes) -> String {
     match (
         mois.get(..4),
         mois.get(5..).and_then(|m| m.parse::<usize>().ok()),
     ) {
-        (Some(annee), Some(m @ 1..=12)) => format!("{} {annee}", NOMS[m - 1]),
+        (Some(annee), Some(m @ 1..=12)) => (textes.commun.mois_et_annee)(m, annee),
         _ => mois.to_owned(),
     }
 }
@@ -529,6 +523,9 @@ pub fn normaliser(texte: &str) -> String {
 /// Une capture répond à une recherche si chacun de ses mots se trouve dans son nom — date,
 /// heure, application —, son mois en lettres, ou sa provenance : application, titre de la
 /// fenêtre. Le texte reconnu dans l'image viendra s'y ajouter (spécification, § 4.1).
+///
+/// Le mois s'y écrit dans toutes les langues de l'application, pas seulement celle de
+/// l'interface : « novembre » trouve encore la capture après qu'on est passé à l'anglais.
 pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
     let mots: Vec<String> = normaliser(recherche)
         .split_whitespace()
@@ -537,7 +534,12 @@ pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
     if mots.is_empty() {
         return true;
     }
-    let mut botte = vec![fiche.nom.clone(), mois_en_lettres(&fiche.mois)];
+    let mut botte = vec![fiche.nom.clone()];
+    botte.extend(
+        Langue::TOUTES
+            .iter()
+            .map(|l| mois_en_lettres_en(&fiche.mois, l.textes())),
+    );
     if let Some(p) = &fiche.provenance {
         botte.extend(p.application.clone());
         botte.extend(p.fenetre.clone());
@@ -567,7 +569,7 @@ impl Corbeille for CorbeilleDuSysteme {
         }
         contexte
             .delete(chemin)
-            .map_err(|e| format!("{} : {e}", chemin.display()))
+            .map_err(|e| textes::deux_points(chemin.display(), e))
     }
 }
 
@@ -597,13 +599,13 @@ pub fn restaurer(fiche: &Fiche, tampon: &Tampon) -> Result<(), String> {
         return Ok(());
     }
     if let Some(dossier) = fiche.visible.parent() {
-        fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+        fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
     }
     if fiche.document.is_file() {
         sortie(&fiche.entree(), tampon).map(|_| ())
     } else if fiche.originale.is_file() {
         let png = fs::read(&fiche.originale)
-            .map_err(|e| format!("{} : {e}", fiche.originale.display()))?;
+            .map_err(|e| textes::deux_points(fiche.originale.display(), e))?;
         let png = match tampon {
             Tampon::Filigrane(_) => {
                 let originale = decoder_png(&png).map_err(|e| e.to_string())?.image;
@@ -613,7 +615,10 @@ pub fn restaurer(fiche: &Fiche, tampon: &Tampon) -> Result<(), String> {
         };
         ecrire(&fiche.visible, &png)
     } else {
-        Err(format!("{} : ni document ni image d'origine", fiche.nom))
+        Err(textes::deux_points(
+            &fiche.nom,
+            tr().bibliotheque.ni_document_ni_original,
+        ))
     }
 }
 
@@ -626,7 +631,8 @@ pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
     if fiche.document.is_file() {
         return sortie(&fiche.entree(), tampon);
     }
-    let png = fs::read(&fiche.visible).map_err(|e| format!("{} : {e}", fiche.visible.display()))?;
+    let png =
+        fs::read(&fiche.visible).map_err(|e| textes::deux_points(fiche.visible.display(), e))?;
     let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
     Ok(Sortie {
         source: Source::Image(image.clone()),
@@ -641,6 +647,7 @@ pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
 mod tests {
     use super::*;
     use crate::fichiers;
+    use crate::textes::{en, fr};
     use ccraft_coeur::{
         Annotation, Couleur, GenreMasque, RectPx, ZoneMasque, aplatir, decoder_png,
     };
@@ -1285,13 +1292,15 @@ mod tests {
             "14.02",
             "novembre",
             "novembre 2026",
+            "November",
+            "november 2026",
         ] {
             assert!(
                 correspond(&fiche, oui),
                 "« {oui} » ne trouve pas la capture"
             );
         }
-        for non in ["teams", "safari teams", "octobre", "2025"] {
+        for non in ["teams", "safari teams", "octobre", "October", "2025"] {
             assert!(!correspond(&fiche, non), "« {non} » trouve la capture");
         }
         let _ = fs::remove_dir_all(&racine);
@@ -1311,8 +1320,10 @@ mod tests {
         assert_eq!(instant_du_nom("2026-11-19 14.02.11Safari"), None);
         assert_eq!(instant_du_nom("2026-11-19 14:02:11 Safari"), None);
         assert_eq!(instant_du_nom("2026-1é-19 14.02.11"), None);
-        assert_eq!(mois_en_lettres("2026-11"), "novembre 2026");
-        assert_eq!(mois_en_lettres("2027-02"), "février 2027");
+        assert_eq!(mois_en_lettres_en("2026-11", &fr::TEXTES), "novembre 2026");
+        assert_eq!(mois_en_lettres_en("2027-02", &fr::TEXTES), "février 2027");
+        assert_eq!(mois_en_lettres_en("2026-11", &en::TEXTES), "November 2026");
+        assert_eq!(mois_en_lettres_en("2026-13", &en::TEXTES), "2026-13");
 
         let racine = dossier("application");
         let bibliotheque = Bibliotheque::a(racine.clone());

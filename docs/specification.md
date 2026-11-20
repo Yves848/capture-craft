@@ -121,6 +121,14 @@ mémoire. L'outil doit les deux.
 - Une ligne de commande qui rend le chemin du fichier produit, une description en JSON et un
   code de retour.
 
+**Parler la langue de l'utilisateur**
+
+- L'interface en français et en anglais : la langue du système si l'outil la parle,
+  l'anglais sinon, ou celle qu'on choisit dans les réglages. Elle se décide au lancement
+  ([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) ;
+  issue #27). La ligne de commande reste en français.
+
+
 ### 4.2 Ensuite
 
 - Capture défilante **manuelle** : l'utilisateur fait défiler, l'outil assemble.

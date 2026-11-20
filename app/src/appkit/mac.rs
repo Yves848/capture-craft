@@ -1034,7 +1034,7 @@ fn reglage_natif(
                 NSFontWeightSemibold
             })));
             if let Some(touche) = touche {
-                etiquette.setToolTip(Some(&ns(&format!("Touche {touche}"))));
+                etiquette.setToolTip(Some(&ns(&(crate::langue::tr().commun.touche)(touche))));
             }
             controles.push(ControleNatif::Etiquette(etiquette.clone()));
             vec![Retained::into_super(Retained::into_super(etiquette))]

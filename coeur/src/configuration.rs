@@ -1,10 +1,12 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
-//! ses captures — aujourd'hui le filigrane (issue #21).
+//! ses captures — le filigrane (issue #21) — ou pour toute l'application — sa langue
+//! (issue #27).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
 //! se copie tel quel d'une machine à l'autre (ADR 0019). Comme le document (ADR 0005), elle
 //! refuse ce qu'elle ne connaît pas : un réglage ignoré en silence pourrait être celui qui
-//! pose le filigrane.
+//! pose le filigrane. Et comme lui (ADR 0017), elle s'écrit dans la plus ancienne version qui
+//! la contient : qui ne choisit pas de langue garde un fichier que la version d'avant lit.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,15 +14,47 @@ use crate::{Erreur, Filigrane, FiligranePret};
 
 /// Ce que porte le champ `format` de toute configuration.
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
-/// La version du format de la configuration que ce code écrit, et la seule qu'il lit.
-pub const VERSION_CONFIGURATION: u32 = 1;
+/// La plus récente version du format de la configuration : ce code lit les versions 1 à
+/// celle-ci.
+pub const VERSION_CONFIGURATION: u32 = 2;
+/// La version qui a ajouté la langue (issue #27, ADR 0025).
+const VERSION_DE_LA_LANGUE: u32 = 2;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Configuration {
     pub format: String,
-    pub version: u32,
     pub filigrane: ReglageDuFiligrane,
+    /// La langue de l'interface, choisie dans les réglages : un code de langue ISO 639 —
+    /// `fr`, `en`. Absente, l'application suit celle du système.
+    ///
+    /// Le cœur vérifie que c'est un code de langue, pas qu'une version de l'application la
+    /// parle : celle qui ne la connaît pas suit le système et le dit dans ses réglages
+    /// (ADR 0025). Refuser le fichier entier pour une langue venue d'une version plus
+    /// récente ôterait le filigrane, en silence, à toutes les images qui sortent.
+    pub langue: Option<String>,
+}
+
+/// La configuration telle qu'elle s'écrit : sa version est celle qu'elle demande.
+#[derive(Serialize)]
+struct Ecrite<'a> {
+    format: &'a str,
+    version: u32,
+    filigrane: &'a ReglageDuFiligrane,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    langue: &'a Option<String>,
+}
+
+impl Serialize for Configuration {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        Ecrite {
+            format: &self.format,
+            version: self.version(),
+            filigrane: &self.filigrane,
+            langue: &self.langue,
+        }
+        .serialize(s)
+    }
 }
 
 /// Le filigrane, et les sorties de l'image qui le portent.
@@ -44,12 +78,12 @@ pub enum SortieDeLImage {
 }
 
 impl Default for Configuration {
-    /// Aucun filigrane posé nulle part.
+    /// Aucun filigrane posé nulle part, la langue du système.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
-            version: VERSION_CONFIGURATION,
             filigrane: ReglageDuFiligrane::default(),
+            langue: None,
         }
     }
 }
@@ -62,7 +96,35 @@ struct Entete {
     version: u32,
 }
 
+/// La configuration telle qu'elle se lit : avec sa version, que la lecture contrôle.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lue {
+    #[serde(rename = "format")]
+    _format: String,
+    version: u32,
+    filigrane: ReglageDuFiligrane,
+    #[serde(default)]
+    langue: Option<String>,
+}
+
+/// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
+/// ni écriture : la configuration choisit une langue, pas une variante.
+pub fn est_un_code_de_langue(code: &str) -> bool {
+    (2..=3).contains(&code.len()) && code.bytes().all(|o| o.is_ascii_lowercase())
+}
+
 impl Configuration {
+    /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
+    /// tout ce qu'elle règle.
+    pub fn version(&self) -> u32 {
+        if self.langue.is_some() {
+            VERSION_DE_LA_LANGUE
+        } else {
+            1
+        }
+    }
+
     /// Lit une configuration, et vérifie que tout ce qu'elle règle se fait.
     pub fn lire(json: &str) -> Result<Configuration, Erreur> {
         let illisible = |m: String| Erreur::Configuration(m);
@@ -73,16 +135,37 @@ impl Configuration {
                 entete.format
             )));
         }
-        if entete.version != VERSION_CONFIGURATION {
+        if !(1..=VERSION_CONFIGURATION).contains(&entete.version) {
             return Err(illisible(format!(
-                "version {} du format, inconnue de cet outil (il lit la version \
+                "version {} du format, inconnue de cet outil (il lit les versions 1 à \
                  {VERSION_CONFIGURATION}) : elle n'est pas appliquée, plutôt qu'appliquée \
                  sans ce que cette version y a ajouté",
                 entete.version
             )));
         }
-        let configuration: Configuration =
-            serde_json::from_str(json).map_err(|e| illisible(e.to_string()))?;
+        let lue: Lue = serde_json::from_str(json).map_err(|e| illisible(e.to_string()))?;
+        if let Some(langue) = &lue.langue {
+            // La version 1 de l'outil refuserait ce champ : le lire ici ferait d'un même
+            // fichier une configuration dans un outil et un refus dans l'autre.
+            if lue.version < VERSION_DE_LA_LANGUE {
+                return Err(illisible(format!(
+                    "le champ « langue » est de la version {VERSION_DE_LA_LANGUE} du format, et \
+                     la configuration se déclare en version {}",
+                    lue.version
+                )));
+            }
+            if !est_un_code_de_langue(langue) {
+                return Err(illisible(format!(
+                    "« {langue} » n'est pas un code de langue : deux ou trois lettres \
+                     minuscules, comme « fr » ou « en »"
+                )));
+            }
+        }
+        let configuration = Configuration {
+            format: FORMAT_CONFIGURATION.into(),
+            filigrane: lue.filigrane,
+            langue: lue.langue,
+        };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
     }
@@ -165,9 +248,9 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 2");
+        let plus_recente = json.replace("\"version\": 1", "\"version\": 3");
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 2"), "{erreur}");
+        assert!(erreur.contains("version 3"), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -188,5 +271,69 @@ mod tests {
     fn refuse_un_filigrane_qui_ne_se_dessine_pas() {
         let erreur = Configuration::lire(&avec_texte("中文").ecrire()).unwrap_err();
         assert!(matches!(erreur, Erreur::Filigrane(_)), "{erreur:?}");
+    }
+
+    fn avec_langue(langue: &str) -> Configuration {
+        Configuration {
+            langue: Some(langue.into()),
+            ..avec_texte("Confidentiel")
+        }
+    }
+
+    fn version_ecrite(configuration: &Configuration) -> u64 {
+        let valeur: serde_json::Value = serde_json::from_str(&configuration.ecrire()).unwrap();
+        valeur["version"].as_u64().unwrap()
+    }
+
+    /// Qui ne choisit pas de langue garde un fichier de la version 1, que la 0.2.0 lit
+    /// encore : choisir la langue du système ne lui ôte pas son filigrane.
+    #[test]
+    fn s_ecrit_dans_la_plus_ancienne_version_qui_la_contient() {
+        let sans = avec_texte("Confidentiel");
+        assert_eq!(version_ecrite(&sans), 1);
+        assert!(!sans.ecrire().contains("langue"), "{}", sans.ecrire());
+
+        let avec = avec_langue("en");
+        assert_eq!(version_ecrite(&avec), 2);
+        assert_eq!(Configuration::lire(&avec.ecrire()).unwrap(), avec);
+
+        // Revenue à la langue du système, elle redescend en version 1.
+        let revenue = Configuration {
+            langue: None,
+            ..avec.clone()
+        };
+        assert_eq!(version_ecrite(&revenue), 1);
+    }
+
+    /// La version 1 ne connaît pas la langue : un fichier qui s'y déclare et la porte serait
+    /// refusé par l'outil de la version 1 ; il l'est ici aussi.
+    #[test]
+    fn refuse_la_langue_dans_une_configuration_de_version_1() {
+        let json = avec_langue("en")
+            .ecrire()
+            .replace("\"version\": 2", "\"version\": 1");
+        let erreur = Configuration::lire(&json).unwrap_err().to_string();
+        assert!(
+            erreur.contains("langue") && erreur.contains("version 2"),
+            "{erreur}"
+        );
+    }
+
+    /// Un code mal formé est une erreur du fichier ; un code bien formé que cet outil ne
+    /// parle pas vient peut-être d'une version plus récente : il se lit, et l'application
+    /// suit alors le système (ADR 0025).
+    #[test]
+    fn la_langue_est_un_code_de_langue() {
+        for refuse in ["", "f", "FR", "fr-FR", "fr_FR", "français", "Fr", "abcd"] {
+            let json = avec_langue("fr")
+                .ecrire()
+                .replace("\"fr\"", &format!("{refuse:?}"));
+            let erreur = Configuration::lire(&json).unwrap_err().to_string();
+            assert!(erreur.contains("code de langue"), "{refuse:?} : {erreur}");
+        }
+        for admis in ["fr", "en", "de", "zh", "ast"] {
+            let lue = Configuration::lire(&avec_langue(admis).ecrire()).unwrap();
+            assert_eq!(lue.langue.as_deref(), Some(admis));
+        }
     }
 }

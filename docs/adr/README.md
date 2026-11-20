@@ -28,6 +28,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0022](0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md) | La pixelisation lit ce qu'elle couvre ; l'aplat et la mosaïque restent destructeurs | proposé | 2026-11-20 |
 | [0023](0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) | La zone d'un masque : rectangle, ellipse ou contour sur la grille des pixels, couverte par le centre des pixels | proposé | 2026-11-20 |
 | [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé | 2026-11-20 |
+| [0025](0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) | L'interface parle par des catalogues typés, et sa langue se décide au lancement | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 24 -->
+<!-- Dernier numéro attribué : 25 -->
 

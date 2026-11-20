@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 
 use ccraft_coeur::ImageRvba;
 
+use crate::langue::tr;
+
 /// Où poser la fenêtre de sélection d'un écran.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Placement {
@@ -128,10 +130,7 @@ pub(crate) fn attendre<T>(
 ) -> Result<T, String> {
     match depuis.recv_timeout(delai) {
         Ok(resultat) => resultat,
-        Err(RecvTimeoutError::Timeout) => Err(format!(
-            "aucune image reçue en {} secondes",
-            delai.as_secs()
-        )),
+        Err(RecvTimeoutError::Timeout) => Err((tr().capture.aucune_image_en)(delai.as_secs())),
         Err(RecvTimeoutError::Disconnected) => {
             // L'émetteur est lâché un instant avant que le fil ne rende sa raison : on lui
             // laisse le temps de finir, sans s'y suspendre pour toujours.
@@ -140,17 +139,12 @@ pub(crate) fn attendre<T>(
                 std::thread::sleep(Duration::from_millis(5));
             }
             if !fil.is_finished() {
-                return Err(
-                    "la session de capture s'est interrompue sans rendre d'image ni de raison"
-                        .into(),
-                );
+                return Err(tr().capture.session_interrompue.into());
             }
             match fil.join() {
-                Ok(Err(e)) => Err(format!("la session de capture a échoué : {e}")),
-                Ok(Ok(())) => {
-                    Err("la session de capture s'est terminée sans rendre d'image".into())
-                }
-                Err(_) => Err("le fil de capture s'est arrêté sur une panique".into()),
+                Ok(Err(e)) => Err((tr().capture.session_echouee)(&e)),
+                Ok(Ok(())) => Err(tr().capture.session_terminee.into()),
+                Err(_) => Err(tr().capture.fil_en_panique.into()),
             }
         }
     }

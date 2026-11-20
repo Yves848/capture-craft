@@ -4,7 +4,9 @@ La configuration de Capture-Craft tient dans un seul fichier JSON, écrit par la
 réglages et lisible sans l'outil
 ([ADR 0019](adr/0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)).
 Elle règle aujourd'hui le filigrane
-([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)).
+([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)) et la
+langue de l'application
+([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)).
 
 | Système | Fichier |
 |---|---|
@@ -19,12 +21,31 @@ configuration par défaut : aucun filigrane nulle part. `ccraft rendre DOCUMENT
 ## Ce qu'elle refuse
 
 Comme le document, la configuration refuse ce qu'elle ne connaît pas : un champ inconnu, une
-autre version, une valeur hors de ses bornes, un texte que la police ne dessine pas, un logo
+version plus récente que l'outil, un champ d'une version plus récente que celle qu'elle
+déclare, une valeur hors de ses bornes, un texte que la police ne dessine pas, un logo
 illisible. Elle est alors **illisible en entier** : aucun filigrane n'est posé, et chaque
 sortie de l'image le dit — l'accueil, les réglages, le message de la copie et de
 l'enregistrement. Rien n'est ramené dans ses bornes en silence : un réglage corrigé sans le
 dire ne donnerait pas ce que dit le fichier. Le premier réglage fait ensuite dans la fenêtre
 met le fichier illisible de côté, sous `configuration illisible.json`, et en écrit un neuf.
+
+Une exception, voulue : un code de langue bien formé que l'outil ne parle pas — écrit par une
+version plus récente, qui en parle davantage — n'est pas un refus. L'application suit alors la
+langue du système, et ses réglages le disent. Un filigrane qui manque ne se voit pas ; une
+langue qui manque, si.
+
+## Les versions
+
+| Version | Ce qu'elle ajoute | Outil |
+|---|---|---|
+| 1 | Le filigrane | 0.2.0 |
+| 2 | La langue de l'application, `langue` | à venir |
+
+La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
+([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
+version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est. Une version
+précédente de l'outil lit donc la configuration de qui ne choisit pas de langue, filigrane
+compris ; celle de qui en choisit une, elle la refuse en entier, et le dit.
 
 ## Exemple
 
@@ -53,7 +74,13 @@ met le fichier illisible de côté, sous `configuration illisible.json`, et en �
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1`.
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1` ou `2`
+— voir *Les versions*.
+
+**`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
+trois lettres minuscules — `fr`, `en`. Absent, l'application parle la première langue du
+système qu'elle connaît, et l'anglais si elle n'en connaît aucune. Le choix prend au lancement
+suivant de l'application.
 
 **`filigrane`** :
 

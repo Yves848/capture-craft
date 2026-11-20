@@ -23,6 +23,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use ccraft_coeur::{Configuration, FiligranePret, ImageRvba, SortieDeLImage};
 
 use crate::fichiers::ecrire;
+use crate::langue::tr;
+use crate::textes;
 
 /// La variable qui désigne un autre fichier de configuration.
 pub const VARIABLE: &str = "CAPTURE_CRAFT_CONFIGURATION";
@@ -57,7 +59,7 @@ impl Tampon {
         match self {
             Tampon::Filigrane(pret) => pret
                 .poser(image)
-                .map_err(|e| format!("le filigrane ne se pose pas — {e}")),
+                .map_err(|e| (tr().configuration.filigrane_ne_se_pose_pas)(&e.to_string())),
             Tampon::Aucun | Tampon::Inconnu(_) => Ok(image.clone()),
         }
     }
@@ -77,8 +79,8 @@ impl Tampon {
     pub fn note(&self) -> Option<String> {
         match self {
             Tampon::Aucun => None,
-            Tampon::Filigrane(_) => Some("avec le filigrane".into()),
-            Tampon::Inconnu(raison) => Some(format!("sans filigrane : {raison}")),
+            Tampon::Filigrane(_) => Some(tr().commun.avec_le_filigrane.into()),
+            Tampon::Inconnu(raison) => Some((tr().commun.sans_filigrane)(raison)),
         }
     }
 
@@ -151,9 +153,16 @@ pub fn fichier_du_systeme() -> Result<PathBuf, String> {
     if let Some(chemin) = std::env::var_os(VARIABLE).filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(chemin));
     }
-    let dossier = dirs::config_dir()
-        .ok_or("le système ne dit pas où ranger la configuration de l'utilisateur")?;
+    let dossier = dirs::config_dir().ok_or(tr().configuration.dossier_inconnu)?;
     Ok(dossier.join("Capture-Craft").join(FICHIER))
+}
+
+/// La langue que choisit le fichier de configuration de l'utilisateur, s'il se lit. À
+/// demander avant de lire le [`Partage`] : lui compose ses messages en le lisant, et ils
+/// doivent l'être dans la langue de l'application, qui n'est fixée qu'ensuite (ADR 0025).
+pub fn langue_choisie() -> Option<String> {
+    let fichier = fichier_du_systeme().ok()?;
+    lire(&fichier).ok()?.langue
 }
 
 /// Lit la configuration. Un fichier absent est la configuration par défaut : rien n'a
@@ -162,7 +171,7 @@ fn lire(fichier: &Path) -> Result<Configuration, String> {
     match fs::read_to_string(fichier) {
         Ok(json) => Configuration::lire(&json).map_err(|e| e.to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Configuration::default()),
-        Err(e) => Err(format!("{} : {e}", fichier.display())),
+        Err(e) => Err(textes::deux_points(fichier.display(), e)),
     }
 }
 
@@ -187,7 +196,7 @@ impl Partage {
         match lue.and_then(|c| etat.installer(c)) {
             Ok(()) => {}
             Err(raison) => {
-                let raison = format!("la configuration est illisible — {raison}");
+                let raison = (tr().configuration.illisible)(&raison);
                 etat.copie = Tampon::Inconnu(raison.clone());
                 etat.enregistrement = Tampon::Inconnu(raison.clone());
                 etat.illisible = Some(raison);
@@ -243,7 +252,7 @@ impl Partage {
             (etat.fichier.clone()?, etat.configuration.ecrire())
         };
         if let Some(dossier) = fichier.parent() {
-            fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
         }
         let mise_de_cote = match fs::read_to_string(&fichier) {
             Ok(ancien) if Configuration::lire(&ancien).is_err() => {
@@ -257,12 +266,12 @@ impl Partage {
                     .find(|c| !c.exists())
                     .expect("un nom libre finit par se trouver");
                 fs::rename(&fichier, &cote).map_err(|e| {
-                    format!(
-                        "{} est illisible et n'a pas pu être mis de côté — {e} ; il n'est pas \
-                         remplacé",
-                        fichier.display()
+                    (tr().configuration.pas_mise_de_cote)(
+                        &fichier.display().to_string(),
+                        &e.to_string(),
                     )
                 })?;
+
                 Some(cote)
             }
             _ => None,

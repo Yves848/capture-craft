@@ -1,0 +1,570 @@
+//! English — British spelling, and the words of the English site (`site/langues/en.json`):
+//! region, thumbnail, library, drawer, watermark, frame, bin.
+
+use super::*;
+use crate::langue::Langue;
+
+pub static TEXTES: Textes = Textes {
+    commun: Commun {
+        copier: "Copy",
+        copier_l_image: "Copy the annotated image, to paste elsewhere",
+        annoter: "Annotate",
+        fermer: "Close",
+        annuler: "Cancel",
+        enregistrer: "Save",
+        ne_pas_enregistrer: "Don't Save",
+        glisser_vers_une_application: "Drag into another app",
+        glisse_ce_bouton: "Drag this button, or the image, into another app",
+        ouvrir_la_bibliotheque: "Open Library",
+        ouvrir_l_editeur: "Open Editor",
+        capturer_une_zone: "Capture a Region",
+        touche_echap: "Esc",
+        touche_suppr: "Delete",
+        image_png: "PNG image",
+        separateur: "; ",
+        un_de_moins: "One less",
+        un_de_plus: "One more",
+        effacer_la_recherche: "Clear search",
+        touche: |touche| format!("Key {touche}"),
+        aucun: "None",
+        mois: [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
+        date_courte: |jour, mois, heure, minute| {
+            let mois = TEXTES.bibliotheque.mois_courts[usize::from(mois.clamp(1, 12)) - 1];
+            format!("{jour} {mois} · {heure:02}:{minute:02}")
+        },
+        mois_et_annee: |mois, annee| format!("{} {annee}", TEXTES.commun.mois[mois - 1]),
+        deux_points: |a, b| format!("{a}: {b}"),
+        impossible_de_copier: |e| format!("Couldn't copy — {e}"),
+        glisser_impossible: |e| format!("Couldn't drag — {e}"),
+        nombre_d_annotations: |n| match n {
+            0 => "no annotations".to_owned(),
+            1 => "1 annotation".to_owned(),
+            n => format!("{n} annotations"),
+        },
+        avec_le_filigrane: "with the watermark",
+        sans_filigrane: |raison| format!("without a watermark: {raison}"),
+        decimal: |v| format!("{v:.1}"),
+        lire_un_decimal: |texte| texte.trim().parse().ok(),
+        pourcent: |v| format!("{v}%"),
+        suffixe_pourcent: "%",
+    },
+    couleurs: Couleurs {
+        rouge: "Red",
+        orange: "Orange",
+        jaune: "Yellow",
+        vert: "Green",
+        bleu: "Blue",
+        noir: "Black",
+        blanc: "White",
+        gris: "Grey",
+        creme: "Cream",
+        bois: "Wood",
+    },
+    outils: Outils {
+        selection: "Select",
+        fleche: "Arrow",
+        ligne: "Line",
+        rectangle: "Rectangle",
+        ellipse: "Ellipse",
+        crayon: "Pencil",
+        surligneur: "Highlighter",
+        texte: "Text",
+        masque: "Mask",
+        numero: "Number",
+        cadre: "Frame",
+        traits: ["Thin stroke", "Medium stroke", "Thick stroke"],
+        tailles_d_etape: ["Small step", "Medium step", "Large step"],
+        tailles_de_texte: ["Small text", "Medium text", "Large text"],
+        grains: ["Fine grain", "Medium grain", "Coarse grain"],
+        etape_ronde: "Round step",
+        etape_carree: "Square step",
+        mosaique: "Mosaic — keeps nothing of what it covers",
+        aplat: "Black fill — keeps nothing of what it covers",
+        pixelisation: "Pixelation — keeps the colours of the region; short text can be \
+                       reconstructed: for a secret, use the mosaic or the fill",
+        masque_rectangulaire: "Rectangular mask",
+        masque_en_ellipse: "Elliptical mask",
+        choisir_dans_un_rectangle: "Select within a rectangle — what it fully encloses",
+        choisir_dans_une_ellipse: "Select within an ellipse — what it fully encloses",
+        lasso: "Lasso — one click per point; double-click, Enter or click the first point to \
+                close it; ⌫ removes the last one",
+        main_levee: "Freehand — the outline closes when you let go",
+        cotes_dechires: [
+            "Torn top edge",
+            "Torn right edge",
+            "Torn bottom edge",
+            "Torn left edge",
+        ],
+        coins_arrondis: "Rounded corners",
+        fond_blanc: "White background — otherwise transparent, to sit on any page",
+        en_creux: "Sunken — otherwise raised",
+        aide_du_numero: "The number of the selected step",
+        suivant: "Next",
+        aide_du_suivant: "The number of the next step — the following ones carry on from it",
+    },
+    cadres: Cadres {
+        sans_cadre: "No frame: the capture as annotated",
+        filet: "Rule: a line around it, so that a light capture stands out from a white page",
+        ombre: "Shadow: the capture floats above the page",
+        dechire: "Torn: ripped edges, for an excerpt of a larger screen",
+        relief: "Bevel: a bevelled frame, raised or sunken",
+        passe_partout: "Mat: a wide coloured margin, with the capture laid on it",
+        tailles_du_filet: ["Thin rule", "Medium rule", "Thick rule"],
+        tailles_de_l_ombre: ["Light shadow", "Medium shadow", "Strong shadow"],
+        tailles_de_la_dechirure: ["Shallow tear", "Medium tear", "Deep tear"],
+        tailles_du_relief: ["Narrow frame", "Medium frame", "Wide frame"],
+        tailles_du_passe_partout: ["Narrow mat", "Medium mat", "Wide mat"],
+    },
+    editeur: Editeur {
+        nom: "Editor",
+        ouvrir_une_capture: "Open a Capture",
+        capture_ou_document: "Capture or document",
+        enregistrer_la_capture: "Save the Capture",
+        exporter_l_image_annotee: "Export the Annotated Image",
+        masquer_la_bibliotheque: "Hide the library",
+        afficher_la_bibliotheque: "Show the library",
+        ouvrir_une_capture_menu: "Open a capture…",
+        enregistrer_le_document: "Save the document, still editable, next to its image",
+        annuler: "Undo",
+        retablir: "Redo",
+        exporter_en_png: "Export the annotated image as PNG…",
+        supprimer_les_annotations: "Delete the selected annotations",
+        supprimer_l_annotation: "Delete the annotation",
+        annotation_choisie: "Selected annotation",
+        annotations_choisies: |n| format!("{n} selected annotations"),
+        ouvert: |nom| format!("Opened: {nom}"),
+        reprises: |n| match n {
+            1 => "1 annotation restored".to_owned(),
+            n => format!("{n} annotations restored"),
+        },
+        impossible_d_ouvrir: |e| format!("Couldn't open — {e}"),
+        texte_en_cours_ne_s_ecrit_pas: |raison| {
+            format!("The text being typed can't be written: {raison}")
+        },
+        impossible_d_enregistrer: |e| format!("Couldn't save — {e}"),
+        enregistre_dans_la_bibliotheque: "Saved in the library",
+        enregistre_a_cote: |nom| format!("Saved: {nom}, next to its image"),
+        rendu_echoue: |e| format!("Rendering failed — {e}"),
+        exporte: "Exported",
+        impossible_d_exporter: |e| format!("Couldn't export — {e}"),
+        image_annotee_copiee: "Annotated image copied",
+        colle_la: ": paste it wherever you like",
+        texte_abandonne: |raison| format!("Text discarded: {raison}"),
+        rien_a_annuler: "Nothing to undo",
+        rien_a_retablir: "Nothing to redo",
+        image_collee_illisible: |e| format!("Pasted image unreadable — {e}"),
+        presse_papiers_sans_image: "The clipboard holds text, not an image",
+        enregistrer_avant_de_fermer: "Save before closing?",
+        enregistrer_avant_d_ouvrir: "Save before opening the other capture?",
+        annotations_non_enregistrees: |nom| {
+            format!(
+                "The annotations on “{nom}” haven't been saved. If you don't save, they'll be \
+                 lost."
+            )
+        },
+        taille_d_affichage: "Display size of the image: at 100%, one pixel of the image takes \
+                             one pixel of the screen",
+        non_enregistre: "Not saved",
+        encadree: |l, h| format!("framed: {l} × {h} px"),
+        depose_ta_capture: "Drop your capture",
+        ouvre_une_capture: "Open a capture",
+        glisse_un_fichier: "Drag a PNG file or a document here, or paste an image.",
+        ouvrir_une_image: "Open an Image…",
+        ou_coller: "or paste",
+        ce_texte_ne_s_ecrit_pas: |raison| format!("This text can't be written: {raison}"),
+        depose_pour_ouvrir: "Drop to open this capture",
+        ton_texte: "Your text",
+        aide_de_la_saisie: "Enter: confirm · Shift+Enter: new line · Esc: cancel",
+        image_trop_grande: |l, h, max| {
+            format!(
+                "Image of {l} × {h} pixels: larger than this screen can display ({max} pixels \
+                 per side at most)"
+            )
+        },
+        bibliotheque_ne_s_ouvre_pas: "The library won't open",
+    },
+    selection: Selection {
+        zone: "Region",
+        fenetre: "Window",
+        consigne_zone: "Draw a region · F: a window · Esc to cancel",
+        consigne_fenetre: "Click a window · F: a region · Esc to cancel",
+    },
+    accueil: Accueil {
+        sous_titre: "Capture, annotate, keep, find.",
+        reessayer: "Try Again",
+        bibliotheque: |chemin| format!("Library: {chemin}"),
+        bibliotheque_introuvable: |e| format!("Library not found: {e}"),
+        configuration_illisible: |e| {
+            format!("Configuration unreadable, no watermark is applied: {e}")
+        },
+        filigrane_pose: |copie, enregistrement| {
+            let ou = match (copie, enregistrement) {
+                (true, true) => "on copy and on save",
+                (true, false) => "on copy",
+                _ => "on save",
+            };
+            format!("Watermark applied {ou}")
+        },
+        icone_indisponible: |e| {
+            format!("Menu bar icon unavailable ({e}): closing this window quits Capture-Craft.")
+        },
+        reste_dans_la_barre_des_menus: "Capture-Craft stays in the menu bar: closing this \
+                                        window doesn't quit it.",
+        reste_dans_la_zone_de_notification: "Capture-Craft stays in the notification area: \
+                                             closing this window doesn't quit it.",
+        fermer_quitte: "Closing this window quits Capture-Craft.",
+        capture_par: |capteur| format!("Capture: {capteur}"),
+        densite_refusee: |e| format!("per-monitor scaling refused by the system: {e}"),
+        aucun_ecran_capture: |e| format!("No screen could be captured — {e}"),
+        images_unies: |capteur, detail| {
+            format!(
+                "The system only returned blank images ({capteur}): it is probably refusing the \
+                 capture without saying so. No image was kept. {detail}"
+            )
+        },
+        non_capture: |e| format!("not captured — {e}"),
+        ecran_inconnu: "unknown screen",
+        selection_introuvable: |nom| {
+            format!("{nom}: the selection window couldn't be found to place it above the menu bar")
+        },
+        selection_sous_la_barre: |nom, detail| {
+            format!("{nom}: the selection window couldn't go above the menu bar ({detail})")
+        },
+        rangee: "Filed",
+        capture_non_rangee: |e| format!("The capture couldn't be filed — {e}"),
+        vignette_ne_relit_pas: |e| format!("The thumbnail couldn't reload the image — {e}"),
+        bibliotheque_ne_s_ouvre_pas: |e| format!("The library won't open — {e}"),
+    },
+    vignette: Vignette {
+        glisse_l_image: "Drag the image into another app",
+        copiee: "Copied",
+    },
+    bibliotheque: Bibliotheque {
+        nom: "Library",
+        ne_se_relit_pas: |e| format!("The library can't be reloaded — {e}"),
+        lecture_arretee: "Reading the library stopped without returning anything",
+        dossier_ne_s_ouvre_pas: |e| format!("The folder won't open — {e}"),
+        capture_ne_se_lit_pas: |e| format!("The capture can't be read — {e}"),
+        dans_la_corbeille: |nom| format!("“{nom}” is in the bin"),
+        corbeille_interrompue: |e| {
+            format!(
+                "Moving to the bin was interrupted — {e}. The capture is still in the library: \
+                 try again to throw away what's left of it."
+            )
+        },
+        images_restaurees: |n| match n {
+            1 => "Visible image restored".to_owned(),
+            n => format!("{n} visible images restored"),
+        },
+        restauration_incomplete: |e| format!("Restoring incomplete — {e}"),
+        originaux_a_la_corbeille: "The originals without a visible image are in the bin",
+        corbeille_incomplete: |e| format!("Moving to the bin incomplete — {e}"),
+        invite_de_recherche: "Search: app, window, date",
+        mettre_a_la_corbeille: "Move to Bin",
+        annoter_dans_l_editeur: "Annotate in the editor",
+        ouvrir_dans_l_editeur: "Open in Editor",
+        ouvrir_la_fenetre: "Open the library window — the bin is there",
+        chercher: "Search",
+        lecture: "Reading…",
+        sans_document_detail: "no document: its annotations can no longer be edited",
+        nombre_de_captures: |n| match n {
+            0 => "No captures".to_owned(),
+            1 => "1 capture".to_owned(),
+            n => format!("{n} captures"),
+        },
+        affichees: |n| format!(", {n} shown"),
+        lecture_de_la_bibliotheque: "Reading the library…",
+        aucune_capture: "No captures yet",
+        aucune_capture_detail: |touche| {
+            format!("{touche} freezes the screens; what you capture lands here, by month.")
+        },
+        rien_ne_repond: |recherche| format!("Nothing matches “{recherche}”"),
+        portee_de_la_recherche: "The search looks at the app, the window title and the date.",
+        afficher_dans_le_finder: "Show in Finder",
+        afficher_dans_l_explorateur: "Show in Explorer",
+        ouvrir_son_dossier: "Open Its Folder",
+        orphelines_du_tiroir: |n| match n {
+            1 => "One original remains without its visible image, unmasked, in the hidden \
+                  folder."
+                .to_owned(),
+            n => format!(
+                "{n} originals remain without their visible image, unmasked, in the hidden \
+                 folder."
+            ),
+        },
+        orphelines: |n| match n {
+            1 => "A capture no longer has a visible image — deleted outside Capture-Craft? Its \
+                  original, with what its masks hid, remains in the hidden folder .originaux."
+                .to_owned(),
+            n => format!(
+                "{n} captures no longer have a visible image — deleted outside Capture-Craft? \
+                 Their originals, with what their masks hid, remain in the hidden folder \
+                 .originaux."
+            ),
+        },
+        ne_se_lit_pas: |e| format!("Can't be read: {e}"),
+        restaurer_les_images: "Restore the Images",
+        jeter_les_originaux: "Move the Originals to the Bin",
+        mois_courts: [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ],
+        apercu_illisible: |e| format!("\nPreview unreadable — {e}"),
+        document_illisible: "unreadable document",
+        sans_document: "no document",
+        dossier_images_inconnu: "the system doesn't say where the user's Pictures folder is",
+        aucun_nom_libre: "ten thousand captures under the same name: no free name",
+        ni_document_ni_original: "neither document nor original image",
+    },
+    reglages: Reglages {
+        nom_macos: "Settings",
+        nom_ailleurs: "Settings",
+        ancienne_gardee: |nom| format!("The old, unreadable configuration is kept as “{nom}”"),
+        choisir_le_logo: "Choose the Watermark Logo",
+        logo_trop_lourd: |kio, max| format!("{kio} KiB: a logo is {max} at most"),
+        pas_un_logo: |nom, e| format!("{nom} can't be used as a logo — {e}"),
+        langue: "Language",
+        langue_du_systeme: "System",
+        nom_dans_la_phrase: |langue| match langue {
+            Langue::Francais => "French",
+            Langue::Anglais => "English",
+        },
+        suit_le_systeme: |langue| {
+            format!("Capture-Craft speaks the system's language: {langue} for now.")
+        },
+        par_defaut: |langue| {
+            format!("The system asks for no language that Capture-Craft speaks: it uses {langue}.")
+        },
+        langue_inconnue: |code, langue| {
+            format!(
+                "The configuration asks for the language “{code}”, which this version doesn't \
+                 speak: Capture-Craft follows the system, in {langue}."
+            )
+        },
+        au_prochain_lancement: "The language changes the next time Capture-Craft starts.",
+        filigrane: "Watermark",
+        filigrane_pose_sur: "applied to the image that leaves Capture-Craft",
+        refus: |refus| {
+            format!("This setting doesn't apply — {refus}. The previous watermark stays in effect.")
+        },
+        pas_enregistre: |echec| {
+            format!("Applied, but not saved — {echec}. It will be lost on quitting.")
+        },
+        rien_n_est_applique: |illisible| {
+            format!("Nothing is applied: {illisible}. The first change sets it aside.")
+        },
+        enregistrement: "Applied; saving…",
+        enregistres_dans: |fichier| format!("Saved in {fichier}"),
+        nulle_part: |e| format!("Nowhere to save them: {e}"),
+        ou_le_poser: "Where to apply it",
+        a_la_copie: "On copy",
+        a_la_copie_detail: "The image copied from the thumbnail, the library and the editor.",
+        a_l_enregistrement: "On save",
+        a_l_enregistrement_detail: "The library image — the one carried off by drag and drop \
+                                    and by Finder or Explorer — and the exported image. An image \
+                                    already filed takes it when it is rewritten: saved, copied \
+                                    or dragged.",
+        pose_nulle_part: "The watermark isn't applied anywhere.",
+        ni_texte_ni_logo: "The watermark has neither text nor logo: nothing is applied.",
+        ce_qu_il_dit: "What it says",
+        invite_du_texte: "© 2026 Your name — one or more lines",
+        graisse: "Weight",
+        normale: "Regular",
+        grasse: "Bold",
+        couleur: "Colour",
+        couleur_du_fichier: |c| format!("Colour from the file: {c}"),
+        lisere: "Outline",
+        lisere_du_fichier: |c| format!("Outline from the file: {c}"),
+        logo: "Logo",
+        retirer: "Remove",
+        changer: "Change…",
+        choisir_une_image: "Choose a PNG Image…",
+        logo_detail: "Left of the text, at its height. It is copied into the configuration: the \
+                      original file can then move or disappear.",
+        son_allure: "Its look",
+        opacite: "Opacity",
+        hauteur: "Height",
+        selon_l_image: "By image",
+        en_pixels: "In pixels",
+        hauteur_detail: "By image, as a % of its shorter side: it keeps its place from a small \
+                         capture to a whole screen, Retina or not. Too large for the image, it \
+                         is shrunk until it fits.",
+        angle: "Angle",
+        droit: "Level",
+        sa_place: "Its place",
+        un_seul: "Single",
+        en_mosaique: "Tiled",
+        coin: "Corner",
+        marge: "Margin",
+        marge_detail: "The margin is a % of the image's shorter side.",
+        ecart: "Gap",
+        ecart_detail: "Repeated in a staggered pattern over the whole image, tilted by the \
+                       chosen angle. The gap is a % of the image's shorter side.",
+        encadree_detail: "On a framed capture, it sits on the capture, under the frame: sizes \
+                          and position are measured on the capture, and the margin, shadow or \
+                          tear stay clean.",
+        apercu: |l, h, copie, enregistrement| {
+            let ou = match (copie, enregistrement) {
+                (true, true) => "applied on copy and on save",
+                (true, false) => "applied on copy only",
+                (false, true) => "applied on save only",
+                (false, false) => "applied nowhere for now",
+            };
+            format!("Preview on a made-up {l} × {h} pixel capture — {ou}")
+        },
+        ne_s_applique_pas: |refus| format!("Doesn't apply: {refus}"),
+        ancres: [
+            "top left",
+            "top",
+            "top right",
+            "left",
+            "centre",
+            "right",
+            "bottom left",
+            "bottom",
+            "bottom right",
+        ],
+    },
+    raccourci: Raccourci {
+        impr_ecran: "Print Screen",
+        reglage_macos: "System Settings › Keyboard › Keyboard Shortcuts… › Screenshots: untick \
+                        “Save picture of selected area as a file”",
+        reglage_windows: "Settings › Accessibility › Keyboard: turn off “Use the Print screen \
+                          key to open screen capture”, then Try Again",
+        pret: |touche| format!("{touche} captures a region of the screen."),
+        pris_par_le_systeme: |touche, reglage| {
+            format!(
+                "{touche} is still taken by the system: its own screenshot runs, not \
+                 Capture-Craft's. To free it: {reglage}."
+            )
+        },
+        refuse_avec_conseil: |touche, raison, conseil| {
+            format!("{touche} couldn't be registered ({raison}). {conseil}.")
+        },
+        refuse: |touche, raison| format!("{touche} couldn't be registered ({raison})."),
+        incertain: |touche, raison| format!("{touche} is registered, but {raison}."),
+        reglage_macos_illisible: |e| {
+            format!(
+                "the macOS screenshot setting can't be read ({e}): if the system's screenshot \
+                 runs instead, {}",
+                TEXTES.raccourci.reglage_macos
+            )
+        },
+        autre_application: "Another app may already hold it — Greenshot, ShareX, OneDrive: \
+                            close it, then Try Again",
+        outil_capture: |reglage| {
+            format!("Windows may also open the Snipping Tool; if it does: {reglage}")
+        },
+        wayland: "Under Wayland, global shortcuts don't go through X11",
+        reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys isn't a dictionary",
+        entree_pas_un_dictionnaire: "entry 30 isn't a dictionary",
+        code: |code| format!("code {code}"),
+    },
+    menu: Menu {
+        quitter: "Quit Capture-Craft",
+        pas_d_icone_sous_linux: "no notification area icon under Linux",
+    },
+    capture: Capture {
+        factice: "simulated capture",
+        factice_accordee: "simulated capture: two made-up screens",
+        factice_refusee: "simulated capture refused",
+        ecran_factice_a: "Simulated A — scale 1",
+        ecran_factice_b: "Simulated B — scale 2",
+        mire: "Test Card",
+        mire_de_l_ecran: "Test card of screen A",
+        bureau_factice: "Simulated Desktop",
+        ecran: |nom| format!("screen {nom}"),
+        aucune_image_en: |secondes| format!("no image received in {secondes} seconds"),
+        session_interrompue: "the capture session stopped without returning an image or a \
+                              reason",
+        session_echouee: |e| format!("the capture session failed: {e}"),
+        session_terminee: "the capture session ended without returning an image",
+        fil_en_panique: "the capture thread stopped on a panic",
+        zone_vide: "empty region",
+        zone_hors_de_l_image: |zone, l, h| format!("region {zone} outside the {l}×{h} image"),
+        image_vide: "empty image",
+        pas_de_ligne: |pas, utile| format!("row stride {pas} below the useful width {utile}"),
+        tampon_trop_court: |recus, requis| format!("buffer of {recus} bytes, {requis} expected"),
+        demi_flottants: |recus, l, h, attendus| {
+            format!("{recus} bytes received for {l}×{h} half-float pixels, {attendus} expected")
+        },
+        blanc_sdr_invalide: |blanc| format!("invalid SDR white level: {blanc}"),
+        erreur_sans_description: "error without a description",
+        erreur_et_code: |description, code| format!("{description} (code {code})"),
+        ecran_autorise: "screen recording allowed",
+        ecran_non_autorise: "macOS doesn't allow Capture-Craft to record the screen. Grant it in \
+                             System Settings › Privacy & Security › Screen & System Audio \
+                             Recording, then quit and restart Capture-Craft.",
+        aucun_ecran: "the system lists no screen",
+        liste_refusee: |e| format!("screen list refused: {e}"),
+        liste_sans_reponse: "screen list: no answer from the system in 10 seconds",
+        format_d_image: |f| format!("unexpected image format: {f}"),
+        alpha_inattendu: |f| format!("unexpected alpha position: {f}"),
+        sens_inattendu: |f| format!("unexpected byte order: {f}"),
+        sans_fournisseur: "image without a data provider",
+        sans_donnees: "image without data",
+        ecran_de_taille_nulle: "the system reports a zero-size screen",
+        aucune_image_du_systeme: "no image received from the system in 10 seconds",
+        format_detail: |l, h, bits, pas, alpha, sens| {
+            format!(
+                "{l}×{h}, {bits} bits per pixel, {pas} bytes per row, alpha {alpha}, order {sens}"
+            )
+        },
+        lecture_de_l_image: |e| format!("reading the image: {e}"),
+        windows_sans_autorisation: "Windows asks for no permission to capture the screen",
+        enumeration: |e| format!("listing the screens: {e}"),
+        etat_hdr_inconnu: |e| {
+            format!(
+                "unknown HDR state of the screen ({e}): captured as an ordinary screen; if the \
+                 colours look washed out, that's why"
+            )
+        },
+        bordure_jaune: |e| {
+            format!(
+                "Windows refuses to capture without the yellow border ({e}): it showed for a moment"
+            )
+        },
+        ecran_hdr: |nits| format!("HDR screen: brought down to the SDR white of {nits:.0} nits"),
+        taille_de_la_configuration: |e| format!("size of the display configuration: {e}"),
+        configuration_d_affichage: |e| format!("display configuration: {e}"),
+        couleur_avancee_illisible: |code| format!("advanced colour state unreadable (code {code})"),
+        blanc_sdr_illisible: |code| format!("SDR white level unreadable (code {code})"),
+        absent_de_la_configuration: |p| format!("{p} missing from the display configuration"),
+    },
+    systeme: Systeme {
+        hors_du_fil_principal: "called off the main thread",
+        macos_sans_ecran: "macOS lists no screen",
+        niveau_au_lieu_de: |niveau, voulu| format!("level {niveau} instead of {voulu}"),
+        posee_au_lieu_de: |obtenu, voulu| format!("placed at {obtenu} instead of {voulu}"),
+        glisser_sous_linux: "drag and drop into another app doesn't exist under Linux yet",
+        presse_papiers_refuse: "the clipboard refused the image",
+        fenetre_introuvable: |titre| format!("window “{titre}” not found"),
+        fenetre_sans_contenu: |titre| format!("window “{titre}” has no content"),
+        fenetre_introuvable_car: |titre, e| format!("window “{titre}” not found: {e}"),
+    },
+    fichiers: Fichiers {
+        image_illisible: |e| format!("the image this document annotates is unreadable — {e}"),
+        nom_illisible: |chemin| format!("{chemin}: unreadable file name"),
+        aucun_emplacement: "no location chosen for this document",
+    },
+    configuration: Configuration {
+        filigrane_ne_se_pose_pas: |e| format!("the watermark can't be applied — {e}"),
+        dossier_inconnu: "the system doesn't say where to keep the user's configuration",
+        illisible: |raison| format!("the configuration is unreadable — {raison}"),
+        pas_mise_de_cote: |fichier, e| {
+            format!("{fichier} is unreadable and couldn't be set aside — {e}; it isn't replaced")
+        },
+    },
+};

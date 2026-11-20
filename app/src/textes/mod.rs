@@ -1,0 +1,537 @@
+//! Les textes de l'interface, un catalogue par langue — issue #27, ADR 0025.
+//!
+//! Chaque texte est un champ de [`Textes`] ; chaque langue en donne la valeur, dans
+//! [`fr`] — la langue source — et [`en`]. Le compilateur refuse un catalogue auquel il manque
+//! un texte : une traduction oubliée ne passe pas pour une traduction faite. Un texte qui
+//! dépend d'un nombre ou d'un nom est une fonction : l'accord, l'ordre des mots et la
+//! ponctuation — l'espace avant les deux-points, les guillemets — y sont ceux de sa langue.
+//!
+//! Les textes s'obtiennent par [`crate::langue::tr`]. Ajouter une langue : copier `en.rs`,
+//! traduire chaque valeur, et la nommer dans [`crate::langue::Langue`].
+//!
+//! Ce qui ne se traduit pas : les lettres des outils et des modes (F, V, R…) — elles sont
+//! les mêmes dans toutes les langues, comme les gestes qu'on apprend —, les noms des
+//! fichiers sur le disque, et le nom de l'application.
+
+pub mod en;
+pub mod fr;
+#[cfg(test)]
+mod garde;
+
+type S = &'static str;
+
+/// Deux textes joints par les deux-points de la langue : `fichier : erreur` en français,
+/// `file: error` en anglais. Les messages d'erreur en sont faits, chemin d'abord.
+pub fn deux_points(avant: impl std::fmt::Display, apres: impl std::fmt::Display) -> String {
+    (crate::langue::tr().commun.deux_points)(&avant.to_string(), &apres.to_string())
+}
+
+/// Le titre d'une fenêtre : son nom, puis celui de l'application.
+
+pub fn titre_de_fenetre(nom: &str) -> String {
+    format!("{nom} — Capture-Craft")
+}
+
+pub struct Textes {
+    pub commun: Commun,
+    pub couleurs: Couleurs,
+    pub outils: Outils,
+    pub cadres: Cadres,
+    pub editeur: Editeur,
+    pub selection: Selection,
+    pub accueil: Accueil,
+    pub vignette: Vignette,
+    pub bibliotheque: Bibliotheque,
+    pub reglages: Reglages,
+    pub raccourci: Raccourci,
+    pub menu: Menu,
+    pub capture: Capture,
+    pub systeme: Systeme,
+    pub fichiers: Fichiers,
+    pub configuration: Configuration,
+}
+
+/// Ce qui revient d'une fenêtre à l'autre.
+pub struct Commun {
+    pub copier: S,
+    /// La bulle du bouton Copier.
+    pub copier_l_image: S,
+    pub annoter: S,
+    pub fermer: S,
+    /// Le bouton qui renonce, dans un dialogue.
+    pub annuler: S,
+    pub enregistrer: S,
+    pub ne_pas_enregistrer: S,
+    pub glisser_vers_une_application: S,
+    pub glisse_ce_bouton: S,
+    pub ouvrir_la_bibliotheque: S,
+    pub ouvrir_l_editeur: S,
+    pub capturer_une_zone: S,
+    /// La touche Échap, telle qu'un clavier de cette langue l'écrit.
+    pub touche_echap: S,
+    /// La touche qui supprime, sous Windows et Linux.
+    pub touche_suppr: S,
+    pub image_png: S,
+    /// Entre deux éléments d'une liste de raisons.
+    pub separateur: S,
+    pub un_de_moins: S,
+    pub un_de_plus: S,
+    pub effacer_la_recherche: S,
+    /// La bulle d'une étiquette qui a sa touche : `Touche V`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub touche: fn(&str) -> String,
+    /// Ni couleur ni liseré.
+    pub aucun: S,
+    /// Les noms des mois, de janvier à décembre, en minuscules s'ils en prennent.
+    pub mois: [S; 12],
+    /// `19 nov. · 14:02` : jour, mois de 1 à 12, heure, minute.
+    pub date_courte: fn(u16, u16, u16, u16) -> String,
+    /// `novembre 2026` : mois de 1 à 12, année.
+    pub mois_et_annee: fn(usize, &str) -> String,
+    /// Une chose et ce qu'on en dit : `nom : raison`.
+    pub deux_points: fn(&str, &str) -> String,
+    pub impossible_de_copier: fn(&str) -> String,
+    pub glisser_impossible: fn(&str) -> String,
+    pub nombre_d_annotations: fn(usize) -> String,
+    /// « avec le filigrane » : ce qu'un message de copie ou d'enregistrement ajoute.
+    pub avec_le_filigrane: S,
+    pub sans_filigrane: fn(&str) -> String,
+    /// Le nombre écrit comme dans cette langue : la virgule du français.
+    pub decimal: fn(f32) -> String,
+    /// Lit un nombre écrit dans cette langue.
+    pub lire_un_decimal: fn(&str) -> Option<f64>,
+    /// Le pourcentage d'une échelle : `150 %`.
+    pub pourcent: fn(f32) -> String,
+    /// Ce qui suit un nombre de pourcents sur un curseur : ` %`.
+    pub suffixe_pourcent: S,
+}
+
+/// Les couleurs des palettes.
+pub struct Couleurs {
+    pub rouge: S,
+    pub orange: S,
+    pub jaune: S,
+    pub vert: S,
+    pub bleu: S,
+    pub noir: S,
+    pub blanc: S,
+    pub gris: S,
+    pub creme: S,
+    pub bois: S,
+}
+
+/// Les outils de l'éditeur, et ce qu'ils règlent.
+pub struct Outils {
+    pub selection: S,
+    pub fleche: S,
+    pub ligne: S,
+    pub rectangle: S,
+    pub ellipse: S,
+    pub crayon: S,
+    pub surligneur: S,
+    pub texte: S,
+    pub masque: S,
+    pub numero: S,
+    pub cadre: S,
+    /// Fin, moyen, épais.
+    pub traits: [S; 3],
+    pub tailles_d_etape: [S; 3],
+    pub tailles_de_texte: [S; 3],
+    pub grains: [S; 3],
+    pub etape_ronde: S,
+    pub etape_carree: S,
+    pub mosaique: S,
+    pub aplat: S,
+    pub pixelisation: S,
+    pub masque_rectangulaire: S,
+    pub masque_en_ellipse: S,
+    pub choisir_dans_un_rectangle: S,
+    pub choisir_dans_une_ellipse: S,
+    pub lasso: S,
+    pub main_levee: S,
+    /// Haut, droite, bas, gauche.
+    pub cotes_dechires: [S; 4],
+    pub coins_arrondis: S,
+    pub fond_blanc: S,
+    pub en_creux: S,
+    /// La bulle du numéro de l'étape choisie ; son étiquette est le nom de l'outil.
+    pub aide_du_numero: S,
+    pub suivant: S,
+    pub aide_du_suivant: S,
+}
+
+/// Les styles du cadre.
+pub struct Cadres {
+    pub sans_cadre: S,
+    pub filet: S,
+    pub ombre: S,
+    pub dechire: S,
+    pub relief: S,
+    pub passe_partout: S,
+    pub tailles_du_filet: [S; 3],
+    pub tailles_de_l_ombre: [S; 3],
+    pub tailles_de_la_dechirure: [S; 3],
+    pub tailles_du_relief: [S; 3],
+    pub tailles_du_passe_partout: [S; 3],
+}
+
+/// L'éditeur.
+pub struct Editeur {
+    pub nom: S,
+    pub ouvrir_une_capture: S,
+    pub capture_ou_document: S,
+    pub enregistrer_la_capture: S,
+    pub exporter_l_image_annotee: S,
+    pub masquer_la_bibliotheque: S,
+    pub afficher_la_bibliotheque: S,
+    pub ouvrir_une_capture_menu: S,
+    pub enregistrer_le_document: S,
+    /// Défaire le dernier geste.
+    pub annuler: S,
+    pub retablir: S,
+    pub exporter_en_png: S,
+    pub supprimer_les_annotations: S,
+    pub supprimer_l_annotation: S,
+    pub annotation_choisie: S,
+    pub annotations_choisies: fn(usize) -> String,
+    pub ouvert: fn(&str) -> String,
+    /// Ce qu'un document rouvert ramène : `3 annotations reprises`.
+    pub reprises: fn(usize) -> String,
+    pub impossible_d_ouvrir: fn(&str) -> String,
+    pub texte_en_cours_ne_s_ecrit_pas: fn(&str) -> String,
+    pub impossible_d_enregistrer: fn(&str) -> String,
+    pub enregistre_dans_la_bibliotheque: S,
+    pub enregistre_a_cote: fn(&str) -> String,
+    pub rendu_echoue: fn(&str) -> String,
+    pub exporte: S,
+    pub impossible_d_exporter: fn(&str) -> String,
+    pub image_annotee_copiee: S,
+    /// Ce qui suit « copiée » : où la coller. Commence par sa ponctuation.
+    pub colle_la: S,
+    pub texte_abandonne: fn(&str) -> String,
+    pub rien_a_annuler: S,
+    pub rien_a_retablir: S,
+    pub image_collee_illisible: fn(&str) -> String,
+    pub presse_papiers_sans_image: S,
+    pub enregistrer_avant_de_fermer: S,
+    pub enregistrer_avant_d_ouvrir: S,
+    pub annotations_non_enregistrees: fn(&str) -> String,
+    pub taille_d_affichage: S,
+    pub non_enregistre: S,
+    pub encadree: fn(u32, u32) -> String,
+    pub depose_ta_capture: S,
+    pub ouvre_une_capture: S,
+    pub glisse_un_fichier: S,
+    pub ouvrir_une_image: S,
+    pub ou_coller: S,
+    pub ce_texte_ne_s_ecrit_pas: fn(&str) -> String,
+    pub depose_pour_ouvrir: S,
+    pub ton_texte: S,
+    pub aide_de_la_saisie: S,
+    pub image_trop_grande: fn(usize, usize, usize) -> String,
+    pub bibliotheque_ne_s_ouvre_pas: S,
+}
+
+/// La sélection d'une zone ou d'une fenêtre, sur l'écran figé.
+pub struct Selection {
+    pub zone: S,
+    pub fenetre: S,
+    pub consigne_zone: S,
+    pub consigne_fenetre: S,
+}
+
+/// La fenêtre d'accueil.
+pub struct Accueil {
+    pub sous_titre: S,
+    pub reessayer: S,
+    pub bibliotheque: fn(&str) -> String,
+    pub bibliotheque_introuvable: fn(&str) -> String,
+    pub configuration_illisible: fn(&str) -> String,
+    /// Où le filigrane est posé : « à la copie », « à l'enregistrement », les deux.
+    pub filigrane_pose: fn(bool, bool) -> String,
+    pub icone_indisponible: fn(&str) -> String,
+    pub reste_dans_la_barre_des_menus: S,
+    pub reste_dans_la_zone_de_notification: S,
+    pub fermer_quitte: S,
+    pub capture_par: fn(&str) -> String,
+    pub densite_refusee: fn(&str) -> String,
+    pub aucun_ecran_capture: fn(&str) -> String,
+    pub images_unies: fn(&str, &str) -> String,
+    pub non_capture: fn(&str) -> String,
+    pub ecran_inconnu: S,
+    pub selection_introuvable: fn(&str) -> String,
+    pub selection_sous_la_barre: fn(&str, &str) -> String,
+    pub rangee: S,
+    pub capture_non_rangee: fn(&str) -> String,
+    pub vignette_ne_relit_pas: fn(&str) -> String,
+    pub bibliotheque_ne_s_ouvre_pas: fn(&str) -> String,
+}
+
+/// La vignette, après la capture.
+pub struct Vignette {
+    pub glisse_l_image: S,
+    pub copiee: S,
+}
+
+/// La bibliothèque : sa fenêtre et le tiroir de l'éditeur.
+pub struct Bibliotheque {
+    pub nom: S,
+    pub ne_se_relit_pas: fn(&str) -> String,
+    pub lecture_arretee: S,
+    pub dossier_ne_s_ouvre_pas: fn(&str) -> String,
+    pub capture_ne_se_lit_pas: fn(&str) -> String,
+    pub dans_la_corbeille: fn(&str) -> String,
+    pub corbeille_interrompue: fn(&str) -> String,
+    pub images_restaurees: fn(usize) -> String,
+    pub restauration_incomplete: fn(&str) -> String,
+    pub originaux_a_la_corbeille: S,
+    pub corbeille_incomplete: fn(&str) -> String,
+    pub invite_de_recherche: S,
+    pub mettre_a_la_corbeille: S,
+    pub annoter_dans_l_editeur: S,
+    pub ouvrir_dans_l_editeur: S,
+    pub ouvrir_la_fenetre: S,
+    pub chercher: S,
+    pub lecture: S,
+    pub sans_document_detail: S,
+    pub nombre_de_captures: fn(usize) -> String,
+    pub affichees: fn(usize) -> String,
+    pub lecture_de_la_bibliotheque: S,
+    pub aucune_capture: S,
+    pub aucune_capture_detail: fn(&str) -> String,
+    pub rien_ne_repond: fn(&str) -> String,
+    pub portee_de_la_recherche: S,
+    pub afficher_dans_le_finder: S,
+    pub afficher_dans_l_explorateur: S,
+    pub ouvrir_son_dossier: S,
+    pub orphelines_du_tiroir: fn(usize) -> String,
+    pub orphelines: fn(usize) -> String,
+    pub ne_se_lit_pas: fn(&str) -> String,
+    pub restaurer_les_images: S,
+    pub jeter_les_originaux: S,
+    pub mois_courts: [S; 12],
+    pub apercu_illisible: fn(&str) -> String,
+    pub document_illisible: S,
+    pub sans_document: S,
+    pub dossier_images_inconnu: S,
+    pub aucun_nom_libre: S,
+    pub ni_document_ni_original: S,
+}
+
+/// La fenêtre des réglages.
+pub struct Reglages {
+    /// « Réglages » sous macOS.
+    pub nom_macos: S,
+    /// « Paramètres » sous Windows et Linux.
+    pub nom_ailleurs: S,
+    pub ancienne_gardee: fn(&str) -> String,
+    pub choisir_le_logo: S,
+    pub logo_trop_lourd: fn(usize, usize) -> String,
+    pub pas_un_logo: fn(&str, &str) -> String,
+    pub langue: S,
+    pub langue_du_systeme: S,
+    /// La langue en vigueur, dite dans la phrase qui l'explique : `le français`.
+    pub nom_dans_la_phrase: fn(crate::langue::Langue) -> &'static str,
+    pub suit_le_systeme: fn(&str) -> String,
+    pub par_defaut: fn(&str) -> String,
+    pub langue_inconnue: fn(&str, &str) -> String,
+    pub au_prochain_lancement: S,
+    pub filigrane: S,
+    pub filigrane_pose_sur: S,
+    pub refus: fn(&str) -> String,
+    pub pas_enregistre: fn(&str) -> String,
+    pub rien_n_est_applique: fn(&str) -> String,
+    pub enregistrement: S,
+    pub enregistres_dans: fn(&str) -> String,
+    pub nulle_part: fn(&str) -> String,
+    pub ou_le_poser: S,
+    pub a_la_copie: S,
+    pub a_la_copie_detail: S,
+    pub a_l_enregistrement: S,
+    pub a_l_enregistrement_detail: S,
+    pub pose_nulle_part: S,
+    pub ni_texte_ni_logo: S,
+    pub ce_qu_il_dit: S,
+    pub invite_du_texte: S,
+    pub graisse: S,
+    pub normale: S,
+    pub grasse: S,
+    pub couleur: S,
+    pub couleur_du_fichier: fn(&str) -> String,
+    pub lisere: S,
+    pub lisere_du_fichier: fn(&str) -> String,
+    pub logo: S,
+    pub retirer: S,
+    pub changer: S,
+    pub choisir_une_image: S,
+    pub logo_detail: S,
+    pub son_allure: S,
+    pub opacite: S,
+    pub hauteur: S,
+    pub selon_l_image: S,
+    pub en_pixels: S,
+    pub hauteur_detail: S,
+    pub angle: S,
+    pub droit: S,
+    pub sa_place: S,
+    pub un_seul: S,
+    pub en_mosaique: S,
+    pub coin: S,
+    pub marge: S,
+    pub marge_detail: S,
+    pub ecart: S,
+    pub ecart_detail: S,
+    pub encadree_detail: S,
+    pub apercu: fn(u32, u32, bool, bool) -> String,
+    pub ne_s_applique_pas: fn(&str) -> String,
+    /// Les neuf places d'un filigrane seul, dans l'ordre de `Ancre::TOUTES`.
+    pub ancres: [S; 9],
+}
+
+/// Le raccourci global.
+pub struct Raccourci {
+    pub impr_ecran: S,
+    pub reglage_macos: S,
+    pub reglage_windows: S,
+    pub pret: fn(&str) -> String,
+    pub pris_par_le_systeme: fn(&str, &str) -> String,
+    pub refuse_avec_conseil: fn(&str, &str, &str) -> String,
+    pub refuse: fn(&str, &str) -> String,
+    pub incertain: fn(&str, &str) -> String,
+    pub reglage_macos_illisible: fn(&str) -> String,
+    pub autre_application: S,
+    /// Windows peut ouvrir aussi son outil : ce que dit le réglage qui l'en empêche.
+    pub outil_capture: fn(&str) -> String,
+    pub wayland: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub reglage_pas_un_dictionnaire: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub entree_pas_un_dictionnaire: S,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub code: fn(i64) -> String,
+}
+
+/// Le menu de l'icône, dans la barre des menus ou la zone de notification.
+pub struct Menu {
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub quitter: S,
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    pub pas_d_icone_sous_linux: S,
+}
+
+/// La capture du système.
+pub struct Capture {
+    pub factice: S,
+    pub factice_accordee: S,
+    pub factice_refusee: S,
+    pub ecran_factice_a: S,
+    pub ecran_factice_b: S,
+    pub mire: S,
+    pub mire_de_l_ecran: S,
+    pub bureau_factice: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub ecran: fn(&str) -> String,
+    pub aucune_image_en: fn(u64) -> String,
+    pub session_interrompue: S,
+    pub session_echouee: fn(&str) -> String,
+    pub session_terminee: S,
+    pub fil_en_panique: S,
+    pub zone_vide: S,
+    pub zone_hors_de_l_image: fn(&str, u32, u32) -> String,
+    pub image_vide: S,
+    pub pas_de_ligne: fn(usize, usize) -> String,
+    pub tampon_trop_court: fn(usize, usize) -> String,
+    pub demi_flottants: fn(usize, u32, u32, usize) -> String,
+    pub blanc_sdr_invalide: fn(f32) -> String,
+    // macOS
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub erreur_sans_description: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub erreur_et_code: fn(&str, isize) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub ecran_autorise: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub ecran_non_autorise: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub aucun_ecran: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub liste_refusee: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub liste_sans_reponse: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub format_d_image: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub alpha_inattendu: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub sens_inattendu: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub sans_fournisseur: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub sans_donnees: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub ecran_de_taille_nulle: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub aucune_image_du_systeme: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub format_detail: fn(usize, usize, usize, usize, &str, &str) -> String,
+    // Windows
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub lecture_de_l_image: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub windows_sans_autorisation: S,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub enumeration: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub etat_hdr_inconnu: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub bordure_jaune: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub ecran_hdr: fn(f32) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub taille_de_la_configuration: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub configuration_d_affichage: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub couleur_avancee_illisible: fn(i32) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub blanc_sdr_illisible: fn(i32) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub absent_de_la_configuration: fn(&str) -> String,
+}
+
+/// Ce que le système refuse : fenêtres, presse-papiers, glisser-déposer.
+pub struct Systeme {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub hors_du_fil_principal: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub macos_sans_ecran: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub niveau_au_lieu_de: fn(isize, isize) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub posee_au_lieu_de: fn(&str, &str) -> String,
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    pub glisser_sous_linux: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub presse_papiers_refuse: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub fenetre_introuvable: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fenetre_sans_contenu: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fenetre_introuvable_car: fn(&str, &str) -> String,
+}
+
+/// L'ouverture et l'écriture des fichiers.
+pub struct Fichiers {
+    pub image_illisible: fn(&str) -> String,
+    pub nom_illisible: fn(&str) -> String,
+    pub aucun_emplacement: S,
+}
+
+/// La configuration sur disque.
+pub struct Configuration {
+    pub filigrane_ne_se_pose_pas: fn(&str) -> String,
+    pub dossier_inconnu: S,
+    pub illisible: fn(&str) -> String,
+    pub pas_mise_de_cote: fn(&str, &str) -> String,
+}

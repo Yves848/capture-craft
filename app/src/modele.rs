@@ -7,6 +7,8 @@ use ccraft_coeur::{
     Point, PointPx, Rect, RectPx, Trace, ZoneMasque,
 };
 
+use crate::langue::tr;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outil {
     Selection,
@@ -40,18 +42,19 @@ impl Outil {
     ];
 
     pub fn nom(self) -> &'static str {
+        let o = &tr().outils;
         match self {
-            Outil::Selection => "Sélection",
-            Outil::Fleche => "Flèche",
-            Outil::Ligne => "Ligne",
-            Outil::Rectangle => "Rectangle",
-            Outil::Ellipse => "Ellipse",
-            Outil::Crayon => "Crayon",
-            Outil::Surligneur => "Surligneur",
-            Outil::Texte => "Texte",
-            Outil::Masque => "Masque",
-            Outil::Numero => "Numéro",
-            Outil::Cadre => "Cadre",
+            Outil::Selection => o.selection,
+            Outil::Fleche => o.fleche,
+            Outil::Ligne => o.ligne,
+            Outil::Rectangle => o.rectangle,
+            Outil::Ellipse => o.ellipse,
+            Outil::Crayon => o.crayon,
+            Outil::Surligneur => o.surligneur,
+            Outil::Texte => o.texte,
+            Outil::Masque => o.masque,
+            Outil::Numero => o.numero,
+            Outil::Cadre => o.cadre,
         }
     }
 
@@ -91,10 +94,11 @@ impl Taille {
     pub const TOUTES: [Taille; 3] = [Taille::Fine, Taille::Moyenne, Taille::Grande];
 
     pub fn nom(self) -> &'static str {
+        let traits = &tr().outils.traits;
         match self {
-            Taille::Fine => "Trait fin",
-            Taille::Moyenne => "Trait moyen",
-            Taille::Grande => "Trait épais",
+            Taille::Fine => traits[0],
+            Taille::Moyenne => traits[1],
+            Taille::Grande => traits[2],
         }
     }
 }
@@ -129,15 +133,19 @@ impl FormeDeZone {
     ];
 }
 
-pub const PALETTE: [(&str, Couleur); 7] = [
-    ("Rouge", Couleur::opaque(0xe5, 0x48, 0x4d)),
-    ("Orange", Couleur::opaque(0xf7, 0x6b, 0x15)),
-    ("Jaune", Couleur::opaque(0xff, 0xd6, 0x0a)),
-    ("Vert", Couleur::opaque(0x30, 0xa4, 0x6c)),
-    ("Bleu", Couleur::opaque(0x00, 0x90, 0xff)),
-    ("Noir", Couleur::opaque(0x11, 0x11, 0x11)),
-    ("Blanc", Couleur::opaque(0xff, 0xff, 0xff)),
-];
+/// Les couleurs des annotations, et leur nom dans la langue de l'interface.
+pub fn palette() -> [(&'static str, Couleur); 7] {
+    let c = &tr().couleurs;
+    [
+        (c.rouge, Couleur::opaque(0xe5, 0x48, 0x4d)),
+        (c.orange, Couleur::opaque(0xf7, 0x6b, 0x15)),
+        (c.jaune, Couleur::opaque(0xff, 0xd6, 0x0a)),
+        (c.vert, Couleur::opaque(0x30, 0xa4, 0x6c)),
+        (c.bleu, Couleur::opaque(0x00, 0x90, 0xff)),
+        (c.noir, Couleur::opaque(0x11, 0x11, 0x11)),
+        (c.blanc, Couleur::opaque(0xff, 0xff, 0xff)),
+    ]
+}
 
 const GRIS_MOSAIQUE: Couleur = Couleur::opaque(0x5a, 0x60, 0x70);
 const NOIR_APLAT: Couleur = Couleur::opaque(0, 0, 0);
@@ -163,7 +171,7 @@ pub struct Reglages {
 impl Default for Reglages {
     fn default() -> Self {
         Reglages {
-            couleur: PALETTE[0].1,
+            couleur: palette()[0].1,
             taille: Taille::Moyenne,
             motif: Motif::Mosaique,
             forme: FormeEtape::Cercle,
@@ -2092,9 +2100,9 @@ mod tests {
         assert_eq!(annotations[1], fleche(p(70.0, 145.0), p(120.0, 155.0)));
         assert_eq!(annotations[2], fleche(p(300.0, 250.0), p(350.0, 260.0)));
         // Une couleur pour toutes, en un seul pas d'historique.
-        assert!(e.colorer_selection(PALETTE[4].1));
+        assert!(e.colorer_selection(palette()[4].1));
         assert!(e.document().annotations[..2].iter().all(
-            |a| matches!(a, Annotation::Fleche { trace, .. } if trace.couleur == PALETTE[4].1)
+            |a| matches!(a, Annotation::Fleche { trace, .. } if trace.couleur == palette()[4].1)
         ));
         assert!(e.annuler());
         assert_eq!(
@@ -2427,10 +2435,13 @@ mod tests {
     fn la_couleur_et_la_taille_s_appliquent_a_la_selection() {
         let mut e = Edition::nouvelle(document(400, 300));
         tracer(&mut e, Outil::Rectangle, p(50.0, 50.0), p(150.0, 150.0));
-        assert!(!e.colorer_selection(PALETTE[4].1), "rien de choisi");
+        assert!(!e.colorer_selection(palette()[4].1), "rien de choisi");
         e.selectionner(Some(0));
-        assert!(e.colorer_selection(PALETTE[4].1));
-        assert!(!e.colorer_selection(PALETTE[4].1), "déjà de cette couleur");
+        assert!(e.colorer_selection(palette()[4].1));
+        assert!(
+            !e.colorer_selection(palette()[4].1),
+            "déjà de cette couleur"
+        );
         let reglages = Reglages {
             taille: Taille::Grande,
             ..Reglages::default()
@@ -2439,7 +2450,7 @@ mod tests {
         let Annotation::Rectangle { trace: Some(t), .. } = &e.document().annotations[0] else {
             panic!();
         };
-        assert_eq!((t.couleur, t.epaisseur), (PALETTE[4].1, 8.0));
+        assert_eq!((t.couleur, t.epaisseur), (palette()[4].1, 8.0));
         assert!(e.annuler() && e.annuler());
         assert_eq!(
             e.document().annotations[0],
@@ -2641,7 +2652,7 @@ mod tests {
         let mut e = Edition::nouvelle(document(400, 300));
         let reglages = Reglages {
             forme: FormeEtape::Carre,
-            couleur: PALETTE[4].1,
+            couleur: palette()[4].1,
             ..Reglages::default()
         };
         assert_eq!(e.numero_suivant(), 1);
@@ -2665,7 +2676,7 @@ mod tests {
                 centre: p(50.0, 60.0),
                 taille: 30.0,
                 forme: FormeEtape::Carre,
-                couleur: PALETTE[4].1,
+                couleur: palette()[4].1,
             }
         );
         assert!(e.document().valider().is_ok());
@@ -2726,7 +2737,7 @@ mod tests {
                 centre: p(50.0, 50.0),
                 taille: 30.0,
                 forme: FormeEtape::Cercle,
-                couleur: PALETTE[0].1,
+                couleur: palette()[0].1,
             });
         }
         let mut e = Edition::nouvelle(doc);
@@ -2758,7 +2769,7 @@ mod tests {
             taille: Taille::Grande,
             ..Reglages::default()
         };
-        assert!(e.colorer_selection(PALETTE[2].1));
+        assert!(e.colorer_selection(palette()[2].1));
         assert!(e.dimensionner_selection(&reglages));
         assert!(e.changer_forme_selection(&reglages));
         assert_eq!(
@@ -2768,7 +2779,7 @@ mod tests {
                 centre: p(100.0, 100.0),
                 taille: 42.0,
                 forme: FormeEtape::Carre,
-                couleur: PALETTE[2].1,
+                couleur: palette()[2].1,
             }
         );
         // Elle se déplace d'un geste, comme les autres.
