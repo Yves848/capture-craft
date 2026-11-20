@@ -25,6 +25,8 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md) | La configuration de l'outil est un seul fichier JSON, logo compris, dans le dossier de configuration du système | proposé | 2026-11-19 |
 | [0020](0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) | Le filigrane est un tampon de sortie, posé par le cœur sur la capture, sous le cadre, jamais dans le document | proposé | 2026-11-19 |
 | [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé | 2026-11-19 |
+| [0022](0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md) | La pixelisation lit ce qu'elle couvre ; l'aplat et la mosaïque restent destructeurs | proposé | 2026-11-20 |
+| [0023](0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) | La zone d'un masque : rectangle, ellipse ou contour sur la grille des pixels, couverte par le centre des pixels | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 21 -->
+<!-- Dernier numéro attribué : 23 -->
 
