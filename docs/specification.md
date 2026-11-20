@@ -71,7 +71,9 @@ mémoire. L'outil doit les deux.
 
 - Vignette : copier, enregistrer, glisser-déposer, épingler, annoter, fermer ; rouvrir une
   vignette fermée par erreur. Elle paraît en bas à droite ou à gauche de l'écran, et se ferme
-  au choix une fois la capture déposée ailleurs (issue #33).
+  au choix une fois la capture déposée ailleurs (issue #33). C'est l'image seule, en carte aux
+  coins arrondis et à l'ombre du système ; ses actions paraissent au survol, et elle entre en
+  glissant depuis le bord (issue #39).
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
   clics la traversent.
 - La densité : une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité
