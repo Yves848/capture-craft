@@ -386,6 +386,19 @@ pub static TEXTES: Textes = Textes {
                                     change ou le retire.",
         fenetres_brutes_detail: "Une fenêtre capturée sort telle que l'écran la montrait, \
                                  coins de bureau compris.",
+        cadre_de_chaque_capture: "Cadre de chaque capture",
+        styles_du_cadre: [
+            "Aucun",
+            "Filet",
+            "Ombre",
+            "Déchiré",
+            "Relief",
+            "Passe-partout",
+        ],
+        cadre_de_chaque_capture_detail: "Posé dans le document de chaque capture : l'éditeur le \
+                                         change ou le retire, l'original n'en garde rien. Sur une \
+                                         fenêtre détourée, il prend ses coins arrondis et, s'il \
+                                         n'en a pas, son ombre.",
         vignette: "Vignette",
         cotes_de_la_vignette: ["À gauche", "À droite"],
         cote_de_la_vignette_detail: "Le coin bas de l'écran où paraît la vignette, après une \

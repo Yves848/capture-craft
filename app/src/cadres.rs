@@ -7,7 +7,10 @@
 //! l'image par point, les convertit. Une capture Retina a donc un filet aussi visible qu'une
 //! capture ordinaire.
 
-use ccraft_coeur::{Bord, Bordure, Cadre, Cote, Couleur, Densite, Document, Ombre, Relief};
+use ccraft_coeur::{
+    Bord, Bordure, Cadre, CadreDOffice, Cote, Couleur, Densite, Document, Ombre, Relief,
+    StyleDuCadre, TailleDuCadre,
+};
 
 use crate::langue::tr;
 use crate::modele::Taille;
@@ -253,6 +256,51 @@ fn la_plus_proche(mesures: [f32; 3], pixels: u32, echelle: f32) -> Taille {
     Taille::TOUTES[n]
 }
 
+/// Ce que la configuration pose sur une capture rangée : le détourage d'une fenêtre prise
+/// (issue #41), le cadre de chaque capture (issue #42).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Habillage {
+    pub detourer: bool,
+    pub cadre: Option<ReglagesCadre>,
+}
+
+impl Habillage {
+    /// Une fenêtre prise détourée, sans cadre d'office : le défaut de la configuration.
+    #[cfg(test)]
+    pub fn detoure() -> Habillage {
+        Habillage {
+            detourer: true,
+            cadre: None,
+        }
+    }
+
+    pub fn de(configuration: &ccraft_coeur::Configuration) -> Habillage {
+        Habillage {
+            detourer: configuration.fenetres_detourees,
+            cadre: configuration.cadre.as_ref().map(ReglagesCadre::d_office),
+        }
+    }
+}
+
+/// Le cadre d'une capture au rangement (issues #41 et #42) : celui posé d'office, composé
+/// avec celui d'une fenêtre détourée. Le cadre d'office garde les coins arrondis de la
+/// fenêtre — sauf une déchirure, qui fait ses propres bords — et l'ombre de la fenêtre, s'il
+/// n'en pose pas une à lui. Sa bordure, sa marge et son fond restent les siens.
+pub fn composer(d_office: Option<Cadre>, fenetre: Option<Cadre>) -> Option<Cadre> {
+    match (d_office, fenetre) {
+        (Some(mut cadre), Some(fenetre)) => {
+            if !matches!(cadre.bord, Bord::Dechire { .. }) {
+                cadre.bord = fenetre.bord;
+            }
+            if cadre.ombre.is_none() {
+                cadre.ombre = fenetre.ombre;
+            }
+            Some(cadre)
+        }
+        (d_office, fenetre) => d_office.or(fenetre),
+    }
+}
+
 /// La graine de la déchirure d'une capture : tirée de l'empreinte de son image, elle reste la
 /// même d'un réglage à l'autre — la déchirure ne change pas de dents quand on change sa
 /// profondeur — et diffère d'une capture à l'autre.
@@ -261,6 +309,67 @@ pub fn graine(document: &Document) -> u32 {
 }
 
 impl ReglagesCadre {
+    /// Les réglages qu'écrit la configuration pour le cadre posé d'office (issue #42) : ce
+    /// qu'elle ne dit pas — la couleur, les côtés — prend la valeur du style.
+    pub fn d_office(cadre: &CadreDOffice) -> ReglagesCadre {
+        let style = match cadre.style {
+            StyleDuCadre::Filet => Style::Filet,
+            StyleDuCadre::Ombre => Style::Ombre,
+            StyleDuCadre::Dechire => Style::Dechire,
+            StyleDuCadre::Relief => Style::Relief,
+            StyleDuCadre::PassePartout => Style::PassePartout,
+        };
+        let du_style = ReglagesCadre::default().vers(style);
+        ReglagesCadre {
+            style,
+            couleur: cadre.couleur.unwrap_or(du_style.couleur),
+            taille: match cadre.taille {
+                TailleDuCadre::Fine => Taille::Fine,
+                TailleDuCadre::Moyenne => Taille::Moyenne,
+                TailleDuCadre::Grande => Taille::Grande,
+            },
+            coins: cadre.coins,
+            fond_blanc: cadre.fond_blanc,
+            cotes: if cadre.cotes.is_empty() {
+                du_style.cotes
+            } else {
+                COTES.map(|c| cadre.cotes.contains(&c))
+            },
+            creux: cadre.creux,
+        }
+    }
+
+    /// Ce que la configuration garde de ces réglages pour les poser d'office ; rien sans
+    /// cadre.
+    pub fn vers_la_configuration(&self) -> Option<CadreDOffice> {
+        let style = match self.style {
+            Style::Aucun => return None,
+            Style::Filet => StyleDuCadre::Filet,
+            Style::Ombre => StyleDuCadre::Ombre,
+            Style::Dechire => StyleDuCadre::Dechire,
+            Style::Relief => StyleDuCadre::Relief,
+            Style::PassePartout => StyleDuCadre::PassePartout,
+        };
+        Some(CadreDOffice {
+            style,
+            taille: match self.taille {
+                Taille::Fine => TailleDuCadre::Fine,
+                Taille::Moyenne => TailleDuCadre::Moyenne,
+                Taille::Grande => TailleDuCadre::Grande,
+            },
+            couleur: Some(self.couleur),
+            coins: self.coins,
+            fond_blanc: self.fond_blanc,
+            creux: self.creux,
+            cotes: COTES
+                .iter()
+                .zip(self.cotes)
+                .filter(|(_, choisi)| *choisi)
+                .map(|(c, _)| *c)
+                .collect(),
+        })
+    }
+
     /// Les réglages au choix d'un autre style : sa couleur par défaut, le reste gardé.
     pub fn vers(&self, style: Style) -> ReglagesCadre {
         let mut suivants = self.clone();
@@ -465,6 +574,98 @@ mod tests {
             }
         }
         tous
+    }
+
+    /// Les réglages du cadre posé d'office passent par la configuration sans rien perdre, à
+    /// chaque style et chaque réglage ; sans cadre, la configuration n'écrit rien.
+    #[test]
+    fn le_cadre_d_office_se_relit_tel_que_regle() {
+        for reglages in tous_les_reglages() {
+            match reglages.vers_la_configuration() {
+                None => assert_eq!(reglages.style, Style::Aucun),
+                Some(ecrit) => assert_eq!(ReglagesCadre::d_office(&ecrit), reglages),
+            }
+        }
+        // Les côtés tous retirés se relisent au bas : c'est ce que dessine la déchirure.
+        let sans_cote = ReglagesCadre {
+            cotes: [false; 4],
+            ..ReglagesCadre::default().vers(Style::Dechire)
+        };
+        let relu = ReglagesCadre::d_office(&sans_cote.vers_la_configuration().unwrap());
+        assert_eq!(relu.cotes, [false, false, true, false]);
+        // Sans couleur écrite, celle du style : le bois du relief.
+        let sans_couleur = CadreDOffice {
+            couleur: None,
+            ..ReglagesCadre::default()
+                .vers(Style::Relief)
+                .vers_la_configuration()
+                .unwrap()
+        };
+        assert_eq!(
+            ReglagesCadre::d_office(&sans_couleur).couleur,
+            ReglagesCadre::default().vers(Style::Relief).couleur
+        );
+    }
+
+    /// L'habillage d'une capture est celui de la configuration : son détourage et son cadre
+    /// d'office, lu comme l'éditeur le montre.
+    #[test]
+    fn l_habillage_suit_la_configuration() {
+        let defaut = Habillage::de(&ccraft_coeur::Configuration::default());
+        assert_eq!(defaut, Habillage::detoure());
+        let relief = ReglagesCadre::default().vers(Style::Relief);
+        let configuration = ccraft_coeur::Configuration {
+            fenetres_detourees: false,
+            cadre: relief.vers_la_configuration(),
+            ..ccraft_coeur::Configuration::default()
+        };
+        assert_eq!(
+            Habillage::de(&configuration),
+            Habillage {
+                detourer: false,
+                cadre: Some(relief),
+            }
+        );
+    }
+
+    /// Sur une fenêtre détourée, le cadre d'office prend ses coins arrondis et, s'il n'en a
+    /// pas, son ombre ; il garde sa bordure, sa marge, son fond. Une déchirure garde ses bords.
+    /// Seul, chacun des deux reste lui-même.
+    #[test]
+    fn le_cadre_d_office_se_compose_avec_la_fenetre() {
+        let fenetre = de_fenetre(RAYON_DES_FENETRES, 2.0);
+        let regle = |style: Style| {
+            ReglagesCadre {
+                coins: false,
+                fond_blanc: true,
+                ..ReglagesCadre::default().vers(style)
+            }
+            .cadre(2.0, 7)
+            .unwrap()
+        };
+
+        let filet = regle(Style::Filet);
+        let compose = composer(Some(filet.clone()), Some(fenetre.clone())).unwrap();
+        assert_eq!(compose.bord, fenetre.bord);
+        assert_eq!(compose.ombre, fenetre.ombre);
+        assert_eq!(compose.bordure, filet.bordure);
+
+        let passe_partout = regle(Style::PassePartout);
+        let compose = composer(Some(passe_partout.clone()), Some(fenetre.clone())).unwrap();
+        assert_eq!(compose.bord, fenetre.bord);
+        assert_eq!(compose.ombre, passe_partout.ombre);
+        assert_eq!(
+            (compose.marge, compose.fond),
+            (passe_partout.marge, passe_partout.fond)
+        );
+
+        let dechire = regle(Style::Dechire);
+        let compose = composer(Some(dechire.clone()), Some(fenetre.clone())).unwrap();
+        assert_eq!(compose, dechire);
+
+        assert_eq!(composer(Some(filet.clone()), None), Some(filet));
+        assert_eq!(composer(None, Some(fenetre.clone())), Some(fenetre));
+        assert_eq!(composer(None, None), None);
     }
 
     /// Le cadre d'une fenêtre suit la densité de la capture : à 2×, ses coins, son flou et

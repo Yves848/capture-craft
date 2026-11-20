@@ -356,6 +356,11 @@ pub struct Reglages {
     pub fenetres_detourees: S,
     pub fenetres_detourees_detail: S,
     pub fenetres_brutes_detail: S,
+    /// Le cadre posé d'office sur chaque capture (issue #42).
+    pub cadre_de_chaque_capture: S,
+    /// Aucun, filet, ombre, déchiré, relief, passe-partout : l'ordre de `cadres::Style::TOUS`.
+    pub styles_du_cadre: [S; 6],
+    pub cadre_de_chaque_capture_detail: S,
     pub vignette: S,
     /// Les deux côtés de l'écran, dans l'ordre : gauche, droite.
     pub cotes_de_la_vignette: [S; 2],

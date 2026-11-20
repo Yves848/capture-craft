@@ -29,7 +29,7 @@ use crate::apparence;
 use crate::appkit;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
-use crate::cadres;
+use crate::cadres::{self, Habillage};
 use crate::capture::geometrie::{
     ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, reduire, rogner, zone_dans_le_repere,
 };
@@ -172,14 +172,14 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
 ///
 /// `choisie` : le rang, dans [`Preparation::fenetres`], de la fenêtre qu'on a prise en mode
 /// fenêtre. C'est elle qui fait la provenance ; d'une zone tracée, c'est la fenêtre qu'elle
-/// montre le plus. Une fenêtre prise est détourée si `detourer` : son document porte le
-/// cadre de [`cadres::de_fenetre`] (issue #41).
+/// montre le plus. `habillage` pose sur le document le cadre de chaque capture (issue #42),
+/// et détoure une fenêtre prise (issue #41), les deux composés par [`cadres::composer`].
 pub fn ranger_la_zone(
     preparation: &Preparation,
     indice: usize,
     zone: RectPx,
     choisie: Option<usize>,
-    detourer: bool,
+    habillage: &Habillage,
     bibliotheque: &Bibliotheque,
     tampon: &Tampon,
 ) -> Result<Entree, String> {
@@ -205,16 +205,16 @@ pub fn ranger_la_zone(
     };
     // Le cadre d'une fenêtre prise, si elle tient dans son écran (issue #41).
     let a_detourer = match (choisie.and(fenetre), fige.ecran.cadre) {
-        (Some(f), Some(ecran)) => detourer && fenetre_a_detourer(f.cadre, ecran),
+        (Some(f), Some(ecran)) => habillage.detourer && fenetre_a_detourer(f.cadre, ecran),
         _ => false,
     };
-    let cadre = a_detourer.then(|| {
-        cadres::de_fenetre(
-            cadres::RAYON_DES_FENETRES,
-            cadres::echelle_de_la_capture(image.densite()),
-        )
-    });
-    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)
+    let echelle = cadres::echelle_de_la_capture(image.densite());
+    let detouree = a_detourer.then(|| cadres::de_fenetre(cadres::RAYON_DES_FENETRES, echelle));
+    let d_office = habillage.cadre.as_ref();
+    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, |document| {
+        let d_office = d_office.and_then(|r| r.cadre(echelle, cadres::graine(document)));
+        cadres::composer(d_office, detouree)
+    })
 }
 
 struct Message {
@@ -819,7 +819,7 @@ impl Chaine {
                 indice,
                 zone,
                 fenetre,
-                self.configuration.fenetres_detourees(),
+                &self.configuration.habillage(),
                 bibliotheque,
                 &tampon,
             ),
@@ -1613,6 +1613,7 @@ impl eframe::App for Chaine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cadres::ReglagesCadre;
     use crate::capture::factice::{Factice, mire};
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Placement, Prise};
@@ -1876,7 +1877,7 @@ mod tests {
             1,
             zone,
             None,
-            true,
+            &Habillage::detoure(),
             &bibliotheque,
             &Tampon::AUCUN,
         )
@@ -1916,7 +1917,7 @@ mod tests {
                 indice,
                 zone,
                 None,
-                true,
+                &Habillage::detoure(),
                 &bibliotheque,
                 &Tampon::AUCUN,
             )
@@ -2012,7 +2013,7 @@ mod tests {
             0,
             zone,
             None,
-            true,
+            &Habillage::detoure(),
             &bibliotheque,
             &Tampon::AUCUN,
         )
@@ -2055,7 +2056,7 @@ mod tests {
             0,
             bureau.zone,
             Some(bureau.rang),
-            false,
+            &Habillage::default(),
             &bibliotheque,
             &Tampon::AUCUN,
         )
@@ -2092,7 +2093,10 @@ mod tests {
                 0,
                 zone,
                 choisie,
-                detourer,
+                &Habillage {
+                    detourer,
+                    cadre: None,
+                },
                 &bibliotheque,
                 &Tampon::AUCUN,
             )
@@ -2167,7 +2171,7 @@ mod tests {
             1,
             zone,
             Some(sur_b.fenetres.len() - 1),
-            true,
+            &Habillage::detoure(),
             &bibliotheque,
             &Tampon::AUCUN,
         )
@@ -2177,6 +2181,96 @@ mod tests {
             document.cadre,
             Some(cadres::de_fenetre(cadres::RAYON_DES_FENETRES, 2.0))
         );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Le cadre d'office se pose sur chaque capture rangée, dans son document : une zone
+    /// tracée le reçoit tel que réglé, à la densité de son écran et à la graine de son image ;
+    /// une fenêtre détourée, composé avec son cadre de fenêtre. L'image visible le montre.
+    #[test]
+    fn le_cadre_d_office_se_pose_sur_chaque_capture() {
+        let racine = dossier("cadre-d-office");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let filet = ReglagesCadre::default().vers(cadres::Style::Filet);
+        let habillage = Habillage {
+            detourer: true,
+            cadre: Some(filet.clone()),
+        };
+        let ranger = |indice: usize, habillage: &Habillage, zone: RectPx, choisie| {
+            let entree = ranger_la_zone(
+                &preparation,
+                indice,
+                zone,
+                choisie,
+                habillage,
+                &bibliotheque,
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+            let document =
+                Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+            let visible = decoder_png(&std::fs::read(&entree.visible).unwrap())
+                .unwrap()
+                .image;
+            (document, visible)
+        };
+        let zone = RectPx {
+            x: 10,
+            y: 10,
+            largeur: 40,
+            hauteur: 30,
+        };
+
+        // Une zone de l'écran A, à 1×, puis de l'écran B, à 2×.
+        for (indice, echelle) in [(0, 1.0), (1, 2.0)] {
+            let (document, visible) = ranger(indice, &habillage, zone, None);
+            let graine = cadres::graine(&document);
+            assert_eq!(
+                document.cadre,
+                filet.cadre(echelle, graine),
+                "écran {indice}"
+            );
+            let emprise = document.emprise();
+            assert!(emprise.largeur > zone.largeur, "{emprise:?}");
+            assert_eq!(
+                [visible.largeur(), visible.hauteur()],
+                [emprise.largeur, emprise.hauteur]
+            );
+        }
+
+        // La fenêtre de la mire : le filet, aux coins et à l'ombre de la fenêtre.
+        let mire = preparation.ecrans[0]
+            .fenetres
+            .iter()
+            .find(|f| f.application.as_deref() == Some("Mire"))
+            .unwrap()
+            .clone();
+        let (document, _) = ranger(0, &habillage, mire.zone, Some(mire.rang));
+        let fenetre = cadres::de_fenetre(cadres::RAYON_DES_FENETRES, 1.0);
+        let attendu = cadres::composer(
+            filet.cadre(1.0, cadres::graine(&document)),
+            Some(fenetre.clone()),
+        );
+        assert_eq!(document.cadre, attendu);
+        let cadre = document.cadre.unwrap();
+        assert_eq!((cadre.bord, cadre.ombre), (fenetre.bord, fenetre.ombre));
+        assert!(cadre.bordure.is_some());
+
+        // Une déchirure prend la graine de l'image de sa capture.
+        let dechire = ReglagesCadre::default().vers(cadres::Style::Dechire);
+        let (document, _) = ranger(
+            0,
+            &Habillage {
+                detourer: true,
+                cadre: Some(dechire.clone()),
+            },
+            zone,
+            None,
+        );
+        let graine = cadres::graine(&document);
+        assert_ne!(graine, 0);
+        assert_eq!(document.cadre, dechire.cadre(1.0, graine));
         let _ = std::fs::remove_dir_all(&racine);
     }
 
