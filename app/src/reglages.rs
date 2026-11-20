@@ -515,6 +515,19 @@ impl FenetreDesReglages {
         self.langue(ui, j);
         self.mises_a_jour(ui, j);
 
+        // La réduction à 1× (ADR 0028) : elle vaut pour toutes les sorties à la fois.
+        groupe(ui, j, r.captures, None);
+        ui.checkbox(&mut self.brouillon.reduire_a_1x, r.reduire_a_1x);
+        note(
+            ui,
+            j,
+            if self.brouillon.reduire_a_1x {
+                r.reduire_a_1x_detail
+            } else {
+                r.sans_reduction_detail
+            },
+        );
+
         groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
 
         let reglage = &mut self.brouillon.filigrane;
@@ -1150,10 +1163,11 @@ mod tests {
         f.brouillon.filigrane.dessin.texte = "Confidentiel".into();
         f.appliquer();
         assert!(f.refus.is_none());
-        assert!(matches!(
-            f.configuration.tampon(ccraft_coeur::SortieDeLImage::Copie),
-            crate::configuration::Tampon::Filigrane(_)
-        ));
+        assert!(
+            f.configuration
+                .tampon(ccraft_coeur::SortieDeLImage::Copie)
+                .porte_un_filigrane()
+        );
     }
 
     /// Un texte que la police ne dessine pas ne s'applique pas : le filigrane d'avant reste,

@@ -7,6 +7,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- Une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité dans son PNG —
+  144 ppp sur un Mac Rétina. Collée ou glissée dans une application qui la lit, elle y paraît
+  à sa taille d'écran, et non plus au double. La densité passe de la capture à l'original, à
+  l'image visible de la bibliothèque, à la copie, à l'export et au rendu de `ccraft` ; une
+  capture à 1× s'écrit comme avant, à l'octet. Sous Windows, la copie ne la porte pas encore.
+  ADR 0028 — #31.
+- Un réglage, *Réduire à 1× les captures d'un écran haute densité*, dans une section
+  *Captures* : l'image qui sort — copie, glisser-déposer, bibliothèque, export — prend la
+  taille qu'elle a à l'écran, pour les pages web, les issues et les messageries, qui ne lisent
+  pas la densité. Chaque pixel est la moyenne de ceux qu'il recouvre ; le filigrane et le
+  cadre sont posés avant. L'original garde tous ses pixels : retirer le réglage les rend.
+  Choisir la réduction écrit `configuration.json` en version 4, que la 0.4.0 refuse —
+  ADR 0028, #31.
+
 - Un skill pour les agents, `skills/capture-craft` : il apprend à Claude Code — ou à tout
   agent qui a un terminal — à annoter une capture avec `ccraft` — flèches, encadrés, textes,
   étapes, cadre —, à en passer les secrets en revue et à les masquer en aplat ou en mosaïque,

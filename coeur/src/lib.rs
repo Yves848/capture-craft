@@ -57,6 +57,8 @@ pub use filigrane::{
     Hauteur, LIGNES_MAX, Logo, MARGE, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
 };
 pub use geometrie::{Point, PointPx, Rect, RectPx};
-pub use image::{Avertissement, ImageLue, ImageRvba, decoder_png, encoder_png};
+pub use image::{
+    Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
+};
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};

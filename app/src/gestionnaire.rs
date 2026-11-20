@@ -1631,7 +1631,7 @@ mod tests {
         };
         let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
         bibliotheque
-            .ranger(&image, quand, provenance, &Tampon::Aucun)
+            .ranger(&image, quand, provenance, &Tampon::AUCUN)
             .unwrap()
             .visible
     }

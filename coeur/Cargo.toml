@@ -14,6 +14,8 @@ serde_json.workspace = true
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 sha2 = "0.10"
+# Le CRC du bloc `pHYs` que glisse `encoder_png` (ADR 0028) ; déjà compilé pour `png`.
+crc32fast = "1.5"
 # Le texte — ADR 0006 : harfrust le façonne, skrifa lit les contours des glyphes.
 harfrust = { version = "0.16", default-features = false, features = ["std"] }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }

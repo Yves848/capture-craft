@@ -73,6 +73,12 @@ mémoire. L'outil doit les deux.
   vignette fermée par erreur.
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
   clics la traversent.
+- La densité : une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité
+  dans son PNG, et s'affiche à sa taille d'écran dans les applications qui la lisent. Un
+  réglage ramène à 1× l'image qui sort, pour les pages web et les messageries, qui ne la
+  lisent pas ; l'original garde ses pixels
+  ([ADR 0028](adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md) ;
+  issue #31).
 - Un filigrane, réglé une fois dans les réglages : un texte et un logo, leur allure, leur
   place — un coin ou une mosaïque —, posé à la copie, à l'enregistrement, ou aux deux. Il se
   pose au rendu de l'image qui sort, sur la capture — après les masques, sous le cadre — et

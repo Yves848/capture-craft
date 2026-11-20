@@ -4,7 +4,7 @@
 //! échangées parce qu'on a mal lu le tampon que rend le système, une provenance prise à la
 //! mauvaise fenêtre.
 
-use ccraft_coeur::{ImageRvba, RectPx};
+use ccraft_coeur::{Densite, ImageRvba, RectPx};
 
 use super::Fenetre;
 use crate::langue::tr;
@@ -139,7 +139,35 @@ pub fn ecran_sous(point: [f64; 2], cadres: &[Option<[f64; 4]>]) -> Option<usize>
         .map(|(i, _)| i)
 }
 
-/// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image.
+/// La densité de la capture d'un écran : ses pixels par point, multipliés par la densité
+/// d'un écran à 1×, `ppp_de_base` (ADR 0028). `image` est sa taille en pixels, `cadre` le
+/// rectangle de l'écran et `unite_par_point` ce que vaut un point dans son repère, comme
+/// dans [`super::Ecran`] : 2 pixels par point sur un écran Rétina, 1,5 sous Windows à 150 %.
+///
+/// Comme [`selection_en_pixels`], le rapport se **déduit des tailles** plutôt que de la
+/// densité qu'annonce l'écran. `None` à 1× — l'image s'écrit comme avant —, et quand le
+/// système ne donne pas le cadre de l'écran.
+pub fn densite_de_la_capture(
+    image: [u32; 2],
+    cadre: Option<[f64; 4]>,
+    unite_par_point: f64,
+    ppp_de_base: f64,
+) -> Option<Densite> {
+    let cadre = cadre?;
+    if !(cadre[2] > 0.0) || image[0] == 0 {
+        return None;
+    }
+    // Au centième : 2880 pixels pour 1440,5 points restent un écran à 2×.
+    let pixels_par_point =
+        (f64::from(image[0]) / cadre[2] * unite_par_point * 100.0).round() / 100.0;
+    if !(pixels_par_point > 1.0) {
+        return None;
+    }
+    Densite::depuis_ppp(ppp_de_base * pixels_par_point)
+}
+
+/// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image ; la découpe garde
+/// sa densité.
 pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
     if zone.largeur == 0 || zone.hauteur == 0 {
         return Err(tr().capture.zone_vide.into());
@@ -157,7 +185,9 @@ pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
         let debut = (y as usize * image.largeur() as usize + zone.x as usize) * 4;
         octets.extend_from_slice(&image.octets()[debut..debut + ligne]);
     }
-    ImageRvba::new(zone.largeur, zone.hauteur, octets).map_err(|e| e.to_string())
+    ImageRvba::new(zone.largeur, zone.hauteur, octets)
+        .map(|decoupe| decoupe.avec_densite(image.densite()))
+        .map_err(|e| e.to_string())
 }
 
 /// L'ordre des quatre composantes d'un pixel de 32 bits, tel qu'il est en mémoire.
@@ -502,6 +532,48 @@ mod tests {
         assert_eq!(r.pixel(2, 0), [7, 7, 7, 255]);
         assert_eq!(r.pixel(0, 1), [5, 8, 7, 255]);
         assert_eq!(r.pixel(2, 1), [7, 8, 7, 255]);
+    }
+
+    /// La densité se déduit des tailles, dans le repère de chaque système : en points
+    /// sous macOS, en pixels sous Windows, où chaque point vaut la densité de l'écran.
+    #[test]
+    fn la_densite_d_une_capture_est_ses_pixels_par_point() {
+        let ppp = |d: Option<Densite>| d.map(|d| (d.ppp() * 10.0).round() / 10.0);
+        // Un écran Rétina vu par macOS : 2880 pixels pour 1440 points.
+        let retina =
+            densite_de_la_capture([2880, 1800], Some([0.0, 0.0, 1440.0, 900.0]), 1.0, 72.0);
+        assert_eq!(ppp(retina), Some(144.0));
+        // Un écran à 150 % vu par Windows : le cadre est en pixels, un point en vaut 1,5.
+        let windows =
+            densite_de_la_capture([2880, 1620], Some([0.0, 0.0, 2880.0, 1620.0]), 1.5, 96.0);
+        assert_eq!(ppp(windows), Some(144.0));
+        // Un point et demi de travers ne fait pas un autre écran.
+        let presque =
+            densite_de_la_capture([2880, 1800], Some([0.0, 0.0, 1440.5, 900.0]), 1.0, 72.0);
+        assert_eq!(ppp(presque), Some(144.0));
+        // À 1× : rien à dire, l'image s'écrit comme avant.
+        assert_eq!(
+            densite_de_la_capture([1440, 900], Some([0.0, 0.0, 1440.0, 900.0]), 1.0, 72.0),
+            None
+        );
+        assert_eq!(densite_de_la_capture([2880, 1800], None, 1.0, 72.0), None);
+        assert_eq!(
+            densite_de_la_capture([2880, 1800], Some([0.0, 0.0, 0.0, 900.0]), 1.0, 72.0),
+            None
+        );
+    }
+
+    #[test]
+    fn rogner_garde_la_densite() {
+        let densite = Densite::depuis_ppp(144.0);
+        let image = reperee(40, 30).avec_densite(densite);
+        assert_eq!(rogner(&image, rect(5, 7, 3, 2)).unwrap().densite(), densite);
+        assert_eq!(
+            rogner(&reperee(40, 30), rect(5, 7, 3, 2))
+                .unwrap()
+                .densite(),
+            None
+        );
     }
 
     #[test]
