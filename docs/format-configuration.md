@@ -46,14 +46,14 @@ langue qui manque, si.
 | 2 | La langue de l'application, `langue` | 0.3.0 |
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
-| 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` | non publiée |
+| 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | non publiée |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
 version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
-que les fenêtres capturées ne sont plus détourées. Une version précédente de l'outil lit
+que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture. Une version précédente de l'outil lit
 donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
 choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
@@ -129,6 +129,24 @@ une ombre portée ([ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-c
 Absent ou `true`, elle le reçoit : c'est le défaut, qui ne s'écrit pas. `false` range la
 fenêtre telle que l'écran la montrait, coins de bureau compris. Le cadre est dans le
 document : l'éditeur le change ou le retire, et l'original ne le connaît pas.
+
+**`cadre`** — version 5, facultatif : le cadre posé d'office sur chaque capture, dans son
+document ([ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)).
+Absent, aucun. C'est un style de cadre de l'éditeur et ses réglages ; seul `style` est exigé :
+
+| Champ | Valeurs | Ce qu'il règle |
+|---|---|---|
+| `style` | `filet`, `ombre`, `dechire`, `relief`, `passe_partout` | Le style, dessiné comme dans l'éditeur |
+| `taille` | `fine`, `moyenne`, `grande` | Sa taille ; `moyenne` par défaut |
+| `couleur` | `#rrvvbb` | Sa couleur, pour le filet, le relief et le passe-partout ; absente, celle du style |
+| `coins` | `true`, `false` | Les coins arrondis ; `true` par défaut |
+| `fond_blanc` | `true`, `false` | Un fond blanc plutôt que transparent, pour l'ombre et la déchirure ; `false` par défaut |
+| `creux` | `true`, `false` | Un relief en creux plutôt que saillant ; `false` par défaut |
+| `cotes` | une liste de `haut`, `droite`, `bas`, `gauche` | Les côtés déchirés ; absente ou vide, le bas |
+
+Le cadre se dessine à la densité de chaque capture : un filet d'un point fait deux pixels sur
+un écran Retina. Sur une fenêtre détourée, il prend les coins arrondis de la fenêtre et, s'il
+n'a pas d'ombre, la sienne. L'éditeur le change ou le retire ; l'original n'en sait rien.
 
 **`filigrane`** :
 

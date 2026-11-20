@@ -40,6 +40,23 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Un cadre sur chaque capture** (issue #42). Les réglages ont, sous *Captures*, un *Cadre de
+chaque capture* : *Aucun*, ou l'un des styles de l'éditeur, avec ses réglages. Ton CleanShot X
+pose un filet d'un pixel : prends *Filet*, *Filet fin*, la couleur qui te convient.
+
+À essayer, sur le Mac puis sur le PC, le filet fin choisi :
+
+- **une zone** : la vignette, la copie collée dans une application, le fichier de la
+  bibliothèque ont-ils le filet ? Est-il fin sur l'écran Retina, et pas d'un demi-pixel flou ?
+- **une fenêtre** : le filet suit-il ses coins arrondis, avec l'ombre de la fenêtre dessous ?
+- **l'éditeur** : ouvre la capture. *Cadre* montre-t-il le filet ? Retire-le, puis remets-en
+  un autre ;
+- **un autre style** : l'ombre, puis la déchirure, sur une zone et sur une fenêtre.
+
+Vu sous Linux, sur un écran virtuel : le formulaire, la configuration qu'il écrit en
+version 5, une zone et une fenêtre capturées avec le filet. **Jamais vu** : sur le Mac ou le
+PC. L'aperçu des réglages ne montre pas le cadre, seulement le filigrane.
+
 **La fenêtre avec son ombre** (issue #41). Une fenêtre prise en mode fenêtre — **F** ou
 **Espace** dans la sélection — sort détourée : ses coins arrondis, sur un fond transparent, et
 une ombre portée, comme une capture de fenêtre de CleanShot X. C'est un cadre : l'éditeur le

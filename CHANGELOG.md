@@ -13,6 +13,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   bord de l'écran, ou qui le couvre, n'en reçoit pas. Le réglage *Détourer les fenêtres
   capturées*, activé par défaut, le retire ; retiré, il fait passer la configuration en
   version 5, que la 0.5.0 refuse. ADR 0031 — #41.
+- Un cadre posé sur chaque capture : le réglage *Cadre de chaque capture* choisit l'un des
+  styles de l'éditeur — filet, ombre, déchiré, relief, passe-partout — et ses réglages. Il va
+  dans le document de la capture : l'éditeur le change ou le retire. Sur une fenêtre détourée,
+  il en garde les coins arrondis et l'ombre. Choisi, il fait passer la configuration en
+  version 5. ADR 0032 — #42.
 
 ### Modifié
 

@@ -231,7 +231,10 @@ Dans la sélection, **F** passe en mode fenêtre, et **Espace** aussi — le ges
 après ⇧⌘4 ; la même touche ramène à la zone (issue #9). La fenêtre prise reçoit d'office un
 cadre : ses coins arrondis, un fond transparent, une ombre — sauf si elle est coupée par le
 bord de son écran ou le couvre ; un réglage le retire (issue #41,
-[ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md)). Les autres lettres ne sont pas
+[ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md)). Un
+réglage pose aussi l'un des cadres de l'éditeur sur chaque capture — un filet, une ombre… —,
+dans son document (issue #42,
+[ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)). Les autres lettres ne sont pas
 arrêtées ; la proposition avance **E** écran, **T** texte, **D** défilement, **P** épingler,
 **L** dernière zone.
 
