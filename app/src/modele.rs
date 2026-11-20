@@ -3,8 +3,8 @@
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Annotation, Cadre, Couleur, Document, FormeEtape, GenreMasque, Graisse, Point, Rect, RectPx,
-    Trace,
+    Annotation, Cadre, Couleur, Document, FormeEtape, GenreMasque, Graisse, Point, PointPx, Rect,
+    RectPx, Trace, ZoneMasque,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -644,12 +644,12 @@ impl Edition {
                             return None;
                         }
                         Some(Annotation::Masque {
-                            zone: RectPx {
+                            zone: ZoneMasque::Rectangle(RectPx {
                                 x: x0,
                                 y: y0,
                                 largeur: x1 - x0,
                                 hauteur: y1 - y0,
-                            },
+                            }),
                             motif: reglages.motif_de_masque(self.graine),
                         })
                     }
@@ -785,7 +785,7 @@ impl Edition {
             if let Annotation::Masque { motif, .. } = a {
                 let graine = match motif {
                     GenreMasque::Mosaique { graine, .. } => *graine,
-                    GenreMasque::Aplat { .. } => 1,
+                    GenreMasque::Aplat { .. } | GenreMasque::Pixelisation { .. } => 1,
                 };
                 *motif = reglages.motif_de_masque(graine);
             }
@@ -996,15 +996,52 @@ pub fn deplacee(
             }
         }
         Annotation::Masque { zone, .. } => {
-            let x = (zone.x as f32 + dx).round();
-            let y = (zone.y as f32 + dy).round();
-            zone.x = x.clamp(0.0, largeur.saturating_sub(1) as f32) as u32;
-            zone.y = y.clamp(0.0, hauteur.saturating_sub(1) as f32) as u32;
+            *zone = zone_deplacee(zone, dx, dy, (largeur, hauteur));
         }
         Annotation::Texte { position, .. } => *position = decale(*position),
         Annotation::Etape { centre, .. } => *centre = decale(*centre),
     }
     a
+}
+
+/// Une zone de masque déplacée de (`dx`, `dy`) pixels, arrondis : elle reste sur la grille
+/// des pixels, et entière dans l'image tant qu'elle y tient — un masque ne doit jamais cesser
+/// de couvrir quelque chose. Un masque plus grand que l'image s'y cale sur le bord haut gauche ;
+/// s'il ne couvrait plus rien ainsi, il ne bouge pas.
+fn zone_deplacee(
+    zone: &ZoneMasque,
+    dx: f32,
+    dy: f32,
+    (largeur, hauteur): (u32, u32),
+) -> ZoneMasque {
+    let englobant = zone.englobant();
+    let decalage = |coin: u32, cote: u32, d: f32, limite: u32| -> i64 {
+        let voulu = (coin as f64 + f64::from(d)).round() as i64;
+        voulu.clamp(0, i64::from(limite.saturating_sub(cote))) - i64::from(coin)
+    };
+    let ddx = decalage(englobant.x, englobant.largeur, dx, largeur);
+    let ddy = decalage(englobant.y, englobant.hauteur, dy, hauteur);
+    let bouge = |v: u32, d: i64| (i64::from(v) + d).clamp(0, i64::from(u32::MAX)) as u32;
+    let rect = |r: &RectPx| RectPx {
+        x: bouge(r.x, ddx),
+        y: bouge(r.y, ddy),
+        ..*r
+    };
+    let deplacee = match zone {
+        ZoneMasque::Rectangle(r) => ZoneMasque::Rectangle(rect(r)),
+        ZoneMasque::Ellipse(r) => ZoneMasque::Ellipse(rect(r)),
+        ZoneMasque::Contour(sommets) => ZoneMasque::Contour(
+            sommets
+                .iter()
+                .map(|p| PointPx::new(bouge(p.x, ddx), bouge(p.y, ddy)))
+                .collect(),
+        ),
+    };
+    if deplacee.couvre_un_pixel(largeur, hauteur) {
+        deplacee
+    } else {
+        zone.clone()
+    }
 }
 
 /// `point` touche-t-il ce que l'annotation dessine, à `tolerance` près ? Un rectangle ou
@@ -1031,32 +1068,75 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         }
         Annotation::Ellipse { zone, trace, fond } => {
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
-            let (rx, ry) = (zone.largeur / 2.0, zone.hauteur / 2.0);
-            let (cx, cy) = (zone.x + rx, zone.y + ry);
-            let (ex, ey) = (p.x - cx, p.y - cy);
-            let rho = ex.hypot(ey);
-            let d = (ex / rx).hypot(ey / ry);
-            // `rho / d` : le rayon de l'ellipse dans la direction du point.
-            let ecart = if d > 0.0 { rho - rho / d } else { -rx.min(ry) };
+            let ecart = ecart_a_l_ellipse(p, *zone);
             if fond.is_some() {
                 return ecart <= marge;
             }
             ecart.abs() <= marge
         }
-        Annotation::Masque { zone, .. } => dans(
-            p,
-            Rect {
-                x: zone.x as f32,
-                y: zone.y as f32,
-                largeur: zone.largeur as f32,
-                hauteur: zone.hauteur as f32,
-            },
-            tolerance,
-        ),
+        Annotation::Masque { zone, .. } => match zone {
+            ZoneMasque::Rectangle(r) => dans(p, rect_de(r), tolerance),
+            ZoneMasque::Ellipse(r) => ecart_a_l_ellipse(p, rect_de(r)) <= tolerance,
+            ZoneMasque::Contour(sommets) => {
+                let sommets: Vec<Point> = sommets
+                    .iter()
+                    .map(|s| Point::new(s.x as f32, s.y as f32))
+                    .collect();
+                dans_le_polygone(p, &sommets)
+                    || cotes(&sommets).any(|(a, b)| distance_au_segment(p, a, b) <= tolerance)
+            }
+        },
         Annotation::Texte { .. } | Annotation::Etape { .. } => {
             annotation.boite().is_some_and(|b| dans(p, b, tolerance))
         }
     }
+}
+
+fn rect_de(r: &RectPx) -> Rect {
+    Rect {
+        x: r.x as f32,
+        y: r.y as f32,
+        largeur: r.largeur as f32,
+        hauteur: r.hauteur as f32,
+    }
+}
+
+/// La distance de `p` au bord de l'ellipse inscrite dans `zone`, le long du rayon qui passe
+/// par lui : négative dedans, positive dehors.
+fn ecart_a_l_ellipse(p: Point, zone: Rect) -> f32 {
+    let (rx, ry) = (zone.largeur / 2.0, zone.hauteur / 2.0);
+    let (cx, cy) = (zone.x + rx, zone.y + ry);
+    let (ex, ey) = (p.x - cx, p.y - cy);
+    let rho = ex.hypot(ey);
+    let d = (ex / rx).hypot(ey / ry);
+    // `rho / d` : le rayon de l'ellipse dans la direction du point.
+    if d > 0.0 { rho - rho / d } else { -rx.min(ry) }
+}
+
+/// Les côtés du polygone fermé de `sommets`.
+fn cotes(sommets: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    sommets
+        .iter()
+        .zip(sommets.iter().cycle().skip(1))
+        .map(|(a, b)| (*a, *b))
+}
+
+/// `p` est-il dans le polygone fermé de `sommets`, selon l'enroulement non nul — la règle
+/// du cœur pour les contours de masque ?
+fn dans_le_polygone(p: Point, sommets: &[Point]) -> bool {
+    if sommets.len() < 3 {
+        return false;
+    }
+    let mut enroulement = 0;
+    for (a, b) in cotes(sommets) {
+        let produit = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        if a.y <= p.y && b.y > p.y && produit > 0.0 {
+            enroulement += 1;
+        } else if a.y > p.y && b.y <= p.y && produit < 0.0 {
+            enroulement -= 1;
+        }
+    }
+    enroulement != 0
 }
 
 /// `p` est-il dans `zone` agrandie de `marge` de chaque côté — rétrécie si elle est
@@ -1192,12 +1272,12 @@ mod tests {
         };
         assert_eq!(
             *zone,
-            RectPx {
+            ZoneMasque::Rectangle(RectPx {
                 x: 0,
                 y: 10,
                 largeur: 31,
                 hauteur: 70
-            }
+            })
         );
         // Un masque tracé entièrement hors de l'image n'existe pas : il ne couvrirait rien.
         assert!(!tracer(
@@ -1339,31 +1419,57 @@ mod tests {
         );
     }
 
+    /// Un masque déplacé reste sur la grille des pixels, entier dans l'image : poussé contre
+    /// un bord, il s'y arrête, quelle que soit sa forme.
     #[test]
     fn un_masque_deplace_ne_sort_pas_de_l_image() {
-        let masque = Annotation::Masque {
-            zone: RectPx {
-                x: 10,
-                y: 10,
-                largeur: 20,
+        let aplat = GenreMasque::Aplat {
+            couleur: NOIR_APLAT,
+        };
+        let carre = RectPx {
+            x: 10,
+            y: 10,
+            largeur: 20,
+            hauteur: 20,
+        };
+        for zone in [
+            ZoneMasque::Rectangle(carre),
+            ZoneMasque::Ellipse(carre),
+            ZoneMasque::Contour(vec![
+                PointPx::new(10, 10),
+                PointPx::new(30, 18),
+                PointPx::new(14, 30),
+            ]),
+        ] {
+            let masque = Annotation::Masque {
+                zone: zone.clone(),
+                motif: aplat,
+            };
+            let coin = |dx: f32, dy: f32| {
+                let Annotation::Masque { zone, .. } = deplacee(&masque, dx, dy, (100, 80)) else {
+                    panic!();
+                };
+                let r = zone.englobant();
+                (r.x, r.y)
+            };
+            assert_eq!(coin(-50.4, 500.0), (0, 60), "{zone:?}");
+            assert_eq!(coin(500.0, -50.4), (80, 0), "{zone:?}");
+            assert_eq!(coin(3.6, -2.4), (14, 8), "{zone:?}");
+        }
+        // Plus grand que l'image, il se cale sur son coin haut gauche.
+        let geant = Annotation::Masque {
+            zone: ZoneMasque::Rectangle(RectPx {
+                x: 5,
+                y: 5,
+                largeur: 300,
                 hauteur: 20,
-            },
-            motif: GenreMasque::Aplat {
-                couleur: NOIR_APLAT,
-            },
+            }),
+            motif: aplat,
         };
-        let Annotation::Masque { zone, .. } = deplacee(&masque, -50.4, 500.0, (100, 80)) else {
+        let Annotation::Masque { zone, .. } = deplacee(&geant, 40.0, 3.0, (100, 80)) else {
             panic!();
         };
-        assert_eq!((zone.x, zone.y), (0, 79));
-        let Annotation::Masque { zone, .. } = deplacee(&masque, 500.0, -50.4, (100, 80)) else {
-            panic!();
-        };
-        assert_eq!((zone.x, zone.y), (99, 0));
-        let Annotation::Masque { zone, .. } = deplacee(&masque, 3.6, -2.4, (100, 80)) else {
-            panic!();
-        };
-        assert_eq!((zone.x, zone.y), (14, 8));
+        assert_eq!((zone.englobant().x, zone.englobant().y), (0, 8));
     }
 
     #[test]

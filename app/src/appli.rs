@@ -1944,7 +1944,7 @@ mod tests {
     use super::Reglable;
     use crate::modele::Outil;
     use ccraft_coeur::{
-        Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace,
+        Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace, ZoneMasque,
     };
 
     /// La barre de réglages ne montre que ce qui agit : la couleur d'un masque n'en a aucune,
@@ -1954,12 +1954,12 @@ mod tests {
     fn les_reglages_montrent_ce_qui_agit_sur_l_annotation() {
         let noir = Couleur::opaque(0, 0, 0);
         let masque = Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x: 0,
                 y: 0,
                 largeur: 8,
                 hauteur: 8,
-            },
+            }),
             motif: GenreMasque::Aplat { couleur: noir },
         };
         let texte = Annotation::Texte {

@@ -57,6 +57,33 @@ pub struct RectPx {
     pub hauteur: u32,
 }
 
+/// Un point de la grille des pixels, écrit `[x, y]` : le coin commun à quatre pixels. Celui
+/// des contours de masque, entier pour la même raison que [`RectPx`] — version 2 du format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "[u32; 2]", into = "[u32; 2]")]
+pub struct PointPx {
+    pub x: u32,
+    pub y: u32,
+}
+
+impl PointPx {
+    pub const fn new(x: u32, y: u32) -> Self {
+        PointPx { x, y }
+    }
+}
+
+impl From<[u32; 2]> for PointPx {
+    fn from([x, y]: [u32; 2]) -> Self {
+        PointPx { x, y }
+    }
+}
+
+impl From<PointPx> for [u32; 2] {
+    fn from(p: PointPx) -> Self {
+        [p.x, p.y]
+    }
+}
+
 impl RectPx {
     /// La partie du rectangle qui tient dans une image de cette taille, en bornes
     /// `(x0, y0, x1, y1)`, la seconde paire exclue. `None` si rien n'y tient.

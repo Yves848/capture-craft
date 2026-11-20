@@ -2,7 +2,8 @@
 //!
 //! L'image d'origine est copiée une fois sur une toile, puis chaque annotation s'y dessine
 //! dans l'ordre du document. Rien ne relit l'image d'origine après cette copie, sauf la
-//! dernière passe — qui ne la relit que là où la toile ne s'en distingue pas.
+//! dernière passe — qui ne la relit que là où la toile ne s'en distingue pas. Une
+//! pixelisation relit la toile sous sa zone, hors de ce que détruiront les masques suivants.
 
 use std::sync::{Arc, Mutex};
 
@@ -178,7 +179,7 @@ fn rendre_avec(
 
     let mut toile = vers_toile(origine)?;
     for (i, annotation) in document.annotations.iter().enumerate() {
-        dessiner(&mut toile, annotation).map_err(|raison| {
+        dessiner(&mut toile, annotation, &document.annotations[i + 1..]).map_err(|raison| {
             Erreur::DocumentInvalide(format!(
                 "annotation n° {} ({}) : {raison}",
                 i + 1,
@@ -293,11 +294,16 @@ fn rectangle(zone: Rect) -> Option<tiny_skia::Rect> {
     tiny_skia::Rect::from_xywh(zone.x, zone.y, zone.largeur, zone.hauteur)
 }
 
-/// Dessine une annotation. Une forme que le moteur ne sait pas construire — dégénérée au
-/// point de n'avoir pas de contour — ne dessine rien ; la validation du document écarte
-/// celles qui auraient dû dessiner quelque chose. Seuls le texte et l'étape numérotée peuvent
-/// échouer ici : leur police est lue au moment du dessin.
-fn dessiner(toile: &mut Pixmap, annotation: &Annotation) -> Result<(), String> {
+/// Dessine une annotation, que suivent dans le document les annotations `suivantes`. Une
+/// forme que le moteur ne sait pas construire — dégénérée au point de n'avoir pas de contour
+/// — ne dessine rien ; la validation du document écarte celles qui auraient dû dessiner
+/// quelque chose. Seuls le texte et l'étape numérotée peuvent échouer ici : leur police est
+/// lue au moment du dessin.
+fn dessiner(
+    toile: &mut Pixmap,
+    annotation: &Annotation,
+    suivantes: &[Annotation],
+) -> Result<(), String> {
     match annotation {
         Annotation::Ligne { de, vers, trace } => {
             if let Some(chemin) = ligne_brisee(&[*de, *vers]) {
@@ -332,8 +338,24 @@ fn dessiner(toile: &mut Pixmap, annotation: &Annotation) -> Result<(), String> {
             }
         }
         Annotation::Masque { zone, motif } => {
+            // Ce que détruiront les masques posés ensuite, une pixelisation ne le lit pas :
+            // sans quoi ses pavés en garderaient la moyenne, à côté de l'aplat qui le cache.
+            let detruites_ensuite: Vec<_> = suivantes
+                .iter()
+                .filter_map(|a| match a {
+                    Annotation::Masque { zone, motif } if motif.detruit() => Some(zone),
+                    _ => None,
+                })
+                .collect();
             let (largeur, hauteur) = (toile.width(), toile.height());
-            masque::poser(toile.data_mut(), largeur, hauteur, *zone, *motif);
+            masque::poser(
+                toile.data_mut(),
+                largeur,
+                hauteur,
+                zone,
+                *motif,
+                &detruites_ensuite,
+            );
         }
         Annotation::Texte {
             position,
@@ -419,7 +441,8 @@ fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
 mod tests {
     use super::*;
     use crate::{
-        FORMAT, FormeEtape, GenreMasque, Graisse, Origine, RectPx, empreinte_sha256, encoder_png,
+        FORMAT, FormeEtape, GenreMasque, Graisse, Origine, RectPx, ZoneMasque, empreinte_sha256,
+        encoder_png,
     };
 
     const BLANC: [u8; 4] = [255, 255, 255, 255];
@@ -668,12 +691,12 @@ mod tests {
     fn refuse_de_rendre_un_document_invalide() {
         let image = unie(20, 10, BLANC);
         let hors = Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x: 20,
                 y: 0,
                 largeur: 5,
                 hauteur: 5,
-            },
+            }),
             motif: GenreMasque::Aplat {
                 couleur: Couleur::opaque(0, 0, 0),
             },
@@ -688,12 +711,12 @@ mod tests {
 
     fn aplat(x: u32, y: u32, largeur: u32, hauteur: u32) -> Annotation {
         Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x,
                 y,
                 largeur,
                 hauteur,
-            },
+            }),
             motif: GenreMasque::Aplat {
                 couleur: Couleur::opaque(10, 20, 30),
             },
@@ -702,12 +725,12 @@ mod tests {
 
     fn mosaique(x: u32, y: u32, largeur: u32, hauteur: u32, graine: u32) -> Annotation {
         Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x,
                 y,
                 largeur,
                 hauteur,
-            },
+            }),
             motif: GenreMasque::Mosaique {
                 couleur: Couleur::opaque(128, 128, 128),
                 grain: 4,
@@ -743,18 +766,84 @@ mod tests {
         assert_eq!(sortie.pixel(29, 19), [10, 20, 30, 255]);
     }
 
-    /// La garde du masque (spécification, § 5.3). Deux images qui ne diffèrent que sous les
-    /// masques doivent donner la même image aplatie, à l'octet : rien de ce qui est couvert
-    /// n'a pesé.
+    fn masque(zone: ZoneMasque, motif: GenreMasque) -> Annotation {
+        Annotation::Masque { zone, motif }
+    }
+
+    fn rect_px(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+        RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    fn contour(points: &[[u32; 2]]) -> ZoneMasque {
+        ZoneMasque::Contour(points.iter().map(|&p| p.into()).collect())
+    }
+
+    fn pixelisation(zone: ZoneMasque, grain: u32) -> Annotation {
+        masque(zone, GenreMasque::Pixelisation { grain })
+    }
+
+    /// Les pixels que couvrent les masques qui détruisent — aplats et mosaïques.
+    fn sous_un_masque_qui_detruit(
+        annotations: &[Annotation],
+        largeur: u32,
+        hauteur: u32,
+    ) -> Vec<bool> {
+        let mut couverts = vec![false; (largeur * hauteur) as usize];
+        for a in annotations {
+            if let Annotation::Masque { zone, motif } = a
+                && motif.detruit()
+            {
+                masque::segments(zone, largeur, hauteur, |y, x0, x1| {
+                    for x in x0..x1 {
+                        couverts[(y * largeur + x) as usize] = true;
+                    }
+                });
+            }
+        }
+        couverts
+    }
+
+    /// La garde du masque (spécification, § 5.3 ; ADR 0022). Deux images qui ne diffèrent
+    /// que sous les aplats et les mosaïques doivent donner la même image aplatie, à l'octet :
+    /// rien de ce qu'ils couvrent n'a pesé — quelle que soit leur forme, et même quand une
+    /// pixelisation, qui lit ce qu'elle couvre, est posée sous eux ou sur eux.
     #[test]
     fn ce_qui_est_sous_un_masque_n_influence_pas_l_image_aplatie() {
+        let masques = vec![
+            // Posée avant l'aplat, et à cheval sur lui : ses pavés du bord couvrent des
+            // pixels que l'aplat cachera, et d'autres qui resteront visibles.
+            pixelisation(ZoneMasque::Rectangle(rect_px(0, 0, 22, 14)), 5),
+            aplat(3, 2, 12, 8),
+            masque(
+                ZoneMasque::Ellipse(rect_px(20, 12, 30, 30)),
+                GenreMasque::Mosaique {
+                    couleur: Couleur::opaque(128, 128, 128),
+                    grain: 4,
+                    graine: 7,
+                },
+            ),
+            // Posée après la mosaïque : elle lit la mosaïque, pas ce qu'elle cache.
+            pixelisation(contour(&[[18, 10], [38, 14], [30, 28], [16, 24]]), 4),
+            // Une autre, avant un contour d'aplat qui la croise.
+            pixelisation(ZoneMasque::Ellipse(rect_px(0, 14, 20, 16)), 6),
+            masque(
+                contour(&[[2, 16], [14, 18], [6, 29], [16, 27], [1, 22]]),
+                GenreMasque::Aplat {
+                    couleur: Couleur::opaque(200, 10, 90),
+                },
+            ),
+        ];
+        let sous_un_masque = sous_un_masque_qui_detruit(&masques, 40, 30);
         let (une, mut autre) = (bruit(40, 30, 4), bruit(40, 30, 4).octets().to_vec());
         let secret = bruit(40, 30, 5);
-        let sous_un_masque =
-            |x: u32, y: u32| (3..15).contains(&x) && (2..10).contains(&y) || x >= 20 && y >= 12;
         for y in 0..30u32 {
             for x in 0..40u32 {
-                if sous_un_masque(x, y) {
+                if sous_un_masque[(y * 40 + x) as usize] {
                     let i = ((y * 40 + x) * 4) as usize;
                     autre[i..i + 4].copy_from_slice(&secret.pixel(x, y));
                     // Translucide ici, transparent là : l'opacité de ce qui est couvert ne
@@ -766,9 +855,152 @@ mod tests {
         let autre = ImageRvba::new(40, 30, autre).unwrap();
         assert_ne!(une, autre);
 
-        let masques = vec![aplat(3, 2, 12, 8), mosaique(20, 12, 30, 30, 7)];
         let (a, b) = (rendu(&une, masques.clone()), rendu(&autre, masques));
         assert_eq!(a, b);
+    }
+
+    /// L'inverse, dit franchement : une pixelisation n'est pas un masque qui détruit. Ce
+    /// qu'elle couvre se retrouve dans ses pavés.
+    #[test]
+    fn une_pixelisation_lit_ce_qu_elle_couvre() {
+        let zone = ZoneMasque::Rectangle(rect_px(4, 4, 16, 12));
+        let (une, autre) = (bruit(30, 20, 6), bruit(30, 20, 7));
+        assert_ne!(
+            rendu(&une, vec![pixelisation(zone.clone(), 4)]),
+            rendu(&autre, vec![pixelisation(zone, 4)])
+        );
+    }
+
+    #[test]
+    fn une_pixelisation_donne_a_chaque_pave_la_moyenne_de_ce_qu_il_couvre() {
+        let image = bruit(30, 20, 8);
+        let (x0, y0, grain) = (3u32, 2u32, 4u32);
+        let sortie = rendu(
+            &image,
+            vec![pixelisation(
+                ZoneMasque::Rectangle(rect_px(x0, y0, 14, 9)),
+                grain,
+            )],
+        );
+        for y in 0..20 {
+            for x in 0..30 {
+                let dedans = (x0..x0 + 14).contains(&x) && (y0..y0 + 9).contains(&y);
+                if !dedans {
+                    assert_eq!(sortie.pixel(x, y), image.pixel(x, y), "pixel ({x}, {y})");
+                    continue;
+                }
+                // Le pavé, compté depuis le coin de la zone, et coupé par son bord.
+                let (px, py) = (x0 + (x - x0) / grain * grain, y0 + (y - y0) / grain * grain);
+                let (fx, fy) = ((px + grain).min(x0 + 14), (py + grain).min(y0 + 9));
+                let mut somme = [0u32; 3];
+                for yy in py..fy {
+                    for xx in px..fx {
+                        for (s, c) in somme.iter_mut().zip(image.pixel(xx, yy)) {
+                            *s += u32::from(c);
+                        }
+                    }
+                }
+                let n = (fx - px) * (fy - py);
+                let attendu = somme.map(|s| ((s + n / 2) / n) as u8);
+                assert_eq!(
+                    sortie.pixel(x, y),
+                    [attendu[0], attendu[1], attendu[2], 255],
+                    "pixel ({x}, {y})"
+                );
+            }
+        }
+    }
+
+    /// La moyenne se fait sur des couleurs prémultipliées : un pixel transparent ne teinte
+    /// pas le pavé de noir, il le rend à moitié transparent.
+    #[test]
+    fn une_pixelisation_moyenne_les_couleurs_et_leur_opacite() {
+        let mut octets = Vec::new();
+        for x in 0..2 {
+            octets.extend_from_slice(if x == 0 {
+                &[255, 0, 0, 255]
+            } else {
+                &[0, 0, 0, 0]
+            });
+        }
+        let image = ImageRvba::new(2, 1, octets).unwrap();
+        let sortie = rendu(
+            &image,
+            vec![pixelisation(ZoneMasque::Rectangle(rect_px(0, 0, 2, 1)), 4)],
+        );
+        assert_eq!(sortie.pixel(0, 0), [255, 0, 0, 128]);
+        assert_eq!(sortie.pixel(1, 0), [255, 0, 0, 128]);
+    }
+
+    #[test]
+    fn une_pixelisation_posee_sur_un_aplat_ne_montre_que_l_aplat() {
+        let image = bruit(30, 20, 9);
+        let sortie = rendu(
+            &image,
+            vec![
+                aplat(4, 4, 12, 8),
+                pixelisation(ZoneMasque::Rectangle(rect_px(4, 4, 12, 8)), 4),
+            ],
+        );
+        for y in 4..12 {
+            for x in 4..16 {
+                assert_eq!(sortie.pixel(x, y), [10, 20, 30, 255], "pixel ({x}, {y})");
+            }
+        }
+    }
+
+    /// Une ellipse ou un contour couvre exactement les pixels de sa zone : l'aplat, la
+    /// mosaïque et la pixelisation y écrivent, et nulle part ailleurs.
+    #[test]
+    fn un_masque_en_ellipse_ou_en_contour_ne_touche_que_sa_zone() {
+        let image = bruit(40, 30, 10);
+        for zone in [
+            ZoneMasque::Ellipse(rect_px(5, 3, 27, 19)),
+            contour(&[[2, 2], [30, 6], [12, 12], [36, 27], [4, 25]]),
+        ] {
+            for motif in [
+                GenreMasque::Aplat {
+                    couleur: Couleur::opaque(10, 20, 30),
+                },
+                GenreMasque::Mosaique {
+                    couleur: Couleur::opaque(128, 128, 128),
+                    grain: 3,
+                    graine: 2,
+                },
+                GenreMasque::Pixelisation { grain: 5 },
+            ] {
+                let annotation = masque(zone.clone(), motif);
+                let couverts = sous_un_masque_qui_detruit(
+                    &[masque(
+                        zone.clone(),
+                        GenreMasque::Aplat {
+                            couleur: Couleur::opaque(0, 0, 0),
+                        },
+                    )],
+                    40,
+                    30,
+                );
+                let sortie = rendu(&image, vec![annotation]);
+                for y in 0..30 {
+                    for x in 0..40 {
+                        let dedans = couverts[(y * 40 + x) as usize];
+                        if !dedans {
+                            assert_eq!(
+                                sortie.pixel(x, y),
+                                image.pixel(x, y),
+                                "{zone:?} {motif:?} : pixel ({x}, {y}) hors de la zone"
+                            );
+                        } else if motif.detruit() {
+                            assert_ne!(
+                                sortie.pixel(x, y),
+                                image.pixel(x, y),
+                                "{zone:?} {motif:?} : pixel ({x}, {y}) laissé"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

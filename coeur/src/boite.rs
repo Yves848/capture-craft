@@ -25,12 +25,15 @@ impl Annotation {
             Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => {
                 englobant(points)?.agrandi(trace.epaisseur / 2.0)
             }
-            Annotation::Masque { zone, .. } => Rect {
-                x: zone.x as f32,
-                y: zone.y as f32,
-                largeur: zone.largeur as f32,
-                hauteur: zone.hauteur as f32,
-            },
+            Annotation::Masque { zone, .. } => {
+                let zone = zone.englobant();
+                Rect {
+                    x: zone.x as f32,
+                    y: zone.y as f32,
+                    largeur: zone.largeur as f32,
+                    hauteur: zone.hauteur as f32,
+                }
+            }
             Annotation::Texte {
                 position,
                 texte: contenu,
@@ -101,7 +104,7 @@ impl Rect {
 mod tests {
     use crate::{
         Annotation, Couleur, Document, FormeEtape, GenreMasque, Graisse, ImageRvba, Point, Rect,
-        RectPx, Trace, encoder_png,
+        RectPx, Trace, ZoneMasque, encoder_png,
     };
 
     const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
@@ -196,12 +199,12 @@ mod tests {
                 trace: trace(20.0),
             },
             Annotation::Masque {
-                zone: RectPx {
+                zone: ZoneMasque::Rectangle(RectPx {
                     x: 40,
                     y: 30,
                     largeur: 60,
                     hauteur: 20,
-                },
+                }),
                 motif: GenreMasque::Mosaique {
                     couleur: Couleur::opaque(90, 96, 112),
                     grain: 6,

@@ -84,6 +84,11 @@ mémoire. L'outil doit les deux.
 
 - Flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée, surligneur, crayon,
   projecteur, masquage, rognage, découpe de bande.
+- Masquer une zone rectangulaire, en ellipse, au lasso ou à main levée, par un aplat, une
+  mosaïque ou une pixelisation ; sélectionner plusieurs annotations par les mêmes formes
+  ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md),
+  [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) ;
+  issue #20).
 - Styles enregistrés et thèmes : un jeu de styles se rappelle d'un geste, et un thème par
   défaut est fourni.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
@@ -153,8 +158,13 @@ Elles valent pour toute fonction, présente ou à venir.
    sous ses annotations, donc sous ses masques. Presse-papiers, glisser-déposer, destinations
    et fichiers de la bibliothèque ne portent que l'image aplatie.
 3. **Un masque détruit l'information.** L'outil de masquage produit un aplat opaque ou une
-   mosaïque non reconstituable. Un flou qui se déchiffre n'est pas un masque et ne porte pas
-   ce nom.
+   mosaïque non reconstituable, et c'est ce qu'il propose d'abord. Il propose aussi, sous son
+   nom et averti de ce qu'elle laisse, une pixelisation, qui garde la teinte de la zone et se
+   reconstitue sur un texte court : choisie en connaissance de cause (issue #20), elle ne
+   promet pas de détruire. Rien de ce que couvrent un aplat ou une mosaïque ne passe dans
+   l'image, pas même à travers une pixelisation
+   ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md)).
+   Un flou qui se déchiffre n'est pas un masque et ne porte pas ce nom.
 4. **Pas de capture sans autorisation.** Si le système n'a pas accordé la capture d'écran,
    l'outil le dit et ne produit pas d'image.
 5. **Un échec se voit.** Un raccourci qui n'a pas pu être enregistré, une langue de

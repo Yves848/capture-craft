@@ -801,7 +801,8 @@ mod tests {
         Entour::preparer(cadre, image.largeur(), image.hauteur())?.poser(image)
     }
     use crate::{
-        Annotation, Document, FORMAT, GenreMasque, Origine, RectPx, empreinte_sha256, rendu,
+        Annotation, Document, FORMAT, GenreMasque, Origine, RectPx, ZoneMasque, empreinte_sha256,
+        rendu,
     };
 
     const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
@@ -1042,12 +1043,12 @@ mod tests {
         }
         let autre = ImageRvba::new(40, 30, autre).unwrap();
         let masque = Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x: 0,
                 y: 20,
                 largeur: 40,
                 hauteur: 10,
-            },
+            }),
             motif: GenreMasque::Mosaique {
                 couleur: GRIS,
                 grain: 3,

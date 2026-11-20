@@ -641,7 +641,9 @@ pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
 mod tests {
     use super::*;
     use crate::fichiers;
-    use ccraft_coeur::{Annotation, Couleur, GenreMasque, RectPx, aplatir, decoder_png};
+    use ccraft_coeur::{
+        Annotation, Couleur, GenreMasque, RectPx, ZoneMasque, aplatir, decoder_png,
+    };
 
     fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
@@ -677,12 +679,12 @@ mod tests {
 
     fn masque() -> Annotation {
         Annotation::Masque {
-            zone: RectPx {
+            zone: ZoneMasque::Rectangle(RectPx {
                 x: 2,
                 y: 2,
                 largeur: 10,
                 hauteur: 6,
-            },
+            }),
             motif: GenreMasque::Aplat {
                 couleur: Couleur::opaque(0, 0, 0),
             },
