@@ -1,0 +1,314 @@
+//! Le skill de `skills/capture-craft` (ADR 0027), éprouvé contre le `ccraft` de ce dépôt.
+//!
+//! Un skill qui ment ne fait pas d'erreur : l'agent qui le suit écrit un document que
+//! `ccraft` refuse, appelle une option qui n'existe plus, ou ne charge jamais le skill parce
+//! que son en-tête ne se lit pas. Chacune de ces pannes est muette jusqu'à ce qu'un agent la
+//! rencontre chez l'utilisateur. Ces tests la font tomber ici :
+//!
+//! - **l'en-tête** se lit : un nom, celui du dossier, et une description qu'un lecteur YAML
+//!   accepte et que les agents ne tronquent pas ;
+//! - **chaque exemple JSON** du skill se rend : posé sur une capture de 1920 × 1080, il
+//!   passe `ccraft rendre` ;
+//! - **chaque commande et chaque option** que le skill fait taper existe dans `ccraft`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use ccraft_coeur::{ImageRvba, encoder_png};
+use serde_json::{Value, json};
+
+fn dossier_du_skill() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../skills/capture-craft")
+}
+
+/// Les fichiers Markdown du skill, `SKILL.md` et ses références.
+fn pages() -> Vec<PathBuf> {
+    fn parcourir(dossier: &Path, pages: &mut Vec<PathBuf>) {
+        let mut entrees: Vec<_> = fs::read_dir(dossier)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        entrees.sort();
+        for chemin in entrees {
+            if chemin.is_dir() {
+                parcourir(&chemin, pages);
+            } else if chemin.extension().is_some_and(|e| e == "md") {
+                pages.push(chemin);
+            }
+        }
+    }
+    let mut pages = Vec::new();
+    parcourir(&dossier_du_skill(), &mut pages);
+    assert!(
+        pages.iter().any(|p| p.ends_with("SKILL.md")),
+        "{} n'a pas de SKILL.md",
+        dossier_du_skill().display()
+    );
+    pages
+}
+
+/// Les blocs de code d'une page : leur langue, leur contenu, et la ligne où ils commencent.
+fn blocs(texte: &str) -> Vec<(String, String, usize)> {
+    let mut blocs = Vec::new();
+    let mut ouvert: Option<(String, String, usize)> = None;
+    for (n, ligne) in texte.lines().enumerate() {
+        let nue = ligne.trim_start();
+        if let Some(langue) = nue.strip_prefix("```") {
+            match ouvert.take() {
+                Some(bloc) => blocs.push(bloc),
+                None => ouvert = Some((langue.trim().to_owned(), String::new(), n + 1)),
+            }
+        } else if let Some((_, contenu, _)) = ouvert.as_mut() {
+            contenu.push_str(nue);
+            contenu.push('\n');
+        }
+    }
+    assert!(ouvert.is_none(), "un bloc de code n'est pas fermé");
+    blocs
+}
+
+fn ccraft(arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ccraft"))
+        .args(arguments)
+        .output()
+        .unwrap()
+}
+
+/// Une valeur YAML sur une seule ligne, telle qu'un lecteur YAML la lit : entre guillemets
+/// doubles, sans guillemet ni barre oblique inverse à l'intérieur ; ou nue, et alors sans
+/// rien qui en fasse autre chose qu'un texte — `: ` y ouvrirait une table, ` #` un
+/// commentaire. Une valeur que ce test ne sait pas lire est refusée : il ne laisse passer que
+/// ce qu'il a lu.
+fn valeur_yaml(cle: &str, brute: &str) -> String {
+    if let Some(dedans) = brute.strip_prefix('"') {
+        let dedans = dedans
+            .strip_suffix('"')
+            .unwrap_or_else(|| panic!("{cle} : guillemet ouvrant sans guillemet fermant"));
+        assert!(
+            !dedans.contains('"') && !dedans.contains('\\'),
+            "{cle} : guillemet ou barre oblique inverse entre les guillemets"
+        );
+        return dedans.to_owned();
+    }
+    assert!(
+        !brute.contains(": ") && !brute.contains(" #") && !brute.ends_with(':'),
+        "{cle} : valeur nue qu'un lecteur YAML ne lit pas comme un texte — la mettre entre \
+         guillemets doubles"
+    );
+    assert!(
+        !brute.starts_with(|c: char| "'&*!|>%@`{[-?,".contains(c)),
+        "{cle} : une valeur nue ne commence pas par « {} »",
+        &brute[..1]
+    );
+    brute.to_owned()
+}
+
+/// L'en-tête d'un skill est ce que l'agent lit pour décider de s'en servir. Illisible, le
+/// skill n'est jamais chargé, et rien ne le dit.
+#[test]
+fn l_en_tete_du_skill_se_lit() {
+    let texte = fs::read_to_string(dossier_du_skill().join("SKILL.md")).unwrap();
+    let reste = texte
+        .strip_prefix("---\n")
+        .expect("SKILL.md commence par « --- »");
+    let (en_tete, corps) = reste
+        .split_once("\n---\n")
+        .expect("l'en-tête de SKILL.md se ferme par « --- »");
+    assert!(!corps.trim().is_empty(), "SKILL.md n'a pas de corps");
+
+    let mut champs = std::collections::BTreeMap::new();
+    for ligne in en_tete.lines() {
+        let (cle, brute) = ligne
+            .split_once(": ")
+            .unwrap_or_else(|| panic!("ligne d'en-tête illisible : {ligne}"));
+        assert!(
+            cle.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
+            "clé d'en-tête : {cle}"
+        );
+        let valeur = valeur_yaml(cle, brute);
+        assert!(
+            champs.insert(cle.to_owned(), valeur).is_none(),
+            "clé en double : {cle}"
+        );
+    }
+
+    let nom = &champs["name"];
+    assert_eq!(
+        Some(nom.as_str()),
+        dossier_du_skill().file_name().and_then(|n| n.to_str()),
+        "le nom du skill est celui de son dossier"
+    );
+    assert!(
+        nom.len() <= 64
+            && nom
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+        "nom de skill : 64 caractères au plus, minuscules, chiffres et tirets"
+    );
+    let description = &champs["description"];
+    let longueur = description.chars().count();
+    assert!(
+        (1..=1024).contains(&longueur),
+        "la description fait {longueur} caractères : de 1 à 1024"
+    );
+    assert!(
+        !description.contains('<') && !description.contains('>'),
+        "pas de balise dans la description"
+    );
+}
+
+/// Une capture factice de 1920 × 1080 : la taille pour laquelle les exemples sont écrits.
+fn capture(dossier: &Path) -> PathBuf {
+    let (largeur, hauteur) = (1920, 1080);
+    let mut octets = Vec::with_capacity(largeur * hauteur * 4);
+    for i in 0..largeur * hauteur {
+        octets.extend_from_slice(&[(i % 251) as u8, (i / 1920 % 256) as u8, 90, 255]);
+    }
+    let image = ImageRvba::new(largeur as u32, hauteur as u32, octets).unwrap();
+    let chemin = dossier.join("capture.png");
+    fs::write(&chemin, encoder_png(&image).unwrap()).unwrap();
+    chemin
+}
+
+/// Pose un exemple du skill sur le document : une annotation, une liste d'annotations, ou
+/// des champs du document — `version`, `annotations`, `cadre`. Ce qui n'est rien de cela est
+/// refusé : un exemple JSON que ce test ne sait pas rendre ne serait gardé par rien.
+fn poser(document: &mut Value, exemple: &Value, ou: &str) {
+    document["version"] = 2.into();
+    match exemple {
+        Value::Array(annotations) => document["annotations"] = annotations.clone().into(),
+        Value::Object(champs) if champs.contains_key("type") => {
+            document["annotations"] = json!([exemple]);
+        }
+        Value::Object(champs) => {
+            for (cle, valeur) in champs {
+                assert!(
+                    ["version", "annotations", "cadre"].contains(&cle.as_str()),
+                    "{ou} : « {cle} » n'est pas un champ que ce test sait poser"
+                );
+                document[cle] = valeur.clone();
+            }
+        }
+        _ => panic!("{ou} : ni une annotation, ni une liste, ni des champs du document"),
+    }
+}
+
+/// Chaque exemple JSON du skill se rend : un exemple refusé apprendrait à l'agent un format
+/// que `ccraft` ne lit pas.
+#[test]
+fn chaque_exemple_du_skill_se_rend() {
+    let dossier = std::env::temp_dir().join(format!("ccraft-skill-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dossier);
+    fs::create_dir_all(&dossier).unwrap();
+    let image = capture(&dossier);
+    let document = dossier.join("capture.json");
+    let cree = ccraft(&[
+        "nouveau",
+        image.to_str().unwrap(),
+        "--sortie",
+        document.to_str().unwrap(),
+    ]);
+    assert!(
+        cree.status.success(),
+        "{}",
+        String::from_utf8_lossy(&cree.stderr)
+    );
+    let vierge: Value = serde_json::from_slice(&fs::read(&document).unwrap()).unwrap();
+
+    let mut eprouves = 0;
+    for page in pages() {
+        let nom = page
+            .strip_prefix(dossier_du_skill())
+            .unwrap()
+            .display()
+            .to_string();
+        for (langue, contenu, ligne) in blocs(&fs::read_to_string(&page).unwrap()) {
+            if langue != "json" {
+                continue;
+            }
+            let ou = format!("{nom}, ligne {ligne}");
+            let exemple: Value = serde_json::from_str(&contenu)
+                .unwrap_or_else(|e| panic!("{ou} : JSON illisible — {e}"));
+            let mut essai = vierge.clone();
+            poser(&mut essai, &exemple, &ou);
+            fs::write(&document, serde_json::to_vec_pretty(&essai).unwrap()).unwrap();
+            let rendu = ccraft(&[
+                "rendre",
+                document.to_str().unwrap(),
+                "--sortie",
+                dossier.join("aplatie.png").to_str().unwrap(),
+                "--ecraser",
+            ]);
+            assert!(
+                rendu.status.success(),
+                "{ou} : ccraft refuse l'exemple — {}",
+                String::from_utf8_lossy(&rendu.stderr)
+            );
+            eprouves += 1;
+        }
+    }
+    let _ = fs::remove_dir_all(&dossier);
+    assert!(eprouves > 0, "aucun exemple JSON trouvé dans le skill");
+}
+
+/// Chaque ligne `ccraft …` d'un bloc de commandes du skill nomme une commande et des options
+/// que ce `ccraft` connaît. L'aide se lance telle quelle ; pour les autres, chaque option est
+/// essayée seule : un refus pour « option inconnue » ou « commande inconnue » la condamne,
+/// un refus pour un fichier manquant non.
+#[test]
+fn chaque_commande_du_skill_existe() {
+    let mut eprouvees = 0;
+    for page in pages() {
+        let nom = page
+            .strip_prefix(dossier_du_skill())
+            .unwrap()
+            .display()
+            .to_string();
+        for (langue, contenu, ligne) in blocs(&fs::read_to_string(&page).unwrap()) {
+            if !["sh", "bash", "shell", "powershell"].contains(&langue.as_str()) {
+                continue;
+            }
+            for commande in contenu.lines() {
+                let commande = commande.split('#').next().unwrap();
+                let mots: Vec<&str> = commande.split_whitespace().collect();
+                let Some(position) = mots
+                    .iter()
+                    .position(|m| *m == "ccraft" || m.ends_with("/ccraft") || *m == "ccraft.exe")
+                else {
+                    continue;
+                };
+                let mots = &mots[position + 1..];
+                let ou = format!("{nom}, bloc de la ligne {ligne} : {}", commande.trim());
+                let Some(&sous_commande) = mots.first() else {
+                    panic!("{ou} : ccraft sans commande");
+                };
+                if sous_commande == "aide" || sous_commande.starts_with('-') {
+                    let sortie = ccraft(mots);
+                    assert!(sortie.status.success(), "{ou}");
+                } else {
+                    let mut essais = vec![vec![sous_commande]];
+                    essais.extend(
+                        mots.iter()
+                            .filter(|m| m.starts_with("--"))
+                            .map(|option| vec![sous_commande, option]),
+                    );
+                    for essai in essais {
+                        let erreur = String::from_utf8_lossy(&ccraft(&essai).stderr).into_owned();
+                        assert!(
+                            !erreur.contains("commande inconnue")
+                                && !erreur.contains("option inconnue"),
+                            "{ou} : {}",
+                            erreur.lines().next().unwrap_or_default()
+                        );
+                    }
+                }
+                eprouvees += 1;
+            }
+        }
+    }
+    assert!(
+        eprouvees > 0,
+        "aucune commande ccraft trouvée dans le skill"
+    );
+}
