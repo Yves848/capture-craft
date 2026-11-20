@@ -22,7 +22,7 @@ use objc2::AllocAnyThread;
 use objc2::rc::Retained;
 use objc2_core_foundation::{CFDictionary, CFNumber, CFString, CFType, CGRect};
 use objc2_core_graphics::{
-    CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
+    CGDataProvider, CGEvent, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
     CGPreflightScreenCaptureAccess, CGRectMakeWithDictionaryRepresentation,
     CGRequestScreenCaptureAccess, CGWindowListCopyWindowInfo, CGWindowListOption,
     kCGColorSpaceSRGB, kCGNullWindowID, kCGWindowBounds, kCGWindowLayer, kCGWindowName,
@@ -81,6 +81,16 @@ impl Capteur for ScreenCaptureKit {
 
     fn fenetres(&self) -> Vec<Fenetre> {
         fenetres_a_l_ecran()
+    }
+
+    /// Un événement vide porte la position du pointeur dans le repère des écrans de Core
+    /// Graphics — origine au coin haut-gauche de l'écran principal, y vers le bas —, celui
+    /// des cadres de ScreenCaptureKit. `NSEvent::mouseLocation` la donnerait dans le repère
+    /// d'AppKit, à retourner. Lire la position ne demande aucune autorisation.
+    fn pointeur(&self) -> Option<[f64; 2]> {
+        let evenement = CGEvent::new(None)?;
+        let p = CGEvent::location(Some(&evenement));
+        Some([p.x, p.y])
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {

@@ -110,6 +110,34 @@ pub fn fenetre_sous(point: [f32; 2], fenetres: &[RectPx]) -> Option<usize> {
     })
 }
 
+/// L'écran où se trouve `point`, parmi des écrans dont on connaît le cadre — le repère est
+/// celui de [`super::Ecran::cadre`] — ; à défaut, le plus proche. On rend son indice.
+///
+/// C'est l'écran où la capture commence (issue #23) : celui dont la fenêtre de sélection
+/// prend le clavier et montre la barre des modes. Un cadre est fermé en haut et à gauche,
+/// ouvert en bas et à droite : un point sur la frontière de deux écrans voisins n'appartient
+/// qu'à un seul. Un point hors de tous — le bord bas d'un écran, que macOS donne parfois
+/// une ligne trop loin, ou l'écran du pointeur dont la capture a échoué — va au plus proche,
+/// plutôt qu'au premier de la liste : c'est ce premier par défaut qui faisait la panne.
+pub fn ecran_sous(point: [f64; 2], cadres: &[Option<[f64; 4]>]) -> Option<usize> {
+    let [x, y] = point;
+    let distance = |c: &[f64; 4]| {
+        let dx = (c[0] - x).max(x - (c[0] + c[2])).max(0.0);
+        let dy = (c[1] - y).max(y - (c[1] + c[3])).max(0.0);
+        dx * dx + dy * dy
+    };
+    let connus = || {
+        cadres
+            .iter()
+            .enumerate()
+            .filter_map(|(i, c)| c.as_ref().map(|c| (i, c)))
+    };
+    connus()
+        .find(|(_, c)| x >= c[0] && y >= c[1] && x < c[0] + c[2] && y < c[1] + c[3])
+        .or_else(|| connus().min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b))))
+        .map(|(i, _)| i)
+}
+
 /// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image.
 pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
     if zone.largeur == 0 || zone.hauteur == 0 {
@@ -564,6 +592,45 @@ mod tests {
         let r = reduire(&image, 50);
         assert_eq!((r.largeur(), r.hauteur()), (50, 25));
         assert_eq!(reduire(&image, 400), image);
+    }
+
+    /// L'issue #23 : la capture commence sur l'écran du pointeur. Trois écrans d'un Mac —
+    /// l'écran principal, un externe à sa droite, un autre au-dessus, en y négatif.
+    #[test]
+    fn l_ecran_du_pointeur_est_celui_qui_le_contient() {
+        let ecrans = [
+            Some([0.0, 0.0, 1512.0, 982.0]),
+            Some([1512.0, 0.0, 1280.0, 720.0]),
+            Some([-200.0, -1080.0, 1920.0, 1080.0]),
+        ];
+        assert_eq!(ecran_sous([700.0, 500.0], &ecrans), Some(0));
+        assert_eq!(ecran_sous([2000.0, 300.0], &ecrans), Some(1));
+        assert_eq!(ecran_sous([100.0, -10.0], &ecrans), Some(2));
+        // La frontière entre deux écrans voisins appartient à celui qui commence là.
+        assert_eq!(ecran_sous([1512.0, 10.0], &ecrans), Some(1));
+        assert_eq!(ecran_sous([10.0, 0.0], &ecrans), Some(0));
+    }
+
+    /// Hors de tous les écrans — le bord bas, une ligne trop loin, ou l'écran du pointeur
+    /// écarté parce que sa capture a échoué —, le plus proche ; jamais le premier par défaut.
+    #[test]
+    fn hors_des_ecrans_le_pointeur_va_au_plus_proche() {
+        let ecrans = [
+            Some([0.0, 0.0, 1512.0, 982.0]),
+            Some([1512.0, 0.0, 1280.0, 720.0]),
+        ];
+        // Sous l'écran externe, plus court que l'écran principal.
+        assert_eq!(ecran_sous([2000.0, 721.0], &ecrans), Some(1));
+        assert_eq!(ecran_sous([2000.0, 900.0], &ecrans), Some(1));
+        // Juste sous le bord bas de l'écran principal.
+        assert_eq!(ecran_sous([700.0, 982.0], &ecrans), Some(0));
+        // Un écran sans cadre n'est jamais choisi ; aucun cadre, aucun écran.
+        assert_eq!(
+            ecran_sous([10.0, 10.0], &[None, Some([1512.0, 0.0, 10.0, 10.0])]),
+            Some(1)
+        );
+        assert_eq!(ecran_sous([10.0, 10.0], &[None, None]), None);
+        assert_eq!(ecran_sous([10.0, 10.0], &[]), None);
     }
 
     /// L'issue #9 : « ma barre des menus apparaît en double ». Une fenêtre de sélection

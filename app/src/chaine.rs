@@ -28,7 +28,9 @@ use eframe::egui::{
 use crate::apparence;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
-use crate::capture::geometrie::{est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere};
+use crate::capture::geometrie::{
+    ecran_sous, est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere,
+};
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::composants;
 use crate::configuration::{self, Tampon};
@@ -65,6 +67,9 @@ const LIMITE_DE_POSE: u32 = 60;
 /// Les écrans figés, et ce qu'il faut pour ranger la zone qu'on y choisira.
 pub struct Preparation {
     pub ecrans: Vec<EcranFige>,
+    /// L'indice, dans `ecrans`, de l'écran où était le pointeur au moment du raccourci : sa
+    /// fenêtre de sélection prend le clavier et montre la barre des modes (issue #23).
+    pub ecran_du_pointeur: usize,
     pub fenetres: Vec<Fenetre>,
     pub quand: Horodatage,
     pub date: String,
@@ -98,6 +103,9 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
     if !autorisation.accordee {
         return Err(autorisation.detail);
     }
+    // Le pointeur, au moment du raccourci : la capture prend un peu de temps, et la main a
+    // pu bouger pendant.
+    let pointeur = capteur.pointeur();
     let fenetres = capteur.fenetres();
     let prises = capteur.capturer_tout()?;
     let mut ecrans = Vec::new();
@@ -126,9 +134,17 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
         ));
     }
     avertissements.extend(echecs.into_iter().map(|e| format!("non capturé — {e}")));
+    // Parmi les écrans capturés : celui du pointeur a pu échouer, le plus proche le remplace.
+    let ecran_du_pointeur = pointeur
+        .and_then(|p| {
+            let cadres: Vec<_> = ecrans.iter().map(|e| e.ecran.cadre).collect();
+            ecran_sous(p, &cadres)
+        })
+        .unwrap_or(0);
     let (quand, date) = instant(&maintenant);
     Ok(Preparation {
         ecrans,
+        ecran_du_pointeur,
         fenetres,
         quand,
         date,
@@ -556,7 +572,7 @@ impl Chaine {
                     .map(|fige| Arc::new(Mutex::new(fige.clone())))
                     .collect();
                 let poses = vec![Pose::Attendue; fenetres.len()];
-                let commun = selection::partage(&preparation.ecrans);
+                let commun = selection::partage(&preparation.ecrans, preparation.ecran_du_pointeur);
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
@@ -592,8 +608,9 @@ impl Chaine {
             selection::montrer(ctx, indice, fenetre, commun);
         }
         // Les fenêtres n'existent qu'après leur premier affichage : on les pose au-dessus de
-        // tout jusqu'à ce que le système l'ait fait pour chacune, et on donne le clavier à la
-        // première.
+        // tout jusqu'à ce que le système l'ait fait pour chacune, et on donne le clavier à
+        // celle de l'écran du pointeur — pas à la première : sur plusieurs écrans, celui où
+        // l'on veut capturer restait inerte (issue #23).
         *passes += 1;
         let mut a_poser = false;
         if *passes <= LIMITE_DE_POSE {
@@ -632,9 +649,9 @@ impl Chaine {
             // à chaque passe relancerait une passe sans fin.
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             if *passes == 2
-                && let Some(premiere) = fenetres.first()
+                && let Some(sous_le_pointeur) = fenetres.get(preparation.ecran_du_pointeur)
             {
-                let identifiant = verrou(premiere).identifiant();
+                let identifiant = verrou(sous_le_pointeur).identifiant();
                 ctx.send_viewport_cmd_to(identifiant, ViewportCommand::Focus);
             }
             ctx.request_repaint();
@@ -1465,6 +1482,9 @@ mod tests {
         fn fenetres(&self) -> Vec<Fenetre> {
             Vec::new()
         }
+        fn pointeur(&self) -> Option<[f64; 2]> {
+            None
+        }
         fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
             self.captures
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1516,6 +1536,9 @@ mod tests {
         fn fenetres(&self) -> Vec<Fenetre> {
             Vec::new()
         }
+        fn pointeur(&self) -> Option<[f64; 2]> {
+            None
+        }
         fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
             Ok((0..2)
                 .map(|rang| Prise {
@@ -1533,6 +1556,127 @@ mod tests {
                 })
                 .collect())
         }
+    }
+
+    /// L'issue #23 : la sélection commence sur l'écran où est le pointeur, pas sur le
+    /// premier que liste le système.
+    #[test]
+    fn la_selection_commence_sur_l_ecran_du_pointeur() {
+        let sur_b = preparer(
+            &Factice::accordee().avec_le_pointeur([1500.0, 300.0]),
+            maintenant(),
+        )
+        .unwrap();
+        assert_eq!(sur_b.ecran_du_pointeur, 1);
+        assert_eq!(sur_b.ecrans[1].ecran.nom, "Factice B — densité 2");
+        let sur_a = preparer(
+            &Factice::accordee().avec_le_pointeur([10.0, 700.0]),
+            maintenant(),
+        )
+        .unwrap();
+        assert_eq!(sur_a.ecran_du_pointeur, 0);
+        // Sans le pointeur — sous Linux —, le premier écran.
+        assert_eq!(
+            preparer(&Factice::accordee(), maintenant())
+                .unwrap()
+                .ecran_du_pointeur,
+            0
+        );
+    }
+
+    /// Trois écrans — A, B à sa droite, C sous B — dont l'un échoue : la mire de chacun, et
+    /// le pointeur où on le pose.
+    struct TroisEcrans {
+        echoue: usize,
+        pointeur: [f64; 2],
+    }
+
+    impl Capteur for TroisEcrans {
+        fn nom(&self) -> &'static str {
+            "trois écrans"
+        }
+        fn autorisation(&self) -> Autorisation {
+            Autorisation {
+                accordee: true,
+                detail: "accordée".into(),
+            }
+        }
+        fn fenetres(&self) -> Vec<Fenetre> {
+            Vec::new()
+        }
+        fn pointeur(&self) -> Option<[f64; 2]> {
+            Some(self.pointeur)
+        }
+        fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
+            let cadres = [
+                ("A", [0.0, 0.0, 1280.0, 720.0]),
+                ("B", [1280.0, 0.0, 800.0, 600.0]),
+                ("C", [1280.0, 600.0, 800.0, 600.0]),
+            ];
+            Ok(cadres
+                .into_iter()
+                .enumerate()
+                .map(|(rang, (nom, cadre))| Prise {
+                    ecran: Ecran {
+                        rang,
+                        nom: nom.into(),
+                        cadre: Some(cadre),
+                        zone_utile: None,
+                        unite_par_point: 1.0,
+                        placement: Placement::Moniteur(rang),
+                    },
+                    image: if rang == self.echoue {
+                        Err("refusé".into())
+                    } else {
+                        Ok(mire(64, 48, [70, 110, 180]))
+                    },
+                    avertissements: Vec::new(),
+                })
+                .collect())
+        }
+    }
+
+    /// L'indice de l'écran du pointeur est celui des écrans **capturés** : un écran qui
+    /// échoue en sort, et décale les suivants. Pris dans la liste du système, il ferait
+    /// commencer la sélection sur un autre écran que celui du pointeur.
+    #[test]
+    fn l_ecran_du_pointeur_se_compte_parmi_les_ecrans_captures() {
+        let preparation = preparer(
+            &TroisEcrans {
+                echoue: 0,
+                pointeur: [1500.0, 900.0],
+            },
+            maintenant(),
+        )
+        .unwrap();
+        let noms: Vec<_> = preparation
+            .ecrans
+            .iter()
+            .map(|e| e.ecran.nom.as_str())
+            .collect();
+        assert_eq!(noms, ["B", "C"]);
+        assert_eq!(
+            preparation.ecrans[preparation.ecran_du_pointeur].ecran.nom,
+            "C"
+        );
+    }
+
+    /// L'écran du pointeur a échoué : la sélection commence sur le plus proche des écrans
+    /// capturés, pas sur le premier.
+    #[test]
+    fn si_l_ecran_du_pointeur_echoue_le_plus_proche_le_remplace() {
+        let preparation = preparer(
+            &TroisEcrans {
+                echoue: 2,
+                pointeur: [1700.0, 700.0],
+            },
+            maintenant(),
+        )
+        .unwrap();
+        assert_eq!(
+            preparation.ecrans[preparation.ecran_du_pointeur].ecran.nom,
+            "B"
+        );
     }
 
     #[test]
