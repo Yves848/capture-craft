@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.5.0] — 2026-11-20
+
+C'est la première version que la 0.4.0 installe d'elle-même : au lancement suivant, ou dans
+la journée, elle la trouve, la vérifie et la pose ; elle prend au relancement. En mode
+*Proposées*, elle demande d'abord ; en mode *À la demande*, *Rechercher maintenant* dans les
+réglages.
+
 ### Ajouté
 
 - Une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité dans son PNG —
