@@ -40,6 +40,33 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les captures Retina à leur taille** (issue #31). Une capture d'un écran Retina garde tous
+ses pixels, deux fois plus de chaque côté que de points. Elle ne le disait pas, et une
+application qui l'affichait la montrait au double de sa taille d'écran. Elle le dit
+maintenant dans son PNG — 144 ppp —, de la capture à la copie, au glisser-déposer, à la
+bibliothèque et à l'export. Les réglages ont une section **Captures** : *Réduire à 1× les
+captures d'un écran haute densité*, pour les pages web, les issues et les messageries, qui ne
+lisent pas la densité — ton réglage de CleanShot X. L'original, lui, garde tous ses pixels
+([ADR 0028](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md)).
+
+À essayer :
+
+- **sur le Mac, sans le réglage** : capture une boîte de dialogue, copie-la depuis la
+  vignette, colle-la dans Mail, dans Pages et dans Notes ; glisse-la aussi. A-t-elle la taille
+  qu'elle avait à l'écran ? Avant, elle prenait le double ;
+- **avec le réglage** : la même, collée dans une issue GitLab et dans Teams. A-t-elle la
+  taille de l'écran ? Ouvre-la dans l'éditeur et zoome : il travaille encore sur tous les
+  pixels ;
+- **le réglage retiré** : la capture suivante sort avec tous ses pixels, et celle d'avant
+  aussi, la prochaine fois qu'on la copie ;
+- **sur le PC, avec un écran à 150 %** : une capture collée dans Word et dans Teams. La copie
+  sous Windows ne dit pas encore la densité (#32) ; la réduction, si ;
+- **l'essai porte maintenant 144 ppp** : `sips -g dpiWidth attendu/aplatie.png` doit dire
+  144 ; l'empreinte que rend ton `ccraft` la compte.
+
+Vu sur le Mac au niveau d'AppKit : un PNG à 144 ppp y est deux fois moins grand, par le
+presse-papiers aussi. Jamais vu : Mail, Pages, Word, Teams eux-mêmes.
+
 **Un skill pour Claude Code** (issue #29). Ta question — skill ou MCP ? — a sa réponse : un
 skill, qui fait appeler `ccraft` à Claude Code. Pas de serveur MCP : il n'apporterait rien à
 un agent qui a un terminal, et ce qui fait échouer un agent n'est pas d'appeler `ccraft`, mais

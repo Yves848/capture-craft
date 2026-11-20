@@ -6,9 +6,11 @@ réglages et lisible sans l'outil
 Elle règle aujourd'hui le filigrane
 ([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)), la
 langue de l'application
-([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)) et ses
+([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)), ses
 mises à jour
-([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
+([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)) et la
+réduction des captures à 1×
+([ADR 0028](adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md)).
 
 | Système | Fichier |
 |---|---|
@@ -43,11 +45,13 @@ langue qui manque, si.
 | 1 | Le filigrane | 0.2.0 |
 | 2 | La langue de l'application, `langue` | 0.3.0 |
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
+| 4 | La réduction des captures à 1×, `reduire_a_1x` | 0.5.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
 version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
-dès que les mises à jour ne sont plus automatiques. Une version précédente de l'outil lit
+dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
+réduites à 1×. Une version précédente de l'outil lit
 donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
 choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
@@ -78,8 +82,8 @@ choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1`, `2` ou `3`
-— voir *Les versions*.
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1`, `2`, `3` ou
+`4` — voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
 trois lettres minuscules — `fr`, `en`. Absent, l'application parle la première langue du
@@ -98,6 +102,15 @@ publiées. Absent, elle les cherche et les installe.
 Une configuration illisible ne dit pas le mode : l'application ne cherche alors rien d'elle-même.
 Une version d'essai, construite par une demande de fusion, ne se met jamais à jour, quel que
 soit le mode.
+
+**`reduire_a_1x`** — version 4, facultatif : `true` ramène à 1× l'image qui sort d'une capture
+plus dense que son écran — un écran Retina, un écran Windows à 150 % : la copie, le
+glisser-déposer, l'image visible de la bibliothèque, l'export. Elle prend alors la taille
+qu'elle a à l'écran — à 2×, deux fois moins de pixels de côté —, chaque pixel la moyenne de
+ceux qu'il recouvre ; le filigrane et le cadre sont posés avant. L'original garde tous ses
+pixels. Absent ou `false`, l'image sort avec tous ses pixels, et dit sa densité dans son PNG :
+les applications qui la lisent l'affichent à sa taille d'écran, une page web au double. Une
+configuration illisible ne réduit rien.
 
 **`filigrane`** :
 

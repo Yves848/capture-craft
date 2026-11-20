@@ -108,6 +108,24 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-30 — La densité des captures, et leur réduction à 1×
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #31, analyse de CleanShot X
+
+Une capture d'un écran Retina gardait ses pixels sans dire sa densité : collée ailleurs, elle
+paraissait au double de sa taille d'écran. Elle la dit maintenant dans son PNG, de la capture
+à toutes ses sorties, et un réglage ramène l'image qui sort à 1×, l'original gardant ses
+pixels ([ADR 0028](docs/adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md)).
+**Vu marcher** :
+- sur le Mac, un PNG à 144 ppp donne une `NSImage` deux fois moins grande, par le
+  presse-papiers aussi ;
+- sous Linux, la densité de l'écran factice à 2× suit la zone jusqu'à la bibliothèque.
+
+**Jamais vus** : l'image dans Mail, Pages, Word ou Teams ; la densité d'un écran Windows à
+150 %.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-29 — Un skill pour les agents
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #29
