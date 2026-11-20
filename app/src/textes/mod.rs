@@ -26,6 +26,16 @@ pub fn deux_points(avant: impl std::fmt::Display, apres: impl std::fmt::Display)
     (crate::langue::tr().commun.deux_points)(&avant.to_string(), &apres.to_string())
 }
 
+/// Une raison faite pour suivre un deux-points — celle d'un échec, en minuscule — fermée
+/// d'un point pour finir une phrase de l'accueil ou des réglages.
+pub fn fin_de_phrase(raison: &str) -> String {
+    let raison = raison.trim_end();
+    match raison.chars().last() {
+        Some('.' | '…' | '!' | '?') => raison.to_owned(),
+        _ => format!("{raison}."),
+    }
+}
+
 /// Le titre d'une fenêtre : son nom, puis celui de l'application.
 
 pub fn titre_de_fenetre(nom: &str) -> String {

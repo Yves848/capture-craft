@@ -639,7 +639,12 @@ pub static TEXTES: Textes = Textes {
                 "La version {v} est installée : elle prend effet quand Capture-Craft se relance."
             )
         },
-        echec: |raison, quand| format!("Échec de la mise à jour, {quand} : {raison}"),
+        echec: |raison, quand| {
+            format!(
+                "Échec de la mise à jour, {quand} : {}",
+                fin_de_phrase(raison)
+            )
+        },
         quand: |aujourd_hui, date, heure| {
             if aujourd_hui {
                 format!("à {heure}")
@@ -654,7 +659,7 @@ pub static TEXTES: Textes = Textes {
         accueil_installee: |v| {
             format!("La version {v} est installée : relance Capture-Craft pour la prendre.")
         },
-        accueil_echec: |raison| format!("La mise à jour a échoué : {raison}"),
+        accueil_echec: |raison| format!("La mise à jour a échoué : {}", fin_de_phrase(raison)),
         menu_installer: |v| format!("Installer la version {v}…"),
         menu_relancer: |v| format!("Relancer pour passer à la version {v}"),
         outil_introuvable: |outil| format!("{outil} introuvable : la mise à jour s'en sert"),

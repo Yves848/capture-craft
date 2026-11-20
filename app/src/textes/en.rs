@@ -600,7 +600,7 @@ pub static TEXTES: Textes = Textes {
         installee: |v| {
             format!("Version {v} is installed: it takes effect when Capture-Craft relaunches.")
         },
-        echec: |raison, quand| format!("Update failed, {quand}: {raison}"),
+        echec: |raison, quand| format!("Update failed, {quand}: {}", fin_de_phrase(raison)),
         quand: |aujourd_hui, date, heure| {
             if aujourd_hui {
                 format!("at {heure}")
@@ -615,7 +615,7 @@ pub static TEXTES: Textes = Textes {
         accueil_installee: |v| {
             format!("Version {v} is installed: relaunch Capture-Craft to use it.")
         },
-        accueil_echec: |raison| format!("The update failed: {raison}"),
+        accueil_echec: |raison| format!("The update failed: {}", fin_de_phrase(raison)),
         menu_installer: |v| format!("Install Version {v}…"),
         menu_relancer: |v| format!("Relaunch to Update to {v}"),
         outil_introuvable: |outil| format!("{outil} not found: updating needs it"),
