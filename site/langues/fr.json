@@ -259,6 +259,10 @@
         "nom": "Langue de l'interface",
         "texte": "Français et anglais : celle du système, ou celle choisie dans ses réglages."
       },
+      "mises-a-jour": {
+        "nom": "Mises à jour",
+        "texte": "Au lancement puis chaque jour, Capture-Craft demande aux releases du projet s'il existe une version plus récente, l'installe, et la prend au relancement. Dans ses réglages, il peut demander d'abord, ou ne contacter aucun serveur."
+      },
       "licence": {
         "nom": "Licence",
         "texte": "Code source ouvert, sous licence MIT ou Apache 2.0, au choix."
@@ -267,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé</li><li>Vignette : copier, glisser, annoter, fermer</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé</li><li>Vignette : copier, glisser, annoter, fermer</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l'essai",
@@ -280,7 +284,7 @@
     },
     "plaque": {
       "titre": "La version {{config version}} est publiée.",
-      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran, à télécharger sans compte. Le flux des versions annonce les suivantes, sans courriel.",
+      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
       "note": "Le flux s'ouvre dans n'importe quel lecteur de flux Atom."
     }
   },

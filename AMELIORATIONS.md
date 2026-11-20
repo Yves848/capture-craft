@@ -128,9 +128,12 @@ fermé en écriture ; sur le Mac, l'installation de la vraie 0.3.0 téléchargé
 vérifiée, et le refus d'un paquet retouché, d'une autre version que l'annoncée, d'une autre
 équipe. **Jamais vus** : Windows — `curl.exe` et `tar.exe` du système, l'exécutable qui
 tourne remplacé — ; sur le Mac, la relance et l'interface à l'écran ; le menu de l'icône ;
-renoncer à la relance à l'alerte d'enregistrement. **En attente
-d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`). La première vraie mise à jour
-sera celle de la version qui suit la première à porter le mécanisme.
+renoncer à la relance à l'alerte d'enregistrement. Publiée dans la 0.4.0 ; sous Linux, la
+0.4.0 publiée, se faisant passer pour une 0.3.0, s'est remplacée par la release réelle, et
+sur le Mac le test réseau l'a installée. Reste : la version simulée se dit « d'essai » même
+dans une version publiée. **En attente d'Yves** : l'essai sur le Mac et le PC
+(`essai/A-ESSAYER.md`). La première vraie mise à jour sera celle de la version qui suit la
+0.4.0.
 
 ### A-27 — L'interface en anglais et en français
 
