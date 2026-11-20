@@ -7,6 +7,7 @@
 use ccraft_coeur::{ImageRvba, RectPx};
 
 use super::Fenetre;
+use crate::langue::tr;
 
 /// Traduit une sélection tracée à l'écran en rectangle de l'image capturée.
 ///
@@ -141,13 +142,13 @@ pub fn ecran_sous(point: [f64; 2], cadres: &[Option<[f64; 4]>]) -> Option<usize>
 /// Découpe un rectangle de l'image. Le rectangle doit tenir dans l'image.
 pub fn rogner(image: &ImageRvba, zone: RectPx) -> Result<ImageRvba, String> {
     if zone.largeur == 0 || zone.hauteur == 0 {
-        return Err("zone vide".into());
+        return Err(tr().capture.zone_vide.into());
     }
     if zone.x + zone.largeur > image.largeur() || zone.y + zone.hauteur > image.hauteur() {
-        return Err(format!(
-            "zone {zone:?} hors de l'image {}×{}",
+        return Err((tr().capture.zone_hors_de_l_image)(
+            &format!("{zone:?}"),
             image.largeur(),
-            image.hauteur()
+            image.hauteur(),
         ));
     }
     let ligne = zone.largeur as usize * 4;
@@ -213,21 +214,16 @@ pub fn en_rvba(
 ) -> Result<ImageRvba, String> {
     let (l, h) = (largeur as usize, hauteur as usize);
     if l == 0 || h == 0 {
-        return Err("image vide".into());
+        return Err(tr().capture.image_vide.into());
     }
     if pas < l * 4 {
-        return Err(format!(
-            "pas de ligne {pas} inférieur à la largeur utile {}",
-            l * 4
-        ));
+        return Err((tr().capture.pas_de_ligne)(pas, l * 4));
     }
     let requis = pas * (h - 1) + l * 4;
     if octets.len() < requis {
-        return Err(format!(
-            "tampon de {} octets, {requis} attendus",
-            octets.len()
-        ));
+        return Err((tr().capture.tampon_trop_court)(octets.len(), requis));
     }
+
     let [r, v, b] = ordre.positions();
     let mut sortie = Vec::with_capacity(l * h * 4);
     for y in 0..h {

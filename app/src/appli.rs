@@ -24,7 +24,7 @@ use eframe::egui::{
 
 use crate::apparence;
 use crate::appkit;
-use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
+use crate::cadres::{self, ReglagesCadre, Style, palette_du_cadre};
 use crate::chrome::{self, Element, Evenement, Genre, Groupe, Reglage};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration::{self, Partage, Tampon};
@@ -56,9 +56,11 @@ use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
 };
 use crate::icones::{self, Icone};
-use crate::modele::{Edition, FormeDeZone, Motif, Outil, PALETTE, Reglages, Taille};
+use crate::langue::tr;
+use crate::modele::{Edition, FormeDeZone, Motif, Outil, Reglages, Taille, palette};
 use crate::plateforme;
 use crate::rendu::Rendeur;
+use crate::textes;
 
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
@@ -111,7 +113,10 @@ impl Capture {
 
 /// Le titre de l'éditeur sans capture. Il diffère de celui de la fenêtre principale,
 /// « Capture-Craft » : un glisser depuis le tiroir retrouve sa fenêtre par son titre.
-const TITRE_SANS_CAPTURE: &str = "Éditeur — Capture-Craft";
+/// Le titre de l'éditeur sans capture ouverte.
+fn titre_sans_capture() -> String {
+    textes::titre_de_fenetre(tr().editeur.nom)
+}
 
 /// Où l'éditeur se souvient, le temps que l'application tourne, du tiroir ouvert ou fermé.
 fn id_du_tiroir() -> Id {
@@ -205,7 +210,7 @@ impl Appli {
     /// La fenêtre de l'éditeur, à sa création.
     pub fn fenetre() -> egui::ViewportBuilder {
         let fenetre = egui::ViewportBuilder::default()
-            .with_title(TITRE_SANS_CAPTURE)
+            .with_title(titre_sans_capture())
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
             .with_drag_and_drop(true);
@@ -293,14 +298,16 @@ impl Appli {
         };
         match ouvert {
             Ok(ouvert) => {
-                let mut texte = format!("Ouvert : {}", ouvert.nom());
+                let mut texte = (tr().editeur.ouvert)(ouvert.nom());
                 if !ouvert.avertissements.is_empty() {
-                    texte = format!("{texte} — {}", ouvert.avertissements.join(" ; "));
+                    texte = format!(
+                        "{texte} — {}",
+                        ouvert.avertissements.join(tr().commun.separateur)
+                    );
                 }
                 if !ouvert.document.annotations.is_empty() {
                     let n = ouvert.document.annotations.len();
-                    let accord = if n > 1 { "s" } else { "" };
-                    texte = format!("{texte} — {} reprise{accord}", nombre_d_annotations(n));
+                    texte = format!("{texte} — {}", (tr().editeur.reprises)(n));
                 }
                 self.capture = Some(Capture::nouvelle(
                     ouvert,
@@ -309,14 +316,14 @@ impl Appli {
                 ));
                 self.dire(texte);
             }
-            Err(erreur) => self.signaler(format!("Impossible d'ouvrir — {erreur}")),
+            Err(erreur) => self.signaler((tr().editeur.impossible_d_ouvrir)(&erreur)),
         }
     }
 
     fn dialogue_ouvrir(&mut self) {
         let mut dialogue = rfd::FileDialog::new()
-            .set_title("Ouvrir une capture")
-            .add_filter("Capture ou document", &["png", "json"]);
+            .set_title(tr().editeur.ouvrir_une_capture)
+            .add_filter(tr().editeur.capture_ou_document, &["png", "json"]);
         if let Some(dossier) = self.capture.as_ref().and_then(|c| c.ouvert.dossier()) {
             dialogue = dialogue.set_directory(dossier);
         }
@@ -331,14 +338,14 @@ impl Appli {
             return false;
         };
         if let Err(raison) = capture.edition.valider_texte() {
-            self.signaler(format!("Le texte en cours ne s'écrit pas : {raison}"));
+            self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
             return false;
         }
         if capture.ouvert.chemin.is_none() {
             let Some(image) = rfd::FileDialog::new()
-                .set_title("Enregistrer la capture")
+                .set_title(tr().editeur.enregistrer_la_capture)
                 .set_file_name(capture.ouvert.nom())
-                .add_filter("Image PNG", &["png"])
+                .add_filter(tr().commun.image_png, &["png"])
                 .save_file()
             else {
                 return false;
@@ -348,7 +355,7 @@ impl Appli {
                 capture.edition.document_mut_hors_historique(),
                 &image,
             ) {
-                self.signaler(format!("Impossible d'enregistrer — {erreur}"));
+                self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
                 return false;
             }
         }
@@ -365,9 +372,9 @@ impl Appli {
                     // Son aperçu, dans le tiroir, doit montrer ce qu'on vient d'y ajouter.
                     self.relire_la_bibliotheque();
                     let texte = configuration::avec_note(
-                        "Enregistré dans la bibliothèque",
+                        tr().editeur.enregistre_dans_la_bibliotheque,
                         &tampon,
-                        &format!(" : {nom}"),
+                        &(tr().commun.deux_points)("", &nom),
                     );
                     if tampon.alerte() {
                         self.signaler(texte);
@@ -380,11 +387,11 @@ impl Appli {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                self.dire(format!("Enregistré : {nom}, à côté de son image"));
+                self.dire((tr().editeur.enregistre_a_cote)(&nom));
                 true
             }
             Err(erreur) => {
-                self.signaler(format!("Impossible d'enregistrer — {erreur}"));
+                self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
                 false
             }
         }
@@ -395,7 +402,7 @@ impl Appli {
     fn aplatie(&mut self, tampon: &Tampon) -> Option<ImageRvba> {
         let capture = self.capture.as_mut()?;
         if let Err(raison) = capture.edition.valider_texte() {
-            self.signaler(format!("Le texte en cours ne s'écrit pas : {raison}"));
+            self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
             return None;
         }
         match capture
@@ -405,7 +412,7 @@ impl Appli {
         {
             Ok(image) => Some(image),
             Err(erreur) => {
-                self.signaler(format!("Le rendu a échoué — {erreur}"));
+                self.signaler((tr().editeur.rendu_echoue)(&erreur.to_string()));
                 None
             }
         }
@@ -420,9 +427,9 @@ impl Appli {
             return;
         };
         let mut dialogue = rfd::FileDialog::new()
-            .set_title("Exporter l'image annotée")
+            .set_title(tr().editeur.exporter_l_image_annotee)
             .set_file_name(capture.ouvert.nom_d_export())
-            .add_filter("Image PNG", &["png"]);
+            .add_filter(tr().commun.image_png, &["png"]);
         if let Some(dossier) = capture.ouvert.dossier() {
             dialogue = dialogue.set_directory(dossier);
         }
@@ -432,14 +439,18 @@ impl Appli {
         match fichiers::exporter(&chemin, &image) {
             Ok(()) => {
                 let nom = chemin.file_name().unwrap_or_default().to_string_lossy();
-                let texte = configuration::avec_note("Exporté", &tampon, &format!(" : {nom}"));
+                let texte = configuration::avec_note(
+                    tr().editeur.exporte,
+                    &tampon,
+                    &(tr().commun.deux_points)("", &nom),
+                );
                 if tampon.alerte() {
                     self.signaler(texte);
                 } else {
                     self.dire(texte);
                 }
             }
-            Err(erreur) => self.signaler(format!("Impossible d'exporter — {erreur}")),
+            Err(erreur) => self.signaler((tr().editeur.impossible_d_exporter)(&erreur)),
         }
     }
 
@@ -452,9 +463,9 @@ impl Appli {
             Ok(()) => {
                 composants::confirmer(ctx, composants::cle(COPIE));
                 let texte = configuration::avec_note(
-                    "Image annotée copiée",
+                    tr().editeur.image_annotee_copiee,
                     &tampon,
-                    " : colle-la où tu veux",
+                    tr().editeur.colle_la,
                 );
                 if tampon.alerte() {
                     self.signaler(texte);
@@ -462,7 +473,7 @@ impl Appli {
                     self.dire(texte);
                 }
             }
-            Err(erreur) => self.signaler(format!("Impossible de copier — {erreur}")),
+            Err(erreur) => self.signaler((tr().commun.impossible_de_copier)(&erreur)),
         }
     }
 
@@ -478,7 +489,7 @@ impl Appli {
                 && let Err(raison) = capture.edition.valider_texte()
             {
                 capture.edition.abandonner_texte();
-                self.signaler(format!("Texte abandonné : {raison}"));
+                self.signaler((tr().editeur.texte_abandonne)(&raison));
             }
         }
     }
@@ -487,7 +498,7 @@ impl Appli {
         if let Some(c) = &mut self.capture
             && !c.edition.annuler()
         {
-            self.dire("Rien à annuler");
+            self.dire(tr().editeur.rien_a_annuler);
         }
     }
 
@@ -495,7 +506,7 @@ impl Appli {
         if let Some(c) = &mut self.capture
             && !c.edition.retablir()
         {
-            self.dire("Rien à rétablir");
+            self.dire(tr().editeur.rien_a_retablir);
         }
     }
 
@@ -537,11 +548,12 @@ impl Appli {
                         .collect();
                     match ImageRvba::new(image.size[0] as u32, image.size[1] as u32, octets) {
                         Ok(image) => self.ouvrir(Source::Image(image)),
-                        Err(erreur) => self.signaler(format!("Image collée illisible — {erreur}")),
+                        Err(erreur) => self
+                            .signaler((tr().editeur.image_collee_illisible)(&erreur.to_string())),
                     }
                 }
                 Event::Paste(_) if !saisie => {
-                    self.signaler("Le presse-papiers contient du texte, pas une image");
+                    self.signaler(tr().editeur.presse_papiers_sans_image);
                 }
                 Event::Copy if !saisie => self.copier(ctx),
                 Event::Text(texte) if !saisie => {
@@ -648,18 +660,18 @@ impl Appli {
             .as_ref()
             .map(|c| c.ouvert.nom().to_owned())
             .unwrap_or_default();
-        let suite = match en_attente {
-            EnAttente::Fermer => "de fermer",
-            EnAttente::Ouvrir(_) => "d'ouvrir l'autre capture",
+        let e = &tr().editeur;
+        let question = match en_attente {
+            EnAttente::Fermer => e.enregistrer_avant_de_fermer,
+            EnAttente::Ouvrir(_) => e.enregistrer_avant_d_ouvrir,
         };
+        let c = &tr().commun;
         let choix = composants::dialogue(
             ctx,
             Id::unique("confirmation"),
-            &format!("Enregistrer avant {suite} ?"),
-            &format!(
-                "Les annotations de «\u{a0}{nom}\u{a0}» ne sont pas enregistrées. Sans enregistrer, elles sont perdues."
-            ),
-            ["Enregistrer", "Ne pas enregistrer", "Annuler"],
+            question,
+            &(e.annotations_non_enregistrees)(&nom),
+            [c.enregistrer, c.ne_pas_enregistrer, c.annuler],
         );
         let poursuivre = match choix {
             None => return,
@@ -695,10 +707,11 @@ impl Appli {
             Some(c) => (c.edition.peut_annuler(), c.edition.peut_retablir(), true),
             None => (false, false, false),
         };
+        let e = &tr().editeur;
         let nom_du_tiroir = if self.tiroir_ouvert {
-            "Masquer la bibliothèque"
+            e.masquer_la_bibliotheque
         } else {
-            "Afficher la bibliothèque"
+            e.afficher_la_bibliotheque
         };
         let outils = Outil::TOUS
             .iter()
@@ -724,24 +737,21 @@ impl Appli {
                     FICHIER,
                     Genre::Actions,
                     vec![
-                        chrome::Article::new(Icone::Ouvrir, "Ouvrir une capture…")
+                        chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
                             .raccourci(Some(cmd(Key::O))),
-                        chrome::Article::new(
-                            Icone::Enregistrer,
-                            "Enregistrer le document, modifiable, à côté de son image",
-                        )
-                        .permis(ouverte)
-                        .raccourci(Some(cmd(Key::S))),
+                        chrome::Article::new(Icone::Enregistrer, e.enregistrer_le_document)
+                            .permis(ouverte)
+                            .raccourci(Some(cmd(Key::S))),
                     ],
                 )),
                 Element::Groupe(Groupe::new(
                     HISTORIQUE,
                     Genre::Actions,
                     vec![
-                        chrome::Article::new(Icone::Annuler, "Annuler")
+                        chrome::Article::new(Icone::Annuler, e.annuler)
                             .permis(annulable)
                             .raccourci(Some(cmd(Key::Z))),
-                        chrome::Article::new(Icone::Retablir, "Rétablir")
+                        chrome::Article::new(Icone::Retablir, e.retablir)
                             .permis(retablissable)
                             .raccourci(Some(maj_cmd)),
                     ],
@@ -757,7 +767,7 @@ impl Appli {
                     EXPORTER,
                     Genre::Actions,
                     vec![
-                        chrome::Article::new(Icone::Exporter, "Exporter l'image annotée en PNG…")
+                        chrome::Article::new(Icone::Exporter, e.exporter_en_png)
                             .permis(ouverte)
                             .raccourci(Some(cmd(Key::E))),
                     ],
@@ -765,8 +775,8 @@ impl Appli {
                 Element::Principal {
                     cle: COPIER,
                     icone: Icone::Copier,
-                    texte: "Copier".into(),
-                    detail: "Copier l'image annotée, à coller ailleurs".into(),
+                    texte: tr().commun.copier.into(),
+                    detail: tr().commun.copier_l_image.into(),
                     raccourci: Some(cmd(Key::C)),
                     permis: ouverte,
                     confirmation: Some(COPIE),
@@ -802,12 +812,12 @@ impl Appli {
             let supprimer = if cfg!(target_os = "macos") {
                 "⌫"
             } else {
-                "Suppr"
+                tr().commun.touche_suppr
             };
             let nom = if choisies.len() > 1 {
-                "Supprimer les annotations choisies"
+                tr().editeur.supprimer_les_annotations
             } else {
-                "Supprimer l'annotation"
+                tr().editeur.supprimer_l_annotation
             };
             fin.push(Reglage::Groupe(Groupe::new(
                 SUPPRIMER,
@@ -821,11 +831,11 @@ impl Appli {
                 touche: Some(self.outil.touche().to_ascii_uppercase().to_string()),
             },
             1 => Reglage::Etiquette {
-                texte: "Annotation choisie".into(),
+                texte: tr().editeur.annotation_choisie.into(),
                 touche: None,
             },
             n => Reglage::Etiquette {
-                texte: format!("{n} annotations choisies"),
+                texte: (tr().editeur.annotations_choisies)(n),
                 touche: None,
             },
         });
@@ -841,30 +851,22 @@ impl Appli {
             let articles = FormeDeZone::TOUTES
                 .iter()
                 .map(|&forme| {
+                    let o = &tr().outils;
                     let (icone, nom) = match (forme, self.outil) {
                         (FormeDeZone::Rectangle, Outil::Masque) => {
-                            (Icone::ZoneRectangle, "Masque rectangulaire")
+                            (Icone::ZoneRectangle, o.masque_rectangulaire)
                         }
-                        (FormeDeZone::Rectangle, _) => (
-                            Icone::ZoneRectangle,
-                            "Choisir dans un rectangle — ce qu'il entoure entièrement",
-                        ),
+                        (FormeDeZone::Rectangle, _) => {
+                            (Icone::ZoneRectangle, o.choisir_dans_un_rectangle)
+                        }
                         (FormeDeZone::Ellipse, Outil::Masque) => {
-                            (Icone::ZoneEllipse, "Masque en ellipse")
+                            (Icone::ZoneEllipse, o.masque_en_ellipse)
                         }
-                        (FormeDeZone::Ellipse, _) => (
-                            Icone::ZoneEllipse,
-                            "Choisir dans une ellipse — ce qu'elle entoure entièrement",
-                        ),
-                        (FormeDeZone::Lasso, _) => (
-                            Icone::ZoneLasso,
-                            "Lasso — un clic par sommet ; double-clic, Entrée ou clic sur le \
-                             premier sommet pour le fermer ; ⌫ retire le dernier",
-                        ),
-                        (FormeDeZone::Libre, _) => (
-                            Icone::ZoneLibre,
-                            "Main levée — le tracé se referme au relâché",
-                        ),
+                        (FormeDeZone::Ellipse, _) => {
+                            (Icone::ZoneEllipse, o.choisir_dans_une_ellipse)
+                        }
+                        (FormeDeZone::Lasso, _) => (Icone::ZoneLasso, o.lasso),
+                        (FormeDeZone::Libre, _) => (Icone::ZoneLibre, o.main_levee),
                     };
                     chrome::Article::new(icone, nom).actif(actuelle == forme)
                 })
@@ -881,11 +883,11 @@ impl Appli {
         if reglable != Reglable::Masque {
             debut.push(Reglage::Couleurs {
                 cle: COULEUR,
-                couleurs: PALETTE
+                couleurs: palette()
                     .iter()
                     .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
                     .collect(),
-                choisie: PALETTE
+                choisie: palette()
                     .iter()
                     .position(|(_, c)| *c == self.reglages.couleur),
             });
@@ -894,7 +896,7 @@ impl Appli {
             debut.push(Reglage::Groupe(Groupe::new(
                 FORME_ETAPE,
                 Genre::Exclusif,
-                FORMES_D_ETAPE
+                formes_d_etape()
                     .iter()
                     .map(|&(forme, icone, nom)| {
                         chrome::Article::new(icone, nom).actif(self.reglages.forme == forme)
@@ -906,7 +908,7 @@ impl Appli {
             debut.push(Reglage::Groupe(Groupe::new(
                 MOTIF,
                 Genre::Exclusif,
-                MOTIFS
+                motifs()
                     .iter()
                     .map(|&(motif, icone, nom)| {
                         chrome::Article::new(icone, nom).actif(self.reglages.motif == motif)
@@ -937,12 +939,10 @@ impl Appli {
             && let Some(c) = &self.capture
         {
             let choisie = c.edition.numero_de_la_selection();
+            let o = &tr().outils;
             let (etiquette, aide) = match choisie {
-                Some(_) => ("Numéro", "Le numéro de l'étape choisie"),
-                None => (
-                    "Suivant",
-                    "Le numéro de la prochaine étape — les suivantes continuent après lui",
-                ),
+                Some(_) => (o.numero, o.aide_du_numero),
+                None => (o.suivant, o.aide_du_suivant),
             };
             debut.push(Reglage::Compteur {
                 cle: NUMERO,
@@ -992,11 +992,11 @@ impl Appli {
         if options.couleur {
             debut.push(Reglage::Couleurs {
                 cle: COULEUR_DU_CADRE,
-                couleurs: PALETTE_CADRE
+                couleurs: palette_du_cadre()
                     .iter()
                     .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
                     .collect(),
-                choisie: PALETTE_CADRE
+                choisie: palette_du_cadre()
                     .iter()
                     .position(|(_, c)| *c == actuels.couleur),
             });
@@ -1033,7 +1033,8 @@ impl Appli {
             debut.push(Reglage::Groupe(Groupe::new(
                 COTES,
                 Genre::Bascules,
-                COTES_DECHIRES
+                tr().outils
+                    .cotes_dechires
                     .iter()
                     .enumerate()
                     .map(|(n, nom)| {
@@ -1095,7 +1096,7 @@ impl Appli {
                     cle: COULEUR,
                     index,
                 } => {
-                    if let Some(&(_, couleur)) = PALETTE.get(index) {
+                    if let Some(&(_, couleur)) = palette().get(index) {
                         self.reglages.couleur = couleur;
                         if let Some(c) = &mut self.capture {
                             c.edition.colorer_selection(couleur);
@@ -1106,7 +1107,7 @@ impl Appli {
                     cle: FORME_ETAPE,
                     index,
                 } => {
-                    if let Some(&(forme, _, _)) = FORMES_D_ETAPE.get(index) {
+                    if let Some(&(forme, _, _)) = formes_d_etape().get(index) {
                         self.reglages.forme = forme;
                         if let Some(c) = &mut self.capture {
                             c.edition.changer_forme_selection(&self.reglages);
@@ -1114,7 +1115,7 @@ impl Appli {
                     }
                 }
                 Evenement::Clic { cle: MOTIF, index } => {
-                    if let Some(&(motif, _, _)) = MOTIFS.get(index) {
+                    if let Some(&(motif, _, _)) = motifs().get(index) {
                         self.reglages.motif = motif;
                         if let Some(c) = &mut self.capture {
                             c.edition.changer_motif_selection(&self.reglages);
@@ -1151,7 +1152,7 @@ impl Appli {
                     cle: COULEUR_DU_CADRE,
                     index,
                 } => {
-                    if let Some(&(_, couleur)) = PALETTE_CADRE.get(index) {
+                    if let Some(&(_, couleur)) = palette_du_cadre().get(index) {
                         self.changer_le_cadre(|_, choisis| choisis.couleur = couleur);
                     }
                 }
@@ -1289,11 +1290,14 @@ impl Appli {
             ui.spacing_mut().item_spacing.x = 14.0;
             if let Some((_, s)) = c.cadre {
                 let echelle = (s * ui.ctx().pixels_per_point() * 100.0).round();
-                ui.label(petit(format!("{echelle}\u{202f}%"), j.texte_second))
-                    .on_hover_text("Taille d'affichage de l'image : à 100 %, un pixel de l'image occupe un pixel de l'écran");
+                ui.label(petit((tr().commun.pourcent)(echelle), j.texte_second))
+                    .on_hover_text(tr().editeur.taille_d_affichage);
             }
             if c.edition.est_modifie() {
-                ui.label(petit("Non enregistré".to_owned(), j.texte_second));
+                ui.label(petit(
+                    tr().editeur.non_enregistre.to_owned(),
+                    j.texte_second,
+                ));
                 let (point, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
                 ui.painter().circle_filled(point.center(), 3.5, j.accent);
             }
@@ -1312,7 +1316,7 @@ impl Appli {
         let encadree = c.edition.cadre().and_then(|cadre| {
             let e = cadre.emprise(o.largeur, o.hauteur);
             ((e.largeur, e.hauteur) != (o.largeur, o.hauteur))
-                .then(|| format!("encadrée : {} × {} px", e.largeur, e.hauteur))
+                .then(|| (tr().editeur.encadree)(e.largeur, e.hauteur))
         });
         let nombre = nombre_d_annotations(c.edition.document().annotations.len());
         let largeur = |texte: &str| {
@@ -1410,9 +1414,9 @@ impl Appli {
             );
             ui.add_space(10.0);
             let titre = if survol {
-                "Dépose ta capture"
+                tr().editeur.depose_ta_capture
             } else {
-                "Ouvre une capture"
+                tr().editeur.ouvre_une_capture
             };
             ui.label(
                 RichText::new(titre)
@@ -1420,10 +1424,7 @@ impl Appli {
                     .color(j.texte),
             );
             ui.add_space(2.0);
-            ui.label(
-                RichText::new("Glisse un fichier PNG ou un document ici, ou colle une image.")
-                    .color(j.texte_second),
-            );
+            ui.label(RichText::new(tr().editeur.glisse_un_fichier).color(j.texte_second));
             ui.add_space(16.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
@@ -1433,7 +1434,7 @@ impl Appli {
                 if composants::bouton_principal(
                     ui,
                     Some(Icone::Ouvrir),
-                    "Ouvrir une image…",
+                    tr().editeur.ouvrir_une_image,
                     true,
                     Some(&ouvrir),
                     None,
@@ -1442,7 +1443,7 @@ impl Appli {
                 {
                     self.dialogue_ouvrir();
                 }
-                ui.label(RichText::new("ou coller").color(j.texte_second));
+                ui.label(RichText::new(tr().editeur.ou_coller).color(j.texte_second));
                 composants::touche(ui, &coller);
             });
         });
@@ -1566,7 +1567,7 @@ impl Appli {
             clic_consomme = true;
             if let Err(raison) = edition.valider_texte() {
                 self.message = Some(Message {
-                    texte: format!("Ce texte ne s'écrit pas : {raison}"),
+                    texte: (tr().editeur.ce_texte_ne_s_ecrit_pas)(&raison),
                     erreur: true,
                     depuis: Instant::now(),
                 });
@@ -1724,7 +1725,7 @@ impl Appli {
             peintre.text(
                 zone.center(),
                 Align2::CENTER_CENTER,
-                "Dépose pour ouvrir cette capture",
+                tr().editeur.depose_pour_ouvrir,
                 apparence::gras(apparence::mesures().texte + 2.0),
                 j.texte.gamma_multiply(t),
             );
@@ -1769,14 +1770,14 @@ impl Appli {
                     TextEdit::multiline(&mut texte.contenu)
                         .desired_rows(2)
                         .desired_width(300.0)
-                        .hint_text("Ton texte")
+                        .hint_text(tr().editeur.ton_texte)
                         .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
                 );
                 if focus {
                     champ.request_focus();
                 }
                 ui.label(
-                    RichText::new("Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler")
+                    RichText::new(tr().editeur.aide_de_la_saisie)
                         .small()
                         .color(apparence::jetons(ui.ctx()).texte_second),
                 );
@@ -1791,7 +1792,7 @@ impl Appli {
         if abandonner {
             capture.edition.abandonner_texte();
         } else if valider && let Err(raison) = capture.edition.valider_texte() {
-            self.signaler(format!("Ce texte ne s'écrit pas : {raison}"));
+            self.signaler((tr().editeur.ce_texte_ne_s_ecrit_pas)(&raison));
             self.donner_le_focus_au_texte = true;
         }
     }
@@ -1820,9 +1821,10 @@ impl Appli {
             Ok(image) => {
                 let cote_max = ctx.input(|i| i.max_texture_side);
                 if image.size[0] > cote_max || image.size[1] > cote_max {
-                    self.signaler(format!(
-                        "Image de {} × {} pixels : plus grande que ce que cet écran affiche ({cote_max} pixels de côté au plus)",
-                        image.size[0], image.size[1]
+                    self.signaler((tr().editeur.image_trop_grande)(
+                        image.size[0],
+                        image.size[1],
+                        cote_max,
                     ));
                     return;
                 }
@@ -1837,7 +1839,7 @@ impl Appli {
                     }
                 }
             }
-            Err(erreur) => self.signaler(format!("Le rendu a échoué — {erreur}")),
+            Err(erreur) => self.signaler((tr().editeur.rendu_echoue)(&erreur)),
         }
     }
 
@@ -1862,12 +1864,12 @@ impl Appli {
             // Sous macOS, la fenêtre d'un document porte son nom seul ; le point de ce qui
             // n'est pas enregistré est dans son bouton de fermeture.
             Some(c) if natif => c.ouvert.nom().to_owned(),
-            Some(c) => format!(
-                "{}{} — Capture-Craft",
+            Some(c) => textes::titre_de_fenetre(&format!(
+                "{}{}",
                 c.ouvert.nom(),
                 if c.edition.est_modifie() { " •" } else { "" }
-            ),
-            None => TITRE_SANS_CAPTURE.to_owned(),
+            )),
+            None => titre_sans_capture(),
         };
         if natif {
             let (modifie, chemin) = match &self.capture {
@@ -1957,7 +1959,7 @@ fn sans_bibliotheque(ui: &mut egui::Ui, j: &apparence::Jetons, erreur: &str) {
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
         icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
         ui.add_space(8.0);
-        ui.label(RichText::new("La bibliothèque ne s'ouvre pas").color(j.texte));
+        ui.label(RichText::new(tr().editeur.bibliotheque_ne_s_ouvre_pas).color(j.texte));
         ui.add_space(2.0);
         ui.add(egui::Label::new(RichText::new(erreur).small().color(j.texte_second)).wrap());
     });
@@ -1980,38 +1982,23 @@ fn icone_de(outil: Outil) -> Icone {
 }
 
 /// Les formes d'une étape, dans l'ordre de leurs boutons.
-const FORMES_D_ETAPE: [(FormeEtape, Icone, &str); 2] = [
-    (FormeEtape::Cercle, Icone::EtapeRonde, "Étape ronde"),
-    (FormeEtape::Carre, Icone::EtapeCarree, "Étape carrée"),
-];
+fn formes_d_etape() -> [(FormeEtape, Icone, &'static str); 2] {
+    let o = &tr().outils;
+    [
+        (FormeEtape::Cercle, Icone::EtapeRonde, o.etape_ronde),
+        (FormeEtape::Carre, Icone::EtapeCarree, o.etape_carree),
+    ]
+}
 
 /// Les motifs d'un masque, dans l'ordre de leurs boutons.
-const MOTIFS: [(Motif, Icone, &str); 3] = [
-    (
-        Motif::Mosaique,
-        Icone::Masque,
-        "Mosaïque — ne garde rien de ce qu'elle couvre",
-    ),
-    (
-        Motif::Aplat,
-        Icone::Aplat,
-        "Aplat noir — ne garde rien de ce qu'il couvre",
-    ),
-    (
-        Motif::Pixelisation,
-        Icone::Pixelisation,
-        "Pixelisation — garde la teinte de la zone ; un texte court se reconstitue : pour un \
-         secret, la mosaïque ou l'aplat",
-    ),
-];
-
-/// Les bords d'un cadre déchiré, dans l'ordre de `ReglagesCadre::cotes`.
-const COTES_DECHIRES: [&str; 4] = [
-    "Bord du haut déchiré",
-    "Bord droit déchiré",
-    "Bord du bas déchiré",
-    "Bord gauche déchiré",
-];
+fn motifs() -> [(Motif, Icone, &'static str); 3] {
+    let o = &tr().outils;
+    [
+        (Motif::Mosaique, Icone::Masque, o.mosaique),
+        (Motif::Aplat, Icone::Aplat, o.aplat),
+        (Motif::Pixelisation, Icone::Pixelisation, o.pixelisation),
+    ]
+}
 
 /// Ce qui s'enclenche sur un cadre, selon son style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2024,12 +2011,9 @@ enum BasculeCadre {
 impl BasculeCadre {
     fn icone_et_nom(self) -> (Icone, &'static str) {
         match self {
-            BasculeCadre::Coins => (Icone::Coins, "Coins arrondis"),
-            BasculeCadre::FondBlanc => (
-                Icone::FondBlanc,
-                "Fond blanc — sinon transparent, pour se poser sur toute page",
-            ),
-            BasculeCadre::Creux => (Icone::Creux, "En creux — sinon saillant"),
+            BasculeCadre::Coins => (Icone::Coins, tr().outils.coins_arrondis),
+            BasculeCadre::FondBlanc => (Icone::FondBlanc, tr().outils.fond_blanc),
+            BasculeCadre::Creux => (Icone::Creux, tr().outils.en_creux),
         }
     }
 
@@ -2124,27 +2108,20 @@ impl Reglable {
         match self {
             Reglable::Etape => (
                 Icone::TailleEtape(n, carree),
-                ["Petite étape", "Étape moyenne", "Grande étape"][n as usize],
+                tr().outils.tailles_d_etape[n as usize],
             ),
             Reglable::Trait | Reglable::Selection => (Icone::Epaisseur(n), taille.nom()),
             Reglable::Texte => (
                 Icone::TailleTexte(n),
-                ["Petit texte", "Texte moyen", "Grand texte"][n as usize],
+                tr().outils.tailles_de_texte[n as usize],
             ),
-            Reglable::Masque => (
-                Icone::Grain(n),
-                ["Grain fin", "Grain moyen", "Gros grain"][n as usize],
-            ),
+            Reglable::Masque => (Icone::Grain(n), tr().outils.grains[n as usize]),
         }
     }
 }
 
 pub(crate) fn nombre_d_annotations(n: usize) -> String {
-    match n {
-        0 => "aucune annotation".to_owned(),
-        1 => "1 annotation".to_owned(),
-        n => format!("{n} annotations"),
-    }
+    (tr().commun.nombre_d_annotations)(n)
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {

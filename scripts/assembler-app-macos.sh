@@ -33,6 +33,11 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$executable" "$app/Contents/MacOS/capture-craft"
 # L'icône, tirée du code et versionnée (app/src/icone_application.rs).
 cp "$racine/app/icone/capture-craft.icns" "$app/Contents/Resources/"
+# Les langues : celles des catalogues de app/src/textes, l'anglais en repli. AppKit traduit
+# ses propres textes — le menu des champs, celui de la barre d'outils — d'après elles, avec
+# les règles de app/src/langue.rs : la langue du système si l'application la parle, sinon
+# l'anglais (ADR 0025). Elles font aussi paraître l'application dans Réglages Système ›
+# Général › Langue et région › Applications.
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -44,6 +49,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>capture-craft</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>capture-craft</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
+
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$construction</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

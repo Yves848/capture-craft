@@ -36,6 +36,7 @@ use objc2_screen_capture_kit::{
 
 use super::geometrie::{Ordre, en_rvba};
 use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
+use crate::langue::tr;
 
 pub struct ScreenCaptureKit;
 
@@ -49,10 +50,10 @@ unsafe impl<T> Send for Passe<T> {}
 
 fn texte_de(erreur: *mut NSError) -> String {
     if erreur.is_null() {
-        return "erreur sans description".into();
+        return tr().capture.erreur_sans_description.into();
     }
     let erreur = unsafe { &*erreur };
-    format!("{} (code {})", erreur.localizedDescription(), erreur.code())
+    (tr().capture.erreur_et_code)(&erreur.localizedDescription().to_string(), erreur.code())
 }
 
 impl Capteur for ScreenCaptureKit {
@@ -64,7 +65,7 @@ impl Capteur for ScreenCaptureKit {
         if CGPreflightScreenCaptureAccess() {
             return Autorisation {
                 accordee: true,
-                detail: "enregistrement de l'écran autorisé".into(),
+                detail: tr().capture.ecran_autorise.into(),
             };
         }
         // Affiche l'invite du système si elle ne l'a jamais été ; rend faux tant que
@@ -72,10 +73,7 @@ impl Capteur for ScreenCaptureKit {
         let apres_demande = CGRequestScreenCaptureAccess();
         Autorisation {
             accordee: apres_demande,
-            detail: "macOS n'autorise pas Capture-Craft à enregistrer l'écran. L'accorder dans \
-                     Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran \
-                     et de l'audio du système, puis quitter et relancer Capture-Craft."
-                .into(),
+            detail: tr().capture.ecran_non_autorise.into(),
         }
     }
 
@@ -122,7 +120,7 @@ impl Capteur for ScreenCaptureKit {
             prises.push(Prise {
                 ecran: Ecran {
                     rang,
-                    nom: format!("écran {identifiant}"),
+                    nom: (tr().capture.ecran)(&identifiant.to_string()),
                     cadre: Some(rect),
                     zone_utile: Some(zone_utile),
                     unite_par_point: 1.0,
@@ -136,7 +134,7 @@ impl Capteur for ScreenCaptureKit {
             });
         }
         if prises.is_empty() {
-            return Err("le système ne liste aucun écran".into());
+            return Err(tr().capture.aucun_ecran.into());
         }
         Ok(prises)
     }
@@ -156,8 +154,8 @@ fn contenu_partageable() -> Result<Retained<SCShareableContent>, String> {
     unsafe { SCShareableContent::getShareableContentWithCompletionHandler(&bloc) };
     match depuis.recv_timeout(Duration::from_secs(10)) {
         Ok(Ok(Passe(contenu))) => Ok(contenu),
-        Ok(Err(e)) => Err(format!("liste des écrans refusée : {e}")),
-        Err(_) => Err("liste des écrans : aucune réponse du système en 10 secondes".into()),
+        Ok(Err(e)) => Err((tr().capture.liste_refusee)(&e)),
+        Err(_) => Err(tr().capture.liste_sans_reponse.into()),
     }
 }
 
@@ -170,11 +168,16 @@ fn pixels(image: &CGImage) -> Result<ImageRvba, String> {
     let bits = CGImage::bits_per_pixel(Some(image));
     let alpha = CGImage::alpha_info(Some(image));
     let sens = CGImage::byte_order_info(Some(image));
-    let format = format!(
-        "{largeur}×{hauteur}, {bits} bits par pixel, {pas} octets par ligne, alpha {alpha:?}, sens {sens:?}"
+    let format = (tr().capture.format_detail)(
+        largeur,
+        hauteur,
+        bits,
+        pas,
+        &format!("{alpha:?}"),
+        &format!("{sens:?}"),
     );
     if bits != 32 {
-        return Err(format!("format d'image inattendu : {format}"));
+        return Err((tr().capture.format_d_image)(&format));
     }
     let alpha_en_premier = match alpha {
         CGImageAlphaInfo::PremultipliedFirst
@@ -183,17 +186,16 @@ fn pixels(image: &CGImage) -> Result<ImageRvba, String> {
         CGImageAlphaInfo::PremultipliedLast
         | CGImageAlphaInfo::Last
         | CGImageAlphaInfo::NoneSkipLast => false,
-        _ => return Err(format!("place de l'alpha inattendue : {format}")),
+        _ => return Err((tr().capture.alpha_inattendu)(&format)),
     };
     let mot_inverse = match sens {
         CGImageByteOrderInfo::Order32Little => true,
         CGImageByteOrderInfo::OrderDefault | CGImageByteOrderInfo::Order32Big => false,
-        _ => return Err(format!("sens des octets inattendu : {format}")),
+        _ => return Err((tr().capture.sens_inattendu)(&format)),
     };
     let ordre = Ordre::depuis(alpha_en_premier, mot_inverse);
-    let fournisseur =
-        CGImage::data_provider(Some(image)).ok_or("image sans fournisseur de données")?;
-    let donnees = CGDataProvider::data(Some(&fournisseur)).ok_or("image sans données")?;
+    let fournisseur = CGImage::data_provider(Some(image)).ok_or(tr().capture.sans_fournisseur)?;
+    let donnees = CGDataProvider::data(Some(&fournisseur)).ok_or(tr().capture.sans_donnees)?;
     en_rvba(
         &donnees.to_vec(),
         largeur as u32,
@@ -233,10 +235,7 @@ fn capturer(
     let largeur = (zone.size.width * densite_utile).round() as usize;
     let hauteur = (zone.size.height * densite_utile).round() as usize;
     if largeur == 0 || hauteur == 0 {
-        return (
-            Err("le système annonce un écran de taille nulle".into()),
-            Vec::new(),
-        );
+        return (Err(tr().capture.ecran_de_taille_nulle.into()), Vec::new());
     }
 
     let reglages = unsafe { SCStreamConfiguration::new() };
@@ -265,7 +264,7 @@ fn capturer(
     }
     let image = match depuis.recv_timeout(Duration::from_secs(10)) {
         Ok(resultat) => resultat,
-        Err(_) => Err("aucune image reçue du système en 10 secondes".into()),
+        Err(_) => Err(tr().capture.aucune_image_du_systeme.into()),
     };
     (image, Vec::new())
 }

@@ -50,6 +50,7 @@ use windows_capture::settings::{
 
 use super::hdr;
 use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
+use crate::langue::tr;
 
 pub struct GraphicsCapture;
 
@@ -82,7 +83,7 @@ impl GraphicsCaptureApiHandler for UneImage {
         let resultat = (|| -> Result<Brute, String> {
             let tampon = frame
                 .buffer()
-                .map_err(|e| format!("lecture de l'image : {e}"))?;
+                .map_err(|e| (tr().capture.lecture_de_l_image)(&e.to_string()))?;
             let (largeur, hauteur) = (tampon.width(), tampon.height());
             let mut sans_remplissage = Vec::new();
             let octets = tampon.as_nopadding_buffer(&mut sans_remplissage).to_vec();
@@ -131,7 +132,7 @@ impl Capteur for GraphicsCapture {
     fn autorisation(&self) -> Autorisation {
         Autorisation {
             accordee: true,
-            detail: "Windows ne demande pas d'autorisation pour capturer l'écran".into(),
+            detail: tr().capture.windows_sans_autorisation.into(),
         }
     }
 
@@ -148,23 +149,21 @@ impl Capteur for GraphicsCapture {
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
-        let ecrans = Monitor::enumerate().map_err(|e| format!("énumération des écrans : {e}"))?;
+        let ecrans =
+            Monitor::enumerate().map_err(|e| (tr().capture.enumeration)(&e.to_string()))?;
         let mut prises = Vec::new();
         for (rang, moniteur) in ecrans.into_iter().enumerate() {
             let nom = moniteur
                 .name()
                 .or_else(|_| moniteur.device_string())
-                .unwrap_or_else(|_| format!("écran {}", rang + 1));
+                .unwrap_or_else(|_| (tr().capture.ecran)(&(rang + 1).to_string()));
             let hmonitor = HMONITOR(moniteur.as_raw_hmonitor());
             let (cadre, zone_utile, peripherique) = geometrie_du_moniteur(hmonitor);
             let mut avertissements = Vec::new();
             let blanc = match peripherique.as_deref().map(blanc_sdr) {
                 Some(Ok(blanc)) => blanc,
                 Some(Err(e)) => {
-                    avertissements.push(format!(
-                        "état HDR de l'écran inconnu ({e}) : capturé comme un écran ordinaire ; \
-                         si les couleurs sont délavées, c'est lui"
-                    ));
+                    avertissements.push((tr().capture.etat_hdr_inconnu)(&e));
                     None
                 }
                 None => None,
@@ -178,17 +177,12 @@ impl Capteur for GraphicsCapture {
             if let Err(e) = &brute
                 && e.contains("Border")
             {
-                avertissements.push(format!(
-                    "Windows refuse de capturer sans la bordure jaune ({e}) : elle a paru un instant"
-                ));
+                avertissements.push((tr().capture.bordure_jaune)(e));
                 brute = une_image(moniteur, format, DrawBorderSettings::Default);
             }
             let image = brute.and_then(|b| match blanc {
                 Some(blanc) => {
-                    avertissements.push(format!(
-                        "écran HDR : ramené au blanc SDR de {:.0} nits",
-                        blanc * 80.0
-                    ));
+                    avertissements.push((tr().capture.ecran_hdr)(blanc * 80.0));
                     hdr::scrgb_vers_srgb(&b.octets, b.largeur, b.hauteur, blanc)
                 }
                 None => ImageRvba::new(b.largeur, b.hauteur, b.octets).map_err(|e| e.to_string()),
@@ -208,7 +202,7 @@ impl Capteur for GraphicsCapture {
             });
         }
         if prises.is_empty() {
-            return Err("le système ne liste aucun écran".into());
+            return Err(tr().capture.aucun_ecran.into());
         }
         Ok(prises)
     }
@@ -263,7 +257,7 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
     let (mut chemins, mut modes) = (0u32, 0u32);
     unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut chemins, &mut modes) }
         .ok()
-        .map_err(|e| format!("taille de la configuration d'affichage : {e}"))?;
+        .map_err(|e| (tr().capture.taille_de_la_configuration)(&e.to_string()))?;
     let mut tous = vec![DISPLAYCONFIG_PATH_INFO::default(); chemins as usize];
     let mut modes_ = vec![DISPLAYCONFIG_MODE_INFO::default(); modes as usize];
     unsafe {
@@ -277,7 +271,7 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
         )
     }
     .ok()
-    .map_err(|e| format!("configuration d'affichage : {e}"))?;
+    .map_err(|e| (tr().capture.configuration_d_affichage)(&e.to_string()))?;
     for chemin in tous.iter().take(chemins as usize) {
         let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
             header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
@@ -308,9 +302,7 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
         };
         let code = unsafe { DisplayConfigGetDeviceInfo(&mut couleur.header) };
         if code != 0 {
-            return Err(format!(
-                "état de la couleur avancée illisible (code {code})"
-            ));
+            return Err((tr().capture.couleur_avancee_illisible)(code));
         }
         // Deuxième bit : advancedColorEnabled.
         let hdr_actif = unsafe { couleur.Anonymous.value } & 0b10 != 0;
@@ -328,13 +320,11 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
         };
         let code = unsafe { DisplayConfigGetDeviceInfo(&mut blanc.header) };
         if code != 0 || blanc.SDRWhiteLevel == 0 {
-            return Err(format!("niveau du blanc SDR illisible (code {code})"));
+            return Err((tr().capture.blanc_sdr_illisible)(code));
         }
         return Ok(Some(hdr::blanc_sdr_du_niveau(blanc.SDRWhiteLevel)));
     }
-    Err(format!(
-        "{peripherique} absent de la configuration d'affichage"
-    ))
+    Err((tr().capture.absent_de_la_configuration)(peripherique))
 }
 
 /// Les fenêtres visibles, de la plus en avant à la plus en arrière — l'ordre

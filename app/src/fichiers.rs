@@ -16,6 +16,8 @@ use ccraft_coeur::{Document, ImageRvba, OrigineChargee, empreinte_sha256, encode
 
 use crate::bibliotheque;
 use crate::configuration::Tampon;
+use crate::langue::tr;
+use crate::textes;
 
 /// Une capture ouverte : son document, son image d'origine, et où ils s'enregistrent.
 pub struct Ouvert {
@@ -88,20 +90,19 @@ pub fn ouvrir(chemin: &Path) -> Result<Ouvert, String> {
 }
 
 fn lire(chemin: &Path) -> Result<Vec<u8>, String> {
-    fs::read(chemin).map_err(|e| format!("{} : {e}", chemin.display()))
+    fs::read(chemin).map_err(|e| textes::deux_points(chemin.display(), e))
 }
 
 fn ouvrir_document(chemin: &Path) -> Result<Ouvert, String> {
-    let json = fs::read_to_string(chemin).map_err(|e| format!("{} : {e}", chemin.display()))?;
-    let document = Document::lire(&json).map_err(|e| format!("{} : {e}", chemin.display()))?;
+    let json = fs::read_to_string(chemin).map_err(|e| textes::deux_points(chemin.display(), e))?;
+    let document = Document::lire(&json).map_err(|e| textes::deux_points(chemin.display(), e))?;
     let dossier = chemin.parent().unwrap_or(Path::new("."));
     let image = document
         .origine
         .fichier
         .split('/')
         .fold(dossier.to_path_buf(), |c, partie| c.join(partie));
-    let png =
-        lire(&image).map_err(|e| format!("l'image que ce document annote est illisible — {e}"))?;
+    let png = lire(&image).map_err(|e| (tr().fichiers.image_illisible)(&e))?;
     let origine =
         Arc::new(OrigineChargee::charger(&document.origine, &png).map_err(|e| e.to_string())?);
     Ok(Ouvert {
@@ -124,7 +125,7 @@ fn ouvrir_image(chemin: &Path) -> Result<Ouvert, String> {
     let nom = chemin
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| format!("{} : nom de fichier illisible", chemin.display()))?
+        .ok_or_else(|| (tr().fichiers.nom_illisible)(&chemin.display().to_string()))?
         .to_owned();
     let dossier = chemin.parent().unwrap_or(Path::new("."));
     let tronc = Path::new(&nom)
@@ -145,7 +146,7 @@ fn ouvrir_image(chemin: &Path) -> Result<Ouvert, String> {
     }
 
     let (document, avertissements) =
-        Document::nouveau(&nom, &png).map_err(|e| format!("{} : {e}", chemin.display()))?;
+        Document::nouveau(&nom, &png).map_err(|e| textes::deux_points(chemin.display(), e))?;
     let origine =
         Arc::new(OrigineChargee::charger(&document.origine, &png).map_err(|e| e.to_string())?);
     Ok(Ouvert {
@@ -194,7 +195,7 @@ pub fn placer(ouvert: &mut Ouvert, document: &mut Document, image: &Path) -> Res
     let nom = image
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| format!("{} : nom de fichier illisible", image.display()))?;
+        .ok_or_else(|| (tr().fichiers.nom_illisible)(&image.display().to_string()))?;
     let nom = if nom.to_ascii_lowercase().ends_with(".png") {
         nom.to_owned()
     } else {
@@ -226,7 +227,8 @@ pub fn enregistrer(
     let chemin = ouvert
         .chemin
         .clone()
-        .ok_or("aucun emplacement choisi pour ce document")?;
+        .ok_or(tr().fichiers.aucun_emplacement)?;
+
     document.valider().map_err(|e| e.to_string())?;
     if let Some(visible) = &ouvert.visible {
         let image = ouvert
@@ -235,7 +237,7 @@ pub fn enregistrer(
             .map_err(|e| e.to_string())?;
         let png = encoder_png(&image).map_err(|e| e.to_string())?;
         if let Some(dossier) = visible.parent() {
-            fs::create_dir_all(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
         }
         ecrire(visible, &png)?;
     }
@@ -261,13 +263,13 @@ pub(crate) fn ecrire(chemin: &Path, octets: &[u8]) -> Result<(), String> {
     let nom = chemin
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| format!("{} : nom de fichier illisible", chemin.display()))?;
+        .ok_or_else(|| (tr().fichiers.nom_illisible)(&chemin.display().to_string()))?;
     let provisoire = chemin.with_file_name(format!(".{nom}.{}.provisoire", std::process::id()));
     fs::write(&provisoire, octets)
         .and_then(|()| fs::rename(&provisoire, chemin))
         .map_err(|e| {
             let _ = fs::remove_file(&provisoire);
-            format!("{} : {e}", chemin.display())
+            textes::deux_points(chemin.display(), e)
         })
 }
 

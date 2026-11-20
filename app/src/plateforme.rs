@@ -9,14 +9,15 @@ use std::path::Path;
 
 /// Sous Windows, déclare le processus conscient de la densité de chaque écran. À faire en
 /// tout premier : le système n'accepte ce réglage qu'en début de vie du processus, et une
-/// fenêtre créée avant serait étirée — l'image figée floue sur un écran à 150 %.
+/// fenêtre créée avant serait étirée — l'image figée floue sur un écran à 150 %. L'erreur
+/// rendue est celle du système : la phrase qui l'encadre se dit une fois la langue connue.
 #[cfg(target_os = "windows")]
 pub fn densite_par_ecran() -> Result<(), String> {
     use windows::Win32::UI::HiDpi::{
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
     };
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }
-        .map_err(|e| format!("densité par écran refusée par le système : {e}"))
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -280,7 +281,7 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 
     let Some(fil) = MainThreadMarker::new() else {
-        return Pose::Refusee("appelée hors du fil principal".into());
+        return Pose::Refusee(crate::langue::tr().systeme.hors_du_fil_principal.into());
     };
     let Some(fenetre) = NSApplication::sharedApplication(fil)
         .windows()
@@ -323,7 +324,7 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
             // L'écran d'indice 0 est l'écran principal : celui de la barre des menus, dont
             // l'origine est (0, 0) dans les deux repères.
             let Some(principal) = NSScreen::screens(fil).firstObject() else {
-                return Pose::Refusee("macOS ne liste aucun écran".into());
+                return Pose::Refusee(crate::langue::tr().systeme.macos_sans_ecran.into());
             };
             let [x, y, l, h] =
                 crate::capture::geometrie::cadre_appkit(cadre, principal.frame().size.height);
@@ -345,8 +346,9 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     let (niveau, obtenu) = (fenetre.level(), fenetre.frame());
     let mut ecarts = Vec::new();
     if niveau != NSScreenSaverWindowLevel {
-        ecarts.push(format!(
-            "niveau {niveau} au lieu de {NSScreenSaverWindowLevel}"
+        ecarts.push((crate::langue::tr().systeme.niveau_au_lieu_de)(
+            niveau,
+            NSScreenSaverWindowLevel,
         ));
     }
     if let Some(voulu) = voulu
@@ -358,10 +360,9 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
                 r.origin.x, r.origin.y, r.size.width, r.size.height
             )
         };
-        ecarts.push(format!(
-            "posée en {} au lieu de {}",
-            dire(obtenu),
-            dire(voulu)
+        ecarts.push((crate::langue::tr().systeme.posee_au_lieu_de)(
+            &dire(obtenu),
+            &dire(voulu),
         ));
     }
     if ecarts.is_empty() {
@@ -404,7 +405,7 @@ pub fn ouvrir_dossier(dossier: &Path) -> Result<(), String> {
         .arg(dossier)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("{programme} : {e}"))
+        .map_err(|e| crate::textes::deux_points(programme, e))
 }
 
 /// Montre un fichier dans le Finder ou l'Explorateur, choisi dans son dossier. Sous Linux,
@@ -435,7 +436,7 @@ pub fn montrer_dans_le_dossier(fichier: &Path) -> Result<(), String> {
     commande
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("{:?} : {e}", commande.get_program()))
+        .map_err(|e| crate::textes::deux_points(format!("{:?}", commande.get_program()), e))
 }
 
 /// Sous Windows, cache un dossier : le point en tête de nom n'y cache rien.
@@ -444,7 +445,7 @@ pub fn cacher(dossier: &Path) -> Result<(), String> {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::HSTRING;
     unsafe { SetFileAttributesW(&HSTRING::from(dossier.as_os_str()), FILE_ATTRIBUTE_HIDDEN) }
-        .map_err(|e| format!("{} : {e}", dossier.display()))
+        .map_err(|e| crate::textes::deux_points(dossier.display(), e))
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -484,7 +485,7 @@ pub fn glisser_fichier(
     _apercu: Vec<u8>,
     _interface: eframe::egui::Context,
 ) -> Result<(), String> {
-    Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
+    Err(crate::langue::tr().systeme.glisser_sous_linux.into())
 }
 
 /// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
@@ -520,7 +521,7 @@ pub fn glisser_depuis(
     _apercu: Vec<u8>,
     _interface: eframe::egui::Context,
 ) -> Result<(), String> {
-    Err("le glisser-déposer vers une autre application n'existe pas encore sous Linux".into())
+    Err(crate::langue::tr().systeme.glisser_sous_linux.into())
 }
 
 /// Met une image aplatie dans le presse-papiers, en PNG — le format de l'export ; il n'en
@@ -579,7 +580,7 @@ fn ecrire_png(presse_papiers: &objc2_app_kit::NSPasteboard, png: &[u8]) -> Resul
     if presse_papiers.setData_forType(Some(&donnees), type_png) {
         Ok(())
     } else {
-        Err("le presse-papiers a refusé l'image".into())
+        Err(crate::langue::tr().systeme.presse_papiers_refuse.into())
     }
 }
 
@@ -596,15 +597,16 @@ impl Poignee {
     fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
         use objc2::MainThreadMarker;
         use objc2_app_kit::NSApplication;
-        let fil = MainThreadMarker::new().ok_or("appelée hors du fil principal")?;
+        let systeme = &crate::langue::tr().systeme;
+        let fil = MainThreadMarker::new().ok_or(systeme.hors_du_fil_principal)?;
         let fenetre = NSApplication::sharedApplication(fil)
             .windows()
             .iter()
             .find(|f| f.title().to_string() == titre)
-            .ok_or_else(|| format!("fenêtre « {titre} » introuvable"))?;
+            .ok_or_else(|| (systeme.fenetre_introuvable)(titre))?;
         let vue = fenetre
             .contentView()
-            .ok_or_else(|| format!("fenêtre « {titre} » sans contenu"))?;
+            .ok_or_else(|| (systeme.fenetre_sans_contenu)(titre))?;
         let pointeur = std::ptr::NonNull::from(&*vue).cast();
         Ok(Poignee {
             _vue: vue,
@@ -634,11 +636,13 @@ impl Poignee {
     fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
         use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
         use windows::core::{HSTRING, PCWSTR};
-        let fenetre = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }
-            .map_err(|e| format!("fenêtre « {titre} » introuvable : {e}"))?;
+        let fenetre =
+            unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }.map_err(|e| {
+                (crate::langue::tr().systeme.fenetre_introuvable_car)(titre, &e.to_string())
+            })?;
         std::num::NonZeroIsize::new(fenetre.0 as isize)
             .map(Poignee)
-            .ok_or_else(|| format!("fenêtre « {titre} » introuvable"))
+            .ok_or_else(|| (crate::langue::tr().systeme.fenetre_introuvable)(titre))
     }
 }
 
@@ -693,7 +697,7 @@ impl BarreDesMenus {
             use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
             let _ = raccourci;
             (
-                "Capturer une zone".to_owned(),
+                crate::langue::tr().commun.capturer_une_zone.to_owned(),
                 Some(Accelerator::new(
                     Modifiers::SHIFT | Modifiers::META,
                     Code::Digit4,
@@ -701,14 +705,21 @@ impl BarreDesMenus {
             )
         };
         #[cfg(not(target_os = "macos"))]
-        let (capturer, equivalent) = (format!("Capturer une zone\t{raccourci}"), None);
+        let (capturer, equivalent) = (
+            format!(
+                "{}\t{raccourci}",
+                crate::langue::tr().commun.capturer_une_zone
+            ),
+            None,
+        );
+        let commun = &crate::langue::tr().commun;
         let elements = [
             (capturer, ActionDuMenu::Capturer),
             (
-                "Ouvrir la bibliothèque".to_owned(),
+                commun.ouvrir_la_bibliotheque.to_owned(),
                 ActionDuMenu::Bibliotheque,
             ),
-            ("Ouvrir l'éditeur".to_owned(), ActionDuMenu::Editeur),
+            (commun.ouvrir_l_editeur.to_owned(), ActionDuMenu::Editeur),
             (
                 format!("{}…", crate::reglages::nom()),
                 ActionDuMenu::Reglages,
@@ -727,7 +738,7 @@ impl BarreDesMenus {
             ids.push((element.id().clone(), action));
             menu.append(&element).map_err(|e| e.to_string())?;
         }
-        let quitter = MenuItem::new("Quitter Capture-Craft", true, None);
+        let quitter = MenuItem::new(crate::langue::tr().menu.quitter, true, None);
         ids.push((quitter.id().clone(), ActionDuMenu::Quitter));
         menu.append_items(&[&PredefinedMenuItem::separator(), &quitter])
             .map_err(|e| e.to_string())?;
@@ -763,7 +774,7 @@ impl BarreDesMenus {
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub fn installer(_ctx: &eframe::egui::Context, _raccourci: &str) -> Result<Self, String> {
-        Err("pas d'icône dans la zone de notification sous Linux".into())
+        Err(crate::langue::tr().menu.pas_d_icone_sous_linux.into())
     }
 
     /// La prochaine action demandée, s'il y en a une.

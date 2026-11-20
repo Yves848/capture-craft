@@ -1,6 +1,10 @@
 //! La fenêtre des réglages — issue #21 : la « configuration » de Capture-Craft. Elle règle
-//! aujourd'hui le filigrane : où il se pose — à la copie, à l'enregistrement —, ce qu'il
-//! dit — un texte, un logo —, son allure et sa place.
+//! la langue de l'application (issue #27), et le filigrane : où il se pose — à la copie, à
+//! l'enregistrement —, ce qu'il dit — un texte, un logo —, son allure et sa place.
+//!
+//! La langue choisie s'enregistre comme le reste, mais ne prend qu'au prochain lancement
+//! (ADR 0025) : la fenêtre le dit tant que la langue en vigueur n'est pas celle qui sera
+//! prise.
 //!
 //! Un réglage s'applique dès qu'on le touche, comme dans les réglages de macOS et de
 //! Windows : la copie suivante le porte. Il s'enregistre un instant après, dans le fichier de
@@ -25,7 +29,9 @@ use crate::apparence::{self, Jetons};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
-use crate::modele::PALETTE;
+use crate::langue::{self, Langue, Origine, tr};
+use crate::modele::palette;
+use crate::textes;
 
 /// Le temps qu'on laisse passer après un changement avant d'écrire le fichier : un curseur
 /// qu'on fait glisser ne l'écrit pas à chaque image.
@@ -40,15 +46,21 @@ const LARGEUR_DES_ETIQUETTES: f32 = 72.0;
 /// Le nom des réglages, comme chaque système nomme les siens.
 pub fn nom() -> &'static str {
     if cfg!(target_os = "macos") {
-        "Réglages"
+        tr().reglages.nom_macos
     } else {
-        "Paramètres"
+        tr().reglages.nom_ailleurs
     }
+}
+
+/// Le nom d'une des neuf places d'un filigrane seul.
+fn nom_d_ancre(ancre: Ancre) -> &'static str {
+    let rang = Ancre::TOUTES.iter().position(|a| *a == ancre).unwrap_or(0);
+    tr().reglages.ancres[rang]
 }
 
 /// Le texte d'une couleur de la palette, ou son code.
 fn nom_de_couleur(couleur: Couleur) -> String {
-    PALETTE
+    palette()
         .iter()
         .find(|(_, c)| *c == couleur)
         .map_or_else(|| couleur.to_string(), |(nom, _)| (*nom).to_owned())
@@ -130,7 +142,7 @@ impl FenetreDesReglages {
 
     pub fn fenetre() -> egui::ViewportBuilder {
         egui::ViewportBuilder::default()
-            .with_title(format!("{} — Capture-Craft", nom()))
+            .with_title(textes::titre_de_fenetre(nom()))
             .with_app_id("capture-craft")
             .with_inner_size([1060.0, 700.0])
             .with_min_inner_size([820.0, 560.0])
@@ -193,9 +205,8 @@ impl FenetreDesReglages {
             Ok(mise_de_cote) => {
                 self.echec_d_enregistrement = None;
                 if let Some(cote) = mise_de_cote {
-                    self.message = Some(Message::info(format!(
-                        "L'ancienne configuration, illisible, est gardée sous « {} »",
-                        cote.file_name().unwrap_or_default().to_string_lossy()
+                    self.message = Some(Message::info((tr().reglages.ancienne_gardee)(
+                        &cote.file_name().unwrap_or_default().to_string_lossy(),
                     )));
                 }
             }
@@ -231,8 +242,8 @@ impl FenetreDesReglages {
 
     fn choisir_un_logo(&mut self) {
         let Some(chemin) = rfd::FileDialog::new()
-            .set_title("Choisir le logo du filigrane")
-            .add_filter("Image PNG", &["png"])
+            .set_title(tr().reglages.choisir_le_logo)
+            .add_filter(tr().commun.image_png, &["png"])
             .pick_file()
         else {
             return;
@@ -241,10 +252,9 @@ impl FenetreDesReglages {
             .map_err(|e| e.to_string())
             .and_then(|m| {
                 if m.len() as usize > OCTETS_MAX_LOGO {
-                    Err(format!(
-                        "{} Kio : un logo en fait {} au plus",
-                        m.len() / 1024,
-                        OCTETS_MAX_LOGO / 1024
+                    Err((tr().reglages.logo_trop_lourd)(
+                        (m.len() / 1024) as usize,
+                        OCTETS_MAX_LOGO / 1024,
                     ))
                 } else {
                     std::fs::read(&chemin).map_err(|e| e.to_string())
@@ -254,9 +264,9 @@ impl FenetreDesReglages {
         match lu {
             Ok(logo) => self.brouillon.filigrane.dessin.logo = Some(logo),
             Err(e) => {
-                self.message = Some(Message::echec(format!(
-                    "{} ne sert pas de logo — {e}",
-                    chemin.file_name().unwrap_or_default().to_string_lossy()
+                self.message = Some(Message::echec((tr().reglages.pas_un_logo)(
+                    &chemin.file_name().unwrap_or_default().to_string_lossy(),
+                    &e,
                 )))
             }
         }
@@ -298,13 +308,9 @@ impl FenetreDesReglages {
                     let (carre, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
                     icones::dessiner(ui.painter(), carre, Icone::Reglages, j.texte, j.chrome, 0.0);
                     ui.label(
-                        RichText::new("Filigrane")
+                        RichText::new(nom())
                             .font(apparence::gras(m.titre))
                             .color(j.texte),
-                    );
-                    ui.label(
-                        RichText::new("posé sur l'image qui sort de Capture-Craft")
-                            .color(j.texte_second),
                     );
                 });
             });
@@ -339,44 +345,23 @@ impl FenetreDesReglages {
     /// La barre d'état. Un échec s'y dit par l'icône d'alerte, le texte dans l'encre
     /// ordinaire : le rouge du système ne se lit pas assez en texte.
     fn etat(&self, ui: &mut egui::Ui, j: &Jetons) {
+        let r = &tr().reglages;
         let (texte, echec, couleur) = if let Some(refus) = &self.refus {
-            (
-                format!(
-                    "Ce réglage ne s'applique pas — {refus}. Le filigrane d'avant reste en vigueur."
-                ),
-                true,
-                j.texte,
-            )
+            ((r.refus)(refus), true, j.texte)
         } else if let Some(echec) = &self.echec_d_enregistrement {
-            (
-                format!("Appliqué, mais pas enregistré — {echec}. Il sera perdu en quittant."),
-                true,
-                j.texte,
-            )
+            ((r.pas_enregistre)(echec), true, j.texte)
         } else if let Some(illisible) = self.configuration.illisible() {
-            (
-                format!("Rien n'est appliqué : {illisible}. Le premier réglage la met de côté."),
-                true,
-                j.texte,
-            )
+            ((r.rien_n_est_applique)(&illisible), true, j.texte)
         } else if self.a_enregistrer.is_some() {
-            (
-                "Appliqué ; enregistrement…".to_owned(),
-                false,
-                j.texte_second,
-            )
+            (r.enregistrement.to_owned(), false, j.texte_second)
         } else {
             match self.configuration.fichier() {
                 Ok(fichier) => (
-                    format!("Enregistrés dans {}", fichier.display()),
+                    (r.enregistres_dans)(&fichier.display().to_string()),
                     false,
                     j.texte_second,
                 ),
-                Err(e) => (
-                    format!("Nulle part où les enregistrer : {e}"),
-                    true,
-                    j.texte,
-                ),
+                Err(e) => ((r.nulle_part)(&e), true, j.texte),
             }
         };
         let taille = apparence::mesures().etat;
@@ -391,52 +376,73 @@ impl FenetreDesReglages {
         });
     }
 
+    /// La langue de l'application : celle du système, ou une qu'on choisit. Elle prend au
+    /// prochain lancement : la section dit laquelle sera prise, et pourquoi.
+    fn langue(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let r = &tr().reglages;
+        groupe(ui, j, r.langue, None);
+        let actif = self
+            .brouillon
+            .langue
+            .as_deref()
+            .and_then(|code| Langue::TOUTES.iter().position(|l| l.code() == code))
+            .map_or(0, |rang| rang + 1);
+        let mut choix = vec![r.langue_du_systeme];
+        choix.extend(Langue::TOUTES.iter().map(|l| l.nom_propre()));
+        match segments(ui, j, "langue", &choix, actif) {
+            Some(0) => self.brouillon.langue = None,
+            Some(rang) => self.brouillon.langue = Some(Langue::TOUTES[rang - 1].code().to_owned()),
+            None => {}
+        }
+        // Ce que le prochain lancement prendra, d'après les langues du système lues à
+        // celui-ci : les changer d'ici là, c'est aussi changer la réponse.
+        let prise = langue::resoudre(
+            self.brouillon.langue.as_deref(),
+            langue::du_systeme_au_lancement(),
+        );
+        let nom = (r.nom_dans_la_phrase)(prise.langue);
+        match &prise.origine {
+            Origine::Choisie => {}
+            Origine::Systeme => note(ui, j, &(r.suit_le_systeme)(nom)),
+            Origine::ParDefaut => note(ui, j, &(r.par_defaut)(nom)),
+            Origine::Inconnue(code) => avertir(ui, j, &(r.langue_inconnue)(code, nom)),
+        }
+        if prise.langue != langue::courante() {
+            avertir(ui, j, r.au_prochain_lancement);
+        }
+    }
+
     fn formulaire(&mut self, ui: &mut egui::Ui, j: &Jetons) {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.spacing_mut().slider_width = 170.0;
-        let reglage = &mut self.brouillon.filigrane;
+        let r = &tr().reglages;
+        self.langue(ui, j);
 
-        section(ui, j, "Où le poser");
-        ui.checkbox(&mut reglage.a_la_copie, "À la copie");
-        note(
-            ui,
-            j,
-            "L'image copiée depuis la vignette, la bibliothèque et l'éditeur.",
-        );
-        ui.checkbox(&mut reglage.a_l_enregistrement, "À l'enregistrement");
-        note(
-            ui,
-            j,
-            "L'image de la bibliothèque — celle qu'emportent le glisser-déposer et le Finder \
-             ou l'Explorateur — et l'image exportée. Une image déjà rangée le prend quand elle \
-             est réécrite : enregistrée, copiée ou glissée.",
-        );
+        groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
+
+        let reglage = &mut self.brouillon.filigrane;
+        section(ui, j, r.ou_le_poser);
+        ui.checkbox(&mut reglage.a_la_copie, r.a_la_copie);
+        note(ui, j, r.a_la_copie_detail);
+        ui.checkbox(&mut reglage.a_l_enregistrement, r.a_l_enregistrement);
+        note(ui, j, r.a_l_enregistrement_detail);
         if !reglage.a_la_copie && !reglage.a_l_enregistrement {
-            avertir(ui, j, "Le filigrane n'est posé nulle part.");
+            avertir(ui, j, r.pose_nulle_part);
         } else if reglage.dessin.est_vide() {
-            avertir(
-                ui,
-                j,
-                "Le filigrane n'a ni texte ni logo : rien n'est posé.",
-            );
+            avertir(ui, j, r.ni_texte_ni_logo);
         }
 
-        section(ui, j, "Ce qu'il dit");
+        section(ui, j, r.ce_qu_il_dit);
         let dessin = &mut reglage.dessin;
-        champ_multiligne(
-            ui,
-            j,
-            &mut dessin.texte,
-            "© 2026 Ton nom — une ou plusieurs lignes",
-        );
+        champ_multiligne(ui, j, &mut dessin.texte, r.invite_du_texte);
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Graisse");
+            etiquette(ui, j, r.graisse);
             let grasse = dessin.graisse == Graisse::Grasse;
             match segments(
                 ui,
                 j,
                 "graisse",
-                &["Normale", "Grasse"],
+                &[r.normale, r.grasse],
                 usize::from(grasse),
             ) {
                 Some(0) => dessin.graisse = Graisse::Normale,
@@ -445,9 +451,9 @@ impl FenetreDesReglages {
             }
         });
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Couleur");
+            etiquette(ui, j, r.couleur);
             ui.spacing_mut().item_spacing.x = 2.0;
-            for (nom, couleur) in PALETTE {
+            for (nom, couleur) in palette() {
                 if composants::pastille(ui, vers_egui(couleur), dessin.couleur == couleur, nom)
                     .clicked()
                 {
@@ -455,20 +461,20 @@ impl FenetreDesReglages {
                 }
             }
         });
-        if !PALETTE.iter().any(|(_, c)| *c == dessin.couleur) {
+        if !palette().iter().any(|(_, c)| *c == dessin.couleur) {
             note(
                 ui,
                 j,
-                &format!("Couleur du fichier : {}", nom_de_couleur(dessin.couleur)),
+                &(r.couleur_du_fichier)(&nom_de_couleur(dessin.couleur)),
             );
         }
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Liseré");
+            etiquette(ui, j, r.lisere);
             ui.spacing_mut().item_spacing.x = 2.0;
             if pastille_aucune(ui, j, dessin.lisere.is_none()).clicked() {
                 dessin.lisere = None;
             }
-            for (nom, couleur) in PALETTE {
+            for (nom, couleur) in palette() {
                 if composants::pastille(ui, vers_egui(couleur), dessin.lisere == Some(couleur), nom)
                     .clicked()
                 {
@@ -477,13 +483,9 @@ impl FenetreDesReglages {
             }
         });
         if let Some(lisere) = dessin.lisere
-            && !PALETTE.iter().any(|(_, c)| *c == lisere)
+            && !palette().iter().any(|(_, c)| *c == lisere)
         {
-            note(
-                ui,
-                j,
-                &format!("Liseré du fichier : {}", nom_de_couleur(lisere)),
-            );
+            note(ui, j, &(r.lisere_du_fichier)(&nom_de_couleur(lisere)));
         }
 
         let mut choisir = false;
@@ -491,7 +493,7 @@ impl FenetreDesReglages {
         let vignette = self.vignette_du_logo();
         let dessin = &mut self.brouillon.filigrane.dessin;
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Logo");
+            etiquette(ui, j, r.logo);
             if let Some((texture, (l, h))) = vignette {
                 let echelle = (28.0 / h as f32).min(120.0 / l as f32);
                 ui.add(egui::Image::new((
@@ -503,36 +505,32 @@ impl FenetreDesReglages {
                         .size(apparence::mesures().petit)
                         .color(j.texte_second),
                 );
-                retirer = composants::bouton_secondaire(ui, "Retirer").clicked();
+                retirer = composants::bouton_secondaire(ui, r.retirer).clicked();
             }
             let texte = if dessin.logo.is_some() {
-                "Changer…"
+                r.changer
             } else {
-                "Choisir une image PNG…"
+                r.choisir_une_image
             };
             choisir = composants::bouton_secondaire(ui, texte).clicked();
         });
-        note(
-            ui,
-            j,
-            "À gauche du texte, à sa hauteur. Il est copié dans la configuration : le fichier \
-             d'origine peut ensuite bouger ou disparaître.",
-        );
+        note(ui, j, r.logo_detail);
 
-        section(ui, j, "Son allure");
+        section(ui, j, r.son_allure);
+        let pourcent = tr().commun.suffixe_pourcent;
         let dessin = &mut self.brouillon.filigrane.dessin;
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Opacité");
-            ui.add(egui::Slider::new(&mut dessin.opacite, OPACITE.0..=OPACITE.1).suffix(" %"));
+            etiquette(ui, j, r.opacite);
+            ui.add(egui::Slider::new(&mut dessin.opacite, OPACITE.0..=OPACITE.1).suffix(pourcent));
         });
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Hauteur");
+            etiquette(ui, j, r.hauteur);
             let relative = matches!(dessin.hauteur, Hauteur::Relative { .. });
             match segments(
                 ui,
                 j,
                 "hauteur",
-                &["Selon l'image", "En pixels"],
+                &[r.selon_l_image, r.en_pixels],
                 usize::from(!relative),
             ) {
                 Some(0) if !relative => {
@@ -552,7 +550,7 @@ impl FenetreDesReglages {
             etiquette(ui, j, "");
             match &mut dessin.hauteur {
                 Hauteur::Relative { pourcent } => {
-                    ui.add(decimal(pourcent, POURCENT, " %"));
+                    ui.add(decimal(pourcent, POURCENT));
                     self.memoire.pourcent = *pourcent;
                 }
                 Hauteur::Fixe { pixels } => {
@@ -566,27 +564,21 @@ impl FenetreDesReglages {
                 }
             }
         });
-        note(
-            ui,
-            j,
-            "Selon l'image, en % de son petit côté : il garde sa place d'une petite capture à \
-             un écran entier, Retina ou non. Trop grand pour l'image, il est réduit jusqu'à y \
-             tenir.",
-        );
+        note(ui, j, r.hauteur_detail);
         ui.horizontal(|ui| {
-            etiquette(ui, j, "Angle");
+            etiquette(ui, j, r.angle);
             ui.add(
                 egui::Slider::new(&mut dessin.angle, ANGLE.0..=ANGLE.1)
                     .suffix("°")
                     .step_by(1.0)
                     .integer(),
             );
-            if dessin.angle != 0.0 && composants::bouton_secondaire(ui, "Droit").clicked() {
+            if dessin.angle != 0.0 && composants::bouton_secondaire(ui, r.droit).clicked() {
                 dessin.angle = 0.0;
             }
         });
 
-        section(ui, j, "Sa place");
+        section(ui, j, r.sa_place);
         let choisie = match dessin.disposition {
             Disposition::Ancre { ancre, .. } => Some(ancre),
             Disposition::Mosaique { .. } => None,
@@ -597,7 +589,7 @@ impl FenetreDesReglages {
                 ui,
                 j,
                 "disposition",
-                &["Un seul", "En mosaïque"],
+                &[r.un_seul, r.en_mosaique],
                 usize::from(choisie.is_none()),
             ) {
                 Some(0) if choisie.is_none() => {
@@ -617,40 +609,30 @@ impl FenetreDesReglages {
         match &mut dessin.disposition {
             Disposition::Ancre { ancre, marge } => {
                 ui.horizontal(|ui| {
-                    etiquette(ui, j, "Coin");
+                    etiquette(ui, j, r.coin);
                     if let Some(nouvelle) = grille_des_ancres(ui, j, Some(*ancre)) {
                         *ancre = nouvelle;
                     }
-                    ui.label(RichText::new(ancre.nom()).color(j.texte_second));
+                    ui.label(RichText::new(nom_d_ancre(*ancre)).color(j.texte_second));
                 });
                 ui.horizontal(|ui| {
-                    etiquette(ui, j, "Marge");
-                    ui.add(decimal(marge, MARGE, " %"));
+                    etiquette(ui, j, r.marge);
+                    ui.add(decimal(marge, MARGE));
                 });
-                note(ui, j, "La marge est en % du petit côté de l'image.");
+                note(ui, j, r.marge_detail);
                 self.memoire.marge = *marge;
                 self.memoire.ancre = *ancre;
             }
             Disposition::Mosaique { ecart } => {
                 ui.horizontal(|ui| {
-                    etiquette(ui, j, "Écart");
-                    ui.add(decimal(ecart, ECART, " %"));
+                    etiquette(ui, j, r.ecart);
+                    ui.add(decimal(ecart, ECART));
                 });
-                note(
-                    ui,
-                    j,
-                    "Répété en quinconce sur toute l'image, incliné de l'angle choisi. L'écart \
-                     est en % du petit côté de l'image.",
-                );
+                note(ui, j, r.ecart_detail);
                 self.memoire.ecart = *ecart;
             }
         }
-        note(
-            ui,
-            j,
-            "Sur une capture encadrée, il se pose sur la capture, sous le cadre : tailles et \
-             place se mesurent sur elle, et la marge, l'ombre ou la déchirure restent nettes.",
-        );
+        note(ui, j, r.encadree_detail);
         ui.add_space(12.0);
         if retirer {
             self.brouillon.filigrane.dessin.logo = None;
@@ -681,24 +663,41 @@ impl FenetreDesReglages {
                 StrokeKind::Outside,
             );
             ui.add_space(8.0);
-            let ou = match (reglage.a_la_copie, reglage.a_l_enregistrement) {
-                (true, true) => "posé à la copie et à l'enregistrement",
-                (true, false) => "posé à la copie seulement",
-                (false, true) => "posé à l'enregistrement seulement",
-                (false, false) => "posé nulle part pour l'instant",
-            };
             ui.label(
-                RichText::new(format!(
-                    "Aperçu sur une capture inventée de {} × {} pixels — {ou}",
-                    EXEMPLE.0, EXEMPLE.1
+                RichText::new((tr().reglages.apercu)(
+                    EXEMPLE.0,
+                    EXEMPLE.1,
+                    reglage.a_la_copie,
+                    reglage.a_l_enregistrement,
                 ))
                 .size(m.petit)
                 .color(j.texte_second),
             );
             if let Some(refus) = &self.refus {
-                composants::echec(ui, &format!("Ne s'applique pas : {refus}"));
+                composants::echec(ui, &(tr().reglages.ne_s_applique_pas)(refus));
             }
         });
+    }
+}
+
+/// Le titre d'un groupe de réglages — la langue, le filigrane —, et ce qu'il règle. Un filet
+/// le sépare du groupe d'avant.
+fn groupe(ui: &mut egui::Ui, j: &Jetons, titre: &str, detail: Option<&str>) {
+    let premier = ui.min_rect().height() < 1.0;
+    if !premier {
+        ui.add_space(14.0);
+        let largeur = ui.available_width();
+        let (filet, _) = ui.allocate_exact_size(Vec2::new(largeur, 1.0), Sense::hover());
+        ui.painter().rect_filled(filet, 0.0, j.filet);
+        ui.add_space(6.0);
+    }
+    ui.label(
+        RichText::new(titre)
+            .font(apparence::gras(apparence::mesures().titre))
+            .color(j.texte),
+    );
+    if let Some(detail) = detail {
+        ui.label(RichText::new(detail).color(j.texte_second));
     }
 }
 
@@ -795,13 +794,15 @@ fn etiquette(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
     );
 }
 
-/// Un curseur décimal, la virgule à la française.
-fn decimal<'a>(valeur: &'a mut f32, (min, max): (f32, f32), suffixe: &str) -> egui::Slider<'a> {
+/// Un curseur décimal en pourcents, écrit comme dans la langue de l'interface : la virgule
+/// à la française.
+fn decimal<'a>(valeur: &'a mut f32, (min, max): (f32, f32)) -> egui::Slider<'a> {
+    let c = &tr().commun;
     egui::Slider::new(valeur, min..=max)
         .step_by(0.5)
-        .suffix(suffixe.to_owned())
-        .custom_formatter(|v, _| format!("{v:.1}").replace('.', ","))
-        .custom_parser(|texte| texte.trim().replace(',', ".").parse().ok())
+        .suffix(c.suffixe_pourcent)
+        .custom_formatter(|v, _| (c.decimal)(v as f32))
+        .custom_parser(|texte| (c.lire_un_decimal)(texte))
 }
 
 /// Des choix exclusifs côte à côte, comme le contrôle segmenté de macOS : rend celui qu'on
@@ -880,7 +881,7 @@ fn segments(
 fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Response {
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
     reponse.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::RadioButton, true, choisie, "Aucun")
+        egui::WidgetInfo::selected(egui::Role::RadioButton, true, choisie, tr().commun.aucun)
     });
     let t = composants::survol(ui, &reponse, true);
     let centre = cadre.center();
@@ -898,7 +899,7 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
             Stroke::new(1.0, j.texte_second.gamma_multiply(t)),
         );
     }
-    reponse.on_hover_text("Aucun")
+    reponse.on_hover_text(tr().commun.aucun)
 }
 
 /// Une phrase d'explication, sous un réglage.
@@ -946,10 +947,11 @@ fn grille_des_ancres(ui: &mut egui::Ui, j: &Jetons, choisie: Option<Ancre>) -> O
         let reponse = ui
             .interact(
                 rect,
-                ui.scope_id().with(("ancre", ancre.nom())),
+                ui.scope_id().with(("ancre", ancre.place())),
                 Sense::click(),
             )
-            .on_hover_text(ancre.nom());
+            .on_hover_text(nom_d_ancre(ancre));
+
         let t = composants::survol(ui, &reponse, true);
         let arrondi = CornerRadius::same(4);
         let peintre = ui.painter();

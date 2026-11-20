@@ -16,6 +16,8 @@ use eframe::egui;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 
+use crate::langue::tr;
+
 /// Ce que le système fait de la touche que l'on veut.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EtatSysteme {
@@ -53,12 +55,6 @@ impl Systeme {
     };
 }
 
-/// Le réglage qui rend la touche, à dire mot pour mot.
-const REGLAGE_MACOS: &str = "Réglages Système › Clavier › Raccourcis clavier… › Captures d'écran : \
-     décocher « Enregistrer une image de la zone sélectionnée dans un fichier »";
-const REGLAGE_WINDOWS: &str = "Paramètres › Accessibilité › Clavier : désactiver « Utiliser la \
-     touche Impr. écran pour ouvrir la capture d'écran », puis Réessayer";
-
 /// Ce que l'accueil dit du raccourci.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -86,18 +82,15 @@ impl Verdict {
     /// Une phrase pour l'accueil et le menu.
     pub fn phrase(&self, touche: &str) -> String {
         match self {
-            Verdict::Pret => format!("{touche} capture une zone de l'écran."),
-            Verdict::PrisParLeSysteme { reglage } => format!(
-                "{touche} est encore pris par le système : c'est sa capture qui part, pas \
-                 celle de Capture-Craft. Pour le rendre : {reglage}."
-            ),
+            Verdict::Pret => (tr().raccourci.pret)(touche),
+            Verdict::PrisParLeSysteme { reglage } => {
+                (tr().raccourci.pris_par_le_systeme)(touche, reglage)
+            }
             Verdict::Refuse { raison, conseil } => match conseil {
-                Some(conseil) => {
-                    format!("{touche} n'a pas pu être enregistré ({raison}). {conseil}.")
-                }
-                None => format!("{touche} n'a pas pu être enregistré ({raison})."),
+                Some(conseil) => (tr().raccourci.refuse_avec_conseil)(touche, raison, conseil),
+                None => (tr().raccourci.refuse)(touche, raison),
             },
-            Verdict::Incertain { raison } => format!("{touche} est enregistré, mais {raison}."),
+            Verdict::Incertain { raison } => (tr().raccourci.incertain)(touche, raison),
         }
     }
 }
@@ -109,45 +102,39 @@ pub fn juger(
     reglage: &EtatSysteme,
 ) -> Verdict {
     let le_systeme_la_garde = matches!(reglage, EtatSysteme::ParDefaut | EtatSysteme::Actif);
+    // Le réglage qui rend la touche, à dire mot pour mot, dans la langue du système.
+    let r = &tr().raccourci;
     match (systeme, enregistrement) {
         // macOS accepte l'enregistrement d'un raccourci que le système garde : seul le
         // réglage dit qui recevra la touche.
         (Systeme::MacOs, Ok(())) if le_systeme_la_garde => Verdict::PrisParLeSysteme {
-            reglage: REGLAGE_MACOS,
+            reglage: r.reglage_macos,
         },
         (Systeme::MacOs, Ok(())) => match reglage {
             EtatSysteme::Illisible(e) => Verdict::Incertain {
-                raison: format!(
-                    "le réglage des captures d'écran de macOS est illisible ({e}) : si la capture \
-                     du système part à la place, {REGLAGE_MACOS}"
-                ),
+                raison: (r.reglage_macos_illisible)(e),
             },
             _ => Verdict::Pret,
         },
         (Systeme::MacOs, Err(raison)) => Verdict::Refuse {
             raison,
-            conseil: le_systeme_la_garde.then_some(REGLAGE_MACOS),
+            conseil: le_systeme_la_garde.then_some(r.reglage_macos),
         },
         (Systeme::Windows, Err(raison)) if le_systeme_la_garde => Verdict::Refuse {
             raison,
-            conseil: Some(REGLAGE_WINDOWS),
+            conseil: Some(r.reglage_windows),
         },
         (Systeme::Windows, Err(raison)) => Verdict::Refuse {
             raison,
-            conseil: Some(
-                "Une autre application la garde peut-être déjà — Greenshot, ShareX, OneDrive : \
-                 la fermer, puis Réessayer",
-            ),
+            conseil: Some(r.autre_application),
         },
         (Systeme::Windows, Ok(())) if le_systeme_la_garde => Verdict::Incertain {
-            raison: format!(
-                "Windows peut ouvrir aussi l'Outil Capture ; si c'est le cas : {REGLAGE_WINDOWS}"
-            ),
+            raison: (r.outil_capture)(r.reglage_windows),
         },
         (Systeme::Windows | Systeme::Linux, Ok(())) => Verdict::Pret,
         (Systeme::Linux, Err(raison)) => Verdict::Refuse {
             raison,
-            conseil: Some("Sous Wayland, les raccourcis globaux ne passent pas par X11"),
+            conseil: Some(r.wayland),
         },
     }
 }
@@ -156,7 +143,7 @@ pub fn juger(
 pub fn etiquette() -> &'static str {
     match Systeme::ICI {
         Systeme::MacOs => "⇧⌘4",
-        Systeme::Windows | Systeme::Linux => "Impr. écran",
+        Systeme::Windows | Systeme::Linux => tr().raccourci.impr_ecran,
     }
 }
 
@@ -258,7 +245,7 @@ fn reglage_du_systeme() -> EtatSysteme {
     windows_de(
         code.is_ok().then_some(valeur),
         code == ERROR_FILE_NOT_FOUND,
-        || format!("code {}", code.0),
+        || (tr().raccourci.code)(i64::from(code.0)),
     )
 }
 
@@ -325,13 +312,23 @@ mod macos {
             return EtatSysteme::ParDefaut;
         };
         let Some(tous) = tous.downcast_ref::<CFDictionary>() else {
-            return EtatSysteme::Illisible("AppleSymbolicHotKeys n'est pas un dictionnaire".into());
+            return EtatSysteme::Illisible(
+                crate::langue::tr()
+                    .raccourci
+                    .reglage_pas_un_dictionnaire
+                    .into(),
+            );
         };
         let Some(entree) = cherche(tous, "30") else {
             return EtatSysteme::ParDefaut;
         };
         let Some(entree) = entree.downcast_ref::<CFDictionary>() else {
-            return EtatSysteme::Illisible("l'entrée 30 n'est pas un dictionnaire".into());
+            return EtatSysteme::Illisible(
+                crate::langue::tr()
+                    .raccourci
+                    .entree_pas_un_dictionnaire
+                    .into(),
+            );
         };
         let actif = match cherche(entree, "enabled") {
             Some(v) => match v.downcast_ref::<CFBoolean>() {

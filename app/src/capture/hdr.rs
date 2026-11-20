@@ -15,6 +15,8 @@
 
 use ccraft_coeur::ImageRvba;
 
+use crate::langue::tr;
+
 /// Un demi-flottant IEEE 754 (binaire 16 bits) en flottant.
 pub fn demi(h: u16) -> f32 {
     let signe = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
@@ -55,14 +57,17 @@ pub fn scrgb_vers_srgb(
 ) -> Result<ImageRvba, String> {
     let attendu = largeur as usize * hauteur as usize * 8;
     if octets.len() != attendu {
-        return Err(format!(
-            "{} octets reçus pour {largeur}×{hauteur} pixels en demi-flottants, {attendu} attendus",
-            octets.len()
+        return Err((tr().capture.demi_flottants)(
+            octets.len(),
+            largeur,
+            hauteur,
+            attendu,
         ));
     }
     if !blanc_sdr.is_finite() || blanc_sdr <= 0.0 {
-        return Err(format!("niveau du blanc SDR invalide : {blanc_sdr}"));
+        return Err((tr().capture.blanc_sdr_invalide)(blanc_sdr));
     }
+
     let mut sortie = Vec::with_capacity(largeur as usize * hauteur as usize * 4);
     for pixel in octets.as_chunks::<8>().0 {
         let composante = |i: usize| demi(u16::from_le_bytes([pixel[i], pixel[i + 1]]));

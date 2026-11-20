@@ -9,6 +9,7 @@
 
 use ccraft_coeur::{Bord, Bordure, Cadre, Cote, Couleur, Document, Ombre, Relief};
 
+use crate::langue::tr;
 use crate::modele::Taille;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,25 +39,22 @@ impl Style {
 
     /// Ce que le style fait, et à quoi il sert : l'infobulle de son bouton.
     pub fn description(self) -> &'static str {
+        let c = &tr().cadres;
         match self {
-            Style::Aucun => "Sans cadre : la capture telle qu'annotée",
-            Style::Filet => {
-                "Filet : un trait autour, pour qu'une capture claire se détache d'une page blanche"
-            }
-            Style::Ombre => "Ombre : la capture flotte au-dessus de la page",
-            Style::Dechire => "Déchiré : des bords arrachés, pour un extrait d'un écran plus grand",
-            Style::Relief => "Relief : un cadre en biseau, saillant ou en creux",
-            Style::PassePartout => {
-                "Passe-partout : une large marge colorée, la capture posée dessus"
-            }
+            Style::Aucun => c.sans_cadre,
+            Style::Filet => c.filet,
+            Style::Ombre => c.ombre,
+            Style::Dechire => c.dechire,
+            Style::Relief => c.relief,
+            Style::PassePartout => c.passe_partout,
         }
     }
 
     fn couleur(self) -> Couleur {
         match self {
-            Style::Relief => PALETTE_CADRE[4].1,
-            Style::PassePartout => PALETTE_CADRE[3].1,
-            _ => PALETTE_CADRE[0].1,
+            Style::Relief => COULEURS_DU_CADRE[4],
+            Style::PassePartout => COULEURS_DU_CADRE[3],
+            _ => COULEURS_DU_CADRE[0],
         }
     }
 
@@ -107,12 +105,13 @@ impl Style {
 
     /// Le nom de la `n`-ième taille de ce style, la plus petite d'abord.
     pub fn taille(self, n: usize) -> &'static str {
+        let c = &tr().cadres;
         let noms = match self {
-            Style::Filet => ["Filet fin", "Filet moyen", "Filet épais"],
-            Style::Ombre => ["Ombre légère", "Ombre moyenne", "Ombre forte"],
-            Style::Dechire => ["Déchirure fine", "Déchirure moyenne", "Déchirure profonde"],
-            Style::Relief => ["Cadre étroit", "Cadre moyen", "Cadre large"],
-            Style::PassePartout => ["Marge étroite", "Marge moyenne", "Marge large"],
+            Style::Filet => c.tailles_du_filet,
+            Style::Ombre => c.tailles_de_l_ombre,
+            Style::Dechire => c.tailles_de_la_dechirure,
+            Style::Relief => c.tailles_du_relief,
+            Style::PassePartout => c.tailles_du_passe_partout,
             Style::Aucun => ["", "", ""],
         };
         noms[n.min(2)]
@@ -134,14 +133,21 @@ pub struct Options {
 /// l'annote pas —, puis le bois d'un cadre en relief, et le bleu de l'interface. Six, pas
 /// sept comme celles des annotations : la barre du cadre tient ainsi dans la fenêtre la
 /// plus étroite.
-pub const PALETTE_CADRE: [(&str, Couleur); 6] = [
-    ("Gris", Couleur::opaque(0x8e, 0x93, 0x9b)),
-    ("Noir", Couleur::opaque(0x11, 0x11, 0x11)),
-    ("Blanc", Couleur::opaque(0xff, 0xff, 0xff)),
-    ("Crème", Couleur::opaque(0xf4, 0xf1, 0xea)),
-    ("Bois", Couleur::opaque(0x8a, 0x6a, 0x4f)),
-    ("Bleu", Couleur::opaque(0x00, 0x90, 0xff)),
+const COULEURS_DU_CADRE: [Couleur; 6] = [
+    Couleur::opaque(0x8e, 0x93, 0x9b),
+    Couleur::opaque(0x11, 0x11, 0x11),
+    Couleur::opaque(0xff, 0xff, 0xff),
+    Couleur::opaque(0xf4, 0xf1, 0xea),
+    Couleur::opaque(0x8a, 0x6a, 0x4f),
+    Couleur::opaque(0x00, 0x90, 0xff),
 ];
+
+/// Les couleurs d'un cadre, et leur nom dans la langue de l'interface.
+pub fn palette_du_cadre() -> [(&'static str, Couleur); 6] {
+    let c = &tr().couleurs;
+    let noms = [c.gris, c.noir, c.blanc, c.creme, c.bois, c.bleu];
+    std::array::from_fn(|i| (noms[i], COULEURS_DU_CADRE[i]))
+}
 
 const BLANC: Couleur = Couleur::opaque(0xff, 0xff, 0xff);
 
@@ -491,7 +497,7 @@ mod tests {
         assert_eq!(dents(&r), dents(&autre));
         assert_eq!(
             ReglagesCadre::default().vers(Style::Relief).couleur,
-            PALETTE_CADRE[4].1
+            COULEURS_DU_CADRE[4]
         );
     }
 }

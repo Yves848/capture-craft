@@ -1,0 +1,602 @@
+//! Le français, la langue source de l'interface.
+
+use super::*;
+use crate::langue::Langue;
+
+pub static TEXTES: Textes = Textes {
+    commun: Commun {
+        copier: "Copier",
+        copier_l_image: "Copier l'image annotée, à coller ailleurs",
+        annoter: "Annoter",
+        fermer: "Fermer",
+        annuler: "Annuler",
+        enregistrer: "Enregistrer",
+        ne_pas_enregistrer: "Ne pas enregistrer",
+        glisser_vers_une_application: "Glisser vers une autre application",
+        glisse_ce_bouton: "Glisse ce bouton, ou l'image, vers une autre application",
+        ouvrir_la_bibliotheque: "Ouvrir la bibliothèque",
+        ouvrir_l_editeur: "Ouvrir l'éditeur",
+        capturer_une_zone: "Capturer une zone",
+        touche_echap: "Échap",
+        touche_suppr: "Suppr",
+        image_png: "Image PNG",
+        separateur: " ; ",
+        un_de_moins: "Un de moins",
+        un_de_plus: "Un de plus",
+        effacer_la_recherche: "Effacer la recherche",
+        touche: |touche| format!("Touche {touche}"),
+        aucun: "Aucun",
+        mois: [
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre",
+        ],
+        date_courte: |jour, mois, heure, minute| {
+            let mois = TEXTES.bibliotheque.mois_courts[usize::from(mois.clamp(1, 12)) - 1];
+            format!("{jour} {mois} · {heure:02}:{minute:02}")
+        },
+        mois_et_annee: |mois, annee| format!("{} {annee}", TEXTES.commun.mois[mois - 1]),
+        deux_points: |a, b| format!("{a} : {b}"),
+        impossible_de_copier: |e| format!("Impossible de copier — {e}"),
+        glisser_impossible: |e| format!("Glisser impossible — {e}"),
+        nombre_d_annotations: |n| match n {
+            0 => "aucune annotation".to_owned(),
+            1 => "1 annotation".to_owned(),
+            n => format!("{n} annotations"),
+        },
+        avec_le_filigrane: "avec le filigrane",
+        sans_filigrane: |raison| format!("sans filigrane : {raison}"),
+        decimal: |v| format!("{v:.1}").replace('.', ","),
+        lire_un_decimal: |texte| texte.trim().replace(',', ".").parse().ok(),
+        pourcent: |v| format!("{v}\u{202f}%"),
+        suffixe_pourcent: " %",
+    },
+    couleurs: Couleurs {
+        rouge: "Rouge",
+        orange: "Orange",
+        jaune: "Jaune",
+        vert: "Vert",
+        bleu: "Bleu",
+        noir: "Noir",
+        blanc: "Blanc",
+        gris: "Gris",
+        creme: "Crème",
+        bois: "Bois",
+    },
+    outils: Outils {
+        selection: "Sélection",
+        fleche: "Flèche",
+        ligne: "Ligne",
+        rectangle: "Rectangle",
+        ellipse: "Ellipse",
+        crayon: "Crayon",
+        surligneur: "Surligneur",
+        texte: "Texte",
+        masque: "Masque",
+        numero: "Numéro",
+        cadre: "Cadre",
+        traits: ["Trait fin", "Trait moyen", "Trait épais"],
+        tailles_d_etape: ["Petite étape", "Étape moyenne", "Grande étape"],
+        tailles_de_texte: ["Petit texte", "Texte moyen", "Grand texte"],
+        grains: ["Grain fin", "Grain moyen", "Gros grain"],
+        etape_ronde: "Étape ronde",
+        etape_carree: "Étape carrée",
+        mosaique: "Mosaïque — ne garde rien de ce qu'elle couvre",
+        aplat: "Aplat noir — ne garde rien de ce qu'il couvre",
+        pixelisation: "Pixelisation — garde la teinte de la zone ; un texte court se \
+                       reconstitue : pour un secret, la mosaïque ou l'aplat",
+        masque_rectangulaire: "Masque rectangulaire",
+        masque_en_ellipse: "Masque en ellipse",
+        choisir_dans_un_rectangle: "Choisir dans un rectangle — ce qu'il entoure entièrement",
+        choisir_dans_une_ellipse: "Choisir dans une ellipse — ce qu'elle entoure entièrement",
+        lasso: "Lasso — un clic par sommet ; double-clic, Entrée ou clic sur le premier sommet \
+                pour le fermer ; ⌫ retire le dernier",
+        main_levee: "Main levée — le tracé se referme au relâché",
+        cotes_dechires: [
+            "Bord du haut déchiré",
+            "Bord droit déchiré",
+            "Bord du bas déchiré",
+            "Bord gauche déchiré",
+        ],
+        coins_arrondis: "Coins arrondis",
+        fond_blanc: "Fond blanc — sinon transparent, pour se poser sur toute page",
+        en_creux: "En creux — sinon saillant",
+        aide_du_numero: "Le numéro de l'étape choisie",
+        suivant: "Suivant",
+        aide_du_suivant: "Le numéro de la prochaine étape — les suivantes continuent après lui",
+    },
+    cadres: Cadres {
+        sans_cadre: "Sans cadre : la capture telle qu'annotée",
+        filet: "Filet : un trait autour, pour qu'une capture claire se détache d'une page blanche",
+        ombre: "Ombre : la capture flotte au-dessus de la page",
+        dechire: "Déchiré : des bords arrachés, pour un extrait d'un écran plus grand",
+        relief: "Relief : un cadre en biseau, saillant ou en creux",
+        passe_partout: "Passe-partout : une large marge colorée, la capture posée dessus",
+        tailles_du_filet: ["Filet fin", "Filet moyen", "Filet épais"],
+        tailles_de_l_ombre: ["Ombre légère", "Ombre moyenne", "Ombre forte"],
+        tailles_de_la_dechirure: ["Déchirure fine", "Déchirure moyenne", "Déchirure profonde"],
+        tailles_du_relief: ["Cadre étroit", "Cadre moyen", "Cadre large"],
+        tailles_du_passe_partout: ["Marge étroite", "Marge moyenne", "Marge large"],
+    },
+    editeur: Editeur {
+        nom: "Éditeur",
+        ouvrir_une_capture: "Ouvrir une capture",
+        capture_ou_document: "Capture ou document",
+        enregistrer_la_capture: "Enregistrer la capture",
+        exporter_l_image_annotee: "Exporter l'image annotée",
+        masquer_la_bibliotheque: "Masquer la bibliothèque",
+        afficher_la_bibliotheque: "Afficher la bibliothèque",
+        ouvrir_une_capture_menu: "Ouvrir une capture…",
+        enregistrer_le_document: "Enregistrer le document, modifiable, à côté de son image",
+        annuler: "Annuler",
+        retablir: "Rétablir",
+        exporter_en_png: "Exporter l'image annotée en PNG…",
+        supprimer_les_annotations: "Supprimer les annotations choisies",
+        supprimer_l_annotation: "Supprimer l'annotation",
+        annotation_choisie: "Annotation choisie",
+        annotations_choisies: |n| format!("{n} annotations choisies"),
+        ouvert: |nom| format!("Ouvert : {nom}"),
+        reprises: |n| {
+            let accord = if n > 1 { "s" } else { "" };
+            format!(
+                "{} reprise{accord}",
+                (TEXTES.commun.nombre_d_annotations)(n)
+            )
+        },
+        impossible_d_ouvrir: |e| format!("Impossible d'ouvrir — {e}"),
+        texte_en_cours_ne_s_ecrit_pas: |raison| {
+            format!("Le texte en cours ne s'écrit pas : {raison}")
+        },
+        impossible_d_enregistrer: |e| format!("Impossible d'enregistrer — {e}"),
+        enregistre_dans_la_bibliotheque: "Enregistré dans la bibliothèque",
+        enregistre_a_cote: |nom| format!("Enregistré : {nom}, à côté de son image"),
+        rendu_echoue: |e| format!("Le rendu a échoué — {e}"),
+        exporte: "Exporté",
+        impossible_d_exporter: |e| format!("Impossible d'exporter — {e}"),
+        image_annotee_copiee: "Image annotée copiée",
+        colle_la: " : colle-la où tu veux",
+        texte_abandonne: |raison| format!("Texte abandonné : {raison}"),
+        rien_a_annuler: "Rien à annuler",
+        rien_a_retablir: "Rien à rétablir",
+        image_collee_illisible: |e| format!("Image collée illisible — {e}"),
+        presse_papiers_sans_image: "Le presse-papiers contient du texte, pas une image",
+        enregistrer_avant_de_fermer: "Enregistrer avant de fermer ?",
+        enregistrer_avant_d_ouvrir: "Enregistrer avant d'ouvrir l'autre capture ?",
+        annotations_non_enregistrees: |nom| {
+            format!(
+                "Les annotations de «\u{a0}{nom}\u{a0}» ne sont pas enregistrées. Sans \
+                 enregistrer, elles sont perdues."
+            )
+        },
+        taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
+                             occupe un pixel de l'écran",
+        non_enregistre: "Non enregistré",
+        encadree: |l, h| format!("encadrée : {l} × {h} px"),
+        depose_ta_capture: "Dépose ta capture",
+        ouvre_une_capture: "Ouvre une capture",
+        glisse_un_fichier: "Glisse un fichier PNG ou un document ici, ou colle une image.",
+        ouvrir_une_image: "Ouvrir une image…",
+        ou_coller: "ou coller",
+        ce_texte_ne_s_ecrit_pas: |raison| format!("Ce texte ne s'écrit pas : {raison}"),
+        depose_pour_ouvrir: "Dépose pour ouvrir cette capture",
+        ton_texte: "Ton texte",
+        aide_de_la_saisie: "Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler",
+        image_trop_grande: |l, h, max| {
+            format!(
+                "Image de {l} × {h} pixels : plus grande que ce que cet écran affiche ({max} \
+                 pixels de côté au plus)"
+            )
+        },
+        bibliotheque_ne_s_ouvre_pas: "La bibliothèque ne s'ouvre pas",
+    },
+    selection: Selection {
+        zone: "Zone",
+        fenetre: "Fenêtre",
+        consigne_zone: "Trace une zone · F : une fenêtre · Échap pour annuler",
+        consigne_fenetre: "Clique une fenêtre · F : une zone · Échap pour annuler",
+    },
+    accueil: Accueil {
+        sous_titre: "Capturer, annoter, conserver, retrouver.",
+        reessayer: "Réessayer",
+        bibliotheque: |chemin| format!("Bibliothèque : {chemin}"),
+        bibliotheque_introuvable: |e| format!("Bibliothèque introuvable : {e}"),
+        configuration_illisible: |e| {
+            format!("Configuration illisible, aucun filigrane n'est posé : {e}")
+        },
+        filigrane_pose: |copie, enregistrement| {
+            let ou = match (copie, enregistrement) {
+                (true, true) => "à la copie et à l'enregistrement",
+                (true, false) => "à la copie",
+                _ => "à l'enregistrement",
+            };
+            format!("Filigrane posé {ou}")
+        },
+        icone_indisponible: |e| {
+            format!(
+                "Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre quitte \
+                 Capture-Craft."
+            )
+        },
+        reste_dans_la_barre_des_menus: "Capture-Craft reste dans la barre des menus : fermer \
+                                        cette fenêtre ne le quitte pas.",
+        reste_dans_la_zone_de_notification: "Capture-Craft reste dans la zone de notification : \
+                                             fermer cette fenêtre ne le quitte pas.",
+        fermer_quitte: "Fermer cette fenêtre quitte Capture-Craft.",
+        capture_par: |capteur| format!("Capture : {capteur}"),
+        densite_refusee: |e| format!("densité par écran refusée par le système : {e}"),
+        aucun_ecran_capture: |e| format!("Aucun écran n'a pu être capturé — {e}"),
+        images_unies: |capteur, detail| {
+            format!(
+                "Le système n'a rendu que des images unies ({capteur}) : il refuse sans doute la \
+                 capture sans le dire. Aucune image n'a été gardée. {detail}"
+            )
+        },
+        non_capture: |e| format!("non capturé — {e}"),
+        ecran_inconnu: "écran inconnu",
+        selection_introuvable: |nom| {
+            format!(
+                "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser au-dessus de \
+                 la barre des menus"
+            )
+        },
+        selection_sous_la_barre: |nom, detail| {
+            format!(
+                "{nom} : la fenêtre de sélection n'a pas pu passer au-dessus de la barre des \
+                 menus ({detail})"
+            )
+        },
+        rangee: "Rangée",
+        capture_non_rangee: |e| format!("La capture n'a pas pu être rangée — {e}"),
+        vignette_ne_relit_pas: |e| format!("La vignette n'a pas pu relire l'image — {e}"),
+        bibliotheque_ne_s_ouvre_pas: |e| format!("La bibliothèque ne s'ouvre pas — {e}"),
+    },
+    vignette: Vignette {
+        glisse_l_image: "Glisse l'image vers une autre application",
+        copiee: "Copiée",
+    },
+    bibliotheque: Bibliotheque {
+        nom: "Bibliothèque",
+        ne_se_relit_pas: |e| format!("La bibliothèque ne se relit pas — {e}"),
+        lecture_arretee: "La lecture de la bibliothèque s'est arrêtée sans rien rendre",
+        dossier_ne_s_ouvre_pas: |e| format!("Le dossier ne s'ouvre pas — {e}"),
+        capture_ne_se_lit_pas: |e| format!("La capture ne se lit pas — {e}"),
+        dans_la_corbeille: |nom| format!("« {nom} » est dans la corbeille"),
+        corbeille_interrompue: |e| {
+            format!(
+                "Mise à la corbeille interrompue — {e}. La capture reste dans la bibliothèque : \
+                 réessaie pour jeter ce qui en reste."
+            )
+        },
+        images_restaurees: |n| match n {
+            1 => "Image visible restaurée".to_owned(),
+            n => format!("{n} images visibles restaurées"),
+        },
+        restauration_incomplete: |e| format!("Restauration incomplète — {e}"),
+        originaux_a_la_corbeille: "Les originaux sans image visible sont dans la corbeille",
+        corbeille_incomplete: |e| format!("Mise à la corbeille incomplète — {e}"),
+        invite_de_recherche: "Chercher : application, fenêtre, date",
+        mettre_a_la_corbeille: "Mettre à la corbeille",
+        annoter_dans_l_editeur: "Annoter dans l'éditeur",
+        ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",
+        ouvrir_la_fenetre: "Ouvrir la fenêtre de la bibliothèque — la corbeille y est",
+        chercher: "Chercher",
+        lecture: "Lecture…",
+        sans_document_detail: "sans document : ses annotations ne se modifient plus",
+        nombre_de_captures: |n| match n {
+            0 => "Aucune capture".to_owned(),
+            1 => "1 capture".to_owned(),
+            n => format!("{n} captures"),
+        },
+        affichees: |n| format!(", {n} affichées"),
+        lecture_de_la_bibliotheque: "Lecture de la bibliothèque…",
+        aucune_capture: "Aucune capture pour l'instant",
+        aucune_capture_detail: |touche| {
+            format!("{touche} fige les écrans ; ce que tu captures vient ici, rangé par mois.")
+        },
+        rien_ne_repond: |recherche| format!("Rien ne répond à « {recherche} »"),
+        portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre \
+                                 et la date.",
+        afficher_dans_le_finder: "Afficher dans le Finder",
+        afficher_dans_l_explorateur: "Afficher dans l'Explorateur",
+        ouvrir_son_dossier: "Ouvrir son dossier",
+        orphelines_du_tiroir: |n| match n {
+            1 => "Un original reste sans son image visible, masques ôtés, dans le dossier caché."
+                .to_owned(),
+            n => format!(
+                "{n} originaux restent sans leur image visible, masques ôtés, dans le dossier \
+                 caché."
+            ),
+        },
+        orphelines: |n| match n {
+            1 => "Une capture n'a plus d'image visible — effacée hors de Capture-Craft ? Son \
+                  original, avec ce que cachaient ses masques, reste dans le dossier caché \
+                  .originaux."
+                .to_owned(),
+            n => format!(
+                "{n} captures n'ont plus d'image visible — effacées hors de Capture-Craft ? \
+                 Leurs originaux, avec ce que cachaient leurs masques, restent dans le dossier \
+                 caché .originaux."
+            ),
+        },
+        ne_se_lit_pas: |e| format!("Ne se lit pas : {e}"),
+        restaurer_les_images: "Restaurer les images",
+        jeter_les_originaux: "Mettre les originaux à la corbeille",
+        mois_courts: [
+            "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.",
+            "nov.", "déc.",
+        ],
+        apercu_illisible: |e| format!("\nAperçu illisible — {e}"),
+        document_illisible: "document illisible",
+        sans_document: "sans document",
+        dossier_images_inconnu: "le système ne dit pas où est le dossier Images de l'utilisateur",
+        aucun_nom_libre: "dix mille captures sous le même nom : aucun nom libre",
+        ni_document_ni_original: "ni document ni image d'origine",
+    },
+    reglages: Reglages {
+        nom_macos: "Réglages",
+        nom_ailleurs: "Paramètres",
+        ancienne_gardee: |nom| {
+            format!("L'ancienne configuration, illisible, est gardée sous « {nom} »")
+        },
+        choisir_le_logo: "Choisir le logo du filigrane",
+        logo_trop_lourd: |kio, max| format!("{kio} Kio : un logo en fait {max} au plus"),
+        pas_un_logo: |nom, e| format!("{nom} ne sert pas de logo — {e}"),
+        langue: "Langue",
+        langue_du_systeme: "Système",
+        nom_dans_la_phrase: |langue| match langue {
+            Langue::Francais => "le français",
+            Langue::Anglais => "l'anglais",
+        },
+        suit_le_systeme: |langue| {
+            format!("Capture-Craft parle la langue du système : aujourd'hui {langue}.")
+        },
+        par_defaut: |langue| {
+            format!(
+                "Le système ne demande aucune langue que Capture-Craft parle : Capture-Craft \
+                 prend {langue}."
+            )
+        },
+        langue_inconnue: |code, langue| {
+            format!(
+                "La configuration demande la langue « {code} », que cette version ne parle pas : \
+                 Capture-Craft suit le système, et prend {langue}."
+            )
+        },
+        au_prochain_lancement: "La langue change au prochain lancement de Capture-Craft.",
+        filigrane: "Filigrane",
+        filigrane_pose_sur: "posé sur l'image qui sort de Capture-Craft",
+        refus: |refus| {
+            format!(
+                "Ce réglage ne s'applique pas — {refus}. Le filigrane d'avant reste en vigueur."
+            )
+        },
+        pas_enregistre: |echec| {
+            format!("Appliqué, mais pas enregistré — {echec}. Il sera perdu en quittant.")
+        },
+        rien_n_est_applique: |illisible| {
+            format!("Rien n'est appliqué : {illisible}. Le premier réglage la met de côté.")
+        },
+        enregistrement: "Appliqué ; enregistrement…",
+        enregistres_dans: |fichier| format!("Enregistrés dans {fichier}"),
+        nulle_part: |e| format!("Nulle part où les enregistrer : {e}"),
+        ou_le_poser: "Où le poser",
+        a_la_copie: "À la copie",
+        a_la_copie_detail: "L'image copiée depuis la vignette, la bibliothèque et l'éditeur.",
+        a_l_enregistrement: "À l'enregistrement",
+        a_l_enregistrement_detail: "L'image de la bibliothèque — celle qu'emportent le \
+                                    glisser-déposer et le Finder ou l'Explorateur — et l'image \
+                                    exportée. Une image déjà rangée le prend quand elle est \
+                                    réécrite : enregistrée, copiée ou glissée.",
+        pose_nulle_part: "Le filigrane n'est posé nulle part.",
+        ni_texte_ni_logo: "Le filigrane n'a ni texte ni logo : rien n'est posé.",
+        ce_qu_il_dit: "Ce qu'il dit",
+        invite_du_texte: "© 2026 Ton nom — une ou plusieurs lignes",
+        graisse: "Graisse",
+        normale: "Normale",
+        grasse: "Grasse",
+        couleur: "Couleur",
+        couleur_du_fichier: |c| format!("Couleur du fichier : {c}"),
+        lisere: "Liseré",
+        lisere_du_fichier: |c| format!("Liseré du fichier : {c}"),
+        logo: "Logo",
+        retirer: "Retirer",
+        changer: "Changer…",
+        choisir_une_image: "Choisir une image PNG…",
+        logo_detail: "À gauche du texte, à sa hauteur. Il est copié dans la configuration : le \
+                      fichier d'origine peut ensuite bouger ou disparaître.",
+        son_allure: "Son allure",
+        opacite: "Opacité",
+        hauteur: "Hauteur",
+        selon_l_image: "Selon l'image",
+        en_pixels: "En pixels",
+        hauteur_detail: "Selon l'image, en % de son petit côté : il garde sa place d'une petite \
+                         capture à un écran entier, Retina ou non. Trop grand pour l'image, il \
+                         est réduit jusqu'à y tenir.",
+        angle: "Angle",
+        droit: "Droit",
+        sa_place: "Sa place",
+        un_seul: "Un seul",
+        en_mosaique: "En mosaïque",
+        coin: "Coin",
+        marge: "Marge",
+        marge_detail: "La marge est en % du petit côté de l'image.",
+        ecart: "Écart",
+        ecart_detail: "Répété en quinconce sur toute l'image, incliné de l'angle choisi. \
+                       L'écart est en % du petit côté de l'image.",
+        encadree_detail: "Sur une capture encadrée, il se pose sur la capture, sous le cadre : \
+                          tailles et place se mesurent sur elle, et la marge, l'ombre ou la \
+                          déchirure restent nettes.",
+        apercu: |l, h, copie, enregistrement| {
+            let ou = match (copie, enregistrement) {
+                (true, true) => "posé à la copie et à l'enregistrement",
+                (true, false) => "posé à la copie seulement",
+                (false, true) => "posé à l'enregistrement seulement",
+                (false, false) => "posé nulle part pour l'instant",
+            };
+            format!("Aperçu sur une capture inventée de {l} × {h} pixels — {ou}")
+        },
+        ne_s_applique_pas: |refus| format!("Ne s'applique pas : {refus}"),
+        ancres: [
+            "en haut à gauche",
+            "en haut",
+            "en haut à droite",
+            "à gauche",
+            "au centre",
+            "à droite",
+            "en bas à gauche",
+            "en bas",
+            "en bas à droite",
+        ],
+    },
+    raccourci: Raccourci {
+        impr_ecran: "Impr. écran",
+        reglage_macos: "Réglages Système › Clavier › Raccourcis clavier… › Captures d'écran : \
+                        décocher « Enregistrer une image de la zone sélectionnée dans un \
+                        fichier »",
+        reglage_windows: "Paramètres › Accessibilité › Clavier : désactiver « Utiliser la touche \
+                          Impr. écran pour ouvrir la capture d'écran », puis Réessayer",
+        pret: |touche| format!("{touche} capture une zone de l'écran."),
+        pris_par_le_systeme: |touche, reglage| {
+            format!(
+                "{touche} est encore pris par le système : c'est sa capture qui part, pas celle \
+                 de Capture-Craft. Pour le rendre : {reglage}."
+            )
+        },
+        refuse_avec_conseil: |touche, raison, conseil| {
+            format!("{touche} n'a pas pu être enregistré ({raison}). {conseil}.")
+        },
+        refuse: |touche, raison| format!("{touche} n'a pas pu être enregistré ({raison})."),
+        incertain: |touche, raison| format!("{touche} est enregistré, mais {raison}."),
+        reglage_macos_illisible: |e| {
+            format!(
+                "le réglage des captures d'écran de macOS est illisible ({e}) : si la capture du \
+                 système part à la place, {}",
+                TEXTES.raccourci.reglage_macos
+            )
+        },
+        autre_application: "Une autre application la garde peut-être déjà — Greenshot, ShareX, \
+                            OneDrive : la fermer, puis Réessayer",
+        outil_capture: |reglage| {
+            format!("Windows peut ouvrir aussi l'Outil Capture ; si c'est le cas : {reglage}")
+        },
+        wayland: "Sous Wayland, les raccourcis globaux ne passent pas par X11",
+        reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys n'est pas un dictionnaire",
+        entree_pas_un_dictionnaire: "l'entrée 30 n'est pas un dictionnaire",
+        code: |code| format!("code {code}"),
+    },
+    menu: Menu {
+        quitter: "Quitter Capture-Craft",
+        pas_d_icone_sous_linux: "pas d'icône dans la zone de notification sous Linux",
+    },
+    capture: Capture {
+        factice: "capture factice",
+        factice_accordee: "capture factice : deux écrans inventés",
+        factice_refusee: "capture factice refusée",
+        ecran_factice_a: "Factice A — densité 1",
+        ecran_factice_b: "Factice B — densité 2",
+        mire: "Mire",
+        mire_de_l_ecran: "Mire de l'écran A",
+        bureau_factice: "Bureau factice",
+        ecran: |nom| format!("écran {nom}"),
+        aucune_image_en: |secondes| format!("aucune image reçue en {secondes} secondes"),
+        session_interrompue: "la session de capture s'est interrompue sans rendre d'image ni de \
+                              raison",
+        session_echouee: |e| format!("la session de capture a échoué : {e}"),
+        session_terminee: "la session de capture s'est terminée sans rendre d'image",
+        fil_en_panique: "le fil de capture s'est arrêté sur une panique",
+        zone_vide: "zone vide",
+        zone_hors_de_l_image: |zone, l, h| format!("zone {zone} hors de l'image {l}×{h}"),
+        image_vide: "image vide",
+        pas_de_ligne: |pas, utile| {
+            format!("pas de ligne {pas} inférieur à la largeur utile {utile}")
+        },
+        tampon_trop_court: |recus, requis| format!("tampon de {recus} octets, {requis} attendus"),
+        demi_flottants: |recus, l, h, attendus| {
+            format!(
+                "{recus} octets reçus pour {l}×{h} pixels en demi-flottants, {attendus} attendus"
+            )
+        },
+        blanc_sdr_invalide: |blanc| format!("niveau du blanc SDR invalide : {blanc}"),
+        erreur_sans_description: "erreur sans description",
+        erreur_et_code: |description, code| format!("{description} (code {code})"),
+        ecran_autorise: "enregistrement de l'écran autorisé",
+        ecran_non_autorise: "macOS n'autorise pas Capture-Craft à enregistrer l'écran. \
+                             L'accorder dans Réglages Système › Confidentialité et sécurité › \
+                             Enregistrement de l'écran et de l'audio du système, puis quitter \
+                             et relancer Capture-Craft.",
+        aucun_ecran: "le système ne liste aucun écran",
+        liste_refusee: |e| format!("liste des écrans refusée : {e}"),
+        liste_sans_reponse: "liste des écrans : aucune réponse du système en 10 secondes",
+        format_d_image: |f| format!("format d'image inattendu : {f}"),
+        alpha_inattendu: |f| format!("place de l'alpha inattendue : {f}"),
+        sens_inattendu: |f| format!("sens des octets inattendu : {f}"),
+        sans_fournisseur: "image sans fournisseur de données",
+        sans_donnees: "image sans données",
+        ecran_de_taille_nulle: "le système annonce un écran de taille nulle",
+        aucune_image_du_systeme: "aucune image reçue du système en 10 secondes",
+        format_detail: |l, h, bits, pas, alpha, sens| {
+            format!(
+                "{l}×{h}, {bits} bits par pixel, {pas} octets par ligne, alpha {alpha}, sens {sens}"
+            )
+        },
+        lecture_de_l_image: |e| format!("lecture de l'image : {e}"),
+        windows_sans_autorisation: "Windows ne demande pas d'autorisation pour capturer l'écran",
+        enumeration: |e| format!("énumération des écrans : {e}"),
+        etat_hdr_inconnu: |e| {
+            format!(
+                "état HDR de l'écran inconnu ({e}) : capturé comme un écran ordinaire ; si les \
+                 couleurs sont délavées, c'est lui"
+            )
+        },
+        bordure_jaune: |e| {
+            format!(
+                "Windows refuse de capturer sans la bordure jaune ({e}) : elle a paru un instant"
+            )
+        },
+        ecran_hdr: |nits| format!("écran HDR : ramené au blanc SDR de {nits:.0} nits"),
+        taille_de_la_configuration: |e| format!("taille de la configuration d'affichage : {e}"),
+        configuration_d_affichage: |e| format!("configuration d'affichage : {e}"),
+        couleur_avancee_illisible: |code| {
+            format!("état de la couleur avancée illisible (code {code})")
+        },
+        blanc_sdr_illisible: |code| format!("niveau du blanc SDR illisible (code {code})"),
+        absent_de_la_configuration: |p| format!("{p} absent de la configuration d'affichage"),
+    },
+    systeme: Systeme {
+        hors_du_fil_principal: "appelée hors du fil principal",
+        macos_sans_ecran: "macOS ne liste aucun écran",
+        niveau_au_lieu_de: |niveau, voulu| format!("niveau {niveau} au lieu de {voulu}"),
+        posee_au_lieu_de: |obtenu, voulu| format!("posée en {obtenu} au lieu de {voulu}"),
+        glisser_sous_linux: "le glisser-déposer vers une autre application n'existe pas encore \
+                             sous Linux",
+        presse_papiers_refuse: "le presse-papiers a refusé l'image",
+        fenetre_introuvable: |titre| format!("fenêtre « {titre} » introuvable"),
+        fenetre_sans_contenu: |titre| format!("fenêtre « {titre} » sans contenu"),
+        fenetre_introuvable_car: |titre, e| format!("fenêtre « {titre} » introuvable : {e}"),
+    },
+    fichiers: Fichiers {
+        image_illisible: |e| format!("l'image que ce document annote est illisible — {e}"),
+        nom_illisible: |chemin| format!("{chemin} : nom de fichier illisible"),
+        aucun_emplacement: "aucun emplacement choisi pour ce document",
+    },
+    configuration: Configuration {
+        filigrane_ne_se_pose_pas: |e| format!("le filigrane ne se pose pas — {e}"),
+        dossier_inconnu: "le système ne dit pas où ranger la configuration de l'utilisateur",
+        illisible: |raison| format!("la configuration est illisible — {raison}"),
+        pas_mise_de_cote: |fichier, e| {
+            format!(
+                "{fichier} est illisible et n'a pas pu être mis de côté — {e} ; il n'est pas \
+                 remplacé"
+            )
+        },
+    },
+};

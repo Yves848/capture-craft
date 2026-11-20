@@ -43,6 +43,7 @@ use crate::apparence;
 use crate::capture::geometrie::{fenetre_sous, reduire, selection_en_pixels, zone_dans_l_image};
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::icones::{self, Icone};
+use crate::langue::tr;
 use crate::plateforme;
 
 /// Le début du titre des fenêtres de sélection : c'est par lui que macOS les retrouve pour
@@ -239,15 +240,15 @@ const ESPACE_BARRE: f32 = 96.0;
 
 fn libelle(mode: Mode) -> &'static str {
     match mode {
-        Mode::Zone => "Zone",
-        Mode::Fenetre => "Fenêtre",
+        Mode::Zone => tr().selection.zone,
+        Mode::Fenetre => tr().selection.fenetre,
     }
 }
 
 fn consigne(mode: Mode) -> &'static str {
     match mode {
-        Mode::Zone => "Trace une zone · F : une fenêtre · Échap pour annuler",
-        Mode::Fenetre => "Clique une fenêtre · F : une zone · Échap pour annuler",
+        Mode::Zone => tr().selection.consigne_zone,
+        Mode::Fenetre => tr().selection.consigne_fenetre,
     }
 }
 

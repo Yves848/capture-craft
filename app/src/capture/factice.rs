@@ -45,51 +45,56 @@ impl Factice {
 /// Nom, origine et taille en points, densité, teinte.
 type Description = (&'static str, [f32; 2], [f32; 2], f32, [u8; 3]);
 
-const ECRANS: [Description; 2] = [
-    (
-        "Factice A — densité 1",
-        [0.0, 0.0],
-        [1280.0, 720.0],
-        1.0,
-        [70, 110, 180],
-    ),
-    (
-        "Factice B — densité 2",
-        [1280.0, 0.0],
-        [800.0, 600.0],
-        2.0,
-        [180, 110, 70],
-    ),
-];
+/// Les deux écrans inventés, nommés dans la langue de l'interface.
+fn ecrans() -> [Description; 2] {
+    let c = &crate::langue::tr().capture;
+    [
+        (
+            c.ecran_factice_a,
+            [0.0, 0.0],
+            [1280.0, 720.0],
+            1.0,
+            [70, 110, 180],
+        ),
+        (
+            c.ecran_factice_b,
+            [1280.0, 0.0],
+            [800.0, 600.0],
+            2.0,
+            [180, 110, 70],
+        ),
+    ]
+}
 
 impl Capteur for Factice {
     fn nom(&self) -> &'static str {
-        "capture factice"
+        crate::langue::tr().capture.factice
     }
 
     fn autorisation(&self) -> Autorisation {
         if self.accordee {
             Autorisation {
                 accordee: true,
-                detail: "capture factice : deux écrans inventés".into(),
+                detail: crate::langue::tr().capture.factice_accordee.into(),
             }
         } else {
             Autorisation {
                 accordee: false,
-                detail: "capture factice refusée".into(),
+                detail: crate::langue::tr().capture.factice_refusee.into(),
             }
         }
     }
 
     fn fenetres(&self) -> Vec<Fenetre> {
+        let c = &crate::langue::tr().capture;
         vec![
             Fenetre {
-                application: Some("Mire".into()),
-                titre: Some("Mire de l'écran A".into()),
+                application: Some(c.mire.into()),
+                titre: Some(c.mire_de_l_ecran.into()),
                 cadre: [100.0, 100.0, 600.0, 400.0],
             },
             Fenetre {
-                application: Some("Bureau factice".into()),
+                application: Some(c.bureau_factice.into()),
                 titre: None,
                 cadre: [0.0, 0.0, 2080.0, 720.0],
             },
@@ -101,7 +106,7 @@ impl Capteur for Factice {
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
-        Ok(ECRANS
+        Ok(ecrans()
             .into_iter()
             .enumerate()
             .map(|(rang, (nom, origine, taille, densite, teinte))| {

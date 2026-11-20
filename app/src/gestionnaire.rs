@@ -46,11 +46,16 @@ use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
+use crate::langue::tr;
 use crate::plateforme;
 use crate::raccourci;
+use crate::textes;
 
 /// Le titre de la fenêtre : c'est par lui que la plateforme la retrouve pour un glisser.
-const TITRE: &str = "Bibliothèque — Capture-Craft";
+/// Le titre de la fenêtre de la bibliothèque.
+fn titre() -> String {
+    textes::titre_de_fenetre(tr().bibliotheque.nom)
+}
 
 /// La clé du bouton Copier de la bibliothèque, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-bibliotheque";
@@ -169,7 +174,7 @@ impl Gestionnaire {
             racine,
             Forme::Fenetre,
             Gestionnaire::identifiant(),
-            TITRE,
+            &titre(),
             configuration,
         )
     }
@@ -230,7 +235,7 @@ impl Gestionnaire {
     pub fn fenetre() -> egui::ViewportBuilder {
         apparence::barre_de_titre(
             egui::ViewportBuilder::default()
-                .with_title(TITRE)
+                .with_title(titre())
                 .with_app_id("capture-craft")
                 .with_inner_size([1000.0, 700.0])
                 .with_min_inner_size([620.0, 400.0]),
@@ -256,7 +261,7 @@ impl Gestionnaire {
             });
         match lancee {
             Ok(_) => self.lecture = Some(recu),
-            Err(e) => self.signaler(format!("La bibliothèque ne se relit pas — {e}")),
+            Err(e) => self.signaler((tr().bibliotheque.ne_se_relit_pas)(&e.to_string())),
         }
     }
 
@@ -322,7 +327,7 @@ impl Gestionnaire {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
                 self.lecture = None;
-                self.signaler("La lecture de la bibliothèque s'est arrêtée sans rien rendre");
+                self.signaler(tr().bibliotheque.lecture_arretee);
                 return;
             }
         };
@@ -417,12 +422,12 @@ impl Gestionnaire {
                     None => {
                         let racine = self.bibliotheque.racine();
                         std::fs::create_dir_all(racine)
-                            .map_err(|e| format!("{} : {e}", racine.display()))
+                            .map_err(|e| textes::deux_points(racine.display(), e))
                             .and_then(|()| plateforme::ouvrir_dossier(racine))
                     }
                 };
                 if let Err(e) = resultat {
-                    self.signaler(format!("Le dossier ne s'ouvre pas — {e}"));
+                    self.signaler((tr().bibliotheque.dossier_ne_s_ouvre_pas)(&e));
                 }
             }
             Geste::Jeter => self.jeter(),
@@ -467,7 +472,7 @@ impl Gestionnaire {
                     self.preparee = Some(preparee);
                 }
                 Err(e) => {
-                    self.signaler(format!("La capture ne se lit pas — {e}"));
+                    self.signaler((tr().bibliotheque.capture_ne_se_lit_pas)(&e));
                     return None;
                 }
             }
@@ -490,7 +495,7 @@ impl Gestionnaire {
                     self.dire(texte);
                 }
             }
-            Err(e) => self.signaler(format!("Impossible de copier — {e}")),
+            Err(e) => self.signaler((tr().commun.impossible_de_copier)(&e)),
         }
     }
 
@@ -505,7 +510,7 @@ impl Gestionnaire {
         let apercu = preparee.apercu.clone();
         let titre = self.titre_hote.clone();
         if let Err(e) = plateforme::glisser_depuis(&titre, fichier, apercu, ctx) {
-            self.signaler(format!("Glisser impossible — {e}"));
+            self.signaler((tr().commun.glisser_impossible)(&e));
         }
     }
 
@@ -527,14 +532,11 @@ impl Gestionnaire {
         });
         match bibliotheque::jeter(&fiche, self.corbeille.as_ref()) {
             Ok(()) => {
-                self.dire(format!("« {} » est dans la corbeille", fiche.nom));
+                self.dire((tr().bibliotheque.dans_la_corbeille)(&fiche.nom));
                 self.choisie = suivante;
                 self.preparee = None;
             }
-            Err(e) => self.signaler(format!(
-                "Mise à la corbeille interrompue — {e}. La capture reste dans la \
-                 bibliothèque : réessaie pour jeter ce qui en reste."
-            )),
+            Err(e) => self.signaler((tr().bibliotheque.corbeille_interrompue)(&e)),
         }
         self.relire();
     }
@@ -551,12 +553,11 @@ impl Gestionnaire {
             .filter_map(|f| bibliotheque::restaurer(f, &tampon).err())
             .collect();
         if echecs.is_empty() {
-            self.dire(match orphelines.len() {
-                1 => "Image visible restaurée".to_owned(),
-                n => format!("{n} images visibles restaurées"),
-            });
+            self.dire((tr().bibliotheque.images_restaurees)(orphelines.len()));
         } else {
-            self.signaler(format!("Restauration incomplète — {}", echecs.join(" ; ")));
+            self.signaler((tr().bibliotheque.restauration_incomplete)(
+                &echecs.join(tr().commun.separateur),
+            ));
         }
         self.relire();
     }
@@ -572,11 +573,10 @@ impl Gestionnaire {
             .filter_map(|f| bibliotheque::jeter(f, self.corbeille.as_ref()).err())
             .collect();
         if echecs.is_empty() {
-            self.dire("Les originaux sans image visible sont dans la corbeille");
+            self.dire(tr().bibliotheque.originaux_a_la_corbeille);
         } else {
-            self.signaler(format!(
-                "Mise à la corbeille incomplète — {}",
-                echecs.join(" ; ")
+            self.signaler((tr().bibliotheque.corbeille_incomplete)(
+                &echecs.join(tr().commun.separateur),
             ));
         }
         self.relire();
@@ -669,13 +669,14 @@ impl Gestionnaire {
         let jeter = if cfg!(target_os = "macos") {
             "⌘⌫"
         } else {
-            "Suppr"
+            tr().commun.touche_suppr
         };
+        let b = &tr().bibliotheque;
         chrome::Barre {
             debut: vec![Element::Recherche {
                 cle: RECHERCHE,
                 texte: self.recherche.clone(),
-                invite: "Chercher : application, fenêtre, date".into(),
+                invite: b.invite_de_recherche.into(),
                 focaliser: std::mem::take(&mut self.focaliser_la_recherche),
             }],
             centre: Vec::new(),
@@ -687,7 +688,7 @@ impl Gestionnaire {
                     Genre::Actions,
                     vec![
                         chrome::Article::new(Icone::Ouvrir, nom_du_gestionnaire_de_fichiers()),
-                        chrome::Article::new(Icone::Supprimer, "Mettre à la corbeille")
+                        chrome::Article::new(Icone::Supprimer, b.mettre_a_la_corbeille)
                             .permis(choisie)
                             .raccourci(Some(jeter.into())),
                     ],
@@ -696,19 +697,22 @@ impl Gestionnaire {
                     ANNOTER,
                     Genre::Actions,
                     vec![
-                        chrome::Article::new(Icone::Crayon, "Annoter dans l'éditeur")
+                        chrome::Article::new(Icone::Crayon, b.annoter_dans_l_editeur)
                             .permis(choisie)
                             .raccourci(Some("↩".into())),
-                        chrome::Article::new(Icone::Glisser, "Glisser vers une autre application")
-                            .permis(choisie)
-                            .glissable(),
+                        chrome::Article::new(
+                            Icone::Glisser,
+                            tr().commun.glisser_vers_une_application,
+                        )
+                        .permis(choisie)
+                        .glissable(),
                     ],
                 )),
                 Element::Principal {
                     cle: COPIER,
                     icone: Icone::Copier,
-                    texte: "Copier".into(),
-                    detail: "Copier l'image annotée, à coller ailleurs".into(),
+                    texte: tr().commun.copier.into(),
+                    detail: tr().commun.copier_l_image.into(),
                     raccourci: Some(cmd(Key::C)),
                     permis: choisie,
                     confirmation: Some(COPIE),
@@ -736,9 +740,7 @@ impl Gestionnaire {
                     index: 0,
                 } => gestes.push(Geste::Annoter),
                 Evenement::Clic { cle: ANNOTER, .. } => {
-                    self.message = Some(Message::info(
-                        "Glisse ce bouton, ou l'image, vers une autre application",
-                    ));
+                    self.message = Some(Message::info(tr().commun.glisse_ce_bouton));
                 }
                 Evenement::Glisse { cle: ANNOTER, .. } => gestes.push(Geste::Glisser),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -763,7 +765,7 @@ impl Gestionnaire {
                     Icone::Fenetre,
                     false,
                     true,
-                    "Ouvrir la fenêtre de la bibliothèque — la corbeille y est",
+                    tr().bibliotheque.ouvrir_la_fenetre,
                     None,
                 )
                 .clicked()
@@ -778,7 +780,7 @@ impl Gestionnaire {
             Pos2::new(rangee.left(), rangee.center().y - demi),
             Pos2::new(debut_droite - 6.0, rangee.center().y + demi),
         );
-        self.champ_de_recherche(ui, champ, "Chercher");
+        self.champ_de_recherche(ui, champ, tr().bibliotheque.chercher);
         gestes
     }
 
@@ -818,7 +820,7 @@ impl Gestionnaire {
         let debut_droite = ui
             .scope_builder(a_droite, |ui| {
                 if self.lecture.is_some() {
-                    ui.label(petit("Lecture…".to_owned(), j.texte_second));
+                    ui.label(petit(tr().bibliotheque.lecture.to_owned(), j.texte_second));
                 }
                 ui.min_rect().left()
             })
@@ -851,9 +853,7 @@ impl Gestionnaire {
                 details.push(match (&fiche.probleme, fiche.avec_document) {
                     (Some(probleme), _) => probleme.clone(),
                     (None, true) => nombre_d_annotations(fiche.annotations),
-                    (None, false) => {
-                        "sans document : ses annotations ne se modifient plus".to_owned()
-                    }
+                    (None, false) => tr().bibliotheque.sans_document_detail.to_owned(),
                 });
                 let nom = fiche
                     .visible
@@ -864,13 +864,9 @@ impl Gestionnaire {
                 ui.add(egui::Label::new(petit(details.join("  ·  "), j.texte_second)).truncate());
             } else if let Some(inventaire) = &self.inventaire {
                 let total = inventaire.captures.len();
-                let mut texte = match total {
-                    0 => "Aucune capture".to_owned(),
-                    1 => "1 capture".to_owned(),
-                    n => format!("{n} captures"),
-                };
+                let mut texte = (tr().bibliotheque.nombre_de_captures)(total);
                 if !self.recherche.trim().is_empty() {
-                    texte.push_str(&format!(", {} affichées", self.filtre.2.len()));
+                    texte.push_str(&(tr().bibliotheque.affichees)(self.filtre.2.len()));
                 }
                 ui.add(egui::Label::new(petit(texte, j.texte_second)).truncate());
                 if self.forme == Forme::Fenetre {
@@ -891,7 +887,13 @@ impl Gestionnaire {
         self.zone_toile = Some(ui.max_rect());
         let j = apparence::jetons(ui.ctx());
         let Some(inventaire) = &self.inventaire else {
-            centre(ui, &j, Icone::Image, "Lecture de la bibliothèque…", "");
+            centre(
+                ui,
+                &j,
+                Icone::Image,
+                tr().bibliotheque.lecture_de_la_bibliotheque,
+                "",
+            );
             return Vec::new();
         };
         if inventaire.captures.is_empty()
@@ -902,11 +904,8 @@ impl Gestionnaire {
                 ui,
                 &j,
                 Icone::Image,
-                "Aucune capture pour l'instant",
-                &format!(
-                    "{} fige les écrans ; ce que tu captures vient ici, rangé par mois.",
-                    raccourci::etiquette()
-                ),
+                tr().bibliotheque.aucune_capture,
+                &(tr().bibliotheque.aucune_capture_detail)(&raccourci::etiquette()),
             );
             return Vec::new();
         }
@@ -915,8 +914,8 @@ impl Gestionnaire {
                 ui,
                 &j,
                 Icone::Chercher,
-                &format!("Rien ne répond à « {} »", self.recherche.trim()),
-                "La recherche porte sur l'application, le titre de la fenêtre et la date.",
+                &(tr().bibliotheque.rien_ne_repond)(self.recherche.trim()),
+                tr().bibliotheque.portee_de_la_recherche,
             );
             return Vec::new();
         }
@@ -1161,12 +1160,13 @@ impl Gestionnaire {
 
 /// Le gestionnaire de fichiers du système, tel qu'on le nomme dans un menu.
 fn nom_du_gestionnaire_de_fichiers() -> &'static str {
+    let b = &tr().bibliotheque;
     if cfg!(target_os = "macos") {
-        "Afficher dans le Finder"
+        b.afficher_dans_le_finder
     } else if cfg!(target_os = "windows") {
-        "Afficher dans l'Explorateur"
+        b.afficher_dans_l_explorateur
     } else {
-        "Ouvrir son dossier"
+        b.ouvrir_son_dossier
     }
 }
 
@@ -1201,32 +1201,16 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
 fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool, forme: Forme) -> Option<String> {
     let mut lignes = Vec::new();
     let n = inventaire.orphelines.len();
+    let b = &tr().bibliotheque;
     if n > 0 && sans_recherche && forme == Forme::Tiroir {
-        lignes.push(if n == 1 {
-            "Un original reste sans son image visible, masques ôtés, dans le dossier caché."
-                .to_owned()
-        } else {
-            format!(
-                "{n} originaux restent sans leur image visible, masques ôtés, dans le dossier \
-                 caché."
-            )
-        });
+        lignes.push((b.orphelines_du_tiroir)(n));
     } else if n > 0 && sans_recherche {
-        lignes.push(if n == 1 {
-            "Une capture n'a plus d'image visible — effacée hors de Capture-Craft ? Son \
-             original, avec ce que cachaient ses masques, reste dans le dossier caché \
-             .originaux."
-                .to_owned()
-        } else {
-            format!(
-                "{n} captures n'ont plus d'image visible — effacées hors de Capture-Craft ? \
-                 Leurs originaux, avec ce que cachaient leurs masques, restent dans le dossier \
-                 caché .originaux."
-            )
-        });
+        lignes.push((b.orphelines)(n));
     }
     if !inventaire.echecs.is_empty() {
-        lignes.push(format!("Ne se lit pas : {}", inventaire.echecs.join(" ; ")));
+        lignes.push((b.ne_se_lit_pas)(
+            &inventaire.echecs.join(tr().commun.separateur),
+        ));
     }
     (!lignes.is_empty()).then(|| lignes.join("\n"))
 }
@@ -1268,7 +1252,7 @@ fn dessiner_l_avis(
                 .max_rect(rangee)
                 .layout(Layout::left_to_right(Align::Center)),
             |ui| {
-                if composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked() {
+                if composants::bouton_secondaire(ui, tr().commun.ouvrir_la_bibliotheque).clicked() {
                     gestes.push(Geste::Fenetre);
                 }
             },
@@ -1284,10 +1268,12 @@ fn dessiner_l_avis(
                 .layout(Layout::left_to_right(Align::Center)),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                if composants::bouton_secondaire(ui, "Restaurer les images").clicked() {
+                if composants::bouton_secondaire(ui, tr().bibliotheque.restaurer_les_images)
+                    .clicked()
+                {
                     gestes.push(Geste::Restaurer);
                 }
-                if composants::bouton_secondaire(ui, "Mettre les originaux à la corbeille")
+                if composants::bouton_secondaire(ui, tr().bibliotheque.jeter_les_originaux)
                     .clicked()
                 {
                     gestes.push(Geste::JeterLesOrphelines);
@@ -1320,10 +1306,7 @@ fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
         j.texte,
     );
     let compte = peintre.layout_no_wrap(
-        match nombre {
-            1 => "1 capture".to_owned(),
-            n => format!("{n} captures"),
-        },
+        (tr().bibliotheque.nombre_de_captures)(nombre),
         FontId::proportional(apparence::mesures().petit),
         j.texte_second,
     );
@@ -1354,13 +1337,10 @@ fn ligne(ui: &egui::Ui, texte: &str, taille: f32, couleur: Color32, largeur: f32
 
 /// `19 nov. · 14:02` : quand la capture a été prise, d'après son nom.
 fn quand(fiche: &Fiche) -> Option<String> {
-    const MOIS: [&str; 12] = [
-        "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
-        "déc.",
-    ];
     let [_, mois, jour, heure, minute, _] = bibliotheque::instant_du_nom(&fiche.nom)?;
-    let mois = MOIS.get(usize::from(mois).checked_sub(1)?)?;
-    Some(format!("{jour} {mois} · {heure:02}:{minute:02}"))
+    (1..=12)
+        .contains(&mois)
+        .then(|| (tr().commun.date_courte)(jour, mois, heure, minute))
 }
 
 /// Une capture dans la grille : son aperçu, son application, sa date. `choisie` : mise en
@@ -1494,7 +1474,7 @@ fn tuile(
             j.groupe,
             0.0,
         );
-        infobulle.push_str(&format!("\nAperçu illisible — {echec}"));
+        infobulle.push_str(&(tr().bibliotheque.apercu_illisible)(&echec.to_string()));
     }
 
     // La légende : l'application, puis la date et ce que porte la capture.
@@ -1530,12 +1510,12 @@ fn tuile(
     // pas assez sur la toile claire (test de contraste d'`apparence`).
     let alerte = fiche.probleme.is_some();
     let detail = match quand(fiche) {
-        _ if alerte => "document illisible".to_owned(),
+        _ if alerte => tr().bibliotheque.document_illisible.to_owned(),
         Some(quand) if fiche.annotations > 0 => {
             format!("{quand} · {}", nombre_d_annotations(fiche.annotations))
         }
         Some(quand) => quand,
-        None if !fiche.avec_document => "sans document".to_owned(),
+        None if !fiche.avec_document => tr().bibliotheque.sans_document.to_owned(),
         None => fiche.nom.clone(),
     };
     let icone = if alerte { 12.0 + 4.0 } else { 0.0 };
@@ -1592,15 +1572,15 @@ fn tuile(
     reponse.context_menu(|ui| {
         let elements: &[Option<(&str, Geste)>] = match forme {
             Forme::Fenetre => &[
-                Some(("Copier", Geste::Copier)),
-                Some(("Annoter", Geste::Annoter)),
+                Some((tr().commun.copier, Geste::Copier)),
+                Some((tr().commun.annoter, Geste::Annoter)),
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
                 None,
-                Some(("Mettre à la corbeille", Geste::Jeter)),
+                Some((tr().bibliotheque.mettre_a_la_corbeille, Geste::Jeter)),
             ],
             Forme::Tiroir => &[
-                Some(("Ouvrir dans l'éditeur", Geste::Annoter)),
-                Some(("Copier", Geste::Copier)),
+                Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),
+                Some((tr().commun.copier, Geste::Copier)),
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
             ],
         };
