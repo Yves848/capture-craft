@@ -1,6 +1,6 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
-//! ses captures — le filigrane (issue #21) — ou pour toute l'application — sa langue
-//! (issue #27), la façon dont elle se met à jour (issue #28).
+//! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31) — ou pour toute
+//! l'application — sa langue (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
 //! se copie tel quel d'une machine à l'autre (ADR 0019). Comme le document (ADR 0005), elle
@@ -17,11 +17,13 @@ use crate::{Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 3;
+pub const VERSION_CONFIGURATION: u32 = 4;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
 const VERSION_DE_LA_MISE_A_JOUR: u32 = 3;
+/// La version qui a ajouté la réduction des captures à 1× (issue #31, ADR 0028).
+const VERSION_DE_LA_REDUCTION: u32 = 4;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +41,11 @@ pub struct Configuration {
     /// Comment l'application se met à jour (ADR 0026). Le mode par défaut, `automatique`,
     /// ne s'écrit pas : le fichier reste dans la plus ancienne version qui le contient.
     pub mise_a_jour: ModeDeMiseAJour,
+    /// Ramener à 1× l'image qui sort d'une capture plus dense que son écran — un écran
+    /// Rétina, un écran Windows à 150 % : copie, glisser-déposer, image visible de la
+    /// bibliothèque, export. L'original garde tous ses pixels (ADR 0028). Désactivée, elle
+    /// ne s'écrit pas.
+    pub reduire_a_1x: bool,
 }
 
 /// Comment l'application apprend qu'une version est sortie, et la prend (ADR 0026).
@@ -82,6 +89,12 @@ struct Ecrite<'a> {
     langue: &'a Option<String>,
     #[serde(skip_serializing_if = "ModeDeMiseAJour::est_par_defaut")]
     mise_a_jour: &'a ModeDeMiseAJour,
+    #[serde(skip_serializing_if = "est_faux")]
+    reduire_a_1x: &'a bool,
+}
+
+fn est_faux(valeur: &&bool) -> bool {
+    !**valeur
 }
 
 impl Serialize for Configuration {
@@ -92,6 +105,7 @@ impl Serialize for Configuration {
             filigrane: &self.filigrane,
             langue: &self.langue,
             mise_a_jour: &self.mise_a_jour,
+            reduire_a_1x: &self.reduire_a_1x,
         }
         .serialize(s)
     }
@@ -118,13 +132,15 @@ pub enum SortieDeLImage {
 }
 
 impl Default for Configuration {
-    /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques.
+    /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
+    /// les captures telles qu'elles sont prises.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: ReglageDuFiligrane::default(),
             langue: None,
             mise_a_jour: ModeDeMiseAJour::default(),
+            reduire_a_1x: false,
         }
     }
 }
@@ -150,6 +166,9 @@ struct Lue {
     /// Lu tel quel : sa seule présence demande la version 3, même s'il vaut le défaut.
     #[serde(default)]
     mise_a_jour: Option<ModeDeMiseAJour>,
+    /// De même : sa présence demande la version 4.
+    #[serde(default)]
+    reduire_a_1x: Option<bool>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -162,7 +181,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.mise_a_jour.est_par_defaut() {
+        if self.reduire_a_1x {
+            VERSION_DE_LA_REDUCTION
+        } else if !self.mise_a_jour.est_par_defaut() {
             VERSION_DE_LA_MISE_A_JOUR
         } else if self.langue.is_some() {
             VERSION_DE_LA_LANGUE
@@ -215,11 +236,20 @@ impl Configuration {
                 lue.version
             )));
         }
+        // Comme les mises à jour : la version 3 de l'outil refuserait ce champ.
+        if lue.reduire_a_1x.is_some() && lue.version < VERSION_DE_LA_REDUCTION {
+            return Err(illisible(format!(
+                "le champ « reduire_a_1x » est de la version {VERSION_DE_LA_REDUCTION} du format, \
+                 et la configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
             langue: lue.langue,
             mise_a_jour: lue.mise_a_jour.unwrap_or_default(),
+            reduire_a_1x: lue.reduire_a_1x.unwrap_or_default(),
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -303,9 +333,9 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 4");
+        let plus_recente = json.replace("\"version\": 1", "\"version\": 5");
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 4"), "{erreur}");
+        assert!(erreur.contains("version 5"), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -456,5 +486,63 @@ mod tests {
         let inconnu = json.replace("\"manuelle\"", "\"hebdomadaire\"");
         let erreur = Configuration::lire(&inconnu).unwrap_err().to_string();
         assert!(erreur.contains("hebdomadaire"), "{erreur}");
+    }
+
+    fn reduite(langue: Option<&str>, mode: ModeDeMiseAJour) -> Configuration {
+        Configuration {
+            reduire_a_1x: true,
+            langue: langue.map(Into::into),
+            mise_a_jour: mode,
+            ..avec_texte("Confidentiel")
+        }
+    }
+
+    /// Qui garde ses captures telles qu'elles sont prises garde le fichier de la version
+    /// d'avant : la 0.4.0 le lit encore, filigrane compris. Demander la réduction le fait
+    /// passer en version 4, quoi qu'il règle d'autre, et y renoncer le fait redescendre.
+    #[test]
+    fn la_reduction_demande_la_version_4_et_seulement_elle() {
+        let sans = avec_mode(ModeDeMiseAJour::Proposee);
+        assert!(!sans.reduire_a_1x);
+        assert!(!sans.ecrire().contains("reduire_a_1x"), "{}", sans.ecrire());
+        assert_eq!(version_ecrite(&sans), 3);
+
+        for (langue, mode) in [
+            (None, ModeDeMiseAJour::Automatique),
+            (Some("en"), ModeDeMiseAJour::Automatique),
+            (None, ModeDeMiseAJour::Manuelle),
+        ] {
+            let choisie = reduite(langue, mode);
+            assert_eq!(version_ecrite(&choisie), 4, "{langue:?} {mode:?}");
+            assert!(choisie.ecrire().contains("\"reduire_a_1x\": true"));
+            assert_eq!(Configuration::lire(&choisie.ecrire()).unwrap(), choisie);
+        }
+        let revenue = Configuration {
+            reduire_a_1x: false,
+            ..reduite(Some("en"), ModeDeMiseAJour::Automatique)
+        };
+        assert_eq!(version_ecrite(&revenue), 2);
+    }
+
+    /// Écrit à la main, `false` se lit — c'est le défaut —, mais demande la version 4 comme
+    /// `true` : la 0.4.0 refuserait le champ.
+    #[test]
+    fn la_reduction_se_refuse_avant_la_version_4() {
+        let json = reduite(None, ModeDeMiseAJour::Automatique).ecrire();
+        for ancienne in [1, 2, 3] {
+            let declare = json.replace("\"version\": 4", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("reduire_a_1x") && erreur.contains("version 4"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let explicite = json.replace("\"reduire_a_1x\": true", "\"reduire_a_1x\": false");
+        let lue = Configuration::lire(&explicite).unwrap();
+        assert!(!lue.reduire_a_1x);
+        assert_eq!(version_ecrite(&lue), 1, "réécrite, elle redescend");
+
+        let pas_un_booleen = json.replace("\"reduire_a_1x\": true", "\"reduire_a_1x\": \"oui\"");
+        assert!(Configuration::lire(&pas_un_booleen).is_err());
     }
 }

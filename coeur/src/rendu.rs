@@ -197,10 +197,13 @@ fn rendre_avec(
     };
     // Le cadre vient en dernier, sur l'image annotée et masquée : il ne voit jamais ce
     // qu'un masque couvre.
-    match &document.cadre {
-        Some(cadre) => entour(cadre)?.poser(&annotee),
-        None => Ok(annotee),
-    }
+    let rendue = match &document.cadre {
+        Some(cadre) => entour(cadre)?.poser(&annotee)?,
+        None => annotee,
+    };
+    // La densité de l'origine passe à l'image rendue, cadre compris : elle s'affiche à la
+    // même échelle que la capture (ADR 0028).
+    Ok(rendue.avec_densite(origine.densite()))
 }
 
 fn premultiplie(p: &[u8; 4]) -> tiny_skia::PremultipliedColorU8 {
@@ -241,7 +244,10 @@ pub(crate) fn depuis_toile(toile: &Pixmap, origine: &ImageRvba) -> Result<ImageR
             sortie.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
         }
     }
-    ImageRvba::new(origine.largeur(), origine.hauteur(), sortie)
+    Ok(
+        ImageRvba::new(origine.largeur(), origine.hauteur(), sortie)?
+            .avec_densite(origine.densite()),
+    )
 }
 
 fn peinture(couleur: Couleur) -> Paint<'static> {
@@ -676,6 +682,48 @@ mod tests {
             }
         }
         assert!(touches > 500, "{touches} pixels marqués");
+    }
+
+    /// La densité de l'original passe à l'image rendue, quel que soit le chemin : des
+    /// annotations, un filigrane, un cadre qui agrandit l'image. Perdue en route, l'image
+    /// rendue s'afficherait deux fois trop grande, sans que rien ne le montre (ADR 0028).
+    #[test]
+    fn la_densite_de_l_original_passe_a_l_image_rendue() {
+        let retina = crate::Densite::depuis_ppp(144.0);
+        let filigrane = crate::Filigrane {
+            texte: "Confidentiel".into(),
+            ..crate::Filigrane::default()
+        }
+        .preparer()
+        .unwrap();
+        for densite in [retina, None] {
+            let png = encoder_png(&bruit(40, 30, 4).avec_densite(densite)).unwrap();
+            let (mut doc, _) = Document::nouveau("a.png", &png).unwrap();
+            doc.annotations.push(Annotation::Ligne {
+                de: Point::new(1.0, 1.0),
+                vers: Point::new(30.0, 20.0),
+                trace: trace(ROUGE, 2.0),
+            });
+            assert_eq!(aplatir(&doc, &png).unwrap().image.densite(), densite);
+            assert_eq!(
+                aplatir_avec(&doc, &png, Some(&filigrane))
+                    .unwrap()
+                    .image
+                    .densite(),
+                densite
+            );
+            doc.cadre = Some(crate::Cadre {
+                marge: 6,
+                fond: Some(ROUGE),
+                ..crate::Cadre::default()
+            });
+            let encadree = aplatir_avec(&doc, &png, Some(&filigrane)).unwrap().image;
+            assert_eq!(encadree.largeur(), 52);
+            assert_eq!(encadree.densite(), densite);
+            // Le filigrane seul, sur une image sans document.
+            let image = bruit(40, 30, 5).avec_densite(densite);
+            assert_eq!(filigrane.poser(&image).unwrap().densite(), densite);
+        }
     }
 
     #[test]
