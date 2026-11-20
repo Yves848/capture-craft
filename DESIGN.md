@@ -504,12 +504,23 @@ Une case choisie se marque selon le système :
 - **Windows et GNOME** : la case entière se teinte d'accent, bordée d'accent sous Windows.
 
 ### Vignette
-La carte qui suit une capture :
-- sous Windows, ses coins sont arrondis par DWM ;
-- ailleurs, elle porte un liseré.
-
-Copier y répond comme dans l'éditeur. Un échec s'y écrit dans l'encre ordinaire, avec
-l'icône d'alerte.
+La carte qui suit une capture (`app/src/carte.rs`, ADR 0030) : l'image seule, sans barre ni
+légende permanente. Sa fenêtre a sa taille.
+- **Ses coins et son ombre** sont ceux du système : DWM sous Windows 11 ; sous macOS, le
+  calque de la vue, à 12 points, en courbe continue, avec un liseré gris d'un pixel ; angles
+  droits sous Linux.
+- **Sa taille** : l'image réduite dans 280 × 172 points, jamais agrandie ; la carte jamais
+  plus petite que 208 × 132, une image plus petite centrée sur le fond de la fenêtre.
+- **Au survol**, un voile noir à 45 % couvre l'image, en 0,12 s. Il porte deux pilules
+  blanches à 20 %, *Copier* et *Annoter*, l'une sous l'autre au centre, 116 × 28, et un rond
+  sombre de 22 qui ferme, dans le coin haut gauche. Les boutons prennent aussi les glissers :
+  aucun ne part d'eux.
+- **En bas**, une bande sombre arrondie porte le message — une confirmation, ou un échec avec
+  l'icône d'alerte —, survolée ou non ; à défaut, au survol, les dimensions de l'image.
+- **Pas d'infobulle** : dans une fenêtre de sa taille, elle couvrirait la carte. Le raccourci
+  de *Copier* est dans l'étiquette d'accessibilité.
+- **Elle entre** en glissant depuis le bord de son côté, 0,24 s, ralentie vers la fin ; pas
+  si son chemin passe sur un autre écran, ni si le système réduit les animations.
 
 ### Réglages
 La fenêtre du filigrane (`app/src/reglages.rs`) : 1060 × 700, 820 × 560 au moins, sous la

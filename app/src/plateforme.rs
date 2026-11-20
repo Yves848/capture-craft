@@ -206,10 +206,76 @@ pub fn accorder_les_barres_de_titre(fond: eframe::egui::Color32, encre: eframe::
 #[cfg(not(target_os = "windows"))]
 pub fn accorder_les_barres_de_titre(_fond: eframe::egui::Color32, _encre: eframe::egui::Color32) {}
 
+// --- La vignette en carte (issue #39, ADR 0030) ---------------------------------------------
+
+/// La forme de la fenêtre principale : la carte de la vignette, `Some(refaire_l_ombre)`, ou
+/// une fenêtre ordinaire, l'accueil, `None`. La fenêtre a la taille de la carte ; ses coins
+/// et son ombre sont ceux du système :
+/// - sous Windows 11, DWM arrondit les coins et pose l'ombre ;
+/// - sous macOS, le calque de la vue arrondit les coins, et la fenêtre, rendue non opaque,
+///   prend l'ombre de leur forme — que macOS ne recalcule que si on le lui demande ;
+/// - ailleurs, la carte garde ses angles droits.
+/// Appelée à chaque passe : elle ne refait que ce qui change.
+#[cfg(target_os = "macos")]
+pub fn en_carte(fenetre: &impl raw_window_handle::HasWindowHandle, carte: Option<bool>) {
+    let Ok(poignee) = fenetre.window_handle() else {
+        return;
+    };
+    let raw_window_handle::RawWindowHandle::AppKit(brute) = poignee.as_raw() else {
+        return;
+    };
+    // La vue de la fenêtre d'egui, vivante tant que la fenêtre l'est : toute la passe.
+    let vue: &objc2_app_kit::NSView = unsafe { brute.ns_view.cast().as_ref() };
+    forme_de_la_vue(vue, carte);
+}
+
+/// La forme que [`en_carte`] donne à la fenêtre de `vue`.
+#[cfg(target_os = "macos")]
+pub fn forme_de_la_vue(vue: &objc2_app_kit::NSView, carte: Option<bool>) {
+    use objc2_app_kit::NSColor;
+    let Some(fenetre) = vue.window() else {
+        return;
+    };
+    vue.setWantsLayer(true);
+    let Some(calque) = vue.layer() else {
+        return;
+    };
+    let rayon = if carte.is_some() {
+        crate::carte::RAYON_MACOS
+    } else {
+        0.0
+    };
+    if calque.cornerRadius() != rayon {
+        calque.setCornerRadius(rayon);
+        calque.setCornerCurve(unsafe { objc2_quartz_core::kCACornerCurveContinuous });
+        calque.setMasksToBounds(carte.is_some());
+        // Un liseré gris à demi transparent : il se voit sur une capture claire comme sur
+        // une sombre, comme le bord d'une fenêtre de macOS.
+        let liseret = carte.map(|_| objc2_core_graphics::CGColor::new_generic_gray(0.5, 0.35));
+        calque.setBorderColor(liseret.as_deref());
+        calque.setBorderWidth(if carte.is_some() {
+            1.0 / fenetre.backingScaleFactor()
+        } else {
+            0.0
+        });
+        fenetre.setOpaque(carte.is_none());
+        let fond = if carte.is_some() {
+            NSColor::clearColor()
+        } else {
+            NSColor::windowBackgroundColor()
+        };
+        fenetre.setBackgroundColor(Some(&fond));
+        fenetre.setHasShadow(true);
+        fenetre.invalidateShadow();
+    } else if carte == Some(true) {
+        fenetre.invalidateShadow();
+    }
+}
+
 /// Sous Windows 11, arrondit les coins de la fenêtre principale même sans bordure — la
 /// vignette —, comme Windows arrondit les siennes, avec son ombre.
 #[cfg(target_os = "windows")]
-pub fn arrondir_les_coins(fenetre: &impl raw_window_handle::HasWindowHandle) {
+fn arrondir_les_coins(fenetre: &impl raw_window_handle::HasWindowHandle) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
         DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
@@ -233,8 +299,15 @@ pub fn arrondir_les_coins(fenetre: &impl raw_window_handle::HasWindowHandle) {
     };
 }
 
-#[cfg(not(target_os = "windows"))]
-pub fn arrondir_les_coins<T>(_fenetre: &T) {}
+#[cfg(target_os = "windows")]
+pub fn en_carte(fenetre: &impl raw_window_handle::HasWindowHandle, carte: Option<bool>) {
+    if carte.is_some() {
+        arrondir_les_coins(fenetre);
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn en_carte<T>(_fenetre: &T, _carte: Option<bool>) {}
 
 /// Ce que le système a fait d'une fenêtre de sélection qu'on voulait poser sur son écran,
 /// au-dessus de tout.

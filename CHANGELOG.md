@@ -5,6 +5,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- La vignette est une carte : l'image seule, aux coins arrondis et à l'ombre du système, sans
+  barre d'icônes ni légende. Au survol, un voile porte *Copier*, *Annoter* et le bouton qui
+  ferme ; la carte entière se glisse vers une autre application. Les messages — une copie, un
+  échec — se lisent sur la carte sans la survoler. Elle entre en glissant depuis le bord de
+  son côté, sauf si elle passerait sur un autre écran, ou si le système réduit les
+  animations. ADR 0030 — #39.
+
 ## [0.5.0] — 2026-11-20
 
 C'est la première version que la 0.4.0 installe d'elle-même : au lancement suivant, ou dans

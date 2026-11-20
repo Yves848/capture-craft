@@ -40,6 +40,29 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La vignette en carte** (issue #39). Après une capture, la vignette est l'image seule : coins
+arrondis, ombre, plus de barre d'icônes. Survole-la : un voile porte *Copier* et *Annoter*, et
+une croix dans le coin haut gauche. Glisse la carte elle-même vers une autre application. Elle
+entre en glissant depuis le bord de l'écran.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **la carte** : ses coins arrondis et son ombre ont-ils l'air de ceux d'une fenêtre du
+  système ? Sous macOS, l'ombre suit-elle les coins, ou reste-t-elle carrée ?
+- **l'entrée** : glisse-t-elle depuis le bord, sans saccade ni éclair sur ton autre écran ?
+  Si ton autre écran touche ce bord, elle doit paraître à sa place, sans glisser ;
+- **le survol** : *Copier* copie, *Annoter* ouvre l'éditeur, la croix ferme ; un glisser
+  commencé sur un bouton ne doit rien envoyer ;
+- **un message** : après *Copier*, la confirmation se lit-elle en bas de la carte sans la
+  survoler ?
+- **l'accueil ensuite** : ouvre l'accueil après une vignette ; sa fenêtre doit être normale,
+  sans coins coupés.
+
+Vu sous Linux, sur un écran virtuel : la carte, son voile, ses boutons et sa légende — en
+angles droits, comme sous Linux. Vu sur le Mac : un essai AppKit, sur une fenêtre jamais
+montrée, donne à la vue sa forme de carte et la rend à l'accueil. **Jamais vu** : la carte sur
+l'écran du Mac ou du PC, son ombre, son entrée.
+
 **La vignette à gauche, et fermée après un glisser** (issue #33). Les réglages ont une
 section **Vignette** : *À gauche* ou *À droite* — ton CleanShot X la met à gauche —, et
 *Fermer la vignette après un glisser-déposer*.

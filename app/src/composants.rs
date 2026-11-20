@@ -173,17 +173,6 @@ pub fn bouton_icone(
     bouton_icone_sur(ui, icone, actif, permis, nom, raccourci, None)
 }
 
-/// Un bouton d'icône qui montre la coche quand `cle` est confirmée.
-pub fn bouton_icone_confirme(
-    ui: &mut Ui,
-    icone: Icone,
-    nom: &str,
-    raccourci: Option<&str>,
-    cle: Id,
-) -> Response {
-    bouton_icone_complet(ui, icone, false, true, nom, raccourci, None, Some(cle))
-}
-
 /// Comme [`bouton_icone`], posé sur `fond` plutôt que sur le chrome — une capsule de la
 /// barre d'outils de macOS.
 pub fn bouton_icone_sur(

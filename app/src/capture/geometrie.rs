@@ -350,6 +350,44 @@ pub fn coin_bas(
     ]
 }
 
+/// D'où la vignette entre en glissant (issue #39) : juste hors de son écran, du bord de son
+/// côté, à la hauteur où elle se pose. `coin` : où elle se pose, comme le rend [`coin_bas`] ;
+/// `cadre` : son écran entier ; `autres` : les cadres des autres écrans ; tous dans le même
+/// repère. Si un autre écran touche ce bord sur le chemin de la vignette, elle s'y montrerait
+/// avant d'entrer : elle part alors d'où elle se pose, et paraît sans glisser.
+pub fn depart_de_la_vignette(
+    coin: [f64; 2],
+    taille: [f32; 2],
+    unite_par_point: f64,
+    cadre: [f64; 4],
+    autres: &[[f64; 4]],
+    cote: CoteDeLaVignette,
+) -> [f64; 2] {
+    let u = unite_par_point.max(0.1);
+    let (largeur, hauteur) = (f64::from(taille[0]) * u, f64::from(taille[1]) * u);
+    let x = match cote {
+        CoteDeLaVignette::Gauche => cadre[0] - largeur,
+        CoteDeLaVignette::Droite => cadre[0] + cadre[2],
+    };
+    // Tout ce que la vignette couvre en glissant, du départ jusqu'au coin.
+    let chemin = [
+        x.min(coin[0]),
+        coin[1],
+        (x - coin[0]).abs() + largeur,
+        hauteur,
+    ];
+    let couvre = |a: &[f64; 4]| {
+        let l = (chemin[0] + chemin[2]).min(a[0] + a[2]) - chemin[0].max(a[0]);
+        let h = (chemin[1] + chemin[3]).min(a[1] + a[3]) - chemin[1].max(a[1]);
+        l > 0.0 && h > 0.0
+    };
+    if autres.iter().any(couvre) {
+        coin
+    } else {
+        [x, coin[1]]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -753,6 +791,60 @@ mod tests {
         assert_eq!(
             coin_bas(ecran, [300.0, 200.0], [20.0, 20.0], 1.5, Gauche),
             [30.0, 1062.0]
+        );
+    }
+
+    /// La vignette entre du bord de son côté, hors de l'écran ; jamais en passant sur un
+    /// autre écran, où elle se montrerait d'abord, ailleurs que là où on l'attend.
+    #[test]
+    fn la_vignette_n_entre_pas_en_passant_sur_un_autre_ecran() {
+        use CoteDeLaVignette::{Droite, Gauche};
+        // macOS : l'écran du Mac, 1512 × 982 points, seul.
+        let mac = [0.0, 0.0, 1512.0, 982.0];
+        let coin = coin_bas(mac, [208.0, 132.0], [16.0, 16.0], 1.0, Droite);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.0, mac, &[], Droite),
+            [1512.0, coin[1]]
+        );
+        let coin = coin_bas(mac, [208.0, 132.0], [16.0, 16.0], 1.0, Gauche);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.0, mac, &[], Gauche),
+            [-208.0, coin[1]]
+        );
+        // Un écran externe à droite, de la même hauteur : la vignette de droite y passerait.
+        let externe = [1512.0, 0.0, 1920.0, 1080.0];
+        let coin = coin_bas(mac, [208.0, 132.0], [16.0, 16.0], 1.0, Droite);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.0, mac, &[externe], Droite),
+            coin
+        );
+        // … mais pas celle de gauche, dont le bord est libre.
+        let coin = coin_bas(mac, [208.0, 132.0], [16.0, 16.0], 1.0, Gauche);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.0, mac, &[externe], Gauche),
+            [-208.0, coin[1]]
+        );
+        // Un externe plus bas que haut, aligné en haut : la vignette, en bas du Mac, passe
+        // sous lui.
+        let petit = [1512.0, 0.0, 1280.0, 720.0];
+        let coin = coin_bas(mac, [208.0, 132.0], [16.0, 16.0], 1.0, Droite);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.0, mac, &[petit], Droite),
+            [1512.0, coin[1]]
+        );
+        // Windows à 150 % : repère en pixels, la vignette y est une fois et demie plus large.
+        let pc = [0.0, 0.0, 2560.0, 1440.0];
+        let utile = [0.0, 0.0, 2560.0, 1392.0];
+        let coin = coin_bas(utile, [208.0, 132.0], [16.0, 16.0], 1.5, Gauche);
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.5, pc, &[], Gauche),
+            [-312.0, coin[1]]
+        );
+        // Un second écran à gauche du PC, qui ne touche le chemin que d'un coin : il compte.
+        let gauche = [-1920.0, 1300.0, 1920.0, 1080.0];
+        assert_eq!(
+            depart_de_la_vignette(coin, [208.0, 132.0], 1.5, pc, &[gauche], Gauche),
+            coin
         );
     }
 }

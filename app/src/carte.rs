@@ -1,0 +1,474 @@
+//! La vignette en carte (issue #39) : l'image de la capture, seule, et ses actions au survol.
+//!
+//! La fenêtre de la vignette a la taille de la carte : ses coins arrondis et son ombre sont
+//! ceux du système — DWM sous Windows, le calque de la vue sous macOS (ADR 0030). egui ne
+//! dessine que ce qui est dedans : l'image, le voile du survol, ses boutons, et le message.
+
+use eframe::egui;
+use egui::text::{LayoutJob, TextWrapping};
+use egui::{
+    Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Rect, Response, Role, Sense, Stroke,
+    TextFormat, TextureId, Ui, Vec2, WidgetInfo, pos2, vec2,
+};
+
+use crate::apparence;
+use crate::icones::{self, Icone};
+use crate::langue::tr;
+
+/// L'image tient dans cette boîte, en points, sans être agrandie.
+pub const BOITE: [f32; 2] = [280.0, 172.0];
+
+/// La plus petite carte : de quoi poser ses deux boutons et celui qui la ferme. Une image plus
+/// petite s'y centre, sur le fond de la fenêtre.
+pub const MINIMUM: [f32; 2] = [208.0, 132.0];
+
+/// Le rayon des coins de la carte sous macOS, en points. Sous Windows 11, DWM pose le sien.
+#[cfg(target_os = "macos")]
+pub const RAYON_MACOS: f64 = 12.0;
+
+/// La durée de l'entrée de la carte, en secondes.
+pub const ENTREE: f32 = 0.24;
+
+/// Les deux boutons du voile, l'un sous l'autre.
+const BOUTON: [f32; 2] = [116.0, 28.0];
+const ENTRE_BOUTONS: f32 = 8.0;
+/// Le bouton qui ferme, rond, dans le coin haut gauche.
+const FERMER: f32 = 22.0;
+const RETRAIT: f32 = 8.0;
+/// La bande du bas, où se lisent le message et la légende.
+const BANDE: f32 = 24.0;
+
+/// La taille de la carte, et celle de l'image qu'elle porte, en points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dimensions {
+    pub carte: Vec2,
+    pub image: Vec2,
+}
+
+/// Les dimensions de la carte d'une image de `largeur` × `hauteur` pixels : l'image réduite à
+/// la boîte, jamais agrandie, et la carte jamais plus petite que [`MINIMUM`].
+pub fn dimensions(largeur: u32, hauteur: u32) -> Dimensions {
+    let (l, h) = (largeur.max(1) as f32, hauteur.max(1) as f32);
+    let echelle = (BOITE[0] / l).min(BOITE[1] / h).min(1.0);
+    let image = vec2((l * echelle).max(1.0), (h * echelle).max(1.0));
+    Dimensions {
+        carte: image.max(Vec2::from(MINIMUM)),
+        image,
+    }
+}
+
+/// Ce que la carte demande, à cette passe.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Gestes {
+    pub copier: bool,
+    pub annoter: bool,
+    pub fermer: bool,
+    pub glisser: bool,
+}
+
+/// Un message posé sur la carte, survolée ou non : une confirmation, ou un échec.
+#[derive(Clone, Copy, Debug)]
+pub struct Message<'a> {
+    pub texte: &'a str,
+    pub echec: bool,
+}
+
+/// Où se posent, dans la carte `carte`, les boutons du voile et celui qui ferme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Places {
+    pub copier: Rect,
+    pub annoter: Rect,
+    pub fermer: Rect,
+    /// La rangée de la bande du bas, sur toute la largeur.
+    pub bande: Rect,
+}
+
+pub fn places(carte: Rect) -> Places {
+    let haut = carte.center().y - BOUTON[1] - ENTRE_BOUTONS / 2.0;
+    let gauche = carte.center().x - BOUTON[0] / 2.0;
+    let copier = Rect::from_min_size(pos2(gauche, haut), Vec2::from(BOUTON));
+    Places {
+        copier,
+        annoter: copier.translate(vec2(0.0, BOUTON[1] + ENTRE_BOUTONS)),
+        fermer: Rect::from_min_size(carte.min + vec2(RETRAIT, RETRAIT), Vec2::splat(FERMER)),
+        bande: Rect::from_min_max(
+            pos2(carte.min.x, carte.max.y - RETRAIT - BANDE),
+            pos2(carte.max.x, carte.max.y - RETRAIT),
+        ),
+    }
+}
+
+/// La carte, dans toute la place de `ui`. `legende` se lit au survol, faute de message.
+pub fn carte(
+    ui: &mut Ui,
+    texture: TextureId,
+    dimensions: Dimensions,
+    message: Option<Message>,
+    legende: &str,
+) -> Gestes {
+    let ctx = ui.ctx().clone();
+    let j = apparence::jetons(&ctx);
+    let zone = Rect::from_min_size(ui.max_rect().min, dimensions.carte);
+    let peintre = ui.painter().clone();
+    let id = Id::unique("vignette-carte");
+
+    // La carte entière se glisse ; un double-clic l'annote. Les boutons, posés après, la
+    // couvrent : ils prennent aussi les glissers, pour qu'aucun ne parte d'eux.
+    let fond = ui.interact(zone, id, Sense::click_and_drag());
+    peintre.rect_filled(zone, CornerRadius::ZERO, j.chrome);
+    let image = Rect::from_center_size(zone.center(), dimensions.image);
+    egui::Image::new(egui::load::SizedTexture::new(texture, dimensions.image)).paint_at(ui, image);
+
+    let survolee = ui.rect_contains_pointer(zone);
+    let t = ctx.animate_bool_with_time(id.with("voile"), survolee, apparence::duree(0.12));
+    let mut gestes = Gestes {
+        glisser: fond.drag_started(),
+        annoter: fond.double_clicked(),
+        ..Gestes::default()
+    };
+    if t > 0.0 {
+        peintre.rect_filled(
+            zone,
+            CornerRadius::ZERO,
+            Color32::from_black_alpha((115.0 * t) as u8),
+        );
+    }
+    let places = places(zone);
+    if survolee {
+        let copie = ctx.format_shortcut(&egui::KeyboardShortcut::new(
+            egui::Modifiers::COMMAND,
+            egui::Key::C,
+        ));
+        let copier = format!("{} ({copie})", tr().commun.copier);
+        gestes.copier =
+            pilule(ui, places.copier, "copier", tr().commun.copier, &copier, t).clicked();
+        gestes.annoter |= pilule(
+            ui,
+            places.annoter,
+            "annoter",
+            tr().commun.annoter,
+            tr().commun.annoter,
+            t,
+        )
+        .clicked();
+        gestes.fermer = rond(ui, places.fermer, t).clicked();
+    }
+    if !gestes.glisser && fond.hovered() {
+        ctx.set_cursor_icon(CursorIcon::Grab);
+    }
+    // Pas d'infobulle : dans une fenêtre de la taille de la carte, elle la couvrirait. Ce
+    // qu'elle dirait est l'étiquette de la carte, pour qui lit l'écran autrement.
+    fond.widget_info(|| WidgetInfo::labeled(Role::Image, true, tr().vignette.glisse_l_image));
+
+    match message {
+        Some(m) => bandeau(ui, zone, m.texte, m.echec, 1.0),
+        None if t > 0.0 => bandeau(ui, zone, legende, false, t),
+        None => {}
+    }
+    gestes
+}
+
+/// Un bouton du voile : une pilule claire, son texte en blanc. `etiquette` : ce qu'il dit à
+/// qui lit l'écran autrement, raccourci compris.
+fn pilule(ui: &mut Ui, place: Rect, cle: &str, texte: &str, etiquette: &str, t: f32) -> Response {
+    let reponse = ui.interact(
+        place,
+        Id::unique(("vignette-bouton", cle)),
+        Sense::click_and_drag(),
+    );
+    let fond = if reponse.is_pointer_button_down_on() {
+        46.0
+    } else if reponse.hovered() {
+        72.0
+    } else {
+        52.0
+    };
+    let peintre = ui.painter();
+    peintre.rect(
+        place,
+        CornerRadius::same((place.height() / 2.0) as u8),
+        Color32::from_white_alpha((fond * t) as u8),
+        Stroke::new(1.0, Color32::from_white_alpha((60.0 * t) as u8)),
+        egui::StrokeKind::Inside,
+    );
+    peintre.text(
+        place.center(),
+        Align2::CENTER_CENTER,
+        texte,
+        FontId::proportional(13.0),
+        Color32::from_white_alpha((255.0 * t) as u8),
+    );
+    if reponse.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, etiquette));
+    reponse
+}
+
+/// Le bouton qui ferme : un rond sombre, la croix en blanc.
+fn rond(ui: &mut Ui, place: Rect, t: f32) -> Response {
+    let reponse = ui.interact(
+        place,
+        Id::unique("vignette-fermer"),
+        Sense::click_and_drag(),
+    );
+    let opacite = if reponse.hovered() { 200.0 } else { 150.0 };
+    let peintre = ui.painter();
+    let fond = Color32::from_black_alpha((opacite * t) as u8);
+    peintre.circle(
+        place.center(),
+        place.width() / 2.0,
+        fond,
+        Stroke::new(1.0, Color32::from_white_alpha((70.0 * t) as u8)),
+    );
+    icones::dessiner(
+        peintre,
+        Rect::from_center_size(place.center(), Vec2::splat(14.0)),
+        Icone::Fermer,
+        Color32::from_white_alpha((255.0 * t) as u8),
+        fond,
+        0.0,
+    );
+    if reponse.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let nom = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
+    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, &nom));
+    reponse
+}
+
+/// Une ligne de texte sur une bande sombre, en bas de la carte : un message, ou la légende
+/// au survol. Un échec porte l'icône d'alerte.
+fn bandeau(ui: &Ui, carte: Rect, texte: &str, echec: bool, t: f32) {
+    let j = apparence::jetons(ui.ctx());
+    let peintre = ui.painter();
+    let icone = if echec { 14.0 } else { 0.0 };
+    let largeur_max = carte.width() - 2.0 * RETRAIT - 20.0 - if echec { icone + 6.0 } else { 0.0 };
+    let mut tache = LayoutJob::single_section(
+        texte.to_owned(),
+        TextFormat::simple(
+            FontId::proportional(12.0),
+            Color32::from_white_alpha((255.0 * t) as u8),
+        ),
+    );
+    tache.wrap = TextWrapping {
+        max_width: largeur_max.max(10.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    let galee = peintre.layout_job(tache);
+    let largeur = galee.size().x + 20.0 + if echec { icone + 6.0 } else { 0.0 };
+    let rangee = places(carte).bande;
+    let bande = Rect::from_center_size(rangee.center(), vec2(largeur, rangee.height()));
+    peintre.rect_filled(
+        bande,
+        CornerRadius::same(12),
+        Color32::from_black_alpha((175.0 * t) as u8),
+    );
+    let mut x = bande.min.x + 10.0;
+    if echec {
+        let carre =
+            Rect::from_min_size(pos2(x, bande.center().y - icone / 2.0), Vec2::splat(icone));
+        icones::dessiner(peintre, carre, Icone::Alerte, j.erreur, Color32::BLACK, 0.0);
+        x += icone + 6.0;
+    }
+    peintre.galley(
+        pos2(x, bande.center().y - galee.size().y / 2.0),
+        galee,
+        Color32::WHITE,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, RawInput};
+
+    /// Une image n'est jamais agrandie, et la carte garde toujours la place de ses boutons :
+    /// une capture minuscule, ou très étirée, ne fait pas une carte où ils débordent.
+    #[test]
+    fn la_carte_garde_la_place_de_ses_boutons() {
+        for (l, h) in [
+            (1, 1),
+            (24, 24),
+            (2000, 30),
+            (30, 2000),
+            (1440, 900),
+            (280, 172),
+        ] {
+            let d = dimensions(l, h);
+            assert!(
+                d.image.x <= l as f32 && d.image.y <= h as f32,
+                "{l}×{h} agrandie"
+            );
+            assert!(d.image.x <= BOITE[0] + 0.01 && d.image.y <= BOITE[1] + 0.01);
+            assert!(d.carte.x >= d.image.x && d.carte.y >= d.image.y);
+            let carte = Rect::from_min_size(egui::Pos2::ZERO, d.carte);
+            let p = places(carte);
+            for bouton in [p.copier, p.annoter, p.fermer] {
+                assert!(
+                    carte.contains_rect(bouton),
+                    "{l}×{h} : {bouton:?} hors de {carte:?}"
+                );
+            }
+            assert!(!p.copier.intersects(p.annoter) && !p.copier.intersects(p.fermer));
+            for bouton in [p.copier, p.annoter] {
+                assert!(
+                    !bouton.intersects(p.bande),
+                    "{l}×{h} : la bande couvre {bouton:?}"
+                );
+            }
+        }
+        // Une capture d'écran ordinaire remplit sa carte : pas de bande autour.
+        let d = dimensions(1440, 900);
+        assert_eq!(d.carte, d.image);
+    }
+
+    /// Une passe de la carte, avec ces événements.
+    fn passe(ctx: &egui::Context, evenements: Vec<Event>) -> Gestes {
+        passe_avec(ctx, evenements, None).0
+    }
+
+    /// Une passe de la carte, avec ce message : ses gestes, et les textes qu'elle a écrits.
+    fn passe_avec(
+        ctx: &egui::Context,
+        evenements: Vec<Event>,
+        message: Option<Message>,
+    ) -> (Gestes, Vec<String>) {
+        let d = dimensions(1440, 900);
+        let entree = RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, d.carte)),
+            events: evenements,
+            ..Default::default()
+        };
+        let mut gestes = Gestes::default();
+        let mut sortie = ctx.run_ui(entree, |ui| {
+            gestes = carte(ui, TextureId::Managed(0), d, message, "1440 × 900");
+        });
+        sortie.textures_delta.clear();
+        let textes = sortie
+            .shapes
+            .iter()
+            .filter_map(|forme| match &forme.shape {
+                egui::Shape::Text(texte) => Some(texte.galley.job.text.clone()),
+                _ => None,
+            })
+            .collect();
+        (gestes, textes)
+    }
+
+    /// Un échec se lit sur la carte sans la survoler : sinon, une copie ratée passerait pour
+    /// réussie à qui ne passe pas la souris dessus. La légende, elle, n'est qu'au survol.
+    #[test]
+    fn un_echec_se_lit_sans_survoler_la_carte() {
+        let ctx = egui::Context::default();
+        let echec = Message {
+            texte: "Copie impossible : presse-papiers occupé",
+            echec: true,
+        };
+        for _ in 0..2 {
+            let (_, textes) = passe_avec(&ctx, vec![], Some(echec));
+            assert!(
+                textes.iter().any(|t| t == echec.texte),
+                "l'échec n'est pas écrit : {textes:?}"
+            );
+            assert!(!textes.iter().any(|t| t == "1440 × 900"), "{textes:?}");
+        }
+        // Sans message ni survol, rien n'est écrit sur l'image.
+        let ctx = egui::Context::default();
+        let (_, textes) = passe_avec(&ctx, vec![], None);
+        assert!(textes.is_empty(), "{textes:?}");
+    }
+
+    fn bouger(p: egui::Pos2) -> Event {
+        Event::PointerMoved(p)
+    }
+
+    fn bouton(p: egui::Pos2, presse: bool) -> Event {
+        Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed: presse,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// Ce que fait un geste de `de` à `vers`, bouton enfoncé en `de`, relâché en `vers`.
+    fn geste(de: egui::Pos2, vers: egui::Pos2) -> Gestes {
+        let ctx = egui::Context::default();
+        let mut tout = Gestes::default();
+        let mut cumuler = |g: Gestes| {
+            tout.copier |= g.copier;
+            tout.annoter |= g.annoter;
+            tout.fermer |= g.fermer;
+            tout.glisser |= g.glisser;
+        };
+        // Le survol d'abord : les boutons ne paraissent qu'avec lui.
+        cumuler(passe(&ctx, vec![bouger(de)]));
+        cumuler(passe(&ctx, vec![bouger(de)]));
+        cumuler(passe(&ctx, vec![bouton(de, true)]));
+        let pas = (vers - de) / 4.0;
+        for i in 1..=4 {
+            cumuler(passe(&ctx, vec![bouger(de + pas * i as f32)]));
+        }
+        cumuler(passe(&ctx, vec![bouton(vers, false)]));
+        cumuler(passe(&ctx, vec![]));
+        tout
+    }
+
+    /// Un clic sur un bouton du voile fait son geste, et lui seul ; un glisser parti de la
+    /// carte la glisse ; un glisser parti d'un bouton ne glisse rien — sans quoi viser
+    /// « Copier » d'une main mal assurée enverrait la capture ailleurs.
+    #[test]
+    fn les_boutons_du_voile_ne_lancent_pas_de_glisser() {
+        let carte = Rect::from_min_size(egui::Pos2::ZERO, dimensions(1440, 900).carte);
+        let p = places(carte);
+
+        let copier = geste(p.copier.center(), p.copier.center());
+        assert_eq!(
+            copier,
+            Gestes {
+                copier: true,
+                ..Gestes::default()
+            }
+        );
+        let annoter = geste(p.annoter.center(), p.annoter.center());
+        assert_eq!(
+            annoter,
+            Gestes {
+                annoter: true,
+                ..Gestes::default()
+            }
+        );
+        let fermer = geste(p.fermer.center(), p.fermer.center());
+        assert_eq!(
+            fermer,
+            Gestes {
+                fermer: true,
+                ..Gestes::default()
+            }
+        );
+
+        let depuis_la_carte = geste(
+            pos2(30.0, carte.max.y - 30.0),
+            pos2(90.0, carte.max.y - 10.0),
+        );
+        assert_eq!(
+            depuis_la_carte,
+            Gestes {
+                glisser: true,
+                ..Gestes::default()
+            }
+        );
+
+        for depart in [p.copier.center(), p.annoter.center(), p.fermer.center()] {
+            let g = geste(depart, depart + vec2(60.0, 40.0));
+            assert_eq!(
+                g,
+                Gestes::default(),
+                "un glisser parti de {depart:?} : {g:?}"
+            );
+        }
+    }
+}

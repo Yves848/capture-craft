@@ -1665,6 +1665,32 @@ mod tests {
         la_barre_des_reglages_rend_ses_clics_et_se_refait_sans_s_empiler(mtm);
         une_fenetre_refaite_sous_le_meme_titre_est_suivie(mtm);
         le_panneau_se_pose_et_se_retire(mtm);
+        la_carte_de_la_vignette_rend_la_fenetre_a_l_accueil(mtm);
+    }
+
+    /// La vignette et l'accueil partagent la fenêtre principale (issue #39). La carte la rend
+    /// non opaque, aux coins arrondis par le calque de sa vue ; l'accueil qui suit doit la
+    /// retrouver opaque, à angles droits et sans liseré — sinon il s'afficherait coins coupés,
+    /// sans que rien ne le signale. Une vue sans calque ferait taire les deux.
+    fn la_carte_de_la_vignette_rend_la_fenetre_a_l_accueil(mtm: MainThreadMarker) {
+        let f = fenetre(mtm, "Essai carte");
+        let vue = f.contentView().unwrap();
+        crate::plateforme::forme_de_la_vue(&vue, Some(true));
+        let calque = vue.layer().expect("la vue de la carte a un calque");
+        assert!(!f.isOpaque(), "la carte laisse voir ses coins");
+        assert_eq!(calque.cornerRadius(), crate::carte::RAYON_MACOS);
+        assert!(calque.masksToBounds() && calque.borderWidth() > 0.0);
+        assert!(f.hasShadow());
+        // De passe en passe, la carte ne se refait pas.
+        crate::plateforme::forme_de_la_vue(&vue, Some(false));
+        assert_eq!(calque.cornerRadius(), crate::carte::RAYON_MACOS);
+
+        crate::plateforme::forme_de_la_vue(&vue, None);
+        assert!(f.isOpaque(), "l'accueil est opaque");
+        assert_eq!(calque.cornerRadius(), 0.0);
+        assert!(!calque.masksToBounds());
+        assert_eq!(calque.borderWidth(), 0.0);
+        f.close();
     }
 
     /// Une fenêtre jamais montrée.

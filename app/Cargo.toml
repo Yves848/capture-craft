@@ -46,6 +46,9 @@ objc2-foundation = "0.3"
 objc2-app-kit = "0.3"
 objc2-core-graphics = "0.3"
 objc2-core-foundation = "0.3"
+# Les coins arrondis de la vignette, par le calque de sa vue — issue #39. Déjà compilé pour
+# AppKit.
+objc2-quartz-core = "0.3"
 objc2-screen-capture-kit = "0.3"
 block2 = "0.6"
 

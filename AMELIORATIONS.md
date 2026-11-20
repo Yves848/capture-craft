@@ -108,6 +108,20 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-33 — La vignette en carte
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #39, retour d'Yves sur la
+0.5.0 (« visuellement, on ne s'est pas rapproché de CleanShot X »)
+
+La vignette était un panneau à angles droits, avec une barre d'icônes et une légende. Elle
+devient l'image seule, en carte : coins et ombre du système, actions au survol, entrée
+glissée (ADR 0030). **Vu marcher** : sous Linux, sur un écran virtuel, la carte, son voile et
+ses boutons ; sur le Mac, l'essai AppKit de sa forme.
+
+**Jamais vu** : la carte sur l'écran du Mac ou du PC, son ombre, son entrée.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-32 — La vignette : son côté, et sa fermeture après un glisser
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #33, analyse de CleanShot X
