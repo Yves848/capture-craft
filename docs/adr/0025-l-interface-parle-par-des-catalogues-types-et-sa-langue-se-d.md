@@ -130,7 +130,6 @@ suivant.
   - l'entrée dans la suite ArtCraft, si elle demande `craft-i18n`, ou si ses traducteurs
     proposent d'autres langues. Le catalogue anglais, `app/src/textes/en.rs`, donne alors la
     colonne des clés ;
-
   - un besoin de changer de langue sans relancer.
 
 ## Suites

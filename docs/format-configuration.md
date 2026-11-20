@@ -82,7 +82,6 @@ trois lettres minuscules — `fr`, `en`. Absent, l'application parle la premièr
 système qu'elle connaît, et l'anglais si elle n'en connaît aucune. Le choix prend au lancement
 suivant de l'application.
 
-
 **`filigrane`** :
 
 | Champ | Ce qu'il règle |
