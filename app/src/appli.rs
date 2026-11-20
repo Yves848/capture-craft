@@ -51,13 +51,17 @@ const COULEUR_DU_CADRE: &str = "couleur-du-cadre";
 const TAILLE_DU_CADRE: &str = "taille-du-cadre";
 const BASCULES_DU_CADRE: &str = "bascules-du-cadre";
 const COTES: &str = "cotes";
+const FLECHE: &str = "fleche";
+const STYLE_DE_TEXTE: &str = "style-de-texte";
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
 };
 use crate::icones::{self, Icone};
 use crate::langue::tr;
-use crate::modele::{Edition, FormeDeZone, Motif, Outil, Reglages, Taille, palette};
+use crate::modele::{
+    Edition, FormeDeZone, Motif, Outil, Reglages, StyleTexte, Taille, palette, poignee,
+};
 use crate::plateforme;
 use crate::rendu::Rendeur;
 use crate::textes;
@@ -799,6 +803,33 @@ impl Appli {
             .unwrap_or_default()
     }
 
+    /// Les bascules de la flèche telles que la barre les montre, (courbe, double pointe) :
+    /// celles des flèches choisies quand le choix n'est fait que de flèches — vraies si
+    /// toutes le sont —, celles des réglages pour l'outil flèche. `None` sans flèche en jeu.
+    fn bascules_de_fleche(&self, choisies: &[Annotation]) -> Option<(bool, bool)> {
+        if choisies.is_empty() {
+            return (self.outil == Outil::Fleche)
+                .then_some((self.reglages.courbe, self.reglages.double));
+        }
+        let fleches = choisies
+            .iter()
+            .map(|a| match a {
+                Annotation::Fleche { milieu, double, .. } => Some((milieu.is_some(), *double)),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some((fleches.iter().all(|f| f.0), fleches.iter().all(|f| f.1)))
+    }
+
+    /// Le style de texte que la barre montre : celui du texte en saisie ou des textes
+    /// choisis, à défaut celui des réglages.
+    fn style_de_texte_montre(&self) -> StyleTexte {
+        self.capture
+            .as_ref()
+            .and_then(|c| c.edition.style_des_textes())
+            .unwrap_or(self.reglages.style_de_texte)
+    }
+
     /// La barre des réglages : ce que dessinera l'outil — ou ce qu'est l'annotation
     /// choisie.
     fn rangee(&self) -> chrome::Rangee {
@@ -891,6 +922,32 @@ impl Appli {
                     .iter()
                     .position(|(_, c)| *c == self.reglages.couleur),
             });
+        }
+        if let Some((courbe, double)) = self.bascules_de_fleche(&choisies) {
+            let o = &tr().outils;
+            debut.push(Reglage::Groupe(Groupe::new(
+                FLECHE,
+                Genre::Bascules,
+                vec![
+                    chrome::Article::new(Icone::FlecheCourbe, o.fleche_courbe).actif(courbe),
+                    chrome::Article::new(Icone::DoublePointe, o.double_pointe).actif(double),
+                ],
+            )));
+        }
+        if reglable == Reglable::Texte {
+            let montre = self.style_de_texte_montre();
+            debut.push(Reglage::Groupe(Groupe::new(
+                STYLE_DE_TEXTE,
+                Genre::Exclusif,
+                StyleTexte::TOUS
+                    .iter()
+                    .zip(tr().outils.styles_de_texte)
+                    .map(|(&style, nom)| {
+                        chrome::Article::new(icone_du_style_de_texte(style), nom)
+                            .actif(style == montre)
+                    })
+                    .collect(),
+            )));
         }
         if reglable == Reglable::Etape {
             debut.push(Reglage::Groupe(Groupe::new(
@@ -1111,6 +1168,37 @@ impl Appli {
                         self.reglages.forme = forme;
                         if let Some(c) = &mut self.capture {
                             c.edition.changer_forme_selection(&self.reglages);
+                        }
+                    }
+                }
+                Evenement::Clic { cle: FLECHE, index } => {
+                    let choisies = self.choisies();
+                    if let Some((courbe, double)) = self.bascules_de_fleche(&choisies) {
+                        match index {
+                            0 => {
+                                self.reglages.courbe = !courbe;
+                                if let Some(c) = &mut self.capture {
+                                    c.edition.courber_selection(!courbe);
+                                }
+                            }
+                            1 => {
+                                self.reglages.double = !double;
+                                if let Some(c) = &mut self.capture {
+                                    c.edition.doubler_selection(!double);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Evenement::Clic {
+                    cle: STYLE_DE_TEXTE,
+                    index,
+                } => {
+                    if let Some(&style) = StyleTexte::TOUS.get(index) {
+                        self.reglages.style_de_texte = style;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.styler_les_textes(style);
                         }
                     }
                 }
@@ -1660,6 +1748,18 @@ impl Appli {
             peintre.rect_stroke(r, 3.0, Stroke::new(3.5, Color32::WHITE), StrokeKind::Middle);
             peintre.rect_stroke(r, 3.0, Stroke::new(1.5, j.accent), StrokeKind::Middle);
         }
+        // La poignée d'une flèche courbe choisie seule, d'après le dernier aperçu : elle
+        // suit le geste qui la tire.
+        if let [i] = edition.selection()
+            && let Some(milieu) = capture
+                .demande
+                .as_ref()
+                .and_then(|d| d.annotations.get(*i))
+                .and_then(poignee)
+        {
+            let centre = cadre.min + Vec2::new(milieu.x * s, milieu.y * s);
+            peintre.circle(centre, 5.5, Color32::WHITE, Stroke::new(1.5, j.accent));
+        }
 
         // Le bord de la zone qu'on trace : l'aperçu montre le masque, mais il arrive après le
         // rendu, et une zone de sélection n'en a pas.
@@ -2046,6 +2146,14 @@ fn bascules_du_cadre(options: &cadres::Options) -> Vec<BasculeCadre> {
     .collect()
 }
 
+fn icone_du_style_de_texte(style: StyleTexte) -> Icone {
+    match style {
+        StyleTexte::Contour => Icone::TexteContour,
+        StyleTexte::Simple => Icone::TexteSimple,
+        StyleTexte::Encadre => Icone::TexteEncadre,
+    }
+}
+
 fn icone_du_style(style: Style) -> Icone {
     match style {
         Style::Aucun => Icone::SansCadre,
@@ -2236,6 +2344,7 @@ mod tests {
             couleur: noir,
             graisse: Graisse::Grasse,
             contour: None,
+            fond: None,
         };
         let fleche = Annotation::Fleche {
             de: Point::new(0.0, 0.0),
@@ -2244,6 +2353,8 @@ mod tests {
                 couleur: noir,
                 epaisseur: 4.0,
             },
+            milieu: None,
+            double: false,
         };
         let etape = Annotation::Etape {
             numero: 3,
@@ -2294,8 +2405,9 @@ mod tests {
     use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
     use eframe::egui;
 
-    use super::{Appli, EnAttente};
+    use super::{Appli, EnAttente, FLECHE, STYLE_DE_TEXTE};
     use crate::bibliotheque::Bibliotheque;
+    use crate::chrome::{Evenement, Reglage};
     use crate::configuration::{Partage, Tampon};
     use crate::gestionnaire::Requete;
     use crate::modele::Reglages;
@@ -2409,6 +2521,120 @@ mod tests {
         assert!(appli.enregistrer());
         assert_eq!(appli.visible_reecrite(), Some(safari.clone()));
         assert_eq!(annotations(&mut appli), Some(1));
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    fn articles(appli: &Appli, cle: &str) -> Option<Vec<bool>> {
+        appli.rangee().debut.iter().find_map(|r| match r {
+            Reglage::Groupe(g) if g.cle == cle => {
+                Some(g.articles.iter().map(|a| a.actif).collect())
+            }
+            _ => None,
+        })
+    }
+
+    /// Le style se choisit dans la barre de l'outil, s'applique à ce qui est choisi, et reste
+    /// choisi pour les suivants (issue #43).
+    #[test]
+    fn les_styles_de_la_barre_restent_choisis_pour_les_suivants() {
+        let racine = dossier("styles-de-la-barre");
+        let safari = ranger(&racine, 5, "Safari");
+        let ctx = egui::Context::default();
+        let mut appli = Appli::new(&ctx, Some(safari), Ok(racine.clone()), sans_configuration());
+        let clic = |appli: &mut Appli, cle: &'static str, index: usize| {
+            appli.appliquer(&ctx, vec![Evenement::Clic { cle, index }]);
+        };
+        let tracer = |appli: &mut Appli, y: f32| {
+            let reglages = appli.reglages;
+            let edition = &mut appli.capture.as_mut().unwrap().edition;
+            edition.appuyer(Outil::Fleche, Point::new(4.0, y), 1.0, &reglages);
+            edition.glisser(Point::new(40.0, y));
+            assert!(edition.relacher(&reglages));
+        };
+        let derniere = |appli: &Appli| {
+            appli
+                .capture
+                .as_ref()
+                .unwrap()
+                .edition
+                .document()
+                .annotations
+                .last()
+                .cloned()
+                .unwrap()
+        };
+
+        let nombre = |appli: &Appli| {
+            let edition = &appli.capture.as_ref().unwrap().edition;
+            edition.document().annotations.len()
+        };
+        let choisir = |appli: &mut Appli, i: Option<usize>| {
+            appli.capture.as_mut().unwrap().edition.selectionner(i);
+        };
+        let fleche = |appli: &Appli, i: usize| match &appli
+            .capture
+            .as_ref()
+            .unwrap()
+            .edition
+            .document()
+            .annotations[i]
+        {
+            Annotation::Fleche { milieu, double, .. } => (milieu.is_some(), *double),
+            autre => panic!("pas une flèche : {autre:?}"),
+        };
+
+        appli.outil = Outil::Fleche;
+        assert_eq!(articles(&appli, FLECHE), Some(vec![false, false]));
+        tracer(&mut appli, 10.0);
+        let droite = nombre(&appli) - 1;
+        clic(&mut appli, FLECHE, 0);
+        assert_eq!(articles(&appli, FLECHE), Some(vec![true, false]));
+        tracer(&mut appli, 30.0);
+        tracer(&mut appli, 50.0);
+        assert_eq!(fleche(&appli, nombre(&appli) - 1), (true, false));
+
+        // Choisie, une flèche droite se montre droite, quels que soient les réglages ; la
+        // bascule la courbe.
+        appli.outil = Outil::Selection;
+        choisir(&mut appli, Some(droite));
+        assert_eq!(articles(&appli, FLECHE), Some(vec![false, false]));
+        clic(&mut appli, FLECHE, 0);
+        assert_eq!(fleche(&appli, droite), (true, false));
+        assert_eq!(articles(&appli, FLECHE), Some(vec![true, false]));
+        // La dernière, choisie, reçoit la double pointe ; la suivante aussi.
+        let derniere_posee = nombre(&appli) - 1;
+        choisir(&mut appli, Some(derniere_posee));
+        clic(&mut appli, FLECHE, 1);
+        assert_eq!(fleche(&appli, derniere_posee), (true, true));
+        choisir(&mut appli, None);
+        appli.outil = Outil::Fleche;
+        assert_eq!(articles(&appli, FLECHE), Some(vec![true, true]));
+        tracer(&mut appli, 70.0);
+        assert_eq!(fleche(&appli, nombre(&appli) - 1), (true, true));
+        // Une autre sorte d'outil n'a pas ces bascules.
+        appli.outil = Outil::Ligne;
+        assert_eq!(articles(&appli, FLECHE), None);
+
+        // Le texte : le style choisi se montre, et vaut pour le suivant.
+        appli.outil = Outil::Texte;
+        assert_eq!(
+            articles(&appli, STYLE_DE_TEXTE),
+            Some(vec![true, false, false])
+        );
+        clic(&mut appli, STYLE_DE_TEXTE, 2);
+        assert_eq!(
+            articles(&appli, STYLE_DE_TEXTE),
+            Some(vec![false, false, true])
+        );
+        let reglages = appli.reglages;
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.commencer_texte(Point::new(10.0, 10.0), &reglages, 1.0);
+        edition.texte_en_cours_mut().unwrap().contenu = "Ok".into();
+        assert_eq!(edition.valider_texte(), Ok(true));
+        assert!(matches!(
+            derniere(&appli),
+            Annotation::Texte { fond: Some(_), .. }
+        ));
         let _ = std::fs::remove_dir_all(&racine);
     }
 

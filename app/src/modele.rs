@@ -4,7 +4,7 @@
 
 use ccraft_coeur::{
     Annotation, Cadre, Couleur, Document, FormeEtape, GRAIN_MIN_PIXELISATION, GenreMasque, Graisse,
-    Point, PointPx, Rect, RectPx, Trace, ZoneMasque,
+    Point, PointPx, Rect, RectPx, Trace, ZoneMasque, trace_de_fleche,
 };
 
 use crate::langue::tr;
@@ -133,6 +133,83 @@ impl FormeDeZone {
     ];
 }
 
+/// Le style d'un texte (issue #43) : un liseré autour des lettres, rien, ou un fond plein
+/// aux coins arrondis, de la couleur choisie, sous des lettres de l'encre qui s'y lit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StyleTexte {
+    Contour,
+    Simple,
+    Encadre,
+}
+
+impl StyleTexte {
+    pub const TOUS: [StyleTexte; 3] =
+        [StyleTexte::Contour, StyleTexte::Simple, StyleTexte::Encadre];
+
+    /// Le style d'un texte du document — `None` pour une autre annotation. Un fond prime sur
+    /// un liseré : c'est lui qui se voit.
+    pub fn de(annotation: &Annotation) -> Option<StyleTexte> {
+        match annotation {
+            Annotation::Texte { fond: Some(_), .. } => Some(StyleTexte::Encadre),
+            Annotation::Texte {
+                contour: Some(_), ..
+            } => Some(StyleTexte::Contour),
+            Annotation::Texte { .. } => Some(StyleTexte::Simple),
+            _ => None,
+        }
+    }
+}
+
+/// La couleur choisie pour un texte : celle de son fond s'il en a un, sinon celle de ses
+/// lettres.
+fn couleur_choisie(annotation: &Annotation) -> Option<Couleur> {
+    match annotation {
+        Annotation::Texte { couleur, fond, .. } => Some(fond.unwrap_or(*couleur)),
+        _ => None,
+    }
+}
+
+/// Donne au texte la couleur choisie et le style : les lettres, le liseré et le fond qui en
+/// découlent.
+fn styler_texte(annotation: &mut Annotation, choisie: Couleur, style: StyleTexte) {
+    if let Annotation::Texte {
+        couleur,
+        contour,
+        fond,
+        taille,
+        ..
+    } = annotation
+    {
+        (*couleur, *contour, *fond) = match style {
+            StyleTexte::Contour => (choisie, Some(lisere(choisie, *taille)), None),
+            StyleTexte::Simple => (choisie, None, None),
+            StyleTexte::Encadre => (choisie.encre_lisible(), None, Some(choisie)),
+        };
+    }
+}
+
+/// Le milieu que prend une flèche courbe tracée de `de` à `vers` : la corde, poussée sur sa
+/// gauche d'un cinquième de sa longueur — une flèche tracée vers la droite s'arque vers le
+/// haut. Sa poignée la plie ensuite à volonté.
+fn milieu_par_defaut(de: Point, vers: Point) -> Point {
+    let (dx, dy) = (vers.x - de.x, vers.y - de.y);
+    au_dixieme(Point::new(
+        (de.x + vers.x) / 2.0 + dy * 0.2,
+        (de.y + vers.y) / 2.0 - dx * 0.2,
+    ))
+}
+
+/// La poignée d'une annotation : le milieu d'une flèche courbe, qu'on tire pour la plier.
+pub fn poignee(annotation: &Annotation) -> Option<Point> {
+    match annotation {
+        Annotation::Fleche { milieu, .. } => *milieu,
+        _ => None,
+    }
+}
+
+/// Le rayon dans lequel un appui saisit une poignée, en tolérances de clic.
+const PRISE_DE_LA_POIGNEE: f32 = 1.5;
+
 /// Les couleurs des annotations, et leur nom dans la langue de l'interface.
 pub fn palette() -> [(&'static str, Couleur); 7] {
     let c = &tr().couleurs;
@@ -165,6 +242,10 @@ pub struct Reglages {
     /// La forme de la zone d'un masque, et celle qui choisit des annotations.
     pub zone_du_masque: FormeDeZone,
     pub zone_de_selection: FormeDeZone,
+    /// Les styles de la flèche et du texte (issue #43).
+    pub courbe: bool,
+    pub double: bool,
+    pub style_de_texte: StyleTexte,
     pub echelle: f32,
 }
 
@@ -177,6 +258,9 @@ impl Default for Reglages {
             forme: FormeEtape::Cercle,
             zone_du_masque: FormeDeZone::Rectangle,
             zone_de_selection: FormeDeZone::Rectangle,
+            courbe: false,
+            double: false,
+            style_de_texte: StyleTexte::Contour,
             echelle: 1.0,
         }
     }
@@ -243,6 +327,14 @@ impl Reglages {
     }
 }
 
+/// Le milieu tiré de `depart` à `actuel` : il bouge comme le pointeur, sans sauter sous lui.
+fn courbe(avant: Point, depart: Point, actuel: Point) -> Point {
+    au_dixieme(Point::new(
+        avant.x + actuel.x - depart.x,
+        avant.y + actuel.y - depart.y,
+    ))
+}
+
 /// Une mesure au dixième de pixel : la souris n'est pas plus précise, et le document se
 /// lit mieux avec `883.1` qu'avec `883.03796`.
 fn dixieme(v: f32) -> f32 {
@@ -275,6 +367,14 @@ enum Geste {
     MainLevee { outil: Outil, points: Vec<Point> },
     /// Une étape numérotée qu'on pose : elle suit le pointeur jusqu'au relâché.
     Pose { centre: Point },
+    /// Le milieu d'une flèche courbe, tiré par sa poignée : `avant`, le milieu au début du
+    /// geste ; il suit le pointeur de `depart` à `actuel`.
+    Courbure {
+        indice: usize,
+        depart: Point,
+        actuel: Point,
+        avant: Point,
+    },
     /// Les annotations choisies, déplacées ensemble : `avant`, leur forme au début du geste.
     Deplacement {
         indices: Vec<usize>,
@@ -299,7 +399,9 @@ pub struct TexteEnCours {
     pub position: Point,
     pub contenu: String,
     taille: f32,
+    /// La couleur choisie : celle du fond d'un texte encadré, des lettres sinon.
     couleur: Couleur,
+    style: StyleTexte,
     /// L'indice du texte qu'il remplace, quand on modifie un texte existant.
     remplace: Option<usize>,
 }
@@ -312,13 +414,18 @@ impl TexteEnCours {
 
     fn annotation(&self) -> Option<Annotation> {
         let contenu = nettoyer(&self.contenu);
-        (!contenu.trim().is_empty()).then(|| Annotation::Texte {
-            position: self.position,
-            texte: contenu,
-            taille: self.taille,
-            couleur: self.couleur,
-            graisse: Graisse::Grasse,
-            contour: Some(lisere(self.couleur, self.taille)),
+        (!contenu.trim().is_empty()).then(|| {
+            let mut texte = Annotation::Texte {
+                position: self.position,
+                texte: contenu,
+                taille: self.taille,
+                couleur: self.couleur,
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: None,
+            };
+            styler_texte(&mut texte, self.couleur, self.style);
+            texte
         })
     }
 }
@@ -447,6 +554,17 @@ impl Edition {
     pub fn apercu(&self, reglages: &Reglages) -> (Document, Option<String>) {
         let mut apercu = self.document.clone();
         match &self.geste {
+            Some(Geste::Courbure {
+                indice,
+                depart,
+                actuel,
+                avant,
+            }) => {
+                if let Some(Annotation::Fleche { milieu, .. }) = apercu.annotations.get_mut(*indice)
+                {
+                    *milieu = Some(courbe(*avant, *depart, *actuel));
+                }
+            }
             Some(Geste::Deplacement {
                 indices,
                 depart,
@@ -495,6 +613,18 @@ impl Edition {
         let point = au_dixieme(point);
         if self.lasso_en_cours() {
             self.poser_sommet(outil, point, tolerance, reglages);
+            return;
+        }
+        if outil == Outil::Selection
+            && let Some((indice, milieu)) = self.poignee_choisie()
+            && (point.x - milieu.x).hypot(point.y - milieu.y) <= tolerance * PRISE_DE_LA_POIGNEE
+        {
+            self.geste = Some(Geste::Courbure {
+                indice,
+                depart: point,
+                actuel: point,
+                avant: milieu,
+            });
             return;
         }
         self.geste = match outil {
@@ -575,7 +705,9 @@ impl Edition {
                     *coin = point;
                 }
             }
-            Some(Geste::Deplacement { actuel, .. }) => *actuel = point,
+            Some(Geste::Deplacement { actuel, .. } | Geste::Courbure { actuel, .. }) => {
+                *actuel = point
+            }
             Some(Geste::Pose { centre }) => *centre = point,
             None => {}
         }
@@ -588,6 +720,22 @@ impl Edition {
             return false;
         };
         match geste {
+            Geste::Courbure {
+                indice,
+                depart,
+                actuel,
+                avant,
+            } => {
+                if (actuel.x - depart.x).hypot(actuel.y - depart.y) < 0.5 {
+                    return false;
+                }
+                self.modifier(|annotations| {
+                    if let Some(Annotation::Fleche { milieu, .. }) = annotations.get_mut(indice) {
+                        *milieu = Some(courbe(avant, depart, actuel));
+                    }
+                });
+                true
+            }
             Geste::Deplacement {
                 indices,
                 depart,
@@ -904,7 +1052,13 @@ impl Edition {
                         }
                         let trace = reglages.trait_();
                         Some(if *outil == Outil::Fleche {
-                            Annotation::Fleche { de, vers, trace }
+                            Annotation::Fleche {
+                                de,
+                                vers,
+                                trace,
+                                milieu: reglages.courbe.then(|| milieu_par_defaut(de, vers)),
+                                double: reglages.double,
+                            }
                         } else {
                             Annotation::Ligne { de, vers, trace }
                         })
@@ -964,7 +1118,7 @@ impl Edition {
                 zone: self.zone_de_masque(*forme, points)?,
                 motif: reglages.motif_de_masque(self.graine),
             }),
-            Geste::Zone { .. } | Geste::Deplacement { .. } => None,
+            Geste::Zone { .. } | Geste::Deplacement { .. } | Geste::Courbure { .. } => None,
         }
     }
 
@@ -979,6 +1133,15 @@ impl Edition {
             .rev()
             .find(|(_, a)| touche(a, point, tolerance))
             .map(|(i, _)| i)
+    }
+
+    /// La poignée de l'annotation choisie seule, avec son indice : le milieu d'une flèche
+    /// courbe. Plusieurs annotations choisies n'en montrent aucune.
+    pub fn poignee_choisie(&self) -> Option<(usize, Point)> {
+        let [indice] = self.selection[..] else {
+            return None;
+        };
+        poignee(self.document.annotations.get(indice)?).map(|p| (indice, p))
     }
 
     pub fn selectionner(&mut self, indice: Option<usize>) {
@@ -1054,15 +1217,9 @@ impl Edition {
                     t.couleur = couleur;
                 }
             }
-            Annotation::Texte {
-                couleur: c,
-                contour,
-                taille,
-                ..
-            } => {
-                *c = couleur;
-                if contour.is_some() {
-                    *contour = Some(lisere(couleur, *taille));
+            Annotation::Texte { .. } => {
+                if let Some(style) = StyleTexte::de(a) {
+                    styler_texte(a, couleur, style);
                 }
             }
             Annotation::Etape { couleur: c, .. } => *c = couleur,
@@ -1102,6 +1259,57 @@ impl Edition {
             },
             Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
         })
+    }
+
+    /// Courbe les flèches choisies, ou les redresse. Une flèche déjà courbe garde sa courbure.
+    pub fn courber_selection(&mut self, courbe: bool) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Fleche {
+                de, vers, milieu, ..
+            } = a
+            {
+                *milieu = match (courbe, *milieu) {
+                    (false, _) => None,
+                    (true, Some(m)) => Some(m),
+                    (true, None) => Some(milieu_par_defaut(*de, *vers)),
+                };
+            }
+        })
+    }
+
+    /// Donne ou retire leur seconde pointe aux flèches choisies.
+    pub fn doubler_selection(&mut self, double: bool) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Fleche { double: d, .. } = a {
+                *d = double;
+            }
+        })
+    }
+
+    /// Donne un style aux textes choisis, et au texte en saisie : chacun garde sa couleur.
+    pub fn styler_les_textes(&mut self, style: StyleTexte) -> bool {
+        if let Some(texte) = &mut self.texte {
+            texte.style = style;
+        }
+        self.retoucher_selection(|a| {
+            if let Some(choisie) = couleur_choisie(a) {
+                styler_texte(a, choisie, style);
+            }
+        })
+    }
+
+    /// Le style des textes choisis, s'ils en ont tous le même ; à défaut, celui du texte en
+    /// saisie.
+    pub fn style_des_textes(&self) -> Option<StyleTexte> {
+        if let Some(texte) = &self.texte {
+            return Some(texte.style);
+        }
+        let mut styles = self
+            .selection
+            .iter()
+            .filter_map(|&i| StyleTexte::de(self.document.annotations.get(i)?));
+        let premier = styles.next()?;
+        styles.all(|s| s == premier).then_some(premier)
     }
 
     /// Donne la forme des réglages aux étapes choisies.
@@ -1156,26 +1364,30 @@ impl Edition {
             contenu: String::new(),
             taille: reglages.taille_de_texte(),
             couleur: reglages.couleur,
+            style: reglages.style_de_texte,
             remplace: None,
         });
     }
 
     /// Reprend le texte d'indice `indice` pour le modifier.
     pub fn modifier_texte(&mut self, indice: usize) {
-        if let Some(Annotation::Texte {
-            position,
-            texte,
-            taille,
-            couleur,
-            ..
-        }) = self.document.annotations.get(indice)
+        if let Some(
+            annotation @ Annotation::Texte {
+                position,
+                texte,
+                taille,
+                couleur,
+                ..
+            },
+        ) = self.document.annotations.get(indice)
         {
             self.selection.clear();
             self.texte = Some(TexteEnCours {
                 position: *position,
                 contenu: texte.clone(),
                 taille: *taille,
-                couleur: *couleur,
+                couleur: couleur_choisie(annotation).unwrap_or(*couleur),
+                style: StyleTexte::de(annotation).unwrap_or(StyleTexte::Contour),
                 remplace: Some(indice),
             });
         }
@@ -1380,9 +1592,10 @@ fn reperes(annotation: &Annotation) -> Vec<Point> {
         ]
     };
     match annotation {
-        Annotation::Ligne { de, vers, .. } | Annotation::Fleche { de, vers, .. } => {
-            vec![*de, *vers]
-        }
+        Annotation::Ligne { de, vers, .. } => vec![*de, *vers],
+        Annotation::Fleche {
+            de, vers, milieu, ..
+        } => trace_de_fleche(*de, *vers, *milieu),
         Annotation::Rectangle { zone, .. } => coins(*zone),
         Annotation::Ellipse { zone, .. } => extremites(*zone),
         Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => points.clone(),
@@ -1452,9 +1665,18 @@ pub fn deplacee(
     let decale = |p: Point| Point::new(p.x + dx, p.y + dy);
     let mut a = annotation.clone();
     match &mut a {
-        Annotation::Ligne { de, vers, .. } | Annotation::Fleche { de, vers, .. } => {
+        Annotation::Ligne { de, vers, .. } => {
             *de = decale(*de);
             *vers = decale(*vers);
+        }
+        Annotation::Fleche {
+            de, vers, milieu, ..
+        } => {
+            *de = decale(*de);
+            *vers = decale(*vers);
+            if let Some(m) = milieu {
+                *m = decale(*m);
+            }
         }
         Annotation::Rectangle { zone, .. } | Annotation::Ellipse { zone, .. } => {
             zone.x += dx;
@@ -1522,9 +1744,15 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         Annotation::Ligne { de, vers, trace } => {
             distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance
         }
-        Annotation::Fleche { de, vers, trace } => {
-            distance_au_segment(p, *de, *vers) <= trace.epaisseur * 2.0 + tolerance
-        }
+        Annotation::Fleche {
+            de,
+            vers,
+            trace,
+            milieu,
+            ..
+        } => trace_de_fleche(*de, *vers, *milieu)
+            .windows(2)
+            .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur * 2.0 + tolerance),
         Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => points
             .windows(2)
             .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance),
@@ -1658,6 +1886,276 @@ mod tests {
         edition.relacher(&reglages)
     }
 
+    // --- Les styles de la flèche et du texte (issue #43) -----------------------------------
+
+    fn milieu_de(e: &Edition, i: usize) -> Option<Point> {
+        match &e.document().annotations[i] {
+            Annotation::Fleche { milieu, .. } => *milieu,
+            autre => panic!("pas une flèche : {autre:?}"),
+        }
+    }
+
+    fn tracer_avec(e: &mut Edition, reglages: &Reglages, outil: Outil, de: Point, vers: Point) {
+        e.appuyer(outil, de, 4.0, reglages);
+        e.glisser(vers);
+        assert!(e.relacher(reglages));
+    }
+
+    #[test]
+    fn une_fleche_se_trace_dans_le_style_choisi() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let courbe = Reglages {
+            courbe: true,
+            ..Reglages::default()
+        };
+        tracer_avec(
+            &mut e,
+            &courbe,
+            Outil::Fleche,
+            p(10.0, 100.0),
+            p(110.0, 100.0),
+        );
+        // Tracée vers la droite, elle s'arque vers le haut d'un cinquième de sa longueur.
+        assert_eq!(milieu_de(&e, 0), Some(p(60.0, 80.0)));
+        let double = Reglages {
+            double: true,
+            ..Reglages::default()
+        };
+        tracer_avec(
+            &mut e,
+            &double,
+            Outil::Fleche,
+            p(10.0, 200.0),
+            p(110.0, 200.0),
+        );
+        assert!(matches!(
+            e.document().annotations[1],
+            Annotation::Fleche {
+                milieu: None,
+                double: true,
+                ..
+            }
+        ));
+        tracer(&mut e, Outil::Fleche, p(10.0, 250.0), p(110.0, 250.0));
+        assert!(matches!(
+            e.document().annotations[2],
+            Annotation::Fleche {
+                milieu: None,
+                double: false,
+                ..
+            }
+        ));
+        // Une ligne ne prend pas le style de la flèche.
+        tracer_avec(
+            &mut e,
+            &courbe,
+            Outil::Ligne,
+            p(10.0, 280.0),
+            p(110.0, 280.0),
+        );
+        assert!(matches!(
+            e.document().annotations[3],
+            Annotation::Ligne { .. }
+        ));
+    }
+
+    #[test]
+    fn la_poignee_plie_la_fleche_sans_sauter_et_s_annule() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let courbe = Reglages {
+            courbe: true,
+            ..Reglages::default()
+        };
+        tracer_avec(
+            &mut e,
+            &courbe,
+            Outil::Fleche,
+            p(10.0, 100.0),
+            p(110.0, 100.0),
+        );
+        e.selectionner(Some(0));
+        assert_eq!(e.poignee_choisie(), Some((0, p(60.0, 80.0))));
+        // Saisie à un pixel de son centre, elle bouge comme le pointeur : elle ne saute pas
+        // sous lui.
+        e.appuyer(Outil::Selection, p(61.0, 81.0), 4.0, &Reglages::default());
+        e.glisser(p(61.0, 51.0));
+        let (apercu, _) = e.apercu(&Reglages::default());
+        assert!(matches!(
+            apercu.annotations[0],
+            Annotation::Fleche { milieu: Some(m), .. } if m == p(60.0, 50.0)
+        ));
+        assert_eq!(
+            milieu_de(&e, 0),
+            Some(p(60.0, 80.0)),
+            "pas avant le relâché"
+        );
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(milieu_de(&e, 0), Some(p(60.0, 50.0)));
+        // Les bouts n'ont pas bougé.
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Fleche { de, vers, .. } if de == p(10.0, 100.0) && vers == p(110.0, 100.0)
+        ));
+        assert!(e.annuler());
+        assert_eq!(milieu_de(&e, 0), Some(p(60.0, 80.0)));
+
+        // Saisie ailleurs que sur sa poignée, la flèche se déplace, milieu compris.
+        e.selectionner(Some(0));
+        e.appuyer(Outil::Selection, p(10.0, 100.0), 4.0, &Reglages::default());
+        e.glisser(p(15.0, 105.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(milieu_de(&e, 0), Some(p(65.0, 85.0)));
+    }
+
+    #[test]
+    fn seule_une_fleche_courbe_choisie_seule_a_une_poignee() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let courbe = Reglages {
+            courbe: true,
+            ..Reglages::default()
+        };
+        tracer(&mut e, Outil::Fleche, p(10.0, 100.0), p(110.0, 100.0));
+        tracer_avec(
+            &mut e,
+            &courbe,
+            Outil::Fleche,
+            p(10.0, 200.0),
+            p(110.0, 200.0),
+        );
+        e.selectionner(Some(0));
+        assert_eq!(e.poignee_choisie(), None, "une flèche droite");
+        e.selectionner(Some(1));
+        assert!(e.poignee_choisie().is_some());
+        // Deux choisies : aucune poignée, un appui au milieu de l'une les déplace.
+        e.selection = vec![0, 1];
+        assert_eq!(e.poignee_choisie(), None);
+        e.appuyer(Outil::Selection, p(60.0, 180.0), 4.0, &Reglages::default());
+        e.glisser(p(60.0, 190.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(milieu_de(&e, 1), Some(p(60.0, 190.0)));
+        assert_eq!(milieu_de(&e, 0), None);
+    }
+
+    #[test]
+    fn une_fleche_courbe_se_touche_et_se_choisit_par_sa_courbe() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.document.annotations.push(Annotation::Fleche {
+            de: p(10.0, 200.0),
+            vers: p(210.0, 200.0),
+            trace: Trace {
+                couleur: palette()[0].1,
+                epaisseur: 4.0,
+            },
+            milieu: Some(p(110.0, 100.0)),
+            double: false,
+        });
+        // Touchée sur sa courbe, pas sur sa corde.
+        assert_eq!(e.toucher(p(110.0, 101.0), 3.0), Some(0));
+        assert_eq!(e.toucher(p(110.0, 199.0), 3.0), None);
+        // Une zone qui tient ses deux bouts mais pas sa courbe ne la choisit pas.
+        let zone = |e: &mut Edition, de: Point, vers: Point| {
+            e.selectionner(None);
+            e.appuyer(Outil::Selection, de, 3.0, &Reglages::default());
+            e.glisser(vers);
+            e.relacher(&Reglages::default());
+            e.selection().to_vec()
+        };
+        assert!(zone(&mut e, p(5.0, 150.0), p(215.0, 205.0)).is_empty());
+        assert_eq!(zone(&mut e, p(5.0, 95.0), p(215.0, 205.0)), vec![0]);
+    }
+
+    #[test]
+    fn les_bascules_courbent_et_doublent_les_fleches_choisies() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Fleche, p(10.0, 100.0), p(110.0, 100.0));
+        e.selectionner(Some(0));
+        assert!(e.courber_selection(true));
+        assert_eq!(milieu_de(&e, 0), Some(p(60.0, 80.0)));
+        // Déjà courbe, elle garde sa courbure.
+        if let Annotation::Fleche { milieu, .. } = &mut e.document.annotations[0] {
+            *milieu = Some(p(60.0, 40.0));
+        }
+        assert!(!e.courber_selection(true));
+        assert_eq!(milieu_de(&e, 0), Some(p(60.0, 40.0)));
+        assert!(e.courber_selection(false));
+        assert_eq!(milieu_de(&e, 0), None);
+        assert!(e.doubler_selection(true));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Fleche { double: true, .. }
+        ));
+        assert!(e.annuler());
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Fleche { double: false, .. }
+        ));
+    }
+
+    fn texte_de(e: &Edition, i: usize) -> (Couleur, Option<Trace>, Option<Couleur>) {
+        match &e.document().annotations[i] {
+            Annotation::Texte {
+                couleur,
+                contour,
+                fond,
+                ..
+            } => (*couleur, *contour, *fond),
+            autre => panic!("pas un texte : {autre:?}"),
+        }
+    }
+
+    #[test]
+    fn chaque_style_de_texte_garde_la_couleur_choisie() {
+        let rouge = palette()[0].1;
+        let bleu = palette()[4].1;
+        let mut e = Edition::nouvelle(document(400, 300));
+        let encadre = Reglages {
+            style_de_texte: StyleTexte::Encadre,
+            ..Reglages::default()
+        };
+        e.commencer_texte(p(20.0, 20.0), &encadre, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Ok".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        // Le fond de la couleur choisie, les lettres de l'encre qui s'y lit.
+        assert_eq!(texte_de(&e, 0), (rouge.encre_lisible(), None, Some(rouge)));
+        e.selectionner(Some(0));
+        assert!(e.colorer_selection(bleu));
+        assert_eq!(texte_de(&e, 0), (bleu.encre_lisible(), None, Some(bleu)));
+        assert_eq!(e.style_des_textes(), Some(StyleTexte::Encadre));
+        assert!(e.styler_les_textes(StyleTexte::Contour));
+        let (couleur, contour, fond) = texte_de(&e, 0);
+        assert_eq!((couleur, fond), (bleu, None));
+        assert_eq!(contour.unwrap().couleur, bleu.encre_lisible());
+        assert!(e.styler_les_textes(StyleTexte::Simple));
+        assert_eq!(texte_de(&e, 0), (bleu, None, None));
+        assert!(e.styler_les_textes(StyleTexte::Encadre));
+        assert_eq!(texte_de(&e, 0), (bleu.encre_lisible(), None, Some(bleu)));
+    }
+
+    /// Rouvrir un texte encadré pour le corriger ne lui fait perdre ni son fond ni sa
+    /// couleur : il revient tel quel, ses lettres seules changées.
+    #[test]
+    fn un_texte_encadre_rouvert_reste_encadre() {
+        let rouge = palette()[0].1;
+        let mut e = Edition::nouvelle(document(400, 300));
+        let encadre = Reglages {
+            style_de_texte: StyleTexte::Encadre,
+            ..Reglages::default()
+        };
+        e.commencer_texte(p(20.0, 20.0), &encadre, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Ok".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        e.modifier_texte(0);
+        assert_eq!(e.style_des_textes(), Some(StyleTexte::Encadre));
+        e.texte_en_cours_mut().unwrap().contenu = "Okay".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert_eq!(texte_de(&e, 0), (rouge.encre_lisible(), None, Some(rouge)));
+        // Un texte en saisie prend le style choisi dans la barre.
+        e.modifier_texte(0);
+        e.styler_les_textes(StyleTexte::Simple);
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert_eq!(texte_de(&e, 0), (rouge, None, None));
+    }
+
     #[test]
     fn un_geste_devient_l_annotation_de_son_outil() {
         let mut e = Edition::nouvelle(document(400, 300));
@@ -1694,6 +2192,8 @@ mod tests {
                 de: p(50.0, 60.0),
                 vers: p(150.0, 120.0),
                 trace: Reglages::default().trait_(),
+                milieu: None,
+                double: false,
             }
         );
         // Un rectangle tracé de bas en haut et de droite à gauche a la même zone.
@@ -2008,6 +2508,8 @@ mod tests {
             de,
             vers,
             trace: Reglages::default().trait_(),
+            milieu: None,
+            double: false,
         }
     }
 
@@ -2627,7 +3129,10 @@ mod tests {
         e.appuyer(Outil::Fleche, p(10.034, 20.0499), 3.0, &Reglages::default());
         e.glisser(p(110.0, 120.96));
         assert!(e.relacher(&reglages));
-        let Annotation::Fleche { de, vers, trace } = &e.document().annotations[0] else {
+        let Annotation::Fleche {
+            de, vers, trace, ..
+        } = &e.document().annotations[0]
+        else {
             panic!();
         };
         assert_eq!((*de, *vers), (p(10.0, 20.0), p(110.0, 121.0)));

@@ -8,12 +8,13 @@
 use std::sync::{Arc, Mutex};
 
 use tiny_skia::{
-    BlendMode, ColorU8, FillRule, IntSize, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap,
-    Stroke, Transform,
+    BlendMode, ColorU8, FillRule, FilterQuality, IntSize, LineCap, LineJoin, Paint, Path,
+    PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
 };
 
-use crate::cadre::Entour;
+use crate::cadre::{Entour, rectangle_arrondi};
 use crate::filigrane::FiligranePret;
+use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect,
     Trace, decoder_png, etape, masque, texte,
@@ -145,10 +146,6 @@ impl OrigineChargee {
         )
     }
 }
-
-/// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
-const POINTE_LONGUEUR: f32 = 4.0;
-pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
 
 #[cfg(test)]
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
@@ -316,7 +313,20 @@ fn dessiner(
                 tracer(toile, &chemin, *trace, LineCap::Round, LineJoin::Round);
             }
         }
-        Annotation::Fleche { de, vers, trace } => fleche(toile, *de, *vers, *trace),
+        Annotation::Fleche {
+            de,
+            vers,
+            trace,
+            milieu: None,
+            double: false,
+        } => fleche(toile, *de, *vers, *trace),
+        Annotation::Fleche {
+            de,
+            vers,
+            trace,
+            milieu,
+            double,
+        } => fleche_stylee(toile, *de, *vers, *trace, *milieu, *double),
         Annotation::Rectangle { zone, trace, fond } => {
             if let Some(r) = rectangle(*zone) {
                 forme(toile, &PathBuilder::from_rect(r), *trace, *fond);
@@ -370,9 +380,16 @@ fn dessiner(
             couleur,
             graisse,
             contour,
+            fond,
         } => {
             let mise = texte::mettre_en_page(contenu, *graisse)?;
             if let Some(chemin) = mise.chemin(*position, *taille)? {
+                if let Some(couleur_du_fond) = fond {
+                    let (zone, rayon) = texte::fond(*position, mise.dimensions(*taille), *taille);
+                    if let Some(fond) = rectangle(zone).and_then(|r| rectangle_arrondi(r, rayon)) {
+                        remplir(toile, &fond, *couleur_du_fond);
+                    }
+                }
                 if let Some(trace) = contour {
                     // Tracé de part et d'autre du bord des lettres, puis recouvert à
                     // l'intérieur par leur remplissage : il en dépasse `epaisseur` pixels.
@@ -441,6 +458,99 @@ fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
     if let Some(chemin) = triangle.finish() {
         remplir(toile, &chemin, trace.couleur);
     }
+}
+
+/// Une flèche courbe ou à double pointe (ADR 0034). Son fût et ses pointes se dessinent
+/// opaques sur un calque à part, puis s'y posent avec l'opacité de leur couleur : là où le
+/// fût d'une courbe passe sous sa pointe, une couleur translucide ne fonce pas.
+fn fleche_stylee(
+    toile: &mut Pixmap,
+    de: Point,
+    vers: Point,
+    trace: Trace,
+    milieu: Option<Point>,
+    double: bool,
+) {
+    let Some(forme) = fleche::forme(de, vers, milieu, double, trace.epaisseur) else {
+        return;
+    };
+    // L'emprise du dessin, en pixels entiers, dans la toile : un morceau de courbe tient dans
+    // le triangle de ses bouts et de son contrôle.
+    let mut points: Vec<Point> = forme
+        .pointes
+        .iter()
+        .flat_map(|p| [p.sommet, p.gauche, p.droite])
+        .collect();
+    if let Some((a, c, b)) = forme.fut {
+        points.extend([a, c, b]);
+    }
+    let marge = trace.epaisseur + 2.0;
+    let borne = |f: fn(f32, f32) -> f32, depart: f32, axe: fn(&Point) -> f32| {
+        points.iter().map(axe).fold(depart, f)
+    };
+    let x0 = (borne(f32::min, f32::INFINITY, |p| p.x) - marge)
+        .floor()
+        .max(0.0);
+    let y0 = (borne(f32::min, f32::INFINITY, |p| p.y) - marge)
+        .floor()
+        .max(0.0);
+    let x1 = (borne(f32::max, f32::NEG_INFINITY, |p| p.x) + marge)
+        .ceil()
+        .min(toile.width() as f32);
+    let y1 = (borne(f32::max, f32::NEG_INFINITY, |p| p.y) + marge)
+        .ceil()
+        .min(toile.height() as f32);
+    // Faux aussi pour un nombre qui n'en est pas un.
+    if !(x1 > x0 && y1 > y0) {
+        return;
+    }
+    let Some(mut calque) = Pixmap::new((x1 - x0) as u32, (y1 - y0) as u32) else {
+        return;
+    };
+    let ici = |p: Point| Point::new(p.x - x0, p.y - y0);
+    let opaque = Trace {
+        couleur: Couleur {
+            a: 255,
+            ..trace.couleur
+        },
+        ..trace
+    };
+    if let Some((a, c, b)) = forme.fut {
+        let (a, c, b) = (ici(a), ici(c), ici(b));
+        let mut chemin = PathBuilder::new();
+        chemin.move_to(a.x, a.y);
+        if milieu.is_some() {
+            chemin.quad_to(c.x, c.y, b.x, b.y);
+        } else {
+            chemin.line_to(b.x, b.y);
+        }
+        if let Some(chemin) = chemin.finish() {
+            tracer(&mut calque, &chemin, opaque, LineCap::Butt, LineJoin::Round);
+        }
+    }
+    for pointe in &forme.pointes {
+        let (s, g, d) = (ici(pointe.sommet), ici(pointe.gauche), ici(pointe.droite));
+        let mut triangle = PathBuilder::new();
+        triangle.move_to(s.x, s.y);
+        triangle.line_to(g.x, g.y);
+        triangle.line_to(d.x, d.y);
+        triangle.close();
+        if let Some(chemin) = triangle.finish() {
+            remplir(&mut calque, &chemin, opaque.couleur);
+        }
+    }
+    toile.draw_pixmap(
+        x0 as i32,
+        y0 as i32,
+        calque.as_ref(),
+        &PixmapPaint {
+            opacity: f32::from(trace.couleur.a) / 255.0,
+            blend_mode: BlendMode::SourceOver,
+            quality: FilterQuality::Nearest,
+        },
+        Transform::identity(),
+        None,
+    );
 }
 
 #[cfg(test)]
@@ -1150,6 +1260,8 @@ mod tests {
                     de,
                     vers,
                     trace: trace(ROUGE, 4.0),
+                    milieu: None,
+                    double: false,
                 }],
             )
         };
@@ -1182,6 +1294,8 @@ mod tests {
                 de: Point::new(30.0, 20.0),
                 vers: Point::new(36.0, 20.0),
                 trace: trace(ROUGE, 4.0),
+                milieu: None,
+                double: false,
             }],
         );
         // Une pointe de 16 pixels aurait sa base en x = 20, 10 pixels derrière le départ.
@@ -1192,6 +1306,128 @@ mod tests {
         // Et elle garde la forme d'une pointe : plus large à sa base qu'à son sommet.
         assert_eq!(sortie.pixel(30, 21), pixel_de(ROUGE));
         assert_eq!(sortie.pixel(35, 22), BLANC);
+    }
+
+    // --- Les styles de la flèche et du texte (issue #43, ADR 0034) -----------------------
+
+    fn fleche_de(
+        de: Point,
+        vers: Point,
+        milieu: Option<Point>,
+        double: bool,
+        c: Couleur,
+    ) -> Annotation {
+        Annotation::Fleche {
+            de,
+            vers,
+            trace: trace(c, 4.0),
+            milieu,
+            double,
+        }
+    }
+
+    #[test]
+    fn une_fleche_courbe_passe_par_son_milieu_et_pas_par_sa_corde() {
+        let image = unie(100, 60, BLANC);
+        let sortie = rendu(
+            &image,
+            vec![fleche_de(
+                Point::new(10.0, 45.0),
+                Point::new(90.0, 45.0),
+                Some(Point::new(50.0, 15.0)),
+                false,
+                ROUGE,
+            )],
+        );
+        assert_eq!(sortie.pixel(50, 15), pixel_de(ROUGE));
+        assert_eq!(sortie.pixel(50, 45), BLANC);
+        // Sa pointe arrive par le haut, le long de la tangente : la corde, à gauche du
+        // sommet, reste blanche.
+        assert_eq!(sortie.pixel(80, 45), BLANC);
+        assert_eq!(sortie.pixel(91, 46), BLANC);
+    }
+
+    #[test]
+    fn une_double_pointe_se_dessine_aux_deux_bouts() {
+        let image = unie(100, 60, BLANC);
+        let fleche = |double| {
+            rendu(
+                &image,
+                vec![fleche_de(
+                    Point::new(10.0, 30.0),
+                    Point::new(90.0, 30.0),
+                    None,
+                    double,
+                    ROUGE,
+                )],
+            )
+        };
+        // À 12 pixels du départ, une pointe de 16 a 6 pixels de demi-largeur ; le fût, 2.
+        assert_eq!(fleche(true).pixel(22, 25), pixel_de(ROUGE));
+        assert_eq!(fleche(false).pixel(22, 25), BLANC);
+        // Rien derrière le départ.
+        assert_eq!(fleche(true).pixel(8, 30), BLANC);
+        // La pointe de `vers` reste celle d'une flèche simple.
+        assert_eq!(fleche(true).pixel(78, 25), fleche(false).pixel(78, 25));
+    }
+
+    /// Le fût d'une courbe passe sous sa pointe : posés l'un sur l'autre, un rouge à moitié
+    /// transparent y foncerait. Ils se posent d'un seul tenant.
+    #[test]
+    fn une_fleche_courbe_translucide_ne_fonce_pas_sous_sa_pointe() {
+        let image = unie(200, 80, BLANC);
+        let translucide = Couleur { a: 128, ..ROUGE };
+        let sortie = rendu(
+            &image,
+            vec![fleche_de(
+                Point::new(10.0, 50.0),
+                Point::new(190.0, 50.0),
+                Some(Point::new(100.0, 40.0)),
+                true,
+                translucide,
+            )],
+        );
+        let fut = sortie.pixel(100, 40);
+        assert_ne!(fut, BLANC);
+        // À 12 pixels du sommet, sur la courbe : sous la pointe et sous le fût.
+        assert_eq!(sortie.pixel(178, 47), fut);
+        assert_eq!(sortie.pixel(21, 47), fut);
+    }
+
+    #[test]
+    fn un_texte_sur_fond_pose_un_fond_arrondi_sous_ses_lettres() {
+        let image = unie(120, 60, BLANC);
+        let bleu = Couleur::opaque(0, 0, 255);
+        let texte = |fond| {
+            rendu(
+                &image,
+                vec![Annotation::Texte {
+                    position: Point::new(20.0, 20.0),
+                    texte: "Ok".into(),
+                    taille: 20.0,
+                    couleur: Couleur::opaque(255, 255, 255),
+                    graisse: Graisse::Grasse,
+                    contour: None,
+                    fond,
+                }],
+            )
+        };
+        let encadre = texte(Some(bleu));
+        // La marge : 0,35 cadratin à gauche, 0,15 en haut — le fond commence en (13, 17).
+        assert_eq!(encadre.pixel(14, 30), pixel_de(bleu));
+        assert_eq!(encadre.pixel(12, 30), BLANC);
+        assert_eq!(encadre.pixel(30, 17), pixel_de(bleu));
+        assert_eq!(encadre.pixel(30, 15), BLANC);
+        // Le coin, arrondi de 5 pixels, ne se peint pas.
+        assert_eq!(encadre.pixel(13, 17), BLANC);
+        // Les lettres sont dessus, de leur couleur : du blanc sur le bleu.
+        let lettres = (17..45)
+            .flat_map(|y| (20..60).map(move |x| (x, y)))
+            .filter(|&(x, y)| encadre.pixel(x, y) == BLANC)
+            .count();
+        assert!(lettres > 20, "{lettres}");
+        // Sans fond, rien autour des lettres.
+        assert_eq!(texte(None).pixel(14, 30), BLANC);
     }
 
     #[test]
@@ -1360,6 +1596,7 @@ mod tests {
             couleur: ROUGE,
             graisse,
             contour: None,
+            fond: None,
         }
     }
 
@@ -1484,6 +1721,7 @@ mod tests {
                     couleur: Couleur::opaque(0, 0, 0),
                     graisse: Graisse::Normale,
                     contour: Some(trace(Couleur::opaque(255, 200, 0), 2.5)),
+                    fond: None,
                 },
             ],
         );

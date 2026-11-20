@@ -148,6 +148,11 @@ pub struct Outils {
     pub traits: [S; 3],
     pub tailles_d_etape: [S; 3],
     pub tailles_de_texte: [S; 3],
+    /// Les bascules de la flèche : courbe, double pointe (issue #43).
+    pub fleche_courbe: S,
+    pub double_pointe: S,
+    /// Les styles du texte, dans l'ordre de `StyleTexte::TOUS` : liseré, simple, encadré.
+    pub styles_de_texte: [S; 3],
     pub grains: [S; 3],
     pub etape_ronde: S,
     pub etape_carree: S,
