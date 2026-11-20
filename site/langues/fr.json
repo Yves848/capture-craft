@@ -55,7 +55,7 @@
       "credits": "Police Archivo (SIL OFL 1.1). Défilement : scrollcraft (MIT)."
     },
     "etat": "Version publique : {{config version}}.",
-    "langue": "L'application parle français."
+    "langue": "L'application parle français et anglais."
   },
   "scene": {
     "menu": "Fichier     Édition     Affichage     Historique",
@@ -257,7 +257,7 @@
       },
       "interface": {
         "nom": "Langue de l'interface",
-        "texte": "Français."
+        "texte": "Français et anglais : celle du système, ou celle choisie dans ses réglages."
       },
       "licence": {
         "nom": "Licence",
