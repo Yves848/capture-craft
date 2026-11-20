@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ccraft_coeur::{
-    Configuration, Document, Erreur, FiligranePret, ImageRvba, OrigineChargee, SortieDeLImage,
-    ramener_a_1x,
+    Configuration, Document, Erreur, FiligranePret, ImageRvba, OrigineChargee, ReglageDeLaVignette,
+    SortieDeLImage, ramener_a_1x,
 };
 
 use crate::fichiers::ecrire;
@@ -311,6 +311,11 @@ impl Partage {
 
     pub fn configuration(&self) -> Configuration {
         self.etat().configuration.clone()
+    }
+
+    /// Les réglages de la vignette, sans copier le reste — le logo du filigrane.
+    pub fn vignette(&self) -> ReglageDeLaVignette {
+        self.etat().configuration.vignette
     }
 
     /// Pourquoi le fichier ne se lit pas, tant qu'aucun réglage ne l'a remplacé.

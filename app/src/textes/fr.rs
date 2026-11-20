@@ -380,6 +380,13 @@ pub static TEXTES: Textes = Textes {
         sans_reduction_detail: "L'image qui sort garde tous ses pixels, et dit sa densité : les \
                                 applications qui la lisent l'affichent à sa taille d'écran ; une \
                                 page web, au double.",
+        vignette: "Vignette",
+        cotes_de_la_vignette: ["À gauche", "À droite"],
+        cote_de_la_vignette_detail: "Le coin bas de l'écran où paraît la vignette, après une \
+                                     capture.",
+        fermer_apres_glisser: "Fermer la vignette après un glisser-déposer",
+        fermer_apres_glisser_detail: "Une fois la capture déposée ailleurs. Un glisser \
+                                      abandonné la laisse ouverte.",
         filigrane: "Filigrane",
         filigrane_pose_sur: "posé sur l'image qui sort de Capture-Craft",
         refus: |refus| {

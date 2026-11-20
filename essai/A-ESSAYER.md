@@ -40,6 +40,23 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La vignette à gauche, et fermée après un glisser** (issue #33). Les réglages ont une
+section **Vignette** : *À gauche* ou *À droite* — ton CleanShot X la met à gauche —, et
+*Fermer la vignette après un glisser-déposer*.
+
+À essayer, sur le Mac puis sur le PC, les deux réglages choisis :
+
+- **le côté** : la vignette paraît-elle en bas à gauche, sur l'écran de la capture — sur
+  chacun de tes écrans ?
+- **un glisser réussi** vers Mail, Teams, le Finder ou l'Explorateur : la vignette se
+  ferme-t-elle, une fois la capture déposée ?
+- **un glisser abandonné** — lâché sur le bureau vide, sur une application qui refuse
+  l'image, ou annulé par Échap pendant le geste : la vignette doit **rester**.
+
+Vu sous Linux, sur un écran virtuel : la vignette en bas à gauche. Vu sur le Mac : un
+glisser abandonné ne compte pas pour un dépôt, au niveau de la bibliothèque de glisser.
+**Jamais vu** : un vrai glisser, sur le Mac comme sur le PC.
+
 **Copier pose aussi le fichier** (issue #32). Copier — vignette, bibliothèque, tiroir,
 éditeur — pose l'image, comme avant, **et** un fichier qui la porte, au nom de la capture :
 ce que fait ton CleanShot X, *File & Image*. Les destinations qui ne prennent qu'un fichier

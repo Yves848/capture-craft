@@ -464,16 +464,21 @@ pub fn cacher(_dossier: &Path) -> Result<(), String> {
 }
 
 /// Lance le glisser-déposer d'un fichier depuis la fenêtre principale. `apercu` : l'image,
-/// en PNG, qui suit le pointeur. Sous Windows, ne rend la main qu'une fois le fichier
-/// déposé ou le geste abandonné.
+/// en PNG, qui suit le pointeur. `deposee` passe à vrai quand le fichier est déposé
+/// quelque part — pas quand le geste est abandonné. Sous Windows, ne rend la main qu'une
+/// fois le fichier déposé ou le geste abandonné ; sous macOS, aussitôt.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn glisser_fichier(
     fenetre: &eframe::Frame,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
     interface: eframe::egui::Context,
+    deposee: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(), String> {
-    let au_depot = move |_resultat: drag::DragResult, _position: drag::CursorPosition| {
+    let au_depot = move |resultat: drag::DragResult, _position: drag::CursorPosition| {
+        if est_un_depot(&resultat) {
+            deposee.store(true, std::sync::atomic::Ordering::Release);
+        }
         // Le dépôt a lieu chez une autre application : sans ce réveil, l'interface ne
         // repasse pas avant le prochain mouvement de la souris.
         interface.request_repaint();
@@ -494,8 +499,17 @@ pub fn glisser_fichier(
     _fichier: std::path::PathBuf,
     _apercu: Vec<u8>,
     _interface: eframe::egui::Context,
+    _deposee: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(), String> {
     Err(crate::langue::tr().systeme.glisser_sous_linux.into())
+}
+
+/// Le glisser a-t-il déposé le fichier quelque part ? Lâché hors de toute cible, sur une
+/// cible qui le refuse, ou annulé par Échap, non : macOS le dit par une opération nulle,
+/// Windows par `DRAGDROP_S_CANCEL`.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn est_un_depot(resultat: &drag::DragResult) -> bool {
+    matches!(resultat, drag::DragResult::Dropped)
 }
 
 /// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
@@ -1052,6 +1066,15 @@ mod tests {
             fautifs.is_empty(),
             "copie d'image hors de plateforme::copier_image : {fautifs:?}"
         );
+    }
+
+    /// Issue #33 : seul un dépôt compte comme tel ; un glisser abandonné ne ferme pas la
+    /// vignette.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[test]
+    fn seul_un_depot_ferme_la_vignette() {
+        assert!(est_un_depot(&drag::DragResult::Dropped));
+        assert!(!est_un_depot(&drag::DragResult::Cancel));
     }
 
     /// Issue #19 : le presse-papiers de macOS reçoit le PNG, pas le TIFF qu'écrit arboard —

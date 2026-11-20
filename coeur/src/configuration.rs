@@ -1,6 +1,7 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
-//! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31) — ou pour toute
-//! l'application — sa langue (issue #27), la façon dont elle se met à jour (issue #28).
+//! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
+//! (issue #33) — ou pour toute l'application — sa langue (issue #27), la façon dont elle se
+//! met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
 //! se copie tel quel d'une machine à l'autre (ADR 0019). Comme le document (ADR 0005), elle
@@ -24,6 +25,8 @@ const VERSION_DE_LA_LANGUE: u32 = 2;
 const VERSION_DE_LA_MISE_A_JOUR: u32 = 3;
 /// La version qui a ajouté la réduction des captures à 1× (issue #31, ADR 0028).
 const VERSION_DE_LA_REDUCTION: u32 = 4;
+/// La version qui a ajouté les réglages de la vignette (issue #33).
+const VERSION_DE_LA_VIGNETTE: u32 = 4;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +49,43 @@ pub struct Configuration {
     /// bibliothèque, export. L'original garde tous ses pixels (ADR 0028). Désactivée, elle
     /// ne s'écrit pas.
     pub reduire_a_1x: bool,
+    /// Où paraît la vignette, et si elle se ferme après un glisser-déposer. Par défaut, elle
+    /// ne s'écrit pas.
+    pub vignette: ReglageDeLaVignette,
+}
+
+/// La vignette qui paraît après une capture (issue #33).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReglageDeLaVignette {
+    /// Le coin bas de l'écran où elle paraît : à droite par défaut.
+    #[serde(default, skip_serializing_if = "CoteDeLaVignette::est_par_defaut")]
+    pub cote: CoteDeLaVignette,
+    /// Elle se ferme une fois la capture déposée ailleurs par un glisser — pas quand le
+    /// glisser est abandonné : la capture serait perdue de vue sans être partie nulle part.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fermer_apres_glisser: bool,
+}
+
+impl ReglageDeLaVignette {
+    fn est_par_defaut(&self) -> bool {
+        *self == ReglageDeLaVignette::default()
+    }
+}
+
+/// Le côté de l'écran où paraît la vignette.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CoteDeLaVignette {
+    Gauche,
+    #[default]
+    Droite,
+}
+
+impl CoteDeLaVignette {
+    fn est_par_defaut(&self) -> bool {
+        *self == CoteDeLaVignette::default()
+    }
 }
 
 /// Comment l'application apprend qu'une version est sortie, et la prend (ADR 0026).
@@ -91,6 +131,8 @@ struct Ecrite<'a> {
     mise_a_jour: &'a ModeDeMiseAJour,
     #[serde(skip_serializing_if = "est_faux")]
     reduire_a_1x: &'a bool,
+    #[serde(skip_serializing_if = "ReglageDeLaVignette::est_par_defaut")]
+    vignette: &'a ReglageDeLaVignette,
 }
 
 fn est_faux(valeur: &&bool) -> bool {
@@ -106,6 +148,7 @@ impl Serialize for Configuration {
             langue: &self.langue,
             mise_a_jour: &self.mise_a_jour,
             reduire_a_1x: &self.reduire_a_1x,
+            vignette: &self.vignette,
         }
         .serialize(s)
     }
@@ -133,7 +176,8 @@ pub enum SortieDeLImage {
 
 impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
-    /// les captures telles qu'elles sont prises.
+    /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
+    /// glisser.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -141,6 +185,7 @@ impl Default for Configuration {
             langue: None,
             mise_a_jour: ModeDeMiseAJour::default(),
             reduire_a_1x: false,
+            vignette: ReglageDeLaVignette::default(),
         }
     }
 }
@@ -169,6 +214,9 @@ struct Lue {
     /// De même : sa présence demande la version 4.
     #[serde(default)]
     reduire_a_1x: Option<bool>,
+    /// De même, la version 4.
+    #[serde(default)]
+    vignette: Option<ReglageDeLaVignette>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -181,7 +229,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if self.reduire_a_1x {
+        if !self.vignette.est_par_defaut() {
+            VERSION_DE_LA_VIGNETTE
+        } else if self.reduire_a_1x {
             VERSION_DE_LA_REDUCTION
         } else if !self.mise_a_jour.est_par_defaut() {
             VERSION_DE_LA_MISE_A_JOUR
@@ -244,12 +294,21 @@ impl Configuration {
                 lue.version
             )));
         }
+        // De même pour la vignette.
+        if lue.vignette.is_some() && lue.version < VERSION_DE_LA_VIGNETTE {
+            return Err(illisible(format!(
+                "le champ « vignette » est de la version {VERSION_DE_LA_VIGNETTE} du format, et \
+                 la configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
             langue: lue.langue,
             mise_a_jour: lue.mise_a_jour.unwrap_or_default(),
             reduire_a_1x: lue.reduire_a_1x.unwrap_or_default(),
+            vignette: lue.vignette.unwrap_or_default(),
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -544,5 +603,81 @@ mod tests {
 
         let pas_un_booleen = json.replace("\"reduire_a_1x\": true", "\"reduire_a_1x\": \"oui\"");
         assert!(Configuration::lire(&pas_un_booleen).is_err());
+    }
+
+    fn a_gauche() -> ReglageDeLaVignette {
+        ReglageDeLaVignette {
+            cote: CoteDeLaVignette::Gauche,
+            ..ReglageDeLaVignette::default()
+        }
+    }
+
+    fn fermee_apres_glisser() -> ReglageDeLaVignette {
+        ReglageDeLaVignette {
+            fermer_apres_glisser: true,
+            ..ReglageDeLaVignette::default()
+        }
+    }
+
+    /// Chacun des deux réglages de la vignette demande la version 4, quoi qu'on règle
+    /// d'autre, et n'écrit que lui ; revenus au défaut, ils ne s'écrivent plus.
+    #[test]
+    fn la_vignette_demande_la_version_4_et_n_ecrit_que_ce_qui_change() {
+        for (vignette, ecrit, tait) in [
+            (a_gauche(), "\"cote\": \"gauche\"", "fermer_apres_glisser"),
+            (
+                fermee_apres_glisser(),
+                "\"fermer_apres_glisser\": true",
+                "cote",
+            ),
+        ] {
+            for (langue, mode) in [
+                (None, ModeDeMiseAJour::Automatique),
+                (Some("en"), ModeDeMiseAJour::Proposee),
+            ] {
+                let mut choisie = avec_mode(mode);
+                choisie.langue = langue.map(Into::into);
+                choisie.vignette = vignette;
+                let json = choisie.ecrire();
+                assert_eq!(
+                    version_ecrite(&choisie),
+                    4,
+                    "{vignette:?} {langue:?} {mode:?}"
+                );
+                assert!(json.contains(ecrit) && !json.contains(tait), "{json}");
+                assert_eq!(Configuration::lire(&json).unwrap(), choisie);
+            }
+        }
+        let defaut = Configuration::default();
+        assert!(!defaut.ecrire().contains("vignette"), "{}", defaut.ecrire());
+        assert_eq!(version_ecrite(&defaut), 1);
+    }
+
+    /// Écrite à la main, même à ses valeurs par défaut, la vignette demande la version 4 : la
+    /// 0.4.0 refuserait le champ.
+    #[test]
+    fn la_vignette_se_refuse_avant_la_version_4() {
+        let mut choisie = Configuration::default();
+        choisie.vignette = a_gauche();
+        let json = choisie.ecrire();
+        for ancienne in [1, 2, 3] {
+            let declare = json.replace("\"version\": 4", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« vignette »") && erreur.contains("version 4"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let explicite = json.replace("\"cote\": \"gauche\"", "\"cote\": \"droite\"");
+        let lue = Configuration::lire(&explicite).unwrap();
+        assert_eq!(lue.vignette, ReglageDeLaVignette::default());
+        assert_eq!(version_ecrite(&lue), 1, "réécrite, elle redescend");
+
+        for mauvaise in [
+            json.replace("\"gauche\"", "\"haut\""),
+            json.replace("\"cote\"", "\"coin\""),
+        ] {
+            assert!(Configuration::lire(&mauvaise).is_err(), "{mauvaise}");
+        }
     }
 }

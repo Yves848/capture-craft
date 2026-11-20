@@ -15,10 +15,13 @@
 //! le menu s'y traitent, et la capture s'y fait.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ccraft_coeur::{Horodatage, Provenance, RectPx, SortieDeLImage, encoder_png};
+use ccraft_coeur::{
+    Horodatage, Provenance, RectPx, ReglageDeLaVignette, SortieDeLImage, encoder_png,
+};
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{
     self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, RichText, Sense, TextureOptions,
@@ -224,6 +227,8 @@ struct Vignette {
     /// La configuration avec laquelle l'image visible a été écrite : un autre filigrane la
     /// fait réécrire avant qu'on la copie ou la glisse.
     generation: u64,
+    /// Un glisser parti de cette vignette a déposé la capture quelque part (issue #33).
+    deposee: Arc<AtomicBool>,
 }
 
 impl Vignette {
@@ -246,6 +251,7 @@ impl Vignette {
             apercu,
             ecran,
             generation,
+            deposee: Arc::default(),
         })
     }
 
@@ -560,11 +566,12 @@ impl Chaine {
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
         Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
         if let Some(zone) = zone {
-            let coin = capture::geometrie::coin_bas_droit(
+            let coin = capture::geometrie::coin_bas(
                 zone,
                 [taille.x, taille.y],
                 [16.0, 16.0],
                 vignette.ecran.unite_par_point,
+                self.configuration.vignette().cote,
             );
             let densite = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
             let [x, y] = plateforme::vers_points(coin, densite);
@@ -1353,7 +1360,8 @@ impl Chaine {
         });
         let mut glisser = false;
         let mut annoter = false;
-        let mut fermer = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut fermer = ctx.input(|i| i.key_pressed(egui::Key::Escape))
+            || fermer_apres_le_glisser(&vignette.deposee, self.configuration.vignette());
         let mut indice_glisser = false;
         // Sous Windows 11, la fenêtre a ses coins arrondis et son liseré à elle (DWM).
         let liseret = if apparence::systeme() == apparence::Systeme::Windows {
@@ -1489,9 +1497,13 @@ impl Chaine {
             // Le glisser-déposer exige un chemin absolu.
             let fichier = std::fs::canonicalize(&vignette.sortie.fichier)
                 .unwrap_or_else(|_| vignette.sortie.fichier.clone());
-            if let Err(e) =
-                plateforme::glisser_fichier(frame, fichier, vignette.apercu.clone(), ctx.clone())
-            {
+            if let Err(e) = plateforme::glisser_fichier(
+                frame,
+                fichier,
+                vignette.apercu.clone(),
+                ctx.clone(),
+                Arc::clone(&vignette.deposee),
+            ) {
                 self.signaler((tr().commun.glisser_impossible)(&e));
             }
         }
@@ -1507,6 +1519,13 @@ impl Chaine {
             self.au_repos(&ctx);
         }
     }
+}
+
+/// La vignette se ferme-t-elle parce qu'un glisser a déposé sa capture ? Seulement si les
+/// réglages le demandent (issue #33). Le dépôt se lit une fois, que la vignette se ferme ou
+/// non : régler la fermeture après coup ne ferme pas sur un dépôt d'avant.
+fn fermer_apres_le_glisser(deposee: &AtomicBool, reglage: ReglageDeLaVignette) -> bool {
+    deposee.swap(false, Ordering::AcqRel) && reglage.fermer_apres_glisser
 }
 
 /// Où le filigrane est posé, s'il l'est quelque part : à la copie, à l'enregistrement.
@@ -1901,6 +1920,33 @@ mod tests {
         assert_eq!(densite(0), None);
         assert_eq!(densite(1), Some(2.0 * crate::plateforme::PPP_DE_BASE));
         let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Issue #33 : déposée ailleurs, la capture ferme la vignette si on le demande ; sans
+    /// dépôt — glisser abandonné —, ou sans le réglage, la vignette reste.
+    #[test]
+    fn seule_une_capture_deposee_ferme_la_vignette_et_si_on_le_demande() {
+        let fermer = ReglageDeLaVignette {
+            fermer_apres_glisser: true,
+            ..ReglageDeLaVignette::default()
+        };
+        let rester = ReglageDeLaVignette::default();
+
+        let deposee = AtomicBool::new(false);
+        assert!(!fermer_apres_le_glisser(&deposee, fermer), "sans dépôt");
+
+        deposee.store(true, Ordering::Release);
+        assert!(
+            !fermer_apres_le_glisser(&deposee, rester),
+            "sans le réglage"
+        );
+        assert!(
+            !fermer_apres_le_glisser(&deposee, fermer),
+            "un dépôt d'avant le réglage a fermé la vignette"
+        );
+
+        deposee.store(true, Ordering::Release);
+        assert!(fermer_apres_le_glisser(&deposee, fermer), "déposée");
     }
 
     #[test]

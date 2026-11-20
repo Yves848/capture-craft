@@ -352,6 +352,12 @@ pub struct Reglages {
     pub reduire_a_1x: S,
     pub reduire_a_1x_detail: S,
     pub sans_reduction_detail: S,
+    pub vignette: S,
+    /// Les deux côtés de l'écran, dans l'ordre : gauche, droite.
+    pub cotes_de_la_vignette: [S; 2],
+    pub cote_de_la_vignette_detail: S,
+    pub fermer_apres_glisser: S,
+    pub fermer_apres_glisser_detail: S,
     pub filigrane: S,
     pub filigrane_pose_sur: S,
     pub refus: fn(&str) -> String,

@@ -18,8 +18,8 @@
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    ANGLE, Ancre, Configuration, Couleur, Disposition, ECART, Filigrane, Graisse, Hauteur,
-    ImageRvba, Logo, MARGE, ModeDeMiseAJour, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
+    ANGLE, Ancre, Configuration, CoteDeLaVignette, Couleur, Disposition, ECART, Filigrane, Graisse,
+    Hauteur, ImageRvba, Logo, MARGE, ModeDeMiseAJour, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
@@ -527,6 +527,24 @@ impl FenetreDesReglages {
                 r.sans_reduction_detail
             },
         );
+
+        // La vignette (issue #33).
+        groupe(ui, j, r.vignette, None);
+        let cotes = r.cotes_de_la_vignette;
+        let rang = match self.brouillon.vignette.cote {
+            CoteDeLaVignette::Gauche => 0,
+            CoteDeLaVignette::Droite => 1,
+        };
+        if let Some(choisi) = segments(ui, j, "cote-de-la-vignette", &cotes, rang) {
+            self.brouillon.vignette.cote =
+                [CoteDeLaVignette::Gauche, CoteDeLaVignette::Droite][choisi.min(1)];
+        }
+        note(ui, j, r.cote_de_la_vignette_detail);
+        ui.checkbox(
+            &mut self.brouillon.vignette.fermer_apres_glisser,
+            r.fermer_apres_glisser,
+        );
+        note(ui, j, r.fermer_apres_glisser_detail);
 
         groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
 

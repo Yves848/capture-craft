@@ -4,7 +4,7 @@
 //! échangées parce qu'on a mal lu le tampon que rend le système, une provenance prise à la
 //! mauvaise fenêtre.
 
-use ccraft_coeur::{Densite, ImageRvba, RectPx};
+use ccraft_coeur::{CoteDeLaVignette, Densite, ImageRvba, RectPx};
 
 use super::Fenetre;
 use crate::langue::tr;
@@ -326,19 +326,26 @@ pub fn cadre_appkit(cadre: [f64; 4], hauteur_principal: f64) -> [f64; 4] {
     ]
 }
 
-/// Le coin bas-droit d'un écran où poser une fenêtre de `taille` points, dans le repère du
-/// système. `unite_par_point` : ce que vaut un point d'une fenêtre sur cet écran, dans ce
-/// repère — 1 sous macOS, où le repère est en points ; la densité de l'écran sous Windows,
-/// où il est en pixels.
-pub fn coin_bas_droit(
+/// Le coin bas, du côté `cote`, d'un écran où poser une fenêtre de `taille` points, dans le
+/// repère du système. `unite_par_point` : ce que vaut un point d'une fenêtre sur cet écran,
+/// dans ce repère — 1 sous macOS, où le repère est en points ; la densité de l'écran sous
+/// Windows, où il est en pixels.
+pub fn coin_bas(
     zone_utile: [f64; 4],
     taille: [f32; 2],
     marge: [f32; 2],
     unite_par_point: f64,
+    cote: CoteDeLaVignette,
 ) -> [f64; 2] {
     let u = unite_par_point.max(0.1);
+    let x = match cote {
+        CoteDeLaVignette::Gauche => zone_utile[0] + f64::from(marge[0]) * u,
+        CoteDeLaVignette::Droite => {
+            zone_utile[0] + zone_utile[2] - (f64::from(taille[0]) + f64::from(marge[0])) * u
+        }
+    };
     [
-        zone_utile[0] + zone_utile[2] - (f64::from(taille[0]) + f64::from(marge[0])) * u,
+        x,
         zone_utile[1] + zone_utile[3] - (f64::from(taille[1]) + f64::from(marge[1])) * u,
     ]
 }
@@ -725,25 +732,27 @@ mod tests {
 
     #[test]
     fn la_vignette_se_pose_dans_le_coin_de_son_ecran() {
-        // macOS : repère en points.
+        use CoteDeLaVignette::{Droite, Gauche};
+        // macOS : repère en points, un second écran à droite du premier.
+        let ecran = [1280.0, 0.0, 800.0, 600.0];
         assert_eq!(
-            coin_bas_droit(
-                [1280.0, 0.0, 800.0, 600.0],
-                [300.0, 200.0],
-                [20.0, 80.0],
-                1.0
-            ),
+            coin_bas(ecran, [300.0, 200.0], [20.0, 80.0], 1.0, Droite),
             [1760.0, 320.0]
         );
-        // Windows à 150 % : repère en pixels, la fenêtre y est une fois et demie plus grande.
         assert_eq!(
-            coin_bas_droit(
-                [0.0, 0.0, 2560.0, 1392.0],
-                [300.0, 200.0],
-                [20.0, 20.0],
-                1.5
-            ),
+            coin_bas(ecran, [300.0, 200.0], [20.0, 80.0], 1.0, Gauche),
+            [1300.0, 320.0]
+        );
+        // Windows à 150 % : repère en pixels, la fenêtre y est une fois et demie plus grande,
+        // sa marge aussi.
+        let ecran = [0.0, 0.0, 2560.0, 1392.0];
+        assert_eq!(
+            coin_bas(ecran, [300.0, 200.0], [20.0, 20.0], 1.5, Droite),
             [2080.0, 1062.0]
+        );
+        assert_eq!(
+            coin_bas(ecran, [300.0, 200.0], [20.0, 20.0], 1.5, Gauche),
+            [30.0, 1062.0]
         );
     }
 }

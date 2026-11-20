@@ -45,13 +45,13 @@ langue qui manque, si.
 | 1 | Le filigrane | 0.2.0 |
 | 2 | La langue de l'application, `langue` | 0.3.0 |
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
-| 4 | La réduction des captures à 1×, `reduire_a_1x` | 0.5.0 |
+| 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
 version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
-réduites à 1×. Une version précédente de l'outil lit
+réduites à 1× ou que la vignette change de côté ou se ferme après un glisser. Une version précédente de l'outil lit
 donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
 choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
@@ -111,6 +111,15 @@ ceux qu'il recouvre ; le filigrane et le cadre sont posés avant. L'original gar
 pixels. Absent ou `false`, l'image sort avec tous ses pixels, et dit sa densité dans son PNG :
 les applications qui la lisent l'affichent à sa taille d'écran, une page web au double. Une
 configuration illisible ne réduit rien.
+
+**`vignette`** — version 4, facultatif : la vignette qui paraît après une capture. Absent,
+elle paraît à droite et reste ouverte après un glisser-déposer. Chacun de ses champs est
+facultatif, et ne s'écrit que s'il change :
+
+| Champ | Valeurs | Ce qu'il règle |
+|---|---|---|
+| `cote` | `gauche`, `droite` | Le coin bas de l'écran où elle paraît ; `droite` par défaut |
+| `fermer_apres_glisser` | `true`, `false` | Elle se ferme une fois la capture déposée ailleurs par un glisser ; un glisser abandonné — lâché hors de toute cible, annulé par Échap — la laisse ouverte. `false` par défaut |
 
 **`filigrane`** :
 
