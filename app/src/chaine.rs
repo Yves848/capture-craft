@@ -29,8 +29,9 @@ use crate::apparence;
 use crate::appkit;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
+use crate::cadres;
 use crate::capture::geometrie::{
-    ecran_sous, est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere,
+    ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, reduire, rogner, zone_dans_le_repere,
 };
 use crate::capture::{self, Capteur, Ecran, Fenetre};
 use crate::carte;
@@ -171,12 +172,14 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
 ///
 /// `choisie` : le rang, dans [`Preparation::fenetres`], de la fenêtre qu'on a prise en mode
 /// fenêtre. C'est elle qui fait la provenance ; d'une zone tracée, c'est la fenêtre qu'elle
-/// montre le plus.
+/// montre le plus. Une fenêtre prise est détourée si `detourer` : son document porte le
+/// cadre de [`cadres::de_fenetre`] (issue #41).
 pub fn ranger_la_zone(
     preparation: &Preparation,
     indice: usize,
     zone: RectPx,
     choisie: Option<usize>,
+    detourer: bool,
     bibliotheque: &Bibliotheque,
     tampon: &Tampon,
 ) -> Result<Entree, String> {
@@ -200,7 +203,18 @@ pub fn ranger_la_zone(
         application: fenetre.and_then(|f| f.application.clone()),
         fenetre: fenetre.and_then(|f| f.titre.clone()),
     };
-    bibliotheque.ranger(&image, preparation.quand, provenance, tampon)
+    // Le cadre d'une fenêtre prise, si elle tient dans son écran (issue #41).
+    let a_detourer = match (choisie.and(fenetre), fige.ecran.cadre) {
+        (Some(f), Some(ecran)) => detourer && fenetre_a_detourer(f.cadre, ecran),
+        _ => false,
+    };
+    let cadre = a_detourer.then(|| {
+        cadres::de_fenetre(
+            cadres::RAYON_DES_FENETRES,
+            cadres::echelle_de_la_capture(image.densite()),
+        )
+    });
+    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)
 }
 
 struct Message {
@@ -800,9 +814,15 @@ impl Chaine {
         };
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => {
-                ranger_la_zone(&preparation, indice, zone, fenetre, bibliotheque, &tampon)
-            }
+            Ok(bibliotheque) => ranger_la_zone(
+                &preparation,
+                indice,
+                zone,
+                fenetre,
+                self.configuration.fenetres_detourees(),
+                bibliotheque,
+                &tampon,
+            ),
             Err(e) => Err(e.clone()),
         };
         let ecran = preparation.ecrans[indice].ecran.clone();
@@ -1594,6 +1614,7 @@ impl eframe::App for Chaine {
 mod tests {
     use super::*;
     use crate::capture::factice::{Factice, mire};
+    use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png};
 
@@ -1850,8 +1871,16 @@ mod tests {
             [fige.image.largeur(), fige.image.hauteur()],
         )
         .unwrap();
-        let entree =
-            ranger_la_zone(&preparation, 1, zone, None, &bibliotheque, &Tampon::AUCUN).unwrap();
+        let entree = ranger_la_zone(
+            &preparation,
+            1,
+            zone,
+            None,
+            true,
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
         let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -1887,6 +1916,7 @@ mod tests {
                 indice,
                 zone,
                 None,
+                true,
                 &bibliotheque,
                 &Tampon::AUCUN,
             )
@@ -1977,8 +2007,16 @@ mod tests {
             largeur: 100,
             hauteur: 50,
         };
-        let entree =
-            ranger_la_zone(&preparation, 0, zone, None, &bibliotheque, &Tampon::AUCUN).unwrap();
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            zone,
+            None,
+            true,
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Mire"));
@@ -2017,6 +2055,7 @@ mod tests {
             0,
             bureau.zone,
             Some(bureau.rang),
+            false,
             &bibliotheque,
             &Tampon::AUCUN,
         )
@@ -2025,6 +2064,119 @@ mod tests {
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Bureau factice"));
         assert_eq!(provenance.fenetre, None);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Une fenêtre prise en mode fenêtre se détoure : son document porte le cadre des
+    /// fenêtres, l'image visible en a la taille, le coin de la fenêtre y est entamé et son
+    /// milieu intact ; l'original reste la découpe de l'écran. Ni une zone tracée sur la même
+    /// fenêtre, ni le bureau, que le bord de l'écran coupe, ni une fenêtre quand le réglage
+    /// est retiré.
+    #[test]
+    fn une_fenetre_prise_se_detoure() {
+        let racine = dossier("fenetre-detouree");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let fenetre = |nom: &str| {
+            preparation.ecrans[0]
+                .fenetres
+                .iter()
+                .find(|f| f.application.as_deref() == Some(nom))
+                .unwrap()
+                .clone()
+        };
+        let (mire, bureau) = (fenetre("Mire"), fenetre("Bureau factice"));
+        let ranger = |zone: RectPx, choisie: Option<usize>, detourer: bool| {
+            let entree = ranger_la_zone(
+                &preparation,
+                0,
+                zone,
+                choisie,
+                detourer,
+                &bibliotheque,
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+            let document =
+                Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+            let lire = |chemin: &std::path::Path| {
+                decoder_png(&std::fs::read(chemin).unwrap()).unwrap().image
+            };
+            let originale = lire(
+                &entree
+                    .document
+                    .parent()
+                    .unwrap()
+                    .join(&document.origine.fichier),
+            );
+            (document, lire(&entree.visible), originale)
+        };
+
+        let (document, visible, originale) = ranger(mire.zone, Some(mire.rang), true);
+        assert_eq!(
+            document.cadre,
+            Some(cadres::de_fenetre(cadres::RAYON_DES_FENETRES, 1.0))
+        );
+        assert_eq!(
+            [originale.largeur(), originale.hauteur()],
+            [mire.zone.largeur, mire.zone.hauteur]
+        );
+        let emprise = document.emprise();
+        assert_eq!(
+            [visible.largeur(), visible.hauteur()],
+            [emprise.largeur, emprise.hauteur]
+        );
+        assert!(emprise.x > 0 && emprise.y > 0, "{emprise:?}");
+        assert!(visible.pixel(emprise.x, emprise.y)[3] < 255);
+        let [mx, my] = [mire.zone.largeur / 2, mire.zone.hauteur / 2];
+        assert_eq!(
+            visible.pixel(emprise.x + mx, emprise.y + my),
+            originale.pixel(mx, my)
+        );
+
+        assert_eq!(ranger(mire.zone, None, true).0.cadre, None, "zone tracée");
+        assert_eq!(
+            ranger(mire.zone, Some(mire.rang), false).0.cadre,
+            None,
+            "réglage retiré"
+        );
+        assert_eq!(
+            ranger(bureau.zone, Some(bureau.rang), true).0.cadre,
+            None,
+            "bureau coupé"
+        );
+
+        // Sur l'écran B, à 2×, le cadre est en pixels de la capture : deux par point.
+        let mut sur_b = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let ecran_b = sur_b.ecrans[1].ecran.cadre.unwrap();
+        sur_b.fenetres.push(Fenetre {
+            application: Some("Fenêtre de B".into()),
+            titre: None,
+            cadre: [ecran_b[0] + 100.0, ecran_b[1] + 100.0, 300.0, 200.0],
+        });
+        let image_b = &sur_b.ecrans[1].image;
+        let zone = zone_dans_l_image(
+            sur_b.fenetres.last().unwrap().cadre,
+            [image_b.largeur(), image_b.hauteur()],
+            ecran_b,
+        )
+        .unwrap();
+        assert_eq!(zone.largeur, 600, "l'écran B est à 2×");
+        let entree = ranger_la_zone(
+            &sur_b,
+            1,
+            zone,
+            Some(sur_b.fenetres.len() - 1),
+            true,
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+        assert_eq!(
+            document.cadre,
+            Some(cadres::de_fenetre(cadres::RAYON_DES_FENETRES, 2.0))
+        );
         let _ = std::fs::remove_dir_all(&racine);
     }
 

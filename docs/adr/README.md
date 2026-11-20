@@ -34,6 +34,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0028](0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md) | Une image dit sa densité dans son PNG, et l'image qui sort se réduit à 1× au choix | proposé | 2026-11-20 |
 | [0029](0029-copier-pose-l-image-et-un-fichier-ecrit-pour-chaque-copie.md) | Copier pose l'image et un fichier, écrit pour chaque copie | proposé | 2026-11-20 |
 | [0030](0030-la-vignette-est-une-carte-sa-fenetre-en-a-la-taille-le-syst.md) | La vignette est une carte : sa fenêtre en a la taille, le système en arrondit les coins et en porte l'ombre | proposé | 2026-11-20 |
+| [0031](0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md) | Une fenêtre capturée reçoit d'office un cadre : ses coins, un fond transparent, une ombre | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 30 -->
+<!-- Dernier numéro attribué : 31 -->
 

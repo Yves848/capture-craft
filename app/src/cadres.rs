@@ -7,7 +7,7 @@
 //! l'image par point, les convertit. Une capture Retina a donc un filet aussi visible qu'une
 //! capture ordinaire.
 
-use ccraft_coeur::{Bord, Bordure, Cadre, Cote, Couleur, Document, Ombre, Relief};
+use ccraft_coeur::{Bord, Bordure, Cadre, Cote, Couleur, Densite, Document, Ombre, Relief};
 
 use crate::langue::tr;
 use crate::modele::Taille;
@@ -191,6 +191,50 @@ const PROFONDEUR: [f32; 3] = [5.0, 9.0, 14.0];
 const MARGE: [f32; 3] = [16.0, 32.0, 56.0];
 /// L'ombre : son flou, sa chute, son opacité.
 const OMBRE: [(f32, f32, u8); 3] = [(12.0, 3.0, 0x40), (24.0, 8.0, 0x59), (40.0, 14.0, 0x73)];
+
+/// Le rayon des coins des fenêtres du système, en points : 16 sous macOS — relevé sur
+/// macOS 27, `_cornerRadius` des fenêtres titrées, avec ou sans barre d'outils —, 8 sous
+/// Windows 11 — celui de `DWMWCP_ROUND` —, 12 ailleurs, comme les fenêtres de libadwaita.
+pub const RAYON_DES_FENETRES: f32 = if cfg!(target_os = "macos") {
+    16.0
+} else if cfg!(target_os = "windows") {
+    8.0
+} else {
+    12.0
+};
+
+/// L'ombre d'une fenêtre détourée : flou et chute en points, opacité.
+const OMBRE_DE_FENETRE: (f32, f32, u8) = (32.0, 12.0, 0x66);
+
+/// Les pixels d'une capture par point de son écran, d'après la densité qu'elle dit : 2 pour
+/// une capture Retina ; 1 pour celle qui n'en dit aucune.
+pub fn echelle_de_la_capture(densite: Option<Densite>) -> f32 {
+    densite.map_or(1.0, |d| (d.ppp() / crate::plateforme::PPP_DE_BASE) as f32)
+}
+
+/// Le cadre d'une fenêtre capturée (issue #41) : ses coins arrondis au `rayon` des fenêtres
+/// du système, en points, sans rien dessous — le bureau que l'écran figé montrait aux coins
+/// disparaît —, et une ombre portée, dans une marge transparente qu'elle élargit d'elle-même.
+/// `echelle` : les pixels de l'image par point. Le cadre est dans le document : l'éditeur le
+/// change ou le retire, et l'original reste la découpe de l'écran figé (ADR 0013).
+pub fn de_fenetre(rayon: f32, echelle: f32) -> Cadre {
+    let px = |points: f32| (points * echelle).round().max(1.0) as u32;
+    let (flou, chute, opacite) = OMBRE_DE_FENETRE;
+    Cadre {
+        bord: Bord::Arrondi { rayon: px(rayon) },
+        ombre: Some(Ombre {
+            couleur: Couleur {
+                r: 0,
+                v: 0,
+                b: 0,
+                a: opacite,
+            },
+            flou: px(flou),
+            decalage: [0, px(chute) as i32],
+        }),
+        ..Cadre::default()
+    }
+}
 
 fn indice(taille: Taille) -> usize {
     match taille {
@@ -421,6 +465,45 @@ mod tests {
             }
         }
         tous
+    }
+
+    /// Le cadre d'une fenêtre suit la densité de la capture : à 2×, ses coins, son flou et
+    /// sa chute doublent. Il n'a ni fond, ni marge, ni bordure — ce qui sort des coins est
+    /// transparent, et la marge n'est que celle de l'ombre. Le cœur le rend, autour de la
+    /// plus petite fenêtre comme d'une grande.
+    #[test]
+    fn le_cadre_d_une_fenetre_suit_la_densite_et_se_rend() {
+        let base = crate::plateforme::PPP_DE_BASE;
+        assert_eq!(echelle_de_la_capture(None), 1.0);
+        let retina = echelle_de_la_capture(Densite::depuis_ppp(base * 2.0));
+        assert!((retina - 2.0).abs() < 0.01, "{retina}");
+
+        let simple = de_fenetre(RAYON_DES_FENETRES, 1.0);
+        let double = de_fenetre(RAYON_DES_FENETRES, retina);
+        let rayon = RAYON_DES_FENETRES as u32;
+        assert_eq!(simple.bord, Bord::Arrondi { rayon });
+        assert_eq!(double.bord, Bord::Arrondi { rayon: 2 * rayon });
+        let (o1, o2) = (simple.ombre.unwrap(), double.ombre.unwrap());
+        assert!(o1.flou > 0 && o1.decalage[1] > 0, "{o1:?}");
+        assert_eq!(o2.flou, 2 * o1.flou);
+        assert_eq!(o2.decalage, [0, 2 * o1.decalage[1]]);
+        assert_eq!((simple.fond, simple.marge, simple.bordure), (None, 0, None));
+        // L'éditeur le montre comme son style Ombre, coins arrondis, sans fond blanc.
+        let vu = ReglagesCadre::reconnaitre(Some(&simple), 1.0, &ReglagesCadre::default());
+        assert_eq!(
+            (vu.style, vu.coins, vu.fond_blanc),
+            (Style::Ombre, true, false)
+        );
+
+        for (l, h) in [(1, 1), (1600, 1000)] {
+            let png = encoder_png(&ImageRvba::new(l, h, [90; 4].repeat((l * h) as usize)).unwrap())
+                .unwrap();
+            let mut doc = Document::nouveau("fenetre.png", &png).unwrap().0;
+            for cadre in [&simple, &double] {
+                doc.cadre = Some(cadre.clone());
+                doc.valider().unwrap_or_else(|e| panic!("{l} × {h} : {e}"));
+            }
+        }
     }
 
     /// Chaque style, à chaque réglage, donne un cadre que le cœur accepte et rend — sur une

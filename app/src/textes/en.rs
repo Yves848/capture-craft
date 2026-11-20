@@ -362,6 +362,12 @@ pub static TEXTES: Textes = Textes {
         sans_reduction_detail: "The image that leaves Capture-Craft keeps all its pixels and \
                                 states its density: apps that read it show it at its on-screen \
                                 size; a web page, at double.",
+        fenetres_detourees: "Cut out captured windows",
+        fenetres_detourees_detail: "A captured window keeps its rounded corners, on a \
+                                    transparent background, with its shadow. It is a frame: the \
+                                    editor changes or removes it.",
+        fenetres_brutes_detail: "A captured window comes out as the screen showed it, desktop \
+                                 corners included.",
         vignette: "Thumbnail",
         cotes_de_la_vignette: ["Left", "Right"],
         cote_de_la_vignette_detail: "The bottom corner of the screen where the thumbnail appears \

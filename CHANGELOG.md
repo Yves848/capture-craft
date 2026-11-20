@@ -5,6 +5,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Une fenêtre capturée sort détourée : ses coins arrondis, comme ceux des fenêtres du
+  système, sur un fond transparent, et son ombre. C'est un cadre du document : l'éditeur le
+  change ou le retire, et l'original reste la découpe de l'écran. Une fenêtre coupée par le
+  bord de l'écran, ou qui le couvre, n'en reçoit pas. Le réglage *Détourer les fenêtres
+  capturées*, activé par défaut, le retire ; retiré, il fait passer la configuration en
+  version 5, que la 0.5.0 refuse. ADR 0031 — #41.
+
 ### Modifié
 
 - La vignette est une carte : l'image seule, aux coins arrondis et à l'ombre du système, sans
