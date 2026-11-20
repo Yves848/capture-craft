@@ -46,6 +46,7 @@ mod langue;
 mod mise_a_jour;
 mod modele;
 mod natif;
+mod pile;
 mod plateforme;
 mod raccourci;
 mod reglages;

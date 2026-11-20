@@ -18,6 +18,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   dans le document de la capture : l'éditeur le change ou le retire. Sur une fenêtre détourée,
   il en garde les coins arrondis et l'ombre. Choisi, il fait passer la configuration en
   version 5. ADR 0032 — #42.
+- Les vignettes s'empilent : une nouvelle capture pose sa carte dans le coin, les précédentes
+  montent au-dessus, et la plus ancienne se ferme quand la pile atteindrait le haut de
+  l'écran. Chaque carte garde ses actions ; *Tout fermer*, au survol, les ferme toutes. ⌘C ou
+  Ctrl+C copie la carte sous le pointeur, sinon la plus récente ; Échap ferme la plus récente.
+  Chaque carte est une fenêtre à elle. ADR 0033 — #40.
 
 ### Modifié
 
@@ -27,6 +32,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   échec — se lisent sur la carte sans la survoler. Elle entre en glissant depuis le bord de
   son côté, sauf si elle passerait sur un autre écran, ou si le système réduit les
   animations. ADR 0030 — #39.
+
+### Corrigé
+
+- ⌘C ou Ctrl+C sur la vignette copie la capture : il ne faisait rien. egui en fait un
+  événement de copie, que la vignette n'écoutait pas — #40.
+- La vignette que le pointeur quitte retire son voile : elle pouvait le garder, ses boutons
+  dessus, jusqu'au prochain événement — #40.
 
 ## [0.5.0] — 2026-11-20
 

@@ -509,7 +509,7 @@ impl Gestionnaire {
             .unwrap_or_else(|_| preparee.sortie.fichier.clone());
         let apercu = preparee.apercu.clone();
         let titre = self.titre_hote.clone();
-        if let Err(e) = plateforme::glisser_depuis(&titre, fichier, apercu, ctx) {
+        if let Err(e) = plateforme::glisser_depuis(&titre, fichier, apercu, ctx, None) {
             self.signaler((tr().commun.glisser_impossible)(&e));
         }
     }

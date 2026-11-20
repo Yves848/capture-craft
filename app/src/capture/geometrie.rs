@@ -388,6 +388,42 @@ pub fn depart_de_la_vignette(
     }
 }
 
+/// Où se pose chaque carte d'une pile, sur un écran (issue #40). `tailles` : celles de ses
+/// cartes, en points, de la plus récente à la plus ancienne. La plus récente se pose au coin
+/// bas, comme le dit [`coin_bas`] ; chacune des autres au-dessus de la suivante, à `ecart`
+/// points. Une carte qui passerait au-dessus du haut de la zone utile, marge comprise, n'a pas
+/// de place — `None` —, ni aucune plus ancienne qu'elle, posée plus haut encore : la pile ne
+/// dépasse pas la hauteur de l'écran. La plus récente a toujours la sienne.
+pub fn empiler(
+    zone_utile: [f64; 4],
+    tailles: &[[f32; 2]],
+    marge: [f32; 2],
+    ecart: f32,
+    unite_par_point: f64,
+    cote: CoteDeLaVignette,
+) -> Vec<Option<[f64; 2]>> {
+    // Une demi-unité de tolérance : les zones arrivent en flottants, convertis des pixels.
+    const JEU: f64 = 0.5;
+    let haut = zone_utile[1] + f64::from(marge[1]) * unite_par_point.max(0.1);
+    // Ce que prennent, en points, les cartes plus récentes et leurs écarts.
+    let mut dessous = 0.0_f32;
+    tailles
+        .iter()
+        .enumerate()
+        .map(|(rang, &taille)| {
+            let coin = coin_bas(
+                zone_utile,
+                taille,
+                [marge[0], marge[1] + dessous],
+                unite_par_point,
+                cote,
+            );
+            dessous += taille[1] + ecart;
+            (rang == 0 || coin[1] >= haut - JEU).then_some(coin)
+        })
+        .collect()
+}
+
 /// Une fenêtre capturée se détoure-t-elle (issue #41) ? Seulement si elle tient entière dans
 /// son écran sans le couvrir ; `fenetre` et `ecran` sont dans le même repère.
 ///
@@ -810,6 +846,60 @@ mod tests {
             coin_bas(ecran, [300.0, 200.0], [20.0, 20.0], 1.5, Gauche),
             [30.0, 1062.0]
         );
+    }
+
+    /// La plus récente au coin, les autres au-dessus, alignées sur le bord de leur côté ; celle
+    /// qui passerait le haut de l'écran se ferme, et les plus anciennes avec elle — jamais la
+    /// plus récente.
+    #[test]
+    fn les_cartes_s_empilent_au_dessus_de_la_plus_recente() {
+        use CoteDeLaVignette::{Droite, Gauche};
+        // macOS : 600 points de haut sous la barre des menus, marges de 16, écart de 10.
+        let ecran = [0.0, 25.0, 1440.0, 600.0];
+        let tailles = [
+            [280.0, 172.0],
+            [208.0, 132.0],
+            [280.0, 160.0],
+            [240.0, 140.0],
+        ];
+        let pile = empiler(ecran, &tailles, [16.0, 16.0], 10.0, 1.0, Droite);
+        assert_eq!(
+            pile,
+            vec![
+                Some([1144.0, 437.0]),
+                Some([1216.0, 295.0]),
+                Some([1144.0, 125.0]),
+                None,
+            ]
+        );
+        // Une de moins dans la pile : toutes ont leur place.
+        assert!(
+            empiler(ecran, &tailles[..3], [16.0, 16.0], 10.0, 1.0, Droite)
+                .iter()
+                .all(Option::is_some)
+        );
+        // Du côté gauche, quatre grandes cartes : la quatrième n'a plus de place.
+        let pile = empiler(ecran, &[[280.0, 172.0]; 4], [16.0, 16.0], 10.0, 1.0, Gauche);
+        assert_eq!(
+            pile,
+            vec![
+                Some([16.0, 437.0]),
+                Some([16.0, 255.0]),
+                Some([16.0, 73.0]),
+                None
+            ]
+        );
+        // Un écran trop bas pour une seule carte : la plus récente se pose quand même.
+        let bas = [0.0, 0.0, 800.0, 150.0];
+        assert!(empiler(bas, &tailles[..1], [16.0, 16.0], 10.0, 1.0, Droite)[0].is_some());
+        // Windows à 150 % : la pile, ses marges et ses écarts en pixels.
+        let ecran = [0.0, 0.0, 2560.0, 1392.0];
+        let pile = empiler(ecran, &tailles[..2], [16.0, 16.0], 10.0, 1.5, Droite);
+        assert_eq!(pile, vec![Some([2116.0, 1110.0]), Some([2224.0, 897.0])]);
+        // La cinquième grande carte passerait à 18 pixels du haut, sous la marge de 24.
+        let pile = empiler(ecran, &[[280.0, 172.0]; 5], [16.0, 16.0], 10.0, 1.5, Droite);
+        assert_eq!(pile[3], Some([2116.0, 291.0]));
+        assert_eq!(pile[4], None);
     }
 
     /// Se détoure la fenêtre qui tient dans son écran, même collée à un bord ; pas celle que

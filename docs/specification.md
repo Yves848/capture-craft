@@ -73,7 +73,9 @@ mémoire. L'outil doit les deux.
   vignette fermée par erreur. Elle paraît en bas à droite ou à gauche de l'écran, et se ferme
   au choix une fois la capture déposée ailleurs (issue #33). C'est l'image seule, en carte aux
   coins arrondis et à l'ombre du système ; ses actions paraissent au survol, et elle entre en
-  glissant depuis le bord (issue #39).
+  glissant depuis le bord (issue #39). Plusieurs vignettes s'empilent dans le coin, la plus
+  récente en bas, et se ferment toutes d'un geste ; la plus ancienne se ferme quand la pile
+  atteindrait le haut de l'écran (issue #40).
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
   clics la traversent.
 - La densité : une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité

@@ -251,6 +251,7 @@ pub static TEXTES: Textes = Textes {
     vignette: Vignette {
         glisse_l_image: "Drag the image into another app",
         copiee: "Copied",
+        tout_fermer: "Close all",
     },
     bibliotheque: Bibliotheque {
         nom: "Library",

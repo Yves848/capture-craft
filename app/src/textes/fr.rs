@@ -262,6 +262,7 @@ pub static TEXTES: Textes = Textes {
     vignette: Vignette {
         glisse_l_image: "Glisse l'image vers une autre application",
         copiee: "Copiée",
+        tout_fermer: "Tout fermer",
     },
     bibliotheque: Bibliotheque {
         nom: "Bibliothèque",

@@ -36,6 +36,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0030](0030-la-vignette-est-une-carte-sa-fenetre-en-a-la-taille-le-syst.md) | La vignette est une carte : sa fenêtre en a la taille, le système en arrondit les coins et en porte l'ombre | proposé | 2026-11-20 |
 | [0031](0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md) | Une fenêtre capturée reçoit d'office un cadre : ses coins, un fond transparent, une ombre | proposé | 2026-11-20 |
 | [0032](0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md) | Le cadre posé d'office s'écrit dans la configuration comme un style de l'éditeur, et se dessine à chaque capture | proposé | 2026-11-20 |
+| [0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) | Chaque vignette est une fenêtre fille, retrouvée par son titre ; la fenêtre principale tient la pile | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 32 -->
+<!-- Dernier numéro attribué : 33 -->
 

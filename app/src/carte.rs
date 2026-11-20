@@ -1,4 +1,5 @@
 //! La vignette en carte (issue #39) : l'image de la capture, seule, et ses actions au survol.
+//! Les vignettes s'empilent (issue #40) : chaque carte est une fenêtre à elle (`pile.rs`).
 //!
 //! La fenêtre de la vignette a la taille de la carte : ses coins arrondis et son ombre sont
 //! ceux du système — DWM sous Windows, le calque de la vue sous macOS (ADR 0030). egui ne
@@ -34,6 +35,8 @@ const BOUTON: [f32; 2] = [116.0, 28.0];
 const ENTRE_BOUTONS: f32 = 8.0;
 /// Le bouton qui ferme, rond, dans le coin haut gauche.
 const FERMER: f32 = 22.0;
+/// *Tout fermer*, dans le coin haut droit, quand d'autres cartes sont empilées.
+const TOUT_FERMER: [f32; 2] = [92.0, 22.0];
 const RETRAIT: f32 = 8.0;
 /// La bande du bas, où se lisent le message et la légende.
 const BANDE: f32 = 24.0;
@@ -64,6 +67,8 @@ pub struct Gestes {
     pub annoter: bool,
     pub fermer: bool,
     pub glisser: bool,
+    /// Fermer toute la pile (issue #40).
+    pub tout_fermer: bool,
 }
 
 /// Un message posé sur la carte, survolée ou non : une confirmation, ou un échec.
@@ -79,6 +84,7 @@ pub struct Places {
     pub copier: Rect,
     pub annoter: Rect,
     pub fermer: Rect,
+    pub tout_fermer: Rect,
     /// La rangée de la bande du bas, sur toute la largeur.
     pub bande: Rect,
 }
@@ -91,6 +97,13 @@ pub fn places(carte: Rect) -> Places {
         copier,
         annoter: copier.translate(vec2(0.0, BOUTON[1] + ENTRE_BOUTONS)),
         fermer: Rect::from_min_size(carte.min + vec2(RETRAIT, RETRAIT), Vec2::splat(FERMER)),
+        tout_fermer: Rect::from_min_size(
+            pos2(
+                carte.max.x - RETRAIT - TOUT_FERMER[0],
+                carte.min.y + RETRAIT,
+            ),
+            Vec2::from(TOUT_FERMER),
+        ),
         bande: Rect::from_min_max(
             pos2(carte.min.x, carte.max.y - RETRAIT - BANDE),
             pos2(carte.max.x, carte.max.y - RETRAIT),
@@ -99,18 +112,24 @@ pub fn places(carte: Rect) -> Places {
 }
 
 /// La carte, dans toute la place de `ui`. `legende` se lit au survol, faute de message.
+/// `cle` : ce qui la distingue des autres cartes de la pile — l'état d'egui est commun à
+/// toutes les fenêtres. `pile` : d'autres cartes sont posées, et *Tout fermer* paraît au
+/// survol.
+#[allow(clippy::too_many_arguments)]
 pub fn carte(
     ui: &mut Ui,
+    cle: u64,
     texture: TextureId,
     dimensions: Dimensions,
     message: Option<Message>,
     legende: &str,
+    pile: bool,
 ) -> Gestes {
     let ctx = ui.ctx().clone();
     let j = apparence::jetons(&ctx);
     let zone = Rect::from_min_size(ui.max_rect().min, dimensions.carte);
     let peintre = ui.painter().clone();
-    let id = Id::unique("vignette-carte");
+    let id = Id::unique(("vignette-carte", cle));
 
     // La carte entière se glisse ; un double-clic l'annote. Les boutons, posés après, la
     // couvrent : ils prennent aussi les glissers, pour qu'aucun ne parte d'eux.
@@ -119,7 +138,9 @@ pub fn carte(
     let image = Rect::from_center_size(zone.center(), dimensions.image);
     egui::Image::new(egui::load::SizedTexture::new(texture, dimensions.image)).paint_at(ui, image);
 
-    let survolee = ui.rect_contains_pointer(zone);
+    // Le pointeur parti, egui garde sa dernière position jusqu'à la passe d'après, qui peut ne
+    // jamais venir : la carte quittée resterait voilée, ses boutons dessus.
+    let survolee = ui.rect_contains_pointer(zone) && ctx.input(|i| i.pointer.has_pointer());
     let t = ctx.animate_bool_with_time(id.with("voile"), survolee, apparence::duree(0.12));
     let mut gestes = Gestes {
         glisser: fond.drag_started(),
@@ -140,18 +161,36 @@ pub fn carte(
             egui::Key::C,
         ));
         let copier = format!("{} ({copie})", tr().commun.copier);
-        gestes.copier =
-            pilule(ui, places.copier, "copier", tr().commun.copier, &copier, t).clicked();
+        gestes.copier = pilule(
+            ui,
+            id.with("copier"),
+            places.copier,
+            tr().commun.copier,
+            &copier,
+            t,
+        )
+        .clicked();
         gestes.annoter |= pilule(
             ui,
+            id.with("annoter"),
             places.annoter,
-            "annoter",
             tr().commun.annoter,
             tr().commun.annoter,
             t,
         )
         .clicked();
-        gestes.fermer = rond(ui, places.fermer, t).clicked();
+        gestes.fermer = rond(ui, id.with("fermer"), places.fermer, t).clicked();
+        if pile {
+            gestes.tout_fermer = pilule(
+                ui,
+                id.with("tout-fermer"),
+                places.tout_fermer,
+                tr().vignette.tout_fermer,
+                tr().vignette.tout_fermer,
+                t,
+            )
+            .clicked();
+        }
     }
     if !gestes.glisser && fond.hovered() {
         ctx.set_cursor_icon(CursorIcon::Grab);
@@ -170,12 +209,8 @@ pub fn carte(
 
 /// Un bouton du voile : une pilule claire, son texte en blanc. `etiquette` : ce qu'il dit à
 /// qui lit l'écran autrement, raccourci compris.
-fn pilule(ui: &mut Ui, place: Rect, cle: &str, texte: &str, etiquette: &str, t: f32) -> Response {
-    let reponse = ui.interact(
-        place,
-        Id::unique(("vignette-bouton", cle)),
-        Sense::click_and_drag(),
-    );
+fn pilule(ui: &mut Ui, id: Id, place: Rect, texte: &str, etiquette: &str, t: f32) -> Response {
+    let reponse = ui.interact(place, id, Sense::click_and_drag());
     let fond = if reponse.is_pointer_button_down_on() {
         46.0
     } else if reponse.hovered() {
@@ -206,12 +241,8 @@ fn pilule(ui: &mut Ui, place: Rect, cle: &str, texte: &str, etiquette: &str, t: 
 }
 
 /// Le bouton qui ferme : un rond sombre, la croix en blanc.
-fn rond(ui: &mut Ui, place: Rect, t: f32) -> Response {
-    let reponse = ui.interact(
-        place,
-        Id::unique("vignette-fermer"),
-        Sense::click_and_drag(),
-    );
+fn rond(ui: &mut Ui, id: Id, place: Rect, t: f32) -> Response {
+    let reponse = ui.interact(place, id, Sense::click_and_drag());
     let opacite = if reponse.hovered() { 200.0 } else { 150.0 };
     let peintre = ui.painter();
     let fond = Color32::from_black_alpha((opacite * t) as u8);
@@ -306,13 +337,19 @@ mod tests {
             assert!(d.carte.x >= d.image.x && d.carte.y >= d.image.y);
             let carte = Rect::from_min_size(egui::Pos2::ZERO, d.carte);
             let p = places(carte);
-            for bouton in [p.copier, p.annoter, p.fermer] {
+            for bouton in [p.copier, p.annoter, p.fermer, p.tout_fermer] {
                 assert!(
                     carte.contains_rect(bouton),
                     "{l}×{h} : {bouton:?} hors de {carte:?}"
                 );
             }
             assert!(!p.copier.intersects(p.annoter) && !p.copier.intersects(p.fermer));
+            for bouton in [p.copier, p.annoter, p.fermer] {
+                assert!(
+                    !p.tout_fermer.intersects(bouton),
+                    "{l}×{h} : « Tout fermer » couvre {bouton:?}"
+                );
+            }
             for bouton in [p.copier, p.annoter] {
                 assert!(
                     !bouton.intersects(p.bande),
@@ -325,9 +362,9 @@ mod tests {
         assert_eq!(d.carte, d.image);
     }
 
-    /// Une passe de la carte, avec ces événements.
-    fn passe(ctx: &egui::Context, evenements: Vec<Event>) -> Gestes {
-        passe_avec(ctx, evenements, None).0
+    /// Une passe de la carte, avec ces événements, posée sur d'autres si `pile`.
+    fn passe(ctx: &egui::Context, evenements: Vec<Event>, pile: bool) -> Gestes {
+        passe_avec(ctx, evenements, None, pile).0
     }
 
     /// Une passe de la carte, avec ce message : ses gestes, et les textes qu'elle a écrits.
@@ -335,6 +372,7 @@ mod tests {
         ctx: &egui::Context,
         evenements: Vec<Event>,
         message: Option<Message>,
+        pile: bool,
     ) -> (Gestes, Vec<String>) {
         let d = dimensions(1440, 900);
         let entree = RawInput {
@@ -344,7 +382,7 @@ mod tests {
         };
         let mut gestes = Gestes::default();
         let mut sortie = ctx.run_ui(entree, |ui| {
-            gestes = carte(ui, TextureId::Managed(0), d, message, "1440 × 900");
+            gestes = carte(ui, 7, TextureId::Managed(0), d, message, "1440 × 900", pile);
         });
         sortie.textures_delta.clear();
         let textes = sortie
@@ -358,6 +396,39 @@ mod tests {
         (gestes, textes)
     }
 
+    /// L'état d'egui — l'animation du voile — est commun à toutes les fenêtres : la carte
+    /// survolée ne voile pas les autres de la pile, ni n'y fait lire sa légende.
+    #[test]
+    fn le_survol_d_une_carte_ne_voile_pas_les_autres() {
+        let ctx = egui::Context::default();
+        let d = dimensions(1440, 900);
+        let passe_de = |cle: u64, evenements: Vec<Event>| -> Vec<String> {
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, d.carte)),
+                events: evenements,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                carte(ui, cle, TextureId::Managed(0), d, None, "1440 × 900", true);
+            });
+            sortie.textures_delta.clear();
+            sortie
+                .shapes
+                .iter()
+                .filter_map(|forme| match &forme.shape {
+                    egui::Shape::Text(texte) => Some(texte.galley.job.text.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        for _ in 0..3 {
+            passe_de(1, vec![bouger(pos2(60.0, 60.0))]);
+        }
+        assert!(passe_de(1, vec![]).iter().any(|t| t == "1440 × 900"));
+        let autre = passe_de(2, vec![Event::PointerGone]);
+        assert!(autre.is_empty(), "la carte voisine est voilée : {autre:?}");
+    }
+
     /// Un échec se lit sur la carte sans la survoler : sinon, une copie ratée passerait pour
     /// réussie à qui ne passe pas la souris dessus. La légende, elle, n'est qu'au survol.
     #[test]
@@ -368,7 +439,7 @@ mod tests {
             echec: true,
         };
         for _ in 0..2 {
-            let (_, textes) = passe_avec(&ctx, vec![], Some(echec));
+            let (_, textes) = passe_avec(&ctx, vec![], Some(echec), true);
             assert!(
                 textes.iter().any(|t| t == echec.texte),
                 "l'échec n'est pas écrit : {textes:?}"
@@ -377,7 +448,7 @@ mod tests {
         }
         // Sans message ni survol, rien n'est écrit sur l'image.
         let ctx = egui::Context::default();
-        let (_, textes) = passe_avec(&ctx, vec![], None);
+        let (_, textes) = passe_avec(&ctx, vec![], None, true);
         assert!(textes.is_empty(), "{textes:?}");
     }
 
@@ -394,8 +465,13 @@ mod tests {
         }
     }
 
-    /// Ce que fait un geste de `de` à `vers`, bouton enfoncé en `de`, relâché en `vers`.
+    /// Ce que fait un geste de `de` à `vers`, bouton enfoncé en `de`, relâché en `vers`, sur
+    /// une carte posée sur d'autres.
     fn geste(de: egui::Pos2, vers: egui::Pos2) -> Gestes {
+        geste_sur(de, vers, true)
+    }
+
+    fn geste_sur(de: egui::Pos2, vers: egui::Pos2, pile: bool) -> Gestes {
         let ctx = egui::Context::default();
         let mut tout = Gestes::default();
         let mut cumuler = |g: Gestes| {
@@ -403,17 +479,18 @@ mod tests {
             tout.annoter |= g.annoter;
             tout.fermer |= g.fermer;
             tout.glisser |= g.glisser;
+            tout.tout_fermer |= g.tout_fermer;
         };
         // Le survol d'abord : les boutons ne paraissent qu'avec lui.
-        cumuler(passe(&ctx, vec![bouger(de)]));
-        cumuler(passe(&ctx, vec![bouger(de)]));
-        cumuler(passe(&ctx, vec![bouton(de, true)]));
+        cumuler(passe(&ctx, vec![bouger(de)], pile));
+        cumuler(passe(&ctx, vec![bouger(de)], pile));
+        cumuler(passe(&ctx, vec![bouton(de, true)], pile));
         let pas = (vers - de) / 4.0;
         for i in 1..=4 {
-            cumuler(passe(&ctx, vec![bouger(de + pas * i as f32)]));
+            cumuler(passe(&ctx, vec![bouger(de + pas * i as f32)], pile));
         }
-        cumuler(passe(&ctx, vec![bouton(vers, false)]));
-        cumuler(passe(&ctx, vec![]));
+        cumuler(passe(&ctx, vec![bouton(vers, false)], pile));
+        cumuler(passe(&ctx, vec![], pile));
         tout
     }
 
@@ -462,7 +539,26 @@ mod tests {
             }
         );
 
-        for depart in [p.copier.center(), p.annoter.center(), p.fermer.center()] {
+        let tout_fermer = geste(p.tout_fermer.center(), p.tout_fermer.center());
+        assert_eq!(
+            tout_fermer,
+            Gestes {
+                tout_fermer: true,
+                ..Gestes::default()
+            }
+        );
+        // Seule sur l'écran, la carte n'a pas de « Tout fermer » : son coin se glisse.
+        assert_eq!(
+            geste_sur(p.tout_fermer.center(), p.tout_fermer.center(), false),
+            Gestes::default()
+        );
+
+        for depart in [
+            p.copier.center(),
+            p.annoter.center(),
+            p.fermer.center(),
+            p.tout_fermer.center(),
+        ] {
             let g = geste(depart, depart + vec2(60.0, 40.0));
             assert_eq!(
                 g,
