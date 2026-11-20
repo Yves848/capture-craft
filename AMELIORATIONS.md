@@ -184,25 +184,6 @@ dont 0,3 s pour estomper l'ombre, et l'éditeur la garde tant que le cadre ne ch
 Changer de réglage sur une très grande capture se sent ; estomper l'ombre sur plusieurs fils,
 ou à l'échelle affichée (A-9), le réduirait.
 
-### A-20 — Publier les versions par un tag
-
-**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-19 · **Provenance :** issue #11
-
-Un tag `vX.Y.Z` sur `main` publie la version : Windows et Linux construits sur le runner du
-P720, macOS sur un runner du Mac, signé Developer ID et notarisé, trois archives publiques
-dans le registre de paquets, et la release, que crée le pipeline
-([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md),
-[Publier une version](docs/publier-une-version.md)). Fait : le pipeline et ses scripts, les
-licences tierces jointes à chaque archive, les tags `v*` protégés, `gitlab-runner` installé
-sur le Mac. Vu marcher : le pipeline d'un tag dans un projet d'essai privé, supprimé depuis —
-préparation, Windows et Linux, dépôt des archives et release —, avec une archive macOS
-factice ; sur le Mac, depuis la session comme le runner : tests, signature Developer ID en
-runtime renforcé, `ccraft` qui rend l'essai à l'empreinte du P720, l'application qui démarre.
-**Jamais vus** : la notarisation, et le téléchargement sans compte — le projet d'essai était
-privé, la garde l'a refusé. **En attente d'Yves** : enregistrer et démarrer le runner du Mac,
-créer le profil de notarisation — le coffre ne répondait pas, aucun identifiant n'a été créé —,
-puis le premier tag, qui sera le premier essai des deux.
-
 ### A-19 — Le gestionnaire de bibliothèque
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #10 · **Dépend de :** A-15
@@ -323,6 +304,26 @@ de bande, dont la place par rapport aux masques est à trancher avant le code �
 l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
+
+### A-20 — Publier les versions par un tag
+
+**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-19 · **Provenance :** issue #11
+
+Un tag `vX.Y.Z` sur `main` publie la version : Windows et Linux construits sur le runner du
+P720, macOS sur un runner du Mac, signé Developer ID et notarisé, trois archives publiques
+dans le registre de paquets, et la release, que crée le pipeline
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md),
+[Publier une version](docs/publier-une-version.md)). Fait : le pipeline et ses scripts, les
+licences tierces jointes à chaque archive, les tags `v*` protégés, `gitlab-runner` installé
+sur le Mac. Vu marcher : le pipeline d'un tag dans un projet d'essai privé, supprimé depuis —
+préparation, Windows et Linux, dépôt des archives et release —, avec une archive macOS
+factice ; sur le Mac, depuis la session comme le runner : tests, signature Developer ID en
+runtime renforcé, `ccraft` qui rend l'essai à l'empreinte du P720, l'application qui démarre.
+Fait le 2026-11-19 : le runner du Mac enregistré et le profil de notarisation créé par Yves,
+le tag `v0.1.0` a été le premier essai des deux — pipeline 1069 vert, macOS notarisé, trois
+archives téléchargées sans compte et conformes à `SHA256SUMS`, l'archive macOS mise en
+quarantaine acceptée par Gatekeeper. La 0.2.0 et la 0.3.0 ont suivi le 2026-11-20 par le même
+chemin ; la 0.2.0 a attendu que la session du Mac soit déverrouillée pour la notarisation.
 
 ### A-18 — Un test de la ligne de commande échoue sur un Mac
 
