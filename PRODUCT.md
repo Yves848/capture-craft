@@ -12,10 +12,11 @@ Elle a été écrite le 2026-11-19, sur le choix d'Yves de la tirer de la spéci
 desktop
 
 Une application de bureau pour macOS et Windows 11, et Linux sauf la capture. Son interface
-est dessinée par egui ([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)) : ni page
-web ni contrôles natifs du système. Elle prend néanmoins l'allure du système qui la fait
-tourner — macOS 26, Windows 11, GNOME — : ses mesures, sa police, son accent, ses
-dialogues ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
+est dessinée par egui ([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)), pas en
+page web. Sous Windows et GNOME, elle prend l'allure du système : ses mesures, sa police, son
+accent, ses dialogues ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
+Sous macOS, où cette imitation sonnait faux, le chrome est fait des contrôles d'AppKit, et
+egui ne dessine que le contenu ([ADR 0024](docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)).
 
 ## Users
 
@@ -79,7 +80,9 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
   macOS 26, sur un PC celle de Windows 11, sous Linux celle de GNOME, avec leur thème et la
   couleur d'accentuation choisie dans leurs réglages (issue #16 ; choix d'Yves du
   2026-11-19 : l'accent du système, les icônes dessinées gardées). L'originalité se met
-  dans les icônes et leur geste, pas dans le chrome.
+  dans les icônes et leur geste, pas dans le chrome. Sur le Mac, le chrome est celui
+  d'AppKit, SF Symbols compris (choix d'Yves du 2026-11-20, après l'essai de la 0.2.0 :
+  « vrais contrôles natifs »).
 
 ## Evidence on Hand
 
