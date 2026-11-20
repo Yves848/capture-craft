@@ -60,19 +60,6 @@ La question 8 du brainstorming — une capture annotée se rouvre-t-elle ? — n
 en séance. L'ADR 0005 la tient pour acquise. Si la réponse est non, le document n'a plus
 d'objet.
 
-### A-20 — Proposer Capture-Craft à la suite ArtCraft
-
-**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #13 · **Dépend de :** A-7,
-A-15
-
-La voie est trouvée : une « community app » du lanceur d'ArtCraft, comme SolidCraft et
-MailCraft, que seul un mainteneur peut accepter — voir
-l'[analyse](docs/analyse/artcraft.md), qui porte le contact, les précédents et deux
-brouillons de message. Aucun contact pris. Avant tout message, quatre décisions d'Yves : le
-nom, déjà porté par un autre outil libre de capture en Rust (D1) ; des *releases* publiques
-sur un miroir GitHub (D2) ; la signature Developer ID, sans laquelle le lanceur n'installe
-rien sur un Mac (D3, c'est A-7) ; l'interface en anglais (D4). Puis les essais d'Yves.
-
 ### A-22 — Se servir des librairies d'ArtCraft
 
 **Type :** Décision · **Priorité :** Moyenne · **Provenance :** issue #24
@@ -108,7 +95,44 @@ laisser un fichier vide sous le bon nom, sans rien dire. `ccraft` le fait déjà
 antivirus, l'indexeur ou OneDrive tient le fichier — voir
 l'[analyse](docs/analyse/artcraft-librairies.md#lécriture-sur-le-disque-a-24).
 
+### A-26 — Publier aussi sur GitHub, au format du lanceur d'ArtCraft
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #25, issue #13
+
+Le lanceur d'ArtCraft ne télécharge que des *releases* GitHub, et n'y lit que des noms de
+la forme `<app>-<version>-<os>-<arch>[-portable].<ext>` : un DMG sous macOS, `windows-x64`
+et non `windows-x86_64`, `SHA256SUMS.txt`. Il écarte tout autre fichier sans un mot : aucun
+paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit-au-fichier-près)).
+GitLab reste la source. **En attente d'Yves** : le dépôt GitHub, et le jeton du pipeline,
+qu'il dépose lui-même au coffre.
+
+### A-27 — L'interface en anglais et en français
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #26, issue #13
+
+Les chaînes de l'application sont écrites en dur, en français. Décision d'Yves du
+2026-11-20 : l'anglais et le français, selon la langue du système, avant la demande au
+lanceur d'ArtCraft. Le site parle déjà les deux langues ; son vocabulaire anglais sert de
+base. Sous macOS, le chrome en contrôles AppKit (ADR 0024) porte aussi des chaînes.
+
 ## En cours
+
+### A-25 — Proposer Capture-Craft à la suite ArtCraft
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #13 · **Dépend de :** A-26,
+A-27
+
+Numérotée A-20 jusqu'au 2026-11-20 : la publication des versions avait pris le même numéro
+le même jour, et le garde.
+
+La voie : une « community app » du lanceur d'ArtCraft, comme SolidCraft et MailCraft, que
+seul un mainteneur peut accepter — voir l'[analyse](docs/analyse/artcraft.md). Décisions
+d'Yves du 2026-11-20 : le nom est gardé, et chaque message signale l'homonyme ; un miroir
+GitHub aux *releases* lisibles par le lanceur (A-26) ; l'anglais avant la demande au lanceur
+(A-27) ; la signature macOS est déjà faite (A-7). **En attente d'Yves** : poster, de son
+compte GitHub, le commentaire prêt sur artcraft#2148 — le premier contact ; aucun message
+n'est parti. Puis, A-26 et A-27 faites, la demande sur le lanceur, dont le brouillon est
+dans l'analyse.
 
 ### A-21 — Le cadre d'une capture
 
