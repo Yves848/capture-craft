@@ -40,6 +40,33 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les vignettes empilées** (issue #40). Une nouvelle capture ne remplace plus la vignette
+d'avant : sa carte se pose dans le coin, les précédentes montent au-dessus. Quand la pile
+atteindrait le haut de l'écran, la plus ancienne se ferme ; la capture reste dans la
+bibliothèque. Survole une carte quand d'autres sont posées : *Tout fermer*, en haut à droite,
+les ferme toutes.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **trois captures de suite** : la plus récente en bas, les autres au-dessus, sans se couvrir ?
+  Chacune a-t-elle ses coins arrondis et son ombre ? Les autres montent-elles en glissant ?
+- **celle du milieu** : *Copier* — la confirmation se lit-elle sur elle, pas sur la dernière ?
+  Glisse-la vers une autre application ; avec *Fermer la vignette après un glisser*, seule
+  elle se ferme, et celles d'au-dessus redescendent ;
+- **⌘C ou Ctrl+C** : le pointeur sur une carte, elle est copiée ; ailleurs, c'est la plus
+  récente. Avant cette version, le raccourci ne copiait pas ;
+- **Échap** : il ferme la plus récente ;
+- **l'éditeur** : *Annoter* la plus ancienne, pose-lui un cadre, enregistre. Sa carte change
+  de taille, pas celle de la dernière ;
+- **beaucoup de captures** : la pile s'arrête-t-elle sous le haut de l'écran ?
+- **deux écrans** : une capture sur chacun, chaque écran a-t-il sa pile ?
+- ***Tout fermer***.
+
+Vu sous Linux, sur un écran virtuel : trois puis cinq cartes empilées, la plus ancienne
+fermée en haut ; Échap, ⌘C sur une autre carte que la dernière, la croix, *Tout fermer*,
+*Annoter* sur la plus ancienne. **Jamais vu** : sur le Mac ou le PC — l'ombre et les coins
+d'une carte qui n'est plus la fenêtre principale, ses glissements, le clavier.
+
 **Un cadre sur chaque capture** (issue #42). Les réglages ont, sous *Captures*, un *Cadre de
 chaque capture* : *Aucun*, ou l'un des styles de l'éditeur, avec ses réglages. Ton CleanShot X
 pose un filet d'un pixel : prends *Filet*, *Filet fin*, la couleur qui te convient.

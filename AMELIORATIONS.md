@@ -108,6 +108,20 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-36 — Les vignettes empilées
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #40, analyse de CleanShot X
+
+Une nouvelle capture remplaçait la vignette d'avant. Les cartes s'empilent maintenant dans le
+coin de leur écran, chacune dans une fenêtre à elle ; *Tout fermer* les ferme toutes, et la
+plus ancienne se ferme quand la pile atteindrait le haut de l'écran (ADR 0033). En chemin,
+⌘C sur la vignette, qui ne copiait pas, copie. **Vu marcher** : sous Linux, les tests de la
+pile, et la pile sur un écran virtuel.
+
+**Jamais vu** : sur le Mac ou le PC.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-35 — Un cadre sur chaque capture
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #42, analyse de CleanShot X

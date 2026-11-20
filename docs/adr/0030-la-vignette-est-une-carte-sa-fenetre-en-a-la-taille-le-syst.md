@@ -77,3 +77,6 @@ elle paraît à sa place.
 ## Suites
 
 - Les vignettes empilées (issue #40) reprennent cette carte.
+- Amendée par l'[ADR 0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) :
+  chaque carte vit dans une fenêtre fille, retrouvée par son titre ; la fenêtre principale ne
+  porte plus que l'accueil.
