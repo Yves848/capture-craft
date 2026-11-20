@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.2.0] — 2026-11-20
+
 ### Ajouté
 
 - Le masque en ellipse, au lasso — un clic par sommet, refermé d'un double-clic, de `↩` ou
