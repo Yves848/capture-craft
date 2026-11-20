@@ -2,7 +2,11 @@
 //!
 //! Elle rend ce que promet la spécification (§ 4.1, « Piloter ») : le chemin du fichier
 //! produit, une description en JSON sur la sortie standard, et un code de retour. Elle ne
-//! capture pas encore : capturer demandera l'application, qui n'existe pas.
+//! capture pas : la capture appartient à l'application (ADR 0010).
+//!
+//! Un agent la pilote comme un script, par le skill de `skills/capture-craft` (ADR 0027) :
+//! elle lui dit elle-même le format qu'elle lit (`aide document`), et lui montre où tombent
+//! les coordonnées (`reperer`).
 //!
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
@@ -11,7 +15,10 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use ccraft_coeur::{Configuration, Document, aplatir_avec, empreinte_sha256, encoder_png};
+use ccraft_coeur::{
+    Annotation, Configuration, Document, ImageRvba, aplatir, aplatir_avec, decoder_png,
+    empreinte_sha256, encoder_png,
+};
 use serde_json::{Value, json};
 
 const AIDE: &str = "\
@@ -30,7 +37,22 @@ USAGE
         Capture-Craft, qu'il y soit demandé à l'enregistrement ou non : le demander
         ici suffit.
 
-    ccraft --version | --aide
+    ccraft reperer IMAGE.png|DOCUMENT.json --sortie REPERES.png
+                   [--zone X,Y,LARGEUR,HAUTEUR] [--ecraser]
+        Écrit une image de travail quadrillée : chaque ligne porte sa coordonnée, en
+        pixels de l'image. De quoi placer une annotation sans deviner où elle tombe.
+        Un document s'y voit rendu — annotations et masques, sans son cadre.
+        --zone n'en garde que ce rectangle, agrandi s'il est petit : de quoi vérifier
+        de près qu'un masque couvre ce qu'il doit couvrir.
+        Ce n'est pas une image à partager : celle d'un IMAGE.png montre tout ce
+        qu'elle contient.
+
+    ccraft aide [document | configuration]
+        Sans sujet, cette aide. « document » : le format du document — annotations,
+        masques, cadre — tel que cette version de ccraft le lit. « configuration » :
+        celui du fichier de configuration, filigrane compris.
+
+    ccraft --version
 
 Sur la sortie standard, une description en JSON de ce qui a été produit ; sur
 l'erreur standard, les refus et les avertissements.
@@ -38,6 +60,12 @@ l'erreur standard, les refus et les avertissements.
 CODES DE RETOUR
     0  réussi    1  refusé : document, image ou fichier    2  mal appelée
 ";
+
+/// Les formats, tels que cette version les lit : la documentation du dépôt, embarquée à la
+/// compilation. Un agent lit ainsi le format du `ccraft` qu'il a sous la main, et non une
+/// copie qui serait restée à une autre version (ADR 0027).
+const REFERENCE_DOCUMENT: &str = include_str!("../../docs/format-document.md");
+const REFERENCE_CONFIGURATION: &str = include_str!("../../docs/format-configuration.md");
 
 /// Un échec, et le code de retour qui lui correspond.
 enum Echec {
@@ -78,40 +106,46 @@ struct Arguments {
     chemin: PathBuf,
     sortie: Option<PathBuf>,
     filigrane: Option<PathBuf>,
+    zone: Option<String>,
     ecraser: bool,
+}
+
+/// Les options que prend chaque commande. Une option d'une autre commande est refusée :
+/// ignorée, elle laisserait croire qu'elle a servi.
+fn options_de(commande: &str) -> &'static [&'static str] {
+    match commande {
+        "nouveau" => &["--sortie", "--ecraser"],
+        "rendre" => &["--sortie", "--filigrane", "--ecraser"],
+        "reperer" => &["--sortie", "--zone", "--ecraser"],
+        _ => &[],
+    }
 }
 
 fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> {
     let mut chemin = None;
-    let mut sortie = None;
-    let mut filigrane = None;
+    let (mut sortie, mut filigrane, mut zone) = (None, None, None);
     let mut ecraser = false;
     let mut suite = suite.iter();
     while let Some(argument) = suite.next() {
         match argument.as_str() {
-            option @ ("--sortie" | "--filigrane") => {
-                if option == "--filigrane" && commande != "rendre" {
-                    return Err(Echec::Usage(format!(
-                        "option inconnue pour « {commande} » : {option}"
-                    )));
-                }
-                let valeur = suite
-                    .next()
-                    .ok_or_else(|| Echec::Usage(format!("{option} attend un chemin")))?;
-                let place = if option == "--sortie" {
-                    &mut sortie
-                } else {
-                    &mut filigrane
-                };
-                if place.replace(PathBuf::from(valeur)).is_some() {
-                    return Err(Echec::Usage(format!("{option} donné deux fois")));
-                }
-            }
-            "--ecraser" => ecraser = true,
-            option if option.starts_with('-') => {
+            option if option.starts_with('-') && !options_de(commande).contains(&option) => {
                 return Err(Echec::Usage(format!(
                     "option inconnue pour « {commande} » : {option}"
                 )));
+            }
+            "--ecraser" => ecraser = true,
+            option if option.starts_with('-') => {
+                let (place, attendu) = match option {
+                    "--sortie" => (&mut sortie, "un chemin"),
+                    "--filigrane" => (&mut filigrane, "un chemin"),
+                    _ => (&mut zone, "X,Y,LARGEUR,HAUTEUR"),
+                };
+                let valeur = suite
+                    .next()
+                    .ok_or_else(|| Echec::Usage(format!("{option} attend {attendu}")))?;
+                if place.replace(valeur.clone()).is_some() {
+                    return Err(Echec::Usage(format!("{option} donné deux fois")));
+                }
             }
             valeur => {
                 if chemin.replace(PathBuf::from(valeur)).is_some() {
@@ -125,8 +159,9 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
     let chemin = chemin.ok_or_else(|| Echec::Usage(format!("« {commande} » attend un fichier")))?;
     Ok(Arguments {
         chemin,
-        sortie,
-        filigrane,
+        sortie: sortie.map(PathBuf::from),
+        filigrane: filigrane.map(PathBuf::from),
+        zone,
         ecraser,
     })
 }
@@ -137,7 +172,7 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
     };
     match commande.as_str() {
         "-h" | "--aide" | "--help" | "aide" => {
-            print!("{AIDE}");
+            print!("{}", aide(suite)?);
             Ok(None)
         }
         "-V" | "--version" => {
@@ -146,8 +181,32 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
         }
         "nouveau" => nouveau(lire_arguments(commande, suite)?).map(Some),
         "rendre" => rendre(lire_arguments(commande, suite)?).map(Some),
+        "reperer" => reperer(lire_arguments(commande, suite)?).map(Some),
         autre => Err(Echec::Usage(format!("commande inconnue : {autre}"))),
     }
+}
+
+/// L'aide, ou la référence d'un format. Celle-ci commence par dire de quelle version de
+/// `ccraft` elle vient, et où mènent ses liens : écrite pour le dépôt, elle désigne les ADR
+/// par des chemins relatifs à son dossier `docs/`.
+fn aide(suite: &[String]) -> Result<String, Echec> {
+    let (fichier, texte) = match suite {
+        [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "document" => ("format-document.md", REFERENCE_DOCUMENT),
+        [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
+        _ => {
+            return Err(Echec::Usage(format!(
+                "l'aide prend un sujet, « document » ou « configuration » — reçu : {}",
+                suite.join(" ")
+            )));
+        }
+    };
+    Ok(format!(
+        "<!-- ccraft {} : docs/{fichier}, tel que cette version le lit. Ses liens relatifs \
+         partent de {}/-/tree/main/docs/ -->\n\n{texte}",
+        env!("CARGO_PKG_VERSION"),
+        env!("CARGO_PKG_REPOSITORY")
+    ))
 }
 
 fn lire(chemin: &Path) -> Result<Vec<u8>, Echec> {
@@ -348,6 +407,297 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
         "filigrane": filigrane.as_ref().map(|(chemin, _)| chemin),
         "annotations": document.annotations.len(),
         "masques": document.annotations.iter().filter(|a| a.est_un_masque()).count(),
+        "avertissements": avertissements,
+    }))
+}
+
+/// Une zone de l'image, en pixels entiers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Zone {
+    x: u32,
+    y: u32,
+    largeur: u32,
+    hauteur: u32,
+}
+
+fn lire_zone(texte: &str) -> Result<Zone, Echec> {
+    let mal_ecrite = || {
+        Echec::Usage(format!(
+            "--zone attend X,Y,LARGEUR,HAUTEUR, quatre entiers positifs — reçu « {texte} »"
+        ))
+    };
+    let nombres = texte
+        .split(',')
+        .map(|n| n.trim().parse::<u32>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| mal_ecrite())?;
+    let [x, y, largeur, hauteur] = nombres[..] else {
+        return Err(mal_ecrite());
+    };
+    if largeur == 0 || hauteur == 0 {
+        return Err(Echec::Usage(format!(
+            "--zone : une largeur et une hauteur d'au moins un pixel — reçu « {texte} »"
+        )));
+    }
+    Ok(Zone {
+        x,
+        y,
+        largeur,
+        hauteur,
+    })
+}
+
+/// Une petite zone s'agrandit, pixel pour pixel, jusqu'à environ ce côté : vue en entier,
+/// une ligne de texte de 40 pixels de haut ne laisse pas voir si un masque la couvre.
+const COTE_AGRANDI: u32 = 800;
+const AGRANDISSEMENT_MAX: u32 = 8;
+
+/// Les couleurs de la grille : un magenta, que les interfaces n'emploient presque jamais.
+const COULEUR_LIGNE: &str = "#ff00ffb0";
+const COULEUR_CHIFFRES: &str = "#b000b0";
+
+/// L'image de travail de `reperer` : la zone, agrandie si elle est petite, et deux bandeaux
+/// blancs — en haut les abscisses, à gauche les ordonnées. Les chiffres vivent dans les
+/// bandeaux : posés sur l'image, ils cacheraient ce qu'on vient y vérifier. Seuls les traits
+/// de la grille, fins et translucides, la traversent.
+struct Planche {
+    zone: Zone,
+    echelle: u32,
+    /// La taille des chiffres et l'épaisseur des traits, en pixels de la planche.
+    taille: f32,
+    epaisseur: f32,
+    /// L'écart entre deux lignes, en pixels de l'image : en largeur, puis en hauteur.
+    pas: (u32, u32),
+    haut: u32,
+    gauche: u32,
+}
+
+/// La largeur d'un chiffre d'Inter en gras, en cadratins, arrondie au-dessus : de quoi
+/// réserver la place d'un nombre sans le mesurer.
+const CHASSE_CHIFFRE: f32 = 0.66;
+
+impl Planche {
+    fn new(zone: Zone) -> Planche {
+        let echelle = (COTE_AGRANDI / zone.largeur.max(zone.hauteur)).clamp(1, AGRANDISSEMENT_MAX);
+        let cote = (zone.largeur.max(zone.hauteur) * echelle) as f32;
+        // Les chiffres et le trait suivent la taille de l'image : vue réduite pour tenir dans
+        // un écran, ou dans ce que lit un modèle, elle les garde lisibles.
+        let taille = (cote / 90.0).max(12.0).round();
+        let epaisseur = (cote / 1200.0).max(1.0);
+        // Une quinzaine de lignes au plus sur le grand côté, et au moins trois sur le petit :
+        // une bande large et basse sans ligne dans sa hauteur ne situerait rien. Le seul
+        // plancher est la place d'un nombre entre deux lignes — plus large qu'il n'est haut.
+        let (largeur, hauteur) = (
+            (zone.largeur * echelle) as f32,
+            (zone.hauteur * echelle) as f32,
+        );
+        let pas = |cote_de_l_axe: f32, place: f32| {
+            pas_rond((cote / 14.0).min(cote_de_l_axe / 3.0).max(place) / echelle as f32)
+        };
+        let pas = (pas(largeur, taille * 3.5), pas(hauteur, taille * 1.6));
+        let chiffres = (zone.y + zone.hauteur).to_string().len() as f32;
+        Planche {
+            zone,
+            echelle,
+            taille,
+            epaisseur,
+            pas,
+            haut: (taille * 1.6).ceil() as u32,
+            gauche: (taille * (CHASSE_CHIFFRE * chiffres + 0.6)).ceil() as u32,
+        }
+    }
+
+    fn largeur(&self) -> u32 {
+        self.gauche + self.zone.largeur * self.echelle
+    }
+
+    fn hauteur(&self) -> u32 {
+        self.haut + self.zone.hauteur * self.echelle
+    }
+
+    /// La zone de `image`, chaque pixel répété `echelle` fois dans chaque sens — sans
+    /// lissage : agrandi, un pixel reste celui qu'a l'image —, sous et à droite des bandeaux.
+    fn poser(&self, image: &ImageRvba) -> Result<ImageRvba, Echec> {
+        let (largeur, hauteur) = (self.largeur() as usize, self.hauteur() as usize);
+        let mut octets = vec![255u8; largeur * hauteur * 4];
+        let rangee = image.largeur() as usize * 4;
+        let (debut, fin) = (
+            self.zone.x as usize * 4,
+            (self.zone.x + self.zone.largeur) as usize * 4,
+        );
+        for y in 0..self.zone.hauteur * self.echelle {
+            let source = (self.zone.y + y / self.echelle) as usize * rangee;
+            let pixels = &image.octets()[source + debut..source + fin];
+            let mut i = ((self.haut + y) as usize * largeur + self.gauche as usize) * 4;
+            for pixel in pixels.as_chunks::<4>().0 {
+                for _ in 0..self.echelle {
+                    octets[i..i + 4].copy_from_slice(pixel);
+                    i += 4;
+                }
+            }
+        }
+        Ok(ImageRvba::new(largeur as u32, hauteur as u32, octets)?)
+    }
+
+    /// La grille, en annotations : le dessin du cœur, le même que celui de toute capture
+    /// (ADR 0004). Les lignes tombent sur les multiples du pas, en coordonnées de l'image
+    /// entière, et sur la frontière des pixels — là où tombe le bord d'un masque de la même
+    /// coordonnée.
+    fn grille(&self) -> Result<Vec<Annotation>, Echec> {
+        let taille = self.taille;
+        let (largeur, hauteur) = (self.largeur() as f32, self.hauteur() as f32);
+        let (haut, gauche) = (self.haut as f32, self.gauche as f32);
+        let ligne = |de: [f32; 2], vers: [f32; 2]| {
+            json!({ "type": "ligne", "de": de, "vers": vers,
+                    "trace": { "couleur": COULEUR_LIGNE, "epaisseur": self.epaisseur } })
+        };
+        let chiffres = |position: [f32; 2], valeur: u32| {
+            json!({ "type": "texte", "position": position, "texte": valeur.to_string(),
+                    "taille": taille, "couleur": COULEUR_CHIFFRES, "graisse": "grasse" })
+        };
+        let multiples = |debut: u32, longueur: u32, pas: u32| {
+            let premier = debut.div_ceil(pas) * pas;
+            (premier..debut + longueur).step_by(pas as usize)
+        };
+        // Le trait déborde un peu dans le bandeau, sous le nombre qu'il porte : un repère.
+        let repere = taille * 0.35;
+
+        let mut annotations = Vec::new();
+        for x in multiples(self.zone.x, self.zone.largeur, self.pas.0) {
+            let xs = gauche + ((x - self.zone.x) * self.echelle) as f32;
+            annotations.push(ligne([xs, haut - repere], [xs, hauteur]));
+            let chasse = CHASSE_CHIFFRE * taille * x.to_string().len() as f32;
+            let centre = (xs - chasse / 2.0).clamp(0.0, (largeur - chasse).max(0.0));
+            annotations.push(chiffres([centre, taille * 0.1], x));
+        }
+        for y in multiples(self.zone.y, self.zone.hauteur, self.pas.1) {
+            let ys = haut + ((y - self.zone.y) * self.echelle) as f32;
+            annotations.push(ligne([gauche - repere, ys], [largeur, ys]));
+            // Le nombre centré sur sa ligne : l'encre d'un chiffre va de 0,24 à 0,97
+            // cadratin sous sa position.
+            let centre = (ys - taille * 0.6).min(hauteur - taille);
+            annotations.push(chiffres([taille * 0.2, centre], y));
+        }
+        annotations
+            .into_iter()
+            .map(serde_json::from_value)
+            .collect::<Result<Vec<Annotation>, _>>()
+            .map_err(|e| Echec::Refus(format!("la grille ne s'écrit pas : {e}")))
+    }
+}
+
+/// Le pas de la grille : le premier nombre rond — 1, 2, 2,5 ou 5 fois une puissance de dix
+/// — d'au moins `minimum` pixels de l'image. Rond, pour qu'une coordonnée se lise entre deux
+/// lignes sans calcul.
+fn pas_rond(minimum: f32) -> u32 {
+    let mut base: u64 = 1;
+    loop {
+        for pas in [base, base * 2, base * 5 / 2, base * 5] {
+            if pas as f32 >= minimum {
+                return u32::try_from(pas).unwrap_or(u32::MAX).max(1);
+            }
+        }
+        base *= 10;
+    }
+}
+
+fn reperer(arguments: Arguments) -> Result<Value, Echec> {
+    let sortie = arguments
+        .sortie
+        .as_deref()
+        .ok_or_else(|| Echec::Usage("« reperer » attend --sortie REPERES.png".into()))?;
+    let demandee = arguments.zone.as_deref().map(lire_zone).transpose()?;
+    let source = absolu(&arguments.chemin)?;
+    let sortie = absolu_a_venir(sortie)?;
+    let est_un_document = source
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+
+    // Un document se voit rendu : ses annotations, et ses masques, posés. Sans son cadre :
+    // ses coordonnées sont alors celles de l'image aplatie, et le cadre ne recouvre rien de
+    // ce qu'on y vérifie — il se pose après les masques, sans lire l'image (ADR 0018).
+    let (image, avertissements) = if est_un_document {
+        let texte = fs::read_to_string(&source)
+            .map_err(|e| Echec::Refus(format!("{} : {e}", source.display())))?;
+        let mut document = Document::lire(&texte)
+            .map_err(|e| Echec::Refus(format!("{} : {e}", source.display())))?;
+        let dossier = source.parent().expect("un chemin absolu a un dossier");
+        let origine = absolu(&dossier.join(&document.origine.fichier))?;
+        if meme_fichier(&sortie, &origine) || meme_fichier(&sortie, &source) {
+            return Err(Echec::Refus(format!(
+                "{} : l'image de travail remplacerait le document ou son image d'origine",
+                sortie.display()
+            )));
+        }
+        document.cadre = None;
+        let aplatie = aplatir(&document, &lire(&origine)?)?;
+        (aplatie.image, aplatie.avertissements)
+    } else {
+        if meme_fichier(&sortie, &source) {
+            return Err(Echec::Refus(format!(
+                "{} : l'image de travail remplacerait l'image",
+                sortie.display()
+            )));
+        }
+        let lue = decoder_png(&lire(&source)?)?;
+        (lue.image, lue.avertissements)
+    };
+    let mut avertissements = avertissements
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<String>>();
+
+    let (largeur, hauteur) = (image.largeur(), image.hauteur());
+    let zone = match demandee {
+        None => Zone {
+            x: 0,
+            y: 0,
+            largeur,
+            hauteur,
+        },
+        Some(z) => {
+            if z.x >= largeur || z.y >= hauteur {
+                return Err(Echec::Refus(format!(
+                    "la zone {},{},{},{} est hors de l'image, qui fait {largeur} × {hauteur}",
+                    z.x, z.y, z.largeur, z.hauteur
+                )));
+            }
+            let gardee = Zone {
+                largeur: z.largeur.min(largeur - z.x),
+                hauteur: z.hauteur.min(hauteur - z.y),
+                ..z
+            };
+            // Ramenée sans le dire, elle laisserait croire qu'on a vu ce qui en sort.
+            if gardee != z {
+                avertissements.push(format!(
+                    "la zone dépasse l'image, qui fait {largeur} × {hauteur} : seule sa partie \
+                     dans l'image est montrée, {},{},{},{}",
+                    gardee.x, gardee.y, gardee.largeur, gardee.hauteur
+                ));
+            }
+            gardee
+        }
+    };
+    let planche = Planche::new(zone);
+    let posee = encoder_png(&planche.poser(&image)?)?;
+    let (mut travail, _) = Document::nouveau("reperes.png", &posee)?;
+    travail.annotations = planche.grille()?;
+    let quadrillee = aplatir(&travail, &posee)?.image;
+
+    let (fichier, fichier_source) = (en_texte(&sortie)?, en_texte(&source)?);
+    ecrire(&sortie, &encoder_png(&quadrillee)?, arguments.ecraser)?;
+    let avertissements = signaler(&avertissements);
+    Ok(json!({
+        "commande": "reperer",
+        "fichier": fichier,
+        "source": fichier_source,
+        "image": { "largeur": largeur, "hauteur": hauteur },
+        "zone": { "x": zone.x, "y": zone.y, "largeur": zone.largeur, "hauteur": zone.hauteur },
+        "echelle": planche.echelle,
+        "pas": { "x": planche.pas.0, "y": planche.pas.1 },
+        "decalage": [planche.gauche, planche.haut],
+        "largeur": quadrillee.largeur(),
+        "hauteur": quadrillee.hauteur(),
         "avertissements": avertissements,
     }))
 }

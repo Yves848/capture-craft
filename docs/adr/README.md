@@ -30,6 +30,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé | 2026-11-20 |
 | [0025](0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) | L'interface parle par des catalogues typés, et sa langue se décide au lancement | proposé | 2026-11-20 |
 | [0026](0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) | La mise à jour se fait dans l'application, par les outils du système, et prend au relancement | proposé | 2026-11-20 |
+| [0027](0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) | Les agents pilotent Capture-Craft par un skill qui appelle ccraft, pas par un serveur MCP | proposé | 2026-11-20 |
 
-<!-- Dernier numéro attribué : 26 -->
+<!-- Dernier numéro attribué : 27 -->
 

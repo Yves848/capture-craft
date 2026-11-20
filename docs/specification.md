@@ -121,6 +121,12 @@ mémoire. L'outil doit les deux.
 
 - Une ligne de commande qui rend le chemin du fichier produit, une description en JSON et un
   code de retour.
+- Un skill pour les agents qui ont un terminal — Claude Code —, qui leur fait annoter une
+  capture avec la ligne de commande, en masquer les secrets et vérifier ces masques, monter
+  un mode opératoire, retrouver une capture dans la bibliothèque. La ligne de commande leur
+  dit le format qu'elle lit et leur montre où tombent les coordonnées, sur une image
+  quadrillée ; le skill voyage avec elle, dans chaque archive. Pas de serveur MCP
+  ([ADR 0027](adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) ; issue #29).
 
 **Parler la langue de l'utilisateur**
 

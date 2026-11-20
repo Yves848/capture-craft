@@ -1,0 +1,229 @@
+---
+name: capture-craft
+description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, étapes numérotées, cadre, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
+---
+
+# Annoter et masquer une capture avec `ccraft`
+
+`ccraft` ne dessine pas à la souris : il lit un **document** JSON — une image PNG, et la liste
+de ce qu'on pose dessus — et rend l'**image aplatie**, un PNG où tout est fondu. Tu écris le
+document ; `ccraft` dessine, avec le même code que l'application Capture-Craft. Trois choses
+en découlent, et tout ce skill les sert :
+
+- **ce qui se partage, c'est l'image aplatie, et elle seule.** Le document désigne l'image
+  d'origine, où les secrets sont en clair ;
+- **un masque en aplat ou en mosaïque détruit** ce qu'il couvre : aucun pixel caché ne passe
+  dans l'image aplatie. Un masque mal placé, lui, ne protège rien — et rien ne le signale ;
+- **tes coordonnées sont des pixels de l'image d'origine.** L'image que tu regardes a souvent
+  été réduite pour tenir dans ta vue : une position estimée à l'œil tombe à côté, d'autant
+  plus loin que l'écran capturé était dense. `ccraft reperer` est là pour ça.
+
+## Avant de commencer
+
+1. **`ccraft` doit répondre**, et connaître `reperer` : `ccraft aide` le liste. S'il est
+   introuvable, demande à l'utilisateur où il est — il vient avec Capture-Craft, page
+   *Releases* de <https://gitlab.yg-devworks.com/yves/capture-craft>. Sous Windows, c'est
+   `ccraft.exe`.
+2. **Lis le format** dans le `ccraft` que tu as sous la main, une fois par session :
+   `ccraft aide document`. C'est la référence complète — champs, valeurs admises, versions.
+   Ne te fie pas à ta mémoire du format : il a des versions, et ce `ccraft` refuse ce qu'il
+   ne connaît pas. Les exemples plus bas en sont un résumé, pas le tout.
+3. **L'image doit être un PNG.** Une autre image se convertit d'abord (`sips -s format png`
+   sous macOS, `magick` ailleurs) — dis-le à l'utilisateur.
+
+## La boucle
+
+Travaille dans un **dossier de travail** à toi — un dossier temporaire —, jamais dans la
+bibliothèque de Capture-Craft ni à côté des fichiers de l'utilisateur, sauf pour l'image
+finale qu'il attend.
+
+```sh
+ccraft nouveau capture.png --sortie travail/capture.json      # 1. le document, sans rien dessus
+ccraft reperer capture.png --sortie travail/reperes.png       # 2. une grille, pour viser
+ccraft reperer travail/capture.json --sortie travail/vue.png  # 4. le document rendu, quadrillé
+ccraft rendre travail/capture.json --sortie capture-annotee.png   # 6. l'image qui sort
+```
+
+L'image qui sort se range à côté de l'originale, sous son nom suivi de `-annotee` —
+`journal.png` donne `journal-annotee.png` —, sauf si l'utilisateur dit où.
+
+1. **`nouveau`** écrit le document. Sa sortie JSON donne `origine.largeur` et
+   `origine.hauteur` : la taille réelle de l'image, en pixels.
+2. **`reperer`**, puis **regarde** `reperes.png`. Chaque ligne de la grille porte sa
+   coordonnée, en pixels de l'image d'origine, dans les bandeaux du haut et de gauche. Lis
+   tes coordonnées **sur les chiffres de la grille**, jamais d'après la taille apparente de
+   l'image. Pour viser plus juste — un champ, une ligne de texte —, regarde la région de
+   près : `--zone X,Y,LARGEUR,HAUTEUR` la découpe, l'agrandit si elle est petite, et resserre
+   la grille. L'agrandissement suit le **plus grand** côté de la zone : une zone à peu près
+   carrée, de 300 pixels au plus, est vue de près ; une bande de 800 × 60 ne l'est pas.
+   La sortie JSON dit ce qui a été montré — `zone`, ramenée à l'image si elle dépassait —
+   et de combien il est agrandi — `echelle` ; les coordonnées, elles, se lisent sur les
+   chiffres. Une lecture sur la grille est juste à quelques pixels près : c'est pour cela que
+   les masques prennent de la marge.
+3. **Écris les annotations** dans `travail/capture.json`, champ `annotations`. Elles se
+   dessinent dans l'ordre de la liste : mets les masques en premier, les flèches et les
+   textes ensuite. Passe `"version"` à `2` dès que tu emploies une étape, un cadre, un masque
+   en ellipse ou en contour, ou une pixelisation : un document de version 1 qui en porte est
+   refusé.
+4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
+   sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un
+   texte déborde-t-il de l'image ? `ccraft` ne le dit pas : il dessine ce qui tient, et
+   coupe le reste. Corrige, recommence.
+5. **Vérifie chaque masque** de près — voir *Masquer*, plus bas.
+6. **`rendre`** écrit l'image aplatie. Regarde-la une fois en entier. Si l'utilisateur veut
+   son filigrane : `--filigrane` suivi de son fichier de configuration de Capture-Craft
+   (`ccraft aide configuration` dit où il vit et ce qu'il contient).
+7. **Rends à l'utilisateur** le chemin de l'image aplatie, ce que tu as masqué, et ce qui
+   reste incertain. Efface les images de travail : celles qui viennent d'un PNG montrent
+   tout ce qu'il contient. Le document, lui, peut rester dans le dossier de travail, pour
+   retoucher : dis où il est. Il désigne l'original par un chemin relatif — déplacé seul, il
+   ne le retrouve plus, et `ccraft` le dirait au rendu.
+
+`ccraft` refuse d'écraser un fichier sans `--ecraser`, et refuse toujours d'écrire sur
+l'image d'origine ou sur le document. Code de retour 1 : refusé, la raison est sur l'erreur
+standard ; 2 : mal appelé.
+
+## Ce qui sort, et ce qui reste
+
+Seule l'image écrite par `rendre` quitte la machine — pièce jointe d'une issue, courriel,
+conversation, dépôt, documentation. **Jamais** le document JSON (il pointe sur l'original,
+et sa `provenance` peut porter le titre d'une fenêtre), jamais l'image d'origine, jamais une
+image de `reperer`. L'image aplatie, elle, ne porte que ses pixels : ni métadonnée, ni rien
+de l'original.
+
+## Masquer
+
+**Avant qu'une capture sorte, passe-la en revue**, même si l'utilisateur n'a demandé qu'une
+flèche : ce qu'il partage est une image que personne n'a relue. Cherche :
+
+- les **secrets** : jetons, clés d'API, mots de passe, cookies et identifiants de session,
+  JWT, chaînes de connexion ;
+- les **données personnelles** : courriels, noms, téléphones, adresses, photos de profil ;
+- l'**infrastructure** : adresses IP, noms de machines internes, URL qui portent un jeton ou
+  un identifiant ;
+- les **à-côtés** : barre d'adresse, onglets, titre de la fenêtre, notifications, la même
+  valeur répétée ailleurs dans l'image.
+
+**Dans le doute**, tout dépend d'où va l'image. Vers un lieu **public** — l'issue d'un dépôt
+public, un forum, un site — : masque, et dis ce que tu as masqué par prudence ; l'utilisateur
+fait retirer un masque d'un mot, une fuite publiée ne se rattrape pas. Vers un lieu privé :
+laisse, et nomme ce que tu as laissé, pour qu'il tranche. Ne masque jamais d'office ce que
+l'utilisateur veut montrer — le numéro d'erreur d'un bug —, mais un identifiant qui peut
+désigner un client, au milieu de la ligne à montrer, se masque seul, la ligne restant
+lisible.
+
+**Le motif.** `aplat` ou `mosaique` : ils ne lisent pas l'image, rien de ce qu'ils couvrent
+ne passe. La mosaïque, d'une couleur proche du fond, se fond dans une capture qu'on montre ;
+l'aplat se voit, quand on veut qu'on voie qu'il y avait quelque chose. La `graine` de la
+mosaïque ne change rien à ce qui est caché — une par masque évite seulement deux dessins
+identiques. **La
+pixelisation ne masque pas un secret** : chaque pavé garde la couleur moyenne de ce qu'il
+couvre, et un texte court se reconstitue. Ne l'emploie que si l'utilisateur la demande en
+connaissance de cause, et dis-le-lui. `ccraft` n'a pas de flou, et un flou n'est pas un
+masque : à qui demande de « flouter » un secret, propose la mosaïque, et dis pourquoi.
+
+**La zone.** Couvre toute la hauteur de la ligne — accents, jambages des `g`, `p`, `y` — et
+toute sa longueur, avec de la marge : au moins 4 pixels de chaque côté, plutôt le tiers de la
+hauteur du texte. Un masque trop grand ne coûte rien ; un caractère qui dépasse peut suffire
+à reconstituer un jeton. Si la marge mord sur un mot voisin qui n'a rien de sensible — le
+« : » ou le libellé qui précède la valeur —, laisse-la mordre : rogner la marge pour épargner
+le voisin, c'est risquer un liseré du secret.
+
+**La vérification**, pour chaque masque, après l'avoir posé :
+
+```sh
+ccraft reperer travail/capture.json --zone 1170,280,460,80 --sortie travail/verif-1.png
+```
+
+La zone : celle du masque, élargie d'une quarantaine de pixels de chaque côté. Regarde
+l'image agrandie : aucun morceau de lettre ne doit dépasser — un trait, un point, un accent,
+une barre de soulignement. S'il en dépasse, élargis le masque et vérifie de nouveau. Cette
+étape ne se saute pas : la vue d'ensemble est réduite, et un liseré de deux pixels n'y paraît
+pas.
+
+## Les réglages qui marchent
+
+Pour une capture de 1920 × 1080 ; à l'échelle pour une autre, en suivant son plus grand côté
+`S` :
+
+| Pour | Réglage |
+|---|---|
+| Flèche, encadré | rouge `#e5484d`, épaisseur ≈ `S / 300` — 6 ici —, 3 au moins |
+| Texte | `taille` ≈ `S / 45` — 40 —, `grasse`, même rouge, `contour` blanc d'environ `taille / 10` : il se lit sur fond clair comme sombre |
+| Étape | `taille` ≈ `S / 40` — 48 —, `cercle`, `#e5484d` ; la même taille pour toutes |
+| Surligneur | jaune `#ffd60a`, épaisseur de la hauteur de la ligne : il teinte sans couvrir |
+
+- **Une flèche** part d'un espace vide et s'arrête juste avant sa cible, pas dessus : elle ne
+  doit rien cacher de ce qu'elle montre.
+- **Un encadré** laisse quelques pixels d'air autour de l'élément ; sans `fond`, il ne cache
+  rien.
+- **Un texte** est court, posé sur une zone calme, et ne déborde pas : `ccraft` ne coupe pas
+  les lignes, `\n` le fait. En gras, un caractère occupe de 0,45 à 0,6 fois la `taille`,
+  selon les lettres : 25 caractères en taille 40 font de 450 à 600 pixels — à vérifier sur la
+  vue. La police est
+  Inter : pas d'emoji, ni de chinois, d'arabe ou d'hébreu — refusés. `✓ ✗ ⚠ →` passent.
+- **Peu d'annotations** : une capture de ticket en porte trois ou quatre. Ce qu'on veut
+  montrer doit se voir en une seconde.
+
+Une preuve de bug — un encadré, une flèche, une légende, le titre de la fenêtre masqué :
+
+```json
+[
+  { "type": "masque", "zone": { "x": 96, "y": 40, "largeur": 610, "hauteur": 44 },
+    "motif": { "genre": "aplat", "couleur": "#000000" } },
+  { "type": "rectangle", "zone": { "x": 612, "y": 388, "largeur": 520, "hauteur": 64 },
+    "trace": { "couleur": "#e5484d", "epaisseur": 6 } },
+  { "type": "fleche", "de": [1420, 640], "vers": [1150, 460],
+    "trace": { "couleur": "#e5484d", "epaisseur": 6 } },
+  { "type": "texte", "position": [1240, 660], "texte": "Le total ignore la remise",
+    "taille": 40, "couleur": "#e5484d", "graisse": "grasse",
+    "contour": { "couleur": "#ffffff", "epaisseur": 4 } }
+]
+```
+
+Un jeton caché en mosaïque — `graine` fixe le tirage des pavés :
+
+```json
+{ "type": "masque", "zone": { "x": 1210, "y": 300, "largeur": 380, "hauteur": 40 },
+  "motif": { "genre": "mosaique", "couleur": "#6b7280", "grain": 12, "graine": 1 } }
+```
+
+Deux étapes numérotées — version 2 du format :
+
+```json
+[
+  { "type": "etape", "numero": 1, "centre": [300, 210], "taille": 48, "forme": "cercle",
+    "couleur": "#e5484d" },
+  { "type": "etape", "numero": 2, "centre": [860, 520], "taille": 48, "forme": "cercle",
+    "couleur": "#e5484d" }
+]
+```
+
+Un cadre pour une documentation — coins arrondis, ombre douce, fond blanc —, à poser au
+niveau du document, à côté d'`annotations` :
+
+```json
+{ "version": 2,
+  "cadre": { "bord": { "genre": "arrondi", "rayon": 12 },
+             "ombre": { "couleur": "#00000040", "flou": 24, "decalage": [0, 8] },
+             "marge": 48, "fond": "#ffffff" } }
+```
+
+## Quand `ccraft` refuse
+
+Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
+
+- **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
+  passe `"version"` à 2 ;
+- **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
+- **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
+  recommence par `nouveau` ;
+- **une zone de masque hors de l'image** : relis la grille.
+
+## Pour aller plus loin
+
+- **Un mode opératoire** — plusieurs captures, des étapes numérotées de l'une à l'autre, et
+  le texte qui les accompagne : [references/mode-operatoire.md](references/mode-operatoire.md).
+- **Retrouver une capture** dans la bibliothèque de Capture-Craft, d'après son application,
+  le titre de sa fenêtre ou sa date, et la partager sans y toucher :
+  [references/bibliotheque.md](references/bibliotheque.md).
