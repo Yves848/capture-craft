@@ -249,7 +249,7 @@
       },
       "masque": {
         "nom": "Mask",
-        "texte": "Mosaic or opaque fill. The image that leaves the tool no longer contains what was masked."
+        "texte": "Mosaic, opaque fill or pixelation, as a rectangle, an ellipse, a lasso or freehand. Under mosaic and fill, the image that leaves the tool no longer contains what was masked; pixelation keeps its look, and short text can be recovered from it."
       },
       "commande": {
         "nom": "Command line",
@@ -267,7 +267,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy, drag, annotate, close</li><li>Eight-tool editor, mosaic or solid mask</li><li>Library, and its window to search it</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy, drag, annotate, close</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -275,7 +275,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Full-screen capture</li><li>Text recognised in images</li><li>Image pinned above other windows</li><li>Presets and assisted masking</li><li>Callout, numbered step, spotlight, crop</li><li>Annotation styles and themes</li>"
+        "liste": "<li>Full-screen capture</li><li>Text recognised in images</li><li>Image pinned above other windows</li><li>Presets and assisted masking</li><li>Callout, spotlight, crop</li><li>Annotation styles and themes</li>"
       }
     },
     "plaque": {
@@ -327,7 +327,8 @@
     "annoter": {
       "titre": "Annotate",
       "texte": "The editor opens on the capture. Each tool has its letter; seven colours, three stroke widths. Saving updates the library image, flattened.",
-      "masque": "<strong>The mask destroys information.</strong> Mosaic or opaque fill, never a blur: a light blur can be read. The image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart.",
+      "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
+      "filigrane": "<strong>The watermark</strong> is set in <em>Réglages…</em> on macOS, <em>Paramètres…</em> on Windows, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
       "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included."
     },
@@ -342,7 +343,7 @@
     },
     "outils": {
       "selection": "Select",
-      "selection-texte": "Pick, move, edit an annotation.",
+      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them.",
       "fleche": "Arrow",
       "fleche-texte": "Point at one precise spot.",
       "ligne": "Line",
@@ -358,7 +359,11 @@
       "texte": "Text",
       "texte-texte": "Write on the capture.",
       "masque": "Mask",
-      "masque-texte": "Hide an address, a name, a token."
+      "masque-texte": "Hide an address, a name, a token: as a rectangle, an ellipse, a lasso or freehand.",
+      "numero": "Number",
+      "numero-texte": "Place numbered steps, each one following the last.",
+      "cadre": "Frame",
+      "cadre-texte": "Surround the image: rule, shadow, torn edge, mat."
     },
     "raccourcis": {
       "annuler": "Undo",
@@ -366,13 +371,14 @@
       "copier": "Copy the image",
       "enregistrer": "Save",
       "ouvrir": "Open",
-      "exporter": "Export"
+      "exporter": "Export",
+      "tiroir": "Open or close the library drawer"
     },
     "bibliotheque": {
       "titre": "The library",
       "texte": "Each capture is a file, kept on your machine:",
       "arbre": "Pictures/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  .originaux/     <span class=\"commentaire\"># hidden: originals and annotations</span>",
-      "p1": "<strong>The library window</strong> opens from the icon's menu: captures by month, newest first.",
+      "p1": "<strong>The library window</strong> opens from the icon's menu: captures by month, newest first. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
       "p2": "<strong>Search</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>): by app, window title or date. Not yet the text inside images.",
       "p3": "<strong>On a capture</strong>: copy, drag, annotate (double-click or <kbd>↩</kbd>), show in Finder or Explorer.",
       "p4": "<strong>To the bin</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Delete</kbd>): the image, its original and its annotations go together.",

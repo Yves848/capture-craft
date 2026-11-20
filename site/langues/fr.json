@@ -249,7 +249,7 @@
       },
       "masque": {
         "nom": "Masque",
-        "texte": "Mosaïque ou aplat opaque. L'image qui sort de l'outil ne contient plus ce qui a été masqué."
+        "texte": "Mosaïque, aplat opaque ou pixelisation, en rectangle, en ellipse, au lasso ou à main levée. Sous la mosaïque et l'aplat, l'image qui sort de l'outil ne contient plus ce qui a été masqué ; la pixelisation en garde l'allure, et un texte court s'y reconstitue."
       },
       "commande": {
         "nom": "Ligne de commande",
@@ -267,7 +267,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé</li><li>Vignette : copier, glisser, annoter, fermer</li><li>Éditeur à huit outils, masque en mosaïque ou en aplat</li><li>Bibliothèque, et sa fenêtre pour chercher</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé</li><li>Vignette : copier, glisser, annoter, fermer</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l'essai",
@@ -275,7 +275,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Capture de l'écran entier</li><li>Texte reconnu dans les images</li><li>Image épinglée au-dessus des fenêtres</li><li>Préréglages et masquage assisté</li><li>Bulle, étape numérotée, projecteur, rognage</li><li>Styles et thèmes d'annotation</li>"
+        "liste": "<li>Capture de l'écran entier</li><li>Texte reconnu dans les images</li><li>Image épinglée au-dessus des fenêtres</li><li>Préréglages et masquage assisté</li><li>Bulle, projecteur, rognage</li><li>Styles et thèmes d'annotation</li>"
       }
     },
     "plaque": {
@@ -327,7 +327,8 @@
     "annoter": {
       "titre": "Annoter",
       "texte": "L'éditeur s'ouvre sur la capture. Chaque outil a sa lettre ; sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l'image de la bibliothèque, aplatie.",
-      "masque": "<strong>Le masque détruit l'information.</strong> Mosaïque ou aplat opaque, jamais un flou : un flou léger se déchiffre. L'image qui sort de l'outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l'original reste chez vous, à part.",
+      "masque": "<strong>La mosaïque et l'aplat détruisent l'information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l'image qui sort de l'outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l'original reste chez vous, à part. La pixelisation, elle, garde l'allure de la zone, et un texte court s'y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l'aplat.",
+      "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l'icône : un texte, un logo, ou les deux, posés à la copie, à l'enregistrement, ou aux deux. L'original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l'éditeur",
       "clavier": "Le texte s'écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris."
     },
@@ -342,7 +343,7 @@
     },
     "outils": {
       "selection": "Sélection",
-      "selection-texte": "Choisir, déplacer, modifier une annotation.",
+      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant.",
       "fleche": "Flèche",
       "fleche-texte": "Désigner un point précis.",
       "ligne": "Ligne",
@@ -358,7 +359,11 @@
       "texte": "Texte",
       "texte-texte": "Écrire sur la capture.",
       "masque": "Masque",
-      "masque-texte": "Cacher une adresse, un nom, un jeton."
+      "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
+      "numero": "Numéro",
+      "numero-texte": "Poser des étapes numérotées, chacune du numéro qui suit.",
+      "cadre": "Cadre",
+      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout."
     },
     "raccourcis": {
       "annuler": "Annuler",
@@ -366,13 +371,14 @@
       "copier": "Copier l'image",
       "enregistrer": "Enregistrer",
       "ouvrir": "Ouvrir",
-      "exporter": "Exporter"
+      "exporter": "Exporter",
+      "tiroir": "Ouvrir ou fermer le tiroir de la bibliothèque"
     },
     "bibliotheque": {
       "titre": "La bibliothèque",
       "texte": "Chaque capture est un fichier, rangé chez vous :",
       "arbre": "Images/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  .originaux/     <span class=\"commentaire\"># caché : originaux et annotations</span>",
-      "p1": "<strong>La fenêtre de la bibliothèque</strong> s'ouvre depuis le menu de l'icône : les captures par mois, la plus récente en tête.",
+      "p1": "<strong>La fenêtre de la bibliothèque</strong> s'ouvre depuis le menu de l'icône : les captures par mois, la plus récente en tête. Dans l'éditeur, le tiroir de gauche (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) la porte aussi.",
       "p2": "<strong>Chercher</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>) : par application, titre de fenêtre ou date. Pas encore le texte dans les images.",
       "p3": "<strong>D'une capture</strong> : copier, glisser, annoter (double-clic ou <kbd>↩</kbd>), afficher dans le Finder ou l'Explorateur.",
       "p4": "<strong>À la corbeille</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Suppr</kbd>) : l'image, son original et ses annotations partent ensemble.",
