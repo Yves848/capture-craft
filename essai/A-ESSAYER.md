@@ -101,8 +101,9 @@ compris.
 - **sans les deux variables**, cette version dit seulement qu'elle est d'essai, et ne cherche
   rien.
 
-Jamais vu nulle part : la relance, et tout ce qui se passe sous Windows — `curl.exe` et
-`tar.exe` du système, l'exécutable qui tourne remplacé. Sous Windows, l'ancien reste dans un
+Vu seulement sous Linux, sur un écran virtuel : l'installation, l'accueil, les réglages, la
+relance. Jamais vu : le menu de l'icône, la relance sous macOS, et tout ce qui se passe sous
+Windows — `curl.exe` et `tar.exe` du système, l'exécutable qui tourne remplacé. Sous Windows, l'ancien reste dans un
 dossier `.capture-craft-mise-a-jour`, qu'une version qui connaît la mise à jour efface au
 lancement suivant ; la 0.3.0 ne le fait pas, efface-le à la main. Et la 0.3.0 relancée y
 garde la configuration d'essai : si tu y avais choisi un autre mode, elle la dit illisible —
