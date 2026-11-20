@@ -55,7 +55,7 @@
       "credits": "Archivo typeface (SIL OFL 1.1). Scrolling: scrollcraft (MIT)."
     },
     "etat": "Public release: {{config version}}.",
-    "langue": "The app's interface is in French only, for now."
+    "langue": "The app speaks English and French."
   },
   "scene": {
     "menu": "File     Edit     View     History",
@@ -257,7 +257,7 @@
       },
       "interface": {
         "nom": "Interface language",
-        "texte": "French only, for now. This site speaks English; the app doesn't yet."
+        "texte": "English and French: the system's language, or the one chosen in its settings."
       },
       "licence": {
         "nom": "Licence",
@@ -286,7 +286,7 @@
   },
   "guide": {
     "titre": "The guide",
-    "chapeau": "From setup to the command line, in eight steps. Each step has its own address: send the link to the one that helps. The app's interface is in French; the labels below give its French names.",
+    "chapeau": "From setup to the command line, in eight steps. Each step has its own address: send the link to the one that helps.",
     "sommaire": "Steps",
     "preparer": {
       "titre": "Set up, once",
@@ -295,7 +295,7 @@
       "mac2": "<strong>Screen recording.</strong> macOS asks on the first capture. Grant it in <em>System Settings › Privacy &amp; Security › Screen &amp; System Audio Recording</em>, then restart Capture-Craft.",
       "win1": "<strong>The shortcut.</strong> Windows 11 keeps <kbd>Print Screen</kbd> for its Snipping Tool. In <em>Settings › Accessibility › Keyboard</em>, turn off “Use the Print screen key to open screen capture”.",
       "win2": "<strong>The rest.</strong> No permission to grant.",
-      "accueil": "Capture-Craft's welcome window tells you whether the shortcut is free; <em>Réessayer</em> (Retry) reads the setting again.",
+      "accueil": "Capture-Craft's welcome window tells you whether the shortcut is free; <em>Try Again</em> reads the setting again.",
       "avis": "<strong>First, install it.</strong> The <a href=\"{{lien telecharger}}\">Download</a> page has the archive for each system, and what it asks on first launch."
     },
     "zone": {
@@ -328,7 +328,7 @@
       "titre": "Annotate",
       "texte": "The editor opens on the capture. Each tool has its letter; seven colours, three stroke widths. Saving updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
-      "filigrane": "<strong>The watermark</strong> is set in <em>Réglages…</em> on macOS, <em>Paramètres…</em> on Windows, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
+      "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
       "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included."
     },
@@ -393,7 +393,7 @@
     "quitter": {
       "titre": "Quit",
       "texte": "Closing the editor or the welcome window doesn't quit Capture-Craft: it stays in the background, ready for the shortcut. You quit it from its icon's menu.",
-      "suite": "If an annotation isn't saved, Capture-Craft asks before quitting; <em>Annuler</em> (Cancel) keeps it open."
+      "suite": "If an annotation isn't saved, Capture-Craft asks before quitting; <em>Cancel</em> keeps it open."
     }
   },
   "telecharger": {
