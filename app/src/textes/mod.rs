@@ -347,6 +347,11 @@ pub struct Reglages {
     pub par_defaut: fn(&str) -> String,
     pub langue_inconnue: fn(&str, &str) -> String,
     pub au_prochain_lancement: S,
+    /// La section des captures : leur réduction à 1× (ADR 0028).
+    pub captures: S,
+    pub reduire_a_1x: S,
+    pub reduire_a_1x_detail: S,
+    pub sans_reduction_detail: S,
     pub filigrane: S,
     pub filigrane_pose_sur: S,
     pub refus: fn(&str) -> String,

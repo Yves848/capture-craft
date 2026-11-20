@@ -354,6 +354,14 @@ pub static TEXTES: Textes = Textes {
             )
         },
         au_prochain_lancement: "The language changes the next time Capture-Craft starts.",
+        captures: "Captures",
+        reduire_a_1x: "Downscale high-density captures to 1×",
+        reduire_a_1x_detail: "The image that leaves Capture-Craft — copy, drag and drop, library, \
+                              export — takes its on-screen size: half the pixels on each side on \
+                              a Retina display. The original keeps all its pixels.",
+        sans_reduction_detail: "The image that leaves Capture-Craft keeps all its pixels and \
+                                states its density: apps that read it show it at its on-screen \
+                                size; a web page, at double.",
         filigrane: "Watermark",
         filigrane_pose_sur: "applied to the image that leaves Capture-Craft",
         refus: |refus| {

@@ -7,6 +7,16 @@
 
 use std::path::Path;
 
+/// La densité d'un écran à 1×, en pixels par pouce, telle que les applications du système la
+/// supposent à une image qui n'en dit pas : 72 sous macOS, 96 sous Windows — et sous Linux,
+/// où la capture factice suit Windows. Une capture d'un écran à 2× en vaut le double
+/// (ADR 0028).
+pub const PPP_DE_BASE: f64 = if cfg!(target_os = "macos") {
+    72.0
+} else {
+    96.0
+};
+
 /// Sous Windows, déclare le processus conscient de la densité de chaque écran. À faire en
 /// tout premier : le système n'accepte ce réglage qu'en début de vie du processus, et une
 /// fenêtre créée avant serait étirée — l'image figée floue sur un écran à 150 %. L'erreur

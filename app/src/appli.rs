@@ -405,11 +405,7 @@ impl Appli {
             self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
             return None;
         }
-        match capture
-            .ouvert
-            .origine
-            .aplatir_avec(capture.edition.document(), tampon.filigrane())
-        {
+        match tampon.aplatir(&capture.ouvert.origine, capture.edition.document()) {
             Ok(image) => Some(image),
             Err(erreur) => {
                 self.signaler((tr().editeur.rendu_echoue)(&erreur.to_string()));
@@ -2319,7 +2315,7 @@ mod tests {
         };
         let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
         Bibliotheque::a(racine.to_path_buf())
-            .ranger(&image, quand, provenance, &Tampon::Aucun)
+            .ranger(&image, quand, provenance, &Tampon::AUCUN)
             .unwrap()
             .visible
     }

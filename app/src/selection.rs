@@ -40,7 +40,9 @@ use eframe::egui::{
 };
 
 use crate::apparence;
-use crate::capture::geometrie::{fenetre_sous, reduire, selection_en_pixels, zone_dans_l_image};
+use crate::capture::geometrie::{
+    densite_de_la_capture, fenetre_sous, reduire, selection_en_pixels, zone_dans_l_image,
+};
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
@@ -86,8 +88,17 @@ enum Appui {
 impl EcranFige {
     /// `fenetres` : celles de tout le système, dans le repère de [`Ecran::cadre`]. Seules
     /// celles qui paraissent sur cet écran sont gardées.
+    ///
+    /// L'image reçoit la densité de l'écran, que garde toute zone qu'on y découpe : une
+    /// capture d'un écran Rétina s'affichera ailleurs à sa taille (ADR 0028).
     pub fn new(ecran: Ecran, image: ImageRvba, fenetres: &[Fenetre]) -> Self {
         let taille = [image.largeur(), image.hauteur()];
+        let image = image.avec_densite(densite_de_la_capture(
+            taille,
+            ecran.cadre,
+            ecran.unite_par_point,
+            crate::plateforme::PPP_DE_BASE,
+        ));
         let vues = match ecran.cadre {
             Some(cadre_ecran) => fenetres
                 .iter()

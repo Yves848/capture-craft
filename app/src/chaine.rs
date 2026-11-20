@@ -1511,14 +1511,12 @@ impl Chaine {
 
 /// Où le filigrane est posé, s'il l'est quelque part : à la copie, à l'enregistrement.
 fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<(bool, bool)> {
-    let copie = matches!(
-        configuration.tampon(SortieDeLImage::Copie),
-        Tampon::Filigrane(_)
-    );
-    let enregistrement = matches!(
-        configuration.tampon(SortieDeLImage::Enregistrement),
-        Tampon::Filigrane(_)
-    );
+    let copie = configuration
+        .tampon(SortieDeLImage::Copie)
+        .porte_un_filigrane();
+    let enregistrement = configuration
+        .tampon(SortieDeLImage::Enregistrement)
+        .porte_un_filigrane();
     (copie || enregistrement).then_some((copie, enregistrement))
 }
 
@@ -1842,7 +1840,7 @@ mod tests {
         )
         .unwrap();
         let entree =
-            ranger_la_zone(&preparation, 1, zone, None, &bibliotheque, &Tampon::Aucun).unwrap();
+            ranger_la_zone(&preparation, 1, zone, None, &bibliotheque, &Tampon::AUCUN).unwrap();
         let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
             .unwrap()
             .image;
@@ -1855,6 +1853,53 @@ mod tests {
                 "({x}, {y})"
             );
         }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// La densité de l'écran suit la zone jusqu'aux fichiers de la bibliothèque : celle de
+    /// l'écran de densité 2 y dit deux fois la densité de base ; celle de l'écran à 1× n'en
+    /// dit aucune, et s'écrit comme avant (ADR 0028).
+    #[test]
+    fn la_densite_de_l_ecran_suit_la_zone_jusqu_a_la_bibliotheque() {
+        let racine = dossier("densite-de-l-ecran");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let zone = RectPx {
+            x: 10,
+            y: 10,
+            largeur: 40,
+            hauteur: 30,
+        };
+        let densite = |indice: usize| {
+            let entree = ranger_la_zone(
+                &preparation,
+                indice,
+                zone,
+                None,
+                &bibliotheque,
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+            let document =
+                Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+            let originale = entree
+                .document
+                .parent()
+                .unwrap()
+                .join(&document.origine.fichier);
+            let lire = |chemin: &std::path::Path| {
+                decoder_png(&std::fs::read(chemin).unwrap())
+                    .unwrap()
+                    .image
+                    .densite()
+                    .map(|d| d.ppp().round())
+            };
+            let visible = lire(&entree.visible);
+            assert_eq!(visible, lire(&originale), "écran {indice}");
+            visible
+        };
+        assert_eq!(densite(0), None);
+        assert_eq!(densite(1), Some(2.0 * crate::plateforme::PPP_DE_BASE));
         let _ = std::fs::remove_dir_all(&racine);
     }
 
@@ -1871,7 +1916,7 @@ mod tests {
             hauteur: 50,
         };
         let entree =
-            ranger_la_zone(&preparation, 0, zone, None, &bibliotheque, &Tampon::Aucun).unwrap();
+            ranger_la_zone(&preparation, 0, zone, None, &bibliotheque, &Tampon::AUCUN).unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
         let provenance = document.provenance.unwrap();
         assert_eq!(provenance.application.as_deref(), Some("Mire"));
@@ -1911,7 +1956,7 @@ mod tests {
             bureau.zone,
             Some(bureau.rang),
             &bibliotheque,
-            &Tampon::Aucun,
+            &Tampon::AUCUN,
         )
         .unwrap();
         let document = Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();

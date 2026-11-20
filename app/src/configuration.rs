@@ -12,7 +12,10 @@
 //! Les pannes silencieuses gardées ici :
 //!
 //! - **un filigrane qui manque sans que rien ne le dise** : une configuration illisible ne
-//!   pose aucun filigrane, mais chaque sortie le dit ([`Tampon::Inconnu`]) ;
+//!   pose aucun filigrane, mais chaque sortie le dit ([`Tampon::inconnu`]) ;
+//! - **une sortie qui échappe à la réduction à 1×** : le rendu d'une image qui sort ne passe
+//!   que par [`Tampon::aplatir`] et [`Tampon::poser`], qui posent le filigrane et réduisent
+//!   ensemble — le filigrane seul ne se donne à personne (ADR 0028) ;
 //! - **une configuration perdue** : un fichier illisible n'est jamais écrasé ; le premier
 //!   enregistrement le met de côté, sous un autre nom, et le dit.
 
@@ -20,7 +23,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use ccraft_coeur::{Configuration, FiligranePret, ImageRvba, SortieDeLImage};
+use ccraft_coeur::{
+    Configuration, Document, Erreur, FiligranePret, ImageRvba, OrigineChargee, SortieDeLImage,
+    ramener_a_1x,
+};
 
 use crate::fichiers::ecrire;
 use crate::langue::tr;
@@ -33,61 +39,137 @@ pub const FICHIER: &str = "configuration.json";
 
 /// Ce qu'une sortie de l'image fait du filigrane.
 #[derive(Clone, Debug)]
-pub enum Tampon {
+enum Marque {
     /// Elle n'en porte pas.
-    Aucun,
+    Aucune,
     /// Elle porte celui-ci.
     Filigrane(Arc<FiligranePret>),
     /// La configuration est illisible : on ne sait pas si un filigrane est demandé. L'image
     /// sort sans, et chaque sortie le dit — la raison est ici.
-    Inconnu(String),
+    Inconnue(String),
+}
+
+/// Ce que fait une sortie de l'image — la copie, ou l'enregistrement — à l'image qui sort :
+/// le filigrane qu'elle pose, et la réduction à 1×.
+#[derive(Clone, Debug)]
+pub struct Tampon {
+    marque: Marque,
+    /// La densité d'un écran à 1×, à laquelle ramener l'image qui sort ; `None` : telle
+    /// qu'elle est prise (ADR 0028).
+    a_1x: Option<f64>,
 }
 
 impl Tampon {
-    /// Le filigrane à poser, s'il y en a un : ce que le rendu d'un document reçoit, pour le
-    /// poser sur la capture, sous son cadre (`aplatir_avec`, ADR 0020).
-    pub fn filigrane(&self) -> Option<&FiligranePret> {
-        match self {
-            Tampon::Filigrane(pret) => Some(pret),
-            Tampon::Aucun | Tampon::Inconnu(_) => None,
+    /// Ni filigrane, ni réduction : l'image sort telle quelle.
+    pub const AUCUN: Tampon = Tampon {
+        marque: Marque::Aucune,
+        a_1x: None,
+    };
+
+    /// Pose ce filigrane.
+    pub fn avec_filigrane(pret: Arc<FiligranePret>) -> Tampon {
+        Tampon {
+            marque: Marque::Filigrane(pret),
+            a_1x: None,
         }
     }
 
-    /// Pose le filigrane, s'il y en a un, sur une image **sans document** — qui n'a donc
-    /// pas de cadre. Une image qui a son document passe par le rendu ([`Tampon::filigrane`]).
-    pub fn poser(&self, image: &ImageRvba) -> Result<ImageRvba, String> {
-        match self {
-            Tampon::Filigrane(pret) => pret
-                .poser(image)
-                .map_err(|e| (tr().configuration.filigrane_ne_se_pose_pas)(&e.to_string())),
-            Tampon::Aucun | Tampon::Inconnu(_) => Ok(image.clone()),
+    /// La configuration est illisible, pour cette raison : rien ne se pose, et chaque sortie
+    /// le dit.
+    pub fn inconnu(raison: String) -> Tampon {
+        Tampon {
+            marque: Marque::Inconnue(raison),
+            a_1x: None,
         }
+    }
+
+    /// Le même tampon, qui ramène aussi l'image à `ppp_de_base`, la densité d'un écran à 1×.
+    pub fn a_1x(self, ppp_de_base: Option<f64>) -> Tampon {
+        Tampon {
+            a_1x: ppp_de_base,
+            ..self
+        }
+    }
+
+    pub fn porte_un_filigrane(&self) -> bool {
+        matches!(self.marque, Marque::Filigrane(_))
+    }
+
+    /// Ramène-t-il l'image à 1× ?
+    pub fn reduit(&self) -> bool {
+        self.a_1x.is_some()
+    }
+
+    /// Le filigrane à poser. Privé : qui rend l'image passe par [`Tampon::aplatir`] ou
+    /// [`Tampon::poser`], sans quoi il oublierait la réduction.
+    fn filigrane(&self) -> Option<&FiligranePret> {
+        match &self.marque {
+            Marque::Filigrane(pret) => Some(pret),
+            Marque::Aucune | Marque::Inconnue(_) => None,
+        }
+    }
+
+    fn reduire(&self, image: ImageRvba) -> ImageRvba {
+        match self.a_1x {
+            Some(ppp_de_base) => ramener_a_1x(&image, ppp_de_base),
+            None => image,
+        }
+    }
+
+    /// Le document rendu sur son original pour sortir : le filigrane posé sur la capture,
+    /// sous le cadre (ADR 0020), puis l'image ramenée à 1× si on le demande (ADR 0028).
+    pub fn aplatir(
+        &self,
+        origine: &OrigineChargee,
+        document: &Document,
+    ) -> Result<ImageRvba, Erreur> {
+        let image = origine.aplatir_avec(document, self.filigrane())?;
+        Ok(self.reduire(image))
+    }
+
+    /// Pose le filigrane, s'il y en a un, sur une image **sans document** — qui n'a donc
+    /// pas de cadre —, puis la ramène à 1× si on le demande. Une image qui a son document
+    /// passe par [`Tampon::aplatir`].
+    pub fn poser(&self, image: &ImageRvba) -> Result<ImageRvba, String> {
+        let posee = match &self.marque {
+            Marque::Filigrane(pret) => pret
+                .poser(image)
+                .map_err(|e| (tr().configuration.filigrane_ne_se_pose_pas)(&e.to_string()))?,
+            Marque::Aucune | Marque::Inconnue(_) => image.clone(),
+        };
+        Ok(self.reduire(posee))
+    }
+
+    /// Change-t-il l'image ? Sinon, elle sort à l'octet près telle qu'elle est.
+    pub fn change_l_image(&self) -> bool {
+        self.porte_un_filigrane() || self.reduit()
     }
 
     /// Deux tampons qui donnent la même image : une image déjà rendue pour l'un sert à
     /// l'autre.
     pub fn meme_image(&self, autre: &Tampon) -> bool {
-        match (self, autre) {
-            (Tampon::Filigrane(a), Tampon::Filigrane(b)) => Arc::ptr_eq(a, b),
-            (Tampon::Filigrane(_), _) | (_, Tampon::Filigrane(_)) => false,
+        let meme_marque = match (&self.marque, &autre.marque) {
+            (Marque::Filigrane(a), Marque::Filigrane(b)) => Arc::ptr_eq(a, b),
+            (Marque::Filigrane(_), _) | (_, Marque::Filigrane(_)) => false,
             _ => true,
-        }
+        };
+        meme_marque && self.a_1x == autre.a_1x
     }
 
     /// Ce que le message d'une sortie doit ajouter : « avec le filigrane », ou pourquoi il
     /// manque. `None` quand aucun n'est demandé.
     pub fn note(&self) -> Option<String> {
-        match self {
-            Tampon::Aucun => None,
-            Tampon::Filigrane(_) => Some(tr().commun.avec_le_filigrane.into()),
-            Tampon::Inconnu(raison) => Some((tr().commun.sans_filigrane)(raison)),
+        match &self.marque {
+            Marque::Aucune => None,
+            Marque::Filigrane(_) => Some(tr().commun.avec_le_filigrane.into()),
+            Marque::Inconnue(raison) => Some((tr().commun.sans_filigrane)(raison)),
         }
     }
 
     /// La sortie se fait sans le filigrane qu'on ne sait pas lire : son message est un
     /// avertissement.
     pub fn alerte(&self) -> bool {
-        matches!(self, Tampon::Inconnu(_))
+        matches!(self.marque, Marque::Inconnue(_))
     }
 }
 
@@ -127,18 +209,23 @@ impl Etat {
             (Some(pret), Some(_)) => {
                 let pret = Arc::new(pret);
                 (
-                    Tampon::Filigrane(Arc::clone(&pret)),
-                    Tampon::Filigrane(pret),
+                    Tampon::avec_filigrane(Arc::clone(&pret)),
+                    Tampon::avec_filigrane(pret),
                 )
             }
             (copie, enregistrement) => (
-                copie.map_or(Tampon::Aucun, |p| Tampon::Filigrane(Arc::new(p))),
-                enregistrement.map_or(Tampon::Aucun, |p| Tampon::Filigrane(Arc::new(p))),
+                copie.map_or(Tampon::AUCUN, |p| Tampon::avec_filigrane(Arc::new(p))),
+                enregistrement.map_or(Tampon::AUCUN, |p| Tampon::avec_filigrane(Arc::new(p))),
             ),
         };
+        // La réduction vaut pour les deux sorties : ce qu'on copie a la taille de ce qu'on
+        // glisse et de ce qu'on range (ADR 0028).
+        let a_1x = configuration
+            .reduire_a_1x
+            .then_some(crate::plateforme::PPP_DE_BASE);
         self.configuration = configuration;
-        self.copie = copie;
-        self.enregistrement = enregistrement;
+        self.copie = copie.a_1x(a_1x);
+        self.enregistrement = enregistrement.a_1x(a_1x);
         self.generation += 1;
         Ok(())
     }
@@ -185,8 +272,8 @@ impl Partage {
             fichier,
             configuration: Configuration::default(),
             illisible: None,
-            copie: Tampon::Aucun,
-            enregistrement: Tampon::Aucun,
+            copie: Tampon::AUCUN,
+            enregistrement: Tampon::AUCUN,
             generation: 0,
         };
         let lue = match &etat.fichier {
@@ -197,8 +284,8 @@ impl Partage {
             Ok(()) => {}
             Err(raison) => {
                 let raison = (tr().configuration.illisible)(&raison);
-                etat.copie = Tampon::Inconnu(raison.clone());
-                etat.enregistrement = Tampon::Inconnu(raison.clone());
+                etat.copie = Tampon::inconnu(raison.clone());
+                etat.enregistrement = Tampon::inconnu(raison.clone());
                 etat.illisible = Some(raison);
             }
         }
@@ -309,10 +396,8 @@ mod tests {
         let d = dossier("absent");
         let partage = Partage::depuis(Ok(d.join(FICHIER)));
         assert!(partage.illisible().is_none());
-        assert!(matches!(
-            partage.tampon(SortieDeLImage::Copie),
-            Tampon::Aucun
-        ));
+        let copie = partage.tampon(SortieDeLImage::Copie);
+        assert!(!copie.change_l_image() && copie.note().is_none());
         assert!(!d.join(FICHIER).exists(), "lire n'écrit rien");
     }
 
@@ -324,14 +409,8 @@ mod tests {
         assert_eq!(partage.enregistrer().unwrap(), None);
         let relu = Partage::depuis(Ok(d.join("sous-dossier").join(FICHIER)));
         assert_eq!(relu.configuration(), avec_filigrane(true, false));
-        assert!(matches!(
-            relu.tampon(SortieDeLImage::Copie),
-            Tampon::Filigrane(_)
-        ));
-        assert!(matches!(
-            relu.tampon(SortieDeLImage::Enregistrement),
-            Tampon::Aucun
-        ));
+        assert!(relu.tampon(SortieDeLImage::Copie).porte_un_filigrane());
+        assert!(!relu.tampon(SortieDeLImage::Enregistrement).change_l_image());
     }
 
     /// Les deux sorties qui portent le filigrane partagent le même : la copie reprend
@@ -385,6 +464,31 @@ mod tests {
         assert_eq!(
             Configuration::lire(&fs::read_to_string(&fichier).unwrap()).unwrap(),
             avec_filigrane(false, true)
+        );
+    }
+
+    /// La réduction vaut pour les deux sorties à la fois : une image copiée qui n'aurait
+    /// pas la taille de l'image glissée ferait deux captures de la même (ADR 0028). Une
+    /// configuration illisible ne réduit rien.
+    #[test]
+    fn la_reduction_vaut_pour_la_copie_comme_pour_l_enregistrement() {
+        let partage = Partage::depuis(Err("pas de fichier".into()));
+        let sorties = |p: &Partage| {
+            [SortieDeLImage::Copie, SortieDeLImage::Enregistrement].map(|s| p.tampon(s).reduit())
+        };
+        assert_eq!(sorties(&partage), [false, false]);
+        let mut reduite = avec_filigrane(true, false);
+        reduite.reduire_a_1x = true;
+        partage.appliquer(reduite).unwrap();
+        assert_eq!(sorties(&partage), [true, true]);
+        partage.appliquer(avec_filigrane(true, false)).unwrap();
+        assert_eq!(sorties(&partage), [false, false]);
+
+        let d = dossier("illisible-reduction");
+        fs::write(d.join(FICHIER), "{ \"version\": 9 }").unwrap();
+        assert_eq!(
+            sorties(&Partage::depuis(Ok(d.join(FICHIER)))),
+            [false, false]
         );
     }
 

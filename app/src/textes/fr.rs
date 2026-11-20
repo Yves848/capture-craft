@@ -372,6 +372,14 @@ pub static TEXTES: Textes = Textes {
             )
         },
         au_prochain_lancement: "La langue change au prochain lancement de Capture-Craft.",
+        captures: "Captures",
+        reduire_a_1x: "Réduire à 1× les captures d'un écran haute densité",
+        reduire_a_1x_detail: "L'image qui sort — copie, glisser-déposer, bibliothèque, export — \
+                              prend la taille qu'elle a à l'écran : deux fois moins de pixels de \
+                              côté sur un écran Retina. L'original garde tous ses pixels.",
+        sans_reduction_detail: "L'image qui sort garde tous ses pixels, et dit sa densité : les \
+                                applications qui la lisent l'affichent à sa taille d'écran ; une \
+                                page web, au double.",
         filigrane: "Filigrane",
         filigrane_pose_sur: "posé sur l'image qui sort de Capture-Craft",
         refus: |refus| {
