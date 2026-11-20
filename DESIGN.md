@@ -338,12 +338,20 @@ L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
   déplacent la fenêtre, et un double-clic y fait ce que le Dock demande
   (`AppleActionOnDoubleClick`). La largeur minimale est vérifiée avec la barre entière, dans
   les trois allures.
-- **Barre de réglages** : le nom de l'outil et sa touche, dans une colonne fixe, puis :
+- **Barre de réglages** : le nom de l'outil et sa touche, dans une colonne fixe — ou
+  « Annotation choisie », « 3 annotations choisies » —, puis :
+  - pour le masque et la sélection, la forme de la zone : rectangle, ellipse, lasso, main
+    levée, en pointillé (issue #20) ;
   - les pastilles ;
   - le motif, la forme ou les tailles ;
   - pour l'étape, son numéro dans un compteur.
 
-  Supprimer est à droite quand une annotation est choisie.
+  Supprimer est à droite quand une annotation au moins est choisie. La sélection sans rien
+  de choisi ne montre que la forme de sa zone : une couleur ou une taille n'y agiraient sur
+  rien.
+- **Zone en cours** : sur la toile, le bord de la zone qu'on trace, blanc cerné de sombre
+  pour se voir sur toute image ; les sommets du lasso en pastilles, le premier plus gros —
+  un clic dessus le referme.
 - **Tiroir de la bibliothèque** (issue #15) : à gauche, sous les barres. Il porte en tête le
   champ de recherche du système.
 - **Toile** : la capture, centrée, jamais agrandie au-delà d'un pixel d'image par pixel

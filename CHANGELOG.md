@@ -7,6 +7,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- Le masque en ellipse, au lasso — un clic par sommet, refermé d'un double-clic, de `↩` ou
+  d'un clic sur le premier sommet ; `⌫` retire le dernier — et à main levée. Un pixel est
+  masqué en entier ou pas du tout, selon que son centre est dans la zone ; un tracé qui se
+  croise ne laisse pas de trou. ADR 0023 — #20.
+- La pixelisation, troisième motif du masque : chaque carreau prend la teinte moyenne de ce
+  qu'il couvre. Elle garde l'allure de la zone et ne détruit pas — un texte court se
+  reconstitue, et la bulle de son bouton le dit ; l'aplat et la mosaïque restent les motifs
+  qui ne lisent rien, et rien de ce qu'ils couvrent ne passe à travers une pixelisation.
+  ADR 0022 — #20.
+- Choisir plusieurs annotations : l'outil Sélection trace un rectangle, une ellipse, un
+  lasso ou une forme libre hors des annotations, et choisit celles qu'elle entoure
+  entièrement. On les déplace, les recolore, les redimensionne et les efface ensemble, chaque
+  fois en un seul pas d'annulation ; un groupe qui porte un masque s'arrête d'un bloc au bord
+  de l'image — #20.
 - Le filigrane : un texte d'une à cinq lignes et un logo PNG, posés à la copie, à
   l'enregistrement — l'image de la bibliothèque, celle que le glisser-déposer emporte, et
   l'export —, ou aux deux. Graisse, couleur, liseré, opacité, hauteur relative à l'image ou
@@ -48,6 +62,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version 2 du format porte aussi le cadre. Un document encadré s'écrit en version 2,
   que la 0.1.0 refuse en le disant trop récent ; son cadre retiré, il revient à la version 1.
   ADR 0018 — #18.
+- La version 2 du format porte aussi le masque en ellipse ou en contour, et la
+  pixelisation ; un masque rectangulaire en aplat ou en mosaïque s'écrit toujours en
+  version 1. La spécification, § 5.3, admet la pixelisation sous son nom. ADR 0022,
+  ADR 0023 — #20.
+- Un masque déplacé reste entier dans l'image : il s'arrête contre le bord, au lieu d'en
+  sortir jusqu'à son dernier pixel — #20.
 - L'éditeur ne se réduit plus en deçà de la largeur où la barre de réglages d'une étape
   choisie tient avec le bouton Supprimer — #17 ; depuis que chaque système a ses mesures,
   et la barre d'outils l'outil Cadre, 920 points sous macOS, 860 sous Windows, 840 sous

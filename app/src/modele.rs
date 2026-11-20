@@ -3,8 +3,8 @@
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Annotation, Cadre, Couleur, Document, FormeEtape, GenreMasque, Graisse, Point, Rect, RectPx,
-    Trace,
+    Annotation, Cadre, Couleur, Document, FormeEtape, GRAIN_MIN_PIXELISATION, GenreMasque, Graisse,
+    Point, PointPx, Rect, RectPx, Trace, ZoneMasque,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +103,30 @@ impl Taille {
 pub enum Motif {
     Mosaique,
     Aplat,
+    /// Lit ce qu'elle couvre : elle brouille, elle ne détruit pas (ADR 0022).
+    Pixelisation,
+}
+
+/// La forme d'une zone qu'on trace : celle d'un masque, ou celle qui choisit plusieurs
+/// annotations d'un coup (issue #20).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormeDeZone {
+    Rectangle,
+    Ellipse,
+    /// Un polygone, sommet par sommet : un clic pose un sommet, un double-clic, Entrée ou
+    /// un clic sur le premier sommet le referment.
+    Lasso,
+    /// Un tracé à main levée, refermé au relâché.
+    Libre,
+}
+
+impl FormeDeZone {
+    pub const TOUTES: [FormeDeZone; 4] = [
+        FormeDeZone::Rectangle,
+        FormeDeZone::Ellipse,
+        FormeDeZone::Lasso,
+        FormeDeZone::Libre,
+    ];
 }
 
 pub const PALETTE: [(&str, Couleur); 7] = [
@@ -130,6 +154,9 @@ pub struct Reglages {
     pub motif: Motif,
     /// La forme des étapes numérotées.
     pub forme: FormeEtape,
+    /// La forme de la zone d'un masque, et celle qui choisit des annotations.
+    pub zone_du_masque: FormeDeZone,
+    pub zone_de_selection: FormeDeZone,
     pub echelle: f32,
 }
 
@@ -140,6 +167,8 @@ impl Default for Reglages {
             taille: Taille::Moyenne,
             motif: Motif::Mosaique,
             forme: FormeEtape::Cercle,
+            zone_du_masque: FormeDeZone::Rectangle,
+            zone_de_selection: FormeDeZone::Rectangle,
             echelle: 1.0,
         }
     }
@@ -183,13 +212,26 @@ impl Reglages {
         match self.motif {
             Motif::Mosaique => GenreMasque::Mosaique {
                 couleur: GRIS_MOSAIQUE,
-                grain: self.par_taille(4.0, 6.0, 10.0).round().max(2.0) as u32,
+                grain: self.grain_de_mosaique(),
                 graine,
             },
             Motif::Aplat => GenreMasque::Aplat {
                 couleur: NOIR_APLAT,
             },
+            Motif::Pixelisation => GenreMasque::Pixelisation {
+                grain: self.grain_de_pixelisation(),
+            },
         }
+    }
+
+    fn grain_de_mosaique(&self) -> u32 {
+        self.par_taille(4.0, 6.0, 10.0).round().max(2.0) as u32
+    }
+
+    /// Plus gros que celui de la mosaïque : une pixelisation lit ce qu'elle couvre, et des
+    /// pavés de la hauteur d'une lettre la laisseraient presque lire.
+    fn grain_de_pixelisation(&self) -> u32 {
+        (self.par_taille(8.0, 12.0, 18.0).round() as u32).max(GRAIN_MIN_PIXELISATION)
     }
 }
 
@@ -215,7 +257,7 @@ fn lisere(couleur: Couleur, taille: f32) -> Trace {
 /// Un geste de la souris en cours, en pixels de l'image.
 #[derive(Clone, Debug, PartialEq)]
 enum Geste {
-    /// D'un point à un autre : flèche, ligne, rectangle, ellipse, masque.
+    /// D'un point à un autre : flèche, ligne, rectangle, ellipse.
     Trace {
         outil: Outil,
         de: Point,
@@ -225,12 +267,21 @@ enum Geste {
     MainLevee { outil: Outil, points: Vec<Point> },
     /// Une étape numérotée qu'on pose : elle suit le pointeur jusqu'au relâché.
     Pose { centre: Point },
-    /// Une annotation déplacée : `avant` est sa forme au début du geste.
+    /// Les annotations choisies, déplacées ensemble : `avant`, leur forme au début du geste.
     Deplacement {
-        indice: usize,
+        indices: Vec<usize>,
         depart: Point,
         actuel: Point,
-        avant: Annotation,
+        avant: Vec<Annotation>,
+    },
+    /// Une zone qu'on trace : celle d'un masque, ou celle qui choisit des annotations
+    /// (`outil`). Rectangle et ellipse : les deux coins ; main levée : le tracé ; lasso : les
+    /// sommets posés, et `survol` le pointeur, là où irait le suivant.
+    Zone {
+        outil: Outil,
+        forme: FormeDeZone,
+        points: Vec<Point>,
+        survol: Option<Point>,
     },
 }
 
@@ -301,7 +352,8 @@ pub struct Edition {
     /// diffèrent. Le numéro suivant choisi ne s'enregistre pas, et n'y compte pas.
     enregistre: Etat,
     historique: Historique,
-    selection: Option<usize>,
+    /// Les annotations choisies, par indice croissant.
+    selection: Vec<usize>,
     geste: Option<Geste>,
     texte: Option<TexteEnCours>,
     graine: u32,
@@ -321,7 +373,7 @@ impl Edition {
             },
             document,
             historique: Historique::default(),
-            selection: None,
+            selection: Vec::new(),
             geste: None,
             texte: None,
             graine,
@@ -360,8 +412,9 @@ impl Edition {
         self.consigner(avant)
     }
 
-    pub fn selection(&self) -> Option<usize> {
-        self.selection
+    /// Les annotations choisies, par indice croissant.
+    pub fn selection(&self) -> &[usize] {
+        &self.selection
     }
 
     pub fn texte_en_cours(&self) -> Option<&TexteEnCours> {
@@ -387,17 +440,20 @@ impl Edition {
         let mut apercu = self.document.clone();
         match &self.geste {
             Some(Geste::Deplacement {
-                indice,
+                indices,
                 depart,
                 actuel,
                 avant,
             }) => {
-                apercu.annotations[*indice] = deplacee(
+                let deplacees = deplacees(
                     avant,
                     actuel.x - depart.x,
                     actuel.y - depart.y,
                     self.dimensions(),
                 );
+                for (&i, a) in indices.iter().zip(deplacees) {
+                    apercu.annotations[i] = a;
+                }
             }
             Some(geste) => {
                 if let Some(a) = self.annotation_du_geste(geste, reglages) {
@@ -425,18 +481,40 @@ impl Edition {
     // --- La souris ---------------------------------------------------------------------
 
     /// Le bouton s'enfonce en `point`. `tolerance` : la distance, en pixels de l'image, à
-    /// laquelle un clic touche encore une annotation.
-    pub fn appuyer(&mut self, outil: Outil, point: Point, tolerance: f32) {
+    /// laquelle un clic touche encore une annotation. Un lasso ouvert prend l'appui comme un
+    /// sommet, quel que soit l'outil.
+    pub fn appuyer(&mut self, outil: Outil, point: Point, tolerance: f32, reglages: &Reglages) {
         let point = au_dixieme(point);
+        if self.lasso_en_cours() {
+            self.poser_sommet(outil, point, tolerance, reglages);
+            return;
+        }
         self.geste = match outil {
-            Outil::Selection => {
-                self.selection = self.toucher(point, tolerance);
-                self.selection.map(|indice| Geste::Deplacement {
-                    indice,
-                    depart: point,
-                    actuel: point,
-                    avant: self.document.annotations[indice].clone(),
-                })
+            Outil::Selection => match self.toucher(point, tolerance) {
+                // Saisir une annotation choisie emporte toutes les autres avec elle.
+                Some(indice) => {
+                    if !self.selection.contains(&indice) {
+                        self.selection = vec![indice];
+                    }
+                    Some(Geste::Deplacement {
+                        indices: self.selection.clone(),
+                        depart: point,
+                        actuel: point,
+                        avant: self
+                            .selection
+                            .iter()
+                            .map(|&i| self.document.annotations[i].clone())
+                            .collect(),
+                    })
+                }
+                None => {
+                    self.selection.clear();
+                    Some(zone_commencee(outil, reglages.zone_de_selection, point))
+                }
+            },
+            Outil::Masque => {
+                self.selection.clear();
+                Some(zone_commencee(outil, reglages.zone_du_masque, point))
             }
             Outil::Crayon | Outil::Surligneur => Some(Geste::MainLevee {
                 outil,
@@ -444,11 +522,11 @@ impl Edition {
             }),
             Outil::Texte | Outil::Cadre => None,
             Outil::Numero => {
-                self.selection = None;
+                self.selection.clear();
                 Some(Geste::Pose { centre: point })
             }
-            Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse | Outil::Masque => {
-                self.selection = None;
+            Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse => {
+                self.selection.clear();
                 Some(Geste::Trace {
                     outil,
                     de: point,
@@ -462,7 +540,14 @@ impl Edition {
         let point = au_dixieme(point);
         match &mut self.geste {
             Some(Geste::Trace { vers, .. }) => *vers = point,
-            Some(Geste::MainLevee { points, .. }) => {
+            Some(
+                Geste::MainLevee { points, .. }
+                | Geste::Zone {
+                    forme: FormeDeZone::Libre,
+                    points,
+                    ..
+                },
+            ) => {
                 // Un point par pixel parcouru au plus : la souris en donne bien plus, et un
                 // trait de milliers de points ne dessine rien de mieux.
                 if points
@@ -472,20 +557,31 @@ impl Edition {
                     points.push(point);
                 }
             }
+            Some(Geste::Zone {
+                forme: FormeDeZone::Lasso,
+                survol,
+                ..
+            }) => *survol = Some(point),
+            Some(Geste::Zone { points, .. }) => {
+                if let Some(coin) = points.get_mut(1) {
+                    *coin = point;
+                }
+            }
             Some(Geste::Deplacement { actuel, .. }) => *actuel = point,
             Some(Geste::Pose { centre }) => *centre = point,
             None => {}
         }
     }
 
-    /// Le bouton se relâche. Rend vrai si le document a changé.
+    /// Le bouton se relâche. Rend vrai si le document a changé. Un lasso reste ouvert : le
+    /// relâché, au bout d'un glissé, y pose un sommet.
     pub fn relacher(&mut self, reglages: &Reglages) -> bool {
         let Some(geste) = self.geste.take() else {
             return false;
         };
         match geste {
             Geste::Deplacement {
-                indice,
+                indices,
                 depart,
                 actuel,
                 avant,
@@ -494,23 +590,174 @@ impl Edition {
                 if dx.hypot(dy) < 0.5 {
                     return false;
                 }
-                let deplacee = deplacee(&avant, dx, dy, self.dimensions());
-                self.modifier(|annotations| annotations[indice] = deplacee);
+                let deplacees = deplacees(&avant, dx, dy, self.dimensions());
+                self.modifier(|annotations| {
+                    for (i, a) in indices.into_iter().zip(deplacees) {
+                        annotations[i] = a;
+                    }
+                });
                 true
             }
-            geste => match self.annotation_du_geste(&geste, reglages) {
-                Some(annotation) => {
-                    self.ajouter(annotation);
-                    true
+            Geste::Zone {
+                outil,
+                forme: FormeDeZone::Lasso,
+                mut points,
+                survol,
+            } => {
+                if let Some(fin) = survol
+                    && points
+                        .last()
+                        .is_none_or(|d| (d.x - fin.x).hypot(d.y - fin.y) >= 1.0)
+                {
+                    points.push(fin);
                 }
-                None => false,
-            },
+                self.geste = Some(Geste::Zone {
+                    outil,
+                    forme: FormeDeZone::Lasso,
+                    points,
+                    survol,
+                });
+                false
+            }
+            geste => self.achever(geste, reglages),
         }
+    }
+
+    /// Fait du geste achevé ce qu'il trace : une annotation, ou une sélection. Rend vrai si
+    /// le document a changé.
+    fn achever(&mut self, geste: Geste, reglages: &Reglages) -> bool {
+        if let Geste::Zone {
+            outil: Outil::Selection,
+            forme,
+            points,
+            ..
+        } = &geste
+        {
+            self.choisir_dans(*forme, points);
+            return false;
+        }
+        match self.annotation_du_geste(&geste, reglages) {
+            Some(annotation) => {
+                self.ajouter(annotation);
+                true
+            }
+            None => false,
+        }
+    }
+
+    // --- Le lasso ------------------------------------------------------------------------
+
+    pub fn lasso_en_cours(&self) -> bool {
+        matches!(
+            self.geste,
+            Some(Geste::Zone {
+                forme: FormeDeZone::Lasso,
+                ..
+            })
+        )
+    }
+
+    /// Un clic avec le lasso : il pose un sommet — le premier, s'il n'y a pas encore de
+    /// lasso. Un clic sur le premier sommet, à `tolerance` près, le referme. Rend vrai si le
+    /// document a changé.
+    pub fn poser_sommet(
+        &mut self,
+        outil: Outil,
+        point: Point,
+        tolerance: f32,
+        reglages: &Reglages,
+    ) -> bool {
+        let point = au_dixieme(point);
+        match &mut self.geste {
+            Some(Geste::Zone {
+                forme: FormeDeZone::Lasso,
+                points,
+                survol,
+                ..
+            }) => {
+                *survol = Some(point);
+                let proche = |q: &Point| (q.x - point.x).hypot(q.y - point.y) <= tolerance;
+                if points.len() >= 3 && points.first().is_some_and(proche) {
+                    return self.fermer_lasso(reglages);
+                }
+                // Un double-clic pose deux fois le même sommet : le second n'en est pas un.
+                if !points.last().is_some_and(proche) {
+                    points.push(point);
+                }
+                false
+            }
+            _ => {
+                if outil == Outil::Selection || outil == Outil::Masque {
+                    self.selection.clear();
+                    self.geste = Some(zone_commencee(outil, FormeDeZone::Lasso, point));
+                }
+                false
+            }
+        }
+    }
+
+    /// Le pointeur, au-dessus de l'image : un lasso ouvert le suit jusqu'au prochain sommet.
+    pub fn survoler(&mut self, point: Point) {
+        if let Some(Geste::Zone {
+            forme: FormeDeZone::Lasso,
+            survol,
+            ..
+        }) = &mut self.geste
+        {
+            *survol = Some(au_dixieme(point));
+        }
+    }
+
+    /// Referme le lasso ouvert : il devient un masque, ou choisit ce qu'il entoure. Rend vrai
+    /// si le document a changé.
+    pub fn fermer_lasso(&mut self, reglages: &Reglages) -> bool {
+        if !self.lasso_en_cours() {
+            return false;
+        }
+        let geste = self.geste.take().expect("un lasso en cours");
+        self.achever(geste, reglages)
+    }
+
+    /// Retire le dernier sommet du lasso ouvert ; sans sommet, le lasso est abandonné. Rend
+    /// faux s'il n'y avait pas de lasso.
+    pub fn retirer_dernier_sommet(&mut self) -> bool {
+        let Some(Geste::Zone {
+            forme: FormeDeZone::Lasso,
+            points,
+            ..
+        }) = &mut self.geste
+        else {
+            return false;
+        };
+        points.pop();
+        if points.is_empty() {
+            self.geste = None;
+        }
+        true
+    }
+
+    /// La zone qu'on trace, pour que l'écran en dessine le bord : sa forme et ses points, en
+    /// pixels de l'image — pour un lasso, ses sommets puis le pointeur.
+    pub fn zone_en_cours(&self) -> Option<(FormeDeZone, Vec<Point>)> {
+        let Some(Geste::Zone {
+            forme,
+            points,
+            survol,
+            ..
+        }) = &self.geste
+        else {
+            return None;
+        };
+        let mut points = points.clone();
+        if *forme == FormeDeZone::Lasso {
+            points.extend(*survol);
+        }
+        Some((*forme, points))
     }
 
     /// Pose une étape numérotée en `centre`, d'un clic : elle prend le numéro suivant.
     pub fn poser_etape(&mut self, centre: Point, reglages: &Reglages) {
-        self.selection = None;
+        self.selection.clear();
         let etape = self.etape_en(au_dixieme(centre), reglages);
         self.ajouter(etape);
     }
@@ -570,16 +817,22 @@ impl Edition {
         self.suivant_choisi = (numero != self.suivant_du_document()).then_some(numero);
     }
 
-    /// Le numéro de l'étape choisie, si l'annotation choisie en est une.
+    /// Le numéro de l'étape choisie, si une seule annotation est choisie et que c'en est une.
     pub fn numero_de_la_selection(&self) -> Option<u32> {
-        match self.document.annotations.get(self.selection?) {
+        let &[i] = self.selection.as_slice() else {
+            return None;
+        };
+        match self.document.annotations.get(i) {
             Some(Annotation::Etape { numero, .. }) => Some(*numero),
             _ => None,
         }
     }
 
-    /// Change le numéro de l'étape choisie. Rend vrai s'il a changé.
+    /// Change le numéro de l'étape choisie, seule. Rend vrai s'il a changé.
     pub fn renumeroter_selection(&mut self, nouveau: u32) -> bool {
+        if self.numero_de_la_selection().is_none() {
+            return false;
+        }
         self.retoucher_selection(|a| {
             if let Annotation::Etape { numero, .. } = a {
                 *numero = nouveau;
@@ -590,6 +843,46 @@ impl Edition {
     /// Abandonne le geste en cours, sans rien changer.
     pub fn abandonner_geste(&mut self) {
         self.geste = None;
+    }
+
+    /// La zone de masque que trace `points` : sur la grille des pixels, dans l'image, et qui
+    /// en couvre au moins un — sinon, aucune.
+    fn zone_de_masque(&self, forme: FormeDeZone, points: &[Point]) -> Option<ZoneMasque> {
+        let (largeur, hauteur) = self.dimensions();
+        let zone = match forme {
+            FormeDeZone::Rectangle | FormeDeZone::Ellipse => {
+                let [de, vers] = points else {
+                    return None;
+                };
+                let borne = |v: f32, max: u32| v.clamp(0.0, max as f32);
+                let x0 = borne(de.x.min(vers.x).floor(), largeur) as u32;
+                let x1 = borne(de.x.max(vers.x).ceil(), largeur) as u32;
+                let y0 = borne(de.y.min(vers.y).floor(), hauteur) as u32;
+                let y1 = borne(de.y.max(vers.y).ceil(), hauteur) as u32;
+                if x1 < x0 + 2 || y1 < y0 + 2 {
+                    return None;
+                }
+                let r = RectPx {
+                    x: x0,
+                    y: y0,
+                    largeur: x1 - x0,
+                    hauteur: y1 - y0,
+                };
+                if forme == FormeDeZone::Rectangle {
+                    ZoneMasque::Rectangle(r)
+                } else {
+                    ZoneMasque::Ellipse(r)
+                }
+            }
+            FormeDeZone::Lasso | FormeDeZone::Libre => {
+                let sommets = sommets_sur_la_grille(points, largeur, hauteur);
+                if sommets.len() < 3 {
+                    return None;
+                }
+                ZoneMasque::Contour(sommets)
+            }
+        };
+        zone.couvre_un_pixel(largeur, hauteur).then_some(zone)
     }
 
     fn annotation_du_geste(&self, geste: &Geste, reglages: &Reglages) -> Option<Annotation> {
@@ -633,26 +926,6 @@ impl Edition {
                             }
                         })
                     }
-                    Outil::Masque => {
-                        let (largeur, hauteur) = self.dimensions();
-                        let borne = |v: f32, max: u32| v.clamp(0.0, max as f32);
-                        let x0 = borne(de.x.min(vers.x).floor(), largeur) as u32;
-                        let x1 = borne(de.x.max(vers.x).ceil(), largeur) as u32;
-                        let y0 = borne(de.y.min(vers.y).floor(), hauteur) as u32;
-                        let y1 = borne(de.y.max(vers.y).ceil(), hauteur) as u32;
-                        if x1 < x0 + 2 || y1 < y0 + 2 {
-                            return None;
-                        }
-                        Some(Annotation::Masque {
-                            zone: RectPx {
-                                x: x0,
-                                y: y0,
-                                largeur: x1 - x0,
-                                hauteur: y1 - y0,
-                            },
-                            motif: reglages.motif_de_masque(self.graine),
-                        })
-                    }
                     _ => None,
                 }
             }
@@ -674,7 +947,16 @@ impl Edition {
                 })
             }
             Geste::Pose { centre } => Some(self.etape_en(*centre, reglages)),
-            Geste::Deplacement { .. } => None,
+            Geste::Zone {
+                outil: Outil::Masque,
+                forme,
+                points,
+                ..
+            } => Some(Annotation::Masque {
+                zone: self.zone_de_masque(*forme, points)?,
+                motif: reglages.motif_de_masque(self.graine),
+            }),
+            Geste::Zone { .. } | Geste::Deplacement { .. } => None,
         }
     }
 
@@ -692,20 +974,67 @@ impl Edition {
     }
 
     pub fn selectionner(&mut self, indice: Option<usize>) {
-        self.selection = indice.filter(|i| *i < self.document.annotations.len());
+        self.selection = indice
+            .filter(|i| *i < self.document.annotations.len())
+            .into_iter()
+            .collect();
+    }
+
+    /// Choisit les annotations que la zone tracée entoure : toutes celles dont chaque repère
+    /// — les bouts d'un trait, les coins d'un cadre, les points d'un tracé — est dedans.
+    fn choisir_dans(&mut self, forme: FormeDeZone, points: &[Point]) {
+        let dedans: Box<dyn Fn(Point) -> bool> = match forme {
+            FormeDeZone::Rectangle | FormeDeZone::Ellipse => {
+                let [de, vers] = points else {
+                    return;
+                };
+                let zone = Rect {
+                    x: de.x.min(vers.x),
+                    y: de.y.min(vers.y),
+                    largeur: (vers.x - de.x).abs(),
+                    hauteur: (vers.y - de.y).abs(),
+                };
+                if zone.largeur < 1.0 || zone.hauteur < 1.0 {
+                    return;
+                }
+                if forme == FormeDeZone::Rectangle {
+                    Box::new(move |q| dans(q, zone, 0.0))
+                } else {
+                    Box::new(move |q| ecart_a_l_ellipse(q, zone) <= 0.0)
+                }
+            }
+            FormeDeZone::Lasso | FormeDeZone::Libre => {
+                let points = points.to_vec();
+                Box::new(move |q| dans_le_polygone(q, &points))
+            }
+        };
+        self.selection = self
+            .document
+            .annotations
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| {
+                let reperes = reperes(a);
+                !reperes.is_empty() && reperes.into_iter().all(&dedans)
+            })
+            .map(|(i, _)| i)
+            .collect();
     }
 
     pub fn supprimer_selection(&mut self) -> bool {
-        let Some(indice) = self.selection.take() else {
+        let indices = std::mem::take(&mut self.selection);
+        if indices.is_empty() {
             return false;
-        };
+        }
         self.modifier(|annotations| {
-            annotations.remove(indice);
+            for &i in indices.iter().rev() {
+                annotations.remove(i);
+            }
         });
         true
     }
 
-    /// Donne la couleur des réglages à l'annotation choisie. Rend vrai si elle a changé.
+    /// Donne la couleur des réglages aux annotations choisies. Rend vrai si l'une a changé.
     pub fn colorer_selection(&mut self, couleur: Couleur) -> bool {
         self.retoucher_selection(|a| match a {
             Annotation::Ligne { trace, .. }
@@ -733,7 +1062,7 @@ impl Edition {
         })
     }
 
-    /// Donne la taille des réglages à l'annotation choisie.
+    /// Donne la taille des réglages aux annotations choisies, à chacune selon sa sorte.
     pub fn dimensionner_selection(&mut self, reglages: &Reglages) -> bool {
         self.retoucher_selection(|a| match a {
             Annotation::Ligne { trace, .. }
@@ -758,19 +1087,16 @@ impl Edition {
                     *contour = Some(lisere(*couleur, *taille));
                 }
             }
-            Annotation::Masque { motif, .. } => {
-                if let GenreMasque::Mosaique { grain, graine, .. } = motif
-                    && let GenreMasque::Mosaique { grain: g, .. } =
-                        reglages.motif_de_masque(*graine)
-                {
-                    *grain = g;
-                }
-            }
+            Annotation::Masque { motif, .. } => match motif {
+                GenreMasque::Mosaique { grain, .. } => *grain = reglages.grain_de_mosaique(),
+                GenreMasque::Pixelisation { grain } => *grain = reglages.grain_de_pixelisation(),
+                GenreMasque::Aplat { .. } => {}
+            },
             Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
         })
     }
 
-    /// Donne la forme des réglages à l'étape choisie.
+    /// Donne la forme des réglages aux étapes choisies.
     pub fn changer_forme_selection(&mut self, reglages: &Reglages) -> bool {
         self.retoucher_selection(|a| {
             if let Annotation::Etape { forme, .. } = a {
@@ -779,29 +1105,29 @@ impl Edition {
         })
     }
 
-    /// Donne le motif des réglages au masque choisi.
+    /// Donne le motif des réglages aux masques choisis.
     pub fn changer_motif_selection(&mut self, reglages: &Reglages) -> bool {
         self.retoucher_selection(|a| {
             if let Annotation::Masque { motif, .. } = a {
                 let graine = match motif {
                     GenreMasque::Mosaique { graine, .. } => *graine,
-                    GenreMasque::Aplat { .. } => 1,
+                    GenreMasque::Aplat { .. } | GenreMasque::Pixelisation { .. } => 1,
                 };
                 *motif = reglages.motif_de_masque(graine);
             }
         })
     }
 
-    fn retoucher_selection(&mut self, retouche: impl FnOnce(&mut Annotation)) -> bool {
-        let Some(indice) = self.selection else {
-            return false;
-        };
-        let mut nouvelle = self.document.annotations[indice].clone();
-        retouche(&mut nouvelle);
-        if nouvelle == self.document.annotations[indice] {
+    /// Retouche chacune des annotations choisies, en une seule modification de l'historique.
+    fn retoucher_selection(&mut self, retouche: impl Fn(&mut Annotation)) -> bool {
+        let mut retouchees = self.document.annotations.clone();
+        for &i in &self.selection {
+            retouche(&mut retouchees[i]);
+        }
+        if retouchees == self.document.annotations {
             return false;
         }
-        self.modifier(|annotations| annotations[indice] = nouvelle);
+        self.modifier(|annotations| *annotations = retouchees);
         true
     }
 
@@ -816,7 +1142,7 @@ impl Edition {
             self.modifier_texte(i);
             return;
         }
-        self.selection = None;
+        self.selection.clear();
         self.texte = Some(TexteEnCours {
             position,
             contenu: String::new(),
@@ -836,7 +1162,7 @@ impl Edition {
             ..
         }) = self.document.annotations.get(indice)
         {
-            self.selection = None;
+            self.selection.clear();
             self.texte = Some(TexteEnCours {
                 position: *position,
                 contenu: texte.clone(),
@@ -956,7 +1282,7 @@ impl Edition {
     }
 
     fn oublier_le_geste(&mut self) {
-        self.selection = None;
+        self.selection.clear();
         self.geste = None;
         self.texte = None;
     }
@@ -969,6 +1295,142 @@ fn raison(message: &str) -> String {
         Some((avant, apres)) if avant.contains("annotation n°") => apres.to_owned(),
         _ => message.to_owned(),
     }
+}
+
+/// Le geste qui commence une zone en `point`.
+fn zone_commencee(outil: Outil, forme: FormeDeZone, point: Point) -> Geste {
+    let (points, survol) = match forme {
+        FormeDeZone::Rectangle | FormeDeZone::Ellipse => (vec![point, point], None),
+        FormeDeZone::Libre => (vec![point], None),
+        FormeDeZone::Lasso => (vec![point], Some(point)),
+    };
+    Geste::Zone {
+        outil,
+        forme,
+        points,
+        survol,
+    }
+}
+
+/// Les sommets d'un contour de masque tracé par `points` : arrondis au coin de pixel le plus
+/// proche, dans l'image, sans répétition ni sommet au milieu d'un côté droit — ils ne
+/// changent rien aux pixels couverts, et grossiraient le document.
+fn sommets_sur_la_grille(points: &[Point], largeur: u32, hauteur: u32) -> Vec<PointPx> {
+    let sur_la_grille = |v: f32, max: u32| v.round().clamp(0.0, max as f32) as u32;
+    let mut sommets: Vec<PointPx> = Vec::with_capacity(points.len());
+    for p in points {
+        let q = PointPx::new(sur_la_grille(p.x, largeur), sur_la_grille(p.y, hauteur));
+        if sommets.last() != Some(&q) {
+            sommets.push(q);
+        }
+    }
+    while sommets.len() > 1 && sommets.first() == sommets.last() {
+        sommets.pop();
+    }
+    // Un sommet entre deux autres, sur le segment qui les joint et dans le même sens : un
+    // aller-retour, lui, se garde — il couvre les centres de pixel qu'il touche.
+    let mut i = 0;
+    while sommets.len() > 3 && i < sommets.len() {
+        let n = sommets.len();
+        let (a, b, c) = (sommets[(i + n - 1) % n], sommets[i], sommets[(i + 1) % n]);
+        let (abx, aby) = (
+            i64::from(b.x) - i64::from(a.x),
+            i64::from(b.y) - i64::from(a.y),
+        );
+        let (bcx, bcy) = (
+            i64::from(c.x) - i64::from(b.x),
+            i64::from(c.y) - i64::from(b.y),
+        );
+        if abx * bcy - aby * bcx == 0 && abx * bcx + aby * bcy > 0 {
+            sommets.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    sommets
+}
+
+/// Les points qui doivent être dans une zone pour qu'elle choisisse l'annotation : de quoi
+/// dire qu'elle l'entoure, sans compter l'épaisseur du trait.
+fn reperes(annotation: &Annotation) -> Vec<Point> {
+    let coins = |r: Rect| {
+        vec![
+            Point::new(r.x, r.y),
+            Point::new(r.x + r.largeur, r.y),
+            Point::new(r.x + r.largeur, r.y + r.hauteur),
+            Point::new(r.x, r.y + r.hauteur),
+        ]
+    };
+    // Les quatre points où l'ellipse touche son rectangle.
+    let extremites = |r: Rect| {
+        let (cx, cy) = (r.x + r.largeur / 2.0, r.y + r.hauteur / 2.0);
+        vec![
+            Point::new(cx, r.y),
+            Point::new(r.x + r.largeur, cy),
+            Point::new(cx, r.y + r.hauteur),
+            Point::new(r.x, cy),
+        ]
+    };
+    match annotation {
+        Annotation::Ligne { de, vers, .. } | Annotation::Fleche { de, vers, .. } => {
+            vec![*de, *vers]
+        }
+        Annotation::Rectangle { zone, .. } => coins(*zone),
+        Annotation::Ellipse { zone, .. } => extremites(*zone),
+        Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => points.clone(),
+        Annotation::Masque { zone, .. } => match zone {
+            ZoneMasque::Rectangle(r) => coins(rect_de(r)),
+            ZoneMasque::Ellipse(r) => extremites(rect_de(r)),
+            ZoneMasque::Contour(sommets) => sommets
+                .iter()
+                .map(|s| Point::new(s.x as f32, s.y as f32))
+                .collect(),
+        },
+        Annotation::Texte { .. } | Annotation::Etape { .. } => {
+            annotation.boite().map(coins).unwrap_or_default()
+        }
+    }
+}
+
+/// Des annotations déplacées ensemble de (`dx`, `dy`) pixels. Quand il y a des masques
+/// parmi elles, le déplacement se fait en pixels entiers, et s'arrête au bord de l'image pour
+/// le premier masque qui l'atteint : le groupe ne se déforme pas.
+pub fn deplacees(
+    annotations: &[Annotation],
+    dx: f32,
+    dy: f32,
+    (largeur, hauteur): (u32, u32),
+) -> Vec<Annotation> {
+    let masques: Vec<RectPx> = annotations
+        .iter()
+        .filter_map(|a| match a {
+            Annotation::Masque { zone, .. } => Some(zone.englobant()),
+            _ => None,
+        })
+        .collect();
+    let (dx, dy) = if masques.is_empty() {
+        (dx, dy)
+    } else {
+        let borne = |d: f32, debuts: &mut dyn Iterator<Item = (u32, u32)>, limite: u32| {
+            let (mut min, mut max) = (f64::NEG_INFINITY, f64::INFINITY);
+            // Un masque plus grand que l'image ne contraint pas les autres : il se cale
+            // seul contre le bord.
+            for (debut, cote) in debuts.filter(|&(_, cote)| cote <= limite) {
+                min = min.max(-f64::from(debut));
+                max = max.min(f64::from(limite) - f64::from(debut) - f64::from(cote));
+            }
+            let d = f64::from(d).round();
+            (if min <= max { d.clamp(min, max) } else { d }) as f32
+        };
+        (
+            borne(dx, &mut masques.iter().map(|r| (r.x, r.largeur)), largeur),
+            borne(dy, &mut masques.iter().map(|r| (r.y, r.hauteur)), hauteur),
+        )
+    };
+    annotations
+        .iter()
+        .map(|a| deplacee(a, dx, dy, (largeur, hauteur)))
+        .collect()
 }
 
 /// Une annotation déplacée de (`dx`, `dy`) pixels. Un masque reste sur la grille des pixels,
@@ -996,15 +1458,52 @@ pub fn deplacee(
             }
         }
         Annotation::Masque { zone, .. } => {
-            let x = (zone.x as f32 + dx).round();
-            let y = (zone.y as f32 + dy).round();
-            zone.x = x.clamp(0.0, largeur.saturating_sub(1) as f32) as u32;
-            zone.y = y.clamp(0.0, hauteur.saturating_sub(1) as f32) as u32;
+            *zone = zone_deplacee(zone, dx, dy, (largeur, hauteur));
         }
         Annotation::Texte { position, .. } => *position = decale(*position),
         Annotation::Etape { centre, .. } => *centre = decale(*centre),
     }
     a
+}
+
+/// Une zone de masque déplacée de (`dx`, `dy`) pixels, arrondis : elle reste sur la grille
+/// des pixels, et entière dans l'image tant qu'elle y tient — un masque ne doit jamais cesser
+/// de couvrir quelque chose. Un masque plus grand que l'image s'y cale sur le bord haut gauche ;
+/// s'il ne couvrait plus rien ainsi, il ne bouge pas.
+fn zone_deplacee(
+    zone: &ZoneMasque,
+    dx: f32,
+    dy: f32,
+    (largeur, hauteur): (u32, u32),
+) -> ZoneMasque {
+    let englobant = zone.englobant();
+    let decalage = |coin: u32, cote: u32, d: f32, limite: u32| -> i64 {
+        let voulu = (coin as f64 + f64::from(d)).round() as i64;
+        voulu.clamp(0, i64::from(limite.saturating_sub(cote))) - i64::from(coin)
+    };
+    let ddx = decalage(englobant.x, englobant.largeur, dx, largeur);
+    let ddy = decalage(englobant.y, englobant.hauteur, dy, hauteur);
+    let bouge = |v: u32, d: i64| (i64::from(v) + d).clamp(0, i64::from(u32::MAX)) as u32;
+    let rect = |r: &RectPx| RectPx {
+        x: bouge(r.x, ddx),
+        y: bouge(r.y, ddy),
+        ..*r
+    };
+    let deplacee = match zone {
+        ZoneMasque::Rectangle(r) => ZoneMasque::Rectangle(rect(r)),
+        ZoneMasque::Ellipse(r) => ZoneMasque::Ellipse(rect(r)),
+        ZoneMasque::Contour(sommets) => ZoneMasque::Contour(
+            sommets
+                .iter()
+                .map(|p| PointPx::new(bouge(p.x, ddx), bouge(p.y, ddy)))
+                .collect(),
+        ),
+    };
+    if deplacee.couvre_un_pixel(largeur, hauteur) {
+        deplacee
+    } else {
+        zone.clone()
+    }
 }
 
 /// `point` touche-t-il ce que l'annotation dessine, à `tolerance` près ? Un rectangle ou
@@ -1031,32 +1530,75 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         }
         Annotation::Ellipse { zone, trace, fond } => {
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
-            let (rx, ry) = (zone.largeur / 2.0, zone.hauteur / 2.0);
-            let (cx, cy) = (zone.x + rx, zone.y + ry);
-            let (ex, ey) = (p.x - cx, p.y - cy);
-            let rho = ex.hypot(ey);
-            let d = (ex / rx).hypot(ey / ry);
-            // `rho / d` : le rayon de l'ellipse dans la direction du point.
-            let ecart = if d > 0.0 { rho - rho / d } else { -rx.min(ry) };
+            let ecart = ecart_a_l_ellipse(p, *zone);
             if fond.is_some() {
                 return ecart <= marge;
             }
             ecart.abs() <= marge
         }
-        Annotation::Masque { zone, .. } => dans(
-            p,
-            Rect {
-                x: zone.x as f32,
-                y: zone.y as f32,
-                largeur: zone.largeur as f32,
-                hauteur: zone.hauteur as f32,
-            },
-            tolerance,
-        ),
+        Annotation::Masque { zone, .. } => match zone {
+            ZoneMasque::Rectangle(r) => dans(p, rect_de(r), tolerance),
+            ZoneMasque::Ellipse(r) => ecart_a_l_ellipse(p, rect_de(r)) <= tolerance,
+            ZoneMasque::Contour(sommets) => {
+                let sommets: Vec<Point> = sommets
+                    .iter()
+                    .map(|s| Point::new(s.x as f32, s.y as f32))
+                    .collect();
+                dans_le_polygone(p, &sommets)
+                    || cotes(&sommets).any(|(a, b)| distance_au_segment(p, a, b) <= tolerance)
+            }
+        },
         Annotation::Texte { .. } | Annotation::Etape { .. } => {
             annotation.boite().is_some_and(|b| dans(p, b, tolerance))
         }
     }
+}
+
+fn rect_de(r: &RectPx) -> Rect {
+    Rect {
+        x: r.x as f32,
+        y: r.y as f32,
+        largeur: r.largeur as f32,
+        hauteur: r.hauteur as f32,
+    }
+}
+
+/// La distance de `p` au bord de l'ellipse inscrite dans `zone`, le long du rayon qui passe
+/// par lui : négative dedans, positive dehors.
+fn ecart_a_l_ellipse(p: Point, zone: Rect) -> f32 {
+    let (rx, ry) = (zone.largeur / 2.0, zone.hauteur / 2.0);
+    let (cx, cy) = (zone.x + rx, zone.y + ry);
+    let (ex, ey) = (p.x - cx, p.y - cy);
+    let rho = ex.hypot(ey);
+    let d = (ex / rx).hypot(ey / ry);
+    // `rho / d` : le rayon de l'ellipse dans la direction du point.
+    if d > 0.0 { rho - rho / d } else { -rx.min(ry) }
+}
+
+/// Les côtés du polygone fermé de `sommets`.
+fn cotes(sommets: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    sommets
+        .iter()
+        .zip(sommets.iter().cycle().skip(1))
+        .map(|(a, b)| (*a, *b))
+}
+
+/// `p` est-il dans le polygone fermé de `sommets`, selon l'enroulement non nul — la règle
+/// du cœur pour les contours de masque ?
+fn dans_le_polygone(p: Point, sommets: &[Point]) -> bool {
+    if sommets.len() < 3 {
+        return false;
+    }
+    let mut enroulement = 0;
+    for (a, b) in cotes(sommets) {
+        let produit = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        if a.y <= p.y && b.y > p.y && produit > 0.0 {
+            enroulement += 1;
+        } else if a.y > p.y && b.y <= p.y && produit < 0.0 {
+            enroulement -= 1;
+        }
+    }
+    enroulement != 0
 }
 
 /// `p` est-il dans `zone` agrandie de `marge` de chaque côté — rétrécie si elle est
@@ -1103,7 +1645,7 @@ mod tests {
 
     fn tracer(edition: &mut Edition, outil: Outil, de: Point, vers: Point) -> bool {
         let reglages = Reglages::default();
-        edition.appuyer(outil, de, 4.0);
+        edition.appuyer(outil, de, 4.0, &reglages);
         edition.glisser(vers);
         edition.relacher(&reglages)
     }
@@ -1192,12 +1734,12 @@ mod tests {
         };
         assert_eq!(
             *zone,
-            RectPx {
+            ZoneMasque::Rectangle(RectPx {
                 x: 0,
                 y: 10,
                 largeur: 31,
                 hauteur: 70
-            }
+            })
         );
         // Un masque tracé entièrement hors de l'image n'existe pas : il ne couvrirait rien.
         assert!(!tracer(
@@ -1206,6 +1748,479 @@ mod tests {
             p(120.0, 10.0),
             p(200.0, 50.0)
         ));
+    }
+
+    // --- Les zones de masque et de sélection (issue #20) ----------------------------------
+
+    fn reglages_de_zone(forme: FormeDeZone) -> Reglages {
+        Reglages {
+            zone_du_masque: forme,
+            zone_de_selection: forme,
+            ..Reglages::default()
+        }
+    }
+
+    /// Un glissé de `points[0]` à `points[n]`, passant par les autres.
+    fn glisser_par(e: &mut Edition, outil: Outil, points: &[Point], reglages: &Reglages) -> bool {
+        e.appuyer(outil, points[0], 4.0, reglages);
+        for &q in &points[1..] {
+            e.glisser(q);
+        }
+        e.relacher(reglages)
+    }
+
+    fn zone_du_masque(e: &Edition, indice: usize) -> ZoneMasque {
+        match &e.document().annotations[indice] {
+            Annotation::Masque { zone, .. } => zone.clone(),
+            autre => panic!("pas un masque : {autre:?}"),
+        }
+    }
+
+    fn sommets(points: &[[u32; 2]]) -> ZoneMasque {
+        ZoneMasque::Contour(points.iter().map(|&q| q.into()).collect())
+    }
+
+    #[test]
+    fn un_masque_prend_la_forme_de_sa_zone() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        let ellipse = reglages_de_zone(FormeDeZone::Ellipse);
+        assert!(glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(10.4, 20.0), p(60.2, 70.0)],
+            &ellipse
+        ));
+        assert_eq!(
+            zone_du_masque(&e, 0),
+            ZoneMasque::Ellipse(RectPx {
+                x: 10,
+                y: 20,
+                largeur: 51,
+                hauteur: 50
+            })
+        );
+        // À main levée : le tracé, sur la grille, refermé.
+        let libre = reglages_de_zone(FormeDeZone::Libre);
+        assert!(glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[
+                p(100.2, 10.0),
+                p(140.0, 12.4),
+                p(150.0, 50.0),
+                p(110.0, 60.0)
+            ],
+            &libre
+        ));
+        assert_eq!(
+            zone_du_masque(&e, 1),
+            sommets(&[[100, 10], [140, 12], [150, 50], [110, 60]])
+        );
+        assert!(e.document().valider().is_ok());
+    }
+
+    #[test]
+    fn le_lasso_pose_un_sommet_par_clic_et_se_referme() {
+        let lasso = reglages_de_zone(FormeDeZone::Lasso);
+        let mut e = Edition::nouvelle(document(200, 100));
+        for q in [p(10.0, 10.0), p(80.0, 12.0), p(60.0, 70.0)] {
+            assert!(!e.poser_sommet(Outil::Masque, q, 3.0, &lasso));
+            assert!(e.lasso_en_cours());
+        }
+        // Un double-clic pose deux fois le même point : un seul sommet.
+        e.poser_sommet(Outil::Masque, p(20.0, 60.0), 3.0, &lasso);
+        e.poser_sommet(Outil::Masque, p(20.5, 60.0), 3.0, &lasso);
+        // Le pointeur suit le lasso, mais n'entre pas dans l'aperçu : seul le bord le montre.
+        e.survoler(p(5.0, 40.0));
+        assert_eq!(
+            e.zone_en_cours(),
+            Some((
+                FormeDeZone::Lasso,
+                vec![
+                    p(10.0, 10.0),
+                    p(80.0, 12.0),
+                    p(60.0, 70.0),
+                    p(20.0, 60.0),
+                    p(5.0, 40.0)
+                ]
+            ))
+        );
+        let (apercu, _) = e.apercu(&lasso);
+        assert_eq!(apercu.annotations.len(), 1);
+        // Un clic sur le premier sommet le referme.
+        assert!(e.poser_sommet(Outil::Masque, p(11.0, 9.0), 3.0, &lasso));
+        assert!(!e.lasso_en_cours());
+        assert_eq!(
+            zone_du_masque(&e, 0),
+            sommets(&[[10, 10], [80, 12], [60, 70], [20, 60]])
+        );
+
+        // Entrée le referme aussi ; et l'effacement retire le dernier sommet.
+        for q in [
+            p(100.0, 10.0),
+            p(150.0, 10.0),
+            p(190.0, 90.0),
+            p(120.0, 80.0),
+        ] {
+            e.poser_sommet(Outil::Masque, q, 3.0, &lasso);
+        }
+        assert!(e.retirer_dernier_sommet());
+        assert!(e.fermer_lasso(&lasso));
+        assert_eq!(
+            zone_du_masque(&e, 1),
+            sommets(&[[100, 10], [150, 10], [190, 90]])
+        );
+        assert!(!e.fermer_lasso(&lasso), "plus de lasso ouvert");
+        assert!(!e.retirer_dernier_sommet(), "plus de lasso ouvert");
+    }
+
+    #[test]
+    fn un_lasso_de_moins_de_trois_sommets_ou_abandonne_ne_pose_rien() {
+        let lasso = reglages_de_zone(FormeDeZone::Lasso);
+        let mut e = Edition::nouvelle(document(200, 100));
+        e.poser_sommet(Outil::Masque, p(10.0, 10.0), 3.0, &lasso);
+        e.poser_sommet(Outil::Masque, p(80.0, 12.0), 3.0, &lasso);
+        assert!(!e.fermer_lasso(&lasso));
+        // Effacer tous les sommets l'abandonne.
+        e.poser_sommet(Outil::Masque, p(10.0, 10.0), 3.0, &lasso);
+        assert!(e.retirer_dernier_sommet());
+        assert!(!e.lasso_en_cours());
+        // Échap l'abandonne.
+        for q in [p(10.0, 10.0), p(80.0, 12.0), p(60.0, 70.0)] {
+            e.poser_sommet(Outil::Masque, q, 3.0, &lasso);
+        }
+        e.abandonner_geste();
+        assert!(!e.fermer_lasso(&lasso));
+        assert!(e.document().annotations.is_empty());
+        assert!(!e.est_modifie());
+    }
+
+    /// Un lasso commencé prend tous les appuis comme des sommets — un glissé pose le sien au
+    /// départ et un autre au relâché —, même avec un autre outil en main.
+    #[test]
+    fn un_lasso_ouvert_prend_les_appuis_et_les_glisses() {
+        let lasso = reglages_de_zone(FormeDeZone::Lasso);
+        let mut e = Edition::nouvelle(document(200, 100));
+        tracer(&mut e, Outil::Fleche, p(5.0, 5.0), p(40.0, 40.0));
+        assert!(!glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(10.0, 10.0), p(50.0, 30.0), p(80.0, 12.0)],
+            &lasso
+        ));
+        assert!(e.lasso_en_cours());
+        // Un appui sur la flèche, l'outil de sélection en main : un sommet, pas un choix.
+        e.appuyer(Outil::Selection, p(20.0, 20.0), 4.0, &lasso);
+        assert!(!e.relacher(&lasso));
+        assert!(e.selection().is_empty());
+        assert!(e.fermer_lasso(&lasso));
+        assert_eq!(
+            zone_du_masque(&e, 1),
+            sommets(&[[10, 10], [80, 12], [20, 20]])
+        );
+    }
+
+    #[test]
+    fn une_zone_qui_ne_couvre_aucun_pixel_ne_pose_pas_de_masque() {
+        let mut e = Edition::nouvelle(document(100, 80));
+        let libre = reglages_de_zone(FormeDeZone::Libre);
+        // Hors de l'image, ramené sur son bord : un trait de largeur nulle, au-delà des
+        // centres de pixel.
+        assert!(!glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(120.0, 10.0), p(160.0, 20.0), p(130.0, 50.0)],
+            &libre
+        ));
+        // Un aller-retour sur une ligne : aucune surface.
+        assert!(!glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(10.0, 10.0), p(40.0, 10.0), p(20.0, 10.0)],
+            &libre
+        ));
+        let ellipse = reglages_de_zone(FormeDeZone::Ellipse);
+        assert!(!glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(10.0, 10.0), p(11.0, 40.0)],
+            &ellipse
+        ));
+        assert!(e.document().annotations.is_empty());
+    }
+
+    #[test]
+    fn les_sommets_se_posent_sur_la_grille_sans_rien_de_superflu() {
+        let q = |x: f32, y: f32| p(x, y);
+        // Arrondis, bornés à l'image, sans répétition, sans le retour au point de départ.
+        assert_eq!(
+            sommets_sur_la_grille(
+                &[
+                    q(-3.0, 2.4),
+                    q(0.2, 2.0),
+                    q(10.6, 1.5),
+                    q(10.6, 30.0),
+                    q(-1.0, 2.0)
+                ],
+                20,
+                20
+            ),
+            [
+                PointPx::new(0, 2),
+                PointPx::new(11, 2),
+                PointPx::new(11, 20)
+            ]
+        );
+        // Un sommet au milieu d'un côté droit disparaît ; la pointe d'un aller-retour reste.
+        assert_eq!(
+            sommets_sur_la_grille(
+                &[
+                    q(0.0, 0.0),
+                    q(5.0, 0.0),
+                    q(10.0, 0.0),
+                    q(10.0, 10.0),
+                    q(10.0, 4.0),
+                    q(10.0, 6.0)
+                ],
+                20,
+                20
+            ),
+            [
+                PointPx::new(0, 0),
+                PointPx::new(10, 0),
+                PointPx::new(10, 10),
+                PointPx::new(10, 4),
+                PointPx::new(10, 6)
+            ]
+        );
+    }
+
+    fn fleche(de: Point, vers: Point) -> Annotation {
+        Annotation::Fleche {
+            de,
+            vers,
+            trace: Reglages::default().trait_(),
+        }
+    }
+
+    /// La sélection trace une zone hors des annotations, et choisit celles qu'elle entoure
+    /// entièrement ; un clic garde son effet : il choisit celle qu'il touche, ou rien.
+    #[test]
+    fn une_zone_de_selection_choisit_ce_qu_elle_entoure() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.document_mut_hors_historique().annotations = vec![
+            fleche(p(50.0, 50.0), p(100.0, 80.0)),
+            fleche(p(60.0, 150.0), p(110.0, 160.0)),
+            // À cheval sur le bord des zones tracées plus bas.
+            fleche(p(150.0, 60.0), p(260.0, 60.0)),
+        ];
+        e.marquer_enregistre();
+        let rectangle = reglages_de_zone(FormeDeZone::Rectangle);
+        assert!(!glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(20.0, 20.0), p(200.0, 200.0)],
+            &rectangle
+        ));
+        assert_eq!(e.selection(), [0, 1]);
+        let ellipse = reglages_de_zone(FormeDeZone::Ellipse);
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(30.0, 30.0), p(130.0, 110.0)],
+            &ellipse,
+        );
+        assert_eq!(e.selection(), [0]);
+        let libre = reglages_de_zone(FormeDeZone::Libre);
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[
+                p(40.0, 130.0),
+                p(200.0, 130.0),
+                p(200.0, 190.0),
+                p(40.0, 190.0),
+            ],
+            &libre,
+        );
+        assert_eq!(e.selection(), [1]);
+        // Le lasso de la sélection : un glissé hors des annotations le commence, des clics le
+        // continuent.
+        let lasso = reglages_de_zone(FormeDeZone::Lasso);
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(140.0, 40.0), p(300.0, 40.0)],
+            &lasso,
+        );
+        e.poser_sommet(Outil::Selection, p(300.0, 90.0), 3.0, &lasso);
+        e.poser_sommet(Outil::Selection, p(140.0, 90.0), 3.0, &lasso);
+        assert!(!e.fermer_lasso(&lasso), "le document ne change pas");
+        assert_eq!(e.selection(), [2]);
+        // Un clic hors des annotations ne choisit rien.
+        e.selectionner(e.toucher(p(300.0, 250.0), 3.0));
+        assert!(e.selection().is_empty());
+        assert!(!e.est_modifie());
+    }
+
+    #[test]
+    fn les_annotations_choisies_se_deplacent_se_retouchent_et_s_effacent_ensemble() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.document_mut_hors_historique().annotations = vec![
+            fleche(p(50.0, 50.0), p(100.0, 80.0)),
+            fleche(p(60.0, 150.0), p(110.0, 160.0)),
+            fleche(p(300.0, 250.0), p(350.0, 260.0)),
+        ];
+        let rectangle = reglages_de_zone(FormeDeZone::Rectangle);
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(20.0, 20.0), p(200.0, 200.0)],
+            &rectangle,
+        );
+        assert_eq!(e.selection(), [0, 1]);
+        // Saisir l'une des deux les emporte toutes deux.
+        assert!(glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(75.0, 65.0), p(85.0, 60.0)],
+            &rectangle
+        ));
+        assert_eq!(e.selection(), [0, 1]);
+        let annotations = &e.document().annotations;
+        assert_eq!(annotations[0], fleche(p(60.0, 45.0), p(110.0, 75.0)));
+        assert_eq!(annotations[1], fleche(p(70.0, 145.0), p(120.0, 155.0)));
+        assert_eq!(annotations[2], fleche(p(300.0, 250.0), p(350.0, 260.0)));
+        // Une couleur pour toutes, en un seul pas d'historique.
+        assert!(e.colorer_selection(PALETTE[4].1));
+        assert!(e.document().annotations[..2].iter().all(
+            |a| matches!(a, Annotation::Fleche { trace, .. } if trace.couleur == PALETTE[4].1)
+        ));
+        assert!(e.annuler());
+        assert_eq!(
+            e.document().annotations[0],
+            fleche(p(60.0, 45.0), p(110.0, 75.0))
+        );
+        // Effacées ensemble ; un annuler les rend toutes deux.
+        e.selectionner(Some(0));
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(20.0, 20.0), p(200.0, 200.0)],
+            &rectangle,
+        );
+        assert!(e.supprimer_selection());
+        assert_eq!(
+            e.document().annotations,
+            [fleche(p(300.0, 250.0), p(350.0, 260.0))]
+        );
+        assert!(e.annuler());
+        assert_eq!(e.document().annotations.len(), 3);
+        // Saisir une annotation qui n'est pas choisie ne choisit qu'elle.
+        e.selectionner(None);
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(20.0, 20.0), p(200.0, 200.0)],
+            &rectangle,
+        );
+        glisser_par(
+            &mut e,
+            Outil::Selection,
+            &[p(325.0, 255.0), p(326.0, 255.0)],
+            &rectangle,
+        );
+        assert_eq!(e.selection(), [2]);
+    }
+
+    /// Un groupe qui porte des masques bouge en pixels entiers, et s'arrête au bord pour le
+    /// premier masque qui l'atteint : rien ne glisse par rapport au reste.
+    #[test]
+    fn un_groupe_qui_porte_un_masque_s_arrete_au_bord_sans_se_deformer() {
+        let masque = |x: u32| Annotation::Masque {
+            zone: ZoneMasque::Ellipse(RectPx {
+                x,
+                y: 10,
+                largeur: 20,
+                hauteur: 20,
+            }),
+            motif: GenreMasque::Aplat {
+                couleur: NOIR_APLAT,
+            },
+        };
+        let groupe = [masque(10), masque(50), fleche(p(5.0, 50.0), p(30.0, 60.0))];
+        let deplace = deplacees(&groupe, -30.5, 3.5, (100, 80));
+        // Le premier masque touche le bord gauche après 10 pixels : tous s'arrêtent là.
+        assert_eq!(deplace[0], masque(0).a_la_hauteur(14));
+        assert_eq!(deplace[1], masque(40).a_la_hauteur(14));
+        assert_eq!(deplace[2], fleche(p(-5.0, 54.0), p(20.0, 64.0)));
+        // Sans masque, le déplacement est libre, sans arrondi.
+        let deplace = deplacees(&groupe[2..], -30.5, 3.5, (100, 80));
+        assert_eq!(deplace[0], fleche(p(-25.5, 53.5), p(-0.5, 63.5)));
+    }
+
+    trait ALaHauteur {
+        fn a_la_hauteur(self, y: u32) -> Self;
+    }
+
+    impl ALaHauteur for Annotation {
+        fn a_la_hauteur(mut self, y: u32) -> Self {
+            if let Annotation::Masque {
+                zone: ZoneMasque::Ellipse(r),
+                ..
+            } = &mut self
+            {
+                r.y = y;
+            }
+            self
+        }
+    }
+
+    #[test]
+    fn la_pixelisation_se_choisit_et_se_regle_comme_un_motif() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        let reglages = Reglages {
+            motif: Motif::Pixelisation,
+            ..Reglages::default()
+        };
+        assert!(glisser_par(
+            &mut e,
+            Outil::Masque,
+            &[p(10.0, 10.0), p(60.0, 60.0)],
+            &reglages
+        ));
+        let grain = |e: &Edition| match &e.document().annotations[0] {
+            Annotation::Masque {
+                motif: GenreMasque::Pixelisation { grain },
+                ..
+            } => *grain,
+            autre => panic!("{autre:?}"),
+        };
+        assert_eq!(grain(&e), 12);
+        e.selectionner(Some(0));
+        let gros = Reglages {
+            taille: Taille::Grande,
+            ..reglages
+        };
+        assert!(e.dimensionner_selection(&gros));
+        assert_eq!(grain(&e), 18);
+        // Le grain ne descend jamais sous le minimum du format, même petit et sans Retina.
+        let fin = Reglages {
+            taille: Taille::Fine,
+            echelle: 0.25,
+            ..reglages
+        };
+        assert!(e.dimensionner_selection(&fin));
+        assert_eq!(grain(&e), GRAIN_MIN_PIXELISATION);
+        assert!(e.changer_motif_selection(&Reglages::default()));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Masque {
+                motif: GenreMasque::Mosaique { .. },
+                ..
+            }
+        ));
+        assert!(e.document().valider().is_ok());
     }
 
     #[test]
@@ -1231,7 +2246,7 @@ mod tests {
     #[test]
     fn le_crayon_garde_un_point_par_pixel_parcouru() {
         let mut e = Edition::nouvelle(document(200, 100));
-        e.appuyer(Outil::Crayon, p(10.0, 10.0), 4.0);
+        e.appuyer(Outil::Crayon, p(10.0, 10.0), 4.0, &Reglages::default());
         for i in 1..=100 {
             e.glisser(p(10.0 + i as f32 * 0.1, 10.0));
         }
@@ -1312,7 +2327,7 @@ mod tests {
                 trace: Reglages::default().trait_(),
             }
         );
-        assert_eq!(e.selection(), Some(0));
+        assert_eq!(e.selection(), [0]);
         assert!(e.annuler());
         assert!(e.annuler());
         assert!(e.document().annotations.is_empty());
@@ -1326,7 +2341,7 @@ mod tests {
     fn pendant_un_deplacement_l_apercu_montre_l_annotation_deplacee() {
         let mut e = Edition::nouvelle(document(400, 300));
         tracer(&mut e, Outil::Ligne, p(100.0, 100.0), p(200.0, 100.0));
-        e.appuyer(Outil::Selection, p(150.0, 100.0), 3.0);
+        e.appuyer(Outil::Selection, p(150.0, 100.0), 3.0, &Reglages::default());
         e.glisser(p(150.0, 150.0));
         let (apercu, erreur) = e.apercu(&Reglages::default());
         assert_eq!(erreur, None);
@@ -1339,31 +2354,57 @@ mod tests {
         );
     }
 
+    /// Un masque déplacé reste sur la grille des pixels, entier dans l'image : poussé contre
+    /// un bord, il s'y arrête, quelle que soit sa forme.
     #[test]
     fn un_masque_deplace_ne_sort_pas_de_l_image() {
-        let masque = Annotation::Masque {
-            zone: RectPx {
-                x: 10,
-                y: 10,
-                largeur: 20,
+        let aplat = GenreMasque::Aplat {
+            couleur: NOIR_APLAT,
+        };
+        let carre = RectPx {
+            x: 10,
+            y: 10,
+            largeur: 20,
+            hauteur: 20,
+        };
+        for zone in [
+            ZoneMasque::Rectangle(carre),
+            ZoneMasque::Ellipse(carre),
+            ZoneMasque::Contour(vec![
+                PointPx::new(10, 10),
+                PointPx::new(30, 18),
+                PointPx::new(14, 30),
+            ]),
+        ] {
+            let masque = Annotation::Masque {
+                zone: zone.clone(),
+                motif: aplat,
+            };
+            let coin = |dx: f32, dy: f32| {
+                let Annotation::Masque { zone, .. } = deplacee(&masque, dx, dy, (100, 80)) else {
+                    panic!();
+                };
+                let r = zone.englobant();
+                (r.x, r.y)
+            };
+            assert_eq!(coin(-50.4, 500.0), (0, 60), "{zone:?}");
+            assert_eq!(coin(500.0, -50.4), (80, 0), "{zone:?}");
+            assert_eq!(coin(3.6, -2.4), (14, 8), "{zone:?}");
+        }
+        // Plus grand que l'image, il se cale sur son coin haut gauche.
+        let geant = Annotation::Masque {
+            zone: ZoneMasque::Rectangle(RectPx {
+                x: 5,
+                y: 5,
+                largeur: 300,
                 hauteur: 20,
-            },
-            motif: GenreMasque::Aplat {
-                couleur: NOIR_APLAT,
-            },
+            }),
+            motif: aplat,
         };
-        let Annotation::Masque { zone, .. } = deplacee(&masque, -50.4, 500.0, (100, 80)) else {
+        let Annotation::Masque { zone, .. } = deplacee(&geant, 40.0, 3.0, (100, 80)) else {
             panic!();
         };
-        assert_eq!((zone.x, zone.y), (0, 79));
-        let Annotation::Masque { zone, .. } = deplacee(&masque, 500.0, -50.4, (100, 80)) else {
-            panic!();
-        };
-        assert_eq!((zone.x, zone.y), (99, 0));
-        let Annotation::Masque { zone, .. } = deplacee(&masque, 3.6, -2.4, (100, 80)) else {
-            panic!();
-        };
-        assert_eq!((zone.x, zone.y), (14, 8));
+        assert_eq!((zone.englobant().x, zone.englobant().y), (0, 8));
     }
 
     #[test]
@@ -1572,7 +2613,7 @@ mod tests {
             echelle: 1.333_333,
             ..Reglages::default()
         };
-        e.appuyer(Outil::Fleche, p(10.034, 20.0499), 3.0);
+        e.appuyer(Outil::Fleche, p(10.034, 20.0499), 3.0, &Reglages::default());
         e.glisser(p(110.0, 120.96));
         assert!(e.relacher(&reglages));
         let Annotation::Fleche { de, vers, trace } = &e.document().annotations[0] else {
@@ -1607,7 +2648,7 @@ mod tests {
         e.poser_etape(p(50.04, 60.0), &reglages);
         e.poser_etape(p(150.0, 60.0), &reglages);
         // Posée d'un geste : elle suit le pointeur, et se pose au relâché.
-        e.appuyer(Outil::Numero, p(10.0, 10.0), 4.0);
+        e.appuyer(Outil::Numero, p(10.0, 10.0), 4.0, &Reglages::default());
         e.glisser(p(250.0, 80.0));
         let (apercu, _) = e.apercu(&reglages);
         assert!(matches!(
@@ -1746,7 +2787,7 @@ mod tests {
     #[test]
     fn une_etape_posee_hors_de_l_image_y_est_ramenee() {
         let mut e = Edition::nouvelle(document(100, 80));
-        e.appuyer(Outil::Numero, p(50.0, 50.0), 4.0);
+        e.appuyer(Outil::Numero, p(50.0, 50.0), 4.0, &Reglages::default());
         e.glisser(p(-40.0, 300.0));
         assert!(e.relacher(&Reglages::default()));
         assert!(matches!(

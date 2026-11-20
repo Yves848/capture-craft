@@ -88,7 +88,10 @@ abandonne le job, qui se relance depuis le pipeline.
      suivent ;
    - si la version change ce que le site décrit (un système de plus, la signature sous
      Windows, la capture sous Linux), ses textes changent dans la même demande, en français
-     et en anglais, dans `site/langues/`. Le numéro seul ne les corrige pas.
+     et en anglais, dans `site/langues/`. Le numéro seul ne les corrige pas. Ainsi, la
+     première version qui porte la pixelisation (issue #20, ADR 0022) dément « le masque
+     détruit l'information » et « ne contient plus ce qui a été masqué » : ces phrases ne
+     valent plus que pour la mosaïque et l'aplat.
 
    Puis `bash site/deploy/mise-en-ligne.sh`, qui essaie chaque lien vers la release avant de
    publier ([site/README.md](../site/README.md#quand-une-version-sort)).

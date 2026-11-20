@@ -13,7 +13,10 @@ use sha2::{Digest, Sha256};
 
 use crate::etape::{self, FormeEtape, TAILLE_MAX_ETAPE};
 use crate::texte::{self, Graisse};
-use crate::{Avertissement, Cadre, Couleur, Emprise, Erreur, Point, Rect, RectPx, decoder_png};
+use crate::{
+    Avertissement, Cadre, Couleur, Emprise, Erreur, Point, PointPx, Rect, RectPx, decoder_png,
+    masque,
+};
 
 /// Ce que porte le champ `format` de tout document.
 pub const FORMAT: &str = "capture-craft/document";
@@ -25,7 +28,8 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 1 — figée par la 0.1.0 : ligne, flèche, rectangle, ellipse, crayon,
 ///   surligneur, masque, texte, et la provenance ;
 /// - version 2 — ouverte jusqu'à la prochaine version publiée de l'outil : l'étape
-///   numérotée, et le cadre (ADR 0018).
+///   numérotée, le cadre (ADR 0018), le masque en ellipse ou en contour, et la
+///   pixelisation (ADR 0022, ADR 0023).
 pub const VERSION: u32 = 2;
 
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
@@ -162,8 +166,12 @@ pub enum Annotation {
     /// Comme un crayon, mais qui teinte ce qu'il couvre au lieu de le recouvrir : un texte
     /// noir surligné reste noir.
     Surligneur { points: Vec<Point>, trace: Trace },
-    /// Détruit ce qu'il couvre, sans le lire — voir le module `masque`.
-    Masque { zone: RectPx, motif: GenreMasque },
+    /// Couvre sa zone : un aplat et une mosaïque y détruisent l'image sans la lire, une
+    /// pixelisation la lit — voir le module `masque`.
+    Masque {
+        zone: ZoneMasque,
+        motif: GenreMasque,
+    },
     /// Un texte, écrit avec la police de l'outil (ADR 0006) : `position` est le coin haut
     /// gauche de sa première ligne, `taille` son cadratin en pixels. Les lignes se séparent
     /// par `\n`.
@@ -194,18 +202,183 @@ pub enum Annotation {
 /// flottante ne représente plus : le texte ne se dessinerait pas, sans le dire.
 pub const TAILLE_MAX_TEXTE: f32 = 10_000.0;
 
-/// Ce qu'un masque met à la place de l'image. Aucun des deux ne lit l'image.
+/// Le plus petit grain d'une pixelisation, en pixels. En deçà, un texte pixelisé se lit
+/// presque à l'œil.
+pub const GRAIN_MIN_PIXELISATION: u32 = 4;
+
+/// Ce qu'un masque met à la place de l'image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "genre", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GenreMasque {
-    /// Une couleur unie.
+    /// Une couleur unie. Ne lit pas l'image.
     Aplat { couleur: Couleur },
-    /// Des pavés de `grain` pixels de côté, autour de `couleur`, tirés de `graine`.
+    /// Des pavés de `grain` pixels de côté, autour de `couleur`, tirés de `graine`. Ne lit pas
+    /// l'image.
     Mosaique {
         couleur: Couleur,
         grain: u32,
         graine: u32,
     },
+    /// Des pavés de `grain` pixels de côté, chacun de la couleur moyenne de ce qu'il couvre
+    /// (issue #20, ADR 0022). Elle **lit** l'image : un texte pixelisé peut se retrouver.
+    /// Version 2 du format.
+    Pixelisation { grain: u32 },
+}
+
+impl GenreMasque {
+    /// Ce motif détruit-il ce qu'il couvre ? Vrai de l'aplat et de la mosaïque, qui ne lisent
+    /// pas l'image ; faux de la pixelisation, qui en garde la moyenne de chaque pavé.
+    pub fn detruit(&self) -> bool {
+        match self {
+            GenreMasque::Aplat { .. } | GenreMasque::Mosaique { .. } => true,
+            GenreMasque::Pixelisation { .. } => false,
+        }
+    }
+}
+
+/// La zone d'un masque, en pixels entiers (ADR 0023). Elle couvre un pixel quand le centre
+/// de ce pixel est dedans ou sur son bord : un pixel est couvert en entier ou pas du tout.
+///
+/// Dans le document, un rectangle s'écrit comme en version 1, `{ "x", "y", "largeur",
+/// "hauteur" }` ; une ellipse, `{ "ellipse": { "x", "y", "largeur", "hauteur" } }`, inscrite
+/// dans ce rectangle ; un contour, `{ "contour": [[x, y], …] }`, un polygone fermé dont les
+/// sommets sont des coins de pixels — tracé point par point au lasso ou à main levée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "ZoneLue", into = "ZoneEcrite")]
+pub enum ZoneMasque {
+    Rectangle(RectPx),
+    /// Version 2 du format.
+    Ellipse(RectPx),
+    /// Au moins trois sommets. Version 2 du format.
+    Contour(Vec<PointPx>),
+}
+
+/// Le plus petit nombre de sommets d'un contour.
+const SOMMETS_MIN: usize = 3;
+
+impl ZoneMasque {
+    /// Le coin haut gauche de la zone : celui de son rectangle, de celui où l'ellipse est
+    /// inscrite, ou le plus petit `x` et le plus petit `y` des sommets du contour. Les pavés
+    /// d'une mosaïque ou d'une pixelisation se comptent depuis lui.
+    pub fn coin(&self) -> PointPx {
+        match self {
+            ZoneMasque::Rectangle(r) | ZoneMasque::Ellipse(r) => PointPx::new(r.x, r.y),
+            ZoneMasque::Contour(sommets) => PointPx::new(
+                sommets.iter().map(|p| p.x).min().unwrap_or(0),
+                sommets.iter().map(|p| p.y).min().unwrap_or(0),
+            ),
+        }
+    }
+
+    /// Le rectangle qui contient la zone.
+    pub fn englobant(&self) -> RectPx {
+        match self {
+            ZoneMasque::Rectangle(r) | ZoneMasque::Ellipse(r) => *r,
+            ZoneMasque::Contour(sommets) => {
+                let coin = self.coin();
+                let x1 = sommets.iter().map(|p| p.x).max().unwrap_or(0);
+                let y1 = sommets.iter().map(|p| p.y).max().unwrap_or(0);
+                RectPx {
+                    x: coin.x,
+                    y: coin.y,
+                    largeur: x1 - coin.x,
+                    hauteur: y1 - coin.y,
+                }
+            }
+        }
+    }
+
+    /// La zone couvre-t-elle au moins un pixel d'une image de cette taille ? Un masque qui
+    /// ne couvre rien est le pire des résultats plausibles : le document dit « masqué »,
+    /// l'image dit tout.
+    pub fn couvre_un_pixel(&self, largeur: u32, hauteur: u32) -> bool {
+        let mut couvre = false;
+        masque::segments(self, largeur, hauteur, |_, _, _| couvre = true);
+        couvre
+    }
+
+    /// Le nombre de pixels que la zone couvre dans une image de cette taille.
+    pub fn pixels_couverts(&self, largeur: u32, hauteur: u32) -> u64 {
+        let mut n = 0;
+        masque::segments(self, largeur, hauteur, |_, x0, x1| n += u64::from(x1 - x0));
+        n
+    }
+}
+
+/// Une zone telle qu'elle se lit : les champs de chacune des trois formes, dont une seule
+/// doit être là.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ZoneLue {
+    x: Option<u32>,
+    y: Option<u32>,
+    largeur: Option<u32>,
+    hauteur: Option<u32>,
+    ellipse: Option<RectPx>,
+    contour: Option<Vec<PointPx>>,
+}
+
+impl TryFrom<ZoneLue> for ZoneMasque {
+    type Error = String;
+
+    fn try_from(lue: ZoneLue) -> Result<Self, String> {
+        let rectangle = [lue.x, lue.y, lue.largeur, lue.hauteur];
+        let formes = usize::from(rectangle.iter().any(Option::is_some))
+            + usize::from(lue.ellipse.is_some())
+            + usize::from(lue.contour.is_some());
+        if formes != 1 {
+            return Err(
+                "la zone d'un masque est un rectangle { x, y, largeur, hauteur }, une \
+                        { ellipse } ou un { contour }, et une seule des trois"
+                    .into(),
+            );
+        }
+        if let Some(ellipse) = lue.ellipse {
+            return Ok(ZoneMasque::Ellipse(ellipse));
+        }
+        if let Some(contour) = lue.contour {
+            return Ok(ZoneMasque::Contour(contour));
+        }
+        match rectangle {
+            [Some(x), Some(y), Some(largeur), Some(hauteur)] => Ok(ZoneMasque::Rectangle(RectPx {
+                x,
+                y,
+                largeur,
+                hauteur,
+            })),
+            _ => {
+                let manquants: Vec<_> = ["x", "y", "largeur", "hauteur"]
+                    .iter()
+                    .zip(rectangle)
+                    .filter(|(_, v)| v.is_none())
+                    .map(|(nom, _)| format!("« {nom} »"))
+                    .collect();
+                Err(format!(
+                    "rectangle de masque incomplet : il manque {}",
+                    manquants.join(", ")
+                ))
+            }
+        }
+    }
+}
+
+/// Une zone telle qu'elle s'écrit : un rectangle comme en version 1.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum ZoneEcrite {
+    Rectangle(RectPx),
+    Ellipse { ellipse: RectPx },
+    Contour { contour: Vec<PointPx> },
+}
+
+impl From<ZoneMasque> for ZoneEcrite {
+    fn from(zone: ZoneMasque) -> Self {
+        match zone {
+            ZoneMasque::Rectangle(r) => ZoneEcrite::Rectangle(r),
+            ZoneMasque::Ellipse(ellipse) => ZoneEcrite::Ellipse { ellipse },
+            ZoneMasque::Contour(contour) => ZoneEcrite::Contour { contour },
+        }
+    }
 }
 
 impl Annotation {
@@ -224,8 +397,9 @@ impl Annotation {
         }
     }
 
-    /// La version du format qui a introduit ce type d'annotation (ADR 0017). Pas de cas par
-    /// défaut : un type ajouté ne compile pas tant que sa version n'est pas dite ici.
+    /// La version du format qui a introduit ce qu'emploie cette annotation (ADR 0017) : son
+    /// type, et pour un masque sa zone et son motif. Pas de cas par défaut : un type, une
+    /// zone ou un motif ajouté ne compile pas tant que sa version n'est pas dite ici.
     pub fn version_requise(&self) -> u32 {
         match self {
             Annotation::Ligne { .. }
@@ -234,8 +408,18 @@ impl Annotation {
             | Annotation::Ellipse { .. }
             | Annotation::Crayon { .. }
             | Annotation::Surligneur { .. }
-            | Annotation::Masque { .. }
             | Annotation::Texte { .. } => 1,
+            Annotation::Masque { zone, motif } => {
+                let zone = match zone {
+                    ZoneMasque::Rectangle(_) => 1,
+                    ZoneMasque::Ellipse(_) | ZoneMasque::Contour(_) => 2,
+                };
+                let motif = match motif {
+                    GenreMasque::Aplat { .. } | GenreMasque::Mosaique { .. } => 1,
+                    GenreMasque::Pixelisation { .. } => 2,
+                };
+                zone.max(motif)
+            }
             Annotation::Etape { .. } => 2,
         }
     }
@@ -319,8 +503,14 @@ impl Document {
         for (i, annotation) in lu.annotations.iter().enumerate() {
             let requise = annotation.version_requise();
             if requise > lu.version {
+                // Un masque est de la version 1 ; sa zone ou son motif peut ne pas l'être.
+                let quoi = if annotation.est_un_masque() {
+                    "cette zone ou ce motif de masque"
+                } else {
+                    "ce type"
+                };
                 return Err(Erreur::DocumentInvalide(format!(
-                    "annotation n° {} ({}) : ce type est de la version {requise} du format, et \
+                    "annotation n° {} ({}) : {quoi} est de la version {requise} du format, et \
                      le document se déclare en version {}",
                     i + 1,
                     annotation.nom(),
@@ -560,13 +750,22 @@ impl Annotation {
                 trace.valider()
             }
             Annotation::Masque { zone, motif } => {
+                if let ZoneMasque::Contour(sommets) = zone
+                    && sommets.len() < SOMMETS_MIN
+                {
+                    return Err(format!(
+                        "contour de {} sommet(s), il en faut au moins {SOMMETS_MIN}",
+                        sommets.len()
+                    ));
+                }
                 // Un masque qui ne couvre rien est le pire des résultats plausibles : le
                 // document dit « masqué », l'image dit tout.
-                if zone.dans(largeur, hauteur).is_none() {
+                if !zone.couvre_un_pixel(largeur, hauteur) {
+                    let r = zone.englobant();
                     return Err(format!(
                         "zone {} × {} en ({}, {}) : elle ne couvre aucun pixel d'une image de \
                          {largeur} × {hauteur}",
-                        zone.largeur, zone.hauteur, zone.x, zone.y
+                        r.largeur, r.hauteur, r.x, r.y
                     ));
                 }
                 let couleur = match motif {
@@ -576,6 +775,15 @@ impl Annotation {
                             return Err("mosaïque de grain 0 : il faut au moins 1 pixel".into());
                         }
                         couleur
+                    }
+                    GenreMasque::Pixelisation { grain } => {
+                        if *grain < GRAIN_MIN_PIXELISATION {
+                            return Err(format!(
+                                "pixelisation de grain {grain} : il faut au moins \
+                                 {GRAIN_MIN_PIXELISATION} pixels, en deçà la zone se lit presque"
+                            ));
+                        }
+                        return Ok(());
                     }
                 };
                 if !couleur.est_opaque() {
@@ -750,12 +958,12 @@ mod tests {
         assert_eq!(
             document.annotations[7],
             Annotation::Masque {
-                zone: RectPx {
+                zone: ZoneMasque::Rectangle(RectPx {
                     x: 10,
                     y: 2,
                     largeur: 6,
                     hauteur: 3
-                },
+                }),
                 motif: GenreMasque::Mosaique {
                     couleur: Couleur::opaque(128, 128, 128),
                     grain: 2,
@@ -969,6 +1177,206 @@ mod tests {
     }
 
     // --- Le cadre, version 2 du format (ADR 0018) ------------------------------------------
+
+    // --- Les masques de la version 2 : ellipse, contour, pixelisation -------------------
+
+    /// L'exemple, en `version`, et trois masques à la fin : une mosaïque en ellipse, un aplat
+    /// en contour, une pixelisation en rectangle.
+    fn avec_masques_v2(version: u32) -> String {
+        exemple()
+            .replacen(r#""version": 1"#, &format!(r#""version": {version}"#), 1)
+            .replacen(
+                "\n  ]\n}",
+                r##",
+    { "type": "masque", "zone": { "ellipse": { "x": 2, "y": 1, "largeur": 8, "hauteur": 6 } }, "motif": { "genre": "mosaique", "couleur": "#808080", "grain": 2, "graine": 3 } },
+    { "type": "masque", "zone": { "contour": [[1, 1], [12, 2], [6, 9]] }, "motif": { "genre": "aplat", "couleur": "#000000" } },
+    { "type": "masque", "zone": { "x": 10, "y": 0, "largeur": 10, "hauteur": 10 }, "motif": { "genre": "pixelisation", "grain": 4 } }
+  ]
+}"##,
+                1,
+            )
+    }
+
+    fn rect_px(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+        RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    #[test]
+    fn lit_les_masques_de_la_version_2_et_les_relit_a_l_identique() {
+        let document = Document::lire(&avec_masques_v2(2)).unwrap();
+        let masques = &document.annotations[9..];
+        assert_eq!(
+            masques,
+            [
+                Annotation::Masque {
+                    zone: ZoneMasque::Ellipse(rect_px(2, 1, 8, 6)),
+                    motif: GenreMasque::Mosaique {
+                        couleur: Couleur::opaque(128, 128, 128),
+                        grain: 2,
+                        graine: 3
+                    },
+                },
+                Annotation::Masque {
+                    zone: ZoneMasque::Contour(vec![
+                        PointPx::new(1, 1),
+                        PointPx::new(12, 2),
+                        PointPx::new(6, 9)
+                    ]),
+                    motif: GenreMasque::Aplat {
+                        couleur: Couleur::opaque(0, 0, 0)
+                    },
+                },
+                Annotation::Masque {
+                    zone: ZoneMasque::Rectangle(rect_px(10, 0, 10, 10)),
+                    motif: GenreMasque::Pixelisation { grain: 4 },
+                },
+            ]
+        );
+        let ecrit = document.ecrire();
+        assert_eq!(version_ecrite(&document), 2);
+        assert_eq!(Document::lire(&ecrit).unwrap(), document);
+        assert_eq!(Document::lire(&ecrit).unwrap().ecrire(), ecrit);
+        // Le rectangle s'écrit comme en version 1 : la 0.1.0 relit ce qui n'a pas changé.
+        assert!(ecrit.contains("\"zone\": {\n        \"x\": 10,"), "{ecrit}");
+    }
+
+    /// Chaque nouveauté du masque demande la version 2, et elle seule : un aplat ou une
+    /// mosaïque rectangulaires restent en version 1, lisibles par la 0.1.0.
+    #[test]
+    fn chaque_nouveaute_du_masque_et_elle_seule_demande_la_version_2() {
+        let aplat = GenreMasque::Aplat {
+            couleur: Couleur::opaque(0, 0, 0),
+        };
+        let mosaique = GenreMasque::Mosaique {
+            couleur: Couleur::opaque(9, 9, 9),
+            grain: 2,
+            graine: 1,
+        };
+        let rectangle = ZoneMasque::Rectangle(rect_px(1, 1, 4, 4));
+        let ellipse = ZoneMasque::Ellipse(rect_px(1, 1, 4, 4));
+        let contour = ZoneMasque::Contour(vec![
+            PointPx::new(1, 1),
+            PointPx::new(6, 1),
+            PointPx::new(3, 5),
+        ]);
+        for (zone, motif, version) in [
+            (&rectangle, aplat, 1),
+            (&rectangle, mosaique, 1),
+            (&rectangle, GenreMasque::Pixelisation { grain: 4 }, 2),
+            (&ellipse, aplat, 2),
+            (&contour, mosaique, 2),
+        ] {
+            let (mut document, _) = Document::nouveau("origine.png", &png()).unwrap();
+            document.annotations.push(Annotation::Masque {
+                zone: zone.clone(),
+                motif,
+            });
+            document.valider().unwrap();
+            assert_eq!(version_ecrite(&document), version, "{zone:?} {motif:?}");
+            assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        }
+    }
+
+    #[test]
+    fn refuse_un_masque_de_la_version_2_dans_un_document_de_version_1() {
+        let message = refus(&avec_masques_v2(1)).to_string();
+        assert!(
+            message.contains("n° 10")
+                && message.contains("zone ou ce motif de masque")
+                && message.contains("version 2"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn refuse_une_zone_de_masque_ambigue_incomplete_ou_qui_ne_couvre_rien() {
+        let lecture = [
+            (
+                r#"{ "ellipse": { "x": 2,"#,
+                r#"{ "x": 2, "ellipse": { "x": 2,"#,
+            ),
+            (
+                r#""ellipse": { "x": 2, "y": 1, "largeur": 8, "hauteur": 6 }"#,
+                r#""ellipse": { "x": 2, "y": 1, "largeur": 8, "hauteur": 6, "rayon": 1 }"#,
+            ),
+            (r#"[[1, 1], [12, 2]"#, r#"[[1.5, 1], [12, 2]"#),
+            (r#"[[1, 1], [12, 2]"#, r#"[[-1, 1], [12, 2]"#),
+            (r#"[[1, 1], [12, 2]"#, r#"[[1, 1, 1], [12, 2]"#),
+            (r#""largeur": 10, "hauteur": 10 }"#, r#""largeur": 10 }"#),
+            (
+                r#"{ "contour": [[1, 1], [12, 2], [6, 9]] }"#,
+                r#"{ "contour": [[1, 1], [12, 2], [6, 9]], "ellipse": { "x": 0, "y": 0, "largeur": 2, "hauteur": 2 } }"#,
+            ),
+            (r#"{ "contour": [[1, 1], [12, 2], [6, 9]] }"#, "{}"),
+            (
+                r#""genre": "pixelisation", "grain": 4"#,
+                r##""genre": "pixelisation", "grain": 4, "couleur": "#000000""##,
+            ),
+            (
+                r#""genre": "pixelisation", "grain": 4"#,
+                r#""genre": "pixelisation""#,
+            ),
+            (
+                r#""genre": "pixelisation", "grain": 4"#,
+                r#""genre": "flou", "grain": 4"#,
+            ),
+        ];
+        for (de, par) in lecture {
+            let json = avec_masques_v2(2);
+            assert!(json.contains(de), "« {de} » absent de l'exemple");
+            let json = json.replacen(de, par, 1);
+            assert!(
+                matches!(refus(&json), Erreur::Lecture(_)),
+                "accepté, ou refusé autrement qu'à la lecture : {par}"
+            );
+        }
+        // Deux sommets ne couvrent rien ; le refus dit pourquoi.
+        let json =
+            avec_masques_v2(2).replacen(r#"[[1, 1], [12, 2], [6, 9]]"#, r#"[[1, 1], [12, 2]]"#, 1);
+        let message = refus(&json).to_string();
+        assert!(message.contains("il en faut au moins 3"), "{message}");
+        let invalides = [
+            (
+                r#"[[1, 1], [12, 2], [6, 9]]"#,
+                r#"[[30, 1], [42, 2], [36, 9]]"#,
+            ),
+            // Un contour aplati qui ne passe par aucun centre de pixel.
+            (
+                r#"[[1, 1], [12, 2], [6, 9]]"#,
+                r#"[[1, 1], [5, 1], [9, 1]]"#,
+            ),
+            (
+                r#""x": 2, "y": 1, "largeur": 8"#,
+                r#""x": 20, "y": 1, "largeur": 8"#,
+            ),
+            (
+                r#""x": 2, "y": 1, "largeur": 8"#,
+                r#""x": 2, "y": 1, "largeur": 0"#,
+            ),
+            (
+                r#""genre": "pixelisation", "grain": 4"#,
+                r#""genre": "pixelisation", "grain": 3"#,
+            ),
+            (
+                r#""genre": "pixelisation", "grain": 4"#,
+                r#""genre": "pixelisation", "grain": 0"#,
+            ),
+        ];
+        for (de, par) in invalides {
+            let json = avec_masques_v2(2);
+            assert!(json.contains(de), "« {de} » absent de l'exemple");
+            let json = json.replacen(de, par, 1);
+            assert!(
+                matches!(refus(&json), Erreur::DocumentInvalide(_)),
+                "accepté : {par}"
+            );
+        }
+    }
 
     fn avec_cadre(version: u32, cadre: &str) -> String {
         remplacer(r#""version": 1"#, &format!(r#""version": {version}"#)).replacen(

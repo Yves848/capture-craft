@@ -10,14 +10,15 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | Version | Ce qu'elle ajoute | État |
 |---|---|---|
 | 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
-| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
+| 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **ouverte** : elle reçoit de nouveaux types et de nouveaux champs jusqu'à la prochaine version publiée de l'outil, qui la figera ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
-document sans étape numérotée ni cadre s'écrit en version 1, et la 0.1.0 le lit ; dès qu'il
-porte l'une ou l'autre, il s'écrit en version 2 ; ses étapes et son cadre retirés, il revient
-à la version 1. Un lecteur lit toutes les versions qu'il connaît, refuse une version plus
-récente en le disant, et refuse un document qui emploie ce que sa version déclarée n'a pas —
-une étape ou un cadre dans un document de version 1.
+document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
+qu'il porte une étape, un cadre, un masque en ellipse ou en contour, ou une pixelisation, il
+s'écrit en version 2 ; ceux-ci retirés, il revient à la version 1. Un lecteur lit toutes les
+versions qu'il connaît, refuse une version plus récente en le disant, et refuse un document
+qui emploie ce que sa version déclarée n'a pas — une étape, un cadre ou une pixelisation dans
+un document de version 1.
 
 ## Un exemple
 
@@ -90,7 +91,7 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `ellipse` | `zone`, `trace`, `fond` | Inscrite dans la zone ; mêmes règles que le rectangle |
 | `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
-| `masque` | `zone`, `motif` | Détruit ce qu'il couvre — voir plus bas |
+| `masque` | `zone`, `motif` | Cache ce qu'il couvre : l'aplat et la mosaïque le détruisent, la pixelisation le brouille — voir plus bas |
 | `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour` | Un texte, écrit avec la police de l'outil — voir plus bas |
 | `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 
@@ -99,22 +100,53 @@ Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur
 
 ## Le masque
 
-Un masque **détruit l'information** ([spécification, § 5.3](specification.md#5-exigences-qui-ne-se-négocient-pas)).
-Sa zone est en pixels entiers : un bord lissé laisserait voir la moitié de chaque pixel du
-bord. Sa couleur est opaque, et le document qui en porte une translucide est refusé.
+Un masque cache la partie de l'image que couvre sa **zone**, par un **motif**.
 
-| `genre` | Champs | Ce qu'il met à la place de l'image |
+### La zone
+
+| Zone | S'écrit | Version |
 |---|---|---|
-| `aplat` | `couleur` | Une couleur unie |
-| `mosaique` | `couleur`, `grain`, `graine` | Des pavés de `grain` pixels de côté, de teintes tirées autour de `couleur` à partir de `graine` |
+| Rectangle | `{ "x", "y", "largeur", "hauteur" }` | 1 |
+| Ellipse | `{ "ellipse": { "x", "y", "largeur", "hauteur" } }` — inscrite dans ce rectangle | 2 |
+| Contour | `{ "contour": [[x, y], [x, y], [x, y], …] }` — trois sommets au moins, le dernier rejoint le premier | 2 |
 
-**Aucun des deux ne lit l'image qu'il couvre.** Une mosaïque ordinaire fait la moyenne des
-pixels de chaque pavé : elle garde une trace de ce qu'elle cache, et un texte pixellisé de
-cette façon se retrouve en essayant des candidats jusqu'à obtenir les mêmes pavés. Celle-ci
-a l'allure d'une mosaïque et rien de son contenu : deux images qui ne diffèrent que sous un
-masque donnent la même image aplatie, à l'octet près — c'est ce que vérifient les tests du
-cœur. La même graine donne les mêmes pavés sur toutes les machines et dans toutes les
-versions : le tirage est écrit dans le cœur, il ne dépend d'aucune bibliothèque.
+La zone est **sur la grille des pixels** : des entiers, un sommet `[x, y]` étant le coin
+commun à quatre pixels. Un pixel est couvert **en entier ou pas du tout** : il l'est si son
+centre est dans la zone ou sur son bord. Un bord lissé laisserait voir la moitié de chaque
+pixel du bord. Un contour couvre ce qu'il entoure au moins une fois — un tracé qui se croise
+ne laisse pas de trou là où il repasse ([ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)).
+Une zone qui ne couvre aucun pixel de l'image est refusée.
+
+### Le motif
+
+| `genre` | Champs | Ce qu'il met à la place de l'image | Version |
+|---|---|---|---|
+| `aplat` | `couleur` | Une couleur unie, opaque | 1 |
+| `mosaique` | `couleur`, `grain`, `graine` | Des pavés de `grain` pixels de côté, de teintes tirées autour de `couleur` à partir de `graine` | 1 |
+| `pixelisation` | `grain` | Des pavés de `grain` pixels de côté, d'au moins 4, chacun de la moyenne de ce qu'il couvre | 2 |
+
+**L'aplat et la mosaïque ne lisent pas l'image qu'ils couvrent**
+([spécification, § 5.3](specification.md#5-exigences-qui-ne-se-négocient-pas)). Une mosaïque
+ordinaire fait la moyenne des pixels de chaque pavé : elle garde une trace de ce qu'elle
+cache, et un texte pixellisé de cette façon se retrouve en essayant des candidats jusqu'à
+obtenir les mêmes pavés. Celle-ci a l'allure d'une mosaïque et rien de son contenu. La même
+graine donne les mêmes pavés sur toutes les machines et dans toutes les versions : le tirage
+est écrit dans le cœur, il ne dépend d'aucune bibliothèque. Leur couleur est opaque, et le
+document qui en porte une translucide est refusé.
+
+**La pixelisation, elle, lit ce qu'elle couvre**, et c'est son rôle : elle garde la teinte
+générale de la zone et en efface le détail
+([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md)). Elle
+ne détruit pas l'information : un texte court se reconstitue. Ses pavés partent du coin haut
+gauche de la zone — de son rectangle englobant, pour une ellipse ou un contour — et chacun
+prend la moyenne des pixels couverts qu'il contient, couleur et opacité, sur l'image telle
+que l'ont faite les annotations posées avant elle.
+
+**Rien de ce que couvre un aplat ou une mosaïque ne passe dans l'image aplatie**, même à
+travers une pixelisation : posée avant eux, elle ne compte pas les pixels qu'ils couvriront ;
+posée après, elle ne voit que leur motif. Deux images qui ne diffèrent que sous les aplats
+et les mosaïques donnent la même image aplatie, à l'octet près — c'est ce que vérifient les
+tests du cœur.
 
 ## Le texte
 
@@ -207,8 +239,8 @@ pas leurs noms ([analyse](analyse/cadres.md)).
   entièrement transparente.
 - **Le cadre se pose après les annotations, et ne lit pas l'image.** Il en recopie les
   pixels là où le bord la garde ; la forme, la bordure, son relief et l'ombre ne dépendent
-  que du document. Ce qu'un masque couvre ne peut donc pas passer dans le cadre : deux
-  images qui ne diffèrent que sous un masque donnent la même image encadrée, à l'octet près.
+  que du document. Ce qu'un aplat ou une mosaïque couvre ne peut donc pas passer dans le cadre : deux
+  images qui ne diffèrent que sous l'un d'eux donnent la même image encadrée, à l'octet près.
   Le filigrane d'une sortie, quand il y en a un, se pose entre les deux : sur la capture
   annotée, sous le cadre ([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)).
 - **La même image partout** : le cadre se calcule en entiers, ou par les quatre opérations
