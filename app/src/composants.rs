@@ -85,6 +85,14 @@ pub fn confirmer(ctx: &egui::Context, cle: Id) {
     ctx.request_repaint();
 }
 
+/// La réussite marquée par `cle` se montre encore : le chrome d'AppKit, qui ne dessine pas
+/// la coche lui-même, demande s'il doit la montrer (ADR 0024).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn confirmee(ctx: &egui::Context, cle: Id) -> bool {
+    ctx.data(|d| d.get_temp::<Instant>(cle))
+        .is_some_and(|depuis| depuis.elapsed().as_secs_f32() < DUREE_COCHE)
+}
+
 /// L'icône à montrer, et l'avancement de la coche : de 0 à 1 à son entrée, de 1 à 0 à sa
 /// sortie.
 fn icone_confirmee(ctx: &egui::Context, cle: Option<Id>, icone: Icone) -> (Icone, f32) {
@@ -390,11 +398,6 @@ pub fn groupe(ui: &mut Ui, articles: &[Article], exclusif: bool) -> Vec<Response
         }
     }
     reponses
-}
-
-/// L'indice du bouton cliqué d'un [`groupe`].
-pub fn clique(reponses: &[Response]) -> Option<usize> {
-    reponses.iter().position(Response::clicked)
 }
 
 /// Entre deux boutons d'une capsule de macOS, le filet d'un contrôle segmenté — à mi-chemin
@@ -718,6 +721,19 @@ pub fn dialogue(
     texte: &str,
     etiquettes: [&str; 3],
 ) -> Option<Reponse> {
+    // Sous macOS, l'alerte du système, en feuille sur la fenêtre (ADR 0024).
+    if crate::chrome::natif()
+        && let Some(reponse) = crate::appkit::alerte(
+            ctx,
+            id,
+            titre,
+            texte,
+            etiquettes,
+            ordre_des_reponses(Dialogue::Alerte),
+        )
+    {
+        return reponse;
+    }
     let j = apparence::jetons(ctx);
     let m = apparence::mesures();
     let etiquette = |r: Reponse| match r {

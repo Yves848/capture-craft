@@ -37,11 +37,13 @@ use eframe::egui::{
 
 use crate::apercus::{Apercu, Apercus, reduire_lisse};
 use crate::apparence::{self, Jetons};
+use crate::appkit;
 use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
     self, Bibliotheque, Corbeille, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
-use crate::composants::{self, Article, Message};
+use crate::chrome::{self, Element, Evenement, Genre, Groupe};
+use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::icones::{self, Icone};
 use crate::plateforme;
@@ -52,6 +54,12 @@ const TITRE: &str = "Bibliothèque — Capture-Craft";
 
 /// La clé du bouton Copier de la bibliothèque, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-bibliotheque";
+
+// Les clés des groupes de la barre de la bibliothèque (ADR 0024).
+const RECHERCHE: &str = "recherche";
+const DOSSIER: &str = "dossier";
+const ANNOTER: &str = "annoter";
+const COPIER: &str = "copier";
 /// Une case de la grille, et l'image qu'elle porte, en points.
 const TUILE: Vec2 = Vec2::new(188.0, 160.0);
 const CASE_IMAGE: Vec2 = Vec2::new(172.0, 108.0);
@@ -653,108 +661,90 @@ impl Gestionnaire {
 
     // --- Les vues --------------------------------------------------------------------------
 
-    /// La barre du haut : la recherche à gauche ; à droite, ce qu'on fait de la capture
+    /// La barre du haut : la recherche au début ; au bout, ce qu'on fait de la capture
     /// choisie, la copie en bouton plein comme dans l'éditeur.
-    fn barre(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
-        let ctx = ui.ctx().clone();
-        let m = apparence::mesures();
-        let mut gestes = Vec::new();
+    fn barre(&mut self, ctx: &egui::Context) -> chrome::Barre {
         let choisie = self.fiche_choisie().is_some();
-        let barre = ui.max_rect();
-        composants::barre_de_titre(ui, barre);
-        let retrait_gauche = if m.barre_fondue {
-            plateforme::retrait_des_feux()
-        } else {
-            m.marge_barre
-        };
-        let rangee = Rect::from_x_y_ranges(
-            (barre.left() + retrait_gauche)..=(barre.right() - m.marge_barre),
-            barre.y_range(),
-        );
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
-        let a_droite = UiBuilder::new()
-            .max_rect(rangee)
-            .layout(Layout::right_to_left(Align::Center));
-        let debut_droite = ui
-            .scope_builder(a_droite, |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if composants::bouton_principal_de_barre(
-                    ui,
-                    Some(Icone::Copier),
-                    "Copier",
-                    choisie,
-                    Some(&cmd(Key::C)),
-                    Some("Copier l'image annotée, à coller ailleurs"),
-                    Some(composants::cle(COPIE)),
-                )
-                .clicked()
-                {
-                    gestes.push(Geste::Copier);
-                }
-                ui.spacing_mut().item_spacing.x = 0.0;
-                // De droite à gauche : le groupe le plus proche de Copier d'abord. On lit,
-                // de gauche à droite : le dossier, la corbeille | annoter, glisser | Copier.
-                let reponses = composants::groupe(
-                    ui,
-                    &[
-                        Article::new(Icone::Crayon, "Annoter dans l'éditeur")
-                            .permis(choisie)
-                            .raccourci(Some("↩")),
-                        Article::new(Icone::Glisser, "Glisser vers une autre application")
-                            .permis(choisie),
-                    ],
-                    false,
-                );
-                if reponses[0].clicked() {
-                    gestes.push(Geste::Annoter);
-                }
-                if choisie {
-                    let poignee = reponses[1].clone().interact(Sense::click_and_drag());
-                    if poignee.drag_started() {
-                        gestes.push(Geste::Glisser);
-                    }
-                    if poignee.clicked() {
-                        self.message = Some(Message::info(
-                            "Glisse ce bouton, ou l'image, vers une autre application",
-                        ));
-                    }
-                }
-                composants::entre_groupes(ui);
-                let jeter = if cfg!(target_os = "macos") {
-                    "⌘⌫"
-                } else {
-                    "Suppr"
-                };
-                match composants::clique(&composants::groupe(
-                    ui,
-                    &[
-                        Article::new(Icone::Ouvrir, nom_du_gestionnaire_de_fichiers()),
-                        Article::new(Icone::Supprimer, "Mettre à la corbeille")
-                            .permis(choisie)
-                            .raccourci(Some(jeter)),
-                    ],
-                    false,
-                )) {
-                    Some(0) => gestes.push(Geste::Montrer),
-                    Some(_) => gestes.push(Geste::Jeter),
-                    None => {}
-                }
-                ui.min_rect().left()
-            })
-            .inner;
-
-        // Le champ de recherche, à gauche, aussi large que la place le permet jusqu'à 320.
-        let largeur = (debut_droite - rangee.left() - 16.0).clamp(140.0, 320.0);
-        let hauteur = if m.plateaux {
-            m.hauteur_plateau
+        let jeter = if cfg!(target_os = "macos") {
+            "⌘⌫"
         } else {
-            m.hauteur_bouton
+            "Suppr"
         };
-        let champ = Rect::from_min_size(
-            Pos2::new(rangee.left(), rangee.center().y - hauteur / 2.0),
-            Vec2::new(largeur, hauteur),
-        );
-        self.champ_de_recherche(ui, champ, "Chercher : application, fenêtre, date");
+        chrome::Barre {
+            debut: vec![Element::Recherche {
+                cle: RECHERCHE,
+                texte: self.recherche.clone(),
+                invite: "Chercher : application, fenêtre, date".into(),
+                focaliser: std::mem::take(&mut self.focaliser_la_recherche),
+            }],
+            centre: Vec::new(),
+            // On lit, de gauche à droite : le dossier, la corbeille | annoter, glisser |
+            // Copier.
+            fin: vec![
+                Element::Groupe(Groupe::new(
+                    DOSSIER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Ouvrir, nom_du_gestionnaire_de_fichiers()),
+                        chrome::Article::new(Icone::Supprimer, "Mettre à la corbeille")
+                            .permis(choisie)
+                            .raccourci(Some(jeter.into())),
+                    ],
+                )),
+                Element::Groupe(Groupe::new(
+                    ANNOTER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Crayon, "Annoter dans l'éditeur")
+                            .permis(choisie)
+                            .raccourci(Some("↩".into())),
+                        chrome::Article::new(Icone::Glisser, "Glisser vers une autre application")
+                            .permis(choisie)
+                            .glissable(),
+                    ],
+                )),
+                Element::Principal {
+                    cle: COPIER,
+                    icone: Icone::Copier,
+                    texte: "Copier".into(),
+                    detail: "Copier l'image annotée, à coller ailleurs".into(),
+                    raccourci: Some(cmd(Key::C)),
+                    permis: choisie,
+                    confirmation: Some(COPIE),
+                },
+            ],
+        }
+    }
+
+    /// Les gestes que demande ce que la barre a reçu.
+    fn gestes_de_la_barre(&mut self, evenements: Vec<Evenement>) -> Vec<Geste> {
+        let mut gestes = Vec::new();
+        for evenement in evenements {
+            match evenement {
+                Evenement::Texte {
+                    cle: RECHERCHE,
+                    texte,
+                } => self.recherche = texte,
+                Evenement::Clic {
+                    cle: DOSSIER,
+                    index: 0,
+                } => gestes.push(Geste::Montrer),
+                Evenement::Clic { cle: DOSSIER, .. } => gestes.push(Geste::Jeter),
+                Evenement::Clic {
+                    cle: ANNOTER,
+                    index: 0,
+                } => gestes.push(Geste::Annoter),
+                Evenement::Clic { cle: ANNOTER, .. } => {
+                    self.message = Some(Message::info(
+                        "Glisse ce bouton, ou l'image, vers une autre application",
+                    ));
+                }
+                Evenement::Glisse { cle: ANNOTER, .. } => gestes.push(Geste::Glisser),
+                Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
+                _ => {}
+            }
+        }
         gestes
     }
 
@@ -1069,15 +1059,26 @@ impl Gestionnaire {
         plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
         let m = apparence::mesures();
-        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
-        let mut gestes = Vec::new();
-        egui::Panel::top("barre-de-la-bibliotheque")
-            .exact_size(m.hauteur_outils)
-            .frame(chrome)
-            .show(ui, |ui| gestes.extend(self.barre(ui)));
+        let fond = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        let barre = self.barre(&ctx);
+        // Sous macOS, la barre d'outils d'AppKit ; fenêtre introuvable, egui la dessine.
+        let natifs = if chrome::natif() {
+            appkit::barre(&ctx, &barre)
+        } else {
+            None
+        };
+        let evenements = natifs.unwrap_or_else(|| {
+            let mut evenements = Vec::new();
+            egui::Panel::top("barre-de-la-bibliotheque")
+                .exact_size(m.hauteur_outils)
+                .frame(fond)
+                .show(ui, |ui| evenements = chrome::dessiner_barre(ui, &barre));
+            evenements
+        });
+        let mut gestes = self.gestes_de_la_barre(evenements);
         egui::Panel::bottom("etat-de-la-bibliotheque")
             .exact_size(m.hauteur_etat)
-            .frame(chrome)
+            .frame(fond)
             .show(ui, |ui| self.etat(ui));
         egui::CentralPanel::default()
             .frame(Frame::new().fill(j.toile))
@@ -1175,7 +1176,8 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
     let interieur = UiBuilder::new()
         .max_rect(Rect::from_center_size(
             zone.center(),
-            Vec2::new(zone.width().min(460.0), 140.0),
+            // Une marge de chaque côté : dans le tiroir, étroit, le texte touchait ses bords.
+            Vec2::new((zone.width() - 2.0 * 16.0).clamp(0.0, 460.0), 140.0),
         ))
         .layout(Layout::top_down(Align::Center));
     ui.scope_builder(interieur, |ui| {

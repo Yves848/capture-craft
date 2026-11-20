@@ -1076,12 +1076,83 @@ fn cote(p: &Pinceau, n: u8) {
     p.trait_(&points, TRAIT);
 }
 
+/// L'icône dessinée, rastérisée en masque d'encre : un carré de `points` points à la densité
+/// `densite`, un octet d'alpha par pixel, ligne après ligne. Ce que l'icône peint de son fond
+/// — le numéro en creux d'une étape — reste vide. C'est l'image modèle que reçoit AppKit
+/// quand aucun SF Symbol ne dit la chose (ADR 0024) : il la teinte lui-même.
+///
+/// egui découpe l'icône en triangles, l'anticrénelage compris (des franges dont l'alpha
+/// s'éteint) ; il suffit de les remplir, pixel par pixel, au centre de chacun.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
+    use eframe::egui::{self, LayerId, epaint::Primitive};
+    let ctx = egui::Context::default();
+    ctx.set_pixels_per_point(densite);
+    let cadre = Rect::from_min_size(Pos2::ZERO, Vec2::splat(points));
+    let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let peintre = ui.ctx().layer_painter(LayerId::background());
+        // L'encre en noir, le fond en blanc : la luminance dira, à la fin, lequel des deux
+        // couvre chaque pixel.
+        dessiner(&peintre, cadre, icone, Color32::BLACK, Color32::WHITE, 0.0);
+    });
+    // L'atlas des polices, qu'aucun écran ne recevra.
+    sortie.textures_delta.clear();
+    let cote = (points * densite).round() as usize;
+    // Rouge et alpha, prémultipliés : le rouge d'un pixel est la part de fond blanc qui le
+    // couvre.
+    let mut rouge = vec![0.0f32; cote * cote];
+    let mut alpha = vec![0.0f32; cote * cote];
+    for primitive in ctx.tessellate(sortie.shapes, densite) {
+        let Primitive::Mesh(maillage) = primitive.primitive else {
+            continue;
+        };
+        for triangle in maillage.indices.as_chunks::<3>().0 {
+            let [a, b, c] = triangle.map(|i| maillage.vertices[i as usize]);
+            let [pa, pb, pc] = [a.pos, b.pos, c.pos].map(|p| p * densite);
+            let aire = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
+            if aire.abs() < 1e-6 {
+                continue;
+            }
+            let x0 = pa.x.min(pb.x).min(pc.x).floor().max(0.0) as usize;
+            let y0 = pa.y.min(pb.y).min(pc.y).floor().max(0.0) as usize;
+            let x1 = (pa.x.max(pb.x).max(pc.x).ceil() as usize).min(cote);
+            let y1 = (pa.y.max(pb.y).max(pc.y).ceil() as usize).min(cote);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let p = Pos2::new(x as f32 + 0.5, y as f32 + 0.5);
+                    let wa = ((pb.x - p.x) * (pc.y - p.y) - (pb.y - p.y) * (pc.x - p.x)) / aire;
+                    let wb = ((pc.x - p.x) * (pa.y - p.y) - (pc.y - p.y) * (pa.x - p.x)) / aire;
+                    let wc = 1.0 - wa - wb;
+                    if wa < 0.0 || wb < 0.0 || wc < 0.0 {
+                        continue;
+                    }
+                    let canal = |f: fn(Color32) -> u8| {
+                        (wa * f(a.color) as f32 + wb * f(b.color) as f32 + wc * f(c.color) as f32)
+                            / 255.0
+                    };
+                    let (r, al) = (canal(|c| c.r()), canal(|c| c.a()));
+                    let i = y * cote + x;
+                    rouge[i] = r + rouge[i] * (1.0 - al);
+                    alpha[i] = al + alpha[i] * (1.0 - al);
+                }
+            }
+        }
+    }
+    let encre = alpha
+        .iter()
+        .zip(&rouge)
+        .map(|(a, r)| ((a - r).clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+    (cote, encre)
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    const TOUTES: [Icone; 66] = [
+    /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
+    pub(crate) const TOUTES: [Icone; 66] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1235,5 +1306,69 @@ mod tests {
                 "{icone:?} ne bouge pas au survol"
             );
         }
+    }
+
+    /// La part d'encre d'un masque, de 0 à 1.
+    fn encre(masque: &[u8]) -> f32 {
+        masque.iter().map(|&a| a as f32 / 255.0).sum::<f32>() / masque.len() as f32
+    }
+
+    #[test]
+    fn le_masque_d_une_icone_a_de_l_encre_au_milieu_et_rien_aux_coins() {
+        let (cote, masque) = rasteriser(Icone::Epaisseur(2), 18.0, 2.0);
+        assert_eq!(cote, 36);
+        assert_eq!(masque.len(), 36 * 36);
+        assert!(masque.iter().any(|&a| a > 240), "aucun pixel plein");
+        for (x, y) in [(0, 0), (35, 0), (0, 35), (35, 35)] {
+            assert_eq!(masque[y * cote + x], 0, "coin ({x}, {y}) encré");
+        }
+        // L'encre est centrée dans le carré, et le traverse : à l'échelle, pas tassée dans
+        // un coin.
+        let (mut somme, mut x_moyen, mut y_moyen) = (0.0, 0.0, 0.0);
+        let (mut gauche, mut droite) = (cote, 0);
+        for (i, &a) in masque.iter().enumerate() {
+            let (x, y) = (i % cote, i / cote);
+            let a = a as f32;
+            somme += a;
+            x_moyen += a * x as f32;
+            y_moyen += a * y as f32;
+            if a > 128.0 {
+                gauche = gauche.min(x);
+                droite = droite.max(x);
+            }
+        }
+        let centre = (cote as f32 - 1.0) / 2.0;
+        assert!(
+            (x_moyen / somme - centre).abs() < 2.0,
+            "encre décentrée en x"
+        );
+        assert!(
+            (y_moyen / somme - centre).abs() < 2.0,
+            "encre décentrée en y"
+        );
+        assert!(
+            droite - gauche > cote / 2,
+            "le trait ne traverse pas le carré"
+        );
+        // Le trait le plus épais porte plus d'encre que le plus fin.
+        let (_, fin) = rasteriser(Icone::Epaisseur(0), 18.0, 2.0);
+        assert!(encre(&masque) > encre(&fin) * 1.5);
+    }
+
+    #[test]
+    fn ce_qu_une_icone_peint_de_son_fond_reste_vide_dans_son_masque() {
+        // L'étape ronde : un disque plein, son numéro en creux, peint de la couleur du fond.
+        // Un masque qui le remplirait ferait d'elle un disque muet.
+        let (cote, masque) = rasteriser(Icone::EtapeRonde, 20.0, 2.0);
+        let milieu = cote / 2;
+        let creux = (milieu - 6..milieu + 6)
+            .flat_map(|y| (milieu - 6..milieu + 6).map(move |x| (x, y)))
+            .filter(|&(x, y)| masque[y * cote + x] < 60)
+            .count();
+        assert!(
+            creux > 10,
+            "le numéro de l'étape n'est pas en creux ({creux} pixels)"
+        );
+        assert!(encre(&masque) > 0.2, "le disque manque");
     }
 }

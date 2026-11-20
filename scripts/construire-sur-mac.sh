@@ -136,6 +136,11 @@ git archive --format=tar HEAD | ssh "$hote" '
   find . -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
   tar -xf -'
 
+# Les tests de l'application, sur le Mac : certains n'existent que là (ADR 0024) — chaque
+# SF Symbol demandé au système, le chrome d'AppKit essayé sur des fenêtres jamais montrées.
+# Le P720 ne fait que les compiler ; une version qui les échoue n'est pas déposée.
+ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction && cargo test --locked --quiet -p ccraft-app"'
+
 # La construction, dans le shell de connexion du Mac : c'est lui qui connaît `cargo`.
 ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction && cargo build --release --locked --quiet -p ccraft -p ccraft-app"'
 

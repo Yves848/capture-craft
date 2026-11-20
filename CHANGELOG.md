@@ -7,6 +7,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
+- Sur le Mac, le chrome est fait des contrôles de macOS au lieu de les imiter : la barre
+  d'outils de l'éditeur et de la bibliothèque est une `NSToolbar` — SF Symbols, outils en
+  contrôle segmenté, `Copier` teinté de l'accent sous macOS 26 —, la barre des réglages un
+  accessoire de la barre de titre, la recherche celle du système, l'alerte « Enregistrer ? »
+  une feuille `NSAlert`, et l'accueil est fait de vues AppKit. Le titre de l'éditeur porte
+  le document : son fichier, et le point du bouton de fermeture tant qu'il n'est pas
+  enregistré. egui ne dessine plus que le contenu ; Windows et GNOME gardent l'allure
+  dessinée. ADR 0024 — #16.
+- Le texte du tiroir vide de la bibliothèque garde une marge de chaque côté — #16.
 - Le site propose la 0.2.0, et ses textes la suivent : l'éditeur à dix outils, le numéro et
   le cadre dans le guide, le filigrane, le tiroir de la bibliothèque. Seules la mosaïque et
   l'aplat y sont encore dits détruire ce qu'ils couvrent ; la pixelisation, non.

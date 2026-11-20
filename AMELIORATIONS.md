@@ -186,6 +186,13 @@ carrée ; la barre de titre de l'éditeur fondue dans sa barre d'outils (voir `D
 *Écarts connus*) ; et, si les essais le demandent, l'ombre des fenêtres capturées
 (ADR 0013).
 
+Le 2026-11-20 (issue #16), devant la 0.2.0, tout sonnait faux sur le Mac : l'imitation
+d'egui est remplacée, dans l'éditeur, la bibliothèque et l'accueil, par les contrôles
+d'AppKit — barre d'outils, barre des réglages, recherche, alerte
+([ADR 0024](docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)).
+Restent dessinés : la vignette, la fenêtre des réglages, le bandeau de la sélection, le
+tiroir, et la barre des menus est à faire.
+
 ### A-15 — La chaîne : capture, bibliothèque, vignette, partage
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #8 · **Dépend de :** A-13

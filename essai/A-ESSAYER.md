@@ -39,6 +39,52 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Sur le Mac, les vrais contrôles de macOS** (issue #16). Ton essai de la 0.2.0 : tout
+sonnait faux. L'application imitait macOS en dessinant ; elle prend maintenant les contrôles
+de macOS eux-mêmes, et egui ne dessine plus que le contenu — la capture, la grille de la
+bibliothèque, le tiroir, la vignette
+([ADR 0024](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)).
+
+- **la barre d'outils** de l'éditeur et de la bibliothèque est celle de macOS : le titre à
+  gauche, les boutons dans le verre de macOS 26, les SF Symbols pour icônes, les outils au
+  centre en contrôle segmenté, `Copier` teinté de ta couleur d'accentuation ;
+- **la barre des réglages**, sous la barre d'outils, est faite de contrôles segmentés, de
+  pastilles de couleur et, pour l'étape, d'un compteur à flèches ;
+- **la recherche** de la bibliothèque est le champ de recherche de macOS (`⌘F`) ;
+- **l'alerte** « Enregistrer avant de fermer ? » est celle de macOS, en feuille sous la
+  barre de titre ;
+- **le titre** de l'éditeur est le nom de la capture ; un point dans le bouton rouge dit
+  qu'elle n'est pas enregistrée ;
+- **l'accueil** est fait de textes et de boutons de macOS.
+
+Rien de cela n'a été vu sur un écran : les essais passent sur ton Mac, mais sur des fenêtres
+jamais montrées. À essayer :
+
+- **l'impression d'ensemble** : l'éditeur ressemble-t-il maintenant à Aperçu ou au Finder ?
+  Qu'est-ce qui sonne encore faux ? Le contenu dessiné — la toile, le tiroir, la barre d'état
+  en bas — détonne-t-il à côté des barres de macOS ?
+- **chaque bouton de la barre d'outils** fait ce que dit sa bulle. Les outils : un clic en
+  prend un, et la barre des réglages suit ;
+- **la barre des réglages**, outil par outil : les pastilles, les épaisseurs, les tailles,
+  les formes du masque ; pour le **Cadre** (`B`), les coins, le fond blanc et le creux —
+  un clic les met, un deuxième les ôte ; pour le **Numéro** (`N`), les flèches du compteur ;
+- **une fenêtre étroite** : réduis l'éditeur. Les boutons qui ne tiennent plus passent-ils
+  dans le menu `»` au bout de la barre ?
+- **l'alerte** : annote une capture, ferme la fenêtre sans enregistrer. `↩` enregistre,
+  `Échap` annule, `⌘D` n'enregistre pas ;
+- **le titre** : annote, le point paraît dans le bouton rouge ; enregistre, il part.
+  `⌘`-clic sur le titre montre le dossier de la capture ;
+- **la bibliothèque** : `⌘F` met le curseur dans la recherche ; `Copier` montre une coche
+  un instant après la copie. Glisser n'est plus un bouton de la barre — macOS ne sait pas
+  glisser depuis une barre d'outils : glisse la vignette de la capture, dans la grille ;
+- **l'accueil**, au lancement : `↩` lance-t-il la capture ? Les textes tiennent-ils dans la
+  fenêtre ?
+- **le thème sombre** et une **couleur d'accentuation** claire, Capture-Craft relancé après
+  chaque réglage.
+
+Encore dessinés par egui, à juger aussi : la fenêtre des réglages, la vignette, le bandeau
+de la sélection, le tiroir et son champ de recherche. Pas encore faite : la barre des menus.
+
 **Un essai sur le Mac, sans rien de nouveau dans l'application** (issue #24). L'analyse des
 librairies d'ArtCraft soupçonne une panne : un fichier glissé au-dessus de l'éditeur pendant
 qu'un dialogue de fichiers est ouvert ferait s'arrêter net l'application sous macOS, avec les
@@ -192,7 +238,10 @@ police, ses dialogues, et la couleur d'accentuation choisie dans les réglages
 Rien de cela n'a encore été vu sur un vrai écran : les tests passent sur le Mac, et les
 écrans n'ont été regardés que sous Linux, l'allure imposée.
 
-Sur le **Mac**, dans l'éditeur et la fenêtre de la bibliothèque :
+Sur le **Mac**, cette allure dessinée est remplacée par les contrôles de macOS : voir plus
+haut. Ce qui suit ne se voit plus que dans les fenêtres encore dessinées — les réglages, la
+vignette —, ou avec `CAPTURE_CRAFT_SYSTEME=macos` sur un autre système. Dans l'éditeur et la
+fenêtre de la bibliothèque, telle qu'elle était dessinée :
 
 - **la barre de titre** est fondue dans la barre d'outils. Les trois boutons de la fenêtre
   sont dedans, à gauche, et il n'y a plus de bande de titre séparée. À essayer :

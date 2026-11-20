@@ -17,11 +17,13 @@
 
 mod apercus;
 mod apparence;
+mod appkit;
 mod appli;
 mod bibliotheque;
 mod cadres;
 mod capture;
 mod chaine;
+mod chrome;
 mod composants;
 mod configuration;
 mod fichiers;

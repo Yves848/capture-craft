@@ -23,12 +23,34 @@ use eframe::egui::{
 };
 
 use crate::apparence;
+use crate::appkit;
 use crate::cadres::{self, PALETTE_CADRE, ReglagesCadre, Style};
-use crate::composants::{self, Article, Message, Reponse};
+use crate::chrome::{self, Element, Evenement, Genre, Groupe, Reglage};
+use crate::composants::{self, Message, Reponse};
 use crate::configuration::{self, Partage, Tampon};
 
 /// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-editeur";
+
+// Les clés des groupes du chrome de l'éditeur (ADR 0024).
+const TIROIR: &str = "tiroir";
+const FICHIER: &str = "fichier";
+const HISTORIQUE: &str = "historique";
+const OUTILS: &str = "outils";
+const EXPORTER: &str = "exporter";
+const COPIER: &str = "copier";
+const SUPPRIMER: &str = "supprimer";
+const ZONE: &str = "zone";
+const COULEUR: &str = "couleur";
+const FORME_ETAPE: &str = "forme-etape";
+const MOTIF: &str = "motif";
+const TAILLE: &str = "taille";
+const NUMERO: &str = "numero";
+const STYLE: &str = "style";
+const COULEUR_DU_CADRE: &str = "couleur-du-cadre";
+const TAILLE_DU_CADRE: &str = "taille-du-cadre";
+const BASCULES_DU_CADRE: &str = "bascules-du-cadre";
+const COTES: &str = "cotes";
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
@@ -659,12 +681,11 @@ impl Appli {
         }
     }
 
-    // --- Les panneaux --------------------------------------------------------------------
+    // --- Les barres (ADR 0024) ----------------------------------------------------------
 
-    /// La première rangée : le fichier et l'historique à gauche, les outils au centre, la
-    /// sortie de l'image à droite.
-    fn barre_d_outils(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
+    /// La barre d'outils : le fichier et l'historique au début, les outils au centre, la
+    /// sortie de l'image au bout.
+    fn barre(&self, ctx: &egui::Context) -> chrome::Barre {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
@@ -674,160 +695,89 @@ impl Appli {
             Some(c) => (c.edition.peut_annuler(), c.edition.peut_retablir(), true),
             None => (false, false, false),
         };
-        let m = apparence::mesures();
-        let rangee = ui.max_rect();
-        // Sous macOS, la barre est aussi la barre de titre : ses vides déplacent la fenêtre,
-        // et les boutons de la fenêtre en occupent la gauche.
-        composants::barre_de_titre(ui, rangee);
-        let retrait_gauche = if m.barre_fondue {
-            plateforme::retrait_des_feux()
+        let nom_du_tiroir = if self.tiroir_ouvert {
+            "Masquer la bibliothèque"
         } else {
-            m.marge_barre
+            "Afficher la bibliothèque"
         };
-        let utile = Rect::from_x_y_ranges(
-            (rangee.left() + retrait_gauche)..=(rangee.right() - m.marge_barre),
-            rangee.y_range(),
-        );
-        let a_gauche = UiBuilder::new()
-            .max_rect(utile)
-            .layout(Layout::left_to_right(Align::Center));
-        let fin_gauche = ui
-            .scope_builder(a_gauche, |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du
-                // bouton de la barre latérale sous macOS et sous GNOME.
-                let tiroir = cmd(Key::B);
-                let nom_du_tiroir = if self.tiroir_ouvert {
-                    "Masquer la bibliothèque"
-                } else {
-                    "Afficher la bibliothèque"
-                };
-                if composants::clique(&composants::groupe(
-                    ui,
-                    &[Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(&tiroir))],
-                    false,
-                ))
-                .is_some()
-                {
-                    self.basculer_le_tiroir(&ctx);
-                }
-                composants::entre_groupes(ui);
-                let ouvrir = cmd(Key::O);
-                let enregistrer = cmd(Key::S);
-                match composants::clique(&composants::groupe(
-                    ui,
-                    &[
-                        Article::new(Icone::Ouvrir, "Ouvrir une capture…").raccourci(Some(&ouvrir)),
-                        Article::new(
+        let outils = Outil::TOUS
+            .iter()
+            .map(|&outil| {
+                chrome::Article::new(icone_de(outil), outil.nom())
+                    .actif(self.outil == outil)
+                    .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
+            })
+            .collect();
+        chrome::Barre {
+            // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du bouton
+            // de la barre latérale sous macOS et sous GNOME.
+            debut: vec![
+                Element::Groupe(Groupe::new(
+                    TIROIR,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Tiroir, nom_du_tiroir)
+                            .raccourci(Some(cmd(Key::B))),
+                    ],
+                )),
+                Element::Groupe(Groupe::new(
+                    FICHIER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Ouvrir, "Ouvrir une capture…")
+                            .raccourci(Some(cmd(Key::O))),
+                        chrome::Article::new(
                             Icone::Enregistrer,
                             "Enregistrer le document, modifiable, à côté de son image",
                         )
                         .permis(ouverte)
-                        .raccourci(Some(&enregistrer)),
+                        .raccourci(Some(cmd(Key::S))),
                     ],
-                    false,
-                )) {
-                    Some(0) => self.dialogue_ouvrir(),
-                    Some(_) => {
-                        self.enregistrer();
-                    }
-                    None => {}
-                }
-                composants::entre_groupes(ui);
-                let annuler = cmd(Key::Z);
-                match composants::clique(&composants::groupe(
-                    ui,
-                    &[
-                        Article::new(Icone::Annuler, "Annuler")
+                )),
+                Element::Groupe(Groupe::new(
+                    HISTORIQUE,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Annuler, "Annuler")
                             .permis(annulable)
-                            .raccourci(Some(&annuler)),
-                        Article::new(Icone::Retablir, "Rétablir")
+                            .raccourci(Some(cmd(Key::Z))),
+                        chrome::Article::new(Icone::Retablir, "Rétablir")
                             .permis(retablissable)
-                            .raccourci(Some(&maj_cmd)),
+                            .raccourci(Some(maj_cmd)),
                     ],
-                    false,
-                )) {
-                    Some(0) => self.annuler(),
-                    Some(_) => self.retablir(),
-                    None => {}
-                }
-                ui.min_rect().right()
-            })
-            .inner;
-        let a_droite = UiBuilder::new()
-            .max_rect(utile)
-            .layout(Layout::right_to_left(Align::Center));
-        let debut_droite = ui
-            .scope_builder(a_droite, |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if composants::bouton_principal_de_barre(
-                    ui,
-                    Some(Icone::Copier),
-                    "Copier",
-                    ouverte,
-                    Some(&cmd(Key::C)),
-                    Some("Copier l'image annotée, à coller ailleurs"),
-                    Some(composants::cle(COPIE)),
-                )
-                .clicked()
-                {
-                    self.copier(&ctx);
-                }
-                let exporter = cmd(Key::E);
-                if composants::clique(&composants::groupe(
-                    ui,
-                    &[
-                        Article::new(Icone::Exporter, "Exporter l'image annotée en PNG…")
+                )),
+            ],
+            centre: vec![Element::Groupe(Groupe::new(
+                OUTILS,
+                Genre::Exclusif,
+                outils,
+            ))],
+            fin: vec![
+                Element::Groupe(Groupe::new(
+                    EXPORTER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Exporter, "Exporter l'image annotée en PNG…")
                             .permis(ouverte)
-                            .raccourci(Some(&exporter)),
+                            .raccourci(Some(cmd(Key::E))),
                     ],
-                    false,
-                ))
-                .is_some()
-                {
-                    self.exporter();
-                }
-                ui.min_rect().left()
-            })
-            .inner;
-
-        // Les outils, centrés dans la fenêtre tant que les deux autres groupes le permettent.
-        let taille = composants::taille_de_groupe(Outil::TOUS.len());
-        let x = (rangee.center().x - taille.x / 2.0)
-            .min(debut_droite - 16.0 - taille.x)
-            .max(fin_gauche + 16.0);
-        let cadre = Rect::from_min_size(egui::pos2(x, rangee.center().y - taille.y / 2.0), taille);
-        let touches: Vec<String> = Outil::TOUS
-            .iter()
-            .map(|o| o.touche().to_ascii_uppercase().to_string())
-            .collect();
-        let articles: Vec<Article> = Outil::TOUS
-            .iter()
-            .zip(&touches)
-            .map(|(&outil, touche)| {
-                Article::new(icone_de(outil), outil.nom())
-                    .actif(self.outil == outil)
-                    .raccourci(Some(touche))
-            })
-            .collect();
-        let choisi = ui
-            .scope_builder(
-                UiBuilder::new()
-                    .max_rect(cadre)
-                    .layout(Layout::left_to_right(Align::Center)),
-                |ui| composants::clique(&composants::groupe(ui, &articles, true)),
-            )
-            .inner;
-        if let Some(i) = choisi {
-            self.choisir_outil(Outil::TOUS[i]);
+                )),
+                Element::Principal {
+                    cle: COPIER,
+                    icone: Icone::Copier,
+                    texte: "Copier".into(),
+                    detail: "Copier l'image annotée, à coller ailleurs".into(),
+                    raccourci: Some(cmd(Key::C)),
+                    permis: ouverte,
+                    confirmation: Some(COPIE),
+                },
+            ],
         }
     }
 
-    /// La seconde rangée : ce que dessinera l'outil — ou ce qu'est l'annotation choisie.
-    fn barre_de_reglages(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons(ui.ctx());
-        let choisies: Vec<Annotation> = self
-            .capture
+    /// Les annotations choisies, copiées : la barre des réglages les décrit.
+    fn choisies(&self) -> Vec<Annotation> {
+        self.capture
             .as_ref()
             .map(|c| {
                 c.edition
@@ -836,69 +786,61 @@ impl Appli {
                     .filter_map(|&i| c.edition.document().annotations.get(i).cloned())
                     .collect()
             })
-            .unwrap_or_default();
-        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+            .unwrap_or_default()
+    }
+
+    /// La barre des réglages : ce que dessinera l'outil — ou ce qu'est l'annotation
+    /// choisie.
+    fn rangee(&self) -> chrome::Rangee {
+        let choisies = self.choisies();
         if self.outil == Outil::Cadre && choisies.is_empty() {
-            let a_gauche = UiBuilder::new()
-                .max_rect(rangee)
-                .layout(Layout::left_to_right(Align::Center));
-            ui.scope_builder(a_gauche, |ui| self.reglages_du_cadre(ui));
-            return;
+            return self.rangee_du_cadre();
         }
-        let a_droite = UiBuilder::new()
-            .max_rect(rangee)
-            .layout(Layout::right_to_left(Align::Center));
-        ui.scope_builder(a_droite, |ui| {
-            if !choisies.is_empty() {
-                let supprimer = if cfg!(target_os = "macos") {
-                    "⌫"
-                } else {
-                    "Suppr"
-                };
-                let nom = if choisies.len() > 1 {
-                    "Supprimer les annotations choisies"
-                } else {
-                    "Supprimer l'annotation"
-                };
-                if composants::bouton_icone(ui, Icone::Supprimer, false, true, nom, Some(supprimer))
-                    .clicked()
-                {
-                    self.supprimer();
-                }
-            }
+        let mut debut = Vec::new();
+        let mut fin = Vec::new();
+        if !choisies.is_empty() {
+            let supprimer = if cfg!(target_os = "macos") {
+                "⌫"
+            } else {
+                "Suppr"
+            };
+            let nom = if choisies.len() > 1 {
+                "Supprimer les annotations choisies"
+            } else {
+                "Supprimer l'annotation"
+            };
+            fin.push(Reglage::Groupe(Groupe::new(
+                SUPPRIMER,
+                Genre::Actions,
+                vec![chrome::Article::new(Icone::Supprimer, nom).raccourci(Some(supprimer.into()))],
+            )));
+        }
+        debut.push(match choisies.len() {
+            0 => Reglage::Etiquette {
+                texte: self.outil.nom().into(),
+                touche: Some(self.outil.touche().to_ascii_uppercase().to_string()),
+            },
+            1 => Reglage::Etiquette {
+                texte: "Annotation choisie".into(),
+                touche: None,
+            },
+            n => Reglage::Etiquette {
+                texte: format!("{n} annotations choisies"),
+                touche: None,
+            },
         });
-        let a_gauche = UiBuilder::new()
-            .max_rect(rangee)
-            .layout(Layout::left_to_right(Align::Center));
-        ui.scope_builder(a_gauche, |ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            // Une colonne de largeur fixe : changer d'outil ne déplace pas les pastilles.
-            let colonne = ui.min_rect().left() + 132.0;
-            match choisies.len() {
-                0 => {
-                    ui.label(RichText::new(self.outil.nom()).color(j.texte));
-                    composants::touche(ui, &self.outil.touche().to_ascii_uppercase().to_string());
-                }
-                1 => {
-                    ui.label(RichText::new("Annotation choisie").color(j.texte));
-                }
-                n => {
-                    ui.label(RichText::new(format!("{n} annotations choisies")).color(j.texte));
-                }
-            }
-            ui.add_space((colonne - ui.min_rect().right()).max(4.0));
-            let reglable = Reglable::de(self.outil, &choisies);
-            // La forme de la zone : celle d'un masque à tracer, ou celle qui choisit des
-            // annotations. Un masque déjà posé garde la sienne.
-            if choisies.is_empty() && matches!(self.outil, Outil::Masque | Outil::Selection) {
-                composants::filet_vertical(ui, 18.0);
-                ui.spacing_mut().item_spacing.x = 2.0;
-                let actuelle = if self.outil == Outil::Masque {
-                    self.reglages.zone_du_masque
-                } else {
-                    self.reglages.zone_de_selection
-                };
-                for forme in FormeDeZone::TOUTES {
+        let reglable = Reglable::de(self.outil, &choisies);
+        // La forme de la zone : celle d'un masque à tracer, ou celle qui choisit des
+        // annotations. Un masque déjà posé garde la sienne.
+        if choisies.is_empty() && matches!(self.outil, Outil::Masque | Outil::Selection) {
+            let actuelle = if self.outil == Outil::Masque {
+                self.reglages.zone_du_masque
+            } else {
+                self.reglages.zone_de_selection
+            };
+            let articles = FormeDeZone::TOUTES
+                .iter()
+                .map(|&forme| {
                     let (icone, nom) = match (forme, self.outil) {
                         (FormeDeZone::Rectangle, Outil::Masque) => {
                             (Icone::ZoneRectangle, "Masque rectangulaire")
@@ -924,278 +866,336 @@ impl Appli {
                             "Main levée — le tracé se referme au relâché",
                         ),
                     };
-                    if composants::bouton_icone(ui, icone, actuelle == forme, true, nom, None)
-                        .clicked()
-                        && actuelle != forme
-                    {
-                        if self.outil == Outil::Masque {
-                            self.reglages.zone_du_masque = forme;
-                        } else {
-                            self.reglages.zone_de_selection = forme;
-                        }
+                    chrome::Article::new(icone, nom).actif(actuelle == forme)
+                })
+                .collect();
+            debut.push(Reglage::Groupe(Groupe::new(
+                ZONE,
+                Genre::Exclusif,
+                articles,
+            )));
+        }
+        if reglable == Reglable::Selection {
+            return chrome::Rangee { debut, fin };
+        }
+        if reglable != Reglable::Masque {
+            debut.push(Reglage::Couleurs {
+                cle: COULEUR,
+                couleurs: PALETTE
+                    .iter()
+                    .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
+                    .collect(),
+                choisie: PALETTE
+                    .iter()
+                    .position(|(_, c)| *c == self.reglages.couleur),
+            });
+        }
+        if reglable == Reglable::Etape {
+            debut.push(Reglage::Groupe(Groupe::new(
+                FORME_ETAPE,
+                Genre::Exclusif,
+                FORMES_D_ETAPE
+                    .iter()
+                    .map(|&(forme, icone, nom)| {
+                        chrome::Article::new(icone, nom).actif(self.reglages.forme == forme)
+                    })
+                    .collect(),
+            )));
+        }
+        if reglable == Reglable::Masque {
+            debut.push(Reglage::Groupe(Groupe::new(
+                MOTIF,
+                Genre::Exclusif,
+                MOTIFS
+                    .iter()
+                    .map(|&(motif, icone, nom)| {
+                        chrome::Article::new(icone, nom).actif(self.reglages.motif == motif)
+                    })
+                    .collect(),
+            )));
+        }
+        // L'aplat n'a pas de taille : il couvre, d'un noir uni.
+        if reglable == Reglable::Masque && self.reglages.motif == Motif::Aplat {
+            return chrome::Rangee { debut, fin };
+        }
+        let carree = self.reglages.forme == FormeEtape::Carre;
+        debut.push(Reglage::Groupe(Groupe::new(
+            TAILLE,
+            Genre::Exclusif,
+            Taille::TOUTES
+                .into_iter()
+                .enumerate()
+                .map(|(n, taille)| {
+                    let (icone, nom) = reglable.taille(n as u8, taille, carree);
+                    chrome::Article::new(icone, nom).actif(self.reglages.taille == taille)
+                })
+                .collect(),
+        )));
+        // Le numéro : celui de la prochaine étape, ou celui de l'étape choisie. Il tient au
+        // document ouvert : sans capture, il n'y en a pas.
+        if reglable == Reglable::Etape
+            && let Some(c) = &self.capture
+        {
+            let choisie = c.edition.numero_de_la_selection();
+            let (etiquette, aide) = match choisie {
+                Some(_) => ("Numéro", "Le numéro de l'étape choisie"),
+                None => (
+                    "Suivant",
+                    "Le numéro de la prochaine étape — les suivantes continuent après lui",
+                ),
+            };
+            debut.push(Reglage::Compteur {
+                cle: NUMERO,
+                etiquette: etiquette.into(),
+                valeur: choisie.unwrap_or_else(|| c.edition.numero_suivant()),
+                aide: aide.into(),
+            });
+        }
+        chrome::Rangee { debut, fin }
+    }
+
+    /// Les réglages du cadre en vigueur : ceux du document, pas les derniers choisis —
+    /// après une annulation, ou à l'ouverture d'un document encadré, la barre dit ce
+    /// qu'on voit.
+    fn reglages_du_cadre_actuels(&self) -> ReglagesCadre {
+        match &self.capture {
+            Some(c) => ReglagesCadre::reconnaitre(
+                c.edition.cadre(),
+                self.reglages.echelle,
+                &self.reglages_cadre,
+            ),
+            None => self.reglages_cadre.clone(),
+        }
+    }
+
+    /// La barre du cadre (issue #18) : le style, puis ce qui agit sur lui — et rien d'autre.
+    fn rangee_du_cadre(&self) -> chrome::Rangee {
+        let actuels = self.reglages_du_cadre_actuels();
+        let options = actuels.style.options();
+        let mut debut = vec![
+            Reglage::Etiquette {
+                texte: Outil::Cadre.nom().into(),
+                touche: Some(Outil::Cadre.touche().to_ascii_uppercase().to_string()),
+            },
+            Reglage::Groupe(Groupe::new(
+                STYLE,
+                Genre::Exclusif,
+                Style::TOUS
+                    .iter()
+                    .map(|&style| {
+                        chrome::Article::new(icone_du_style(style), style.description())
+                            .actif(actuels.style == style)
+                    })
+                    .collect(),
+            )),
+        ];
+        if options.couleur {
+            debut.push(Reglage::Couleurs {
+                cle: COULEUR_DU_CADRE,
+                couleurs: PALETTE_CADRE
+                    .iter()
+                    .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
+                    .collect(),
+                choisie: PALETTE_CADRE
+                    .iter()
+                    .position(|(_, c)| *c == actuels.couleur),
+            });
+        }
+        if options.taille {
+            debut.push(Reglage::Groupe(Groupe::new(
+                TAILLE_DU_CADRE,
+                Genre::Exclusif,
+                Taille::TOUTES
+                    .into_iter()
+                    .enumerate()
+                    .map(|(n, taille)| {
+                        chrome::Article::new(Icone::Epaisseur(n as u8), actuels.style.taille(n))
+                            .actif(actuels.taille == taille)
+                    })
+                    .collect(),
+            )));
+        }
+        let bascules = bascules_du_cadre(&options);
+        if !bascules.is_empty() {
+            debut.push(Reglage::Groupe(Groupe::new(
+                BASCULES_DU_CADRE,
+                Genre::Bascules,
+                bascules
+                    .iter()
+                    .map(|b| {
+                        let (icone, nom) = b.icone_et_nom();
+                        chrome::Article::new(icone, nom).actif(b.lire(&actuels))
+                    })
+                    .collect(),
+            )));
+        }
+        if options.cotes {
+            debut.push(Reglage::Groupe(Groupe::new(
+                COTES,
+                Genre::Bascules,
+                COTES_DECHIRES
+                    .iter()
+                    .enumerate()
+                    .map(|(n, nom)| {
+                        chrome::Article::new(Icone::Cote(n as u8), *nom).actif(actuels.cotes[n])
+                    })
+                    .collect(),
+            )));
+        }
+        chrome::Rangee {
+            debut,
+            fin: Vec::new(),
+        }
+    }
+
+    /// Fait ce que le chrome a reçu.
+    fn appliquer(&mut self, ctx: &egui::Context, evenements: Vec<Evenement>) {
+        for evenement in evenements {
+            match evenement {
+                Evenement::Clic { cle: TIROIR, .. } => self.basculer_le_tiroir(ctx),
+                Evenement::Clic {
+                    cle: FICHIER,
+                    index: 0,
+                } => self.dialogue_ouvrir(),
+                Evenement::Clic { cle: FICHIER, .. } => {
+                    self.enregistrer();
+                }
+                Evenement::Clic {
+                    cle: HISTORIQUE,
+                    index: 0,
+                } => self.annuler(),
+                Evenement::Clic {
+                    cle: HISTORIQUE, ..
+                } => self.retablir(),
+                Evenement::Clic { cle: OUTILS, index } => {
+                    if let Some(&outil) = Outil::TOUS.get(index) {
+                        self.choisir_outil(outil);
+                    }
+                }
+                Evenement::Clic { cle: EXPORTER, .. } => self.exporter(),
+                Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
+                Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
+                Evenement::Clic { cle: ZONE, index } => {
+                    let Some(&forme) = FormeDeZone::TOUTES.get(index) else {
+                        continue;
+                    };
+                    let actuelle = if self.outil == Outil::Masque {
+                        &mut self.reglages.zone_du_masque
+                    } else {
+                        &mut self.reglages.zone_de_selection
+                    };
+                    if *actuelle != forme {
+                        *actuelle = forme;
                         if let Some(c) = &mut self.capture {
                             c.edition.abandonner_geste();
                         }
                     }
                 }
-                ui.add_space(4.0);
-            }
-            if reglable == Reglable::Selection {
-                return;
-            }
-            if reglable != Reglable::Masque {
-                composants::filet_vertical(ui, 18.0);
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (nom, couleur) in PALETTE {
-                    let rvb = Color32::from_rgb(couleur.r, couleur.v, couleur.b);
-                    let choisie = self.reglages.couleur == couleur;
-                    if composants::pastille(ui, rvb, choisie, nom).clicked() {
+                Evenement::Clic {
+                    cle: COULEUR,
+                    index,
+                } => {
+                    if let Some(&(_, couleur)) = PALETTE.get(index) {
                         self.reglages.couleur = couleur;
                         if let Some(c) = &mut self.capture {
                             c.edition.colorer_selection(couleur);
                         }
                     }
                 }
-                ui.add_space(4.0);
-            }
-            if reglable == Reglable::Etape {
-                composants::filet_vertical(ui, 18.0);
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (forme, icone, nom) in [
-                    (FormeEtape::Cercle, Icone::EtapeRonde, "Étape ronde"),
-                    (FormeEtape::Carre, Icone::EtapeCarree, "Étape carrée"),
-                ] {
-                    if composants::bouton_icone(
-                        ui,
-                        icone,
-                        self.reglages.forme == forme,
-                        true,
-                        nom,
-                        None,
-                    )
-                    .clicked()
-                    {
+                Evenement::Clic {
+                    cle: FORME_ETAPE,
+                    index,
+                } => {
+                    if let Some(&(forme, _, _)) = FORMES_D_ETAPE.get(index) {
                         self.reglages.forme = forme;
                         if let Some(c) = &mut self.capture {
                             c.edition.changer_forme_selection(&self.reglages);
                         }
                     }
                 }
-                ui.add_space(4.0);
-            }
-            if reglable == Reglable::Masque {
-                composants::filet_vertical(ui, 18.0);
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (motif, icone, nom) in [
-                    (
-                        Motif::Mosaique,
-                        Icone::Masque,
-                        "Mosaïque — ne garde rien de ce qu'elle couvre",
-                    ),
-                    (
-                        Motif::Aplat,
-                        Icone::Aplat,
-                        "Aplat noir — ne garde rien de ce qu'il couvre",
-                    ),
-                    (
-                        Motif::Pixelisation,
-                        Icone::Pixelisation,
-                        "Pixelisation — garde la teinte de la zone ; un texte court se \
-                         reconstitue : pour un secret, la mosaïque ou l'aplat",
-                    ),
-                ] {
-                    if composants::bouton_icone(
-                        ui,
-                        icone,
-                        self.reglages.motif == motif,
-                        true,
-                        nom,
-                        None,
-                    )
-                    .clicked()
-                    {
+                Evenement::Clic { cle: MOTIF, index } => {
+                    if let Some(&(motif, _, _)) = MOTIFS.get(index) {
                         self.reglages.motif = motif;
                         if let Some(c) = &mut self.capture {
                             c.edition.changer_motif_selection(&self.reglages);
                         }
                     }
                 }
-                ui.add_space(4.0);
-            }
-            // L'aplat n'a pas de taille : il couvre, d'un noir uni.
-            if reglable == Reglable::Masque && self.reglages.motif == Motif::Aplat {
-                return;
-            }
-            composants::filet_vertical(ui, 18.0);
-            ui.spacing_mut().item_spacing.x = 2.0;
-            let carree = self.reglages.forme == FormeEtape::Carre;
-            for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
-                let (icone, nom) = reglable.taille(n as u8, taille, carree);
-                if composants::bouton_icone(
-                    ui,
-                    icone,
-                    self.reglages.taille == taille,
-                    true,
-                    nom,
-                    None,
-                )
-                .clicked()
-                {
-                    self.reglages.taille = taille;
-                    if let Some(c) = &mut self.capture {
-                        c.edition.dimensionner_selection(&self.reglages);
-                    }
-                }
-            }
-            // Le numéro : celui de la prochaine étape, ou celui de l'étape choisie. Il tient
-            // au document ouvert : sans capture, il n'y en a pas.
-            if reglable == Reglable::Etape
-                && let Some(c) = &mut self.capture
-            {
-                ui.add_space(4.0);
-                composants::filet_vertical(ui, 18.0);
-                ui.spacing_mut().item_spacing.x = 6.0;
-                let choisie = c.edition.numero_de_la_selection();
-                let (etiquette, aide) = match choisie {
-                    Some(_) => ("Numéro", "Le numéro de l'étape choisie"),
-                    None => (
-                        "Suivant",
-                        "Le numéro de la prochaine étape — les suivantes continuent après lui",
-                    ),
-                };
-                ui.label(RichText::new(etiquette).color(j.texte_second));
-                let mut numero = choisie.unwrap_or_else(|| c.edition.numero_suivant());
-                if composants::compteur(ui, &mut numero, aide) {
-                    match choisie {
-                        Some(_) => {
-                            c.edition.renumeroter_selection(numero);
+                Evenement::Clic { cle: TAILLE, index } => {
+                    if let Some(&taille) = Taille::TOUTES.get(index) {
+                        self.reglages.taille = taille;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.dimensionner_selection(&self.reglages);
                         }
-                        None => c.edition.choisir_numero_suivant(numero),
                     }
                 }
+                Evenement::Valeur {
+                    cle: NUMERO,
+                    valeur,
+                } => {
+                    if let Some(c) = &mut self.capture {
+                        match c.edition.numero_de_la_selection() {
+                            Some(_) => {
+                                c.edition.renumeroter_selection(valeur);
+                            }
+                            None => c.edition.choisir_numero_suivant(valeur),
+                        }
+                    }
+                }
+                Evenement::Clic { cle: STYLE, index } => {
+                    if let Some(&style) = Style::TOUS.get(index) {
+                        self.changer_le_cadre(|actuels, choisis| *choisis = actuels.vers(style));
+                    }
+                }
+                Evenement::Clic {
+                    cle: COULEUR_DU_CADRE,
+                    index,
+                } => {
+                    if let Some(&(_, couleur)) = PALETTE_CADRE.get(index) {
+                        self.changer_le_cadre(|_, choisis| choisis.couleur = couleur);
+                    }
+                }
+                Evenement::Clic {
+                    cle: TAILLE_DU_CADRE,
+                    index,
+                } => {
+                    if let Some(&taille) = Taille::TOUTES.get(index) {
+                        self.changer_le_cadre(|_, choisis| choisis.taille = taille);
+                    }
+                }
+                Evenement::Clic {
+                    cle: BASCULES_DU_CADRE,
+                    index,
+                } => self.changer_le_cadre(|actuels, choisis| {
+                    if let Some(bascule) = bascules_du_cadre(&actuels.style.options()).get(index) {
+                        bascule.ecrire(choisis, !bascule.lire(actuels));
+                    }
+                }),
+                Evenement::Clic { cle: COTES, index } => {
+                    self.changer_le_cadre(|actuels, choisis| {
+                        if index < 4 {
+                            choisis.cotes[index] = !actuels.cotes[index];
+                            // Au moins un côté : sans lui, la déchirure n'aurait rien à déchirer.
+                            if !choisis.cotes.contains(&true) {
+                                choisis.cotes[index] = true;
+                            }
+                        }
+                    })
+                }
+                _ => {}
             }
-        });
+        }
     }
 
-    /// La barre du cadre (issue #18) : le style, puis ce qui agit sur lui — et rien d'autre.
-    /// Elle montre le cadre du document, pas le dernier choisi : après une annulation, ou
-    /// à l'ouverture d'un document encadré, elle dit ce qu'on voit.
-    fn reglages_du_cadre(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons(ui.ctx());
-        let echelle = self.reglages.echelle;
-        let actuels = match &self.capture {
-            Some(c) => ReglagesCadre::reconnaitre(c.edition.cadre(), echelle, &self.reglages_cadre),
-            None => self.reglages_cadre.clone(),
-        };
+    /// Change le cadre du document : `changer` reçoit les réglages en vigueur et ceux qu'on
+    /// choisit, d'abord égaux.
+    fn changer_le_cadre(&mut self, changer: impl FnOnce(&ReglagesCadre, &mut ReglagesCadre)) {
+        let actuels = self.reglages_du_cadre_actuels();
         let mut choisis = actuels.clone();
-        let separer = |ui: &mut egui::Ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            composants::filet_vertical(ui, 18.0);
-            ui.spacing_mut().item_spacing.x = 2.0;
-        };
-
-        ui.spacing_mut().item_spacing.x = 6.0;
-        // La même colonne que les autres outils : passer de l'un à l'autre ne déplace pas
-        // le début des réglages.
-        let colonne = ui.min_rect().left() + 132.0;
-        ui.label(RichText::new(Outil::Cadre.nom()).color(j.texte));
-        composants::touche(ui, &Outil::Cadre.touche().to_ascii_uppercase().to_string());
-        ui.add_space((colonne - ui.min_rect().right()).max(4.0));
-        separer(ui);
-        for style in Style::TOUS {
-            if composants::bouton_icone(
-                ui,
-                icone_du_style(style),
-                actuels.style == style,
-                true,
-                style.description(),
-                None,
-            )
-            .clicked()
-            {
-                choisis = actuels.vers(style);
-            }
-        }
-        let options = actuels.style.options();
-        if options.couleur {
-            ui.add_space(4.0);
-            separer(ui);
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for (nom, couleur) in PALETTE_CADRE {
-                let rvb = Color32::from_rgb(couleur.r, couleur.v, couleur.b);
-                if composants::pastille(ui, rvb, actuels.couleur == couleur, nom).clicked() {
-                    choisis.couleur = couleur;
-                }
-            }
-            ui.add_space(4.0);
-        }
-        if options.taille {
-            separer(ui);
-            for (n, taille) in Taille::TOUTES.into_iter().enumerate() {
-                if composants::bouton_icone(
-                    ui,
-                    Icone::Epaisseur(n as u8),
-                    actuels.taille == taille,
-                    true,
-                    actuels.style.taille(n),
-                    None,
-                )
-                .clicked()
-                {
-                    choisis.taille = taille;
-                }
-            }
-        }
-        if options.coins || options.fond || options.relief {
-            separer(ui);
-        }
-        for (montree, icone, actif, nom) in [
-            (options.coins, Icone::Coins, actuels.coins, "Coins arrondis"),
-            (
-                options.fond,
-                Icone::FondBlanc,
-                actuels.fond_blanc,
-                "Fond blanc — sinon transparent, pour se poser sur toute page",
-            ),
-            (
-                options.relief,
-                Icone::Creux,
-                actuels.creux,
-                "En creux — sinon saillant",
-            ),
-        ] {
-            if montree && composants::bouton_icone(ui, icone, actif, true, nom, None).clicked() {
-                match icone {
-                    Icone::Coins => choisis.coins = !actif,
-                    Icone::FondBlanc => choisis.fond_blanc = !actif,
-                    _ => choisis.creux = !actif,
-                }
-            }
-        }
-        if options.cotes {
-            separer(ui);
-            let noms = [
-                "Bord du haut déchiré",
-                "Bord droit déchiré",
-                "Bord du bas déchiré",
-                "Bord gauche déchiré",
-            ];
-            for (n, nom) in noms.into_iter().enumerate() {
-                let actif = actuels.cotes[n];
-                if composants::bouton_icone(ui, Icone::Cote(n as u8), actif, true, nom, None)
-                    .clicked()
-                {
-                    choisis.cotes[n] = !actif;
-                    // Au moins un côté : sans lui, la déchirure n'aurait rien à déchirer.
-                    if !choisis.cotes.contains(&true) {
-                        choisis.cotes[n] = true;
-                    }
-                }
-            }
-        }
-
+        changer(&actuels, &mut choisis);
         if choisis != actuels {
             self.reglages_cadre = choisis.clone();
+            let echelle = self.reglages.echelle;
             if let Some(c) = &mut self.capture {
                 let graine = cadres::graine(c.edition.document());
                 c.edition.encadrer(choisis.cadre(echelle, graine));
@@ -1857,7 +1857,11 @@ impl Appli {
     }
 
     fn titre(&mut self, ctx: &egui::Context) {
+        let natif = chrome::natif();
         let titre = match &self.capture {
+            // Sous macOS, la fenêtre d'un document porte son nom seul ; le point de ce qui
+            // n'est pas enregistré est dans son bouton de fermeture.
+            Some(c) if natif => c.ouvert.nom().to_owned(),
             Some(c) => format!(
                 "{}{} — Capture-Craft",
                 c.ouvert.nom(),
@@ -1865,6 +1869,13 @@ impl Appli {
             ),
             None => TITRE_SANS_CAPTURE.to_owned(),
         };
+        if natif {
+            let (modifie, chemin) = match &self.capture {
+                Some(c) => (c.edition.est_modifie(), c.visible()),
+                None => (false, None),
+            };
+            appkit::document(ctx, modifie, chemin);
+        }
         if titre != self.titre {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(titre.clone()));
             self.titre = titre;
@@ -1884,24 +1895,45 @@ impl Appli {
         plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
         let m = apparence::mesures();
-        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
-        // Sous macOS, la barre d'outils est la barre de titre : un filet la borde, comme
-        // macOS borde la sienne ; ailleurs, elle ne fait qu'un avec la barre des réglages.
-        egui::Panel::top("outils")
-            .exact_size(m.hauteur_outils)
-            .show_separator_line(m.barre_fondue)
-            .frame(chrome)
-            .show(ui, |ui| self.barre_d_outils(ui));
-        egui::Panel::top("reglages")
-            .exact_size(m.hauteur_reglages)
-            .frame(chrome)
-            .show(ui, |ui| self.barre_de_reglages(ui));
+        let fond = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        let barre = self.barre(&ctx);
+        let rangee = self.rangee();
+        let mut evenements = Vec::new();
+        // Sous macOS, AppKit : la barre d'outils de la fenêtre, et la barre des réglages en
+        // accessoire de sa barre de titre (ADR 0024). Fenêtre introuvable, egui les dessine.
+        let natives = if chrome::natif() {
+            appkit::barre(&ctx, &barre).zip(appkit::rangee(&ctx, &rangee))
+        } else {
+            None
+        };
+        if let Some((de_la_barre, de_la_rangee)) = natives {
+            evenements.extend(de_la_barre);
+            evenements.extend(de_la_rangee);
+        } else {
+            // Sous macOS dessiné, la barre d'outils est la barre de titre : un filet la
+            // borde, comme macOS borde la sienne ; ailleurs, elle ne fait qu'un avec la barre
+            // des réglages.
+            egui::Panel::top("outils")
+                .exact_size(m.hauteur_outils)
+                .show_separator_line(m.barre_fondue)
+                .frame(fond)
+                .show(ui, |ui| {
+                    evenements.extend(chrome::dessiner_barre(ui, &barre))
+                });
+            egui::Panel::top("reglages")
+                .exact_size(m.hauteur_reglages)
+                .frame(fond)
+                .show(ui, |ui| {
+                    evenements.extend(chrome::dessiner_rangee(ui, &rangee))
+                });
+        }
+        self.appliquer(&ctx, evenements);
         self.tiroir(ui);
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
                 .exact_size(m.hauteur_etat)
-                .frame(chrome)
+                .frame(fond)
                 .show(ui, |ui| self.etat(ui));
         }
         egui::CentralPanel::default()
@@ -1945,6 +1977,89 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Numero => Icone::Numero,
         Outil::Cadre => Icone::Cadre,
     }
+}
+
+/// Les formes d'une étape, dans l'ordre de leurs boutons.
+const FORMES_D_ETAPE: [(FormeEtape, Icone, &str); 2] = [
+    (FormeEtape::Cercle, Icone::EtapeRonde, "Étape ronde"),
+    (FormeEtape::Carre, Icone::EtapeCarree, "Étape carrée"),
+];
+
+/// Les motifs d'un masque, dans l'ordre de leurs boutons.
+const MOTIFS: [(Motif, Icone, &str); 3] = [
+    (
+        Motif::Mosaique,
+        Icone::Masque,
+        "Mosaïque — ne garde rien de ce qu'elle couvre",
+    ),
+    (
+        Motif::Aplat,
+        Icone::Aplat,
+        "Aplat noir — ne garde rien de ce qu'il couvre",
+    ),
+    (
+        Motif::Pixelisation,
+        Icone::Pixelisation,
+        "Pixelisation — garde la teinte de la zone ; un texte court se reconstitue : pour un \
+         secret, la mosaïque ou l'aplat",
+    ),
+];
+
+/// Les bords d'un cadre déchiré, dans l'ordre de `ReglagesCadre::cotes`.
+const COTES_DECHIRES: [&str; 4] = [
+    "Bord du haut déchiré",
+    "Bord droit déchiré",
+    "Bord du bas déchiré",
+    "Bord gauche déchiré",
+];
+
+/// Ce qui s'enclenche sur un cadre, selon son style.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BasculeCadre {
+    Coins,
+    FondBlanc,
+    Creux,
+}
+
+impl BasculeCadre {
+    fn icone_et_nom(self) -> (Icone, &'static str) {
+        match self {
+            BasculeCadre::Coins => (Icone::Coins, "Coins arrondis"),
+            BasculeCadre::FondBlanc => (
+                Icone::FondBlanc,
+                "Fond blanc — sinon transparent, pour se poser sur toute page",
+            ),
+            BasculeCadre::Creux => (Icone::Creux, "En creux — sinon saillant"),
+        }
+    }
+
+    fn lire(self, r: &ReglagesCadre) -> bool {
+        match self {
+            BasculeCadre::Coins => r.coins,
+            BasculeCadre::FondBlanc => r.fond_blanc,
+            BasculeCadre::Creux => r.creux,
+        }
+    }
+
+    fn ecrire(self, r: &mut ReglagesCadre, oui: bool) {
+        match self {
+            BasculeCadre::Coins => r.coins = oui,
+            BasculeCadre::FondBlanc => r.fond_blanc = oui,
+            BasculeCadre::Creux => r.creux = oui,
+        }
+    }
+}
+
+/// Les bascules qu'un style de cadre montre, dans l'ordre de leurs boutons.
+fn bascules_du_cadre(options: &cadres::Options) -> Vec<BasculeCadre> {
+    [
+        (options.coins, BasculeCadre::Coins),
+        (options.fond, BasculeCadre::FondBlanc),
+        (options.relief, BasculeCadre::Creux),
+    ]
+    .into_iter()
+    .filter_map(|(montree, b)| montree.then_some(b))
+    .collect()
 }
 
 fn icone_du_style(style: Style) -> Icone {

@@ -21,22 +21,23 @@ use std::time::{Duration, Instant};
 use ccraft_coeur::{Horodatage, Provenance, RectPx, SortieDeLImage, encoder_png};
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{
-    self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, Rect, RichText, Sense,
-    TextureOptions, Vec2, ViewportCommand, ViewportId, WindowLevel,
+    self, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, RichText, Sense, TextureOptions,
+    Vec2, ViewportCommand, ViewportId, WindowLevel,
 };
 
 use crate::apparence;
+use crate::appkit;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
 use crate::capture::geometrie::{
     ecran_sous, est_unie, fenetre_montree, reduire, rogner, zone_dans_le_repere,
 };
 use crate::capture::{self, Capteur, Ecran, Fenetre};
+use crate::chrome::{self, Evenement};
 use crate::composants;
 use crate::configuration::{self, Tampon};
 use crate::gestionnaire::{Gestionnaire, Requete};
-use crate::icone_application;
-use crate::icones::{self, Icone};
+use crate::icones::Icone;
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
 use crate::raccourci::{self, Raccourci};
 use crate::reglages::{self, FenetreDesReglages};
@@ -54,6 +55,12 @@ pub fn taille_de_l_accueil() -> [f32; 2] {
 }
 /// Le plus grand côté de la vignette affichée, en points.
 const VIGNETTE: [f32; 2] = [280.0, 172.0];
+// Les clés du panneau de l'accueil (ADR 0024).
+const REESSAYER: &str = "reessayer";
+const BIBLIOTHEQUE: &str = "bibliotheque";
+const EDITEUR: &str = "editeur";
+const CAPTURER: &str = "capturer";
+const REGLAGES: &str = "reglages";
 /// Le temps qu'on laisse à la fenêtre principale pour disparaître avant de capturer : sans
 /// lui, l'accueil ou la vignette d'avant entreraient dans l'image (Windows ne les exclut
 /// pas de la capture).
@@ -420,8 +427,6 @@ pub struct Chaine {
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
-    /// L'icône de l'application, en tête de l'accueil ; chargée à son premier affichage.
-    icone: Option<egui::TextureHandle>,
 }
 
 impl Chaine {
@@ -451,7 +456,6 @@ impl Chaine {
             focaliser_les_reglages: 0,
             configuration: configuration::Partage::du_systeme(),
             focaliser_l_editeur: 0,
-            icone: None,
             capture_differee: None,
             quitter: false,
             sortie_permise: false,
@@ -1013,169 +1017,150 @@ impl Chaine {
 
     // --- Les vues ---------------------------------------------------------------------------
 
+    /// Le panneau de l'accueil : ce que l'application est, ce qui est prêt, et les trois
+    /// portes — la bibliothèque, l'éditeur, la capture.
+    fn panneau(&self) -> chrome::Panneau {
+        let touche = raccourci::etiquette();
+        let mut lignes = Vec::new();
+        let verdict = &self.raccourci.verdict;
+        lignes.push(chrome::Ligne {
+            icone: if verdict.est_pret() {
+                Icone::Coche
+            } else {
+                Icone::Alerte
+            },
+            texte: verdict.phrase(touche),
+            alerte: !verdict.est_pret(),
+            bouton: (!verdict.est_pret()).then(|| (REESSAYER, "Réessayer".to_owned())),
+        });
+        let mut ligne = |icone, alerte, texte: String| {
+            lignes.push(chrome::Ligne {
+                icone,
+                texte,
+                alerte,
+                bouton: None,
+            })
+        };
+        match &self.bibliotheque {
+            Ok(b) => ligne(
+                Icone::Ouvrir,
+                false,
+                format!("Bibliothèque : {}", b.racine().display()),
+            ),
+            Err(e) => ligne(
+                Icone::Alerte,
+                true,
+                format!("Bibliothèque introuvable : {e}"),
+            ),
+        }
+        if let Some(illisible) = self.configuration.illisible() {
+            ligne(
+                Icone::Alerte,
+                true,
+                format!("Configuration illisible, aucun filigrane n'est posé : {illisible}"),
+            );
+        } else if let Some(ou) = filigrane_en_vigueur(&self.configuration) {
+            ligne(Icone::Reglages, false, format!("Filigrane posé {ou}"));
+        }
+        if let Err(e) = &self.barre
+            && cfg!(any(target_os = "macos", target_os = "windows"))
+        {
+            ligne(
+                Icone::Alerte,
+                true,
+                format!(
+                    "Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre \
+                     quitte Capture-Craft."
+                ),
+            );
+        }
+        if let Some(message) = &self.message {
+            ligne(
+                if message.erreur {
+                    Icone::Alerte
+                } else {
+                    Icone::Coche
+                },
+                message.erreur,
+                message.texte.clone(),
+            );
+        }
+        let note = if self.en_tache_de_fond() {
+            if cfg!(target_os = "macos") {
+                "Capture-Craft reste dans la barre des menus : fermer cette fenêtre ne le quitte pas."
+            } else {
+                "Capture-Craft reste dans la zone de notification : fermer cette fenêtre ne le quitte pas."
+            }
+        } else {
+            "Fermer cette fenêtre quitte Capture-Craft."
+        };
+        chrome::Panneau {
+            titre: "Capture-Craft".into(),
+            sous_titre: "Capturer, annoter, conserver, retrouver.".into(),
+            lignes,
+            boutons: vec![
+                chrome::BoutonDePanneau {
+                    cle: BIBLIOTHEQUE,
+                    texte: "Ouvrir la bibliothèque".into(),
+                    icone: None,
+                    principal: false,
+                    raccourci: None,
+                },
+                chrome::BoutonDePanneau {
+                    cle: EDITEUR,
+                    texte: "Ouvrir l'éditeur".into(),
+                    icone: None,
+                    principal: false,
+                    raccourci: None,
+                },
+                chrome::BoutonDePanneau {
+                    cle: CAPTURER,
+                    texte: "Capturer une zone".into(),
+                    icone: Some(Icone::Viseur),
+                    principal: true,
+                    raccourci: Some(touche.to_owned()),
+                },
+            ],
+            note: note.into(),
+            pied: format!("Capture : {}", self.capteur.nom()),
+            reglages: Some((REGLAGES, reglages::nom().to_owned())),
+        }
+    }
+
     fn accueil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
-        let touche = raccourci::etiquette();
-        let mut capturer = false;
-        let mut editeur = false;
-        let mut bibliotheque = false;
-        let mut reglages = false;
-        let mut reessayer = false;
-        Frame::new()
-            .fill(j.chrome)
-            .inner_margin(Margin::same(22))
-            .show(ui, |ui| {
-                ui.set_min_size(ui.available_size());
-                ui.spacing_mut().item_spacing.y = 10.0;
-                // Les réglages, en haut à droite, comme le rouage d'une fenêtre de macOS ou
-                // de Windows 11 : dans un `Ui` à part, qui ne déplace rien d'autre.
-                let bouton = apparence::mesures().bouton;
-                let coin = Rect::from_min_size(
-                    egui::pos2(ui.max_rect().right() - bouton.x, ui.max_rect().top()),
-                    bouton,
-                );
-                let mut rouage = ui.new_child(egui::UiBuilder::new().max_rect(coin));
-                reglages = composants::bouton_icone(
-                    &mut rouage,
-                    Icone::Reglages,
-                    false,
-                    true,
-                    reglages::nom(),
-                    None,
-                )
-                .clicked();
-                // L'icône de l'application en tête, comme une fenêtre « À propos » de macOS.
-                let icone = self.icone.get_or_insert_with(|| {
-                    let image = icone_application::rendre(128, icone_application::Variante::Carre);
-                    ctx.load_texture(
-                        "icone-de-l-application",
-                        egui::ColorImage::from_rgba_unmultiplied([128, 128], image.octets()),
-                        TextureOptions::LINEAR,
-                    )
-                });
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
-                    ui.add(egui::Image::new((icone.id(), Vec2::splat(52.0))));
-                    ui.vertical(|ui| {
-                        ui.add_space(5.0);
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(
-                            RichText::new("Capture-Craft")
-                                .size(20.0)
-                                .family(egui::FontFamily::Name(apparence::GRAS.into()))
-                                .color(j.texte),
-                        );
-                        ui.label(
-                            RichText::new("Capturer, annoter, conserver, retrouver.")
-                                .color(j.texte_second),
-                        );
-                    });
-                });
-                ui.add_space(6.0);
-
-                let verdict = &self.raccourci.verdict;
-                ligne(ui, if verdict.est_pret() { Icone::Coche } else { Icone::Alerte }, !verdict.est_pret(), &verdict.phrase(touche));
-                if !verdict.est_pret() {
-                    ui.horizontal(|ui| {
-                        ui.add_space(30.0);
-                        reessayer = composants::bouton_secondaire(ui, "Réessayer").clicked();
-                    });
+        let panneau = self.panneau();
+        // Sous macOS, des vues d'AppKit posées sur la fenêtre, egui n'en peignant que le
+        // fond ; fenêtre introuvable, egui dessine tout.
+        let natifs = if chrome::natif() {
+            appkit::panneau(&ctx, Some(&panneau))
+        } else {
+            None
+        };
+        let evenements = match natifs {
+            Some(evenements) => {
+                let j = apparence::jetons(&ctx);
+                Frame::new()
+                    .fill(j.chrome)
+                    .show(ui, |ui| ui.set_min_size(ui.available_size()));
+                evenements
+            }
+            None => chrome::dessiner_panneau(ui, &panneau),
+        };
+        for evenement in evenements {
+            match evenement {
+                Evenement::Clic { cle: REESSAYER, .. } => self.raccourci.reessayer(),
+                Evenement::Clic { cle: CAPTURER, .. } => {
+                    self.message = None;
+                    self.demander_la_capture(&ctx);
                 }
-                match &self.bibliotheque {
-                    Ok(b) => {
-                        ui.horizontal(|ui| {
-                            let texte = format!("Bibliothèque : {}", b.racine().display());
-                            ligne(ui, Icone::Ouvrir, false, &texte);
-                        });
-                    }
-                    Err(e) => ligne(ui, Icone::Alerte, true, &format!("Bibliothèque introuvable : {e}")),
-                }
-                if let Some(illisible) = self.configuration.illisible() {
-                    ligne(ui, Icone::Alerte, true, &format!("Configuration illisible, aucun filigrane n'est posé : {illisible}"));
-                } else if let Some(ou) = filigrane_en_vigueur(&self.configuration) {
-                    ligne(ui, Icone::Reglages, false, &format!("Filigrane posé {ou}"));
-                }
-                if let Err(e) = &self.barre
-                    && cfg!(any(target_os = "macos", target_os = "windows"))
-                {
-                    ligne(ui, Icone::Alerte, true, &format!("Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre quitte Capture-Craft."));
-                }
-                if let Some(message) = &self.message {
-                    ligne(ui, if message.erreur { Icone::Alerte } else { Icone::Coche }, message.erreur, &message.texte);
-                }
-
-                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    let note = if self.en_tache_de_fond() {
-                        if cfg!(target_os = "macos") {
-                            "Capture-Craft reste dans la barre des menus : fermer cette fenêtre ne le quitte pas."
-                        } else {
-                            "Capture-Craft reste dans la zone de notification : fermer cette fenêtre ne le quitte pas."
-                        }
-                    } else {
-                        "Fermer cette fenêtre quitte Capture-Craft."
-                    };
-                    ui.label(RichText::new(note).small().color(j.texte_second));
-                    ui.add_space(4.0);
-                    // Les boutons à droite, comme dans une fenêtre de macOS ou de Windows 11 ;
-                    // l'action principale au bout de la rangée sous macOS, en tête sous
-                    // Windows. Mêmes fonctions partout, mais chaque système à sa façon.
-                    let rangee = Vec2::new(ui.available_width(), apparence::mesures().hauteur_bouton + 4.0);
-                    ui.allocate_ui_with_layout(rangee, Layout::right_to_left(Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
-                        let mut principal = |ui: &mut egui::Ui| {
-                            capturer = composants::bouton_principal(
-                                ui,
-                                Some(Icone::Viseur),
-                                "Capturer une zone",
-                                true,
-                                Some(touche),
-                                None,
-                            )
-                            .clicked();
-                        };
-                        // De droite à gauche : on lit, de gauche à droite, bibliothèque,
-                        // éditeur, capture sous macOS ; capture, éditeur, bibliothèque ailleurs.
-                        let mut secondaires = |ui: &mut egui::Ui, ordre: [bool; 2]| {
-                            for est_l_editeur in ordre {
-                                if est_l_editeur {
-                                    editeur = composants::bouton_secondaire(ui, "Ouvrir l'éditeur").clicked();
-                                } else {
-                                    bibliotheque = composants::bouton_secondaire(ui, "Ouvrir la bibliothèque").clicked();
-                                }
-                            }
-                        };
-                        if apparence::mesures().action_principale_au_bout {
-                            principal(ui);
-                            secondaires(ui, [true, false]);
-                        } else {
-                            secondaires(ui, [false, true]);
-                            principal(ui);
-                        }
-                    });
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(format!("Capture : {}", self.capteur.nom()))
-                            .small()
-                            .color(j.texte_second),
-                    );
-                });
-            });
-        if reessayer {
-            self.raccourci.reessayer();
-        }
-        if capturer {
-            self.message = None;
-            self.demander_la_capture(&ctx);
-        }
-        if editeur {
-            self.ouvrir_l_editeur(&ctx, None);
-        }
-        if bibliotheque {
-            self.ouvrir_la_bibliotheque(&ctx);
-        }
-        if reglages {
-            self.ouvrir_les_reglages(&ctx);
+                Evenement::Clic { cle: EDITEUR, .. } => self.ouvrir_l_editeur(&ctx, None),
+                Evenement::Clic {
+                    cle: BIBLIOTHEQUE, ..
+                } => self.ouvrir_la_bibliotheque(&ctx),
+                Evenement::Clic { cle: REGLAGES, .. } => self.ouvrir_les_reglages(&ctx),
+                _ => {}
+            }
         }
     }
 
@@ -1376,25 +1361,6 @@ fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<&'stat
     }
 }
 
-/// Une ligne de l'accueil : une icône, un texte qui se replie.
-fn ligne(ui: &mut egui::Ui, icone: Icone, alerte: bool, texte: &str) {
-    let j = apparence::jetons(ui.ctx());
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        let (carre, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
-        let couleur = if alerte { j.erreur } else { j.texte_second };
-        icones::dessiner(ui.painter(), carre, icone, couleur, j.chrome, 0.0);
-        ui.add(
-            egui::Label::new(RichText::new(texte).color(if alerte {
-                j.texte
-            } else {
-                j.texte_second
-            }))
-            .wrap(),
-        );
-    });
-}
-
 impl eframe::App for Chaine {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let j = apparence::jetons(ctx);
@@ -1430,6 +1396,10 @@ impl eframe::App for Chaine {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.fermeture_de_la_racine(&ctx);
+        // Les vues d'AppKit de l'accueil ne restent pas sur la vignette ni la sélection.
+        if chrome::natif() && !matches!(self.etat, Etat::Accueil) {
+            appkit::panneau(&ctx, None);
+        }
         match self.etat {
             Etat::Accueil => self.accueil(ui),
             Etat::Vignette(_) => {

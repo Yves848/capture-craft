@@ -1,6 +1,6 @@
 ---
 name: Capture-Craft
-description: L'éditeur d'annotation de Capture-Craft — chez lui sur chaque système, avec l'allure de macOS 26, de Windows 11 ou de GNOME, l'accent du système, et des icônes dessinées qui font le geste de leur outil.
+description: L'éditeur d'annotation de Capture-Craft — chez lui sur chaque système, fait des contrôles de macOS sur un Mac, avec l'allure de Windows 11 ou de GNOME ailleurs, l'accent du système, et des icônes dessinées qui font le geste de leur outil.
 colors:
   macos-clair-chrome: "#ffffff"
   macos-clair-toile: "#f6f6f6"
@@ -176,8 +176,10 @@ système remplace une partie de ces valeurs (voir *Ce que le système dit*).
 
 **Creative North Star: « Chez soi »**
 
-Sur un Mac, Capture-Craft a l'air d'une application de macOS 26. Sur un PC, d'une application
-de Windows 11. Sous GNOME, d'une application libadwaita. Chaque système garde :
+Sur un Mac, Capture-Craft est fait des contrôles de macOS eux-mêmes : barres, recherche,
+alertes et accueil sont ceux d'AppKit, egui ne dessine que le contenu (ADR 0024). Sur un PC,
+il a l'air d'une application de Windows 11 ; sous GNOME, d'une application libadwaita.
+Chaque système garde :
 - ses mesures, sa police et ses coins ;
 - son accent et la façon de montrer l'outil en main ;
 - l'ordre de ses boutons de dialogue.
@@ -185,8 +187,9 @@ de Windows 11. Sous GNOME, d'une application libadwaita. Chaque système garde :
 L'outil se fond parmi ses voisins : on l'ouvre plusieurs fois par semaine pour quelques
 secondes, et rien ne doit y surprendre.
 
-L'originalité ne se met pas dans le chrome, mais dans les icônes. Elles sont les mêmes sur
-les trois systèmes, tracées dans le code au trait, sur une grille de 20 unités. Au survol,
+L'originalité ne se met pas dans le chrome, mais dans les icônes. Sous Windows et GNOME, et
+dans le contenu sur le Mac, elles sont tracées dans le code au trait, sur une grille de 20
+unités ; le chrome de macOS prend les SF Symbols, sauf là où aucun ne dit la chose. Au survol,
 chacune fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque
 se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son
 icône devient une coche.
@@ -195,11 +198,36 @@ L'image de l'utilisateur reste la seule chose vive de l'écran.
 
 **Key Characteristics:**
 - L'allure du système qui fait tourner l'application ; `CAPTURE_CRAFT_SYSTEME=macos|windows|linux`
-  impose celle d'un autre, pour la voir sans lui.
+  impose celle d'un autre, pour la voir sans lui. Hors du Mac, `macos` montre l'imitation
+  dessinée de l'ADR 0021, qui n'est plus ce que voit le Mac.
 - Le thème du système, clair ou sombre ; `CAPTURE_CRAFT_THEME=clair|sombre` l'impose.
 - L'accent du système, lu au lancement, avec une encre posée dessus qui reste lisible.
 - Le contraste augmenté de macOS et la réduction des animations des trois systèmes, suivis.
-- Des icônes dessinées, les mêmes partout, animées au survol.
+- Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS.
+
+## Sur le Mac : les contrôles du système
+
+Sous macOS, `chrome.rs` décrit les barres, et `appkit.rs` les réalise en AppKit
+([ADR 0024](docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)) :
+
+- **barre d'outils** : une `NSToolbar` au style unifié, le titre du document à gauche. Le
+  début et le bout vont par capsules de boutons ; les outils, au centre, sont un
+  `NSToolbarItemGroup` segmenté ; « Copier » est l'action principale, teintée de l'accent
+  sous macOS 26 (`NSToolbarItemStyle.prominent`), un bouton ordinaire avant ;
+- **barre des réglages** : un accessoire de la barre de titre, sous la barre d'outils, de
+  40. Le nom de l'outil en semi-gras, puis des `NSSegmentedControl` — formes, motifs,
+  tailles, pastilles de couleur —, et un `NSStepper` pour le numéro de l'étape ;
+- **recherche** : le `NSSearchToolbarItem` de la bibliothèque ;
+- **alerte** : `NSAlert`, en feuille sur la fenêtre. *Enregistrer* par défaut, *Annuler* à
+  Échap, *Ne pas enregistrer* à ⌘D ;
+- **document** : le point du bouton de fermeture quand des annotations ne sont pas
+  enregistrées, et le fichier dans le titre ;
+- **accueil** : des vues AppKit posées sur la fenêtre, dont egui ne peint que le fond. La
+  fenêtre grandit quand ses lignes ne tiennent plus.
+
+Le glisser vers une autre application part de la grille de la bibliothèque : AppKit ne sait
+pas glisser depuis une barre d'outils. Le reste — toile, tiroir, barre d'état, vignette,
+sélection, réglages — est dessiné par egui, aux mesures de macOS ci-dessous.
 
 ## Ce que le système dit
 
@@ -550,7 +578,7 @@ ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
   soulignement Fluent sous macOS.
 - **Don't** chercher la police d'un autre système.
 - **Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un
-  glyphe Unicode.
+  glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024).
 - **Don't** arrondir la capture ni la recadrer pour l'interface.
 
 ## Écarts connus
@@ -558,12 +586,15 @@ ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
 Ce qui n'est pas encore à l'image du système, ou pas encore vu :
 
 - **Jamais vu sur un vrai écran** :
-  - la barre de titre fondue de macOS et le passage des clics sous elle ;
+  - le chrome d'AppKit sur le Mac : ses essais passent sur des fenêtres jamais montrées,
+    l'allure reste à voir ;
   - la barre de titre teintée par DWM sous Windows 11.
 
   Les tests et les sondes passent ; l'essai revient à Yves.
+- **macOS, encore dessiné** : la fenêtre des réglages, la barre des menus, le bandeau de la
+  sélection, la vignette et le tiroir, avec son champ de recherche.
 - **Matériaux** :
-  - pas de verre réel sous macOS 26 : les capsules sont peintes, presque opaques ;
+  - sous macOS, hors du chrome d'AppKit, pas de verre réel ;
   - ni Mica ni Acrylic sous Windows : le chrome en prend la couleur unie
     ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
 - **GNOME** :
