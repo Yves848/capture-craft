@@ -362,6 +362,13 @@ pub static TEXTES: Textes = Textes {
         sans_reduction_detail: "The image that leaves Capture-Craft keeps all its pixels and \
                                 states its density: apps that read it show it at its on-screen \
                                 size; a web page, at double.",
+        vignette: "Thumbnail",
+        cotes_de_la_vignette: ["Left", "Right"],
+        cote_de_la_vignette_detail: "The bottom corner of the screen where the thumbnail appears \
+                                     after a capture.",
+        fermer_apres_glisser: "Close the thumbnail after drag and drop",
+        fermer_apres_glisser_detail: "Once the capture is dropped somewhere. An abandoned drag \
+                                      leaves it open.",
         filigrane: "Watermark",
         filigrane_pose_sur: "applied to the image that leaves Capture-Craft",
         refus: |refus| {
