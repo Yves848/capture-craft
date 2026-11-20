@@ -39,6 +39,22 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Un essai sur le Mac, sans rien de nouveau dans l'application** (issue #24). L'analyse des
+librairies d'ArtCraft soupçonne une panne : un fichier glissé au-dessus de l'éditeur pendant
+qu'un dialogue de fichiers est ouvert ferait s'arrêter net l'application sous macOS, avec les
+annotations non enregistrées. Personne ne l'a encore vue. Pour l'éprouver, sur le Mac :
+
+1. ouvre une capture dans l'éditeur et pose une annotation, sans enregistrer ;
+2. *Ouvrir une capture…* (`⌘O`) : le dialogue paraît ;
+3. dans le Finder, prends une image et glisse-la au-dessus de la fenêtre de l'éditeur, derrière
+   le dialogue ; tiens-la là quelques secondes, bouge-la un peu, puis lâche-la ;
+4. même essai avec *Exporter l'image annotée en PNG…* (`⌘E`), puis en redimensionnant le
+   dialogue au lieu de glisser.
+
+L'application reste-t-elle ouverte, avec l'annotation ? Si elle se ferme d'un coup, dis à quelle
+étape — c'est ce qui décidera la correction (A-23). Sous Windows, le même essai ne devrait rien
+donner : dis-le aussi.
+
 **Plusieurs écrans : la capture commence sous le pointeur** (issue #23). Le raccourci fige
 toujours chaque écran, mais c'est celui où est le pointeur qui prend la main : la barre des
 modes y paraît tout de suite, et `Échap`, `F` et `Espace` vont à lui. Passe sur un autre
@@ -485,6 +501,6 @@ par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigran
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux six essais
-des deux écrans, aux six essais du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
+Dans l'issue que cite la demande de fusion, pour chaque machine : l'essai du dialogue et du
+glisser, tes réponses aux six essais des deux écrans, aux six essais du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
 la fenêtre d'accueil compris.

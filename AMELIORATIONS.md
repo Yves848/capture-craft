@@ -38,7 +38,10 @@ lancement. Signer demande un certificat de signature de code, à acheter ou à l
 La quatrième question du prototype, retiré sans avoir été essayé : la saisie des accents par
 touches mortes dans un champ egui, sur un clavier AZERTY, sous macOS et sous Windows. Elle
 concerne l'outil texte de l'éditeur ; l'essai figure dans `essai/A-ESSAYER.md` depuis
-l'issue #6, sans réponse encore.
+l'issue #6, sans réponse encore. S'il échoue, une piste avant de rouvrir l'ADR 0008 : les
+forks d'egui et de winit d'ArtCraft, qui corrigent la saisie sous macOS et Windows, et sur
+lesquels l'application compile sans retouche (A-22,
+[analyse](docs/analyse/artcraft-librairies.md#les-forks-et-les-accents-a-16)).
 
 ### A-9 — Rendu partiel pour l'éditeur
 
@@ -69,6 +72,41 @@ brouillons de message. Aucun contact pris. Avant tout message, quatre décisions
 nom, déjà porté par un autre outil libre de capture en Rust (D1) ; des *releases* publiques
 sur un miroir GitHub (D2) ; la signature Developer ID, sans laquelle le lanceur n'installe
 rien sur un Mac (D3, c'est A-7) ; l'interface en anglais (D4). Puis les essais d'Yves.
+
+### A-22 — Se servir des librairies d'ArtCraft
+
+**Type :** Décision · **Priorité :** Moyenne · **Provenance :** issue #24
+
+L'[analyse](docs/analyse/artcraft-librairies.md) est faite. ArtCraft n'a pas de bibliothèque
+de composants qui uniformise ses applications : `craft-libs` est surtout fait de formats, et
+son seul crate d'interface, `craft-ui`, laisse thèmes, icônes et polices à chaque application.
+`craft-ui` ne compile qu'avec les forks d'egui et de winit d'ArtCraft, à poser à la racine de
+Capture-Craft, et `craft-libs` n'a publié aucune version. Trois décisions d'Yves, avec ma
+recommandation : ne pas construire l'interface sur `craft-ui` (D1) ; corriger les dialogues
+et l'écriture dans l'application, sur le principe de `craft-dialogs` et de `craft-atomic`,
+sans en dépendre (D2 : A-23, A-24) ; garder les forks en réserve pour les accents (D3 : A-16).
+
+### A-23 — Les dialogues de fichiers ne bloquent plus la boucle d'événements
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
+
+Ouvrir, Enregistrer, Exporter et le logo du filigrane passent par `rfd::FileDialog`, qui
+bloque, sans fenêtre parente. Sous macOS, d'après ArtCraft, un fichier glissé au-dessus de la
+fenêtre pendant que le dialogue est ouvert fait paniquer winit, et l'application s'arrête net,
+avec les annotations non enregistrées. Pas reproduit : **à confirmer sur le Mac** — l'essai
+est dans `essai/A-ESSAYER.md`. Puis : les dialogues asynchrones de `rfd`, attachés à leur
+fenêtre, la réponse lue à une image suivante — voir l'[analyse](docs/analyse/artcraft-librairies.md#les-dialogues-de-fichiers-a-23).
+
+### A-24 — Écrire jusqu'au disque
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
+
+`fichiers::ecrire`, par où passent toutes les écritures de l'application, renomme un fichier
+voisin sans l'avoir forcé jusqu'au disque : une coupure juste après un enregistrement peut
+laisser un fichier vide sous le bon nom, sans rien dire. `ccraft` le fait déjà
+(`File::sync_all`). Y ajouter, sous Windows, quelques nouvelles tentatives quand un
+antivirus, l'indexeur ou OneDrive tient le fichier — voir
+l'[analyse](docs/analyse/artcraft-librairies.md#lécriture-sur-le-disque-a-24).
 
 ## En cours
 
