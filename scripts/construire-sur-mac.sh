@@ -144,7 +144,8 @@ ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction &
 # La construction, dans le shell de connexion du Mac : c'est lui qui connaît `cargo`.
 ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction && cargo build --release --locked --quiet -p ccraft -p ccraft-app"'
 
-# L'assemblage : l'application, la ligne de commande, l'essai, la référence, la notice.
+# L'assemblage : l'application, la ligne de commande, le skill, l'essai, la référence, la
+# notice.
 tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   set -e
   c=~/Library/Caches/capture-craft/construction
@@ -162,6 +163,7 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
     \"\$dest/Capture-Craft.app\" \"$version\" \"$commit\"
   cp \"\$c/target/release/ccraft\" \"\$dest/macos/\"
   cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$c/essai/configuration.json\" \"\$dest/essai/\"
+  cp -R \"\$c/skills\" \"\$dest/skills\"
   sh \"\$dest/signer.sh\" \"\$dest/Capture-Craft.app\"
   rm \"\$dest/signer.sh\"
   cd \"\$dest\"

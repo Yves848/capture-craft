@@ -14,6 +14,8 @@ CE QUE CONTIENT L'ARCHIVE
   capture-craft.exe        l'application, sous Windows
   capture-craft            l'application, sous Linux
   ccraft, ccraft.exe       la ligne de commande : rend un document annoté en image
+  skills/capture-craft     le skill qui apprend à un agent — Claude Code — à annoter et
+                           masquer une capture avec ccraft
   LICENSE-MIT, LICENSE-APACHE
                            la licence de Capture-Craft, au choix
   LICENCES-TIERCES.txt     les licences des composants qu'il embarque
@@ -67,3 +69,17 @@ Il faut pouvoir écrire dans le dossier de l'application : un dossier protégé 
 sous Windows, Applications pour un compte standard de macOS — ne se met pas à jour, et
 Capture-Craft le dit. Sous macOS, glisse l'application dans Applications avant de la lancer :
 lancée depuis son dossier de téléchargement, elle tourne depuis une copie en lecture seule.
+
+
+LE SKILL POUR LES AGENTS
+
+skills/capture-craft apprend à un agent qui a un terminal — Claude Code — à annoter une
+capture avec ccraft, à en masquer les secrets et à vérifier ces masques, à monter un mode
+opératoire, à retrouver une capture dans la bibliothèque. Pour l'installer, copie le dossier
+capture-craft dans le dossier des skills de l'agent :
+
+  macOS, Linux     ~/.claude/skills/capture-craft
+  Windows          %USERPROFILE%\.claude\skills\capture-craft
+
+L'agent appelle ccraft : il doit le trouver sur le PATH, ou tu lui donnes son chemin. La
+mise à jour de Capture-Craft ne touche pas au skill copié : recopie-le à chaque version.

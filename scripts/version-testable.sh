@@ -1,8 +1,8 @@
 #!/bin/sh
 # Construit une version testable de Capture-Craft (AGENTS.md) : l'éditeur pour Windows et
-# Linux, la ligne de commande pour macOS — Apple Silicon et Intel —, Windows et Linux,
-# l'essai d'`essai/`, et ce qu'il doit donner. Usage : sh scripts/version-testable.sh
-# [dossier] — par défaut `version-testable/`.
+# Linux, la ligne de commande pour macOS — Apple Silicon et Intel —, Windows et Linux, le
+# skill des agents, l'essai d'`essai/`, et ce qu'il doit donner. Usage :
+# sh scripts/version-testable.sh [dossier] — par défaut `version-testable/`.
 #
 # Tout se construit sur la machine Linux, par croisement : `cargo zigbuild` lie les
 # exécutables de macOS et de Windows avec zig, sans le SDK d'Apple ni les outils de
@@ -47,6 +47,7 @@ cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/cap
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
 cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
 cp essai/capture.png essai/capture.json essai/configuration.json "$sortie/essai/"
+cp -R skills "$sortie/skills"
 
 # L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de
 # liens qui l'ignorerait rendrait un exécutable sans icône, sans un mot. Le groupe
