@@ -236,5 +236,6 @@ arrêtées ; la proposition avance **E** écran, **T** texte, **D** défilement,
 | [Synthèse](analyse/synthese.md) | CleanShot X et Snagit face à face, les questions du brainstorming et leurs réponses |
 | [Proposition](proposition.md) | Le raisonnement, l'architecture recommandée, les pannes silencieuses à prévenir, la façon de vérifier |
 | [Analyse de CleanShot X](analyse/cleanshot-x.md) · [Analyse de Snagit](analyse/snagit.md) | Le détail des deux outils de référence, avec les sources |
+| [CleanShot X, d'après l'application installée](analyse/cleanshot-x-application.md) | Ce que montre la 5.0.2 lue sur le Mac : ses réglages, ceux d'Yves, et ce qu'en prendre |
 | [Analyse des cadres](analyse/cadres.md) | Les cadres des outils voisins, les six styles proposés, ce qui casse en silence |
 | [Journal des décisions](adr/README.md) | Les ADR |
