@@ -39,6 +39,7 @@ mémoire. L'outil doit les deux.
 | Licence | `MIT OR Apache-2.0` — [ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) |
 | Dépendances | aucune sous GPL, AGPL ou LGPL sans alternative permissive |
 | Service, compte, nuage propre | aucun |
+| Réseau | une seule connexion : la recherche des versions publiées, sur le GitLab du projet ; le mode *à la demande* la coupe — [ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) |
 
 ## 3. Le parcours
 
@@ -127,6 +128,15 @@ mémoire. L'outil doit les deux.
   l'anglais sinon, ou celle qu'on choisit dans les réglages. Elle se décide au lancement
   ([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) ;
   issue #27). La ligne de commande reste en français.
+
+**Se tenir à jour**
+
+- Une version publiée cherche la suivante, la télécharge, la vérifie et la met à la place de
+  l'installation — l'application, et `ccraft` posé à côté d'elle ; elle prend au relancement,
+  que l'utilisateur déclenche. Trois modes, dans les réglages : *automatiques*, par défaut,
+  *proposées*, *à la demande*. Un échec se dit, à l'accueil et dans les réglages
+  ([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) ;
+  issue #28).
 
 
 ### 4.2 Ensuite

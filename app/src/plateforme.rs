@@ -670,6 +670,8 @@ pub enum ActionDuMenu {
     Reglages,
     Accueil,
     Quitter,
+    /// Installer la version trouvée, ou relancer celle qui est installée (ADR 0026).
+    MiseAJour,
 }
 
 /// L'icône de la barre des menus (macOS) ou de la zone de notification (Windows), et son
@@ -680,6 +682,16 @@ pub struct BarreDesMenus {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     ids: Vec<(tray_icon::menu::MenuId, ActionDuMenu)>,
     actions: std::sync::mpsc::Receiver<ActionDuMenu>,
+    /// Le menu, et l'élément de la mise à jour avec son séparateur, posés en tête quand une
+    /// version est à installer ou installée.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    menu: tray_icon::menu::Menu,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    mise_a_jour: (
+        tray_icon::menu::MenuItem,
+        tray_icon::menu::PredefinedMenuItem,
+        std::cell::Cell<bool>,
+    ),
 }
 
 impl BarreDesMenus {
@@ -740,6 +752,8 @@ impl BarreDesMenus {
         }
         let quitter = MenuItem::new(crate::langue::tr().menu.quitter, true, None);
         ids.push((quitter.id().clone(), ActionDuMenu::Quitter));
+        let mise_a_jour = MenuItem::new("", true, None);
+        ids.push((mise_a_jour.id().clone(), ActionDuMenu::MiseAJour));
         menu.append_items(&[&PredefinedMenuItem::separator(), &quitter])
             .map_err(|e| e.to_string())?;
 
@@ -748,7 +762,7 @@ impl BarreDesMenus {
         let icone =
             Icon::from_rgba(pictogramme(cote, modele), cote, cote).map_err(|e| e.to_string())?;
         let barre = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(menu.clone()))
             .with_tooltip(format!("Capture-Craft — {raccourci}"));
         #[cfg(target_os = "macos")]
         let barre = barre.with_icon_templated(icone);
@@ -769,8 +783,38 @@ impl BarreDesMenus {
             _icone: barre,
             ids,
             actions,
+            menu,
+            mise_a_jour: (
+                mise_a_jour,
+                PredefinedMenuItem::separator(),
+                std::cell::Cell::new(false),
+            ),
         })
     }
+
+    /// Montre en tête du menu ce qu'il y a à faire de la mise à jour — « Installer la
+    /// version… », « Relancer pour passer à… » —, ou rien.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn mise_a_jour(&self, texte: Option<&str>) {
+        let (element, separateur, present) = &self.mise_a_jour;
+        match texte {
+            Some(texte) => {
+                element.set_text(texte);
+                if !present.get() && self.menu.prepend_items(&[element, separateur]).is_ok() {
+                    present.set(true);
+                }
+            }
+            None if present.get() => {
+                let _ = self.menu.remove(element);
+                let _ = self.menu.remove(separateur);
+                present.set(false);
+            }
+            None => {}
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    pub fn mise_a_jour(&self, _texte: Option<&str>) {}
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub fn installer(_ctx: &eframe::egui::Context, _raccourci: &str) -> Result<Self, String> {

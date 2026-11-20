@@ -44,6 +44,11 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
 - avant le tag, une demande de fusion porte la version dans `Cargo.toml` et renomme
   `## [Non publié]` du `CHANGELOG.md` en `## [X.Y.Z] — date` : cette section est le corps de
   la release ;
+- un tag part chez chacun : les installations cherchent la dernière release chaque jour, et
+  l'installent (ADR 0026). Seule une version construite pour un tag porte la marque de
+  publication qui la fait se mettre à jour ; la forme des releases — noms des archives, leur
+  dossier, `SHA256SUMS`, l'équipe Developer ID — est un contrat avec chaque installation
+  ([docs/publier-une-version.md](docs/publier-une-version.md#une-version-publiée-part-chez-chacun)) ;
 - chaque tag fige les versions de format qui étaient ouvertes : la 0.1.0 a figé la version 1
   du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration (ADR 0007,
   ADR 0017, ADR 0025). Un ajout à un format, ensuite, ouvre sa version suivante et la

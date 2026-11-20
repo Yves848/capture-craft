@@ -27,6 +27,14 @@ done
 # Une version dont les tests échouent n'est pas à essayer.
 cargo test --workspace --locked --quiet
 
+# Construite pour un tag, la version est celle qu'on publie : elle porte la marque de
+# publication, et se mettra à jour d'elle-même (ADR 0026). Sans tag, elle ne la porte pas :
+# la version d'une demande de fusion, qu'Yves essaie, ne doit pas se remplacer par la
+# dernière publiée. scripts/paquets.sh vérifie l'une et l'autre contre la préparation.
+if [ -n "${CI_COMMIT_TAG:-}" ]; then
+  export CAPTURE_CRAFT_PUBLICATION="${CI_COMMIT_TAG#v}"
+fi
+
 cargo build --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-unknown-linux-gnu
 cargo zigbuild --release --locked --quiet -p ccraft --target universal2-apple-darwin
 cargo zigbuild --release --locked --quiet -p ccraft -p ccraft-app --target x86_64-pc-windows-gnu

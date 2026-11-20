@@ -12,9 +12,12 @@
 #
 # Refuse, dans cet ordre :
 #   - autre chose qu'un Mac à puce Apple — l'archive le dit dans son nom ;
-#   - aucune, ou plusieurs identités « Developer ID Application » dans les trousseaux ;
+#   - aucune, ou plusieurs identités « Developer ID Application » dans les trousseaux ; une
+#     identité d'une autre équipe que celle qu'épinglent les installations, qui refuseraient
+#     de se mettre à jour vers cette version (ADR 0026) ;
 #   - un profil de notarisation absent ou refusé par Apple — avant de rien construire ;
 #   - une suite de tests qui échoue sur le Mac ;
+#   - une application qui ne porte pas la marque de publication que la préparation attend ;
 #   - une signature sans runtime renforcé, ou dont l'exigence désignée ne repose pas sur
 #     l'identifiant de l'application et l'équipe de l'identité ;
 #   - une notarisation refusée — son journal est affiché — ; une application que Gatekeeper
@@ -64,6 +67,11 @@ fi
 equipe=$(sed -n "s/^ *[0-9]*) $empreintes \"Developer ID Application: .* (\([A-Z0-9]\{10\}\))\"$/\1/p" \
   "$travail/identites" | head -n 1)
 [ -n "$equipe" ] || refuser "équipe de l'identité Developer ID illisible"
+# Les installations ne prennent qu'une version signée de l'équipe qu'elles épinglent : signée
+# d'une autre, celle-ci serait publiée, et refusée par chaque Mac.
+epinglee=$(sed -n 's/^const EQUIPE: &str = "\([A-Z0-9]\{10\}\)";$/\1/p' app/src/mise_a_jour/systeme.rs)
+[ "$equipe" = "$epinglee" ] \
+  || refuser "l'identité est de l'équipe $equipe, les installations épinglent l'équipe ${epinglee:-illisible} (app/src/mise_a_jour/systeme.rs) : elles refuseraient cette version"
 
 # Le profil de notarisation, avant de construire : sans lui, rien ne se publie.
 if [ "$essai" = 0 ] && ! xcrun notarytool history --keychain-profile "$profil" \
@@ -74,7 +82,16 @@ fi
 
 # Une version dont les tests échouent sur son propre système ne se publie pas.
 cargo test --workspace --locked --quiet
+# La marque de publication (ADR 0026), d'après la préparation : un tag la pose, une
+# préparation à blanc non.
+case "$(cat "$prep/marque")" in
+  *" essai") ;;
+  *) export CAPTURE_CRAFT_PUBLICATION="$version" ;;
+esac
 cargo build --release --locked --quiet -p ccraft -p ccraft-app
+marque=$("$cible/release/capture-craft" --version)
+[ "$marque" = "$(cat "$prep/marque")" ] \
+  || refuser "capture-craft --version écrit « $marque », la préparation attend « $(cat "$prep/marque") »"
 
 nom=capture-craft-$version-macos-arm64
 app="$travail/$nom/Capture-Craft.app"

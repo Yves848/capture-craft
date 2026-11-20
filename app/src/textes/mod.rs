@@ -26,6 +26,16 @@ pub fn deux_points(avant: impl std::fmt::Display, apres: impl std::fmt::Display)
     (crate::langue::tr().commun.deux_points)(&avant.to_string(), &apres.to_string())
 }
 
+/// Une raison faite pour suivre un deux-points — celle d'un échec, en minuscule — fermée
+/// d'un point pour finir une phrase de l'accueil ou des réglages.
+pub fn fin_de_phrase(raison: &str) -> String {
+    let raison = raison.trim_end();
+    match raison.chars().last() {
+        Some('.' | '…' | '!' | '?') => raison.to_owned(),
+        _ => format!("{raison}."),
+    }
+}
+
 /// Le titre d'une fenêtre : son nom, puis celui de l'application.
 
 pub fn titre_de_fenetre(nom: &str) -> String {
@@ -49,6 +59,7 @@ pub struct Textes {
     pub systeme: Systeme,
     pub fichiers: Fichiers,
     pub configuration: Configuration,
+    pub mise_a_jour: MiseAJour,
 }
 
 /// Ce qui revient d'une fenêtre à l'autre.
@@ -534,4 +545,70 @@ pub struct Configuration {
     pub dossier_inconnu: S,
     pub illisible: fn(&str) -> String,
     pub pas_mise_de_cote: fn(&str, &str) -> String,
+}
+
+/// La mise à jour de l'application — issue #28, ADR 0026 : la section des réglages, la ligne
+/// de l'accueil, l'élément du menu, et les raisons d'un échec.
+pub struct MiseAJour {
+    pub titre: S,
+    pub detail: S,
+    /// Les trois modes, dans l'ordre de `ModeDeMiseAJour::TOUS`.
+    pub modes: [S; 3],
+    /// Ce que fait chaque mode, dans le même ordre.
+    pub modes_detail: [S; 3],
+    pub version_installee: fn(&str) -> String,
+    pub version_d_essai: fn(&str) -> String,
+    pub version_simulee: fn(&str, &str) -> String,
+    pub sans_version_publiee: fn(&str) -> String,
+    pub configuration_illisible: S,
+    pub pas_encore: S,
+    pub recherche: S,
+    /// À jour ; l'heure de la dernière recherche.
+    pub a_jour: fn(&str) -> String,
+    pub disponible: fn(&str) -> String,
+    pub telechargement: fn(&str) -> String,
+    pub installee: fn(&str) -> String,
+    /// L'échec, et quand.
+    pub echec: fn(&str, &str) -> String,
+    /// Quand, dans les deux phrases d'avant : aujourd'hui ou non, la date, l'heure.
+    pub quand: fn(bool, &str, &str) -> String,
+    pub rechercher: S,
+    pub installer: S,
+    pub relancer: S,
+    /// La ligne de l'accueil.
+    pub accueil_disponible: fn(&str) -> String,
+    pub accueil_installee: fn(&str) -> String,
+    pub accueil_echec: fn(&str) -> String,
+    /// L'élément du menu de l'icône.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub menu_installer: fn(&str) -> String,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub menu_relancer: fn(&str) -> String,
+    // Les raisons d'un échec.
+    pub outil_introuvable: fn(&str) -> String,
+    pub outil_en_echec: fn(&str, &str) -> String,
+    pub release_illisible: fn(&str) -> String,
+    pub release_a_venir: S,
+    pub numero_illisible: fn(&str) -> String,
+    pub archive_absente: fn(&str) -> String,
+    pub lien_etranger: fn(&str) -> String,
+    pub empreinte_absente: fn(&str) -> String,
+    pub empreinte_fausse: fn(&str) -> String,
+    pub archive_incomplete: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub signature_refusee: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub gatekeeper_refuse: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub version_inattendue: fn(&str, &str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub systeme_trop_ancien: fn(&str, &str, &str) -> String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub translocation: S,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub hors_paquet: S,
+    pub emplacement_inconnu: fn(&str) -> String,
+    pub dossier_ferme: fn(&str, &str) -> String,
+    pub pas_remplacee: fn(&str, &str) -> String,
+    pub pas_relancee: fn(&str) -> String,
 }

@@ -39,6 +39,76 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Capture-Craft se met à jour** (issue #28). Une version publiée cherche la suivante dans
+les releases du projet — au lancement, puis chaque jour —, la télécharge, la vérifie, et se
+remplace, elle et `ccraft` s'il est posé à côté d'elle. La nouvelle version prend **au
+relancement**, que toi seul déclenches
+([ADR 0026](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
+Les réglages ont une section **Mises à jour**, sous *Langue* : *Automatiques*, par défaut,
+*Proposées*, qui demandent avant d'installer, *À la demande*, qui ne contacte aucun serveur ;
+puis la version installée, où en est la recherche, et *Rechercher maintenant*.
+
+Une version d'essai comme celle-ci ne se met **pas** à jour, et ses réglages le disent. Pour
+l'éprouver, elle se fait passer pour une 0.2.0 publiée, et va chercher la vraie 0.3.0.
+**Sur une copie** : la mise à jour remplace l'application par la 0.3.0. Quitte d'abord ton
+Capture-Craft habituel — deux ne se partagent pas le raccourci.
+
+- **sur le Mac**, dans le Terminal, depuis le dossier de cette version, dans Téléchargements :
+
+  ```sh
+  mkdir -p ~/essai-mise-a-jour
+  ditto Capture-Craft.app ~/essai-mise-a-jour/Capture-Craft.app
+  CAPTURE_CRAFT_VERSION_INSTALLEE=0.2.0 \
+  CAPTURE_CRAFT_CONFIGURATION=~/essai-mise-a-jour/configuration.json \
+    ~/essai-mise-a-jour/Capture-Craft.app/Contents/MacOS/capture-craft
+  ```
+
+- **sur le PC**, dans PowerShell, depuis le dossier `windows` de cette version :
+
+  ```powershell
+  New-Item -ItemType Directory -Force $HOME\essai-mise-a-jour
+  Copy-Item capture-craft.exe, ccraft.exe $HOME\essai-mise-a-jour
+  $env:CAPTURE_CRAFT_VERSION_INSTALLEE = '0.2.0'
+  $env:CAPTURE_CRAFT_CONFIGURATION = "$HOME\essai-mise-a-jour\configuration.json"
+  & $HOME\essai-mise-a-jour\capture-craft.exe
+  ```
+
+`CAPTURE_CRAFT_CONFIGURATION` tient ta vraie configuration hors de l'essai : un autre mode
+qu'*Automatiques* écrit le fichier en version 3, que la 0.3.0 refuse en entier, filigrane
+compris.
+
+À essayer :
+
+- **les réglages** : *Mises à jour* dit « Version 0.3.0, d'essai, qui se fait passer pour la
+  0.2.0 publiée », en *Automatiques* ;
+- **une quinzaine de secondes après le lancement**, rien à faire : l'accueil dit qu'il
+  télécharge et installe la 0.3.0, puis qu'elle est installée, avec **Relancer** ; le menu de
+  l'icône porte en tête *Relancer pour passer à la version 0.3.0*. Rien ne se ferme de
+  soi-même. Sous Windows, l'accueil grandit-il assez pour sa ligne et son bouton ?
+- **Relancer**, une capture annotée ouverte dans l'éditeur sans être enregistrée : l'alerte
+  « Enregistrer ? » d'abord, puis Capture-Craft se ferme et la 0.3.0 s'ouvre — ses réglages
+  n'ont pas de section *Mises à jour*, c'est elle. Le raccourci marche-t-il dans la 0.3.0
+  relancée ? Sous Windows, `ccraft.exe` du dossier d'essai est celui de la 0.3.0 ;
+- **Proposées** : refais la copie, relance, ouvre tout de suite les réglages et choisis
+  *Proposées* — trop tard, elle s'installe : recommence, le choix est gardé. La 0.3.0 est
+  alors *disponible*, avec **Installer** à l'accueil, dans les réglages et dans le menu ;
+  rien ne s'installe sans toi. *À la demande* : plus aucune recherche de soi-même,
+  *Rechercher maintenant* trouve la 0.3.0 sans l'installer ;
+- **les échecs** — réseau coupé : l'accueil et les réglages disent l'échec de `curl`, et
+  *Rechercher maintenant* réessaie ; sur le Mac, `chmod a-w ~/essai-mise-a-jour` avant de
+  lancer : la mise à jour dit qu'elle ne peut pas écrire dans le dossier, et qu'il faut
+  installer à la main (`chmod u+w` pour le rendre) ;
+- **sans les deux variables**, cette version dit seulement qu'elle est d'essai, et ne cherche
+  rien.
+
+Vu seulement sous Linux, sur un écran virtuel : l'installation, l'accueil, les réglages, la
+relance. Jamais vu : le menu de l'icône, la relance sous macOS, et tout ce qui se passe sous
+Windows — `curl.exe` et `tar.exe` du système, l'exécutable qui tourne remplacé. Sous Windows, l'ancien reste dans un
+dossier `.capture-craft-mise-a-jour`, qu'une version qui connaît la mise à jour efface au
+lancement suivant ; la 0.3.0 ne le fait pas, efface-le à la main. Et la 0.3.0 relancée y
+garde la configuration d'essai : si tu y avais choisi un autre mode, elle la dit illisible —
+attendu.
+
 **Capture-Craft parle anglais** (issue #27). Toute l'interface existe en français et en
 anglais britannique : accueil, vignette, sélection, éditeur, bibliothèque, réglages, menu de
 l'icône, messages d'erreur. L'application prend la langue de ton système si elle la parle,

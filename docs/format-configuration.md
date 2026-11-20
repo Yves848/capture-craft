@@ -4,9 +4,11 @@ La configuration de Capture-Craft tient dans un seul fichier JSON, écrit par la
 réglages et lisible sans l'outil
 ([ADR 0019](adr/0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)).
 Elle règle aujourd'hui le filigrane
-([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)) et la
+([ADR 0020](adr/0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md)), la
 langue de l'application
-([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)).
+([ADR 0025](adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)) et ses
+mises à jour
+([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
 
 | Système | Fichier |
 |---|---|
@@ -40,12 +42,14 @@ langue qui manque, si.
 |---|---|---|
 | 1 | Le filigrane | 0.2.0 |
 | 2 | La langue de l'application, `langue` | 0.3.0 |
+| 3 | Le mode des mises à jour, `mise_a_jour` | à venir |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
-version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est. Une version
-précédente de l'outil lit donc la configuration de qui ne choisit pas de langue, filigrane
-compris ; celle de qui en choisit une, elle la refuse en entier, et le dit.
+version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
+dès que les mises à jour ne sont plus automatiques. Une version précédente de l'outil lit
+donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
+choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
 
 ## Exemple
 
@@ -74,13 +78,26 @@ compris ; celle de qui en choisit une, elle la refuse en entier, et le dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1` ou `2`
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut `1`, `2` ou `3`
 — voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
 trois lettres minuscules — `fr`, `en`. Absent, l'application parle la première langue du
 système qu'elle connaît, et l'anglais si elle n'en connaît aucune. Le choix prend au lancement
 suivant de l'application.
+
+**`mise_a_jour`** — version 3, facultatif : ce que l'application fait des nouvelles versions
+publiées. Absent, elle les cherche et les installe.
+
+| Valeur | Ce qu'elle fait |
+|---|---|
+| `automatique` | Cherche au lancement, puis chaque jour, et installe ; la version prend au relancement, que l'utilisateur déclenche. C'est la valeur par défaut : elle ne s'écrit pas |
+| `proposee` | Cherche de même, et demande avant d'installer |
+| `manuelle` | Ne contacte aucun serveur d'elle-même ; on cherche depuis les réglages |
+
+Une configuration illisible ne dit pas le mode : l'application ne cherche alors rien d'elle-même.
+Une version d'essai, construite par une demande de fusion, ne se met jamais à jour, quel que
+soit le mode.
 
 **`filigrane`** :
 

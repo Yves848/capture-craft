@@ -23,6 +23,13 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 dirs = "6"
 # La corbeille du système, où le gestionnaire de bibliothèque jette une capture (ADR 0014).
 trash = "5"
+# La release que lit la mise à jour (ADR 0026) — déjà dans l'arbre par le cœur.
+serde.workspace = true
+serde_json.workspace = true
+
+# Attendre la fin de la version qu'une mise à jour relance (ADR 0026) — déjà dans l'arbre.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # La barre des menus, la zone de notification, et le glisser-déposer : sous Linux, ces deux
 # bibliothèques demandent GTK, que rien d'autre ne lie — l'application s'y passe des deux.

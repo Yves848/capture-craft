@@ -52,6 +52,18 @@ const PERMISES: &[&str] = &[
     r"\\StringFileInfo\\{:04x}{:04x}\\FileDescription",
     // Un mot que cherche le message d'erreur d'une bibliothèque, en anglais.
     "Border",
+    // La mise à jour (ADR 0026) : le paquet macOS que l'archive livre et ce qu'on y lit, le
+    // dossier des outils de Windows, la marque de la copie en lecture seule de macOS,
+    // l'agent HTTP, et l'exigence de signature — le langage de `codesign`, pas une phrase.
+    "Capture-Craft.app",
+    "Contents",
+    "Info.plist",
+    "System32",
+    "/AppTranslocation/",
+    "Capture-Craft/{}",
+    r#"=identifier "{identifiant}" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "{EQUIPE}""#,
+    // Ce que `capture-craft --version` écrit, que lisent les scripts de publication.
+    "capture-craft {}{marque}",
     // Le début des messages du cœur qui nomment une annotation : on l'ôte pour qui la saisit
     // encore. Le cœur, et la ligne de commande, ne sont pas traduits (ADR 0025).
     "annotation n°",

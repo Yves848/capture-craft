@@ -42,8 +42,8 @@ mod texte;
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
 pub use cadre::{Bord, Bordure, Cadre, Cote, Emprise, MESURE_MAX_CADRE, Ombre, Relief};
 pub use configuration::{
-    Configuration, FORMAT_CONFIGURATION, ReglageDuFiligrane, SortieDeLImage, VERSION_CONFIGURATION,
-    est_un_code_de_langue,
+    Configuration, FORMAT_CONFIGURATION, ModeDeMiseAJour, ReglageDuFiligrane, SortieDeLImage,
+    VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
 pub use document::{

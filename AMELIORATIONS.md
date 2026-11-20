@@ -108,6 +108,30 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-28 — Les mises à jour de l'application
+
+**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-20 · **Provenance :** issue #28
+
+Une version publiée cherche la suivante dans les releases du projet, au lancement puis chaque
+jour, la télécharge par le `curl` du système, la vérifie — l'empreinte de `SHA256SUMS`, et
+sous macOS la signature de l'équipe Developer ID et Gatekeeper —, et remplace l'application,
+et `ccraft` posé à côté d'elle, par renommage ; elle prend au relancement, que l'utilisateur
+déclenche. Trois modes dans les réglages : *automatiques*, par défaut, *proposées*, *à la
+demande*
+([ADR 0026](docs/adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
+Seule une version construite pour un tag porte la marque de publication qui la fait se
+mettre à jour ; les scripts de publication la vérifient. **Vu marcher** : sous Linux, le
+parcours entier contre un serveur d'essai, avec le refus d'une archive substituée ; sous
+Xvfb, l'application elle-même — la version trouvée et installée, l'accueil et les réglages
+qui le disent, *Relancer* qui ferme l'ancienne et ouvre la nouvelle, l'échec d'un dossier
+fermé en écriture ; sur le Mac, l'installation de la vraie 0.3.0 téléchargée, sa signature
+vérifiée, et le refus d'un paquet retouché, d'une autre version que l'annoncée, d'une autre
+équipe. **Jamais vus** : Windows — `curl.exe` et `tar.exe` du système, l'exécutable qui
+tourne remplacé — ; sur le Mac, la relance et l'interface à l'écran ; le menu de l'icône ;
+renoncer à la relance à l'alerte d'enregistrement. **En attente
+d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`). La première vraie mise à jour
+sera celle de la version qui suit la première à porter le mécanisme.
+
 ### A-27 — L'interface en anglais et en français
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #26, issue #27, issue #13

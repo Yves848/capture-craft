@@ -386,7 +386,9 @@ L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
   d'écran, son coin calé sur la grille des pixels.
 
 **Accueil** : 520 × 330 sous macOS, 580 × 350 sous Windows, 600 × 360 sous GNOME. Les
-textes y sont plus longs sous Windows et GNOME, à cause des polices plus grandes.
+textes y sont plus longs sous Windows et GNOME, à cause des polices plus grandes. Dessiné par
+egui, il grandit quand ses lignes — une mise à jour, un message — ne laissent plus 12 points
+au-dessus du pied, et revient à sa taille quand elles partent ; AppKit mesure ses vues.
 
 ### Named Rules
 **The Canvas Owns The Window Rule.** Le chrome a une hauteur fixe ; tout le reste revient à
@@ -520,6 +522,9 @@ barre de titre du système.
 - **Le texte du filigrane** est dans un champ à l'allure du système, comme le champ de
   recherche : bordé sous macOS, souligné sous Windows, gris sous GNOME.
 - **Les couleurs** sont des pastilles ; « aucun liseré » est une pastille barrée.
+- **Les mises à jour**, sous la langue : le mode en contrôle segmenté et ce qu'il fait, la
+  version installée, où en est la recherche — un échec avec l'icône d'alerte —, et ses
+  boutons secondaires : *Rechercher maintenant*, *Installer*, *Relancer*.
 - **À droite**, l'aperçu, rendu par le cœur sur une capture inventée.
 - **En bas**, une barre d'état dit où les réglages sont enregistrés. Un échec s'y écrit dans
   l'encre ordinaire, avec l'icône d'alerte.

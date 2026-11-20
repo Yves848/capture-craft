@@ -575,12 +575,15 @@ fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
     }
 }
 
-/// Dessine le panneau de l'accueil dans `ui`, toute la fenêtre.
-pub fn dessiner_panneau(ui: &mut Ui, panneau: &Panneau) -> Vec<Evenement> {
+/// Dessine le panneau de l'accueil dans `ui`, toute la fenêtre. Rend aussi l'écart, en
+/// points, entre la dernière ligne et le bas du panneau — négatif quand elles se chevauchent :
+/// la fenêtre ne grandit pas d'elle-même avec ses lignes.
+pub fn dessiner_panneau(ui: &mut Ui, panneau: &Panneau) -> (Vec<Evenement>, f32) {
     let ctx = ui.ctx().clone();
     let j = apparence::jetons(&ctx);
     let m = apparence::mesures();
     let mut evenements = Vec::new();
+    let mut ecart = 0.0;
     egui::Frame::new()
         .fill(j.chrome)
         .inner_margin(egui::Margin::same(22))
@@ -630,7 +633,8 @@ pub fn dessiner_panneau(ui: &mut Ui, panneau: &Panneau) -> Vec<Evenement> {
                     });
                 }
             }
-            ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            let haut = ui.cursor().top();
+            let bas = ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                 ui.label(RichText::new(&panneau.note).small().color(j.texte_second));
                 ui.add_space(4.0);
                 // Les boutons à droite ; l'action principale au bout de la rangée sous macOS,
@@ -669,8 +673,9 @@ pub fn dessiner_panneau(ui: &mut Ui, panneau: &Panneau) -> Vec<Evenement> {
                 ui.add_space(8.0);
                 ui.label(RichText::new(&panneau.pied).small().color(j.texte_second));
             });
+            ecart = bas.response.rect.top() - haut;
         });
-    evenements
+    (evenements, ecart)
 }
 
 /// Une ligne de l'accueil : une icône, un texte qui se replie.
@@ -694,4 +699,66 @@ fn ligne_egui(ui: &mut Ui, ligne: &Ligne) {
             .wrap(),
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Pos2, RawInput};
+
+    /// L'écart que laisse un accueil de la taille d'origine sous Windows avec ces lignes.
+    fn ecart(lignes: Vec<Ligne>) -> f32 {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let panneau = Panneau {
+            titre: "Capture-Craft".into(),
+            sous_titre: String::new(),
+            lignes,
+            boutons: vec![BoutonDePanneau {
+                cle: "capturer",
+                texte: "Capturer".into(),
+                icone: None,
+                principal: true,
+                raccourci: None,
+            }],
+            note: "xx".into(),
+            pied: "xx".into(),
+            reglages: None,
+        };
+        let mut ecart = f32::NAN;
+        // Deux passes : la première découvre les textes.
+        for _ in 0..2 {
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(580.0, 378.0))),
+                ..RawInput::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| ecart = dessiner_panneau(ui, &panneau).1);
+            sortie.textures_delta.clear();
+        }
+        ecart
+    }
+
+    fn ligne(texte: String, bouton: bool) -> Ligne {
+        Ligne {
+            icone: Icone::Alerte,
+            texte,
+            alerte: true,
+            bouton: bouton.then(|| ("installer", "Installer".to_owned())),
+        }
+    }
+
+    /// L'accueil dessiné par egui mesure ce que prennent ses lignes : une ligne repliée sur
+    /// plusieurs et son bouton, et un débordement sur le bas du panneau. C'est sur cette
+    /// mesure qu'il grandit — la mise à jour lui ajoute une ligne, un échec de `curl` la
+    /// replie.
+    #[test]
+    fn l_ecart_de_l_accueil_mesure_ses_lignes() {
+        let trois: Vec<Ligne> = (0..3).map(|_| ligne("xx".into(), false)).collect();
+        let base = ecart(trois.clone());
+        let mut quatre = trois;
+        quatre.push(ligne("xx ".repeat(90), true));
+        let avec = ecart(quatre);
+        assert!(base - avec > 80.0, "{base} → {avec}");
+        assert!(ecart((0..14).map(|_| ligne("xx".into(), false)).collect()) < 0.0);
+    }
 }

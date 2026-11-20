@@ -567,4 +567,102 @@ pub static TEXTES: Textes = Textes {
             format!("{fichier} is unreadable and couldn't be set aside — {e}; it isn't replaced")
         },
     },
+    mise_a_jour: MiseAJour {
+        titre: "Updates",
+        detail: "New versions come from the project's releases, on gitlab.yg-devworks.com.",
+        modes: ["Automatic", "Ask first", "Manual"],
+        modes_detail: [
+            "Capture-Craft looks for a new version at launch, then every day, and installs it. \
+             It takes effect when you relaunch.",
+            "Capture-Craft looks for a new version at launch, then every day, and asks you \
+             before installing it.",
+            "Capture-Craft contacts no server on its own: check from here whenever you like.",
+        ],
+        version_installee: |v| format!("Installed version: {v}"),
+        version_d_essai: |v| {
+            format!(
+                "Version {v}, a test build: it doesn't update itself. Only published versions do."
+            )
+        },
+        version_simulee: |v, reelle| {
+            format!("Version {reelle}, a test build posing as published version {v}.")
+        },
+        sans_version_publiee: |v| {
+            format!("Version {v}: no version is published for this system, so it doesn't update.")
+        },
+        configuration_illisible: "The configuration is unreadable: Capture-Craft doesn't know \
+                                  which mode you chose, and doesn't check on its own.",
+        pas_encore: "Not checked yet.",
+        recherche: "Looking for a new version…",
+        a_jour: |quand| format!("Up to date — last checked {quand}."),
+        disponible: |v| format!("Version {v} is available."),
+        telechargement: |v| format!("Downloading and installing version {v}…"),
+        installee: |v| {
+            format!("Version {v} is installed: it takes effect when Capture-Craft relaunches.")
+        },
+        echec: |raison, quand| format!("Update failed, {quand}: {}", fin_de_phrase(raison)),
+        quand: |aujourd_hui, date, heure| {
+            if aujourd_hui {
+                format!("at {heure}")
+            } else {
+                format!("on {date} at {heure}")
+            }
+        },
+        rechercher: "Check now",
+        installer: "Install",
+        relancer: "Relaunch",
+        accueil_disponible: |v| format!("Capture-Craft version {v} is available."),
+        accueil_installee: |v| {
+            format!("Version {v} is installed: relaunch Capture-Craft to use it.")
+        },
+        accueil_echec: |raison| format!("The update failed: {}", fin_de_phrase(raison)),
+        menu_installer: |v| format!("Install Version {v}…"),
+        menu_relancer: |v| format!("Relaunch to Update to {v}"),
+        outil_introuvable: |outil| format!("{outil} not found: updating needs it"),
+        outil_en_echec: |outil, detail| format!("{outil} failed — {detail}"),
+        release_illisible: |e| format!("the release read from the server is unreadable — {e}"),
+        release_a_venir: "the latest release isn't published yet",
+        numero_illisible: |tag| format!("“{tag}” isn't a version number"),
+        archive_absente: |nom| format!("the release doesn't offer {nom}"),
+        lien_etranger: |lien| format!("link refused, outside the release server: {lien}"),
+        empreinte_absente: |nom| format!("{nom} has no checksum in SHA256SUMS"),
+        empreinte_fausse: |nom| {
+            format!(
+                "{nom} doesn't match its checksum: damaged or substituted download, nothing installed"
+            )
+        },
+        archive_incomplete: |chemin| format!("the archive doesn't contain {chemin}"),
+        signature_refusee: |detail| {
+            format!(
+                "the new version isn't signed by Capture-Craft's author, nothing installed — \
+                 {detail}"
+            )
+        },
+        gatekeeper_refuse: |detail| {
+            format!("macOS refuses to open the new version, nothing installed — {detail}")
+        },
+        version_inattendue: |lue, attendue| {
+            format!("the archive contains version {lue}, the release announces {attendue}")
+        },
+        systeme_trop_ancien: |v, minimum, systeme| {
+            format!("version {v} needs macOS {minimum} or later, this Mac has {systeme}")
+        },
+        translocation: "macOS runs Capture-Craft from a read-only copy, because it was never \
+                        moved after downloading: drag it into the Applications folder, then \
+                        relaunch it",
+        hors_paquet: "Capture-Craft isn't running from an .app bundle: nothing to replace",
+        emplacement_inconnu: |e| {
+            format!("the system doesn't say where Capture-Craft runs from — {e}")
+        },
+        dossier_ferme: |dossier, e| {
+            format!(
+                "Capture-Craft can't write in {dossier} — {e}. Install the new version by hand, \
+                 or keep Capture-Craft in a folder you can write to"
+            )
+        },
+        pas_remplacee: |chemin, e| {
+            format!("{chemin} couldn't be replaced — {e}; the installed version stays")
+        },
+        pas_relancee: |e| format!("the new version didn't start — {e}"),
+    },
 };

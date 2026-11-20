@@ -53,3 +53,17 @@ La capture de l'écran n'existe pas encore sous Linux : l'application la remplac
 
 Capture-Craft vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
 zone de notification (Windows). On le quitte depuis le menu de cette icône.
+
+
+MISES À JOUR
+
+Capture-Craft cherche une nouvelle version au lancement, puis chaque jour, sur
+gitlab.yg-devworks.com, et l'installe à sa place — l'application, et ccraft s'il est posé à
+côté d'elle. Elle prend effet au relancement : l'accueil, les réglages et le menu de l'icône
+proposent de relancer. Les réglages, section Mises à jour, le font demander avant
+d'installer, ou ne plus rien chercher de lui-même.
+
+Il faut pouvoir écrire dans le dossier de l'application : un dossier protégé — Program Files
+sous Windows, Applications pour un compte standard de macOS — ne se met pas à jour, et
+Capture-Craft le dit. Sous macOS, glisse l'application dans Applications avant de la lancer :
+lancée depuis son dossier de téléchargement, elle tourne depuis une copie en lecture seule.
