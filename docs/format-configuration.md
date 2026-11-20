@@ -39,7 +39,7 @@ langue qui manque, si.
 | Version | Ce qu'elle ajoute | Outil |
 |---|---|---|
 | 1 | Le filigrane | 0.2.0 |
-| 2 | La langue de l'application, `langue` | à venir |
+| 2 | La langue de l'application, `langue` | 0.3.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en

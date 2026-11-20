@@ -96,11 +96,13 @@ abandonne le job, qui se relance depuis le pipeline.
    Puis `bash site/deploy/mise-en-ligne.sh`, qui essaie chaque lien vers la release avant de
    publier ([site/README.md](../site/README.md#quand-une-version-sort)).
 
-**Chaque tag fige la version du format qui était ouverte** : la 0.1.0 a figé la version 1, le
-prochain tag figera la version 2 (ADR 0007, ADR 0017). Les documents ne changent pas : chacun
-s'écrit toujours dans la plus ancienne version qui le contient. Ce qui change, c'est la règle
-pour la suite — un ajout au format ouvre alors la version 3, et `VERSION` passe à 3 dans
-`coeur/src/document.rs`.
+**Chaque tag fige les versions de format qui étaient ouvertes** : la 0.1.0 a figé la version 1
+du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration (ADR 0007,
+ADR 0017, ADR 0025). Les fichiers ne changent pas : chacun s'écrit toujours dans la plus
+ancienne version qui le contient. Ce qui change, c'est la règle pour la suite — un ajout au
+document ouvre sa version 3, et `VERSION` passe à 3 dans `coeur/src/document.rs` ; un ajout à
+la configuration ouvre sa version 3, et `VERSION_CONFIGURATION` passe à 3 dans
+`coeur/src/configuration.rs`.
 
 ## Quand ça échoue
 
