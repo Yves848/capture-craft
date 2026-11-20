@@ -40,6 +40,26 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les styles de flèche et de texte** (issue #43). Avec la flèche, la barre a deux bascules :
+*Courbe* et *Double pointe*. Avec le texte, trois styles : *À liseré* — celui d'avant —,
+*Simple*, et *Encadré*, sur un fond aux coins arrondis de la couleur choisie. Le style
+s'applique à ce qui est choisi, et reste choisi pour les suivants.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **une flèche de chaque sorte** : droite, courbe, double, courbe et double. La pointe d'une
+  courbe suit-elle la courbe, sans montrer à côté ?
+- **la poignée** : choisis une flèche courbe seule — un rond paraît en son milieu. Tire-le :
+  la flèche se plie, sans sauter sous le pointeur. Saisie ailleurs, elle se déplace ;
+- **un texte encadré** : en rouge, puis en jaune — les lettres restent-elles lisibles ? Change
+  sa couleur, son style, rouvre-le d'un double-clic : il reste encadré ;
+- **le document** : enregistre, rouvre-le, puis rends-le avec `ccraft rendre` — la même image
+  que l'éditeur ? La 0.5.0 doit refuser ce document, en le disant trop récent.
+
+Vu sous Linux : chaque style rendu par `ccraft`, et sur un écran virtuel la barre, la poignée
+qui plie une courbe, la double pointe, un texte encadré recoloré puis simple. **Jamais vu** :
+sur le Mac ou le PC — la barre native et ses icônes dessinées, la poignée sous le trackpad.
+
 **Les vignettes empilées** (issue #40). Une nouvelle capture ne remplace plus la vignette
 d'avant : sa carte se pose dans le coin, les précédentes montent au-dessus. Quand la pile
 atteindrait le haut de l'écran, la plus ancienne se ferme ; la capture reste dans la

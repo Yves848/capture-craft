@@ -100,6 +100,10 @@ mémoire. L'outil doit les deux.
 
 - Flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée, surligneur, crayon,
   projecteur, masquage, rognage, découpe de bande.
+- La flèche droite ou courbe — une poignée en son milieu la plie, sa pointe suit la courbe —,
+  à une ou deux pointes ; le texte à liseré, simple, ou encadré sur un fond de la couleur
+  choisie ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) ;
+  issue #43).
 - Masquer une zone rectangulaire, en ellipse, au lasso ou à main levée, par un aplat, une
   mosaïque ou une pixelisation ; sélectionner plusieurs annotations par les mêmes formes
   ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md),

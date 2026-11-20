@@ -85,3 +85,6 @@ prochaine version publiée de l'outil, qui la fige.
 - [Le format du document](../format-document.md) dit quelles versions existent, ce que
   chacune ajoute, et que la version 2 est ouverte.
 - À la prochaine version publiée, la version 2 se fige ([publier une version](../publier-une-version.md)).
+- La 0.2.0 a figé la version 2. L'[ADR 0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)
+  ouvre la version 3, selon la même règle : la flèche courbe ou à double pointe, le texte sur
+  un fond.
