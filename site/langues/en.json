@@ -245,7 +245,7 @@
       },
       "fichiers": {
         "nom": "Files",
-        "texte": "One flattened PNG per capture, with a dated name, one folder per month. The original and its annotations apart, in readable JSON."
+        "texte": "One flattened PNG per capture, with a dated name, one folder per month, that states its density: a Retina capture shows at its on-screen size. The original and its annotations apart, in readable JSON."
       },
       "masque": {
         "nom": "Mask",
@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy, drag, annotate, close</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy the image and its file, drag, annotate, close</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -318,11 +318,11 @@
     },
     "vignette": {
       "titre": "The thumbnail",
-      "texte": "After each capture, a thumbnail appears in the corner of the screen it was taken on. The capture is already filed: the thumbnail is there to decide what comes next.",
+      "texte": "After each capture, a thumbnail appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left. The capture is already filed: the thumbnail is there to decide what comes next.",
       "copier": "Copy",
-      "copier-texte": "The image goes to the clipboard, ready to paste into a ticket, a message, a document.",
+      "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder.",
       "glisser": "Drag",
-      "glisser-texte": "Drag the thumbnail, or this button, into another app: the image arrives, not a link.",
+      "glisser-texte": "Drag the thumbnail, or this button, into another app: the image arrives, not a link. The settings can close the thumbnail once the image is dropped.",
       "annoter": "Annotate",
       "annoter-texte": "The pencil opens the editor on the capture.",
       "fermer": "Close",
