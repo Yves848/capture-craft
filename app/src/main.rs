@@ -32,6 +32,7 @@ mod appli;
 mod bibliotheque;
 mod cadres;
 mod capture;
+mod carte;
 mod chaine;
 mod chrome;
 mod composants;
