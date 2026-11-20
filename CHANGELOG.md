@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.3.0] — 2026-11-20
+
 ### Ajouté
 
 - L'application parle anglais : toute l'interface — accueil, vignette, éditeur, bibliothèque,
@@ -20,7 +22,6 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   l'interface, restent en français. ADR 0025 — #27.
 
 ### Modifié
-
 
 - Sur le Mac, le chrome est fait des contrôles de macOS au lieu de les imiter : la barre
   d'outils de l'éditeur et de la bibliothèque est une `NSToolbar` — SF Symbols, outils en
