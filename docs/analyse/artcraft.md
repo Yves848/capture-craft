@@ -31,6 +31,8 @@ SoundCraft, FigCraft et une dizaine d'autres
 ([Korben](https://korben.info/crafting-apps-artcraft.html),
 [Techaeris](https://techaeris.com/2026/10/07/artcraft-launches-7-open-source-creative/)). Elle
 s'installe par un lanceur, [ArtCraft Launcher](https://github.com/storytold/craft-launcher).
+Ses librairies partagées, et ce qu'elles vaudraient pour construire Capture-Craft, ont leur
+propre analyse : [les librairies d'ArtCraft](artcraft-librairies.md) (issue #24).
 
 Ce qui rapproche Capture-Craft de la suite :
 

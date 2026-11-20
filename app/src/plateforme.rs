@@ -237,9 +237,20 @@ pub enum Pose {
     Refusee(String),
 }
 
+/// Sur plusieurs écrans, la fenêtre de sélection où entre le pointeur passe au premier plan
+/// — sous macOS seulement (issue #23). AppKit n'y règle le curseur — réticule, main — que
+/// dans la fenêtre au premier plan, et n'envoie le clavier qu'à elle.
+///
+/// Ailleurs, rien à faire, et mieux vaut s'en abstenir : Windows et X11 envoient pointeur et
+/// curseur à la fenêtre qui est dessous, et `Échap`, `F` ou `Espace` font la même chose
+/// depuis n'importe quelle fenêtre de sélection. Sous Windows, passer une fenêtre au premier
+/// plan, pour winit, c'est simuler un appui sur `Alt`.
+pub const LE_PREMIER_PLAN_SUIT_LE_POINTEUR: bool = cfg!(target_os = "macos");
+
 /// Sous macOS, pose la fenêtre de sélection titrée `titre` exactement sur `cadre` — le
 /// cadre de son écran, dans le repère des écrans —, au-dessus de la barre des menus, du
 /// Dock et de tout le reste, sur tous les bureaux ; puis relit ce que le système en a fait.
+/// Elle reçoit aussi les mouvements du pointeur sans être au premier plan.
 ///
 /// La panne de l'issue #9 : « ma barre des menus apparaît en double ». Une fenêtre de
 /// sélection restée sous la barre des menus — au niveau « flottant » qu'egui lui donne, ou
@@ -249,13 +260,22 @@ pub enum Pose {
 /// fenêtre n'était élevée qu'aux six premières passes, et rien ne vérifiait qu'elle l'avait
 /// été.
 ///
+/// La panne de l'issue #23 : « en mode multi écran, la capture ne s'effectue pas sur
+/// l'écran courant ». AppKit n'envoie les mouvements du pointeur qu'à la fenêtre au premier
+/// plan — celle d'un seul écran. Sur les autres, la fenêtre de sélection ne voyait pas le
+/// pointeur : ni réticule, ni loupe, ni fenêtre éclairée, ni barre des modes. Une zone de
+/// suivi toujours active les adresse à la vue d'egui elle-même, qui les traite comme les
+/// siens ; les entrées et les sorties aussi, pour qu'une fenêtre quittée oublie le pointeur.
+///
 /// egui ne donne la fenêtre du système que pour la fenêtre principale : les fenêtres de
 /// sélection se retrouvent par leur titre.
 #[cfg(target_os = "macos")]
 pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
-    use objc2::MainThreadMarker;
+    use objc2::runtime::AnyObject;
+    use objc2::{AllocAnyThread, MainThreadMarker};
     use objc2_app_kit::{
-        NSApplication, NSScreen, NSScreenSaverWindowLevel, NSWindowCollectionBehavior,
+        NSApplication, NSScreen, NSScreenSaverWindowLevel, NSTrackingArea, NSTrackingAreaOptions,
+        NSWindowCollectionBehavior,
     };
     use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 
@@ -269,6 +289,28 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     else {
         return Pose::Attendue;
     };
+    if let Some(vue) = fenetre.contentView() {
+        let suivi = NSTrackingAreaOptions::MouseMoved
+            | NSTrackingAreaOptions::MouseEnteredAndExited
+            | NSTrackingAreaOptions::ActiveAlways
+            | NSTrackingAreaOptions::InVisibleRect;
+        // Une seule fois : la pose se reprend à chaque passe tant qu'elle n'a pas réussi.
+        if !vue.trackingAreas().iter().any(|z| z.options() == suivi) {
+            let proprietaire: &AnyObject = &vue;
+            // `InVisibleRect` : la zone suit la partie visible de la vue, le rectangle donné
+            // ne compte pas.
+            let zone = unsafe {
+                NSTrackingArea::initWithRect_options_owner_userInfo(
+                    NSTrackingArea::alloc(),
+                    CGRect::ZERO,
+                    suivi,
+                    Some(proprietaire),
+                    None,
+                )
+            };
+            vue.addTrackingArea(&zone);
+        }
+    }
     fenetre.setLevel(NSScreenSaverWindowLevel);
     fenetre.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces

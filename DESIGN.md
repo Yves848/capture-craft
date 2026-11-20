@@ -529,6 +529,9 @@ barre de titre du système.
 - **macOS** : en bas, un HUD sombre de rayon 14.
 - **GNOME** : en bas, une gélule sombre.
 
+Une seule barre, sur l'écran du pointeur : au raccourci, celui où il était ; ensuite, celui
+où il passe.
+
 La fenêtre visée s'éclaire d'accent, et le reste de l'écran est voilé.
 
 ### Icônes (signature)

@@ -85,6 +85,53 @@ jamais montrées. À essayer :
 Encore dessinés par egui, à juger aussi : la fenêtre des réglages, la vignette, le bandeau
 de la sélection, le tiroir et son champ de recherche. Pas encore faite : la barre des menus.
 
+**Un essai sur le Mac, sans rien de nouveau dans l'application** (issue #24). L'analyse des
+librairies d'ArtCraft soupçonne une panne : un fichier glissé au-dessus de l'éditeur pendant
+qu'un dialogue de fichiers est ouvert ferait s'arrêter net l'application sous macOS, avec les
+annotations non enregistrées. Personne ne l'a encore vue. Pour l'éprouver, sur le Mac :
+
+1. ouvre une capture dans l'éditeur et pose une annotation, sans enregistrer ;
+2. *Ouvrir une capture…* (`⌘O`) : le dialogue paraît ;
+3. dans le Finder, prends une image et glisse-la au-dessus de la fenêtre de l'éditeur, derrière
+   le dialogue ; tiens-la là quelques secondes, bouge-la un peu, puis lâche-la ;
+4. même essai avec *Exporter l'image annotée en PNG…* (`⌘E`), puis en redimensionnant le
+   dialogue au lieu de glisser.
+
+L'application reste-t-elle ouverte, avec l'annotation ? Si elle se ferme d'un coup, dis à quelle
+étape — c'est ce qui décidera la correction (A-23). Sous Windows, le même essai ne devrait rien
+donner : dis-le aussi.
+
+**Plusieurs écrans : la capture commence sous le pointeur** (issue #23). Le raccourci fige
+toujours chaque écran, mais c'est celui où est le pointeur qui prend la main : la barre des
+modes y paraît tout de suite, et `Échap`, `F` et `Espace` vont à lui. Passe sur un autre
+écran : la barre, le réticule et la loupe le suivent ; en mode fenêtre, la fenêtre sous le
+pointeur s'éclaire, sur n'importe quel écran. Sous macOS, la sélection de chaque écran
+reçoit maintenant les mouvements du pointeur sans être au premier plan : avant, un seul
+écran les recevait — le premier que liste le système —, et l'écran où tu voulais capturer
+restait inerte, sans réticule ni fenêtre éclairée.
+
+À essayer, avec deux écrans — l'écran du Mac et un écran externe ; sur le PC, deux écrans,
+à des échelles différentes si tu peux :
+
+- **le raccourci, le pointeur sur l'écran externe** : la barre des modes paraît-elle en bas
+  de cet écran-là, et seulement là ? Le réticule et la loupe sont-ils sous le pointeur dès
+  qu'il bouge, sans cliquer ? Puis la même chose, le pointeur sur l'écran principal ;
+- **une zone tracée tout de suite** sur l'écran du pointeur, sans cliquer ailleurs avant :
+  l'image rangée est-elle celle que tu as tracée, et la vignette paraît-elle dans le coin de
+  cet écran ?
+- **d'un écran à l'autre** avant de tracer : la barre quitte-t-elle l'écran d'où tu viens —
+  une seule barre à la fois ? Sous macOS, le curseur devient-il un réticule dès l'entrée sur
+  l'autre écran ?
+- **le mode fenêtre** (`F`) : sur chacun des deux écrans, la fenêtre sous le pointeur
+  s'éclaire-t-elle au survol, et un clic la prend-il ?
+- **`Échap`, `F` et `Espace`**, le pointeur sur l'écran externe : répondent-ils, sans clic
+  préalable ?
+- **une zone commencée sur un écran et relâchée sur l'autre** : elle s'arrête au bord du
+  premier, comme avant, et l'autre écran ne doit pas prendre la main pendant le tracé.
+
+Si un écran reste inerte, dis lequel — principal ou externe, à gauche, à droite, au-dessus —,
+sur quel système, et le message de l'accueil s'il y en a un après la capture.
+
 **Le masque prend d'autres formes, et pixelise** (issue #20). La barre de l'outil
 **Masque** (`M`) a trois groupes de boutons : la forme de la zone, le motif, le grain.
 
@@ -415,7 +462,8 @@ notification.
    Un clic : l'image rangée est-elle exactement la fenêtre, et porte-t-elle le nom de son
    application ? Essaie aussi la barre en bas de l'écran, et un tap du pavé tactile.
 4. **Deux écrans de densités différentes** — l'écran du Mac et un écran externe, par exemple.
-   Une zone s'arrête au bord de l'écran où elle commence : c'est voulu, une image composée
+   La barre des modes paraît sur l'écran du pointeur, et le suit. Une zone s'arrête au bord
+   de l'écran où elle commence : c'est voulu, une image composée
    des deux serait floue d'un côté. Commence une zone sur chacun des deux : chaque image
    rangée est-elle nette, et découpée exactement où tu as tracé ?
 5. **La vignette**, dans le coin de l'écran de la capture. `Copier`, puis colle dans Teams,
@@ -502,6 +550,6 @@ par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigran
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux six essais
-du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
+Dans l'issue que cite la demande de fusion, pour chaque machine : l'essai du dialogue et du
+glisser, tes réponses aux six essais des deux écrans, aux six essais du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
 la fenêtre d'accueil compris.

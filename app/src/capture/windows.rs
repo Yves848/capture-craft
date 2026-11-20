@@ -22,7 +22,7 @@ use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_SOURCE_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes,
     QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
 };
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
     DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
 };
@@ -35,7 +35,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
+    EnumWindows, GWL_EXSTYLE, GetCursorPos, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsIconic, IsWindowVisible, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, HSTRING, PWSTR};
@@ -137,6 +137,14 @@ impl Capteur for GraphicsCapture {
 
     fn fenetres(&self) -> Vec<Fenetre> {
         fenetres_a_l_ecran()
+    }
+
+    /// En pixels physiques, le processus étant conscient de la densité de chaque écran :
+    /// le repère des cadres que donne `GetMonitorInfoW`.
+    fn pointeur(&self) -> Option<[f64; 2]> {
+        let mut p = POINT::default();
+        unsafe { GetCursorPos(&mut p) }.ok()?;
+        Some([f64::from(p.x), f64::from(p.y)])
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {

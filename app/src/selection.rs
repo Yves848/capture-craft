@@ -12,6 +12,13 @@
 //! Une **barre des modes**, en bas de l'écran du pointeur, les montre et se clique — ce que
 //! fait la barre de ⇧⌘5 sous macOS.
 //!
+//! **Plusieurs écrans** (issue #23) : la sélection commence sur l'écran où est le pointeur
+//! au moment du raccourci — sa fenêtre prend le clavier, et la barre des modes y paraît
+//! dès la première image —, et elle suit le pointeur d'un écran à l'autre. Sous macOS, la
+//! fenêtre où il entre passe au premier plan : AppKit ne règle le curseur que dans celle-là,
+//! et sans les mouvements du pointeur, que les autres reçoivent par une zone de suivi
+//! (`plateforme::poser_au_dessus_de_tout`), l'écran où l'on voulait capturer restait inerte.
+//!
 //! Une fenêtre se découpe dans l'image figée de l'écran, comme une zone : ce qu'on voit
 //! éclairé est ce qu'on obtient, menus ouverts et fenêtres posées devant compris
 //! (ADR 0013). Une zone, comme une fenêtre, s'arrête au bord de l'écran où on la choisit :
@@ -36,6 +43,7 @@ use crate::apparence;
 use crate::capture::geometrie::{fenetre_sous, reduire, selection_en_pixels, zone_dans_l_image};
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::icones::{self, Icone};
+use crate::plateforme;
 
 /// Le début du titre des fenêtres de sélection : c'est par lui que macOS les retrouve pour
 /// les passer au-dessus de la barre des menus.
@@ -173,8 +181,12 @@ pub struct Commun {
     pub mode: Mode,
     /// Ce qu'une fenêtre de sélection a décidé, et sur quel écran ; la chaîne le prend.
     pub issue: Option<(usize, Action)>,
-    /// L'écran où le pointeur a été vu en dernier : seul celui-là montre la barre des modes.
-    ecran_du_pointeur: Option<usize>,
+    /// L'écran où le pointeur a été vu en dernier — au départ, celui où il était au moment
+    /// du raccourci : seul celui-là montre la barre des modes.
+    ecran_du_pointeur: usize,
+    /// La fenêtre où entre le pointeur passe au premier plan : sous macOS seulement
+    /// ([`plateforme::LE_PREMIER_PLAN_SUIT_LE_POINTEUR`]).
+    premier_plan_suit_le_pointeur: bool,
     /// Les fenêtres à repeindre quand le mode change.
     identifiants: Vec<ViewportId>,
 }
@@ -182,10 +194,13 @@ pub struct Commun {
 /// L'état commun, partagé entre les fenêtres de sélection et la chaîne.
 pub type Partage = Arc<Mutex<Commun>>;
 
-/// L'état commun des fenêtres de sélection de ces écrans.
-pub fn partage(ecrans: &[EcranFige]) -> Partage {
+/// L'état commun des fenêtres de sélection de ces écrans ; `ecran_du_pointeur` est l'indice
+/// de l'écran où était le pointeur au moment du raccourci.
+pub fn partage(ecrans: &[EcranFige], ecran_du_pointeur: usize) -> Partage {
     Arc::new(Mutex::new(Commun {
         identifiants: ecrans.iter().map(EcranFige::identifiant).collect(),
+        ecran_du_pointeur,
+        premier_plan_suit_le_pointeur: plateforme::LE_PREMIER_PLAN_SUIT_LE_POINTEUR,
         ..Commun::default()
     }))
 }
@@ -340,13 +355,26 @@ pub fn vue(
     };
 
     // L'état commun : le mode, et l'écran qui porte la barre.
-    let (mut mode, montre_la_barre) = {
+    let (mut mode, montre_la_barre, suivre) = {
         let mut c = verrou(commun);
-        if dedans.is_some() {
-            c.ecran_du_pointeur = Some(indice);
+        if dedans.is_some() && c.ecran_du_pointeur != indice {
+            c.ecran_du_pointeur = indice;
+            // L'écran quitté doit retirer sa barre : il ne se repeint pas de lui-même.
+            for &id in &c.identifiants {
+                ctx.request_repaint_of(id);
+            }
         }
-        (c.mode, c.ecran_du_pointeur.unwrap_or(0) == indice)
+        (
+            c.mode,
+            c.ecran_du_pointeur == indice,
+            c.premier_plan_suit_le_pointeur,
+        )
     };
+    // Le pointeur est sur cet écran : sa fenêtre passe au premier plan, pour le curseur et
+    // le clavier.
+    if suivre && dedans.is_some() && ctx.input(|i| i.viewport().focused) == Some(false) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
     let changer_de_mode = |nouveau: Mode| {
         let mut c = verrou(commun);
         c.mode = nouveau;
@@ -713,34 +741,77 @@ mod tests {
         ctx: egui::Context,
         fige: EcranFige,
         commun: Partage,
+        /// Ce que le système dit de la fenêtre : au premier plan, ou non, ou rien.
+        au_premier_plan: Option<bool>,
+        /// La fenêtre a demandé le premier plan à la dernière passe.
+        premier_plan_demande: bool,
+        /// Les textes dessinés à la dernière passe.
+        textes: Vec<String>,
     }
 
     impl Banc {
         fn new() -> Banc {
             let fige = ecran();
-            let commun = partage(std::slice::from_ref(&fige));
+            let commun = partage(std::slice::from_ref(&fige), 0);
             Banc {
                 ctx: egui::Context::default(),
                 fige,
                 commun,
+                au_premier_plan: None,
+                premier_plan_demande: false,
+                textes: Vec::new(),
             }
         }
 
         /// Une passe, avec ces événements ; rend ce que la fenêtre a décidé.
         fn passe(&mut self, evenements: Vec<Event>) -> Action {
-            let entree = RawInput {
+            self.passe_sur(0, evenements)
+        }
+
+        /// Une passe de la fenêtre de l'écran `indice`.
+        fn passe_sur(&mut self, indice: usize, evenements: Vec<Event>) -> Action {
+            let mut entree = RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0))),
                 events: evenements,
                 ..RawInput::default()
             };
+            entree
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .focused = self.au_premier_plan;
             let mut action = Action::Rien;
             let (fige, commun) = (&mut self.fige, &self.commun);
             let mut sortie = self.ctx.run_ui(entree, |ui| {
                 assert_eq!(ui.max_rect().size(), Vec2::new(1280.0, 720.0));
-                action = vue(ui, 0, fige, commun);
+                action = vue(ui, indice, fige, commun);
             });
             sortie.textures_delta.clear();
+            self.premier_plan_demande =
+                sortie
+                    .viewport_output
+                    .get(&ViewportId::ROOT)
+                    .is_some_and(|v| {
+                        v.commands
+                            .iter()
+                            .any(|c| matches!(c, egui::ViewportCommand::Focus))
+                    });
+            fn textes(forme: &egui::Shape, vers: &mut Vec<String>) {
+                match forme {
+                    egui::Shape::Text(t) => vers.push(t.galley.text().to_owned()),
+                    egui::Shape::Vec(formes) => formes.iter().for_each(|f| textes(f, vers)),
+                    _ => {}
+                }
+            }
+            self.textes.clear();
+            for c in &sortie.shapes {
+                textes(&c.shape, &mut self.textes);
+            }
             action
+        }
+
+        fn montre_la_barre(&self) -> bool {
+            self.textes.iter().any(|t| t == consigne(self.mode()))
         }
 
         fn touche(&mut self, touche: Key) -> Action {
@@ -901,6 +972,77 @@ mod tests {
         // Hors de ses boutons, sur la consigne : rien ne change.
         assert_eq!(banc.clic(b.consigne + Vec2::new(4.0, 0.0)), Action::Rien);
         assert_eq!(banc.mode(), Mode::Zone);
+    }
+
+    /// L'issue #23 : sur deux écrans, la barre des modes paraît d'emblée sur celui où était
+    /// le pointeur au moment du raccourci — avant qu'il ait bougé —, et pas sur le premier.
+    #[test]
+    fn la_barre_des_modes_parait_d_abord_sur_l_ecran_du_pointeur() {
+        let mut banc = Banc::new();
+        let mut b = ecran();
+        b.ecran.rang = 1;
+        banc.commun = partage(&[banc.fige.clone(), b], 1);
+        banc.passe_sur(0, Vec::new());
+        assert!(!banc.montre_la_barre(), "{:?}", banc.textes);
+        banc.passe_sur(1, Vec::new());
+        assert!(banc.montre_la_barre(), "{:?}", banc.textes);
+        // Le pointeur passe sur le premier écran : la barre le suit.
+        banc.passe_sur(0, vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        assert!(banc.montre_la_barre(), "{:?}", banc.textes);
+    }
+
+    /// L'écran que le pointeur quitte retire sa barre : il est repeint, faute de quoi il la
+    /// garderait jusqu'à son prochain événement.
+    #[test]
+    fn l_ecran_que_le_pointeur_quitte_est_repeint() {
+        let mut banc = Banc::new();
+        let mut b = ecran();
+        b.ecran.rang = 1;
+        let quitte = banc.fige.identifiant();
+        banc.commun = partage(&[banc.fige.clone(), b], 0);
+        // Ce qu'eframe reçoit pour repeindre une fenêtre : egui oublie en fin de passe les
+        // fenêtres qu'il n'a pas montrées, et leurs demandes avec.
+        let repeintes = Arc::new(Mutex::new(Vec::new()));
+        let vers = Arc::clone(&repeintes);
+        banc.ctx
+            .set_request_repaint_callback(move |r| verrou(&vers).push(r.viewport_id));
+        banc.passe_sur(1, Vec::new());
+        assert!(!verrou(&repeintes).contains(&quitte));
+        banc.passe_sur(1, vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        assert!(verrou(&repeintes).contains(&quitte));
+    }
+
+    /// Sous macOS, la fenêtre de l'écran où est le pointeur passe au premier plan : AppKit
+    /// n'y règle le curseur, et n'y envoie le clavier, qu'à elle (issue #23).
+    #[test]
+    fn la_fenetre_ou_est_le_pointeur_passe_au_premier_plan() {
+        let mut banc = Banc::new();
+        verrou(&banc.commun).premier_plan_suit_le_pointeur = true;
+        banc.au_premier_plan = Some(false);
+        // Le pointeur hors de la fenêtre : rien.
+        banc.passe(vec![Event::PointerGone]);
+        assert!(!banc.premier_plan_demande);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        assert!(banc.premier_plan_demande);
+        // Déjà au premier plan : on ne le redemande pas.
+        banc.au_premier_plan = Some(true);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(650.0, 360.0))]);
+        assert!(!banc.premier_plan_demande);
+    }
+
+    /// Ailleurs que sous macOS, la fenêtre sous le pointeur reçoit pointeur et curseur sans
+    /// être au premier plan, et y passer coûterait sous Windows un faux appui sur `Alt`.
+    #[test]
+    fn ailleurs_le_premier_plan_ne_suit_pas_le_pointeur() {
+        let mut banc = Banc::new();
+        assert_eq!(
+            verrou(&banc.commun).premier_plan_suit_le_pointeur,
+            cfg!(target_os = "macos")
+        );
+        verrou(&banc.commun).premier_plan_suit_le_pointeur = false;
+        banc.au_premier_plan = Some(false);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        assert!(!banc.premier_plan_demande);
     }
 
     #[test]
