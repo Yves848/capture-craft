@@ -117,6 +117,11 @@ Reportés dans la [synthèse](synthese.md), où ils sont confrontés à Snagit.
 
 ## Non vérifié
 
+L'[analyse de l'application installée](cleanshot-x-application.md),
+du 2026-11-20, lève une partie de ce qui suit : la façon dont les raccourcis s'enregistrent,
+les lettres du tout-en-un, le gabarit de nom, l'emplacement d'enregistrement. Restent non lus
+les raccourcis d'usine et les touches d'outil de l'éditeur.
+
 - **Les raccourcis globaux par défaut.** Les sources se contredisent au-delà de ⌘⇧3 (plein
   écran) et ⌘⇧4 (zone), que l'outil reprend au système. À lire dans *Réglages › Raccourcis*
   sur ton Mac. Vérifiés en revanche, dans la vignette : ⌘C copier, ⌘S enregistrer, ⌘W fermer,
