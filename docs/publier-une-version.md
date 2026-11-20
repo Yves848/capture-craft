@@ -8,8 +8,8 @@ l'[ADR 0015](adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les
 | Job | Où | Ce qu'il fait |
 |---|---|---|
 | `preparer-version` | runner du P720 | refuse un tag mal formé, différent de la version de `Cargo.toml`, hors de `main`, ou sans section dans `CHANGELOG.md` ; en tire les notes et les licences tierces — `scripts/preparer-version.sh` |
-| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, puis les archives Windows et Linux — `scripts/paquets.sh` |
-| `paquet-macos` | runner du Mac | tests, construction, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
+| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux — `scripts/paquets.sh` |
+| `paquet-macos` | runner du Mac | tests, construction marquée publiée, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
 | `publier` | runner du P720 | dépose les archives dans le registre de paquets, crée la release, vérifie qu'on les télécharge sans compte — `scripts/publier-version.sh` |
 
 Le pipeline de chaque demande de fusion rejoue `preparer-version` et la publication à blanc
@@ -100,9 +100,38 @@ abandonne le job, qui se relance depuis le pipeline.
 du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration (ADR 0007,
 ADR 0017, ADR 0025). Les fichiers ne changent pas : chacun s'écrit toujours dans la plus
 ancienne version qui le contient. Ce qui change, c'est la règle pour la suite — un ajout au
-document ouvre sa version 3, et `VERSION` passe à 3 dans `coeur/src/document.rs` ; un ajout à
-la configuration ouvre sa version 3, et `VERSION_CONFIGURATION` passe à 3 dans
+document ouvre sa version 3, et `VERSION` passe à 3 dans `coeur/src/document.rs`. La
+version 3 de la configuration est ouverte, par le mode des mises à jour (ADR 0026) : le
+prochain tag la fige, et un ajout suivant ouvre la 4, `VERSION_CONFIGURATION` dans
 `coeur/src/configuration.rs`.
+
+## Une version publiée part chez chacun
+
+Depuis la version qui suit la 0.3.0, chaque installation cherche la dernière release au
+lancement puis chaque jour, et en mode automatique l'installe
+([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)). Un tag
+ne rend donc plus seulement une version téléchargeable : dans la journée, elle remplace la
+précédente sur chaque machine. L'erreur d'une version se corrige toujours par la suivante,
+mais elle arrive chez chacun sans geste.
+
+- **La marque de publication.** Seule une version construite pour un tag se met à jour :
+  `scripts/version-testable.sh` pose `CAPTURE_CRAFT_PUBLICATION` quand le pipeline a un tag,
+  `scripts/paquet-macos.sh` d'après la préparation. `capture-craft --version` écrit alors
+  `capture-craft X.Y.Z`, et `capture-craft X.Y.Z essai` sans elle. `paquets.sh` et
+  `paquet-macos.sh` refusent une application dont la marque n'est pas celle qu'attend la
+  préparation : publiée sans marque, une version ne se mettrait plus jamais à jour, et rien
+  ne le dirait ; essayée avec, elle se remplacerait par la dernière publiée.
+- **La forme des releases est un contrat** avec les installations : l'API de GitLab, les
+  noms `capture-craft-X.Y.Z-<système>.<ext>`, le dossier du même nom dans l'archive,
+  l'application et `ccraft` dedans, `SHA256SUMS`, et sous macOS l'équipe Developer ID,
+  épinglée dans `app/src/mise_a_jour/systeme.rs` — `paquet-macos.sh` refuse une identité
+  d'une autre équipe. En changer un coupe les installations de leurs mises à jour, sans
+  qu'elles puissent le savoir : ce qui y touche s'essaie d'abord depuis la version
+  précédente.
+- **L'essayer** : `CAPTURE_CRAFT_VERSION_INSTALLEE=0.2.0` fait passer une version d'essai
+  pour une version publiée plus ancienne, qui va chercher la dernière release ;
+  `CAPTURE_CRAFT_MISES_A_JOUR` lui donne une autre adresse de release que l'API du projet —
+  un serveur local, par exemple, qui sert la release, l'archive et `SHA256SUMS`.
 
 ## Quand ça échoue
 
