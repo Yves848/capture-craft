@@ -5,6 +5,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- Le site propose la 0.2.0, et ses textes la suivent : l'éditeur à dix outils, le numéro et
+  le cadre dans le guide, le filigrane, le tiroir de la bibliothèque. Seules la mosaïque et
+  l'aplat y sont encore dits détruire ce qu'ils couvrent ; la pixelisation, non.
+
 ## [0.2.0] — 2026-11-20
 
 ### Ajouté
