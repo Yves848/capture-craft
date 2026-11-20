@@ -147,6 +147,63 @@
       }
     },
     {
+      "type": "masque",
+      "zone": {
+        "ellipse": {
+          "x": 52,
+          "y": 38,
+          "largeur": 80,
+          "hauteur": 28
+        }
+      },
+      "motif": {
+        "genre": "pixelisation",
+        "grain": 6
+      }
+    },
+    {
+      "type": "masque",
+      "zone": {
+        "x": 436,
+        "y": 40,
+        "largeur": 408,
+        "hauteur": 24
+      },
+      "motif": {
+        "genre": "pixelisation",
+        "grain": 8
+      }
+    },
+    {
+      "type": "masque",
+      "zone": {
+        "contour": [
+          [
+            600,
+            227
+          ],
+          [
+            654,
+            225
+          ],
+          [
+            656,
+            248
+          ],
+          [
+            602,
+            249
+          ]
+        ]
+      },
+      "motif": {
+        "genre": "mosaique",
+        "couleur": "#5a6070",
+        "grain": 5,
+        "graine": 23
+      }
+    },
+    {
       "type": "ellipse",
       "zone": {
         "x": 58,

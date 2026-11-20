@@ -39,6 +39,57 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Le masque prend d'autres formes, et pixelise** (issue #20). La barre de l'outil
+**Masque** (`M`) a trois groupes de boutons : la forme de la zone, le motif, le grain.
+
+- **le motif** : *mosaïque* et *aplat noir*, comme avant, qui ne gardent rien de ce qu'ils
+  couvrent ; et la **pixelisation**, nouvelle : chaque carreau prend la teinte moyenne de ce
+  qu'il couvre. Elle garde l'allure de la zone — les couleurs d'une photo, la forme d'un
+  logo —, mais **elle ne détruit pas** : un texte court pixelisé se reconstitue en essayant
+  des candidats. La bulle du bouton le dit. Pour un mot de passe, un jeton, une adresse : la
+  mosaïque ou l'aplat
+  ([ADR 0022](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md)) ;
+- **la forme de la zone** : rectangle, ellipse, **lasso** et **main levée**
+  ([ADR 0023](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)).
+  Le lasso se pose un clic par sommet. Un double-clic, `↩` ou un clic sur le premier sommet
+  — plus gros que les autres — le referme. `⌫` (Retour arrière sous Windows) retire le
+  dernier sommet, `Échap` l'abandonne. À main levée, le tracé se referme au relâché.
+
+**La sélection** (`V`) prend les mêmes formes. Tracée hors des annotations, la zone choisit
+toutes celles qu'elle entoure **entièrement** ; la barre dit alors « 3 annotations
+choisies ». Saisir l'une d'elles les déplace toutes. Un clic dans la barre change leur
+couleur ou leur taille ; `⌫` les efface ; un seul `⌘Z` / `Ctrl+Z` défait chacune de ces
+actions. Un clic garde son effet : il choisit l'annotation qu'il touche, ou rien. Le lasso
+de la sélection commence par un glissé hors des annotations, puis continue au clic.
+
+À essayer :
+
+- **un masque au lasso** autour d'un mot penché, puis à main levée autour d'une signature :
+  la zone masquée est-elle celle que tu as tracée, dans l'éditeur comme dans l'image copiée ?
+- **la pixelisation** d'un visage, d'un graphique, d'un paragraphe, à chacun des trois
+  grains. Garde-t-elle assez de l'allure pour que l'image reste parlante ? Un texte pixelisé
+  se lit-il encore, de loin, en plissant les yeux ? Dis-le : c'est ce qui décidera si elle
+  reste, et avec quels grains ;
+- **un aplat posé sur une pixelisation**, puis une pixelisation posée sur un aplat : rien de
+  ce que l'aplat couvre ne doit se deviner autour de lui ;
+- **un long lasso** — une vingtaine de sommets — sur ta plus grande capture : l'éditeur
+  suit-il sans à-coup ? `⌫` pendant le lasso retire-t-il bien un sommet, et non l'annotation
+  choisie ?
+- **choisir à plusieurs** : un rectangle de sélection autour de trois annotations, puis
+  déplace-les, recolore-les, efface-les, et annule : tout revient-il d'un coup ? Avec un
+  masque dans le groupe, pousse-le contre un bord : le groupe s'arrête-t-il d'un bloc ?
+- **le clavier** : `↩`, `⌫` et `Échap` tombent-ils sous la main en AZERTY, sur le MacBook
+  comme sur le Magic Keyboard ?
+
+Le document passe en **version 2** du format dès qu'il porte un masque en ellipse, au lasso
+ou à main levée, ou une pixelisation ; les masques rectangulaires en aplat ou en mosaïque
+restent en version 1. La 0.1.0, si elle est installée, dira illisible une capture qui en
+porte, comme une capture à étapes.
+
+L'essai de `ccraft`, plus bas, porte maintenant une pixelisation en ellipse sur les trois
+boutons de la fenêtre — leurs couleurs restent —, une autre sur le titre, et une mosaïque au
+lasso sur le numéro de commande.
+
 **Le filigrane** (issue #21). *Réglages…* sous macOS, *Paramètres…* sous Windows — dans le
 menu de l'icône, ou le rouage en haut à droite de l'accueil — ouvre une fenêtre qui règle un
 filigrane : un texte d'une à cinq lignes, un logo PNG à sa gauche, ou les deux. Il se pose
@@ -402,6 +453,6 @@ par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigran
 
 ## Ce qu'il faut rendre
 
-Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux douze points
-et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
+Dans l'issue que cite la demande de fusion, pour chaque machine : tes réponses aux six essais
+du masque, aux douze points et aux cinq essais du cadre, ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de
 la fenêtre d'accueil compris.

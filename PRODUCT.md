@@ -53,7 +53,11 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 - Un cadre autour de la capture, enregistré avec elle : six styles — sans cadre, filet,
   ombre, déchiré, relief, passe-partout (issue #18). Il se pose après les masques et ne lit
   pas l'image.
-- Un masque détruit l'information : aplat opaque ou mosaïque, jamais un flou.
+- Un masque détruit l'information : aplat opaque ou mosaïque, jamais un flou. La
+  pixelisation, proposée à côté sous son nom, garde la teinte de la zone et ne promet pas
+  de détruire ; rien de ce que couvrent un aplat ou une mosaïque ne passe à travers elle
+  (issue #20, ADR 0022). Les zones se tracent en rectangle, en ellipse, au lasso ou à main
+  levée, et la sélection prend les mêmes formes pour choisir plusieurs annotations.
 - Un échec se voit : rien ne rend un résultat plausible et faux.
 - Raccourcis : jamais la rangée des chiffres sans ⇧, jamais un symbole décalé, jamais
   Ctrl+Alt sous Windows. Les outils se choisissent par une lettre.
