@@ -33,7 +33,7 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   sur un fond (ADR 0034) ;
 /// - version 4 — figée par la 0.7.0 : le projecteur, la loupe, la bulle — un texte encadré
 ///   qui pointe —, le fond dégradé du cadre (ADR 0037) ;
-/// - version 5 — ouverte : la rotation d'un rectangle, d'une ellipse et d'un texte,
+/// - version 5 — figée par la 0.8.0 : la rotation d'un rectangle, d'une ellipse et d'un texte,
 ///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
 ///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040).
 pub const VERSION: u32 = 5;

@@ -99,13 +99,13 @@ abandonne le job, qui se relance depuis le pipeline.
 **Chaque tag fige les versions de format qui étaient ouvertes** : la 0.1.0 a figé la version 1
 du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, la 0.4.0 sa
 version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la
-configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration
-(ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035,
-ADR 0037, ADR 0039). Les fichiers ne changent pas : chacun s'écrit toujours dans la plus
-ancienne version qui le contient. Ce qui change, c'est la règle pour la suite — un ajout au
-document ouvre sa version 5, et `VERSION` passe à 5 dans `coeur/src/document.rs` ; un ajout à
-la configuration ouvre sa version 7, et `VERSION_CONFIGURATION` passe à 7 dans
-`coeur/src/configuration.rs`.
+configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration,
+la 0.8.0 la version 5 du document (ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028,
+ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037, ADR 0039, ADR 0040). Les fichiers ne
+changent pas : chacun s'écrit toujours dans la plus ancienne version qui le contient. Ce qui
+change, c'est la règle pour la suite — un ajout au document ouvre sa version 6, et `VERSION`
+passe à 6 dans `coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 7, et
+`VERSION_CONFIGURATION` passe à 7 dans `coeur/src/configuration.rs`.
 
 ## Une version publiée part chez chacun
 
