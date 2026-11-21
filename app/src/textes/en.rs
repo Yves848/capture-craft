@@ -202,8 +202,10 @@ pub static TEXTES: Textes = Textes {
     selection: Selection {
         zone: "Region",
         fenetre: "Window",
-        consigne_zone: "Draw a region · F: a window · Esc to cancel",
-        consigne_fenetre: "Click a window · F: a region · Esc to cancel",
+        texte: "Text",
+        consigne_zone: "Draw a region · F: a window · T: text · Esc to cancel",
+        consigne_fenetre: "Click a window · F: a region · T: text · Esc to cancel",
+        consigne_texte: "Draw around the text · hold ⇧ on release: one line · Esc to cancel",
     },
     accueil: Accueil {
         sous_titre: "Capture, annotate, keep, find.",
@@ -256,6 +258,67 @@ pub static TEXTES: Textes = Textes {
         glisse_l_image: "Drag the image into another app",
         copiee: "Copied",
         tout_fermer: "Close all",
+    },
+    lecture: Lecture {
+        en_cours: "Reading text…",
+        texte_lu: "The text read in the region",
+        sur_une_ligne: "One line",
+        ligne_a_ligne: "Line by line",
+        texte_copie: |lignes, sauts| match (lignes, sauts) {
+            (_, false) => "Text copied on one line".into(),
+            (1, true) => "Text copied · 1 line".into(),
+            (n, true) => format!("Text copied · {n} lines"),
+        },
+        codes_copies: |n| match n {
+            1 => "QR code copied".into(),
+            n => format!("{n} QR codes copied"),
+        },
+        legende_texte: |n| match n {
+            1 => "1 line".into(),
+            n => format!("{n} lines"),
+        },
+        legende_codes: |n| match n {
+            1 => "QR code".into(),
+            n => format!("{n} QR codes"),
+        },
+        aucun_texte: "No text recognized in the region.",
+        pas_de_moteur: "No text recognition on Linux: the system has none. QR codes can still \
+                        be read.",
+        nom_de_langue: |code| match code {
+            "fr" => "French".into(),
+            "en" => "English".into(),
+            "de" => "German".into(),
+            "es" => "Spanish".into(),
+            "it" => "Italian".into(),
+            "pt" => "Portuguese".into(),
+            "nl" => "Dutch".into(),
+            autre => format!("“{autre}”"),
+        },
+        langue_absente_macos: |langue, lues| {
+            format!(
+                "macOS doesn't recognize text in {}, the language chosen in Settings. It reads: \
+                 {lues}.",
+                (crate::langue::tr().lecture.nom_de_langue)(langue)
+            )
+        },
+        langue_absente_windows: |langue, lues| {
+            format!(
+                "Windows doesn't have text recognition for {}, the language chosen in Settings: \
+                 it comes with the language, in Settings › Time & language › Language & region. \
+                 It reads: {lues}.",
+                (crate::langue::tr().lecture.nom_de_langue)(langue)
+            )
+        },
+        aucune_langue_du_profil: |lues| {
+            format!(
+                "Windows recognizes text in none of your languages: add one in Settings › Time \
+                 & language › Language & region, or choose one it reads in Settings: {lues}."
+            )
+        },
+        aucune: "none",
+        moteur_en_echec: |e| format!("Text recognition failed: {e}"),
+        fil_refuse: |e| format!("Reading couldn't start: {e}"),
+        interrompue: "Reading stopped without a result.",
     },
     epingle: Epingle {
         epingler: "Pin",
@@ -416,6 +479,16 @@ pub static TEXTES: Textes = Textes {
                                     editor changes or removes it.",
         fenetres_brutes_detail: "A captured window comes out as the screen showed it, desktop \
                                  corners included.",
+        texte_reconnu: "Recognized text",
+        langue_automatique: "Automatic",
+        langue_du_texte_macos: "Automatic: macOS detects the language of each text.",
+        langue_du_texte_windows: "Automatic: Windows reads the text in the first of your \
+                                  languages it has text recognition for — it doesn't detect it.",
+        langue_du_texte_linux: "On Linux, only QR codes are read: the system has no text \
+                                recognition.",
+        langue_du_texte_choisie: "A language the system can't read is reported when reading, \
+                                  and nothing is copied.",
+
         cadre_de_chaque_capture: "Frame on every capture",
         styles_du_cadre: ["None", "Rule", "Shadow", "Torn", "Bevel", "Mat"],
         cadre_de_chaque_capture_detail: "Laid in each capture's document: the editor changes or \

@@ -51,6 +51,7 @@ pub struct Textes {
     pub selection: Selection,
     pub accueil: Accueil,
     pub vignette: Vignette,
+    pub lecture: Lecture,
     pub epingle: Epingle,
     pub bibliotheque: Bibliotheque,
     pub reglages: Reglages,
@@ -253,8 +254,11 @@ pub struct Editeur {
 pub struct Selection {
     pub zone: S,
     pub fenetre: S,
+    /// Le mode *Texte* : la zone devient du texte dans le presse-papiers (issue #35).
+    pub texte: S,
     pub consigne_zone: S,
     pub consigne_fenetre: S,
+    pub consigne_texte: S,
 }
 
 /// La fenêtre d'accueil.
@@ -291,6 +295,44 @@ pub struct Vignette {
     pub glisse_l_image: S,
     pub copiee: S,
     pub tout_fermer: S,
+}
+
+/// La lecture d'une zone : son texte, ses codes QR (issue #35, ADR 0039). Ce que dit sa
+/// carte, et les raisons d'un échec — des phrases entières : elles se lisent seules sur la
+/// carte.
+pub struct Lecture {
+    pub en_cours: S,
+    /// Ce que la carte dit à qui lit l'écran autrement.
+    pub texte_lu: S,
+    /// Le bouton qui copie le texte sur une seule ligne, et celui qui revient aux lignes.
+    pub sur_une_ligne: S,
+    pub ligne_a_ligne: S,
+    /// Le texte copié : son nombre de lignes, s'il les garde.
+    pub texte_copie: fn(usize, bool) -> String,
+    pub codes_copies: fn(usize) -> String,
+    /// La légende de la carte, au survol.
+    pub legende_texte: fn(usize) -> String,
+    pub legende_codes: fn(usize) -> String,
+    pub aucun_texte: S,
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    pub pas_de_moteur: S,
+    /// Le nom d'une langue, tel qu'il suit « en » : `français`, ou le code entre guillemets.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub nom_de_langue: fn(&str) -> String,
+    /// La langue choisie, celles que le système lit.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub langue_absente_macos: fn(&str, &str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub langue_absente_windows: fn(&str, &str) -> String,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub aucune_langue_du_profil: fn(&str) -> String,
+    /// Aucune langue lue.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub aucune: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub moteur_en_echec: fn(&str) -> String,
+    pub fil_refuse: fn(&str) -> String,
+    pub interrompue: S,
 }
 
 /// L'image épinglée (issue #36) : son menu, ce qu'en disent le menu de l'icône et l'accueil.
@@ -405,6 +447,13 @@ pub struct Reglages {
     pub fenetres_detourees: S,
     pub fenetres_detourees_detail: S,
     pub fenetres_brutes_detail: S,
+    /// La langue du texte reconnu (issue #35).
+    pub texte_reconnu: S,
+    pub langue_automatique: S,
+    pub langue_du_texte_macos: S,
+    pub langue_du_texte_windows: S,
+    pub langue_du_texte_linux: S,
+    pub langue_du_texte_choisie: S,
     /// Le cadre posé d'office sur chaque capture (issue #42).
     pub cadre_de_chaque_capture: S,
     /// Aucun, filet, ombre, déchiré, relief, passe-partout : l'ordre de `cadres::Style::TOUS`.

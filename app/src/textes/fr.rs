@@ -204,8 +204,10 @@ pub static TEXTES: Textes = Textes {
     selection: Selection {
         zone: "Zone",
         fenetre: "Fenêtre",
-        consigne_zone: "Trace une zone · F : une fenêtre · Échap pour annuler",
-        consigne_fenetre: "Clique une fenêtre · F : une zone · Échap pour annuler",
+        texte: "Texte",
+        consigne_zone: "Trace une zone · F : une fenêtre · T : du texte · Échap pour annuler",
+        consigne_fenetre: "Clique une fenêtre · F : une zone · T : du texte · Échap pour annuler",
+        consigne_texte: "Trace autour du texte · ⇧ en lâchant : sur une ligne · Échap pour annuler",
     },
     accueil: Accueil {
         sous_titre: "Capturer, annoter, conserver, retrouver.",
@@ -267,6 +269,68 @@ pub static TEXTES: Textes = Textes {
         glisse_l_image: "Glisse l'image vers une autre application",
         copiee: "Copiée",
         tout_fermer: "Tout fermer",
+    },
+    lecture: Lecture {
+        en_cours: "Lecture du texte…",
+        texte_lu: "Le texte lu dans la zone",
+        sur_une_ligne: "Sur une ligne",
+        ligne_a_ligne: "Ligne à ligne",
+        texte_copie: |lignes, sauts| match (lignes, sauts) {
+            (_, false) => "Texte copié sur une ligne".into(),
+            (1, true) => "Texte copié · 1 ligne".into(),
+            (n, true) => format!("Texte copié · {n} lignes"),
+        },
+        codes_copies: |n| match n {
+            1 => "Code QR copié".into(),
+            n => format!("{n} codes QR copiés"),
+        },
+        legende_texte: |n| match n {
+            1 => "1 ligne".into(),
+            n => format!("{n} lignes"),
+        },
+        legende_codes: |n| match n {
+            1 => "Code QR".into(),
+            n => format!("{n} codes QR"),
+        },
+        aucun_texte: "Aucun texte reconnu dans la zone.",
+        pas_de_moteur: "Pas de reconnaissance du texte sous Linux : le système n'en a pas. Les \
+                        codes QR, eux, se lisent.",
+        nom_de_langue: |code| match code {
+            "fr" => "français".into(),
+            "en" => "anglais".into(),
+            "de" => "allemand".into(),
+            "es" => "espagnol".into(),
+            "it" => "italien".into(),
+            "pt" => "portugais".into(),
+            "nl" => "néerlandais".into(),
+            autre => format!("« {autre} »"),
+        },
+        langue_absente_macos: |langue, lues| {
+            format!(
+                "macOS ne reconnaît pas le texte en {}, la langue choisie dans les réglages. Il \
+                 lit : {lues}.",
+                (crate::langue::tr().lecture.nom_de_langue)(langue)
+            )
+        },
+        langue_absente_windows: |langue, lues| {
+            format!(
+                "Windows n'a pas la reconnaissance du texte en {}, la langue choisie dans les \
+                 réglages : elle s'installe avec la langue, dans Paramètres › Heure et langue › \
+                 Langue et région. Il lit : {lues}.",
+                (crate::langue::tr().lecture.nom_de_langue)(langue)
+            )
+        },
+        aucune_langue_du_profil: |lues| {
+            format!(
+                "Windows ne reconnaît le texte dans aucune de tes langues : ajoutes-en une dans \
+                 Paramètres › Heure et langue › Langue et région, ou choisis dans les réglages \
+                 l'une de celles qu'il lit : {lues}."
+            )
+        },
+        aucune: "aucune",
+        moteur_en_echec: |e| format!("La reconnaissance du texte a échoué : {e}"),
+        fil_refuse: |e| format!("La lecture n'a pas pu commencer : {e}"),
+        interrompue: "La lecture s'est arrêtée sans rien rendre.",
     },
     epingle: Epingle {
         epingler: "Épingler",
@@ -436,6 +500,16 @@ pub static TEXTES: Textes = Textes {
                                     change ou le retire.",
         fenetres_brutes_detail: "Une fenêtre capturée sort telle que l'écran la montrait, \
                                  coins de bureau compris.",
+        texte_reconnu: "Texte reconnu",
+        langue_automatique: "Automatique",
+        langue_du_texte_macos: "Automatique : macOS reconnaît la langue de chaque texte.",
+        langue_du_texte_windows: "Automatique : Windows lit le texte dans la première de tes \
+                                  langues dont il a la reconnaissance — il ne la devine pas.",
+        langue_du_texte_linux: "Sous Linux, seuls les codes QR se lisent : le système n'a pas \
+                                de reconnaissance du texte.",
+        langue_du_texte_choisie: "Une langue que le système ne lit pas se dit à la lecture, et \
+                                  rien n'est copié.",
+
         cadre_de_chaque_capture: "Cadre de chaque capture",
         styles_du_cadre: [
             "Aucun",

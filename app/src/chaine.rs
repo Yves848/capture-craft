@@ -1,6 +1,8 @@
 //! La chaîne — issue #8 : le raccourci fige les écrans, on trace une zone, la capture entre
 //! dans la bibliothèque, une vignette paraît dans un coin ; de là on la copie, on la glisse,
-//! on l'annote. Les vignettes s'empilent (issue #40, `pile.rs`).
+//! on l'annote. Les vignettes s'empilent (issue #40, `pile.rs`). Une zone tracée en mode
+//! *Texte* ne se range pas : elle se lit, et son texte va au presse-papiers (issue #35,
+//! `lecture`).
 //!
 //! L'application vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
 //! zone de notification (Windows), et on la quitte depuis son menu. La fenêtre principale
@@ -46,6 +48,7 @@ use crate::epingle::{self, Epingle, Epingles};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
+use crate::lecture;
 use crate::mise_a_jour::{self, MiseAJour};
 use crate::pile::{self, Message, Pile, Vignette};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
@@ -604,6 +607,7 @@ impl Chaine {
     /// Ce que les cartes ont demandé depuis la dernière passe : copier au clavier, annoter,
     /// fermer — l'une, la plus récente, toutes —, et ce qu'un glisser a déposé.
     fn suivre_la_pile(&mut self, ctx: &egui::Context) {
+        self.pile.recevoir(ctx, &self.configuration);
         let suite = self.pile.suivre(self.configuration.vignette());
         if let Some(carte) = suite.copier {
             let mut vignette = verrou(&carte);
@@ -907,6 +911,9 @@ impl Chaine {
             Some((indice, Action::Fenetre { zone, rang })) => {
                 self.choisir(ctx, indice, zone, Some(rang))
             }
+            Some((indice, Action::Texte { zone, sur_une_ligne })) => {
+                self.lire(ctx, indice, zone, sur_une_ligne)
+            }
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -1061,6 +1068,46 @@ impl Chaine {
                 plateforme::rendre_la_main(self.appli_d_avant.take());
             }
         }
+    }
+
+    /// Lit la zone choisie en mode *Texte* (issue #35) : rien ne se range, la carte paraît
+    /// tout de suite et attend la lecture, qui se fait dans un fil.
+    fn lire(&mut self, ctx: &egui::Context, indice: usize, zone: RectPx, sur_une_ligne: bool) {
+        let Etat::Selection { preparation, .. } = std::mem::replace(&mut self.etat, Etat::Repos)
+        else {
+            return;
+        };
+        let decoupee = preparation
+            .ecrans
+            .get(indice)
+            .ok_or_else(|| tr().accueil.ecran_inconnu.to_owned())
+            .and_then(|fige| Ok((fige.ecran.clone(), rogner(&fige.image, zone)?)));
+        let (ecran, image) = match decoupee {
+            Ok(decoupee) => decoupee,
+            Err(e) => {
+                self.signaler(e);
+                self.montrer_l_accueil(ctx);
+                return;
+            }
+        };
+        let voisins = preparation
+            .ecrans
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != indice)
+            .filter_map(|(_, fige)| fige.ecran.cadre)
+            .collect();
+        let reveil = ctx.clone();
+        let attente = lecture::lancer(
+            image,
+            self.configuration.configuration().texte_reconnu.langue,
+            move || reveil.request_repaint_of(ViewportId::ROOT),
+        );
+        self.message = None;
+        self.pile
+            .poser(Vignette::de_lecture(ecran, voisins, attente, sur_une_ligne));
+        self.disposer_la_pile(ctx);
+        plateforme::au_premier_plan();
     }
 
     // --- L'éditeur ------------------------------------------------------------------------

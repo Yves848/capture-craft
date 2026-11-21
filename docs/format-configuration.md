@@ -47,7 +47,7 @@ langue qui manque, si.
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
-| 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` | à venir |
+| 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | à venir |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -55,7 +55,8 @@ version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, 
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
 que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture,
-en version 6 dès que ce qui suit chaque capture change ou qu'un préréglage existe.
+en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
+langue est choisie pour le texte reconnu.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -207,6 +208,18 @@ valeur hors de ses bornes : l'application et `ccraft` la lisent de même.
   }
 ]
 ```
+
+**`texte_reconnu`** — version 6, facultatif : le mode *Texte* de la sélection, qui fait d'une
+zone du texte dans le presse-papiers
+([ADR 0039](adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md)). Un
+seul champ, facultatif lui aussi :
+
+| Champ | Valeurs | Ce qu'il règle |
+|---|---|---|
+| `langue` | un code ISO 639 de deux ou trois lettres minuscules — `fr`, `en`, `de` | La langue que le moteur du système cherche. Absente, macOS reconnaît la langue de chaque texte, et Windows prend la première langue de l'utilisateur qu'il sait lire |
+
+Une langue que le système ne sait pas lire se dit à la lecture, avec celles qu'il lit, et rien
+n'est copié. Les codes QR se lisent sans langue. Sans langue choisie, le champ ne s'écrit pas.
 
 **`filigrane`** :
 
