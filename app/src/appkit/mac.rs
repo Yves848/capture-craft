@@ -2142,8 +2142,9 @@ mod tests {
                 .iter()
                 .any(|a| std::ptr::eq(&*a, &*outils))
         );
-        // Un menu reposé est celui que la barre montre — pas l'ancien, du même identifiant —,
-        // et il rend toujours ses clics.
+        // Un menu remplacé par un menu de même clé — le style perd son compteur — est celui
+        // que la barre montre, pas l'ancien du même identifiant, et il rend ses clics.
+        realiser(&barre_a_menus(true, true, 1));
         realiser(&barre_a_menus(true, false, 1));
         let (style, bouton) = avec_etat("menus", |etat| {
             match &etat.barre.as_ref().unwrap().elements[2].natif {
