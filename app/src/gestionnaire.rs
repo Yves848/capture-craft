@@ -1071,7 +1071,9 @@ impl Gestionnaire {
             egui::Panel::top("barre-de-la-bibliotheque")
                 .exact_size(m.hauteur_outils)
                 .frame(fond)
-                .show(ui, |ui| evenements = chrome::dessiner_barre(ui, &barre));
+                .show(ui, |ui| {
+                    evenements = chrome::dessiner_barre(ui, &barre).evenements
+                });
             evenements
         });
         let mut gestes = self.gestes_de_la_barre(evenements);

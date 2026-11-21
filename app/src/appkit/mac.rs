@@ -1,4 +1,4 @@
-//! La réalisation en AppKit (ADR 0024). Tout ici vit sur le fil principal, celui d'egui
+//! La réalisation en AppKit (ADR 0024, ADR 0041). Tout ici vit sur le fil principal, celui d'egui
 //! sous macOS : AppKit n'en accepte pas d'autre.
 //!
 //! L'état de chaque fenêtre — ses contrôles, la description qu'ils réalisent — est rangé
@@ -25,19 +25,19 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAlert, NSApplication, NSAutoresizingMaskOptions, NSBezelStyle, NSBitmapImageRep, NSButton,
-    NSCellImagePosition, NSColor, NSDeviceRGBColorSpace, NSFont, NSFontWeightRegular,
-    NSFontWeightSemibold, NSImage, NSImageView, NSLayoutAttribute, NSModalResponse, NSSearchField,
-    NSSearchToolbarItem, NSSegmentSwitchTracking, NSSegmentedControl, NSStackView, NSStepper,
-    NSTextField, NSTitlebarAccessoryViewController, NSToolbar, NSToolbarDelegate,
-    NSToolbarDisplayMode, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemGroup,
-    NSToolbarItemGroupControlRepresentation, NSToolbarItemGroupSelectionMode, NSToolbarItemStyle,
-    NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowToolbarStyle,
+    NSCellImagePosition, NSColor, NSControlStateValueOff, NSControlStateValueOn,
+    NSDeviceRGBColorSpace, NSFont, NSFontWeightRegular, NSFontWeightSemibold, NSImage, NSImageView,
+    NSLayoutAttribute, NSMenu, NSMenuItem, NSMenuToolbarItem, NSModalResponse, NSSearchField,
+    NSSearchToolbarItem, NSSegmentedControl, NSStackView, NSStepper, NSTextField, NSToolbar,
+    NSToolbarDelegate, NSToolbarDisplayMode, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem,
+    NSToolbarItemGroup, NSToolbarItemGroupControlRepresentation, NSToolbarItemGroupSelectionMode,
+    NSToolbarItemStyle, NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowToolbarStyle,
 };
-use objc2_foundation::{NSArray, NSEdgeInsets, NSPoint, NSRect, NSSet, NSSize, NSString, NSURL};
+use objc2_foundation::{NSArray, NSEdgeInsets, NSSet, NSSize, NSString, NSURL};
 
 use crate::chrome::{
-    Article, Barre, BoutonDePanneau, Element, Evenement, Genre, Ligne, Panneau, Rangee, Reglage,
-    symbole,
+    Apercu, Article, Barre, BoutonDePanneau, Element, Evenement, Genre, Groupe, Ligne, Menu,
+    Panneau, Reglage, symbole,
 };
 use crate::composants::{self, Reponse};
 use crate::icones::{self, Icone};
@@ -51,7 +51,6 @@ struct Fenetre {
     /// La prochaine étiquette libre.
     etiquette: isize,
     barre: Option<BarreNative>,
-    rangee: Option<RangeeNative>,
     panneau: Option<PanneauNatif>,
     /// Les alertes posées, et la réponse qu'elles attendent.
     alertes: HashMap<egui::Id, Rc<Cell<Option<NSModalResponse>>>>,
@@ -66,7 +65,6 @@ impl Fenetre {
             cible: Cible::new(mtm, ctx.clone(), id),
             etiquette: 0,
             barre: None,
-            rangee: None,
             panneau: None,
             alertes: HashMap::new(),
             document: None,
@@ -173,9 +171,6 @@ fn recus(etat: &mut Fenetre) -> Vec<Evenement> {
     if !recus.is_empty() {
         if let Some(barre) = &mut etat.barre {
             barre.resynchroniser = true;
-        }
-        if let Some(rangee) = &mut etat.rangee {
-            rangee.resynchroniser = true;
         }
     }
     recus
@@ -441,16 +436,24 @@ fn bulle(article: &Article) -> Retained<NSString> {
 /// Ce que la barre d'outils a de natif.
 struct BarreNative {
     description: Barre,
-    _barre: Retained<NSToolbar>,
-    _delegue: Retained<Delegue>,
+    barre: Retained<NSToolbar>,
+    delegue: Retained<Delegue>,
     /// Les éléments, dans l'ordre de la description : début, centre, bout.
-    elements: Vec<ElementNatif>,
+    elements: Vec<Realise>,
     /// L'image en vigueur de chaque action principale : la sienne, ou la coche.
     coches: HashMap<&'static str, bool>,
-    /// Les étiquettes de ses contrôles, la première et la dernière.
-    etiquettes: (isize, isize),
     /// Un clic est venu : remettre les contrôles sur la description.
     resynchroniser: bool,
+}
+
+/// Un élément de la description, réalisé.
+struct Realise {
+    natif: ElementNatif,
+    /// Ses articles dans la barre, dans l'ordre : un seul, ou un menu et ses compteurs.
+    articles: Vec<(Retained<NSString>, Retained<NSToolbarItem>)>,
+    /// Les étiquettes de ses contrôles, la première et la dernière — aucune si la première
+    /// passe la dernière.
+    etiquettes: (isize, isize),
 }
 
 enum ElementNatif {
@@ -461,12 +464,29 @@ enum ElementNatif {
     /// Un groupe à choix, en contrôle segmenté.
     Choix(Retained<NSToolbarItemGroup>, isize),
     Recherche(Retained<NSSearchToolbarItem>),
+    /// Un menu (ADR 0041) : son bouton, les articles de chaque section — aucun pour un
+    /// compteur —, et ses compteurs, posés à côté de lui dans la barre.
+    Menu {
+        bouton: Retained<NSMenuToolbarItem>,
+        /// La clé de l'image du bouton : ce qui, s'il change, la fait reposer.
+        apercu: RefCell<String>,
+        sections: Vec<Vec<Retained<NSMenuItem>>>,
+        compteurs: Vec<CompteurNatif>,
+    },
+}
+
+/// Un compteur de la barre : son nom, sa valeur, son contrôle à pas.
+struct CompteurNatif {
+    nom: Retained<NSTextField>,
+    chiffre: Retained<NSTextField>,
+    pas: Retained<NSStepper>,
 }
 
 struct EtatDuDelegue {
-    ordre: Vec<Retained<NSString>>,
-    centre: Vec<Retained<NSString>>,
-    articles: Vec<(Retained<NSString>, Retained<NSToolbarItem>)>,
+    /// L'ordre des articles, espaces compris : ce que la barre montre d'office.
+    ordre: RefCell<Vec<Retained<NSString>>>,
+    /// Les articles, par identifiant : ceux qu'on pose, ou qu'on va poser.
+    articles: RefCell<Vec<(Retained<NSString>, Retained<NSToolbarItem>)>>,
 }
 
 define_class!(
@@ -489,6 +509,7 @@ define_class!(
         ) -> Option<Retained<NSToolbarItem>> {
             self.ivars()
                 .articles
+                .borrow()
                 .iter()
                 .find(|(id, _)| id.isEqualToString(identifiant))
                 .map(|(_, article)| article.clone())
@@ -496,12 +517,12 @@ define_class!(
 
         #[unsafe(method_id(toolbarDefaultItemIdentifiers:))]
         fn identifiants_par_defaut(&self, _barre: &NSToolbar) -> Retained<NSArray<NSString>> {
-            NSArray::from_retained_slice(&self.ivars().ordre)
+            NSArray::from_retained_slice(&self.ivars().ordre.borrow())
         }
 
         #[unsafe(method_id(toolbarAllowedItemIdentifiers:))]
         fn identifiants_permis(&self, _barre: &NSToolbar) -> Retained<NSArray<NSString>> {
-            NSArray::from_retained_slice(&self.ivars().ordre)
+            NSArray::from_retained_slice(&self.ivars().ordre.borrow())
         }
     }
 );
@@ -513,46 +534,76 @@ impl Delegue {
     }
 }
 
-/// La forme d'une barre : ce qui, s'il change, la fait refaire plutôt que mettre à jour.
-fn forme_de_barre(barre: &Barre) -> Vec<String> {
-    [&barre.debut, &barre.centre, &barre.fin]
-        .iter()
-        .enumerate()
-        .flat_map(|(n, elements)| {
-            elements.iter().map(move |e| match e {
-                Element::Groupe(g) => format!(
-                    "{n}:{}:{:?}:{:?}",
-                    g.cle,
-                    g.genre,
-                    g.articles.iter().map(|a| a.icone).collect::<Vec<_>>()
-                ),
-                Element::Principal { cle, .. } => format!("{n}:{cle}:principal"),
-                Element::Recherche { cle, .. } => format!("{n}:{cle}:recherche"),
-            })
-        })
-        .collect()
+/// La forme d'un élément : ce qui, s'il change, le fait refaire plutôt que mettre à jour.
+fn forme_d_element(element: &Element) -> String {
+    let forme_de_groupe = |g: &Groupe| {
+        format!(
+            "{}:{:?}:{:?}",
+            g.cle,
+            g.genre,
+            g.articles.iter().map(|a| a.icone).collect::<Vec<_>>()
+        )
+    };
+    match element {
+        Element::Groupe(g) => forme_de_groupe(g),
+        Element::Principal { cle, .. } => format!("{cle}:principal"),
+        Element::Recherche { cle, .. } => format!("{cle}:recherche"),
+        Element::Menu(menu) => {
+            let sections: Vec<String> = menu
+                .sections
+                .iter()
+                .map(|s| {
+                    let reglage = match &s.reglage {
+                        Reglage::Groupe(g) => forme_de_groupe(g),
+                        Reglage::Couleurs { cle, couleurs, .. } => format!("{cle}:{couleurs:?}"),
+                        Reglage::Compteur { cle, .. } => format!("{cle}:compteur"),
+                    };
+                    format!("{:?}:{reglage}", s.titre)
+                })
+                .collect();
+            format!("{}:menu:{sections:?}", menu.cle)
+        }
+    }
+}
+
+fn formes(elements: &[Element]) -> Vec<String> {
+    elements.iter().map(forme_d_element).collect()
 }
 
 /// Réalise la barre d'outils de la fenêtre, et rend les clics reçus — rien si la fenêtre
 /// de macOS est introuvable : l'appelant dessine alors la barre avec egui.
+///
+/// Quand seule la fin de son début change de forme — les menus de l'outil, à chaque
+/// changement d'outil (ADR 0041) —, la barre n'est pas refaite : ses articles sont retirés et
+/// posés à leur place, et le reste ne bouge pas.
 pub fn barre(ctx: &egui::Context, barre: &Barre) -> Option<Vec<Evenement>> {
     avec_fenetre(ctx, |mtm, fenetre, etat| {
-        let refaire = etat
-            .barre
-            .as_ref()
-            .is_none_or(|b| forme_de_barre(&b.description) != forme_de_barre(barre));
+        let refaire = match &etat.barre {
+            None => true,
+            Some(b) => {
+                let d = &b.description;
+                formes(&d.centre) != formes(&barre.centre) || formes(&d.fin) != formes(&barre.fin)
+            }
+        };
         if refaire {
             if let Some(ancienne) = etat.barre.take() {
-                etat.delier(ancienne.etiquettes);
+                for r in &ancienne.elements {
+                    etat.delier(r.etiquettes);
+                }
             }
             let native = construire_la_barre(mtm, fenetre, etat, barre);
             etat.barre = Some(native);
-        } else if let Some(native) = &mut etat.barre
-            && (native.description != *barre || native.resynchroniser)
-        {
-            mettre_a_jour_la_barre(native, barre, &etat.cible);
-            native.description = barre.clone();
-            native.resynchroniser = false;
+        } else if let Some(mut native) = etat.barre.take() {
+            let avant = formes(&native.description.debut);
+            let apres = formes(&barre.debut);
+            if avant != apres {
+                refaire_la_fin_du_debut(mtm, etat, &mut native, barre, &avant, &apres);
+            } else if native.description != *barre || native.resynchroniser {
+                mettre_a_jour_la_barre(&native, barre, &etat.cible);
+                native.description = barre.clone();
+                native.resynchroniser = false;
+            }
+            etat.barre = Some(native);
         }
         if let Some(native) = &mut etat.barre {
             confirmer(ctx, native);
@@ -568,68 +619,144 @@ fn construire_la_barre(
     barre: &Barre,
 ) -> BarreNative {
     let cible = etat.cible.clone();
-    let premiere = etat.etiquette + 1;
-    let mut ordre = Vec::new();
     let mut centre = Vec::new();
-    let mut articles = Vec::new();
     let mut elements = Vec::new();
-    let sections = [
+    for (section, centree) in [
         (&barre.debut, false),
         (&barre.centre, true),
         (&barre.fin, false),
-    ];
-    for (n, (section, centree)) in sections.into_iter().enumerate() {
-        // Un espace souple entre les sections : le centre se centre, le bout va au bout.
-        if n > 0 && (!section.is_empty() || n == 2) {
-            ordre.push(NSString::from_str(
-                &unsafe { NSToolbarFlexibleSpaceItemIdentifier }.to_string(),
-            ));
-        }
+    ] {
         for element in section.iter() {
-            let identifiant = ns(&format!("capture-craft.{}", cle_de(element)));
-            let (article, natif) = element_natif(mtm, etat, &cible, &identifiant, element);
-            ordre.push(identifiant.clone());
+            let realise = element_natif(mtm, etat, &cible, element);
             if centree {
-                centre.push(identifiant.clone());
+                centre.extend(realise.articles.iter().map(|(id, _)| id.clone()));
             }
-            articles.push((identifiant, article));
-            elements.push(natif);
+            elements.push(realise);
         }
     }
     let delegue = Delegue::new(
         mtm,
         EtatDuDelegue {
-            ordre,
-            centre: centre.clone(),
-            articles,
+            ordre: RefCell::new(Vec::new()),
+            articles: RefCell::new(Vec::new()),
         },
     );
-    let identifiant = format!("capture-craft.barre.{}", fenetre.title());
+    // Un identifiant à elle : AppKit porte chaque article posé ou retiré sur toutes les barres
+    // du même identifiant, et deux fenêtres peuvent porter le même titre.
+    static BARRES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let numero = BARRES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let identifiant = format!("capture-craft.barre.{numero}");
     let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &ns(&identifiant));
-    toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegue)));
+    let native = BarreNative {
+        description: barre.clone(),
+        barre: toolbar,
+        delegue,
+        elements,
+        coches: HashMap::new(),
+        resynchroniser: false,
+    };
+    native.ranger_le_delegue();
+    let toolbar = &native.barre;
+    toolbar.setDelegate(Some(ProtocolObject::from_ref(&*native.delegue)));
     toolbar.setDisplayMode(NSToolbarDisplayMode::IconOnly);
     toolbar.setAllowsUserCustomization(false);
     toolbar.setAutosavesConfiguration(false);
-    toolbar.setCenteredItemIdentifiers(&NSSet::from_retained_slice(&delegue.ivars().centre));
-    fenetre.setToolbar(Some(&toolbar));
+    toolbar.setCenteredItemIdentifiers(&NSSet::from_retained_slice(&centre));
+    fenetre.setToolbar(Some(toolbar));
     fenetre.setToolbarStyle(NSWindowToolbarStyle::Unified);
-    let mut native = BarreNative {
-        description: barre.clone(),
-        _barre: toolbar,
-        _delegue: delegue,
-        elements,
-        coches: HashMap::new(),
-        etiquettes: (premiere, etat.etiquette),
-        resynchroniser: false,
-    };
-    mettre_a_jour_la_barre(&mut native, barre, &cible);
+    mettre_a_jour_la_barre(&native, barre, &cible);
     native
+}
+
+impl BarreNative {
+    /// Les sections de la description, en nombre d'éléments : début, centre, bout.
+    fn longueurs(&self) -> [usize; 3] {
+        [
+            self.description.debut.len(),
+            self.description.centre.len(),
+            self.description.fin.len(),
+        ]
+    }
+
+    /// Donne au délégué l'ordre de la barre et ses articles : un espace souple entre les
+    /// sections — le centre se centre, le bout va au bout.
+    fn ranger_le_delegue(&self) {
+        let souple =
+            || NSString::from_str(&unsafe { NSToolbarFlexibleSpaceItemIdentifier }.to_string());
+        let [debut, centre, _] = self.longueurs();
+        let mut ordre = Vec::new();
+        let mut articles = Vec::new();
+        for (n, r) in self.elements.iter().enumerate() {
+            if (n == debut && centre > 0) || n == debut + centre {
+                ordre.push(souple());
+            }
+            for (id, article) in &r.articles {
+                ordre.push(id.clone());
+                articles.push((id.clone(), article.clone()));
+            }
+        }
+        // Un bout vide : l'espace souple, tout de même, après le reste.
+        if self.elements.len() == debut + centre {
+            ordre.push(souple());
+        }
+        *self.delegue.ivars().ordre.borrow_mut() = ordre;
+        *self.delegue.ivars().articles.borrow_mut() = articles;
+    }
+}
+
+/// La barre ne change de forme qu'à la fin de son début : retire les articles des éléments
+/// qui ont changé, pose ceux de la nouvelle description à leur place, et met le reste à jour.
+fn refaire_la_fin_du_debut(
+    mtm: MainThreadMarker,
+    etat: &mut Fenetre,
+    native: &mut BarreNative,
+    barre: &Barre,
+    avant: &[String],
+    apres: &[String],
+) {
+    let cible = etat.cible.clone();
+    let communs = avant.iter().zip(apres).take_while(|(a, b)| a == b).count();
+    // Les articles de la barre avant le premier élément qui change.
+    let index: usize = native.elements[..communs]
+        .iter()
+        .map(|r| r.articles.len())
+        .sum();
+    let retires: Vec<Realise> = native.elements.drain(communs..avant.len()).collect();
+    for r in &retires {
+        for _ in &r.articles {
+            native.barre.removeItemAtIndex(index as isize);
+        }
+        etat.delier(r.etiquettes);
+    }
+    let poses: Vec<Realise> = barre.debut[communs..]
+        .iter()
+        .map(|element| element_natif(mtm, etat, &cible, element))
+        .collect();
+    let ajoutes: Vec<Retained<NSString>> = poses
+        .iter()
+        .flat_map(|r| r.articles.iter().map(|(id, _)| id.clone()))
+        .collect();
+    let fin = native.elements.split_off(communs);
+    native.elements.extend(poses);
+    native.elements.extend(fin);
+    native.description = barre.clone();
+    // Le délégué ne connaît plus que les nouveaux articles avant que la barre les lui
+    // demande : un menu reposé porte le même identifiant que l'ancien.
+    native.ranger_le_delegue();
+    for (n, id) in ajoutes.iter().enumerate() {
+        native
+            .barre
+            .insertItemWithItemIdentifier_atIndex(id, (index + n) as isize);
+    }
+    mettre_a_jour_la_barre(native, barre, &cible);
+    native.resynchroniser = false;
 }
 
 fn cle_de(element: &Element) -> &'static str {
     match element {
         Element::Groupe(g) => g.cle,
         Element::Principal { cle, .. } | Element::Recherche { cle, .. } => cle,
+        Element::Menu(menu) => menu.cle,
     }
 }
 
@@ -660,9 +787,28 @@ fn element_natif(
     mtm: MainThreadMarker,
     etat: &mut Fenetre,
     cible: &Cible,
+    element: &Element,
+) -> Realise {
+    let premiere = etat.etiquette + 1;
+    let identifiant = ns(&format!("capture-craft.{}", cle_de(element)));
+    let (articles, natif) = element_natif_seul(mtm, etat, cible, &identifiant, element);
+    Realise {
+        natif,
+        articles,
+        etiquettes: (premiere, etat.etiquette),
+    }
+}
+
+type ArticlesDeBarre = Vec<(Retained<NSString>, Retained<NSToolbarItem>)>;
+
+fn element_natif_seul(
+    mtm: MainThreadMarker,
+    etat: &mut Fenetre,
+    cible: &Cible,
     identifiant: &NSString,
     element: &Element,
-) -> (Retained<NSToolbarItem>, ElementNatif) {
+) -> (ArticlesDeBarre, ElementNatif) {
+    let seul = |article: Retained<NSToolbarItem>| vec![(identifiant.retain(), article)];
     match element {
         Element::Groupe(groupe) if groupe.genre == Genre::Actions => {
             // AppKit ne sait pas glisser depuis sa barre : le bouton de glisser n'y est pas,
@@ -687,8 +833,8 @@ fn element_natif(
             if boutons.len() == 1 {
                 // Un bouton seul garde l'identifiant de l'élément.
                 let etiquette = boutons[0].tag();
-                let seul = bouton_de_barre(mtm, identifiant, montres[0].1, cible, etiquette);
-                return (seul.clone(), ElementNatif::Bouton(seul));
+                let bouton = bouton_de_barre(mtm, identifiant, montres[0].1, cible, etiquette);
+                return (seul(bouton.clone()), ElementNatif::Bouton(bouton));
             }
             let capsule = NSToolbarItemGroup::initWithItemIdentifier(
                 NSToolbarItemGroup::alloc(mtm),
@@ -700,8 +846,8 @@ fn element_natif(
                 .map(|(_, a)| a.nom.as_str())
                 .collect::<Vec<_>>()
                 .join(", ")));
-            let article: Retained<NSToolbarItem> = Retained::into_super(capsule.clone());
-            (article, ElementNatif::Boutons(boutons))
+            let article: Retained<NSToolbarItem> = Retained::into_super(capsule);
+            (seul(article), ElementNatif::Boutons(boutons))
         }
         Element::Groupe(groupe) => {
             let images: Vec<Retained<NSImage>> = groupe
@@ -740,7 +886,7 @@ fn element_natif(
                 marquer(cible, segments, etiquette);
             }
             let article: Retained<NSToolbarItem> = Retained::into_super(choix.clone());
-            (article, ElementNatif::Choix(choix, etiquette))
+            (seul(article), ElementNatif::Choix(choix, etiquette))
         }
         Element::Principal {
             cle,
@@ -766,7 +912,7 @@ fn element_natif(
             if bouton.respondsToSelector(sel!(setStyle:)) {
                 bouton.setStyle(NSToolbarItemStyle::Prominent);
             }
-            (bouton.clone(), ElementNatif::Bouton(bouton))
+            (seul(bouton.clone()), ElementNatif::Bouton(bouton))
         }
         Element::Recherche { cle, invite, .. } => {
             let etiquette = etat.lier(Liaison::Recherche { cle });
@@ -784,16 +930,180 @@ fn element_natif(
                 champ.setAction(Some(agir()));
             }
             let article: Retained<NSToolbarItem> = Retained::into_super(recherche.clone());
-            (article, ElementNatif::Recherche(recherche))
+            (seul(article), ElementNatif::Recherche(recherche))
         }
+        Element::Menu(menu) => menu_natif(mtm, etat, cible, identifiant, menu),
     }
 }
 
+/// L'image du bouton d'un menu, et sa clé : ce qui, s'il change, la fait reposer.
+fn image_d_apercu(apercu: &Apercu, nom: &str) -> (String, Retained<NSImage>) {
+    match apercu {
+        Apercu::Icone(icone) => (format!("{icone:?}"), image(*icone, nom)),
+        Apercu::Couleurs(couleurs) => (format!("{couleurs:?}"), pastille(couleurs)),
+    }
+}
+
+/// Un menu de la barre (ADR 0041) : un `NSMenuToolbarItem` au chevron, son `NSMenu` fait
+/// d'une section par réglage — un titre, des articles cochés —, et ses compteurs posés à
+/// côté de lui dans la barre, en articles à eux : le contrôle à pas qu'avait la barre des
+/// réglages, éprouvé, plutôt qu'une vue faite à la main dans un menu.
+fn menu_natif(
+    mtm: MainThreadMarker,
+    etat: &mut Fenetre,
+    cible: &Cible,
+    identifiant: &NSString,
+    menu: &Menu,
+) -> (ArticlesDeBarre, ElementNatif) {
+    let bouton =
+        NSMenuToolbarItem::initWithItemIdentifier(NSMenuToolbarItem::alloc(mtm), identifiant);
+    let (apercu, image_du_bouton) = image_d_apercu(&menu.apercu, &menu.nom);
+    bouton.setImage(Some(&image_du_bouton));
+    bouton.setLabel(&ns(&menu.nom));
+    bouton.setToolTip(Some(&ns(&menu.nom)));
+    bouton.setShowsIndicator(true);
+    let deroule = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(&menu.nom));
+    deroule.setAutoenablesItems(false);
+    let mut sections = Vec::new();
+    let mut compteurs = Vec::new();
+    let mut articles: ArticlesDeBarre = Vec::new();
+    for section in &menu.sections {
+        let mut faits = Vec::new();
+        if let Reglage::Compteur {
+            cle,
+            etiquette,
+            valeur,
+            aide,
+        } = &section.reglage
+        {
+            let (article, compteur) =
+                compteur_de_barre(mtm, etat, cible, cle, etiquette, *valeur, aide);
+            articles.push((ns(&format!("capture-craft.{cle}")), article));
+            compteurs.push(compteur);
+            sections.push(faits);
+            continue;
+        }
+        if deroule.numberOfItems() > 0 {
+            deroule.addItem(&NSMenuItem::separatorItem(mtm));
+        }
+        if let Some(titre) = &section.titre {
+            deroule.addItem(&NSMenuItem::sectionHeaderWithTitle(&ns(titre), mtm));
+        }
+        match &section.reglage {
+            Reglage::Groupe(groupe) => {
+                for (index, a) in groupe.articles.iter().enumerate() {
+                    let article = article_de_menu(mtm, etat, cible, groupe.cle, index, &a.nom);
+                    article.setImage(Some(&image(a.icone, &a.nom)));
+                    if let Some(touche) = &a.raccourci {
+                        article.setToolTip(Some(&ns(&(crate::langue::tr().commun.touche)(touche))));
+                    }
+                    deroule.addItem(&article);
+                    faits.push(article);
+                }
+            }
+            Reglage::Couleurs { cle, couleurs, .. } => {
+                for (index, (nom, couleur)) in couleurs.iter().enumerate() {
+                    let article = article_de_menu(mtm, etat, cible, cle, index, nom);
+                    article.setImage(Some(&pastille(couleur)));
+                    deroule.addItem(&article);
+                    faits.push(article);
+                }
+            }
+            Reglage::Compteur { .. } => {}
+        }
+        sections.push(faits);
+    }
+    bouton.setMenu(&deroule);
+    let article: Retained<NSToolbarItem> = Retained::into_super(bouton.clone());
+    articles.insert(0, (identifiant.retain(), article));
+    (
+        articles,
+        ElementNatif::Menu {
+            bouton,
+            apercu: RefCell::new(apercu),
+            sections,
+            compteurs,
+        },
+    )
+}
+
+/// Un article d'un menu de la barre, qui rend le clic `(cle, index)`.
+fn article_de_menu(
+    mtm: MainThreadMarker,
+    etat: &mut Fenetre,
+    cible: &Cible,
+    cle: &'static str,
+    index: usize,
+    nom: &str,
+) -> Retained<NSMenuItem> {
+    let article = unsafe {
+        NSMenuItem::initWithTitle_action_keyEquivalent(
+            NSMenuItem::alloc(mtm),
+            &ns(nom),
+            Some(agir()),
+            &ns(""),
+        )
+    };
+    let etiquette = etat.lier(Liaison::Bouton { cle, index });
+    marquer(cible, &article, etiquette);
+    unsafe { article.setTarget(Some(objet(cible))) };
+    article
+}
+
+/// Un compteur, en article de la barre : son nom, sa valeur, un contrôle à pas.
+fn compteur_de_barre(
+    mtm: MainThreadMarker,
+    etat: &mut Fenetre,
+    cible: &Cible,
+    cle: &'static str,
+    etiquette: &str,
+    valeur: u32,
+    aide: &str,
+) -> (Retained<NSToolbarItem>, CompteurNatif) {
+    let nom = NSTextField::labelWithString(&ns(etiquette), mtm);
+    nom.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    let chiffre = NSTextField::labelWithString(&ns(&valeur.to_string()), mtm);
+    chiffre.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+        13.0,
+        unsafe { NSFontWeightRegular },
+    )));
+    let pas = NSStepper::new(mtm);
+    pas.setMinValue(0.0);
+    pas.setMaxValue(9999.0);
+    pas.setIncrement(1.0);
+    pas.setValueWraps(false);
+    pas.setIntegerValue(valeur as isize);
+    pas.setToolTip(Some(&ns(aide)));
+    let liaison = etat.lier(Liaison::Compteur { cle });
+    marquer(cible, &pas, liaison);
+    unsafe {
+        pas.setTarget(Some(objet(cible)));
+        pas.setAction(Some(agir()));
+    }
+    let vues: [Retained<NSView>; 3] = [
+        Retained::into_super(Retained::into_super(nom.clone())),
+        Retained::into_super(Retained::into_super(chiffre.clone())),
+        Retained::into_super(Retained::into_super(pas.clone())),
+    ];
+    let pile = NSStackView::stackViewWithViews(&NSArray::from_retained_slice(&vues), mtm);
+    pile.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
+    pile.setAlignment(NSLayoutAttribute::CenterY);
+    pile.setSpacing(6.0);
+    let article = NSToolbarItem::initWithItemIdentifier(
+        NSToolbarItem::alloc(mtm),
+        &ns(&format!("capture-craft.{cle}")),
+    );
+    article.setView(Some(&pile));
+    article.setLabel(&ns(etiquette));
+    article.setToolTip(Some(&ns(aide)));
+    (article, CompteurNatif { nom, chiffre, pas })
+}
+
 /// Porte sur les contrôles ce qui a changé : permis, choisi, nom, texte.
-fn mettre_a_jour_la_barre(native: &mut BarreNative, barre: &Barre, cible: &Cible) {
+fn mettre_a_jour_la_barre(native: &BarreNative, barre: &Barre, cible: &Cible) {
     let elements = barre.debut.iter().chain(&barre.centre).chain(&barre.fin);
-    for (element, natif) in elements.zip(&native.elements) {
-        match (element, natif) {
+    for (element, realise) in elements.zip(&native.elements) {
+        match (element, &realise.natif) {
             (Element::Groupe(groupe), ElementNatif::Bouton(bouton)) => {
                 if let Some(a) = groupe.articles.iter().find(|a| !a.glissable) {
                     bouton.setEnabled(a.permis);
@@ -842,8 +1152,65 @@ fn mettre_a_jour_la_barre(native: &mut BarreNative, barre: &Barre, cible: &Cible
                     recherche.beginSearchInteraction();
                 }
             }
+            (
+                Element::Menu(menu),
+                ElementNatif::Menu {
+                    bouton,
+                    apercu,
+                    sections,
+                    compteurs,
+                },
+            ) => {
+                let (cle, image_du_bouton) = image_d_apercu(&menu.apercu, &menu.nom);
+                if cle != *apercu.borrow() {
+                    bouton.setImage(Some(&image_du_bouton));
+                    *apercu.borrow_mut() = cle;
+                }
+                bouton.setLabel(&ns(&menu.nom));
+                bouton.setToolTip(Some(&ns(&menu.nom)));
+                let mut compteurs = compteurs.iter();
+                for (section, faits) in menu.sections.iter().zip(sections) {
+                    match &section.reglage {
+                        Reglage::Groupe(groupe) => {
+                            for (a, article) in groupe.articles.iter().zip(faits) {
+                                article.setEnabled(a.permis);
+                                article.setTitle(&ns(&a.nom));
+                                let coche = a.actif && groupe.genre != Genre::Actions;
+                                article.setState(etat_coche(coche));
+                            }
+                        }
+                        Reglage::Couleurs { choisie, .. } => {
+                            for (i, article) in faits.iter().enumerate() {
+                                article.setState(etat_coche(*choisie == Some(i)));
+                            }
+                        }
+                        Reglage::Compteur {
+                            etiquette,
+                            valeur,
+                            aide,
+                            ..
+                        } => {
+                            if let Some(c) = compteurs.next() {
+                                c.pas.setIntegerValue(*valeur as isize);
+                                c.pas.setToolTip(Some(&ns(aide)));
+                                c.nom.setStringValue(&ns(etiquette));
+                                c.chiffre.setStringValue(&ns(&valeur.to_string()));
+                            }
+                        }
+                    }
+                }
+            }
             _ => {}
         }
+    }
+}
+
+/// La coche d'un article de menu.
+fn etat_coche(coche: bool) -> isize {
+    if coche {
+        NSControlStateValueOn
+    } else {
+        NSControlStateValueOff
     }
 }
 
@@ -855,7 +1222,7 @@ fn confirmer(ctx: &egui::Context, native: &mut BarreNative) {
         .iter()
         .chain(&native.description.centre)
         .chain(&native.description.fin);
-    for (element, natif) in elements.zip(&native.elements) {
+    for (element, realise) in elements.zip(&native.elements) {
         let (
             Element::Principal {
                 cle,
@@ -865,7 +1232,7 @@ fn confirmer(ctx: &egui::Context, native: &mut BarreNative) {
                 ..
             },
             ElementNatif::Bouton(bouton),
-        ) = (element, natif)
+        ) = (element, &realise.natif)
         else {
             continue;
         };
@@ -878,354 +1245,6 @@ fn confirmer(ctx: &egui::Context, native: &mut BarreNative) {
         if coche {
             ctx.request_repaint_after(Duration::from_millis(120));
         }
-    }
-}
-
-// --- La barre des réglages --------------------------------------------------------------------
-
-/// La barre des réglages : un accessoire de la barre de titre, sous la barre d'outils.
-struct RangeeNative {
-    description: Rangee,
-    _accessoire: Retained<NSTitlebarAccessoryViewController>,
-    controles: Vec<ControleNatif>,
-    etiquettes: (isize, isize),
-    resynchroniser: bool,
-}
-
-enum ControleNatif {
-    Etiquette(Retained<NSTextField>),
-    Segments(Retained<NSSegmentedControl>, isize),
-    Compteur(
-        Retained<NSStepper>,
-        Retained<NSTextField>,
-        Retained<NSTextField>,
-    ),
-}
-
-/// La hauteur de la barre des réglages, en points.
-const HAUTEUR_DE_LA_RANGEE: f64 = 40.0;
-
-/// La forme d'une rangée : ce qui, s'il change, la fait refaire.
-fn forme_de_rangee(rangee: &Rangee) -> Vec<String> {
-    rangee
-        .debut
-        .iter()
-        .map(|r| (0, r))
-        .chain(rangee.fin.iter().map(|r| (1, r)))
-        .map(|(n, r)| match r {
-            Reglage::Etiquette { .. } => format!("{n}:etiquette"),
-            Reglage::Groupe(g) => format!(
-                "{n}:{}:{:?}:{:?}",
-                g.cle,
-                g.genre,
-                g.articles.iter().map(|a| a.icone).collect::<Vec<_>>()
-            ),
-            Reglage::Couleurs { cle, couleurs, .. } => format!("{n}:{cle}:{couleurs:?}"),
-            Reglage::Compteur { cle, .. } => format!("{n}:{cle}:compteur"),
-        })
-        .collect()
-}
-
-/// Réalise la barre des réglages de la fenêtre, et rend les clics reçus — rien si la
-/// fenêtre de macOS est introuvable.
-pub fn rangee(ctx: &egui::Context, rangee: &Rangee) -> Option<Vec<Evenement>> {
-    avec_fenetre(ctx, |mtm, fenetre, etat| {
-        let refaire = etat
-            .rangee
-            .as_ref()
-            .is_none_or(|r| forme_de_rangee(&r.description) != forme_de_rangee(rangee));
-        if refaire {
-            let ancienne = etat.rangee.take();
-            if let Some(ancienne) = &ancienne {
-                etat.delier(ancienne.etiquettes);
-            }
-            let accessoire = ancienne.map(|r| r._accessoire);
-            let native = construire_la_rangee(mtm, fenetre, etat, rangee, accessoire);
-            etat.rangee = Some(native);
-        } else if let Some(native) = &mut etat.rangee
-            && (native.description != *rangee || native.resynchroniser)
-        {
-            mettre_a_jour_la_rangee(native, rangee, &etat.cible);
-            native.description = rangee.clone();
-            native.resynchroniser = false;
-        }
-        recus(etat)
-    })
-}
-
-fn construire_la_rangee(
-    mtm: MainThreadMarker,
-    fenetre: &NSWindow,
-    etat: &mut Fenetre,
-    rangee: &Rangee,
-    accessoire: Option<Retained<NSTitlebarAccessoryViewController>>,
-) -> RangeeNative {
-    let cible = etat.cible.clone();
-    let premiere = etat.etiquette + 1;
-    let conteneur = NSView::initWithFrame(
-        NSView::alloc(mtm),
-        NSRect::new(
-            NSPoint::new(0.0, 0.0),
-            NSSize::new(800.0, HAUTEUR_DE_LA_RANGEE),
-        ),
-    );
-    let mut controles = Vec::new();
-    let pile = |vues: &[Retained<NSView>]| {
-        let pile = NSStackView::stackViewWithViews(&NSArray::from_retained_slice(vues), mtm);
-        pile.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
-        pile.setAlignment(NSLayoutAttribute::CenterY);
-        pile.setSpacing(8.0);
-        pile.setTranslatesAutoresizingMaskIntoConstraints(false);
-        pile
-    };
-    let mut vues_du_debut = Vec::new();
-    for reglage in &rangee.debut {
-        vues_du_debut.extend(reglage_natif(mtm, etat, &cible, reglage, &mut controles));
-    }
-    let mut vues_du_bout = Vec::new();
-    for reglage in &rangee.fin {
-        vues_du_bout.extend(reglage_natif(mtm, etat, &cible, reglage, &mut controles));
-    }
-    let debut = pile(&vues_du_debut);
-    // Un peu plus d'air entre deux groupes qu'entre une étiquette et sa valeur.
-    for vue in vues_du_debut.iter() {
-        if vue.downcast_ref::<NSSegmentedControl>().is_some() {
-            debut.setCustomSpacing_afterView(16.0, vue);
-        }
-    }
-    if let Some(premiere) = vues_du_debut.first() {
-        debut.setCustomSpacing_afterView(16.0, premiere);
-    }
-    let bout = pile(&vues_du_bout);
-    conteneur.addSubview(&debut);
-    conteneur.addSubview(&bout);
-    for contrainte in [
-        debut
-            .leadingAnchor()
-            .constraintEqualToAnchor_constant(&conteneur.leadingAnchor(), 14.0),
-        debut
-            .centerYAnchor()
-            .constraintEqualToAnchor(&conteneur.centerYAnchor()),
-        bout.trailingAnchor()
-            .constraintEqualToAnchor_constant(&conteneur.trailingAnchor(), -14.0),
-        bout.centerYAnchor()
-            .constraintEqualToAnchor(&conteneur.centerYAnchor()),
-    ] {
-        contrainte.setActive(true);
-    }
-    let accessoire = match accessoire {
-        Some(a) => {
-            a.setView(&conteneur);
-            a
-        }
-        None => {
-            let a = NSTitlebarAccessoryViewController::new(mtm);
-            a.setLayoutAttribute(NSLayoutAttribute::Bottom);
-            a.setView(&conteneur);
-            fenetre.addTitlebarAccessoryViewController(&a);
-            a
-        }
-    };
-    RangeeNative {
-        description: rangee.clone(),
-        _accessoire: accessoire,
-        controles,
-        etiquettes: (premiere, etat.etiquette),
-        resynchroniser: false,
-    }
-}
-
-fn reglage_natif(
-    mtm: MainThreadMarker,
-    etat: &mut Fenetre,
-    cible: &Cible,
-    reglage: &Reglage,
-    controles: &mut Vec<ControleNatif>,
-) -> Vec<Retained<NSView>> {
-    match reglage {
-        Reglage::Etiquette { texte, touche } => {
-            let etiquette = NSTextField::labelWithString(&ns(texte), mtm);
-            etiquette.setFont(Some(&NSFont::systemFontOfSize_weight(13.0, unsafe {
-                NSFontWeightSemibold
-            })));
-            if let Some(touche) = touche {
-                etiquette.setToolTip(Some(&ns(&(crate::langue::tr().commun.touche)(touche))));
-            }
-            controles.push(ControleNatif::Etiquette(etiquette.clone()));
-            vec![Retained::into_super(Retained::into_super(etiquette))]
-        }
-        Reglage::Groupe(groupe) => {
-            let images: Vec<Retained<NSImage>> = groupe
-                .articles
-                .iter()
-                .map(|a| image(a.icone, &a.nom))
-                .collect();
-            let segments = segments(
-                mtm,
-                etat,
-                cible,
-                groupe.cle,
-                groupe.genre,
-                &images,
-                &groupe.articles,
-            );
-            for (i, a) in groupe.articles.iter().enumerate() {
-                segments.setToolTip_forSegment(Some(&bulle(a)), i as isize);
-            }
-            let etiquette = segments.tag();
-            controles.push(ControleNatif::Segments(segments.clone(), etiquette));
-            vec![Retained::into_super(Retained::into_super(segments))]
-        }
-        Reglage::Couleurs {
-            cle,
-            couleurs,
-            choisie,
-        } => {
-            let images: Vec<Retained<NSImage>> =
-                couleurs.iter().map(|(_, c)| pastille(c)).collect();
-            let articles: Vec<Article> = couleurs
-                .iter()
-                .enumerate()
-                .map(|(i, (nom, _))| {
-                    Article::new(Icone::Image, nom.clone()).actif(*choisie == Some(i))
-                })
-                .collect();
-            let segments = segments(mtm, etat, cible, cle, Genre::Exclusif, &images, &articles);
-            for (i, (nom, _)) in couleurs.iter().enumerate() {
-                segments.setToolTip_forSegment(Some(&ns(nom)), i as isize);
-            }
-            let etiquette = segments.tag();
-            controles.push(ControleNatif::Segments(segments.clone(), etiquette));
-            vec![Retained::into_super(Retained::into_super(segments))]
-        }
-        Reglage::Compteur {
-            cle,
-            etiquette,
-            valeur,
-            aide,
-        } => {
-            let nom = NSTextField::labelWithString(&ns(etiquette), mtm);
-            nom.setTextColor(Some(&NSColor::secondaryLabelColor()));
-            let chiffre = NSTextField::labelWithString(&ns(&valeur.to_string()), mtm);
-            chiffre.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
-                13.0,
-                unsafe { NSFontWeightRegular },
-            )));
-            let pas = NSStepper::new(mtm);
-            pas.setMinValue(0.0);
-            pas.setMaxValue(9999.0);
-            pas.setIncrement(1.0);
-            pas.setValueWraps(false);
-            pas.setIntegerValue(*valeur as isize);
-            pas.setToolTip(Some(&ns(aide)));
-            let liaison = etat.lier(Liaison::Compteur { cle });
-            marquer(cible, &pas, liaison);
-            unsafe {
-                pas.setTarget(Some(objet(cible)));
-                pas.setAction(Some(agir()));
-            }
-            controles.push(ControleNatif::Compteur(
-                pas.clone(),
-                nom.clone(),
-                chiffre.clone(),
-            ));
-            vec![
-                Retained::into_super(Retained::into_super(nom)),
-                Retained::into_super(Retained::into_super(chiffre)),
-                Retained::into_super(Retained::into_super(pas)),
-            ]
-        }
-    }
-}
-
-/// Un contrôle segmenté, lié à `cle`.
-fn segments(
-    mtm: MainThreadMarker,
-    etat: &mut Fenetre,
-    cible: &Cible,
-    cle: &'static str,
-    genre: Genre,
-    images: &[Retained<NSImage>],
-    articles: &[Article],
-) -> Retained<NSSegmentedControl> {
-    let mode = match genre {
-        Genre::Actions => NSSegmentSwitchTracking::Momentary,
-        Genre::Exclusif => NSSegmentSwitchTracking::SelectOne,
-        Genre::Bascules => NSSegmentSwitchTracking::SelectAny,
-    };
-    let segments = unsafe {
-        NSSegmentedControl::segmentedControlWithImages_trackingMode_target_action(
-            &NSArray::from_retained_slice(images),
-            mode,
-            Some(objet(cible)),
-            Some(agir()),
-            mtm,
-        )
-    };
-    let etiquette = etat.lier(Liaison::Segments {
-        cle,
-        genre,
-        actifs: articles.iter().map(|a| a.actif).collect(),
-    });
-    marquer(cible, &segments, etiquette);
-    etat_des_segments(&segments, genre, articles);
-    segments
-}
-
-fn etat_des_segments(segments: &NSSegmentedControl, genre: Genre, articles: &[Article]) {
-    for (i, a) in articles.iter().enumerate() {
-        segments.setEnabled_forSegment(a.permis, i as isize);
-        if genre != Genre::Actions {
-            segments.setSelected_forSegment(a.actif, i as isize);
-        }
-    }
-    if genre == Genre::Exclusif && !articles.iter().any(|a| a.actif) {
-        segments.setSelectedSegment(-1);
-    }
-}
-
-fn mettre_a_jour_la_rangee(native: &mut RangeeNative, rangee: &Rangee, cible: &Cible) {
-    let reglages = rangee.debut.iter().chain(&rangee.fin);
-    for (reglage, controle) in reglages.zip(&native.controles) {
-        match (reglage, controle) {
-            (Reglage::Etiquette { texte, .. }, ControleNatif::Etiquette(etiquette)) => {
-                etiquette.setStringValue(&ns(texte));
-            }
-            (Reglage::Groupe(groupe), ControleNatif::Segments(segments, etiquette)) => {
-                etat_des_segments(segments, groupe.genre, &groupe.articles);
-                for (i, a) in groupe.articles.iter().enumerate() {
-                    segments.setToolTip_forSegment(Some(&bulle(a)), i as isize);
-                }
-                garder_les_actifs(cible, *etiquette, groupe.articles.iter().map(|a| a.actif));
-            }
-            (Reglage::Couleurs { choisie, .. }, ControleNatif::Segments(segments, _)) => {
-                segments.setSelectedSegment(choisie.map_or(-1, |c| c as isize));
-            }
-            (
-                Reglage::Compteur {
-                    etiquette,
-                    valeur,
-                    aide,
-                    ..
-                },
-                ControleNatif::Compteur(pas, nom, chiffre),
-            ) => {
-                pas.setIntegerValue(*valeur as isize);
-                pas.setToolTip(Some(&ns(aide)));
-                nom.setStringValue(&ns(etiquette));
-                chiffre.setStringValue(&ns(&valeur.to_string()));
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Ce que la cible croit choisi, pour reconnaître la bascule qu'on vient de cliquer.
-fn garder_les_actifs(cible: &Cible, etiquette: isize, actifs: impl Iterator<Item = bool>) {
-    if let Some(Liaison::Segments { actifs: gardes, .. }) =
-        cible.ivars().liaisons.borrow_mut().get_mut(&etiquette)
-    {
-        *gardes = actifs.collect();
     }
 }
 
@@ -1601,10 +1620,11 @@ pub fn document(ctx: &egui::Context, modifie: bool, chemin: Option<&Path>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chrome::Groupe;
+    use crate::chrome::Section;
     use objc2_app_kit::{
         NSApplicationActivationPolicy, NSBackingStoreType, NSControl, NSWindowStyleMask,
     };
+    use objc2_foundation::{NSPoint, NSRect};
 
     /// Un SF Symbol que le système ne connaît pas ne fait aucune erreur : le bouton retombe
     /// sur l'icône dessinée, sans que personne le voie. Chaque nom de la table se demande donc
@@ -1677,7 +1697,7 @@ mod tests {
             .setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
         un_bouton_cache_ne_decale_pas_les_indices(mtm);
         un_clic_refuse_ne_laisse_pas_le_controle_change(mtm);
-        la_barre_des_reglages_rend_ses_clics_et_se_refait_sans_s_empiler(mtm);
+        les_menus_rendent_leurs_clics_et_changent_sans_refaire_la_barre(mtm);
         une_fenetre_refaite_sous_le_meme_titre_est_suivie(mtm);
         le_panneau_se_pose_et_se_retire(mtm);
         la_carte_de_la_vignette_rend_la_fenetre_a_l_accueil(mtm);
@@ -1837,7 +1857,7 @@ mod tests {
             "la fenêtre n'a pas de barre d'outils"
         );
         let exporter = avec_etat("indices", |etat| {
-            match &etat.barre.as_ref().expect("barre native").elements[0] {
+            match &etat.barre.as_ref().expect("barre native").elements[0].natif {
                 ElementNatif::Boutons(boutons) => {
                     assert_eq!(boutons.len(), 2, "le bouton de glisser est dans la barre");
                     boutons[1].clone()
@@ -1858,7 +1878,7 @@ mod tests {
         );
         // Le champ de recherche rend son texte.
         let champ = avec_etat("indices", |etat| {
-            match &etat.barre.as_ref().unwrap().elements[2] {
+            match &etat.barre.as_ref().unwrap().elements[2].natif {
                 ElementNatif::Recherche(r) => r.searchField(),
                 _ => panic!("la recherche n'est pas un champ de recherche"),
             }
@@ -1887,7 +1907,7 @@ mod tests {
             super::barre(c, &barre).expect("fenêtre trouvée")
         });
         let outils = avec_etat("refus", |etat| {
-            match &etat.barre.as_ref().unwrap().elements[1] {
+            match &etat.barre.as_ref().unwrap().elements[1].natif {
                 ElementNatif::Choix(choix, _) => choix.clone(),
                 _ => panic!("les outils ne sont pas un groupe à choix"),
             }
@@ -1923,101 +1943,230 @@ mod tests {
         f.close();
     }
 
-    fn rangee_d_essai(avec_compteur: bool) -> Rangee {
+    /// Une barre d'éditeur en petit (ADR 0041) : les outils, le menu de la couleur, celui du
+    /// style — avec le compteur du numéro, s'il le faut —, et Copier au bout.
+    fn barre_a_menus(style: bool, compteur: bool, couleur: usize) -> Barre {
+        let rouge = Color32::from_rgb(220, 40, 40);
+        let bleu = Color32::from_rgb(20, 120, 250);
         let mut debut = vec![
-            Reglage::Etiquette {
-                texte: "Cadre".into(),
-                touche: Some("C".into()),
-            },
-            Reglage::Groupe(Groupe::new(
-                "bascules",
-                Genre::Bascules,
-                vec![
-                    Article::new(Icone::Coins, "Coins").actif(true),
-                    Article::new(Icone::FondBlanc, "Fond blanc"),
-                ],
+            Element::Groupe(Groupe::new(
+                "outils",
+                Genre::Exclusif,
+                [Icone::Selection, Icone::Fleche, Icone::Rectangle]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, icone)| Article::new(icone, format!("{icone:?}")).actif(i == 1))
+                    .collect(),
             )),
+            Element::Menu(Menu {
+                cle: "menu-couleur",
+                nom: "Couleur".into(),
+                apercu: Apercu::Couleurs(vec![[rouge, bleu][couleur]]),
+                sections: vec![Section::sans_titre(Reglage::Couleurs {
+                    cle: "couleur",
+                    couleurs: vec![("Rouge".into(), vec![rouge]), ("Bleu".into(), vec![bleu])],
+                    choisie: Some(couleur),
+                })],
+            }),
         ];
-        if avec_compteur {
-            debut.push(Reglage::Compteur {
-                cle: "numero",
-                etiquette: "Prochain".into(),
-                valeur: 3,
-                aide: "Le numéro de la prochaine étape".into(),
-            });
+        if style {
+            let mut sections = vec![Section::new(
+                "Flèche",
+                Reglage::Groupe(Groupe::new(
+                    "fleche",
+                    Genre::Bascules,
+                    vec![
+                        Article::new(Icone::FlecheCourbe, "Courbe").actif(true),
+                        Article::new(Icone::DoublePointe, "Double"),
+                    ],
+                )),
+            )];
+            if compteur {
+                sections.push(Section::sans_titre(Reglage::Compteur {
+                    cle: "numero",
+                    etiquette: "Suivant".into(),
+                    valeur: 3,
+                    aide: "Le numéro de la prochaine étape".into(),
+                }));
+            }
+            debut.push(Element::Menu(Menu {
+                cle: "menu-style",
+                nom: "Style".into(),
+                apercu: Apercu::Icone(Icone::FlecheCourbe),
+                sections,
+            }));
         }
-        Rangee {
+        Barre {
             debut,
-            fin: Vec::new(),
+            centre: Vec::new(),
+            fin: vec![Element::Principal {
+                cle: "copier",
+                icone: Icone::Copier,
+                texte: "Copier".into(),
+                detail: "Copier l'image".into(),
+                raccourci: None,
+                permis: true,
+                confirmation: None,
+            }],
         }
     }
 
-    fn la_barre_des_reglages_rend_ses_clics_et_se_refait_sans_s_empiler(mtm: MainThreadMarker) {
-        let (ctx, f) = (egui::Context::default(), fenetre(mtm, "Essai réglages"));
-        let rangee = rangee_d_essai(true);
-        passe(&ctx, "reglages", "Essai réglages", |c| {
-            super::rangee(c, &rangee).expect("fenêtre trouvée")
-        });
-        assert_eq!(f.titlebarAccessoryViewControllers().count(), 1);
-        let (bascules, pas) = avec_etat("reglages", |etat| {
-            let controles = &etat.rangee.as_ref().unwrap().controles;
-            let bascules = match &controles[1] {
-                ControleNatif::Segments(s, _) => s.clone(),
-                _ => panic!("les bascules ne sont pas un contrôle segmenté"),
-            };
-            let pas = match &controles[2] {
-                ControleNatif::Compteur(pas, _, _) => pas.clone(),
-                _ => panic!("le compteur n'a pas de pas"),
-            };
-            (bascules, pas)
-        });
-        // La deuxième bascule, cliquée : c'est elle qui est rendue, pas la première, déjà mise.
-        bascules.setSelected_forSegment(true, 1);
-        let controle: &NSControl = &bascules;
-        cliquer(mtm, controle.target(), controle.action(), &bascules);
-        let recus = passe(&ctx, "reglages", "Essai réglages", |c| {
-            super::rangee(c, &rangee).expect("fenêtre trouvée")
-        });
+    /// Les identifiants des articles de la barre de la fenêtre, dans l'ordre.
+    fn identifiants(f: &NSWindow) -> Vec<String> {
+        f.toolbar()
+            .expect("la fenêtre a une barre")
+            .items()
+            .iter()
+            .map(|a| a.itemIdentifier().to_string())
+            .collect()
+    }
+
+    /// Un menu de la barre (ADR 0041) rend le clic de ses articles sous la clé de leur
+    /// section, coche ce que la description choisit, et pose son compteur à côté de lui. Quand
+    /// les menus changent — à chaque changement d'outil —, seuls leurs articles sont retirés
+    /// et posés : les outils restent le même contrôle, et les étiquettes ne s'empilent pas.
+    fn les_menus_rendent_leurs_clics_et_changent_sans_refaire_la_barre(mtm: MainThreadMarker) {
+        let (ctx, f) = (egui::Context::default(), fenetre(mtm, "Essai menus"));
+        let realiser = |barre: &Barre| {
+            passe(&ctx, "menus", "Essai menus", |c| {
+                super::barre(c, barre).expect("fenêtre trouvée")
+            })
+        };
+        realiser(&barre_a_menus(true, true, 0));
+        let souple = unsafe { NSToolbarFlexibleSpaceItemIdentifier }.to_string();
         assert_eq!(
-            recus,
-            vec![Evenement::Clic {
-                cle: "bascules",
-                index: 1
-            }]
+            identifiants(&f),
+            [
+                "capture-craft.outils",
+                "capture-craft.menu-couleur",
+                "capture-craft.menu-style",
+                "capture-craft.numero",
+                souple.as_str(),
+                "capture-craft.copier",
+            ]
         );
-        passe(&ctx, "reglages", "Essai réglages", |c| {
-            super::rangee(c, &rangee).expect("fenêtre trouvée")
+        let (outils, couleurs, style, pas) = avec_etat("menus", |etat| {
+            let elements = &etat.barre.as_ref().unwrap().elements;
+            let outils = elements[0].articles[0].1.clone();
+            let couleurs = match &elements[1].natif {
+                ElementNatif::Menu { sections, .. } => sections[0].clone(),
+                _ => panic!("la couleur n'est pas un menu"),
+            };
+            let (style, pas) = match &elements[2].natif {
+                ElementNatif::Menu {
+                    sections,
+                    compteurs,
+                    ..
+                } => (sections[0].clone(), compteurs[0].pas.clone()),
+                _ => panic!("le style n'est pas un menu"),
+            };
+            (outils, couleurs, style, pas)
         });
-        assert!(
-            !bascules.isSelectedForSegment(1),
-            "la bascule refusée reste mise"
+        // Ce que la description choisit est coché, et rien d'autre.
+        let etats = |articles: &[Retained<NSMenuItem>]| -> Vec<isize> {
+            articles.iter().map(|a| a.state()).collect()
+        };
+        assert_eq!(
+            etats(&couleurs),
+            [NSControlStateValueOn, NSControlStateValueOff]
         );
-        assert!(bascules.isSelectedForSegment(0));
+        assert_eq!(
+            etats(&style),
+            [NSControlStateValueOn, NSControlStateValueOff]
+        );
+        // Les clics reviennent sous la clé de leur section.
+        let double = &style[1];
+        cliquer(mtm, double.target(), double.action(), double);
+        let bleu = &couleurs[1];
+        cliquer(mtm, bleu.target(), bleu.action(), bleu);
         pas.setIntegerValue(4);
         let controle: &NSControl = &pas;
         cliquer(mtm, controle.target(), controle.action(), &pas);
-        let recus = passe(&ctx, "reglages", "Essai réglages", |c| {
-            super::rangee(c, &rangee).expect("fenêtre trouvée")
-        });
+        let recus = realiser(&barre_a_menus(true, true, 0));
         assert_eq!(
             recus,
-            vec![Evenement::Valeur {
-                cle: "numero",
-                valeur: 4
+            vec![
+                Evenement::Clic {
+                    cle: "fleche",
+                    index: 1
+                },
+                Evenement::Clic {
+                    cle: "couleur",
+                    index: 1
+                },
+                Evenement::Valeur {
+                    cle: "numero",
+                    valeur: 4
+                },
+            ]
+        );
+        // La passe suivante remet les contrôles sur la description : le nombre refusé s'en va,
+        // la couleur acceptée se coche.
+        realiser(&barre_a_menus(true, true, 1));
+        assert_eq!(pas.integerValue(), 3, "le compteur garde un nombre refusé");
+        assert_eq!(
+            etats(&couleurs),
+            [NSControlStateValueOff, NSControlStateValueOn]
+        );
+
+        // Les menus changent : la barre garde ses outils, et ses étiquettes.
+        let liees = || avec_etat("menus", |etat| etat.cible.ivars().liaisons.borrow().len());
+        let avant = liees();
+        for (style, compteur) in [(true, false), (false, false), (true, true)] {
+            realiser(&barre_a_menus(style, compteur, 1));
+        }
+        assert_eq!(liees(), avant, "les étiquettes s'empilent");
+        realiser(&barre_a_menus(false, false, 1));
+        assert_eq!(
+            identifiants(&f),
+            [
+                "capture-craft.outils",
+                "capture-craft.menu-couleur",
+                souple.as_str(),
+                "capture-craft.copier",
+            ]
+        );
+        let outils_apres = avec_etat("menus", |etat| {
+            etat.barre.as_ref().unwrap().elements[0].articles[0]
+                .1
+                .clone()
+        });
+        assert!(
+            std::ptr::eq(&*outils, &*outils_apres),
+            "la barre a été refaite : les outils ne sont plus le même contrôle"
+        );
+        assert!(
+            f.toolbar()
+                .unwrap()
+                .items()
+                .iter()
+                .any(|a| std::ptr::eq(&*a, &*outils))
+        );
+        // Un menu remplacé par un menu de même clé — le style perd son compteur — est celui
+        // que la barre montre, pas l'ancien du même identifiant, et il rend ses clics.
+        realiser(&barre_a_menus(true, true, 1));
+        realiser(&barre_a_menus(true, false, 1));
+        let (style, bouton) = avec_etat("menus", |etat| {
+            match &etat.barre.as_ref().unwrap().elements[2].natif {
+                ElementNatif::Menu {
+                    sections, bouton, ..
+                } => (sections[0].clone(), bouton.clone()),
+                _ => panic!("le style n'est pas un menu"),
+            }
+        });
+        let montre = f.toolbar().unwrap().items().objectAtIndex(2);
+        assert!(
+            std::ptr::eq(&*montre, &**bouton),
+            "la barre montre un autre menu que celui réalisé"
+        );
+        cliquer(mtm, style[0].target(), style[0].action(), &style[0]);
+        assert_eq!(
+            realiser(&barre_a_menus(true, false, 1)),
+            vec![Evenement::Clic {
+                cle: "fleche",
+                index: 0
             }]
         );
-        // Une autre forme : la barre se refait, dans le même accessoire, et les étiquettes
-        // des contrôles défaits sont oubliées.
-        let liees = |id| avec_etat(id, |etat| etat.cible.ivars().liaisons.borrow().len());
-        let avant = liees("reglages");
-        for avec in [false, true, false, true] {
-            let autre = rangee_d_essai(avec);
-            passe(&ctx, "reglages", "Essai réglages", |c| {
-                super::rangee(c, &autre).expect("fenêtre trouvée")
-            });
-        }
-        assert_eq!(f.titlebarAccessoryViewControllers().count(), 1);
-        assert_eq!(liees("reglages"), avant, "les étiquettes s'empilent");
         f.close();
     }
 

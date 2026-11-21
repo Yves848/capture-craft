@@ -413,6 +413,199 @@ pub fn entre_groupes(ui: &mut Ui) {
     }
 }
 
+// --- Menus de la barre (ADR 0041) -----------------------------------------------------------
+
+/// Ce que montre le bouton d'un menu de la barre.
+pub enum Apercu<'a> {
+    Icone(Icone),
+    Couleurs(&'a [Color32]),
+}
+
+/// La place du chevron d'un bouton de menu.
+const CHEVRON: f32 = 12.0;
+
+/// Ce qu'occupe le bouton d'un menu de la barre, capsule comprise.
+pub fn taille_de_menu() -> Vec2 {
+    taille_de_groupe(1) + Vec2::new(CHEVRON, 0.0)
+}
+
+/// Le bouton d'un menu de la barre d'outils : ce qui est en vigueur — une icône, une
+/// pastille —, et un chevron qui dit qu'il déroule. Sous macOS 26, dans sa capsule de verre ;
+/// ailleurs, nu sur la barre. Menu ouvert, il reste comme survolé.
+pub fn menu_de_barre(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
+    let j = apparence::jetons(ui.ctx());
+    let m = apparence::mesures();
+    let (cadre, reponse) = ui.allocate_exact_size(taille_de_menu(), Sense::click());
+    reponse.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, nom));
+    if !ui.is_rect_visible(cadre) {
+        return reponse;
+    }
+    let ouvert = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&reponse));
+    let fond = plateau(ui, cadre);
+    let bouton = cadre.shrink(marge_de_plateau());
+    let t = survol(ui, &reponse, true).max(if ouvert { 1.0 } else { 0.0 });
+    let presse = enfoncement(ui, &reponse, true);
+    let arrondi = arrondi_de(bouton, m.arrondi_actif);
+    let dessous = if t > 0.0 || presse > 0.0 {
+        let voile = j
+            .survol
+            .lerp_to_gamma(j.presse, presse)
+            .gamma_multiply(t.max(presse));
+        ui.painter().rect_filled(bouton, arrondi, voile);
+        pose_sur(fond, voile)
+    } else {
+        fond
+    };
+    let place = Rect::from_min_size(
+        bouton.min + Vec2::new(2.0, 0.0),
+        Vec2::new(bouton.width() - CHEVRON - 2.0, bouton.height()),
+    );
+    match apercu {
+        Apercu::Icone(icone) => icones::dessiner(
+            ui.painter(),
+            cadre_d_icone(ui, place, m.icone, presse),
+            icone,
+            j.texte,
+            dessous,
+            t,
+        ),
+        Apercu::Couleurs(couleurs) => {
+            let centre = place.center();
+            let rayon = 7.5 - presse;
+            let peintre = ui.painter();
+            match couleurs {
+                [] => {}
+                [seule] => {
+                    peintre.circle_filled(centre, rayon, *seule);
+                }
+                _ => {
+                    let pixel = 1.0 / ui.ctx().pixels_per_point();
+                    peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
+                }
+            }
+            // Un filet la cerne : une pastille de la couleur de la barre s'y perdrait.
+            peintre.circle_stroke(
+                centre,
+                rayon,
+                Stroke::new(1.0, j.texte_eteint.gamma_multiply(0.6)),
+            );
+        }
+    }
+    // Le chevron : un V ouvert, discret.
+    let c = egui::pos2(
+        bouton.right() - CHEVRON / 2.0 - 2.0,
+        bouton.center().y + 0.5,
+    );
+    ui.painter().line(
+        vec![
+            c + Vec2::new(-3.0, -1.5),
+            c + Vec2::new(0.0, 1.5),
+            c + Vec2::new(3.0, -1.5),
+        ],
+        Stroke::new(1.4, j.texte_second),
+    );
+    infobulle(reponse, nom, None)
+}
+
+/// L'écart entre deux menus de la barre : chacun dans sa capsule sous macOS, côte à côte
+/// ailleurs — un filet entre eux couperait ce qui va ensemble.
+pub fn entre_menus(ui: &mut Ui) {
+    ui.add_space(if apparence::mesures().plateaux {
+        8.0
+    } else {
+        2.0
+    });
+}
+
+/// Le titre d'une section de menu, en petit.
+pub fn titre_de_section(ui: &mut Ui, titre: &str) {
+    let j = apparence::jetons(ui.ctx());
+    ui.add_space(2.0);
+    ui.label(
+        egui::RichText::new(titre)
+            .size(apparence::mesures().petit)
+            .color(j.texte_second),
+    );
+}
+
+/// Un article d'un menu de la barre : sa coche s'il en a une (`Some`), son icône, son nom,
+/// sa touche au bout.
+pub fn article_de_menu(
+    ui: &mut Ui,
+    icone: Icone,
+    nom: &str,
+    coche: Option<bool>,
+    permis: bool,
+    raccourci: Option<&str>,
+) -> Response {
+    let j = apparence::jetons(ui.ctx());
+    let m = apparence::mesures();
+    let encre = if permis { j.texte } else { j.texte_eteint };
+    let police = FontId::proportional(m.texte);
+    let texte = ui
+        .painter()
+        .layout_no_wrap(nom.to_owned(), police.clone(), encre);
+    let touche = raccourci.map(|r| {
+        ui.painter()
+            .layout_no_wrap(r.to_owned(), police.clone(), j.texte_second)
+    });
+    const COCHE: f32 = 20.0;
+    const ICONE: f32 = 16.0;
+    let debut_du_texte = 6.0 + COCHE + ICONE + 8.0;
+    let voulue =
+        debut_du_texte + texte.size().x + touche.as_ref().map_or(0.0, |t| t.size().x + 24.0) + 10.0;
+    let largeur = if ui.is_sizing_pass() {
+        voulue
+    } else {
+        ui.available_width().max(voulue)
+    };
+    let hauteur = (m.texte + 12.0).round();
+    let sens = if permis {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), sens);
+    reponse.widget_info(|| match coche {
+        Some(c) => WidgetInfo::selected(Role::MenuItemCheckBox, permis, c, nom),
+        None => WidgetInfo::labeled(Role::MenuItem, permis, nom),
+    });
+    if !ui.is_rect_visible(cadre) {
+        return reponse;
+    }
+    let peintre = ui.painter();
+    let survole = permis && reponse.hovered();
+    let fond = if survole {
+        peintre.rect_filled(cadre, CornerRadius::same(m.arrondi_menu.min(6)), j.survol);
+        pose_sur(j.chrome, j.survol)
+    } else {
+        j.chrome
+    };
+    if coche == Some(true) {
+        let carre = Rect::from_center_size(
+            egui::pos2(cadre.left() + 6.0 + COCHE / 2.0, cadre.center().y),
+            Vec2::splat(12.0),
+        );
+        icones::dessiner(peintre, carre, Icone::Coche, encre, fond, 0.0);
+    }
+    let carre = Rect::from_center_size(
+        egui::pos2(cadre.left() + 6.0 + COCHE + ICONE / 2.0, cadre.center().y),
+        Vec2::splat(ICONE),
+    );
+    icones::dessiner(peintre, carre, icone, encre, fond, 0.0);
+    let haut = cadre.center().y - texte.size().y / 2.0;
+    peintre.galley(
+        egui::pos2(cadre.left() + debut_du_texte, haut),
+        texte,
+        encre,
+    );
+    if let Some(touche) = touche {
+        let x = cadre.right() - 10.0 - touche.size().x;
+        peintre.galley(egui::pos2(x, haut), touche, j.texte_second);
+    }
+    reponse
+}
+
 // --- Boutons de texte ----------------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq)]

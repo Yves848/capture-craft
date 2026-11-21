@@ -49,6 +49,7 @@ pub struct Textes {
     pub couleurs: Couleurs,
     pub outils: Outils,
     pub mise_en_page: MiseEnPage,
+    pub menus: Menus,
     pub cadres: Cadres,
     pub editeur: Editeur,
     pub selection: Selection,
@@ -223,6 +224,43 @@ pub struct MiseEnPage {
     pub aide_des_regles: S,
 }
 
+/// Les menus de la barre de l'éditeur (ADR 0041) : leur nom, et le titre de leurs sections.
+pub struct Menus {
+    /// Les outils repliés en un menu, dans une fenêtre trop étroite pour leur palette.
+    pub outil: S,
+    pub couleur: S,
+    pub style: S,
+    /// Aligner, répartir.
+    pub disposition: S,
+    /// La forme de la zone que trace un masque ou que choisit la sélection.
+    pub zone: S,
+    /// Le style d'un texte : liseré, simple, encadré, bulle.
+    pub texte: S,
+    pub forme: S,
+    pub queue: S,
+    pub bord_et_ombre: S,
+    pub alignement: S,
+    pub lien: S,
+    /// Ce que fait un masque : aplat, pixelisation.
+    pub effet: S,
+    /// Les tailles, selon ce qu'elles règlent : le trait, le texte et l'étape, le grain d'un
+    /// masque, le voile d'un projecteur, le grossissement d'une loupe.
+    pub epaisseur: S,
+    pub taille: S,
+    pub grain: S,
+    pub voile: S,
+    pub grossissement: S,
+    /// Le fond d'un cadre : ses dégradés, ses couleurs.
+    pub degrades: S,
+    pub couleurs: S,
+    /// Les bascules d'un cadre : coins, fond blanc, creux.
+    pub options: S,
+    pub bords_dechires: S,
+    pub aligner: S,
+    pub repartir: S,
+    pub par_rapport_a: S,
+}
+
 /// Les styles du cadre.
 pub struct Cadres {
     pub sans_cadre: S,
@@ -259,8 +297,6 @@ pub struct Editeur {
     pub exporter_en_png: S,
     pub supprimer_les_annotations: S,
     pub supprimer_l_annotation: S,
-    pub annotation_choisie: S,
-    pub annotations_choisies: fn(usize) -> String,
     pub ouvert: fn(&str) -> String,
     /// Ce qu'un document rouvert ramène : `3 annotations reprises`.
     pub reprises: fn(usize) -> String,

@@ -5,6 +5,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- La barre de l'éditeur tient sur une rangée, comme celle de CleanShot X : les outils, puis les
+  réglages de l'outil en menus — *Couleur*, *Style*, *Taille* ou *Texte*, et *Disposition*
+  quand des annotations sont choisies. Le bouton d'un menu montre la couleur ou le style en
+  cours. La rangée des réglages, dessous, disparaît. Dans une fenêtre trop étroite, les outils
+  se replient en un menu *Outil* ; sous macOS, la barre du système cache ce qui déborde. ADR
+  0041 — #50.
+
 ## [0.8.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.7.0 : un document qui tourne
