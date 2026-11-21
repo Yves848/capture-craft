@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
-    Annotation, Cote, Document, Emprise, FormeEtape, ImageRvba, Point, Silhouette, SortieDeLImage,
+    Alignement, Annotation, Cote, Document, Emprise, FormeDeBulle, FormeEtape, ImageRvba, Lien,
+    Point, Queue, Silhouette, SortieDeLImage,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
@@ -56,14 +57,58 @@ const FLECHE: &str = "fleche";
 const STYLE_DE_TEXTE: &str = "style-de-texte";
 const SILHOUETTE: &str = "silhouette";
 const DEGRADE_DU_CADRE: &str = "degrade-du-cadre";
+const FORME_DE_BULLE: &str = "forme-de-bulle";
+const QUEUE: &str = "queue";
+const HABILLAGE: &str = "habillage";
+const ALIGNEMENT: &str = "alignement";
+const LIEN: &str = "lien";
+const ALIGNER: &str = "aligner";
+const REPARTIR: &str = "repartir";
+const REFERENCE: &str = "reference";
+const ECART: &str = "ecart";
+
+/// La mise en page de la toile (issues #47, #49) : ce qu'on y montre, ce qui aimante, et
+/// par rapport à quoi s'alignent les annotations choisies. Elle vaut pour la session.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Disposition {
+    regles: bool,
+    grille: bool,
+    /// Le pas de la grille, en pixels de l'image.
+    pas: u32,
+    aimant: bool,
+    reference: Reference,
+    /// L'écart d'une répartition, en pixels ; à zéro, des vides égaux.
+    ecart: u32,
+}
+
+impl Default for Disposition {
+    fn default() -> Self {
+        Disposition {
+            regles: false,
+            grille: false,
+            pas: 20,
+            aimant: true,
+            reference: Reference::Selection,
+            ecart: 0,
+        }
+    }
+}
+
+/// L'épaisseur des règles, en points d'écran.
+const EPAISSEUR_DES_REGLES: f32 = 18.0;
+/// La couleur des repères, et celle des lignes de rappel de l'aimant.
+const COULEUR_DES_REPERES: Color32 = Color32::from_rgb(0x1f, 0xb6, 0xd6);
+const COULEUR_DES_RAPPELS: Color32 = Color32::from_rgb(0xff, 0x3d, 0x9a);
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
 };
 use crate::icones::{self, Icone};
 use crate::langue::tr;
+use crate::mise_en_page::{Aimant, Axe, Bord, Prise, Reference};
 use crate::modele::{
-    Edition, FormeDeZone, Motif, Outil, Reglages, StyleTexte, Taille, palette, poignee,
+    ECART_DE_LA_ROTATION, Edition, FormeDeZone, Habit, Motif, Outil, Reglages, StyleTexte, Taille,
+    gabarit_de, palette, poignee, poignees_de,
 };
 use crate::plateforme;
 use crate::rendu::Rendeur;
@@ -179,6 +224,7 @@ pub struct Appli {
     bibliotheque_demandee: bool,
     /// Le filigrane que portent la copie, l'export et l'image visible (ADR 0020).
     configuration: Partage,
+    disposition: Disposition,
 }
 
 impl Appli {
@@ -211,6 +257,7 @@ impl Appli {
             tiroir_ouvert: ctx.data(|d| d.get_temp(id_du_tiroir())).unwrap_or(true),
             bibliotheque_demandee: false,
             configuration,
+            disposition: Disposition::default(),
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -501,7 +548,7 @@ impl Appli {
             if outil != Outil::Selection {
                 capture.edition.selectionner(None);
             }
-            if outil != Outil::Texte
+            if !matches!(outil, Outil::Texte | Outil::Bulle)
                 && let Err(raison) = capture.edition.valider_texte()
             {
                 capture.edition.abandonner_texte();
@@ -692,6 +739,56 @@ impl Appli {
         }
         if saisie {
             return;
+        }
+        // La mise en page (issues #47 à #49) : tout choisir, les règles, la grille, et les
+        // flèches qui poussent ce qui est choisi — d'un pixel, de dix avec Maj.
+        let (tout, regles, grille, pousse) = ctx.input_mut(|i| {
+            let mut pousse = (0.0, 0.0);
+            for e in &i.events {
+                if let Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = e
+                {
+                    if modifiers.command || modifiers.alt || modifiers.ctrl {
+                        continue;
+                    }
+                    let pas = if modifiers.shift { 10.0 } else { 1.0 };
+                    match key {
+                        Key::ArrowLeft => pousse.0 -= pas,
+                        Key::ArrowRight => pousse.0 += pas,
+                        Key::ArrowUp => pousse.1 -= pas,
+                        Key::ArrowDown => pousse.1 += pas,
+                        _ => {}
+                    }
+                }
+            }
+            (
+                i.consume_shortcut(&commande(Key::A)),
+                i.consume_shortcut(&commande(Key::R)),
+                i.consume_shortcut(&commande(Key::G)),
+                pousse,
+            )
+        });
+        if regles {
+            self.disposition.regles = !self.disposition.regles;
+        }
+        if grille {
+            self.disposition.grille = !self.disposition.grille;
+        }
+        if tout {
+            // Par `choisir_outil` : un lasso ouvert par un autre outil s'abandonne.
+            self.choisir_outil(Outil::Selection);
+            if let Some(c) = &mut self.capture {
+                c.edition.tout_choisir();
+            }
+        }
+        if pousse != (0.0, 0.0)
+            && let Some(c) = &mut self.capture
+        {
+            c.edition.pousser(pousse.0, pousse.1);
         }
         let (retablir, annuler, enregistrer, ouvrir, exporter) = ctx.input_mut(|i| {
             let retablir = i.consume_shortcut(&KeyboardShortcut::new(
@@ -930,10 +1027,115 @@ impl Appli {
     /// Le style de texte que la barre montre : celui du texte en saisie ou des textes
     /// choisis, à défaut celui des réglages.
     fn style_de_texte_montre(&self) -> StyleTexte {
+        let par_defaut = if self.outil == Outil::Bulle {
+            StyleTexte::Bulle
+        } else {
+            self.reglages.style_de_texte
+        };
         self.capture
             .as_ref()
             .and_then(|c| c.edition.style_des_textes())
-            .unwrap_or(self.reglages.style_de_texte)
+            .unwrap_or(par_defaut)
+    }
+
+    /// L'habit que la barre montre : celui du texte en saisie ou du texte choisi, à défaut
+    /// celui des réglages.
+    fn habit_montre(&self) -> Habit {
+        self.capture
+            .as_ref()
+            .and_then(|c| c.edition.habit_des_textes())
+            .unwrap_or_else(|| Habit::des(&self.reglages))
+    }
+
+    /// Le lien que la barre montre : celui des loupes choisies si elles l'ont toutes, à
+    /// défaut celui des réglages.
+    fn lien_montre(&self, choisies: &[Annotation]) -> Option<Lien> {
+        let mut liens = choisies.iter().filter_map(|a| match a {
+            Annotation::Loupe { lien, .. } => Some(*lien),
+            _ => None,
+        });
+        match liens.next() {
+            Some(premier) if liens.all(|l| l == premier) => premier,
+            _ => self.reglages.lien_de_loupe,
+        }
+    }
+
+    /// Ce que la barre propose pour aligner et répartir ce qui est choisi.
+    fn reglages_d_alignement(&self, n: usize) -> Vec<Reglage> {
+        let mep = &tr().mise_en_page;
+        let d = self.disposition;
+        let reperes = self
+            .capture
+            .as_ref()
+            .and_then(|c| c.edition.reperes())
+            .map_or((0, 0), |r| (r.verticaux.len(), r.horizontaux.len()));
+        let aligner_permis = |bord: Bord| match d.reference {
+            Reference::Reperes => {
+                if matches!(bord, Bord::Gauche | Bord::CentreH | Bord::Droite) {
+                    reperes.0 > 0
+                } else {
+                    reperes.1 > 0
+                }
+            }
+            _ => n >= 1,
+        };
+        let repartir_permis = |axe: Axe| match (d.ecart, d.reference) {
+            (e, _) if e > 0 => n >= 2,
+            (_, Reference::Selection) => n >= 3,
+            (_, Reference::Image) => n >= 1,
+            (_, Reference::Reperes) => {
+                let r = if axe == Axe::Horizontal {
+                    reperes.0
+                } else {
+                    reperes.1
+                };
+                n >= 1 && r >= 2
+            }
+        };
+        vec![
+            Reglage::Groupe(Groupe::new(
+                ALIGNER,
+                Genre::Actions,
+                Bord::TOUS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &bord)| {
+                        chrome::Article::new(Icone::Aligner(i as u8), mep.aligner[i])
+                            .permis(aligner_permis(bord))
+                    })
+                    .collect(),
+            )),
+            Reglage::Groupe(Groupe::new(
+                REPARTIR,
+                Genre::Actions,
+                [Axe::Horizontal, Axe::Vertical]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &axe)| {
+                        chrome::Article::new(Icone::Repartir(i as u8), mep.repartir[i])
+                            .permis(repartir_permis(axe))
+                    })
+                    .collect(),
+            )),
+            Reglage::Compteur {
+                cle: ECART,
+                etiquette: mep.ecart.into(),
+                valeur: d.ecart,
+                aide: mep.aide_de_l_ecart.into(),
+            },
+            Reglage::Groupe(Groupe::new(
+                REFERENCE,
+                Genre::Exclusif,
+                Reference::TOUTES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &r)| {
+                        chrome::Article::new(Icone::Reference(i as u8), mep.references[i])
+                            .actif(r == d.reference)
+                    })
+                    .collect(),
+            )),
+        ]
     }
 
     /// La barre des réglages : ce que dessinera l'outil — ou ce qu'est l'annotation
@@ -956,6 +1158,7 @@ impl Appli {
             } else {
                 tr().editeur.supprimer_l_annotation
             };
+            fin.extend(self.reglages_d_alignement(choisies.len()));
             fin.push(Reglage::Groupe(Groupe::new(
                 SUPPRIMER,
                 Genre::Actions,
@@ -1042,15 +1245,72 @@ impl Appli {
         }
         if reglable == Reglable::Texte {
             let montre = self.style_de_texte_montre();
+            let o = &tr().outils;
+            // L'outil bulle est un style à lui seul : il n'en propose pas d'autre.
+            if !(self.outil == Outil::Bulle && choisies.is_empty()) {
+                debut.push(Reglage::Groupe(Groupe::new(
+                    STYLE_DE_TEXTE,
+                    Genre::Exclusif,
+                    StyleTexte::TOUS
+                        .iter()
+                        .zip(o.styles_de_texte)
+                        .map(|(&style, nom)| {
+                            chrome::Article::new(icone_du_style_de_texte(style), nom)
+                                .actif(style == montre)
+                        })
+                        .collect(),
+                )));
+            }
+            let habit = self.habit_montre();
+            if matches!(montre, StyleTexte::Encadre | StyleTexte::Bulle) {
+                debut.push(Reglage::Groupe(Groupe::new(
+                    FORME_DE_BULLE,
+                    Genre::Exclusif,
+                    FormeDeBulle::TOUTES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &forme)| {
+                            chrome::Article::new(Icone::FormeDeBulle(i as u8), o.formes_de_bulle[i])
+                                .actif(forme == habit.forme)
+                        })
+                        .collect(),
+                )));
+            }
+            if montre == StyleTexte::Bulle {
+                debut.push(Reglage::Groupe(Groupe::new(
+                    QUEUE,
+                    Genre::Exclusif,
+                    Queue::TOUTES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &queue)| {
+                            chrome::Article::new(Icone::Queue(i as u8), o.queues[i])
+                                .actif(queue == habit.queue)
+                        })
+                        .collect(),
+                )));
+            }
+            if matches!(montre, StyleTexte::Encadre | StyleTexte::Bulle) {
+                debut.push(Reglage::Groupe(Groupe::new(
+                    HABILLAGE,
+                    Genre::Bascules,
+                    vec![
+                        chrome::Article::new(Icone::Habillage(0), o.bord_de_bulle)
+                            .actif(habit.bord),
+                        chrome::Article::new(Icone::Habillage(1), o.ombre_de_bulle)
+                            .actif(habit.ombre),
+                    ],
+                )));
+            }
             debut.push(Reglage::Groupe(Groupe::new(
-                STYLE_DE_TEXTE,
+                ALIGNEMENT,
                 Genre::Exclusif,
-                StyleTexte::TOUS
+                Alignement::TOUS
                     .iter()
-                    .zip(tr().outils.styles_de_texte)
-                    .map(|(&style, nom)| {
-                        chrome::Article::new(icone_du_style_de_texte(style), nom)
-                            .actif(style == montre)
+                    .enumerate()
+                    .map(|(i, &a)| {
+                        chrome::Article::new(Icone::AlignementTexte(i as u8), o.alignements[i])
+                            .actif(a == habit.alignement)
                     })
                     .collect(),
             )));
@@ -1068,6 +1328,21 @@ impl Appli {
                             Silhouette::Ellipse => Icone::ZoneEllipse,
                         };
                         chrome::Article::new(icone, nom).actif(forme == actuelle)
+                    })
+                    .collect(),
+            )));
+        }
+        if reglable == Reglable::Loupe {
+            let montre = self.lien_montre(&choisies);
+            let liens = std::iter::once(None).chain(Lien::TOUS.into_iter().map(Some));
+            debut.push(Reglage::Groupe(Groupe::new(
+                LIEN,
+                Genre::Exclusif,
+                liens
+                    .enumerate()
+                    .map(|(i, lien)| {
+                        chrome::Article::new(Icone::Lien(i as u8), tr().outils.liens[i])
+                            .actif(lien == montre)
                     })
                     .collect(),
             )));
@@ -1455,8 +1730,106 @@ impl Appli {
                         }
                     })
                 }
+                Evenement::Clic {
+                    cle: FORME_DE_BULLE,
+                    index,
+                } => {
+                    if let Some(&forme) = FormeDeBulle::TOUTES.get(index) {
+                        self.reglages.forme_de_bulle = forme;
+                        self.habiller_les_bulles();
+                    }
+                }
+                Evenement::Clic { cle: QUEUE, index } => {
+                    if let Some(&queue) = Queue::TOUTES.get(index) {
+                        self.reglages.queue = queue;
+                        self.habiller_les_bulles();
+                    }
+                }
+                Evenement::Clic {
+                    cle: HABILLAGE,
+                    index,
+                } => {
+                    let habit = self.habit_montre();
+                    match index {
+                        0 => self.reglages.bord = !habit.bord,
+                        1 => self.reglages.ombre = !habit.ombre,
+                        _ => continue,
+                    }
+                    // Ce qu'on n'a pas touché reste tel que la barre le montrait.
+                    if index == 0 {
+                        self.reglages.ombre = habit.ombre;
+                    } else {
+                        self.reglages.bord = habit.bord;
+                    }
+                    self.reglages.forme_de_bulle = habit.forme;
+                    self.reglages.queue = habit.queue;
+                    self.habiller_les_bulles();
+                }
+                Evenement::Clic {
+                    cle: ALIGNEMENT,
+                    index,
+                } => {
+                    if let Some(&alignement) = Alignement::TOUS.get(index) {
+                        self.reglages.alignement = alignement;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.aligner_les_textes(alignement);
+                        }
+                    }
+                }
+                Evenement::Clic { cle: LIEN, index } => {
+                    let lien = index
+                        .checked_sub(1)
+                        .and_then(|i| Lien::TOUS.get(i).copied());
+                    if index <= Lien::TOUS.len() {
+                        self.reglages.lien_de_loupe = lien;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.lier_les_loupes(lien);
+                        }
+                    }
+                }
+                Evenement::Clic {
+                    cle: ALIGNER,
+                    index,
+                } => {
+                    if let (Some(&bord), Some(c)) = (Bord::TOUS.get(index), &mut self.capture) {
+                        c.edition.aligner(bord, self.disposition.reference);
+                    }
+                }
+                Evenement::Clic {
+                    cle: REPARTIR,
+                    index,
+                } => {
+                    let axe = if index == 0 {
+                        Axe::Horizontal
+                    } else {
+                        Axe::Vertical
+                    };
+                    let ecart =
+                        (self.disposition.ecart > 0).then_some(self.disposition.ecart as f32);
+                    if let Some(c) = &mut self.capture {
+                        c.edition.repartir(axe, ecart, self.disposition.reference);
+                    }
+                }
+                Evenement::Clic {
+                    cle: REFERENCE,
+                    index,
+                } => {
+                    if let Some(&reference) = Reference::TOUTES.get(index) {
+                        self.disposition.reference = reference;
+                    }
+                }
+                Evenement::Valeur { cle: ECART, valeur } => {
+                    self.disposition.ecart = valeur.min(10_000);
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// Donne la bulle des réglages aux textes choisis et au texte en saisie.
+    fn habiller_les_bulles(&mut self) {
+        if let Some(c) = &mut self.capture {
+            c.edition.habiller_les_bulles(&self.reglages);
         }
     }
 
@@ -1564,6 +1937,41 @@ impl Appli {
                 let echelle = (s * ui.ctx().pixels_per_point() * 100.0).round();
                 ui.label(petit((tr().commun.pourcent)(echelle), j.texte_second))
                     .on_hover_text(tr().editeur.taille_d_affichage);
+            }
+            // La mise en page de la toile (issues #47, #49) : de droite à gauche, l'aimant,
+            // la grille et son pas, les règles.
+            let mep = &tr().mise_en_page;
+            let contexte = ui.ctx().clone();
+            let commande = |touche| {
+                contexte.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche))
+            };
+            let d = &mut self.disposition;
+            if ui
+                .selectable_label(d.aimant, petit(mep.aimant.to_owned(), j.texte_second))
+                .clicked()
+            {
+                d.aimant = !d.aimant;
+            }
+            if d.grille {
+                let mut pas = d.pas;
+                ui.add(egui::DragValue::new(&mut pas).range(2..=1000).speed(0.2))
+                    .on_hover_text(mep.aide_du_pas);
+                d.pas = pas;
+                ui.label(petit(mep.pas.to_owned(), j.texte_second));
+            }
+            if ui
+                .selectable_label(d.grille, petit(mep.grille.to_owned(), j.texte_second))
+                .on_hover_text(commande(Key::G))
+                .clicked()
+            {
+                d.grille = !d.grille;
+            }
+            if ui
+                .selectable_label(d.regles, petit(mep.regles.to_owned(), j.texte_second))
+                .on_hover_text(commande(Key::R))
+                .clicked()
+            {
+                d.regles = !d.regles;
             }
             if c.edition.est_modifie() {
                 ui.label(petit(
@@ -1739,10 +2147,17 @@ impl Appli {
         let emprise = capture.emprise;
         let (largeur, hauteur) = (emprise.largeur as f32, emprise.hauteur as f32);
         let toute = ui.available_rect_before_wrap();
+        // Les règles, en haut et à gauche, prennent leur bande à la toile (issue #47).
+        let regles = self.disposition.regles;
+        let utile = if regles {
+            Rect::from_min_max(toute.min + Vec2::splat(EPAISSEUR_DES_REGLES), toute.max)
+        } else {
+            toute
+        };
         // Une marge autour de la capture, pour qu'elle se détache de la toile — moindre
         // dans une petite fenêtre.
-        let marge = (toute.width().min(toute.height()) * 0.04).clamp(8.0, 28.0);
-        let disponible = toute.shrink(marge);
+        let marge = (utile.width().min(utile.height()) * 0.04).clamp(8.0, 28.0);
+        let disponible = utile.shrink(marge);
         // Des points d'écran par pixel de l'image : l'image entière, et jamais plus grande
         // qu'un pixel de l'écran par pixel — elle resterait nette, mais serait plus grande
         // que ce qu'elle montre.
@@ -1833,6 +2248,16 @@ impl Appli {
             |pos: Pos2| Point::new((pos.x - cadre.min.x) / s, (pos.y - cadre.min.y) / s);
         let tolerance = 6.0 / s;
         let edition = &mut capture.edition;
+        // L'aimant (issue #49) : ⌘ ou Ctrl tenu le suspend, le temps d'un geste précis.
+        let (maj, suspendu) = ctx.input(|i| (i.modifiers.shift, i.modifiers.command));
+        let d = self.disposition;
+        edition.regler_l_aimant((d.aimant && !suspendu).then(|| Aimant {
+            grille: d.grille.then_some(d.pas.max(1) as f32),
+            reperes: true,
+            image: true,
+            objets: true,
+            seuil: 6.0 / s,
+        }));
 
         // Un clic ailleurs valide le texte en saisie, et ne fait rien d'autre.
         let mut clic_consomme = false;
@@ -1851,7 +2276,13 @@ impl Appli {
             if reponse.drag_started()
                 && let Some(depart) = ctx.input(|i| i.pointer.press_origin())
             {
-                edition.appuyer(self.outil, vers_image(depart), tolerance, &self.reglages);
+                edition.appuyer_avec(
+                    self.outil,
+                    vers_image(depart),
+                    tolerance,
+                    &self.reglages,
+                    maj,
+                );
             }
             if reponse.dragged()
                 && let Some(pos) = reponse.interact_pointer_pos()
@@ -1860,6 +2291,10 @@ impl Appli {
             }
             if reponse.drag_stopped() {
                 edition.relacher(&self.reglages);
+                // Une bulle glissée de sa cible à sa place s'écrit aussitôt.
+                if self.outil == Outil::Bulle && edition.texte_en_cours().is_some() {
+                    self.donner_le_focus_au_texte = true;
+                }
             }
             if reponse.clicked()
                 && let Some(pos) = reponse.interact_pointer_pos()
@@ -1873,9 +2308,17 @@ impl Appli {
                     _ if edition.lasso_en_cours() || lasso_du_masque => {
                         edition.poser_sommet(self.outil, point, tolerance, &self.reglages);
                     }
-                    Outil::Selection => edition.selectionner(edition.toucher(point, tolerance)),
+                    Outil::Selection => match edition.toucher(point, tolerance) {
+                        Some(i) if maj => edition.basculer_dans_la_selection(i),
+                        _ if maj => {}
+                        touchee => edition.selectionner(touchee),
+                    },
                     Outil::Texte => {
                         edition.commencer_texte(point, &self.reglages, tolerance);
+                        self.donner_le_focus_au_texte = true;
+                    }
+                    Outil::Bulle => {
+                        edition.commencer_bulle(point, None, &self.reglages);
                         self.donner_le_focus_au_texte = true;
                     }
                     Outil::Numero => edition.poser_etape(point, &self.reglages),
@@ -1902,21 +2345,91 @@ impl Appli {
             let survolee = reponse
                 .hover_pos()
                 .and_then(|pos| edition.toucher(vers_image(pos), tolerance));
+            let sous_le_pointeur = reponse.hover_pos().map(vers_image);
+            let poignee_survolee = sous_le_pointeur
+                .filter(|_| self.outil == Outil::Selection)
+                .and_then(|p| edition.poignee_sous(p, tolerance));
+            let repere_survole = sous_le_pointeur
+                .filter(|_| self.outil == Outil::Selection && survolee.is_none())
+                .and_then(|p| edition.repere_sous(p, tolerance));
+            let angle = edition.gabarit_choisi().map_or(0.0, |g| g.angle);
             ctx.set_cursor_icon(match self.outil {
                 _ if edition.lasso_en_cours() => CursorIcon::Crosshair,
+                Outil::Selection if poignee_survolee.is_some() => {
+                    curseur_de_poignee(poignee_survolee.map(|p| p.prise), angle)
+                }
+                Outil::Selection if repere_survole.is_some() => match repere_survole {
+                    Some((true, _)) => CursorIcon::ResizeRow,
+                    _ => CursorIcon::ResizeColumn,
+                },
                 Outil::Selection if edition.geste_en_cours() => CursorIcon::Grabbing,
                 Outil::Selection if survolee.is_some() => CursorIcon::Grab,
                 Outil::Selection => CursorIcon::Default,
-                Outil::Texte => CursorIcon::Text,
+                Outil::Texte | Outil::Bulle => CursorIcon::Text,
                 // Le cadre ne dessine rien sur l'image : sa barre le règle.
                 Outil::Cadre => CursorIcon::Default,
                 _ => CursorIcon::Crosshair,
             });
         }
 
+        let vers_ecran = |p: Point| cadre.min + Vec2::new(p.x * s, p.y * s);
+        // La grille et les repères, sous la sélection : ils servent à la poser.
+        if self.disposition.grille {
+            grille(&peintre, cadre, s, self.disposition.pas, ppp);
+        }
+        if let Some(r) = edition.reperes_affiches() {
+            let trait_ = Stroke::new(1.0, COULEUR_DES_REPERES);
+            for &x in &r.verticaux {
+                let x = (cadre.min.x + x * s).round() + 0.5 / ppp;
+                peintre.line_segment(
+                    [Pos2::new(x, toute.min.y), Pos2::new(x, toute.max.y)],
+                    trait_,
+                );
+            }
+            for &y in &r.horizontaux {
+                let y = (cadre.min.y + y * s).round() + 0.5 / ppp;
+                peintre.line_segment(
+                    [Pos2::new(toute.min.x, y), Pos2::new(toute.max.x, y)],
+                    trait_,
+                );
+            }
+        }
+        // Les lignes de rappel : là où le geste en cours vient de s'aimanter.
+        for rappel in edition.rappels() {
+            let trait_ = Stroke::new(1.0, COULEUR_DES_RAPPELS);
+            let v = rappel.position * s;
+            let segment = if rappel.verticale {
+                [
+                    Pos2::new(cadre.min.x + v, toute.min.y),
+                    Pos2::new(cadre.min.x + v, toute.max.y),
+                ]
+            } else {
+                [
+                    Pos2::new(toute.min.x, cadre.min.y + v),
+                    Pos2::new(toute.max.x, cadre.min.y + v),
+                ]
+            };
+            peintre.line_segment(segment, trait_);
+        }
+
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
-        // déplacement.
+        // déplacement. Une annotation tournée, choisie seule, montre son corps tourné.
+        let gabarit_seul = match (edition.selection(), capture.demande.as_ref()) {
+            ([i], Some(d)) => gabarit_de(d, &[*i]).filter(|g| g.angle != 0.0),
+            _ => None,
+        };
+        if let Some(g) = gabarit_seul {
+            let coins: Vec<Pos2> = g.coins().iter().map(|&p| vers_ecran(p)).collect();
+            peintre.add(egui::Shape::closed_line(
+                coins.clone(),
+                Stroke::new(3.5, Color32::WHITE),
+            ));
+            peintre.add(egui::Shape::closed_line(coins, Stroke::new(1.5, j.accent)));
+        }
         for &i in edition.selection() {
+            if gabarit_seul.is_some() {
+                break;
+            }
             let Some(boite) = capture
                 .demande
                 .as_ref()
@@ -1970,6 +2483,40 @@ impl Appli {
             let centre = cadre.min + Vec2::new(milieu.x * s, milieu.y * s);
             peintre.circle(centre, 5.5, Color32::WHITE, Stroke::new(1.5, j.accent));
         }
+        // Les poignées d'étirement et de rotation (issue #48), d'après le dernier aperçu.
+        if self.outil == Outil::Selection
+            && let Some(d) = capture.demande.as_ref()
+        {
+            let selection = edition.selection();
+            let poignees = poignees_de(d, selection, tolerance * ECART_DE_LA_ROTATION);
+            // Sur un petit gabarit, les poignées des côtés gêneraient celles des coins.
+            let petit = gabarit_de(d, selection)
+                .is_some_and(|g| g.rect.largeur.min(g.rect.hauteur) * s < 28.0);
+            let rotation = poignees.iter().find(|p| p.prise == Prise::Tourner);
+            if let (Some(r), Some(g)) = (rotation, gabarit_de(d, selection)) {
+                let haut = vers_ecran(g.point(0.0, -1.0));
+                peintre.line_segment([haut, vers_ecran(r.point)], Stroke::new(1.5, j.accent));
+            }
+            for p in &poignees {
+                let centre = vers_ecran(p.point);
+                match p.prise {
+                    Prise::Etirer(hx, hy) if petit && (hx == 0 || hy == 0) => {}
+                    Prise::Etirer(..) => {
+                        let carre = Rect::from_center_size(centre, Vec2::splat(8.0));
+                        peintre.rect_filled(carre, 1.5, Color32::WHITE);
+                        peintre.rect_stroke(
+                            carre,
+                            1.5,
+                            Stroke::new(1.5, j.accent),
+                            StrokeKind::Middle,
+                        );
+                    }
+                    Prise::Tourner | Prise::Bout(_) => {
+                        peintre.circle(centre, 5.0, Color32::WHITE, Stroke::new(1.5, j.accent));
+                    }
+                }
+            }
+        }
 
         // Le bord de la zone qu'on trace : l'aperçu montre le masque, mais il arrive après le
         // rendu, et une zone de sélection n'en a pas.
@@ -2013,6 +2560,10 @@ impl Appli {
                     peintre.circle(*sommet, rayon, Color32::WHITE, Stroke::new(1.5, j.accent));
                 }
             }
+        }
+
+        if regles {
+            self.regles(ui, toute, cadre, s);
         }
 
         // Un fichier tenu au-dessus de la fenêtre : la toile dit ce qu'elle en fera — l'ouvrir,
@@ -2141,6 +2692,161 @@ impl Appli {
                         j.texte_second.gamma_multiply(ouvrir),
                     );
                 }
+            }
+        }
+    }
+
+    /// Les règles, graduées en pixels de l'image, en haut et à gauche de la toile (issue #47).
+    /// On en tire un repère sur l'image : horizontal de celle du haut, vertical de celle de
+    /// gauche. Chaque repère y a sa marque.
+    fn regles(&mut self, ui: &mut egui::Ui, toute: Rect, cadre: Rect, s: f32) {
+        let ctx = ui.ctx().clone();
+        let j = apparence::jetons(&ctx);
+        let e = EPAISSEUR_DES_REGLES;
+        let haut = Rect::from_min_max(
+            Pos2::new(toute.min.x + e, toute.min.y),
+            Pos2::new(toute.max.x, toute.min.y + e),
+        );
+        let gauche = Rect::from_min_max(
+            Pos2::new(toute.min.x, toute.min.y + e),
+            Pos2::new(toute.min.x + e, toute.max.y),
+        );
+        let peintre = ui.painter_at(toute);
+        peintre.rect_filled(
+            Rect::from_min_size(toute.min, Vec2::splat(e)),
+            0.0,
+            j.chrome,
+        );
+        let (mineur, majeur) = pas_de_graduation(s);
+        let police = egui::FontId::proportional(9.0);
+        let Some(c) = &self.capture else {
+            return;
+        };
+        let (largeur, hauteur) = (
+            c.edition.document().origine.largeur as f32,
+            c.edition.document().origine.hauteur as f32,
+        );
+        let reperes = c.edition.reperes_affiches();
+        for (bande, horizontale) in [(haut, true), (gauche, false)] {
+            peintre.rect_filled(bande, 0.0, j.chrome);
+            // L'étendue de l'image, teintée.
+            let (debut, fin, etendue) = if horizontale {
+                (cadre.min.x, bande.min.x, largeur)
+            } else {
+                (cadre.min.y, bande.min.y, hauteur)
+            };
+            let image = if horizontale {
+                Rect::from_x_y_ranges(debut..=debut + etendue * s, bande.y_range())
+            } else {
+                Rect::from_x_y_ranges(bande.x_range(), debut..=debut + etendue * s)
+            };
+            peintre.rect_filled(image.intersect(bande), 0.0, j.accent.gamma_multiply(0.10));
+            let (bas, haut_) = if horizontale {
+                (fin, bande.max.x)
+            } else {
+                (fin, bande.max.y)
+            };
+            let k0 = ((bas - debut) / s / mineur as f32).floor() as i64;
+            let k1 = ((haut_ - debut) / s / mineur as f32).ceil() as i64;
+            for k in k0..=k1.min(k0 + 4000) {
+                let u = k * i64::from(mineur);
+                let v = debut + u as f32 * s;
+                let est_majeur = u.rem_euclid(i64::from(majeur)) == 0;
+                let long = if est_majeur { e * 0.6 } else { e * 0.28 };
+                let trait_ = Stroke::new(1.0, j.texte_second.gamma_multiply(0.7));
+                if horizontale {
+                    peintre.line_segment(
+                        [Pos2::new(v, bande.max.y - long), Pos2::new(v, bande.max.y)],
+                        trait_,
+                    );
+                } else {
+                    peintre.line_segment(
+                        [Pos2::new(bande.max.x - long, v), Pos2::new(bande.max.x, v)],
+                        trait_,
+                    );
+                }
+                if est_majeur {
+                    let galet =
+                        peintre.layout_no_wrap(u.to_string(), police.clone(), j.texte_second);
+                    if horizontale {
+                        peintre.galley(
+                            Pos2::new(v + 2.0, bande.min.y + 1.0),
+                            galet,
+                            j.texte_second,
+                        );
+                    } else {
+                        let pos = Pos2::new(bande.min.x + 1.0, v - 2.0);
+                        peintre.add(
+                            egui::epaint::TextShape::new(pos, galet, j.texte_second)
+                                .with_angle(-std::f32::consts::FRAC_PI_2),
+                        );
+                    }
+                }
+            }
+            // La marque de chaque repère sur sa règle.
+            let valeurs = reperes.as_ref().map(|r| {
+                if horizontale {
+                    &r.verticaux
+                } else {
+                    &r.horizontaux
+                }
+            });
+            for &v in valeurs.into_iter().flatten() {
+                let v = debut + v * s;
+                let trait_ = Stroke::new(2.0, COULEUR_DES_REPERES);
+                if horizontale {
+                    peintre.line_segment(
+                        [Pos2::new(v, bande.min.y), Pos2::new(v, bande.max.y)],
+                        trait_,
+                    );
+                } else {
+                    peintre.line_segment(
+                        [Pos2::new(bande.min.x, v), Pos2::new(bande.max.x, v)],
+                        trait_,
+                    );
+                }
+            }
+            peintre.line_segment(
+                if horizontale {
+                    [bande.left_bottom(), bande.right_bottom()]
+                } else {
+                    [bande.right_top(), bande.right_bottom()]
+                },
+                Stroke::new(1.0, j.filet),
+            );
+        }
+        // Tirer une règle pose un repère : horizontal de celle du haut.
+        let vers_image =
+            |pos: Pos2| Point::new((pos.x - cadre.min.x) / s, (pos.y - cadre.min.y) / s);
+        for (bande, horizontal, id) in [(haut, true, "regle-haut"), (gauche, false, "regle-gauche")]
+        {
+            let reponse = ui
+                .interact(bande, ui.scope_id().with(id), Sense::drag())
+                .on_hover_text(tr().mise_en_page.aide_des_regles);
+            if reponse.hovered() || reponse.dragged() {
+                ctx.set_cursor_icon(if horizontal {
+                    CursorIcon::ResizeRow
+                } else {
+                    CursorIcon::ResizeColumn
+                });
+            }
+            let Some(c) = &mut self.capture else {
+                return;
+            };
+            if reponse.drag_started()
+                && let Some(pos) = reponse.interact_pointer_pos()
+            {
+                let p = vers_image(pos);
+                c.edition
+                    .commencer_un_repere(horizontal, if horizontal { p.y } else { p.x });
+            }
+            if reponse.dragged()
+                && let Some(pos) = reponse.interact_pointer_pos()
+            {
+                c.edition.glisser(vers_image(pos));
+            }
+            if reponse.drag_stopped() {
+                c.edition.relacher(&self.reglages);
             }
         }
     }
@@ -2461,6 +3167,7 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Crayon => Icone::Crayon,
         Outil::Surligneur => Icone::Surligneur,
         Outil::Texte => Icone::Texte,
+        Outil::Bulle => Icone::Phylactere,
         Outil::Masque => Icone::Masque,
         Outil::Numero => Icone::Numero,
         Outil::Projecteur => Icone::Projecteur,
@@ -2589,7 +3296,7 @@ impl Reglable {
         };
         match choisies {
             [] => match outil {
-                Outil::Texte => Reglable::Texte,
+                Outil::Texte | Outil::Bulle => Reglable::Texte,
                 Outil::Masque => Reglable::Masque,
                 Outil::Numero => Reglable::Etape,
                 Outil::Projecteur => Reglable::Projecteur,
@@ -2637,6 +3344,73 @@ pub(crate) fn nombre_d_annotations(n: usize) -> String {
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
+}
+
+/// Les pas d'une règle, en pixels de l'image : le plus petit dont les graduations restent à
+/// 6 points l'une de l'autre, et celui des nombres, à 50 points au moins.
+fn pas_de_graduation(s: f32) -> (u32, u32) {
+    const PAS: [u32; 14] = [
+        1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000,
+    ];
+    let mineur = PAS
+        .into_iter()
+        .find(|&p| p as f32 * s >= 6.0)
+        .unwrap_or(10_000);
+    let majeur = PAS
+        .into_iter()
+        .chain([10_000, 20_000, 50_000])
+        .find(|&p| p % mineur == 0 && p as f32 * s >= 50.0)
+        .unwrap_or(mineur * 10);
+    (mineur, majeur)
+}
+
+/// La grille sur l'image d'origine affichée en `cadre`, d'un trait gris à demi transparent :
+/// elle se voit sur une image claire comme sur une sombre. Rien quand ses lignes seraient à
+/// moins de 6 points l'une de l'autre.
+fn grille(peintre: &egui::Painter, cadre: Rect, s: f32, pas: u32, ppp: f32) {
+    let ecart = pas.max(1) as f32 * s;
+    if ecart < 6.0 {
+        return;
+    }
+    let trait_ = Stroke::new(
+        1.0 / ppp,
+        Color32::from_rgba_unmultiplied(128, 128, 128, 96),
+    );
+    let mut x = cadre.min.x + ecart;
+    while x < cadre.max.x - 0.5 {
+        peintre.line_segment(
+            [Pos2::new(x, cadre.min.y), Pos2::new(x, cadre.max.y)],
+            trait_,
+        );
+        x += ecart;
+    }
+    let mut y = cadre.min.y + ecart;
+    while y < cadre.max.y - 0.5 {
+        peintre.line_segment(
+            [Pos2::new(cadre.min.x, y), Pos2::new(cadre.max.x, y)],
+            trait_,
+        );
+        y += ecart;
+    }
+}
+
+/// Le curseur d'une poignée : la flèche de redimensionnement la plus proche de sa direction,
+/// tournée avec son gabarit.
+fn curseur_de_poignee(prise: Option<Prise>, angle: f32) -> CursorIcon {
+    match prise {
+        Some(Prise::Etirer(hx, hy)) => {
+            let a = f32::from(hy).atan2(f32::from(hx)).to_degrees() + angle;
+            let a = a.rem_euclid(180.0);
+            match ((a + 22.5) / 45.0) as i32 % 4 {
+                0 => CursorIcon::ResizeHorizontal,
+                1 => CursorIcon::ResizeNwSe,
+                2 => CursorIcon::ResizeVertical,
+                _ => CursorIcon::ResizeNeSw,
+            }
+        }
+        Some(Prise::Bout(_)) => CursorIcon::Crosshair,
+        _ => CursorIcon::Grab,
+    }
 }
 
 /// Le pourtour pointillé d'un rectangle arrondi : la zone où déposer.
@@ -2749,6 +3523,12 @@ mod tests {
             contour: None,
             fond: None,
             pointe: None,
+            alignement: ccraft_coeur::Alignement::Gauche,
+            forme: None,
+            queue: None,
+            bord: None,
+            ombre: false,
+            rotation: 0.0,
         };
         let fleche = Annotation::Fleche {
             de: Point::new(0.0, 0.0),

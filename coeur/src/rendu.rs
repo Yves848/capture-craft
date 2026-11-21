@@ -12,12 +12,12 @@ use tiny_skia::{
     PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
 };
 
-use crate::cadre::{Entour, rectangle_arrondi};
+use crate::cadre::Entour;
 use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
-    Annotation, Avertissement, Cadre, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect,
-    Trace, decoder_png, etape, loupe, masque, projecteur, texte,
+    Annotation, Avertissement, Cadre, Couleur, Document, Erreur, FormeDeBulle, ImageRvba, Origine,
+    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, projecteur, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -378,13 +378,29 @@ fn dessiner(
             milieu,
             double,
         } => fleche_stylee(toile, *de, *vers, *trace, *milieu, *double),
-        Annotation::Rectangle { zone, trace, fond } => {
-            if let Some(r) = rectangle(*zone) {
-                forme(toile, &PathBuilder::from_rect(r), *trace, *fond);
+        Annotation::Rectangle {
+            zone,
+            trace,
+            fond,
+            rotation,
+        } => {
+            if let Some(chemin) = rectangle(*zone)
+                .map(PathBuilder::from_rect)
+                .and_then(|c| tourner(c, *rotation, zone.centre()))
+            {
+                forme(toile, &chemin, *trace, *fond);
             }
         }
-        Annotation::Ellipse { zone, trace, fond } => {
-            if let Some(chemin) = rectangle(*zone).and_then(PathBuilder::from_oval) {
+        Annotation::Ellipse {
+            zone,
+            trace,
+            fond,
+            rotation,
+        } => {
+            if let Some(chemin) = rectangle(*zone)
+                .and_then(PathBuilder::from_oval)
+                .and_then(|c| tourner(c, *rotation, zone.centre()))
+            {
                 forme(toile, &chemin, *trace, *fond);
             }
         }
@@ -433,13 +449,45 @@ fn dessiner(
             contour,
             fond,
             pointe,
+            alignement,
+            forme: forme_de_bulle,
+            queue,
+            bord,
+            ombre,
+            rotation,
         } => {
             let mise = texte::mettre_en_page(contenu, *graisse)?;
-            if let Some(chemin) = mise.chemin(*position, *taille)? {
+            let dimensions = mise.dimensions(*taille);
+            // Tout se construit droit, puis tourne autour du centre des lignes ; la pointe,
+            // qui désigne un point de l'image, est ramenée dans ce repère.
+            let centre = Point::new(
+                position.x + dimensions.0 / 2.0,
+                position.y + dimensions.1 / 2.0,
+            );
+            if let Some(chemin) = mise
+                .chemin_aligne(*position, *taille, *alignement)?
+                .and_then(|c| tourner(c, *rotation, centre))
+            {
                 if let Some(couleur_du_fond) = fond {
-                    let (zone, rayon) = texte::fond(*position, mise.dimensions(*taille), *taille);
-                    if let Some(fond) = bulle(zone, rayon, *pointe, *taille) {
-                        remplir(toile, &fond, *couleur_du_fond);
+                    let (zone, rayon) = texte::fond(*position, dimensions, *taille);
+                    let pointe = pointe.map(|p| p.tourne(centre, -*rotation));
+                    if let Some(dessin) = bulle::phylactere(
+                        zone,
+                        rayon,
+                        forme_de_bulle.unwrap_or(FormeDeBulle::Arrondie),
+                        queue.unwrap_or(Queue::Pointe),
+                        pointe,
+                        *taille,
+                    ) {
+                        phylactere(
+                            toile,
+                            dessin,
+                            *couleur_du_fond,
+                            *bord,
+                            *ombre,
+                            *taille,
+                            (*rotation, centre),
+                        );
                     }
                 }
                 if let Some(trace) = contour {
@@ -480,6 +528,7 @@ fn dessiner(
             grossissement,
             forme,
             trace,
+            lien,
         } => {
             let detruites_ensuite: Vec<_> = suivantes
                 .iter()
@@ -496,6 +545,7 @@ fn dessiner(
                 *grossissement,
                 *forme,
                 *trace,
+                *lien,
                 &detruites_ensuite,
             );
         }
@@ -503,20 +553,160 @@ fn dessiner(
     Ok(())
 }
 
-/// Le fond d'un texte, et la queue d'une bulle s'il pointe : un seul chemin, que le pourtour
-/// non nul remplit d'un tenant — un fond translucide ne fonce pas là où la queue y entre.
-fn bulle(zone: Rect, rayon: f32, pointe: Option<Point>, taille: f32) -> Option<Path> {
-    let fond = rectangle(zone).and_then(|r| rectangle_arrondi(r, rayon))?;
-    let Some([a, b, c]) = pointe.and_then(|p| texte::queue(zone, rayon, p, taille)) else {
-        return Some(fond);
+/// Le chemin tourné de `degres` autour de `centre` ; tel quel sans rotation, au point près.
+fn tourner(chemin: Path, degres: f32, centre: Point) -> Option<Path> {
+    if degres == 0.0 {
+        return Some(chemin);
+    }
+    chemin.transform(Transform::from_rotate_at(degres, centre.x, centre.y))
+}
+
+/// L'opacité de l'ombre d'une bulle, sur 255 : un peu moins que celle d'une lentille, qui
+/// est plus grande.
+const OMBRE_DE_BULLE: u8 = 0x40;
+
+/// Pose une bulle (ADR 0040) : son ombre, son bord, puis son fond — fond et queue d'un
+/// tenant : une bulle translucide ne fonce pas là où ils se recouvrent. Le bord passe tout
+/// entier à l'extérieur du fond. Une queue en trait se trace de la couleur du bord, ou à
+/// défaut de celle du fond.
+///
+/// Ce qui doit s'unir sans foncer et ne se remplit pas d'un seul chemin — un trait et un
+/// fond, un bord et son trait — se dessine opaque sur un calque, puis s'y pose avec son
+/// opacité, comme une flèche courbe. Le fond seul se remplit directement : la bulle de la
+/// version 4 garde ses octets.
+fn phylactere(
+    toile: &mut Pixmap,
+    dessin: bulle::Phylactere,
+    fond: Couleur,
+    bord: Option<Trace>,
+    ombre: bool,
+    taille: f32,
+    (degres, centre): (f32, Point),
+) {
+    let Some(plein) = tourner(dessin.plein, degres, centre) else {
+        return;
     };
-    let mut chemin = PathBuilder::new();
-    chemin.push_path(&fond);
-    chemin.move_to(a.x, a.y);
-    chemin.line_to(b.x, b.y);
-    chemin.line_to(c.x, c.y);
-    chemin.close();
-    chemin.finish()
+    let ligne = dessin.trait_.and_then(|(a, b)| {
+        let (a, b) = (a.tourne(centre, degres), b.tourne(centre, degres));
+        let chemin = ligne_brisee(&[a, b])?;
+        let epaisseur = bord.map_or(dixieme_de_taille(taille), |t| t.epaisseur);
+        Some((chemin, epaisseur))
+    });
+    let trait_de_ligne = |epaisseur: f32| Stroke {
+        width: epaisseur,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        ..Stroke::default()
+    };
+    if ombre {
+        let flou = (taille * 0.3).clamp(2.0, 40.0) as u32;
+        let chute = (flou / 3).max(1);
+        let mut silhouette = PathBuilder::new();
+        silhouette.push_path(&plein);
+        if let Some((chemin, epaisseur)) = &ligne
+            && let Some(epais) = chemin.stroke(&trait_de_ligne(*epaisseur), 1.0)
+        {
+            silhouette.push_path(&epais);
+        }
+        if let Some(silhouette) = silhouette.finish() {
+            let b = silhouette.bounds();
+            let bornes = Rect {
+                x: b.x(),
+                y: b.y(),
+                largeur: b.width(),
+                hauteur: b.height(),
+            };
+            loupe::poser_l_ombre(toile, &silhouette, bornes, flou, chute, OMBRE_DE_BULLE);
+        }
+    }
+    // Le calque de ce qui s'unit : à la mesure du plein, du trait et du bord.
+    let calque = |toile: &Pixmap| -> Option<(Pixmap, f32, f32)> {
+        let mut b = plein.bounds();
+        if let Some((chemin, _)) = &ligne {
+            b = b.join(&chemin.bounds())?;
+        }
+        let marge = bord.map_or(0.0, |t| t.epaisseur) + ligne.as_ref().map_or(0.0, |l| l.1) + 2.0;
+        let x0 = (b.x() - marge).floor().max(0.0);
+        let y0 = (b.y() - marge).floor().max(0.0);
+        let x1 = (b.right() + marge).ceil().min(toile.width() as f32);
+        let y1 = (b.bottom() + marge).ceil().min(toile.height() as f32);
+        if !(x1 > x0 && y1 > y0) {
+            return None;
+        }
+        Some((Pixmap::new((x1 - x0) as u32, (y1 - y0) as u32)?, x0, y0))
+    };
+    let poser = |toile: &mut Pixmap, calque: &Pixmap, x0: f32, y0: f32, alpha: u8| {
+        toile.draw_pixmap(
+            x0 as i32,
+            y0 as i32,
+            calque.as_ref(),
+            &PixmapPaint {
+                opacity: f32::from(alpha) / 255.0,
+                blend_mode: BlendMode::SourceOver,
+                quality: FilterQuality::Nearest,
+            },
+            Transform::identity(),
+            None,
+        );
+    };
+    let opaque = |c: Couleur| Couleur { a: 255, ..c };
+    if let Some(bord) = bord
+        && let Some((mut c, x0, y0)) = calque(toile)
+    {
+        let ici = Transform::from_translate(-x0, -y0);
+        c.stroke_path(
+            &plein,
+            &peinture(opaque(bord.couleur)),
+            &trait_de_ligne(bord.epaisseur * 2.0),
+            ici,
+            None,
+        );
+        if let Some((chemin, epaisseur)) = &ligne {
+            c.stroke_path(
+                chemin,
+                &peinture(opaque(bord.couleur)),
+                &trait_de_ligne(*epaisseur),
+                ici,
+                None,
+            );
+        }
+        // L'intérieur du fond effacé : le bord n'y passe pas, même sous un fond translucide.
+        let mut gomme = Paint::default();
+        gomme.set_color_rgba8(0, 0, 0, 0);
+        gomme.anti_alias = true;
+        gomme.blend_mode = BlendMode::Source;
+        c.fill_path(&plein, &gomme, FillRule::Winding, ici, None);
+        poser(toile, &c, x0, y0, bord.couleur.a);
+    }
+    match &ligne {
+        // Le trait, de la couleur du fond, s'unit à lui.
+        Some((chemin, epaisseur)) if bord.is_none() => {
+            if let Some((mut c, x0, y0)) = calque(toile) {
+                let ici = Transform::from_translate(-x0, -y0);
+                c.fill_path(
+                    &plein,
+                    &peinture(opaque(fond)),
+                    FillRule::Winding,
+                    ici,
+                    None,
+                );
+                c.stroke_path(
+                    chemin,
+                    &peinture(opaque(fond)),
+                    &trait_de_ligne(*epaisseur),
+                    ici,
+                    None,
+                );
+                poser(toile, &c, x0, y0, fond.a);
+            }
+        }
+        _ => remplir(toile, &plein, fond),
+    }
+}
+
+/// L'épaisseur d'une queue en trait sans bord : un dixième de la taille, d'au moins un pixel.
+fn dixieme_de_taille(taille: f32) -> f32 {
+    (taille * 0.1).max(1.0)
 }
 
 fn forme(toile: &mut Pixmap, chemin: &Path, trace: Option<Trace>, fond: Option<Couleur>) {
@@ -693,6 +883,7 @@ mod tests {
             provenance: None,
             annotations,
             cadre: None,
+            reperes: None,
         }
     }
 
@@ -744,6 +935,7 @@ mod tests {
                 },
                 trace: None,
                 fond: Some(ROUGE),
+                rotation: 0.0,
             }],
         );
         for y in 0..30 {
@@ -757,6 +949,63 @@ mod tests {
                 assert_eq!(sortie.pixel(x, y), attendu, "pixel ({x}, {y})");
             }
         }
+    }
+
+    /// Tourné d'un quart de tour autour de son centre, un rectangle de 20 × 10 couvre les
+    /// pixels d'un rectangle de 10 × 20 au même centre ; un demi-tour ne change rien.
+    #[test]
+    fn un_rectangle_tourne_autour_de_son_centre() {
+        let image = unie(40, 40, [255; 4]);
+        let rectangle = |zone: Rect, rotation| Annotation::Rectangle {
+            zone,
+            trace: None,
+            fond: Some(ROUGE),
+            rotation,
+        };
+        let large = Rect {
+            x: 10.0,
+            y: 15.0,
+            largeur: 20.0,
+            hauteur: 10.0,
+        };
+        let haut = Rect {
+            x: 15.0,
+            y: 10.0,
+            largeur: 10.0,
+            hauteur: 20.0,
+        };
+        let droit = rendu(&image, vec![rectangle(haut, 0.0)]);
+        for rotation in [90.0, -90.0, 270.0] {
+            let tourne = rendu(&image, vec![rectangle(large, rotation)]);
+            for y in 0..40 {
+                for x in 0..40 {
+                    assert!(
+                        proche(tourne.pixel(x, y), droit.pixel(x, y), 2),
+                        "{rotation} : ({x}, {y})"
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            rendu(&image, vec![rectangle(large, 180.0)]),
+            rendu(&image, vec![rectangle(large, 0.0)])
+        );
+        // Un huitième de tour, dans le sens horaire à l'écran : le grand axe descend vers la
+        // droite. Le coin haut gauche de la zone reste peint, le coin haut droit ne l'est
+        // plus, et le rectangle déborde de sa zone en bas à droite.
+        let biais = rendu(&image, vec![rectangle(large, 45.0)]);
+        assert_eq!(biais.pixel(20, 20), pixel_de(ROUGE));
+        assert_eq!(
+            biais.pixel(11, 16),
+            pixel_de(ROUGE),
+            "coin haut gauche, dedans"
+        );
+        assert_eq!(biais.pixel(28, 16), [255; 4], "coin haut droit, dehors");
+        assert_eq!(
+            biais.pixel(25, 26),
+            pixel_de(ROUGE),
+            "hors de la zone, dedans"
+        );
     }
 
     #[test]
@@ -1323,6 +1572,7 @@ mod tests {
             },
             trace: None,
             fond: Some(ROUGE),
+            rotation: 0.0,
         };
         let dessus = rendu(&image, vec![aplat(0, 0, 30, 20), carre.clone()]);
         assert_eq!(dessus.pixel(10, 10), pixel_de(ROUGE));
@@ -1512,6 +1762,12 @@ mod tests {
                     contour: None,
                     fond,
                     pointe: None,
+                    alignement: crate::Alignement::Gauche,
+                    forme: None,
+                    queue: None,
+                    bord: None,
+                    ombre: false,
+                    rotation: 0.0,
                 }],
             )
         };
@@ -1549,6 +1805,7 @@ mod tests {
                 zone,
                 trace: Some(trace(ROUGE, 4.0)),
                 fond: None,
+                rotation: 0.0,
             }],
         );
         assert_eq!(contour.pixel(7, 20), BLANC);
@@ -1565,6 +1822,7 @@ mod tests {
                 zone,
                 trace: Some(trace(ROUGE, 4.0)),
                 fond: Some(vert),
+                rotation: 0.0,
             }],
         );
         assert_eq!(plein.pixel(30, 20), pixel_de(vert));
@@ -1587,6 +1845,7 @@ mod tests {
                 zone,
                 trace: Some(trace(ROUGE, 2.0)),
                 fond: None,
+                rotation: 0.0,
             }],
         );
         assert!(
@@ -1610,6 +1869,7 @@ mod tests {
                 zone,
                 trace: None,
                 fond: Some(ROUGE),
+                rotation: 0.0,
             }],
         );
         assert_eq!(pleine.pixel(30, 20), pixel_de(ROUGE));
@@ -1680,6 +1940,7 @@ mod tests {
                     b: 0,
                     a: 128,
                 }),
+                rotation: 0.0,
             }],
         );
         assert!(
@@ -1701,6 +1962,12 @@ mod tests {
             contour: None,
             fond: None,
             pointe: None,
+            alignement: crate::Alignement::Gauche,
+            forme: None,
+            queue: None,
+            bord: None,
+            ombre: false,
+            rotation: 0.0,
         }
     }
 
@@ -1827,6 +2094,12 @@ mod tests {
                     contour: Some(trace(Couleur::opaque(255, 200, 0), 2.5)),
                     fond: None,
                     pointe: None,
+                    alignement: crate::Alignement::Gauche,
+                    forme: None,
+                    queue: None,
+                    bord: None,
+                    ombre: false,
+                    rotation: 0.0,
                 },
             ],
         );
@@ -1989,6 +2262,7 @@ mod tests {
                     grossissement: 3,
                     forme: crate::Silhouette::Rectangle,
                     trace: trace(Couleur::opaque(255, 255, 255), 2.0),
+                    lien: None,
                 },
                 Annotation::Texte {
                     position: Point::new(30.0, 60.0),
@@ -2004,6 +2278,12 @@ mod tests {
                         a: 0xe0,
                     }),
                     pointe: Some(Point::new(100.0, 70.0)),
+                    alignement: crate::Alignement::Gauche,
+                    forme: None,
+                    queue: None,
+                    bord: None,
+                    ombre: false,
+                    rotation: 0.0,
                 },
             ],
         );

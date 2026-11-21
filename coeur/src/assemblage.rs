@@ -19,8 +19,8 @@
 use crate::cadre::PIXELS_MAX;
 use crate::rendu::OrigineChargee;
 use crate::{
-    Annotation, Cote, Couleur, Document, Erreur, ImageRvba, Origine, PointPx, Rect, Silhouette,
-    empreinte_sha256, encoder_png,
+    Annotation, Cote, Couleur, Document, Erreur, ImageRvba, Origine, PointPx, Rect, Reperes,
+    Silhouette, empreinte_sha256, encoder_png,
 };
 
 /// Ce qu'on accole : une image, et les annotations qui la désignent s'il y en a.
@@ -335,6 +335,20 @@ impl Document {
             provenance: self.provenance.clone(),
             annotations,
             cadre: self.cadre.clone(),
+            // Les repères de la base suivent sa capture ; ceux de la pièce n'y sont pas, comme
+            // son cadre.
+            reperes: self.reperes.as_ref().map(|r| Reperes {
+                verticaux: r
+                    .verticaux
+                    .iter()
+                    .map(|x| x + accolement.base.x as f32)
+                    .collect(),
+                horizontaux: r
+                    .horizontaux
+                    .iter()
+                    .map(|y| y + accolement.base.y as f32)
+                    .collect(),
+            }),
         };
         document.valider()?;
         let origine = OrigineChargee::assemblee(document.origine.sha256.clone(), accolement.image);
@@ -421,6 +435,7 @@ mod tests {
                     epaisseur: 2.0,
                 }),
                 fond: None,
+                rotation: 0.0,
             },
             masque(
                 2,
@@ -455,6 +470,12 @@ mod tests {
                 }),
                 fond: None,
                 pointe: None,
+                alignement: crate::Alignement::Gauche,
+                forme: None,
+                queue: None,
+                bord: None,
+                ombre: false,
+                rotation: 0.0,
             },
             Annotation::Etape {
                 numero: 2,
@@ -597,6 +618,7 @@ mod tests {
                     couleur: Couleur::opaque(255, 255, 255),
                     epaisseur: 1.0,
                 },
+                lien: None,
             },
             masque(
                 3,
@@ -616,6 +638,12 @@ mod tests {
                 contour: None,
                 fond: Some(Couleur::opaque(0, 144, 255)),
                 pointe: Some(Point::new(6.0, h - 6.0)),
+                alignement: crate::Alignement::Gauche,
+                forme: None,
+                queue: None,
+                bord: None,
+                ombre: false,
+                rotation: 0.0,
             },
         ]
     }
@@ -850,6 +878,38 @@ mod tests {
         let relu = Document::lire(&a.document.ecrire()).unwrap();
         assert_eq!(relu, a.document);
         assert_eq!(relu.version(), 2, "le cadre de la base : version 2");
+    }
+
+    /// Les repères de la base suivent sa capture, décalée dans l'image assemblée ; ceux de la
+    /// pièce sont écartés avec son cadre.
+    #[test]
+    fn les_reperes_de_la_base_suivent_sa_capture() {
+        let (mut doc_base, origine_base) = capture(&bruit(20, 10, 1), vec![]);
+        doc_base.reperes = Some(Reperes {
+            verticaux: vec![0.0, 7.5],
+            horizontaux: vec![10.0],
+        });
+        let (mut doc_piece, origine_piece) = capture(&bruit(30, 30, 2), vec![]);
+        doc_piece.reperes = Some(Reperes {
+            verticaux: vec![3.0],
+            horizontaux: Vec::new(),
+        });
+        let a = doc_base
+            .accoler(
+                &origine_base,
+                Piece::document(&doc_piece, &origine_piece).unwrap(),
+                Cote::Gauche,
+            )
+            .unwrap();
+        // La pièce, haute de 30, à gauche ; la base à sa droite, centrée en hauteur.
+        assert_eq!(
+            a.document.reperes,
+            Some(Reperes {
+                verticaux: vec![30.0, 37.5],
+                horizontaux: vec![20.0],
+            })
+        );
+        assert_eq!(Document::lire(&a.document.ecrire()).unwrap(), a.document);
     }
 
     #[test]

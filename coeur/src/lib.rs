@@ -27,6 +27,7 @@ mod assemblage;
 mod base64;
 mod bibliotheque;
 mod boite;
+mod bulle;
 mod cadre;
 mod configuration;
 mod couleur;
@@ -38,6 +39,7 @@ mod fleche;
 mod geometrie;
 mod image;
 mod lecture;
+mod lien;
 mod loupe;
 mod masque;
 mod prereglage;
@@ -58,8 +60,9 @@ pub use configuration::{
 };
 pub use couleur::Couleur;
 pub use document::{
-    Annotation, Document, FORMAT, GRAIN_MIN_PIXELISATION, GROSSISSEMENT_MAX, GROSSISSEMENT_MIN,
-    GenreMasque, Origine, Provenance, Silhouette, TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque,
+    Alignement, Annotation, Document, FORMAT, FormeDeBulle, GRAIN_MIN_PIXELISATION,
+    GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, Origine, Provenance, Queue,
+    REPERES_MAX, ROTATION_MAX, Reperes, Silhouette, TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque,
     empreinte_sha256,
 };
 pub use erreur::Erreur;

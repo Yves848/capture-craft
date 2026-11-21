@@ -119,6 +119,25 @@ pub enum Icone {
     Grossissement(u8),
     /// Le style de cadre « fond » (issue #44) : la capture posée sur un dégradé.
     Fond,
+    /// L'outil bulle (issue #46) : une bulle de bande dessinée, où s'écrivent trois points
+    /// au survol.
+    Phylactere,
+    /// Les réglages de la bulle : sa forme (0 arrondie, 1 rectangle, 2 ovale, 3 nuage,
+    /// 4 cri), sa queue (0 pointe, 1 courbe, 2 pensée, 3 trait), son habillage (0 bord,
+    /// 1 ombre), et l'alignement des lignes d'un texte (0 gauche, 1 centre, 2 droite).
+    FormeDeBulle(u8),
+    Queue(u8),
+    Habillage(u8),
+    AlignementTexte(u8),
+    /// Ce qui relie une loupe à son détail (issue #45) : 0 rien, puis net, pointillé,
+    /// faisceau, bulle, éclair.
+    Lien(u8),
+    /// Aligner (issue #49) : 0 gauches, 1 centres, 2 droites, 3 hauts, 4 milieux, 5 bas.
+    Aligner(u8),
+    /// Répartir : 0 à l'horizontale, 1 à la verticale.
+    Repartir(u8),
+    /// Par rapport à quoi : 0 la sélection, 1 l'image, 2 les repères.
+    Reference(u8),
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -213,10 +232,314 @@ pub fn dessiner(
         Icone::Voile(n) => voile(&p, n, fond),
         Icone::Grossissement(n) => grossissement(&p, n),
         Icone::Fond => fond_degrade(&p, fond),
+        Icone::Phylactere => phylactere(&p, t),
+        Icone::FormeDeBulle(n) => forme_de_bulle(&p, n),
+        Icone::Queue(n) => queue(&p, n),
+        Icone::Habillage(n) => habillage(&p, n, fond),
+        Icone::AlignementTexte(n) => alignement_texte(&p, n),
+        Icone::Lien(n) => lien(&p, n, fond),
+        Icone::Aligner(n) => aligner(&p, n),
+        Icone::Repartir(n) => repartir(&p, n),
+        Icone::Reference(n) => reference(&p, n),
     }
 }
 
 type P = (f32, f32);
+
+// --- La bulle, la loupe liée, la mise en page (issues #45 à #49) ---------------------------
+
+/// Le contour d'une bulle ovale de centre `c`, et sa queue courbe vers `pointe`.
+fn ovale_et_queue(c: P, rx: f32, ry: f32, pointe: P) -> Vec<P> {
+    // L'ovale s'ouvre en bas à gauche, là où part la queue.
+    let (de, a) = (2.05, 2.05 + TAU - 0.62);
+    let mut points: Vec<P> = (0..=40)
+        .map(|i| {
+            let angle = lerp(de, a, i as f32 / 40.0);
+            (c.0 + rx * angle.cos(), c.1 + ry * angle.sin())
+        })
+        .collect();
+    let fin = *points.last().unwrap();
+    let debut = points[0];
+    // Deux côtés légèrement courbes jusqu'à la pointe.
+    for i in 1..=6 {
+        let t = i as f32 / 6.0;
+        points.push((
+            lerp(fin.0, pointe.0, t) + 0.6 * (t * (1.0 - t)),
+            lerp(fin.1, pointe.1, t),
+        ));
+    }
+    for i in 1..6 {
+        let t = i as f32 / 6.0;
+        points.push((
+            lerp(pointe.0, debut.0, t) + 0.6 * (t * (1.0 - t)),
+            lerp(pointe.1, debut.1, t),
+        ));
+    }
+    points
+}
+
+/// L'outil bulle : une bulle ovale à la queue courbe ; au survol, trois points s'y écrivent
+/// l'un après l'autre.
+fn phylactere(p: &Pinceau, t: f32) {
+    p.courbe_fermee(&ovale_et_queue((10.6, 8.6), 7.0, 5.2, (4.2, 17.4)), TRAIT);
+    for (n, x) in [7.4, 10.6, 13.8].into_iter().enumerate() {
+        let apparition = ((t * 3.0) - n as f32).clamp(0.0, 1.0);
+        if apparition > 0.0 {
+            p.disque((x, 8.6), 0.95 * apparition, p.couleur);
+        }
+    }
+}
+
+/// Les formes d'une bulle, au trait.
+fn forme_de_bulle(p: &Pinceau, n: u8) {
+    match n {
+        0 => p.rect((3.0, 4.2), (17.0, 15.8), 3.6, None),
+        1 => p.rect((3.0, 4.2), (17.0, 15.8), 0.4, None),
+        2 => p.courbe_fermee(&arc_ovale((10.0, 10.0), 7.4, 5.6), TRAIT),
+        3 => {
+            // Des festons autour d'un ovale : un arc vers l'extérieur d'un point au suivant,
+            // chacun tracé seul. D'une seule ligne fermée, chaque creux ferait une pointe
+            // d'onglet hors de l'icône.
+            let (c, rx, ry, n) = ((10.0, 10.2), 5.9, 4.2, 7);
+            let sur = |i: usize| {
+                let a = i as f32 / n as f32 * TAU;
+                (c.0 + rx * a.cos(), c.1 + ry * a.sin())
+            };
+            let eloignement = |q: P| ((q.0 - c.0) / rx).powi(2) + ((q.1 - c.1) / ry).powi(2);
+            for i in 0..n {
+                let (a, b) = (sur(i), sur(i + 1));
+                let m = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                let r = (b.0 - a.0).hypot(b.1 - a.1) / 2.0;
+                let depart = (a.1 - m.1).atan2(a.0 - m.0);
+                let quart = depart + PI / 2.0;
+                let dehors =
+                    eloignement((m.0 + r * quart.cos(), m.1 + r * quart.sin())) > eloignement(m);
+                let sens = if dehors { PI } else { -PI };
+                p.courbe(&arc(m, r, depart, depart + sens, 10), 1.3, p.couleur);
+            }
+        }
+        _ => {
+            // Un éclat : une étoile aux pointes inégales, comme tracée à la main — régulière,
+            // elle se lirait comme une roue dentée.
+            const POINTES: [f32; 9] = [1.0, 0.78, 0.95, 0.72, 1.0, 0.84, 0.9, 0.75, 0.97];
+            let n = POINTES.len();
+            let points: Vec<P> = (0..n * 2)
+                .map(|i| {
+                    let a = i as f32 / (n * 2) as f32 * TAU - PI / 2.0;
+                    let (rx, ry) = if i % 2 == 0 {
+                        (8.4 * POINTES[i / 2], 7.6 * POINTES[i / 2])
+                    } else {
+                        (4.4, 3.6)
+                    };
+                    (10.0 + rx * a.cos(), 10.0 + ry * a.sin())
+                })
+                .collect();
+            p.courbe_fermee(&points, 1.3);
+        }
+    }
+}
+
+fn arc_ovale(c: P, rx: f32, ry: f32) -> Vec<P> {
+    (0..48)
+        .map(|i| {
+            let a = i as f32 / 48.0 * TAU;
+            (c.0 + rx * a.cos(), c.1 + ry * a.sin())
+        })
+        .collect()
+}
+
+/// Les queues d'une bulle : un fond en haut, et ce qui en part vers le bas à gauche.
+fn queue(p: &Pinceau, n: u8) {
+    p.rect_plein((5.0, 2.6), (17.4, 10.4), 2.6, p.estompee(0.45));
+    match n {
+        0 => p.polygone(&[(6.6, 10.2), (10.8, 10.2), (3.4, 17.6)], p.couleur),
+        1 => {
+            let gauche: Vec<P> = (0..=10)
+                .map(|i| {
+                    let t = i as f32 / 10.0;
+                    (lerp(6.6, 3.2, t) + 2.2 * t * (1.0 - t), lerp(10.2, 17.6, t))
+                })
+                .collect();
+            let droite: Vec<P> = (0..=10)
+                .map(|i| {
+                    let t = i as f32 / 10.0;
+                    (
+                        lerp(3.2, 10.8, t) + 2.2 * t * (1.0 - t),
+                        lerp(17.6, 10.2, t),
+                    )
+                })
+                .collect();
+            p.courbe(&gauche, TRAIT, p.couleur);
+            p.courbe(&droite, TRAIT, p.couleur);
+        }
+        2 => {
+            p.disque((7.0, 13.0), 1.8, p.couleur);
+            p.disque((4.6, 15.8), 1.2, p.couleur);
+            p.disque((3.0, 17.8), 0.8, p.couleur);
+        }
+        _ => p.trait_(&[(8.4, 10.6), (3.4, 17.4)], TRAIT),
+    }
+}
+
+/// L'habillage d'une bulle : un bord épais, ou une ombre portée.
+fn habillage(p: &Pinceau, n: u8, fond: Color32) {
+    if n == 0 {
+        p.rect_plein((3.0, 4.2), (17.0, 15.8), 3.4, p.estompee(0.35));
+        p.rect_trait((3.0, 4.2), (17.0, 15.8), 3.4, 2.4, p.couleur);
+    } else {
+        p.rect_plein((5.6, 6.8), (18.0, 17.6), 3.2, p.estompee(0.45));
+        p.rect((2.6, 3.4), (15.4, 14.6), 3.2, Some(fond));
+    }
+}
+
+/// L'alignement de lignes de texte : quatre lignes, de longueurs inégales.
+fn alignement_texte(p: &Pinceau, n: u8) {
+    let longueurs = [13.0, 8.6, 11.4, 7.0];
+    for (i, l) in longueurs.into_iter().enumerate() {
+        let y = 4.6 + i as f32 * 3.6;
+        let x0 = match n {
+            0 => 3.5,
+            1 => 10.0 - l / 2.0,
+            _ => 16.5 - l,
+        };
+        p.trait_(&[(x0, y), (x0 + l, y)], TRAIT);
+    }
+}
+
+/// Ce qui relie une loupe à son détail : le détail en bas à gauche, la lentille en haut à
+/// droite, et entre eux le lien.
+fn lien(p: &Pinceau, n: u8, fond: Color32) {
+    // Le détail en bas à gauche, la lentille en haut à droite, assez loin l'un de l'autre
+    // pour que ce qui les relie se voie à la taille d'un bouton.
+    let (centre, rayon) = ((14.0, 6.0), 3.8);
+    let (d0, d1) = ((2.4, 14.0), (6.0, 17.6));
+    // Le travers de l'axe détail–lentille, qui va vers le haut à droite : les deux traits
+    // partent des coins du détail et touchent la lentille de part et d'autre.
+    let (tx, ty) = (
+        std::f32::consts::FRAC_1_SQRT_2,
+        std::f32::consts::FRAC_1_SQRT_2,
+    );
+    let haut = [(d0.0, d0.1), (centre.0 - rayon * tx, centre.1 - rayon * ty)];
+    let bas = [(d1.0, d1.1), (centre.0 + rayon * tx, centre.1 + rayon * ty)];
+    // Le bord de la lentille vers le détail, à `degres` de part et d'autre de l'axe.
+    let vers_le_detail = |degres: f32| {
+        let a = (135.0 + degres).to_radians();
+        (centre.0 + rayon * a.cos(), centre.1 + rayon * a.sin())
+    };
+    match n {
+        1 => {
+            p.trait_de(&haut, 1.1, p.couleur);
+            p.trait_de(&bas, 1.1, p.couleur);
+        }
+        2 => {
+            p.pointilles(&haut, false);
+            p.pointilles(&bas, false);
+        }
+        3 => {
+            p.polygone(&[haut[0], haut[1], bas[1], bas[0]], p.estompee(0.45));
+            p.trait_de(&haut, 0.9, p.couleur);
+            p.trait_de(&bas, 0.9, p.couleur);
+        }
+        4 => p.polygone(
+            &[
+                (d1.0 + 0.3, d0.1 - 0.3),
+                vers_le_detail(-48.0),
+                vers_le_detail(48.0),
+            ],
+            p.couleur,
+        ),
+        5 => p.trait_(
+            &[
+                (d1.0 + 0.2, d0.1 - 0.2),
+                (10.8, 12.4),
+                (7.8, 9.8),
+                vers_le_detail(0.0),
+            ],
+            1.5,
+        ),
+        _ => {}
+    }
+    p.rect(d0, d1, 0.6, Some(fond));
+    p.disque(centre, rayon, fond);
+    p.cercle(centre, rayon, p.couleur);
+}
+
+/// Aligner : la ligne commune, et deux barres posées contre elle.
+fn aligner(p: &Pinceau, n: u8) {
+    let vertical = n < 3;
+    let part = [0.0, 0.5, 1.0][(n % 3) as usize];
+    let (long, court) = (12.0, 7.0);
+    let (debut, fin) = (4.0, 16.0);
+    let ligne = lerp(debut, fin, part);
+    let barre = |l: f32, travers: f32| {
+        let a = ligne - l * part;
+        if vertical {
+            p.rect_plein((a, travers - 1.6), (a + l, travers + 1.6), 0.6, p.couleur);
+        } else {
+            p.rect_plein((travers - 1.6, a), (travers + 1.6, a + l), 0.6, p.couleur);
+        }
+    };
+    barre(long, 7.0);
+    barre(court, 13.0);
+    let (a, b) = (2.4, 17.6);
+    if vertical {
+        p.trait_(&[(ligne, a), (ligne, b)], 1.1);
+    } else {
+        p.trait_(&[(a, ligne), (b, ligne)], 1.1);
+    }
+}
+
+/// Répartir : trois pavés également espacés entre deux bornes.
+fn repartir(p: &Pinceau, n: u8) {
+    let horizontal = n == 0;
+    let pave = |c: f32, l: f32| {
+        if horizontal {
+            p.rect_plein((c - l / 2.0, 5.4), (c + l / 2.0, 14.6), 0.6, p.couleur);
+        } else {
+            p.rect_plein((5.4, c - l / 2.0), (14.6, c + l / 2.0), 0.6, p.couleur);
+        }
+    };
+    pave(6.0, 2.6);
+    pave(10.0, 2.6);
+    pave(14.0, 2.6);
+    for borne in [2.6, 17.4] {
+        if horizontal {
+            p.trait_(&[(borne, 3.0), (borne, 17.0)], 1.1);
+        } else {
+            p.trait_(&[(3.0, borne), (17.0, borne)], 1.1);
+        }
+    }
+}
+
+/// Par rapport à quoi : la sélection (deux pavés dans un cadre pointillé), l'image, les
+/// repères (deux lignes croisées).
+fn reference(p: &Pinceau, n: u8) {
+    match n {
+        0 => {
+            p.pointilles(&[(3.0, 3.0), (17.0, 3.0), (17.0, 17.0), (3.0, 17.0)], true);
+            p.rect_plein((5.6, 6.0), (10.4, 10.8), 0.6, p.couleur);
+            p.rect_plein((11.0, 11.0), (14.4, 14.4), 0.6, p.couleur);
+        }
+        1 => {
+            p.rect((3.0, 4.0), (17.0, 16.0), 1.6, None);
+            p.trait_(
+                &[
+                    (5.4, 13.6),
+                    (8.6, 9.8),
+                    (11.0, 12.2),
+                    (12.8, 10.4),
+                    (14.8, 13.6),
+                ],
+                1.2,
+            );
+        }
+        _ => {
+            p.pointilles(&[(7.0, 2.6), (7.0, 17.4)], false);
+            p.pointilles(&[(2.6, 12.0), (17.4, 12.0)], false);
+            p.disque((7.0, 12.0), 1.4, p.couleur);
+        }
+    }
+}
 
 struct Pinceau<'a> {
     peintre: &'a Painter,
@@ -1347,7 +1670,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 82] = [
+    pub(crate) const TOUTES: [Icone; 114] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1430,10 +1753,43 @@ pub(crate) mod tests {
         Icone::Grossissement(1),
         Icone::Grossissement(2),
         Icone::Fond,
+        Icone::Phylactere,
+        Icone::FormeDeBulle(0),
+        Icone::FormeDeBulle(1),
+        Icone::FormeDeBulle(2),
+        Icone::FormeDeBulle(3),
+        Icone::FormeDeBulle(4),
+        Icone::Queue(0),
+        Icone::Queue(1),
+        Icone::Queue(2),
+        Icone::Queue(3),
+        Icone::Habillage(0),
+        Icone::Habillage(1),
+        Icone::AlignementTexte(0),
+        Icone::AlignementTexte(1),
+        Icone::AlignementTexte(2),
+        Icone::Lien(0),
+        Icone::Lien(1),
+        Icone::Lien(2),
+        Icone::Lien(3),
+        Icone::Lien(4),
+        Icone::Lien(5),
+        Icone::Aligner(0),
+        Icone::Aligner(1),
+        Icone::Aligner(2),
+        Icone::Aligner(3),
+        Icone::Aligner(4),
+        Icone::Aligner(5),
+        Icone::Repartir(0),
+        Icone::Repartir(1),
+        Icone::Reference(0),
+        Icone::Reference(1),
+        Icone::Reference(2),
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 30] = [
+    const ANIMEES: [Icone; 31] = [
+        Icone::Phylactere,
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,

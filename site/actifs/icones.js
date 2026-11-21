@@ -139,6 +139,24 @@
       p.trait(decaler([[7.8, 15.8], [12.2, 15.8]], [dx, 0]));
       if (t > 0.01) p.trait([[16.6, 9], [16.6, 16.4]], 1.3, t);
     },
+    /* L'outil bulle (issue #46) : une bulle ovale à la queue courbe ; au survol, trois points
+       s'y écrivent l'un après l'autre. */
+    phylactere: function (p, t) {
+      var c = [10.6, 8.6], rx = 7, ry = 5.2, pointe = [4.2, 17.4];
+      var de = 2.05, a = 2.05 + TAU - 0.62, pts = [], i, u;
+      for (i = 0; i <= 40; i++) {
+        var ang = lerp(de, a, i / 40);
+        pts.push([c[0] + rx * Math.cos(ang), c[1] + ry * Math.sin(ang)]);
+      }
+      var fin = pts[pts.length - 1], debut = pts[0];
+      for (i = 1; i <= 6; i++) { u = i / 6; pts.push([lerp(fin[0], pointe[0], u) + 0.6 * u * (1 - u), lerp(fin[1], pointe[1], u)]); }
+      for (i = 1; i < 6; i++) { u = i / 6; pts.push([lerp(pointe[0], debut[0], u) + 0.6 * u * (1 - u), lerp(pointe[1], debut[1], u)]); }
+      p.fermee(pts);
+      [7.4, 10.6, 13.8].forEach(function (x, k) {
+        var apparition = Math.min(1, Math.max(0, t * 3 - k));
+        if (apparition > 0) p.disque([x, 8.6], 0.95 * apparition);
+      });
+    },
     /* Les styles de la flèche et du texte (issue #43) : immobiles, comme dans l'application. */
     flechecourbe: function (p) {
       var de = [4, 15.5], c = [5, 5], vers = [15.8, 6], pts = [];

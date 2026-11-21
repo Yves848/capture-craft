@@ -263,6 +263,20 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Reglages => "gearshape",
         Icone::Moins => "minus",
         Icone::Plus => "plus",
+        Icone::Phylactere => "bubble.left",
+        Icone::Aligner(0) => "align.horizontal.left",
+        Icone::Aligner(1) => "align.horizontal.center",
+        Icone::Aligner(2) => "align.horizontal.right",
+        Icone::Aligner(3) => "align.vertical.top",
+        Icone::Aligner(4) => "align.vertical.center",
+        Icone::Aligner(_) => "align.vertical.bottom",
+        Icone::Repartir(0) => "distribute.horizontal.center",
+        Icone::Repartir(_) => "distribute.vertical.center",
+        Icone::AlignementTexte(0) => "text.alignleft",
+        Icone::AlignementTexte(1) => "text.aligncenter",
+        Icone::AlignementTexte(_) => "text.alignright",
+        // Formes et queues de bulle, habillage, liens de loupe, références : le système n'a
+        // rien qui les dise ; l'icône dessinée les montre.
         _ => return None,
     })
 }
@@ -487,7 +501,12 @@ pub fn dessiner_rangee(ui: &mut Ui, rangee: &Rangee) -> Vec<Evenement> {
             .max_rect(zone)
             .layout(Layout::right_to_left(Align::Center)),
         |ui| {
-            for reglage in rangee.fin.iter().rev() {
+            // De droite à gauche : le dernier réglage d'abord, et un filet entre deux.
+            for (n, reglage) in rangee.fin.iter().rev().enumerate() {
+                if n > 0 {
+                    ui.add_space(4.0);
+                    composants::filet_vertical(ui, 18.0);
+                }
                 reglage_egui(ui, reglage, &mut evenements);
             }
         },
@@ -520,6 +539,16 @@ pub fn dessiner_rangee(ui: &mut Ui, rangee: &Rangee) -> Vec<Evenement> {
     evenements
 }
 
+/// Les rangs `0..n` dans l'ordre où les poser pour qu'ils se lisent de gauche à droite : à
+/// rebours dans une mise en page de droite à gauche, où chacun se pose à gauche du précédent.
+fn dans_l_ordre_de_lecture(ui: &Ui, n: usize) -> Vec<usize> {
+    if ui.layout().prefer_right_to_left() {
+        (0..n).rev().collect()
+    } else {
+        (0..n).collect()
+    }
+}
+
 fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>) {
     let j = apparence::jetons(ui.ctx());
     match reglage {
@@ -531,7 +560,8 @@ fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
         }
         Reglage::Groupe(groupe) => {
             ui.spacing_mut().item_spacing.x = 2.0;
-            for (index, a) in groupe.articles.iter().enumerate() {
+            for index in dans_l_ordre_de_lecture(ui, groupe.articles.len()) {
+                let a = &groupe.articles[index];
                 if composants::bouton_icone(
                     ui,
                     a.icone,
@@ -555,7 +585,8 @@ fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
             choisie,
         } => {
             ui.spacing_mut().item_spacing.x = 0.0;
-            for (index, (nom, couleur)) in couleurs.iter().enumerate() {
+            for index in dans_l_ordre_de_lecture(ui, couleurs.len()) {
+                let (nom, couleur) = &couleurs[index];
                 if composants::pastille_de(ui, couleur, *choisie == Some(index), nom).clicked() {
                     evenements.push(Evenement::Clic { cle, index });
                 }
@@ -567,9 +598,16 @@ fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
             valeur,
             aide,
         } => {
-            ui.label(RichText::new(etiquette).color(j.texte_second));
             let mut nouvelle = *valeur;
-            if composants::compteur(ui, &mut nouvelle, aide) {
+            let mut change = false;
+            for partie in dans_l_ordre_de_lecture(ui, 2) {
+                if partie == 0 {
+                    ui.label(RichText::new(etiquette).color(j.texte_second));
+                } else {
+                    change = composants::compteur(ui, &mut nouvelle, aide);
+                }
+            }
+            if change {
                 evenements.push(Evenement::Valeur {
                     cle,
                     valeur: nouvelle,
@@ -764,5 +802,86 @@ mod tests {
         let avec = ecart(quatre);
         assert!(base - avec > 80.0, "{base} → {avec}");
         assert!(ecart((0..14).map(|_| ligne("xx".into(), false)).collect()) < 0.0);
+    }
+
+    /// La fin de la rangée se pose de droite à gauche, mais se lit de gauche à droite comme
+    /// son début : les articles d'un groupe dans leur ordre, et le compteur — moins, la
+    /// valeur, plus — à droite de son étiquette. Vu à l'envers sous Xvfb, le 2026-11-21 :
+    /// aligner allait du bas à la gauche, et le compteur se lisait « + 0 − Écart ».
+    #[test]
+    fn la_fin_de_la_rangee_se_lit_de_gauche_a_droite() {
+        use egui::{Event, PointerButton};
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let rangee = Rangee {
+            debut: Vec::new(),
+            fin: vec![
+                Reglage::Groupe(Groupe::new(
+                    "groupe",
+                    Genre::Actions,
+                    (0..3)
+                        .map(|i| Article::new(Icone::Aligner(i), "x"))
+                        .collect(),
+                )),
+                Reglage::Compteur {
+                    cle: "compteur",
+                    etiquette: "E".into(),
+                    valeur: 5,
+                    aide: "a".into(),
+                },
+            ],
+        };
+        let passe = |evenements: Vec<Event>| {
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 40.0))),
+                events: evenements,
+                ..RawInput::default()
+            };
+            let mut recus = Vec::new();
+            let mut sortie = ctx.run_ui(entree, |ui| recus = dessiner_rangee(ui, &rangee));
+            sortie.textures_delta.clear();
+            recus
+        };
+        passe(Vec::new());
+        // Un clic tous les 3 points, de gauche à droite, au milieu de la rangée.
+        let mut vus = Vec::new();
+        for x in (240..600).step_by(3) {
+            let p = Pos2::new(x as f32, 20.0);
+            let bouton = |pressed| Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            passe(vec![Event::PointerMoved(p)]);
+            passe(vec![bouton(true)]);
+            vus.extend(passe(vec![bouton(false)]));
+            // Hors de tout, pour qu'un champ saisi au clic rende la main.
+            passe(vec![Event::PointerGone]);
+        }
+        let mut articles: Vec<usize> = vus
+            .iter()
+            .filter_map(|e| match e {
+                Evenement::Clic {
+                    cle: "groupe",
+                    index,
+                } => Some(*index),
+                _ => None,
+            })
+            .collect();
+        articles.dedup();
+        assert_eq!(articles, [0, 1, 2], "{vus:?}");
+        let mut valeurs: Vec<u32> = vus
+            .iter()
+            .filter_map(|e| match e {
+                Evenement::Valeur {
+                    cle: "compteur",
+                    valeur,
+                } => Some(*valeur),
+                _ => None,
+            })
+            .collect();
+        valeurs.dedup();
+        assert_eq!(valeurs, [4, 6], "{vus:?}");
     }
 }

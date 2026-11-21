@@ -48,6 +48,7 @@ pub struct Textes {
     pub commun: Commun,
     pub couleurs: Couleurs,
     pub outils: Outils,
+    pub mise_en_page: MiseEnPage,
     pub cadres: Cadres,
     pub editeur: Editeur,
     pub selection: Selection,
@@ -145,6 +146,7 @@ pub struct Outils {
     pub crayon: S,
     pub surligneur: S,
     pub texte: S,
+    pub bulle: S,
     pub masque: S,
     pub numero: S,
     pub projecteur: S,
@@ -188,6 +190,37 @@ pub struct Outils {
     pub aide_du_numero: S,
     pub suivant: S,
     pub aide_du_suivant: S,
+    /// Les formes d'une bulle, dans l'ordre de `FormeDeBulle::TOUTES` : arrondie, rectangle,
+    /// ovale, nuage, cri (issue #46).
+    pub formes_de_bulle: [S; 5],
+    /// Ses queues, dans l'ordre de `Queue::TOUTES` : pointe, courbe, pensée, trait.
+    pub queues: [S; 4],
+    pub bord_de_bulle: S,
+    pub ombre_de_bulle: S,
+    /// L'alignement des lignes d'un texte : à gauche, centrées, à droite.
+    pub alignements: [S; 3],
+    /// Ce qui relie une loupe à son détail : rien, puis dans l'ordre de `Lien::TOUS` — net,
+    /// pointillé, faisceau, bulle, éclair (issue #45).
+    pub liens: [S; 6],
+}
+
+/// La mise en page (issues #47, #48, #49) : aligner, répartir, les règles, la grille,
+/// l'aimant.
+pub struct MiseEnPage {
+    /// Dans l'ordre de `Bord::TOUS` : gauches, centres, droites, hauts, milieux, bas.
+    pub aligner: [S; 6],
+    /// Répartir à l'horizontale, à la verticale.
+    pub repartir: [S; 2],
+    /// Par rapport à quoi : la sélection, l'image, les repères.
+    pub references: [S; 3],
+    pub ecart: S,
+    pub aide_de_l_ecart: S,
+    pub regles: S,
+    pub grille: S,
+    pub aimant: S,
+    pub pas: S,
+    pub aide_du_pas: S,
+    pub aide_des_regles: S,
 }
 
 /// Les styles du cadre.

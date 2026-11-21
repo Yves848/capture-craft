@@ -65,7 +65,9 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    textes ensuite. Passe `"version"` à `2` dès que tu emploies une étape, un cadre, un masque
    en ellipse ou en contour, ou une pixelisation ; à `3` pour une flèche courbe ou à double
    pointe, ou un texte sur un `fond` ; à `4` pour un projecteur, une loupe, une bulle ou un
-   fond dégradé. Un document qui emploie ce que sa version n'a pas est refusé.
+   fond dégradé ; à `5` pour une rotation, une bulle d'une autre forme ou d'une autre queue,
+   bordée ou ombrée, des lignes centrées ou à droite, ou une loupe reliée à son détail. Un
+   document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un
    texte déborde-t-il de l'image ? `ccraft` ne le dit pas : il dessine ce qui tient, et
@@ -227,6 +229,26 @@ Une page de notice — un projecteur, une loupe, une bulle —, version 4 du for
   ] }
 ```
 
+Une page de mode opératoire plus parlante — la loupe reliée à son détail par un faisceau,
+une bulle ovale bordée et ombrée, ses lignes centrées, un encadré légèrement penché —,
+version 5 du format. `rotation` se compte en degrés, dans le sens des aiguilles d'une montre ;
+la pointe d'une bulle ne tourne pas avec elle :
+
+```json
+{ "version": 5,
+  "annotations": [
+    { "type": "loupe", "zone": { "x": 600, "y": 380, "largeur": 120, "hauteur": 40 },
+      "centre": [1500, 760], "grossissement": 3, "forme": "rectangle",
+      "trace": { "couleur": "#ffffff", "epaisseur": 4 }, "lien": "faisceau" },
+    { "type": "texte", "position": [1180, 200], "texte": "Le bouton\nEnregistrer",
+      "taille": 36, "couleur": "#111111", "graisse": "grasse", "fond": "#ffffff",
+      "pointe": [700, 380], "alignement": "centre", "forme": "ovale", "queue": "courbe",
+      "bord": { "couleur": "#111111", "epaisseur": 3 }, "ombre": true },
+    { "type": "rectangle", "zone": { "x": 240, "y": 620, "largeur": 300, "hauteur": 80 },
+      "trace": { "couleur": "#e5484d", "epaisseur": 6 }, "rotation": -3 }
+  ] }
+```
+
 Un cadre pour une documentation — coins arrondis, ombre douce, fond blanc —, à poser au
 niveau du document, à côté d'`annotations` :
 
@@ -242,7 +264,7 @@ niveau du document, à côté d'`annotations` :
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  monte `"version"` — 2, 3 ou 4 selon ce que tu emploies ;
+  monte `"version"` — 2, 3, 4 ou 5 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

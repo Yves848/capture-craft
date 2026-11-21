@@ -20,6 +20,17 @@ impl Point {
     pub(crate) fn est_fini(self) -> bool {
         self.x.is_finite() && self.y.is_finite()
     }
+
+    /// Le point tourné de `degres` autour de `centre`, dans le sens des aiguilles d'une
+    /// montre à l'écran — l'axe des y y descend : la rotation des annotations (ADR 0040).
+    pub fn tourne(self, centre: Point, degres: f32) -> Point {
+        if degres == 0.0 {
+            return self;
+        }
+        let (s, c) = degres.to_radians().sin_cos();
+        let (dx, dy) = (self.x - centre.x, self.y - centre.y);
+        Point::new(centre.x + dx * c - dy * s, centre.y + dx * s + dy * c)
+    }
 }
 
 impl From<[f32; 2]> for Point {
@@ -42,6 +53,25 @@ pub struct Rect {
     pub y: f32,
     pub largeur: f32,
     pub hauteur: f32,
+}
+
+impl Rect {
+    pub fn centre(&self) -> Point {
+        Point::new(self.x + self.largeur / 2.0, self.y + self.hauteur / 2.0)
+    }
+
+    /// Ses quatre coins, tournés de `degres` autour de son centre : haut gauche, haut droit,
+    /// bas droit, bas gauche.
+    pub fn coins_tournes(&self, degres: f32) -> [Point; 4] {
+        let c = self.centre();
+        [
+            Point::new(self.x, self.y),
+            Point::new(self.x + self.largeur, self.y),
+            Point::new(self.x + self.largeur, self.y + self.hauteur),
+            Point::new(self.x, self.y + self.hauteur),
+        ]
+        .map(|p| p.tourne(c, degres))
+    }
 }
 
 /// Un rectangle de pixels entiers : celui des masques.

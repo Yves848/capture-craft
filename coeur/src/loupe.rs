@@ -20,7 +20,7 @@ use tiny_skia::{FillRule, LineCap, LineJoin, Mask, Path, PathBuilder, Pixmap, Tr
 
 use crate::cadre::{flouter, rectangle_arrondi};
 use crate::masque;
-use crate::{Couleur, GenreMasque, Point, Rect, RectPx, Silhouette, Trace, ZoneMasque};
+use crate::{Couleur, GenreMasque, Lien, Point, Rect, RectPx, Silhouette, Trace, ZoneMasque};
 
 /// L'opacité de l'ombre de la lentille, sur 255.
 const OPACITE_DE_L_OMBRE: u8 = 0x48;
@@ -97,6 +97,47 @@ fn poser_sur(dessous: &mut [u8], dessus: [u8; 4], k: u8) {
     }
 }
 
+/// Pose une ombre douce noire d'opacité `opacite` sous `chemin` : sa silhouette, décalée de
+/// `chute` pixels vers le bas, estompée sur `flou` pixels. `bornes` : ce que le chemin
+/// occupe. Celle d'une lentille, et celle d'une bulle (ADR 0040).
+pub(crate) fn poser_l_ombre(
+    toile: &mut Pixmap,
+    chemin: &Path,
+    bornes: Rect,
+    flou: u32,
+    chute: u32,
+    opacite: u8,
+) {
+    let (largeur, hauteur) = (toile.width(), toile.height());
+    let marge = (flou + chute) as f32;
+    if let Some([x0, y0, x1, y1]) = dans_l_image(
+        bornes.x - marge,
+        bornes.y - marge,
+        bornes.x + bornes.largeur + marge,
+        bornes.y + bornes.hauteur + marge,
+        largeur,
+        hauteur,
+    ) && let Some(mut silhouette) = Mask::new(x1 - x0, y1 - y0)
+    {
+        silhouette.fill_path(
+            chemin,
+            FillRule::Winding,
+            true,
+            Transform::from_translate(-(x0 as f32), chute as f32 - y0 as f32),
+        );
+        let couverture = flouter(silhouette.take(), x1 - x0, y1 - y0, flou);
+        let donnees = toile.data_mut();
+        let noir = [0, 0, 0, opacite];
+        for (i, k) in couverture.into_iter().enumerate() {
+            if k > 0 {
+                let (x, y) = (x0 + i as u32 % (x1 - x0), y0 + i as u32 / (x1 - x0));
+                let p = ((y * largeur + x) * 4) as usize;
+                poser_sur(&mut donnees[p..p + 4], noir, k);
+            }
+        }
+    }
+}
+
 /// Pose une loupe sur la toile. `detruites_ensuite` : les zones des aplats et des mosaïques
 /// posés après elle, avec leur motif — appliqués d'abord à ce qu'elle lit.
 #[allow(clippy::too_many_arguments)]
@@ -108,6 +149,7 @@ pub(crate) fn poser(
     grossissement: u32,
     forme: Silhouette,
     trace: Trace,
+    lien: Option<Lien>,
     detruites_ensuite: &[(&ZoneMasque, GenreMasque)],
 ) {
     let (largeur, hauteur) = (toile.width(), toile.height());
@@ -153,35 +195,19 @@ pub(crate) fn poser(
         return;
     };
 
+    // Le lien à son détail, sous la lentille et son ombre (ADR 0040). Le détail est déjà lu :
+    // rien de ce qu'il dessine n'y entre.
+    if let Some(lien) = lien {
+        let rayon = match forme {
+            Silhouette::Rectangle => rayon_des_coins(lentille),
+            Silhouette::Ellipse => 0.0,
+        };
+        crate::lien::dessiner(toile, zone, lentille, rayon, g, forme, trace, lien);
+    }
+
     // L'ombre : la silhouette de la lentille, décalée vers le bas, estompée.
     let (flou, chute) = ombre(lentille);
-    let marge = (flou + chute) as f32;
-    if let Some([x0, y0, x1, y1]) = dans_l_image(
-        lentille.x - marge,
-        lentille.y - marge,
-        lentille.x + lentille.largeur + marge,
-        lentille.y + lentille.hauteur + marge,
-        largeur,
-        hauteur,
-    ) && let Some(mut silhouette) = Mask::new(x1 - x0, y1 - y0)
-    {
-        silhouette.fill_path(
-            &chemin,
-            FillRule::Winding,
-            true,
-            Transform::from_translate(-(x0 as f32), chute as f32 - y0 as f32),
-        );
-        let couverture = flouter(silhouette.take(), x1 - x0, y1 - y0, flou);
-        let donnees = toile.data_mut();
-        let noir = [0, 0, 0, OPACITE_DE_L_OMBRE];
-        for (i, k) in couverture.into_iter().enumerate() {
-            if k > 0 {
-                let (x, y) = (x0 + i as u32 % (x1 - x0), y0 + i as u32 / (x1 - x0));
-                let p = ((y * largeur + x) * 4) as usize;
-                poser_sur(&mut donnees[p..p + 4], noir, k);
-            }
-        }
-    }
+    poser_l_ombre(toile, &chemin, lentille, flou, chute, OPACITE_DE_L_OMBRE);
 
     // La lentille : chaque pixel de la zone, en un carré de `g` pixels, coupé à sa forme.
     if let Some([x0, y0, x1, y1]) = dans_l_image(
@@ -273,6 +299,7 @@ mod tests {
                 couleur: Couleur::opaque(255, 255, 255),
                 epaisseur: 1.0,
             },
+            lien: None,
         }
     }
 
