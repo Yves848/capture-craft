@@ -140,7 +140,7 @@
       "e3": {
         "court": "La vignette",
         "titre": "La vignette paraît.",
-        "texte": "La capture est déjà rangée. Dans le coin de l'écran : copier, glisser vers une autre application, annoter, fermer."
+        "texte": "La capture est déjà rangée. Dans le coin de l'écran : copier, glisser vers une autre application, annoter, épingler, fermer."
       },
       "e4": {
         "court": "Annoter",
@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, fermer</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre ; flèche courbe, texte encadré</li><li>Un cadre posé sur chaque capture, au choix</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d'un geste</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à douze outils, dont l'étape numérotée, le projecteur et la loupe ; flèche courbe, texte encadré ou en bulle</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l'essai",
@@ -279,7 +279,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Capture de l'écran entier</li><li>Texte reconnu dans les images</li><li>Image épinglée au-dessus des fenêtres</li><li>Préréglages et masquage assisté</li><li>Bulle, projecteur, rognage</li><li>Styles et thèmes d'annotation</li>"
+        "liste": "<li>Capture de l'écran entier</li><li>Masquage assisté</li><li>Rognage</li><li>Styles et thèmes d'annotation</li>"
       }
     },
     "plaque": {
@@ -307,7 +307,9 @@
       "a": "Appuyez sur <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Tous les écrans se figent, barre des menus et barre des tâches comprises.",
       "b": "Tracez la zone. La cote, sur son bord, donne la taille de l'image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
       "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l'écran.",
-      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s'arrête au bord de l'écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d'un côté."
+      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s'arrête au bord de l'écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d'un côté.",
+      "texte": "<strong>Le texte plutôt que l'image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent.",
+      "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s'ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l'image, l'éditeur. « Zone puis copier » se fait d'un geste ; sous macOS, la main revient ensuite à l'application d'avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
       "titre": "Capturer une fenêtre",
@@ -326,7 +328,9 @@
       "annoter": "Annoter",
       "annoter-texte": "Ouvre l'éditeur sur la capture.",
       "fermer": "Fermer",
-      "fermer-texte": "La vignette s'en va ; la capture reste dans la bibliothèque. <kbd>Échap</kbd> ferme la plus récente."
+      "fermer-texte": "La vignette s'en va ; la capture reste dans la bibliothèque. <kbd>Échap</kbd> ferme la plus récente.",
+      "epingler": "Épingler",
+      "epingler-texte": "L'image reste au-dessus de tout pendant que vous travaillez ailleurs. Glissez-la pour la déplacer ; la molette la grandit, <kbd>⌥</kbd> ou <kbd>Alt</kbd> et la molette règlent son opacité ; un double-clic l'annote, <kbd>Échap</kbd> la ferme. Son menu, au clic droit, règle ses coins, sa bordure et son ombre, et la verrouille : les clics passent alors au travers. Le menu de l'icône épingle aussi un fichier, ou le presse-papiers."
     },
     "annoter": {
       "titre": "Annoter",
@@ -334,7 +338,8 @@
       "masque": "<strong>La mosaïque et l'aplat détruisent l'information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l'image qui sort de l'outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l'original reste chez vous, à part. La pixelisation, elle, garde l'allure de la zone, et un texte court s'y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l'aplat.",
       "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l'icône : un texte, un logo, ou les deux, posés à la copie, à l'enregistrement, ou aux deux. L'original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l'éditeur",
-      "clavier": "Le texte s'écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris."
+      "clavier": "Le texte s'écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris.",
+      "assembler": "<strong>Assembler deux captures.</strong> Déposez une image près d'un bord de la capture ouverte dans l'éditeur, et elle s'y accole : un fichier, une capture de la bibliothèque avec ses annotations, ou un document. Pendant le survol, la toile montre le bord choisi ; <em>Annuler</em> retire l'assemblage."
     },
     "table": {
       "icone": "Icône",
@@ -361,13 +366,17 @@
       "surligneur": "Surligneur",
       "surligneur-texte": "Faire ressortir une ligne de texte.",
       "texte": "Texte",
-      "texte-texte": "Écrire sur la capture : à liseré, simple, ou encadré.",
+      "texte-texte": "Écrire sur la capture : à liseré, simple, encadré, ou en bulle qui pointe.",
       "masque": "Masque",
       "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
       "numero": "Numéro",
       "numero-texte": "Poser des étapes numérotées, chacune du numéro qui suit.",
       "cadre": "Cadre",
-      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout. Les réglages peuvent en poser un sur chaque capture."
+      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout ; ou la poser sur un fond dégradé. Les réglages peuvent poser un cadre sur chaque capture, sauf le fond.",
+      "projecteur": "Projecteur",
+      "projecteur-texte": "Voiler tout le reste pour mener l'œil à une zone, rectangle ou ellipse. Ce qui est voilé se lit encore : ce n'est pas un masque.",
+      "loupe": "Loupe",
+      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l'on tire où elle ne cache rien."
     },
     "raccourcis": {
       "annuler": "Annuler",
@@ -391,7 +400,7 @@
     "commande": {
       "titre": "La ligne de commande",
       "texte": "<code>ccraft</code> travaille sans fenêtre, pour un script ou une intégration continue. Elle ne capture pas : elle crée et rend des documents annotés.",
-      "code": "<span class=\"commentaire\"># un document sans annotation, pour une image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># l'image aplatie d'un document annoté</span>\nccraft rendre capture.json --sortie aplatie.png",
+      "code": "<span class=\"commentaire\"># un document sans annotation, pour une image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># l'image aplatie d'un document annoté</span>\nccraft rendre capture.json --sortie aplatie.png\n\n<span class=\"commentaire\"># deux écrans d'une démarche, en une image</span>\nccraft accoler etape1.json --piece etape2.png --cote droite --sortie demarche.json",
       "codes": "Sur la sortie standard, une description en JSON de ce qui a été produit. Codes de retour : <code>0</code> réussi, <code>1</code> refusé (document, image ou fichier), <code>2</code> mal appelée. <code>ccraft rendre</code> refuse si l'image d'origine n'est plus celle que le document a annotée."
     },
     "quitter": {

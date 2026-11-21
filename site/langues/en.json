@@ -140,7 +140,7 @@
       "e3": {
         "court": "The thumbnail",
         "titre": "The thumbnail appears.",
-        "texte": "The capture is already filed. In the corner of the screen: copy, drag into another app, annotate, close."
+        "texte": "The capture is already filed. In the corner of the screen: copy, drag into another app, annotate, pin, close."
       },
       "e4": {
         "court": "Annotate",
@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, close</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Ten-tool editor, numbered steps and frame included; curved arrows, boxed text</li><li>A frame on every capture, if you choose</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Twelve-tool editor, numbered steps, spotlight and magnifier included; curved arrows, boxed or callout text</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -279,7 +279,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Full-screen capture</li><li>Text recognised in images</li><li>Image pinned above other windows</li><li>Presets and assisted masking</li><li>Callout, spotlight, crop</li><li>Annotation styles and themes</li>"
+        "liste": "<li>Full-screen capture</li><li>Assisted masking</li><li>Crop</li><li>Annotation styles and themes</li>"
       }
     },
     "plaque": {
@@ -307,7 +307,9 @@
       "a": "Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows. Every screen freezes, menu bar and taskbar included.",
       "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
       "c": "Release: the capture is filed in the library, and the thumbnail appears in the corner of the screen.",
-      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side."
+      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
+      "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, only QR codes are read.",
+      "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
       "titre": "Capture a window",
@@ -326,7 +328,9 @@
       "annoter": "Annotate",
       "annoter-texte": "Opens the editor on the capture.",
       "fermer": "Close",
-      "fermer-texte": "The thumbnail goes away; the capture stays in the library. <kbd>Esc</kbd> closes the latest."
+      "fermer-texte": "The thumbnail goes away; the capture stays in the library. <kbd>Esc</kbd> closes the latest.",
+      "epingler": "Pin",
+      "epingler-texte": "The image stays above everything while you work elsewhere. Drag it to move it; the scroll wheel resizes it, <kbd>⌥</kbd> or <kbd>Alt</kbd> with the wheel sets its opacity; a double-click annotates it, <kbd>Esc</kbd> closes it. Its right-click menu sets its corners, border and shadow, and locks it: clicks then pass through. The icon's menu can also pin a file, or the clipboard."
     },
     "annoter": {
       "titre": "Annotate",
@@ -334,7 +338,8 @@
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
       "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
-      "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included."
+      "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included.",
+      "assembler": "<strong>Joining two captures.</strong> Drop an image near an edge of the capture open in the editor, and it is joined there: a file, a library capture with its annotations, or a document. While hovering, the canvas shows the chosen edge; <em>Undo</em> removes the join."
     },
     "table": {
       "icone": "Icon",
@@ -361,13 +366,17 @@
       "surligneur": "Highlighter",
       "surligneur-texte": "Make a line of text stand out.",
       "texte": "Text",
-      "texte-texte": "Write on the capture: outlined, plain, or boxed.",
+      "texte-texte": "Write on the capture: outlined, plain, boxed, or as a callout that points.",
       "masque": "Mask",
       "masque-texte": "Hide an address, a name, a token: as a rectangle, an ellipse, a lasso or freehand.",
       "numero": "Number",
       "numero-texte": "Place numbered steps, each one following the last.",
       "cadre": "Frame",
-      "cadre-texte": "Surround the image: rule, shadow, torn edge, mat. The settings can put one on every capture."
+      "cadre-texte": "Surround the image: rule, shadow, torn edge, mat; or set it on a gradient backdrop. The settings can put a frame on every capture, except the backdrop.",
+      "projecteur": "Spotlight",
+      "projecteur-texte": "Dim everything else to lead the eye to a region, rectangle or ellipse. What is dimmed can still be read: it is not a mask.",
+      "loupe": "Magnifier",
+      "loupe-texte": "Enlarge a detail two, three or four times, in a lens you drag to where it hides nothing."
     },
     "raccourcis": {
       "annuler": "Undo",
@@ -391,7 +400,7 @@
     "commande": {
       "titre": "The command line",
       "texte": "<code>ccraft</code> works without a window, for a script or continuous integration. It doesn't capture: it creates and renders annotated documents. Its commands are French words.",
-      "code": "<span class=\"commentaire\"># a document with no annotation, for an image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># the flattened image of an annotated document</span>\nccraft rendre capture.json --sortie flattened.png",
+      "code": "<span class=\"commentaire\"># a document with no annotation, for an image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># the flattened image of an annotated document</span>\nccraft rendre capture.json --sortie flattened.png\n\n<span class=\"commentaire\"># two screens of one procedure, in one image</span>\nccraft accoler step1.json --piece step2.png --cote droite --sortie procedure.json",
       "codes": "On standard output, a JSON description of what was produced. Exit codes: <code>0</code> success, <code>1</code> refused (document, image or file), <code>2</code> misused. <code>ccraft rendre</code> refuses if the original image is no longer the one the document annotated."
     },
     "quitter": {
