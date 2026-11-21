@@ -7,10 +7,12 @@
 #
 # HOTE : un nom que `ssh` connaît, sans mot de passe à taper. Le Mac doit avoir Rust
 # (`cargo`, dans le PATH de son shell de connexion) et les outils de ligne de commande
-# d'Xcode. La construction se fait dans ~/Library/Caches/capture-craft/construction, gardé
-# d'une fois sur l'autre : seules les sources y sont remplacées, les dépendances déjà
-# compilées restent. La version est déposée dans ~/Downloads/capture-craft-<commit>/ : non
-# téléchargée, elle ne porte pas l'attribut de quarantaine, et s'ouvre d'un double-clic.
+# d'Xcode. La construction se fait dans ~/Library/Caches/capture-craft/construction-<branche>,
+# gardé d'une fois sur l'autre : seules les sources y sont remplacées, les dépendances déjà
+# compilées restent. Un dossier par branche : deux voies qui construisent en même temps ne
+# mêlent pas leurs sources, et l'une ne reprend pas ce que l'autre a compilé. La version est
+# déposée dans ~/Downloads/capture-craft-<commit>/ : non téléchargée, elle ne porte pas
+# l'attribut de quarantaine, et s'ouvre d'un double-clic.
 #
 # Seul ce qui est commité part, par `git archive` : le script refuse un arbre modifié plutôt
 # que de livrer une version qui ne correspond à aucun commit.
@@ -34,6 +36,7 @@ fi
 commit=$(git rev-parse --short HEAD)
 branche=$(git rev-parse --abbrev-ref HEAD)
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+dossier=construction-$(printf '%s' "$branche" | tr -c 'A-Za-z0-9._-' '-')
 
 # L'essai rendu ici, sur la machine de développement : la référence que le Mac doit égaler.
 cargo build --release --locked --quiet -p ccraft
@@ -127,28 +130,32 @@ sed -e "s|{{VERSION}}|commit $commit, branche $branche|" \
     -e "s|{{EMPREINTE}}|$empreinte|" -e "s|{{EMPREINTE_FILIGRANE}}|$empreinte_filigrane|" \
     essai/A-ESSAYER.md > "$local/A-ESSAYER.md"
 
-# Les sources, sur le Mac, à la place des précédentes ; `target/` reste.
-git archive --format=tar HEAD | ssh "$hote" '
+# Les sources, sur le Mac, à la place des précédentes ; `target/` reste. `git archive` date
+# chaque fichier de l'heure du commit : plus ancien que ce que cargo a déjà compilé là, il
+# passerait pour à jour, et la version embarquerait en silence l'ancien code. Daté de
+# maintenant, il est recompilé.
+git archive --format=tar HEAD | ssh "$hote" "
   set -e
-  d=~/Library/Caches/capture-craft/construction
-  mkdir -p "$d"
-  cd "$d"
+  d=~/Library/Caches/capture-craft/$dossier
+  mkdir -p \"\$d\"
+  cd \"\$d\"
   find . -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
-  tar -xf -'
+  tar -xf -
+  find . -path ./target -prune -o -type f -exec touch {} +"
 
 # Les tests de l'application, sur le Mac : certains n'existent que là (ADR 0024) — chaque
 # SF Symbol demandé au système, le chrome d'AppKit essayé sur des fenêtres jamais montrées.
 # Le P720 ne fait que les compiler ; une version qui les échoue n'est pas déposée.
-ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction && cargo test --locked --quiet -p ccraft-app"'
+ssh "$hote" "exec \"\$SHELL\" -lc \"cd ~/Library/Caches/capture-craft/$dossier && cargo test --locked --quiet -p ccraft-app\""
 
 # La construction, dans le shell de connexion du Mac : c'est lui qui connaît `cargo`.
-ssh "$hote" 'exec "$SHELL" -lc "cd ~/Library/Caches/capture-craft/construction && cargo build --release --locked --quiet -p ccraft -p ccraft-app"'
+ssh "$hote" "exec \"\$SHELL\" -lc \"cd ~/Library/Caches/capture-craft/$dossier && cargo build --release --locked --quiet -p ccraft -p ccraft-app\""
 
 # L'assemblage : l'application, la ligne de commande, le skill, l'essai, la référence, la
 # notice.
 tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   set -e
-  c=~/Library/Caches/capture-craft/construction
+  c=~/Library/Caches/capture-craft/$dossier
   dest=~/Downloads/capture-craft-$commit
   # Ne remplacer qu'un dépôt de ce script : il porte sa notice.
   if [ -e \"\$dest\" ] && [ ! -f \"\$dest/A-ESSAYER.md\" ]; then
