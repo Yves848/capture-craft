@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.6.0] — 2026-11-21
+
+Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.5.0 : un document qui porte
+une flèche courbe ou à double pointe, ou un texte encadré, est en version 3 ; une
+configuration qui choisit un cadre pour chaque capture, ou ne détoure plus les fenêtres, est
+en version 5. La 0.5.0 les refuse en le disant ; tout le reste se relit comme avant.
+
 ### Ajouté
 
 - Une fenêtre capturée sort détourée : ses coins arrondis, comme ceux des fenêtres du
