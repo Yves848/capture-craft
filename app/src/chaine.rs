@@ -13,12 +13,20 @@
 //!
 //! Fenêtre principale cachée, eframe n'appelle que [`eframe::App::logic`] : le raccourci et
 //! le menu s'y traitent, et la capture s'y fait.
+//!
+//! Ce qui suit une capture dépend du geste qui l'a lancée (issue #34, ADR 0035) : le raccourci
+//! principal, le menu et l'accueil font ce que les réglages disent de chaque capture ; le
+//! raccourci d'un préréglage fait ce que dit le préréglage, à la place. La panne silencieuse
+//! gardée ici : **ce que la capture avait à dire, perdu faute de vignette**. Sans carte, il se
+//! dit à l'accueil ([`Chaine::apres_la_capture`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ccraft_coeur::{Horodatage, Provenance, RectPx, SortieDeLImage};
+use ccraft_coeur::{
+    Actions, Configuration, Horodatage, ModeDeCapture, Provenance, RectPx, SortieDeLImage,
+};
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
 
@@ -39,11 +47,11 @@ use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
 use crate::mise_a_jour::{self, MiseAJour};
-use crate::pile::{Message, Pile, Vignette};
+use crate::pile::{self, Message, Pile, Vignette};
 use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
-use crate::raccourci::{self, Raccourci};
+use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
-use crate::selection::{self, Action, EcranFige, Partage, verrou};
+use crate::selection::{self, Action, EcranFige, Mode, Partage, verrou};
 use crate::textes;
 
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
@@ -77,6 +85,106 @@ const DISPARITION: Duration = Duration::from_millis(250);
 /// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
+
+/// Ce qui suit la capture en cours : le mode où s'ouvre la sélection, et les actions — celles
+/// de chaque capture, ou celles du préréglage dont on a pressé le raccourci, jamais les deux
+/// mêlées (ADR 0035).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Suite {
+    pub mode: Mode,
+    pub actions: Actions,
+}
+
+impl Suite {
+    /// Ce que fait chaque capture : la zone, et ce que disent les réglages.
+    pub fn ordinaire(actions: Actions) -> Suite {
+        Suite {
+            mode: Mode::Zone,
+            actions,
+        }
+    }
+}
+
+/// Ce que fait le geste `declencheur`, d'après `configuration`. Le raccourci d'un préréglage
+/// retiré entre la pression et sa lecture fait une capture ordinaire.
+pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suite {
+    let prereglage = match declencheur {
+        Declencheur::Principal => None,
+        Declencheur::Prereglage(accord) => configuration
+            .prereglages
+            .iter()
+            .find(|p| p.raccourci == Some(accord)),
+    };
+    match prereglage {
+        Some(p) => Suite {
+            mode: match p.mode {
+                ModeDeCapture::Zone => Mode::Zone,
+                ModeDeCapture::Fenetre => Mode::Fenetre,
+            },
+            actions: p.actions,
+        },
+        None => Suite::ordinaire(configuration.apres_capture),
+    }
+}
+
+/// Où se dit ce que la capture avait à dire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ou {
+    /// Sur sa carte.
+    Carte,
+    /// À l'accueil, montré pour l'occasion.
+    Accueil,
+    /// Nulle part : il n'y avait rien qui doive se voir.
+    Nulle,
+}
+
+/// Où dire ce que la capture avait à dire. `doit_se_voir` : un avertissement de la capture,
+/// un échec, une copie faite sans le filigrane qu'on ne sait pas lire — pas une simple
+/// confirmation. Sans carte, l'accueil le montre ; il montre aussi la capture lancée depuis
+/// lui, qui ne montrerait rien sinon. Une capture qui ouvre l'éditeur n'a pas besoin de
+/// l'accueil pour se voir.
+pub fn ou_dire(carte: bool, editeur: bool, doit_se_voir: bool, depuis_l_accueil: bool) -> Ou {
+    if carte {
+        Ou::Carte
+    } else if doit_se_voir || (depuis_l_accueil && !editeur) {
+        Ou::Accueil
+    } else {
+        Ou::Nulle
+    }
+}
+
+/// Ce que la capture a à dire, en un seul message : les avertissements de la capture — un
+/// écran qui n'a pas pu l'être —, puis ce qu'ont dit ses actions. Et s'il doit se voir : un
+/// avertissement ou un échec le doit, une simple confirmation non.
+pub fn ce_qui_se_dit(avertissements: &[String], actions: Vec<Message>) -> (Option<Message>, bool) {
+    let mut tout = Vec::new();
+    if !avertissements.is_empty() {
+        tout.push(Message::dire(avertissements.join(tr().commun.separateur)));
+    }
+    tout.extend(actions);
+    let erreur = tout.iter().any(|m| m.erreur);
+    let doit_se_voir = erreur || !avertissements.is_empty();
+    let message = (!tout.is_empty()).then(|| Message {
+        texte: tout
+            .iter()
+            .map(|m| m.texte.as_str())
+            .collect::<Vec<_>>()
+            .join(tr().commun.separateur),
+        erreur,
+        depuis: Instant::now(),
+    });
+    (message, doit_se_voir)
+}
+
+/// Une capture rangée, et ce qu'il faut pour la montrer.
+struct Rangee {
+    entree: Entree,
+    ecran: capture::Ecran,
+    voisins: Vec<[f64; 4]>,
+    avertissements: Vec<String>,
+    /// Le filigrane de son image visible.
+    tampon: Tampon,
+}
 
 /// Les écrans figés, et ce qu'il faut pour ranger la zone qu'on y choisira.
 pub struct Preparation {
@@ -233,6 +341,8 @@ enum Etat {
         /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
         poses: Vec<Pose>,
         depuis_l_accueil: bool,
+        /// Ce qui suivra la capture.
+        suite: Suite,
     },
 }
 
@@ -324,7 +434,13 @@ fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
 pub struct Chaine {
     capteur: Box<dyn Capteur>,
     bibliotheque: Result<Bibliotheque, String>,
-    raccourci: Raccourci,
+    raccourcis: Raccourcis,
+    /// La configuration dont les préréglages ont été enregistrés : une autre les fait
+    /// accorder.
+    generation_des_raccourcis: Option<u64>,
+    /// L'application qui avait la main au moment du raccourci : on la lui rend quand la
+    /// capture ne montre rien (macOS).
+    appli_d_avant: Option<plateforme::AppliDAvant>,
     barre: Result<BarreDesMenus, String>,
     etat: Etat,
     message: Option<Message>,
@@ -350,7 +466,7 @@ pub struct Chaine {
     /// n'existe qu'à la passe qui suit celle qui l'a montrée, et un `Focus` envoyé avant
     /// se perd.
     focaliser_l_editeur: u32,
-    capture_differee: Option<(Instant, bool)>,
+    capture_differee: Option<(Instant, bool, Suite)>,
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
@@ -376,7 +492,7 @@ impl Chaine {
         apparence::installer(ctx);
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
-        let raccourci = Raccourci::installer(ctx);
+        let raccourcis = Raccourcis::installer(ctx);
         let barre = BarreDesMenus::installer(ctx, raccourci::etiquette());
         let reveil = ctx.clone();
         let mise_a_jour = MiseAJour::demarrer(configuration.clone(), move || {
@@ -386,7 +502,9 @@ impl Chaine {
         let mut chaine = Chaine {
             capteur: capture::du_systeme(factice),
             bibliotheque: Bibliotheque::du_systeme(),
-            raccourci,
+            raccourcis,
+            generation_des_raccourcis: None,
+            appli_d_avant: None,
             barre,
             etat: Etat::Accueil,
             message: None,
@@ -653,23 +771,39 @@ impl Chaine {
 
     // --- La capture -------------------------------------------------------------------------
 
-    fn demander_la_capture(&mut self, ctx: &egui::Context) {
+    /// Une capture ordinaire : ce que les réglages disent de chaque capture.
+    fn demander_une_capture(&mut self, ctx: &egui::Context) {
+        let suite = Suite::ordinaire(self.configuration.apres_capture());
+        self.demander_la_capture(ctx, suite);
+    }
+
+    fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite) {
         if matches!(self.etat, Etat::Selection { .. }) {
             return;
         }
-        let depuis_l_accueil = matches!(self.etat, Etat::Accueil);
+        // Une capture déjà demandée garde d'où elle l'a été ; le geste le plus récent dit ce
+        // qui la suivra.
+        let depuis_l_accueil = match self.capture_differee {
+            Some((_, depuis, _)) => depuis,
+            None => {
+                // Avant que la sélection ne prenne la main : le menu de l'icône ne la prend
+                // pas, le raccourci non plus.
+                self.appli_d_avant = plateforme::appli_au_premier_plan();
+                matches!(self.etat, Etat::Accueil)
+            }
+        };
         // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés.
         if self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran() {
             Chaine::racine(ctx, ViewportCommand::Visible(false));
             self.etat = Etat::Repos;
-            self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil));
+            self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil, suite));
             ctx.request_repaint_after(DISPARITION);
         } else {
-            self.capturer(ctx, depuis_l_accueil);
+            self.capturer(ctx, depuis_l_accueil, suite);
         }
     }
 
-    fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool) {
+    fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool, suite: Suite) {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(preparation) => {
                 let fenetres: Vec<_> = preparation
@@ -679,6 +813,8 @@ impl Chaine {
                     .collect();
                 let poses = vec![Pose::Attendue; fenetres.len()];
                 let commun = selection::partage(&preparation.ecrans, preparation.ecran_du_pointeur);
+                // Le mode du préréglage ; les lettres de la sélection en changent toujours.
+                verrou(&commun).mode = suite.mode;
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
@@ -686,6 +822,7 @@ impl Chaine {
                     passes: 0,
                     poses,
                     depuis_l_accueil,
+                    suite,
                 };
                 plateforme::au_premier_plan();
                 Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
@@ -797,7 +934,12 @@ impl Chaine {
         zone: RectPx,
         fenetre: Option<usize>,
     ) {
-        let Etat::Selection { preparation, .. } = std::mem::replace(&mut self.etat, Etat::Repos)
+        let Etat::Selection {
+            preparation,
+            depuis_l_accueil,
+            suite,
+            ..
+        } = std::mem::replace(&mut self.etat, Etat::Repos)
         else {
             return;
         };
@@ -814,42 +956,109 @@ impl Chaine {
             ),
             Err(e) => Err(e.clone()),
         };
-        let ecran = preparation.ecrans[indice].ecran.clone();
-        let voisins = preparation
-            .ecrans
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != indice)
-            .filter_map(|(_, fige)| fige.ecran.cadre)
-            .collect();
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
-        let configuration = self.configuration.clone();
-        match rangee.and_then(|entree| Vignette::new(ctx, entree, ecran, voisins, &configuration)) {
-            Ok(vignette) => {
-                self.relire_la_bibliotheque();
-                self.relire_le_tiroir();
-                self.message = None;
-                let carte = self.pile.poser(vignette);
-                {
-                    // Ce que la capture a à dire se lit sur sa carte.
-                    let mut vignette = verrou(&carte);
-                    if !preparation.avertissements.is_empty() {
-                        vignette.dire(preparation.avertissements.join(tr().commun.separateur));
-                    } else if tampon.alerte() {
-                        vignette.signaler(configuration::avec_note(
-                            tr().accueil.rangee,
-                            &tampon,
-                            "",
-                        ));
-                    }
-                }
-                self.disposer_la_pile(ctx);
-                plateforme::au_premier_plan();
+        match rangee {
+            Ok(entree) => {
+                let ecran = preparation.ecrans[indice].ecran.clone();
+                let voisins = preparation
+                    .ecrans
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != indice)
+                    .filter_map(|(_, fige)| fige.ecran.cadre)
+                    .collect();
+                let rangee = Rangee {
+                    entree,
+                    ecran,
+                    voisins,
+                    avertissements: preparation.avertissements,
+                    tampon,
+                };
+                self.apres_la_capture(ctx, rangee, suite, depuis_l_accueil);
             }
             Err(e) => {
                 self.signaler((tr().accueil.capture_non_rangee)(&e));
                 self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    /// Ce qui suit une capture rangée : ses actions, dans l'ordre — la vignette, la copie,
+    /// l'éditeur. Ce que la capture a à dire se lit sur sa carte ; sans carte, à l'accueil
+    /// ([`ou_dire`]) : rien ne se perd faute de vignette. Une capture qui ne montre rien rend
+    /// la main à l'application d'avant.
+    fn apres_la_capture(
+        &mut self,
+        ctx: &egui::Context,
+        rangee: Rangee,
+        suite: Suite,
+        depuis_l_accueil: bool,
+    ) {
+        self.relire_la_bibliotheque();
+        self.relire_le_tiroir();
+        self.message = None;
+        let configuration = self.configuration.clone();
+        let Rangee {
+            entree,
+            ecran,
+            voisins,
+            avertissements,
+            tampon,
+        } = rangee;
+        let mut a_dire: Vec<Message> = Vec::new();
+        let carte = if suite.actions.vignette {
+            match Vignette::new(ctx, entree.clone(), ecran, voisins, &configuration) {
+                Ok(vignette) => Some(self.pile.poser(vignette)),
+                Err(e) => {
+                    a_dire.push(Message::signaler((tr().accueil.vignette_ne_relit_pas)(&e)));
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        if suite.actions.copier {
+            let copie = match &carte {
+                Some(carte) => verrou(carte).copie(ctx, &configuration),
+                None => copier_l_entree(ctx, &entree, &configuration),
+            };
+            a_dire.push(copie);
+        } else if tampon.alerte() {
+            a_dire.push(Message::signaler(configuration::avec_note(
+                tr().accueil.rangee,
+                &tampon,
+                "",
+            )));
+        }
+        let (message, doit_se_voir) = ce_qui_se_dit(&avertissements, a_dire);
+        if suite.actions.annoter {
+            self.ouvrir_l_editeur(ctx, Some(&entree.document));
+        }
+        match ou_dire(
+            carte.is_some(),
+            suite.actions.annoter,
+            doit_se_voir,
+            depuis_l_accueil,
+        ) {
+            Ou::Carte => {
+                if let Some(carte) = &carte {
+                    verrou(carte).message = message;
+                }
+                self.disposer_la_pile(ctx);
+                plateforme::au_premier_plan();
+            }
+            Ou::Accueil => {
+                self.message =
+                    Some(message.unwrap_or_else(|| Message::dire(tr().accueil.rangee_seulement)));
+                self.montrer_l_accueil(ctx);
+            }
+            Ou::Nulle if suite.actions.annoter => {}
+            Ou::Nulle => {
+                // Rien ne s'est montré : la main revient à l'application d'avant, où l'on
+                // collera ce qui vient d'être copié.
+                self.au_repos(ctx);
+                plateforme::rendre_la_main(self.appli_d_avant.take());
             }
         }
     }
@@ -932,6 +1141,16 @@ impl Chaine {
             plateforme::dans_le_dock(self.fenetre_ouverte());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
+            // Une capture qui n'ouvrait que l'éditeur ne laisse pas de carte (issue #34) :
+            // sans icône dans la barre des menus, l'accueil revient, comme après la
+            // dernière carte — sinon plus rien ne se voit de l'application.
+            if !self.quitter
+                && self.pile.est_vide()
+                && !self.fenetre_ouverte()
+                && matches!(self.etat, Etat::Repos)
+            {
+                self.au_repos(ctx);
+            }
         }
         if renonce {
             // Une relance à laquelle on renonce ne reste pas en attente : le « Quitter »
@@ -958,12 +1177,12 @@ impl Chaine {
 
     fn action_du_menu(&mut self, ctx: &egui::Context, action: ActionDuMenu) {
         match action {
-            ActionDuMenu::Capturer => self.demander_la_capture(ctx),
+            ActionDuMenu::Capturer => self.demander_une_capture(ctx),
             ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
             ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
             ActionDuMenu::Accueil => {
-                self.raccourci.reessayer();
+                self.raccourcis.reessayer();
                 self.montrer_l_accueil(ctx);
             }
             ActionDuMenu::Quitter => self.quitter(ctx),
@@ -1209,6 +1428,7 @@ impl Chaine {
                         ctx,
                         self.configuration.clone(),
                         self.mise_a_jour.clone(),
+                        self.raccourcis.etats(),
                     ),
                     ouvert: true,
                 })));
@@ -1274,7 +1494,7 @@ impl Chaine {
     fn panneau(&self) -> chrome::Panneau {
         let touche = raccourci::etiquette();
         let mut lignes = Vec::new();
-        let verdict = &self.raccourci.verdict;
+        let verdict = &self.raccourcis.verdict;
         lignes.push(chrome::Ligne {
             icone: if verdict.est_pret() {
                 Icone::Coche
@@ -1285,6 +1505,7 @@ impl Chaine {
             alerte: !verdict.est_pret(),
             bouton: (!verdict.est_pret()).then(|| (REESSAYER, tr().accueil.reessayer.to_owned())),
         });
+        self.lignes_des_prereglages(&mut lignes, verdict.est_pret());
         let mut ligne = |icone, alerte, texte: String| {
             lignes.push(chrome::Ligne {
                 icone,
@@ -1401,6 +1622,69 @@ impl Chaine {
         }
     }
 
+    /// Les lignes de l'accueil pour les raccourcis des préréglages : une par raccourci refusé
+    /// ou gardé par le système — la première porte *Réessayer* si la ligne du raccourci
+    /// principal ne le porte pas —, et une pour tous ceux qui sont prêts.
+    fn lignes_des_prereglages(&self, lignes: &mut Vec<chrome::Ligne>, principal_pret: bool) {
+        let prereglages = self.configuration.prereglages();
+        let nom = |accord| {
+            prereglages
+                .iter()
+                .find(|p| p.raccourci == Some(accord))
+                .map_or(String::new(), |p| p.nom.clone())
+        };
+        let mut prets = Vec::new();
+        let mut bouton_pose = !principal_pret;
+        for inscription in self.raccourcis.prereglages() {
+            let touche = raccourci::etiquette_de(inscription.accord, raccourci::Systeme::ICI);
+            if inscription.verdict.est_pret() {
+                prets.push((tr().raccourci.prereglage_dans_la_liste)(
+                    &touche,
+                    &nom(inscription.accord),
+                ));
+                continue;
+            }
+            lignes.push(chrome::Ligne {
+                icone: Icone::Alerte,
+                texte: inscription
+                    .verdict
+                    .phrase_de_prereglage(&nom(inscription.accord), &touche),
+                alerte: true,
+                bouton: (!std::mem::replace(&mut bouton_pose, true))
+                    .then(|| (REESSAYER, tr().accueil.reessayer.to_owned())),
+            });
+        }
+        if !prets.is_empty() {
+            lignes.push(chrome::Ligne {
+                icone: Icone::Coche,
+                texte: (tr().raccourci.prereglages_prets)(&prets.join(tr().commun.separateur)),
+                alerte: false,
+                bouton: None,
+            });
+        }
+    }
+
+    /// Enregistre les raccourcis des préréglages quand la configuration a changé, et le dit
+    /// aux réglages et à l'accueil.
+    fn accorder_les_raccourcis(&mut self, ctx: &egui::Context) {
+        let generation = self.configuration.generation();
+        if self.generation_des_raccourcis == Some(generation) {
+            return;
+        }
+        self.generation_des_raccourcis = Some(generation);
+        let accords: Vec<_> = self
+            .configuration
+            .prereglages()
+            .iter()
+            .filter_map(|p| p.raccourci)
+            .collect();
+        self.raccourcis.accorder(&accords);
+        ctx.request_repaint_of(FenetreDesReglages::identifiant());
+        if matches!(self.etat, Etat::Accueil) {
+            ctx.request_repaint();
+        }
+    }
+
     fn accueil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let panneau = self.panneau();
@@ -1439,10 +1723,10 @@ impl Chaine {
         };
         for evenement in evenements {
             match evenement {
-                Evenement::Clic { cle: REESSAYER, .. } => self.raccourci.reessayer(),
+                Evenement::Clic { cle: REESSAYER, .. } => self.raccourcis.reessayer(),
                 Evenement::Clic { cle: CAPTURER, .. } => {
                     self.message = None;
-                    self.demander_la_capture(&ctx);
+                    self.demander_une_capture(&ctx);
                 }
                 Evenement::Clic { cle: EDITEUR, .. } => self.ouvrir_l_editeur(&ctx, None),
                 Evenement::Clic {
@@ -1461,6 +1745,21 @@ impl Chaine {
     }
 }
 
+/// Copie une capture rangée qui n'a pas de carte, comme le fait *Copier* sur la sienne.
+fn copier_l_entree(
+    ctx: &egui::Context,
+    entree: &Entree,
+    configuration: &configuration::Partage,
+) -> Message {
+    let tampon = configuration.tampon(SortieDeLImage::Copie);
+    let copie = bibliotheque::sortie(
+        entree,
+        &configuration.tampon(SortieDeLImage::Enregistrement),
+    )
+    .and_then(|sortie| sortie.copier(ctx, &tampon));
+    pile::message_de_la_copie(copie, &tampon)
+}
+
 /// Où le filigrane est posé, s'il l'est quelque part : à la copie, à l'enregistrement.
 fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<(bool, bool)> {
     let copie = configuration
@@ -1476,18 +1775,20 @@ impl eframe::App for Chaine {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let j = apparence::jetons(ctx);
         plateforme::accorder_les_barres_de_titre(j.chrome, j.texte);
-        if self.raccourci.presse() {
-            self.demander_la_capture(ctx);
+        self.accorder_les_raccourcis(ctx);
+        if let Some(declencheur) = self.raccourcis.presse() {
+            let suite = suite_de(declencheur, &self.configuration.configuration());
+            self.demander_la_capture(ctx, suite);
         }
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);
         }
         self.suivre_les_menus_des_epingles(ctx);
-        if let Some((quand, depuis_l_accueil)) = self.capture_differee {
+        if let Some((quand, depuis_l_accueil, suite)) = self.capture_differee {
             let maintenant = Instant::now();
             if maintenant >= quand {
                 self.capture_differee = None;
-                self.capturer(ctx, depuis_l_accueil);
+                self.capturer(ctx, depuis_l_accueil, suite);
             } else {
                 ctx.request_repaint_after(quand - maintenant);
             }
@@ -1543,6 +1844,93 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    // --- Ce qui suit une capture (issue #34) --------------------------------------------
+
+    fn avec_un_prereglage() -> Configuration {
+        use ccraft_coeur::{Accord, Modificateur, Prereglage, Touche};
+        Configuration {
+            apres_capture: Actions {
+                vignette: true,
+                copier: true,
+                annoter: false,
+            },
+            prereglages: vec![Prereglage {
+                nom: "Zone puis copier".into(),
+                raccourci: Some(
+                    Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap(),
+                ),
+                mode: ModeDeCapture::Fenetre,
+                actions: Actions {
+                    vignette: false,
+                    copier: true,
+                    annoter: false,
+                },
+            }],
+            ..Configuration::default()
+        }
+    }
+
+    #[test]
+    fn les_actions_d_un_prereglage_remplacent_celles_de_chaque_capture() {
+        use ccraft_coeur::{Accord, Modificateur, Touche};
+        let configuration = avec_un_prereglage();
+        let accord = configuration.prereglages[0].raccourci.unwrap();
+        let suite = suite_de(Declencheur::Prereglage(accord), &configuration);
+        // Chaque capture montre la vignette ; le préréglage, non : rien ne s'ajoute.
+        assert_eq!(
+            suite,
+            Suite {
+                mode: Mode::Fenetre,
+                actions: Actions {
+                    vignette: false,
+                    copier: true,
+                    annoter: false,
+                },
+            }
+        );
+        assert_eq!(
+            suite_de(Declencheur::Principal, &configuration),
+            Suite::ordinaire(configuration.apres_capture)
+        );
+        // Un préréglage retiré entre la pression et sa lecture : une capture ordinaire.
+        let retire = Accord::nouveau(Modificateur::Option, Touche::Fonction(5)).unwrap();
+        assert_eq!(
+            suite_de(Declencheur::Prereglage(retire), &configuration),
+            Suite::ordinaire(configuration.apres_capture)
+        );
+    }
+
+    #[test]
+    fn sans_carte_ce_qui_doit_se_voir_se_dit_a_l_accueil() {
+        let copiee = || vec![Message::dire("Copiée")];
+        let refusee = || vec![Message::signaler("Impossible de copier")];
+        let ecran = ["l'écran 2 n'a pas pu être capturé".to_owned()];
+
+        // Une copie faite ne se montre pas ; le dire n'est pas une raison d'ouvrir l'accueil.
+        let (message, doit) = ce_qui_se_dit(&[], copiee());
+        assert!(message.is_some_and(|m| !m.erreur) && !doit);
+        assert_eq!(ou_dire(false, false, doit, false), Ou::Nulle);
+
+        // Une copie refusée, un écran manquant : sans carte, à l'accueil.
+        let (message, doit) = ce_qui_se_dit(&[], refusee());
+        assert!(message.is_some_and(|m| m.erreur) && doit);
+        assert_eq!(ou_dire(false, false, doit, false), Ou::Accueil);
+        let (message, doit) = ce_qui_se_dit(&ecran, copiee());
+        let message = message.unwrap();
+        assert!(doit && message.texte.contains("écran 2") && message.texte.contains("Copiée"));
+        assert_eq!(ou_dire(false, false, doit, false), Ou::Accueil);
+        // L'éditeur ouvert ne dispense pas de le dire.
+        assert_eq!(ou_dire(false, true, doit, false), Ou::Accueil);
+
+        // Avec une carte, c'est elle qui le dit.
+        assert_eq!(ou_dire(true, false, doit, true), Ou::Carte);
+        // Depuis l'accueil, une capture qui ne montre rien y revient ; l'éditeur la montre.
+        assert_eq!(ou_dire(false, false, false, true), Ou::Accueil);
+        assert_eq!(ou_dire(false, true, false, true), Ou::Nulle);
+        let (message, doit) = ce_qui_se_dit(&[], Vec::new());
+        assert!(message.is_none() && !doit);
+    }
 
     fn dossier(nom: &str) -> PathBuf {
         let d =

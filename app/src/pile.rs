@@ -142,6 +142,19 @@ pub fn glissement(depart: [f64; 2], fin: [f64; 2], ecoule: f32, duree: f32) -> (
     )
 }
 
+/// Ce que dit une copie : sa confirmation, un avertissement si elle part sans le filigrane
+/// qu'on ne sait pas lire, ou son échec.
+pub fn message_de_la_copie(
+    copie: Result<String, String>,
+    tampon: &configuration::Tampon,
+) -> Message {
+    match copie {
+        Ok(texte) if tampon.alerte() => Message::signaler(texte),
+        Ok(texte) => Message::dire(texte),
+        Err(e) => Message::signaler((tr().commun.impossible_de_copier)(&e)),
+    }
+}
+
 /// La carte se ferme-t-elle parce qu'un glisser a déposé sa capture ? Seulement si les
 /// réglages le demandent (issue #33). Le dépôt se lit une fois, que la carte se ferme ou non :
 /// régler la fermeture après coup ne ferme pas sur un dépôt d'avant.
@@ -268,25 +281,27 @@ impl Vignette {
         self.ecran.zone_utile.or(self.ecran.cadre)
     }
 
-    pub fn dire(&mut self, texte: impl Into<String>) {
-        self.message = Some(Message::dire(texte));
-    }
-
     pub fn signaler(&mut self, texte: impl Into<String>) {
         self.message = Some(Message::signaler(texte));
     }
 
     /// Copie l'image ; ce qui en sort se lit sur cette carte.
     pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
+        self.message = Some(self.copie(ctx, configuration));
+    }
+
+    /// Copie l'image, et rend ce qu'il faut en dire : une confirmation, ou un échec — une
+    /// copie refusée, ou faite sans le filigrane qu'on ne sait pas lire.
+    pub fn copie(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Message {
         let tampon = configuration.tampon(SortieDeLImage::Copie);
         let copie = self
             .a_jour(ctx, configuration)
             .and_then(|()| self.sortie.copier(ctx, &tampon));
-        match copie {
-            Ok(texte) if tampon.alerte() => self.signaler(texte),
-            Ok(texte) => self.dire(texte),
-            Err(e) => self.signaler((tr().commun.impossible_de_copier)(&e)),
-        }
+        message_de_la_copie(copie, &tampon)
     }
 
     /// Ce qu'il faut pour glisser l'image visible : elle doit porter le filigrane réglé.
