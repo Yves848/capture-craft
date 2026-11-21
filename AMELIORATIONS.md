@@ -121,6 +121,25 @@ seulement.
 
 **En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
 
+### A-38 — Les préréglages de capture
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #34, analyse de CleanShot X
+
+Chaque capture montrait sa vignette, et rien d'autre. Ce qui la suit se règle — vignette,
+copie, éditeur —, et des préréglages font d'un raccourci « zone puis action » : un nom, un
+mode, des actions qui remplacent celles de chaque capture. Le raccourci se choisit parmi ceux
+qui tiennent sur AZERTY comme sur QWERTY ; un refus se dit à l'accueil et sous le préréglage.
+La configuration passe en version 6 (ADR 0035). **Vu marcher** : sous Linux, les tests, et
+sur un écran virtuel un raccourci pris par un autre client puis rendu par *Réessayer*,
+« zone puis copier » sans vignette, « fenêtre puis éditeur », un raccourci changé dans les
+réglages et réenregistré.
+
+**Jamais vu** : sur le Mac ou le PC — l'enregistrement des raccourcis, la lecture des
+raccourcis de macOS, la main rendue à l'application d'avant. **Reste** : pas d'entrée de
+préréglage dans le menu de l'icône ; le traitement et les destinations de la spécification.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-37 — Les styles de flèche et de texte
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #43, analyse de CleanShot X

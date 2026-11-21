@@ -47,7 +47,7 @@ langue qui manque, si.
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
-| 6 | La langue du texte reconnu, `texte_reconnu` | non publiée |
+| 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | à venir |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -55,7 +55,8 @@ version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, 
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
 que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture,
-en version 6 dès qu'une langue est choisie pour le texte reconnu.
+en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
+langue est choisie pour le texte reconnu.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -150,6 +151,63 @@ Absent, aucun. C'est un style de cadre de l'éditeur et ses réglages ; seul `st
 Le cadre se dessine à la densité de chaque capture : un filet d'un point fait deux pixels sur
 un écran Retina. Sur une fenêtre détourée, il prend les coins arrondis de la fenêtre et, s'il
 n'a pas d'ombre, la sienne. L'éditeur le change ou le retire ; l'original n'en sait rien.
+
+**`apres_capture`** — version 6, facultatif : ce qui suit chaque capture — celle du raccourci
+principal, du menu et de l'accueil
+([ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
+Une liste d'actions, chacune une fois, dans cet ordre :
+
+| Action | Ce qu'elle fait |
+|---|---|
+| `vignette` | Montre la vignette de la capture |
+| `copier` | Copie l'image, comme le bouton *Copier* de la vignette — filigrane compris s'il est posé à la copie |
+| `annoter` | Ouvre la capture dans l'éditeur |
+
+La bibliothèque prend toujours la capture : ce n'est pas une action. Absent, `["vignette"]` —
+le défaut, qui ne s'écrit pas. Une liste vide range la capture sans rien montrer. Sans vignette,
+ce que la capture a à dire — un écran qui n'a pas pu l'être, une copie refusée, un filigrane
+qu'on ne sait pas lire — se dit à l'accueil.
+
+**`prereglages`** — version 6, facultatif : vingt préréglages au plus, chacun un raccourci qui
+fait d'un geste « zone puis action ». Absent ou vide, aucun.
+
+| Champ | Valeurs | Ce qu'il règle |
+|---|---|---|
+| `nom` | 60 caractères au plus, sur une ligne, pas vide | Son nom, à l'accueil et dans les réglages |
+| `raccourci` | ci-dessous ; facultatif | Le raccourci qui le lance ; absent, il ne se déclenche pas |
+| `mode` | `zone`, `fenetre` | Le mode où s'ouvre la sélection ; ses lettres en changent toujours. `zone` par défaut, qui ne s'écrit pas |
+| `actions` | une liste, comme `apres_capture` ; exigé | Ses actions, qui **remplacent** celles de chaque capture : rien ne s'y ajoute |
+
+Le raccourci s'écrit `commande+maj+C` : `maj`, avec `commande` — ⌘ sous macOS, Ctrl ailleurs —
+ou `option` — ⌥, Alt —, jamais les deux, qui feraient Ctrl+Alt, AltGr sur un clavier
+français. L'ordre des modificateurs ne compte pas ; il s'écrit toujours `commande+maj+` ou
+`option+maj+`. La touche, en dernier, est :
+
+- une lettre majuscule à la même place en AZERTY et en QWERTY : `B` à `Y`, sauf `M`, `Q` et `W`
+  — ni `A` ni `Z` ;
+- un chiffre de la rangée du haut, `0` à `9` — sur AZERTY, ⇧ les donne ;
+- une touche de fonction, `F1` à `F12`.
+
+`commande+maj+4` est réservé : c'est ⇧⌘4, la capture de macOS. Deux préréglages n'ont pas le
+même raccourci. Un raccourci hors de ces règles rend la configuration illisible, comme toute
+valeur hors de ses bornes : l'application et `ccraft` la lisent de même.
+
+```json
+"apres_capture": ["vignette", "copier"],
+"prereglages": [
+  {
+    "nom": "Zone puis copier",
+    "raccourci": "commande+maj+C",
+    "actions": ["copier"]
+  },
+  {
+    "nom": "Fenêtre à annoter",
+    "raccourci": "option+maj+F5",
+    "mode": "fenetre",
+    "actions": ["annoter"]
+  }
+]
+```
 
 **`texte_reconnu`** — version 6, facultatif : le mode *Texte* de la sélection, qui fait d'une
 zone du texte dans le presse-papiers

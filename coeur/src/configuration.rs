@@ -1,7 +1,8 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
-//! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), la
-//! langue du texte qu'on y reconnaît (issue #35) — ou pour toute l'application — sa langue
+//! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), ce qui
+//! suit chacune et les préréglages (issue #34), la langue du texte qu'on y reconnaît
+//! (issue #35) — ou pour toute l'application — sa langue
 //! (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -13,6 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::prereglage::{self, Actions, Prereglage};
 use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 
 /// Ce que porte le champ `format` de toute configuration.
@@ -32,6 +34,8 @@ const VERSION_DE_LA_VIGNETTE: u32 = 4;
 const VERSION_DES_FENETRES: u32 = 5;
 /// La version qui a ajouté le cadre posé d'office sur chaque capture (issue #42).
 const VERSION_DU_CADRE: u32 = 5;
+/// La version qui a ajouté ce qui suit chaque capture et les préréglages (issue #34).
+const VERSION_DES_PREREGLAGES: u32 = 6;
 /// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0039).
 const VERSION_DU_TEXTE_RECONNU: u32 = 6;
 
@@ -66,6 +70,12 @@ pub struct Configuration {
     /// Le cadre posé d'office sur chaque capture, dans son document (issue #42). Absent, rien
     /// n'est posé, et il ne s'écrit pas.
     pub cadre: Option<CadreDOffice>,
+    /// Ce qui suit chaque capture — celle du raccourci principal, du menu, de l'accueil
+    /// (issue #34, ADR 0035). La vignette seule par défaut, qui ne s'écrit pas.
+    pub apres_capture: Actions,
+    /// Les préréglages, dont les actions remplacent celles de chaque capture. Aucun par
+    /// défaut, et alors pas écrits.
+    pub prereglages: Vec<Prereglage>,
     /// La lecture du texte d'une zone (issue #35, ADR 0039). Par défaut, elle ne s'écrit pas.
     pub texte_reconnu: ReglageDuTexteReconnu,
 }
@@ -223,8 +233,20 @@ struct Ecrite<'a> {
     fenetres_detourees: &'a bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     cadre: &'a Option<CadreDOffice>,
+    #[serde(skip_serializing_if = "par_defaut")]
+    apres_capture: &'a Actions,
+    #[serde(skip_serializing_if = "aucun")]
+    prereglages: &'a Vec<Prereglage>,
     #[serde(skip_serializing_if = "ReglageDuTexteReconnu::est_par_defaut")]
     texte_reconnu: &'a ReglageDuTexteReconnu,
+}
+
+fn par_defaut(actions: &&Actions) -> bool {
+    actions.est_par_defaut()
+}
+
+fn aucun(prereglages: &&Vec<Prereglage>) -> bool {
+    prereglages.is_empty()
 }
 
 fn est_faux(valeur: &&bool) -> bool {
@@ -247,6 +269,8 @@ impl Serialize for Configuration {
             vignette: &self.vignette,
             fenetres_detourees: &self.fenetres_detourees,
             cadre: &self.cadre,
+            apres_capture: &self.apres_capture,
+            prereglages: &self.prereglages,
             texte_reconnu: &self.texte_reconnu,
         }
         .serialize(s)
@@ -276,8 +300,8 @@ pub enum SortieDeLImage {
 impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
-    /// glisser, les fenêtres détourées, aucun cadre posé d'office, la langue du texte reconnu
-    /// cherchée par le moteur.
+    /// glisser, les fenêtres détourées, aucun cadre posé d'office, la vignette seule après
+    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -288,6 +312,8 @@ impl Default for Configuration {
             vignette: ReglageDeLaVignette::default(),
             fenetres_detourees: true,
             cadre: None,
+            apres_capture: Actions::default(),
+            prereglages: Vec::new(),
             texte_reconnu: ReglageDuTexteReconnu::default(),
         }
     }
@@ -328,6 +354,12 @@ struct Lue {
     cadre: Option<CadreDOffice>,
     /// De même, la version 6.
     #[serde(default)]
+    apres_capture: Option<Actions>,
+    /// De même, la version 6.
+    #[serde(default)]
+    prereglages: Option<Vec<Prereglage>>,
+    /// De même, la version 6.
+    #[serde(default)]
     texte_reconnu: Option<ReglageDuTexteReconnu>,
 }
 
@@ -341,7 +373,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.texte_reconnu.est_par_defaut() {
+        if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
+            VERSION_DES_PREREGLAGES
+        } else if !self.texte_reconnu.est_par_defaut() {
             VERSION_DU_TEXTE_RECONNU
         } else if self.cadre.is_some() {
             VERSION_DU_CADRE
@@ -436,6 +470,22 @@ impl Configuration {
                 lue.version
             )));
         }
+        // Et pour ce qui suit chaque capture, et les préréglages : la 0.6.0, en version 5,
+        // refuserait l'un comme l'autre.
+        for (champ, present) in [
+            ("apres_capture", lue.apres_capture.is_some()),
+            ("prereglages", lue.prereglages.is_some()),
+        ] {
+            if present && lue.version < VERSION_DES_PREREGLAGES {
+                return Err(illisible(format!(
+                    "le champ « {champ} » est de la version {VERSION_DES_PREREGLAGES} du format, \
+                     et la configuration se déclare en version {}",
+                    lue.version
+                )));
+            }
+        }
+        let prereglages = lue.prereglages.unwrap_or_default();
+        prereglage::verifier(&prereglages).map_err(illisible)?;
         // Et pour le texte reconnu : la 0.6.0, en version 5, refuserait le champ.
         if let Some(texte_reconnu) = &lue.texte_reconnu {
             if lue.version < VERSION_DU_TEXTE_RECONNU {
@@ -463,6 +513,8 @@ impl Configuration {
             vignette: lue.vignette.unwrap_or_default(),
             fenetres_detourees: lue.fenetres_detourees.unwrap_or(true),
             cadre: lue.cadre,
+            apres_capture: lue.apres_capture.unwrap_or_default(),
+            prereglages,
             texte_reconnu: lue.texte_reconnu.unwrap_or_default(),
         };
         configuration.filigrane.dessin.preparer()?;
@@ -495,6 +547,7 @@ impl Configuration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prereglage::{Accord, ModeDeCapture};
 
     fn avec_texte(texte: &str) -> Configuration {
         let mut configuration = Configuration::default();
@@ -979,6 +1032,140 @@ mod tests {
             json.replace("\"cote\"", "\"coin\""),
         ] {
             assert!(Configuration::lire(&mauvaise).is_err(), "{mauvaise}");
+        }
+    }
+
+    fn avec_prereglages() -> Configuration {
+        Configuration {
+            apres_capture: Actions {
+                vignette: true,
+                copier: true,
+                annoter: false,
+            },
+            prereglages: vec![
+                Prereglage {
+                    nom: "Zone, puis copier".into(),
+                    raccourci: Some(Accord::lire("commande+maj+C").unwrap()),
+                    mode: ModeDeCapture::Zone,
+                    actions: Actions {
+                        vignette: false,
+                        copier: true,
+                        annoter: false,
+                    },
+                },
+                Prereglage {
+                    nom: "Fenêtre, puis annoter".into(),
+                    raccourci: Some(Accord::lire("option+maj+F5").unwrap()),
+                    mode: ModeDeCapture::Fenetre,
+                    actions: Actions {
+                        vignette: false,
+                        copier: false,
+                        annoter: true,
+                    },
+                },
+                Prereglage {
+                    nom: "Ranger seulement".into(),
+                    raccourci: None,
+                    mode: ModeDeCapture::Zone,
+                    actions: Actions::AUCUNE,
+                },
+            ],
+            ..avec_texte("Confidentiel")
+        }
+    }
+
+    /// Ce qui suit chaque capture et les préréglages demandent la version 6, chacun seul ; ils
+    /// se relisent tels qu'écrits, et rien ne s'écrit de ce qui vaut le défaut.
+    #[test]
+    fn les_prereglages_demandent_la_version_6() {
+        let avec = avec_prereglages();
+        let json = avec.ecrire();
+        assert_eq!(version_ecrite(&avec), 6);
+        assert_eq!(Configuration::lire(&json).unwrap(), avec);
+        assert!(
+            json.contains("\"apres_capture\": [\n    \"vignette\",\n    \"copier\"\n  ]")
+                && json.contains("\"raccourci\": \"option+maj+F5\"")
+                && json.contains("\"mode\": \"fenetre\"")
+                && json.contains("\"actions\": []"),
+            "{json}"
+        );
+        // Le mode zone, et un raccourci absent, ne s'écrivent pas.
+        assert_eq!(json.matches("\"mode\"").count(), 1, "{json}");
+        assert_eq!(json.matches("\"raccourci\"").count(), 2, "{json}");
+
+        let seuls_les_prereglages = Configuration {
+            apres_capture: Actions::default(),
+            ..avec.clone()
+        };
+        assert_eq!(version_ecrite(&seuls_les_prereglages), 6);
+        assert!(!seuls_les_prereglages.ecrire().contains("apres_capture"));
+        let seule_l_apres_capture = Configuration {
+            prereglages: Vec::new(),
+            ..avec.clone()
+        };
+        assert_eq!(version_ecrite(&seule_l_apres_capture), 6);
+        assert!(!seule_l_apres_capture.ecrire().contains("prereglages"));
+        // Sans rien choisir, comme avant.
+        let rien = Configuration {
+            apres_capture: Actions::default(),
+            prereglages: Vec::new(),
+            ..avec
+        };
+        assert_eq!(version_ecrite(&rien), 1);
+    }
+
+    /// La 0.6.0 lit les versions 1 à 5 et refuserait ces champs : une configuration qui les
+    /// porte en se déclarant plus ancienne est refusée ici aussi.
+    #[test]
+    fn les_prereglages_se_refusent_avant_la_version_6() {
+        let json = avec_prereglages().ecrire();
+        for ancienne in 1..=5 {
+            let declare = json.replace("\"version\": 6", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« apres_capture »") && erreur.contains("version 6"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let sans_apres = Configuration {
+            apres_capture: Actions::default(),
+            ..avec_prereglages()
+        }
+        .ecrire()
+        .replace("\"version\": 6", "\"version\": 5");
+        let erreur = Configuration::lire(&sans_apres).unwrap_err().to_string();
+        assert!(erreur.contains("« prereglages »"), "{erreur}");
+    }
+
+    /// Un raccourci hors des règles, deux préréglages au même raccourci, une action inconnue,
+    /// un préréglage sans actions : la configuration entière est refusée, et dit pourquoi.
+    #[test]
+    fn un_prereglage_hors_des_regles_rend_la_configuration_illisible() {
+        let json = avec_prereglages().ecrire();
+        for (mauvaise, raison) in [
+            (
+                json.replace("commande+maj+C", "commande+maj+A"),
+                "même place",
+            ),
+            (json.replace("commande+maj+C", "commande+maj+4"), "⇧⌘4"),
+            (
+                json.replace("option+maj+F5", "commande+maj+C"),
+                "même raccourci",
+            ),
+            (json.replace("\"annoter\"", "\"epingler\""), "epingler"),
+            (json.replace(",\n      \"actions\": []", ""), "actions"),
+            (
+                json.replace("\"actions\": []", "\"actions\": [],\n      \"cadre\": 1"),
+                "cadre",
+            ),
+            (json.replace("\"Ranger seulement\"", "\"\""), "pas de nom"),
+            (json.replace("\"fenetre\"", "\"ecran\""), "ecran"),
+        ] {
+            let erreur = Configuration::lire(&mauvaise)
+                .map(|_| ())
+                .unwrap_err()
+                .to_string();
+            assert!(erreur.contains(raison), "{raison} : {erreur}");
         }
     }
 }

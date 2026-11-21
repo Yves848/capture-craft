@@ -1,4 +1,5 @@
-//! Le raccourci global : `⇧⌘4` sous macOS, `Impr. écran` sous Windows et Linux.
+//! Les raccourcis globaux : le principal — `⇧⌘4` sous macOS, `Impr. écran` sous Windows et
+//! Linux —, et celui de chaque préréglage (issue #34, ADR 0035).
 //!
 //! Sur un clavier AZERTY de Mac, le `4` est la valeur majuscule de la touche `'` : `⇧⌘4`
 //! se tape donc tel quel, `⇧` faisant déjà partie de l'accord.
@@ -8,15 +9,20 @@
 //! même — c'est la capture du système qui part. Sous Windows 11, `Impr. écran` ouvre l'Outil
 //! Capture par défaut. Ni l'un ni l'autre ne se voit à l'enregistrement : on lit le réglage
 //! du système, et [`juger`] dit ce qu'il en est — à l'accueil, que l'utilisateur voit à
-//! chaque lancement.
+//! chaque lancement. Le raccourci d'un préréglage se juge de même ([`juger_un_prereglage`]) :
+//! refusé, ou gardé par macOS, il se dit à l'accueil et sous son préréglage.
 
+use std::str::FromStr;
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 
+use ccraft_coeur::{Accord, Modificateur, Touche};
 use eframe::egui;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 
 use crate::langue::tr;
+use crate::selection::verrou;
 
 /// Ce que le système fait de la touche que l'on veut.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +99,20 @@ impl Verdict {
             Verdict::Incertain { raison } => (tr().raccourci.incertain)(touche, raison),
         }
     }
+
+    /// Une phrase pour le raccourci `touche` du préréglage `nom`, à l'accueil et sous le
+    /// préréglage : ce qu'il faut faire pour qu'il marche.
+    pub fn phrase_de_prereglage(&self, nom: &str, touche: &str) -> String {
+        let r = &tr().raccourci;
+        match self {
+            Verdict::Pret => (r.prereglage_pret)(nom, touche),
+            Verdict::PrisParLeSysteme { reglage } => (r.prereglage_pris)(nom, touche, reglage),
+            Verdict::Refuse { raison, conseil } => {
+                (r.prereglage_refuse)(nom, touche, raison, conseil.unwrap_or(r.autre_raccourci))
+            }
+            Verdict::Incertain { raison } => (r.prereglage_incertain)(nom, touche, raison),
+        }
+    }
 }
 
 /// Juge le raccourci d'après le résultat de son enregistrement et le réglage du système.
@@ -154,67 +174,337 @@ fn touche() -> HotKey {
     }
 }
 
-/// Le raccourci enregistré, et ce qu'on en sait.
-pub struct Raccourci {
+/// Ce qui a été pressé : le raccourci principal, ou celui d'un préréglage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Declencheur {
+    Principal,
+    Prereglage(Accord),
+}
+
+/// La touche d'un préréglage pour `global-hotkey`, sur ce système : `commande` est ⌘ sous
+/// macOS et Ctrl ailleurs. La touche est nommée par sa place, comme `Code` ; macOS
+/// l'enregistre par sa place, Windows et Linux par son étiquette — les mêmes pour les
+/// touches qu'admet un préréglage, en AZERTY comme en QWERTY (ADR 0035).
+pub fn touche_de(accord: Accord, systeme: Systeme) -> HotKey {
+    let modificateur = match (accord.avec(), systeme) {
+        (Modificateur::Commande, Systeme::MacOs) => Modifiers::META,
+        (Modificateur::Commande, Systeme::Windows | Systeme::Linux) => Modifiers::CONTROL,
+        (Modificateur::Option, _) => Modifiers::ALT,
+    };
+    HotKey::new(
+        Some(modificateur | Modifiers::SHIFT),
+        code_de(accord.touche()),
+    )
+}
+
+fn code_de(touche: Touche) -> Code {
+    let nom = match touche {
+        Touche::Lettre(c) => format!("Key{c}"),
+        Touche::Chiffre(n) => format!("Digit{n}"),
+        Touche::Fonction(n) => format!("F{n}"),
+    };
+    Code::from_str(&nom).expect("chaque touche d'un préréglage a son code")
+}
+
+/// Un raccourci de préréglage tel qu'on le lit sur ce système : `⇧⌘C`, `⌥⇧F5` sous macOS,
+/// dans l'ordre des menus d'Apple ; `Ctrl+Maj+C`, `Alt+Maj+F5` ailleurs.
+pub fn etiquette_de(accord: Accord, systeme: Systeme) -> String {
+    let touche = accord.touche().nom();
+    let avec = modificateurs(accord.avec(), systeme);
+    match systeme {
+        Systeme::MacOs => format!("{avec}{touche}"),
+        Systeme::Windows | Systeme::Linux => format!("{avec}+{touche}"),
+    }
+}
+
+/// Les modificateurs d'un préréglage, comme les montre [`etiquette_de`] : `⇧⌘`, `Ctrl+Maj`.
+pub fn modificateurs(avec: Modificateur, systeme: Systeme) -> String {
+    let r = &tr().raccourci;
+    match (systeme, avec) {
+        (Systeme::MacOs, Modificateur::Commande) => "⇧⌘".into(),
+        (Systeme::MacOs, Modificateur::Option) => "⌥⇧".into(),
+        (_, Modificateur::Commande) => r.ctrl_maj.into(),
+        (_, Modificateur::Option) => r.alt_maj.into(),
+    }
+}
+
+/// Juge le raccourci d'un préréglage. `pris` : le réglage du système qui garde la touche,
+/// quand macOS la garde — l'enregistrement y réussit quand même.
+pub fn juger_un_prereglage(
+    enregistrement: Result<(), String>,
+    pris: Option<&'static str>,
+) -> Verdict {
+    match (enregistrement, pris) {
+        (Ok(()), Some(reglage)) => Verdict::PrisParLeSysteme { reglage },
+        (Ok(()), None) => Verdict::Pret,
+        (Err(raison), _) => Verdict::Refuse {
+            raison,
+            conseil: Some(tr().raccourci.autre_raccourci),
+        },
+    }
+}
+
+/// La raison d'un refus d'enregistrement, lisible : `global-hotkey` écrit la touche refusée
+/// en structure de Rust.
+fn raison(erreur: &global_hotkey::Error) -> String {
+    match erreur {
+        global_hotkey::Error::AlreadyRegistered(_) => tr().raccourci.deja_pris.to_owned(),
+        autre => autre.to_string(),
+    }
+}
+
+/// Le verdict de chaque raccourci de préréglage, que lisent les réglages.
+#[derive(Clone, Default)]
+pub struct Etats(Arc<Mutex<Vec<(Accord, Verdict)>>>);
+
+impl Etats {
+    /// Ce qu'on sait du raccourci `accord` ; `None` tant qu'il n'a pas été enregistré.
+    pub fn verdict(&self, accord: Accord) -> Option<Verdict> {
+        verrou(&self.0)
+            .iter()
+            .find(|(a, _)| *a == accord)
+            .map(|(_, v)| v.clone())
+    }
+}
+
+/// Le raccourci d'un préréglage, et ce qu'on en sait.
+pub struct Inscription {
+    pub accord: Accord,
+    touche: HotKey,
+    enregistre: bool,
+    pub verdict: Verdict,
+}
+
+/// Les raccourcis enregistrés, et ce qu'on en sait.
+pub struct Raccourcis {
     gestionnaire: Option<GlobalHotKeyManager>,
     touche: HotKey,
     enregistre: bool,
     presses: Receiver<GlobalHotKeyEvent>,
+    /// Le verdict du raccourci principal.
     pub verdict: Verdict,
+    prereglages: Vec<Inscription>,
+    etats: Etats,
 }
 
-impl Raccourci {
-    /// Enregistre le raccourci. Chaque pression réveille l'interface, même cachée.
-    pub fn installer(ctx: &egui::Context) -> Raccourci {
+impl Raccourcis {
+    /// Enregistre le raccourci principal. Chaque pression réveille l'interface, même cachée.
+    pub fn installer(ctx: &egui::Context) -> Raccourcis {
         let (vers, presses) = mpsc::channel();
         let reveil = ctx.clone();
         GlobalHotKeyEvent::set_event_handler(Some(move |evenement| {
             let _ = vers.send(evenement);
             reveil.request_repaint();
         }));
-        let mut raccourci = Raccourci {
+        let mut raccourcis = Raccourcis {
             gestionnaire: None,
             touche: touche(),
             enregistre: false,
             presses,
             verdict: Verdict::Pret,
+            prereglages: Vec::new(),
+            etats: Etats::default(),
         };
-        raccourci.reessayer();
-        raccourci
+        raccourcis.reessayer();
+        raccourcis
     }
 
-    /// Enregistre à nouveau — après qu'on a rendu la touche dans les réglages du système —,
-    /// et relit le réglage.
-    pub fn reessayer(&mut self) {
+    /// Ce que les réglages lisent des raccourcis des préréglages.
+    pub fn etats(&self) -> Etats {
+        self.etats.clone()
+    }
+
+    pub fn prereglages(&self) -> &[Inscription] {
+        &self.prereglages
+    }
+
+    /// Le gestionnaire, créé s'il ne l'est pas encore ; sa création ratée, la raison.
+    fn gestionnaire(&mut self) -> Result<&GlobalHotKeyManager, String> {
         if self.gestionnaire.is_none() {
-            match GlobalHotKeyManager::new() {
-                Ok(g) => self.gestionnaire = Some(g),
-                Err(e) => {
-                    self.verdict = juger(Systeme::ICI, Err(e.to_string()), &reglage_du_systeme());
-                    return;
-                }
-            }
+            self.gestionnaire = Some(GlobalHotKeyManager::new().map_err(|e| raison(&e))?);
         }
-        let gestionnaire = self.gestionnaire.as_ref().expect("créé juste avant");
-        if !self.enregistre {
-            match gestionnaire.register(self.touche) {
-                Ok(()) => self.enregistre = true,
-                Err(e) => {
-                    self.verdict = juger(Systeme::ICI, Err(e.to_string()), &reglage_du_systeme());
-                    return;
-                }
-            }
-        }
-        self.verdict = juger(Systeme::ICI, Ok(()), &reglage_du_systeme());
+        Ok(self.gestionnaire.as_ref().expect("créé juste avant"))
     }
 
-    /// Vrai si le raccourci a été pressé depuis la dernière fois.
-    pub fn presse(&self) -> bool {
-        let mut presse = false;
+    /// Enregistre à nouveau ce qui ne l'est pas — après qu'on a rendu la touche dans les
+    /// réglages du système, ou ailleurs —, et relit le réglage du système.
+    pub fn reessayer(&mut self) {
+        self.verdict = match self.enregistrer_le_principal() {
+            Ok(()) => juger(Systeme::ICI, Ok(()), &reglage_du_systeme()),
+            Err(e) => juger(Systeme::ICI, Err(e), &reglage_du_systeme()),
+        };
+        self.inscrire_les_prereglages();
+    }
+
+    fn enregistrer_le_principal(&mut self) -> Result<(), String> {
+        if !self.enregistre {
+            let touche = self.touche;
+            self.gestionnaire()?
+                .register(touche)
+                .map_err(|e| e.to_string())?;
+            self.enregistre = true;
+        }
+        Ok(())
+    }
+
+    /// Accorde les raccourcis enregistrés à ceux des préréglages : retire ceux qui ne
+    /// servent plus, enregistre les nouveaux. À chaque changement de la configuration.
+    pub fn accorder(&mut self, accords: &[Accord]) {
+        let anciens = std::mem::take(&mut self.prereglages);
+        for ancienne in &anciens {
+            if ancienne.enregistre
+                && !accords.contains(&ancienne.accord)
+                && let Some(gestionnaire) = &self.gestionnaire
+            {
+                let _ = gestionnaire.unregister(ancienne.touche);
+            }
+        }
+        let mut anciens: Vec<Option<Inscription>> = anciens.into_iter().map(Some).collect();
+        for accord in accords {
+            let gardee = anciens
+                .iter_mut()
+                .find(|a| a.as_ref().is_some_and(|a| a.accord == *accord))
+                .and_then(Option::take);
+            self.prereglages.push(gardee.unwrap_or_else(|| Inscription {
+                accord: *accord,
+                touche: touche_de(*accord, Systeme::ICI),
+                enregistre: false,
+                verdict: Verdict::Pret,
+            }));
+        }
+        self.inscrire_les_prereglages();
+    }
+
+    /// Enregistre les raccourcis des préréglages qui ne le sont pas, et juge chacun.
+    fn inscrire_les_prereglages(&mut self) {
+        let mut prereglages = std::mem::take(&mut self.prereglages);
+        for inscription in &mut prereglages {
+            let enregistrement = if inscription.enregistre {
+                Ok(())
+            } else {
+                match self.gestionnaire() {
+                    Ok(g) => g.register(inscription.touche).map_err(|e| raison(&e)),
+                    Err(e) => Err(e),
+                }
+            };
+            inscription.enregistre = enregistrement.is_ok();
+            inscription.verdict =
+                juger_un_prereglage(enregistrement, pris_par_le_systeme(inscription.accord));
+        }
+        self.prereglages = prereglages;
+        *verrou(&self.etats.0) = self
+            .prereglages
+            .iter()
+            .map(|i| (i.accord, i.verdict.clone()))
+            .collect();
+    }
+
+    /// Ce qui a été pressé depuis la dernière fois — le plus récent, si plusieurs l'ont été.
+    pub fn presse(&self) -> Option<Declencheur> {
+        let mut presse = None;
         while let Ok(evenement) = self.presses.try_recv() {
-            presse |= evenement.id == self.touche.id() && evenement.state == HotKeyState::Pressed;
+            if evenement.state != HotKeyState::Pressed {
+                continue;
+            }
+            if evenement.id == self.touche.id() {
+                presse = Some(Declencheur::Principal);
+            } else if let Some(inscription) = self
+                .prereglages
+                .iter()
+                .find(|i| i.touche.id() == evenement.id)
+            {
+                presse = Some(Declencheur::Prereglage(inscription.accord));
+            }
         }
         presse
+    }
+}
+
+/// Le réglage de macOS qui garde la touche de ce préréglage, s'il la garde.
+#[cfg(target_os = "macos")]
+fn pris_par_le_systeme(accord: Accord) -> Option<&'static str> {
+    macos::raccourcis_du_systeme().ok().and_then(|entrees| {
+        macos_garde(accord, &entrees).then_some(tr().raccourci.reglage_macos_clavier)
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pris_par_le_systeme(_accord: Accord) -> Option<&'static str> {
+    None
+}
+
+/// Une entrée des raccourcis symboliques de macOS : son numéro, si elle est active, et sa
+/// touche — le code de touche de Carbon et les modificateurs —, quand elle en dit une.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EntreeDuSysteme {
+    pub numero: i64,
+    pub active: bool,
+    pub parametres: Option<(i64, i64)>,
+}
+
+/// Les modificateurs des raccourcis symboliques : ⇧, ⌃, ⌥, ⌘. Le bit de la touche fn, que
+/// portent les touches de fonction, ne compte pas.
+const MASQUE_DES_MODIFICATEURS: i64 = 0x20000 | 0x40000 | 0x80000 | 0x100000;
+
+/// Les raccourcis de capture de macOS qu'un préréglage peut viser, et qui valent tant que le
+/// système ne les a pas écrits : ⇧⌘3 (numéro 28) et ⇧⌘5 (numéro 184).
+const PAR_DEFAUT_DE_MACOS: [(i64, i64, i64); 2] = [(28, 20, 0x120000), (184, 23, 0x120000)];
+
+/// macOS garde-t-il la touche de ce préréglage ? Une entrée active sur la même touche, ou un
+/// raccourci de capture d'usine que le système n'a pas écrit.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn macos_garde(accord: Accord, entrees: &[EntreeDuSysteme]) -> bool {
+    let code = code_de_carbon(accord.touche());
+    let modificateurs = 0x20000
+        | match accord.avec() {
+            Modificateur::Commande => 0x100000,
+            Modificateur::Option => 0x80000,
+        };
+    let meme = |(c, m): (i64, i64)| c == code && m & MASQUE_DES_MODIFICATEURS == modificateurs;
+    entrees
+        .iter()
+        .any(|e| e.active && e.parametres.is_some_and(meme))
+        || PAR_DEFAUT_DE_MACOS
+            .iter()
+            .any(|&(numero, c, m)| meme((c, m)) && !entrees.iter().any(|e| e.numero == numero))
+}
+
+/// Le code de touche de Carbon — celui du clavier ANSI, à la même place sur un AZERTY.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn code_de_carbon(touche: Touche) -> i64 {
+    match touche {
+        Touche::Lettre(c) => match c {
+            'B' => 11,
+            'C' => 8,
+            'D' => 2,
+            'E' => 14,
+            'F' => 3,
+            'G' => 5,
+            'H' => 4,
+            'I' => 34,
+            'J' => 38,
+            'K' => 40,
+            'L' => 37,
+            'N' => 45,
+            'O' => 31,
+            'P' => 35,
+            'R' => 15,
+            'S' => 1,
+            'T' => 17,
+            'U' => 32,
+            'V' => 9,
+            'X' => 7,
+            'Y' => 16,
+            _ => -1,
+        },
+        Touche::Chiffre(n) => [29, 18, 19, 20, 21, 23, 22, 26, 28, 25]
+            .get(usize::from(n))
+            .copied()
+            .unwrap_or(-1),
+        Touche::Fonction(n) => [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111]
+            .get(usize::from(n).wrapping_sub(1))
+            .copied()
+            .unwrap_or(-1),
     }
 }
 
@@ -282,12 +572,14 @@ fn macos_de(actif: bool, parametres: Option<(i64, i64)>) -> EtatSysteme {
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use std::ffi::c_void;
+
     use objc2_core_foundation::{
         CFArray, CFBoolean, CFDictionary, CFNumber, CFPreferencesAppSynchronize,
         CFPreferencesCopyAppValue, CFRetained, CFString, CFType, Type,
     };
 
-    use super::{EtatSysteme, macos_de};
+    use super::{EntreeDuSysteme, EtatSysteme, macos_de};
 
     fn cherche(dico: &CFDictionary, cle: &str) -> Option<CFRetained<CFType>> {
         let cle = CFString::from_str(cle);
@@ -295,41 +587,38 @@ mod macos {
         unsafe { (v as *const CFType).as_ref() }.map(|t| t.retain())
     }
 
+    /// Un nombre, écrit en nombre ou en texte : le système écrit les deux — l'entrée 61 d'un
+    /// Mac d'Yves porte ses paramètres en texte.
     fn nombre(t: &CFType) -> Option<i64> {
-        t.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64)
+        t.downcast_ref::<CFNumber>()
+            .and_then(CFNumber::as_i64)
+            .or_else(|| {
+                t.downcast_ref::<CFString>()
+                    .and_then(|s| s.to_string().trim().parse().ok())
+            })
     }
 
-    /// Le raccourci « Enregistrer une image de la zone sélectionnée dans un fichier » :
-    /// le numéro 30 des raccourcis symboliques de macOS.
-    pub fn raccourci_du_systeme() -> EtatSysteme {
+    /// Tous les raccourcis symboliques ; `Ok(None)` si le système n'en a jamais écrit.
+    fn tous() -> Result<Option<CFRetained<CFDictionary>>, String> {
         let domaine = CFString::from_static_str("com.apple.symbolichotkeys");
         // Le réglage peut avoir changé depuis le lancement : on relit le disque.
         CFPreferencesAppSynchronize(&domaine);
         let Some(tous) =
             CFPreferencesCopyAppValue(&CFString::from_static_str("AppleSymbolicHotKeys"), &domaine)
         else {
-            // Jamais modifié : le système garde ses raccourcis par défaut.
-            return EtatSysteme::ParDefaut;
+            return Ok(None);
         };
-        let Some(tous) = tous.downcast_ref::<CFDictionary>() else {
-            return EtatSysteme::Illisible(
-                crate::langue::tr()
-                    .raccourci
-                    .reglage_pas_un_dictionnaire
-                    .into(),
-            );
-        };
-        let Some(entree) = cherche(tous, "30") else {
-            return EtatSysteme::ParDefaut;
-        };
-        let Some(entree) = entree.downcast_ref::<CFDictionary>() else {
-            return EtatSysteme::Illisible(
-                crate::langue::tr()
-                    .raccourci
-                    .entree_pas_un_dictionnaire
-                    .into(),
-            );
-        };
+        tous.downcast::<CFDictionary>().map(Some).map_err(|_| {
+            crate::langue::tr()
+                .raccourci
+                .reglage_pas_un_dictionnaire
+                .into()
+        })
+    }
+
+    /// Une entrée : si elle est active, et ses paramètres — (caractère, code de touche,
+    /// modificateurs) — dont on garde les deux derniers.
+    fn lire_l_entree(entree: &CFDictionary) -> (bool, Option<(i64, i64)>) {
         let actif = match cherche(entree, "enabled") {
             Some(v) => match v.downcast_ref::<CFBoolean>() {
                 Some(b) => b.as_bool(),
@@ -337,7 +626,6 @@ mod macos {
             },
             None => true,
         };
-        // Les paramètres : (caractère, code de touche, modificateurs).
         let parametres = cherche(entree, "value")
             .and_then(|v| {
                 v.downcast_ref::<CFDictionary>()
@@ -354,7 +642,61 @@ mod macos {
                 };
                 Some((n(1)?, n(2)?))
             });
+        (actif, parametres)
+    }
+
+    /// Le raccourci « Enregistrer une image de la zone sélectionnée dans un fichier » :
+    /// le numéro 30 des raccourcis symboliques de macOS.
+    pub fn raccourci_du_systeme() -> EtatSysteme {
+        let tous = match tous() {
+            // Jamais modifié : le système garde ses raccourcis par défaut.
+            Ok(None) => return EtatSysteme::ParDefaut,
+            Ok(Some(tous)) => tous,
+            Err(e) => return EtatSysteme::Illisible(e),
+        };
+        let Some(entree) = cherche(&tous, "30") else {
+            return EtatSysteme::ParDefaut;
+        };
+        let Some(entree) = entree.downcast_ref::<CFDictionary>() else {
+            return EtatSysteme::Illisible(
+                crate::langue::tr()
+                    .raccourci
+                    .entree_pas_un_dictionnaire
+                    .into(),
+            );
+        };
+        let (actif, parametres) = lire_l_entree(entree);
         macos_de(actif, parametres)
+    }
+
+    /// Toutes les entrées des raccourcis symboliques, pour juger le raccourci d'un
+    /// préréglage. Une entrée qui ne se lit pas est passée : elle ne dit pas de touche.
+    pub fn raccourcis_du_systeme() -> Result<Vec<EntreeDuSysteme>, String> {
+        let Some(tous) = tous()? else {
+            return Ok(Vec::new());
+        };
+        let nombre_d_entrees = usize::try_from(tous.count()).unwrap_or(0);
+        let mut cles = vec![std::ptr::null::<c_void>(); nombre_d_entrees];
+        let mut valeurs = vec![std::ptr::null::<c_void>(); nombre_d_entrees];
+        // SAFETY : deux tableaux de la taille du dictionnaire, que le système remplit de
+        // pointeurs empruntés, lus avant qu'il ne soit relâché.
+        unsafe { tous.keys_and_values(cles.as_mut_ptr(), valeurs.as_mut_ptr()) };
+        Ok(cles
+            .iter()
+            .zip(&valeurs)
+            .filter_map(|(cle, valeur)| {
+                let cle = unsafe { (*cle as *const CFType).as_ref() }?;
+                let numero = nombre(cle)?;
+                let entree = unsafe { (*valeur as *const CFType).as_ref() }?
+                    .downcast_ref::<CFDictionary>()?;
+                let (active, parametres) = lire_l_entree(entree);
+                Some(EntreeDuSysteme {
+                    numero,
+                    active,
+                    parametres,
+                })
+            })
+            .collect())
     }
 }
 
@@ -451,5 +793,167 @@ mod tests {
             "{phrase}"
         );
         assert!(Verdict::Pret.est_pret());
+    }
+
+    fn accord(texte: &str) -> Accord {
+        Accord::lire(texte).unwrap()
+    }
+
+    /// Chaque touche qu'admet un préréglage a son code pour `global-hotkey`, et `commande`
+    /// est ⌘ sous macOS, Ctrl ailleurs.
+    #[test]
+    fn chaque_touche_d_un_prereglage_s_enregistre() {
+        for touche in Touche::toutes() {
+            let accord = Accord::nouveau(Modificateur::Option, touche).unwrap();
+            let attendu = match touche {
+                Touche::Lettre(c) => format!("Key{c}"),
+                Touche::Chiffre(n) => format!("Digit{n}"),
+                Touche::Fonction(n) => format!("F{n}"),
+            };
+            for systeme in [Systeme::MacOs, Systeme::Windows, Systeme::Linux] {
+                let touche = touche_de(accord, systeme);
+                assert_eq!(touche.key.to_string(), attendu);
+                assert_eq!(touche.mods, Modifiers::ALT | Modifiers::SHIFT);
+            }
+            assert!(code_de_carbon(touche) >= 0, "{touche:?}");
+        }
+        let c = accord("commande+maj+C");
+        assert_eq!(
+            touche_de(c, Systeme::MacOs).mods,
+            Modifiers::META | Modifiers::SHIFT
+        );
+        for systeme in [Systeme::Windows, Systeme::Linux] {
+            assert_eq!(
+                touche_de(c, systeme).mods,
+                Modifiers::CONTROL | Modifiers::SHIFT
+            );
+        }
+        // Deux préréglages n'ont jamais la même touche que le raccourci principal.
+        for touche in Touche::toutes() {
+            for avec in Modificateur::TOUS {
+                if let Ok(accord) = Accord::nouveau(avec, touche) {
+                    assert_ne!(touche_de(accord, Systeme::ICI).id(), super::touche().id());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn l_etiquette_suit_le_systeme() {
+        assert_eq!(
+            etiquette_de(accord("commande+maj+C"), Systeme::MacOs),
+            "⇧⌘C"
+        );
+        assert_eq!(
+            etiquette_de(accord("option+maj+F5"), Systeme::MacOs),
+            "⌥⇧F5"
+        );
+        let windows = etiquette_de(accord("commande+maj+C"), Systeme::Windows);
+        assert!(
+            windows.starts_with("Ctrl+") && windows.ends_with("+C"),
+            "{windows}"
+        );
+        let linux = etiquette_de(accord("option+maj+3"), Systeme::Linux);
+        assert!(
+            linux.starts_with("Alt+") && linux.ends_with("+3"),
+            "{linux}"
+        );
+    }
+
+    /// Les raccourcis symboliques lus sur le Mac d'Yves le 2026-11-21 : les captures du
+    /// système désactivées (28 à 31, 184), ⌥⌘D actif pour le Dock (52), et une entrée aux
+    /// paramètres sans touche (16).
+    fn mac_d_yves() -> Vec<EntreeDuSysteme> {
+        let e = |numero, active, parametres| EntreeDuSysteme {
+            numero,
+            active,
+            parametres,
+        };
+        vec![
+            e(16, false, None),
+            e(28, false, Some((20, 1179648))),
+            e(29, false, Some((20, 1441792))),
+            e(30, false, Some((21, 1179648))),
+            e(31, false, Some((21, 1441792))),
+            e(36, true, Some((103, 8388608))),
+            e(52, true, Some((2, 1572864))),
+            e(184, false, Some((23, 1179648))),
+        ]
+    }
+
+    /// La garde du raccourci de préréglage gardé par macOS : l'enregistrement réussit, et
+    /// seule la lecture des réglages du système dit que la touche ne nous parviendra pas.
+    #[test]
+    fn macos_garde_les_touches_de_ses_raccourcis_actifs() {
+        let mac = mac_d_yves();
+        // Désactivés sur ce Mac : ⇧⌘3 et ⇧⌘5 sont libres.
+        assert!(!macos_garde(accord("commande+maj+3"), &mac));
+        assert!(!macos_garde(accord("commande+maj+5"), &mac));
+        assert!(!macos_garde(accord("commande+maj+C"), &mac));
+        // Jamais écrits : macOS les garde.
+        for numero in [28, 184] {
+            let sans: Vec<_> = mac.iter().copied().filter(|e| e.numero != numero).collect();
+            let chiffre = if numero == 28 { 3 } else { 5 };
+            let accord = Accord::nouveau(Modificateur::Commande, Touche::Chiffre(chiffre)).unwrap();
+            assert!(macos_garde(accord, &sans), "{numero}");
+            assert!(macos_garde(accord, &[]), "{numero}");
+        }
+        // Une entrée active déplacée sur ⇧⌘D, puis sur ⌥⇧F11 — le bit de fn ne compte pas.
+        let mut deplacee = mac.clone();
+        deplacee.push(EntreeDuSysteme {
+            numero: 999,
+            active: true,
+            parametres: Some((2, 0x120000)),
+        });
+        assert!(macos_garde(accord("commande+maj+D"), &deplacee));
+        assert!(!macos_garde(accord("option+maj+D"), &deplacee));
+        deplacee.push(EntreeDuSysteme {
+            numero: 998,
+            active: true,
+            parametres: Some((103, 0xA0000 | 8388608)),
+        });
+        assert!(macos_garde(accord("option+maj+F11"), &deplacee));
+        assert!(!macos_garde(accord("commande+maj+F11"), &deplacee));
+    }
+
+    /// Les codes de Carbon, recoupés avec ceux qu'écrit macOS dans ses raccourcis : ⇧⌘3,
+    /// ⇧⌘4, ⇧⌘5, ⌥⌘D, F11, F12, et ⌃1 — le `&` d'un AZERTY.
+    #[test]
+    fn les_codes_de_carbon_sont_ceux_de_macos() {
+        for (touche, code) in [
+            (Touche::Chiffre(3), 20),
+            (Touche::Chiffre(4), 21),
+            (Touche::Chiffre(5), 23),
+            (Touche::Chiffre(1), 18),
+            (Touche::Lettre('D'), 2),
+            (Touche::Fonction(11), 103),
+            (Touche::Fonction(12), 111),
+        ] {
+            assert_eq!(code_de_carbon(touche), code, "{touche:?}");
+        }
+        let mut codes: Vec<_> = Touche::toutes().into_iter().map(code_de_carbon).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(
+            codes.len(),
+            Touche::toutes().len(),
+            "deux touches, un même code"
+        );
+    }
+
+    #[test]
+    fn un_prereglage_se_juge_comme_le_principal() {
+        assert_eq!(juger_un_prereglage(Ok(()), None), Verdict::Pret);
+        assert!(matches!(
+            juger_un_prereglage(Ok(()), Some("Clavier")),
+            Verdict::PrisParLeSysteme { reglage: "Clavier" }
+        ));
+        assert!(matches!(
+            juger_un_prereglage(Err("déjà pris".into()), None),
+            Verdict::Refuse {
+                conseil: Some(_),
+                ..
+            }
+        ));
     }
 }

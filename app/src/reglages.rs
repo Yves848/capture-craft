@@ -1,8 +1,12 @@
 //! La fenêtre des réglages — issue #21 : la « configuration » de Capture-Craft. Elle règle
 //! la langue de l'application (issue #27), ses mises à jour (issue #28), les captures — leur
-//! densité, les fenêtres détourées, le cadre de chacune (issue #42) —, et le filigrane : où
-//! il se pose — à la copie, à l'enregistrement —, ce qu'il dit — un texte, un logo —, son
-//! allure et sa place.
+//! densité, les fenêtres détourées, le cadre de chacune (issue #42) —, ce qui les suit et les
+//! préréglages (issue #34), et le filigrane : où il se pose — à la copie, à l'enregistrement
+//! —, ce qu'il dit — un texte, un logo —, son allure et sa place.
+//!
+//! Le raccourci d'un préréglage se choisit dans deux listes, pas en appuyant sur les touches
+//! (ADR 0035) : un raccourci hors des règles du § 6 ne s'y trouve pas, et un raccourci déjà
+//! enregistré n'a pas à être suspendu pour qu'on le choisisse.
 //!
 //! La langue choisie s'enregistre comme le reste, mais ne prend qu'au prochain lancement
 //! (ADR 0025) : la fenêtre le dit tant que la langue en vigueur n'est pas celle qui sera
@@ -19,8 +23,10 @@
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    ANGLE, Ancre, Configuration, CoteDeLaVignette, Couleur, Disposition, ECART, Filigrane, Graisse,
-    Hauteur, ImageRvba, Logo, MARGE, ModeDeMiseAJour, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
+    ANGLE, Accord, Actions, Ancre, Configuration, CoteDeLaVignette, Couleur, Disposition, ECART,
+    Filigrane, Graisse, Hauteur, ImageRvba, Logo, MARGE, ModeDeCapture, ModeDeMiseAJour,
+    Modificateur, NOM_MAX, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT, PREREGLAGES_MAX, Prereglage,
+    Touche,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
@@ -35,6 +41,7 @@ use crate::icones::{self, Icone};
 use crate::langue::{self, Langue, Origine, tr};
 use crate::mise_a_jour::{self, Inactive, MiseAJour};
 use crate::modele::{Taille, palette};
+use crate::raccourci::{self, Systeme};
 use crate::textes;
 
 /// Le temps qu'on laisse passer après un changement avant d'écrire le fichier : un curseur
@@ -78,6 +85,8 @@ pub struct FenetreDesReglages {
     ctx: egui::Context,
     configuration: Partage,
     mise_a_jour: MiseAJour,
+    /// Ce que la chaîne sait des raccourcis des préréglages.
+    raccourcis: raccourci::Etats,
     /// Ce que montrent les contrôles : la configuration en vigueur, et ce qu'on vient d'y
     /// changer — qui peut ne pas se dessiner.
     brouillon: Configuration,
@@ -106,6 +115,10 @@ pub struct FenetreDesReglages {
 struct Memoire {
     /// Le cadre d'office qu'on retrouve en revenant de « Aucun ».
     cadre: ReglagesCadre,
+    /// Les modificateurs choisis pour chaque préréglage, qu'il ait une touche ou non.
+    modificateurs: Vec<Modificateur>,
+    /// Un raccourci choisi qu'on n'a pas pu poser, sous son préréglage : ⇧⌘4.
+    refus_de_raccourci: Option<(usize, String)>,
     marge: f32,
     ecart: f32,
     ancre: Ancre,
@@ -118,6 +131,7 @@ impl FenetreDesReglages {
         ctx: &egui::Context,
         configuration: Partage,
         mise_a_jour: MiseAJour,
+        raccourcis: raccourci::Etats,
     ) -> FenetreDesReglages {
         let brouillon = configuration.configuration();
         let mut fenetre = FenetreDesReglages {
@@ -129,6 +143,8 @@ impl FenetreDesReglages {
             echec_d_enregistrement: None,
             memoire: Memoire {
                 cadre: ReglagesCadre::default().vers(Style::Filet),
+                modificateurs: Vec::new(),
+                refus_de_raccourci: None,
                 marge: 2.0,
                 ecart: 8.0,
                 ancre: Ancre::BasDroite,
@@ -144,6 +160,7 @@ impl FenetreDesReglages {
             fermer: false,
             configuration,
             mise_a_jour,
+            raccourcis,
         };
         fenetre.retenir();
         fenetre
@@ -175,6 +192,13 @@ impl FenetreDesReglages {
         if let Some(cadre) = &self.brouillon.cadre {
             self.memoire.cadre = ReglagesCadre::d_office(cadre);
         }
+        self.memoire.modificateurs = self
+            .brouillon
+            .prereglages
+            .iter()
+            .map(|p| p.raccourci.map_or(Modificateur::Commande, Accord::avec))
+            .collect();
+        self.memoire.refus_de_raccourci = None;
         let dessin = &self.brouillon.filigrane.dessin;
         match dessin.disposition {
             Disposition::Ancre { ancre, marge } => {
@@ -198,6 +222,8 @@ impl FenetreDesReglages {
                 Ok(()) => {
                     self.refus = None;
                     self.a_enregistrer = Some(Instant::now() + DELAI_D_ENREGISTREMENT);
+                    // La chaîne enregistre les raccourcis des préréglages, même cachée.
+                    self.ctx.request_repaint_of(egui::ViewportId::ROOT);
                 }
                 Err(raison) => self.refus = Some(raison),
             }
@@ -651,6 +677,209 @@ impl FenetreDesReglages {
         self.brouillon.cadre = choisis.vers_la_configuration();
     }
 
+    /// Ce qui suit chaque capture, et les préréglages (issue #34, ADR 0035).
+    fn apres_la_capture(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let r = &tr().reglages;
+        groupe(ui, j, r.apres_la_capture, Some(r.apres_la_capture_detail));
+        section(ui, j, &(r.chaque_capture)(raccourci::etiquette()));
+        cases_des_actions(ui, j, &mut self.brouillon.apres_capture);
+        note(ui, j, r.chaque_capture_detail);
+
+        section(ui, j, r.prereglages);
+        note(ui, j, r.prereglages_detail);
+        note(
+            ui,
+            j,
+            &(r.regle_des_raccourcis)(
+                &raccourci::modificateurs(Modificateur::Commande, Systeme::ICI),
+                &raccourci::modificateurs(Modificateur::Option, Systeme::ICI),
+            ),
+        );
+        let nombre = self.brouillon.prereglages.len();
+        self.memoire
+            .modificateurs
+            .resize(nombre, Modificateur::Commande);
+        let mut a_retirer = None;
+        for rang in 0..nombre {
+            ui.push_id(("prereglage", rang), |ui| {
+                // Un filet seul : les boutons et les champs ont la teinte d'un fond de groupe.
+                Frame::new()
+                    .stroke(Stroke::new(1.0, j.filet))
+                    .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
+                    .inner_margin(Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        if self.prereglage(ui, j, rang) {
+                            a_retirer = Some(rang);
+                        }
+                    });
+            });
+        }
+        if let Some(rang) = a_retirer {
+            self.brouillon.prereglages.remove(rang);
+            self.memoire.modificateurs.remove(rang);
+            self.memoire.refus_de_raccourci = None;
+        }
+        if nombre < PREREGLAGES_MAX {
+            if composants::bouton_secondaire(ui, r.ajouter_un_prereglage).clicked() {
+                self.brouillon.prereglages.push(Prereglage {
+                    nom: (r.nouveau_prereglage)(nombre + 1),
+                    raccourci: None,
+                    mode: ModeDeCapture::Zone,
+                    actions: Actions {
+                        vignette: false,
+                        copier: true,
+                        annoter: false,
+                    },
+                });
+                self.memoire.modificateurs.push(Modificateur::Commande);
+            }
+        } else {
+            note(ui, j, &(r.trop_de_prereglages)(PREREGLAGES_MAX));
+        }
+    }
+
+    /// Un préréglage : son nom, son raccourci et ce qu'on en sait, son mode, ses actions.
+    /// Rend vrai quand on demande de le retirer.
+    fn prereglage(&mut self, ui: &mut egui::Ui, j: &Jetons, rang: usize) -> bool {
+        let r = &tr().reglages;
+        let mut retirer = false;
+        ui.horizontal(|ui| {
+            etiquette(ui, j, r.nom_du_prereglage);
+            let largeur = (ui.available_width() - 110.0).max(80.0);
+            Frame::new()
+                .fill(j.champ)
+                .stroke(Stroke::new(1.0, j.bord_champ))
+                .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
+                .inner_margin(Margin::symmetric(6, 4))
+                .show(ui, |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut self.brouillon.prereglages[rang].nom)
+                            .frame(Frame::NONE)
+                            .char_limit(NOM_MAX)
+                            .desired_width(largeur),
+                    );
+                });
+            retirer = composants::bouton_secondaire(ui, r.retirer).clicked();
+        });
+
+        // Le raccourci : les modificateurs, puis la touche.
+        let actuel = self.brouillon.prereglages[rang].raccourci;
+        let avec = actuel.map_or(self.memoire.modificateurs[rang], Accord::avec);
+        let mut choisi: Option<(Modificateur, Option<Touche>)> = None;
+        ui.horizontal(|ui| {
+            etiquette(ui, j, r.raccourci);
+            let noms: Vec<String> = Modificateur::TOUS
+                .iter()
+                .map(|m| raccourci::modificateurs(*m, Systeme::ICI))
+                .collect();
+            let noms: Vec<&str> = noms.iter().map(String::as_str).collect();
+            let rang_avec = Modificateur::TOUS
+                .iter()
+                .position(|m| *m == avec)
+                .unwrap_or(0);
+            if let Some(n) = segments(ui, j, "modificateurs", &noms, rang_avec) {
+                choisi = Some((Modificateur::TOUS[n], actuel.map(Accord::touche)));
+            }
+            let nom_de =
+                |touche: Option<Touche>| touche.map_or(r.aucune_touche.to_owned(), Touche::nom);
+            egui::ComboBox::from_id_salt("touche")
+                .selected_text(nom_de(actuel.map(Accord::touche)))
+                .width(92.0)
+                .height(320.0)
+                .show_ui(ui, |ui| {
+                    for touche in
+                        std::iter::once(None).chain(Touche::toutes().into_iter().map(Some))
+                    {
+                        // ⇧⌘4 reste à la capture : il ne se propose pas.
+                        let permise = touche.is_none_or(|t| Accord::nouveau(avec, t).is_ok());
+                        let est = actuel.map(Accord::touche) == touche;
+                        if ui
+                            .add_enabled(permise, egui::Button::selectable(est, nom_de(touche)))
+                            .clicked()
+                            && !est
+                        {
+                            choisi = Some((avec, touche));
+                        }
+                    }
+                });
+        });
+        if let Some((avec, touche)) = choisi {
+            self.memoire.modificateurs[rang] = avec;
+            self.memoire.refus_de_raccourci = None;
+            self.brouillon.prereglages[rang].raccourci = match touche {
+                None => None,
+                Some(touche) => match Accord::nouveau(avec, touche) {
+                    Ok(accord) => Some(accord),
+                    Err(_) => {
+                        let essai = raccourci::modificateurs(avec, Systeme::ICI) + &touche.nom();
+                        self.memoire.refus_de_raccourci =
+                            Some((rang, (r.raccourci_reserve)(&essai)));
+                        None
+                    }
+                },
+            };
+        }
+        self.etat_du_raccourci(ui, j, rang);
+
+        ui.horizontal(|ui| {
+            etiquette(ui, j, r.mode);
+            let s = &tr().selection;
+            let mode = &mut self.brouillon.prereglages[rang].mode;
+            let actif = ModeDeCapture::TOUS
+                .iter()
+                .position(|m| m == mode)
+                .unwrap_or(0);
+            if let Some(n) = segments(ui, j, "mode", &[s.zone, s.fenetre], actif) {
+                *mode = ModeDeCapture::TOUS[n];
+            }
+        });
+        cases_des_actions(ui, j, &mut self.brouillon.prereglages[rang].actions);
+        retirer
+    }
+
+    /// Ce qu'on sait du raccourci d'un préréglage : rien à savoir sans raccourci, le même
+    /// qu'un autre, prêt, ou ce qui l'empêche de marcher.
+    fn etat_du_raccourci(&self, ui: &mut egui::Ui, j: &Jetons, rang: usize) {
+        let r = &tr().reglages;
+        if let Some((refuse, raison)) = &self.memoire.refus_de_raccourci
+            && *refuse == rang
+        {
+            return avertir(ui, j, raison);
+        }
+        let prereglage = &self.brouillon.prereglages[rang];
+        let Some(accord) = prereglage.raccourci else {
+            return note(ui, j, r.sans_raccourci);
+        };
+        if let Some(autre) = self
+            .brouillon
+            .prereglages
+            .iter()
+            .enumerate()
+            .find(|(n, p)| *n != rang && p.raccourci == Some(accord))
+        {
+            return avertir(ui, j, &(r.meme_raccourci)(&autre.1.nom));
+        }
+        let touche = raccourci::etiquette_de(accord, Systeme::ICI);
+        // Le verdict vient de la chaîne, qui enregistre une fois la configuration appliquée.
+        let applique = self.propose == self.brouillon && self.refus.is_none();
+        match self.raccourcis.verdict(accord).filter(|_| applique) {
+            // Refusé : la barre d'état dit pourquoi rien ne s'applique.
+            None if self.refus.is_some() => {}
+            None => note(ui, j, r.raccourci_en_attente),
+            Some(verdict) if verdict.est_pret() => note(
+                ui,
+                j,
+                &verdict.phrase_de_prereglage(&prereglage.nom, &touche),
+            ),
+            Some(verdict) => avertir(
+                ui,
+                j,
+                &verdict.phrase_de_prereglage(&prereglage.nom, &touche),
+            ),
+        }
+    }
+
     fn formulaire(&mut self, ui: &mut egui::Ui, j: &Jetons) {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.spacing_mut().slider_width = 170.0;
@@ -682,6 +911,9 @@ impl FenetreDesReglages {
             },
         );
         self.cadre_d_office(ui, j);
+
+        // Ce qui suit chaque capture, et les préréglages (issue #34).
+        self.apres_la_capture(ui, j);
 
         // La vignette (issue #33).
         groupe(ui, j, r.vignette, None);
@@ -1187,6 +1419,22 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
     reponse.on_hover_text(tr().commun.aucun)
 }
 
+/// Ce qui suit une capture : la bibliothèque, toujours — une case cochée qu'on ne décoche
+/// pas —, puis la vignette, la copie, l'éditeur.
+fn cases_des_actions(ui: &mut egui::Ui, j: &Jetons, actions: &mut Actions) {
+    let r = &tr().reglages;
+    ui.add_enabled(
+        false,
+        egui::Checkbox::new(&mut true, r.ranger_dans_la_bibliotheque),
+    );
+    ui.checkbox(&mut actions.vignette, r.montrer_la_vignette);
+    ui.checkbox(&mut actions.copier, r.copier_l_image);
+    ui.checkbox(&mut actions.annoter, r.ouvrir_dans_l_editeur);
+    if actions.aucune() {
+        note(ui, j, r.rien_que_ranger);
+    }
+}
+
 /// Une phrase d'explication, sous un réglage.
 fn note(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
     ui.add(
@@ -1327,6 +1575,7 @@ mod tests {
             &egui::Context::default(),
             partage.clone(),
             MiseAJour::demarrer(partage, || {}),
+            raccourci::Etats::default(),
         )
     }
 

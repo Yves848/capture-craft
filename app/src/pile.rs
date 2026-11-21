@@ -189,6 +189,19 @@ pub fn glissement(depart: [f64; 2], fin: [f64; 2], ecoule: f32, duree: f32) -> (
     )
 }
 
+/// Ce que dit une copie : sa confirmation, un avertissement si elle part sans le filigrane
+/// qu'on ne sait pas lire, ou son échec.
+pub fn message_de_la_copie(
+    copie: Result<String, String>,
+    tampon: &configuration::Tampon,
+) -> Message {
+    match copie {
+        Ok(texte) if tampon.alerte() => Message::signaler(texte),
+        Ok(texte) => Message::dire(texte),
+        Err(e) => Message::signaler((tr().commun.impossible_de_copier)(&e)),
+    }
+}
+
 /// La carte se ferme-t-elle parce qu'un glisser a déposé sa capture ? Seulement si les
 /// réglages le demandent (issue #33). Le dépôt se lit une fois, que la carte se ferme ou non :
 /// régler la fermeture après coup ne ferme pas sur un dépôt d'avant.
@@ -363,10 +376,6 @@ impl Vignette {
         self.ecran.zone_utile.or(self.ecran.cadre)
     }
 
-    pub fn dire(&mut self, texte: impl Into<String>) {
-        self.message = Some(Message::dire(texte));
-    }
-
     pub fn signaler(&mut self, texte: impl Into<String>) {
         self.message = Some(Message::signaler(texte));
     }
@@ -377,31 +386,36 @@ impl Vignette {
         if let Contenu::Lecture(lecture) = &self.contenu {
             if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
                 let copie = copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne));
-                let dit = match (copie, lu) {
-                    (Err(e), _) => Err((tr().commun.impossible_de_copier)(&e)),
-                    (Ok(()), Lu::Codes(codes)) => Ok((tr().lecture.codes_copies)(codes.len())),
-                    (Ok(()), Lu::Texte(texte)) => Ok((tr().lecture.texte_copie)(
+                self.message = Some(match (copie, lu) {
+                    (Err(e), _) => Message::signaler((tr().commun.impossible_de_copier)(&e)),
+                    (Ok(()), Lu::Codes(codes)) => {
+                        Message::dire((tr().lecture.codes_copies)(codes.len()))
+                    }
+                    (Ok(()), Lu::Texte(texte)) => Message::dire((tr().lecture.texte_copie)(
                         texte.rangees(),
                         !lecture.sur_une_ligne,
                     )),
-                };
-                match dit {
-                    Ok(texte) => self.dire(texte),
-                    Err(e) => self.signaler(e),
-                }
+                });
             }
             return;
         }
+        self.message = Some(self.copie(ctx, configuration));
+    }
+
+    /// Copie l'image, et rend ce qu'il faut en dire : une confirmation, ou un échec — une
+    /// copie refusée, ou faite sans le filigrane qu'on ne sait pas lire. Une carte de lecture,
+    /// que [`Vignette::copier`] traite à part, n'a pas d'image : rien ne s'y copie.
+    pub fn copie(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Message {
         let tampon = configuration.tampon(SortieDeLImage::Copie);
         let copie = self.a_jour(ctx, configuration).and_then(|()| match self.capture() {
             Some(capture) => capture.sortie.copier(ctx, &tampon),
             None => Ok(String::new()),
         });
-        match copie {
-            Ok(texte) if tampon.alerte() => self.signaler(texte),
-            Ok(texte) => self.dire(texte),
-            Err(e) => self.signaler((tr().commun.impossible_de_copier)(&e)),
-        }
+        message_de_la_copie(copie, &tampon)
     }
 
     /// Le texte lu passe de ses sauts de ligne à une seule ligne, ou l'inverse, et se copie
