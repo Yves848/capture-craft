@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.8.0] — 2026-11-21
+
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.7.0 : un document qui tourne
 une annotation, habille une bulle, relie une loupe ou porte des repères est en version 5. La
 0.7.0 le refuse en le disant ; tout le reste s'écrit et se relit comme avant.
