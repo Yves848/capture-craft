@@ -78,7 +78,6 @@ pub enum Dialogue {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mesures {
     pub hauteur_outils: f32,
-    pub hauteur_reglages: f32,
     pub hauteur_etat: f32,
     /// Un bouton d'icône, largeur et hauteur.
     pub bouton: Vec2,
@@ -130,7 +129,6 @@ impl Mesures {
     /// 36 pt, bouton de 24 pt, texte de 13 pt, alerte de 260 pt aux boutons empilés.
     pub const MACOS: Mesures = Mesures {
         hauteur_outils: 52.0,
-        hauteur_reglages: 36.0,
         hauteur_etat: 26.0,
         bouton: Vec2::new(36.0, 28.0),
         icone: 18.0,
@@ -177,7 +175,6 @@ impl Mesures {
     /// de 8, Segoe UI Variable à 14 px, titre à 20.
     pub const WINDOWS: Mesures = Mesures {
         hauteur_outils: 48.0,
-        hauteur_reglages: 40.0,
         hauteur_etat: 28.0,
         bouton: Vec2::new(36.0, 32.0),
         icone: 20.0,
@@ -209,7 +206,6 @@ impl Mesures {
     /// icônes de 16, texte de 11 pt.
     pub const LINUX: Mesures = Mesures {
         hauteur_outils: 47.0,
-        hauteur_reglages: 40.0,
         hauteur_etat: 30.0,
         bouton: Vec2::new(34.0, 34.0),
         icone: 16.0,

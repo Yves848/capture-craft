@@ -1,6 +1,6 @@
-//! Le chrome de macOS en contrôles AppKit (ADR 0024) : la barre d'outils d'une fenêtre, la
-//! barre des réglages en accessoire de sa barre de titre, le panneau de l'accueil, l'alerte
-//! en feuille, et ce que la fenêtre dit de son document.
+//! Le chrome de macOS en contrôles AppKit (ADR 0024) : la barre d'outils d'une fenêtre et ses
+//! menus (ADR 0041), le panneau de l'accueil, l'alerte en feuille, et ce que la fenêtre dit de
+//! son document.
 //!
 //! Chaque fenêtre décrit son chrome à chaque passe (`chrome.rs`) ; ce module le réalise
 //! dans la fenêtre de macOS qu'egui a montée, ne touche aux contrôles que lorsque la
@@ -20,14 +20,10 @@ mod ailleurs {
 
     use eframe::egui;
 
-    use crate::chrome::{Barre, Evenement, Panneau, Rangee};
+    use crate::chrome::{Barre, Evenement, Panneau};
     use crate::composants::Reponse;
 
     pub fn barre(_ctx: &egui::Context, _barre: &Barre) -> Option<Vec<Evenement>> {
-        None
-    }
-
-    pub fn rangee(_ctx: &egui::Context, _rangee: &Rangee) -> Option<Vec<Evenement>> {
         None
     }
 

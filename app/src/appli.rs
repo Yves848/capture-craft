@@ -27,7 +27,7 @@ use eframe::egui::{
 use crate::apparence;
 use crate::appkit;
 use crate::cadres::{self, ReglagesCadre, Style, palette_du_cadre};
-use crate::chrome::{self, Element, Evenement, Genre, Groupe, Reglage};
+use crate::chrome::{self, Apercu, Element, Evenement, Genre, Groupe, Menu, Reglage, Section};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration::{self, Partage, Tampon};
 
@@ -66,6 +66,10 @@ const ALIGNER: &str = "aligner";
 const REPARTIR: &str = "repartir";
 const REFERENCE: &str = "reference";
 const ECART: &str = "ecart";
+const MENU_COULEUR: &str = "menu-couleur";
+const MENU_STYLE: &str = "menu-style";
+const MENU_TAILLE: &str = "menu-taille";
+const MENU_DISPOSITION: &str = "menu-disposition";
 
 /// La mise en page de la toile (issues #47, #49) : ce qu'on y montre, ce qui aimante, et
 /// par rapport à quoi s'alignent les annotations choisies. Elle vaut pour la session.
@@ -902,8 +906,9 @@ impl Appli {
 
     // --- Les barres (ADR 0024) ----------------------------------------------------------
 
-    /// La barre d'outils : le fichier et l'historique au début, les outils au centre, la
-    /// sortie de l'image au bout.
+    /// La barre d'outils, d'une seule rangée comme celle de CleanShot X (ADR 0041) : le
+    /// tiroir, le fichier et l'historique, les outils, puis les menus de ce que règle l'outil
+    /// — ou de ce qui est choisi ; la sortie de l'image au bout.
     fn barre(&self, ctx: &egui::Context) -> chrome::Barre {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
@@ -928,47 +933,49 @@ impl Appli {
                     .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
             })
             .collect();
-        chrome::Barre {
+        let mut debut = vec![
             // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du bouton
             // de la barre latérale sous macOS et sous GNOME.
-            debut: vec![
-                Element::Groupe(Groupe::new(
-                    TIROIR,
-                    Genre::Actions,
-                    vec![
-                        chrome::Article::new(Icone::Tiroir, nom_du_tiroir)
-                            .raccourci(Some(cmd(Key::B))),
-                    ],
-                )),
-                Element::Groupe(Groupe::new(
-                    FICHIER,
-                    Genre::Actions,
-                    vec![
-                        chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
-                            .raccourci(Some(cmd(Key::O))),
-                        chrome::Article::new(Icone::Enregistrer, e.enregistrer_le_document)
-                            .permis(ouverte)
-                            .raccourci(Some(cmd(Key::S))),
-                    ],
-                )),
-                Element::Groupe(Groupe::new(
-                    HISTORIQUE,
-                    Genre::Actions,
-                    vec![
-                        chrome::Article::new(Icone::Annuler, e.annuler)
-                            .permis(annulable)
-                            .raccourci(Some(cmd(Key::Z))),
-                        chrome::Article::new(Icone::Retablir, e.retablir)
-                            .permis(retablissable)
-                            .raccourci(Some(maj_cmd)),
-                    ],
-                )),
-            ],
-            centre: vec![Element::Groupe(Groupe::new(
-                OUTILS,
-                Genre::Exclusif,
-                outils,
-            ))],
+            Element::Groupe(Groupe::new(
+                TIROIR,
+                Genre::Actions,
+                vec![
+                    chrome::Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(cmd(Key::B))),
+                ],
+            )),
+            Element::Groupe(Groupe::new(
+                FICHIER,
+                Genre::Actions,
+                vec![
+                    chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
+                        .raccourci(Some(cmd(Key::O))),
+                    chrome::Article::new(Icone::Enregistrer, e.enregistrer_le_document)
+                        .permis(ouverte)
+                        .raccourci(Some(cmd(Key::S))),
+                ],
+            )),
+            Element::Groupe(Groupe::new(
+                HISTORIQUE,
+                Genre::Actions,
+                vec![
+                    chrome::Article::new(Icone::Annuler, e.annuler)
+                        .permis(annulable)
+                        .raccourci(Some(cmd(Key::Z))),
+                    chrome::Article::new(Icone::Retablir, e.retablir)
+                        .permis(retablissable)
+                        .raccourci(Some(maj_cmd)),
+                ],
+            )),
+            // Les outils au début, pas au centre : leurs menus les suivent, et changer
+            // d'outil ne les déplace pas.
+            Element::Groupe(
+                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
+            ),
+        ];
+        debut.extend(self.reglages_de_la_barre());
+        chrome::Barre {
+            debut,
+            centre: Vec::new(),
             fin: vec![
                 Element::Groupe(Groupe::new(
                     EXPORTER,
@@ -992,7 +999,7 @@ impl Appli {
         }
     }
 
-    /// Les annotations choisies, copiées : la barre des réglages les décrit.
+    /// Les annotations choisies, copiées : les menus de la barre les décrivent.
     fn choisies(&self) -> Vec<Annotation> {
         self.capture
             .as_ref()
@@ -1060,9 +1067,11 @@ impl Appli {
         }
     }
 
-    /// Ce que la barre propose pour aligner et répartir ce qui est choisi.
-    fn reglages_d_alignement(&self, n: usize) -> Vec<Reglage> {
+    /// Le menu de la disposition d'une sélection : aligner, répartir, l'écart, et par
+    /// rapport à quoi.
+    fn menu_de_disposition(&self, n: usize) -> Menu {
         let mep = &tr().mise_en_page;
+        let b = &tr().menus;
         let d = self.disposition;
         let reperes = self
             .capture
@@ -1092,61 +1101,153 @@ impl Appli {
                 n >= 1 && r >= 2
             }
         };
-        vec![
-            Reglage::Groupe(Groupe::new(
-                ALIGNER,
-                Genre::Actions,
-                Bord::TOUS
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &bord)| {
-                        chrome::Article::new(Icone::Aligner(i as u8), mep.aligner[i])
-                            .permis(aligner_permis(bord))
-                    })
-                    .collect(),
-            )),
-            Reglage::Groupe(Groupe::new(
-                REPARTIR,
-                Genre::Actions,
-                [Axe::Horizontal, Axe::Vertical]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &axe)| {
-                        chrome::Article::new(Icone::Repartir(i as u8), mep.repartir[i])
-                            .permis(repartir_permis(axe))
-                    })
-                    .collect(),
-            )),
-            Reglage::Compteur {
-                cle: ECART,
-                etiquette: mep.ecart.into(),
-                valeur: d.ecart,
-                aide: mep.aide_de_l_ecart.into(),
-            },
-            Reglage::Groupe(Groupe::new(
-                REFERENCE,
-                Genre::Exclusif,
-                Reference::TOUTES
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &r)| {
-                        chrome::Article::new(Icone::Reference(i as u8), mep.references[i])
-                            .actif(r == d.reference)
-                    })
-                    .collect(),
-            )),
-        ]
+        Menu {
+            cle: MENU_DISPOSITION,
+            nom: b.disposition.into(),
+            apercu: Apercu::Icone(Icone::Aligner(0)),
+            sections: vec![
+                Section::new(
+                    b.aligner,
+                    Reglage::Groupe(Groupe::new(
+                        ALIGNER,
+                        Genre::Actions,
+                        Bord::TOUS
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &bord)| {
+                                chrome::Article::new(Icone::Aligner(i as u8), mep.aligner[i])
+                                    .permis(aligner_permis(bord))
+                            })
+                            .collect(),
+                    )),
+                ),
+                Section::new(
+                    b.repartir,
+                    Reglage::Groupe(Groupe::new(
+                        REPARTIR,
+                        Genre::Actions,
+                        [Axe::Horizontal, Axe::Vertical]
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &axe)| {
+                                chrome::Article::new(Icone::Repartir(i as u8), mep.repartir[i])
+                                    .permis(repartir_permis(axe))
+                            })
+                            .collect(),
+                    )),
+                ),
+                Section::sans_titre(Reglage::Compteur {
+                    cle: ECART,
+                    etiquette: mep.ecart.into(),
+                    valeur: d.ecart,
+                    aide: mep.aide_de_l_ecart.into(),
+                }),
+                Section::new(
+                    b.par_rapport_a,
+                    Reglage::Groupe(Groupe::new(
+                        REFERENCE,
+                        Genre::Exclusif,
+                        Reference::TOUTES
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &r)| {
+                                chrome::Article::new(Icone::Reference(i as u8), mep.references[i])
+                                    .actif(r == d.reference)
+                            })
+                            .collect(),
+                    )),
+                ),
+            ],
+        }
     }
 
-    /// La barre des réglages : ce que dessinera l'outil — ou ce qu'est l'annotation
-    /// choisie.
-    fn rangee(&self) -> chrome::Rangee {
+    /// Les réglages de l'outil — ou de ce qui est choisi —, en menus de la barre (ADR 0041) :
+    /// la couleur, le style ; pour une sélection, sa disposition et la corbeille.
+    fn reglages_de_la_barre(&self) -> Vec<Element> {
         let choisies = self.choisies();
         if self.outil == Outil::Cadre && choisies.is_empty() {
-            return self.rangee_du_cadre();
+            return self.menus_du_cadre();
         }
-        let mut debut = Vec::new();
-        let mut fin = Vec::new();
+        let b = &tr().menus;
+        let o = &tr().outils;
+        let reglable = Reglable::de(self.outil, &choisies);
+        let mut couleur = None;
+        let style;
+        // La forme de la zone : celle d'un masque à tracer, ou celle qui choisit des
+        // annotations. Un masque déjà posé garde la sienne.
+        let zone = (choisies.is_empty() && matches!(self.outil, Outil::Masque | Outil::Selection))
+            .then(|| {
+                let actuelle = if self.outil == Outil::Masque {
+                    self.reglages.zone_du_masque
+                } else {
+                    self.reglages.zone_de_selection
+                };
+                let articles = FormeDeZone::TOUTES
+                    .iter()
+                    .map(|&forme| {
+                        let (icone, nom) = match (forme, self.outil) {
+                            (FormeDeZone::Rectangle, Outil::Masque) => {
+                                (Icone::ZoneRectangle, o.masque_rectangulaire)
+                            }
+                            (FormeDeZone::Rectangle, _) => {
+                                (Icone::ZoneRectangle, o.choisir_dans_un_rectangle)
+                            }
+                            (FormeDeZone::Ellipse, Outil::Masque) => {
+                                (Icone::ZoneEllipse, o.masque_en_ellipse)
+                            }
+                            (FormeDeZone::Ellipse, _) => {
+                                (Icone::ZoneEllipse, o.choisir_dans_une_ellipse)
+                            }
+                            (FormeDeZone::Lasso, _) => (Icone::ZoneLasso, o.lasso),
+                            (FormeDeZone::Libre, _) => (Icone::ZoneLibre, o.main_levee),
+                        };
+                        chrome::Article::new(icone, nom).actif(actuelle == forme)
+                    })
+                    .collect();
+                Section::new(
+                    b.zone,
+                    Reglage::Groupe(Groupe::new(ZONE, Genre::Exclusif, articles)),
+                )
+            });
+        if reglable == Reglable::Selection {
+            style = zone.into_iter().collect();
+        } else {
+            if !matches!(reglable, Reglable::Masque | Reglable::Projecteur) {
+                couleur = Some(Section::sans_titre(Reglage::Couleurs {
+                    cle: COULEUR,
+                    couleurs: palette()
+                        .iter()
+                        .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
+                        .collect(),
+                    choisie: palette()
+                        .iter()
+                        .position(|(_, c)| *c == self.reglages.couleur),
+                }));
+            }
+            style = self.sections_de_style(reglable, &choisies, zone);
+        }
+        let mut elements = Vec::new();
+        if let Some(section) = couleur {
+            let c = self.reglages.couleur;
+            elements.push(Element::Menu(Menu {
+                cle: MENU_COULEUR,
+                nom: b.couleur.into(),
+                apercu: Apercu::Couleurs(vec![Color32::from_rgb(c.r, c.v, c.b)]),
+                sections: vec![section],
+            }));
+        }
+        if !style.is_empty() {
+            elements.push(Element::Menu(Menu {
+                cle: MENU_STYLE,
+                nom: b.style.into(),
+                apercu: apercu_du_style(&style),
+                sections: style,
+            }));
+        }
+        // La sélection, rien de choisi, ne règle que la forme de sa zone.
+        if reglable != Reglable::Selection {
+            elements.extend(self.menu_des_tailles(reglable).map(Element::Menu));
+        }
         if !choisies.is_empty() {
             let supprimer = if cfg!(target_os = "macos") {
                 "⌫"
@@ -1158,255 +1259,262 @@ impl Appli {
             } else {
                 tr().editeur.supprimer_l_annotation
             };
-            fin.extend(self.reglages_d_alignement(choisies.len()));
-            fin.push(Reglage::Groupe(Groupe::new(
+            elements.push(Element::Menu(self.menu_de_disposition(choisies.len())));
+            elements.push(Element::Groupe(Groupe::new(
                 SUPPRIMER,
                 Genre::Actions,
                 vec![chrome::Article::new(Icone::Supprimer, nom).raccourci(Some(supprimer.into()))],
             )));
         }
-        debut.push(match choisies.len() {
-            0 => Reglage::Etiquette {
-                texte: self.outil.nom().into(),
-                touche: Some(self.outil.touche().to_ascii_uppercase().to_string()),
-            },
-            1 => Reglage::Etiquette {
-                texte: tr().editeur.annotation_choisie.into(),
-                touche: None,
-            },
-            n => Reglage::Etiquette {
-                texte: (tr().editeur.annotations_choisies)(n),
-                touche: None,
-            },
-        });
-        let reglable = Reglable::de(self.outil, &choisies);
-        // La forme de la zone : celle d'un masque à tracer, ou celle qui choisit des
-        // annotations. Un masque déjà posé garde la sienne.
-        if choisies.is_empty() && matches!(self.outil, Outil::Masque | Outil::Selection) {
-            let actuelle = if self.outil == Outil::Masque {
-                self.reglages.zone_du_masque
-            } else {
-                self.reglages.zone_de_selection
-            };
-            let articles = FormeDeZone::TOUTES
-                .iter()
-                .map(|&forme| {
-                    let o = &tr().outils;
-                    let (icone, nom) = match (forme, self.outil) {
-                        (FormeDeZone::Rectangle, Outil::Masque) => {
-                            (Icone::ZoneRectangle, o.masque_rectangulaire)
-                        }
-                        (FormeDeZone::Rectangle, _) => {
-                            (Icone::ZoneRectangle, o.choisir_dans_un_rectangle)
-                        }
-                        (FormeDeZone::Ellipse, Outil::Masque) => {
-                            (Icone::ZoneEllipse, o.masque_en_ellipse)
-                        }
-                        (FormeDeZone::Ellipse, _) => {
-                            (Icone::ZoneEllipse, o.choisir_dans_une_ellipse)
-                        }
-                        (FormeDeZone::Lasso, _) => (Icone::ZoneLasso, o.lasso),
-                        (FormeDeZone::Libre, _) => (Icone::ZoneLibre, o.main_levee),
-                    };
-                    chrome::Article::new(icone, nom).actif(actuelle == forme)
-                })
-                .collect();
-            debut.push(Reglage::Groupe(Groupe::new(
-                ZONE,
-                Genre::Exclusif,
-                articles,
-            )));
-        }
-        if reglable == Reglable::Selection {
-            return chrome::Rangee { debut, fin };
-        }
-        if !matches!(reglable, Reglable::Masque | Reglable::Projecteur) {
-            debut.push(Reglage::Couleurs {
-                cle: COULEUR,
-                couleurs: palette()
-                    .iter()
-                    .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
-                    .collect(),
-                choisie: palette()
-                    .iter()
-                    .position(|(_, c)| *c == self.reglages.couleur),
-            });
-        }
-        if let Some((courbe, double)) = self.bascules_de_fleche(&choisies) {
-            let o = &tr().outils;
-            debut.push(Reglage::Groupe(Groupe::new(
-                FLECHE,
-                Genre::Bascules,
-                vec![
-                    chrome::Article::new(Icone::FlecheCourbe, o.fleche_courbe).actif(courbe),
-                    chrome::Article::new(Icone::DoublePointe, o.double_pointe).actif(double),
-                ],
-            )));
+        elements
+    }
+
+    /// Les sections du menu du style d'un outil, ou de ce qui est choisi : la forme de ce
+    /// qu'il dessine, puis le numéro d'une étape. `zone` : la forme d'un masque à tracer.
+    fn sections_de_style(
+        &self,
+        reglable: Reglable,
+        choisies: &[Annotation],
+        zone: Option<Section>,
+    ) -> Vec<Section> {
+        let b = &tr().menus;
+        let o = &tr().outils;
+        let mut style = Vec::new();
+        if let Some((courbe, double)) = self.bascules_de_fleche(choisies) {
+            style.push(Section::new(
+                o.fleche,
+                Reglage::Groupe(Groupe::new(
+                    FLECHE,
+                    Genre::Bascules,
+                    vec![
+                        chrome::Article::new(Icone::FlecheCourbe, o.fleche_courbe).actif(courbe),
+                        chrome::Article::new(Icone::DoublePointe, o.double_pointe).actif(double),
+                    ],
+                )),
+            ));
         }
         if reglable == Reglable::Texte {
             let montre = self.style_de_texte_montre();
-            let o = &tr().outils;
             // L'outil bulle est un style à lui seul : il n'en propose pas d'autre.
             if !(self.outil == Outil::Bulle && choisies.is_empty()) {
-                debut.push(Reglage::Groupe(Groupe::new(
-                    STYLE_DE_TEXTE,
-                    Genre::Exclusif,
-                    StyleTexte::TOUS
-                        .iter()
-                        .zip(o.styles_de_texte)
-                        .map(|(&style, nom)| {
-                            chrome::Article::new(icone_du_style_de_texte(style), nom)
-                                .actif(style == montre)
-                        })
-                        .collect(),
-                )));
+                style.push(Section::new(
+                    b.style,
+                    Reglage::Groupe(Groupe::new(
+                        STYLE_DE_TEXTE,
+                        Genre::Exclusif,
+                        StyleTexte::TOUS
+                            .iter()
+                            .zip(o.styles_de_texte)
+                            .map(|(&style, nom)| {
+                                chrome::Article::new(icone_du_style_de_texte(style), nom)
+                                    .actif(style == montre)
+                            })
+                            .collect(),
+                    )),
+                ));
             }
             let habit = self.habit_montre();
             if matches!(montre, StyleTexte::Encadre | StyleTexte::Bulle) {
-                debut.push(Reglage::Groupe(Groupe::new(
-                    FORME_DE_BULLE,
-                    Genre::Exclusif,
-                    FormeDeBulle::TOUTES
-                        .iter()
-                        .enumerate()
-                        .map(|(i, &forme)| {
-                            chrome::Article::new(Icone::FormeDeBulle(i as u8), o.formes_de_bulle[i])
+                style.push(Section::new(
+                    b.forme,
+                    Reglage::Groupe(Groupe::new(
+                        FORME_DE_BULLE,
+                        Genre::Exclusif,
+                        FormeDeBulle::TOUTES
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &forme)| {
+                                chrome::Article::new(
+                                    Icone::FormeDeBulle(i as u8),
+                                    o.formes_de_bulle[i],
+                                )
                                 .actif(forme == habit.forme)
-                        })
-                        .collect(),
-                )));
+                            })
+                            .collect(),
+                    )),
+                ));
             }
             if montre == StyleTexte::Bulle {
-                debut.push(Reglage::Groupe(Groupe::new(
-                    QUEUE,
-                    Genre::Exclusif,
-                    Queue::TOUTES
-                        .iter()
-                        .enumerate()
-                        .map(|(i, &queue)| {
-                            chrome::Article::new(Icone::Queue(i as u8), o.queues[i])
-                                .actif(queue == habit.queue)
-                        })
-                        .collect(),
-                )));
+                style.push(Section::new(
+                    b.queue,
+                    Reglage::Groupe(Groupe::new(
+                        QUEUE,
+                        Genre::Exclusif,
+                        Queue::TOUTES
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &queue)| {
+                                chrome::Article::new(Icone::Queue(i as u8), o.queues[i])
+                                    .actif(queue == habit.queue)
+                            })
+                            .collect(),
+                    )),
+                ));
             }
             if matches!(montre, StyleTexte::Encadre | StyleTexte::Bulle) {
-                debut.push(Reglage::Groupe(Groupe::new(
-                    HABILLAGE,
-                    Genre::Bascules,
-                    vec![
-                        chrome::Article::new(Icone::Habillage(0), o.bord_de_bulle)
-                            .actif(habit.bord),
-                        chrome::Article::new(Icone::Habillage(1), o.ombre_de_bulle)
-                            .actif(habit.ombre),
-                    ],
-                )));
+                style.push(Section::new(
+                    b.bord_et_ombre,
+                    Reglage::Groupe(Groupe::new(
+                        HABILLAGE,
+                        Genre::Bascules,
+                        vec![
+                            chrome::Article::new(Icone::Habillage(0), o.bord_de_bulle)
+                                .actif(habit.bord),
+                            chrome::Article::new(Icone::Habillage(1), o.ombre_de_bulle)
+                                .actif(habit.ombre),
+                        ],
+                    )),
+                ));
             }
-            debut.push(Reglage::Groupe(Groupe::new(
-                ALIGNEMENT,
-                Genre::Exclusif,
-                Alignement::TOUS
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &a)| {
-                        chrome::Article::new(Icone::AlignementTexte(i as u8), o.alignements[i])
-                            .actif(a == habit.alignement)
-                    })
-                    .collect(),
-            )));
         }
-        if let Some((actuelle, noms)) = self.silhouette_montree(reglable, &choisies) {
-            debut.push(Reglage::Groupe(Groupe::new(
-                SILHOUETTE,
-                Genre::Exclusif,
-                Silhouette::TOUTES
-                    .iter()
-                    .zip(noms)
-                    .map(|(&forme, nom)| {
-                        let icone = match forme {
-                            Silhouette::Rectangle => Icone::ZoneRectangle,
-                            Silhouette::Ellipse => Icone::ZoneEllipse,
-                        };
-                        chrome::Article::new(icone, nom).actif(forme == actuelle)
-                    })
-                    .collect(),
-            )));
+        if let Some((actuelle, noms)) = self.silhouette_montree(reglable, choisies) {
+            style.push(Section::new(
+                b.forme,
+                Reglage::Groupe(Groupe::new(
+                    SILHOUETTE,
+                    Genre::Exclusif,
+                    Silhouette::TOUTES
+                        .iter()
+                        .zip(noms)
+                        .map(|(&forme, nom)| {
+                            let icone = match forme {
+                                Silhouette::Rectangle => Icone::ZoneRectangle,
+                                Silhouette::Ellipse => Icone::ZoneEllipse,
+                            };
+                            chrome::Article::new(icone, nom).actif(forme == actuelle)
+                        })
+                        .collect(),
+                )),
+            ));
         }
         if reglable == Reglable::Loupe {
-            let montre = self.lien_montre(&choisies);
+            let montre = self.lien_montre(choisies);
             let liens = std::iter::once(None).chain(Lien::TOUS.into_iter().map(Some));
-            debut.push(Reglage::Groupe(Groupe::new(
-                LIEN,
-                Genre::Exclusif,
-                liens
-                    .enumerate()
-                    .map(|(i, lien)| {
-                        chrome::Article::new(Icone::Lien(i as u8), tr().outils.liens[i])
-                            .actif(lien == montre)
-                    })
-                    .collect(),
-            )));
+            style.push(Section::new(
+                b.lien,
+                Reglage::Groupe(Groupe::new(
+                    LIEN,
+                    Genre::Exclusif,
+                    liens
+                        .enumerate()
+                        .map(|(i, lien)| {
+                            chrome::Article::new(Icone::Lien(i as u8), o.liens[i])
+                                .actif(lien == montre)
+                        })
+                        .collect(),
+                )),
+            ));
         }
         if reglable == Reglable::Etape {
-            debut.push(Reglage::Groupe(Groupe::new(
-                FORME_ETAPE,
-                Genre::Exclusif,
-                formes_d_etape()
-                    .iter()
-                    .map(|&(forme, icone, nom)| {
-                        chrome::Article::new(icone, nom).actif(self.reglages.forme == forme)
-                    })
-                    .collect(),
-            )));
+            style.push(Section::new(
+                b.forme,
+                Reglage::Groupe(Groupe::new(
+                    FORME_ETAPE,
+                    Genre::Exclusif,
+                    formes_d_etape()
+                        .iter()
+                        .map(|&(forme, icone, nom)| {
+                            chrome::Article::new(icone, nom).actif(self.reglages.forme == forme)
+                        })
+                        .collect(),
+                )),
+            ));
         }
         if reglable == Reglable::Masque {
-            debut.push(Reglage::Groupe(Groupe::new(
-                MOTIF,
-                Genre::Exclusif,
-                motifs()
-                    .iter()
-                    .map(|&(motif, icone, nom)| {
-                        chrome::Article::new(icone, nom).actif(self.reglages.motif == motif)
-                    })
-                    .collect(),
-            )));
+            // L'effet d'abord : c'est lui que montre le bouton du menu.
+            style.push(Section::new(
+                b.effet,
+                Reglage::Groupe(Groupe::new(
+                    MOTIF,
+                    Genre::Exclusif,
+                    motifs()
+                        .iter()
+                        .map(|&(motif, icone, nom)| {
+                            chrome::Article::new(icone, nom).actif(self.reglages.motif == motif)
+                        })
+                        .collect(),
+                )),
+            ));
         }
-        // L'aplat n'a pas de taille : il couvre, d'un noir uni.
-        if reglable == Reglable::Masque && self.reglages.motif == Motif::Aplat {
-            return chrome::Rangee { debut, fin };
-        }
-        let carree = self.reglages.forme == FormeEtape::Carre;
-        debut.push(Reglage::Groupe(Groupe::new(
-            TAILLE,
-            Genre::Exclusif,
-            Taille::TOUTES
-                .into_iter()
-                .enumerate()
-                .map(|(n, taille)| {
-                    let (icone, nom) = reglable.taille(n as u8, taille, carree);
-                    chrome::Article::new(icone, nom).actif(self.reglages.taille == taille)
-                })
-                .collect(),
-        )));
+        style.extend(zone);
         // Le numéro : celui de la prochaine étape, ou celui de l'étape choisie. Il tient au
         // document ouvert : sans capture, il n'y en a pas.
         if reglable == Reglable::Etape
             && let Some(c) = &self.capture
         {
             let choisie = c.edition.numero_de_la_selection();
-            let o = &tr().outils;
             let (etiquette, aide) = match choisie {
                 Some(_) => (o.numero, o.aide_du_numero),
                 None => (o.suivant, o.aide_du_suivant),
             };
-            debut.push(Reglage::Compteur {
+            style.push(Section::sans_titre(Reglage::Compteur {
                 cle: NUMERO,
                 etiquette: etiquette.into(),
                 valeur: choisie.unwrap_or_else(|| c.edition.numero_suivant()),
                 aide: aide.into(),
-            });
+            }));
         }
-        chrome::Rangee { debut, fin }
+        style
+    }
+
+    /// Le menu des tailles : l'épaisseur d'un trait, la taille d'un texte ou d'une étape, le
+    /// grain d'un masque, le voile d'un projecteur, le grossissement d'une loupe — et pour un
+    /// texte, l'alignement de ses lignes, qui fait avec la taille un menu du texte.
+    fn menu_des_tailles(&self, reglable: Reglable) -> Option<Menu> {
+        let b = &tr().menus;
+        let o = &tr().outils;
+        let mut sections = Vec::new();
+        // L'aplat n'a pas de taille : il couvre, d'un noir uni.
+        if !(reglable == Reglable::Masque && self.reglages.motif == Motif::Aplat) {
+            let carree = self.reglages.forme == FormeEtape::Carre;
+            sections.push(Section::new(
+                reglable.titre_des_tailles(),
+                Reglage::Groupe(Groupe::new(
+                    TAILLE,
+                    Genre::Exclusif,
+                    Taille::TOUTES
+                        .into_iter()
+                        .enumerate()
+                        .map(|(n, taille)| {
+                            let (icone, nom) = reglable.taille(n as u8, taille, carree);
+                            chrome::Article::new(icone, nom).actif(self.reglages.taille == taille)
+                        })
+                        .collect(),
+                )),
+            ));
+        }
+        if reglable == Reglable::Texte {
+            let habit = self.habit_montre();
+            sections.push(Section::new(
+                b.alignement,
+                Reglage::Groupe(Groupe::new(
+                    ALIGNEMENT,
+                    Genre::Exclusif,
+                    Alignement::TOUS
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &a)| {
+                            chrome::Article::new(Icone::AlignementTexte(i as u8), o.alignements[i])
+                                .actif(a == habit.alignement)
+                        })
+                        .collect(),
+                )),
+            ));
+        }
+        if sections.is_empty() {
+            return None;
+        }
+        Some(Menu {
+            cle: MENU_TAILLE,
+            nom: if reglable == Reglable::Texte {
+                b.texte
+            } else {
+                b.taille
+            }
+            .into(),
+            apercu: apercu_du_style(&sections),
+            sections,
+        })
     }
 
     /// La forme qu'un projecteur ou une loupe montre dans la barre, et les noms de ses
@@ -1447,15 +1555,46 @@ impl Appli {
         }
     }
 
-    /// La barre du cadre (issue #18) : le style, puis ce qui agit sur lui — et rien d'autre.
-    fn rangee_du_cadre(&self) -> chrome::Rangee {
+    /// Les menus du cadre (issue #18) : sa couleur, s'il en a une, et son style — ce qui agit
+    /// sur lui, et rien d'autre.
+    fn menus_du_cadre(&self) -> Vec<Element> {
+        let b = &tr().menus;
         let actuels = self.reglages_du_cadre_actuels();
         let options = actuels.style.options();
-        let mut debut = vec![
-            Reglage::Etiquette {
-                texte: Outil::Cadre.nom().into(),
-                touche: Some(Outil::Cadre.touche().to_ascii_uppercase().to_string()),
-            },
+        let en_couleurs = |c: &[ccraft_coeur::Couleur]| -> Vec<Color32> {
+            c.iter().map(|c| Color32::from_rgb(c.r, c.v, c.b)).collect()
+        };
+        let mut couleur = Vec::new();
+        if options.degrade {
+            couleur.push(Section::new(
+                b.degrades,
+                Reglage::Couleurs {
+                    cle: DEGRADE_DU_CADRE,
+                    couleurs: cadres::degrades()
+                        .iter()
+                        .map(|(nom, couleurs)| ((*nom).to_owned(), en_couleurs(couleurs)))
+                        .collect(),
+                    choisie: actuels.degrade_choisi(),
+                },
+            ));
+        }
+        if options.couleur {
+            couleur.push(Section::new(
+                b.couleurs,
+                Reglage::Couleurs {
+                    cle: COULEUR_DU_CADRE,
+                    couleurs: palette_du_cadre()
+                        .iter()
+                        .map(|(nom, c)| ((*nom).to_owned(), en_couleurs(&[*c])))
+                        .collect(),
+                    choisie: palette_du_cadre()
+                        .iter()
+                        .position(|(_, c)| *c == actuels.couleur),
+                },
+            ));
+        }
+        let mut style = vec![Section::new(
+            b.style,
             Reglage::Groupe(Groupe::new(
                 STYLE,
                 Genre::Exclusif,
@@ -1467,83 +1606,88 @@ impl Appli {
                     })
                     .collect(),
             )),
-        ];
-        if options.degrade {
-            debut.push(Reglage::Couleurs {
-                cle: DEGRADE_DU_CADRE,
-                couleurs: cadres::degrades()
-                    .iter()
-                    .map(|(nom, couleurs)| {
-                        (
-                            (*nom).to_owned(),
-                            couleurs
-                                .iter()
-                                .map(|c| Color32::from_rgb(c.r, c.v, c.b))
-                                .collect(),
-                        )
-                    })
-                    .collect(),
-                choisie: actuels.degrade_choisi(),
-            });
-        }
-        if options.couleur {
-            debut.push(Reglage::Couleurs {
-                cle: COULEUR_DU_CADRE,
-                couleurs: palette_du_cadre()
-                    .iter()
-                    .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
-                    .collect(),
-                choisie: palette_du_cadre()
-                    .iter()
-                    .position(|(_, c)| *c == actuels.couleur),
-            });
-        }
+        )];
+        let mut taille = Vec::new();
         if options.taille {
-            debut.push(Reglage::Groupe(Groupe::new(
-                TAILLE_DU_CADRE,
-                Genre::Exclusif,
-                Taille::TOUTES
-                    .into_iter()
-                    .enumerate()
-                    .map(|(n, taille)| {
-                        chrome::Article::new(Icone::Epaisseur(n as u8), actuels.style.taille(n))
-                            .actif(actuels.taille == taille)
-                    })
-                    .collect(),
-            )));
+            taille.push(Section::new(
+                b.taille,
+                Reglage::Groupe(Groupe::new(
+                    TAILLE_DU_CADRE,
+                    Genre::Exclusif,
+                    Taille::TOUTES
+                        .into_iter()
+                        .enumerate()
+                        .map(|(n, taille)| {
+                            chrome::Article::new(Icone::Epaisseur(n as u8), actuels.style.taille(n))
+                                .actif(actuels.taille == taille)
+                        })
+                        .collect(),
+                )),
+            ));
         }
         let bascules = bascules_du_cadre(&options);
         if !bascules.is_empty() {
-            debut.push(Reglage::Groupe(Groupe::new(
-                BASCULES_DU_CADRE,
-                Genre::Bascules,
-                bascules
-                    .iter()
-                    .map(|b| {
-                        let (icone, nom) = b.icone_et_nom();
-                        chrome::Article::new(icone, nom).actif(b.lire(&actuels))
-                    })
-                    .collect(),
-            )));
+            style.push(Section::new(
+                b.options,
+                Reglage::Groupe(Groupe::new(
+                    BASCULES_DU_CADRE,
+                    Genre::Bascules,
+                    bascules
+                        .iter()
+                        .map(|b| {
+                            let (icone, nom) = b.icone_et_nom();
+                            chrome::Article::new(icone, nom).actif(b.lire(&actuels))
+                        })
+                        .collect(),
+                )),
+            ));
         }
         if options.cotes {
-            debut.push(Reglage::Groupe(Groupe::new(
-                COTES,
-                Genre::Bascules,
-                tr().outils
-                    .cotes_dechires
-                    .iter()
-                    .enumerate()
-                    .map(|(n, nom)| {
-                        chrome::Article::new(Icone::Cote(n as u8), *nom).actif(actuels.cotes[n])
-                    })
-                    .collect(),
-            )));
+            style.push(Section::new(
+                b.bords_dechires,
+                Reglage::Groupe(Groupe::new(
+                    COTES,
+                    Genre::Bascules,
+                    tr().outils
+                        .cotes_dechires
+                        .iter()
+                        .enumerate()
+                        .map(|(n, nom)| {
+                            chrome::Article::new(Icone::Cote(n as u8), *nom).actif(actuels.cotes[n])
+                        })
+                        .collect(),
+                )),
+            ));
         }
-        chrome::Rangee {
-            debut,
-            fin: Vec::new(),
+        let mut menus = Vec::new();
+        if !couleur.is_empty() {
+            let montree = if options.degrade {
+                en_couleurs(&actuels.degrade.couleurs)
+            } else {
+                en_couleurs(&[actuels.couleur])
+            };
+            menus.push(Element::Menu(Menu {
+                cle: MENU_COULEUR,
+                nom: b.couleur.into(),
+                apercu: Apercu::Couleurs(montree),
+                sections: couleur,
+            }));
         }
+        menus.push(Element::Menu(Menu {
+            cle: MENU_STYLE,
+            nom: b.style.into(),
+            apercu: Apercu::Icone(icone_du_style(actuels.style)),
+            sections: style,
+        }));
+        if !taille.is_empty() {
+            menus.push(Element::Menu(Menu {
+                cle: MENU_TAILLE,
+                nom: b.taille.into(),
+                apercu: apercu_du_style(&taille),
+                sections: taille,
+            }));
+        }
+        menus
     }
 
     /// Fait ce que le chrome a reçu.
@@ -3019,34 +3163,24 @@ impl Appli {
         let m = apparence::mesures();
         let fond = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
         let barre = self.barre(&ctx);
-        let rangee = self.rangee();
         let mut evenements = Vec::new();
-        // Sous macOS, AppKit : la barre d'outils de la fenêtre, et la barre des réglages en
-        // accessoire de sa barre de titre (ADR 0024). Fenêtre introuvable, egui les dessine.
-        let natives = if chrome::natif() {
-            appkit::barre(&ctx, &barre).zip(appkit::rangee(&ctx, &rangee))
+        // Une seule rangée (ADR 0041). Sous macOS, AppKit : la barre d'outils de la fenêtre
+        // (ADR 0024). Fenêtre introuvable, egui la dessine.
+        let natifs = if chrome::natif() {
+            appkit::barre(&ctx, &barre)
         } else {
             None
         };
-        if let Some((de_la_barre, de_la_rangee)) = natives {
-            evenements.extend(de_la_barre);
-            evenements.extend(de_la_rangee);
+        if let Some(natifs) = natifs {
+            evenements.extend(natifs);
         } else {
-            // Sous macOS dessiné, la barre d'outils est la barre de titre : un filet la
-            // borde, comme macOS borde la sienne ; ailleurs, elle ne fait qu'un avec la barre
-            // des réglages.
+            // Un filet la borde, comme macOS et Windows bordent leur barre de titre.
             egui::Panel::top("outils")
                 .exact_size(m.hauteur_outils)
-                .show_separator_line(m.barre_fondue)
+                .show_separator_line(true)
                 .frame(fond)
                 .show(ui, |ui| {
-                    evenements.extend(chrome::dessiner_barre(ui, &barre))
-                });
-            egui::Panel::top("reglages")
-                .exact_size(m.hauteur_reglages)
-                .frame(fond)
-                .show(ui, |ui| {
-                    evenements.extend(chrome::dessiner_rangee(ui, &rangee))
+                    evenements.extend(chrome::dessiner_barre(ui, &barre).evenements)
                 });
         }
         self.appliquer(&ctx, evenements);
@@ -3315,6 +3449,18 @@ impl Reglable {
         }
     }
 
+    /// Le titre des tailles dans le menu du style : ce qu'elles règlent.
+    fn titre_des_tailles(self) -> &'static str {
+        let b = &tr().menus;
+        match self {
+            Reglable::Trait | Reglable::Selection => b.epaisseur,
+            Reglable::Texte | Reglable::Etape => b.taille,
+            Reglable::Masque => b.grain,
+            Reglable::Projecteur => b.voile,
+            Reglable::Loupe => b.grossissement,
+        }
+    }
+
     /// L'icône et le nom de la `n`-ième taille, la plus petite d'abord. `carree` : la forme
     /// des étapes, que leurs icônes de taille reprennent.
     fn taille(self, n: u8, taille: Taille, carree: bool) -> (Icone, &'static str) {
@@ -3336,6 +3482,25 @@ impl Reglable {
             ),
         }
     }
+}
+
+/// Ce que montre le bouton d'un menu : le choix en vigueur de sa première section à choix
+/// unique — le style d'un texte, la forme d'une étape, l'effet d'un masque, une taille. Sans
+/// choix unique, la première bascule mise ; sans bascule mise, la flèche droite : seules les
+/// bascules de la flèche font un menu sans choix unique.
+fn apercu_du_style(sections: &[Section]) -> Apercu {
+    let premier_actif = |genre: Genre| {
+        sections.iter().find_map(|s| match &s.reglage {
+            Reglage::Groupe(g) if g.genre == genre => {
+                g.articles.iter().find(|a| a.actif).map(|a| a.icone)
+            }
+            _ => None,
+        })
+    };
+    let icone = premier_actif(Genre::Exclusif)
+        .or_else(|| premier_actif(Genre::Bascules))
+        .unwrap_or(Icone::Fleche);
+    Apercu::Icone(icone)
 }
 
 pub(crate) fn nombre_d_annotations(n: usize) -> String {
@@ -3590,8 +3755,9 @@ mod tests {
     use eframe::egui;
 
     use super::{Appli, EnAttente, FLECHE, STYLE_DE_TEXTE};
+    use crate::apparence;
     use crate::bibliotheque::Bibliotheque;
-    use crate::chrome::{Evenement, Reglage};
+    use crate::chrome::{self, Element, Evenement, Reglage};
     use crate::configuration::{Partage, Tampon};
     use crate::gestionnaire::Requete;
     use crate::modele::Reglages;
@@ -3857,13 +4023,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&racine);
     }
 
+    /// L'état des articles du groupe `cle`, dans les menus de la barre.
     fn articles(appli: &Appli, cle: &str) -> Option<Vec<bool>> {
-        appli.rangee().debut.iter().find_map(|r| match r {
-            Reglage::Groupe(g) if g.cle == cle => {
-                Some(g.articles.iter().map(|a| a.actif).collect())
-            }
-            _ => None,
-        })
+        appli
+            .reglages_de_la_barre()
+            .iter()
+            .flat_map(|e| match e {
+                Element::Menu(menu) => menu.sections.clone(),
+                _ => Vec::new(),
+            })
+            .find_map(|s| match s.reglage {
+                Reglage::Groupe(g) if g.cle == cle => {
+                    Some(g.articles.iter().map(|a| a.actif).collect())
+                }
+                _ => None,
+            })
     }
 
     /// Le style se choisit dans la barre de l'outil, s'applique à ce qui est choisi, et reste
@@ -3969,6 +4143,104 @@ mod tests {
             Annotation::Texte { fond: Some(_), .. }
         ));
         let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// La barre d'une seule rangée (ADR 0041) tient dans la fenêtre la plus étroite, chargée
+    /// de tout ce qu'elle peut porter — une étape choisie : couleur, style, taille,
+    /// disposition, corbeille —, sous chaque allure dessinée. L'allure se fixe au démarrage :
+    /// l'essai se relance donc lui-même, une fois par système.
+    #[test]
+    fn la_barre_tient_dans_la_fenetre_la_plus_etroite() {
+        const VARIABLE: &str = "CAPTURE_CRAFT_ESSAI_DE_LA_BARRE";
+        if std::env::var_os(VARIABLE).is_some() {
+            let la_plus_etroite = apparence::mesures().largeur_min_editeur;
+            let (libre, _) = barre_la_plus_chargee(la_plus_etroite);
+            println!("place libre : {libre}");
+            assert!(
+                libre >= 12.0,
+                "la barre déborde de {} points à {la_plus_etroite} de large",
+                12.0 - libre,
+            );
+            // Dans la fenêtre d'origine, les outils restent une palette — sauf sous l'allure
+            // de macOS dessinée, que le Mac ne montre que faute de barre d'AppKit.
+            let (libre, repliee) = barre_la_plus_chargee(1280.0);
+            if apparence::systeme() != apparence::Systeme::MacOs {
+                assert!(
+                    !repliee,
+                    "les outils sont repliés à 1280 de large ({libre})"
+                );
+            }
+            return;
+        }
+        for systeme in ["macos", "windows", "linux"] {
+            let sortie = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "appli::tests::la_barre_tient_dans_la_fenetre_la_plus_etroite",
+                    "--nocapture",
+                ])
+                .env(VARIABLE, "1")
+                .env("CAPTURE_CRAFT_SYSTEME", systeme)
+                .output()
+                .unwrap();
+            let texte = format!(
+                "{}{}",
+                String::from_utf8_lossy(&sortie.stdout),
+                String::from_utf8_lossy(&sortie.stderr)
+            );
+            assert!(
+                sortie.status.success() && texte.contains("place libre"),
+                "sous l'allure {systeme} :\n{texte}"
+            );
+        }
+    }
+
+    /// La place libre entre le début et le bout de la barre de l'éditeur, une étape choisie,
+    /// dans une fenêtre de `largeur`, sous l'allure en vigueur ; et si ses outils se sont
+    /// repliés.
+    fn barre_la_plus_chargee(largeur: f32) -> (f32, bool) {
+        let racine = dossier("barre-la-plus-chargee");
+        let safari = ranger(&racine, 5, "Safari");
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut appli = Appli::new(&ctx, Some(safari), Ok(racine.clone()), sans_configuration());
+        let reglages = appli.reglages;
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.poser_etape(Point::new(10.0, 10.0), &reglages);
+        edition.selectionner(Some(0));
+        appli.outil = Outil::Selection;
+        let mut dessinee = None;
+        let mut menus = 0;
+        // Trois passes : la première découvre les textes, la deuxième la place, et la barre
+        // se replie ou se déplie dans la même. La barre se décrit dans la passe, comme dans
+        // l'application : sous macOS, écrire un raccourci demande aux polices si elles ont
+        // ⌘, et elles n'existent qu'une fois la première passe commencée.
+        for _ in 0..3 {
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(largeur, 60.0),
+                )),
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                let barre = appli.barre(ui.ctx());
+                menus = barre
+                    .debut
+                    .iter()
+                    .filter(|e| matches!(e, Element::Menu(_)))
+                    .count();
+                dessinee = Some(chrome::dessiner_barre(ui, &barre));
+            });
+            sortie.textures_delta.clear();
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+        assert_eq!(
+            menus, 4,
+            "la barre n'a pas les quatre menus d'une étape choisie"
+        );
+        let dessinee = dessinee.unwrap();
+        (dessinee.libre, dessinee.repliee)
     }
 
     /// Le bouton du tiroir demande la fenêtre de la bibliothèque à la chaîne, une fois.

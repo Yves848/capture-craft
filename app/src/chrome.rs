@@ -1,8 +1,9 @@
-//! Le chrome des fenêtres, décrit une fois (ADR 0024) : la barre d'outils, la barre des
-//! réglages de l'éditeur, le panneau de l'accueil. Chaque fenêtre décrit le sien à chaque
-//! passe, en données ; egui le dessine sous Windows et GNOME (l'allure de l'ADR 0021), et
-//! sous macOS ce sont les contrôles d'AppKit qui le réalisent (`appkit.rs`). Les clics
-//! reviennent dans les deux cas en [`Evenement`], que la fenêtre applique.
+//! Le chrome des fenêtres, décrit une fois (ADR 0024) : la barre d'outils — et ses menus,
+//! où l'éditeur range les réglages de l'outil (ADR 0041) —, le panneau de l'accueil. Chaque
+//! fenêtre décrit le sien à chaque passe, en données ; egui le dessine sous Windows et GNOME
+//! (l'allure de l'ADR 0021), et sous macOS ce sont les contrôles d'AppKit qui le réalisent
+//! (`appkit.rs`). Les clics reviennent dans les deux cas en [`Evenement`], que la fenêtre
+//! applique.
 //!
 //! Une clé (`&'static str`) nomme chaque groupe : la fenêtre la donne en décrivant, et la
 //! retrouve dans l'événement. Une clé ne vit que dans sa fenêtre.
@@ -80,6 +81,9 @@ pub struct Groupe {
     pub cle: &'static str,
     pub genre: Genre,
     pub articles: Vec<Article>,
+    /// Le nom du menu où il se replie quand la barre dessinée manque de place (ADR 0041) :
+    /// les outils, dans une fenêtre étroite. La barre d'AppKit a son propre débordement.
+    pub repli: Option<String>,
 }
 
 impl Groupe {
@@ -88,7 +92,13 @@ impl Groupe {
             cle,
             genre,
             articles,
+            repli: None,
         }
+    }
+
+    pub fn repliable(mut self, nom: impl Into<String>) -> Self {
+        self.repli = Some(nom.into());
+        self
     }
 }
 
@@ -116,6 +126,53 @@ pub enum Element {
         /// Lui donner le clavier à cette passe (⌘F).
         focaliser: bool,
     },
+    /// Un bouton qui déroule des réglages : la couleur, le style (ADR 0041).
+    Menu(Menu),
+}
+
+/// Un menu de la barre d'outils (ADR 0041) : un bouton qui montre le réglage en vigueur, et
+/// déroule ce qu'on peut choisir, section par section. Un choix revient sous la clé de sa
+/// section, comme d'un groupe posé dans la barre : la fenêtre n'a pas à savoir d'où il vient.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Menu {
+    /// La clé du menu lui-même ; ses choix ont celle de leur section.
+    pub cle: &'static str,
+    /// Ce qu'il règle — sa bulle, et son nom pour l'accessibilité.
+    pub nom: String,
+    pub apercu: Apercu,
+    pub sections: Vec<Section>,
+}
+
+/// Ce que montre le bouton d'un menu, avant son chevron.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Apercu {
+    /// L'icône du choix en vigueur.
+    Icone(Icone),
+    /// La couleur en vigueur : une pastille — d'un dégradé, si elle en a plusieurs.
+    Couleurs(Vec<Color32>),
+}
+
+/// Une section d'un menu : un titre, s'il en faut un pour la lire, et ce qu'on y règle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Section {
+    pub titre: Option<String>,
+    pub reglage: Reglage,
+}
+
+impl Section {
+    pub fn new(titre: impl Into<String>, reglage: Reglage) -> Section {
+        Section {
+            titre: Some(titre.into()),
+            reglage,
+        }
+    }
+
+    pub fn sans_titre(reglage: Reglage) -> Section {
+        Section {
+            titre: None,
+            reglage,
+        }
+    }
 }
 
 /// La barre d'outils d'une fenêtre : ce qui se tient au début, au centre, et au bout.
@@ -126,14 +183,11 @@ pub struct Barre {
     pub fin: Vec<Element>,
 }
 
-/// Un élément de la barre des réglages de l'éditeur.
+/// Ce qu'on règle dans une section d'un menu.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reglage {
-    /// Ce qu'on règle — l'outil, l'annotation choisie —, et sa touche.
-    Etiquette {
-        texte: String,
-        touche: Option<String>,
-    },
+    /// Des choix : un seul (`Exclusif`), chacun le sien (`Bascules`), ou des gestes
+    /// (`Actions`).
     Groupe(Groupe),
     /// Des pastilles de couleur, une seule choisie. Une pastille de plusieurs couleurs
     /// montre un dégradé, de la première à la dernière, du haut gauche au bas droit.
@@ -149,13 +203,6 @@ pub enum Reglage {
         valeur: u32,
         aide: String,
     },
-}
-
-/// La barre des réglages : ce qui se tient au début, et au bout.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Rangee {
-    pub debut: Vec<Reglage>,
-    pub fin: Vec<Reglage>,
 }
 
 /// Une ligne du panneau de l'accueil : une icône, une phrase, parfois un bouton.
@@ -283,8 +330,61 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
 
 // --- Le rendu par egui -----------------------------------------------------------------------
 
+/// Ce qu'a donné une barre dessinée.
+pub struct BarreDessinee {
+    pub evenements: Vec<Evenement>,
+    /// La place restée libre entre son début et son bout, en points — négative quand ils se
+    /// chevauchent : la fenêtre est plus étroite que sa barre.
+    pub libre: f32,
+    /// Ses groupes repliables le sont : la place manquait.
+    pub repliee: bool,
+}
+
+/// La place que la barre garde libre entre son début et son bout avant de replier ses
+/// groupes.
+const MARGE_AVANT_REPLI: f32 = 12.0;
+
 /// Dessine la barre d'outils dans `ui`, la rangée que la fenêtre lui donne.
-pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
+///
+/// Quand elle n'y tient pas, ses groupes repliables se replient chacun en un menu (ADR
+/// 0041) — la passe est refaite aussitôt, sans montrer la barre qui déborde. Repliée, elle
+/// sait ce que lui coûterait de se déplier : la différence entre un groupe et un menu ne
+/// dépend que des mesures. Elle se déplie dès que la place le permet, au même seuil : la
+/// décision ne bat pas.
+pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> BarreDessinee {
+    let id_du_repli = ui.scope_id().with("barre-repliee");
+    let repliee = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(id_du_repli))
+        .unwrap_or(false);
+    let mut dessinee = dessiner_barre_ainsi(ui, barre, repliee);
+    let gain: f32 = [&barre.debut, &barre.centre, &barre.fin]
+        .into_iter()
+        .flatten()
+        .filter_map(|e| match e {
+            Element::Groupe(g) if g.repli.is_some() => Some(
+                composants::taille_de_groupe(g.articles.len()).x - composants::taille_de_menu().x,
+            ),
+            _ => None,
+        })
+        .sum();
+    if gain > 0.0 {
+        let libre_depliee = if repliee {
+            dessinee.libre - gain
+        } else {
+            dessinee.libre
+        };
+        let replier = libre_depliee < MARGE_AVANT_REPLI;
+        if replier != repliee {
+            ui.ctx().data_mut(|d| d.insert_temp(id_du_repli, replier));
+            ui.ctx().request_discard("chrome::repli");
+        }
+    }
+    dessinee.repliee = repliee;
+    dessinee
+}
+
+fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool) -> BarreDessinee {
     let m = apparence::mesures();
     let rangee = ui.max_rect();
     // Sous macOS — dessiné —, la barre est aussi la barre de titre : ses vides déplacent la
@@ -315,7 +415,7 @@ pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
                     if let Some(p) = precedent {
                         entre_elements(ui, p, element);
                     }
-                    element_egui(ui, element, None, &mut evenements);
+                    element_egui(ui, element, None, repliee, &mut evenements);
                     precedent = Some(element);
                 }
                 ui.min_rect().left()
@@ -335,7 +435,7 @@ pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
                         entre_elements(ui, p, element);
                     }
                     let place = (debut_droite - ui.cursor().left() - 16.0).clamp(140.0, 320.0);
-                    element_egui(ui, element, Some(place), &mut evenements);
+                    element_egui(ui, element, Some(place), repliee, &mut evenements);
                     precedent = Some(element);
                 }
                 ui.min_rect().right()
@@ -348,7 +448,11 @@ pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
         let Element::Groupe(groupe) = element else {
             continue;
         };
-        let taille = composants::taille_de_groupe(groupe.articles.len());
+        let taille = if repliee && groupe.repli.is_some() {
+            composants::taille_de_menu()
+        } else {
+            composants::taille_de_groupe(groupe.articles.len())
+        };
         let x = (rangee.center().x - taille.x / 2.0)
             .min(debut_droite - 16.0 - taille.x)
             .max(fin_gauche + 16.0);
@@ -357,17 +461,23 @@ pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
             UiBuilder::new()
                 .max_rect(cadre)
                 .layout(Layout::left_to_right(Align::Center)),
-            |ui| element_egui(ui, element, None, &mut evenements),
+            |ui| element_egui(ui, element, None, repliee, &mut evenements),
         );
     }
-    evenements
+    BarreDessinee {
+        evenements,
+        libre: debut_droite - fin_gauche,
+        repliee,
+    }
 }
 
 /// L'écart entre deux éléments de la barre : un peu d'air à côté de l'action principale,
-/// l'écart d'un groupe à l'autre ailleurs.
+/// presque rien entre deux menus, l'écart d'un groupe à l'autre ailleurs.
 fn entre_elements(ui: &mut Ui, a: &Element, b: &Element) {
     if matches!(a, Element::Principal { .. }) || matches!(b, Element::Principal { .. }) {
         ui.add_space(8.0);
+    } else if matches!(a, Element::Menu(_)) && matches!(b, Element::Menu(_)) {
+        composants::entre_menus(ui);
     } else {
         composants::entre_groupes(ui);
     }
@@ -377,9 +487,13 @@ fn element_egui(
     ui: &mut Ui,
     element: &Element,
     place: Option<f32>,
+    repliee: bool,
     evenements: &mut Vec<Evenement>,
 ) {
     match element {
+        Element::Groupe(groupe) if repliee && groupe.repli.is_some() => {
+            menu_egui(ui, &menu_du_repli(groupe), evenements)
+        }
         Element::Groupe(groupe) => groupe_de_barre(ui, groupe, evenements),
         Element::Principal {
             cle,
@@ -426,6 +540,111 @@ fn element_egui(
             if let Some(texte) = champ_de_recherche(ui, champ, cle, texte, invite, *focaliser) {
                 evenements.push(Evenement::Texte { cle, texte });
             }
+        }
+        Element::Menu(menu) => menu_egui(ui, menu, evenements),
+    }
+}
+
+/// Le menu où se replie un groupe : son article choisi au bouton, tous dans le menu.
+fn menu_du_repli(groupe: &Groupe) -> Menu {
+    let montre = groupe
+        .articles
+        .iter()
+        .find(|a| a.actif)
+        .or(groupe.articles.first())
+        .map_or(Icone::Selection, |a| a.icone);
+    Menu {
+        cle: groupe.cle,
+        nom: groupe.repli.clone().unwrap_or_default(),
+        apercu: Apercu::Icone(montre),
+        sections: vec![Section::sans_titre(Reglage::Groupe(groupe.clone()))],
+    }
+}
+
+/// Un menu de la barre : son bouton, et ce qu'il déroule. Il reste ouvert tant qu'on règle
+/// un nombre ; un choix le ferme, comme un menu du système.
+fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
+    let apercu = match &menu.apercu {
+        Apercu::Icone(icone) => composants::Apercu::Icone(*icone),
+        Apercu::Couleurs(couleurs) => composants::Apercu::Couleurs(couleurs),
+    };
+    let bouton = composants::menu_de_barre(ui, apercu, &menu.nom);
+    egui::Popup::menu(&bouton)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_min_width(200.0);
+            for (n, section) in menu.sections.iter().enumerate() {
+                if n > 0 {
+                    ui.separator();
+                }
+                if let Some(titre) = &section.titre {
+                    composants::titre_de_section(ui, titre);
+                }
+                section_egui(ui, &section.reglage, evenements);
+            }
+        });
+}
+
+fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>) {
+    let j = apparence::jetons(ui.ctx());
+    match reglage {
+        Reglage::Groupe(groupe) => {
+            for (index, a) in groupe.articles.iter().enumerate() {
+                let coche = match groupe.genre {
+                    Genre::Actions => None,
+                    Genre::Exclusif | Genre::Bascules => Some(a.actif),
+                };
+                let reponse = composants::article_de_menu(
+                    ui,
+                    a.icone,
+                    &a.nom,
+                    coche,
+                    a.permis,
+                    a.raccourci.as_deref(),
+                );
+                if reponse.clicked() {
+                    evenements.push(Evenement::Clic {
+                        cle: groupe.cle,
+                        index,
+                    });
+                    ui.close();
+                }
+            }
+        }
+        Reglage::Couleurs {
+            cle,
+            couleurs,
+            choisie,
+        } => {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::ZERO;
+                for (index, (nom, couleur)) in couleurs.iter().enumerate() {
+                    if composants::pastille_de(ui, couleur, *choisie == Some(index), nom).clicked()
+                    {
+                        evenements.push(Evenement::Clic { cle, index });
+                        ui.close();
+                    }
+                }
+            });
+        }
+        Reglage::Compteur {
+            cle,
+            etiquette,
+            valeur,
+            aide,
+        } => {
+            let mut nouvelle = *valeur;
+            ui.horizontal(|ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new(etiquette).color(j.texte_second));
+                ui.add_space(8.0);
+                if composants::compteur(ui, &mut nouvelle, aide) {
+                    evenements.push(Evenement::Valeur {
+                        cle,
+                        valeur: nouvelle,
+                    });
+                }
+            });
         }
     }
 }
@@ -488,131 +707,6 @@ fn groupe_de_barre(ui: &mut Ui, groupe: &Groupe, evenements: &mut Vec<Evenement>
                 cle: groupe.cle,
                 index,
             });
-        }
-    }
-}
-
-/// Dessine la barre des réglages dans `ui`.
-pub fn dessiner_rangee(ui: &mut Ui, rangee: &Rangee) -> Vec<Evenement> {
-    let mut evenements = Vec::new();
-    let zone = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
-    ui.scope_builder(
-        UiBuilder::new()
-            .max_rect(zone)
-            .layout(Layout::right_to_left(Align::Center)),
-        |ui| {
-            // De droite à gauche : le dernier réglage d'abord, et un filet entre deux.
-            for (n, reglage) in rangee.fin.iter().rev().enumerate() {
-                if n > 0 {
-                    ui.add_space(4.0);
-                    composants::filet_vertical(ui, 18.0);
-                }
-                reglage_egui(ui, reglage, &mut evenements);
-            }
-        },
-    );
-    ui.scope_builder(
-        UiBuilder::new()
-            .max_rect(zone)
-            .layout(Layout::left_to_right(Align::Center)),
-        |ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            // Une colonne de largeur fixe après l'étiquette : changer d'outil ne déplace pas
-            // les réglages.
-            let colonne = ui.min_rect().left() + 132.0;
-            for reglage in &rangee.debut {
-                match reglage {
-                    Reglage::Etiquette { .. } => {
-                        reglage_egui(ui, reglage, &mut evenements);
-                        ui.add_space((colonne - ui.min_rect().right()).max(4.0));
-                    }
-                    // L'écart avant le filet est celui que laisse le réglage d'avant.
-                    _ => {
-                        composants::filet_vertical(ui, 18.0);
-                        reglage_egui(ui, reglage, &mut evenements);
-                        ui.add_space(4.0);
-                    }
-                }
-            }
-        },
-    );
-    evenements
-}
-
-/// Les rangs `0..n` dans l'ordre où les poser pour qu'ils se lisent de gauche à droite : à
-/// rebours dans une mise en page de droite à gauche, où chacun se pose à gauche du précédent.
-fn dans_l_ordre_de_lecture(ui: &Ui, n: usize) -> Vec<usize> {
-    if ui.layout().prefer_right_to_left() {
-        (0..n).rev().collect()
-    } else {
-        (0..n).collect()
-    }
-}
-
-fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>) {
-    let j = apparence::jetons(ui.ctx());
-    match reglage {
-        Reglage::Etiquette { texte, touche } => {
-            ui.label(RichText::new(texte).color(j.texte));
-            if let Some(touche) = touche {
-                composants::touche(ui, touche);
-            }
-        }
-        Reglage::Groupe(groupe) => {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for index in dans_l_ordre_de_lecture(ui, groupe.articles.len()) {
-                let a = &groupe.articles[index];
-                if composants::bouton_icone(
-                    ui,
-                    a.icone,
-                    a.actif,
-                    a.permis,
-                    &a.nom,
-                    a.raccourci.as_deref(),
-                )
-                .clicked()
-                {
-                    evenements.push(Evenement::Clic {
-                        cle: groupe.cle,
-                        index,
-                    });
-                }
-            }
-        }
-        Reglage::Couleurs {
-            cle,
-            couleurs,
-            choisie,
-        } => {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for index in dans_l_ordre_de_lecture(ui, couleurs.len()) {
-                let (nom, couleur) = &couleurs[index];
-                if composants::pastille_de(ui, couleur, *choisie == Some(index), nom).clicked() {
-                    evenements.push(Evenement::Clic { cle, index });
-                }
-            }
-        }
-        Reglage::Compteur {
-            cle,
-            etiquette,
-            valeur,
-            aide,
-        } => {
-            let mut nouvelle = *valeur;
-            let mut change = false;
-            for partie in dans_l_ordre_de_lecture(ui, 2) {
-                if partie == 0 {
-                    ui.label(RichText::new(etiquette).color(j.texte_second));
-                } else {
-                    change = composants::compteur(ui, &mut nouvelle, aide);
-                }
-            }
-            if change {
-                evenements.push(Evenement::Valeur {
-                    cle,
-                    valeur: nouvelle,
-                });
-            }
         }
     }
 }
@@ -789,6 +883,260 @@ mod tests {
         }
     }
 
+    /// Une barre dessinée par egui, essayée comme par une personne : ce qu'on clique se
+    /// trouve par son nom, que l'accessibilité donne avec sa place.
+    struct Essai {
+        ctx: egui::Context,
+        largeur: f32,
+        /// Les contrôles nommés de la dernière passe, et leur place.
+        places: Vec<(String, Rect)>,
+        /// Les passes qu'egui a faites à la dernière image : plus d'une, la barre a changé de
+        /// forme — ou bat.
+        passes: usize,
+    }
+
+    impl Essai {
+        fn new(largeur: f32) -> Essai {
+            let ctx = egui::Context::default();
+            apparence::installer(&ctx);
+            ctx.enable_accesskit();
+            Essai {
+                ctx,
+                largeur,
+                places: Vec::new(),
+                passes: 0,
+            }
+        }
+
+        /// Une passe, la barre dans une rangée de 52 points en haut d'une fenêtre de 500.
+        fn passe(&mut self, barre: &Barre, evenements: Vec<egui::Event>) -> BarreDessinee {
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    Pos2::ZERO,
+                    Vec2::new(self.largeur, 500.0),
+                )),
+                events: evenements,
+                ..RawInput::default()
+            };
+            let mut dessinee = None;
+            let largeur = self.largeur;
+            let mut sortie = self.ctx.run_ui(entree, |ui| {
+                let rangee = Rect::from_min_size(Pos2::ZERO, Vec2::new(largeur, 52.0));
+                ui.scope_builder(UiBuilder::new().max_rect(rangee), |ui| {
+                    dessinee = Some(dessiner_barre(ui, barre));
+                });
+            });
+            sortie.textures_delta.clear();
+            self.passes = sortie.platform_output.num_completed_passes;
+            if sortie.platform_output.requested_discard() {
+                // Une passe de plus demandée, qu'egui a refusée : la forme n'est pas posée.
+                self.passes += 1;
+            }
+            self.places = sortie
+                .platform_output
+                .accesskit_update
+                .map(|maj| {
+                    maj.nodes
+                        .iter()
+                        .filter_map(|(_, n)| {
+                            let b = n.bounds()?;
+                            let place = Rect::from_min_max(
+                                Pos2::new(b.x0 as f32, b.y0 as f32),
+                                Pos2::new(b.x1 as f32, b.y1 as f32),
+                            );
+                            Some((n.label()?.to_owned(), place))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            dessinee.expect("la barre est dessinée")
+        }
+
+        /// Assez de passes pour que la barre ait trouvé sa forme.
+        fn poser(&mut self, barre: &Barre) -> BarreDessinee {
+            for _ in 0..3 {
+                self.passe(barre, Vec::new());
+            }
+            self.passe(barre, Vec::new())
+        }
+
+        fn place(&self, nom: &str) -> Option<Rect> {
+            self.places
+                .iter()
+                .find(|(n, _)| n == nom)
+                .map(|(_, place)| *place)
+        }
+
+        /// Clique le contrôle de ce nom, et rend ce que la barre en a dit.
+        fn cliquer(&mut self, barre: &Barre, nom: &str) -> Vec<Evenement> {
+            let point = self
+                .place(nom)
+                .unwrap_or_else(|| panic!("« {nom} » n'est pas dans la barre"))
+                .center();
+            let bouton = |pressed| egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let mut recus = Vec::new();
+            for evenements in [
+                vec![egui::Event::PointerMoved(point)],
+                vec![bouton(true)],
+                vec![bouton(false)],
+                Vec::new(),
+            ] {
+                recus.extend(self.passe(barre, evenements).evenements);
+            }
+            recus
+        }
+    }
+
+    fn menu_de_style() -> Barre {
+        Barre {
+            debut: vec![Element::Menu(Menu {
+                cle: "menu-style",
+                nom: "Style".into(),
+                apercu: Apercu::Icone(Icone::FlecheCourbe),
+                sections: vec![
+                    Section::new(
+                        "Flèche",
+                        Reglage::Groupe(Groupe::new(
+                            "fleche",
+                            Genre::Bascules,
+                            vec![
+                                Article::new(Icone::FlecheCourbe, "Courbe").actif(true),
+                                Article::new(Icone::DoublePointe, "Double"),
+                            ],
+                        )),
+                    ),
+                    Section::sans_titre(Reglage::Couleurs {
+                        cle: "couleur",
+                        couleurs: vec![
+                            ("Rouge".into(), vec![Color32::RED]),
+                            ("Bleu".into(), vec![Color32::BLUE]),
+                        ],
+                        choisie: Some(0),
+                    }),
+                ],
+            })],
+            centre: Vec::new(),
+            fin: Vec::new(),
+        }
+    }
+
+    /// Un menu de la barre (ADR 0041) s'ouvre sur un clic ; un article choisi revient sous
+    /// la clé de sa section — pas celle du menu —, et le menu se ferme.
+    #[test]
+    fn un_article_de_menu_rend_son_clic_sous_la_cle_de_sa_section() {
+        let barre = menu_de_style();
+        let mut essai = Essai::new(800.0);
+        essai.poser(&barre);
+        assert!(
+            essai.place("Double").is_none(),
+            "le menu est ouvert d'office"
+        );
+        assert_eq!(essai.cliquer(&barre, "Style"), Vec::new());
+        assert!(essai.place("Double").is_some(), "le menu ne s'ouvre pas");
+        assert_eq!(
+            essai.cliquer(&barre, "Double"),
+            vec![Evenement::Clic {
+                cle: "fleche",
+                index: 1
+            }]
+        );
+        assert!(essai.place("Double").is_none(), "le menu reste ouvert");
+        essai.cliquer(&barre, "Style");
+        assert_eq!(
+            essai.cliquer(&barre, "Bleu"),
+            vec![Evenement::Clic {
+                cle: "couleur",
+                index: 1
+            }]
+        );
+    }
+
+    /// Treize outils repliables et Copier au bout, comme la barre de l'éditeur.
+    fn outils() -> Barre {
+        let articles = (0..13)
+            .map(|i| Article::new(Icone::Fleche, format!("o{i}")).actif(i == 2))
+            .collect();
+        Barre {
+            debut: vec![Element::Groupe(
+                Groupe::new("outils", Genre::Exclusif, articles).repliable("Outil"),
+            )],
+            centre: Vec::new(),
+            fin: vec![Element::Principal {
+                cle: "copier",
+                icone: Icone::Copier,
+                texte: "Copier".into(),
+                detail: "Copier".into(),
+                raccourci: None,
+                permis: true,
+                confirmation: None,
+            }],
+        }
+    }
+
+    /// Les outils se replient en un menu quand la fenêtre est trop étroite pour leur
+    /// palette, et seulement alors : à chaque largeur, la barre dépliée tient, et la barre
+    /// repliée n'aurait pas tenu dépliée. Le seuil est le même en élargissant et en
+    /// rétrécissant, et la forme ne bat pas d'une passe à l'autre.
+    #[test]
+    fn les_outils_se_replient_faute_de_place_et_seulement_alors() {
+        let barre = outils();
+        let mut essai = Essai::new(1280.0);
+        let mut seuil = |largeurs: Vec<u32>| {
+            let mut formes = Vec::new();
+            for largeur in largeurs {
+                essai.largeur = largeur as f32;
+                let posee = essai.poser(&barre);
+                let encore = essai.passe(&barre, Vec::new());
+                assert_eq!(posee.repliee, encore.repliee, "la barre bat à {largeur}");
+                // Posée, elle ne demande plus de passe : une barre qui se replie et se
+                // déplie dans la même image finirait chaque image sous la même forme.
+                assert_eq!(essai.passes, 1, "la barre bat à {largeur}");
+                if !posee.repliee {
+                    assert!(
+                        posee.libre >= MARGE_AVANT_REPLI,
+                        "dépliée, elle déborde à {largeur} ({})",
+                        posee.libre
+                    );
+                }
+                formes.push((largeur, posee.repliee, posee.libre));
+            }
+            formes.sort_by_key(|f| f.0);
+            // Repliée en dessous d'un seuil, dépliée au-dessus.
+            let depliee = formes.iter().position(|f| !f.1).expect("jamais dépliée");
+            assert!(formes[..depliee].iter().all(|f| f.1), "{formes:?}");
+            assert!(formes[depliee..].iter().all(|f| !f.1), "{formes:?}");
+            // Au seuil, elle vient à peine de tenir : un pas plus étroit, elle n'aurait pas
+            // tenu dépliée.
+            assert!(depliee > 0, "jamais repliée");
+            assert!(
+                formes[depliee].2 < MARGE_AVANT_REPLI + 10.0,
+                "repliée sans besoin : {formes:?}"
+            );
+            formes[depliee].0
+        };
+        let en_elargissant = seuil((30..=130).map(|n| n * 10).collect());
+        let en_retrecissant = seuil((30..=130).rev().map(|n| n * 10).collect());
+        assert_eq!(en_elargissant, en_retrecissant);
+
+        // Repliés, les outils sont un menu qui rend le clic de l'outil.
+        essai.largeur = 400.0;
+        assert!(essai.poser(&barre).repliee);
+        assert!(essai.place("o5").is_none(), "la palette est encore là");
+        essai.cliquer(&barre, "Outil");
+        assert_eq!(
+            essai.cliquer(&barre, "o5"),
+            vec![Evenement::Clic {
+                cle: "outils",
+                index: 5
+            }]
+        );
+    }
+
     /// L'accueil dessiné par egui mesure ce que prennent ses lignes : une ligne repliée sur
     /// plusieurs et son bouton, et un débordement sur le bas du panneau. C'est sur cette
     /// mesure qu'il grandit — la mise à jour lui ajoute une ligne, un échec de `curl` la
@@ -802,86 +1150,5 @@ mod tests {
         let avec = ecart(quatre);
         assert!(base - avec > 80.0, "{base} → {avec}");
         assert!(ecart((0..14).map(|_| ligne("xx".into(), false)).collect()) < 0.0);
-    }
-
-    /// La fin de la rangée se pose de droite à gauche, mais se lit de gauche à droite comme
-    /// son début : les articles d'un groupe dans leur ordre, et le compteur — moins, la
-    /// valeur, plus — à droite de son étiquette. Vu à l'envers sous Xvfb, le 2026-11-21 :
-    /// aligner allait du bas à la gauche, et le compteur se lisait « + 0 − Écart ».
-    #[test]
-    fn la_fin_de_la_rangee_se_lit_de_gauche_a_droite() {
-        use egui::{Event, PointerButton};
-        let ctx = egui::Context::default();
-        apparence::installer(&ctx);
-        let rangee = Rangee {
-            debut: Vec::new(),
-            fin: vec![
-                Reglage::Groupe(Groupe::new(
-                    "groupe",
-                    Genre::Actions,
-                    (0..3)
-                        .map(|i| Article::new(Icone::Aligner(i), "x"))
-                        .collect(),
-                )),
-                Reglage::Compteur {
-                    cle: "compteur",
-                    etiquette: "E".into(),
-                    valeur: 5,
-                    aide: "a".into(),
-                },
-            ],
-        };
-        let passe = |evenements: Vec<Event>| {
-            let entree = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 40.0))),
-                events: evenements,
-                ..RawInput::default()
-            };
-            let mut recus = Vec::new();
-            let mut sortie = ctx.run_ui(entree, |ui| recus = dessiner_rangee(ui, &rangee));
-            sortie.textures_delta.clear();
-            recus
-        };
-        passe(Vec::new());
-        // Un clic tous les 3 points, de gauche à droite, au milieu de la rangée.
-        let mut vus = Vec::new();
-        for x in (240..600).step_by(3) {
-            let p = Pos2::new(x as f32, 20.0);
-            let bouton = |pressed| Event::PointerButton {
-                pos: p,
-                button: PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            };
-            passe(vec![Event::PointerMoved(p)]);
-            passe(vec![bouton(true)]);
-            vus.extend(passe(vec![bouton(false)]));
-            // Hors de tout, pour qu'un champ saisi au clic rende la main.
-            passe(vec![Event::PointerGone]);
-        }
-        let mut articles: Vec<usize> = vus
-            .iter()
-            .filter_map(|e| match e {
-                Evenement::Clic {
-                    cle: "groupe",
-                    index,
-                } => Some(*index),
-                _ => None,
-            })
-            .collect();
-        articles.dedup();
-        assert_eq!(articles, [0, 1, 2], "{vus:?}");
-        let mut valeurs: Vec<u32> = vus
-            .iter()
-            .filter_map(|e| match e {
-                Evenement::Valeur {
-                    cle: "compteur",
-                    valeur,
-                } => Some(*valeur),
-                _ => None,
-            })
-            .collect();
-        valeurs.dedup();
-        assert_eq!(valeurs, [4, 6], "{vus:?}");
     }
 }

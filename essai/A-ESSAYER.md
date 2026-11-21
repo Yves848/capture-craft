@@ -40,6 +40,31 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La barre de l'éditeur sur une rangée** (issue #50). Comme celle de CleanShot X : les
+outils, puis les réglages de l'outil en menus — *Couleur*, *Style*, *Taille* ou *Texte*, et
+*Disposition* quand des annotations sont choisies. Le bouton d'un menu montre la couleur ou le
+style en cours. La rangée des réglages, dessous, n'existe plus.
+
+- **la flèche** : *Couleur* ▾ — la pastille du bouton suit-elle ? *Style* ▾ — courbe, double
+  pointe : la coche suit-elle ? Puis l'épaisseur ;
+- **la bulle** : *Style* ▾ a la forme, la queue, le bord et l'ombre ; *Texte* ▾ les tailles et
+  l'alignement des lignes ;
+- **l'étape** : le numéro suivant. Sur le Mac, il est à côté du bouton *Style*, dans la barre ;
+  sur le PC, dans le menu, qui reste ouvert pendant qu'on le règle ;
+- **la disposition** : choisis deux annotations — *Disposition* ▾ aligne, répartit, règle
+  l'écart ;
+- **le cadre** : *Couleur* ▾ a les dégradés et les couleurs, *Style* ▾ les options et les bords
+  déchirés ;
+- **une fenêtre étroite** : sur le PC, rétrécis l'éditeur — les outils se replient en *Outil* ▾,
+  puis reviennent en palette quand tu élargis. Rien ne clignote au passage ? Sur le Mac, la
+  barre du système cache ce qui déborde derrière ».
+
+Vu sous Linux, sur un écran virtuel, à l'allure de Windows : les menus de la flèche, de la
+bulle, de l'étape, du cadre et d'une sélection, le repli à 900 et 1 100 points de large et son
+menu. Sur le Mac, sans écran : les clics des menus, leurs coches, le compteur, les menus
+changés sans refaire la barre. **Jamais vu** : la barre d'AppKit à l'écran — ses menus, ses
+pastilles, ses compteurs ; et le PC.
+
 **La mise en page : poignées, alignement, règles, phylactère, loupe reliée** (issues #45 à
 #49). De quoi poser une page de manuel au cordeau :
 
