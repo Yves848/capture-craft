@@ -561,6 +561,9 @@ fn menu_du_repli(groupe: &Groupe) -> Menu {
     }
 }
 
+/// Les tuiles d'une rangée de menu, au plus.
+const TUILES_PAR_RANGEE: usize = 7;
+
 /// Un menu de la barre : son bouton, et ce qu'il déroule. Il reste ouvert tant qu'on règle
 /// un nombre ; un choix le ferme, comme un menu du système.
 fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
@@ -572,7 +575,6 @@ fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
     egui::Popup::menu(&bouton)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            ui.set_min_width(200.0);
             for (n, section) in menu.sections.iter().enumerate() {
                 if n > 0 {
                     ui.separator();
@@ -585,30 +587,39 @@ fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
         });
 }
 
+/// Une section de menu. Ses choix sont des tuiles — l'image de ce qu'on choisit, son nom
+/// en bulle —, en rangées : le menu se lit d'un coup d'œil, comme une palette, plutôt que
+/// comme une liste de mots. Le choix en cours est sur l'accent, comme dans la barre.
 fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>) {
     let j = apparence::jetons(ui.ctx());
+    let ecart = apparence::mesures().ecart.max(2.0);
     match reglage {
         Reglage::Groupe(groupe) => {
-            for (index, a) in groupe.articles.iter().enumerate() {
-                let coche = match groupe.genre {
-                    Genre::Actions => None,
-                    Genre::Exclusif | Genre::Bascules => Some(a.actif),
-                };
-                let reponse = composants::article_de_menu(
-                    ui,
-                    a.icone,
-                    &a.nom,
-                    coche,
-                    a.permis,
-                    a.raccourci.as_deref(),
-                );
-                if reponse.clicked() {
-                    evenements.push(Evenement::Clic {
-                        cle: groupe.cle,
-                        index,
-                    });
-                    ui.close();
-                }
+            // Les icônes se découpent sur le fond du menu, pas sur celui de la barre.
+            let fond = ui.visuals().window_fill;
+            for (r, rangee) in groupe.articles.chunks(TUILES_PAR_RANGEE).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = ecart;
+                    for (i, a) in rangee.iter().enumerate() {
+                        let choisi = a.actif && groupe.genre != Genre::Actions;
+                        let tuile = composants::bouton_icone_sur(
+                            ui,
+                            a.icone,
+                            choisi,
+                            a.permis,
+                            &a.nom,
+                            a.raccourci.as_deref(),
+                            Some(fond),
+                        );
+                        if tuile.clicked() {
+                            evenements.push(Evenement::Clic {
+                                cle: groupe.cle,
+                                index: r * TUILES_PAR_RANGEE + i,
+                            });
+                            ui.close();
+                        }
+                    }
+                });
             }
         }
         Reglage::Couleurs {
@@ -616,16 +627,19 @@ fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
             couleurs,
             choisie,
         } => {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::ZERO;
-                for (index, (nom, couleur)) in couleurs.iter().enumerate() {
-                    if composants::pastille_de(ui, couleur, *choisie == Some(index), nom).clicked()
-                    {
-                        evenements.push(Evenement::Clic { cle, index });
-                        ui.close();
+            for (r, rangee) in couleurs.chunks(TUILES_PAR_RANGEE).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for (i, (nom, couleur)) in rangee.iter().enumerate() {
+                        let index = r * TUILES_PAR_RANGEE + i;
+                        let choisie = *choisie == Some(index);
+                        if composants::pastille_de(ui, couleur, choisie, nom).clicked() {
+                            evenements.push(Evenement::Clic { cle, index });
+                            ui.close();
+                        }
                     }
-                }
-            });
+                });
+            }
         }
         Reglage::Compteur {
             cle,
@@ -1025,8 +1039,9 @@ mod tests {
         }
     }
 
-    /// Un menu de la barre (ADR 0041) s'ouvre sur un clic ; un article choisi revient sous
-    /// la clé de sa section — pas celle du menu —, et le menu se ferme.
+    /// Un menu de la barre (ADR 0041) s'ouvre sur un clic ; ses choix y sont des tuiles côte à
+    /// côte, pas des lignes de texte. Un choix revient sous la clé de sa section — pas celle
+    /// du menu —, et le menu se ferme.
     #[test]
     fn un_article_de_menu_rend_son_clic_sous_la_cle_de_sa_section() {
         let barre = menu_de_style();
@@ -1037,7 +1052,17 @@ mod tests {
             "le menu est ouvert d'office"
         );
         assert_eq!(essai.cliquer(&barre, "Style"), Vec::new());
-        assert!(essai.place("Double").is_some(), "le menu ne s'ouvre pas");
+        let double = essai.place("Double").expect("le menu ne s'ouvre pas");
+        let courbe = essai.place("Courbe").expect("le menu ne s'ouvre pas");
+        assert!(
+            double.width() < 1.5 * double.height(),
+            "un choix est une ligne de texte, pas une tuile : {double:?}"
+        );
+        assert_eq!(
+            courbe.center().y,
+            double.center().y,
+            "les choix d'une section ne sont pas côte à côte"
+        );
         assert_eq!(
             essai.cliquer(&barre, "Double"),
             vec![Evenement::Clic {

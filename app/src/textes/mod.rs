@@ -94,9 +94,6 @@ pub struct Commun {
     pub un_de_moins: S,
     pub un_de_plus: S,
     pub effacer_la_recherche: S,
-    /// La bulle d'une étiquette qui a sa touche : `Touche V`.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub touche: fn(&str) -> String,
     /// Ni couleur ni liseré.
     pub aucun: S,
     /// Les noms des mois, de janvier à décembre, en minuscules s'ils en prennent.
