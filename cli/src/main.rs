@@ -16,8 +16,8 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use ccraft_coeur::{
-    Annotation, Configuration, Document, ImageRvba, aplatir, aplatir_avec, decoder_png,
-    empreinte_sha256, encoder_png,
+    Annotation, Configuration, Cote, Document, ImageRvba, OrigineChargee, Piece, aplatir,
+    aplatir_avec, decoder_png, empreinte_sha256, encoder_png,
 };
 use serde_json::{Value, json};
 
@@ -46,6 +46,15 @@ USAGE
         de près qu'un masque couvre ce qu'il doit couvrir.
         Ce n'est pas une image à partager : celle d'un IMAGE.png montre tout ce
         qu'elle contient.
+
+    ccraft accoler CAPTURE.json|CAPTURE.png --piece PIECE.json|PIECE.png
+                   --cote haut|droite|bas|gauche --sortie ASSEMBLAGE.json [--ecraser]
+        Accole la pièce au côté nommé de la capture, centrée sur l'autre axe : deux
+        écrans d'une même démarche en une image. Écrit ASSEMBLAGE.json et, à côté,
+        sa nouvelle image d'origine, ASSEMBLAGE.png. Les annotations des deux suivent
+        leur image, masques compris ; le cadre et la provenance sont ceux de la
+        capture. Un document s'y donne avec ses annotations ; une image, telle quelle.
+        Rien des fichiers donnés n'est remplacé, même avec --ecraser.
 
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
@@ -107,6 +116,8 @@ struct Arguments {
     sortie: Option<PathBuf>,
     filigrane: Option<PathBuf>,
     zone: Option<String>,
+    piece: Option<PathBuf>,
+    cote: Option<String>,
     ecraser: bool,
 }
 
@@ -117,6 +128,7 @@ fn options_de(commande: &str) -> &'static [&'static str] {
         "nouveau" => &["--sortie", "--ecraser"],
         "rendre" => &["--sortie", "--filigrane", "--ecraser"],
         "reperer" => &["--sortie", "--zone", "--ecraser"],
+        "accoler" => &["--piece", "--cote", "--sortie", "--ecraser"],
         _ => &[],
     }
 }
@@ -124,6 +136,7 @@ fn options_de(commande: &str) -> &'static [&'static str] {
 fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> {
     let mut chemin = None;
     let (mut sortie, mut filigrane, mut zone) = (None, None, None);
+    let (mut piece, mut cote) = (None, None);
     let mut ecraser = false;
     let mut suite = suite.iter();
     while let Some(argument) = suite.next() {
@@ -138,6 +151,8 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
                 let (place, attendu) = match option {
                     "--sortie" => (&mut sortie, "un chemin"),
                     "--filigrane" => (&mut filigrane, "un chemin"),
+                    "--piece" => (&mut piece, "un chemin"),
+                    "--cote" => (&mut cote, "haut, droite, bas ou gauche"),
                     _ => (&mut zone, "X,Y,LARGEUR,HAUTEUR"),
                 };
                 let valeur = suite
@@ -162,6 +177,8 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
         sortie: sortie.map(PathBuf::from),
         filigrane: filigrane.map(PathBuf::from),
         zone,
+        piece: piece.map(PathBuf::from),
+        cote,
         ecraser,
     })
 }
@@ -182,6 +199,7 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
         "nouveau" => nouveau(lire_arguments(commande, suite)?).map(Some),
         "rendre" => rendre(lire_arguments(commande, suite)?).map(Some),
         "reperer" => reperer(lire_arguments(commande, suite)?).map(Some),
+        "accoler" => accoler(lire_arguments(commande, suite)?).map(Some),
         autre => Err(Echec::Usage(format!("commande inconnue : {autre}"))),
     }
 }
@@ -698,6 +716,162 @@ fn reperer(arguments: Arguments) -> Result<Value, Echec> {
         "decalage": [planche.gauche, planche.haut],
         "largeur": quadrillee.largeur(),
         "hauteur": quadrillee.hauteur(),
+        "avertissements": avertissements,
+    }))
+}
+
+/// Une capture donnée à `accoler` : son document — lu, ou fait pour une image —, son image
+/// d'origine chargée, et les fichiers qu'elle occupe, que rien n'écrit.
+struct Donnee {
+    document: Document,
+    origine: OrigineChargee,
+    fichiers: Vec<PathBuf>,
+    avertissements: Vec<String>,
+}
+
+fn donnee(chemin: &Path) -> Result<Donnee, Echec> {
+    let chemin = absolu(chemin)?;
+    let refus = |e: &dyn std::fmt::Display| Echec::Refus(format!("{} : {e}", chemin.display()));
+    if chemin
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        let texte = fs::read_to_string(&chemin).map_err(|e| refus(&e))?;
+        let document = Document::lire(&texte).map_err(|e| refus(&e))?;
+        let dossier = chemin.parent().expect("un chemin absolu a un dossier");
+        let image = absolu(&dossier.join(&document.origine.fichier))?;
+        let origine =
+            OrigineChargee::charger(&document.origine, &lire(&image)?).map_err(|e| refus(&e))?;
+        let avertissements = origine
+            .avertissements()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        Ok(Donnee {
+            document,
+            origine,
+            fichiers: vec![chemin, image],
+            avertissements,
+        })
+    } else {
+        let octets = lire(&chemin)?;
+        let (document, avertissements) =
+            Document::nouveau("image.png", &octets).map_err(|e| refus(&e))?;
+        let origine = OrigineChargee::charger(&document.origine, &octets).map_err(|e| refus(&e))?;
+        Ok(Donnee {
+            document,
+            origine,
+            fichiers: vec![chemin],
+            avertissements: avertissements.iter().map(ToString::to_string).collect(),
+        })
+    }
+}
+
+fn accoler(arguments: Arguments) -> Result<Value, Echec> {
+    let usage = |m: &str| Echec::Usage(format!("« accoler » attend {m}"));
+    let sortie = arguments
+        .sortie
+        .as_deref()
+        .ok_or_else(|| usage("--sortie ASSEMBLAGE.json"))?;
+    let chemin_piece = arguments.piece.as_deref().ok_or_else(|| usage("--piece"))?;
+    let cote = match arguments.cote.as_deref() {
+        Some(nom) => Cote::TOUS
+            .into_iter()
+            .find(|c| c.nom() == nom)
+            .ok_or_else(|| {
+                Echec::Usage(format!(
+                    "--cote {nom} : attendu haut, droite, bas ou gauche"
+                ))
+            })?,
+        None => return Err(usage("--cote haut|droite|bas|gauche")),
+    };
+    let document = absolu_a_venir(sortie)?;
+    if !document
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        return Err(Echec::Usage(format!(
+            "--sortie {} : le document assemblé s'écrit en .json, son image à côté en .png",
+            document.display()
+        )));
+    }
+    let image = document.with_extension("png");
+    let base = donnee(&arguments.chemin)?;
+    let piece = donnee(chemin_piece)?;
+    // Même avec --ecraser : une image d'origine remplacée, et le document qui la désigne ne
+    // se rendrait plus ; un document donné remplacé serait perdu.
+    for ecrit in [&document, &image] {
+        if let Some(donne) = base
+            .fichiers
+            .iter()
+            .chain(&piece.fichiers)
+            .find(|f| meme_fichier(ecrit, f))
+        {
+            return Err(Echec::Refus(format!(
+                "{} : l'assemblage remplacerait {}, l'un des fichiers donnés",
+                ecrit.display(),
+                donne.display()
+            )));
+        }
+    }
+    let assemblage = base.document.accoler(
+        &base.origine,
+        Piece::document(&piece.document, &piece.origine)?,
+        cote,
+    )?;
+    let mut assemble = assemblage.document;
+    assemble.origine.fichier = image
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| {
+            Echec::Refus(format!(
+                "{} : nom qui n'est pas de l'UTF-8",
+                image.display()
+            ))
+        })?
+        .to_owned();
+    assemble.valider()?;
+    let (fichier, fichier_image) = (en_texte(&document)?, en_texte(&image)?);
+    // Les deux refus avant toute écriture : une image écrite, puis un document refusé,
+    // laisserait une image d'origine que rien ne désigne.
+    if !arguments.ecraser
+        && let Some(existe) = [&image, &document].into_iter().find(|f| f.exists())
+    {
+        return Err(Echec::Refus(format!(
+            "{} existe déjà : --ecraser pour le remplacer",
+            existe.display()
+        )));
+    }
+    // L'image d'abord : un document écrit sans elle désignerait un fichier absent.
+    ecrire(&image, &assemblage.png, arguments.ecraser)?;
+    ecrire(&document, assemble.ecrire().as_bytes(), arguments.ecraser)?;
+    let mut avertissements = base.avertissements;
+    avertissements.extend(piece.avertissements);
+    if assemblage.cadre_ecarte {
+        avertissements.push(
+            "la pièce avait un cadre, que l'assemblage ne reprend pas : il garde celui de la \
+             capture"
+                .into(),
+        );
+    }
+    if assemblage.densites_differentes {
+        avertissements.push(
+            "la pièce et la capture ne disent pas la même densité : la pièce garde ses \
+             pixels, et paraîtra plus grande ou plus petite que la capture"
+                .into(),
+        );
+    }
+    let avertissements = signaler(&avertissements);
+    Ok(json!({
+        "commande": "accoler",
+        "fichier": fichier,
+        "image": fichier_image,
+        "origine": assemble.origine,
+        "cote": cote.nom(),
+        "capture": [assemblage.base.x, assemblage.base.y],
+        "piece": [assemblage.piece.x, assemblage.piece.y],
+        "annotations": assemble.annotations.len(),
+        "masques": assemble.annotations.iter().filter(|a| a.est_un_masque()).count(),
         "avertissements": avertissements,
     }))
 }

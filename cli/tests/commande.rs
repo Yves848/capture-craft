@@ -429,6 +429,24 @@ fn un_mauvais_appel_rend_2_et_l_aide() {
             "--filigrane",
             "c.json",
         ],
+        vec!["accoler", "a.json"],
+        vec!["accoler", "a.json", "--sortie", "x.json", "--cote", "bas"],
+        vec![
+            "accoler", "a.json", "--piece", "b.png", "--sortie", "x.json",
+        ],
+        vec![
+            "accoler", "a.json", "--piece", "b.png", "--sortie", "x.json", "--cote", "dessous",
+        ],
+        vec![
+            "accoler", "a.json", "--piece", "b.png", "--sortie", "x.png", "--cote", "bas",
+        ],
+        vec![
+            "accoler", "a.json", "--piece", "b.png", "--sortie", "x.json", "--cote", "bas",
+            "--zone", "1,2,3,4",
+        ],
+        vec![
+            "rendre", "doc.json", "--sortie", "x.png", "--piece", "b.png",
+        ],
         vec!["aide", "inconnu"],
         vec!["aide", "document", "configuration"],
     ] {
@@ -799,4 +817,227 @@ fn reperer_quadrille_aussi_une_bande_etroite() {
     let travail = lire_image(&d.join("bande.png"));
     let (x, y) = (gauche + 150 * echelle + echelle / 2, haut + pas_y * echelle);
     assert_ne!(travail.pixel(x, y), origine.pixel(150, 30 + pas_y));
+}
+
+// --- accoler (issue #37, ADR 0035) ----------------------------------------------------------
+
+/// Deux captures et leurs documents : `01.png`, 30 × 20, et `02.png`, 20 × 10, masquée.
+fn deux_captures(d: &Path) -> (ImageRvba, ImageRvba) {
+    let (a, b) = (image(30, 20, 1), image(20, 10, 2));
+    poser_image(&d.join("01.png"), &a);
+    poser_image(&d.join("02.png"), &b);
+    json(&ccraft(&["nouveau", chemin(&d.join("01.png"))]));
+    json(&ccraft(&["nouveau", chemin(&d.join("02.png"))]));
+    annoter(&d.join("02.json"), UN_MASQUE);
+    (a, b)
+}
+
+#[test]
+fn accoler_pose_la_piece_et_ses_masques_contre_le_cote_nomme() {
+    let d = dossier("accoler");
+    let (a, b) = deux_captures(&d);
+    let document_avant = fs::read(d.join("02.json")).unwrap();
+    let sortie = json(&ccraft(&[
+        "accoler",
+        chemin(&d.join("01.json")),
+        "--piece",
+        chemin(&d.join("02.json")),
+        "--cote",
+        "bas",
+        "--sortie",
+        chemin(&d.join("assemblage.json")),
+    ]));
+    let reel = fs::canonicalize(&*d).unwrap();
+    assert_eq!(sortie["commande"], "accoler");
+    assert_eq!(sortie["cote"], "bas");
+    assert_eq!(sortie["fichier"], chemin(&reel.join("assemblage.json")));
+    assert_eq!(sortie["image"], chemin(&reel.join("assemblage.png")));
+    assert_eq!(sortie["capture"], serde_json::json!([0, 0]));
+    assert_eq!(sortie["piece"], serde_json::json!([5, 20]));
+    assert_eq!(
+        (sortie["annotations"].as_u64(), sortie["masques"].as_u64()),
+        (Some(1), Some(1))
+    );
+    assert_eq!(sortie["origine"]["fichier"], "assemblage.png");
+    assert_eq!(
+        (
+            sortie["origine"]["largeur"].as_u64(),
+            sortie["origine"]["hauteur"].as_u64()
+        ),
+        (Some(30), Some(30))
+    );
+    assert_eq!(
+        sortie["origine"]["sha256"],
+        empreinte_sha256(&fs::read(d.join("assemblage.png")).unwrap())
+    );
+    assert_eq!(sortie["avertissements"], serde_json::json!([]));
+
+    // L'image d'origine assemblée porte les deux images, sans masque : c'est l'original.
+    let origine = lire_image(&d.join("assemblage.png"));
+    assert_eq!(origine.pixel(7, 5), a.pixel(7, 5));
+    assert_eq!(origine.pixel(7, 23), b.pixel(2, 3));
+    assert_eq!(
+        origine.pixel(0, 25),
+        [0, 0, 0, 0],
+        "à côté de la pièce, rien"
+    );
+
+    // Rendue, le masque de la pièce est tombé avec elle.
+    json(&ccraft(&[
+        "rendre",
+        chemin(&d.join("assemblage.json")),
+        "--sortie",
+        chemin(&d.join("rendu.png")),
+    ]));
+    let rendu = lire_image(&d.join("rendu.png"));
+    assert_eq!(rendu.pixel(7, 5), a.pixel(7, 5));
+    for (x, y) in [(7, 23), (11, 26)] {
+        assert_eq!(rendu.pixel(x, y), [0, 0, 0, 255], "({x}, {y}) masqué");
+    }
+    assert_eq!(
+        rendu.pixel(12, 23),
+        b.pixel(7, 3),
+        "hors du masque, la pièce"
+    );
+    assert_eq!(rendu.pixel(29, 25), [0, 0, 0, 0]);
+
+    // Les fichiers donnés n'ont pas bougé.
+    assert_eq!(lire_image(&d.join("01.png")), a);
+    assert_eq!(lire_image(&d.join("02.png")), b);
+    assert_eq!(fs::read(d.join("02.json")).unwrap(), document_avant);
+}
+
+#[test]
+fn accoler_prend_aussi_une_image_telle_quelle() {
+    let d = dossier("accoler-image");
+    let (a, b) = deux_captures(&d);
+    let sortie = json(&ccraft(&[
+        "accoler",
+        chemin(&d.join("01.png")),
+        "--piece",
+        chemin(&d.join("02.png")),
+        "--cote",
+        "gauche",
+        "--sortie",
+        chemin(&d.join("assemblage.json")),
+    ]));
+    assert_eq!(sortie["capture"], serde_json::json!([20, 0]));
+    assert_eq!(sortie["piece"], serde_json::json!([0, 5]));
+    assert_eq!(
+        sortie["annotations"].as_u64(),
+        Some(0),
+        "une image, sans son document"
+    );
+    let origine = lire_image(&d.join("assemblage.png"));
+    assert_eq!((origine.largeur(), origine.hauteur()), (50, 20));
+    assert_eq!(origine.pixel(20, 0), a.pixel(0, 0));
+    assert_eq!(origine.pixel(2, 8), b.pixel(2, 3));
+}
+
+#[test]
+fn accoler_ne_remplace_aucun_fichier_donne() {
+    let d = dossier("accoler-protege");
+    deux_captures(&d);
+    let avant: Vec<_> = ["01.png", "01.json", "02.png", "02.json"]
+        .iter()
+        .map(|f| fs::read(d.join(f)).unwrap())
+        .collect();
+    // Le document de la capture, son image d'origine, la pièce : même avec --ecraser.
+    for (sortie, piece) in [
+        ("01.json", "02.png"),
+        ("02.json", "02.png"),
+        ("02.json", "02.json"),
+    ] {
+        let resultat = ccraft(&[
+            "accoler",
+            chemin(&d.join("01.json")),
+            "--piece",
+            chemin(&d.join(piece)),
+            "--cote",
+            "droite",
+            "--sortie",
+            chemin(&d.join(sortie)),
+            "--ecraser",
+        ]);
+        assert_eq!(resultat.status.code(), Some(1), "{sortie}");
+        assert!(
+            erreur(&resultat).contains("l'un des fichiers donnés"),
+            "{}",
+            erreur(&resultat)
+        );
+    }
+    let apres: Vec<_> = ["01.png", "01.json", "02.png", "02.json"]
+        .iter()
+        .map(|f| fs::read(d.join(f)).unwrap())
+        .collect();
+    assert_eq!(apres, avant);
+
+    // Un document assemblé qui existe déjà : refusé sans --ecraser, et son image n'est pas
+    // écrite pour autant — elle ne serait désignée par rien.
+    fs::write(d.join("x.json"), "à garder").unwrap();
+    let resultat = ccraft(&[
+        "accoler",
+        chemin(&d.join("01.json")),
+        "--piece",
+        chemin(&d.join("02.png")),
+        "--cote",
+        "haut",
+        "--sortie",
+        chemin(&d.join("x.json")),
+    ]);
+    assert_eq!(resultat.status.code(), Some(1));
+    assert!(
+        erreur(&resultat).contains("existe déjà"),
+        "{}",
+        erreur(&resultat)
+    );
+    assert!(!d.join("x.png").exists());
+    assert_eq!(fs::read_to_string(d.join("x.json")).unwrap(), "à garder");
+}
+
+#[test]
+fn accoler_dit_le_cadre_ecarte_et_une_autre_densite() {
+    let d = dossier("accoler-avertit");
+    deux_captures(&d);
+    let mut piece: Value = serde_json::from_slice(&fs::read(d.join("02.json")).unwrap()).unwrap();
+    piece["version"] = 2.into();
+    piece["cadre"] = serde_json::json!({ "marge": 4 });
+    fs::write(
+        d.join("02.json"),
+        serde_json::to_vec_pretty(&piece).unwrap(),
+    )
+    .unwrap();
+    let sortie = json(&ccraft(&[
+        "accoler",
+        chemin(&d.join("01.json")),
+        "--piece",
+        chemin(&d.join("02.json")),
+        "--cote",
+        "bas",
+        "--sortie",
+        chemin(&d.join("cadre.json")),
+    ]));
+    let avertissements = sortie["avertissements"].to_string();
+    assert!(avertissements.contains("cadre"), "{avertissements}");
+    assert!(!avertissements.contains("densité"), "{avertissements}");
+
+    let retina = image(8, 8, 3).avec_densite(ccraft_coeur::Densite::depuis_ppp(144.0));
+    poser_image(&d.join("retina.png"), &retina);
+    let resultat = ccraft(&[
+        "accoler",
+        chemin(&d.join("01.png")),
+        "--piece",
+        chemin(&d.join("retina.png")),
+        "--cote",
+        "droite",
+        "--sortie",
+        chemin(&d.join("densite.json")),
+    ]);
+    let sortie = json(&resultat);
+    let avertissements = sortie["avertissements"].to_string();
+    assert!(avertissements.contains("densité"), "{avertissements}");
+    assert!(
+        erreur(&resultat).contains("densité"),
+        "dit aussi sur l'erreur standard"
+    );
 }

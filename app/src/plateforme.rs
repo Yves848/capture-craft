@@ -475,6 +475,82 @@ pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
     Pose::Posee
 }
 
+/// Où est le pointeur dans la fenêtre de `ctx`, en points d'egui, lu du système.
+///
+/// Pendant qu'un fichier glisse au-dessus d'elle — depuis le Finder, l'Explorateur ou la
+/// vignette —, la fenêtre ne reçoit pas les mouvements du pointeur, et winit ne dit pas où
+/// le fichier se dépose. L'éditeur, qui accole une image au bord où on la lâche (ADR 0036),
+/// le demande donc au système, et le rapporte à la place de la fenêtre que connaît egui.
+/// `None` quand l'un des deux manque — sous Wayland, la place des fenêtres ne se dit pas — :
+/// le dépôt ouvre alors le fichier, comme avant. Jamais une position devinée.
+pub fn pointeur_dans_la_fenetre(ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    let fenetre = ctx.input(|i| i.viewport().inner_rect)?;
+    let ecran = pointeur_a_l_ecran(ctx)?;
+    Some(ecran - fenetre.min.to_vec2())
+}
+
+/// Le pointeur dans le repère des écrans, en points d'egui : celui où egui place ses
+/// fenêtres, soit les pixels de winit divisés par la densité d'egui — zoom compris.
+/// AppKit compte en points de l'écran, de bas en haut depuis l'écran principal ; winit, et
+/// egui après lui, de haut en bas. Un point d'AppKit vaut un point d'egui, sauf zoom.
+#[cfg(target_os = "macos")]
+fn pointeur_a_l_ecran(ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSEvent, NSScreen};
+
+    let principal = NSScreen::screens(MainThreadMarker::new()?).firstObject()?;
+    let p = NSEvent::mouseLocation();
+    let zoom = ctx.zoom_factor();
+    Some(eframe::egui::pos2(
+        p.x as f32 / zoom,
+        (principal.frame().size.height - p.y) as f32 / zoom,
+    ))
+}
+
+/// Sous Windows, le système compte en pixels, comme winit : egui divise la place de la
+/// fenêtre par sa densité, on divise le pointeur de même.
+#[cfg(target_os = "windows")]
+fn pointeur_a_l_ecran(ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+    let ppp = ctx.pixels_per_point();
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    Some(eframe::egui::pos2(p.x as f32 / ppp, p.y as f32 / ppp))
+}
+
+/// Sous Linux, X11 : la fenêtre racine dit où est le pointeur, en pixels, même pendant qu'un
+/// glisser le tient. Une seule connexion, ouverte au premier dépôt.
+#[cfg(target_os = "linux")]
+fn pointeur_a_l_ecran(ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    use std::sync::OnceLock;
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::ConnectionExt;
+    use x11rb::rust_connection::RustConnection;
+
+    static X11: OnceLock<Option<(RustConnection, u32)>> = OnceLock::new();
+    let (connexion, racine) = X11
+        .get_or_init(|| {
+            std::env::var_os("DISPLAY")?;
+            let (connexion, ecran) = x11rb::connect(None).ok()?;
+            let racine = connexion.setup().roots.get(ecran)?.root;
+            Some((connexion, racine))
+        })
+        .as_ref()?;
+    let reponse = connexion.query_pointer(*racine).ok()?.reply().ok()?;
+    let ppp = ctx.pixels_per_point();
+    Some(eframe::egui::pos2(
+        f32::from(reponse.root_x) / ppp,
+        f32::from(reponse.root_y) / ppp,
+    ))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+fn pointeur_a_l_ecran(_ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    None
+}
+
 /// Une position du repère du système — celui des écrans — en points d'egui pour la
 /// fenêtre principale. egui la convertit en pixels par la densité de la fenêtre là où elle
 /// est : sous Windows, où le repère est en pixels, on divise d'avance par cette densité ;

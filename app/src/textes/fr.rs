@@ -200,6 +200,26 @@ pub static TEXTES: Textes = Textes {
             )
         },
         bibliotheque_ne_s_ouvre_pas: "La bibliothèque ne s'ouvre pas",
+        depose_pour_accoler: |cote| match cote {
+            Cote::Haut => "Dépose pour l'accoler en haut",
+            Cote::Droite => "Dépose pour l'accoler à droite",
+            Cote::Bas => "Dépose pour l'accoler en bas",
+            Cote::Gauche => "Dépose pour l'accoler à gauche",
+        },
+        pres_d_un_bord_pour_accoler: "Près d'un bord, pour l'y accoler",
+        accolee: |nom, cote| {
+            let ou = match cote {
+                Cote::Haut => "en haut",
+                Cote::Droite => "à droite",
+                Cote::Bas => "en bas",
+                Cote::Gauche => "à gauche",
+            };
+            format!("«\u{a0}{nom}\u{a0}» accolée {ou}")
+        },
+        cadre_de_la_piece_ecarte: " — son cadre n'est pas repris",
+        densite_de_la_piece: " — d'une autre densité, elle garde ses pixels",
+        annuler_la_retire: " — Annuler la retire",
+        impossible_d_accoler: |nom, e| format!("Impossible d'accoler «\u{a0}{nom}\u{a0}» — {e}"),
     },
     selection: Selection {
         zone: "Zone",
@@ -627,6 +647,8 @@ pub static TEXTES: Textes = Textes {
         image_illisible: |e| format!("l'image que ce document annote est illisible — {e}"),
         nom_illisible: |chemin| format!("{chemin} : nom de fichier illisible"),
         aucun_emplacement: "aucun emplacement choisi pour ce document",
+        image_perdue: "l'image d'origine en mémoire n'est pas celle du document : rien n'est \
+                       écrit",
     },
     configuration: Configuration {
         filigrane_ne_se_pose_pas: |e| format!("le filigrane ne se pose pas — {e}"),

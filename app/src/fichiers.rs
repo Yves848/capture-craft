@@ -7,12 +7,19 @@
 //! Une capture de la bibliothèque (ADR 0011) a en plus une image visible, aplatie, que
 //! l'enregistrement réécrit — avant le document —, avec le filigrane de l'enregistrement
 //! (ADR 0020).
+//!
+//! Une capture accolée à une autre a une nouvelle image d'origine, faite des deux
+//! (ADR 0036). Dans la bibliothèque, elle prend la place de l'original, sous son nom : les
+//! trois fichiers d'une capture gardent le même. Ailleurs, rien de ce que l'éditeur a ouvert
+//! n'est remplacé : l'image assemblée et son document prennent un nom libre à côté.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ccraft_coeur::{Document, ImageRvba, OrigineChargee, empreinte_sha256, encoder_png};
+use ccraft_coeur::{
+    Cote, Document, ImageRvba, Origine, OrigineChargee, Piece, empreinte_sha256, encoder_png,
+};
 
 use crate::bibliotheque;
 use crate::configuration::Tampon;
@@ -21,18 +28,53 @@ use crate::textes;
 
 /// Une capture ouverte : son document, son image d'origine, et où ils s'enregistrent.
 pub struct Ouvert {
+    /// Le document tel qu'ouvert ; son origine suit celle de l'édition ([`Ouvert::accorder`]).
     pub document: Document,
-    /// Partagée avec le fil de rendu.
+    /// L'image que désigne cette origine. Partagée avec le fil de rendu.
     pub origine: Arc<OrigineChargee>,
-    /// Les octets du fichier de l'image d'origine.
-    pub png: Vec<u8>,
+    /// Les octets de son fichier.
+    pub png: Arc<Vec<u8>>,
     /// Le fichier du document. `None` pour une image collée, qui n'a encore aucun nom.
     pub chemin: Option<PathBuf>,
-    /// Vrai tant que l'image d'origine n'existe pas sur le disque : une image collée.
-    pub image_a_ecrire: bool,
     /// L'image aplatie de la bibliothèque, à réécrire à chaque enregistrement. `None` hors
     /// de la bibliothèque.
     pub visible: Option<PathBuf>,
+    pub avertissements: Vec<String>,
+    /// Ce que porte le disque, à la connaissance de l'éditeur : pour chaque image d'origine
+    /// lue ou écrite, son nom et l'empreinte de ses octets. Une image collée ou assemblée n'y
+    /// est pas encore : elle est à écrire.
+    sur_le_disque: Vec<(String, String)>,
+    /// Les images d'origine de cette ouverture, par empreinte : celles qu'un assemblage a
+    /// remplacées, qu'annuler retrouve. Leurs octets PNG seulement — l'image décodée d'une
+    /// longue suite d'assemblages pèserait des centaines de mégaoctets.
+    session: Vec<(String, Arc<Vec<u8>>)>,
+    /// Hors de la bibliothèque, où s'enregistre l'assemblage : choisi au premier.
+    assemblee: Option<Assemblee>,
+}
+
+/// Hors de la bibliothèque, l'image assemblée et son document ont leur propre nom ; annuler
+/// l'assemblage rend celui de l'image ouverte et de son document.
+#[derive(Clone)]
+struct Assemblee {
+    /// Le nom de l'image assemblée, tel que le document l'écrit.
+    fichier: String,
+    document: PathBuf,
+    /// Le document d'avant le premier assemblage.
+    avant: Option<PathBuf>,
+}
+
+/// Une capture accolée à celle qu'on édite, prête à prendre sa place : le document assemblé,
+/// son image, et ce qu'il faut en dire.
+pub struct Accole {
+    pub document: Document,
+    png: Arc<Vec<u8>>,
+    origine: Arc<OrigineChargee>,
+    /// Où l'assemblage s'enregistrera, s'il change de nom.
+    chemin: Option<Assemblee>,
+    /// Le nom de la capture accolée, pour le dire.
+    pub nom: String,
+    pub cadre_ecarte: bool,
+    pub densites_differentes: bool,
     pub avertissements: Vec<String>,
 }
 
@@ -69,6 +111,153 @@ impl Ouvert {
         let nom = self.nom();
         let tronc = nom.strip_suffix(".png").unwrap_or(nom);
         format!("{tronc}-annotee.png")
+    }
+
+    /// L'image d'origine `origine` est-elle à écrire ? Oui, sauf si le disque porte déjà ses
+    /// octets sous son nom. Une image que l'éditeur a lue n'est jamais réécrite : modifiée
+    /// ailleurs depuis, elle ne serait pas remplacée sans un mot — son document refusera de
+    /// s'ouvrir, et le dira.
+    pub fn a_ecrire(&self, origine: &Origine) -> bool {
+        !self
+            .sur_le_disque
+            .iter()
+            .any(|(fichier, sha)| *fichier == origine.fichier && *sha == origine.sha256)
+    }
+
+    fn ecrite(&mut self, origine: &Origine) {
+        self.sur_le_disque
+            .retain(|(fichier, _)| *fichier != origine.fichier);
+        self.sur_le_disque
+            .push((origine.fichier.clone(), origine.sha256.clone()));
+    }
+
+    /// Prépare l'assemblage de `document` — celui qu'on édite, dont l'image est la nôtre —
+    /// et de la capture du fichier `chemin`, accolée au côté `cote`. Rien ne change encore :
+    /// [`Ouvert::adopter`] le fait, une fois l'assemblage accepté.
+    ///
+    /// La pièce s'ouvre comme un fichier qu'on ouvre : une image de la bibliothèque vient avec
+    /// son original et ses annotations, un document avec les siennes, une autre image telle
+    /// quelle.
+    pub fn preparer_l_accolement(
+        &self,
+        document: &Document,
+        chemin: &Path,
+        cote: Cote,
+    ) -> Result<Accole, String> {
+        let piece = ouvrir(chemin)?;
+        let assemblage = document
+            .accoler(
+                &self.origine,
+                Piece::document(&piece.document, &piece.origine).map_err(|e| e.to_string())?,
+                cote,
+            )
+            .map_err(|e| e.to_string())?;
+        let mut assemble = assemblage.document;
+        let chemin = self.nom_de_l_assemblage();
+        if let Some(nom) = &chemin {
+            assemble.origine.fichier = nom.fichier.clone();
+        }
+        Ok(Accole {
+            document: assemble,
+            png: Arc::new(assemblage.png),
+            origine: Arc::new(assemblage.origine),
+            chemin,
+            nom: piece.nom().to_owned(),
+            cadre_ecarte: assemblage.cadre_ecarte,
+            densites_differentes: assemblage.densites_differentes,
+            avertissements: piece.avertissements,
+        })
+    }
+
+    /// Où s'enregistre une capture assemblée, quand ce n'est pas là où elle était : hors de
+    /// la bibliothèque, l'image qu'on a ouverte et son document ne sont pas remplacés — le
+    /// premier assemblage choisit un nom libre, `capture-assemblee.png` à côté de l'image et
+    /// `capture-assemblee.json` à côté du document, que les suivants reprennent. Dans la
+    /// bibliothèque, l'original est remplacé sous son nom ; une image collée prendra le sien
+    /// au premier enregistrement.
+    fn nom_de_l_assemblage(&self) -> Option<Assemblee> {
+        if self.visible.is_some() {
+            return None;
+        }
+        let document = self.chemin.as_deref()?;
+        if let Some(nom) = &self.assemblee {
+            return Some(nom.clone());
+        }
+        let dossier = document.parent().unwrap_or(Path::new("."));
+        let fichier = &self.document.origine.fichier;
+        let (sous_dossier, nom) = fichier.rsplit_once('/').unwrap_or(("", fichier));
+        let tronc = nom.strip_suffix(".png").unwrap_or(nom);
+        let a_cote = sous_dossier
+            .split('/')
+            .filter(|p| !p.is_empty())
+            .fold(dossier.to_path_buf(), |c, p| c.join(p));
+        let prefixe = if sous_dossier.is_empty() {
+            String::new()
+        } else {
+            format!("{sous_dossier}/")
+        };
+        (1..)
+            .map(|n| match n {
+                1 => format!("{tronc}-assemblee"),
+                n => format!("{tronc}-assemblee-{n}"),
+            })
+            .find(|t| {
+                !a_cote.join(format!("{t}.png")).exists()
+                    && !dossier.join(format!("{t}.json")).exists()
+            })
+            .map(|t| Assemblee {
+                fichier: format!("{prefixe}{t}.png"),
+                document: dossier.join(format!("{t}.json")),
+                avant: Some(document.to_path_buf()),
+            })
+    }
+
+    /// L'assemblage préparé devient l'image de cette capture. L'image qu'il remplace reste
+    /// dans la session, pour qu'annuler la retrouve.
+    pub fn adopter(&mut self, accole: Accole) {
+        self.garder_l_actuelle();
+        if let Some(nom) = accole.chemin {
+            self.chemin = Some(nom.document.clone());
+            self.assemblee = Some(nom);
+        }
+        self.png = accole.png;
+        self.origine = accole.origine;
+        self.document.origine = accole.document.origine;
+    }
+
+    fn garder_l_actuelle(&mut self) {
+        let sha = &self.document.origine.sha256;
+        if !self.session.iter().any(|(s, _)| s == sha) {
+            self.session.push((sha.clone(), self.png.clone()));
+        }
+    }
+
+    /// L'image de cette capture redevient celle que désigne `origine` : après une annulation
+    /// ou un rétablissement qui traverse un assemblage. Elle se relit des octets gardés.
+    pub fn accorder(&mut self, origine: &Origine) -> Result<(), String> {
+        if self.document.origine.sha256 != origine.sha256 {
+            self.garder_l_actuelle();
+            let png = self
+                .session
+                .iter()
+                .find(|(sha, _)| *sha == origine.sha256)
+                .map(|(_, png)| png.clone())
+                .ok_or(tr().fichiers.image_perdue)?;
+            self.origine =
+                Arc::new(OrigineChargee::charger(origine, &png).map_err(|e| e.to_string())?);
+            self.png = png;
+        }
+        // Hors de la bibliothèque, le document suit son image : revenu à l'image ouverte, il
+        // s'enregistre là où il a été ouvert.
+        if let Some(nom) = &self.assemblee {
+            self.chemin = if origine.fichier == nom.fichier {
+                Some(nom.document.clone())
+            } else {
+                nom.avant.clone()
+            };
+        }
+        self.document.origine = origine.clone();
+        Ok(())
     }
 }
 
@@ -111,12 +300,17 @@ fn ouvrir_document(chemin: &Path) -> Result<Ouvert, String> {
             .iter()
             .map(|a| a.to_string())
             .collect(),
+        sur_le_disque: vec![(
+            document.origine.fichier.clone(),
+            document.origine.sha256.clone(),
+        )],
         document,
         origine,
-        png,
+        png: Arc::new(png),
         chemin: Some(chemin.to_path_buf()),
-        image_a_ecrire: false,
         visible: bibliotheque::visible_du_document(chemin),
+        session: Vec::new(),
+        assemblee: None,
     })
 }
 
@@ -150,13 +344,18 @@ fn ouvrir_image(chemin: &Path) -> Result<Ouvert, String> {
     let origine =
         Arc::new(OrigineChargee::charger(&document.origine, &png).map_err(|e| e.to_string())?);
     Ok(Ouvert {
+        sur_le_disque: vec![(
+            document.origine.fichier.clone(),
+            document.origine.sha256.clone(),
+        )],
         document,
         origine,
-        png,
+        png: Arc::new(png),
         chemin: Some(nom_libre(dossier, &tronc)),
-        image_a_ecrire: false,
         visible: None,
         avertissements: avertissements.iter().map(|a| a.to_string()).collect(),
+        session: Vec::new(),
+        assemblee: None,
     })
 }
 
@@ -182,16 +381,19 @@ pub fn depuis_image(image: &ImageRvba, horodatage: &str) -> Result<Ouvert, Strin
     Ok(Ouvert {
         document,
         origine,
-        png,
+        png: Arc::new(png),
         chemin: None,
-        image_a_ecrire: true,
         visible: None,
         avertissements: Vec::new(),
+        sur_le_disque: Vec::new(),
+        session: Vec::new(),
+        assemblee: None,
     })
 }
 
-/// Fixe où s'enregistre une image collée, d'après le nom choisi pour son image.
-pub fn placer(ouvert: &mut Ouvert, document: &mut Document, image: &Path) -> Result<(), String> {
+/// Fixe où s'enregistre une image collée, d'après le nom choisi pour son image. Rend ce
+/// nom, que le document en cours d'édition doit prendre — historique compris.
+pub fn placer(ouvert: &mut Ouvert, image: &Path) -> Result<String, String> {
     let nom = image
         .file_name()
         .and_then(|n| n.to_str())
@@ -203,12 +405,12 @@ pub fn placer(ouvert: &mut Ouvert, document: &mut Document, image: &Path) -> Res
     };
     let dossier = image.parent().unwrap_or(Path::new("."));
     let tronc = nom[..nom.len() - 4].to_owned();
-    document.origine.fichier = nom.clone();
-    ouvert.document.origine.fichier = nom;
-    document.valider().map_err(|e| e.to_string())?;
+    let mut essai = ouvert.document.clone();
+    essai.origine.fichier = nom.clone();
+    essai.valider().map_err(|e| e.to_string())?;
+    ouvert.document.origine.fichier = nom.clone();
     ouvert.chemin = Some(dossier.join(format!("{tronc}.json")));
-    ouvert.image_a_ecrire = true;
-    Ok(())
+    Ok(nom)
 }
 
 /// Enregistre le document — et l'image d'origine, si elle n'existe pas encore. Rend le
@@ -230,6 +432,11 @@ pub fn enregistrer(
         .ok_or(tr().fichiers.aucun_emplacement)?;
 
     document.valider().map_err(|e| e.to_string())?;
+    // Les octets à écrire sous le nom de l'image d'origine doivent être les siens : écrits
+    // pour une autre empreinte, le document ne se rouvrirait plus.
+    if ouvert.document.origine.sha256 != document.origine.sha256 {
+        return Err(tr().fichiers.image_perdue.to_owned());
+    }
     if let Some(visible) = &ouvert.visible {
         let image = tampon
             .aplatir(&ouvert.origine, document)
@@ -240,11 +447,20 @@ pub fn enregistrer(
         }
         ecrire(visible, &png)?;
     }
-    if ouvert.image_a_ecrire {
+    // Dans la bibliothèque, l'original assemblé remplace l'ancien, après l'image visible :
+    // s'il échoue, le document désigne encore l'ancien, qui est là.
+    if ouvert.a_ecrire(&document.origine) {
         let dossier = chemin.parent().unwrap_or(Path::new("."));
-        let image = dossier.join(&document.origine.fichier);
+        let image = document
+            .origine
+            .fichier
+            .split('/')
+            .fold(dossier.to_path_buf(), |c, partie| c.join(partie));
+        if let Some(dossier) = image.parent() {
+            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
+        }
         ecrire(&image, &ouvert.png)?;
-        ouvert.image_a_ecrire = false;
+        ouvert.ecrite(&document.origine);
     }
     ecrire(&chemin, document.ecrire().as_bytes())?;
     Ok(chemin)
@@ -389,7 +605,8 @@ mod tests {
             enregistrer(&mut ouvert, &document, &Tampon::AUCUN).is_err(),
             "sans emplacement"
         );
-        placer(&mut ouvert, &mut document, &d.join("erreur 404")).unwrap();
+        let nom = placer(&mut ouvert, &d.join("erreur 404")).unwrap();
+        document.origine.fichier = nom;
         document.annotations.push(ligne());
         assert_eq!(
             enregistrer(&mut ouvert, &document, &Tampon::AUCUN).unwrap(),
@@ -398,7 +615,187 @@ mod tests {
         let rouvert = ouvrir(&d.join("erreur 404.json")).unwrap();
         assert_eq!(rouvert.document, document);
         assert_eq!(rouvert.document.origine.fichier, "erreur 404.png");
-        assert!(!ouvert.image_a_ecrire);
+        assert!(!ouvert.a_ecrire(&document.origine));
+    }
+
+    // --- L'assemblage (issue #37, ADR 0036) ------------------------------------------------
+
+    fn octets(chemin: &Path) -> Vec<u8> {
+        fs::read(chemin).unwrap()
+    }
+
+    fn noms(d: &Path) -> Vec<String> {
+        let mut noms: Vec<_> = fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        noms.sort();
+        noms
+    }
+
+    /// Hors de la bibliothèque, l'assemblage ne remplace ni l'image ouverte ni son document :
+    /// il prend un nom libre à côté. Annuler rend l'image ouverte, et le document s'enregistre
+    /// de nouveau là où il a été ouvert ; rétablir, là où l'assemblage l'a été.
+    #[test]
+    fn hors_de_la_bibliotheque_l_assemblage_prend_un_nom_libre() {
+        let d = dossier("assemblage-a-cote");
+        let png = d.join("capture.png");
+        fs::write(&png, encoder_png(&image(1)).unwrap()).unwrap();
+        fs::write(d.join("piece.png"), encoder_png(&image(2)).unwrap()).unwrap();
+        // Un fichier de l'utilisateur porte déjà le premier nom.
+        fs::write(d.join("capture-assemblee.json"), "à moi").unwrap();
+        let mut ouvert = ouvrir(&png).unwrap();
+        let mut avant = ouvert.document.clone();
+        avant.annotations.push(ligne());
+        enregistrer(&mut ouvert, &avant, &Tampon::AUCUN).unwrap();
+        let (image_avant, document_avant) = (octets(&png), octets(&d.join("capture.json")));
+        let deja = noms(&d);
+
+        let accole = ouvert
+            .preparer_l_accolement(&avant, &d.join("piece.png"), Cote::Droite)
+            .unwrap();
+        assert_eq!(noms(&d), deja, "préparer n'écrit rien");
+        assert_eq!(accole.nom, "piece.png");
+        let assemble = accole.document.clone();
+        assert_eq!(assemble.origine.fichier, "capture-assemblee-2.png");
+        assert_eq!(
+            (assemble.origine.largeur, assemble.origine.hauteur),
+            (16, 6)
+        );
+        ouvert.adopter(accole);
+        assert_eq!(
+            enregistrer(&mut ouvert, &assemble, &Tampon::AUCUN).unwrap(),
+            d.join("capture-assemblee-2.json")
+        );
+        assert_eq!(octets(&png), image_avant);
+        assert_eq!(octets(&d.join("capture.json")), document_avant);
+        assert_eq!(octets(&d.join("capture-assemblee.json")), b"\xc3\xa0 moi");
+        assert_eq!(
+            ouvrir(&d.join("capture-assemblee-2.json"))
+                .unwrap()
+                .document,
+            assemble
+        );
+
+        // Annuler : l'image ouverte, son document.
+        ouvert.accorder(&avant.origine).unwrap();
+        assert_eq!(*ouvert.origine.image(), image(1));
+        assert!(!ouvert.a_ecrire(&avant.origine));
+        let mut encore = avant.clone();
+        encore.annotations.push(ligne());
+        assert_eq!(
+            enregistrer(&mut ouvert, &encore, &Tampon::AUCUN).unwrap(),
+            d.join("capture.json")
+        );
+        assert_eq!(octets(&png), image_avant);
+        // Rétablir : l'assemblage, déjà sur le disque.
+        ouvert.accorder(&assemble.origine).unwrap();
+        assert_eq!(
+            ouvert.chemin.as_deref(),
+            Some(d.join("capture-assemblee-2.json").as_path())
+        );
+        assert!(!ouvert.a_ecrire(&assemble.origine));
+    }
+
+    /// Dans la bibliothèque, l'assemblage remplace l'original sous son nom, et l'image
+    /// visible le montre. Annulé puis enregistré, l'ancien original revient : le document le
+    /// désigne de nouveau, il doit être là.
+    #[test]
+    fn dans_la_bibliotheque_l_assemblage_remplace_l_original() {
+        let racine = dossier("assemblage-bibliotheque");
+        let entree = crate::bibliotheque::Bibliotheque::a(racine.clone())
+            .ranger(
+                &image(1),
+                ccraft_coeur::Horodatage::new(2026, 11, 21, 9, 30, 0).unwrap(),
+                ccraft_coeur::Provenance {
+                    date: "2026-11-21T09:30:00+01:00".into(),
+                    application: None,
+                    fenetre: None,
+                },
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+        let piece = racine.join("piece.png");
+        fs::write(&piece, encoder_png(&image(2)).unwrap()).unwrap();
+        let mut ouvert = ouvrir(&entree.visible).unwrap();
+        let avant = ouvert.document.clone();
+        let original = entree.document.with_extension("png");
+        let ancien = octets(&original);
+
+        let accole = ouvert
+            .preparer_l_accolement(&avant, &piece, Cote::Bas)
+            .unwrap();
+        let assemble = accole.document.clone();
+        assert_eq!(assemble.origine.fichier, avant.origine.fichier);
+        ouvert.adopter(accole);
+        assert_eq!(ouvert.chemin.as_deref(), Some(entree.document.as_path()));
+        enregistrer(&mut ouvert, &assemble, &Tampon::AUCUN).unwrap();
+        assert_ne!(octets(&original), ancien);
+        let visible = ccraft_coeur::decoder_png(&octets(&entree.visible))
+            .unwrap()
+            .image;
+        assert_eq!((visible.largeur(), visible.hauteur()), (8, 12));
+        assert_eq!(ouvrir(&entree.visible).unwrap().document, assemble);
+
+        ouvert.accorder(&avant.origine).unwrap();
+        assert!(
+            ouvert.a_ecrire(&avant.origine),
+            "le disque porte l'assemblage"
+        );
+        enregistrer(&mut ouvert, &avant, &Tampon::AUCUN).unwrap();
+        assert_eq!(octets(&original), ancien);
+        assert_eq!(ouvrir(&entree.visible).unwrap().document, avant);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une image collée puis assemblée s'enregistre sous le nom choisi, avec l'image
+    /// assemblée.
+    #[test]
+    fn une_image_collee_puis_assemblee_s_enregistre_assemblee() {
+        let d = dossier("collee-assemblee");
+        fs::write(d.join("piece.png"), encoder_png(&image(2)).unwrap()).unwrap();
+        let mut ouvert = depuis_image(&image(3), "20261121-093000").unwrap();
+        let avant = ouvert.document.clone();
+        let accole = ouvert
+            .preparer_l_accolement(&avant, &d.join("piece.png"), Cote::Gauche)
+            .unwrap();
+        let mut assemble = accole.document.clone();
+        assert_eq!(assemble.origine.fichier, avant.origine.fichier);
+        ouvert.adopter(accole);
+        assemble.origine.fichier = placer(&mut ouvert, &d.join("vue")).unwrap();
+        enregistrer(&mut ouvert, &assemble, &Tampon::AUCUN).unwrap();
+        let relue = ccraft_coeur::decoder_png(&octets(&d.join("vue.png")))
+            .unwrap()
+            .image;
+        assert_eq!((relue.largeur(), relue.hauteur()), (16, 6));
+        assert_eq!(ouvrir(&d.join("vue.json")).unwrap().document, assemble);
+    }
+
+    /// Une pièce qui ne s'ouvre pas ne change rien ; un document dont l'image n'est pas celle
+    /// en mémoire ne s'enregistre pas — ses octets ne seraient pas les siens.
+    #[test]
+    fn rien_ne_s_ecrit_pour_une_autre_image_que_la_sienne() {
+        let d = dossier("assemblage-refuse");
+        let png = d.join("capture.png");
+        fs::write(&png, encoder_png(&image(1)).unwrap()).unwrap();
+        let mut ouvert = ouvrir(&png).unwrap();
+        let document = ouvert.document.clone();
+        assert!(
+            ouvert
+                .preparer_l_accolement(&document, &d.join("absente.png"), Cote::Haut)
+                .is_err()
+        );
+        let mut autre = document.clone();
+        autre.origine = ouvrir_image(&d, 2).document.origine;
+        let erreur = enregistrer(&mut ouvert, &autre, &Tampon::AUCUN).unwrap_err();
+        assert!(erreur.contains("rien n'est écrit"), "{erreur}");
+        assert_eq!(noms(&d), ["capture.png", "image-2.png"]);
+    }
+
+    fn ouvrir_image(d: &Path, teinte: u8) -> Ouvert {
+        let png = d.join(format!("image-{teinte}.png"));
+        fs::write(&png, encoder_png(&image(teinte)).unwrap()).unwrap();
+        ouvrir(&png).unwrap()
     }
 
     #[test]
