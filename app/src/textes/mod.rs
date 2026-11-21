@@ -18,6 +18,8 @@ pub mod fr;
 #[cfg(test)]
 mod garde;
 
+use ccraft_coeur::Cote;
+
 type S = &'static str;
 
 /// Deux textes joints par les deux-points de la langue : `fichier : erreur` en français,
@@ -248,6 +250,17 @@ pub struct Editeur {
     pub aide_de_la_saisie: S,
     pub image_trop_grande: fn(usize, usize, usize) -> String,
     pub bibliotheque_ne_s_ouvre_pas: S,
+    /// Un fichier tenu près d'un bord de la capture : `Dépose pour l'accoler en bas`.
+    pub depose_pour_accoler: fn(Cote) -> S,
+    /// Sous `depose_pour_ouvrir`, quand le pointeur est au milieu de la capture.
+    pub pres_d_un_bord_pour_accoler: S,
+    /// `« 02.png » accolée en bas`.
+    pub accolee: fn(&str, Cote) -> String,
+    /// Ce qui suit `accolee`, commence par sa ponctuation.
+    pub cadre_de_la_piece_ecarte: S,
+    pub densite_de_la_piece: S,
+    pub annuler_la_retire: S,
+    pub impossible_d_accoler: fn(&str, &str) -> String,
 }
 
 /// La sélection d'une zone ou d'une fenêtre, sur l'écran figé.
@@ -704,6 +717,8 @@ pub struct Fichiers {
     pub image_illisible: fn(&str) -> String,
     pub nom_illisible: fn(&str) -> String,
     pub aucun_emplacement: S,
+    /// L'image d'origine en mémoire n'est pas celle du document : rien ne s'écrit.
+    pub image_perdue: S,
 }
 
 /// La configuration sur disque.

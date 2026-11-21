@@ -35,6 +35,13 @@ la langue du texte reconnu, est en version 6 : la 0.6.0 la refuse en le disant.
   sous macOS, `Windows.Media.Ocr` sous Windows ; Linux n'en a pas, et le dit — ; les codes QR
   se lisent partout. Le réglage *Texte reconnu* choisit la langue, ou la laisse au système ;
   une langue que le système ne lit pas se dit, et rien n'est copié. ADR 0039 — #35.
+- Assembler des captures : une image déposée près d'un bord de la capture ouverte dans
+  l'éditeur s'y accole — un fichier, une capture de la bibliothèque avec ses annotations, un
+  document. Pendant le survol, la toile montre le bord choisi ; au cœur de l'image, le dépôt
+  ouvre, comme avant. L'assemblage est une nouvelle image d'origine : dans la bibliothèque,
+  elle remplace l'original à l'enregistrement ; ailleurs, elle prend un nom libre,
+  `capture-assemblee.png`, à côté. Annuler le retire. `ccraft accoler` fait de même. Le
+  format ne change pas : un assemblage se relit avec la 0.6.0. ADR 0036 — #37.
 
 ## [0.6.0] — 2026-11-21
 

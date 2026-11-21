@@ -4,7 +4,7 @@
 
 use ccraft_coeur::{
     Annotation, Cadre, Couleur, Document, FormeEtape, GRAIN_MIN_PIXELISATION, GenreMasque, Graisse,
-    Point, PointPx, Rect, RectPx, Trace, ZoneMasque, trace_de_fleche,
+    Origine, Point, PointPx, Rect, RectPx, Trace, ZoneMasque, trace_de_fleche,
 };
 
 use crate::langue::tr;
@@ -439,16 +439,19 @@ fn nettoyer(contenu: &str) -> String {
         .replace('\t', " ")
 }
 
-/// Ce que l'historique rétablit et que l'enregistrement fixe : les annotations, le cadre, et
-/// le numéro suivant choisi à la main. Annuler une étape posée sous un numéro choisi rend ce
-/// numéro à la suivante : une étape posée au mauvais endroit se repose sous le même numéro.
-/// L'origine et la provenance ne changent pas dans l'éditeur — sauf le nom d'une image
-/// collée, au premier enregistrement, qu'annuler ne doit pas défaire.
+/// Ce que l'historique rétablit et que l'enregistrement fixe : les annotations, le cadre, le
+/// numéro suivant choisi à la main, et l'image d'origine. Annuler une étape posée sous un
+/// numéro choisi rend ce numéro à la suivante : une étape posée au mauvais endroit se repose
+/// sous le même numéro. L'origine change quand une capture s'accole à une autre (ADR 0036) :
+/// annuler l'assemblage la rend, annotations comprises. Le nom d'une image collée, fixé au
+/// premier enregistrement, passe à tout l'historique : annuler ne le défait pas. La
+/// provenance ne change pas.
 #[derive(Clone, Debug, PartialEq)]
 struct Etat {
     annotations: Vec<Annotation>,
     cadre: Option<Cadre>,
     suivant_choisi: Option<u32>,
+    origine: Origine,
 }
 
 /// L'historique : chaque modification y dépose l'état d'avant.
@@ -485,6 +488,7 @@ impl Edition {
                 annotations: document.annotations.clone(),
                 cadre: document.cadre.clone(),
                 suivant_choisi: None,
+                origine: document.origine.clone(),
             },
             document,
             historique: Historique::default(),
@@ -501,6 +505,7 @@ impl Edition {
         &self.document
     }
 
+    #[cfg(test)]
     pub fn document_mut_hors_historique(&mut self) -> &mut Document {
         &mut self.document
     }
@@ -508,6 +513,40 @@ impl Edition {
     pub fn est_modifie(&self) -> bool {
         self.document.annotations != self.enregistre.annotations
             || self.document.cadre != self.enregistre.cadre
+            || self.document.origine != self.enregistre.origine
+    }
+
+    /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son
+    /// image d'origine et ses annotations. Il s'annule comme une annotation. Ce qui était en
+    /// cours — un geste, une sélection — est abandonné : ses indices ne désignent plus rien.
+    /// Le texte en saisie doit avoir été validé avant. Rend vrai si le document a changé.
+    pub fn assembler(&mut self, assemble: Document) -> bool {
+        let avant = self.etat();
+        self.document.origine = assemble.origine;
+        self.document.annotations = assemble.annotations;
+        self.oublier_le_geste();
+        self.consigner(avant)
+    }
+
+    /// Donne le nom `fichier` à l'image d'origine que le document appelle `ancien`, dans le
+    /// document et dans tout l'historique : le nom d'une image collée, choisi au premier
+    /// enregistrement. Annuler un assemblage fait après ne doit pas faire revenir l'ancien
+    /// nom, qui ne désigne aucun fichier.
+    pub fn renommer_l_origine(&mut self, ancien: &str, fichier: &str) {
+        let etats = self
+            .historique
+            .passe
+            .iter_mut()
+            .chain(&mut self.historique.futur)
+            .chain(std::iter::once(&mut self.enregistre));
+        for origine in etats
+            .map(|e| &mut e.origine)
+            .chain(std::iter::once(&mut self.document.origine))
+        {
+            if origine.fichier == ancien {
+                origine.fichier = fichier.to_owned();
+            }
+        }
     }
 
     pub fn marquer_enregistre(&mut self) {
@@ -1445,7 +1484,10 @@ impl Edition {
 
     /// Dépose `avant` dans l'historique, si le document en diffère. Rend vrai dans ce cas.
     fn consigner(&mut self, avant: Etat) -> bool {
-        if self.document.annotations == avant.annotations && self.document.cadre == avant.cadre {
+        if self.document.annotations == avant.annotations
+            && self.document.cadre == avant.cadre
+            && self.document.origine == avant.origine
+        {
             return false;
         }
         self.historique.passe.push(avant);
@@ -1489,6 +1531,7 @@ impl Edition {
             annotations: self.document.annotations.clone(),
             cadre: self.document.cadre.clone(),
             suivant_choisi: self.suivant_choisi,
+            origine: self.document.origine.clone(),
         }
     }
 
@@ -1498,6 +1541,7 @@ impl Edition {
             annotations: std::mem::replace(&mut self.document.annotations, etat.annotations),
             cadre: std::mem::replace(&mut self.document.cadre, etat.cadre),
             suivant_choisi: std::mem::replace(&mut self.suivant_choisi, etat.suivant_choisi),
+            origine: std::mem::replace(&mut self.document.origine, etat.origine),
         }
     }
 
@@ -1884,6 +1928,55 @@ mod tests {
         edition.appuyer(outil, de, 4.0, &reglages);
         edition.glisser(vers);
         edition.relacher(&reglages)
+    }
+
+    // --- L'assemblage de captures (issue #37, ADR 0036) ------------------------------------
+
+    /// Un assemblage change l'image d'origine : il s'annule et se rétablit comme une
+    /// annotation, origine comprise, et rend le document modifié — même quand la pièce
+    /// n'apporte aucune annotation et que celles de la capture ne bougent pas.
+    #[test]
+    fn annuler_un_assemblage_rend_l_image_d_origine() {
+        let mut e = Edition::nouvelle(document(40, 30));
+        assert!(tracer(&mut e, Outil::Fleche, p(4.0, 4.0), p(30.0, 20.0)));
+        e.marquer_enregistre();
+        let avant = e.document().clone();
+        let mut assemble = document(70, 30);
+        assemble.annotations = avant.annotations.clone();
+        e.selectionner(Some(0));
+
+        assert!(e.assembler(assemble.clone()));
+        assert_eq!(e.document().origine, assemble.origine);
+        assert!(e.selection().is_empty(), "la sélection est abandonnée");
+        assert!(e.est_modifie());
+        assert!(e.annuler());
+        assert_eq!(*e.document(), avant);
+        assert!(!e.est_modifie());
+        assert!(e.retablir());
+        assert_eq!(e.document().origine, assemble.origine);
+        assert_eq!(e.document().annotations, assemble.annotations);
+        e.marquer_enregistre();
+        assert!(!e.est_modifie());
+        assert!(e.annuler());
+        assert!(e.est_modifie(), "l'image enregistrée est l'assemblage");
+    }
+
+    /// Le nom choisi pour une image collée vaut pour tout l'historique : annuler un
+    /// assemblage fait avant le premier enregistrement ne fait pas revenir l'ancien nom, qui
+    /// ne désigne aucun fichier.
+    #[test]
+    fn le_nom_d_une_image_collee_passe_a_tout_l_historique() {
+        let mut e = Edition::nouvelle(document(40, 30));
+        assert!(e.assembler(document(40, 50)));
+        e.renommer_l_origine("capture.png", "erreur 404.png");
+        assert_eq!(e.document().origine.fichier, "erreur 404.png");
+        assert!(e.annuler());
+        assert_eq!(e.document().origine.fichier, "erreur 404.png");
+        assert_eq!(e.document().origine.hauteur, 30);
+        assert!(!e.est_modifie());
+        assert!(e.retablir());
+        assert_eq!(e.document().origine.fichier, "erreur 404.png");
+        assert_eq!(e.document().origine.hauteur, 50);
     }
 
     // --- Les styles de la flèche et du texte (issue #43) -----------------------------------

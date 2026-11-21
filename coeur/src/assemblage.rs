@@ -1,0 +1,685 @@
+//! Accoler une capture à l'un des côtés d'une autre : plusieurs écrans d'une même démarche en
+//! une seule image (issue #37, ADR 0036).
+//!
+//! L'assemblage fait **une nouvelle image d'origine**, les pixels des deux côte à côte, et le
+//! document qui la désigne est un document ordinaire : le format ne change pas, et toute
+//! version de l'outil qui lit le document le rend assemblé. Les annotations de chacune se
+//! décalent avec elle, d'un nombre entier de pixels : un masque couvre, dans l'image
+//! assemblée, exactement les pixels qu'il couvrait dans la sienne.
+//!
+//! La pièce se pose contre le côté choisi, centrée sur l'autre axe ; ce qui reste autour de la
+//! plus étroite est transparent — le `fond` d'un cadre le remplit. La base garde son cadre et
+//! sa provenance ; la pièce perd les siens : une image n'a qu'un cadre, et qu'une provenance.
+
+use crate::cadre::PIXELS_MAX;
+use crate::rendu::OrigineChargee;
+use crate::{
+    Annotation, Cote, Document, Erreur, ImageRvba, Origine, PointPx, empreinte_sha256, encoder_png,
+};
+
+/// Ce qu'on accole : une image, et les annotations qui la désignent s'il y en a.
+#[derive(Clone, Copy, Debug)]
+pub struct Piece<'a> {
+    image: &'a ImageRvba,
+    annotations: &'a [Annotation],
+    cadre: bool,
+}
+
+impl<'a> Piece<'a> {
+    /// Une image quelconque, sans document : ses pixels, tels quels.
+    pub fn image(image: &'a ImageRvba) -> Piece<'a> {
+        Piece {
+            image,
+            annotations: &[],
+            cadre: false,
+        }
+    }
+
+    /// Une capture et son document : son image d'origine et ses annotations. Refusée si
+    /// l'image chargée n'est pas celle que le document annote — ses masques tomberaient
+    /// ailleurs que sur ce qu'ils cachent.
+    pub fn document(document: &'a Document, origine: &'a OrigineChargee) -> Result<Self, Erreur> {
+        origine.verifier_pour(document)?;
+        // Lu d'un fichier, il l'est déjà ; construit en mémoire, peut-être pas. Un masque qui
+        // ne couvre rien dans sa pièce couvrirait, décalé, une autre capture.
+        document.valider()?;
+        Ok(Piece {
+            image: origine.image(),
+            annotations: &document.annotations,
+            cadre: document.cadre.is_some(),
+        })
+    }
+}
+
+/// Deux images côte à côte, et où chacune est tombée.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Accolement {
+    pub image: ImageRvba,
+    /// Le coin haut gauche de la base dans l'image assemblée.
+    pub base: PointPx,
+    /// Celui de la pièce.
+    pub piece: PointPx,
+}
+
+/// Où se posent la base et la pièce, et la taille de l'image qu'elles font.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placement {
+    pub largeur: u32,
+    pub hauteur: u32,
+    /// Le coin haut gauche de la base dans l'image assemblée.
+    pub base: PointPx,
+    /// Celui de la pièce.
+    pub piece: PointPx,
+}
+
+/// La place de chacune, d'après leurs seules tailles : la pièce contre le côté `cote` de la
+/// base, centrée sur l'autre axe — au pixel près, le pixel de trop allant à droite ou en
+/// bas. Refusé au-delà de ce que l'outil rend, avant qu'aucun pixel ne soit alloué.
+pub fn placement(base: (u32, u32), piece: (u32, u32), cote: Cote) -> Result<Placement, Erreur> {
+    let (bl, bh) = (u64::from(base.0), u64::from(base.1));
+    let (pl, ph) = (u64::from(piece.0), u64::from(piece.1));
+    let (largeur, hauteur) = match cote {
+        Cote::Haut | Cote::Bas => (bl.max(pl), bh + ph),
+        Cote::Gauche | Cote::Droite => (bl + pl, bh.max(ph)),
+    };
+    if largeur * hauteur > PIXELS_MAX {
+        return Err(Erreur::Image(format!(
+            "l'image assemblée ferait {largeur} × {hauteur} pixels : c'est plus que ce que \
+             l'outil rend"
+        )));
+    }
+    // 2^28 pixels au plus, et aucun côté nul : chaque côté tient dans un u32.
+    let (largeur, hauteur) = (largeur as u32, hauteur as u32);
+    let centre = |tout: u32, partie: u32| (tout - partie) / 2;
+    let (base_en, piece_en) = match cote {
+        Cote::Haut => (
+            PointPx::new(centre(largeur, base.0), piece.1),
+            PointPx::new(centre(largeur, piece.0), 0),
+        ),
+        Cote::Bas => (
+            PointPx::new(centre(largeur, base.0), 0),
+            PointPx::new(centre(largeur, piece.0), base.1),
+        ),
+        Cote::Gauche => (
+            PointPx::new(piece.0, centre(hauteur, base.1)),
+            PointPx::new(0, centre(hauteur, piece.1)),
+        ),
+        Cote::Droite => (
+            PointPx::new(0, centre(hauteur, base.1)),
+            PointPx::new(base.0, centre(hauteur, piece.1)),
+        ),
+    };
+    Ok(Placement {
+        largeur,
+        hauteur,
+        base: base_en,
+        piece: piece_en,
+    })
+}
+
+/// Pose `piece` contre le côté `cote` de `base`, à la place que dit [`placement`] ; le reste
+/// est transparent. L'image assemblée garde la densité de la base : elle s'affiche à
+/// l'échelle de la capture qu'on annote ; une pièce d'une autre densité garde ses pixels, et
+/// paraît donc plus grande ou plus petite.
+pub fn accoler(base: &ImageRvba, piece: &ImageRvba, cote: Cote) -> Result<Accolement, Erreur> {
+    let place = placement(
+        (base.largeur(), base.hauteur()),
+        (piece.largeur(), piece.hauteur()),
+        cote,
+    )?;
+    Ok(Accolement {
+        image: poser(base, piece, &place)?,
+        base: place.base,
+        piece: place.piece,
+    })
+}
+
+fn poser(base: &ImageRvba, piece: &ImageRvba, place: &Placement) -> Result<ImageRvba, Erreur> {
+    let largeur = place.largeur as usize;
+    let mut octets = vec![0u8; largeur * place.hauteur as usize * 4];
+    for (image, en) in [(base, place.base), (piece, place.piece)] {
+        let ligne = image.largeur() as usize * 4;
+        for (y, source) in image.octets().chunks_exact(ligne).enumerate() {
+            let debut = ((en.y as usize + y) * largeur + en.x as usize) * 4;
+            octets[debut..debut + ligne].copy_from_slice(source);
+        }
+    }
+    Ok(ImageRvba::new(place.largeur, place.hauteur, octets)?.avec_densite(base.densite()))
+}
+
+/// Un document assemblé, et l'image d'origine qu'il désigne : ses octets PNG à écrire, et
+/// l'image déjà chargée, son empreinte vérifiée par construction.
+#[derive(Clone, Debug)]
+pub struct Assemblage {
+    pub document: Document,
+    pub png: Vec<u8>,
+    pub origine: OrigineChargee,
+    /// Où sont tombées la base et la pièce.
+    pub base: PointPx,
+    pub piece: PointPx,
+    /// La pièce avait un cadre, que l'assemblage ne reprend pas.
+    pub cadre_ecarte: bool,
+    /// La pièce ne dit pas la même densité que la capture : elle garde ses pixels, et
+    /// paraîtra plus grande ou plus petite qu'elle.
+    pub densites_differentes: bool,
+}
+
+impl Document {
+    /// Ce document, sa capture accolée de `piece` du côté `cote`. `origine` est l'image que
+    /// désigne ce document. Le document rendu désigne l'image assemblée sous le même nom de
+    /// fichier — à qui l'enregistre de le changer —, et porte les annotations de la base
+    /// puis celles de la pièce, chacune décalée avec son image ; le cadre et la provenance
+    /// sont ceux de la base.
+    ///
+    /// Refusé si l'image n'est pas celle du document, si l'image assemblée serait trop
+    /// grande, ou si le document assemblé ne se rendrait pas — un cadre qui, autour d'elle,
+    /// dépasserait ce que l'outil rend.
+    pub fn accoler(
+        &self,
+        origine: &OrigineChargee,
+        piece: Piece<'_>,
+        cote: Cote,
+    ) -> Result<Assemblage, Erreur> {
+        origine.verifier_pour(self)?;
+        let base = origine.image();
+        let place = placement(
+            (base.largeur(), base.hauteur()),
+            (piece.image.largeur(), piece.image.hauteur()),
+            cote,
+        )?;
+        // Le cadre de la base entoure l'assemblage : s'il dépasse alors ce que l'outil rend,
+        // le refus vient avant d'allouer et d'encoder une image qui ne servirait pas.
+        if let Some(cadre) = &self.cadre {
+            cadre
+                .valider(place.largeur, place.hauteur)
+                .map_err(|raison| Erreur::DocumentInvalide(format!("cadre : {raison}")))?;
+        }
+        let accolement = Accolement {
+            image: poser(base, piece.image, &place)?,
+            base: place.base,
+            piece: place.piece,
+        };
+        let decaler = |annotations: &[Annotation], en: PointPx, quoi: &str| {
+            annotations
+                .iter()
+                .enumerate()
+                .map(|(i, a)| {
+                    a.decalee(en.x, en.y).ok_or_else(|| {
+                        Erreur::DocumentInvalide(format!(
+                            "annotation n° {} ({}) de {quoi} : décalée de ({}, {}), elle \
+                             sortirait de la grille des pixels",
+                            i + 1,
+                            a.nom(),
+                            en.x,
+                            en.y
+                        ))
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let mut annotations = decaler(&self.annotations, accolement.base, "la capture")?;
+        annotations.extend(decaler(piece.annotations, accolement.piece, "la pièce")?);
+        let png = encoder_png(&accolement.image)?;
+        let document = Document {
+            format: self.format.clone(),
+            origine: Origine {
+                fichier: self.origine.fichier.clone(),
+                sha256: empreinte_sha256(&png),
+                largeur: accolement.image.largeur(),
+                hauteur: accolement.image.hauteur(),
+            },
+            provenance: self.provenance.clone(),
+            annotations,
+            cadre: self.cadre.clone(),
+        };
+        document.valider()?;
+        let origine = OrigineChargee::assemblee(document.origine.sha256.clone(), accolement.image);
+        Ok(Assemblage {
+            document,
+            png,
+            origine,
+            base: accolement.base,
+            piece: accolement.piece,
+            cadre_ecarte: piece.cadre,
+            densites_differentes: base.densite() != piece.image.densite(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        Cadre, Couleur, FORMAT, FormeEtape, GenreMasque, Graisse, Ombre, Point, Provenance, Rect,
+        RectPx, Trace, ZoneMasque, aplatir,
+    };
+
+    const ROUGE: Couleur = Couleur::opaque(229, 72, 77);
+
+    /// Une image dont chaque pixel diffère de ses voisins : un contenu qu'on reconnaît s'il
+    /// transparaît.
+    fn bruit(largeur: u32, hauteur: u32, sel: u32) -> ImageRvba {
+        let mut octets = Vec::new();
+        for i in 0..largeur * hauteur {
+            let v = crate::alea::melanger(u64::from(i) << 32 | u64::from(sel));
+            octets.extend_from_slice(&[v as u8, (v >> 8) as u8, (v >> 16) as u8, 255]);
+        }
+        ImageRvba::new(largeur, hauteur, octets).unwrap()
+    }
+
+    /// Un document pour `image`, et l'image chargée, comme les ouvre l'outil.
+    fn capture(image: &ImageRvba, annotations: Vec<Annotation>) -> (Document, OrigineChargee) {
+        let png = encoder_png(image).unwrap();
+        let (mut document, _) = Document::nouveau("capture.png", &png).unwrap();
+        document.annotations = annotations;
+        document.valider().unwrap();
+        let origine = OrigineChargee::charger(&document.origine, &png).unwrap();
+        (document, origine)
+    }
+
+    fn masque(x: u32, y: u32, largeur: u32, hauteur: u32, motif: GenreMasque) -> Annotation {
+        Annotation::Masque {
+            zone: ZoneMasque::Rectangle(RectPx {
+                x,
+                y,
+                largeur,
+                hauteur,
+            }),
+            motif,
+        }
+    }
+
+    /// De tout : un trait, une forme, un texte, une étape, et les trois masques, chacun dans
+    /// son image — rien ne déborde.
+    fn de_tout(largeur: u32, hauteur: u32, graine: u32) -> Vec<Annotation> {
+        let (l, h) = (largeur as f32, hauteur as f32);
+        vec![
+            Annotation::Fleche {
+                de: Point::new(12.0, 12.0),
+                vers: Point::new(l - 10.0, h - 10.0),
+                trace: Trace {
+                    couleur: ROUGE,
+                    epaisseur: 3.0,
+                },
+                milieu: Some(Point::new(l / 2.0 + 3.5, h / 2.0 - 6.25)),
+                double: true,
+            },
+            Annotation::Ellipse {
+                zone: Rect {
+                    x: 6.5,
+                    y: 7.0,
+                    largeur: l / 3.0,
+                    hauteur: h / 4.0,
+                },
+                trace: Some(Trace {
+                    couleur: Couleur::opaque(30, 120, 220),
+                    epaisseur: 2.0,
+                }),
+                fond: None,
+            },
+            masque(
+                2,
+                2,
+                9,
+                7,
+                GenreMasque::Aplat {
+                    couleur: Couleur::opaque(0, 0, 0),
+                },
+            ),
+            masque(
+                12,
+                3,
+                10,
+                9,
+                GenreMasque::Mosaique {
+                    couleur: Couleur::opaque(90, 90, 90),
+                    grain: 3,
+                    graine,
+                },
+            ),
+            masque(4, 14, 12, 8, GenreMasque::Pixelisation { grain: 4 }),
+            Annotation::Texte {
+                position: Point::new(3.0, h - 22.0),
+                texte: "Étape".into(),
+                taille: 12.0,
+                couleur: ROUGE,
+                graisse: Graisse::Grasse,
+                contour: Some(Trace {
+                    couleur: Couleur::opaque(255, 255, 255),
+                    epaisseur: 2.0,
+                }),
+                fond: None,
+            },
+            Annotation::Etape {
+                numero: 2,
+                centre: Point::new(l - 12.0, 12.0),
+                taille: 14.0,
+                forme: FormeEtape::Cercle,
+                couleur: ROUGE,
+            },
+        ]
+    }
+
+    #[test]
+    fn la_piece_se_pose_contre_son_cote_centree_sur_l_autre_axe() {
+        let base = bruit(10, 6, 1);
+        let piece = bruit(4, 3, 2);
+        for (cote, taille, base_en, piece_en) in [
+            (Cote::Bas, (10, 9), (0, 0), (3, 6)),
+            (Cote::Haut, (10, 9), (0, 3), (3, 0)),
+            (Cote::Droite, (14, 6), (0, 0), (10, 1)),
+            (Cote::Gauche, (14, 6), (4, 0), (0, 1)),
+        ] {
+            let a = accoler(&base, &piece, cote).unwrap();
+            assert_eq!((a.image.largeur(), a.image.hauteur()), taille, "{cote:?}");
+            assert_eq!(a.base, PointPx::new(base_en.0, base_en.1), "{cote:?}");
+            assert_eq!(a.piece, PointPx::new(piece_en.0, piece_en.1), "{cote:?}");
+            // Chaque image, à l'octet, à sa place ; ailleurs, la transparence.
+            for y in 0..a.image.hauteur() {
+                for x in 0..a.image.largeur() {
+                    let dans = |en: PointPx, image: &ImageRvba| {
+                        (x >= en.x
+                            && y >= en.y
+                            && x < en.x + image.largeur()
+                            && y < en.y + image.hauteur())
+                        .then(|| image.pixel(x - en.x, y - en.y))
+                    };
+                    let attendu = dans(a.base, &base)
+                        .or_else(|| dans(a.piece, &piece))
+                        .unwrap_or([0, 0, 0, 0]);
+                    assert_eq!(a.image.pixel(x, y), attendu, "{cote:?} ({x}, {y})");
+                }
+            }
+        }
+        // La plus étroite des deux est centrée, qu'elle soit la base ou la pièce ; le pixel
+        // de trop va à droite.
+        let a = accoler(&piece, &base, Cote::Bas).unwrap();
+        assert_eq!((a.base, a.piece), (PointPx::new(3, 0), PointPx::new(0, 3)));
+        let a = accoler(&bruit(5, 2, 3), &bruit(2, 2, 4), Cote::Haut).unwrap();
+        assert_eq!(a.piece, PointPx::new(1, 0));
+    }
+
+    #[test]
+    fn l_image_assemblee_garde_la_densite_de_la_base() {
+        let retina = crate::Densite::depuis_ppp(144.0);
+        let base = bruit(4, 4, 1).avec_densite(retina);
+        let piece = bruit(4, 4, 2).avec_densite(crate::Densite::depuis_ppp(72.0));
+        assert_eq!(
+            accoler(&base, &piece, Cote::Bas).unwrap().image.densite(),
+            retina
+        );
+        assert_eq!(
+            accoler(&bruit(4, 4, 1), &piece, Cote::Bas)
+                .unwrap()
+                .image
+                .densite(),
+            None
+        );
+        // Le document assemblé le dit, pour que l'éditeur et `ccraft` le disent.
+        let (doc, origine) = capture(&base, vec![]);
+        let a = doc
+            .accoler(&origine, Piece::image(&piece), Cote::Bas)
+            .unwrap();
+        assert!(a.densites_differentes);
+        assert_eq!(a.origine.image().densite(), retina);
+        let pareille = bruit(4, 4, 3).avec_densite(retina);
+        let a = doc
+            .accoler(&origine, Piece::image(&pareille), Cote::Bas)
+            .unwrap();
+        assert!(!a.densites_differentes);
+    }
+
+    #[test]
+    fn une_image_assemblee_trop_grande_est_refusee_avant_d_etre_allouee() {
+        // 16 384 × 16 384 pixels au plus, comme une image encadrée : la limite passe, un
+        // pixel de plus non. `placement` ne lit que des tailles : rien n'est alloué.
+        let place = placement((16_383, 16_384), (1, 16_384), Cote::Droite).unwrap();
+        assert_eq!((place.largeur, place.hauteur), (16_384, 16_384));
+        let erreur = placement((16_384, 16_384), (1, 1), Cote::Droite).unwrap_err();
+        assert!(erreur.to_string().contains("16385 × 16384"), "{erreur}");
+        // Des côtés qui débordent un u32 se comptent sans déborder.
+        let erreur = placement((u32::MAX, 1), (u32::MAX, 1), Cote::Gauche).unwrap_err();
+        assert!(matches!(erreur, Erreur::Image(_)), "{erreur}");
+        // Et `accoler` passe par là : des images minces, une assemblée trop grande.
+        let fil = |l, h| ImageRvba::new(l, h, vec![0; (l * h * 4) as usize]).unwrap();
+        let erreur = accoler(&fil(16_384, 1), &fil(1, 16_384), Cote::Droite).unwrap_err();
+        assert!(erreur.to_string().contains("16385 × 16384"), "{erreur}");
+    }
+
+    /// La propriété qui tient l'assemblage : rendre le document assemblé donne, à l'octet,
+    /// les deux captures rendues chacune et posées côte à côte. Rien ne s'y décale, pas un
+    /// masque ne couvre un pixel de moins.
+    #[test]
+    fn le_document_assemble_rend_les_deux_captures_rendues_cote_a_cote() {
+        let (base, piece) = (bruit(60, 40, 1), bruit(44, 52, 2));
+        let (doc_base, origine_base) = capture(&base, de_tout(60, 40, 7));
+        let (doc_piece, origine_piece) = capture(&piece, de_tout(44, 52, 8));
+        for cote in Cote::TOUS {
+            let assemblage = doc_base
+                .accoler(
+                    &origine_base,
+                    Piece::document(&doc_piece, &origine_piece).unwrap(),
+                    cote,
+                )
+                .unwrap();
+            let rendu = aplatir(&assemblage.document, &assemblage.png)
+                .unwrap()
+                .image;
+            let attendu = accoler(
+                &origine_base.aplatir(&doc_base).unwrap(),
+                &origine_piece.aplatir(&doc_piece).unwrap(),
+                cote,
+            )
+            .unwrap()
+            .image;
+            assert_eq!(rendu, attendu, "{cote:?}");
+            assert_eq!(assemblage.document.annotations.len(), 14);
+            // L'image chargée est bien celle des octets à écrire.
+            assert_eq!(
+                assemblage.origine.image(),
+                &crate::decoder_png(&assemblage.png).unwrap().image
+            );
+        }
+    }
+
+    /// Un aplat et une mosaïque détruisent ce qu'ils couvrent, et l'assemblage n'y change
+    /// rien : deux pièces qui ne diffèrent que sous eux donnent la même image assemblée,
+    /// une fois rendue.
+    #[test]
+    fn ce_que_couvre_un_aplat_ou_une_mosaique_reste_cache_une_fois_accole() {
+        let masques = vec![
+            masque(
+                2,
+                2,
+                9,
+                7,
+                GenreMasque::Aplat {
+                    couleur: Couleur::opaque(0, 0, 0),
+                },
+            ),
+            masque(
+                12,
+                3,
+                10,
+                9,
+                GenreMasque::Mosaique {
+                    couleur: Couleur::opaque(90, 90, 90),
+                    grain: 3,
+                    graine: 5,
+                },
+            ),
+        ];
+        let secret = bruit(30, 20, 3);
+        let mut autre = secret.octets().to_vec();
+        for (x, y) in (2..11)
+            .flat_map(|x| (2..9).map(move |y| (x, y)))
+            .chain((12..22).flat_map(|x| (3..12).map(move |y| (x, y))))
+        {
+            let i = ((y * 30 + x) * 4) as usize;
+            autre[i] ^= 0x5a;
+            autre[i + 1] ^= 0xa5;
+        }
+        let autre = ImageRvba::new(30, 20, autre).unwrap();
+        assert_ne!(secret, autre);
+        let (doc_base, origine_base) = capture(&bruit(25, 25, 9), vec![]);
+        let rendu = |piece: &ImageRvba, cote| {
+            let (doc, origine) = capture(piece, masques.clone());
+            let a = doc_base
+                .accoler(
+                    &origine_base,
+                    Piece::document(&doc, &origine).unwrap(),
+                    cote,
+                )
+                .unwrap();
+            aplatir(&a.document, &a.png).unwrap().image
+        };
+        for cote in Cote::TOUS {
+            assert_eq!(rendu(&secret, cote), rendu(&autre, cote), "{cote:?}");
+        }
+    }
+
+    #[test]
+    fn le_document_assemble_garde_le_cadre_et_la_provenance_de_la_base() {
+        let cadre = Cadre {
+            ombre: Some(Ombre {
+                couleur: Couleur {
+                    r: 0,
+                    v: 0,
+                    b: 0,
+                    a: 80,
+                },
+                flou: 6,
+                decalage: [1, 2],
+            }),
+            ..Cadre::default()
+        };
+        let (mut doc_base, origine_base) = capture(&bruit(20, 10, 1), vec![]);
+        doc_base.cadre = Some(cadre.clone());
+        doc_base.provenance = Some(Provenance {
+            date: "2026-11-21T10:00:00+01:00".into(),
+            application: Some("Safari".into()),
+            fenetre: None,
+        });
+        let (mut doc_piece, origine_piece) = capture(&bruit(20, 10, 2), vec![]);
+        doc_piece.cadre = Some(Cadre {
+            marge: 4,
+            ..Cadre::default()
+        });
+        let a = doc_base
+            .accoler(
+                &origine_base,
+                Piece::document(&doc_piece, &origine_piece).unwrap(),
+                Cote::Bas,
+            )
+            .unwrap();
+        assert_eq!(a.document.cadre, Some(cadre));
+        assert_eq!(a.document.provenance, doc_base.provenance);
+        assert!(a.cadre_ecarte, "le cadre de la pièce est écarté, et dit");
+        assert_eq!(a.document.origine.fichier, "capture.png");
+        assert_eq!(a.document.origine.sha256, empreinte_sha256(&a.png));
+        assert_eq!(
+            (a.document.origine.largeur, a.document.origine.hauteur),
+            (20, 20)
+        );
+        // Sans document, une image n'a pas de cadre à écarter.
+        let image = bruit(3, 3, 4);
+        let a = doc_base
+            .accoler(&origine_base, Piece::image(&image), Cote::Gauche)
+            .unwrap();
+        assert!(!a.cadre_ecarte);
+        // Un document assemblé est un document comme un autre : il se relit, dans la plus
+        // ancienne version qui le contient.
+        let relu = Document::lire(&a.document.ecrire()).unwrap();
+        assert_eq!(relu, a.document);
+        assert_eq!(relu.version(), 2, "le cadre de la base : version 2");
+    }
+
+    #[test]
+    fn une_image_qui_n_est_pas_celle_du_document_est_refusee() {
+        let (doc_base, _) = capture(&bruit(8, 8, 1), vec![]);
+        let (doc_autre, origine_autre) = capture(&bruit(8, 8, 2), vec![]);
+        let image = bruit(2, 2, 3);
+        let erreur = doc_base
+            .accoler(&origine_autre, Piece::image(&image), Cote::Bas)
+            .unwrap_err();
+        assert!(matches!(erreur, Erreur::OrigineDifferente(_)), "{erreur}");
+        let erreur = Piece::document(&doc_base, &origine_autre).unwrap_err();
+        assert!(matches!(erreur, Erreur::OrigineDifferente(_)), "{erreur}");
+        assert!(Piece::document(&doc_autre, &origine_autre).is_ok());
+    }
+
+    /// Le cadre de la base entoure l'assemblage : trop grand autour de lui, il est refusé —
+    /// avant que l'image de 16 384 × 16 384 pixels soit faite et encodée.
+    #[test]
+    fn un_cadre_trop_grand_autour_de_l_assemblage_est_refuse() {
+        let fil = |l, h| ImageRvba::new(l, h, vec![0; (l * h * 4) as usize]).unwrap();
+        let (mut doc, origine) = capture(&fil(16_383, 1), vec![]);
+        doc.cadre = Some(Cadre {
+            marge: 1,
+            ..Cadre::default()
+        });
+        doc.valider().unwrap();
+        let piece = fil(1, 16_384);
+        let erreur = doc
+            .accoler(&origine, Piece::image(&piece), Cote::Droite)
+            .unwrap_err();
+        assert!(erreur.to_string().contains("encadrée"), "{erreur}");
+    }
+
+    /// Une pièce dont un masque ne couvre rien dans sa propre image : décalé, il couvrirait
+    /// la base. Elle est refusée, pas assemblée.
+    #[test]
+    fn une_piece_qui_ne_se_rend_pas_est_refusee() {
+        let (mut doc_piece, origine_piece) = capture(&bruit(10, 10, 2), vec![]);
+        doc_piece.annotations.push(masque(
+            12,
+            2,
+            4,
+            4,
+            GenreMasque::Aplat {
+                couleur: Couleur::opaque(0, 0, 0),
+            },
+        ));
+        let erreur = Piece::document(&doc_piece, &origine_piece).unwrap_err();
+        assert!(erreur.to_string().contains("aucun pixel"), "{erreur}");
+    }
+
+    /// Un contour dont un sommet est au bout des entiers de la grille ne se décale pas : le
+    /// ramener au bord changerait les pixels qu'il couvre. L'assemblage est refusé.
+    #[test]
+    fn un_masque_qui_sortirait_de_la_grille_refuse_l_assemblage() {
+        let (doc_base, origine_base) = capture(&bruit(8, 8, 1), vec![]);
+        let contour = Annotation::Masque {
+            zone: ZoneMasque::Contour(vec![
+                PointPx::new(0, 0),
+                PointPx::new(u32::MAX, 0),
+                PointPx::new(0, 6),
+            ]),
+            motif: GenreMasque::Aplat {
+                couleur: Couleur::opaque(0, 0, 0),
+            },
+        };
+        let (doc_piece, origine_piece) = capture(&bruit(6, 6, 2), vec![contour]);
+        let piece = Piece::document(&doc_piece, &origine_piece).unwrap();
+        // Posée à gauche, la pièce ne bouge pas : rien à décaler.
+        assert!(doc_base.accoler(&origine_base, piece, Cote::Gauche).is_ok());
+        let erreur = doc_base
+            .accoler(&origine_base, piece, Cote::Droite)
+            .unwrap_err();
+        assert!(
+            erreur.to_string().contains("sortirait de la grille"),
+            "{erreur}"
+        );
+    }
+
+    #[test]
+    fn un_document_assemble_ne_porte_aucun_reste_du_format_interne() {
+        let (doc, origine) = capture(&bruit(4, 4, 1), vec![]);
+        let image = bruit(4, 4, 2);
+        let a = doc
+            .accoler(&origine, Piece::image(&image), Cote::Droite)
+            .unwrap();
+        assert_eq!(a.document.format, FORMAT);
+        assert_eq!(a.document.version(), 1);
+    }
+}
