@@ -135,10 +135,11 @@ pub enum Reglage {
         touche: Option<String>,
     },
     Groupe(Groupe),
-    /// Des pastilles de couleur, une seule choisie.
+    /// Des pastilles de couleur, une seule choisie. Une pastille de plusieurs couleurs
+    /// montre un dégradé, de la première à la dernière, du haut gauche au bas droit.
     Couleurs {
         cle: &'static str,
-        couleurs: Vec<(String, Color32)>,
+        couleurs: Vec<(String, Vec<Color32>)>,
         choisie: Option<usize>,
     },
     /// Un nombre, un de plus, un de moins.
@@ -228,6 +229,9 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Texte => "character.textbox",
         Icone::Masque => "mosaic",
         Icone::Numero => "1.circle",
+        Icone::Projecteur => "flashlight.on.fill",
+        Icone::Loupe => "plus.magnifyingglass",
+        Icone::TexteBulle => "text.bubble",
         Icone::Cadre => "photo.artframe",
         Icone::Ouvrir => "folder",
         Icone::Enregistrer => "square.and.arrow.down",
@@ -552,7 +556,7 @@ fn reglage_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
         } => {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (index, (nom, couleur)) in couleurs.iter().enumerate() {
-                if composants::pastille(ui, *couleur, *choisie == Some(index), nom).clicked() {
+                if composants::pastille_de(ui, couleur, *choisie == Some(index), nom).clicked() {
                     evenements.push(Evenement::Clic { cle, index });
                 }
             }

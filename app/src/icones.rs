@@ -28,6 +28,12 @@ pub enum Icone {
     Masque,
     /// L'outil des étapes numérotées : un cercle et son numéro, qui passe au suivant.
     Numero,
+    /// L'outil projecteur (issue #44) : une image voilée, percée d'une tache de lumière qui
+    /// glisse au survol.
+    Projecteur,
+    /// L'outil loupe (issue #44) : un détail, et la lentille qui l'agrandit — elle grossit
+    /// au survol.
+    Loupe,
     Ouvrir,
     Enregistrer,
     Annuler,
@@ -102,10 +108,17 @@ pub enum Icone {
     /// elles ne font pas de geste.
     FlecheCourbe,
     DoublePointe,
-    /// Les styles du texte : à liseré, simple, encadré.
+    /// Les styles du texte : à liseré, simple, encadré, en bulle.
     TexteContour,
     TexteSimple,
     TexteEncadre,
+    TexteBulle,
+    /// La densité du voile des projecteurs : 0, 1 ou 2, du plus léger au plus dense.
+    Voile(u8),
+    /// Le grossissement d'une loupe : 0, 1 ou 2 — ×2, ×3, ×4.
+    Grossissement(u8),
+    /// Le style de cadre « fond » (issue #44) : la capture posée sur un dégradé.
+    Fond,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -140,6 +153,8 @@ pub fn dessiner(
         Icone::Texte => texte(&p, t),
         Icone::Masque => masque(&p, t),
         Icone::Numero => numero(&p, t),
+        Icone::Projecteur => projecteur(&p, t, fond),
+        Icone::Loupe => loupe(&p, t, fond),
         Icone::Ouvrir => ouvrir(&p, t),
         Icone::Enregistrer => bac(&p, t, false),
         Icone::Exporter => bac(&p, t, true),
@@ -194,6 +209,10 @@ pub fn dessiner(
         Icone::TexteContour => lettre_t(&p, Some(fond), false),
         Icone::TexteSimple => lettre_t(&p, None, false),
         Icone::TexteEncadre => lettre_t(&p, Some(fond), true),
+        Icone::TexteBulle => bulle(&p, fond),
+        Icone::Voile(n) => voile(&p, n, fond),
+        Icone::Grossissement(n) => grossissement(&p, n),
+        Icone::Fond => fond_degrade(&p, fond),
     }
 }
 
@@ -617,6 +636,69 @@ fn lettre_t(p: &Pinceau, creux: Option<Color32>, encadre: bool) {
             p.trait_de(&jambage, 1.6, fond);
         }
     }
+}
+
+/// Une bulle : un texte encadré dont le fond pointe, en bas à gauche, vers ce qu'il désigne.
+fn bulle(p: &Pinceau, fond: Color32) {
+    p.rect_plein((2.6, 2.6), (17.4, 13.4), 3.0, p.couleur);
+    p.polygone(&[(5.2, 12.6), (10.0, 12.6), (4.4, 17.6)], p.couleur);
+    p.trait_de(&[(6.6, 5.8), (13.4, 5.8)], TRAIT, fond);
+    p.trait_de(&[(10.0, 5.8), (10.0, 10.6)], TRAIT, fond);
+}
+
+/// Le projecteur : une image voilée, percée d'une tache claire cernée. Au survol, la tache
+/// glisse vers la droite et s'élargit, comme un faisceau qu'on promène.
+fn projecteur(p: &Pinceau, t: f32, fond: Color32) {
+    p.rect_plein((2.6, 3.6), (17.4, 16.4), 2.0, p.estompee(0.55));
+    let centre = (8.2 + 3.4 * t, 10.0 - 0.6 * t);
+    let rayon = 3.6 + 0.5 * t;
+    p.disque(centre, rayon, fond);
+    p.cercle(centre, rayon, p.couleur);
+}
+
+/// La loupe : un petit détail en bas à gauche, relié à la lentille qui le montre en grand.
+/// Au survol, la lentille grossit — et le détail qu'elle montre avec elle.
+fn loupe(p: &Pinceau, t: f32, fond: Color32) {
+    p.rect((3.2, 12.6), (7.4, 16.8), 0.6, None);
+    let rayon = 4.9 + 0.7 * t;
+    let centre = (12.4, 7.6);
+    // Le fil, du coin du détail au bord de la lentille.
+    let d = std::f32::consts::FRAC_1_SQRT_2;
+    p.trait_de(
+        &[(7.4, 12.6), (centre.0 - rayon * d, centre.1 + rayon * d)],
+        1.1,
+        p.estompee(0.6),
+    );
+    p.disque(centre, rayon, fond);
+    p.cercle(centre, rayon, p.couleur);
+    let demi = 1.9 + 0.5 * t;
+    p.rect_plein(
+        (centre.0 - demi, centre.1 - demi),
+        (centre.0 + demi, centre.1 + demi),
+        0.6,
+        p.estompee(0.75),
+    );
+}
+
+/// La densité du voile : un carré de plus en plus sombre, percé d'une tache claire.
+fn voile(p: &Pinceau, n: u8, fond: Color32) {
+    let densite = [0.3, 0.55, 0.85][n.min(2) as usize];
+    p.rect_plein((3.4, 3.4), (16.6, 16.6), 2.0, p.estompee(densite));
+    p.disque((10.0, 10.0), 3.4, fond);
+    p.cercle((10.0, 10.0), 3.4, p.couleur);
+}
+
+/// Le grossissement : une lentille, et dedans un carreau d'autant plus grand qu'elle
+/// agrandit.
+fn grossissement(p: &Pinceau, n: u8) {
+    p.cercle((10.0, 10.0), 6.8, p.couleur);
+    let demi = [1.4, 2.4, 3.4][n.min(2) as usize];
+    p.rect_plein(
+        (10.0 - demi, 10.0 - demi),
+        (10.0 + demi, 10.0 + demi),
+        0.5,
+        p.couleur,
+    );
 }
 
 /// Le masque : une mosaïque dont les carreaux changent de teinte, comme se pixellise une
@@ -1131,6 +1213,23 @@ fn passe_partout(p: &Pinceau, fond: Color32) {
     p.rect((6.8, 6.8), (13.2, 13.2), 0.6, Some(fond));
 }
 
+/// Une capture posée sur un fond dégradé : trois bandes en biais, de la plus claire à la
+/// plus dense, sous une image claire. Les bandes s'arrêtent en chanfrein avant le coin
+/// arrondi, sans en déborder.
+fn fond_degrade(p: &Pinceau, fond: Color32) {
+    p.rect_plein((2.6, 2.6), (17.4, 17.4), 2.6, p.estompee(0.25));
+    let coin = [(17.4, 14.8), (14.8, 17.4)];
+    p.polygone(
+        &[(17.4, 6.2), coin[0], coin[1], (6.2, 17.4)],
+        p.estompee(0.3),
+    );
+    p.polygone(
+        &[(17.4, 11.8), coin[0], coin[1], (11.8, 17.4)],
+        p.estompee(0.4),
+    );
+    p.rect((6.4, 6.4), (13.6, 13.6), 1.0, Some(fond));
+}
+
 /// Un coin arrondi.
 fn coins(p: &Pinceau) {
     let mut points = vec![(4.2, 16.4)];
@@ -1248,7 +1347,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 72] = [
+    pub(crate) const TOUTES: [Icone; 82] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1321,10 +1420,20 @@ pub(crate) mod tests {
         Icone::TexteContour,
         Icone::TexteSimple,
         Icone::TexteEncadre,
+        Icone::TexteBulle,
+        Icone::Projecteur,
+        Icone::Loupe,
+        Icone::Voile(0),
+        Icone::Voile(1),
+        Icone::Voile(2),
+        Icone::Grossissement(0),
+        Icone::Grossissement(1),
+        Icone::Grossissement(2),
+        Icone::Fond,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 28] = [
+    const ANIMEES: [Icone; 30] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1335,6 +1444,8 @@ pub(crate) mod tests {
         Icone::Texte,
         Icone::Masque,
         Icone::Numero,
+        Icone::Projecteur,
+        Icone::Loupe,
         Icone::Moins,
         Icone::Plus,
         Icone::Ouvrir,

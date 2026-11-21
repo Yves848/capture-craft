@@ -1,6 +1,6 @@
 {
   "format": "capture-craft/document",
-  "version": 2,
+  "version": 4,
   "origine": {
     "fichier": "capture.png",
     "sha256": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
@@ -13,6 +13,28 @@
     "fenetre": "Capture d'essai"
   },
   "annotations": [
+    {
+      "type": "projecteur",
+      "zone": {
+        "x": 60,
+        "y": 184,
+        "largeur": 740,
+        "hauteur": 76
+      },
+      "forme": "rectangle",
+      "voile": "#0b0d129c"
+    },
+    {
+      "type": "projecteur",
+      "zone": {
+        "x": 50,
+        "y": 362,
+        "largeur": 270,
+        "hauteur": 88
+      },
+      "forme": "ellipse",
+      "voile": "#0b0d129c"
+    },
     {
       "type": "surligneur",
       "points": [
@@ -175,6 +197,25 @@
       }
     },
     {
+      "type": "loupe",
+      "zone": {
+        "x": 560,
+        "y": 226,
+        "largeur": 120,
+        "hauteur": 26
+      },
+      "centre": [
+        1040,
+        140
+      ],
+      "grossissement": 3,
+      "forme": "rectangle",
+      "trace": {
+        "couleur": "#ffffff",
+        "epaisseur": 3
+      }
+    },
+    {
       "type": "masque",
       "zone": {
         "contour": [
@@ -229,7 +270,11 @@
       "trace": {
         "couleur": "#e5484d",
         "epaisseur": 5
-      }
+      },
+      "milieu": [
+        891,
+        267
+      ]
     },
     {
       "type": "texte",
@@ -289,26 +334,45 @@
       "taille": 30,
       "forme": "carre",
       "couleur": "#0090ff"
+    },
+    {
+      "type": "texte",
+      "position": [
+        360,
+        466
+      ],
+      "texte": "Puis la relancer ici",
+      "taille": 22,
+      "couleur": "#ffffff",
+      "graisse": "grasse",
+      "fond": "#0090ff",
+      "pointe": [
+        240,
+        432
+      ]
     }
   ],
   "cadre": {
     "bord": {
-      "genre": "dechire",
-      "cotes": [
-        "droite",
-        "bas"
-      ],
-      "profondeur": 9,
-      "pas": 13,
-      "graine": 4127509307
+      "genre": "arrondi",
+      "rayon": 10
     },
     "ombre": {
-      "couleur": "#00000050",
-      "flou": 6,
+      "couleur": "#00000052",
+      "flou": 24,
       "decalage": [
-        1,
-        2
+        0,
+        8
       ]
+    },
+    "marge": 48,
+    "degrade": {
+      "couleurs": [
+        "#6366f1",
+        "#a855f7",
+        "#ec4899"
+      ],
+      "sens": "bas-droite"
     }
   }
 }

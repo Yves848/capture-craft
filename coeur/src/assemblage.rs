@@ -10,11 +10,17 @@
 //! La pièce se pose contre le côté choisi, centrée sur l'autre axe ; ce qui reste autour de la
 //! plus étroite est transparent — le `fond` d'un cadre le remplit. La base garde son cadre et
 //! sa provenance ; la pièce perd les siens : une image n'a qu'un cadre, et qu'une provenance.
+//!
+//! Le projecteur (issue #44, ADR 0037) voile tout ce qui est hors de ses zones : accolée telle
+//! quelle, une capture qui en a un voilerait l'autre, et la marge. Chacune garde donc son voile
+//! sur elle seule — voir [`eclairer`]. Un document n'a qu'un voile : celui de la pièce, s'il
+//! diffère, prend celui de la base, comme son cadre.
 
 use crate::cadre::PIXELS_MAX;
 use crate::rendu::OrigineChargee;
 use crate::{
-    Annotation, Cote, Document, Erreur, ImageRvba, Origine, PointPx, empreinte_sha256, encoder_png,
+    Annotation, Cote, Couleur, Document, Erreur, ImageRvba, Origine, PointPx, Rect, Silhouette,
+    empreinte_sha256, encoder_png,
 };
 
 /// Ce qu'on accole : une image, et les annotations qui la désignent s'il y en a.
@@ -162,6 +168,96 @@ pub struct Assemblage {
     /// La pièce ne dit pas la même densité que la capture : elle garde ses pixels, et
     /// paraîtra plus grande ou plus petite qu'elle.
     pub densites_differentes: bool,
+    /// La pièce avait un projecteur d'un autre voile que celui de la capture : il prend le
+    /// sien, plus léger ou plus dense qu'avant.
+    pub voile_change: bool,
+}
+
+/// Le voile du premier projecteur de `annotations`, s'il y en a un.
+fn voile_de(annotations: &[Annotation]) -> Option<Couleur> {
+    annotations.iter().find_map(|a| match a {
+        Annotation::Projecteur { voile, .. } => Some(*voile),
+        _ => None,
+    })
+}
+
+/// Les annotations de l'assemblage, la base puis la pièce, décalées — et, si l'une a un
+/// projecteur, chacune voilée comme elle l'était seule. Rend aussi si le voile de la pièce a
+/// changé.
+///
+/// Trois gestes, tous sans effet sur ce qui n'a pas de projecteur :
+/// - **éclairer** : une zone rectangulaire, ajoutée à la fin, perce le voile sur chaque
+///   capture qui n'en avait pas, et sur la marge transparente autour de la plus étroite ;
+/// - **ordonner** : le voile se pose au premier projecteur, et voile ce qui vient avant. Ce que
+///   la pièce posait avant le sien passe donc devant le reste de la base. Les deux captures
+///   ne se recouvrent pas : changer l'ordre de leurs annotations ne change aucun pixel ;
+/// - **unifier** : deux voiles différents ne font pas un document ; la pièce prend celui de
+///   la base.
+fn eclairer(
+    mut base: Vec<Annotation>,
+    mut piece: Vec<Annotation>,
+    place: &Placement,
+    tailles: [(u32, u32); 2],
+    cote: Cote,
+) -> (Vec<Annotation>, bool) {
+    let (voile_base, voile_piece) = (voile_de(&base), voile_de(&piece));
+    let Some(voile) = voile_base.or(voile_piece) else {
+        base.extend(piece);
+        return (base, false);
+    };
+    let voile_change = voile_piece.is_some_and(|v| v != voile);
+    for a in &mut piece {
+        if let Annotation::Projecteur { voile: v, .. } = a {
+            *v = voile;
+        }
+    }
+    let premier = |v: &[Annotation]| {
+        v.iter()
+            .position(|a| matches!(a, Annotation::Projecteur { .. }))
+            .unwrap_or(v.len())
+    };
+    let suite_base = base.split_off(premier(&base));
+    let suite_piece = piece.split_off(premier(&piece));
+    let mut tout = base;
+    tout.extend(piece);
+    tout.extend(suite_base);
+    tout.extend(suite_piece);
+
+    let rect = |x: u32, y: u32, largeur: u32, hauteur: u32| Rect {
+        x: x as f32,
+        y: y as f32,
+        largeur: largeur as f32,
+        hauteur: hauteur as f32,
+    };
+    let mut zones = Vec::new();
+    let coins = [place.base, place.piece];
+    for (i, (coin, (largeur, hauteur))) in coins.iter().zip(tailles).enumerate() {
+        let voilee = if i == 0 { voile_base } else { voile_piece };
+        if voilee.is_none() {
+            zones.push(rect(coin.x, coin.y, largeur, hauteur));
+        }
+        // La marge : ce qui, sur l'autre axe que celui de l'assemblage, borde cette capture.
+        if matches!(cote, Cote::Gauche | Cote::Droite) {
+            zones.push(rect(coin.x, 0, largeur, coin.y));
+            let bas = coin.y + hauteur;
+            zones.push(rect(coin.x, bas, largeur, place.hauteur - bas));
+        } else {
+            zones.push(rect(0, coin.y, coin.x, hauteur));
+            let droite = coin.x + largeur;
+            zones.push(rect(droite, coin.y, place.largeur - droite, hauteur));
+        }
+    }
+    tout.extend(
+        zones
+            .into_iter()
+            .filter(|z| z.largeur > 0.0 && z.hauteur > 0.0)
+            .map(|zone| Annotation::Projecteur {
+                zone,
+                forme: Silhouette::Rectangle,
+                voile,
+            }),
+    );
+    (tout, voile_change)
 }
 
 impl Document {
@@ -217,8 +313,16 @@ impl Document {
                 })
                 .collect::<Result<Vec<_>, _>>()
         };
-        let mut annotations = decaler(&self.annotations, accolement.base, "la capture")?;
-        annotations.extend(decaler(piece.annotations, accolement.piece, "la pièce")?);
+        let (annotations, voile_change) = eclairer(
+            decaler(&self.annotations, accolement.base, "la capture")?,
+            decaler(piece.annotations, accolement.piece, "la pièce")?,
+            &place,
+            [
+                (base.largeur(), base.hauteur()),
+                (piece.image.largeur(), piece.image.hauteur()),
+            ],
+            cote,
+        );
         let png = encoder_png(&accolement.image)?;
         let document = Document {
             format: self.format.clone(),
@@ -242,6 +346,7 @@ impl Document {
             piece: accolement.piece,
             cadre_ecarte: piece.cadre,
             densites_differentes: base.densite() != piece.image.densite(),
+            voile_change,
         })
     }
 }
@@ -250,8 +355,8 @@ impl Document {
 mod tests {
     use super::*;
     use crate::{
-        Cadre, Couleur, FORMAT, FormeEtape, GenreMasque, Graisse, Ombre, Point, Provenance, Rect,
-        RectPx, Trace, ZoneMasque, aplatir,
+        Cadre, FORMAT, FormeEtape, GenreMasque, Graisse, Ombre, Point, Provenance, Rect, RectPx,
+        Trace, ZoneMasque, aplatir,
     };
 
     const ROUGE: Couleur = Couleur::opaque(229, 72, 77);
@@ -349,6 +454,7 @@ mod tests {
                     epaisseur: 2.0,
                 }),
                 fond: None,
+                pointe: None,
             },
             Annotation::Etape {
                 numero: 2,
@@ -444,6 +550,158 @@ mod tests {
         let fil = |l, h| ImageRvba::new(l, h, vec![0; (l * h * 4) as usize]).unwrap();
         let erreur = accoler(&fil(16_384, 1), &fil(1, 16_384), Cote::Droite).unwrap_err();
         assert!(erreur.to_string().contains("16385 × 16384"), "{erreur}");
+    }
+
+    /// Une page de notice (issue #44) : une flèche posée avant le projecteur — donc voilée —,
+    /// le projecteur, une loupe sur un détail qu'un aplat posé ensuite couvre, une bulle qui
+    /// pointe. Rien ne déborde de l'image.
+    ///
+    /// Projecteur et loupe sont des rectangles : le bord anti-crénelé d'une ellipse dépend de
+    /// sa position — tiny-skia calcule ses courbes en flottants —, et l'égalité au pixel près
+    /// n'y tient pas. Vu le 2026-11-21 : décalée de 8 pixels, l'ellipse d'un projecteur
+    /// rendait 6 pixels de son bord plus clairs de 1 à 35 niveaux.
+    fn de_la_notice(largeur: u32, hauteur: u32, voile: Couleur) -> Vec<Annotation> {
+        let (l, h) = (largeur as f32, hauteur as f32);
+        vec![
+            Annotation::Fleche {
+                de: Point::new(4.0, h - 4.0),
+                vers: Point::new(l / 2.0, h / 2.0),
+                trace: Trace {
+                    couleur: ROUGE,
+                    epaisseur: 2.0,
+                },
+                milieu: None,
+                double: false,
+            },
+            Annotation::Projecteur {
+                zone: Rect {
+                    x: 5.5,
+                    y: 4.0,
+                    largeur: l / 2.0,
+                    hauteur: h / 3.0,
+                },
+                forme: Silhouette::Rectangle,
+                voile,
+            },
+            Annotation::Loupe {
+                zone: RectPx {
+                    x: 2,
+                    y: 2,
+                    largeur: 8,
+                    hauteur: 6,
+                },
+                centre: Point::new(l - 14.0, h - 12.0),
+                grossissement: 2,
+                forme: Silhouette::Rectangle,
+                trace: Trace {
+                    couleur: Couleur::opaque(255, 255, 255),
+                    epaisseur: 1.0,
+                },
+            },
+            masque(
+                3,
+                3,
+                4,
+                3,
+                GenreMasque::Aplat {
+                    couleur: Couleur::opaque(0, 0, 0),
+                },
+            ),
+            Annotation::Texte {
+                position: Point::new(l / 2.0 - 6.0, 8.0),
+                texte: "Ici".into(),
+                taille: 10.0,
+                couleur: Couleur::opaque(255, 255, 255),
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: Some(Couleur::opaque(0, 144, 255)),
+                pointe: Some(Point::new(6.0, h - 6.0)),
+            },
+        ]
+    }
+
+    const VOILE: Couleur = Couleur {
+        r: 11,
+        v: 13,
+        b: 18,
+        a: 156,
+    };
+
+    /// Le rendu du document assemblé, et celui des deux captures rendues chacune puis
+    /// accolées.
+    fn rendus(
+        (doc_base, origine_base): &(Document, OrigineChargee),
+        (doc_piece, origine_piece): &(Document, OrigineChargee),
+        cote: Cote,
+    ) -> (Assemblage, ImageRvba, ImageRvba) {
+        let assemblage = doc_base
+            .accoler(
+                origine_base,
+                Piece::document(doc_piece, origine_piece).unwrap(),
+                cote,
+            )
+            .unwrap();
+        let rendu = aplatir(&assemblage.document, &assemblage.png)
+            .unwrap()
+            .image;
+        let attendu = accoler(
+            &origine_base.aplatir(doc_base).unwrap(),
+            &origine_piece.aplatir(doc_piece).unwrap(),
+            cote,
+        )
+        .unwrap()
+        .image;
+        (assemblage, rendu, attendu)
+    }
+
+    /// Le voile d'un projecteur couvre tout ce qui est hors de ses zones : accolée telle
+    /// quelle, la capture qui en a un voilerait l'autre, et la marge. Chacune garde son voile
+    /// sur elle seule — qu'il soit à la capture, à la pièce ou aux deux —, la flèche posée
+    /// avant le projecteur reste voilée, la loupe montre son détail et la bulle pointe où
+    /// elle pointait.
+    #[test]
+    fn chaque_capture_garde_son_voile_une_fois_accolee() {
+        let (base, piece) = (bruit(60, 40, 1), bruit(44, 52, 2));
+        let cas = [
+            (
+                "la capture",
+                de_la_notice(60, 40, VOILE),
+                de_tout(44, 52, 8),
+            ),
+            ("la pièce", de_tout(60, 40, 7), de_la_notice(44, 52, VOILE)),
+            (
+                "les deux",
+                de_la_notice(60, 40, VOILE),
+                de_la_notice(44, 52, VOILE),
+            ),
+        ];
+        for (qui, a_base, a_piece) in cas {
+            let (base, piece) = (capture(&base, a_base), capture(&piece, a_piece));
+            for cote in Cote::TOUS {
+                let (assemblage, rendu, attendu) = rendus(&base, &piece, cote);
+                assert!(rendu == attendu, "projecteur à {qui}, {cote:?}");
+                assert!(!assemblage.voile_change);
+            }
+        }
+    }
+
+    /// Un document n'a qu'un voile : celui de la pièce prend celui de la capture, et
+    /// l'assemblage le dit.
+    #[test]
+    fn la_piece_prend_le_voile_de_la_capture() {
+        let leger = Couleur { a: 90, ..VOILE };
+        let (base, piece) = (bruit(60, 40, 1), bruit(44, 52, 2));
+        let base = capture(&base, de_la_notice(60, 40, VOILE));
+        let piece_legere = capture(&piece, de_la_notice(44, 52, leger));
+        let piece_dense = capture(&piece, de_la_notice(44, 52, VOILE));
+        for cote in Cote::TOUS {
+            let (assemblage, rendu, _) = rendus(&base, &piece_legere, cote);
+            assert!(assemblage.voile_change);
+            let (_, _, attendu) = rendus(&base, &piece_dense, cote);
+            assert!(rendu == attendu, "{cote:?}");
+        }
+        let (pareille, _, _) = rendus(&base, &piece_dense, Cote::Droite);
+        assert!(!pareille.voile_change);
     }
 
     /// La propriété qui tient l'assemblage : rendre le document assemblé donne, à l'octet,

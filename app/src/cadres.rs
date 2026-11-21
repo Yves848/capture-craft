@@ -8,8 +8,8 @@
 //! capture ordinaire.
 
 use ccraft_coeur::{
-    Bord, Bordure, Cadre, CadreDOffice, Cote, Couleur, Densite, Document, Ombre, Relief,
-    StyleDuCadre, TailleDuCadre,
+    Bord, Bordure, Cadre, CadreDOffice, Cote, Couleur, Degrade, Densite, Document, Ombre, Relief,
+    Sens, StyleDuCadre, TailleDuCadre,
 };
 
 use crate::langue::tr;
@@ -28,10 +28,25 @@ pub enum Style {
     Relief,
     /// Une large marge colorée, la capture posée dessus.
     PassePartout,
+    /// La capture posée sur un fond dégradé, ses coins arrondis, une ombre douce : la
+    /// vitrine d'une notice ou d'une page de présentation (issue #44).
+    Fond,
 }
 
 impl Style {
-    pub const TOUS: [Style; 6] = [
+    pub const TOUS: [Style; 7] = [
+        Style::Aucun,
+        Style::Filet,
+        Style::Ombre,
+        Style::Dechire,
+        Style::Relief,
+        Style::PassePartout,
+        Style::Fond,
+    ];
+
+    /// Les styles qu'on peut poser d'office sur chaque capture : la configuration (version
+    /// 5, figée par la 0.6.0) ne connaît pas le fond dégradé.
+    pub const D_OFFICE: [Style; 6] = [
         Style::Aucun,
         Style::Filet,
         Style::Ombre,
@@ -50,6 +65,7 @@ impl Style {
             Style::Dechire => c.dechire,
             Style::Relief => c.relief,
             Style::PassePartout => c.passe_partout,
+            Style::Fond => c.fond,
         }
     }
 
@@ -70,6 +86,7 @@ impl Style {
             fond: false,
             cotes: false,
             relief: false,
+            degrade: false,
         };
         match self {
             Style::Aucun => rien,
@@ -103,6 +120,12 @@ impl Style {
                 taille: true,
                 ..rien
             },
+            Style::Fond => Options {
+                degrade: true,
+                taille: true,
+                coins: true,
+                ..rien
+            },
         }
     }
 
@@ -115,6 +138,7 @@ impl Style {
             Style::Dechire => c.tailles_de_la_dechirure,
             Style::Relief => c.tailles_du_relief,
             Style::PassePartout => c.tailles_du_passe_partout,
+            Style::Fond => c.tailles_du_fond,
             Style::Aucun => ["", "", ""],
         };
         noms[n.min(2)]
@@ -130,6 +154,8 @@ pub struct Options {
     pub fond: bool,
     pub cotes: bool,
     pub relief: bool,
+    /// Le dégradé du fond, parmi ceux de [`degrades`].
+    pub degrade: bool,
 }
 
 /// Les couleurs d'un cadre : des neutres d'abord — un cadre accompagne la capture, il ne
@@ -154,6 +180,58 @@ pub fn palette_du_cadre() -> [(&'static str, Couleur); 6] {
 
 const BLANC: Couleur = Couleur::opaque(0xff, 0xff, 0xff);
 
+/// Les dégradés d'un fond : quatre vifs, pour une page de présentation, et deux sobres —
+/// clair et sombre — pour une notice qui s'imprime. Six, comme les couleurs d'un cadre : la
+/// barre tient dans la fenêtre la plus étroite. Tous descendent vers la droite : la lumière
+/// vient d'en haut à gauche, comme celle de l'ombre.
+const DEGRADES: [&[Couleur]; 6] = [
+    // Aurore : indigo, violet, rose.
+    &[
+        Couleur::opaque(0x63, 0x66, 0xf1),
+        Couleur::opaque(0xa8, 0x55, 0xf7),
+        Couleur::opaque(0xec, 0x48, 0x99),
+    ],
+    // Lagon : cyan, bleu.
+    &[
+        Couleur::opaque(0x22, 0xd3, 0xee),
+        Couleur::opaque(0x3b, 0x82, 0xf6),
+    ],
+    // Pêche : abricot, rose.
+    &[
+        Couleur::opaque(0xfd, 0xba, 0x74),
+        Couleur::opaque(0xf4, 0x72, 0xb6),
+    ],
+    // Menthe : vert d'eau, sarcelle.
+    &[
+        Couleur::opaque(0x6e, 0xe7, 0xb7),
+        Couleur::opaque(0x14, 0xb8, 0xa6),
+    ],
+    // Brume : deux gris bleutés très clairs.
+    &[
+        Couleur::opaque(0xf1, 0xf5, 0xf9),
+        Couleur::opaque(0xcb, 0xd5, 0xe1),
+    ],
+    // Ardoise : deux gris bleutés profonds.
+    &[
+        Couleur::opaque(0x47, 0x55, 0x69),
+        Couleur::opaque(0x0f, 0x17, 0x2a),
+    ],
+];
+
+/// Le dégradé de fond de rang `n`.
+fn degrade(n: usize) -> Degrade {
+    Degrade {
+        couleurs: DEGRADES[n.min(DEGRADES.len() - 1)].to_vec(),
+        sens: Sens::BasDroite,
+    }
+}
+
+/// Les dégradés d'un fond, et leur nom dans la langue de l'interface.
+pub fn degrades() -> [(&'static str, &'static [Couleur]); 6] {
+    let noms = tr().cadres.degrades;
+    std::array::from_fn(|i| (noms[i], DEGRADES[i]))
+}
+
 /// Les côtés d'un bord déchiré, dans l'ordre de [`Cote::TOUS`] : haut, droite, bas, gauche.
 pub const COTES: [Cote; 4] = Cote::TOUS;
 
@@ -171,6 +249,9 @@ pub struct ReglagesCadre {
     pub cotes: [bool; 4],
     /// Un relief en creux plutôt que saillant.
     pub creux: bool,
+    /// Le dégradé d'un fond : l'un de [`degrades`], ou celui, écrit à la main, du document
+    /// ouvert — gardé tel quel quand on change la marge.
+    pub degrade: Degrade,
 }
 
 impl Default for ReglagesCadre {
@@ -183,6 +264,7 @@ impl Default for ReglagesCadre {
             fond_blanc: false,
             cotes: [false, false, true, false],
             creux: false,
+            degrade: degrade(0),
         }
     }
 }
@@ -192,6 +274,8 @@ const FILET: [f32; 3] = [1.0, 2.0, 4.0];
 const RELIEF: [f32; 3] = [6.0, 12.0, 20.0];
 const PROFONDEUR: [f32; 3] = [5.0, 9.0, 14.0];
 const MARGE: [f32; 3] = [16.0, 32.0, 56.0];
+/// La marge d'un fond : plus large que celle d'un passe-partout, le dégradé doit se voir.
+const MARGE_DU_FOND: [f32; 3] = [24.0, 48.0, 80.0];
 /// L'ombre : son flou, sa chute, son opacité.
 const OMBRE: [(f32, f32, u8); 3] = [(12.0, 3.0, 0x40), (24.0, 8.0, 0x59), (40.0, 14.0, 0x73)];
 
@@ -336,14 +420,16 @@ impl ReglagesCadre {
                 COTES.map(|c| cadre.cotes.contains(&c))
             },
             creux: cadre.creux,
+            degrade: du_style.degrade,
         }
     }
 
     /// Ce que la configuration garde de ces réglages pour les poser d'office ; rien sans
-    /// cadre.
+    /// cadre — ni avec un fond dégradé, qu'elle ne connaît pas : la fenêtre des réglages ne
+    /// le propose pas.
     pub fn vers_la_configuration(&self) -> Option<CadreDOffice> {
         let style = match self.style {
-            Style::Aucun => return None,
+            Style::Aucun | Style::Fond => return None,
             Style::Filet => StyleDuCadre::Filet,
             Style::Ombre => StyleDuCadre::Ombre,
             Style::Dechire => StyleDuCadre::Dechire,
@@ -368,6 +454,19 @@ impl ReglagesCadre {
                 .map(|(c, _)| *c)
                 .collect(),
         })
+    }
+
+    /// Le rang du dégradé choisi dans [`degrades`] ; aucun pour un dégradé écrit à la main,
+    /// que la barre ne montre pas choisi.
+    pub fn degrade_choisi(&self) -> Option<usize> {
+        (0..DEGRADES.len()).find(|&n| degrade(n) == self.degrade)
+    }
+
+    /// Choisit le dégradé de rang `n` dans [`degrades`].
+    pub fn choisir_le_degrade(&mut self, n: usize) {
+        if n < DEGRADES.len() {
+            self.degrade = degrade(n);
+        }
     }
 
     /// Les réglages au choix d'un autre style : sa couleur par défaut, le reste gardé.
@@ -473,6 +572,17 @@ impl ReglagesCadre {
                 fond: Some(self.couleur),
                 ..Cadre::default()
             },
+            Style::Fond => Cadre {
+                bord: coins(10.0),
+                ombre: Some(Ombre {
+                    couleur: noire(0x52),
+                    flou: px(MARGE_DU_FOND[n] / 2.0),
+                    decalage: [0, px(MARGE_DU_FOND[n] / 6.0) as i32],
+                }),
+                marge: px(MARGE_DU_FOND[n]),
+                degrade: Some(self.degrade.clone()),
+                ..Cadre::default()
+            },
         })
     }
 
@@ -522,6 +632,12 @@ impl ReglagesCadre {
                 let flou = cadre.ombre.map_or(0, |o| o.flou);
                 r.taille = la_plus_proche(OMBRE.map(|(f, _, _)| f), flou, echelle);
             }
+            (Style::Fond, _, _) => {
+                r.taille = la_plus_proche(MARGE_DU_FOND, cadre.marge, echelle);
+                if let Some(d) = &cadre.degrade {
+                    r.degrade = d.clone();
+                }
+            }
             _ => {}
         }
         r
@@ -530,6 +646,9 @@ impl ReglagesCadre {
 
 /// Le style le plus proche d'un cadre : celui qui l'a fait, s'il vient de l'éditeur.
 fn style_de(cadre: &Cadre) -> Style {
+    if cadre.degrade.is_some() {
+        return Style::Fond;
+    }
     match (&cadre.bord, cadre.bordure) {
         (Bord::Dechire { .. }, _) => Style::Dechire,
         (_, Some(b)) if b.relief.is_some() => Style::Relief,
@@ -582,7 +701,12 @@ mod tests {
     fn le_cadre_d_office_se_relit_tel_que_regle() {
         for reglages in tous_les_reglages() {
             match reglages.vers_la_configuration() {
-                None => assert_eq!(reglages.style, Style::Aucun),
+                // Le fond dégradé n'est pas dans la configuration : elle ne connaît pas `degrade`
+                // (ADR 0037).
+                None => assert!(
+                    matches!(reglages.style, Style::Aucun | Style::Fond),
+                    "{reglages:?}"
+                ),
                 Some(ecrit) => assert_eq!(ReglagesCadre::d_office(&ecrit), reglages),
             }
         }
@@ -783,5 +907,38 @@ mod tests {
             ReglagesCadre::default().vers(Style::Relief).couleur,
             COULEURS_DU_CADRE[4]
         );
+    }
+
+    /// Le fond (issue #44) : un dégradé de la liste sous une marge, qui se reconnaît. Un
+    /// dégradé écrit à la main survit à un changement de marge : la barre n'en montre aucun
+    /// de choisi, et ne le remplace pas.
+    #[test]
+    fn le_fond_degrade_se_reconnait_et_garde_un_degrade_ecrit_a_la_main() {
+        let mut reglages = ReglagesCadre::default().vers(Style::Fond);
+        reglages.choisir_le_degrade(2);
+        let cadre = reglages.cadre(1.0, 0).unwrap();
+        assert_eq!(cadre.degrade, Some(degrade(2)));
+        assert!(cadre.marge > 0);
+        let mut document = document();
+        document.cadre = Some(cadre.clone());
+        assert_eq!(document.valider(), Ok(()));
+        let relu = ReglagesCadre::reconnaitre(Some(&cadre), 1.0, &ReglagesCadre::default());
+        assert_eq!(relu, reglages);
+        assert_eq!(relu.degrade_choisi(), Some(2));
+
+        let a_la_main = Degrade {
+            couleurs: vec![Couleur::opaque(1, 2, 3), Couleur::opaque(4, 5, 6)],
+            sens: Sens::Bas,
+        };
+        let ecrit = Cadre {
+            degrade: Some(a_la_main.clone()),
+            marge: 48,
+            ..Cadre::default()
+        };
+        let mut lu = ReglagesCadre::reconnaitre(Some(&ecrit), 1.0, &ReglagesCadre::default());
+        assert_eq!(lu.style, Style::Fond);
+        assert_eq!(lu.degrade_choisi(), None);
+        lu.taille = Taille::Grande;
+        assert_eq!(lu.cadre(1.0, 0).unwrap().degrade, Some(a_la_main));
     }
 }

@@ -118,6 +118,11 @@ mémoire. L'outil doit les deux.
   à une ou deux pointes ; le texte à liseré, simple, ou encadré sur un fond de la couleur
   choisie ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) ;
   issue #43).
+- Pour une notice : le **projecteur**, qui voile l'image hors d'une zone ; la **loupe**, qui
+  agrandit un détail dans une lentille, sans jamais montrer ce qu'un masque cache ; la
+  **bulle**, un texte encadré qui pointe vers ce qu'il désigne
+  ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) ;
+  issue #44).
 - Masquer une zone rectangulaire, en ellipse, au lasso ou à main levée, par un aplat, une
   mosaïque ou une pixelisation ; sélectionner plusieurs annotations par les mêmes formes
   ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md),
@@ -135,11 +140,13 @@ mémoire. L'outil doit les deux.
   ([ADR 0036](adr/0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) ;
   issue #37).
 - Encadrer : un cadre autour de la capture, enregistré avec ses annotations et modifiable
-  comme elles. Six styles — sans cadre, filet, ombre, déchiré, relief, passe-partout —, chacun
-  réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou transparent. Le
+  comme elles. Sept styles — sans cadre, filet, ombre, déchiré, relief, passe-partout, fond —,
+  chacun réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou
+  transparent. Le fond pose la capture sur un dégradé, parmi six, avec une ombre douce. Le
   cadre se pose après les masques et ne lit pas l'image
   ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md),
-  [analyse](analyse/cadres.md) ; issue #18).
+  [analyse](analyse/cadres.md) ; issue #18 ; le fond, issue #44). Le fond ne se pose pas
+  d'office sur chaque capture : la configuration ne le connaît pas.
 
 **Conserver et retrouver**
 
@@ -195,8 +202,8 @@ mémoire. L'outil doit les deux.
 ### 4.3 Plus tard — non décidé
 
 - Enregistrement court en GIF ou MP4, sans montage.
-- Habillage au-delà du cadre : fonds dégradés ou papier peint, rapports d'aspect imposés,
-  gabarits de mise en page.
+- Habillage au-delà du cadre : papier peint, rapports d'aspect imposés, gabarits de mise en
+  page. Le fond dégradé, lui, est fait (issue #44).
 - Outils de mesure.
 - Capture défilante automatique.
 - Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,

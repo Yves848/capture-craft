@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 3
+# Le format du document — versions 1 à 4
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel. Le pourquoi de ce format est dans
@@ -12,12 +12,14 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
 | 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **figée** par la 0.2.0 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
 | 3 | La [flèche](#la-flèche--version-3-pour-ses-styles) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **figée** par la 0.6.0 |
+| 4 | Le [projecteur](#le-projecteur--version-4), `projecteur` ; la [loupe](#la-loupe--version-4), `loupe` ; la [bulle](#la-bulle--version-4), `pointe` d'un texte ; le [fond dégradé](#le-fond-dégradé--version-4) du cadre, `degrade` ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md)) | ouverte : la prochaine version publiée la fige |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
 qu'il porte une étape, un cadre, un masque en ellipse ou en contour, ou une pixelisation, il
 s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur un fond, le fait
-passer en version 3. Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
+passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4.
+Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
 lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
 et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
 document de version 1, une flèche courbe dans un document de version 2.
@@ -98,8 +100,10 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Cache ce qu'il couvre : l'aplat et la mosaïque le détruisent, la pixelisation le brouille — voir plus bas |
-| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond` | Un texte, écrit avec la police de l'outil, sur un fond en version 3 — voir plus bas |
+| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond`, `pointe` | Un texte, écrit avec la police de l'outil, sur un fond en version 3, en bulle en version 4 — voir plus bas |
 | `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
+| `projecteur` | `zone`, `forme`, `voile` | Version 4 — voile l'image hors de sa zone, pour y mener l'œil — voir plus bas |
+| `loupe` | `zone`, `centre`, `grossissement`, `forme`, `trace` | Version 4 — un détail de l'image, agrandi dans une lentille — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
@@ -191,6 +195,7 @@ une police du système : un document donne la même image sur toutes les machine
 | `graisse` | `normale` ou `grasse` |
 | `contour` | Facultatif : un liseré autour des lettres, tracé sous elles ; son `epaisseur` est ce qui dépasse des lettres |
 | `fond` | Facultatif, version 3 : une couleur, celle d'un fond plein aux coins arrondis, sous les lettres et leur liseré |
+| `pointe` | Facultatif, version 4 : le point que désigne le texte, qui devient une [bulle](#la-bulle--version-4). Seulement avec un `fond` |
 
 **Le fond** déborde des lignes de 0,35 fois la `taille` à gauche et à droite, de 0,15 fois
 en haut et en bas, et ses coins sont arrondis de 0,25 fois la `taille`. Ces proportions sont
@@ -203,6 +208,29 @@ l'hébreu, le chinois, le japonais. Le dessiner autrement mettrait un rectangle 
 d'un mot. Inter couvre le français, typographie comprise — espaces insécables, guillemets,
 apostrophe courbe —, le latin étendu, le grec, le cyrillique, les flèches et ✓ ✗ ⚠. Sont
 refusés aussi un caractère de contrôle autre que `\n`, et un texte sans aucun signe visible.
+
+## La bulle — version 4
+
+Un texte sur un fond qui a une `pointe` : le fond s'y prolonge d'une queue, un triangle dont
+le sommet est la pointe. La bulle d'un mode opératoire — « cliquez ici ».
+
+```json
+{ "type": "texte", "position": [640, 200], "texte": "Le journal", "taille": 24,
+  "couleur": "#ffffff", "graisse": "grasse", "fond": "#0090ff", "pointe": [600, 290] }
+```
+
+- **La queue sort du côté du fond que la pointe dépasse le plus** — le bas, le haut, la
+  gauche ou la droite : une pointe loin à gauche d'un fond large prend une queue à gauche,
+  pas une lame tirée du haut. Sa base, large de 0,84 fois la `taille`, suit la
+  pointe le long de ce côté sans entrer dans les coins arrondis, et s'enfonce dans le fond de
+  la profondeur d'un coin.
+- **Fond et queue se remplissent d'un seul tenant** : une bulle translucide ne fonce pas où
+  ils se recouvrent.
+- **Une pointe dans le fond** ne dessine pas de queue.
+- **Sont refusés** une pointe sans `fond`, et une pointe qui n'est pas faite de deux nombres
+  finis.
+
+Ces proportions sont celles de la version 4.
 
 ## L'étape numérotée
 
@@ -233,12 +261,84 @@ Le reste se déduit, et fait partie du rendu :
 - **l'encre du numéro** est blanche sur un fond sombre, `#111111` sur un fond clair : clair
   quand 0,299 R + 0,587 V + 0,114 B dépasse 160, l'opacité du fond n'y entrant pas.
 
+## Le projecteur — version 4
+
+Un voile sur l'image, percé là où l'on veut mener l'œil : « regardez ici », sans rien dessiner
+sur ce qu'on montre.
+
+```json
+{ "type": "projecteur", "zone": { "x": 58, "y": 218, "largeur": 730, "hauteur": 34 },
+  "forme": "rectangle", "voile": "#0b0d1299" }
+```
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `zone` | Ce qui reste éclairé |
+| `forme` | `rectangle`, ou `ellipse` inscrite dans la zone |
+| `voile` | La couleur du voile ; son opacité fait sa densité. Entièrement transparente, elle est refusée |
+
+**Tous les projecteurs d'un document percent un même voile** :
+
+- **Une seule pose.** Le voile se pose une fois, à la place du premier projecteur de la liste,
+  percé de l'union de toutes leurs zones.
+- **Avant et après lui.** Ce qui est dessiné avant le premier projecteur est voilé hors des
+  zones ; ce qui l'est après reste vif. L'éditeur range donc les projecteurs en tête : les
+  flèches et les bulles restent nettes partout.
+- **Un seul voile.** Deux projecteurs de voiles différents sont refusés : l'un des deux serait
+  ignoré sans que rien ne le dise.
+- **Accolée à une autre**, une capture garde son voile sur elle seule : l'assemblage ajoute à
+  la fin des projecteurs rectangulaires qui éclairent la capture qui n'en avait pas, et la
+  marge transparente. Si la pièce avait un autre voile, elle prend celui de la capture, et
+  l'outil le dit. Rien ne distingue ces projecteurs des autres : supprimer celui de la capture
+  laisse le voile, qui la couvre alors tout entière, flèches et bulles comprises — il se pose
+  à la première zone ajoutée, en fin de liste —, tant qu'ils restent.
+
+Le voile ne lit pas l'image : il assombrit d'une quantité qui ne dépend que du document. **Il
+n'est pas un masque** : ce qu'il assombrit se lit encore, et un secret hors des zones reçoit
+son aplat ou sa mosaïque (spécification, § 5.3).
+
+## La loupe — version 4
+
+Un détail de l'image, agrandi dans une lentille : le bouton trop petit pour se lire sur la
+capture entière.
+
+```json
+{ "type": "loupe", "zone": { "x": 66, "y": 380, "largeur": 60, "hauteur": 22 },
+  "centre": [1010, 470], "grossissement": 3, "forme": "rectangle",
+  "trace": { "couleur": "#ffffff", "epaisseur": 3 } }
+```
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `zone` | Le détail agrandi, en pixels entiers. Il tient dans l'image et n'est pas vide |
+| `centre` | Le centre de la lentille, où qu'elle soit — sur son détail ou loin de lui |
+| `grossissement` | De 2 à 8 : chaque pixel du détail devient un carré de ce côté |
+| `forme` | `rectangle`, aux coins arrondis de 8 % du petit côté — 28 pixels au plus —, ou `ellipse` |
+| `trace` | Le trait qui cerne la lentille |
+
+- **La lentille** mesure la zone multipliée par le grossissement. Son coin haut gauche est le
+  centre moins sa demi-taille, arrondi au pixel : chaque pixel agrandi tombe sur des pixels
+  entiers.
+- **L'agrandissement est au plus proche** : pas de lissage. Une interface reste nette, et les
+  octets sont les mêmes sur toutes les machines.
+- **Elle se pose sur une ombre douce** noire, d'opacité 0x48. Son flou est le dixième du petit
+  côté, entre 2 et 40 pixels, et elle chute du tiers de ce flou.
+
+**Ce que la loupe montre** est la toile telle que l'ont faite les annotations posées avant
+elle, avec deux règles :
+
+- **Sans le voile des projecteurs.** Elle met un détail en avant, comme eux, et le montre net
+  même hors de leurs zones.
+- **Après les aplats et les mosaïques qui la suivent.** Ce qu'ils couvrent ne passe jamais par
+  la lentille, comme ailleurs (spécification, § 5.3) : deux images qui ne diffèrent que sous
+  eux donnent la même image, à l'octet près.
+
 ## Le cadre — version 2
 
-Facultatif : ce qui entoure la capture dans l'image aplatie. Il est fait de cinq éléments,
-chacun facultatif — un cadre qui ne dit rien est refusé. Les styles de l'éditeur (filet,
-ombre, déchiré, relief, passe-partout) n'en sont que des réglages : le document ne connaît
-pas leurs noms ([analyse](analyse/cadres.md)).
+Facultatif : ce qui entoure la capture dans l'image aplatie. Il est fait de cinq éléments —
+six en version 4, avec le fond dégradé —, chacun facultatif : un cadre qui ne dit rien est
+refusé. Les styles de l'éditeur (filet, ombre, déchiré, relief, passe-partout, fond) n'en sont
+que des réglages : le document ne connaît pas leurs noms ([analyse](analyse/cadres.md)).
 
 ```json
 "cadre": {
@@ -255,6 +355,7 @@ pas leurs noms ([analyse](analyse/cadres.md)).
 | `ombre` | `{ "couleur", "flou", "decalage" }` : la silhouette de l'image et de sa bordure, décalée de `[x, y]` pixels, estompée sur `flou` pixels ; l'opacité de la couleur fait son intensité | Pas d'ombre |
 | `marge` | L'espace autour de l'image et de sa bordure, en pixels, de chaque côté | 0 |
 | `fond` | La couleur sous tout le reste : la marge, et les pixels transparents de l'image | Transparent |
+| `degrade` | Version 4 : un [fond dégradé](#le-fond-dégradé--version-4), à la place du fond uni — l'un ou l'autre, pas les deux | Pas de dégradé |
 
 | `genre` du bord | Champs | Ce qu'il fait |
 |---|---|---|
@@ -281,3 +382,28 @@ pas leurs noms ([analyse](analyse/cadres.md)).
 - **La même image partout** : le cadre se calcule en entiers, ou par les quatre opérations
   et la racine carrée, qui s'arrondissent de la même façon sur toutes les machines. Les
   dents d'une déchirure se tirent dans le cœur, comme les pavés d'une mosaïque.
+
+## Le fond dégradé — version 4
+
+Un fond qui passe d'une couleur à l'autre, sous la marge du cadre et les pixels transparents de
+l'image : la vitrine d'une page de présentation.
+
+```json
+"cadre": {
+  "bord": { "genre": "arrondi", "rayon": 10 },
+  "ombre": { "couleur": "#00000052", "flou": 24, "decalage": [0, 8] },
+  "marge": 48,
+  "degrade": { "couleurs": ["#6366f1", "#a855f7", "#ec4899"], "sens": "bas-droite" }
+}
+```
+
+| Champ | Ce qu'il dit |
+|---|---|
+| `couleurs` | De 2 à 4 couleurs, également espacées, la première au départ |
+| `sens` | `bas`, `droite`, `bas-droite` — du coin haut gauche au coin bas droit —, ou `haut-droite` — du coin bas gauche au coin haut droit |
+
+- **Le calcul.** Chaque pixel prend sa place le long du sens en entiers, et ses couleurs se
+  mêlent composante par composante, opacité comprise. L'arrondi de chacune passe par une trame
+  ordonnée de Bayer, 8 × 8 : un dégradé lent ne fait pas de bandes, et donne les mêmes octets
+  sur toutes les machines.
+- **Les refus.** Sont refusés un `degrade` avec un `fond`, et moins de 2 ou plus de 4 couleurs.

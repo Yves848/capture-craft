@@ -359,7 +359,8 @@ L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
   - **à gauche** : le tiroir de la bibliothèque ; Ouvrir et Enregistrer ; Annuler et
     Rétablir. Chaque groupe est dans sa capsule sous macOS 26, et les groupes sont séparés
     par un filet ailleurs ;
-  - **au centre** : les onze outils, Cadre compris, centrés tant que les côtés le permettent ;
+  - **au centre** : les treize outils, Projecteur, Loupe et Cadre compris, centrés tant que
+    les côtés le permettent ;
   - **à droite** : Exporter, puis « Copier », l'action principale de la barre.
 
   Sous macOS, la barre commence après les boutons de la fenêtre (x = 79 + 13) ; ses vides
@@ -370,13 +371,17 @@ L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
   « Annotation choisie », « 3 annotations choisies » —, puis :
   - pour le masque et la sélection, la forme de la zone : rectangle, ellipse, lasso, main
     levée, en pointillé (issue #20) ;
-  - les pastilles ;
-  - le motif, la forme ou les tailles ;
+  - les pastilles — pour le fond du cadre, des pastilles dégradées, au bord adouci comme
+    celui des pastilles unies ;
+  - le motif, la forme ou les tailles ; pour le projecteur et la loupe, rectangle ou
+    ellipse, puis la densité du voile ou le grossissement ;
   - pour l'étape, son numéro dans un compteur.
 
   Supprimer est à droite quand une annotation au moins est choisie. La sélection sans rien
   de choisi ne montre que la forme de sa zone : une couleur ou une taille n'y agiraient sur
   rien.
+- **Loupe choisie** : sur la toile, le détail qu'elle agrandit, cerné d'un pointillé blanc
+  sur un trait d'accent — sa lentille peut être loin de lui (issue #44).
 - **Zone en cours** : sur la toile, le bord de la zone qu'on trace, blanc cerné de sombre
   pour se voir sur toute image ; les sommets du lasso en pastilles, le premier plus gros —
   un clic dessus le referme.

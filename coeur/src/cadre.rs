@@ -1,10 +1,11 @@
 //! Le cadre : ce qui entoure une capture dans l'image aplatie (issue #18, ADR 0018).
 //!
-//! Un cadre se compose de cinq éléments, chacun facultatif : la forme du **bord** de
+//! Un cadre se compose de six éléments, chacun facultatif : la forme du **bord** de
 //! l'image — droit, arrondi ou déchiré —, une **bordure** qui suit ce bord, éventuellement
 //! en relief, une **ombre** portée, une **marge** autour, et le **fond** sur lequel tout se
-//! pose. Les styles que propose l'éditeur — filet, ombre, déchiré, relief, passe-partout —
-//! ne sont que des réglages de ces cinq éléments : le format n'en connaît pas les noms.
+//! pose — une couleur, ou un **dégradé** depuis la version 4 du format (ADR 0037). Les styles
+//! que propose l'éditeur — filet, ombre, déchiré, relief, passe-partout, fond — ne sont que
+//! des réglages de ces éléments : le format n'en connaît pas les noms.
 //!
 //! Le cadre se pose **après** les annotations, sur l'image qu'elles ont rendue, masques
 //! compris. De cette image, il ne fait que recopier les pixels là où la forme du bord les
@@ -57,6 +58,42 @@ pub struct Cadre {
     /// Transparent s'il n'est pas dit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fond: Option<Couleur>,
+    /// Un fond en dégradé, à la place d'un fond uni : l'un ou l'autre, pas les deux. Version
+    /// 4 du format (ADR 0037).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub degrade: Option<Degrade>,
+}
+
+/// Un fond qui passe d'une couleur à l'autre, de deux à quatre couleurs également espacées,
+/// dans un sens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Degrade {
+    pub couleurs: Vec<Couleur>,
+    pub sens: Sens,
+}
+
+/// Le plus petit et le plus grand nombre de couleurs d'un dégradé.
+pub const COULEURS_MIN_DEGRADE: usize = 2;
+pub const COULEURS_MAX_DEGRADE: usize = 4;
+
+/// Le sens d'un dégradé : où va sa dernière couleur. Quatre sens, et pas un angle : un angle
+/// demanderait un sinus, que chaque système arrondit à sa façon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Sens {
+    /// De haut en bas.
+    Bas,
+    /// De gauche à droite.
+    Droite,
+    /// Du coin haut gauche au coin bas droit.
+    BasDroite,
+    /// Du coin bas gauche au coin haut droit.
+    HautDroite,
+}
+
+impl Sens {
+    pub const TOUS: [Sens; 4] = [Sens::Bas, Sens::Droite, Sens::BasDroite, Sens::HautDroite];
 }
 
 fn est_nul(v: &u32) -> bool {
@@ -170,6 +207,16 @@ impl Emprise {
 }
 
 impl Cadre {
+    /// La version du format qui a introduit ce qu'emploie ce cadre : la 2, ou la 4 pour un
+    /// dégradé.
+    pub(crate) fn version_requise(&self) -> u32 {
+        if self.degrade.is_some() {
+            crate::document::VERSION_DE_LA_NOTICE
+        } else {
+            crate::document::VERSION_DU_CADRE
+        }
+    }
+
     fn epaisseur_de_bordure(&self) -> u32 {
         self.bordure.map_or(0, |b| b.epaisseur)
     }
@@ -285,11 +332,26 @@ impl Cadre {
             }
         }
         borne("marge", self.marge, 0)?;
+        if let Some(degrade) = &self.degrade {
+            if self.fond.is_some() {
+                return Err(
+                    "un fond uni et un dégradé : le fond est l'un ou l'autre, pas les deux".into(),
+                );
+            }
+            let n = degrade.couleurs.len();
+            if !(COULEURS_MIN_DEGRADE..=COULEURS_MAX_DEGRADE).contains(&n) {
+                return Err(format!(
+                    "dégradé de {n} couleur(s) : il en faut de {COULEURS_MIN_DEGRADE} à \
+                     {COULEURS_MAX_DEGRADE}"
+                ));
+            }
+        }
         if self.bord.est_droit()
             && self.bordure.is_none()
             && self.ombre.is_none()
             && self.marge == 0
             && self.fond.is_none()
+            && self.degrade.is_none()
         {
             return Err("cadre vide : il ne changerait rien à l'image".into());
         }
@@ -354,8 +416,10 @@ impl Entour {
             .flatten();
 
         // La toile est prémultipliée, comme celle des annotations.
-        let fond = cadre.fond.map_or([0; 4], premultiplier);
-        let mut toile = vec![fond; l as usize * h as usize];
+        let mut toile = match &cadre.degrade {
+            Some(degrade) => peindre_le_degrade(degrade, l, h),
+            None => vec![cadre.fond.map_or([0; 4], premultiplier); l as usize * h as usize],
+        };
 
         if let Some(ombre) = cadre.ombre {
             let mut silhouette = Mask::new(l, h).ok_or_else(trop_grande)?;
@@ -689,6 +753,73 @@ fn eclairer(couleur: Couleur, eclairage: f32) -> Couleur {
     }
 }
 
+// --- Le dégradé, en entiers -------------------------------------------------------------
+
+/// La matrice de Bayer 8 × 8 : l'ordre dans lequel les pixels d'un carré de 64 franchissent
+/// un seuil. Un dégradé étalé sur mille pixels entre deux couleurs voisines n'a que quelques
+/// teintes à donner : sans trame, il se voit en bandes.
+const BAYER: [[u8; 8]; 8] = [
+    [0, 32, 8, 40, 2, 34, 10, 42],
+    [48, 16, 56, 24, 50, 18, 58, 26],
+    [12, 44, 4, 36, 14, 46, 6, 38],
+    [60, 28, 52, 20, 62, 30, 54, 22],
+    [3, 35, 11, 43, 1, 33, 9, 41],
+    [51, 19, 59, 27, 49, 17, 57, 25],
+    [15, 47, 7, 39, 13, 45, 5, 37],
+    [63, 31, 55, 23, 61, 29, 53, 21],
+];
+
+/// Le dégradé d'une image de `largeur` × `hauteur`, prémultiplié. Chaque pixel prend sa place
+/// le long du sens, `n / d`, en entiers ; ses couleurs se mêlent en composantes non
+/// prémultipliées, et l'arrondi de chacune se fait par la trame de Bayer : la même image sur
+/// toutes les machines, sans bandes.
+pub(crate) fn peindre_le_degrade(degrade: &Degrade, largeur: u32, hauteur: u32) -> Vec<[u8; 4]> {
+    let (l, h) = (u64::from(largeur), u64::from(hauteur));
+    let (ax, ay) = (l.saturating_sub(1), h.saturating_sub(1));
+    let d = match degrade.sens {
+        Sens::Bas => ay,
+        Sens::Droite => ax,
+        Sens::BasDroite | Sens::HautDroite => ax + ay,
+    }
+    .max(1);
+    let couleurs = &degrade.couleurs;
+    let segments = (couleurs.len().max(2) - 1) as u64;
+    let mut toile = Vec::with_capacity((l * h) as usize);
+    for y in 0..h {
+        for x in 0..l {
+            let n = match degrade.sens {
+                Sens::Bas => y,
+                Sens::Droite => x,
+                Sens::BasDroite => x + y,
+                Sens::HautDroite => x + (ay - y),
+            };
+            // La place sur l'ensemble des segments : `k` le segment, `reste / d` la place
+            // dans celui-ci.
+            let place = n * segments;
+            let k = (place / d).min(segments - 1);
+            let reste = place - k * d;
+            let (a, b) = (couleurs[k as usize], couleurs[k as usize + 1]);
+            let seuil = u64::from(BAYER[(y % 8) as usize][(x % 8) as usize]);
+            let melange = |ca: u8, cb: u8| -> u8 {
+                // ca + (cb − ca) × reste / d, écrit sans négatif : ca × (d − reste) + cb × reste.
+                let v = u64::from(ca) * (d - reste) + u64::from(cb) * reste;
+                let (q, r) = (v / d, v % d);
+                // Le reste décide, à la trame, si le pixel passe à la teinte suivante :
+                // r / d > (seuil + ½) / 64.
+                let monte = 128 * r > (2 * seuil + 1) * d;
+                (q + u64::from(monte)).min(255) as u8
+            };
+            toile.push(premultiplier(Couleur {
+                r: melange(a.r, b.r),
+                v: melange(a.v, b.v),
+                b: melange(a.b, b.b),
+                a: melange(a.a, b.a),
+            }));
+        }
+    }
+    toile
+}
+
 // --- La composition, en entiers ----------------------------------------------------------
 
 fn demultiplier(p: [u8; 4]) -> [u8; 4] {
@@ -737,7 +868,7 @@ fn sur(dessous: [u8; 4], dessus: [u8; 4]) -> [u8; 4] {
 /// Estompe une couverture sur `flou` pixels : trois passes d'une moyenne glissante dans
 /// chaque sens, dont les rayons font ensemble `flou` — ce qui approche une gaussienne, en
 /// entiers. Hors de l'image, la couverture est nulle.
-fn flouter(mut couverture: Vec<u8>, largeur: u32, hauteur: u32, flou: u32) -> Vec<u8> {
+pub(crate) fn flouter(mut couverture: Vec<u8>, largeur: u32, hauteur: u32, flou: u32) -> Vec<u8> {
     let rayons = [
         flou / 3 + u32::from(!flou.is_multiple_of(3)),
         flou / 3 + u32::from(flou % 3 > 1),
@@ -795,6 +926,59 @@ fn flouter(mut couverture: Vec<u8>, largeur: u32, hauteur: u32, flou: u32) -> Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn degrade(couleurs: &[Couleur], sens: Sens) -> Degrade {
+        Degrade {
+            couleurs: couleurs.to_vec(),
+            sens,
+        }
+    }
+
+    /// Chaque bout d'un dégradé a sa couleur exacte, et chaque segment passe par la suivante
+    /// à sa place.
+    #[test]
+    fn un_degrade_part_de_sa_premiere_couleur_et_finit_sur_la_derniere() {
+        let (noir, blanc) = (Couleur::opaque(0, 0, 0), Couleur::opaque(255, 255, 255));
+        let rouge = Couleur::opaque(255, 0, 0);
+        let (l, h) = (101u32, 7u32);
+        let toile = peindre_le_degrade(&degrade(&[noir, rouge, blanc], Sens::Droite), l, h);
+        let px = |x: u32, y: u32| toile[(y * l + x) as usize];
+        for y in 0..h {
+            assert_eq!(px(0, y), [0, 0, 0, 255]);
+            assert_eq!(px(50, y), [255, 0, 0, 255]);
+            assert_eq!(px(100, y), [255, 255, 255, 255]);
+        }
+        let diagonale = peindre_le_degrade(&degrade(&[noir, blanc], Sens::HautDroite), 20, 10);
+        assert_eq!(diagonale[9 * 20], [0, 0, 0, 255], "coin bas gauche");
+        assert_eq!(diagonale[19], [255, 255, 255, 255], "coin haut droit");
+    }
+
+    /// Entre deux couleurs voisines étalées sur beaucoup de pixels, la trame mêle les deux
+    /// teintes les plus proches : la moyenne d'une colonne de 8 pixels tombe là où le dégradé
+    /// l'attend, et les teintes ne vont jamais au-delà des deux voisines.
+    #[test]
+    fn la_trame_d_un_degrade_lent_garde_sa_moyenne_sans_bandes() {
+        let (a, b) = (
+            Couleur::opaque(100, 100, 100),
+            Couleur::opaque(104, 104, 104),
+        );
+        let (l, h) = (401u32, 8u32);
+        let toile = peindre_le_degrade(&degrade(&[a, b], Sens::Droite), l, h);
+        for x in [37u32, 100, 163, 250, 333] {
+            let attendu = 100.0 + 4.0 * x as f32 / 400.0;
+            let colonne: Vec<u8> = (0..h).map(|y| toile[(y * l + x) as usize][0]).collect();
+            let moyenne = colonne.iter().map(|v| f32::from(*v)).sum::<f32>() / h as f32;
+            assert!(
+                (moyenne - attendu).abs() < 0.3,
+                "x = {x} : {colonne:?}, attendu {attendu}"
+            );
+            let plancher = attendu.floor() as u8;
+            assert!(
+                colonne.iter().all(|v| *v == plancher || *v == plancher + 1),
+                "x = {x} : {colonne:?}"
+            );
+        }
+    }
 
     /// Pose le cadre autour d'une image, d'un trait.
     fn encadrer(image: &ImageRvba, cadre: &Cadre) -> Result<ImageRvba, Erreur> {
@@ -995,6 +1179,7 @@ mod tests {
                 ombre: ombre(6, 2, 3),
                 marge: 4,
                 fond: Some(Couleur::opaque(250, 240, 230)),
+                degrade: None,
             };
             let (a, b) = (bruit(24, 16, 4), bruit(24, 16, 5));
             let (sa, sb) = (encadrer(&a, &cadre).unwrap(), encadrer(&b, &cadre).unwrap());
@@ -1066,6 +1251,7 @@ mod tests {
                 ombre: ombre(5, 0, 3),
                 marge: 2,
                 fond: None,
+                degrade: None,
             };
             let rendre = |image: &ImageRvba| {
                 rendu::rendre(&document(image, vec![masque.clone()], cadre.clone()), image).unwrap()

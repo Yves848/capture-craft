@@ -29,16 +29,22 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   surligneur, masque, texte, et la provenance ;
 /// - version 2 — figée par la 0.2.0 : l'étape numérotée, le cadre (ADR 0018), le masque en
 ///   ellipse ou en contour, et la pixelisation (ADR 0022, ADR 0023) ;
-/// - version 3 — ouverte jusqu'à la prochaine version publiée de l'outil : la flèche courbe
-///   et la flèche à double pointe, le texte sur un fond (ADR 0034).
-pub const VERSION: u32 = 3;
+/// - version 3 — figée par la 0.6.0 : la flèche courbe et la flèche à double pointe, le texte
+///   sur un fond (ADR 0034) ;
+/// - version 4 — ouverte jusqu'à la prochaine version publiée de l'outil : le projecteur, la
+///   loupe, la bulle — un texte encadré qui pointe —, le fond dégradé du cadre (ADR 0037).
+pub const VERSION: u32 = 4;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
 
+/// La version du format qui a introduit le projecteur, la loupe, la bulle et le fond dégradé
+/// du cadre : ce qu'il faut à une notice (ADR 0037, issue #44).
+pub(crate) const VERSION_DE_LA_NOTICE: u32 = 4;
+
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
 /// et pour la lecture : elles ne peuvent pas se contredire.
-const VERSION_DU_CADRE: u32 = 2;
+pub(crate) const VERSION_DU_CADRE: u32 = 2;
 
 /// Une capture annotée. Sa version n'est pas un champ : elle se déduit de ce qu'elle
 /// contient ([`Document::version`]), et s'écrit avec elle. Un état en double pourrait mentir.
@@ -199,6 +205,10 @@ pub enum Annotation {
         /// format.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fond: Option<Couleur>,
+        /// La pointe d'une bulle : le fond s'étire en une queue jusqu'à ce point — voir le
+        /// module `texte`. Elle demande un fond. Version 4 du format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pointe: Option<Point>,
     },
     /// Une étape numérotée (issue #17) : une pastille pleine de `couleur`, haute de
     /// `taille` pixels et centrée en `centre`, et `numero` dessus, dans l'encre qui se lit sur
@@ -210,7 +220,43 @@ pub enum Annotation {
         forme: FormeEtape,
         couleur: Couleur,
     },
+    /// Un projecteur (issue #44) : il voile l'image hors de sa zone, pour y mener l'œil. Les
+    /// projecteurs d'un document percent un même voile, posé à la place du premier d'entre
+    /// eux — voir le module `projecteur`. Version 4 du format.
+    Projecteur {
+        zone: Rect,
+        forme: Silhouette,
+        voile: Couleur,
+    },
+    /// Une loupe (issue #44) : les pixels de `zone`, agrandis `grossissement` fois, dans une
+    /// lentille centrée en `centre`, cernée de `trace` — voir le module `loupe`. Elle lit
+    /// l'image, comme la pixelisation, et jamais ce qu'un aplat ou une mosaïque détruit.
+    /// Version 4 du format.
+    Loupe {
+        zone: RectPx,
+        centre: Point,
+        grossissement: u32,
+        forme: Silhouette,
+        trace: Trace,
+    },
 }
+
+/// La forme d'un projecteur ou d'une loupe : un rectangle, ou l'ellipse qui s'y inscrit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Silhouette {
+    Rectangle,
+    Ellipse,
+}
+
+impl Silhouette {
+    pub const TOUTES: [Silhouette; 2] = [Silhouette::Rectangle, Silhouette::Ellipse];
+}
+
+/// Le plus petit et le plus grand grossissement d'une loupe. En deçà de 2, elle ne montre
+/// rien de plus que l'image ; au-delà de 8, un pixel y devient un pavé qu'on ne lit plus.
+pub const GROSSISSEMENT_MIN: u32 = 2;
+pub const GROSSISSEMENT_MAX: u32 = 8;
 
 fn est_faux(b: &bool) -> bool {
     !b
@@ -413,6 +459,8 @@ impl Annotation {
             Annotation::Masque { .. } => "masque",
             Annotation::Texte { .. } => "texte",
             Annotation::Etape { .. } => "etape",
+            Annotation::Projecteur { .. } => "projecteur",
+            Annotation::Loupe { .. } => "loupe",
         }
     }
 
@@ -434,8 +482,10 @@ impl Annotation {
                     1
                 }
             }
-            Annotation::Texte { fond, .. } => {
-                if fond.is_some() {
+            Annotation::Texte { fond, pointe, .. } => {
+                if pointe.is_some() {
+                    VERSION_DE_LA_NOTICE
+                } else if fond.is_some() {
                     VERSION_DES_STYLES
                 } else {
                     1
@@ -453,6 +503,7 @@ impl Annotation {
                 zone.max(motif)
             }
             Annotation::Etape { .. } => 2,
+            Annotation::Projecteur { .. } | Annotation::Loupe { .. } => VERSION_DE_LA_NOTICE,
         }
     }
 
@@ -489,9 +540,15 @@ impl Annotation {
                     *m = decale(*m);
                 }
             }
-            Annotation::Rectangle { zone, .. } | Annotation::Ellipse { zone, .. } => {
+            Annotation::Rectangle { zone, .. }
+            | Annotation::Ellipse { zone, .. }
+            | Annotation::Projecteur { zone, .. } => {
                 zone.x += fx;
                 zone.y += fy;
+            }
+            Annotation::Loupe { zone, centre, .. } => {
+                *zone = rect(*zone)?;
+                *centre = decale(*centre);
             }
             Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => {
                 for p in points {
@@ -510,7 +567,14 @@ impl Annotation {
                     ),
                 };
             }
-            Annotation::Texte { position, .. } => *position = decale(*position),
+            Annotation::Texte {
+                position, pointe, ..
+            } => {
+                *position = decale(*position);
+                if let Some(p) = pointe {
+                    *p = decale(*p);
+                }
+            }
             Annotation::Etape { centre, .. } => *centre = decale(*centre),
         }
         Some(a)
@@ -560,7 +624,7 @@ impl Document {
     /// La version dans laquelle ce document s'écrit : la plus ancienne qui contient tout ce
     /// qu'il emploie (ADR 0017).
     pub fn version(&self) -> u32 {
-        let cadre = self.cadre.as_ref().map(|_| VERSION_DU_CADRE);
+        let cadre = self.cadre.as_ref().map(Cadre::version_requise);
         self.annotations
             .iter()
             .map(Annotation::version_requise)
@@ -596,6 +660,9 @@ impl Document {
                 let quoi = match annotation {
                     Annotation::Masque { .. } => "cette zone ou ce motif de masque",
                     Annotation::Fleche { .. } => "cette courbe ou cette double pointe",
+                    Annotation::Texte {
+                        pointe: Some(_), ..
+                    } => "cette pointe de bulle",
                     Annotation::Texte { .. } => "ce fond de texte",
                     _ => "ce type",
                 };
@@ -608,10 +675,17 @@ impl Document {
                 )));
             }
         }
-        if lu.cadre.is_some() && lu.version < VERSION_DU_CADRE {
+        if let Some(cadre) = &lu.cadre
+            && cadre.version_requise() > lu.version
+        {
+            let (quoi, requise) = if lu.version < VERSION_DU_CADRE {
+                ("le cadre", VERSION_DU_CADRE)
+            } else {
+                ("le fond dégradé du cadre", cadre.version_requise())
+            };
             return Err(Erreur::DocumentInvalide(format!(
-                "le cadre est de la version {VERSION_DU_CADRE} du format, et le document se \
-                 déclare en version {}",
+                "{quoi} est de la version {requise} du format, et le document se déclare en \
+                 version {}",
                 lu.version
             )));
         }
@@ -691,6 +765,7 @@ impl Document {
                 ));
             }
         }
+        valider_les_projecteurs(&self.annotations).map_err(Erreur::DocumentInvalide)?;
         if let Some(cadre) = &self.cadre {
             cadre
                 .valider(o.largeur, o.hauteur)
@@ -906,9 +981,22 @@ impl Annotation {
                 taille,
                 graisse,
                 contour,
+                fond,
+                pointe,
                 ..
             } => {
                 valider_points(&[*position], 1)?;
+                if let Some(pointe) = pointe {
+                    if fond.is_none() {
+                        return Err(
+                            "une pointe sans fond : une bulle est un texte encadré qui pointe"
+                                .into(),
+                        );
+                    }
+                    if !pointe.est_fini() {
+                        return Err("sa pointe n'est pas faite de nombres finis".into());
+                    }
+                }
                 if !taille.is_finite() || *taille <= 0.0 || *taille > TAILLE_MAX_TEXTE {
                     return Err(format!(
                         "taille {taille} : elle doit être positive, et d'au plus \
@@ -940,8 +1028,65 @@ impl Annotation {
                 // La même pastille que le dessin : ce qui est accepté ici se dessine.
                 etape::pastille(*centre, *numero, *taille, *forme).map(|_| ())
             }
+            Annotation::Projecteur { zone, voile, .. } => {
+                zone.valider()?;
+                if voile.a == 0 {
+                    return Err(format!(
+                        "voile {voile} transparent : le projecteur ne montrerait rien"
+                    ));
+                }
+                Ok(())
+            }
+            Annotation::Loupe {
+                zone,
+                centre,
+                grossissement,
+                trace,
+                ..
+            } => {
+                valider_points(&[*centre], 1)?;
+                if !(GROSSISSEMENT_MIN..=GROSSISSEMENT_MAX).contains(grossissement) {
+                    return Err(format!(
+                        "grossissement {grossissement} : il va de {GROSSISSEMENT_MIN} à \
+                         {GROSSISSEMENT_MAX}"
+                    ));
+                }
+                // Une loupe sur ce qui n'est pas l'image agrandirait du vide, et le dirait
+                // agrandi.
+                let dans_l_image = zone.largeur > 0
+                    && zone.hauteur > 0
+                    && u64::from(zone.x) + u64::from(zone.largeur) <= u64::from(largeur)
+                    && u64::from(zone.y) + u64::from(zone.hauteur) <= u64::from(hauteur);
+                if !dans_l_image {
+                    return Err(format!(
+                        "zone {} × {} en ({}, {}) : elle doit tenir dans l'image de {largeur} × \
+                         {hauteur}, et n'être pas vide",
+                        zone.largeur, zone.hauteur, zone.x, zone.y
+                    ));
+                }
+                trace.valider()
+            }
         }
     }
+}
+
+/// Ce que les projecteurs d'un document doivent avoir en commun : ils percent un même voile,
+/// qui n'a qu'une couleur. Deux voiles différents seraient l'un ignoré, sans que rien ne le
+/// dise.
+fn valider_les_projecteurs(annotations: &[Annotation]) -> Result<(), String> {
+    let mut voiles = annotations.iter().filter_map(|a| match a {
+        Annotation::Projecteur { voile, .. } => Some(*voile),
+        _ => None,
+    });
+    if let Some(premier) = voiles.next()
+        && let Some(autre) = voiles.find(|v| *v != premier)
+    {
+        return Err(format!(
+            "projecteurs de voiles différents, {premier} et {autre} : ils percent un même \
+             voile, d'une seule couleur"
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1009,6 +1154,24 @@ mod tests {
             )
     }
 
+    /// Le même document en version 4 : un projecteur, une loupe et une bulle à la fin, et un
+    /// cadre au fond dégradé.
+    fn exemple_v4() -> String {
+        exemple_v3()
+            .replacen(r#""version": 3"#, r#""version": 4"#, 1)
+            .replacen(
+                "\n  ]\n}",
+                r##",
+    { "type": "projecteur", "zone": { "x": 2, "y": 2, "largeur": 8, "hauteur": 5 }, "forme": "ellipse", "voile": "#00000080" },
+    { "type": "loupe", "zone": { "x": 1, "y": 1, "largeur": 3, "hauteur": 2 }, "centre": [14, 5], "grossissement": 2, "forme": "rectangle", "trace": { "couleur": "#ffffff", "epaisseur": 1 } },
+    { "type": "texte", "position": [2, 2], "texte": "Ici", "taille": 4, "couleur": "#ffffff", "graisse": "grasse", "fond": "#0090ff", "pointe": [16, 9] }
+  ],
+  "cadre": { "marge": 6, "degrade": { "couleurs": ["#6366f1", "#a855f7", "#ec4899"], "sens": "bas-droite" } }
+}"##,
+                1,
+            )
+    }
+
     fn refus(json: &str) -> Erreur {
         Document::lire(json).expect_err("ce document aurait dû être refusé")
     }
@@ -1061,6 +1224,7 @@ mod tests {
                     epaisseur: 1.0
                 }),
                 fond: None,
+                pointe: None,
             }
         );
         assert_eq!(
@@ -1175,16 +1339,16 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 4, 17] {
+        for version in [0, 5, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 4, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(4));
+        let json = remplacer(r#""version": 1,"#, r#""version": 5, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(5));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 3"), "{message}");
+        assert!(message.contains("versions 1 à 4"), "{message}");
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1246,8 +1410,201 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v3()).unwrap();
+        let document = Document::lire(&exemple_v4()).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
+    }
+
+    // --- La version 4 et la notice : projecteur, loupe, bulle, dégradé (ADR 0037) -------
+
+    #[test]
+    fn lit_la_notice_en_version_4_et_la_reecrit() {
+        let document = Document::lire(&exemple_v4()).unwrap();
+        let n = document.annotations.len();
+        let [projecteur, loupe, bulle] = &document.annotations[n - 3..] else {
+            unreachable!()
+        };
+        assert!(matches!(
+            projecteur,
+            Annotation::Projecteur { forme: Silhouette::Ellipse, voile, .. } if voile.a == 0x80
+        ));
+        assert!(matches!(
+            loupe,
+            Annotation::Loupe { grossissement: 2, centre, .. } if *centre == Point::new(14.0, 5.0)
+        ));
+        assert!(matches!(
+            bulle,
+            Annotation::Texte { pointe: Some(p), fond: Some(_), .. } if *p == Point::new(16.0, 9.0)
+        ));
+        let degrade = document
+            .cadre
+            .as_ref()
+            .and_then(|c| c.degrade.as_ref())
+            .unwrap();
+        assert_eq!(degrade.couleurs.len(), 3);
+        assert_eq!(degrade.sens, crate::Sens::BasDroite);
+        assert_eq!(version_ecrite(&document), 4);
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        // Et elle se rend.
+        crate::aplatir(&document, &png()).unwrap();
+    }
+
+    /// Chaque élément de la notice, seul, fait écrire le document en version 4 ; retiré, il
+    /// revient à la version de ce qu'il emploie encore.
+    #[test]
+    fn chaque_element_de_la_notice_seul_fait_la_version_4() {
+        let v4 = Document::lire(&exemple_v4()).unwrap();
+        let n = v4.annotations.len();
+        let (document, _) = Document::nouveau("origine.png", &png()).unwrap();
+        for annotation in &v4.annotations[n - 3..] {
+            let mut d = document.clone();
+            d.annotations.push(annotation.clone());
+            assert_eq!(version_ecrite(&d), 4, "{annotation:?}");
+            assert_eq!(Document::lire(&d.ecrire()).unwrap(), d);
+        }
+        let mut d = document.clone();
+        d.cadre = v4.cadre.clone();
+        assert_eq!(version_ecrite(&d), 4);
+        // Un fond uni à la place du dégradé : le cadre de la version 2.
+        let cadre = d.cadre.as_mut().unwrap();
+        cadre.degrade = None;
+        cadre.fond = Some(Couleur::opaque(255, 255, 255));
+        assert_eq!(version_ecrite(&d), 2);
+        // La bulle sans sa pointe : un texte encadré de la version 3.
+        let mut d = document.clone();
+        let mut bulle = v4.annotations[n - 1].clone();
+        if let Annotation::Texte { pointe, .. } = &mut bulle {
+            *pointe = None;
+        }
+        d.annotations.push(bulle);
+        assert_eq!(version_ecrite(&d), 3);
+        assert!(!d.ecrire().contains("pointe"));
+    }
+
+    /// Ce que la version 4 ajoute, dans un document qui se déclare en version 3 : la 0.6.0 le
+    /// refuserait pour « type inconnu » ou « champ inconnu », il est refusé ici aussi, en le
+    /// nommant.
+    #[test]
+    fn refuse_la_notice_dans_un_document_de_version_3() {
+        let v4 = exemple_v4();
+        let v3 = |json: &str| json.replacen(r#""version": 4"#, r#""version": 3"#, 1);
+        let sans_cadre = |json: &str| {
+            let debut = json.find(",\n  \"cadre\"").unwrap();
+            format!("{}\n}}", &json[..debut])
+        };
+        let annotations_seules = sans_cadre(&v4);
+        for (retirer, quoi) in [
+            (
+                ["loupe", "texte\", \"position\": [2, 2], \"texte\": \"Ici"],
+                "projecteur",
+            ),
+            (
+                [
+                    "projecteur",
+                    "texte\", \"position\": [2, 2], \"texte\": \"Ici",
+                ],
+                "loupe",
+            ),
+            (["projecteur", "loupe"], "pointe de bulle"),
+        ] {
+            let lignes: Vec<_> = annotations_seules
+                .lines()
+                .filter(|l| {
+                    !retirer
+                        .iter()
+                        .any(|r| l.contains(&format!("\"type\": \"{r}")))
+                })
+                .collect();
+            let mut json = lignes.join("\n");
+            // La dernière annotation gardée ne prend plus de virgule.
+            json = json.replace("},\n  ]", "}\n  ]");
+            Document::lire(&json).unwrap_or_else(|e| panic!("{quoi} : {e}"));
+            let message = refus(&v3(&json)).to_string();
+            assert!(
+                message.contains(quoi) && message.contains("version 4"),
+                "{quoi} : {message}"
+            );
+        }
+        let message = refus(&v3(&exemple_v3().replacen(
+            "\n  ]\n}",
+            "\n  ],\n  \"cadre\": { \"marge\": 4, \"degrade\": { \"couleurs\": [\"#000000\", \"#ffffff\"], \"sens\": \"bas\" } }\n}",
+            1,
+        )))
+        .to_string();
+        assert!(
+            message.contains("dégradé") && message.contains("version 4"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn refuse_une_notice_qui_ne_se_rend_pas() {
+        let v4 = exemple_v4();
+        for (de, par, attendu) in [
+            (
+                r##""fond": "#0090ff", "pointe""##,
+                r#""pointe""#,
+                "pointe sans fond",
+            ),
+            (r#""pointe": [16, 9]"#, r#""pointe": [1e39, 9]"#, ""),
+            (
+                r##""voile": "#00000080""##,
+                r##""voile": "#00000000""##,
+                "transparent",
+            ),
+            (
+                r#""grossissement": 2"#,
+                r#""grossissement": 1"#,
+                "grossissement 1",
+            ),
+            (
+                r#""grossissement": 2"#,
+                r#""grossissement": 9"#,
+                "grossissement 9",
+            ),
+            (
+                r#""zone": { "x": 1, "y": 1, "largeur": 3, "hauteur": 2 }"#,
+                r#""zone": { "x": 18, "y": 1, "largeur": 3, "hauteur": 2 }"#,
+                "tenir dans l'image",
+            ),
+            (
+                r#""zone": { "x": 1, "y": 1, "largeur": 3, "hauteur": 2 }"#,
+                r#""zone": { "x": 1, "y": 1, "largeur": 0, "hauteur": 2 }"#,
+                "pas vide",
+            ),
+            (r#""forme": "ellipse""#, r#""forme": "losange""#, ""),
+            (r#""sens": "bas-droite""#, r#""sens": "en-haut""#, ""),
+            (
+                r##""couleurs": ["#6366f1", "#a855f7", "#ec4899"]"##,
+                r##""couleurs": ["#6366f1"]"##,
+                "1 couleur",
+            ),
+            (
+                r##""couleurs": ["#6366f1", "#a855f7", "#ec4899"]"##,
+                r##""couleurs": ["#6366f1", "#a855f7", "#ec4899", "#000000", "#ffffff"]"##,
+                "5 couleur",
+            ),
+            (
+                r#""marge": 6,"#,
+                r##""marge": 6, "fond": "#ffffff","##,
+                "pas les deux",
+            ),
+        ] {
+            assert!(v4.contains(de), "« {de} » absent de l'exemple");
+            let message = refus(&v4.replacen(de, par, 1)).to_string();
+            assert!(message.contains(attendu), "{par} : {message}");
+        }
+        // Deux projecteurs de voiles différents.
+        let json = v4.replacen(
+            "\n  ],\n  \"cadre\"",
+            r##",
+    { "type": "projecteur", "zone": { "x": 12, "y": 2, "largeur": 4, "hauteur": 4 }, "forme": "rectangle", "voile": "#000000a0" }
+  ],
+  "cadre""##,
+            1,
+        );
+        let message = refus(&json).to_string();
+        assert!(message.contains("voiles différents"), "{message}");
+        Document::lire(&json.replacen("#000000a0", "#00000080", 1)).unwrap();
     }
 
     // --- La version 3 et les styles de la flèche et du texte (ADR 0034) ----------------
@@ -1302,6 +1659,7 @@ mod tests {
             graisse: Graisse::Grasse,
             contour: None,
             fond,
+            pointe: None,
         };
         let (document, _) = Document::nouveau("origine.png", &png()).unwrap();
         for (annotation, version) in [
@@ -1663,6 +2021,7 @@ mod tests {
                 }),
                 marge: 4,
                 fond: Some(Couleur::opaque(255, 255, 255)),
+                degrade: None,
             })
         );
         let ecrit = document.ecrire();

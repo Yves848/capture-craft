@@ -38,23 +38,29 @@ mod fleche;
 mod geometrie;
 mod image;
 mod lecture;
+mod loupe;
 mod masque;
 mod prereglage;
+mod projecteur;
 mod rendu;
 mod texte;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
-pub use cadre::{Bord, Bordure, Cadre, Cote, Emprise, MESURE_MAX_CADRE, Ombre, Relief};
+pub use cadre::{
+    Bord, Bordure, COULEURS_MAX_DEGRADE, COULEURS_MIN_DEGRADE, Cadre, Cote, Degrade, Emprise,
+    MESURE_MAX_CADRE, Ombre, Relief, Sens,
+};
 pub use configuration::{
     CadreDOffice, Configuration, CoteDeLaVignette, FORMAT_CONFIGURATION, ModeDeMiseAJour,
-    ReglageDeLaVignette, ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre, TailleDuCadre,
-    VERSION_CONFIGURATION, est_un_code_de_langue,
+    ReglageDeLaVignette, ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre,
+    TailleDuCadre, VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
 pub use document::{
-    Annotation, Document, FORMAT, GRAIN_MIN_PIXELISATION, GenreMasque, Origine, Provenance,
-    TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque, empreinte_sha256,
+    Annotation, Document, FORMAT, GRAIN_MIN_PIXELISATION, GROSSISSEMENT_MAX, GROSSISSEMENT_MIN,
+    GenreMasque, Origine, Provenance, Silhouette, TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque,
+    empreinte_sha256,
 };
 pub use erreur::Erreur;
 pub use etape::FormeEtape;
@@ -68,6 +74,7 @@ pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
 };
 pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
+pub use loupe::lentille;
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
     PREREGLAGES_MAX, Prereglage, Touche, verifier as verifier_les_prereglages,

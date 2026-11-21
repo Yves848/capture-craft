@@ -75,6 +75,8 @@ pub struct Accole {
     pub nom: String,
     pub cadre_ecarte: bool,
     pub densites_differentes: bool,
+    /// Le projecteur de la pièce a pris le voile de la capture (ADR 0037).
+    pub voile_change: bool,
     pub avertissements: Vec<String>,
 }
 
@@ -165,6 +167,7 @@ impl Ouvert {
             nom: piece.nom().to_owned(),
             cadre_ecarte: assemblage.cadre_ecarte,
             densites_differentes: assemblage.densites_differentes,
+            voile_change: assemblage.voile_change,
             avertissements: piece.avertissements,
         })
     }

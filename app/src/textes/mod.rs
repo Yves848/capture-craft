@@ -147,6 +147,8 @@ pub struct Outils {
     pub texte: S,
     pub masque: S,
     pub numero: S,
+    pub projecteur: S,
+    pub loupe: S,
     pub cadre: S,
     /// Fin, moyen, épais.
     pub traits: [S; 3],
@@ -155,8 +157,16 @@ pub struct Outils {
     /// Les bascules de la flèche : courbe, double pointe (issue #43).
     pub fleche_courbe: S,
     pub double_pointe: S,
-    /// Les styles du texte, dans l'ordre de `StyleTexte::TOUS` : liseré, simple, encadré.
-    pub styles_de_texte: [S; 3],
+    /// Les styles du texte, dans l'ordre de `StyleTexte::TOUS` : liseré, simple, encadré,
+    /// bulle.
+    pub styles_de_texte: [S; 4],
+    /// La densité du voile des projecteurs : léger, moyen, dense.
+    pub voiles: [S; 3],
+    /// Le grossissement d'une loupe : ×2, ×3, ×4.
+    pub grossissements: [S; 3],
+    /// Les formes d'un projecteur, puis d'une loupe : rectangle, ellipse.
+    pub formes_du_projecteur: [S; 2],
+    pub formes_de_la_loupe: [S; 2],
     pub grains: [S; 3],
     pub etape_ronde: S,
     pub etape_carree: S,
@@ -188,11 +198,15 @@ pub struct Cadres {
     pub dechire: S,
     pub relief: S,
     pub passe_partout: S,
+    pub fond: S,
     pub tailles_du_filet: [S; 3],
     pub tailles_de_l_ombre: [S; 3],
     pub tailles_de_la_dechirure: [S; 3],
     pub tailles_du_relief: [S; 3],
     pub tailles_du_passe_partout: [S; 3],
+    pub tailles_du_fond: [S; 3],
+    /// Les dégradés d'un fond, dans l'ordre de `cadres::degrades`.
+    pub degrades: [S; 6],
 }
 
 /// L'éditeur.
@@ -259,6 +273,7 @@ pub struct Editeur {
     /// Ce qui suit `accolee`, commence par sa ponctuation.
     pub cadre_de_la_piece_ecarte: S,
     pub densite_de_la_piece: S,
+    pub voile_de_la_piece: S,
     pub annuler_la_retire: S,
     pub impossible_d_accoler: fn(&str, &str) -> String,
 }

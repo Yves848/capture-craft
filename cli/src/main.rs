@@ -861,6 +861,13 @@ fn accoler(arguments: Arguments) -> Result<Value, Echec> {
                 .into(),
         );
     }
+    if assemblage.voile_change {
+        avertissements.push(
+            "le projecteur de la pièce n'avait pas le voile de celui de la capture : un \
+             document n'en a qu'un, il prend celui de la capture"
+                .into(),
+        );
+    }
     let avertissements = signaler(&avertissements);
     Ok(json!({
         "commande": "accoler",
