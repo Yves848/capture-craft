@@ -120,6 +120,27 @@ annotations, export d'un guide : l'[analyse](docs/analyse/notice.md), qui les ra
 sortie de la version** : le site, qui décrit la version publiée — le guide gagne P et G, la
 bulle et le fond ; la fiche technique sort « bulle, projecteur » du prévu.
 
+### A-42 — La mise en page : poignées, alignement, règles, phylactère, loupe reliée
+
+**Type :** Tâche · **Priorité :** Haute · **Échéance :** 2026-11-21 · **Provenance :** issues
+#45 à #49, sous #44
+
+Poser une page de manuel au cordeau. Ajoutés à l'éditeur et à `ccraft` :
+- les poignées d'étirement et de rotation (#48) ;
+- la sélection multiple, aligner et répartir, la grille et l'aimant (#49) ;
+- les règles et les repères (#47) ;
+- le phylactère : forme, queue, bord, ombre, alignement des lignes (#46) ;
+- la loupe reliée à son détail (#45).
+
+Le format passe en version 5
+([ADR 0040](docs/adr/0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md)).
+**Vu marcher** : sous Linux, les tests, chaque garde vue rouge, le rendu de `ccraft`, et
+l'éditeur sur un écran virtuel.
+
+**Jamais vu** : sur le Mac ou le PC ; une bulle saisie au clavier, sur l'écran virtuel.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-41 — Assembler des captures en déposant sur un bord
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #37, analyse de CleanShot X

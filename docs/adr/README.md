@@ -43,6 +43,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0037](0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) | Le projecteur, la loupe, la bulle et le fond dégradé : la version 4 du format | proposé | 2026-11-21 |
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
 | [0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) | Le texte se reconnaît par le moteur du système, les codes QR et l'ordre des lignes par le cœur | proposé | 2026-11-21 |
+| [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
 
-<!-- Dernier numéro attribué : 39 -->
+<!-- Dernier numéro attribué : 40 -->
 

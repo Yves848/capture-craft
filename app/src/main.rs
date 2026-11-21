@@ -46,6 +46,7 @@ mod icones;
 mod langue;
 mod lecture;
 mod mise_a_jour;
+mod mise_en_page;
 mod modele;
 mod natif;
 mod pile;

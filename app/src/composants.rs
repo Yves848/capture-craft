@@ -1041,34 +1041,50 @@ fn disque_degrade(centre: egui::Pos2, rayon: f32, couleurs: &[Color32], pixel: f
 pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
     let avant = *valeur;
     ui.spacing_mut().item_spacing.x = 2.0;
-    if bouton_icone(
-        ui,
-        Icone::Moins,
-        false,
-        *valeur > 0,
-        tr().commun.un_de_moins,
-        None,
-    )
-    .clicked()
-    {
-        *valeur = valeur.saturating_sub(1);
+    // Moins, le champ, plus — de gauche à droite à la lecture, quel que soit le sens où se
+    // pose la rangée.
+    let mut parties = [0, 1, 2];
+    if ui.layout().prefer_right_to_left() {
+        parties.reverse();
     }
-    let champ = ui.add_sized(
-        Vec2::new(48.0, apparence::mesures().bouton.y - 6.0),
-        egui::DragValue::new(valeur).speed(0.05),
-    );
-    infobulle(champ, nom, None);
-    if bouton_icone(
-        ui,
-        Icone::Plus,
-        false,
-        *valeur < u32::MAX,
-        tr().commun.un_de_plus,
-        None,
-    )
-    .clicked()
-    {
-        *valeur = valeur.saturating_add(1);
+    for partie in parties {
+        match partie {
+            0 => {
+                if bouton_icone(
+                    ui,
+                    Icone::Moins,
+                    false,
+                    *valeur > 0,
+                    tr().commun.un_de_moins,
+                    None,
+                )
+                .clicked()
+                {
+                    *valeur = valeur.saturating_sub(1);
+                }
+            }
+            1 => {
+                let champ = ui.add_sized(
+                    Vec2::new(48.0, apparence::mesures().bouton.y - 6.0),
+                    egui::DragValue::new(valeur).speed(0.05),
+                );
+                infobulle(champ, nom, None);
+            }
+            _ => {
+                if bouton_icone(
+                    ui,
+                    Icone::Plus,
+                    false,
+                    *valeur < u32::MAX,
+                    tr().commun.un_de_plus,
+                    None,
+                )
+                .clicked()
+                {
+                    *valeur = valeur.saturating_add(1);
+                }
+            }
+        }
     }
     *valeur != avant
 }

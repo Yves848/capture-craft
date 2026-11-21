@@ -5,6 +5,43 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.7.0 : un document qui tourne
+une annotation, habille une bulle, relie une loupe ou porte des repères est en version 5. La
+0.7.0 le refuse en le disant ; tout le reste s'écrit et se relit comme avant.
+
+### Ajouté
+
+- Les poignées. Une annotation choisie s'étire par huit poignées : un coin depuis le coin
+  opposé, un côté sur un seul axe. Une neuvième, au-dessus d'elle, la fait tourner ; près d'un
+  multiple de 15°, la rotation s'y pose. Le rectangle, l'ellipse et le texte tournent ; un
+  texte s'étire lettres comprises. Plusieurs annotations choisies s'étirent ensemble ; une
+  ligne ou une flèche, par ses bouts. ADR 0040 — #48.
+- La sélection multiple. Maj et clic ajoute une annotation à la sélection ou l'en retire ; Maj
+  et une zone l'étend. ⌘A — Ctrl+A — choisit tout. Les flèches poussent ce qui est choisi d'un
+  pixel, de dix avec Maj. #49.
+- Aligner et répartir. La barre d'une sélection aligne ses bords ou ses centres sur la
+  sélection, sur l'image ou sur le repère le plus proche. Elle répartit à vides égaux entre les
+  extrêmes, d'un bord à l'autre de l'image ou entre deux repères, ou à un écart donné. #49.
+- Les règles et les repères. ⌘R — Ctrl+R — montre des règles graduées en pixels de l'image, en
+  haut et à gauche. On en tire un repère : horizontal de celle du haut, vertical de celle de
+  gauche. Un repère se reprend sur l'image, et s'en va rendu à sa règle. Le document les
+  garde ; ils ne se dessinent pas. ADR 0040 — #47.
+- La grille et l'aimant. ⌘G — Ctrl+G — montre une grille, dont le pas se règle dans la barre
+  d'état. Ce qu'on déplace, étire ou trace en zone s'aimante à la grille, aux repères, aux
+  bords et au centre de l'image et des autres annotations ; une ligne de rappel montre où. ⌘
+  ou Ctrl tenu le suspend le temps d'un geste ; *Aimant*, dans la barre d'état, le coupe.
+  #49.
+- Le phylactère, outil *Bulle*, touche D. On appuie sur ce qu'elle désigne et on relâche où
+  elle s'écrit ; un simple clic l'écrit à côté. Sa forme — arrondie, rectangle, ovale, nuage,
+  cri —, sa queue — pointe, courbe, pensée, trait —, son bord et son ombre se règlent, pour
+  elle comme pour un texte encadré. Les lignes d'un texte s'alignent à gauche, au centre ou à
+  droite. ADR 0040 — #46.
+- La loupe reliée. Elle cerne son détail et le relie à sa lentille : net, pointillé, faisceau,
+  bulle, éclair, ou rien. Reliée, sa lentille naît à côté de son détail, dans l'image.
+  ADR 0040 — #45.
+- `ccraft` rend la version 5 comme l'éditeur ; `ccraft aide document` la décrit, et le skill
+  l'emploie.
+
 ## [0.7.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.6.0 : une configuration qui

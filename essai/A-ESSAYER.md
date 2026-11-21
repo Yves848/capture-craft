@@ -40,6 +40,58 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La mise en page : poignées, alignement, règles, phylactère, loupe reliée** (issues #45 à
+#49). De quoi poser une page de manuel au cordeau :
+
+- **les poignées** : choisis une annotation. Huit carrés l'étirent ; le rond au-dessus la
+  fait tourner — rectangle, ellipse, texte ;
+- **la sélection multiple** : Maj et clic ajoute ou retire, Maj et une zone étend, ⌘A / Ctrl+A
+  choisit tout. Les flèches poussent d'un pixel, de dix avec Maj ;
+- **aligner et répartir** : à droite de la barre d'une sélection — six alignements, deux
+  répartitions, l'*Écart* (0 : des vides égaux), et la référence : la sélection, l'image ou
+  les repères ;
+- **les règles**, ⌘R / Ctrl+R, et **la grille**, ⌘G / Ctrl+G : aussi en bas à droite, dans la
+  barre d'état, avec le pas de la grille et l'*Aimant*. Tire un repère d'une règle ;
+- **le phylactère**, outil *Bulle*, `D` : appuie sur ce qu'elle désigne, relâche où elle
+  s'écrit. Sa barre règle la forme, la queue, le bord, l'ombre et l'alignement des lignes ;
+- **la loupe reliée** : la barre de la loupe choisit le lien — rien, net, pointillé, faisceau,
+  bulle, éclair.
+
+`essai/capture.json` est passé en version 5 : la loupe y est reliée en faisceau, une pensée
+en nuage désigne le jeton, « Commande perdue » est centré, la bulle bleue est ovale à queue
+courbe et ombrée, la mention d'essai penche un peu, et trois repères y sont posés.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **le document d'essai** : ouvre-le, et allume les règles. Les trois repères sont-ils là,
+  cyan, avec leur marque sur les règles ? Tire-en un nouveau de la règle du haut ; rends-le à
+  sa règle : il s'en va. Annule ;
+- **une rotation** : choisis l'ellipse jaune, tire le rond au-dessus d'elle. Près de 45°,
+  sent-on l'accroche ? Puis étire-la par le carré de droite, qui a tourné avec elle : elle
+  s'allonge dans son sens à elle ;
+- **un texte** : étire « Commande perdue » par un coin — les lettres grandissent-elles sans
+  que le coin opposé bouge ?
+- **aligner** : choisis les trois étapes numérotées (Maj et clic), puis *Aligner à gauche*.
+  Puis *Répartir verticalement* ; *Annuler* les défait une à une ;
+- **l'aimant** : la grille allumée, tire un rectangle près d'une ligne de la grille ou d'un
+  repère. Une ligne magenta montre-t-elle où il s'accroche ? ⌘ / Ctrl tenu : plus d'accroche ;
+- **une bulle** : outil *Bulle*, appuie sur le bouton vert, relâche plus haut à droite, écris
+  *Cliquez ici* au clavier. Passe-la en *Nuage*, *Cri*, queue *Pensée*, *Trait* ; *Bord* et
+  *Ombre*. Sur Retina, le bord est-il net, l'ombre douce ?
+- **une loupe reliée** : trace une loupe sur un mot ; la lentille naît-elle à côté, reliée ?
+  Passe les six liens, puis tire la lentille : le lien suit-il ?
+- **la barre** : sur le Mac, la rangée d'une bulle choisie est longue — couleurs, formes,
+  queues, habillage, alignement, tailles. Tient-elle dans la fenêtre ? Les icônes d'alignement
+  sont-elles des symboles du système ?
+- **le document** : enregistre, rends-le avec `ccraft rendre` — la même image que l'éditeur ?
+  La 0.7.0 doit le refuser, en le disant trop récent.
+
+Vu sous Linux : le rendu de chaque ajout par `ccraft`, et sur un écran virtuel les règles, la
+grille, les repères, les poignées, une rotation, les barres de la bulle et de la loupe. **Jamais
+vu** : sur le Mac ou le PC — la rangée native, ses symboles, le rendu sur Retina. **Jamais vu
+nulle part** : une bulle écrite au clavier — sur l'écran virtuel, le clavier n'atteint pas la
+fenêtre ; les tests du modèle la couvrent.
+
 **La notice : projecteur, loupe, bulle, fond dégradé** (issue #44). De quoi faire d'une
 capture une page de manuel ou de guide :
 

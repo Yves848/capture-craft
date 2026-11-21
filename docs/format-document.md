@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 4
+# Le format du document — versions 1 à 5
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel. Le pourquoi de ce format est dans
@@ -13,12 +13,15 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **figée** par la 0.2.0 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
 | 3 | La [flèche](#la-flèche--version-3-pour-ses-styles) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **figée** par la 0.6.0 |
 | 4 | Le [projecteur](#le-projecteur--version-4), `projecteur` ; la [loupe](#la-loupe--version-4), `loupe` ; la [bulle](#la-bulle--version-4), `pointe` d'un texte ; le [fond dégradé](#le-fond-dégradé--version-4) du cadre, `degrade` ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md)) | **figée** par la 0.7.0 |
+| 5 | La [rotation](#la-rotation--version-5) du rectangle, de l'ellipse et du texte, `rotation` ; le [phylactère](#le-phylactère--version-5) — `forme`, `queue`, `bord` et `ombre` d'une bulle — et l'`alignement` des lignes d'un texte ; le [lien](#le-lien-de-la-loupe--version-5) d'une loupe à son détail, `lien` ; les [repères](#les-repères--version-5) du document, `reperes` ([ADR 0040](adr/0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md)) | ouverte |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
 qu'il porte une étape, un cadre, un masque en ellipse ou en contour, ou une pixelisation, il
 s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur un fond, le fait
-passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4.
+passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4 ;
+une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
+centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5.
 Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
 lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
 et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
@@ -95,18 +98,34 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 |---|---|---|
 | `ligne` | `de`, `vers`, `trace` | Un trait aux bouts arrondis |
 | `fleche` | `de`, `vers`, `trace`, `milieu`, `double` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
-| `rectangle` | `zone`, `trace`, `fond` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins |
-| `ellipse` | `zone`, `trace`, `fond` | Inscrite dans la zone ; mêmes règles que le rectangle |
+| `rectangle` | `zone`, `trace`, `fond`, `rotation` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins. Tourné en version 5 — voir plus bas |
+| `ellipse` | `zone`, `trace`, `fond`, `rotation` | Inscrite dans la zone ; mêmes règles que le rectangle |
 | `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Cache ce qu'il couvre : l'aplat et la mosaïque le détruisent, la pixelisation le brouille — voir plus bas |
-| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond`, `pointe` | Un texte, écrit avec la police de l'outil, sur un fond en version 3, en bulle en version 4 — voir plus bas |
+| `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond`, `pointe`, `alignement`, `forme`, `queue`, `bord`, `ombre`, `rotation` | Un texte, écrit avec la police de l'outil, sur un fond en version 3, en bulle en version 4, en phylactère et tourné en version 5 — voir plus bas |
 | `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 | `projecteur` | `zone`, `forme`, `voile` | Version 4 — voile l'image hors de sa zone, pour y mener l'œil — voir plus bas |
-| `loupe` | `zone`, `centre`, `grossissement`, `forme`, `trace` | Version 4 — un détail de l'image, agrandi dans une lentille — voir plus bas |
+| `loupe` | `zone`, `centre`, `grossissement`, `forme`, `trace`, `lien` | Version 4 — un détail de l'image, agrandi dans une lentille, relié à elle en version 5 — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
+
+## La rotation — version 5
+
+`rotation`, facultatif sur un `rectangle`, une `ellipse` et un `texte` : un nombre de degrés,
+de -360 à 360, dans le sens des aiguilles d'une montre à l'écran. L'annotation tourne autour
+du centre de son corps :
+
+- **le rectangle et l'ellipse**, autour du centre de leur `zone`, qui reste celle de
+  l'annotation droite ;
+- **le texte**, autour du centre de ses lignes, qui est aussi celui de son fond : un fond
+  déborde des lignes autant d'un côté que de l'autre. Sa `pointe`, elle, ne tourne pas :
+  elle reste sur ce qu'elle désigne, et la queue s'y rend depuis le fond tourné.
+
+À 0, ou absente, l'annotation est droite et le document n'emploie rien de la version 5. Un
+masque, une loupe ou un projecteur ne tournent pas : un masque en `contour` couvre déjà
+n'importe quel quadrilatère, et une lentille tournée ne grossirait plus au pixel près.
 
 ## La flèche — version 3 pour ses styles
 
@@ -196,6 +215,9 @@ une police du système : un document donne la même image sur toutes les machine
 | `contour` | Facultatif : un liseré autour des lettres, tracé sous elles ; son `epaisseur` est ce qui dépasse des lettres |
 | `fond` | Facultatif, version 3 : une couleur, celle d'un fond plein aux coins arrondis, sous les lettres et leur liseré |
 | `pointe` | Facultatif, version 4 : le point que désigne le texte, qui devient une [bulle](#la-bulle--version-4). Seulement avec un `fond` |
+| `alignement` | Facultatif, version 5 : `gauche` — par défaut —, `centre` ou `droite`. Chaque ligne s'aligne ainsi sur la plus longue |
+| `forme`, `queue`, `bord`, `ombre` | Facultatifs, version 5 : la [forme du phylactère](#le-phylactère--version-5), sa queue, son bord et son ombre |
+| `rotation` | Facultatif, version 5 : voir [la rotation](#la-rotation--version-5) |
 
 **Le fond** déborde des lignes de 0,35 fois la `taille` à gauche et à droite, de 0,15 fois
 en haut et en bas, et ses coins sont arrondis de 0,25 fois la `taille`. Ces proportions sont
@@ -231,6 +253,45 @@ le sommet est la pointe. La bulle d'un mode opératoire — « cliquez ici ».
   finis.
 
 Ces proportions sont celles de la version 4.
+
+## Le phylactère — version 5
+
+Une bulle de bande dessinée, ou l'encadré d'une notice : un texte sur un fond, dont la forme,
+la queue, le bord et l'ombre se règlent. Absents, ces champs laissent la bulle de la version 4
+telle quelle, à l'octet près.
+
+```json
+{ "type": "texte", "position": [640, 372], "texte": "Et le jeton,\nil part aussi ?",
+  "taille": 18, "couleur": "#111111", "graisse": "grasse", "fond": "#ffffff",
+  "pointe": [610, 322], "alignement": "centre", "forme": "nuage", "queue": "pensee",
+  "bord": { "couleur": "#111111", "epaisseur": 2 }, "ombre": true }
+```
+
+| Champ | Ce qu'il dit | Absent |
+|---|---|---|
+| `forme` | `arrondie` — le fond des versions 3 et 4 —, `rectangle` — aux coins vifs —, `ovale` — l'ellipse qui passe par les quatre coins du fond —, `nuage` — l'ovale bordé de festons — ou `cri` — l'ovale hérissé de pointes inégales | `arrondie` |
+| `queue` | `pointe` — le triangle de la version 4 —, `courbe` — aux côtés courbes, qui s'effile —, `pensee` — trois ronds qui décroissent jusqu'à la pointe — ou `trait` — un trait droit jusqu'à elle. Seulement avec une `pointe` | `pointe` |
+| `bord` | Un `trace` : un liseré tout entier à l'extérieur du fond et de sa queue | Pas de bord |
+| `ombre` | `true` : une ombre douce sous le fond et sa queue | Pas d'ombre |
+
+- **Les mesures suivent la `taille`** :
+  - les festons d'un nuage ont un rayon de 0,5 fois la `taille`, espacés de 1,5 rayon ;
+  - les pointes d'un cri mesurent de 0,5 à 1 fois la `taille`, toutes les 0,9 fois ;
+  - les ronds d'une pensée ont des rayons de 0,3, 0,2 et 0,12 fois la `taille`.
+
+  Les ronds s'espacent également jusqu'à la pointe, que le dernier touche. Trop près du fond,
+  ils rapetissent, puis disparaissent.
+- **Le trait d'une queue `trait`** a la couleur et l'épaisseur du bord. Sans bord, il prend la
+  couleur du fond, avec le dixième de la `taille` pour épaisseur.
+- **L'ombre** est noire, d'opacité 0x40. Son flou vaut 0,3 fois la `taille`, entre 2 et 40
+  pixels, et elle chute du tiers de ce flou.
+- **D'un seul tenant.** Fond, festons, pointes, ronds, queue et bord se peignent sans se
+  recouvrir. Une bulle translucide ne fonce nulle part, et son bord ne se voit pas à travers
+  son fond.
+- **Sont refusés** :
+  - une `forme`, un `bord` ou une `ombre` sans `fond` ;
+  - une `queue` sans `pointe` ;
+  - un `bord` d'épaisseur nulle.
 
 ## L'étape numérotée
 
@@ -333,6 +394,35 @@ elle, avec deux règles :
   la lentille, comme ailleurs (spécification, § 5.3) : deux images qui ne diffèrent que sous
   eux donnent la même image, à l'octet près.
 
+## Le lien de la loupe — version 5
+
+`lien`, facultatif : la loupe cerne son détail et le relie à sa lentille.
+
+```json
+{ "type": "loupe", "zone": { "x": 560, "y": 226, "largeur": 120, "hauteur": 26 },
+  "centre": [1040, 140], "grossissement": 3, "forme": "rectangle",
+  "trace": { "couleur": "#ffffff", "epaisseur": 3 }, "lien": "faisceau" }
+```
+
+**Le cadre du détail** a la forme et le trait de la lentille. Ses coins arrondis sont ceux de
+la lentille, à l'échelle du détail. Il passe tout entier à l'extérieur de la `zone`.
+
+**Les liens :**
+
+| `lien` | Ce qui relie le cadre à la lentille |
+|---|---|
+| `net` | Deux traits fins, par l'extérieur, de 0,6 fois l'épaisseur du trait |
+| `pointille` | Les mêmes, et le cadre du détail, en pointillé |
+| `faisceau` | Les deux traits, et le faisceau qu'ils bordent, teinté de la couleur du trait au cinquième de son opacité. Le détail n'est pas teinté |
+| `bulle` | La lentille s'étire en une queue pleine jusqu'au cadre du détail |
+| `eclair` | Un éclair, de la couleur du trait, du cadre à la lentille |
+
+- **Le lien ne lit pas l'image, et il n'entre jamais dans le détail.** Il se dessine avant la
+  lentille et son ombre, qui le recouvrent là où ils se touchent. Ce que la lentille montre
+  n'en dépend donc pas.
+- **Lentille et cadre qui se touchent ne se relient pas** : le cadre seul se dessine, sous la
+  lentille qui le couvre en partie.
+
 ## Le cadre — version 2
 
 Facultatif : ce qui entoure la capture dans l'image aplatie. Il est fait de cinq éléments —
@@ -407,3 +497,22 @@ l'image : la vitrine d'une page de présentation.
   ordonnée de Bayer, 8 × 8 : un dégradé lent ne fait pas de bandes, et donne les mêmes octets
   sur toutes les machines.
 - **Les refus.** Sont refusés un `degrade` avec un `fond`, et moins de 2 ou plus de 4 couleurs.
+
+## Les repères — version 5
+
+Facultatif, au niveau du document, à côté d'`annotations` : les guides de la mise en page,
+que l'éditeur tire de ses règles pour aligner et aimanter. **Ils ne se dessinent pas** :
+l'image rendue est la même avec ou sans eux.
+
+```json
+"reperes": { "verticaux": [60, 880], "horizontaux": [470] }
+```
+
+| Champ | Ce qu'il porte |
+|---|---|
+| `verticaux` | Les abscisses des repères verticaux, en pixels de l'image, de 0 à sa largeur |
+| `horizontaux` | Les ordonnées des repères horizontaux, de 0 à sa hauteur |
+
+Chacun est facultatif, mais l'un des deux au moins a un repère : des repères vides ne
+s'écrivent pas. Au plus 256 repères de chaque sens. Accolée à une autre, une capture garde ses
+repères, décalés avec elle ; ceux de la pièce ne la suivent pas, comme son cadre.

@@ -1,6 +1,6 @@
 {
   "format": "capture-craft/document",
-  "version": 4,
+  "version": 5,
   "origine": {
     "fichier": "capture.png",
     "sha256": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
@@ -213,7 +213,8 @@
       "trace": {
         "couleur": "#ffffff",
         "epaisseur": 3
-      }
+      },
+      "lien": "faisceau"
     },
     {
       "type": "masque",
@@ -289,7 +290,8 @@
       "contour": {
         "couleur": "#ffffff",
         "epaisseur": 3
-      }
+      },
+      "alignement": "centre"
     },
     {
       "type": "texte",
@@ -300,7 +302,8 @@
       "texte": "Capture d’essai — « rien de réel », 0 €",
       "taille": 15,
       "couleur": "#9aa0aa",
-      "graisse": "normale"
+      "graisse": "normale",
+      "rotation": -4
     },
     {
       "type": "etape",
@@ -349,7 +352,34 @@
       "pointe": [
         240,
         432
-      ]
+      ],
+      "forme": "ovale",
+      "queue": "courbe",
+      "ombre": true
+    },
+    {
+      "type": "texte",
+      "position": [
+        640,
+        372
+      ],
+      "texte": "Et le jeton,\nil part aussi ?",
+      "taille": 18,
+      "couleur": "#111111",
+      "graisse": "grasse",
+      "fond": "#ffffff",
+      "pointe": [
+        610,
+        322
+      ],
+      "alignement": "centre",
+      "forme": "nuage",
+      "queue": "pensee",
+      "bord": {
+        "couleur": "#111111",
+        "epaisseur": 2
+      },
+      "ombre": true
     }
   ],
   "cadre": {
@@ -374,5 +404,14 @@
       ],
       "sens": "bas-droite"
     }
+  },
+  "reperes": {
+    "verticaux": [
+      60,
+      880
+    ],
+    "horizontaux": [
+      470
+    ]
   }
 }

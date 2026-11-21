@@ -85,7 +85,7 @@ pub fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneL
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ccraft_coeur::{Annotation, Couleur, Document, Graisse, Point, aplatir};
+    use ccraft_coeur::{Alignement, Annotation, Couleur, Document, Graisse, Point, aplatir};
 
     /// Une image blanche de `largeur` × `hauteur` pixels, et ces textes noirs, dessinés par le
     /// cœur — la police que l'éditeur pose — à `taille` pixels.
@@ -109,6 +109,12 @@ mod tests {
                 contour: None,
                 fond: None,
                 pointe: None,
+                alignement: Alignement::Gauche,
+                forme: None,
+                queue: None,
+                bord: None,
+                ombre: false,
+                rotation: 0.0,
             });
         }
         aplatir(&document, &png).unwrap().image

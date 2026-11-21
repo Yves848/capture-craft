@@ -19,7 +19,7 @@ use skrifa::{
 };
 use tiny_skia::{Path, PathBuilder, Transform};
 
-use crate::{Point, Rect};
+use crate::{Alignement, Point, Rect};
 
 /// La graisse d'un texte : l'un des deux fichiers de la police embarquée.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +104,8 @@ pub(crate) struct MiseEnPage {
     /// La largeur de la ligne la plus longue, et le nombre de lignes.
     largeur: f32,
     lignes: usize,
+    /// La largeur de chaque ligne, pour les aligner entre elles (ADR 0040).
+    largeurs: Vec<f32>,
 }
 
 /// Façonne un texte : une ligne par `\n`, chacune de gauche à droite.
@@ -125,8 +127,10 @@ pub(crate) fn mettre_en_page(texte: &str, graisse: Graisse) -> Result<MiseEnPage
     let mut places = Vec::new();
     let mut largeur: f32 = 0.0;
     let mut lignes = 0;
+    let mut largeurs = Vec::new();
     for (n, ligne) in texte.split('\n').enumerate() {
         lignes = n + 1;
+        largeurs.push(0.0);
         if ligne.is_empty() {
             continue;
         }
@@ -162,12 +166,14 @@ pub(crate) fn mettre_en_page(texte: &str, graisse: Graisse) -> Result<MiseEnPage
             x += position.x_advance as f32;
         }
         largeur = largeur.max(x);
+        largeurs[n] = x;
     }
     Ok(MiseEnPage {
         graisse,
         places,
         largeur,
         lignes,
+        largeurs,
     })
 }
 
@@ -271,6 +277,18 @@ impl MiseEnPage {
     /// de la première ligne, `taille` le cadratin en pixels. `None` si aucun glyphe n'a de
     /// contour — un texte fait d'espaces.
     pub(crate) fn chemin(&self, coin: Point, taille: f32) -> Result<Option<Path>, String> {
+        self.chemin_aligne(coin, taille, Alignement::Gauche)
+    }
+
+    /// Les mêmes contours, chaque ligne décalée de ce qui lui manque pour faire la plus
+    /// longue, à proportion de l'`alignement` : rien à gauche, la moitié au centre, tout à
+    /// droite. La boîte du texte ne change pas.
+    pub(crate) fn chemin_aligne(
+        &self,
+        coin: Point,
+        taille: f32,
+        alignement: Alignement,
+    ) -> Result<Option<Path>, String> {
         let police = police(self.graisse);
         let lecture = police.lecture();
         let contours = lecture.outline_glyphs();
@@ -283,9 +301,11 @@ impl MiseEnPage {
                 )
             })?;
             let base = police.ascendante + place.ligne as f32 * police.hauteur_de_ligne();
+            let retrait = (self.largeur - self.largeurs.get(place.ligne).copied().unwrap_or(0.0))
+                * alignement.part();
             let mut stylo = Stylo {
                 chemin: &mut chemin,
-                dx: place.x,
+                dx: retrait + place.x,
                 dy: base - place.y,
             };
             glyphe

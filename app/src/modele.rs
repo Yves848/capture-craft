@@ -3,12 +3,13 @@
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Annotation, Cadre, Couleur, Document, FormeEtape, GRAIN_MIN_PIXELISATION, GenreMasque, Graisse,
-    Origine, Point, PointPx, Rect, RectPx, Silhouette, Trace, ZoneMasque, lentille,
-    trace_de_fleche,
+    Alignement, Annotation, Cadre, Couleur, Document, FormeDeBulle, FormeEtape,
+    GRAIN_MIN_PIXELISATION, GenreMasque, Graisse, Lien, Origine, Point, PointPx, Queue, Rect,
+    RectPx, Reperes, Silhouette, Trace, ZoneMasque, lentille, trace_de_fleche,
 };
 
 use crate::langue::tr;
+use crate::mise_en_page::{self, Aimant, Axe, Bord, Gabarit, Poignee, Prise, Rappel, Reference};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outil {
@@ -20,6 +21,9 @@ pub enum Outil {
     Crayon,
     Surligneur,
     Texte,
+    /// Une bulle de bande dessinée qui pointe ce dont elle parle (issue #46) : on appuie sur
+    /// la cible, on relâche où la bulle s'écrit.
+    Bulle,
     Masque,
     /// Pose des étapes numérotées, chacune du numéro qui suit la précédente (issue #17).
     Numero,
@@ -32,7 +36,7 @@ pub enum Outil {
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 13] = [
+    pub const TOUS: [Outil; 14] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -41,6 +45,7 @@ impl Outil {
         Outil::Crayon,
         Outil::Surligneur,
         Outil::Texte,
+        Outil::Bulle,
         Outil::Masque,
         Outil::Numero,
         Outil::Projecteur,
@@ -59,6 +64,7 @@ impl Outil {
             Outil::Crayon => o.crayon,
             Outil::Surligneur => o.surligneur,
             Outil::Texte => o.texte,
+            Outil::Bulle => o.bulle,
             Outil::Masque => o.masque,
             Outil::Numero => o.numero,
             Outil::Projecteur => o.projecteur,
@@ -79,6 +85,8 @@ impl Outil {
             Outil::Crayon => 'c',
             Outil::Surligneur => 's',
             Outil::Texte => 't',
+            // D comme dialogue : B est au cadre.
+            Outil::Bulle => 'd',
             Outil::Masque => 'm',
             Outil::Numero => 'n',
             // P comme projecteur — et comme spotlight.
@@ -182,6 +190,49 @@ impl StyleTexte {
     }
 }
 
+/// Ce dont un texte est habillé, tel que la barre le montre : la forme et la queue de sa
+/// bulle, son bord, son ombre, l'alignement de ses lignes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Habit {
+    pub forme: FormeDeBulle,
+    pub queue: Queue,
+    pub bord: bool,
+    pub ombre: bool,
+    pub alignement: Alignement,
+}
+
+impl Habit {
+    pub fn des(reglages: &Reglages) -> Habit {
+        Habit {
+            forme: reglages.forme_de_bulle,
+            queue: reglages.queue,
+            bord: reglages.bord,
+            ombre: reglages.ombre,
+            alignement: reglages.alignement,
+        }
+    }
+
+    fn du(annotation: &Annotation) -> Option<Habit> {
+        match annotation {
+            Annotation::Texte {
+                forme,
+                queue,
+                bord,
+                ombre,
+                alignement,
+                ..
+            } => Some(Habit {
+                forme: forme.unwrap_or(FormeDeBulle::Arrondie),
+                queue: queue.unwrap_or(Queue::Pointe),
+                bord: bord.is_some(),
+                ombre: *ombre,
+                alignement: *alignement,
+            }),
+            _ => None,
+        }
+    }
+}
+
 /// La couleur choisie pour un texte : celle de son fond s'il en a un, sinon celle de ses
 /// lettres.
 fn couleur_choisie(annotation: &Annotation) -> Option<Couleur> {
@@ -210,11 +261,16 @@ fn dimensionner(a: &mut Annotation, reglages: &Reglages) {
             taille,
             contour,
             couleur,
+            fond,
+            bord,
             ..
         } => {
             *taille = reglages.taille_de_texte();
             if contour.is_some() {
                 *contour = Some(lisere(*couleur, *taille));
+            }
+            if let (Some(_), Some(f)) = (&bord, fond) {
+                *bord = Some(lisere(*f, *taille));
             }
         }
         Annotation::Masque { motif, .. } => match motif {
@@ -251,12 +307,64 @@ fn styler_texte(annotation: &mut Annotation, choisie: Couleur, style: StyleTexte
             *pointe = None;
         }
     }
+    // Ce qui ne vit qu'avec un fond s'en va avec lui ; la queue, avec la pointe. Le bord
+    // prend l'encre du fond, comme les lettres.
+    if let Annotation::Texte {
+        fond,
+        pointe,
+        forme,
+        queue,
+        bord,
+        ombre,
+        taille,
+        ..
+    } = annotation
+    {
+        match fond {
+            None => {
+                *forme = None;
+                *bord = None;
+                *ombre = false;
+            }
+            Some(f) => {
+                if bord.is_some() {
+                    *bord = Some(lisere(*f, *taille));
+                }
+            }
+        }
+        if pointe.is_none() || fond.is_none() {
+            *queue = None;
+        }
+    }
     // La boîte se mesure sans pointe : celle d'un texte encadré, sous laquelle on la pose.
     if style == StyleTexte::Bulle && matches!(annotation, Annotation::Texte { pointe: None, .. }) {
         let boite = annotation.boite();
         if let Annotation::Texte { pointe, taille, .. } = annotation {
             *pointe = boite.map(|b| pointe_sous(b, *taille));
         }
+    }
+}
+
+/// Habille un texte qui a un fond de la bulle des réglages : sa forme, sa queue s'il pointe,
+/// son bord, son ombre. La forme arrondie et la queue en pointe sont celles de la version 4 :
+/// elles ne s'écrivent pas.
+fn habiller(annotation: &mut Annotation, reglages: &Reglages) {
+    if let Annotation::Texte {
+        fond: Some(f),
+        pointe,
+        forme,
+        queue,
+        bord,
+        ombre,
+        taille,
+        ..
+    } = annotation
+    {
+        *forme =
+            (reglages.forme_de_bulle != FormeDeBulle::Arrondie).then_some(reglages.forme_de_bulle);
+        *queue = (pointe.is_some() && reglages.queue != Queue::Pointe).then_some(reglages.queue);
+        *bord = reglages.bord.then(|| lisere(*f, *taille));
+        *ombre = reglages.ombre;
     }
 }
 
@@ -323,6 +431,39 @@ fn poser_la_poignee(annotation: &mut Annotation, point: Point) {
 /// Le rayon dans lequel un appui saisit une poignée, en tolérances de clic.
 const PRISE_DE_LA_POIGNEE: f32 = 1.5;
 
+/// Ce qui sépare la poignée de rotation du haut de son gabarit, en tolérances de clic.
+pub const ECART_DE_LA_ROTATION: f32 = 4.0;
+
+/// Les poignées de la sélection `selection` dans `document` — celui qu'on voit, pendant un
+/// geste.
+pub fn poignees_de(document: &Document, selection: &[usize], ecart: f32) -> Vec<Poignee> {
+    match selection {
+        [] => Vec::new(),
+        [i] => document
+            .annotations
+            .get(*i)
+            .map(|a| mise_en_page::poignees(a, ecart))
+            .unwrap_or_default(),
+        _ => gabarit_de(document, selection)
+            .map(|g| mise_en_page::poignees_d_etirement(&g))
+            .unwrap_or_default(),
+    }
+}
+
+/// Le gabarit de la sélection `selection` dans `document`.
+pub fn gabarit_de(document: &Document, selection: &[usize]) -> Option<Gabarit> {
+    match selection {
+        [] => None,
+        [i] => mise_en_page::gabarit(document.annotations.get(*i)?),
+        _ => mise_en_page::gabarit_du_groupe(
+            &selection
+                .iter()
+                .filter_map(|&i| document.annotations.get(i))
+                .collect::<Vec<_>>(),
+        ),
+    }
+}
+
 /// Les couleurs des annotations, et leur nom dans la langue de l'interface.
 pub fn palette() -> [(&'static str, Couleur); 7] {
     let c = &tr().couleurs;
@@ -365,6 +506,16 @@ pub struct Reglages {
     /// La forme d'un projecteur, et celle d'une loupe (issue #44).
     pub forme_du_projecteur: Silhouette,
     pub forme_de_la_loupe: Silhouette,
+    /// La bulle (issue #46) : sa forme, sa queue, son bord, son ombre. Ils valent pour tout
+    /// texte qui a un fond ; la queue, pour celui qui pointe.
+    pub forme_de_bulle: FormeDeBulle,
+    pub queue: Queue,
+    pub bord: bool,
+    pub ombre: bool,
+    /// L'alignement des lignes d'un texte.
+    pub alignement: Alignement,
+    /// Ce qui relie une loupe au détail qu'elle agrandit (issue #45) ; `None`, rien.
+    pub lien_de_loupe: Option<Lien>,
     pub echelle: f32,
 }
 
@@ -384,6 +535,14 @@ impl Default for Reglages {
             // Rectangulaire : le détail d'une notice est une ligne, un bouton, un champ —
             // une ellipse aplatie en rognerait les coins.
             forme_de_la_loupe: Silhouette::Rectangle,
+            forme_de_bulle: FormeDeBulle::Arrondie,
+            queue: Queue::Pointe,
+            bord: false,
+            ombre: false,
+            alignement: Alignement::Gauche,
+            // L'encadrement se fait seul : une lentille posée loin de son détail dit d'où elle
+            // vient.
+            lien_de_loupe: Some(Lien::Net),
             echelle: 1.0,
         }
     }
@@ -545,6 +704,33 @@ enum Geste {
         points: Vec<Point>,
         survol: Option<Point>,
     },
+    /// Une poignée d'étirement, ou le bout d'un trait, tirés jusqu'à `actuel` (issue #48) :
+    /// `avant`, les annotations choisies au début du geste ; `gabarit`, ce qu'elles étirent.
+    Etirement {
+        indices: Vec<usize>,
+        prise: Prise,
+        gabarit: Gabarit,
+        /// Où est la poignée tirée ; `decalage`, d'elle au pointeur qui l'a saisie.
+        actuel: Point,
+        decalage: (f32, f32),
+        avant: Vec<Annotation>,
+    },
+    /// La poignée de rotation, tirée de `depart` à `actuel` autour de `centre` : `avant`, la
+    /// rotation au début du geste.
+    Rotation {
+        indice: usize,
+        centre: Point,
+        depart: Point,
+        actuel: Point,
+        avant: f32,
+    },
+    /// Un repère qu'on pose depuis une règle, ou qu'on tire (issue #47) : horizontal ou
+    /// vertical, son indice s'il existe déjà, et où il est.
+    Repere {
+        horizontal: bool,
+        indice: Option<usize>,
+        valeur: f32,
+    },
 }
 
 /// Un texte en cours de saisie. Il n'entre dans le document qu'une fois validé.
@@ -558,11 +744,45 @@ pub struct TexteEnCours {
     style: StyleTexte,
     /// La pointe d'une bulle : là où l'on a cliqué pour la poser, ou celle qu'elle avait.
     pointe: Option<Point>,
+    /// La mise en forme de la version 5 : l'alignement des lignes, la bulle, la rotation.
+    alignement: Alignement,
+    forme: Option<FormeDeBulle>,
+    queue: Option<Queue>,
+    bord: bool,
+    ombre: bool,
+    rotation: f32,
     /// L'indice du texte qu'il remplace, quand on modifie un texte existant.
     remplace: Option<usize>,
 }
 
 impl TexteEnCours {
+    fn nouveau(
+        position: Point,
+        taille: f32,
+        style: StyleTexte,
+        pointe: Option<Point>,
+        reglages: &Reglages,
+    ) -> TexteEnCours {
+        let encadre = matches!(style, StyleTexte::Encadre | StyleTexte::Bulle);
+        TexteEnCours {
+            position,
+            contenu: String::new(),
+            taille,
+            couleur: reglages.couleur,
+            style,
+            pointe,
+            remplace: None,
+            alignement: reglages.alignement,
+            forme: (encadre && reglages.forme_de_bulle != FormeDeBulle::Arrondie)
+                .then_some(reglages.forme_de_bulle),
+            queue: (style == StyleTexte::Bulle && reglages.queue != Queue::Pointe)
+                .then_some(reglages.queue),
+            bord: encadre && reglages.bord,
+            ombre: encadre && reglages.ombre,
+            rotation: 0.0,
+        }
+    }
+
     /// Sa taille, en pixels de l'image.
     pub fn taille(&self) -> f32 {
         self.taille
@@ -580,6 +800,12 @@ impl TexteEnCours {
                 contour: None,
                 fond: None,
                 pointe: self.pointe.filter(|_| self.style == StyleTexte::Bulle),
+                alignement: self.alignement,
+                forme: self.forme,
+                queue: self.queue,
+                bord: self.bord.then(|| lisere(self.couleur, self.taille)),
+                ombre: self.ombre,
+                rotation: self.rotation,
             };
             styler_texte(&mut texte, self.couleur, self.style);
             texte
@@ -609,6 +835,8 @@ struct Etat {
     cadre: Option<Cadre>,
     suivant_choisi: Option<u32>,
     origine: Origine,
+    /// Les repères (issue #47) : ils s'enregistrent avec le document, et s'annulent.
+    reperes: Option<Reperes>,
 }
 
 /// L'historique : chaque modification y dépose l'état d'avant.
@@ -635,6 +863,12 @@ pub struct Edition {
     /// Le numéro de la prochaine étape, quand l'utilisateur l'a choisi ; sinon, il suit la
     /// dernière étape du document.
     suivant_choisi: Option<u32>,
+    /// À quoi s'aimante ce qu'on déplace, étire ou trace ; `None`, à rien (issue #49).
+    aimant: Option<Aimant>,
+    /// Les lignes de rappel du geste en cours : là où il vient de s'aimanter.
+    rappels: Vec<Rappel>,
+    /// Le geste en cours ajoute à la sélection, au lieu de la remplacer (Maj).
+    ajout: bool,
 }
 
 impl Edition {
@@ -646,6 +880,7 @@ impl Edition {
                 cadre: document.cadre.clone(),
                 suivant_choisi: None,
                 origine: document.origine.clone(),
+                reperes: document.reperes.clone(),
             },
             document,
             historique: Historique::default(),
@@ -654,6 +889,9 @@ impl Edition {
             texte: None,
             graine,
             suivant_choisi: None,
+            aimant: None,
+            rappels: Vec::new(),
+            ajout: false,
         }
     }
 
@@ -671,6 +909,7 @@ impl Edition {
         self.document.annotations != self.enregistre.annotations
             || self.document.cadre != self.enregistre.cadre
             || self.document.origine != self.enregistre.origine
+            || self.document.reperes != self.enregistre.reperes
     }
 
     /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son
@@ -776,6 +1015,12 @@ impl Edition {
                     apercu.annotations[i] = a;
                 }
             }
+            Some(geste @ (Geste::Etirement { .. } | Geste::Rotation { .. })) => {
+                for (i, a) in self.transformees(geste) {
+                    apercu.annotations[i] = a;
+                }
+            }
+            Some(Geste::Repere { .. }) => {}
             Some(geste) => {
                 if let Some(a) = self.annotation_du_geste(geste, reglages) {
                     inserer(&mut apercu.annotations, a);
@@ -783,6 +1028,7 @@ impl Edition {
             }
             None => {}
         }
+        apercu.reperes = self.reperes_affiches();
         if let Some(texte) = &self.texte {
             if let Some(i) = texte.remplace {
                 apercu.annotations.remove(i);
@@ -801,11 +1047,27 @@ impl Edition {
 
     // --- La souris ---------------------------------------------------------------------
 
-    /// Le bouton s'enfonce en `point`. `tolerance` : la distance, en pixels de l'image, à
-    /// laquelle un clic touche encore une annotation. Un lasso ouvert prend l'appui comme un
-    /// sommet, quel que soit l'outil.
+    /// Le bouton s'enfonce en `point`, sans Maj.
+    #[cfg(test)]
     pub fn appuyer(&mut self, outil: Outil, point: Point, tolerance: f32, reglages: &Reglages) {
+        self.appuyer_avec(outil, point, tolerance, reglages, false);
+    }
+
+    /// Le bouton s'enfonce en `point` ; `ajout` (Maj) ajoute à la sélection ce que l'appui
+    /// touche, ou l'en retire, au lieu de la remplacer. `tolerance` : la distance, en pixels
+    /// de l'image, à laquelle un clic touche encore une annotation. Un lasso ouvert prend
+    /// l'appui comme un sommet, quel que soit l'outil.
+    pub fn appuyer_avec(
+        &mut self,
+        outil: Outil,
+        point: Point,
+        tolerance: f32,
+        reglages: &Reglages,
+        ajout: bool,
+    ) {
         let point = au_dixieme(point);
+        self.rappels.clear();
+        self.ajout = ajout;
         if self.lasso_en_cours() {
             self.poser_sommet(outil, point, tolerance, reglages);
             return;
@@ -822,11 +1084,26 @@ impl Edition {
             });
             return;
         }
+        if outil == Outil::Selection
+            && !ajout
+            && let Some(poignee) = self.poignee_sous(point, tolerance)
+        {
+            self.geste = self.saisir(poignee, point);
+            return;
+        }
         self.geste = match outil {
             Outil::Selection => match self.toucher(point, tolerance) {
+                // Maj : l'annotation touchée entre dans la sélection, ou en sort.
+                Some(indice) if ajout && self.selection.contains(&indice) => {
+                    self.selection.retain(|&i| i != indice);
+                    None
+                }
                 // Saisir une annotation choisie emporte toutes les autres avec elle.
                 Some(indice) => {
-                    if !self.selection.contains(&indice) {
+                    if ajout {
+                        self.selection.push(indice);
+                        self.selection.sort_unstable();
+                    } else if !self.selection.contains(&indice) {
                         self.selection = vec![indice];
                     }
                     Some(Geste::Deplacement {
@@ -840,10 +1117,20 @@ impl Edition {
                             .collect(),
                     })
                 }
-                None => {
-                    self.selection.clear();
-                    Some(zone_commencee(outil, reglages.zone_de_selection, point))
-                }
+                None => match self.repere_sous(point, tolerance) {
+                    // Un repère se reprend où il est, et se retire en le rendant à sa règle.
+                    Some((horizontal, indice)) => Some(Geste::Repere {
+                        horizontal,
+                        indice: Some(indice),
+                        valeur: if horizontal { point.y } else { point.x },
+                    }),
+                    None => {
+                        if !ajout {
+                            self.selection.clear();
+                        }
+                        Some(zone_commencee(outil, reglages.zone_de_selection, point))
+                    }
+                },
             },
             Outil::Masque => {
                 self.selection.clear();
@@ -863,12 +1150,20 @@ impl Edition {
             | Outil::Rectangle
             | Outil::Ellipse
             | Outil::Projecteur
-            | Outil::Loupe => {
+            | Outil::Loupe
+            | Outil::Bulle => {
                 self.selection.clear();
+                // Le départ d'un tracé s'aimante comme son arrivée ; pas la cible d'une
+                // bulle, qui désigne ce qui est sous elle.
+                let de = if aimante_son_trace(outil) {
+                    self.aimanter_le_point(point, &[]).0
+                } else {
+                    point
+                };
                 Some(Geste::Trace {
                     outil,
-                    de: point,
-                    vers: point,
+                    de,
+                    vers: de,
                 })
             }
         };
@@ -876,6 +1171,54 @@ impl Edition {
 
     pub fn glisser(&mut self, point: Point) {
         let point = au_dixieme(point);
+        self.rappels.clear();
+        // Ce qui s'aimante se calcule avant de toucher au geste : les cibles lisent le
+        // document.
+        match &self.geste {
+            Some(Geste::Trace { outil, .. }) if aimante_son_trace(*outil) => {
+                let (p, rappels) = self.aimanter_le_point(point, &[]);
+                self.rappels = rappels;
+                if let Some(Geste::Trace { vers, .. }) = &mut self.geste {
+                    *vers = p;
+                }
+                return;
+            }
+            Some(Geste::Deplacement {
+                indices,
+                depart,
+                avant,
+                ..
+            }) => {
+                let (dx, dy) = (point.x - depart.x, point.y - depart.y);
+                let (cx, cy, rappels) = self.aimanter_le_deplacement(indices, avant, dx, dy);
+                self.rappels = rappels;
+                if let Some(Geste::Deplacement { actuel, .. }) = &mut self.geste {
+                    *actuel = au_dixieme(Point::new(point.x + cx, point.y + cy));
+                }
+                return;
+            }
+            Some(Geste::Etirement {
+                indices, decalage, ..
+            }) => {
+                // C'est la poignée qui s'aimante, pas le pointeur qui la tient.
+                let tiree = Point::new(point.x + decalage.0, point.y + decalage.1);
+                let (p, rappels) = self.aimanter_le_point(tiree, indices);
+                self.rappels = rappels;
+                if let Some(Geste::Etirement { actuel, .. }) = &mut self.geste {
+                    *actuel = p;
+                }
+                return;
+            }
+            Some(Geste::Repere { horizontal, .. }) => {
+                let horizontal = *horizontal;
+                let p = self.aimanter_le_repere(point);
+                if let Some(Geste::Repere { valeur, .. }) = &mut self.geste {
+                    *valeur = if horizontal { p.y } else { p.x };
+                }
+                return;
+            }
+            _ => {}
+        }
         match &mut self.geste {
             Some(Geste::Trace { vers, .. }) => *vers = point,
             Some(
@@ -905,21 +1248,55 @@ impl Edition {
                     *coin = point;
                 }
             }
-            Some(Geste::Deplacement { actuel, .. } | Geste::Courbure { actuel, .. }) => {
-                *actuel = point
-            }
+            Some(
+                Geste::Deplacement { actuel, .. }
+                | Geste::Courbure { actuel, .. }
+                | Geste::Rotation { actuel, .. },
+            ) => *actuel = point,
+            Some(Geste::Etirement { .. }) => {}
             Some(Geste::Pose { centre }) => *centre = point,
-            None => {}
+            Some(Geste::Repere { .. }) | None => {}
         }
     }
 
     /// Le bouton se relâche. Rend vrai si le document a changé. Un lasso reste ouvert : le
     /// relâché, au bout d'un glissé, y pose un sommet.
     pub fn relacher(&mut self, reglages: &Reglages) -> bool {
+        self.rappels.clear();
         let Some(geste) = self.geste.take() else {
             return false;
         };
         match geste {
+            geste @ (Geste::Etirement { .. } | Geste::Rotation { .. }) => {
+                let transformees = self.transformees(&geste);
+                if transformees
+                    .iter()
+                    .all(|(i, a)| self.document.annotations.get(*i) == Some(a))
+                {
+                    return false;
+                }
+                self.modifier(|annotations| {
+                    for (i, a) in transformees {
+                        annotations[i] = a;
+                    }
+                });
+                true
+            }
+            Geste::Repere {
+                horizontal,
+                indice,
+                valeur,
+            } => self.poser_le_repere(horizontal, indice, valeur),
+            Geste::Trace {
+                outil: Outil::Bulle,
+                de,
+                vers,
+            } => {
+                // Un glissé pose la bulle où il s'arrête ; un clic, près de sa cible.
+                let ou = ((vers.x - de.x).hypot(vers.y - de.y) >= 4.0).then_some(vers);
+                self.commencer_bulle(de, ou, reglages);
+                false
+            }
             Geste::Courbure {
                 indice,
                 depart,
@@ -989,7 +1366,13 @@ impl Edition {
             ..
         } = &geste
         {
+            let avant = std::mem::take(&mut self.selection);
             self.choisir_dans(*forme, points);
+            if self.ajout {
+                self.selection.extend(avant);
+                self.selection.sort_unstable();
+                self.selection.dedup();
+            }
             return false;
         }
         match self.annotation_du_geste(&geste, reglages) {
@@ -1288,12 +1671,14 @@ impl Edition {
                                 zone,
                                 trace,
                                 fond: None,
+                                rotation: 0.0,
                             }
                         } else {
                             Annotation::Ellipse {
                                 zone,
                                 trace,
                                 fond: None,
+                                rotation: 0.0,
                             }
                         })
                     }
@@ -1316,12 +1701,23 @@ impl Edition {
                     Outil::Loupe => {
                         let zone = zone_de_loupe(de, vers, self.dimensions())?;
                         let grossissement = reglages.grossissement();
+                        let lien = reglages.lien_de_loupe;
+                        // Reliée à son détail, la lentille naît à côté de lui : posée dessus,
+                        // elle cacherait ce qui la relie.
+                        let centre = match lien {
+                            Some(_) => centre_a_l_ecart(zone, grossissement, self.dimensions()),
+                            None => None,
+                        }
+                        .unwrap_or_else(|| {
+                            centre_de_naissance(zone, grossissement, self.dimensions())
+                        });
                         Some(Annotation::Loupe {
                             zone,
-                            centre: centre_de_naissance(zone, grossissement, self.dimensions()),
+                            centre,
                             grossissement,
                             forme: reglages.forme_de_la_loupe,
                             trace: reglages.trait_de_loupe(),
+                            lien,
                         })
                     }
                     _ => None,
@@ -1345,6 +1741,7 @@ impl Edition {
                 })
             }
             Geste::Pose { centre } => Some(self.etape_en(*centre, reglages)),
+            Geste::Etirement { .. } | Geste::Rotation { .. } | Geste::Repere { .. } => None,
             Geste::Zone {
                 outil: Outil::Masque,
                 forme,
@@ -1590,6 +1987,411 @@ impl Edition {
         true
     }
 
+    // --- La mise en page (issues #47, #48, #49) -------------------------------------------
+
+    /// Les poignées de ce qui est choisi : celles de l'annotation seule — ses coins, ses
+    /// côtés, sa rotation, ou les bouts d'un trait —, ou celles du gabarit d'un groupe.
+    /// `ecart` : la distance de la poignée de rotation au haut du gabarit.
+    pub fn poignees_choisies(&self, ecart: f32) -> Vec<Poignee> {
+        poignees_de(&self.document, &self.selection, ecart)
+    }
+
+    /// Le gabarit de ce qui est choisi : le corps tourné d'une annotation seule, ou l'union
+    /// des boîtes d'un groupe.
+    pub fn gabarit_choisi(&self) -> Option<Gabarit> {
+        gabarit_de(&self.document, &self.selection)
+    }
+
+    /// La poignée sous `point`, la plus proche, à la prise d'une poignée près.
+    pub fn poignee_sous(&self, point: Point, tolerance: f32) -> Option<Poignee> {
+        self.poignees_choisies(tolerance * ECART_DE_LA_ROTATION)
+            .into_iter()
+            .map(|p| ((p.point.x - point.x).hypot(p.point.y - point.y), p))
+            .filter(|(d, _)| *d <= tolerance * PRISE_DE_LA_POIGNEE)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, p)| p)
+    }
+
+    /// Le geste que commence la poignée saisie en `point`.
+    fn saisir(&self, poignee: Poignee, point: Point) -> Option<Geste> {
+        let avant: Vec<Annotation> = self
+            .selection
+            .iter()
+            .filter_map(|&i| self.document.annotations.get(i).cloned())
+            .collect();
+        let decalage = (poignee.point.x - point.x, poignee.point.y - point.y);
+        match poignee.prise {
+            Prise::Tourner => {
+                let [indice] = self.selection[..] else {
+                    return None;
+                };
+                let g = mise_en_page::gabarit(avant.first()?)?;
+                Some(Geste::Rotation {
+                    indice,
+                    centre: g.rect.centre(),
+                    depart: point,
+                    actuel: point,
+                    avant: g.angle,
+                })
+            }
+            prise => Some(Geste::Etirement {
+                indices: self.selection.clone(),
+                prise,
+                // Un trait n'a pas de gabarit : il se prend par ses bouts.
+                gabarit: self.gabarit_choisi().unwrap_or(Gabarit {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        largeur: 1.0,
+                        hauteur: 1.0,
+                    },
+                    angle: 0.0,
+                }),
+                actuel: poignee.point,
+                decalage,
+                avant,
+            }),
+        }
+    }
+
+    /// Ce que fait l'étirement ou la rotation en cours : chaque annotation touchée, neuve,
+    /// avec son indice.
+    fn transformees(&self, geste: &Geste) -> Vec<(usize, Annotation)> {
+        match geste {
+            Geste::Etirement {
+                indices,
+                prise,
+                gabarit,
+                actuel,
+                avant,
+                ..
+            } => {
+                let dimensions = self.dimensions();
+                let apres = match avant.as_slice() {
+                    [seule] => vec![mise_en_page::etiree(
+                        seule, gabarit, *prise, *actuel, dimensions,
+                    )],
+                    _ => mise_en_page::groupe_etire(avant, gabarit, *prise, *actuel, dimensions),
+                };
+                indices.iter().copied().zip(apres).collect()
+            }
+            Geste::Rotation {
+                indice,
+                centre,
+                depart,
+                actuel,
+                avant,
+            } => {
+                let Some(mut a) = self.document.annotations.get(*indice).cloned() else {
+                    return Vec::new();
+                };
+                let degres = mise_en_page::rotation_tiree(
+                    *avant,
+                    *centre,
+                    *depart,
+                    *actuel,
+                    self.aimant.is_some(),
+                );
+                mise_en_page::tourner(&mut a, degres);
+                vec![(*indice, a)]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Règle l'aimantation des gestes qui suivent ; `None` l'éteint (⌘ ou Ctrl tenu).
+    pub fn regler_l_aimant(&mut self, aimant: Option<Aimant>) {
+        self.aimant = aimant;
+    }
+
+    /// Les lignes de rappel du geste en cours.
+    pub fn rappels(&self) -> &[Rappel] {
+        &self.rappels
+    }
+
+    fn cibles(&self, exclues: &[usize], aimant: &Aimant) -> mise_en_page::Cibles {
+        mise_en_page::cibles(
+            &self.document.annotations,
+            exclues,
+            self.document.reperes.as_ref(),
+            self.dimensions(),
+            aimant,
+        )
+    }
+
+    /// Un point aimanté, et les rappels qui le disent.
+    fn aimanter_le_point(&self, point: Point, exclues: &[usize]) -> (Point, Vec<Rappel>) {
+        match &self.aimant {
+            Some(a) => mise_en_page::aimanter_le_point(point, &self.cibles(exclues, a), a.seuil),
+            None => (point, Vec::new()),
+        }
+    }
+
+    /// La correction qui aimante des annotations déplacées de (`dx`, `dy`) : leur boîte
+    /// commune s'aligne sur une cible.
+    fn aimanter_le_deplacement(
+        &self,
+        indices: &[usize],
+        avant: &[Annotation],
+        dx: f32,
+        dy: f32,
+    ) -> (f32, f32, Vec<Rappel>) {
+        let Some(a) = &self.aimant else {
+            return (0.0, 0.0, Vec::new());
+        };
+        let Some(boite) = avant
+            .iter()
+            .filter_map(Annotation::boite)
+            .reduce(mise_en_page::union)
+        else {
+            return (0.0, 0.0, Vec::new());
+        };
+        let deplacee = Rect {
+            x: boite.x + dx,
+            y: boite.y + dy,
+            ..boite
+        };
+        mise_en_page::aimanter_la_boite(deplacee, &self.cibles(indices, a), a.seuil)
+    }
+
+    /// Un repère tiré s'aimante à la grille, à l'image, aux annotations — pas aux autres
+    /// repères. Il se pose sur un pixel entier.
+    fn aimanter_le_repere(&self, point: Point) -> Point {
+        let p = match &self.aimant {
+            Some(a) => {
+                let sans_reperes = Aimant {
+                    reperes: false,
+                    ..*a
+                };
+                mise_en_page::aimanter_le_point(point, &self.cibles(&[], &sans_reperes), a.seuil).0
+            }
+            None => point,
+        };
+        Point::new(p.x.round(), p.y.round())
+    }
+
+    /// Choisit toutes les annotations.
+    pub fn tout_choisir(&mut self) {
+        self.geste = None;
+        self.selection = (0..self.document.annotations.len()).collect();
+    }
+
+    /// Pousse ce qui est choisi de (`dx`, `dy`) pixels : les flèches du clavier.
+    pub fn pousser(&mut self, dx: f32, dy: f32) -> bool {
+        if self.selection.is_empty() || self.geste.is_some() {
+            return false;
+        }
+        let avant: Vec<Annotation> = self
+            .selection
+            .iter()
+            .map(|&i| self.document.annotations[i].clone())
+            .collect();
+        let apres = deplacees(&avant, dx, dy, self.dimensions());
+        let indices = self.selection.clone();
+        self.retoucher(|annotations, _| {
+            for (i, a) in indices.into_iter().zip(apres) {
+                annotations[i] = a;
+            }
+        })
+    }
+
+    /// Aligne ce qui est choisi sur `bord` de `reference`.
+    pub fn aligner(&mut self, bord: Bord, reference: Reference) -> bool {
+        let alignees = mise_en_page::aligner(
+            &self.document.annotations,
+            &self.selection,
+            bord,
+            reference,
+            self.dimensions(),
+            self.document.reperes.as_ref(),
+        );
+        self.remplacer(alignees)
+    }
+
+    /// Répartit ce qui est choisi le long d'`axe` : à vides égaux, ou à `ecart` pixels.
+    pub fn repartir(&mut self, axe: Axe, ecart: Option<f32>, reference: Reference) -> bool {
+        let reparties = mise_en_page::repartir(
+            &self.document.annotations,
+            &self.selection,
+            axe,
+            ecart,
+            reference,
+            self.dimensions(),
+            self.document.reperes.as_ref(),
+        );
+        self.remplacer(reparties)
+    }
+
+    fn remplacer(&mut self, neuves: Vec<(usize, Annotation)>) -> bool {
+        self.retoucher(|annotations, _| {
+            for (i, a) in neuves {
+                annotations[i] = a;
+            }
+        })
+    }
+
+    /// Les repères du document.
+    pub fn reperes(&self) -> Option<&Reperes> {
+        self.document.reperes.as_ref()
+    }
+
+    /// Les repères à montrer : ceux du document, avec celui qu'on pose ou qu'on tire — tant
+    /// qu'il est dans l'image.
+    pub fn reperes_affiches(&self) -> Option<Reperes> {
+        let mut r = self.document.reperes.clone().unwrap_or_default();
+        if let Some(Geste::Repere {
+            horizontal,
+            indice,
+            valeur,
+        }) = &self.geste
+        {
+            let (largeur, hauteur) = self.dimensions();
+            let limite = if *horizontal { hauteur } else { largeur } as f32;
+            let liste = if *horizontal {
+                &mut r.horizontaux
+            } else {
+                &mut r.verticaux
+            };
+            let dedans = (0.0..=limite).contains(valeur);
+            match (indice, dedans) {
+                (Some(i), true) => {
+                    if let Some(v) = liste.get_mut(*i) {
+                        *v = *valeur;
+                    }
+                }
+                (Some(i), false) => {
+                    if *i < liste.len() {
+                        liste.remove(*i);
+                    }
+                }
+                (None, true) => liste.push(*valeur),
+                (None, false) => {}
+            }
+        }
+        (!r.est_vide()).then_some(r)
+    }
+
+    /// Commence un repère qu'on tire d'une règle : horizontal depuis celle du haut.
+    pub fn commencer_un_repere(&mut self, horizontal: bool, valeur: f32) {
+        self.rappels.clear();
+        self.geste = Some(Geste::Repere {
+            horizontal,
+            indice: None,
+            valeur: valeur.round(),
+        });
+    }
+
+    /// Le repère que touche `point`, le plus proche : horizontal ou non, et son indice.
+    pub fn repere_sous(&self, point: Point, tolerance: f32) -> Option<(bool, usize)> {
+        let r = self.document.reperes.as_ref()?;
+        let verticaux = r
+            .verticaux
+            .iter()
+            .enumerate()
+            .map(|(i, x)| ((point.x - x).abs(), false, i));
+        let horizontaux = r
+            .horizontaux
+            .iter()
+            .enumerate()
+            .map(|(i, y)| ((point.y - y).abs(), true, i));
+        verticaux
+            .chain(horizontaux)
+            .filter(|(d, _, _)| *d <= tolerance)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, h, i)| (h, i))
+    }
+
+    /// Pose le repère tiré : dans l'image, il entre ou se déplace ; hors d'elle — rendu à sa
+    /// règle —, il s'en va.
+    fn poser_le_repere(&mut self, horizontal: bool, indice: Option<usize>, valeur: f32) -> bool {
+        let (largeur, hauteur) = self.dimensions();
+        let limite = if horizontal { hauteur } else { largeur } as f32;
+        let dedans = (0.0..=limite).contains(&valeur);
+        let avant = self.etat();
+        let mut r = self.document.reperes.clone().unwrap_or_default();
+        let liste = if horizontal {
+            &mut r.horizontaux
+        } else {
+            &mut r.verticaux
+        };
+        match (indice, dedans) {
+            (Some(i), true) if i < liste.len() => liste[i] = valeur,
+            (Some(i), false) if i < liste.len() => {
+                liste.remove(i);
+            }
+            (None, true) if liste.len() < ccraft_coeur::REPERES_MAX => liste.push(valeur),
+            _ => return false,
+        }
+        self.document.reperes = (!r.est_vide()).then_some(r);
+        self.consigner(avant)
+    }
+
+    /// L'habit du texte en saisie, à défaut celui du premier texte choisi.
+    pub fn habit_des_textes(&self) -> Option<Habit> {
+        if let Some(t) = &self.texte {
+            return Some(Habit {
+                forme: t.forme.unwrap_or(FormeDeBulle::Arrondie),
+                queue: t.queue.unwrap_or(Queue::Pointe),
+                bord: t.bord,
+                ombre: t.ombre,
+                alignement: t.alignement,
+            });
+        }
+        self.selection
+            .iter()
+            .find_map(|&i| Habit::du(self.document.annotations.get(i)?))
+    }
+
+    /// Ajoute l'annotation `indice` à la sélection, ou l'en retire (Maj et clic).
+    pub fn basculer_dans_la_selection(&mut self, indice: usize) {
+        if indice >= self.document.annotations.len() {
+            return;
+        }
+        if let Some(n) = self.selection.iter().position(|&i| i == indice) {
+            self.selection.remove(n);
+        } else {
+            self.selection.push(indice);
+            self.selection.sort_unstable();
+        }
+    }
+
+    /// Habille de la bulle des réglages les textes choisis qui ont un fond, et le texte en
+    /// saisie : forme, queue, bord, ombre.
+    pub fn habiller_les_bulles(&mut self, reglages: &Reglages) -> bool {
+        if let Some(t) = &mut self.texte
+            && matches!(t.style, StyleTexte::Encadre | StyleTexte::Bulle)
+        {
+            t.forme = (reglages.forme_de_bulle != FormeDeBulle::Arrondie)
+                .then_some(reglages.forme_de_bulle);
+            t.queue = (t.style == StyleTexte::Bulle && reglages.queue != Queue::Pointe)
+                .then_some(reglages.queue);
+            t.bord = reglages.bord;
+            t.ombre = reglages.ombre;
+        }
+        self.retoucher_selection(|a| habiller(a, reglages))
+    }
+
+    /// Aligne les lignes des textes choisis, et du texte en saisie.
+    pub fn aligner_les_textes(&mut self, alignement: Alignement) -> bool {
+        if let Some(t) = &mut self.texte {
+            t.alignement = alignement;
+        }
+        self.retoucher_selection(|a| {
+            if let Annotation::Texte { alignement: al, .. } = a {
+                *al = alignement;
+            }
+        })
+    }
+
+    /// Relie les loupes choisies à leur détail, ou les en détache.
+    pub fn lier_les_loupes(&mut self, lien: Option<Lien>) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Loupe { lien: l, .. } = a {
+                *l = lien;
+            }
+        })
+    }
+
     // --- Le texte ----------------------------------------------------------------------
 
     /// Commence un texte en `position`, ou reprend celui que touche ce point.
@@ -1612,15 +2414,39 @@ impl Edition {
         } else {
             (position, None)
         };
-        self.texte = Some(TexteEnCours {
+        self.texte = Some(TexteEnCours::nouveau(
             position,
-            contenu: String::new(),
             taille,
-            couleur: reglages.couleur,
-            style: reglages.style_de_texte,
+            reglages.style_de_texte,
             pointe,
-            remplace: None,
-        });
+            reglages,
+        ));
+    }
+
+    /// Commence une bulle qui pointe `cible` (issue #46) : écrite en `ou` si l'on a glissé
+    /// jusque-là, sinon près d'elle. Une bulle existante sous la cible se reprend.
+    pub fn commencer_bulle(&mut self, cible: Point, ou: Option<Point>, reglages: &Reglages) {
+        let cible = au_dixieme(cible);
+        if ou.is_none()
+            && let Some(i) = self.toucher(cible, 1.0)
+            && matches!(self.document.annotations[i], Annotation::Texte { .. })
+        {
+            self.modifier_texte(i);
+            return;
+        }
+        self.selection.clear();
+        let taille = reglages.taille_de_texte();
+        let position = match ou {
+            Some(p) => au_dixieme(p),
+            None => position_de_bulle(cible, taille, self.dimensions()),
+        };
+        self.texte = Some(TexteEnCours::nouveau(
+            position,
+            taille,
+            StyleTexte::Bulle,
+            Some(cible),
+            reglages,
+        ));
     }
 
     /// Reprend le texte d'indice `indice` pour le modifier.
@@ -1632,6 +2458,12 @@ impl Edition {
                 taille,
                 couleur,
                 pointe,
+                alignement,
+                forme,
+                queue,
+                bord,
+                ombre,
+                rotation,
                 ..
             },
         ) = self.document.annotations.get(indice)
@@ -1645,6 +2477,12 @@ impl Edition {
                 style: StyleTexte::de(annotation).unwrap_or(StyleTexte::Contour),
                 pointe: *pointe,
                 remplace: Some(indice),
+                alignement: *alignement,
+                forme: *forme,
+                queue: *queue,
+                bord: bord.is_some(),
+                ombre: *ombre,
+                rotation: *rotation,
             });
         }
     }
@@ -1704,6 +2542,7 @@ impl Edition {
         if self.document.annotations == avant.annotations
             && self.document.cadre == avant.cadre
             && self.document.origine == avant.origine
+            && self.document.reperes == avant.reperes
         {
             return false;
         }
@@ -1749,6 +2588,7 @@ impl Edition {
             cadre: self.document.cadre.clone(),
             suivant_choisi: self.suivant_choisi,
             origine: self.document.origine.clone(),
+            reperes: self.document.reperes.clone(),
         }
     }
 
@@ -1759,6 +2599,7 @@ impl Edition {
             cadre: std::mem::replace(&mut self.document.cadre, etat.cadre),
             suivant_choisi: std::mem::replace(&mut self.suivant_choisi, etat.suivant_choisi),
             origine: std::mem::replace(&mut self.document.origine, etat.origine),
+            reperes: std::mem::replace(&mut self.document.reperes, etat.reperes),
         }
     }
 
@@ -1766,6 +2607,7 @@ impl Edition {
         self.selection.clear();
         self.geste = None;
         self.texte = None;
+        self.rappels.clear();
     }
 }
 
@@ -1776,6 +2618,16 @@ fn raison(message: &str) -> String {
         Some((avant, apres)) if avant.contains("annotation n°") => apres.to_owned(),
         _ => message.to_owned(),
     }
+}
+
+/// Les outils dont le tracé s'aimante : ceux qui posent une zone. Le bout d'une flèche ou
+/// d'une ligne, la cible d'une bulle, désignent ce qui est sous eux — les en écarter les
+/// ferait mentir.
+fn aimante_son_trace(outil: Outil) -> bool {
+    matches!(
+        outil,
+        Outil::Rectangle | Outil::Ellipse | Outil::Projecteur | Outil::Loupe
+    )
 }
 
 /// Le geste qui commence une zone en `point`.
@@ -1857,8 +2709,14 @@ fn reperes(annotation: &Annotation) -> Vec<Point> {
         Annotation::Fleche {
             de, vers, milieu, ..
         } => trace_de_fleche(*de, *vers, *milieu),
-        Annotation::Rectangle { zone, .. } => coins(*zone),
-        Annotation::Ellipse { zone, .. } => extremites(*zone),
+        Annotation::Rectangle { zone, rotation, .. } => zone.coins_tournes(*rotation).to_vec(),
+        Annotation::Ellipse { zone, rotation, .. } => {
+            let c = zone.centre();
+            extremites(*zone)
+                .into_iter()
+                .map(|p| p.tourne(c, *rotation))
+                .collect()
+        }
         Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => points.clone(),
         Annotation::Masque { zone, .. } => match zone {
             ZoneMasque::Rectangle(r) => coins(rect_de(r)),
@@ -2048,7 +2906,14 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => points
             .windows(2)
             .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance),
-        Annotation::Rectangle { zone, trace, fond } => {
+        Annotation::Rectangle {
+            zone,
+            trace,
+            fond,
+            rotation,
+        } => {
+            // Tourné, on le touche dans son repère.
+            let p = p.tourne(zone.centre(), -*rotation);
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
             let dehors = !dans(p, *zone, marge);
             if fond.is_some() {
@@ -2056,7 +2921,13 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             }
             !dehors && !dans(p, *zone, -marge)
         }
-        Annotation::Ellipse { zone, trace, fond } => {
+        Annotation::Ellipse {
+            zone,
+            trace,
+            fond,
+            rotation,
+        } => {
+            let p = p.tourne(zone.centre(), -*rotation);
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
             let ecart = ecart_a_l_ellipse(p, *zone);
             if fond.is_some() {
@@ -2076,6 +2947,10 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
                     || cotes(&sommets).any(|(a, b)| distance_au_segment(p, a, b) <= tolerance)
             }
         },
+        // Un texte tourné se touche dans son corps ; sa queue suit sa pointe.
+        Annotation::Texte { rotation, .. } if *rotation != 0.0 => annotation
+            .corps()
+            .is_some_and(|(corps, angle)| dans(p.tourne(corps.centre(), -angle), corps, tolerance)),
         Annotation::Texte { .. } | Annotation::Etape { .. } => {
             annotation.boite().is_some_and(|b| dans(p, b, tolerance))
         }
@@ -2094,13 +2969,20 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             grossissement,
             forme,
             trace,
+            lien,
         } => {
             let lentille = lentille(*zone, *centre, *grossissement);
             let marge = trace.epaisseur / 2.0 + tolerance;
-            match forme {
+            let sur_la_lentille = match forme {
                 Silhouette::Rectangle => dans(p, lentille, marge),
                 Silhouette::Ellipse => ecart_a_l_ellipse(p, lentille) <= marge,
-            }
+            };
+            // Reliée, elle se prend aussi par le cadre de son détail : on le voit, et l'on
+            // atteint encore, dedans, ce qu'il cerne.
+            let detail = rect_de(zone);
+            let marge = trace.epaisseur + tolerance;
+            sur_la_lentille
+                || (lien.is_some() && dans(p, detail, marge) && !dans(p, detail, -tolerance))
         }
     }
 }
@@ -2137,6 +3019,46 @@ fn centre_de_naissance(zone: RectPx, grossissement: u32, (largeur, hauteur): (u3
         centre.x + rentrer(l.x, l.largeur, largeur as f32),
         centre.y + rentrer(l.y, l.hauteur, hauteur as f32),
     )
+}
+
+/// Le centre d'une lentille qui naît reliée à son détail : à côté de lui — à droite, à
+/// gauche, dessous, dessus, le premier côté où elle tient dans l'image —, séparée de lui
+/// d'un quart de son petit côté. `None` si elle ne tient d'aucun côté.
+fn centre_a_l_ecart(
+    zone: RectPx,
+    grossissement: u32,
+    (largeur, hauteur): (u32, u32),
+) -> Option<Point> {
+    let z = rect_de(&zone);
+    let c = z.centre();
+    let l = lentille(zone, c, grossissement);
+    let ecart = (l.largeur.min(l.hauteur) * 0.25).max(12.0);
+    let rentre = |v: f32, demi: f32, max: f32| v.clamp(demi, (max - demi).max(demi));
+    let (w, h) = (largeur as f32, hauteur as f32);
+    [
+        Point::new(
+            z.x + z.largeur + ecart + l.largeur / 2.0,
+            rentre(c.y, l.hauteur / 2.0, h),
+        ),
+        Point::new(
+            z.x - ecart - l.largeur / 2.0,
+            rentre(c.y, l.hauteur / 2.0, h),
+        ),
+        Point::new(
+            rentre(c.x, l.largeur / 2.0, w),
+            z.y + z.hauteur + ecart + l.hauteur / 2.0,
+        ),
+        Point::new(
+            rentre(c.x, l.largeur / 2.0, w),
+            z.y - ecart - l.hauteur / 2.0,
+        ),
+    ]
+    .into_iter()
+    .map(au_dixieme)
+    .find(|&p| {
+        let r = lentille(zone, p, grossissement);
+        r.x >= 0.0 && r.y >= 0.0 && r.x + r.largeur <= w && r.y + r.hauteur <= h
+    })
 }
 
 /// La zone d'une loupe tracée de `de` à `vers` : les pixels entiers qu'elle couvre, rognée à
@@ -2417,12 +3339,24 @@ mod tests {
         assert!(e.annuler());
         assert_eq!(milieu_de(&e, 0), Some(p(60.0, 80.0)));
 
-        // Saisie ailleurs que sur sa poignée, la flèche se déplace, milieu compris.
+        // Saisie par son corps — ni par sa poignée, ni par ses bouts, qui l'étirent —, la
+        // flèche se déplace, milieu compris. Le point (35, 85) est sur sa courbe.
         e.selectionner(Some(0));
-        e.appuyer(Outil::Selection, p(10.0, 100.0), 4.0, &Reglages::default());
-        e.glisser(p(15.0, 105.0));
+        e.appuyer(Outil::Selection, p(35.0, 85.0), 4.0, &Reglages::default());
+        e.glisser(p(40.0, 90.0));
         assert!(e.relacher(&Reglages::default()));
         assert_eq!(milieu_de(&e, 0), Some(p(65.0, 85.0)));
+
+        // Saisie par un bout, elle s'étire : ce bout suit le pointeur, l'autre et le milieu
+        // restent (issue #48).
+        e.appuyer(Outil::Selection, p(15.0, 105.0), 4.0, &Reglages::default());
+        e.glisser(p(15.0, 145.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Fleche { de, vers, milieu: Some(m), .. }
+                if de == p(15.0, 145.0) && vers == p(115.0, 105.0) && m == p(65.0, 85.0)
+        ));
     }
 
     #[test]
@@ -3383,6 +4317,7 @@ mod tests {
                 },
                 trace: Some(Reglages::default().trait_()),
                 fond: None,
+                rotation: 0.0,
             }
         );
     }
@@ -3816,6 +4751,12 @@ mod tests {
             largeur,
             hauteur,
         };
+        // Sans lien : reliée, elle naît à côté (`une_loupe_reliee_nait_a_cote_de_son_detail`).
+        let sans_lien = Reglages {
+            lien_de_loupe: None,
+            ..Reglages::default()
+        };
+        let tracer = |e: &mut Edition, outil, de, vers| tracer_avec(e, &sans_lien, outil, de, vers);
         let mut e = Edition::nouvelle(document(400, 300));
         tracer(&mut e, Outil::Loupe, p(100.4, 120.6), p(130.2, 150.0));
         let (zone, centre, grossissement) = loupe(&e, 0);
@@ -3842,6 +4783,568 @@ mod tests {
         // Au-delà du bord : la zone rognée, la lentille rentrée.
         tracer(&mut e, Outil::Loupe, p(380.0, 280.0), p(450.0, 350.0));
         assert_eq!(loupe(&e, 2), (rect(380, 280, 20, 20), p(370.0, 270.0), 3));
+        assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    // --- La mise en page (issues #45 à #49) -------------------------------------------------
+
+    fn rectangle_plein(x: f32, y: f32, largeur: f32, hauteur: f32) -> Annotation {
+        Annotation::Rectangle {
+            zone: Rect {
+                x,
+                y,
+                largeur,
+                hauteur,
+            },
+            trace: None,
+            fond: Some(Couleur::opaque(0, 0, 0)),
+            rotation: 0.0,
+        }
+    }
+
+    fn zone_de(e: &Edition, i: usize) -> (Rect, f32) {
+        match &e.document().annotations[i] {
+            Annotation::Rectangle { zone, rotation, .. }
+            | Annotation::Ellipse { zone, rotation, .. } => (*zone, *rotation),
+            autre => panic!("pas un rectangle : {autre:?}"),
+        }
+    }
+
+    fn avec(annotations: Vec<Annotation>) -> Edition {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.document_mut_hors_historique().annotations = annotations;
+        e
+    }
+
+    /// Une lentille reliée à son détail naît à côté de lui, dans l'image : posée dessus, elle
+    /// cacherait le lien. Près du bord droit, elle passe à gauche.
+    #[test]
+    fn une_loupe_reliee_nait_a_cote_de_son_detail() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Loupe, p(100.0, 120.0), p(130.0, 150.0));
+        tracer(&mut e, Outil::Loupe, p(360.0, 120.0), p(390.0, 150.0));
+        for (i, a_droite) in [(0, true), (1, false)] {
+            let Annotation::Loupe {
+                zone,
+                centre,
+                grossissement,
+                lien,
+                ..
+            } = &e.document().annotations[i]
+            else {
+                panic!("pas une loupe");
+            };
+            assert_eq!(*lien, Some(Lien::Net));
+            let l = lentille(*zone, *centre, *grossissement);
+            let detail = rect_de(zone);
+            assert!(
+                l.x >= 0.0 && l.y >= 0.0 && l.x + l.largeur <= 400.0 && l.y + l.hauteur <= 300.0
+            );
+            if a_droite {
+                assert!(l.x >= detail.x + detail.largeur, "{l:?} {detail:?}");
+            } else {
+                assert!(l.x + l.largeur <= detail.x, "{l:?} {detail:?}");
+            }
+        }
+        assert_eq!(e.document().version(), 5);
+        assert_eq!(e.document().valider(), Ok(()));
+        // Le lien se change, et se retire : la loupe redevient celle de la version 4.
+        e.selectionner(Some(0));
+        assert!(e.lier_les_loupes(Some(Lien::Eclair)));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Loupe {
+                lien: Some(Lien::Eclair),
+                ..
+            }
+        ));
+        e.selectionner(None);
+        e.tout_choisir();
+        assert!(e.lier_les_loupes(None));
+        assert_eq!(e.document().version(), 4);
+    }
+
+    /// Un rectangle choisi a huit poignées d'étirement et une de rotation. Un coin tiré
+    /// l'étire depuis le coin opposé, qui ne bouge pas ; un côté, sur un seul axe. Chaque
+    /// geste s'annule.
+    #[test]
+    fn les_poignees_etirent_un_rectangle_depuis_le_cote_oppose() {
+        let mut e = avec(vec![rectangle_plein(10.0, 10.0, 50.0, 30.0)]);
+        e.selectionner(Some(0));
+        let poignees = e.poignees_choisies(16.0);
+        assert_eq!(poignees.len(), 9);
+        assert!(poignees.iter().any(|q| q.prise == Prise::Tourner));
+        // Le coin bas droit.
+        e.appuyer(Outil::Selection, p(60.5, 40.5), 4.0, &Reglages::default());
+        e.glisser(p(80.5, 70.5));
+        let (apercu, _) = e.apercu(&Reglages::default());
+        assert!(matches!(
+            apercu.annotations[0],
+            Annotation::Rectangle { zone, .. } if zone.largeur == 70.0
+        ));
+        assert_eq!(zone_de(&e, 0).0.largeur, 50.0, "pas avant le relâché");
+        assert!(e.relacher(&Reglages::default()));
+        let (zone, _) = zone_de(&e, 0);
+        assert_eq!(
+            (zone.x, zone.y, zone.largeur, zone.hauteur),
+            (10.0, 10.0, 70.0, 60.0)
+        );
+        // Le côté gauche, tiré au-delà du droit : il ne le traverse pas.
+        e.appuyer(Outil::Selection, p(10.0, 40.0), 4.0, &Reglages::default());
+        e.glisser(p(200.0, 10.0));
+        assert!(e.relacher(&Reglages::default()));
+        let (zone, _) = zone_de(&e, 0);
+        assert_eq!((zone.x, zone.y, zone.hauteur), (78.0, 10.0, 60.0));
+        assert_eq!(zone.largeur, 2.0);
+        assert!(e.annuler());
+        assert!(e.annuler());
+        assert_eq!(zone_de(&e, 0).0.largeur, 50.0);
+    }
+
+    /// La poignée de rotation tourne autour du centre ; un rectangle tourné s'étire dans son
+    /// propre repère : sa poignée « droite », tournée d'un quart de tour, est en bas.
+    #[test]
+    fn un_rectangle_tourne_et_s_etire_dans_son_repere() {
+        let mut e = avec(vec![rectangle_plein(10.0, 10.0, 50.0, 30.0)]);
+        e.selectionner(Some(0));
+        // Centre (35, 25) ; la poignée de rotation, 16 pixels au-dessus du haut.
+        e.appuyer(Outil::Selection, p(35.0, -6.0), 4.0, &Reglages::default());
+        e.glisser(p(66.0, 25.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(
+            zone_de(&e, 0),
+            (
+                Rect {
+                    x: 10.0,
+                    y: 10.0,
+                    largeur: 50.0,
+                    hauteur: 30.0
+                },
+                90.0
+            )
+        );
+        assert_eq!(e.document().version(), 5);
+        // Tourné d'un quart, son côté droit est en bas, en (35, 50).
+        e.appuyer(Outil::Selection, p(35.0, 50.0), 4.0, &Reglages::default());
+        e.glisser(p(35.0, 60.0));
+        assert!(e.relacher(&Reglages::default()));
+        let (zone, rotation) = zone_de(&e, 0);
+        assert_eq!(rotation, 90.0);
+        assert_eq!((zone.largeur, zone.hauteur), (60.0, 30.0));
+        // Le côté opposé — en haut, à l'écran — n'a pas bougé.
+        assert_eq!(zone.centre(), p(35.0, 30.0));
+        // L'aimant pose la rotation sur les multiples de 15° qu'elle frôle.
+        e.regler_l_aimant(Some(aimant(None)));
+        let g = e.gabarit_choisi().unwrap();
+        let prise = mise_en_page::point_de_rotation(&g, 16.0);
+        e.appuyer(Outil::Selection, prise, 4.0, &Reglages::default());
+        // Presque un huitième de tour de plus.
+        let c = g.rect.centre();
+        e.glisser(prise.tourne(c, 43.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(zone_de(&e, 0).1, 135.0);
+        // Il se touche dans son repère : au bout de son grand côté, tourné, à l'écran.
+        assert_eq!(e.toucher(p(35.0, 0.0).tourne(c, 45.0), 1.0), Some(0));
+    }
+
+    /// Un texte s'agrandit par un coin, lettres comprises, sans que le coin opposé bouge.
+    #[test]
+    fn un_texte_s_agrandit_par_son_coin() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let encadre = Reglages {
+            style_de_texte: StyleTexte::Encadre,
+            ..Reglages::default()
+        };
+        e.commencer_texte(p(50.0, 50.0), &encadre, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Ici".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        e.selectionner(Some(0));
+        let avant = e.gabarit_choisi().unwrap();
+        let coin = avant.point(1.0, 1.0);
+        e.appuyer(Outil::Selection, coin, 4.0, &Reglages::default());
+        e.glisser(p(coin.x + avant.rect.largeur * 0.5, coin.y));
+        assert!(e.relacher(&Reglages::default()));
+        let apres = e.gabarit_choisi().unwrap();
+        let Annotation::Texte { taille, .. } = e.document().annotations[0] else {
+            panic!()
+        };
+        assert!((taille / 24.0 - 1.5).abs() < 0.02, "{taille}");
+        let (a, b) = (avant.point(-1.0, -1.0), apres.point(-1.0, -1.0));
+        assert!(
+            (a.x - b.x).abs() < 0.2 && (a.y - b.y).abs() < 0.2,
+            "{a:?} {b:?}"
+        );
+    }
+
+    /// Plusieurs annotations choisies montrent les poignées de leur gabarit commun, et s'y
+    /// étirent ensemble.
+    #[test]
+    fn un_groupe_s_etire_ensemble() {
+        let mut e = avec(vec![
+            rectangle_plein(10.0, 10.0, 20.0, 20.0),
+            rectangle_plein(50.0, 10.0, 20.0, 20.0),
+        ]);
+        e.tout_choisir();
+        assert_eq!(e.selection(), &[0, 1]);
+        assert_eq!(
+            e.poignees_choisies(16.0).len(),
+            8,
+            "pas de rotation pour un groupe"
+        );
+        // Le côté droit du groupe, de 70 à 130 : il double sa largeur.
+        e.appuyer(Outil::Selection, p(70.0, 20.0), 4.0, &Reglages::default());
+        e.glisser(p(130.0, 20.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(
+            zone_de(&e, 0).0,
+            Rect {
+                x: 10.0,
+                y: 10.0,
+                largeur: 40.0,
+                hauteur: 20.0
+            }
+        );
+        assert_eq!(
+            zone_de(&e, 1).0,
+            Rect {
+                x: 90.0,
+                y: 10.0,
+                largeur: 40.0,
+                hauteur: 20.0
+            }
+        );
+    }
+
+    /// Maj et clic ajoute une annotation à la sélection, ou l'en retire.
+    #[test]
+    fn maj_ajoute_a_la_selection_ou_en_retire() {
+        let mut e = avec(vec![
+            rectangle_plein(10.0, 10.0, 20.0, 20.0),
+            rectangle_plein(50.0, 10.0, 20.0, 20.0),
+        ]);
+        e.appuyer_avec(
+            Outil::Selection,
+            p(20.0, 20.0),
+            2.0,
+            &Reglages::default(),
+            false,
+        );
+        e.relacher(&Reglages::default());
+        e.appuyer_avec(
+            Outil::Selection,
+            p(60.0, 20.0),
+            2.0,
+            &Reglages::default(),
+            true,
+        );
+        e.relacher(&Reglages::default());
+        assert_eq!(e.selection(), &[0, 1]);
+        e.appuyer_avec(
+            Outil::Selection,
+            p(20.0, 20.0),
+            2.0,
+            &Reglages::default(),
+            true,
+        );
+        assert!(!e.relacher(&Reglages::default()));
+        assert_eq!(e.selection(), &[1]);
+        // Un clic avec Maj, sans glisser, passe par la bascule : elle ajoute, puis retire.
+        e.basculer_dans_la_selection(0);
+        assert_eq!(e.selection(), &[0, 1]);
+        e.basculer_dans_la_selection(1);
+        assert_eq!(e.selection(), &[0]);
+        e.basculer_dans_la_selection(1);
+        assert_eq!(e.selection(), &[0, 1]);
+        // Les flèches poussent la sélection, en un geste chacune.
+        assert!(e.pousser(1.0, -10.0));
+        assert_eq!(
+            zone_de(&e, 1).0,
+            Rect {
+                x: 51.0,
+                y: 0.0,
+                largeur: 20.0,
+                hauteur: 20.0
+            }
+        );
+        assert!(e.annuler());
+        assert_eq!(zone_de(&e, 1).0.x, 50.0);
+    }
+
+    /// Aligner : sur la sélection, sur l'image, sur le repère le plus proche. Répartir : à
+    /// vides égaux entre les extrêmes, d'un bord à l'autre de l'image, ou à un écart donné.
+    #[test]
+    fn aligner_et_repartir() {
+        let trois = || {
+            avec(vec![
+                rectangle_plein(10.0, 10.0, 20.0, 20.0),
+                rectangle_plein(100.0, 40.0, 40.0, 10.0),
+                rectangle_plein(50.0, 80.0, 10.0, 30.0),
+            ])
+        };
+        let xs = |e: &Edition| (0..3).map(|i| zone_de(e, i).0.x).collect::<Vec<_>>();
+        let mut e = trois();
+        e.tout_choisir();
+        assert!(e.aligner(Bord::Gauche, Reference::Selection));
+        assert_eq!(xs(&e), [10.0, 10.0, 10.0]);
+        assert!(!e.aligner(Bord::Gauche, Reference::Selection), "déjà fait");
+        assert!(e.aligner(Bord::CentreH, Reference::Image));
+        assert_eq!(xs(&e), [190.0, 180.0, 195.0]);
+        assert!(e.aligner(Bord::Bas, Reference::Selection));
+        assert!((0..3).all(|i| {
+            let z = zone_de(&e, i).0;
+            z.y + z.hauteur == 110.0
+        }));
+        // Sans repère, rien ; avec, sur le plus proche.
+        assert!(!e.aligner(Bord::Gauche, Reference::Reperes));
+        e.document_mut_hors_historique().reperes = Some(Reperes {
+            verticaux: vec![5.0, 300.0],
+            horizontaux: Vec::new(),
+        });
+        assert!(e.aligner(Bord::Droite, Reference::Reperes));
+        assert!((0..3).all(|i| {
+            let z = zone_de(&e, i).0;
+            z.x + z.largeur == 300.0
+        }));
+
+        // Répartir à vides égaux : les extrêmes restent, le milieu se place.
+        let mut e = trois();
+        e.tout_choisir();
+        assert!(e.repartir(Axe::Horizontal, None, Reference::Selection));
+        // De 10 à 140, 70 de largeurs : deux vides de 30 ; celui du milieu passe de 50 à 60.
+        assert_eq!(xs(&e), [10.0, 100.0, 60.0]);
+        assert!(
+            !e.repartir(Axe::Horizontal, None, Reference::Selection),
+            "déjà fait"
+        );
+        let mut e = trois();
+        e.tout_choisir();
+        assert!(e.repartir(Axe::Horizontal, Some(5.0), Reference::Selection));
+        assert_eq!(xs(&e), [10.0, 50.0, 35.0]);
+        // D'un bord à l'autre de l'image : quatre vides égaux de (400 − 70) / 4.
+        let mut e = trois();
+        e.tout_choisir();
+        assert!(e.repartir(Axe::Horizontal, None, Reference::Image));
+        assert_eq!(xs(&e), [82.5, 277.5, 185.0]);
+        // Deux annotations ne se répartissent pas entre elles à vides égaux.
+        let mut e = trois();
+        e.selectionner(Some(0));
+        e.basculer_dans_la_selection(1);
+        assert!(!e.repartir(Axe::Vertical, None, Reference::Selection));
+    }
+
+    fn aimant(grille: Option<f32>) -> Aimant {
+        Aimant {
+            grille,
+            reperes: true,
+            image: true,
+            objets: true,
+            seuil: 3.0,
+        }
+    }
+
+    /// Ce qu'on déplace s'aimante à la grille, aux repères, aux autres annotations, et le dit
+    /// d'une ligne de rappel ; sans aimant — ⌘ tenu —, il va où va le pointeur.
+    #[test]
+    fn l_aimant_pose_ce_qu_on_deplace_sur_une_cible() {
+        let mut e = avec(vec![
+            rectangle_plein(12.0, 100.0, 20.0, 20.0),
+            rectangle_plein(200.0, 213.0, 20.0, 20.0),
+        ]);
+        e.regler_l_aimant(Some(aimant(Some(10.0))));
+        e.selectionner(Some(0));
+        // De 12 à 27,3 : les bords tombent à 2,7 de la grille ; le gauche se pose sur 30.
+        e.appuyer(Outil::Selection, p(20.0, 110.0), 2.0, &Reglages::default());
+        e.glisser(p(35.3, 110.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(zone_de(&e, 0).0.x, 30.0);
+        // Un repère en x = 150 : le bord droit s'y pose, et une ligne de rappel le montre.
+        e.regler_l_aimant(Some(aimant(None)));
+        e.document_mut_hors_historique().reperes = Some(Reperes {
+            verticaux: vec![150.0],
+            horizontaux: Vec::new(),
+        });
+        // De 30 à 128,2 : le bord droit tombe à 1,8 du repère.
+        e.appuyer(Outil::Selection, p(40.0, 110.0), 2.0, &Reglages::default());
+        e.glisser(p(138.2, 110.0));
+        assert!(
+            e.rappels()
+                .iter()
+                .any(|r| r.verticale && r.position == 150.0)
+        );
+        assert!(e.relacher(&Reglages::default()));
+        assert!(e.rappels().is_empty());
+        assert_eq!(zone_de(&e, 0).0.x, 130.0);
+        // Le bas d'une autre annotation, en y = 233 : le bas s'y pose.
+        e.appuyer(Outil::Selection, p(140.0, 110.0), 2.0, &Reglages::default());
+        e.glisser(p(140.0, 221.5));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(zone_de(&e, 0).0.y, 213.0);
+        // Sans aimant, au pixel près.
+        e.regler_l_aimant(None);
+        e.appuyer(Outil::Selection, p(140.0, 220.0), 2.0, &Reglages::default());
+        e.glisser(p(141.3, 220.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(zone_de(&e, 0).0.x, 131.3);
+    }
+
+    /// Au tracé, seules les zones s'aimantent — rectangle, ellipse, projecteur, loupe. Le
+    /// bout d'une flèche désigne ce qui est sous lui : aimanté, il mentirait.
+    #[test]
+    fn seules_les_zones_s_aimantent_au_trace() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.regler_l_aimant(Some(aimant(Some(10.0))));
+        tracer(&mut e, Outil::Rectangle, p(12.0, 13.0), p(57.0, 58.0));
+        assert_eq!(
+            zone_de(&e, 0).0,
+            Rect {
+                x: 10.0,
+                y: 10.0,
+                largeur: 50.0,
+                hauteur: 50.0
+            }
+        );
+        tracer(&mut e, Outil::Fleche, p(12.0, 13.0), p(57.0, 58.0));
+        assert!(matches!(
+            e.document().annotations[1],
+            Annotation::Fleche { de, vers, .. } if de == p(12.0, 13.0) && vers == p(57.0, 58.0)
+        ));
+    }
+
+    /// Un repère se tire d'une règle, se reprend sur l'image, se retire en le rendant à sa
+    /// règle ; chaque geste s'annule, et le document le garde (version 5).
+    #[test]
+    fn les_reperes_se_posent_se_tirent_et_se_retirent() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        e.commencer_un_repere(true, -8.0);
+        e.glisser(p(100.0, -2.0));
+        assert_eq!(e.reperes_affiches(), None, "hors de l'image, pas encore");
+        e.glisser(p(100.0, 40.4));
+        assert_eq!(e.reperes_affiches().unwrap().horizontaux, [40.0]);
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(e.reperes().unwrap().horizontaux, [40.0]);
+        assert!(e.est_modifie());
+        assert_eq!(e.document().version(), 5);
+        assert_eq!(e.repere_sous(p(250.0, 41.0), 2.0), Some((true, 0)));
+        // Repris sur l'image, à l'outil de sélection.
+        e.appuyer(Outil::Selection, p(250.0, 41.0), 2.0, &Reglages::default());
+        e.glisser(p(250.0, 80.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(e.reperes().unwrap().horizontaux, [80.0]);
+        // Rendu à sa règle : il s'en va.
+        e.appuyer(Outil::Selection, p(250.0, 80.0), 2.0, &Reglages::default());
+        e.glisser(p(250.0, -10.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(e.reperes(), None);
+        assert_eq!(e.document().version(), 1);
+        assert!(e.annuler());
+        assert_eq!(e.reperes().unwrap().horizontaux, [80.0]);
+        // Le document les écrit et les relit.
+        let relu = Document::lire(&e.document().ecrire()).unwrap();
+        assert_eq!(relu.reperes, e.document().reperes);
+        // Un repère vertical vient de la règle de gauche.
+        e.commencer_un_repere(false, -5.0);
+        e.glisser(p(120.6, 10.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(e.reperes().unwrap().verticaux, [121.0]);
+    }
+
+    /// L'outil bulle : on appuie sur la cible, on relâche où la bulle s'écrit. Elle porte la
+    /// forme, la queue, le bord et l'ombre des réglages ; un texte qui perd son fond les perd
+    /// aussi, et le document reste valide à chaque pas.
+    #[test]
+    fn la_bulle_se_tire_de_sa_cible_a_sa_place_et_s_habille() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let bd = Reglages {
+            forme_de_bulle: FormeDeBulle::Nuage,
+            queue: Queue::Pensee,
+            bord: true,
+            ombre: true,
+            alignement: Alignement::Centre,
+            ..Reglages::default()
+        };
+        e.appuyer(Outil::Bulle, p(100.0, 150.0), 4.0, &bd);
+        e.glisser(p(200.0, 60.0));
+        assert!(!e.relacher(&bd), "rien avant d'avoir écrit");
+        e.texte_en_cours_mut().unwrap().contenu = "Pensez-y\nici".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        let a = e.document().annotations[0].clone();
+        assert!(matches!(
+            a,
+            Annotation::Texte {
+                position,
+                pointe: Some(pointe),
+                fond: Some(_),
+                forme: Some(FormeDeBulle::Nuage),
+                queue: Some(Queue::Pensee),
+                bord: Some(_),
+                ombre: true,
+                alignement: Alignement::Centre,
+                ..
+            } if position == p(200.0, 60.0) && pointe == p(100.0, 150.0)
+        ));
+        assert_eq!(e.document().version(), 5);
+        assert_eq!(e.document().valider(), Ok(()));
+        // Un clic, sans glisser, la pose près de sa cible.
+        e.commencer_bulle(p(300.0, 250.0), None, &bd);
+        e.texte_en_cours_mut().unwrap().contenu = "Là".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        e.selectionner(Some(1));
+        assert_eq!(
+            e.habit_des_textes(),
+            Some(Habit {
+                forme: FormeDeBulle::Nuage,
+                queue: Queue::Pensee,
+                bord: true,
+                ombre: true,
+                alignement: Alignement::Centre,
+            })
+        );
+        // Encadré : plus de pointe, plus de queue ; la forme, le bord et l'ombre restent.
+        assert!(e.styler_les_textes(StyleTexte::Encadre));
+        assert!(matches!(
+            e.document().annotations[1],
+            Annotation::Texte {
+                pointe: None,
+                queue: None,
+                forme: Some(FormeDeBulle::Nuage),
+                bord: Some(_),
+                ombre: true,
+                ..
+            }
+        ));
+        assert_eq!(e.document().valider(), Ok(()));
+        // Simple : sans fond, rien de la bulle ne reste.
+        assert!(e.styler_les_textes(StyleTexte::Simple));
+        assert!(matches!(
+            e.document().annotations[1],
+            Annotation::Texte {
+                fond: None,
+                forme: None,
+                bord: None,
+                ombre: false,
+                ..
+            }
+        ));
+        assert_eq!(e.document().valider(), Ok(()));
+        // Les réglages de la barre rhabillent la bulle choisie.
+        e.selectionner(Some(0));
+        let simple = Reglages {
+            forme_de_bulle: FormeDeBulle::Cri,
+            queue: Queue::Trait,
+            ..Reglages::default()
+        };
+        assert!(e.habiller_les_bulles(&simple));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Texte {
+                forme: Some(FormeDeBulle::Cri),
+                queue: Some(Queue::Trait),
+                bord: None,
+                ombre: false,
+                ..
+            }
+        ));
+        assert!(e.aligner_les_textes(Alignement::Droite));
         assert_eq!(e.document().valider(), Ok(()));
     }
 

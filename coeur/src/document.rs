@@ -32,8 +32,11 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 3 — figée par la 0.6.0 : la flèche courbe et la flèche à double pointe, le texte
 ///   sur un fond (ADR 0034) ;
 /// - version 4 — figée par la 0.7.0 : le projecteur, la loupe, la bulle — un texte encadré
-///   qui pointe —, le fond dégradé du cadre (ADR 0037).
-pub const VERSION: u32 = 4;
+///   qui pointe —, le fond dégradé du cadre (ADR 0037) ;
+/// - version 5 — ouverte : la rotation d'un rectangle, d'une ellipse et d'un texte,
+///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
+///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040).
+pub const VERSION: u32 = 5;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -41,6 +44,10 @@ const VERSION_DES_STYLES: u32 = 3;
 /// La version du format qui a introduit le projecteur, la loupe, la bulle et le fond dégradé
 /// du cadre : ce qu'il faut à une notice (ADR 0037, issue #44).
 pub(crate) const VERSION_DE_LA_NOTICE: u32 = 4;
+
+/// La version du format qui a introduit la mise en page : la rotation, l'alignement des
+/// lignes, le phylactère, le lien d'une loupe, les repères (ADR 0040, issues #45 à #49).
+pub(crate) const VERSION_DE_LA_MISE_EN_PAGE: u32 = 5;
 
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
 /// et pour la lecture : elles ne peuvent pas se contredire.
@@ -59,6 +66,56 @@ pub struct Document {
     /// Ce qui entoure la capture dans l'image aplatie, posé après les annotations — depuis la
     /// version 2 du format.
     pub cadre: Option<Cadre>,
+    /// Les repères tirés des règles de l'éditeur, pour y aligner les annotations — depuis la
+    /// version 5 du format. Ils ne se dessinent pas.
+    pub reperes: Option<Reperes>,
+}
+
+/// Les repères d'un document (issue #47) : des droites verticales, chacune à son abscisse, et
+/// horizontales, chacune à son ordonnée, en pixels de l'image d'origine. Ils servent à aligner
+/// et à aimanter dans l'éditeur ; le rendu ne les voit pas.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reperes {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verticaux: Vec<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub horizontaux: Vec<f32>,
+}
+
+/// Le plus grand nombre de repères de chaque sens. Au-delà, ils ne guident plus rien.
+pub const REPERES_MAX: usize = 256;
+
+impl Reperes {
+    pub fn est_vide(&self) -> bool {
+        self.verticaux.is_empty() && self.horizontaux.is_empty()
+    }
+
+    fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
+        if self.est_vide() {
+            return Err("aucun repère : des repères vides ne s'écrivent pas".into());
+        }
+        for (sens, valeurs, max) in [
+            ("vertical", &self.verticaux, largeur),
+            ("horizontal", &self.horizontaux, hauteur),
+        ] {
+            if valeurs.len() > REPERES_MAX {
+                return Err(format!(
+                    "{} repères de sens {sens} : il en faut au plus {REPERES_MAX}",
+                    valeurs.len()
+                ));
+            }
+            if let Some(v) = valeurs
+                .iter()
+                .find(|v| !v.is_finite() || **v < 0.0 || **v > max as f32)
+            {
+                return Err(format!(
+                    "repère {sens} en {v} : il doit être dans l'image, de 0 à {max}"
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Le document tel qu'il s'écrit : sa version, déduite, entre son format et son origine.
@@ -72,6 +129,8 @@ struct Ecrit<'a> {
     annotations: &'a [Annotation],
     #[serde(skip_serializing_if = "Option::is_none")]
     cadre: &'a Option<Cadre>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reperes: &'a Option<Reperes>,
 }
 
 /// Le document tel qu'il se lit : sa version, déclarée.
@@ -86,6 +145,8 @@ struct Lu {
     annotations: Vec<Annotation>,
     #[serde(default)]
     cadre: Option<Cadre>,
+    #[serde(default)]
+    reperes: Option<Reperes>,
 }
 
 impl Serialize for Document {
@@ -97,6 +158,7 @@ impl Serialize for Document {
             provenance: &self.provenance,
             annotations: &self.annotations,
             cadre: &self.cadre,
+            reperes: &self.reperes,
         }
         .serialize(s)
     }
@@ -161,21 +223,26 @@ pub enum Annotation {
         #[serde(default, skip_serializing_if = "est_faux")]
         double: bool,
     },
-    /// Un contour, un fond, ou les deux.
+    /// Un contour, un fond, ou les deux. `rotation` : en degrés, dans le sens des aiguilles
+    /// d'une montre, autour du centre de la zone — version 5 du format.
     Rectangle {
         zone: Rect,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         trace: Option<Trace>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fond: Option<Couleur>,
+        #[serde(default, skip_serializing_if = "est_nul")]
+        rotation: f32,
     },
-    /// Inscrite dans `zone`.
+    /// Inscrite dans `zone`, tournée comme un rectangle.
     Ellipse {
         zone: Rect,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         trace: Option<Trace>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fond: Option<Couleur>,
+        #[serde(default, skip_serializing_if = "est_nul")]
+        rotation: f32,
     },
     /// Un trait à main levée, par ses points.
     Crayon { points: Vec<Point>, trace: Trace },
@@ -209,6 +276,27 @@ pub enum Annotation {
         /// module `texte`. Elle demande un fond. Version 4 du format.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pointe: Option<Point>,
+        /// L'alignement des lignes entre elles. Version 5 du format.
+        #[serde(default, skip_serializing_if = "Alignement::est_a_gauche")]
+        alignement: Alignement,
+        /// La forme du fond, celle d'un phylactère (issue #46) : absente, le rectangle aux
+        /// coins arrondis des versions 3 et 4. Elle demande un fond. Version 5 du format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        forme: Option<FormeDeBulle>,
+        /// La façon dont la bulle rejoint sa pointe : absente, le triangle de la version 4.
+        /// Elle demande une pointe. Version 5 du format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        queue: Option<Queue>,
+        /// Le trait qui cerne le fond et sa queue. Il demande un fond. Version 5 du format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bord: Option<Trace>,
+        /// Une ombre douce sous le fond et sa queue. Elle demande un fond. Version 5 du format.
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
+        /// En degrés, dans le sens des aiguilles d'une montre, autour du centre des lignes. La
+        /// pointe d'une bulle ne tourne pas : elle désigne un point de l'image. Version 5.
+        #[serde(default, skip_serializing_if = "est_nul")]
+        rotation: f32,
     },
     /// Une étape numérotée (issue #17) : une pastille pleine de `couleur`, haute de
     /// `taille` pixels et centrée en `centre`, et `numero` dessus, dans l'encre qui se lit sur
@@ -238,7 +326,111 @@ pub enum Annotation {
         grossissement: u32,
         forme: Silhouette,
         trace: Trace,
+        /// Ce qui relie la lentille à son détail, qu'il cerne (issue #45) : absent, rien ne
+        /// les relie. Version 5 du format.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lien: Option<Lien>,
     },
+}
+
+/// L'alignement des lignes d'un texte entre elles : sur la gauche, au centre, sur la droite de
+/// la plus longue (issue #46). Version 5 du format, hors la gauche.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Alignement {
+    #[default]
+    Gauche,
+    Centre,
+    Droite,
+}
+
+impl Alignement {
+    pub const TOUS: [Alignement; 3] = [Alignement::Gauche, Alignement::Centre, Alignement::Droite];
+
+    fn est_a_gauche(&self) -> bool {
+        *self == Alignement::Gauche
+    }
+
+    /// La part de ce qui manque à une ligne pour faire la plus longue, qui se met devant
+    /// elle.
+    pub(crate) fn part(self) -> f32 {
+        match self {
+            Alignement::Gauche => 0.0,
+            Alignement::Centre => 0.5,
+            Alignement::Droite => 1.0,
+        }
+    }
+}
+
+/// La forme du fond d'une bulle — un phylactère (issue #46).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormeDeBulle {
+    /// Le rectangle aux coins arrondis des versions 3 et 4.
+    Arrondie,
+    /// Un rectangle aux coins vifs : l'encadré d'une notice.
+    Rectangle,
+    /// L'ellipse qui passe par les coins du fond.
+    Ovale,
+    /// L'ovale bordé de festons : une pensée.
+    Nuage,
+    /// L'ovale hérissé de pointes : un cri, une alerte.
+    Cri,
+}
+
+impl FormeDeBulle {
+    pub const TOUTES: [FormeDeBulle; 5] = [
+        FormeDeBulle::Arrondie,
+        FormeDeBulle::Rectangle,
+        FormeDeBulle::Ovale,
+        FormeDeBulle::Nuage,
+        FormeDeBulle::Cri,
+    ];
+}
+
+/// La façon dont une bulle rejoint sa pointe (issue #46).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Queue {
+    /// Le triangle de la version 4.
+    Pointe,
+    /// Un triangle aux côtés courbes, qui s'effile : la queue d'une bande dessinée.
+    Courbe,
+    /// Trois ronds qui décroissent jusqu'à la pointe : une pensée.
+    Pensee,
+    /// Un trait droit jusqu'à la pointe : une légende.
+    Trait,
+}
+
+impl Queue {
+    pub const TOUTES: [Queue; 4] = [Queue::Pointe, Queue::Courbe, Queue::Pensee, Queue::Trait];
+}
+
+/// Ce qui relie une loupe à son détail (issue #45). Chacun cerne le détail d'un cadre de la
+/// forme et du trait de la lentille.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lien {
+    /// Deux traits fins, qui joignent le cadre du détail à la lentille par l'extérieur.
+    Net,
+    /// Les mêmes, et le cadre du détail, en pointillé.
+    Pointille,
+    /// Le faisceau qu'ils bordent, teinté : le détail se projette dans la lentille.
+    Faisceau,
+    /// La lentille s'étire en une queue pleine jusqu'au détail, comme une bulle.
+    Bulle,
+    /// Un éclair, du détail à la lentille.
+    Eclair,
+}
+
+impl Lien {
+    pub const TOUS: [Lien; 5] = [
+        Lien::Net,
+        Lien::Pointille,
+        Lien::Faisceau,
+        Lien::Bulle,
+        Lien::Eclair,
+    ];
 }
 
 /// La forme d'un projecteur ou d'une loupe : un rectangle, ou l'ellipse qui s'y inscrit.
@@ -261,6 +453,13 @@ pub const GROSSISSEMENT_MAX: u32 = 8;
 fn est_faux(b: &bool) -> bool {
     !b
 }
+
+fn est_nul(v: &f32) -> bool {
+    *v == 0.0
+}
+
+/// La plus grande rotation admise, en degrés, dans un sens ou dans l'autre : un tour.
+pub const ROTATION_MAX: f32 = 360.0;
 
 /// La plus grande taille de texte admise, en pixels. Au-delà, aucune image ne contient une
 /// lettre entière, et les coordonnées des contours s'approchent de ce qu'un nombre à virgule
@@ -470,9 +669,14 @@ impl Annotation {
     /// sa version n'est pas dite ici. Un champ ajouté, lui, se dit à la main.
     pub fn version_requise(&self) -> u32 {
         match self {
+            Annotation::Rectangle { rotation, .. } | Annotation::Ellipse { rotation, .. } => {
+                if *rotation != 0.0 {
+                    VERSION_DE_LA_MISE_EN_PAGE
+                } else {
+                    1
+                }
+            }
             Annotation::Ligne { .. }
-            | Annotation::Rectangle { .. }
-            | Annotation::Ellipse { .. }
             | Annotation::Crayon { .. }
             | Annotation::Surligneur { .. } => 1,
             Annotation::Fleche { milieu, double, .. } => {
@@ -482,8 +686,26 @@ impl Annotation {
                     1
                 }
             }
-            Annotation::Texte { fond, pointe, .. } => {
-                if pointe.is_some() {
+            Annotation::Texte {
+                fond,
+                pointe,
+                alignement,
+                forme,
+                queue,
+                bord,
+                ombre,
+                rotation,
+                ..
+            } => {
+                if *alignement != Alignement::Gauche
+                    || forme.is_some()
+                    || queue.is_some()
+                    || bord.is_some()
+                    || *ombre
+                    || *rotation != 0.0
+                {
+                    VERSION_DE_LA_MISE_EN_PAGE
+                } else if pointe.is_some() {
                     VERSION_DE_LA_NOTICE
                 } else if fond.is_some() {
                     VERSION_DES_STYLES
@@ -503,6 +725,7 @@ impl Annotation {
                 zone.max(motif)
             }
             Annotation::Etape { .. } => 2,
+            Annotation::Loupe { lien: Some(_), .. } => VERSION_DE_LA_MISE_EN_PAGE,
             Annotation::Projecteur { .. } | Annotation::Loupe { .. } => VERSION_DE_LA_NOTICE,
         }
     }
@@ -616,6 +839,7 @@ impl Document {
             provenance: None,
             annotations: Vec::new(),
             cadre: None,
+            reperes: None,
         };
         document.valider()?;
         Ok((document, lue.avertissements))
@@ -625,10 +849,12 @@ impl Document {
     /// qu'il emploie (ADR 0017).
     pub fn version(&self) -> u32 {
         let cadre = self.cadre.as_ref().map(Cadre::version_requise);
+        let reperes = self.reperes.as_ref().map(|_| VERSION_DE_LA_MISE_EN_PAGE);
         self.annotations
             .iter()
             .map(Annotation::version_requise)
             .chain(cadre)
+            .chain(reperes)
             .max()
             .unwrap_or(1)
     }
@@ -660,10 +886,19 @@ impl Document {
                 let quoi = match annotation {
                     Annotation::Masque { .. } => "cette zone ou ce motif de masque",
                     Annotation::Fleche { .. } => "cette courbe ou cette double pointe",
+                    Annotation::Rectangle { .. } | Annotation::Ellipse { .. } => "cette rotation",
+                    Annotation::Texte { .. } if requise >= VERSION_DE_LA_MISE_EN_PAGE => {
+                        "cette rotation, cet alignement ou cette forme de bulle"
+                    }
                     Annotation::Texte {
                         pointe: Some(_), ..
                     } => "cette pointe de bulle",
                     Annotation::Texte { .. } => "ce fond de texte",
+                    Annotation::Loupe { lien: Some(_), .. }
+                        if lu.version >= VERSION_DE_LA_NOTICE =>
+                    {
+                        "ce lien de loupe"
+                    }
                     _ => "ce type",
                 };
                 return Err(Erreur::DocumentInvalide(format!(
@@ -689,12 +924,20 @@ impl Document {
                 lu.version
             )));
         }
+        if lu.reperes.is_some() && lu.version < VERSION_DE_LA_MISE_EN_PAGE {
+            return Err(Erreur::DocumentInvalide(format!(
+                "les repères sont de la version {VERSION_DE_LA_MISE_EN_PAGE} du format, et le \
+                 document se déclare en version {}",
+                lu.version
+            )));
+        }
         let document = Document {
             format: lu.format,
             origine: lu.origine,
             provenance: lu.provenance,
             annotations: lu.annotations,
             cadre: lu.cadre,
+            reperes: lu.reperes,
         };
         document.valider()?;
         Ok(document)
@@ -766,6 +1009,11 @@ impl Document {
             }
         }
         valider_les_projecteurs(&self.annotations).map_err(Erreur::DocumentInvalide)?;
+        if let Some(reperes) = &self.reperes {
+            reperes
+                .valider(o.largeur, o.hauteur)
+                .map_err(|raison| Erreur::DocumentInvalide(format!("repères : {raison}")))?;
+        }
         if let Some(cadre) = &self.cadre {
             cadre
                 .valider(o.largeur, o.hauteur)
@@ -918,9 +1166,20 @@ impl Annotation {
                 }
                 trace.valider()
             }
-            Annotation::Rectangle { zone, trace, fond }
-            | Annotation::Ellipse { zone, trace, fond } => {
+            Annotation::Rectangle {
+                zone,
+                trace,
+                fond,
+                rotation,
+            }
+            | Annotation::Ellipse {
+                zone,
+                trace,
+                fond,
+                rotation,
+            } => {
                 zone.valider()?;
+                valider_la_rotation(*rotation)?;
                 if trace.is_none() && fond.is_none() {
                     return Err("ni contour ni fond : elle ne dessinerait rien".into());
                 }
@@ -983,9 +1242,32 @@ impl Annotation {
                 contour,
                 fond,
                 pointe,
+                forme,
+                queue,
+                bord,
+                ombre,
+                rotation,
                 ..
             } => {
                 valider_points(&[*position], 1)?;
+                valider_la_rotation(*rotation)?;
+                if fond.is_none() {
+                    if forme.is_some() {
+                        return Err(
+                            "une forme de bulle sans fond : elle n'aurait rien à former".into()
+                        );
+                    }
+                    if bord.is_some() {
+                        return Err("un bord sans fond : il n'aurait rien à cerner".into());
+                    }
+                    if *ombre {
+                        return Err("une ombre sans fond : elle n'aurait rien à porter".into());
+                    }
+                }
+                if queue.is_some() && pointe.is_none() {
+                    return Err("une queue sans pointe : elle n'aurait nulle part où aller".into());
+                }
+                bord.map_or(Ok(()), |t| t.valider())?;
                 if let Some(pointe) = pointe {
                     if fond.is_none() {
                         return Err(
@@ -1068,6 +1350,16 @@ impl Annotation {
             }
         }
     }
+}
+
+/// Une rotation, en degrés : un nombre fini, d'au plus un tour dans un sens ou dans l'autre.
+fn valider_la_rotation(rotation: f32) -> Result<(), String> {
+    if !rotation.is_finite() || rotation.abs() > ROTATION_MAX {
+        return Err(format!(
+            "rotation {rotation} : un nombre de degrés, de -{ROTATION_MAX} à {ROTATION_MAX}"
+        ));
+    }
+    Ok(())
 }
 
 /// Ce que les projecteurs d'un document doivent avoir en commun : ils percent un même voile,
@@ -1172,6 +1464,31 @@ mod tests {
             )
     }
 
+    /// La version 5 : un rectangle et une ellipse tournés, un phylactère, une loupe liée à son
+    /// détail, des repères — un de chaque.
+    fn exemple_v5() -> String {
+        exemple_v4()
+            .replacen(r#""version": 4"#, r#""version": 5"#, 1)
+            .replacen(
+                "\n  ],\n  \"cadre\"",
+                r##",
+    { "type": "rectangle", "zone": { "x": 2, "y": 2, "largeur": 8, "hauteur": 4 }, "trace": { "couleur": "#e5484d", "epaisseur": 1 }, "rotation": 30 },
+    { "type": "ellipse", "zone": { "x": 2, "y": 2, "largeur": 8, "hauteur": 4 }, "fond": "#0090ff", "rotation": -45 },
+    { "type": "texte", "position": [3, 3], "texte": "Là\nici", "taille": 3, "couleur": "#111111", "graisse": "grasse", "fond": "#ffffff", "pointe": [18, 9], "alignement": "centre", "forme": "nuage", "queue": "pensee", "bord": { "couleur": "#111111", "epaisseur": 0.5 }, "ombre": true, "rotation": 8 },
+    { "type": "loupe", "zone": { "x": 1, "y": 6, "largeur": 2, "hauteur": 2 }, "centre": [15, 3], "grossissement": 2, "forme": "ellipse", "trace": { "couleur": "#ffffff", "epaisseur": 1 }, "lien": "faisceau" }
+  ],
+  "cadre""##,
+                1,
+            )
+            .replacen(
+                "\n}",
+                r#",
+  "reperes": { "verticaux": [4, 10.5], "horizontaux": [5] }
+}"#,
+                1,
+            )
+    }
+
     fn refus(json: &str) -> Erreur {
         Document::lire(json).expect_err("ce document aurait dû être refusé")
     }
@@ -1225,6 +1542,12 @@ mod tests {
                 }),
                 fond: None,
                 pointe: None,
+                alignement: crate::Alignement::Gauche,
+                forme: None,
+                queue: None,
+                bord: None,
+                ombre: false,
+                rotation: 0.0,
             }
         );
         assert_eq!(
@@ -1339,16 +1662,16 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 5, 17] {
+        for version in [0, 6, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 5, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(5));
+        let json = remplacer(r#""version": 1,"#, r#""version": 6, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(6));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 4"), "{message}");
+        assert!(message.contains("versions 1 à 5"), "{message}");
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1410,7 +1733,7 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v4()).unwrap();
+        let document = Document::lire(&exemple_v5()).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
     }
 
@@ -1534,6 +1857,337 @@ mod tests {
             message.contains("dégradé") && message.contains("version 4"),
             "{message}"
         );
+    }
+
+    // --- La version 5 et la mise en page (ADR 0040) ---------------------------------------
+
+    #[test]
+    fn lit_la_mise_en_page_en_version_5_et_la_reecrit() {
+        let document = Document::lire(&exemple_v5()).unwrap();
+        let n = document.annotations.len();
+        let [rectangle, ellipse, phylactere, loupe] = &document.annotations[n - 4..] else {
+            unreachable!()
+        };
+        assert!(matches!(rectangle, Annotation::Rectangle { rotation, .. } if *rotation == 30.0));
+        assert!(matches!(ellipse, Annotation::Ellipse { rotation, .. } if *rotation == -45.0));
+        assert!(matches!(
+            phylactere,
+            Annotation::Texte {
+                alignement: Alignement::Centre,
+                forme: Some(FormeDeBulle::Nuage),
+                queue: Some(Queue::Pensee),
+                bord: Some(_),
+                ombre: true,
+                rotation,
+                ..
+            } if *rotation == 8.0
+        ));
+        assert!(matches!(
+            loupe,
+            Annotation::Loupe {
+                lien: Some(Lien::Faisceau),
+                ..
+            }
+        ));
+        assert_eq!(
+            document.reperes,
+            Some(Reperes {
+                verticaux: vec![4.0, 10.5],
+                horizontaux: vec![5.0],
+            })
+        );
+        assert_eq!(version_ecrite(&document), 5);
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        crate::aplatir(&document, &png()).unwrap();
+    }
+
+    /// Chaque élément de la mise en page, seul, fait écrire le document en version 5 ; retiré,
+    /// il revient à la version de ce qu'il emploie encore — et ne s'écrit plus.
+    #[test]
+    fn chaque_element_de_la_mise_en_page_seul_fait_la_version_5() {
+        let (document, _) = Document::nouveau("origine.png", &png()).unwrap();
+        let rectangle = Annotation::Rectangle {
+            zone: Rect {
+                x: 2.0,
+                y: 2.0,
+                largeur: 6.0,
+                hauteur: 4.0,
+            },
+            trace: None,
+            fond: Some(Couleur::opaque(0, 0, 0)),
+            rotation: 0.0,
+        };
+        let texte = Annotation::Texte {
+            position: Point::new(2.0, 2.0),
+            texte: "a\nbc".into(),
+            taille: 3.0,
+            couleur: Couleur::opaque(0, 0, 0),
+            graisse: Graisse::Normale,
+            contour: None,
+            fond: Some(Couleur::opaque(255, 255, 255)),
+            pointe: Some(Point::new(18.0, 9.0)),
+            alignement: Alignement::Gauche,
+            forme: None,
+            queue: None,
+            bord: None,
+            ombre: false,
+            rotation: 0.0,
+        };
+        let loupe = Annotation::Loupe {
+            zone: RectPx {
+                x: 1,
+                y: 1,
+                largeur: 2,
+                hauteur: 2,
+            },
+            centre: Point::new(14.0, 5.0),
+            grossissement: 2,
+            forme: Silhouette::Rectangle,
+            trace: Trace {
+                couleur: Couleur::opaque(0, 0, 0),
+                epaisseur: 1.0,
+            },
+            lien: None,
+        };
+        let avec = |a: &Annotation, changer: &dyn Fn(&mut Annotation)| {
+            let mut a = a.clone();
+            changer(&mut a);
+            let mut d = document.clone();
+            d.annotations.push(a);
+            d
+        };
+        let cas: Vec<(&str, Document, u64, &str)> = vec![
+            (
+                "rotation d'un rectangle",
+                avec(&rectangle, &|a| {
+                    if let Annotation::Rectangle { rotation, .. } = a {
+                        *rotation = 15.0;
+                    }
+                }),
+                1,
+                "rotation",
+            ),
+            (
+                "alignement",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { alignement, .. } = a {
+                        *alignement = Alignement::Droite;
+                    }
+                }),
+                4,
+                "alignement",
+            ),
+            (
+                "forme de bulle",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { forme, .. } = a {
+                        *forme = Some(FormeDeBulle::Cri);
+                    }
+                }),
+                4,
+                "forme",
+            ),
+            (
+                "queue",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { queue, .. } = a {
+                        *queue = Some(Queue::Courbe);
+                    }
+                }),
+                4,
+                "queue",
+            ),
+            (
+                "bord",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { bord, .. } = a {
+                        *bord = Some(Trace {
+                            couleur: Couleur::opaque(0, 0, 0),
+                            epaisseur: 1.0,
+                        });
+                    }
+                }),
+                4,
+                "bord",
+            ),
+            (
+                "ombre",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { ombre, .. } = a {
+                        *ombre = true;
+                    }
+                }),
+                4,
+                "ombre",
+            ),
+            (
+                "rotation d'un texte",
+                avec(&texte, &|a| {
+                    if let Annotation::Texte { rotation, .. } = a {
+                        *rotation = -20.0;
+                    }
+                }),
+                4,
+                "rotation",
+            ),
+            (
+                "lien de loupe",
+                avec(&loupe, &|a| {
+                    if let Annotation::Loupe { lien, .. } = a {
+                        *lien = Some(Lien::Eclair);
+                    }
+                }),
+                4,
+                "lien",
+            ),
+        ];
+        for (quoi, d, sans, champ) in cas {
+            assert_eq!(version_ecrite(&d), 5, "{quoi}");
+            assert_eq!(Document::lire(&d.ecrire()).unwrap(), d, "{quoi}");
+            crate::aplatir(&d, &png()).unwrap_or_else(|e| panic!("{quoi} : {e}"));
+            // Retiré, l'élément ne s'écrit plus, et la version revient.
+            let mut retire = d.clone();
+            match retire.annotations.last_mut().unwrap() {
+                Annotation::Rectangle { rotation, .. } => *rotation = 0.0,
+                Annotation::Texte {
+                    alignement,
+                    forme,
+                    queue,
+                    bord,
+                    ombre,
+                    rotation,
+                    ..
+                } => {
+                    *alignement = Alignement::Gauche;
+                    *forme = None;
+                    *queue = None;
+                    *bord = None;
+                    *ombre = false;
+                    *rotation = 0.0;
+                }
+                Annotation::Loupe { lien, .. } => *lien = None,
+                _ => unreachable!(),
+            }
+            assert_eq!(version_ecrite(&retire), sans, "{quoi}");
+            assert!(
+                !retire.ecrire().contains(&format!("\"{champ}\"")),
+                "{quoi} : {}",
+                retire.ecrire()
+            );
+        }
+        let mut d = document.clone();
+        d.reperes = Some(Reperes {
+            verticaux: vec![3.0],
+            horizontaux: Vec::new(),
+        });
+        assert_eq!(version_ecrite(&d), 5);
+        assert!(!d.ecrire().contains("horizontaux"));
+        assert_eq!(Document::lire(&d.ecrire()).unwrap(), d);
+        d.reperes = None;
+        assert_eq!(version_ecrite(&d), 1);
+    }
+
+    /// Ce que la version 5 ajoute, dans un document qui se déclare en version 4 : la 0.7.0 le
+    /// refuserait pour « champ inconnu », il est refusé ici aussi, en le nommant.
+    #[test]
+    fn refuse_la_mise_en_page_dans_un_document_de_version_4() {
+        let v4 = |json: String| json.replacen(r#""version": 5"#, r#""version": 4"#, 1);
+        let base = Document::lire(&exemple_v4()).unwrap();
+        let v5 = Document::lire(&exemple_v5()).unwrap();
+        let n = v5.annotations.len();
+        for (annotation, quoi) in [
+            (&v5.annotations[n - 4], "rotation"),
+            (&v5.annotations[n - 3], "rotation"),
+            (&v5.annotations[n - 2], "forme de bulle"),
+            (&v5.annotations[n - 1], "lien de loupe"),
+        ] {
+            let mut d = base.clone();
+            d.annotations.push(annotation.clone());
+            let message = refus(&v4(d.ecrire())).to_string();
+            assert!(
+                message.contains(quoi) && message.contains("version 5"),
+                "{quoi} : {message}"
+            );
+        }
+        let mut d = base.clone();
+        d.reperes = v5.reperes.clone();
+        let message = refus(&v4(d.ecrire())).to_string();
+        assert!(
+            message.contains("repères") && message.contains("version 5"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn refuse_une_mise_en_page_qui_ne_se_rend_pas() {
+        let v5 = exemple_v5();
+        let phylactere = r##""fond": "#ffffff", "pointe": [18, 9], "alignement": "centre", "forme": "nuage", "queue": "pensee", "bord": { "couleur": "#111111", "epaisseur": 0.5 }, "ombre": true, "rotation": 8"##;
+        assert!(v5.contains(phylactere));
+        for (de, par, attendu) in [
+            (r#""rotation": 30"#, r#""rotation": 400"#, "rotation 400"),
+            (r#""rotation": -45"#, r#""rotation": -361"#, "rotation -361"),
+            (
+                phylactere,
+                r#""alignement": "centre", "forme": "nuage""#,
+                "forme de bulle sans fond",
+            ),
+            (
+                phylactere,
+                r##""bord": { "couleur": "#111111", "epaisseur": 0.5 }"##,
+                "bord sans fond",
+            ),
+            (phylactere, r#""ombre": true"#, "ombre sans fond"),
+            (
+                phylactere,
+                r##""fond": "#ffffff", "queue": "trait""##,
+                "queue sans pointe",
+            ),
+            (
+                r#""epaisseur": 0.5 }"#,
+                r#""epaisseur": 0 }"#,
+                "épaisseur de trait 0",
+            ),
+            (
+                r#""alignement": "centre""#,
+                r#""alignement": "justifie""#,
+                "justifie",
+            ),
+            (r#""forme": "nuage""#, r#""forme": "etoile""#, "etoile"),
+            (r#""queue": "pensee""#, r#""queue": "fleche""#, "fleche"),
+            (r#""lien": "faisceau""#, r#""lien": "corde""#, "corde"),
+            (
+                r#""verticaux": [4, 10.5]"#,
+                r#""verticaux": [4, 21]"#,
+                "repère vertical en 21",
+            ),
+            (
+                r#""horizontaux": [5]"#,
+                r#""horizontaux": [-1]"#,
+                "repère horizontal en -1",
+            ),
+            (
+                r#""verticaux": [4, 10.5], "horizontaux": [5]"#,
+                "",
+                "aucun repère",
+            ),
+            (
+                r#""reperes": { "verticaux""#,
+                r#""reperes": { "obliques": [1], "verticaux""#,
+                "obliques",
+            ),
+        ] {
+            assert!(v5.contains(de), "{de}");
+            let message = refus(&v5.replacen(de, par, 1)).to_string();
+            assert!(message.contains(attendu), "{attendu} : {message}");
+        }
+        let trop: Vec<String> = (0..=REPERES_MAX).map(|i| format!("{}", i % 20)).collect();
+        let message = refus(&v5.replacen(
+            r#""verticaux": [4, 10.5]"#,
+            &format!(r#""verticaux": [{}]"#, trop.join(", ")),
+            1,
+        ))
+        .to_string();
+        assert!(message.contains("au plus 256"), "{message}");
     }
 
     #[test]
@@ -1660,6 +2314,12 @@ mod tests {
             contour: None,
             fond,
             pointe: None,
+            alignement: crate::Alignement::Gauche,
+            forme: None,
+            queue: None,
+            bord: None,
+            ombre: false,
+            rotation: 0.0,
         };
         let (document, _) = Document::nouveau("origine.png", &png()).unwrap();
         for (annotation, version) in [
