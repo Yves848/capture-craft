@@ -24,7 +24,6 @@ pub static TEXTES: Textes = Textes {
         un_de_moins: "Un de moins",
         un_de_plus: "Un de plus",
         effacer_la_recherche: "Effacer la recherche",
-        touche: |touche| format!("Touche {touche}"),
         aucun: "Aucun",
         mois: [
             "janvier",

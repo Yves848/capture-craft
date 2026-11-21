@@ -27,11 +27,12 @@ use objc2_app_kit::{
     NSAlert, NSApplication, NSAutoresizingMaskOptions, NSBezelStyle, NSBitmapImageRep, NSButton,
     NSCellImagePosition, NSColor, NSControlStateValueOff, NSControlStateValueOn,
     NSDeviceRGBColorSpace, NSFont, NSFontWeightRegular, NSFontWeightSemibold, NSImage, NSImageView,
-    NSLayoutAttribute, NSMenu, NSMenuItem, NSMenuToolbarItem, NSModalResponse, NSSearchField,
-    NSSearchToolbarItem, NSSegmentedControl, NSStackView, NSStepper, NSTextField, NSToolbar,
-    NSToolbarDelegate, NSToolbarDisplayMode, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem,
-    NSToolbarItemGroup, NSToolbarItemGroupControlRepresentation, NSToolbarItemGroupSelectionMode,
-    NSToolbarItemStyle, NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowToolbarStyle,
+    NSLayoutAttribute, NSMenu, NSMenuItem, NSMenuPresentationStyle, NSMenuToolbarItem,
+    NSModalResponse, NSSearchField, NSSearchToolbarItem, NSSegmentedControl, NSStackView,
+    NSStepper, NSTextField, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
+    NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemGroup,
+    NSToolbarItemGroupControlRepresentation, NSToolbarItemGroupSelectionMode, NSToolbarItemStyle,
+    NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSArray, NSEdgeInsets, NSSet, NSSize, NSString, NSURL};
 
@@ -945,8 +946,8 @@ fn image_d_apercu(apercu: &Apercu, nom: &str) -> (String, Retained<NSImage>) {
 }
 
 /// Un menu de la barre (ADR 0041) : un `NSMenuToolbarItem` au chevron, son `NSMenu` fait
-/// d'une section par réglage — un titre, des articles cochés —, et ses compteurs posés à
-/// côté de lui dans la barre, en articles à eux : le contrôle à pas qu'avait la barre des
+/// d'une section par réglage — un titre, puis ses choix en palette —, et ses compteurs posés
+/// à côté de lui dans la barre, en articles à eux : le contrôle à pas qu'avait la barre des
 /// réglages, éprouvé, plutôt qu'une vue faite à la main dans un menu.
 fn menu_natif(
     mtm: MainThreadMarker,
@@ -989,23 +990,25 @@ fn menu_natif(
         if let Some(titre) = &section.titre {
             deroule.addItem(&NSMenuItem::sectionHeaderWithTitle(&ns(titre), mtm));
         }
+        let titre = section.titre.as_deref().unwrap_or(&menu.nom);
         match &section.reglage {
             Reglage::Groupe(groupe) => {
+                let palette = palette(mtm, &deroule, titre);
                 for (index, a) in groupe.articles.iter().enumerate() {
                     let article = article_de_menu(mtm, etat, cible, groupe.cle, index, &a.nom);
                     article.setImage(Some(&image(a.icone, &a.nom)));
-                    if let Some(touche) = &a.raccourci {
-                        article.setToolTip(Some(&ns(&(crate::langue::tr().commun.touche)(touche))));
-                    }
-                    deroule.addItem(&article);
+                    article.setToolTip(Some(&bulle(a)));
+                    palette.addItem(&article);
                     faits.push(article);
                 }
             }
             Reglage::Couleurs { cle, couleurs, .. } => {
+                let palette = palette(mtm, &deroule, titre);
                 for (index, (nom, couleur)) in couleurs.iter().enumerate() {
                     let article = article_de_menu(mtm, etat, cible, cle, index, nom);
                     article.setImage(Some(&pastille(couleur)));
-                    deroule.addItem(&article);
+                    article.setToolTip(Some(&ns(nom)));
+                    palette.addItem(&article);
                     faits.push(article);
                 }
             }
@@ -1025,6 +1028,20 @@ fn menu_natif(
             compteurs,
         },
     )
+}
+
+/// Les choix d'une section, en palette (macOS 14) : une rangée de leurs images, posée dans le
+/// menu à la place de l'article qui la porte — ce qu'on va choisir, pas son nom, qui passe
+/// en bulle. Le titre de la section reste au-dessus, en en-tête.
+fn palette(mtm: MainThreadMarker, deroule: &NSMenu, titre: &str) -> Retained<NSMenu> {
+    let palette = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(titre));
+    palette.setPresentationStyle(NSMenuPresentationStyle::Palette);
+    palette.setAutoenablesItems(false);
+    let porteur = NSMenuItem::new(mtm);
+    porteur.setTitle(&ns(titre));
+    porteur.setSubmenu(Some(&palette));
+    deroule.addItem(&porteur);
+    palette
 }
 
 /// Un article d'un menu de la barre, qui rend le clic `(cle, index)`.
@@ -2062,6 +2079,19 @@ mod tests {
             };
             (outils, couleurs, style, pas)
         });
+        // Les choix d'une section sont une palette — une rangée de leurs images —, pas une
+        // liste de noms ; et chaque section a la sienne.
+        let palette = |articles: &[Retained<NSMenuItem>]| {
+            // SAFETY : le menu d'un article, qu'on ne fait que lire.
+            let menu = unsafe { articles[0].menu() }.expect("l'article est dans un menu");
+            assert_eq!(
+                menu.presentationStyle(),
+                NSMenuPresentationStyle::Palette,
+                "les choix sont une liste de noms"
+            );
+            menu
+        };
+        assert!(!std::ptr::eq(&*palette(&couleurs), &*palette(&style)));
         // Ce que la description choisit est coché, et rien d'autre.
         let etats = |articles: &[Retained<NSMenuItem>]| -> Vec<isize> {
             articles.iter().map(|a| a.state()).collect()

@@ -42,11 +42,14 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 **La barre de l'éditeur sur une rangée** (issue #50). Comme celle de CleanShot X : les
 outils, puis les réglages de l'outil en menus — *Couleur*, *Style*, *Taille* ou *Texte*, et
-*Disposition* quand des annotations sont choisies. Le bouton d'un menu montre la couleur ou le
-style en cours. La rangée des réglages, dessous, n'existe plus.
+*Disposition* quand des annotations sont choisies. Un menu montre ses choix en images — le nom
+passe en bulle au survol —, et le bouton du menu la couleur ou le style en cours. La rangée des
+réglages, dessous, n'existe plus.
 
+- **les images** : chaque choix se comprend-il sans lire son nom ? Sur le Mac, ce sont des
+  palettes du système : le choix en cours s'y voit-il ?
 - **la flèche** : *Couleur* ▾ — la pastille du bouton suit-elle ? *Style* ▾ — courbe, double
-  pointe : la coche suit-elle ? Puis l'épaisseur ;
+  pointe : le choix en cours suit-il ? Puis l'épaisseur ;
 - **la bulle** : *Style* ▾ a la forme, la queue, le bord et l'ombre ; *Texte* ▾ les tailles et
   l'alignement des lignes ;
 - **l'étape** : le numéro suivant. Sur le Mac, il est à côté du bouton *Style*, dans la barre ;
@@ -56,13 +59,13 @@ style en cours. La rangée des réglages, dessous, n'existe plus.
 - **le cadre** : *Couleur* ▾ a les dégradés et les couleurs, *Style* ▾ les options et les bords
   déchirés ;
 - **une fenêtre étroite** : sur le PC, rétrécis l'éditeur — les outils se replient en *Outil* ▾,
-  puis reviennent en palette quand tu élargis. Rien ne clignote au passage ? Sur le Mac, la
+  une grille de leurs icônes, puis reviennent dans la barre quand tu élargis. Rien ne clignote au passage ? Sur le Mac, la
   barre du système cache ce qui déborde derrière ».
 
-Vu sous Linux, sur un écran virtuel, à l'allure de Windows : les menus de la flèche, de la
-bulle, de l'étape, du cadre et d'une sélection, le repli à 900 et 1 100 points de large et son
-menu. Sur le Mac, sans écran : les clics des menus, leurs coches, le compteur, les menus
-changés sans refaire la barre. **Jamais vu** : la barre d'AppKit à l'écran — ses menus, ses
+Vu sous Linux, sur un écran virtuel, à l'allure de Windows : les menus en images de la flèche,
+de la bulle, du cadre et d'une sélection, le repli à 900 et 1 100 points de large et sa grille.
+Sur le Mac, sans écran : les palettes, les clics des menus, leurs coches, le compteur, les
+menus changés sans refaire la barre. **Jamais vu** : la barre d'AppKit à l'écran — ses menus, ses
 pastilles, ses compteurs ; et le PC.
 
 **La mise en page : poignées, alignement, règles, phylactère, loupe reliée** (issues #45 à

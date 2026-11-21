@@ -25,7 +25,6 @@ pub static TEXTES: Textes = Textes {
         un_de_moins: "One less",
         un_de_plus: "One more",
         effacer_la_recherche: "Clear search",
-        touche: |touche| format!("Key {touche}"),
         aucun: "None",
         mois: [
             "January",
