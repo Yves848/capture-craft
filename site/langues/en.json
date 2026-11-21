@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen</li><li>Thumbnail: copy the image and its file, drag, annotate, close</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Ten-tool editor, numbered steps and frame included</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, close</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Ten-tool editor, numbered steps and frame included; curved arrows, boxed text</li><li>A frame on every capture, if you choose</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -314,19 +314,19 @@
       "a": "After the shortcut, press <kbd>F</kbd> or <kbd>Space</kbd>. A bar at the bottom of the screen shows the mode; you can click it too.",
       "b": "Hover over windows: the one under the pointer lights up, with its app's name.",
       "c": "Click: the window is taken, and the capture carries its app's name.",
-      "note": "The window is cut out of the frozen screen: no shadow, and whatever covered it at that moment is in the image."
+      "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is."
     },
     "vignette": {
       "titre": "The thumbnail",
-      "texte": "After each capture, a thumbnail appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left. The capture is already filed: the thumbnail is there to decide what comes next.",
+      "texte": "After each capture, a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next.",
       "copier": "Copy",
-      "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder.",
+      "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the thumbnail under the pointer, otherwise the latest.",
       "glisser": "Drag",
-      "glisser-texte": "Drag the thumbnail, or this button, into another app: the image arrives, not a link. The settings can close the thumbnail once the image is dropped.",
+      "glisser-texte": "Drag the thumbnail into another app: the image arrives, not a link. The settings can close the thumbnail once the image is dropped.",
       "annoter": "Annotate",
-      "annoter-texte": "The pencil opens the editor on the capture.",
+      "annoter-texte": "Opens the editor on the capture.",
       "fermer": "Close",
-      "fermer-texte": "The thumbnail goes away; the capture stays in the library."
+      "fermer-texte": "The thumbnail goes away; the capture stays in the library. <kbd>Esc</kbd> closes the latest."
     },
     "annoter": {
       "titre": "Annotate",
@@ -349,7 +349,7 @@
       "selection": "Select",
       "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them.",
       "fleche": "Arrow",
-      "fleche-texte": "Point at one precise spot.",
+      "fleche-texte": "Point at one precise spot; straight or curved, with one or two heads.",
       "ligne": "Line",
       "ligne-texte": "Connect, underline.",
       "rectangle": "Rectangle",
@@ -361,13 +361,13 @@
       "surligneur": "Highlighter",
       "surligneur-texte": "Make a line of text stand out.",
       "texte": "Text",
-      "texte-texte": "Write on the capture.",
+      "texte-texte": "Write on the capture: outlined, plain, or boxed.",
       "masque": "Mask",
       "masque-texte": "Hide an address, a name, a token: as a rectangle, an ellipse, a lasso or freehand.",
       "numero": "Number",
       "numero-texte": "Place numbered steps, each one following the last.",
       "cadre": "Frame",
-      "cadre-texte": "Surround the image: rule, shadow, torn edge, mat."
+      "cadre-texte": "Surround the image: rule, shadow, torn edge, mat. The settings can put one on every capture."
     },
     "raccourcis": {
       "annuler": "Undo",

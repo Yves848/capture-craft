@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé</li><li>Vignette : copier l'image et son fichier, glisser, annoter, fermer</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, fermer</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à dix outils, dont l'étape numérotée et le cadre ; flèche courbe, texte encadré</li><li>Un cadre posé sur chaque capture, au choix</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l'essai",
@@ -314,19 +314,19 @@
       "a": "Après le raccourci, appuyez sur <kbd>F</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l'écran, montre le mode ; elle se clique aussi.",
       "b": "Survolez les fenêtres : celle qui est sous le pointeur s'éclaire, avec le nom de son application.",
       "c": "Cliquez : la fenêtre est prise, et la capture porte le nom de son application.",
-      "note": "La fenêtre se découpe dans l'écran figé : sans ombre, et ce qui la recouvrait à cet instant est dans l'image."
+      "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l'image. Une fenêtre coupée par le bord de l'écran, ou qui le couvre, n'est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles."
     },
     "vignette": {
       "titre": "La vignette",
-      "texte": "Après chaque capture, une vignette paraît en bas de l'écran où elle a été prise, à droite ou, si les réglages le disent, à gauche. La capture est déjà rangée : la vignette sert à décider de la suite.",
+      "texte": "Après chaque capture, une carte paraît en bas de l'écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l'image seule, ses actions au survol. Les captures suivantes s'empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite.",
       "copier": "Copier",
-      "copier-texte": "L'image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier.",
+      "copier-texte": "L'image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copie la vignette sous le pointeur, sinon la plus récente.",
       "glisser": "Glisser",
-      "glisser-texte": "Glissez la vignette, ou ce bouton, vers une autre application : c'est l'image qui arrive, pas un lien. Les réglages peuvent fermer la vignette une fois l'image déposée.",
+      "glisser-texte": "Glissez la vignette vers une autre application : c'est l'image qui arrive, pas un lien. Les réglages peuvent fermer la vignette une fois l'image déposée.",
       "annoter": "Annoter",
-      "annoter-texte": "Le crayon ouvre l'éditeur sur la capture.",
+      "annoter-texte": "Ouvre l'éditeur sur la capture.",
       "fermer": "Fermer",
-      "fermer-texte": "La vignette s'en va ; la capture reste dans la bibliothèque."
+      "fermer-texte": "La vignette s'en va ; la capture reste dans la bibliothèque. <kbd>Échap</kbd> ferme la plus récente."
     },
     "annoter": {
       "titre": "Annoter",
@@ -349,7 +349,7 @@
       "selection": "Sélection",
       "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant.",
       "fleche": "Flèche",
-      "fleche-texte": "Désigner un point précis.",
+      "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
       "ligne": "Ligne",
       "ligne-texte": "Relier, souligner.",
       "rectangle": "Rectangle",
@@ -361,13 +361,13 @@
       "surligneur": "Surligneur",
       "surligneur-texte": "Faire ressortir une ligne de texte.",
       "texte": "Texte",
-      "texte-texte": "Écrire sur la capture.",
+      "texte-texte": "Écrire sur la capture : à liseré, simple, ou encadré.",
       "masque": "Masque",
       "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
       "numero": "Numéro",
       "numero-texte": "Poser des étapes numérotées, chacune du numéro qui suit.",
       "cadre": "Cadre",
-      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout."
+      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout. Les réglages peuvent en poser un sur chaque capture."
     },
     "raccourcis": {
       "annuler": "Annuler",
