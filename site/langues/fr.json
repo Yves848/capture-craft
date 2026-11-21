@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d'un geste</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à douze outils, dont l'étape numérotée, le projecteur et la loupe ; flèche courbe, texte encadré ou en bulle</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d'un geste</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à treize outils, dont l'étape numérotée, le projecteur, la loupe reliée à son détail et le phylactère ; flèche courbe, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l'essai",
@@ -339,7 +339,8 @@
       "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l'icône : un texte, un logo, ou les deux, posés à la copie, à l'enregistrement, ou aux deux. L'original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l'éditeur",
       "clavier": "Le texte s'écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris.",
-      "assembler": "<strong>Assembler deux captures.</strong> Déposez une image près d'un bord de la capture ouverte dans l'éditeur, et elle s'y accole : un fichier, une capture de la bibliothèque avec ses annotations, ou un document. Pendant le survol, la toile montre le bord choisi ; <em>Annuler</em> retire l'assemblage."
+      "assembler": "<strong>Assembler deux captures.</strong> Déposez une image près d'un bord de la capture ouverte dans l'éditeur, et elle s'y accole : un fichier, une capture de la bibliothèque avec ses annotations, ou un document. Pendant le survol, la toile montre le bord choisi ; <em>Annuler</em> retire l'assemblage.",
+      "mise-en-page": "<strong>Mettre en page.</strong> <em>Règles</em>, <em>Grille</em> et <em>Aimant</em> sont en bas à droite de l'éditeur. Tirez un repère d'une règle ; rendez-le à sa règle, il s'en va. Ce que l'on déplace, étire ou trace en zone s'accroche à la grille, aux repères, à l'image et aux autres annotations, et une ligne de rappel montre où."
     },
     "table": {
       "icone": "Icône",
@@ -352,7 +353,7 @@
     },
     "outils": {
       "selection": "Sélection",
-      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant.",
+      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l'étirent et la tournent ; la barre aligne et répartit ce qui est choisi.",
       "fleche": "Flèche",
       "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
       "ligne": "Ligne",
@@ -367,6 +368,8 @@
       "surligneur-texte": "Faire ressortir une ligne de texte.",
       "texte": "Texte",
       "texte-texte": "Écrire sur la capture : à liseré, simple, encadré, ou en bulle qui pointe.",
+      "bulle": "Bulle",
+      "bulle-texte": "Un phylactère qui désigne : appuyez sur ce qu'il montre, relâchez où il s'écrit. Arrondie, rectangulaire, ovale, en nuage ou en éclat ; queue en pointe, courbe, de pensée ou en trait ; bord et ombre.",
       "masque": "Masque",
       "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
       "numero": "Numéro",
@@ -376,7 +379,7 @@
       "projecteur": "Projecteur",
       "projecteur-texte": "Voiler tout le reste pour mener l'œil à une zone, rectangle ou ellipse. Ce qui est voilé se lit encore : ce n'est pas un masque.",
       "loupe": "Loupe",
-      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l'on tire où elle ne cache rien."
+      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l'on tire où elle ne cache rien ; reliée à son détail, nette, en pointillé, en faisceau, en bulle ou en éclair."
     },
     "raccourcis": {
       "annuler": "Annuler",
@@ -385,7 +388,14 @@
       "enregistrer": "Enregistrer",
       "ouvrir": "Ouvrir",
       "exporter": "Exporter",
-      "tiroir": "Ouvrir ou fermer le tiroir de la bibliothèque"
+      "tiroir": "Ouvrir ou fermer le tiroir de la bibliothèque",
+      "tout": "Tout choisir",
+      "pousser": "Pousser la sélection d'un pixel, de dix avec <kbd>⇧</kbd>",
+      "regles": "Afficher ou masquer les règles",
+      "grille": "Afficher ou masquer la grille",
+      "aimant": "Suspendre l'aimant, pendant un geste",
+      "fleches": "Flèches",
+      "tenir": "tenu"
     },
     "bibliotheque": {
       "titre": "La bibliothèque",
