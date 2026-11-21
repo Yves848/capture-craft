@@ -5,11 +5,21 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Un document qui porte un projecteur, une loupe, une bulle ou un fond dégradé est en version
-4 : la 0.6.0 le refuse en le disant. Tout le reste s'écrit et se relit comme avant.
+Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.6.0 : une configuration qui
+règle ce qui suit chaque capture, ou qui a un préréglage, est en version 6 ; un document qui
+porte un projecteur, une loupe, une bulle ou un fond dégradé est en version 4. La 0.6.0 les
+refuse en le disant ; tout le reste s'écrit et se relit comme avant.
 
 ### Ajouté
 
+- Ce qui suit chaque capture se règle : la vignette, la copie de l'image, l'éditeur — aucune,
+  une ou plusieurs. La capture entre toujours dans la bibliothèque. Sans vignette, ce qu'elle
+  avait à dire — un écran manquant, une copie refusée — se dit à l'accueil. ADR 0035 — #34.
+- Les préréglages : un nom, un raccourci, le mode où s'ouvre la sélection — zone ou fenêtre —
+  et des actions qui remplacent celles de chaque capture. « Zone puis copier » se fait d'un
+  geste, et sous macOS la main revient à l'application d'avant, où coller. Le raccourci se
+  choisit parmi ceux qui tiennent sur un clavier AZERTY comme QWERTY ; un raccourci refusé, ou
+  gardé par macOS, se dit à l'accueil et sous son préréglage. ADR 0035 — #34.
 - Le projecteur : il voile l'image hors de sa zone, rectangle ou ellipse, pour y mener l'œil.
   Plusieurs projecteurs percent un même voile, léger, moyen ou dense ; les flèches et les
   bulles posées ensuite restent nettes. Le voile n'est pas un masque : ce qu'il assombrit se
@@ -25,7 +35,7 @@ Un document qui porte un projecteur, une loupe, une bulle ou un fond dégradé e
 - Le style de cadre *Fond* : la capture posée sur un dégradé — Aurore, Lagon, Pêche, Menthe,
   Brume ou Ardoise —, coins arrondis et ombre douce, sur une marge de trois largeurs. Le
   dégradé est tramé : pas de bandes. Il ne se pose pas d'office sur chaque capture : la
-  configuration reste en version 5. ADR 0037 — #44.
+  configuration ne le connaît pas. ADR 0037 — #44.
 - `ccraft` rend les quatre comme l'éditeur ; `ccraft aide document` les décrit, et le skill
   des agents sait s'en servir pour une page de notice.
 

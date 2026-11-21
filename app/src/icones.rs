@@ -1198,8 +1198,14 @@ fn passe_partout(p: &Pinceau, fond: Color32) {
 fn fond_degrade(p: &Pinceau, fond: Color32) {
     p.rect_plein((2.6, 2.6), (17.4, 17.4), 2.6, p.estompee(0.25));
     let coin = [(17.4, 14.8), (14.8, 17.4)];
-    p.polygone(&[(17.4, 6.2), coin[0], coin[1], (6.2, 17.4)], p.estompee(0.3));
-    p.polygone(&[(17.4, 11.8), coin[0], coin[1], (11.8, 17.4)], p.estompee(0.4));
+    p.polygone(
+        &[(17.4, 6.2), coin[0], coin[1], (6.2, 17.4)],
+        p.estompee(0.3),
+    );
+    p.polygone(
+        &[(17.4, 11.8), coin[0], coin[1], (11.8, 17.4)],
+        p.estompee(0.4),
+    );
     p.rect((6.4, 6.4), (13.6, 13.6), 1.0, Some(fond));
 }
 

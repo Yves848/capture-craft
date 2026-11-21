@@ -701,7 +701,8 @@ mod tests {
     fn le_cadre_d_office_se_relit_tel_que_regle() {
         for reglages in tous_les_reglages() {
             match reglages.vers_la_configuration() {
-                // Le fond dégradé n'est pas dans la configuration (version 5, figée).
+                // Le fond dégradé n'est pas dans la configuration : elle ne connaît pas `degrade`
+                // (ADR 0037).
                 None => assert!(
                     matches!(reglages.style, Style::Aucun | Style::Fond),
                     "{reglages:?}"

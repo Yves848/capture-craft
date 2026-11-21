@@ -63,9 +63,10 @@ ou une mosaïque couvre ne sort jamais (spécification, § 5.3).
 | Un angle en degrés | Tous les sens | Il faut sinus et cosinus, dont l'arrondi n'est pas le même sur toutes les machines | écartée |
 | Sans trame | Plus simple | Sur 1 000 pixels, un dégradé entre deux couleurs proches avance d'un cran tous les dix pixels : des bandes visibles | écartée |
 
-**La configuration** (version 5, figée par la 0.6.0) n'est pas étendue. Le fond dégradé se
-pose dans l'éditeur, mais ne devient pas un cadre posé d'office : il faudrait pour cela une
-version 6 de la configuration, que rien ne presse.
+**La configuration** n'est pas étendue. Le fond dégradé se pose dans l'éditeur, mais ne
+devient pas un cadre posé d'office : la configuration ne connaît pas `degrade`. La version 6
+qu'ouvre l'[ADR 0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)
+pour les préréglages pourrait l'accueillir ; ce n'est pas fait ici, rien ne le presse.
 
 ## Décision
 
@@ -93,7 +94,7 @@ dégradé remplace le fond uni du cadre, sans s'y ajouter.
   - une loupe lissée ;
   - une bulle sans fond.
 
-  Chacun demanderait une version 5.
+  Chacun demanderait une version 5 du format.
 - **Ce qui reste incertain** :
   - Les quatre ajouts n'ont été vus que sur un écran virtuel du P720 : rien encore sur l'écran
     du Mac ni sur celui du PC.

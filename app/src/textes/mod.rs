@@ -292,6 +292,8 @@ pub struct Accueil {
     pub selection_introuvable: fn(&str) -> String,
     pub selection_sous_la_barre: fn(&str, &str) -> String,
     pub rangee: S,
+    /// Une capture lancée depuis l'accueil, qui ne montre ni vignette ni éditeur (issue #34).
+    pub rangee_seulement: S,
     pub capture_non_rangee: fn(&str) -> String,
     pub vignette_ne_relit_pas: fn(&str) -> String,
     pub bibliotheque_ne_s_ouvre_pas: fn(&str) -> String,
@@ -437,6 +439,33 @@ pub struct Reglages {
     pub ne_s_applique_pas: fn(&str) -> String,
     /// Les neuf places d'un filigrane seul, dans l'ordre de `Ancre::TOUTES`.
     pub ancres: [S; 9],
+    /// Ce qui suit chaque capture, et les préréglages (issue #34).
+    pub apres_la_capture: S,
+    pub apres_la_capture_detail: S,
+    /// La partie de ce qui suit chaque capture, avec le raccourci principal.
+    pub chaque_capture: fn(&str) -> String,
+    pub chaque_capture_detail: S,
+    pub ranger_dans_la_bibliotheque: S,
+    pub montrer_la_vignette: S,
+    pub copier_l_image: S,
+    pub ouvrir_dans_l_editeur: S,
+    pub rien_que_ranger: S,
+    pub prereglages: S,
+    pub prereglages_detail: S,
+    /// Les règles d'un raccourci, avec les deux jeux de modificateurs du système.
+    pub regle_des_raccourcis: fn(&str, &str) -> String,
+    pub ajouter_un_prereglage: S,
+    pub nouveau_prereglage: fn(usize) -> String,
+    pub nom_du_prereglage: S,
+    pub raccourci: S,
+    /// La touche d'un préréglage qui n'a pas de raccourci.
+    pub aucune_touche: S,
+    pub mode: S,
+    pub sans_raccourci: S,
+    pub raccourci_en_attente: S,
+    pub raccourci_reserve: fn(&str) -> String,
+    pub meme_raccourci: fn(&str) -> String,
+    pub trop_de_prereglages: fn(usize) -> String,
 }
 
 /// Le raccourci global.
@@ -460,6 +489,24 @@ pub struct Raccourci {
     pub entree_pas_un_dictionnaire: S,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub code: fn(i64) -> String,
+    /// Les modificateurs d'un préréglage sur un clavier de PC : `Ctrl+Maj`, `Ctrl+Shift`.
+    pub ctrl_maj: S,
+    pub alt_maj: S,
+    /// Un raccourci qu'une autre application a enregistré avant nous.
+    pub deja_pris: S,
+    /// Ce qu'on fait d'un raccourci de préréglage refusé.
+    pub autre_raccourci: S,
+    /// Où macOS règle ses raccourcis.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub reglage_macos_clavier: S,
+    /// Un préréglage prêt, dans la liste de l'accueil : sa touche, son nom.
+    pub prereglage_dans_la_liste: fn(&str, &str) -> String,
+    pub prereglages_prets: fn(&str) -> String,
+    /// Le nom du préréglage, sa touche, puis ce qu'il faut savoir.
+    pub prereglage_pret: fn(&str, &str) -> String,
+    pub prereglage_pris: fn(&str, &str, &str) -> String,
+    pub prereglage_refuse: fn(&str, &str, &str, &str) -> String,
+    pub prereglage_incertain: fn(&str, &str, &str) -> String,
 }
 
 /// Le menu de l'icône, dans la barre des menus ou la zone de notification.
