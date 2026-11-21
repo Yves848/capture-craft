@@ -46,16 +46,17 @@ langue qui manque, si.
 | 2 | La langue de l'application, `langue` | 0.3.0 |
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
-| 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | non publiée |
+| 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
 version 1 tant qu'aucune langue n'est choisie, en version 2 dès qu'elle l'est, en version 3
 dès que les mises à jour ne sont plus automatiques, en version 4 dès que les captures sont
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
-que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture. Une version précédente de l'outil lit
-donc la configuration de qui garde ce qu'elle connaît, filigrane compris ; celle de qui
-choisit ce qu'elle ignore, elle la refuse en entier, et le dit.
+que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture.
+Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
+filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
+dit.
 
 ## Exemple
 
