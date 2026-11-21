@@ -151,6 +151,20 @@ enum EtatDeLaLecture {
     Echouee(String),
 }
 
+/// Copie le texte lu : par le presse-papiers du système, qui dit s'il le refuse.
+#[cfg(not(test))]
+fn copier_texte(ctx: &egui::Context, texte: &str) -> Result<(), String> {
+    plateforme::copier_texte(ctx, texte)
+}
+
+/// Sous test, par celui d'egui, sur les trois systèmes : les essais lisent ce qu'il reçoit,
+/// et n'écrasent pas le presse-papiers de la machine — celui du Mac, où ils tournent aussi.
+#[cfg(test)]
+fn copier_texte(ctx: &egui::Context, texte: &str) -> Result<(), String> {
+    ctx.copy_text(texte.to_owned());
+    Ok(())
+}
+
 /// La carte glisse de `depart` à `fin`, dans le repère des écrans, en [`carte::ENTREE`].
 struct Arrivee {
     debut: Instant,
@@ -362,7 +376,7 @@ impl Vignette {
     pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
         if let Contenu::Lecture(lecture) = &self.contenu {
             if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
-                let copie = plateforme::copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne));
+                let copie = copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne));
                 let dit = match (copie, lu) {
                     (Err(e), _) => Err((tr().commun.impossible_de_copier)(&e)),
                     (Ok(()), Lu::Codes(codes)) => Ok((tr().lecture.codes_copies)(codes.len())),

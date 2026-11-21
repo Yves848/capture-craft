@@ -668,6 +668,8 @@ pub fn copier_image(
 /// Copie du texte : le texte lu dans une zone (issue #35). Sous macOS et Windows, par le
 /// presse-papiers du système, qui dit s'il le refuse ; sous Linux, par celui d'egui.
 #[cfg(target_os = "macos")]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
 pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
     use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
     use objc2_foundation::NSString;
@@ -683,6 +685,8 @@ pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(
 }
 
 #[cfg(target_os = "windows")]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
 pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
     use clipboard_win::{Clipboard, raw};
     let refus = |e: clipboard_win::ErrorCode| {
@@ -696,6 +700,8 @@ pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
 pub fn copier_texte(interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
     interface.copy_text(texte.to_owned());
     Ok(())
