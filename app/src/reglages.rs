@@ -454,6 +454,47 @@ impl FenetreDesReglages {
         }
     }
 
+    /// La langue du texte reconnu (issue #35, ADR 0039) : celle que cherche le moteur du
+    /// système, ou une qu'on choisit. Une langue écrite à la main dans la configuration, que
+    /// le formulaire ne propose pas, y paraît sous son code : elle reste choisie.
+    fn texte_reconnu(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let r = &tr().reglages;
+        groupe(ui, j, r.texte_reconnu, None);
+        let langue = &mut self.brouillon.texte_reconnu.langue;
+        let mut codes: Vec<String> = Langue::TOUTES.iter().map(|l| l.code().to_owned()).collect();
+        if let Some(autre) = langue.as_ref().filter(|c| !codes.contains(c)) {
+            codes.push(autre.clone());
+        }
+        let mut choix = vec![r.langue_automatique.to_owned()];
+        choix.extend(codes.iter().map(|code| {
+            Langue::TOUTES
+                .iter()
+                .find(|l| l.code() == code)
+                .map_or_else(|| code.clone(), |l| l.nom_propre().to_owned())
+        }));
+        let choix: Vec<&str> = choix.iter().map(String::as_str).collect();
+        let actif = langue
+            .as_ref()
+            .and_then(|code| codes.iter().position(|c| c == code))
+            .map_or(0, |rang| rang + 1);
+        match segments(ui, j, "langue-du-texte", &choix, actif) {
+            Some(0) => *langue = None,
+            Some(rang) => *langue = codes.get(rang - 1).cloned(),
+            None => {}
+        }
+        let detail = if cfg!(target_os = "macos") {
+            r.langue_du_texte_macos
+        } else if cfg!(target_os = "windows") {
+            r.langue_du_texte_windows
+        } else {
+            r.langue_du_texte_linux
+        };
+        note(ui, j, detail);
+        if langue.is_some() {
+            note(ui, j, r.langue_du_texte_choisie);
+        }
+    }
+
     /// Les mises à jour (ADR 0026) : le mode, ce que la mise à jour fait, et où elle en est.
     fn mises_a_jour(&mut self, ui: &mut egui::Ui, j: &Jetons) {
         let m = &tr().mise_a_jour;
@@ -892,6 +933,8 @@ impl FenetreDesReglages {
             r.fermer_apres_glisser,
         );
         note(ui, j, r.fermer_apres_glisser_detail);
+
+        self.texte_reconnu(ui, j);
 
         groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
 

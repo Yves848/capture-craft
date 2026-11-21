@@ -1,6 +1,10 @@
 //! La vignette en carte (issue #39) : l'image de la capture, seule, et ses actions au survol.
 //! Les vignettes s'empilent (issue #40) : chaque carte est une fenêtre à elle (`pile.rs`).
 //!
+//! Une zone lue (issue #35) a sa carte aussi, de la même allure : le texte copié à la place de
+//! l'image, et au survol, *Copier* et l'autre façon de l'écrire — sur une ligne, ou ligne à
+//! ligne.
+//!
 //! La fenêtre de la vignette a la taille de la carte : ses coins arrondis et son ombre sont
 //! ceux du système — DWM sous Windows, le calque de la vue sous macOS (ADR 0030). egui ne
 //! dessine que ce qui est dedans : l'image, le voile du survol, ses boutons, et le message.
@@ -26,6 +30,9 @@ pub const MINIMUM: [f32; 2] = [208.0, 132.0];
 /// Le rayon des coins de la carte sous macOS, en points. Sous Windows 11, DWM pose le sien.
 #[cfg(target_os = "macos")]
 pub const RAYON_MACOS: f64 = 12.0;
+
+/// La carte d'une zone lue, en points : la boîte d'une image, un peu moins haute.
+const LECTURE: [f32; 2] = [BOITE[0], 148.0];
 
 /// La durée de l'entrée de la carte, en secondes.
 pub const ENTREE: f32 = 0.24;
@@ -63,6 +70,15 @@ pub fn dimensions(largeur: u32, hauteur: u32) -> Dimensions {
     }
 }
 
+/// Les dimensions de la carte d'une zone lue : toujours les mêmes, quel que soit le texte.
+pub fn dimensions_de_la_lecture() -> Dimensions {
+    let carte = Vec2::from(LECTURE);
+    Dimensions {
+        carte,
+        image: carte,
+    }
+}
+
 /// Ce que la carte demande, à cette passe.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Gestes {
@@ -72,8 +88,20 @@ pub struct Gestes {
     pub glisser: bool,
     /// Fermer toute la pile (issue #40).
     pub tout_fermer: bool,
+    /// Copier le texte lu de l'autre façon : sur une ligne, ou ligne à ligne (issue #35).
+    pub autre_variante: bool,
     /// Épingler l'image au-dessus de tout (issue #36).
     pub epingler: bool,
+}
+
+/// Ce que montre la carte d'une zone lue.
+#[derive(Clone, Copy, Debug)]
+pub enum Corps<'a> {
+    EnCours,
+    /// Le texte copié.
+    Texte(&'a str),
+    /// Pourquoi rien n'a été copié.
+    Echec(&'a str),
 }
 
 /// Un message posé sur la carte, survolée ou non : une confirmation, ou un échec.
@@ -231,6 +259,147 @@ pub fn carte(
     match message {
         Some(m) => bandeau(ui, zone, m.texte, m.echec, 1.0),
         None if t > 0.0 => bandeau(ui, zone, legende, false, t),
+        None => {}
+    }
+    gestes
+}
+
+/// La carte d'une zone lue, dans toute la place de `ui` : le texte copié, ce qu'elle lit
+/// encore, ou pourquoi elle n'a rien copié. Au survol, *Copier* et, s'il y a lieu,
+/// `variante` — l'autre façon d'écrire le texte. Elle ne se glisse ni ne s'annote : il n'y a
+/// pas d'image. `cle` et `pile` : comme [`carte`].
+pub fn carte_de_lecture(
+    ui: &mut Ui,
+    cle: u64,
+    corps: Corps,
+    message: Option<Message>,
+    legende: &str,
+    variante: Option<&str>,
+    pile: bool,
+) -> Gestes {
+    let ctx = ui.ctx().clone();
+    let j = apparence::jetons(&ctx);
+    let zone = Rect::from_min_size(ui.max_rect().min, dimensions_de_la_lecture().carte);
+    let peintre = ui.painter().clone();
+    let id = Id::unique(("vignette-lecture", cle));
+    let fond = ui.interact(zone, id, Sense::click());
+    peintre.rect_filled(zone, CornerRadius::ZERO, j.fenetre);
+
+    // Le texte, sous la rangée du bouton qui ferme et au-dessus de la bande du bas.
+    let places = places(zone);
+    let page = Rect::from_min_max(
+        pos2(zone.min.x + 16.0, places.fermer.max.y + 6.0),
+        pos2(zone.max.x - 16.0, places.bande.min.y - 4.0),
+    );
+    let taille = 13.0;
+    match corps {
+        Corps::EnCours => {
+            let galee = peintre.layout_no_wrap(
+                tr().lecture.en_cours.to_owned(),
+                FontId::proportional(taille),
+                j.texte_second,
+            );
+            let roue = 16.0;
+            let largeur = roue + 8.0 + galee.size().x;
+            let debut = pos2(zone.center().x - largeur / 2.0, zone.center().y);
+            ui.put(
+                Rect::from_center_size(pos2(debut.x + roue / 2.0, debut.y), Vec2::splat(roue)),
+                egui::Spinner::new().size(roue).color(j.texte_second),
+            );
+            peintre.galley(
+                pos2(debut.x + roue + 8.0, debut.y - galee.size().y / 2.0),
+                galee,
+                j.texte_second,
+            );
+        }
+        Corps::Texte(texte) | Corps::Echec(texte) => {
+            let echec = matches!(corps, Corps::Echec(_));
+            let icone = if echec { 16.0 } else { 0.0 };
+            let ecart = if echec { 8.0 } else { 0.0 };
+            let rangee = ctx.fonts_mut(|f| f.row_height(&FontId::proportional(taille)));
+            let mut tache = LayoutJob::single_section(
+                texte.to_owned(),
+                TextFormat::simple(FontId::proportional(taille), j.texte),
+            );
+            tache.wrap = TextWrapping {
+                max_width: (page.width() - icone - ecart).max(10.0),
+                max_rows: ((page.height() / rangee).floor() as usize).max(1),
+                break_anywhere: false,
+                overflow_character: Some('…'),
+            };
+            let galee = peintre.layout_job(tache);
+            if echec {
+                let carre = Rect::from_min_size(page.min, Vec2::splat(icone));
+                icones::dessiner(&peintre, carre, Icone::Alerte, j.erreur, j.fenetre, 0.0);
+            }
+            peintre.galley(pos2(page.min.x + icone + ecart, page.min.y), galee, j.texte);
+        }
+    }
+
+    let survolee = ui.rect_contains_pointer(zone) && ctx.input(|i| i.pointer.has_pointer());
+    let t = ctx.animate_bool_with_time(id.with("voile"), survolee, apparence::duree(0.12));
+    let mut gestes = Gestes::default();
+    if t > 0.0 {
+        peintre.rect_filled(
+            zone,
+            CornerRadius::ZERO,
+            Color32::from_black_alpha((115.0 * t) as u8),
+        );
+    }
+    if survolee {
+        if let Corps::Texte(_) = corps {
+            let copie = ctx.format_shortcut(&egui::KeyboardShortcut::new(
+                egui::Modifiers::COMMAND,
+                egui::Key::C,
+            ));
+            let copier = format!("{} ({copie})", tr().commun.copier);
+            gestes.copier = pilule(
+                ui,
+                id.with("copier"),
+                places.copier,
+                tr().commun.copier,
+                &copier,
+                t,
+            )
+            .clicked();
+            if let Some(variante) = variante {
+                gestes.autre_variante =
+                    pilule(ui, id.with("variante"), places.annoter, variante, variante, t)
+                        .clicked();
+            }
+        }
+        let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
+        gestes.fermer = rond(
+            ui,
+            id.with("fermer"),
+            places.fermer,
+            Icone::Fermer,
+            &fermer,
+            t,
+        )
+        .clicked();
+        if pile {
+            gestes.tout_fermer = pilule(
+                ui,
+                id.with("tout-fermer"),
+                places.tout_fermer,
+                tr().vignette.tout_fermer,
+                tr().vignette.tout_fermer,
+                t,
+            )
+            .clicked();
+        }
+    }
+    let lu = match corps {
+        Corps::EnCours => tr().lecture.en_cours.to_owned(),
+        Corps::Texte(texte) => crate::textes::deux_points(tr().lecture.texte_lu, texte),
+        Corps::Echec(raison) => raison.to_owned(),
+    };
+    fond.widget_info(|| WidgetInfo::labeled(Role::Label, true, &lu));
+
+    match message {
+        Some(m) => bandeau(ui, zone, m.texte, m.echec, 1.0),
+        None if t > 0.0 && !legende.is_empty() => bandeau(ui, zone, legende, false, t),
         None => {}
     }
     gestes

@@ -6,9 +6,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 ## [Non publié]
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.6.0 : une configuration qui
-règle ce qui suit chaque capture, ou qui a un préréglage, est en version 6 ; un document qui
-porte un projecteur, une loupe, une bulle ou un fond dégradé est en version 4. La 0.6.0 les
-refuse en le disant ; tout le reste s'écrit et se relit comme avant.
+règle ce qui suit chaque capture, qui a un préréglage, ou qui choisit la langue du texte
+reconnu, est en version 6 ; un document qui porte un projecteur, une loupe, une bulle ou un
+fond dégradé est en version 4. La 0.6.0 les refuse en le disant ; tout le reste s'écrit et se
+relit comme avant.
 
 ### Ajouté
 
@@ -30,6 +31,13 @@ refuse en le disant ; tout le reste s'écrit et se relit comme avant.
   clics : le menu de l'icône ou l'accueil la déverrouille. *Masquer les épingles* les cache
   toutes. Elle ne montre que l'image aplatie, jamais l'original d'une capture. Sous Linux,
   ni opacité, ni coins, ni ombre. ADR 0038 — #36.
+- Le texte reconnu, et les codes QR. Dans la sélection, **T** passe en mode texte : la zone
+  tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule
+  ligne si ⇧ est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic.
+  Une zone qui montre un code QR donne son contenu. Le moteur est celui du système — Vision
+  sous macOS, `Windows.Media.Ocr` sous Windows ; Linux n'en a pas, et le dit — ; les codes QR
+  se lisent partout. Le réglage *Texte reconnu* choisit la langue, ou la laisse au système ;
+  une langue que le système ne lit pas se dit, et rien n'est copié. ADR 0039 — #35.
 - Le projecteur : il voile l'image hors de sa zone, rectangle ou ellipse, pour y mener l'œil.
   Plusieurs projecteurs percent un même voile, léger, moyen ou dense ; les flèches et les
   bulles posées ensuite restent nettes. Le voile n'est pas un masque : ce qu'il assombrit se

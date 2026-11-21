@@ -48,7 +48,8 @@ Restent à trancher, chacun pesé dans la
 2. ~~un seul rendu, dans le cœur~~ — ADR 0004 ;
 3. ~~la boîte à outils graphique~~ — egui, [ADR 0008](0008-l-interface-s-ecrit-avec-egui.md), sans attendre le prototype ;
 4. ~~le chemin de capture sous macOS~~ — ScreenCaptureKit, dans l'application, [ADR 0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) ; le prototype est retiré ;
-5. le moteur de reconnaissance de texte — celui du système ;
+5. ~~le moteur de reconnaissance de texte~~ — celui du système, les codes QR et l'ordre des
+   lignes dans le cœur, [ADR 0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) ;
 6. ~~le format éditable~~ — ADR 0005 ; ~~la forme de la bibliothèque sur disque~~ —
    [ADR 0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md).
 

@@ -36,6 +36,7 @@ mod filigrane;
 mod fleche;
 mod geometrie;
 mod image;
+mod lecture;
 mod loupe;
 mod masque;
 mod prereglage;
@@ -50,8 +51,8 @@ pub use cadre::{
 };
 pub use configuration::{
     CadreDOffice, Configuration, CoteDeLaVignette, FORMAT_CONFIGURATION, ModeDeMiseAJour,
-    ReglageDeLaVignette, ReglageDuFiligrane, SortieDeLImage, StyleDuCadre, TailleDuCadre,
-    VERSION_CONFIGURATION, est_un_code_de_langue,
+    ReglageDeLaVignette, ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre,
+    TailleDuCadre, VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
 pub use document::{
@@ -70,6 +71,7 @@ pub use geometrie::{Point, PointPx, Rect, RectPx};
 pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
 };
+pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use loupe::lentille;
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
