@@ -1,6 +1,6 @@
 ---
 name: capture-craft
-description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, étapes numérotées, cadre, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
+description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, bulles, étapes numérotées, projecteur, loupe, cadre, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
 ---
 
 # Annoter et masquer une capture avec `ccraft`
@@ -63,8 +63,9 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
 3. **Écris les annotations** dans `travail/capture.json`, champ `annotations`. Elles se
    dessinent dans l'ordre de la liste : mets les masques en premier, les flèches et les
    textes ensuite. Passe `"version"` à `2` dès que tu emploies une étape, un cadre, un masque
-   en ellipse ou en contour, ou une pixelisation : un document de version 1 qui en porte est
-   refusé.
+   en ellipse ou en contour, ou une pixelisation ; à `3` pour une flèche courbe ou à double
+   pointe, ou un texte sur un `fond` ; à `4` pour un projecteur, une loupe, une bulle ou un
+   fond dégradé. Un document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un
    texte déborde-t-il de l'image ? `ccraft` ne le dit pas : il dessine ce qui tient, et
@@ -164,6 +165,17 @@ Pour une capture de 1920 × 1080 ; à l'échelle pour une autre, en suivant son 
   Inter : pas d'emoji, ni de chinois, d'arabe ou d'hébreu — refusés. `✓ ✗ ⚠ →` passent.
 - **Peu d'annotations** : une capture de ticket en porte trois ou quatre. Ce qu'on veut
   montrer doit se voir en une seconde.
+- **Un projecteur** éclaire une zone et voile le reste : l'œil y va seul, sans flèche. Tous
+  les projecteurs d'un document partagent le même `voile` — `#0b0d1299` —, deux voiles
+  différents sont refusés. Mets-les en tête de la liste : ce qui vient après reste net. **Le
+  voile n'est pas un masque** : ce qu'il assombrit se lit encore. Un secret hors de la zone
+  éclairée reçoit son aplat ou sa mosaïque, comme ailleurs.
+- **Une loupe** agrandit un détail qui ne se lit pas à l'échelle de la page — un libellé, une
+  icône —, ×2 ou ×3. Pose sa lentille, `centre`, sur une zone calme, pas sur ce qu'elle
+  agrandit. Elle ne montre jamais ce qu'un aplat ou une mosaïque cache.
+- **Une bulle** est un texte à `fond` qui a une `pointe` : la pointe sur la cible, le texte
+  à côté, dans une zone calme. Pour un mode opératoire, elle vaut mieux qu'un texte et une
+  flèche séparés.
 
 Une preuve de bug — un encadré, une flèche, une légende, le titre de la fenêtre masqué :
 
@@ -199,6 +211,22 @@ Deux étapes numérotées — version 2 du format :
 ]
 ```
 
+Une page de notice — un projecteur, une loupe, une bulle —, version 4 du format :
+
+```json
+{ "version": 4,
+  "annotations": [
+    { "type": "projecteur", "zone": { "x": 580, "y": 360, "largeur": 560, "hauteur": 90 },
+      "forme": "rectangle", "voile": "#0b0d1299" },
+    { "type": "loupe", "zone": { "x": 600, "y": 380, "largeur": 120, "hauteur": 40 },
+      "centre": [1500, 760], "grossissement": 3, "forme": "rectangle",
+      "trace": { "couleur": "#ffffff", "epaisseur": 4 } },
+    { "type": "texte", "position": [1200, 220], "texte": "Cliquez sur Enregistrer",
+      "taille": 40, "couleur": "#ffffff", "graisse": "grasse", "fond": "#0090ff",
+      "pointe": [1100, 370] }
+  ] }
+```
+
 Un cadre pour une documentation — coins arrondis, ombre douce, fond blanc —, à poser au
 niveau du document, à côté d'`annotations` :
 
@@ -214,7 +242,7 @@ niveau du document, à côté d'`annotations` :
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  passe `"version"` à 2 ;
+  monte `"version"` — 2, 3 ou 4 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

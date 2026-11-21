@@ -108,6 +108,30 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-39 — La notice : projecteur, loupe, bulle, fond dégradé
+
+**Type :** Tâche · **Priorité :** Haute · **Échéance :** 2026-11-21 · **Provenance :** issue #44,
+analyses de CleanShot X et de Snagit
+
+Faire d'une capture une page de notice, de guide ou de manuel. Ajoutés à l'éditeur et à
+`ccraft` :
+- le projecteur, qui voile l'image hors de sa zone ;
+- la loupe, qui agrandit un détail dans une lentille ;
+- la bulle, un texte encadré qui pointe ;
+- le style de cadre *Fond*, un dégradé sous la capture.
+
+Le format passe en version 4 (ADR 0037). **Vu marcher** : sous Linux, les tests, le rendu de
+`ccraft`, et l'éditeur sur un écran virtuel.
+
+**Jamais vu** : sur le Mac ou le PC ; la saisie d'une bulle au clavier, sur l'écran virtuel.
+
+**Reste** pour la notice — rognage, découpe de bande, styles enregistrés, ombre des
+annotations, export d'un guide : l'[analyse](docs/analyse/notice.md), qui les range. **À la
+sortie de la version** : le site, qui décrit la version publiée — le guide gagne P et G, la
+bulle et le fond ; la fiche technique sort « bulle, projecteur » du prévu.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-37 — Les styles de flèche et de texte
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #43, analyse de CleanShot X
@@ -440,9 +464,11 @@ Inter, façonnée par `harfrust` — [ADR 0006](docs/adr/0006-le-texte-des-annot
 ayant figé la version 1 ; un nouveau type y entre jusqu'à la prochaine version publiée, et
 déclare sa version dans `Annotation::version_requise` —
 [ADR 0017](docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md).
-Restent la bulle, qui s'appuiera sur le texte ; puis le projecteur, le rognage et la découpe
-de bande, dont la place par rapport aux masques est à trancher avant le code — proposé dans
-l'issue : en dernier, sur l'image déjà annotée et masquée.
+**La bulle et le projecteur aussi** (issue #44, A-39) : la version 4 du format —
+[ADR 0037](docs/adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md).
+Restent le rognage et la découpe de bande, dont la place par rapport aux masques est à
+trancher avant le code — proposé dans l'issue : en dernier, sur l'image déjà annotée et
+masquée.
 
 ## Fait
 

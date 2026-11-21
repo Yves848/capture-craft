@@ -3,7 +3,7 @@
 //! parce que celle d'un texte dépend de sa mise en page, qui est celle du rendu.
 
 use crate::fleche::{self, POINTE_DEMI_LARGEUR};
-use crate::{Annotation, Point, Rect, etape, texte};
+use crate::{Annotation, Point, Rect, etape, loupe, texte};
 
 impl Annotation {
     /// Le plus petit rectangle qui contient ce que l'annotation dessine, trait et liseré
@@ -64,6 +64,7 @@ impl Annotation {
                 graisse,
                 contour,
                 fond,
+                pointe,
                 ..
             } => {
                 let dimensions = texte::mettre_en_page(contenu, *graisse)
@@ -88,7 +89,10 @@ impl Annotation {
                         };
                         let [a, b] = coins(lettres);
                         let [c, d] = coins(fond);
-                        englobant(&[a, b, c, d])?
+                        // La queue d'une bulle va jusqu'à sa pointe.
+                        let mut points = vec![a, b, c, d];
+                        points.extend(*pointe);
+                        englobant(&points)?
                     }
                 }
             }
@@ -102,6 +106,20 @@ impl Annotation {
                 etape::pastille(*centre, *numero, *taille, *forme)
                     .ok()?
                     .boite
+            }
+            // Le voile peint toute l'image hors de la zone : la boîte d'un projecteur est sa
+            // zone, ce qui le désigne — la seule annotation qui peigne hors de sa boîte.
+            Annotation::Projecteur { zone, .. } => *zone,
+            // La lentille, son trait et son ombre.
+            Annotation::Loupe {
+                zone,
+                centre,
+                grossissement,
+                trace,
+                ..
+            } => {
+                let lentille = loupe::lentille(*zone, *centre, *grossissement);
+                lentille.agrandi(loupe::debord(lentille, *trace))
             }
         };
         [boite.x, boite.y, boite.largeur, boite.hauteur]
@@ -265,6 +283,7 @@ mod tests {
                     epaisseur: 3.0,
                 }),
                 fond: None,
+                pointe: None,
             },
             // Courbe, et pliée près de sa pointe : la base de la pointe sort de l'englobant
             // de la courbe.
@@ -297,6 +316,7 @@ mod tests {
                 graisse: Graisse::Grasse,
                 contour: None,
                 fond: Some(ROUGE),
+                pointe: None,
             },
             Annotation::Texte {
                 position: Point::new(20.0, 30.0),
@@ -309,6 +329,63 @@ mod tests {
                     epaisseur: 4.0,
                 }),
                 fond: Some(Couleur::opaque(0, 255, 0)),
+                pointe: None,
+            },
+            // Une bulle : sa queue sort du fond, vers le bas, vers la droite, vers le haut.
+            Annotation::Texte {
+                position: Point::new(30.0, 30.0),
+                texte: "Bulle".into(),
+                taille: 14.0,
+                couleur: Couleur::opaque(255, 255, 255),
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: Some(ROUGE),
+                pointe: Some(Point::new(70.0, 100.0)),
+            },
+            Annotation::Texte {
+                position: Point::new(30.0, 30.0),
+                texte: "Bulle".into(),
+                taille: 14.0,
+                couleur: Couleur::opaque(255, 255, 255),
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: Some(ROUGE),
+                pointe: Some(Point::new(180.0, 36.0)),
+            },
+            Annotation::Texte {
+                position: Point::new(60.0, 60.0),
+                texte: "Bulle".into(),
+                taille: 14.0,
+                couleur: Couleur::opaque(255, 255, 255),
+                graisse: Graisse::Grasse,
+                contour: None,
+                fond: Some(ROUGE),
+                pointe: Some(Point::new(20.0, 4.0)),
+            },
+            // Une loupe : sa lentille, son trait et son ombre.
+            Annotation::Loupe {
+                zone: crate::RectPx {
+                    x: 10,
+                    y: 10,
+                    largeur: 20,
+                    hauteur: 12,
+                },
+                centre: Point::new(110.0, 60.0),
+                grossissement: 3,
+                forme: crate::Silhouette::Ellipse,
+                trace: trace(5.0),
+            },
+            Annotation::Loupe {
+                zone: crate::RectPx {
+                    x: 40,
+                    y: 40,
+                    largeur: 10,
+                    hauteur: 10,
+                },
+                centre: Point::new(60.0, 60.0),
+                grossissement: 4,
+                forme: crate::Silhouette::Rectangle,
+                trace: trace(1.0),
             },
             Annotation::Etape {
                 numero: 1234,
@@ -362,6 +439,7 @@ mod tests {
             graisse: Graisse::Normale,
             contour: None,
             fond: None,
+            pointe: None,
         };
         let une = texte("Bonjour").boite().unwrap();
         let deux = texte("Bonjour\nBonjour").boite().unwrap();
@@ -410,6 +488,7 @@ mod tests {
             graisse: Graisse::Normale,
             contour: None,
             fond: None,
+            pointe: None,
         };
         assert_eq!(texte.boite(), None);
     }

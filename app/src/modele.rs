@@ -4,7 +4,7 @@
 
 use ccraft_coeur::{
     Annotation, Cadre, Couleur, Document, FormeEtape, GRAIN_MIN_PIXELISATION, GenreMasque, Graisse,
-    Point, PointPx, Rect, RectPx, Trace, ZoneMasque, trace_de_fleche,
+    Point, PointPx, Rect, RectPx, Silhouette, Trace, ZoneMasque, lentille, trace_de_fleche,
 };
 
 use crate::langue::tr;
@@ -22,12 +22,16 @@ pub enum Outil {
     Masque,
     /// Pose des étapes numérotées, chacune du numéro qui suit la précédente (issue #17).
     Numero,
+    /// Voile l'image hors d'une zone, pour y mener l'œil (issue #44).
+    Projecteur,
+    /// Agrandit un détail de l'image dans une lentille (issue #44).
+    Loupe,
     /// Ne dessine rien sur l'image : il règle ce qui l'entoure (issue #18).
     Cadre,
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 11] = [
+    pub const TOUS: [Outil; 13] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -38,6 +42,8 @@ impl Outil {
         Outil::Texte,
         Outil::Masque,
         Outil::Numero,
+        Outil::Projecteur,
+        Outil::Loupe,
         Outil::Cadre,
     ];
 
@@ -54,6 +60,8 @@ impl Outil {
             Outil::Texte => o.texte,
             Outil::Masque => o.masque,
             Outil::Numero => o.numero,
+            Outil::Projecteur => o.projecteur,
+            Outil::Loupe => o.loupe,
             Outil::Cadre => o.cadre,
         }
     }
@@ -72,6 +80,10 @@ impl Outil {
             Outil::Texte => 't',
             Outil::Masque => 'm',
             Outil::Numero => 'n',
+            // P comme projecteur — et comme spotlight.
+            Outil::Projecteur => 'p',
+            // G comme grossir : L est à la ligne, et Z garde le zoom pour plus tard.
+            Outil::Loupe => 'g',
             // B comme bordure — et la lettre de l'outil « fond » de CleanShot X.
             Outil::Cadre => 'b',
         }
@@ -134,22 +146,31 @@ impl FormeDeZone {
 }
 
 /// Le style d'un texte (issue #43) : un liseré autour des lettres, rien, ou un fond plein
-/// aux coins arrondis, de la couleur choisie, sous des lettres de l'encre qui s'y lit.
+/// aux coins arrondis, de la couleur choisie, sous des lettres de l'encre qui s'y lit — et ce
+/// fond qui pointe, la bulle (issue #44).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StyleTexte {
     Contour,
     Simple,
     Encadre,
+    Bulle,
 }
 
 impl StyleTexte {
-    pub const TOUS: [StyleTexte; 3] =
-        [StyleTexte::Contour, StyleTexte::Simple, StyleTexte::Encadre];
+    pub const TOUS: [StyleTexte; 4] = [
+        StyleTexte::Contour,
+        StyleTexte::Simple,
+        StyleTexte::Encadre,
+        StyleTexte::Bulle,
+    ];
 
     /// Le style d'un texte du document — `None` pour une autre annotation. Un fond prime sur
-    /// un liseré : c'est lui qui se voit.
+    /// un liseré : c'est lui qui se voit ; une pointe en fait une bulle.
     pub fn de(annotation: &Annotation) -> Option<StyleTexte> {
         match annotation {
+            Annotation::Texte {
+                pointe: Some(_), ..
+            } => Some(StyleTexte::Bulle),
             Annotation::Texte { fond: Some(_), .. } => Some(StyleTexte::Encadre),
             Annotation::Texte {
                 contour: Some(_), ..
@@ -169,23 +190,100 @@ fn couleur_choisie(annotation: &Annotation) -> Option<Couleur> {
     }
 }
 
+/// Donne la taille des réglages à une annotation, selon sa sorte. Un projecteur n'y est pas :
+/// sa taille est celle du voile commun.
+fn dimensionner(a: &mut Annotation, reglages: &Reglages) {
+    match a {
+        Annotation::Ligne { trace, .. }
+        | Annotation::Fleche { trace, .. }
+        | Annotation::Crayon { trace, .. } => trace.epaisseur = reglages.trait_().epaisseur,
+        Annotation::Surligneur { trace, .. } => {
+            trace.epaisseur = reglages.trait_de_surligneur().epaisseur;
+        }
+        Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
+            if let Some(t) = trace {
+                t.epaisseur = reglages.trait_().epaisseur;
+            }
+        }
+        Annotation::Texte {
+            taille,
+            contour,
+            couleur,
+            ..
+        } => {
+            *taille = reglages.taille_de_texte();
+            if contour.is_some() {
+                *contour = Some(lisere(*couleur, *taille));
+            }
+        }
+        Annotation::Masque { motif, .. } => match motif {
+            GenreMasque::Mosaique { grain, .. } => *grain = reglages.grain_de_mosaique(),
+            GenreMasque::Pixelisation { grain } => *grain = reglages.grain_de_pixelisation(),
+            GenreMasque::Aplat { .. } => {}
+        },
+        Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
+        Annotation::Loupe { grossissement, .. } => *grossissement = reglages.grossissement(),
+        Annotation::Projecteur { .. } => {}
+    }
+}
+
 /// Donne au texte la couleur choisie et le style : les lettres, le liseré et le fond qui en
-/// découlent.
+/// découlent. Une bulle garde sa pointe ; un texte qui le devient en reçoit une, sous lui.
 fn styler_texte(annotation: &mut Annotation, choisie: Couleur, style: StyleTexte) {
     if let Annotation::Texte {
         couleur,
         contour,
         fond,
         taille,
+        pointe,
         ..
     } = annotation
     {
         (*couleur, *contour, *fond) = match style {
             StyleTexte::Contour => (choisie, Some(lisere(choisie, *taille)), None),
             StyleTexte::Simple => (choisie, None, None),
-            StyleTexte::Encadre => (choisie.encre_lisible(), None, Some(choisie)),
+            StyleTexte::Encadre | StyleTexte::Bulle => {
+                (choisie.encre_lisible(), None, Some(choisie))
+            }
         };
+        if style != StyleTexte::Bulle {
+            *pointe = None;
+        }
     }
+    // La boîte se mesure sans pointe : celle d'un texte encadré, sous laquelle on la pose.
+    if style == StyleTexte::Bulle && matches!(annotation, Annotation::Texte { pointe: None, .. }) {
+        let boite = annotation.boite();
+        if let Annotation::Texte { pointe, taille, .. } = annotation {
+            *pointe = boite.map(|b| pointe_sous(b, *taille));
+        }
+    }
+}
+
+/// La pointe que reçoit une bulle sans en avoir : sous son fond, un peu à gauche, à la
+/// distance d'une ligne et demie.
+fn pointe_sous(fond: Rect, taille: f32) -> Point {
+    au_dixieme(Point::new(
+        fond.x + fond.largeur * 0.25,
+        fond.y + fond.hauteur + taille * 1.6,
+    ))
+}
+
+/// La position d'un texte de bulle qui pointe en `pointe` : en haut à droite d'elle, pour que
+/// la bulle n'en couvre pas la cible. Elle passe de l'autre côté quand elle sortirait de
+/// l'image.
+fn position_de_bulle(pointe: Point, taille: f32, (largeur, hauteur): (u32, u32)) -> Point {
+    let (dx, dy) = (taille * 1.4, taille * 2.6);
+    let x = if pointe.x + dx + taille * 6.0 > largeur as f32 {
+        pointe.x - dx - taille * 6.0
+    } else {
+        pointe.x + dx
+    };
+    let y = if pointe.y - dy < 0.0 {
+        pointe.y + taille * 1.6
+    } else {
+        pointe.y - dy
+    };
+    au_dixieme(Point::new(x.max(0.0), y.min(hauteur as f32)))
 }
 
 /// Le milieu que prend une flèche courbe tracée de `de` à `vers` : la corde, poussée sur sa
@@ -199,11 +297,25 @@ fn milieu_par_defaut(de: Point, vers: Point) -> Point {
     ))
 }
 
-/// La poignée d'une annotation : le milieu d'une flèche courbe, qu'on tire pour la plier.
+/// La poignée d'une annotation : le milieu d'une flèche courbe, qu'on tire pour la plier ;
+/// la pointe d'une bulle, qu'on mène à ce qu'elle désigne.
 pub fn poignee(annotation: &Annotation) -> Option<Point> {
     match annotation {
         Annotation::Fleche { milieu, .. } => *milieu,
+        Annotation::Texte { pointe, .. } => *pointe,
         _ => None,
+    }
+}
+
+/// Pose la poignée d'une annotation en `point`.
+fn poser_la_poignee(annotation: &mut Annotation, point: Point) {
+    match annotation {
+        Annotation::Fleche { milieu, .. } => *milieu = Some(point),
+        Annotation::Texte {
+            pointe: pointe @ Some(_),
+            ..
+        } => *pointe = Some(point),
+        _ => {}
     }
 }
 
@@ -225,6 +337,9 @@ pub fn palette() -> [(&'static str, Couleur); 7] {
 }
 
 const GRIS_MOSAIQUE: Couleur = Couleur::opaque(0x5a, 0x60, 0x70);
+/// La teinte du voile des projecteurs : celle des notes de bas de page d'une notice, pas un
+/// noir d'encre.
+const VOILE_DES_PROJECTEURS: Couleur = Couleur::opaque(0x0b, 0x0d, 0x12);
 const NOIR_APLAT: Couleur = Couleur::opaque(0, 0, 0);
 
 /// Ce que l'utilisateur a choisi dans la barre d'outils.
@@ -246,6 +361,9 @@ pub struct Reglages {
     pub courbe: bool,
     pub double: bool,
     pub style_de_texte: StyleTexte,
+    /// La forme d'un projecteur, et celle d'une loupe (issue #44).
+    pub forme_du_projecteur: Silhouette,
+    pub forme_de_la_loupe: Silhouette,
     pub echelle: f32,
 }
 
@@ -261,6 +379,10 @@ impl Default for Reglages {
             courbe: false,
             double: false,
             style_de_texte: StyleTexte::Contour,
+            forme_du_projecteur: Silhouette::Rectangle,
+            // Rectangulaire : le détail d'une notice est une ligne, un bouton, un champ —
+            // une ellipse aplatie en rognerait les coins.
+            forme_de_la_loupe: Silhouette::Rectangle,
             echelle: 1.0,
         }
     }
@@ -298,6 +420,37 @@ impl Reglages {
     /// lettres d'un texte de la même taille.
     fn taille_d_etape(&self) -> f32 {
         self.par_taille(22.0, 30.0, 42.0)
+    }
+
+    /// Le voile des projecteurs : un gris bleuté presque noir, plus ou moins dense selon la
+    /// taille — léger, moyen, fort.
+    fn voile(&self) -> Couleur {
+        let a = match self.taille {
+            Taille::Fine => 0x70,
+            Taille::Moyenne => 0x9c,
+            Taille::Grande => 0xc8,
+        };
+        Couleur {
+            a,
+            ..VOILE_DES_PROJECTEURS
+        }
+    }
+
+    /// Le grossissement d'une loupe, selon la taille : ×2, ×3, ×4.
+    fn grossissement(&self) -> u32 {
+        match self.taille {
+            Taille::Fine => 2,
+            Taille::Moyenne => 3,
+            Taille::Grande => 4,
+        }
+    }
+
+    /// Le trait d'une loupe : un filet de la couleur choisie, net sur toute image.
+    fn trait_de_loupe(&self) -> Trace {
+        Trace {
+            couleur: self.couleur,
+            epaisseur: dixieme(3.0 * self.echelle.max(0.25)),
+        }
     }
 
     fn motif_de_masque(&self, graine: u32) -> GenreMasque {
@@ -402,6 +555,8 @@ pub struct TexteEnCours {
     /// La couleur choisie : celle du fond d'un texte encadré, des lettres sinon.
     couleur: Couleur,
     style: StyleTexte,
+    /// La pointe d'une bulle : là où l'on a cliqué pour la poser, ou celle qu'elle avait.
+    pointe: Option<Point>,
     /// L'indice du texte qu'il remplace, quand on modifie un texte existant.
     remplace: Option<usize>,
 }
@@ -423,6 +578,7 @@ impl TexteEnCours {
                 graisse: Graisse::Grasse,
                 contour: None,
                 fond: None,
+                pointe: self.pointe.filter(|_| self.style == StyleTexte::Bulle),
             };
             styler_texte(&mut texte, self.couleur, self.style);
             texte
@@ -560,9 +716,8 @@ impl Edition {
                 actuel,
                 avant,
             }) => {
-                if let Some(Annotation::Fleche { milieu, .. }) = apercu.annotations.get_mut(*indice)
-                {
-                    *milieu = Some(courbe(*avant, *depart, *actuel));
+                if let Some(a) = apercu.annotations.get_mut(*indice) {
+                    poser_la_poignee(a, courbe(*avant, *depart, *actuel));
                 }
             }
             Some(Geste::Deplacement {
@@ -583,7 +738,7 @@ impl Edition {
             }
             Some(geste) => {
                 if let Some(a) = self.annotation_du_geste(geste, reglages) {
-                    apercu.annotations.push(a);
+                    inserer(&mut apercu.annotations, a);
                 }
             }
             None => {}
@@ -663,7 +818,12 @@ impl Edition {
                 self.selection.clear();
                 Some(Geste::Pose { centre: point })
             }
-            Outil::Fleche | Outil::Ligne | Outil::Rectangle | Outil::Ellipse => {
+            Outil::Fleche
+            | Outil::Ligne
+            | Outil::Rectangle
+            | Outil::Ellipse
+            | Outil::Projecteur
+            | Outil::Loupe => {
                 self.selection.clear();
                 Some(Geste::Trace {
                     outil,
@@ -730,8 +890,8 @@ impl Edition {
                     return false;
                 }
                 self.modifier(|annotations| {
-                    if let Some(Annotation::Fleche { milieu, .. }) = annotations.get_mut(indice) {
-                        *milieu = Some(courbe(avant, depart, actuel));
+                    if let Some(a) = annotations.get_mut(indice) {
+                        poser_la_poignee(a, courbe(avant, depart, actuel));
                     }
                 });
                 true
@@ -923,7 +1083,7 @@ impl Edition {
             self.graine = self.graine.wrapping_add(1);
         }
         let etape = matches!(annotation, Annotation::Etape { .. });
-        self.modifier(|annotations| annotations.push(annotation));
+        self.modifier(|annotations| inserer(annotations, annotation));
         // La suivante suit celle-ci : le numéro choisi n'a servi qu'une fois.
         if etape {
             self.suivant_choisi = None;
@@ -944,6 +1104,15 @@ impl Edition {
             forme: reglages.forme,
             couleur: reglages.couleur,
         }
+    }
+
+    /// Le voile des projecteurs déjà posés : tous les projecteurs d'un document partagent
+    /// le même, et le cœur refuse deux voiles différents.
+    fn voile_en_place(&self) -> Option<Couleur> {
+        self.document.annotations.iter().find_map(|a| match a {
+            Annotation::Projecteur { voile, .. } => Some(*voile),
+            _ => None,
+        })
     }
 
     // --- Les numéros ---------------------------------------------------------------------
@@ -1088,6 +1257,33 @@ impl Edition {
                             }
                         })
                     }
+                    Outil::Projecteur => {
+                        let zone = Rect {
+                            x: de.x.min(vers.x),
+                            y: de.y.min(vers.y),
+                            largeur: (vers.x - de.x).abs(),
+                            hauteur: (vers.y - de.y).abs(),
+                        };
+                        if zone.largeur < 2.0 || zone.hauteur < 2.0 {
+                            return None;
+                        }
+                        Some(Annotation::Projecteur {
+                            zone,
+                            forme: reglages.forme_du_projecteur,
+                            voile: self.voile_en_place().unwrap_or_else(|| reglages.voile()),
+                        })
+                    }
+                    Outil::Loupe => {
+                        let zone = zone_de_loupe(de, vers, self.dimensions())?;
+                        let grossissement = reglages.grossissement();
+                        Some(Annotation::Loupe {
+                            zone,
+                            centre: centre_de_naissance(zone, grossissement, self.dimensions()),
+                            grossissement,
+                            forme: reglages.forme_de_la_loupe,
+                            trace: reglages.trait_de_loupe(),
+                        })
+                    }
                     _ => None,
                 }
             }
@@ -1223,41 +1419,40 @@ impl Edition {
                 }
             }
             Annotation::Etape { couleur: c, .. } => *c = couleur,
-            Annotation::Masque { .. } => {}
+            Annotation::Loupe { trace, .. } => trace.couleur = couleur,
+            // Le voile n'a pas de couleur à choisir : il assombrit.
+            Annotation::Masque { .. } | Annotation::Projecteur { .. } => {}
         })
     }
 
-    /// Donne la taille des réglages aux annotations choisies, à chacune selon sa sorte.
+    /// Donne la taille des réglages aux annotations choisies, à chacune selon sa sorte. La
+    /// taille d'un projecteur est la densité du voile : elle change pour tous, puisqu'ils
+    /// n'en ont qu'un.
     pub fn dimensionner_selection(&mut self, reglages: &Reglages) -> bool {
+        let voile = reglages.voile();
+        self.retoucher(|annotations, selection| {
+            let projecteur_choisi = selection
+                .iter()
+                .any(|&i| matches!(annotations[i], Annotation::Projecteur { .. }));
+            for &i in selection {
+                dimensionner(&mut annotations[i], reglages);
+            }
+            if projecteur_choisi {
+                for a in annotations.iter_mut() {
+                    if let Annotation::Projecteur { voile: v, .. } = a {
+                        *v = voile;
+                    }
+                }
+            }
+        })
+    }
+
+    /// Donne la forme des réglages aux projecteurs et aux loupes choisis.
+    pub fn changer_silhouette_selection(&mut self, reglages: &Reglages) -> bool {
         self.retoucher_selection(|a| match a {
-            Annotation::Ligne { trace, .. }
-            | Annotation::Fleche { trace, .. }
-            | Annotation::Crayon { trace, .. } => trace.epaisseur = reglages.trait_().epaisseur,
-            Annotation::Surligneur { trace, .. } => {
-                trace.epaisseur = reglages.trait_de_surligneur().epaisseur;
-            }
-            Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
-                if let Some(t) = trace {
-                    t.epaisseur = reglages.trait_().epaisseur;
-                }
-            }
-            Annotation::Texte {
-                taille,
-                contour,
-                couleur,
-                ..
-            } => {
-                *taille = reglages.taille_de_texte();
-                if contour.is_some() {
-                    *contour = Some(lisere(*couleur, *taille));
-                }
-            }
-            Annotation::Masque { motif, .. } => match motif {
-                GenreMasque::Mosaique { grain, .. } => *grain = reglages.grain_de_mosaique(),
-                GenreMasque::Pixelisation { grain } => *grain = reglages.grain_de_pixelisation(),
-                GenreMasque::Aplat { .. } => {}
-            },
-            Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
+            Annotation::Projecteur { forme, .. } => *forme = reglages.forme_du_projecteur,
+            Annotation::Loupe { forme, .. } => *forme = reglages.forme_de_la_loupe,
+            _ => {}
         })
     }
 
@@ -1336,10 +1531,18 @@ impl Edition {
 
     /// Retouche chacune des annotations choisies, en une seule modification de l'historique.
     fn retoucher_selection(&mut self, retouche: impl Fn(&mut Annotation)) -> bool {
+        self.retoucher(|annotations, selection| {
+            for &i in selection {
+                retouche(&mut annotations[i]);
+            }
+        })
+    }
+
+    /// Retouche le document, la sélection en main, en une seule modification de
+    /// l'historique.
+    fn retoucher(&mut self, retouche: impl FnOnce(&mut [Annotation], &[usize])) -> bool {
         let mut retouchees = self.document.annotations.clone();
-        for &i in &self.selection {
-            retouche(&mut retouchees[i]);
-        }
+        retouche(&mut retouchees, &self.selection);
         if retouchees == self.document.annotations {
             return false;
         }
@@ -1359,12 +1562,23 @@ impl Edition {
             return;
         }
         self.selection.clear();
+        let taille = reglages.taille_de_texte();
+        // Une bulle pointe là où l'on a cliqué, et s'écrit en haut à droite de ce point.
+        let (position, pointe) = if reglages.style_de_texte == StyleTexte::Bulle {
+            (
+                position_de_bulle(position, taille, self.dimensions()),
+                Some(position),
+            )
+        } else {
+            (position, None)
+        };
         self.texte = Some(TexteEnCours {
             position,
             contenu: String::new(),
-            taille: reglages.taille_de_texte(),
+            taille,
             couleur: reglages.couleur,
             style: reglages.style_de_texte,
+            pointe,
             remplace: None,
         });
     }
@@ -1377,6 +1591,7 @@ impl Edition {
                 texte,
                 taille,
                 couleur,
+                pointe,
                 ..
             },
         ) = self.document.annotations.get(indice)
@@ -1388,6 +1603,7 @@ impl Edition {
                 taille: *taille,
                 couleur: couleur_choisie(annotation).unwrap_or(*couleur),
                 style: StyleTexte::de(annotation).unwrap_or(StyleTexte::Contour),
+                pointe: *pointe,
                 remplace: Some(indice),
             });
         }
@@ -1610,6 +1826,23 @@ fn reperes(annotation: &Annotation) -> Vec<Point> {
         Annotation::Texte { .. } | Annotation::Etape { .. } => {
             annotation.boite().map(coins).unwrap_or_default()
         }
+        Annotation::Projecteur { zone, forme, .. } => match forme {
+            Silhouette::Rectangle => coins(*zone),
+            Silhouette::Ellipse => extremites(*zone),
+        },
+        Annotation::Loupe {
+            zone,
+            centre,
+            grossissement,
+            forme,
+            ..
+        } => {
+            let lentille = lentille(*zone, *centre, *grossissement);
+            match forme {
+                Silhouette::Rectangle => coins(lentille),
+                Silhouette::Ellipse => extremites(lentille),
+            }
+        }
     }
 }
 
@@ -1690,8 +1923,22 @@ pub fn deplacee(
         Annotation::Masque { zone, .. } => {
             *zone = zone_deplacee(zone, dx, dy, (largeur, hauteur));
         }
-        Annotation::Texte { position, .. } => *position = decale(*position),
+        // Une bulle part avec sa pointe : on la mène ensuite par sa poignée.
+        Annotation::Texte {
+            position, pointe, ..
+        } => {
+            *position = decale(*position);
+            if let Some(p) = pointe {
+                *p = decale(*p);
+            }
+        }
         Annotation::Etape { centre, .. } => *centre = decale(*centre),
+        Annotation::Projecteur { zone, .. } => {
+            zone.x += dx;
+            zone.y += dy;
+        }
+        // La lentille se déplace ; ce qu'elle agrandit reste où il est, sur l'image.
+        Annotation::Loupe { centre, .. } => *centre = decale(*centre),
     }
     a
 }
@@ -1787,7 +2034,84 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         Annotation::Texte { .. } | Annotation::Etape { .. } => {
             annotation.boite().is_some_and(|b| dans(p, b, tolerance))
         }
+        // Un projecteur ne se voit qu'à son bord : on le prend là, et l'on atteint, dedans,
+        // ce qu'il éclaire.
+        Annotation::Projecteur { zone, forme, .. } => {
+            let marge = tolerance + 3.0;
+            match forme {
+                Silhouette::Rectangle => dans(p, *zone, marge) && !dans(p, *zone, -marge),
+                Silhouette::Ellipse => ecart_a_l_ellipse(p, *zone).abs() <= marge,
+            }
+        }
+        Annotation::Loupe {
+            zone,
+            centre,
+            grossissement,
+            forme,
+            trace,
+        } => {
+            let lentille = lentille(*zone, *centre, *grossissement);
+            let marge = trace.epaisseur / 2.0 + tolerance;
+            match forme {
+                Silhouette::Rectangle => dans(p, lentille, marge),
+                Silhouette::Ellipse => ecart_a_l_ellipse(p, lentille) <= marge,
+            }
+        }
     }
+}
+
+/// Ajoute une annotation au document. Un projecteur va en tête : le voile commun se pose à
+/// la place du premier, et ce qui vient après lui — les flèches, les bulles — reste vif.
+fn inserer(annotations: &mut Vec<Annotation>, annotation: Annotation) {
+    if matches!(annotation, Annotation::Projecteur { .. }) {
+        annotations.insert(0, annotation);
+    } else {
+        annotations.push(annotation);
+    }
+}
+
+/// Le centre d'une lentille qui naît : sur le détail qu'elle agrandit — on la tire ensuite
+/// où elle ne cache rien —, mais ramenée dans l'image quand elle y tient : ce qui en
+/// déborderait serait coupé.
+fn centre_de_naissance(zone: RectPx, grossissement: u32, (largeur, hauteur): (u32, u32)) -> Point {
+    let centre = Point::new(
+        zone.x as f32 + zone.largeur as f32 / 2.0,
+        zone.y as f32 + zone.hauteur as f32 / 2.0,
+    );
+    let l = lentille(zone, centre, grossissement);
+    let rentrer = |debut: f32, cote: f32, limite: f32| {
+        if cote > limite {
+            0.0
+        } else if debut < 0.0 {
+            -debut
+        } else {
+            (limite - debut - cote).min(0.0)
+        }
+    };
+    Point::new(
+        centre.x + rentrer(l.x, l.largeur, largeur as f32),
+        centre.y + rentrer(l.y, l.hauteur, hauteur as f32),
+    )
+}
+
+/// La zone d'une loupe tracée de `de` à `vers` : les pixels entiers qu'elle couvre, rognée à
+/// l'image. Rien sous deux pixels de côté : une lentille n'agrandit pas un point.
+fn zone_de_loupe(de: Point, vers: Point, (largeur, hauteur): (u32, u32)) -> Option<RectPx> {
+    let borne = |v: f32, max: u32| (v.max(0.0) as u32).min(max);
+    let (x0, x1) = (
+        borne(de.x.min(vers.x).floor(), largeur),
+        borne(de.x.max(vers.x).ceil(), largeur),
+    );
+    let (y0, y1) = (
+        borne(de.y.min(vers.y).floor(), hauteur),
+        borne(de.y.max(vers.y).ceil(), hauteur),
+    );
+    (x1 - x0 >= 2 && y1 - y0 >= 2).then_some(RectPx {
+        x: x0,
+        y: y0,
+        largeur: x1 - x0,
+        hauteur: y1 - y0,
+    })
 }
 
 fn rect_de(r: &RectPx) -> Rect {
@@ -3322,5 +3646,165 @@ mod tests {
             );
         }
         assert_eq!(Outil::de_la_touche('z'), None);
+    }
+
+    // --- Le projecteur, la loupe, la bulle (issue #44) ------------------------------------
+
+    fn voile_de(a: &Annotation) -> Couleur {
+        match a {
+            Annotation::Projecteur { voile, .. } => *voile,
+            autre => panic!("pas un projecteur : {autre:?}"),
+        }
+    }
+
+    /// Un projecteur va en tête — dans l'aperçu comme dans le document : le voile se pose
+    /// avant tout le reste, et ce qui était déjà dessiné reste vif. Le second prend le voile
+    /// du premier, la taille fût-elle changée : le cœur refuse deux voiles différents. La
+    /// taille d'un projecteur choisi change le voile de tous.
+    #[test]
+    fn les_projecteurs_vont_en_tete_et_partagent_un_voile() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Fleche, p(10.0, 10.0), p(100.0, 10.0));
+        e.appuyer(Outil::Projecteur, p(20.0, 20.0), 4.0, &Reglages::default());
+        e.glisser(p(120.0, 80.0));
+        let (apercu, _) = e.apercu(&Reglages::default());
+        assert!(matches!(
+            apercu.annotations[0],
+            Annotation::Projecteur { .. }
+        ));
+        assert!(e.relacher(&Reglages::default()));
+        assert!(matches!(
+            e.document().annotations[..],
+            [Annotation::Projecteur { .. }, Annotation::Fleche { .. }]
+        ));
+        let dense = Reglages {
+            taille: Taille::Grande,
+            ..Reglages::default()
+        };
+        tracer_avec(
+            &mut e,
+            &dense,
+            Outil::Projecteur,
+            p(200.0, 100.0),
+            p(300.0, 200.0),
+        );
+        let annotations = &e.document().annotations;
+        assert_eq!(voile_de(&annotations[0]), voile_de(&annotations[1]));
+        assert_eq!(voile_de(&annotations[0]), Reglages::default().voile());
+        assert_eq!(e.document().valider(), Ok(()));
+
+        e.selectionner(Some(1));
+        assert!(e.dimensionner_selection(&dense));
+        let annotations = &e.document().annotations;
+        assert_eq!(voile_de(&annotations[0]), dense.voile());
+        assert_eq!(voile_de(&annotations[1]), dense.voile());
+        assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    /// Une loupe naît sur le détail qu'elle agrandit, en pixels entiers ; on la tire
+    /// ailleurs, et le détail reste où il est. Sa taille est son grossissement. Près d'un
+    /// bord, la lentille naît rentrée dans l'image, où elle n'est pas coupée ; un tracé qui
+    /// déborde de l'image est rogné, et la loupe reste lisible par le cœur.
+    #[test]
+    fn une_loupe_nait_sur_son_detail_et_s_en_detache_en_glissant() {
+        let loupe = |e: &Edition, i: usize| match &e.document().annotations[i] {
+            Annotation::Loupe {
+                zone,
+                centre,
+                grossissement,
+                ..
+            } => (*zone, *centre, *grossissement),
+            autre => panic!("pas une loupe : {autre:?}"),
+        };
+        let rect = |x, y, largeur, hauteur| RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        };
+        let mut e = Edition::nouvelle(document(400, 300));
+        tracer(&mut e, Outil::Loupe, p(100.4, 120.6), p(130.2, 150.0));
+        let (zone, centre, grossissement) = loupe(&e, 0);
+        assert_eq!(zone, rect(100, 120, 31, 30));
+        assert_eq!(centre, p(115.5, 135.0));
+        assert_eq!(grossissement, 3);
+
+        e.selectionner(Some(0));
+        e.appuyer(Outil::Selection, centre, 4.0, &Reglages::default());
+        e.glisser(p(215.5, 185.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(loupe(&e, 0), (zone, p(215.5, 185.0), 3));
+
+        let grande = Reglages {
+            taille: Taille::Grande,
+            ..Reglages::default()
+        };
+        assert!(e.dimensionner_selection(&grande));
+        assert_eq!(loupe(&e, 0).2, 4);
+
+        // Dans le coin : 90 × 90 pixels de lentille, poussés de 28 vers l'intérieur.
+        tracer(&mut e, Outil::Loupe, p(2.0, 2.0), p(32.0, 32.0));
+        assert_eq!(loupe(&e, 1), (rect(2, 2, 30, 30), p(45.0, 45.0), 3));
+        // Au-delà du bord : la zone rognée, la lentille rentrée.
+        tracer(&mut e, Outil::Loupe, p(380.0, 280.0), p(450.0, 350.0));
+        assert_eq!(loupe(&e, 2), (rect(380, 280, 20, 20), p(370.0, 270.0), 3));
+        assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    fn bulle_de(e: &Edition, i: usize) -> (Point, Option<Point>) {
+        match &e.document().annotations[i] {
+            Annotation::Texte {
+                position, pointe, ..
+            } => (*position, *pointe),
+            autre => panic!("pas un texte : {autre:?}"),
+        }
+    }
+
+    /// Une bulle pointe là où l'on clique et s'écrit en haut à droite, sans cacher ce
+    /// qu'elle désigne. Sa pointe est sa poignée ; déplacée, elle part avec sa pointe. Un
+    /// texte qui cesse d'être une bulle perd sa pointe ; qui le devient en reçoit une, sous
+    /// lui.
+    #[test]
+    fn une_bulle_pointe_ou_l_on_clique_et_se_mene_par_sa_pointe() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let bulle = Reglages {
+            style_de_texte: StyleTexte::Bulle,
+            ..Reglages::default()
+        };
+        e.commencer_texte(p(100.0, 150.0), &bulle, 3.0);
+        e.texte_en_cours_mut().unwrap().contenu = "Ici".into();
+        assert_eq!(e.valider_texte(), Ok(true));
+        let (position, pointe) = bulle_de(&e, 0);
+        assert_eq!(pointe, Some(p(100.0, 150.0)));
+        assert!(position.x > 100.0 && position.y < 150.0, "{position:?}");
+        assert_eq!(e.style_des_textes(), None);
+        e.selectionner(Some(0));
+        assert_eq!(e.style_des_textes(), Some(StyleTexte::Bulle));
+        assert_eq!(e.document().valider(), Ok(()));
+
+        assert_eq!(e.poignee_choisie(), Some((0, p(100.0, 150.0))));
+        e.appuyer(Outil::Selection, p(100.0, 150.0), 4.0, &Reglages::default());
+        e.glisser(p(60.0, 170.0));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(bulle_de(&e, 0), (position, Some(p(60.0, 170.0))));
+
+        let dans_le_texte = p(position.x + 6.0, position.y + 6.0);
+        e.appuyer(Outil::Selection, dans_le_texte, 4.0, &Reglages::default());
+        e.glisser(p(dans_le_texte.x + 10.0, dans_le_texte.y));
+        assert!(e.relacher(&Reglages::default()));
+        assert_eq!(
+            bulle_de(&e, 0),
+            (p(position.x + 10.0, position.y), Some(p(70.0, 170.0)))
+        );
+
+        assert!(e.styler_les_textes(StyleTexte::Encadre));
+        assert_eq!(bulle_de(&e, 0).1, None);
+        assert!(e.styler_les_textes(StyleTexte::Bulle));
+        let boite = e.document().annotations[0].boite().unwrap();
+        let (_, pointe) = bulle_de(&e, 0);
+        let pointe = pointe.expect("une bulle a une pointe");
+        // Sous le fond : la boîte, qui la compte, s'arrête à elle.
+        assert_eq!(pointe.y, boite.y + boite.hauteur);
+        assert_eq!(e.document().valider(), Ok(()));
     }
 }

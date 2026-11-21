@@ -17,7 +17,7 @@ use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, ImageRvba, Origine, Point, Rect,
-    Trace, decoder_png, etape, masque, texte,
+    Trace, decoder_png, etape, loupe, masque, projecteur, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -175,14 +175,36 @@ fn rendre_avec(
     }
 
     let mut toile = vers_toile(origine)?;
-    for (i, annotation) in document.annotations.iter().enumerate() {
-        dessiner(&mut toile, annotation, &document.annotations[i + 1..]).map_err(|raison| {
+    // La même toile, sans le voile des projecteurs : celle que lisent les loupes qui le
+    // suivent, pour que le détail qu'elles agrandissent reste net — une loupe met en avant,
+    // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
+    // ce qui suit le voile s'y dessine aussi, masques compris : ce qu'un masque y détruit,
+    // une loupe ne le lit pas davantage.
+    let annotations = &document.annotations;
+    let mut sans_voile: Option<Pixmap> = None;
+    for (i, annotation) in annotations.iter().enumerate() {
+        let en_dire = |raison: String| {
             Erreur::DocumentInvalide(format!(
                 "annotation n° {} ({}) : {raison}",
                 i + 1,
                 annotation.nom()
             ))
-        })?;
+        };
+        let projecteur = matches!(annotation, Annotation::Projecteur { .. });
+        if projecteur
+            && sans_voile.is_none()
+            && annotations[i..]
+                .iter()
+                .any(|a| matches!(a, Annotation::Loupe { .. }))
+        {
+            sans_voile = Some(toile.clone());
+        }
+        dessiner(&mut toile, sans_voile.as_ref(), annotations, i).map_err(en_dire)?;
+        if let Some(sans_voile) = &mut sans_voile
+            && !projecteur
+        {
+            dessiner(sans_voile, None, annotations, i).map_err(en_dire)?;
+        }
     }
     let annotee = depuis_toile(&toile, origine)?;
     // Le filigrane marque la capture, pas son cadre : posé avant lui, il se mesure sur elle
@@ -302,11 +324,15 @@ fn rectangle(zone: Rect) -> Option<tiny_skia::Rect> {
 /// — ne dessine rien ; la validation du document écarte celles qui auraient dû dessiner
 /// quelque chose. Seuls le texte et l'étape numérotée peuvent échouer ici : leur police est
 /// lue au moment du dessin.
+/// Dessine l'annotation `i` sur la toile. `sans_voile` : la toile sans le voile des
+/// projecteurs, que lit une loupe ; sans elle, la loupe lit la toile même.
 fn dessiner(
     toile: &mut Pixmap,
-    annotation: &Annotation,
-    suivantes: &[Annotation],
+    sans_voile: Option<&Pixmap>,
+    annotations: &[Annotation],
+    i: usize,
 ) -> Result<(), String> {
+    let (annotation, suivantes) = (&annotations[i], &annotations[i + 1..]);
     match annotation {
         Annotation::Ligne { de, vers, trace } => {
             if let Some(chemin) = ligne_brisee(&[*de, *vers]) {
@@ -381,12 +407,13 @@ fn dessiner(
             graisse,
             contour,
             fond,
+            pointe,
         } => {
             let mise = texte::mettre_en_page(contenu, *graisse)?;
             if let Some(chemin) = mise.chemin(*position, *taille)? {
                 if let Some(couleur_du_fond) = fond {
                     let (zone, rayon) = texte::fond(*position, mise.dimensions(*taille), *taille);
-                    if let Some(fond) = rectangle(zone).and_then(|r| rectangle_arrondi(r, rayon)) {
+                    if let Some(fond) = bulle(zone, rayon, *pointe, *taille) {
                         remplir(toile, &fond, *couleur_du_fond);
                     }
                 }
@@ -413,8 +440,58 @@ fn dessiner(
             remplir(toile, &pastille.fond, *couleur);
             remplir(toile, &pastille.chiffres, couleur.encre_lisible());
         }
+        // Le voile se pose une fois, à la place du premier projecteur, percé de tous.
+        Annotation::Projecteur { .. } => {
+            let premier = !annotations[..i]
+                .iter()
+                .any(|a| matches!(a, Annotation::Projecteur { .. }));
+            if premier {
+                projecteur::voiler(toile, annotations);
+            }
+        }
+        Annotation::Loupe {
+            zone,
+            centre,
+            grossissement,
+            forme,
+            trace,
+        } => {
+            let detruites_ensuite: Vec<_> = suivantes
+                .iter()
+                .filter_map(|a| match a {
+                    Annotation::Masque { zone, motif } if motif.detruit() => Some((zone, *motif)),
+                    _ => None,
+                })
+                .collect();
+            loupe::poser(
+                toile,
+                sans_voile,
+                *zone,
+                *centre,
+                *grossissement,
+                *forme,
+                *trace,
+                &detruites_ensuite,
+            );
+        }
     }
     Ok(())
+}
+
+/// Le fond d'un texte, et la queue d'une bulle s'il pointe : un seul chemin, que le pourtour
+/// non nul remplit d'un tenant — un fond translucide ne fonce pas là où la queue y entre.
+fn bulle(zone: Rect, rayon: f32, pointe: Option<Point>, taille: f32) -> Option<Path> {
+    let fond = rectangle(zone).and_then(|r| rectangle_arrondi(r, rayon))?;
+    let Some([a, b, c]) = pointe.and_then(|p| texte::queue(zone, rayon, p, taille)) else {
+        return Some(fond);
+    };
+    let mut chemin = PathBuilder::new();
+    chemin.push_path(&fond);
+    chemin.move_to(a.x, a.y);
+    chemin.line_to(b.x, b.y);
+    chemin.line_to(c.x, c.y);
+    chemin.close();
+    chemin.finish()
 }
 
 fn forme(toile: &mut Pixmap, chemin: &Path, trace: Option<Trace>, fond: Option<Couleur>) {
@@ -1409,6 +1486,7 @@ mod tests {
                     graisse: Graisse::Grasse,
                     contour: None,
                     fond,
+                    pointe: None,
                 }],
             )
         };
@@ -1597,6 +1675,7 @@ mod tests {
             graisse,
             contour: None,
             fond: None,
+            pointe: None,
         }
     }
 
@@ -1722,6 +1801,7 @@ mod tests {
                     graisse: Graisse::Normale,
                     contour: Some(trace(Couleur::opaque(255, 200, 0), 2.5)),
                     fond: None,
+                    pointe: None,
                 },
             ],
         );
@@ -1829,6 +1909,97 @@ mod tests {
             empreinte_sha256(sortie.octets()),
             "59bd7bb968ddd3c7a9ca5d9095eb36c37590d885d1fc9c09374eb5192aa42289",
             "le rendu des étapes a changé : pastille, numéro ou encre (ADR 0017)"
+        );
+    }
+
+    /// Une notice de référence, rendue au pixel près : le voile d'un projecteur et ses deux
+    /// zones, une loupe et son ombre, une bulle et sa queue, le fond dégradé et sa trame. Le
+    /// dessin de chacun fait partie du format : cette empreinte change si l'un d'eux change —
+    /// c'est alors un changement de la version 4 (ADR 0037) —, ou si une autre machine ne
+    /// dessine pas les mêmes pixels.
+    #[test]
+    fn le_rendu_d_une_notice_de_reference_est_fige() {
+        let image = bruit(160, 100, 44);
+        let mut document = document(
+            &image,
+            vec![
+                Annotation::Projecteur {
+                    zone: Rect {
+                        x: 10.0,
+                        y: 12.0,
+                        largeur: 50.0,
+                        hauteur: 30.0,
+                    },
+                    forme: crate::Silhouette::Rectangle,
+                    voile: Couleur {
+                        r: 0x10,
+                        v: 0x12,
+                        b: 0x18,
+                        a: 0x99,
+                    },
+                },
+                Annotation::Projecteur {
+                    zone: Rect {
+                        x: 90.5,
+                        y: 50.25,
+                        largeur: 40.0,
+                        hauteur: 40.0,
+                    },
+                    forme: crate::Silhouette::Ellipse,
+                    voile: Couleur {
+                        r: 0x10,
+                        v: 0x12,
+                        b: 0x18,
+                        a: 0x99,
+                    },
+                },
+                Annotation::Loupe {
+                    zone: crate::RectPx {
+                        x: 20,
+                        y: 20,
+                        largeur: 12,
+                        hauteur: 8,
+                    },
+                    centre: Point::new(110.0, 25.0),
+                    grossissement: 3,
+                    forme: crate::Silhouette::Rectangle,
+                    trace: trace(Couleur::opaque(255, 255, 255), 2.0),
+                },
+                Annotation::Texte {
+                    position: Point::new(30.0, 60.0),
+                    texte: "Ici".into(),
+                    taille: 14.0,
+                    couleur: Couleur::opaque(255, 255, 255),
+                    graisse: crate::Graisse::Grasse,
+                    contour: None,
+                    fond: Some(Couleur {
+                        r: 0x00,
+                        v: 0x90,
+                        b: 0xff,
+                        a: 0xe0,
+                    }),
+                    pointe: Some(Point::new(100.0, 70.0)),
+                },
+            ],
+        );
+        document.cadre = Some(Cadre {
+            marge: 12,
+            bord: crate::Bord::Arrondi { rayon: 6 },
+            degrade: Some(crate::Degrade {
+                couleurs: vec![
+                    Couleur::opaque(0x63, 0x66, 0xf1),
+                    Couleur::opaque(0xa8, 0x55, 0xf7),
+                    Couleur::opaque(0xec, 0x48, 0x99),
+                ],
+                sens: crate::Sens::HautDroite,
+            }),
+            ..Cadre::default()
+        });
+        let sortie = rendre(&document, &image).unwrap();
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "7c73ae9fe60b12a8e524930a102f6420962b0848d956e674a567deda9b2a5792",
+            "le rendu de la notice a changé : voile, loupe, bulle ou dégradé (ADR 0037)"
         );
     }
 

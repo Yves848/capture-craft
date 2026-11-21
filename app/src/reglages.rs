@@ -528,8 +528,9 @@ impl FenetreDesReglages {
             },
         };
         section(ui, j, r.cadre_de_chaque_capture);
-        // Six styles ne tiennent pas sur une ligne de la colonne : deux rangées de trois.
-        let rang = Style::TOUS
+        // Six styles ne tiennent pas sur une ligne de la colonne : deux rangées de trois. Le
+        // fond dégradé n'y est pas : la configuration ne le connaît pas.
+        let rang = Style::D_OFFICE
             .iter()
             .position(|s| *s == choisis.style)
             .unwrap_or(0);
@@ -542,7 +543,7 @@ impl FenetreDesReglages {
                 &r.styles_du_cadre[debut..debut + 3],
                 actif.unwrap_or(usize::MAX),
             ) {
-                let style = Style::TOUS[debut + n];
+                let style = Style::D_OFFICE[debut + n];
                 choisis = if choisis.style == Style::Aucun {
                     ReglagesCadre {
                         style,

@@ -14,7 +14,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use ccraft_coeur::{Annotation, Document, Emprise, FormeEtape, ImageRvba, Point, SortieDeLImage};
+use ccraft_coeur::{
+    Annotation, Document, Emprise, FormeEtape, ImageRvba, Point, Silhouette, SortieDeLImage,
+};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key,
     KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
@@ -53,6 +55,8 @@ const BASCULES_DU_CADRE: &str = "bascules-du-cadre";
 const COTES: &str = "cotes";
 const FLECHE: &str = "fleche";
 const STYLE_DE_TEXTE: &str = "style-de-texte";
+const SILHOUETTE: &str = "silhouette";
+const DEGRADE_DU_CADRE: &str = "degrade-du-cadre";
 use crate::fichiers::{self, Ouvert};
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
@@ -911,12 +915,12 @@ impl Appli {
         if reglable == Reglable::Selection {
             return chrome::Rangee { debut, fin };
         }
-        if reglable != Reglable::Masque {
+        if !matches!(reglable, Reglable::Masque | Reglable::Projecteur) {
             debut.push(Reglage::Couleurs {
                 cle: COULEUR,
                 couleurs: palette()
                     .iter()
-                    .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
+                    .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
                     .collect(),
                 choisie: palette()
                     .iter()
@@ -945,6 +949,23 @@ impl Appli {
                     .map(|(&style, nom)| {
                         chrome::Article::new(icone_du_style_de_texte(style), nom)
                             .actif(style == montre)
+                    })
+                    .collect(),
+            )));
+        }
+        if let Some((actuelle, noms)) = self.silhouette_montree(reglable, &choisies) {
+            debut.push(Reglage::Groupe(Groupe::new(
+                SILHOUETTE,
+                Genre::Exclusif,
+                Silhouette::TOUTES
+                    .iter()
+                    .zip(noms)
+                    .map(|(&forme, nom)| {
+                        let icone = match forme {
+                            Silhouette::Rectangle => Icone::ZoneRectangle,
+                            Silhouette::Ellipse => Icone::ZoneEllipse,
+                        };
+                        chrome::Article::new(icone, nom).actif(forme == actuelle)
                     })
                     .collect(),
             )));
@@ -1011,6 +1032,30 @@ impl Appli {
         chrome::Rangee { debut, fin }
     }
 
+    /// La forme qu'un projecteur ou une loupe montre dans la barre, et les noms de ses
+    /// boutons : celle des annotations choisies si elles l'ont toutes, à défaut celle des
+    /// réglages. `None` sans projecteur ni loupe en jeu.
+    fn silhouette_montree(
+        &self,
+        reglable: Reglable,
+        choisies: &[Annotation],
+    ) -> Option<(Silhouette, [&'static str; 2])> {
+        let o = &tr().outils;
+        let (reglee, noms) = match reglable {
+            Reglable::Projecteur => (self.reglages.forme_du_projecteur, o.formes_du_projecteur),
+            Reglable::Loupe => (self.reglages.forme_de_la_loupe, o.formes_de_la_loupe),
+            _ => return None,
+        };
+        let mut formes = choisies.iter().filter_map(|a| match a {
+            Annotation::Projecteur { forme, .. } | Annotation::Loupe { forme, .. } => Some(*forme),
+            _ => None,
+        });
+        let commune = formes
+            .next()
+            .filter(|premiere| formes.all(|f| f == *premiere));
+        Some((commune.unwrap_or(reglee), noms))
+    }
+
     /// Les réglages du cadre en vigueur : ceux du document, pas les derniers choisis —
     /// après une annulation, ou à l'ouverture d'un document encadré, la barre dit ce
     /// qu'on voit.
@@ -1046,12 +1091,30 @@ impl Appli {
                     .collect(),
             )),
         ];
+        if options.degrade {
+            debut.push(Reglage::Couleurs {
+                cle: DEGRADE_DU_CADRE,
+                couleurs: cadres::degrades()
+                    .iter()
+                    .map(|(nom, couleurs)| {
+                        (
+                            (*nom).to_owned(),
+                            couleurs
+                                .iter()
+                                .map(|c| Color32::from_rgb(c.r, c.v, c.b))
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+                choisie: actuels.degrade_choisi(),
+            });
+        }
         if options.couleur {
             debut.push(Reglage::Couleurs {
                 cle: COULEUR_DU_CADRE,
                 couleurs: palette_du_cadre()
                     .iter()
-                    .map(|(nom, c)| ((*nom).to_owned(), Color32::from_rgb(c.r, c.v, c.b)))
+                    .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
                     .collect(),
                 choisie: palette_du_cadre()
                     .iter()
@@ -1242,6 +1305,25 @@ impl Appli {
                 } => {
                     if let Some(&(_, couleur)) = palette_du_cadre().get(index) {
                         self.changer_le_cadre(|_, choisis| choisis.couleur = couleur);
+                    }
+                }
+                Evenement::Clic {
+                    cle: DEGRADE_DU_CADRE,
+                    index,
+                } => self.changer_le_cadre(|_, choisis| choisis.choisir_le_degrade(index)),
+                Evenement::Clic {
+                    cle: SILHOUETTE,
+                    index,
+                } => {
+                    if let Some(&forme) = Silhouette::TOUTES.get(index) {
+                        match Reglable::de(self.outil, &self.choisies()) {
+                            Reglable::Projecteur => self.reglages.forme_du_projecteur = forme,
+                            Reglable::Loupe => self.reglages.forme_de_la_loupe = forme,
+                            _ => continue,
+                        }
+                        if let Some(c) = &mut self.capture {
+                            c.edition.changer_silhouette_selection(&self.reglages);
+                        }
                     }
                 }
                 Evenement::Clic {
@@ -1747,6 +1829,31 @@ impl Appli {
             .expand(3.0);
             peintre.rect_stroke(r, 3.0, Stroke::new(3.5, Color32::WHITE), StrokeKind::Middle);
             peintre.rect_stroke(r, 3.0, Stroke::new(1.5, j.accent), StrokeKind::Middle);
+            // Ce qu'agrandit une loupe : sa lentille, tirée loin de son détail, laisserait
+            // croire qu'elle agrandit ce qu'elle couvre.
+            if let Some(Annotation::Loupe { zone, .. }) =
+                capture.demande.as_ref().and_then(|d| d.annotations.get(i))
+            {
+                let z = Rect::from_min_size(
+                    cadre.min + Vec2::new(zone.x as f32 * s, zone.y as f32 * s),
+                    Vec2::new(zone.largeur as f32 * s, zone.hauteur as f32 * s),
+                )
+                .expand(1.0);
+                let tour = [
+                    z.left_top(),
+                    z.right_top(),
+                    z.right_bottom(),
+                    z.left_bottom(),
+                    z.left_top(),
+                ];
+                peintre.add(egui::Shape::line(tour.to_vec(), Stroke::new(1.5, j.accent)));
+                peintre.extend(egui::Shape::dashed_line(
+                    &tour,
+                    Stroke::new(1.5, Color32::WHITE),
+                    4.0,
+                    4.0,
+                ));
+            }
         }
         // La poignée d'une flèche courbe choisie seule, d'après le dernier aperçu : elle
         // suit le geste qui la tire.
@@ -2077,6 +2184,8 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Texte => Icone::Texte,
         Outil::Masque => Icone::Masque,
         Outil::Numero => Icone::Numero,
+        Outil::Projecteur => Icone::Projecteur,
+        Outil::Loupe => Icone::Loupe,
         Outil::Cadre => Icone::Cadre,
     }
 }
@@ -2151,6 +2260,7 @@ fn icone_du_style_de_texte(style: StyleTexte) -> Icone {
         StyleTexte::Contour => Icone::TexteContour,
         StyleTexte::Simple => Icone::TexteSimple,
         StyleTexte::Encadre => Icone::TexteEncadre,
+        StyleTexte::Bulle => Icone::TexteBulle,
     }
 }
 
@@ -2162,6 +2272,7 @@ fn icone_du_style(style: Style) -> Icone {
         Style::Dechire => Icone::Dechire,
         Style::Relief => Icone::Relief,
         Style::PassePartout => Icone::PassePartout,
+        Style::Fond => Icone::Fond,
     }
 }
 
@@ -2176,6 +2287,10 @@ enum Reglable {
     Texte,
     Masque,
     Etape,
+    /// Un projecteur : sa forme, et la densité du voile pour taille — pas de couleur.
+    Projecteur,
+    /// Une loupe : la couleur de son filet, sa forme, et son grossissement pour taille.
+    Loupe,
     /// La sélection, rien de choisi : la forme de la zone qui choisit, et rien d'autre.
     Selection,
 }
@@ -2189,6 +2304,8 @@ impl Reglable {
             Annotation::Texte { .. } => Reglable::Texte,
             Annotation::Masque { .. } => Reglable::Masque,
             Annotation::Etape { .. } => Reglable::Etape,
+            Annotation::Projecteur { .. } => Reglable::Projecteur,
+            Annotation::Loupe { .. } => Reglable::Loupe,
             _ => Reglable::Trait,
         };
         match choisies {
@@ -2196,6 +2313,8 @@ impl Reglable {
                 Outil::Texte => Reglable::Texte,
                 Outil::Masque => Reglable::Masque,
                 Outil::Numero => Reglable::Etape,
+                Outil::Projecteur => Reglable::Projecteur,
+                Outil::Loupe => Reglable::Loupe,
                 Outil::Selection => Reglable::Selection,
                 _ => Reglable::Trait,
             },
@@ -2224,6 +2343,11 @@ impl Reglable {
                 tr().outils.tailles_de_texte[n as usize],
             ),
             Reglable::Masque => (Icone::Grain(n), tr().outils.grains[n as usize]),
+            Reglable::Projecteur => (Icone::Voile(n), tr().outils.voiles[n as usize]),
+            Reglable::Loupe => (
+                Icone::Grossissement(n),
+                tr().outils.grossissements[n as usize],
+            ),
         }
     }
 }
@@ -2345,6 +2469,7 @@ mod tests {
             graisse: Graisse::Grasse,
             contour: None,
             fond: None,
+            pointe: None,
         };
         let fleche = Annotation::Fleche {
             de: Point::new(0.0, 0.0),
@@ -2619,12 +2744,12 @@ mod tests {
         appli.outil = Outil::Texte;
         assert_eq!(
             articles(&appli, STYLE_DE_TEXTE),
-            Some(vec![true, false, false])
+            Some(vec![true, false, false, false])
         );
         clic(&mut appli, STYLE_DE_TEXTE, 2);
         assert_eq!(
             articles(&appli, STYLE_DE_TEXTE),
-            Some(vec![false, false, true])
+            Some(vec![false, false, true, false])
         );
         let reglages = appli.reglages;
         let edition = &mut appli.capture.as_mut().unwrap().edition;

@@ -5,6 +5,30 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Un document qui porte un projecteur, une loupe, une bulle ou un fond dégradé est en version
+4 : la 0.6.0 le refuse en le disant. Tout le reste s'écrit et se relit comme avant.
+
+### Ajouté
+
+- Le projecteur : il voile l'image hors de sa zone, rectangle ou ellipse, pour y mener l'œil.
+  Plusieurs projecteurs percent un même voile, léger, moyen ou dense ; les flèches et les
+  bulles posées ensuite restent nettes. Le voile n'est pas un masque : ce qu'il assombrit se
+  lit encore. Touche P. ADR 0037 — #44.
+- La loupe : un détail de l'image, agrandi deux, trois ou quatre fois dans une lentille
+  rectangulaire ou ronde, cernée et ombrée. Elle naît sur son détail ; on la tire ensuite où
+  elle ne cache rien ; choisie, elle cerne de pointillés le détail qu'elle agrandit. Elle
+  montre son détail net même sous le voile d'un projecteur, et jamais ce qu'un aplat ou une
+  mosaïque cache. Touche G. ADR 0037 — #44.
+- La bulle, quatrième style du texte : un texte encadré qui pointe. Un clic pose sa pointe, le
+  texte s'écrit en haut à droite ; la pointe se tire comme une poignée, et la bulle se déplace
+  avec elle. ADR 0037 — #44.
+- Le style de cadre *Fond* : la capture posée sur un dégradé — Aurore, Lagon, Pêche, Menthe,
+  Brume ou Ardoise —, coins arrondis et ombre douce, sur une marge de trois largeurs. Le
+  dégradé est tramé : pas de bandes. Il ne se pose pas d'office sur chaque capture : la
+  configuration reste en version 5. ADR 0037 — #44.
+- `ccraft` rend les quatre comme l'éditeur ; `ccraft aide document` les décrit, et le skill
+  des agents sait s'en servir pour une page de notice.
+
 ## [0.6.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.5.0 : un document qui porte

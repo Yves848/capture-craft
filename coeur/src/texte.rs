@@ -193,6 +193,68 @@ pub(crate) fn fond(position: Point, (largeur, hauteur): (f32, f32), taille: f32)
     )
 }
 
+/// La demi-largeur de la base de la queue d'une bulle, en cadratins : assez pour qu'elle se
+/// voie, pas tant qu'elle mange le fond.
+const DEMI_BASE_DE_LA_QUEUE: f32 = 0.42;
+
+/// La queue d'une bulle (ADR 0037) : un triangle dont le sommet est la `pointe`, et la base
+/// sur le côté du `fond` que la pointe dépasse le plus — le bas, le haut, la gauche ou la
+/// droite. La base suit la pointe le long de ce côté, sans entrer dans
+/// les coins arrondis ; elle s'enfonce dans le fond de la profondeur d'un coin, pour que fond
+/// et queue ne fassent qu'un. `None` quand la pointe est dans le fond : il n'y a pas de queue
+/// à tracer.
+///
+/// Les sommets sont rendus dans le sens du contour du fond (`rectangle_arrondi`) : remplis
+/// ensemble, au pourtour non nul, fond et queue se recouvrent sans laisser de jour.
+pub(crate) fn queue(fond: Rect, rayon: f32, pointe: Point, taille: f32) -> Option<[Point; 3]> {
+    let (x0, y0) = (fond.x, fond.y);
+    let (x1, y1) = (fond.x + fond.largeur, fond.y + fond.hauteur);
+    if pointe.x > x0 && pointe.x < x1 && pointe.y > y0 && pointe.y < y1 {
+        return None;
+    }
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let (dx, dy) = (pointe.x - cx, pointe.y - cy);
+    let r = rayon.min(fond.largeur / 2.0).min(fond.hauteur / 2.0);
+    // Le côté que la pointe dépasse le plus. Celui que traverse la droite du centre à la
+    // pointe favoriserait le haut et le bas d'un fond large : une pointe loin sur le côté y
+    // prendrait une queue en lame, sa base presque dans l'axe de la queue.
+    let verticale = dy.abs() - fond.hauteur / 2.0 >= dx.abs() - fond.largeur / 2.0;
+    // Sur le côté choisi : sa longueur droite, entre les coins, et la base qui y tient.
+    let (debut, fin) = if verticale {
+        (x0 + r, x1 - r)
+    } else {
+        (y0 + r, y1 - r)
+    };
+    let demi = (DEMI_BASE_DE_LA_QUEUE * taille)
+        .min((fin - debut) / 2.0)
+        .max(0.0);
+    let suivre = if verticale { pointe.x } else { pointe.y };
+    let milieu = suivre.clamp(debut + demi, (fin - demi).max(debut + demi));
+    let base = |p: f32| {
+        if verticale {
+            let y = if dy > 0.0 { y1 - r } else { y0 + r };
+            Point::new(p, y)
+        } else {
+            let x = if dx > 0.0 { x1 - r } else { x0 + r };
+            Point::new(x, p)
+        }
+    };
+    let (a, b) = (base(milieu - demi), base(milieu + demi));
+    // Deux fois l'aire signée, dans le repère de l'écran : positive dans le sens du contour
+    // du fond.
+    let aire = (a.x * b.y - b.x * a.y)
+        + (b.x * pointe.y - pointe.x * b.y)
+        + (pointe.x * a.y - a.x * pointe.y);
+    if !aire.is_finite() || aire == 0.0 {
+        return None;
+    }
+    Some(if aire > 0.0 {
+        [a, b, pointe]
+    } else {
+        [b, a, pointe]
+    })
+}
+
 impl MiseEnPage {
     /// La largeur et la hauteur du texte en pixels, pour une taille donnée : la ligne la plus
     /// longue, et autant de hauteurs de ligne que de lignes.
@@ -284,6 +346,51 @@ impl OutlinePen for Stylo<'_> {
 mod tests {
     use super::*;
     use crate::empreinte_sha256;
+
+    /// La queue sort du côté que la pointe dépasse le plus. Un fond large, une pointe loin à
+    /// gauche et un peu au-dessus : la queue part de la gauche. Prise en haut, sa base serait
+    /// presque dans l'axe de la queue — une lame d'un pixel, vue sur `essai/capture.json`.
+    #[test]
+    fn la_queue_sort_du_cote_que_la_pointe_depasse_le_plus() {
+        // Un fond de 200 × 36 aux coins de 6, une taille de 24 : base de 2 × 0,42 × 24.
+        let fond = Rect {
+            x: 100.0,
+            y: 100.0,
+            largeur: 200.0,
+            hauteur: 36.0,
+        };
+        let (rayon, taille) = (6.0, 24.0);
+        let base = 2.0 * DEMI_BASE_DE_LA_QUEUE * taille;
+
+        let pointe = Point::new(40.0, 80.0);
+        let [a, b, sommet] = queue(fond, rayon, pointe, taille).unwrap();
+        assert_eq!(sommet, pointe);
+        assert_eq!(
+            (a.x, b.x),
+            (106.0, 106.0),
+            "la base est sur le côté gauche : {a:?} {b:?}"
+        );
+        assert!(((a.y - b.y).abs() - base).abs() < 1e-3);
+
+        let pointe = Point::new(220.0, 200.0);
+        let [a, b, _] = queue(fond, rayon, pointe, taille).unwrap();
+        assert_eq!(
+            (a.y, b.y),
+            (130.0, 130.0),
+            "la base est sur le bas : {a:?} {b:?}"
+        );
+        assert!(((a.x - b.x).abs() - base).abs() < 1e-3);
+
+        let pointe = Point::new(360.0, 128.0);
+        let [a, b, _] = queue(fond, rayon, pointe, taille).unwrap();
+        assert_eq!(
+            (a.x, b.x),
+            (294.0, 294.0),
+            "la base est sur le côté droit : {a:?} {b:?}"
+        );
+
+        assert_eq!(queue(fond, rayon, Point::new(150.0, 110.0), taille), None);
+    }
 
     fn glyphes(texte: &str) -> Vec<u32> {
         let mise = mettre_en_page(texte, Graisse::Normale).unwrap();

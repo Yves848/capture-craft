@@ -378,9 +378,10 @@ fn image_rvba(rvba: &[u8], cote: usize, points: f64) -> Retained<NSImage> {
     image
 }
 
-/// La pastille d'une couleur : un disque, cerné d'un filet pour que le blanc se voie.
-fn pastille(couleur: Color32) -> Retained<NSImage> {
-    let cle = format!("pastille-{couleur:?}");
+/// La pastille d'une couleur : un disque, cerné d'un filet pour que le blanc se voie. De
+/// plusieurs couleurs, un dégradé du haut gauche au bas droit — celui d'un fond de cadre.
+fn pastille(couleurs: &[Color32]) -> Retained<NSImage> {
+    let cle = format!("pastille-{couleurs:?}");
     if let Some(image) = IMAGES.with(|i| i.borrow().get(&cle).cloned()) {
         return image;
     }
@@ -395,6 +396,7 @@ fn pastille(couleur: Color32) -> Retained<NSImage> {
             let dedans = (rayon - d + 0.5).clamp(0.0, 1.0);
             // Le filet : un pixel gris sombre à 25 % au bord du disque.
             let filet = (1.0 - (d - (rayon - 1.0)).abs()).clamp(0.0, 1.0) * 0.25;
+            let couleur = teinte(couleurs, (x + y) as f32 / (2 * cote - 2).max(1) as f32);
             let melange = |c: u8| (c as f32 * (1.0 - filet) + 60.0 * filet) * dedans;
             rvba.extend_from_slice(&[
                 melange(couleur.r()) as u8,
@@ -407,6 +409,19 @@ fn pastille(couleur: Color32) -> Retained<NSImage> {
     let image = image_rvba(&rvba, cote, points as f64);
     IMAGES.with(|i| i.borrow_mut().insert(cle, image.clone()));
     image
+}
+
+/// La couleur à la place `t`, de 0 à 1, d'un dégradé de couleurs également espacées.
+fn teinte(couleurs: &[Color32], t: f32) -> Color32 {
+    match couleurs {
+        [] => Color32::TRANSPARENT,
+        [seule] => *seule,
+        _ => {
+            let segments = (couleurs.len() - 1) as f32;
+            let i = ((t * segments).floor() as usize).min(couleurs.len() - 2);
+            couleurs[i].lerp_to_gamma(couleurs[i + 1], t * segments - i as f32)
+        }
+    }
 }
 
 fn ns(texte: &str) -> Retained<NSString> {
@@ -1067,7 +1082,7 @@ fn reglage_natif(
             choisie,
         } => {
             let images: Vec<Retained<NSImage>> =
-                couleurs.iter().map(|(_, c)| pastille(*c)).collect();
+                couleurs.iter().map(|(_, c)| pastille(c)).collect();
             let articles: Vec<Article> = couleurs
                 .iter()
                 .enumerate()

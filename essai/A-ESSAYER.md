@@ -40,6 +40,50 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La notice : projecteur, loupe, bulle, fond dégradé** (issue #44). De quoi faire d'une
+capture une page de manuel ou de guide :
+
+- **le projecteur**, `P`, la lampe de la barre : trace une zone, tout le reste se voile. Sa
+  barre choisit le rectangle ou l'ellipse, et la densité du voile — légère, moyenne, dense ;
+- **la loupe**, `G` : trace le détail à agrandir, la lentille naît dessus ; tire-la où elle
+  ne cache rien. Sa barre choisit la couleur du trait, la forme, ×2, ×3 ou ×4 ;
+- **la bulle**, quatrième style du **texte** : un clic pose sa pointe, et le texte s'écrit en
+  haut à droite ;
+- **le fond**, septième style du **cadre** : la capture sur un dégradé — six au choix —, coins
+  arrondis et ombre douce.
+
+`essai/capture.json` les porte tous les quatre : ouvre-le (`⌘O` / `Ctrl+O`).
+
+À essayer, sur le Mac puis sur le PC :
+
+- **le document d'essai** : deux zones éclairées — les lignes WARN et ERROR, et le bouton —,
+  le reste voilé. La loupe, en haut à droite, agrandit le numéro de commande : **elle doit
+  montrer la mosaïque, jamais les chiffres**. Choisis la mosaïque du numéro, supprime-la : la
+  loupe montre les chiffres. Annule (`⌘Z` / `Ctrl+Z`) ;
+- **le voile n'est pas un masque** : la ligne « démarrage du service », voilée, se lit-elle
+  encore ? Elle doit se lire. Ce qu'on veut cacher reçoit un aplat ou une mosaïque, même sous
+  le voile ;
+- **un projecteur de plus**, sur la ligne « connexion à la base » : le voile ne fonce pas
+  deux fois, et la nouvelle zone s'éclaire. Change sa densité : tous les projecteurs en
+  changent ;
+- **la loupe** : choisis-la. Le détail qu'elle agrandit est-il cerné de pointillés, bien
+  visibles ? Tire-la, change sa forme et son grossissement. Trace-en une nouvelle près d'un
+  bord : la lentille reste-t-elle dans l'image ?
+- **une bulle** : *Texte*, style *Bulle* ; clique sur un bouton de la capture, puis écris
+  *Ouvrir la fenêtre*, le *ê* par la touche morte `^`. La queue va-t-elle jusqu'à ton clic ? Tire le rond de la pointe : la queue suit. Tire la bulle : la pointe part avec elle ;
+- **le fond** : *Cadre* reconnaît-il *Fond* et le dégradé *Aurore* ? Passe les six, les trois
+  tailles, les coins. Sur l'écran Retina et sur l'écran externe, vois-tu des bandes dans le
+  dégradé ? `Copier`, puis colle dans Mail ou Teams ;
+- **le document** : enregistre, rends-le avec `ccraft rendre` — la même image que l'éditeur ?
+  La 0.6.0 doit le refuser, en le disant trop récent.
+
+Vu sous Linux : chaque ajout rendu par `ccraft`, et sur un écran virtuel les barres du
+projecteur, de la loupe, du cadre *Fond* et des quatre styles de texte, un projecteur et une
+loupe tracés, le pointillé de la loupe choisie, un dégradé posé. **Jamais vu** : sur le Mac
+ou le PC — la barre native et ses symboles, l'ombre de la lentille sur Retina. **Jamais vu
+nulle part** : une bulle écrite au clavier — sur l'écran virtuel, le clavier n'atteint pas la
+fenêtre ; seuls les tests du modèle la couvrent.
+
 **Les styles de flèche et de texte** (issue #43). Avec la flèche, la barre a deux bascules :
 *Courbe* et *Double pointe*. Avec le texte, trois styles : *À liseré* — celui d'avant —,
 *Simple*, et *Encadré*, sur un fond aux coins arrondis de la couleur choisie. Le style
@@ -681,8 +725,8 @@ bibliothèque : une capture qui porte une étape ou un cadre y sera dite illisib
 2 du format, inconnue de cet outil » —, sans qu'elle y touche ; les autres s'ouvrent comme
 avant.
 
-L'essai de `ccraft`, plus bas, porte maintenant trois étapes et un cadre déchiré : son
-empreinte dit aussi si ta machine dessine les numéros et le cadre au pixel près.
+L'essai de `ccraft`, plus bas, porte trois étapes et un cadre : son empreinte dit aussi si ta
+machine dessine les numéros et le cadre au pixel près.
 
 **Le cadre** (issue #18). Le dernier outil, **Cadre** — `B`, le carré dans un carré au bout
 de la barre —, ne dessine rien sur l'image : sa barre choisit un style, puis ce qui le règle.
@@ -700,7 +744,7 @@ de la barre —, ne dessine rien sur l'image : sa barre choisit un style, puis c
 À essayer :
 
 1. **Les styles.** Ouvre `essai/capture.json` dans l'éditeur (`⌘O` / `Ctrl+O`) : il porte un
-   cadre déchiré, que la barre du cadre doit reconnaître. Passe en revue les six styles,
+   fond dégradé, que la barre du cadre doit reconnaître. Passe en revue les six styles,
    leurs tailles, leurs options. Lesquels gardes-tu ? Lequel manque ? Les tailles sont-elles
    les bonnes ?
 2. **La transparence au collage.** Style *ombre*, sans fond blanc : `Copier`, puis colle dans
@@ -900,7 +944,8 @@ Son `sha256` doit être :
 
 Si c'est le cas, ta machine dessine exactement les mêmes pixels que celle qui a construit la
 version — annotations, filigrane, puis cadre. `filigranee.png` montre la mosaïque arrêtée
-par la déchirure, à droite et en bas. Sinon, rends les deux JSON, et `filigranee.png`.
+aux coins arrondis de la capture : le dégradé n'en porte pas. Sinon, rends les deux JSON, et
+`filigranee.png`.
 
 ## Ce qu'il faut rendre
 
@@ -911,5 +956,6 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
   MCP, pour Claude Desktop par exemple ;
 - l'essai du dialogue et du glisser, tes réponses aux six essais des deux écrans, aux six
   essais du masque, aux douze points et aux cinq essais du cadre ;
+- tes réponses aux essais de la notice — projecteur, loupe, bulle, fond ;
 - ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
   compris.

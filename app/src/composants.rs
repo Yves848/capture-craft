@@ -953,7 +953,14 @@ pub fn dialogue(
 /// Une pastille de couleur. Choisie, un anneau d'accent l'entoure, séparé d'elle par le
 /// fond.
 pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Response {
+    pastille_de(ui, &[couleur], choisie, nom)
+}
+
+/// Une pastille d'une couleur, ou d'un dégradé de plusieurs, du haut gauche au bas droit :
+/// celui d'un fond de cadre (issue #44).
+pub fn pastille_de(ui: &mut Ui, couleurs: &[Color32], choisie: bool, nom: &str) -> Response {
     let j = apparence::jetons(ui.ctx());
+    let couleur = couleurs.first().copied().unwrap_or(Color32::TRANSPARENT);
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
     reponse.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, choisie, nom));
     if ui.is_rect_visible(cadre) {
@@ -962,7 +969,12 @@ pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Resp
         let centre = cadre.center();
         let peintre = ui.painter();
         let rayon = 7.5 + 0.8 * t - 1.0 * presse;
-        peintre.circle_filled(centre, rayon, couleur);
+        if couleurs.len() > 1 {
+            let pixel = 1.0 / ui.ctx().pixels_per_point();
+            peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
+        } else {
+            peintre.circle_filled(centre, rayon, couleur);
+        }
         // Une pastille de la couleur du fond, ou presque, s'y perdrait : un filet la cerne.
         let proche_du_fond = |c: Color32| {
             let lum = |c: Color32| c.r() as i32 + c.g() as i32 + c.b() as i32;
@@ -982,6 +994,42 @@ pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Resp
         }
     }
     infobulle(reponse, nom, None)
+}
+
+/// Un disque peint d'un dégradé, en éventail : le centre et 32 points du tour, chacun de la
+/// couleur de sa place sur la diagonale ; la carte graphique mêle entre eux. Son bord s'adoucit
+/// sur un `pixel` d'écran, comme celui des disques unis d'egui : un maillage nu se découpe en
+/// escalier à côté d'eux.
+fn disque_degrade(centre: egui::Pos2, rayon: f32, couleurs: &[Color32], pixel: f32) -> egui::Shape {
+    let teinte = |p: egui::Pos2| {
+        let t = (((p.x - centre.x) + (p.y - centre.y)) / (4.0 * rayon) + 0.5).clamp(0.0, 1.0);
+        let segments = (couleurs.len() - 1) as f32;
+        let i = ((t * segments).floor() as usize).min(couleurs.len() - 2);
+        let reste = t * segments - i as f32;
+        couleurs[i].lerp_to_gamma(couleurs[i + 1], reste)
+    };
+    let mut maillage = egui::Mesh::default();
+    maillage.colored_vertex(centre, teinte(centre));
+    const TOUR: u32 = 32;
+    // Deux tours : le disque plein, un demi-pixel en deçà du rayon ; puis sa lisière, un
+    // demi-pixel au-delà, transparente.
+    for k in 0..TOUR {
+        let direction = Vec2::angled(k as f32 / TOUR as f32 * std::f32::consts::TAU);
+        let p = centre + direction * rayon;
+        maillage.colored_vertex(centre + direction * (rayon - pixel / 2.0), teinte(p));
+        maillage.colored_vertex(
+            centre + direction * (rayon + pixel / 2.0),
+            Color32::TRANSPARENT,
+        );
+    }
+    let dedans = |k: u32| 1 + 2 * (k % TOUR);
+    let dehors = |k: u32| 2 + 2 * (k % TOUR);
+    for k in 0..TOUR {
+        maillage.add_triangle(0, dedans(k), dedans(k + 1));
+        maillage.add_triangle(dedans(k), dehors(k), dehors(k + 1));
+        maillage.add_triangle(dedans(k), dehors(k + 1), dedans(k + 1));
+    }
+    egui::Shape::mesh(maillage)
 }
 
 /// Un nombre qu'on règle : un de moins, le nombre — qu'on tape, ou qu'on tire de côté —, un
