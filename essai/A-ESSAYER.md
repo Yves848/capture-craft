@@ -76,7 +76,10 @@ capture une page de manuel ou de guide :
   dégradé ? `Copier`, puis colle dans Mail ou Teams ;
 - **une capture accolée** (avec l'assemblage, #37) : le document d'essai ouvert, lâche une
   autre capture près de son bord droit. Elle doit rester claire : seul l'essai est voilé, et
-  la bande vide au-dessus ou au-dessous d'elle reste transparente. Annule ;
+  la bande vide au-dessus ou au-dessous d'elle reste transparente. Puis supprime les deux
+  projecteurs de l'essai : **l'essai s'assombrit en entier, flèche et bulle comprises** —
+  c'est attendu, les zones qui éclairent la pièce et la marge sont des projecteurs, et
+  portent le voile. Les vois-tu, et les comprends-tu, en les choisissant ? Annule ;
 - **le document** : enregistre, rends-le avec `ccraft rendre` — la même image que l'éditeur ?
   La 0.6.0 doit le refuser, en le disant trop récent.
 

@@ -552,7 +552,6 @@ mod tests {
         assert!(erreur.to_string().contains("16385 × 16384"), "{erreur}");
     }
 
-    /// La propriété qui tient l'assemblage : rendre le document assemblé donne, à l'octet,
     /// Une page de notice (issue #44) : une flèche posée avant le projecteur — donc voilée —,
     /// le projecteur, une loupe sur un détail qu'un aplat posé ensuite couvre, une bulle qui
     /// pointe. Rien ne déborde de l'image.
@@ -705,6 +704,7 @@ mod tests {
         assert!(!pareille.voile_change);
     }
 
+    /// La propriété qui tient l'assemblage : rendre le document assemblé donne, à l'octet,
     /// les deux captures rendues chacune et posées côte à côte. Rien ne s'y décale, pas un
     /// masque ne couvre un pixel de moins.
     #[test]

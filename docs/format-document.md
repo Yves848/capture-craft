@@ -289,7 +289,9 @@ sur ce qu'on montre.
 - **Accolée à une autre**, une capture garde son voile sur elle seule : l'assemblage ajoute à
   la fin des projecteurs rectangulaires qui éclairent la capture qui n'en avait pas, et la
   marge transparente. Si la pièce avait un autre voile, elle prend celui de la capture, et
-  l'outil le dit.
+  l'outil le dit. Rien ne distingue ces projecteurs des autres : supprimer celui de la capture
+  laisse le voile, qui la couvre alors tout entière, flèches et bulles comprises — il se pose
+  à la première zone ajoutée, en fin de liste —, tant qu'ils restent.
 
 Le voile ne lit pas l'image : il assombrit d'une quantité qui ne dépend que du document. **Il
 n'est pas un masque** : ce qu'il assombrit se lit encore, et un secret hors des zones reçoit

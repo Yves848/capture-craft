@@ -97,7 +97,12 @@ dégradé remplace le fond uni du cadre, sans s'y ajouter.
     que la pièce posait avant son premier projecteur passe devant le reste de la base. Deux
     voiles différents ne font pas un document : la pièce prend celui de la base, et l'éditeur
     comme `ccraft` le disent, comme pour son cadre. Ces zones se voient dans l'éditeur : ce
-    sont des projecteurs comme les autres.
+    sont des projecteurs comme les autres. **Le piège** : le format ne les marque pas. Qui
+    supprime ensuite le projecteur de la capture garde le voile — ces zones le portent encore
+    —, et il couvre d'un coup toute la capture. Il couvre même ses flèches et ses bulles : il
+    se pose désormais à la première zone ajoutée, en fin de liste. Il faut supprimer ces
+    zones aussi, et rien ne le dit à l'écran. Vu par `ccraft` sur l'essai accolé, le
+    2026-11-21 ; relevé par la voie #37.
 - **Ce que ça ferme** :
   - deux densités de voile dans une image ;
   - un dégradé d'angle quelconque ;
