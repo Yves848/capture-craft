@@ -517,15 +517,30 @@ légende permanente. Sa fenêtre a sa taille.
 - **Sa taille** : l'image réduite dans 280 × 172 points, jamais agrandie ; la carte jamais
   plus petite que 208 × 132, une image plus petite centrée sur le fond de la fenêtre.
 - **Au survol**, un voile noir à 45 % couvre l'image, en 0,12 s. Il porte deux pilules
-  blanches à 20 %, *Copier* et *Annoter*, l'une sous l'autre au centre, 116 × 28, et un rond
-  sombre de 22 qui ferme, dans le coin haut gauche. Les boutons prennent aussi les glissers :
-  aucun ne part d'eux.
+  blanches à 20 %, *Copier* et *Annoter*, l'une sous l'autre au centre, 116 × 28, un rond
+  sombre de 22 qui ferme, dans le coin haut gauche, et le même rond à la punaise qui épingle,
+  dans le coin haut droit ; *Tout fermer* se pose à sa gauche. Les boutons prennent aussi les
+  glissers : aucun ne part d'eux.
 - **En bas**, une bande sombre arrondie porte le message — une confirmation, ou un échec avec
   l'icône d'alerte —, survolée ou non ; à défaut, au survol, les dimensions de l'image.
 - **Pas d'infobulle** : dans une fenêtre de sa taille, elle couvrirait la carte. Le raccourci
   de *Copier* est dans l'étiquette d'accessibilité.
 - **Elle entre** en glissant depuis le bord de son côté, 0,24 s, ralentie vers la fin ; pas
   si son chemin passe sur un autre écran, ni si le système réduit les animations.
+
+### Image épinglée
+Une fenêtre à la taille de l'image, au-dessus de tout (`app/src/epingle.rs`, ADR 0038).
+- **Sa taille** : celle de la capture sur son écran, réduite à 80 % de la zone utile s'il le
+  faut ; jamais un côté sous 24 points, ni au-delà de 4 096.
+- **Ses coins, sa bordure, son ombre** sont ceux de la vignette, posés par le système : coins
+  arrondis et ombre d'office, la bordure — un gris moyen d'un pixel — au choix. Sous Linux,
+  angles droits, sans ombre, la bordure dessinée par egui.
+- **Au survol**, seul le rond qui ferme, dans le coin haut gauche, si elle a 48 points de
+  côté ; pas de voile : l'image est ce qu'on regarde.
+- **Ce que la molette règle** — taille, opacité — et le message d'une copie se lisent sur la
+  bande sombre du bas de la vignette.
+- **Son menu** est celui du système sous macOS et Windows ; sous Linux, celui d'egui, où ce
+  qui se coche est une case.
 
 ### Réglages
 La fenêtre du filigrane (`app/src/reglages.rs`) : 1060 × 700, 820 × 560 au moins, sous la

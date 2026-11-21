@@ -40,6 +40,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) | La flèche courbe passe par son milieu, le texte encadré a son fond : la version 3 du format | proposé | 2026-11-21 |
 | [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé | 2026-11-21 |
 | [0037](0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) | Le projecteur, la loupe, la bulle et le fond dégradé : la version 4 du format | proposé | 2026-11-21 |
+| [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
 
-<!-- Dernier numéro attribué : 37 -->
+<!-- Dernier numéro attribué : 38 -->
 

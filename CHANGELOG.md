@@ -20,6 +20,16 @@ refuse en le disant ; tout le reste s'écrit et se relit comme avant.
   geste, et sous macOS la main revient à l'application d'avant, où coller. Le raccourci se
   choisit parmi ceux qui tiennent sur un clavier AZERTY comme QWERTY ; un raccourci refusé, ou
   gardé par macOS, se dit à l'accueil et sous son préréglage. ADR 0035 — #34.
+- L'image épinglée : une capture gardée sous les yeux, au-dessus de tout, pendant qu'on
+  travaille ailleurs. Elle s'épingle par le bouton en haut à droite de la vignette, ou par le
+  menu de l'icône : *Épingler un fichier…* — une image PNG ou un document — et *Épingler le
+  presse-papiers*. Elle se déplace en la glissant, ou aux flèches ; la molette ou le
+  pincement la grandit, ⌥ ou Alt et la molette règlent son opacité ; un double-clic l'annote,
+  Échap la ferme, ⌘C ou Ctrl+C la copie. Son menu, au clic droit, règle sa taille, son
+  opacité, ses coins arrondis, sa bordure et son ombre. *Verrouiller* laisse passer les
+  clics : le menu de l'icône ou l'accueil la déverrouille. *Masquer les épingles* les cache
+  toutes. Elle ne montre que l'image aplatie, jamais l'original d'une capture. Sous Linux,
+  ni opacité, ni coins, ni ombre. ADR 0038 — #36.
 - Le projecteur : il voile l'image hors de sa zone, rectangle ou ellipse, pour y mener l'œil.
   Plusieurs projecteurs percent un même voile, léger, moyen ou dense ; les flèches et les
   bulles posées ensuite restent nettes. Le voile n'est pas un masque : ce qu'il assombrit se
