@@ -9,16 +9,6 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
-### A-3 — Décider l'architecture
-
-**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1
-
-Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
-réellement disputable. Sont tranchés : la licence (ADR 0003), le découpage et le rendu
-(ADR 0004), le format du document (ADR 0005), la boîte à outils graphique — egui, sans
-attendre les essais (ADR 0008) —, la capture dans l'application (ADR 0010), la bibliothèque
-sur disque (ADR 0011). Reste : le moteur de reconnaissance de texte.
-
 ### A-7 — Décider la signature des exécutables
 
 **Type :** Décision · **Priorité :** Basse · **Provenance :** A-6 · **Dépend de :** A-3
@@ -120,6 +110,29 @@ annulation, ce qui s'enregistre où, le choix du bord —, `ccraft accoler`, et 
 virtuel X11 le survol, le dépôt, Annuler, Rétablir et l'enregistrement.
 
 **Jamais vu** : sur le Mac ni sur le PC, où le pointeur se lit autrement.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
+### A-40 — Le texte reconnu, et les codes QR
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #35, analyse de CleanShot X
+
+Un mode *Texte* dans la sélection (**T**) : la zone tracée devient du texte dans le
+presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si ⇧ est tenue en lâchant ;
+sa carte montre le texte et copie l'autre façon d'un clic. Une zone qui montre un code QR
+donne son contenu. Le moteur est celui du système — Vision, `Windows.Media.Ocr` —, les codes
+QR et l'ordre des lignes sont au cœur
+([ADR 0039](docs/adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md)) ;
+la langue se règle, et la configuration passe en version 6. Une langue que le système ne lit
+pas se dit, rien n'est copié.
+
+**Vu marcher** : sous Linux, les tests, le mode *Texte* et sa carte sur un écran virtuel, la
+configuration écrite en version 6 ; sur le Mac, Vision par ses essais natifs — un texte
+dessiné relu dans l'ordre, un écran Retina plein de texte, un texte court dans une grande
+zone, une langue choisie, une langue absente qui se dit.
+
+**Jamais vu** : l'application sur le Mac ; tout ce qui touche Windows, contrôlé en types
+seulement.
 
 **En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
 
@@ -479,6 +492,19 @@ de bande, dont la place par rapport aux masques est à trancher avant le code �
 l'issue : en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
+
+### A-3 — Décider l'architecture
+
+**Type :** Décision · **Priorité :** Haute · **Provenance :** issue #1
+
+Écrire la décision de l'[ADR 0002](docs/adr/0002-architecture.md), et un ADR par choix
+réellement disputable. Sont tranchés : la licence (ADR 0003), le découpage et le rendu
+(ADR 0004), le format du document (ADR 0005), la boîte à outils graphique — egui, sans
+attendre les essais (ADR 0008) —, la capture dans l'application (ADR 0010), la bibliothèque
+sur disque (ADR 0011). Fait le 2026-11-21 avec le dernier point, le moteur de reconnaissance
+de texte : celui du système, les codes QR et l'ordre des lignes dans le cœur
+([ADR 0039](docs/adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md),
+A-40).
 
 ### A-20 — Publier les versions par un tag
 

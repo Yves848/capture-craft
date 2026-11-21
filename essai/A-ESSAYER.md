@@ -70,6 +70,37 @@ fichier glissé depuis une autre application — le bord éclairé, le dépôt, 
 l'enregistrement à côté. **Jamais vu** : sur le Mac ni sur le PC, où le pointeur se lit
 autrement — c'est là que le bord éclairé pourrait ne pas suivre.
 
+**Le texte reconnu, et les codes QR** (issue #35). Dans la sélection, **T** — ou le bouton
+*Texte* de la barre — passe en mode texte. Trace autour d'un texte : il va au presse-papiers,
+avec ses sauts de ligne ; tiens **⇧** en lâchant, il y va sur une seule ligne. Une carte
+paraît dans le coin, qui le montre ; au survol, *Copier*, et *Sur une ligne* ou *Ligne à
+ligne* le recopie de l'autre façon. Une zone qui montre un code QR donne son contenu. Les
+réglages ont un groupe *Texte reconnu* : *Automatique*, *Français*, *English*.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **un paragraphe** : un mail, une page web. Colle-le : les lignes sont-elles dans l'ordre,
+  les accents justes ? Puis avec ⇧ : une seule ligne ?
+- **un tableau** : une ligne d'*Informations système* ou du Gestionnaire des tâches, libellé et
+  valeur. Sortent-ils sur la même ligne, le libellé d'abord ?
+- **une grande zone** : une fenêtre entière, puis un petit libellé seul au milieu d'une grande
+  zone vide — le cas où, sans précaution, Vision ne rendait rien ;
+- **un code QR** : celui d'une page web, d'un réglage Wi-Fi. Le contenu collé est-il le bon ?
+  Tracé au ras du code, puis large autour ;
+- **la langue** : choisis *English* dans les réglages et lis un texte français ; puis, sous
+  Windows, une langue que le PC n'a pas — la carte doit le dire, en nommant celles qu'il lit,
+  et ne rien copier. Sous Windows, *Automatique* prend la première de tes langues qu'il sait
+  lire : lit-il bien ton français ?
+- **la vitesse** : sous macOS, la première lecture peut prendre quelques secondes, le temps
+  que Vision charge son modèle ; la carte dit *Lecture du texte…* jusque-là.
+
+Vu sous Linux, sur un écran virtuel : la barre à trois modes, la zone tracée en mode texte, la
+carte qui dit que Linux n'a pas de reconnaissance, le réglage écrit en version 6. Vu sur le
+Mac, par ses essais natifs : Vision relit un texte dessiné, un écran Retina plein de texte, un
+petit texte dans une grande zone, une langue choisie, une langue absente qui se dit. **Jamais
+vu** : l'application elle-même sur le Mac ; tout ce qui touche Windows, contrôlé en types
+seulement.
+
 **L'image épinglée** (issue #36). Une capture gardée au-dessus de tout, pendant que tu
 travailles ailleurs. Survole une vignette : le bouton à la punaise, en haut à droite,
 l'épingle, au milieu de l'écran, à sa taille d'écran. Le menu de l'icône a aussi *Épingler

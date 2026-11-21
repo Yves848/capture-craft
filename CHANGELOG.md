@@ -5,8 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Une configuration qui règle ce qui suit chaque capture, ou qui a un préréglage, est en
-version 6 : la 0.6.0 la refuse en le disant.
+Une configuration qui règle ce qui suit chaque capture, qui a un préréglage, ou qui choisit
+la langue du texte reconnu, est en version 6 : la 0.6.0 la refuse en le disant.
 
 ### Ajouté
 
@@ -28,6 +28,13 @@ version 6 : la 0.6.0 la refuse en le disant.
   clics : le menu de l'icône ou l'accueil la déverrouille. *Masquer les épingles* les cache
   toutes. Elle ne montre que l'image aplatie, jamais l'original d'une capture. Sous Linux,
   ni opacité, ni coins, ni ombre. ADR 0038 — #36.
+- Le texte reconnu, et les codes QR. Dans la sélection, **T** passe en mode texte : la zone
+  tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule
+  ligne si ⇧ est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic.
+  Une zone qui montre un code QR donne son contenu. Le moteur est celui du système — Vision
+  sous macOS, `Windows.Media.Ocr` sous Windows ; Linux n'en a pas, et le dit — ; les codes QR
+  se lisent partout. Le réglage *Texte reconnu* choisit la langue, ou la laisse au système ;
+  une langue que le système ne lit pas se dit, et rien n'est copié. ADR 0039 — #35.
 - Assembler des captures : une image déposée près d'un bord de la capture ouverte dans
   l'éditeur s'y accole — un fichier, une capture de la bibliothèque avec ses annotations, un
   document. Pendant le survol, la toile montre le bord choisi ; au cœur de l'image, le dépôt

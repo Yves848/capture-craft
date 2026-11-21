@@ -1029,6 +1029,48 @@ pub fn copier_image(
     Ok(())
 }
 
+/// Copie du texte : le texte lu dans une zone (issue #35). Sous macOS et Windows, par le
+/// presse-papiers du système, qui dit s'il le refuse ; sous Linux, par celui d'egui.
+#[cfg(target_os = "macos")]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
+pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
+    use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+    use objc2_foundation::NSString;
+    let presse_papiers = NSPasteboard::generalPasteboard();
+    presse_papiers.clearContents();
+    // SAFETY : une constante d'AppKit, lue seulement.
+    let type_texte = unsafe { NSPasteboardTypeString };
+    if presse_papiers.setString_forType(&NSString::from_str(texte), type_texte) {
+        Ok(())
+    } else {
+        Err(crate::langue::tr().systeme.presse_papiers_refuse.to_owned())
+    }
+}
+
+#[cfg(target_os = "windows")]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
+pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
+    use clipboard_win::{Clipboard, raw};
+    let refus = |e: clipboard_win::ErrorCode| {
+        format!(
+            "{} — {e}",
+            crate::langue::tr().systeme.presse_papiers_refuse
+        )
+    };
+    let _ouvert = Clipboard::new_attempts(10).map_err(refus)?;
+    raw::set_string(texte).map_err(refus)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+// Sous test, la pile copie le texte par egui : `pile::copier_texte`.
+#[cfg_attr(test, allow(dead_code))]
+pub fn copier_texte(interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
+    interface.copy_text(texte.to_owned());
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 fn poser_la_copie(
     _image: &ccraft_coeur::ImageRvba,

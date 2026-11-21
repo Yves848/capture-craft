@@ -1,7 +1,8 @@
 //! La configuration de l'outil : ce que l'utilisateur règle une fois, et qui vaut pour toutes
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
 //! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), ce qui
-//! suit chacune et les préréglages (issue #34) — ou pour toute l'application — sa langue
+//! suit chacune et les préréglages (issue #34), la langue du texte qu'on y reconnaît
+//! (issue #35) — ou pour toute l'application — sa langue
 //! (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -35,6 +36,8 @@ const VERSION_DES_FENETRES: u32 = 5;
 const VERSION_DU_CADRE: u32 = 5;
 /// La version qui a ajouté ce qui suit chaque capture et les préréglages (issue #34).
 const VERSION_DES_PREREGLAGES: u32 = 6;
+/// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0039).
+const VERSION_DU_TEXTE_RECONNU: u32 = 6;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +76,27 @@ pub struct Configuration {
     /// Les préréglages, dont les actions remplacent celles de chaque capture. Aucun par
     /// défaut, et alors pas écrits.
     pub prereglages: Vec<Prereglage>,
+    /// La lecture du texte d'une zone (issue #35, ADR 0039). Par défaut, elle ne s'écrit pas.
+    pub texte_reconnu: ReglageDuTexteReconnu,
+}
+
+/// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0039).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReglageDuTexteReconnu {
+    /// La langue du texte à reconnaître : un code de langue ISO 639 — `fr`, `en`. Absente, le
+    /// moteur la cherche : Vision la détecte, Windows prend les langues de l'utilisateur.
+    ///
+    /// Comme la langue de l'interface, le cœur vérifie que c'est un code de langue, pas que
+    /// le moteur du système la lise : celui qui ne la lit pas le dit à chaque lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub langue: Option<String>,
+}
+
+impl ReglageDuTexteReconnu {
+    fn est_par_defaut(&self) -> bool {
+        *self == ReglageDuTexteReconnu::default()
+    }
 }
 
 /// Le cadre posé d'office sur chaque capture (issue #42) : un style de cadre de l'éditeur et
@@ -213,6 +237,8 @@ struct Ecrite<'a> {
     apres_capture: &'a Actions,
     #[serde(skip_serializing_if = "aucun")]
     prereglages: &'a Vec<Prereglage>,
+    #[serde(skip_serializing_if = "ReglageDuTexteReconnu::est_par_defaut")]
+    texte_reconnu: &'a ReglageDuTexteReconnu,
 }
 
 fn par_defaut(actions: &&Actions) -> bool {
@@ -245,6 +271,7 @@ impl Serialize for Configuration {
             cadre: &self.cadre,
             apres_capture: &self.apres_capture,
             prereglages: &self.prereglages,
+            texte_reconnu: &self.texte_reconnu,
         }
         .serialize(s)
     }
@@ -274,7 +301,7 @@ impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
     /// glisser, les fenêtres détourées, aucun cadre posé d'office, la vignette seule après
-    /// chaque capture, aucun préréglage.
+    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -287,6 +314,7 @@ impl Default for Configuration {
             cadre: None,
             apres_capture: Actions::default(),
             prereglages: Vec::new(),
+            texte_reconnu: ReglageDuTexteReconnu::default(),
         }
     }
 }
@@ -330,6 +358,9 @@ struct Lue {
     /// De même, la version 6.
     #[serde(default)]
     prereglages: Option<Vec<Prereglage>>,
+    /// De même, la version 6.
+    #[serde(default)]
+    texte_reconnu: Option<ReglageDuTexteReconnu>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -344,6 +375,8 @@ impl Configuration {
     pub fn version(&self) -> u32 {
         if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
             VERSION_DES_PREREGLAGES
+        } else if !self.texte_reconnu.est_par_defaut() {
+            VERSION_DU_TEXTE_RECONNU
         } else if self.cadre.is_some() {
             VERSION_DU_CADRE
         } else if !self.fenetres_detourees {
@@ -453,6 +486,24 @@ impl Configuration {
         }
         let prereglages = lue.prereglages.unwrap_or_default();
         prereglage::verifier(&prereglages).map_err(illisible)?;
+        // Et pour le texte reconnu : la 0.6.0, en version 5, refuserait le champ.
+        if let Some(texte_reconnu) = &lue.texte_reconnu {
+            if lue.version < VERSION_DU_TEXTE_RECONNU {
+                return Err(illisible(format!(
+                    "le champ « texte_reconnu » est de la version {VERSION_DU_TEXTE_RECONNU} du \
+                     format, et la configuration se déclare en version {}",
+                    lue.version
+                )));
+            }
+            if let Some(langue) = &texte_reconnu.langue
+                && !est_un_code_de_langue(langue)
+            {
+                return Err(illisible(format!(
+                    "« {langue} », langue du texte reconnu, n'est pas un code de langue : deux \
+                     ou trois lettres minuscules, comme « fr » ou « en »"
+                )));
+            }
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
@@ -464,6 +515,7 @@ impl Configuration {
             cadre: lue.cadre,
             apres_capture: lue.apres_capture.unwrap_or_default(),
             prereglages,
+            texte_reconnu: lue.texte_reconnu.unwrap_or_default(),
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -912,6 +964,47 @@ mod tests {
         }
         let inconnu = a_la_main.replace("\"filet\"", "\"neon\"");
         assert!(Configuration::lire(&inconnu).is_err());
+    }
+
+    /// La langue du texte reconnu demande la version 6, et se relit telle qu'écrite ; absente,
+    /// rien ne s'écrit. Une configuration qui l'écrit en se déclarant plus ancienne est
+    /// refusée — la 0.6.0 refuserait le champ —, comme une langue qui n'est pas un code.
+    #[test]
+    fn la_langue_du_texte_reconnu_demande_la_version_6() {
+        let defaut = Configuration::default();
+        assert!(!defaut.ecrire().contains("texte_reconnu"), "{}", defaut.ecrire());
+
+        let francais = Configuration {
+            texte_reconnu: ReglageDuTexteReconnu {
+                langue: Some("fr".into()),
+            },
+            ..Configuration::default()
+        };
+        let json = francais.ecrire();
+        assert_eq!(version_ecrite(&francais), 6);
+        assert!(json.contains("\"texte_reconnu\": {\n    \"langue\": \"fr\""), "{json}");
+        assert_eq!(Configuration::lire(&json).unwrap(), francais);
+
+        for ancienne in [1, 2, 3, 4, 5] {
+            let declare = json.replace("\"version\": 6", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« texte_reconnu »") && erreur.contains("version 6"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        for mauvaise in [
+            json.replace("\"fr\"", "\"fr-FR\""),
+            json.replace("\"fr\"", "\"Français\""),
+            json.replace("\"langue\"", "\"langage\""),
+        ] {
+            assert!(Configuration::lire(&mauvaise).is_err(), "{mauvaise}");
+        }
+        // Écrit à la main sans langue, en version 6, il se lit, et réécrit redescend.
+        let vide = json.replace("{\n    \"langue\": \"fr\"\n  }", "{}");
+        let lue = Configuration::lire(&vide).unwrap();
+        assert_eq!(lue.texte_reconnu, ReglageDuTexteReconnu::default());
+        assert_eq!(version_ecrite(&lue), 1, "réécrite, elle redescend");
     }
 
     /// Écrite à la main, même à ses valeurs par défaut, la vignette demande la version 4 : la
