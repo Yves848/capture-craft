@@ -108,6 +108,7 @@ mod tests {
                 graisse: Graisse::Normale,
                 contour: None,
                 fond: None,
+                pointe: None,
             });
         }
         aplatir(&document, &png).unwrap().image
