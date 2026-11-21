@@ -31,8 +31,8 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   ellipse ou en contour, et la pixelisation (ADR 0022, ADR 0023) ;
 /// - version 3 — figée par la 0.6.0 : la flèche courbe et la flèche à double pointe, le texte
 ///   sur un fond (ADR 0034) ;
-/// - version 4 — ouverte jusqu'à la prochaine version publiée de l'outil : le projecteur, la
-///   loupe, la bulle — un texte encadré qui pointe —, le fond dégradé du cadre (ADR 0037).
+/// - version 4 — figée par la 0.7.0 : le projecteur, la loupe, la bulle — un texte encadré
+///   qui pointe —, le fond dégradé du cadre (ADR 0037).
 pub const VERSION: u32 = 4;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).

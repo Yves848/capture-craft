@@ -61,9 +61,10 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
 - chaque tag fige les versions de format qui étaient ouvertes : la 0.1.0 a figé la version 1
   du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, la 0.4.0 sa
   version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la
-  configuration (ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032,
-  ADR 0034). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
-  cœur ;
+  configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration
+  (ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035,
+  ADR 0037, ADR 0039). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare
+  dans le cœur ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
   `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
 - une fois la release en ligne, le site ne le sait pas de lui-même : `version` reçoit le
