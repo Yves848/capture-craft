@@ -271,7 +271,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Twelve-tool editor, numbered steps, spotlight and magnifier included; curved arrows, boxed or callout text</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Thirteen-tool editor, numbered steps, spotlight, linked magnifier and speech bubble included; curved arrows, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -339,7 +339,8 @@
       "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
       "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included.",
-      "assembler": "<strong>Joining two captures.</strong> Drop an image near an edge of the capture open in the editor, and it is joined there: a file, a library capture with its annotations, or a document. While hovering, the canvas shows the chosen edge; <em>Undo</em> removes the join."
+      "assembler": "<strong>Joining two captures.</strong> Drop an image near an edge of the capture open in the editor, and it is joined there: a file, a library capture with its annotations, or a document. While hovering, the canvas shows the chosen edge; <em>Undo</em> removes the join.",
+      "mise-en-page": "<strong>Laying out.</strong> <em>Rulers</em>, <em>Grid</em> and <em>Snap</em> sit at the bottom right of the editor. Drag a guide out of a ruler; drag it back, and it goes. What you move, stretch or draw as a region snaps to the grid, the guides, the image and the other annotations, and a line shows where."
     },
     "table": {
       "icone": "Icon",
@@ -352,7 +353,7 @@
     },
     "outils": {
       "selection": "Select",
-      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them.",
+      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar aligns and distributes the selection.",
       "fleche": "Arrow",
       "fleche-texte": "Point at one precise spot; straight or curved, with one or two heads.",
       "ligne": "Line",
@@ -367,6 +368,8 @@
       "surligneur-texte": "Make a line of text stand out.",
       "texte": "Text",
       "texte-texte": "Write on the capture: outlined, plain, boxed, or as a callout that points.",
+      "bulle": "Bubble",
+      "bulle-texte": "A speech bubble that points: press on what it shows, release where it is written. Rounded, rectangular, oval, cloud or burst; pointed, curved, thought or line tail; outline and shadow.",
       "masque": "Mask",
       "masque-texte": "Hide an address, a name, a token: as a rectangle, an ellipse, a lasso or freehand.",
       "numero": "Number",
@@ -376,7 +379,7 @@
       "projecteur": "Spotlight",
       "projecteur-texte": "Dim everything else to lead the eye to a region, rectangle or ellipse. What is dimmed can still be read: it is not a mask.",
       "loupe": "Magnifier",
-      "loupe-texte": "Enlarge a detail two, three or four times, in a lens you drag to where it hides nothing."
+      "loupe-texte": "Enlarge a detail two, three or four times, in a lens you drag to where it hides nothing; linked to its detail, solid, dotted, as a beam, a bubble or lightning."
     },
     "raccourcis": {
       "annuler": "Undo",
@@ -385,7 +388,14 @@
       "enregistrer": "Save",
       "ouvrir": "Open",
       "exporter": "Export",
-      "tiroir": "Open or close the library drawer"
+      "tiroir": "Open or close the library drawer",
+      "tout": "Select all",
+      "pousser": "Nudge the selection one pixel, ten with <kbd>⇧</kbd>",
+      "regles": "Show or hide the rulers",
+      "grille": "Show or hide the grid",
+      "aimant": "Suspend snapping, during a gesture",
+      "fleches": "Arrows",
+      "tenir": "held"
     },
     "bibliotheque": {
       "titre": "The library",
