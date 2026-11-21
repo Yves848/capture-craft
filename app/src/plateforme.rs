@@ -71,6 +71,43 @@ pub fn au_premier_plan() {
 #[cfg(not(target_os = "macos"))]
 pub fn au_premier_plan() {}
 
+/// L'application qui avait la main au moment d'un raccourci, pour la lui rendre quand la
+/// capture ne montre aucune fenêtre (issue #34, ADR 0035) : « zone puis copier », puis ⌘V,
+/// colle là où l'on était. Sous macOS seulement : une application sans icône dans le Dock y
+/// garde la main après avoir fermé ses fenêtres ; Windows et Linux la rendent d'eux-mêmes.
+#[cfg(target_os = "macos")]
+pub struct AppliDAvant(objc2::rc::Retained<objc2_app_kit::NSRunningApplication>);
+
+#[cfg(not(target_os = "macos"))]
+pub struct AppliDAvant;
+
+/// L'application au premier plan, si ce n'est pas celle-ci.
+#[cfg(target_os = "macos")]
+pub fn appli_au_premier_plan() -> Option<AppliDAvant> {
+    use objc2_app_kit::{NSRunningApplication, NSWorkspace};
+    let appli = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    let moi = NSRunningApplication::currentApplication();
+    (appli.processIdentifier() != moi.processIdentifier()).then_some(AppliDAvant(appli))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn appli_au_premier_plan() -> Option<AppliDAvant> {
+    None
+}
+
+/// Rend la main à l'application qui l'avait. Celle-ci étant au premier plan, macOS l'accepte.
+#[cfg(target_os = "macos")]
+pub fn rendre_la_main(appli: Option<AppliDAvant>) {
+    use objc2_app_kit::NSApplicationActivationOptions;
+    if let Some(AppliDAvant(appli)) = appli {
+        #[allow(deprecated)]
+        appli.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn rendre_la_main(_appli: Option<AppliDAvant>) {}
+
 // --- La barre de titre (issue #16, ADR 0021) ------------------------------------------------
 
 /// Là où finissent les boutons de la fenêtre de macOS — fermer, réduire, agrandir —, en

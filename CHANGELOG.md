@@ -5,8 +5,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Une configuration qui règle ce qui suit chaque capture, ou qui a un préréglage, est en
+version 6 : la 0.6.0 la refuse en le disant.
+
 ### Ajouté
 
+- Ce qui suit chaque capture se règle : la vignette, la copie de l'image, l'éditeur — aucune,
+  une ou plusieurs. La capture entre toujours dans la bibliothèque. Sans vignette, ce qu'elle
+  avait à dire — un écran manquant, une copie refusée — se dit à l'accueil. ADR 0035 — #34.
+- Les préréglages : un nom, un raccourci, le mode où s'ouvre la sélection — zone ou fenêtre —
+  et des actions qui remplacent celles de chaque capture. « Zone puis copier » se fait d'un
+  geste, et sous macOS la main revient à l'application d'avant, où coller. Le raccourci se
+  choisit parmi ceux qui tiennent sur un clavier AZERTY comme QWERTY ; un raccourci refusé, ou
+  gardé par macOS, se dit à l'accueil et sous son préréglage. ADR 0035 — #34.
 - Assembler des captures : une image déposée près d'un bord de la capture ouverte dans
   l'éditeur s'y accole — un fichier, une capture de la bibliothèque avec ses annotations, un
   document. Pendant le survol, la toile montre le bord choisi ; au cœur de l'image, le dépôt

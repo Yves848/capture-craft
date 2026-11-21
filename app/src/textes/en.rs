@@ -267,6 +267,7 @@ pub static TEXTES: Textes = Textes {
             format!("{nom}: the selection window couldn't go above the menu bar ({detail})")
         },
         rangee: "Filed",
+        rangee_seulement: "Capture filed in the library.",
         capture_non_rangee: |e| format!("The capture couldn't be filed — {e}"),
         vignette_ne_relit_pas: |e| format!("The thumbnail couldn't reload the image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("The library won't open — {e}"),
@@ -487,6 +488,41 @@ pub static TEXTES: Textes = Textes {
             "bottom",
             "bottom right",
         ],
+        apres_la_capture: "After capture",
+        apres_la_capture_detail: "What follows a capture, which is filed in the library either \
+                                  way.",
+        chaque_capture: |touche| format!("Every capture — {touche}"),
+        chaque_capture_detail: "A capture made with this shortcut, from the menu or from the \
+                                welcome window. A preset does what it says instead.",
+        ranger_dans_la_bibliotheque: "File in the library",
+        montrer_la_vignette: "Show the thumbnail",
+        copier_l_image: "Copy the image",
+        ouvrir_dans_l_editeur: "Open in the editor",
+        rien_que_ranger: "Nothing else: the capture is filed in the library without showing \
+                          anything.",
+        prereglages: "Presets",
+        prereglages_detail: "A shortcut that does “region, then action” in one go. Its actions \
+                             replace those of every capture; the selection switches modes as \
+                             usual.",
+        regle_des_raccourcis: |commande, option| {
+            format!(
+                "{commande} or {option}, with a letter in the same place on AZERTY and QWERTY \
+                 — all but A, M, Q, W and Z —, a digit from the top row, or F1 to F12."
+            )
+        },
+        ajouter_un_prereglage: "Add a preset",
+        nouveau_prereglage: |n| format!("Preset {n}"),
+        nom_du_prereglage: "Name",
+        raccourci: "Shortcut",
+        aucune_touche: "None",
+        mode: "Mode",
+        sans_raccourci: "Without a shortcut, this preset can't be triggered.",
+        raccourci_en_attente: "Registering the shortcut…",
+        raccourci_reserve: |touche| {
+            format!("{touche} is the capture shortcut on macOS: a preset can't take it.")
+        },
+        meme_raccourci: |autre| format!("It's already the shortcut of “{autre}”."),
+        trop_de_prereglages: |n| format!("{n} presets at most."),
     },
     raccourci: Raccourci {
         impr_ecran: "Print Screen",
@@ -522,6 +558,27 @@ pub static TEXTES: Textes = Textes {
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys isn't a dictionary",
         entree_pas_un_dictionnaire: "entry 30 isn't a dictionary",
         code: |code| format!("code {code}"),
+        ctrl_maj: "Ctrl+Shift",
+        alt_maj: "Alt+Shift",
+        deja_pris: "already taken by another application",
+        autre_raccourci: "Pick another one in Settings, or quit the application holding it, then \
+                          Try Again",
+        reglage_macos_clavier: "System Settings › Keyboard › Keyboard Shortcuts…",
+        prereglage_dans_la_liste: |touche, nom| format!("{touche} “{nom}”"),
+        prereglages_prets: |liste| format!("Presets: {liste}."),
+        prereglage_pret: |nom, touche| format!("{touche} runs “{nom}”."),
+        prereglage_pris: |nom, touche, reglage| {
+            format!(
+                "“{nom}”: {touche} is kept by the system and never reaches Capture-Craft. To \
+                 free it: {reglage}; or pick another one."
+            )
+        },
+        prereglage_refuse: |nom, touche, raison, conseil| {
+            format!("“{nom}”: {touche} could not be registered ({raison}). {conseil}.")
+        },
+        prereglage_incertain: |nom, touche, raison| {
+            format!("“{nom}”: {touche} is registered, but {raison}.")
+        },
     },
     menu: Menu {
         quitter: "Quit Capture-Craft",
