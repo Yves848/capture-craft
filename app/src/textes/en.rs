@@ -256,6 +256,49 @@ pub static TEXTES: Textes = Textes {
         copiee: "Copied",
         tout_fermer: "Close all",
     },
+    epingle: Epingle {
+        epingler: "Pin",
+        epingler_un_fichier: "Pin a File…",
+        epingler_le_presse_papiers: "Pin the Clipboard",
+        masquer_les_epingles: "Hide Pinned Images",
+        montrer_les_epingles: "Show Pinned Images",
+        deverrouiller_les_epingles: "Unlock Pinned Images",
+        image_ou_document: "PNG image or document",
+        taille: "Size",
+        opacite: "Opacity",
+        taille_reelle: |pourcent| format!("{pourcent} — actual size"),
+        coins_arrondis: "Rounded Corners",
+        bordure: "Border",
+        ombre: "Shadow",
+        verrouiller: "Lock — clicks pass through",
+        opacite_de: |pourcent| format!("Opacity {pourcent}"),
+        glisse_pour_deplacer: "Pinned image: drag it to move it, scroll to resize it, Option or Alt and scroll to change its opacity",
+        sur_l_ecran: |nombre, verrouillees, masquees| {
+            let mut ligne = if nombre == 1 {
+                "One pinned image".to_owned()
+            } else {
+                format!("{nombre} pinned images")
+            };
+            if verrouillees > 0 {
+                ligne += &if verrouillees == nombre {
+                    ", locked".to_owned()
+                } else {
+                    format!(", {verrouillees} locked")
+                };
+            }
+            if masquees {
+                ligne += " — hidden";
+            }
+            ligne
+        },
+        deverrouiller: "Unlock",
+        montrer: "Show",
+        ne_s_epingle_pas: |e| format!("The image can't be pinned — {e}"),
+        presse_papiers_vide: "the clipboard holds neither an image nor a file",
+        ni_png_ni_document: |nom| {
+            format!("{nom} is neither a PNG image nor a Capture-Craft document")
+        },
+    },
     bibliotheque: Bibliotheque {
         nom: "Library",
         ne_se_relit_pas: |e| format!("The library can't be reloaded — {e}"),

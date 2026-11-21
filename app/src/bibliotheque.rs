@@ -52,6 +52,8 @@ pub struct Sortie {
     pub image: ImageRvba,
     /// Le filigrane que porte `image`.
     pub tampon: Tampon,
+    /// Le fichier qui porte `image`. Pour un document rendu hors de la bibliothèque — une
+    /// épingle —, rien n'est écrit : le chemin n'existe pas, et ne fait que nommer une copie.
     pub fichier: PathBuf,
     pub png: Vec<u8>,
 }
@@ -210,15 +212,29 @@ impl Bibliotheque {
 /// réécrit s'il ne porte pas exactement cette image — après une modification du document
 /// hors de l'éditeur, par exemple, ou un changement du filigrane.
 pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
-    let json = fs::read_to_string(&entree.document)
-        .map_err(|e| textes::deux_points(entree.document.display(), e))?;
-    let document = Document::lire(&json).map_err(|e| e.to_string())?;
-    let dossier = entree.document.parent().unwrap_or(Path::new("."));
-    let originale = document
+    let sortie = rendre(&entree.document, &entree.visible, tampon)?;
+    if fs::read(&entree.visible).ok().as_deref() != Some(sortie.png.as_slice()) {
+        ecrire(&entree.visible, &sortie.png)?;
+    }
+    Ok(sortie)
+}
+
+/// Le fichier d'origine que désigne `document`, lu dans `chemin`.
+fn origine_du_document(chemin: &Path, document: &Document) -> PathBuf {
+    let dossier = chemin.parent().unwrap_or(Path::new("."));
+    document
         .origine
         .fichier
         .split('/')
-        .fold(dossier.to_path_buf(), |c, p| c.join(p));
+        .fold(dossier.to_path_buf(), |c, p| c.join(p))
+}
+
+/// Le document de `chemin` rendu sur son origine, avec le filigrane `tampon`, sans rien
+/// écrire. `fichier` : le fichier qui porte l'image, ou qui la porterait.
+fn rendre(chemin: &Path, fichier: &Path, tampon: &Tampon) -> Result<Sortie, String> {
+    let json = fs::read_to_string(chemin).map_err(|e| textes::deux_points(chemin.display(), e))?;
+    let document = Document::lire(&json).map_err(|e| e.to_string())?;
+    let originale = origine_du_document(chemin, &document);
     let d_origine =
         fs::read(&originale).map_err(|e| textes::deux_points(originale.display(), e))?;
     document.valider().map_err(|e| e.to_string())?;
@@ -228,16 +244,79 @@ pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
         .aplatir(&origine, &document)
         .map_err(|e| e.to_string())?;
     let png = encoder_png(&image).map_err(|e| e.to_string())?;
-    if fs::read(&entree.visible).ok().as_deref() != Some(png.as_slice()) {
-        ecrire(&entree.visible, &png)?;
-    }
     Ok(Sortie {
         source: Source::Document(Box::new((origine, document))),
         image,
         tampon: tampon.clone(),
-        fichier: entree.visible.clone(),
+        fichier: fichier.to_path_buf(),
         png,
     })
+}
+
+/// Ce qu'une épingle montre d'un fichier (issue #36) — jamais une image d'origine : ce que
+/// les masques cachent ne paraît pas plus à l'écran qu'il ne sort de l'outil (exigence 2).
+///
+/// - une image visible de la bibliothèque : l'image que rend son document ([`sortie`]) ;
+/// - un document, rangé ou non : l'image qu'il rend ;
+/// - une image PNG qu'un document posé à côté d'elle, du même nom, désigne comme son
+///   origine — l'original d'une capture rangée, celui d'un document enregistré ailleurs :
+///   l'image que rend ce document ;
+/// - toute autre image PNG, telle qu'elle est.
+///
+/// Rend aussi ce qu'*Annoter* ouvre : le document, ou l'image PNG qui n'en a pas.
+pub fn a_epingler(chemin: &Path, tampon: &Tampon) -> Result<(Sortie, Option<PathBuf>), String> {
+    let extension = chemin
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    let document = match extension.as_deref() {
+        Some("json") => Some(chemin.to_path_buf()),
+        Some("png") => document_de_l_image(chemin).or_else(|| document_d_origine(chemin)),
+        _ => {
+            let nom = chemin.file_name().unwrap_or_default().to_string_lossy();
+            return Err((tr().epingle.ni_png_ni_document)(&nom));
+        }
+    };
+    let Some(document) = document else {
+        let png = fs::read(chemin).map_err(|e| textes::deux_points(chemin.display(), e))?;
+        let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
+        return Ok((
+            Sortie {
+                source: Source::Image(image.clone()),
+                image,
+                tampon: Tampon::AUCUN,
+                fichier: chemin.to_path_buf(),
+                png,
+            },
+            Some(chemin.to_path_buf()),
+        ));
+    };
+    let sortie = match visible_du_document(&document) {
+        Some(visible) => sortie(
+            &Entree {
+                visible,
+                document: document.clone(),
+            },
+            tampon,
+        )?,
+        // Hors de la bibliothèque, l'image rendue n'est écrite nulle part : son fichier ne
+        // fait que nommer une copie — `plan` pour `plan.json`. Jamais `plan.png`, souvent
+        // l'original : rien ne doit pouvoir le prendre pour l'image aplatie.
+        None => rendre(&document, &document.with_extension(""), tampon)?,
+    };
+    Ok((sortie, Some(document)))
+}
+
+/// Le document posé à côté de l'image `image`, du même nom, qui la désigne comme son origine.
+fn document_d_origine(image: &Path) -> Option<PathBuf> {
+    let chemin = image.with_extension("json");
+    let document = Document::lire(&fs::read_to_string(&chemin).ok()?).ok()?;
+    let origine = origine_du_document(&chemin, &document);
+    let meme = |a: &Path, b: &Path| match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    meme(&origine, image).then_some(chemin)
 }
 
 /// L'image visible d'un document de la bibliothèque — `.originaux/2026-11/nom.json` donne
@@ -802,6 +881,78 @@ mod tests {
             attendue,
             "le PNG copié n'est pas l'image aplatie"
         );
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La garde de l'épingle (issue #36, exigence 2) : quel que soit le fichier qu'on
+    /// épingle — l'image visible, le document, ou l'original rangé à l'écart —, l'épingle
+    /// montre l'image aplatie, masque compris. Hors de la bibliothèque, un original posé à
+    /// côté de son document ne se montre pas davantage, et rien ne prend l'original pour le
+    /// fichier de l'image rendue.
+    #[test]
+    fn une_epingle_ne_montre_jamais_l_original() {
+        let racine = dossier("epingle");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        ajouter_un_masque(&entree);
+        let originale = racine.join(".originaux/2026-11/2026-11-19 14.02.11 Safari.png");
+        let document = Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+        let attendue = aplatir(&document, &fs::read(&originale).unwrap())
+            .unwrap()
+            .image;
+        assert_eq!(attendue.pixel(5, 5), [0, 0, 0, 255]);
+        for chemin in [&originale, &entree.visible, &entree.document] {
+            let (sortie, annote) = a_epingler(chemin, &Tampon::AUCUN).unwrap();
+            assert_eq!(
+                sortie.image,
+                attendue,
+                "{} montre l'original",
+                chemin.display()
+            );
+            assert_eq!(annote.as_ref(), Some(&entree.document));
+        }
+
+        // Ailleurs : `plan.png` et le document `plan.json` qui le désigne.
+        let ailleurs = racine.join("ailleurs");
+        fs::create_dir_all(&ailleurs).unwrap();
+        let png = encoder_png(&capture()).unwrap();
+        fs::write(ailleurs.join("plan.png"), &png).unwrap();
+        let (mut plan, _) = Document::nouveau("plan.png", &png).unwrap();
+        plan.annotations.push(masque());
+        fs::write(ailleurs.join("plan.json"), plan.ecrire()).unwrap();
+        for nom in ["plan.png", "plan.json"] {
+            let (sortie, annote) = a_epingler(&ailleurs.join(nom), &Tampon::AUCUN).unwrap();
+            assert_eq!(sortie.image, attendue, "{nom} montre l'original");
+            assert_eq!(annote, Some(ailleurs.join("plan.json")));
+            assert_ne!(sortie.fichier, ailleurs.join("plan.png"));
+            assert!(!sortie.fichier.exists(), "{}", sortie.fichier.display());
+        }
+        assert!(!ailleurs.join("plan.png.png").exists(), "rien ne s'écrit");
+
+        // Une image qu'aucun document ne désigne se montre telle qu'elle est.
+        fs::write(ailleurs.join("autre.png"), &png).unwrap();
+        let (sortie, annote) = a_epingler(&ailleurs.join("autre.png"), &Tampon::AUCUN).unwrap();
+        assert_eq!(sortie.image, capture());
+        assert_eq!(
+            annote,
+            Some(ailleurs.join("autre.png")),
+            "Annoter ouvre l'image"
+        );
+        // L'extension se lit sans égard à la casse, comme Windows et macOS nomment.
+        fs::write(ailleurs.join("MAJ.PNG"), &png).unwrap();
+        let (sortie, _) = a_epingler(&ailleurs.join("MAJ.PNG"), &Tampon::AUCUN).unwrap();
+        assert_eq!(sortie.image, capture());
+        // Un `.json` qui ne la désigne pas ne la masque pas : `plan.json` désigne `plan.png`.
+        fs::copy(ailleurs.join("plan.json"), ailleurs.join("autre.json")).unwrap();
+        let (sortie, _) = a_epingler(&ailleurs.join("autre.png"), &Tampon::AUCUN).unwrap();
+        assert_eq!(sortie.image, capture());
+
+        let Err(erreur) = a_epingler(&ailleurs.join("photo.jpg"), &Tampon::AUCUN) else {
+            panic!("une photo JPEG s'est épinglée");
+        };
+        assert!(erreur.contains("photo.jpg"), "{erreur}");
         let _ = fs::remove_dir_all(&racine);
     }
 

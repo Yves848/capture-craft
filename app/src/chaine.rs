@@ -25,7 +25,7 @@ use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
 use crate::apparence;
 use crate::appkit;
 use crate::appli::Appli;
-use crate::bibliotheque::{Bibliotheque, Entree};
+use crate::bibliotheque::{self, Bibliotheque, Entree};
 use crate::cadres::{self, Habillage};
 use crate::capture::geometrie::{
     ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, rogner, zone_dans_le_repere,
@@ -34,6 +34,7 @@ use crate::capture::{self, Capteur, Fenetre};
 use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
+use crate::epingle::{self, Epingle, Epingles};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
@@ -63,6 +64,8 @@ const CAPTURER: &str = "capturer";
 const REGLAGES: &str = "reglages";
 const INSTALLER: &str = "installer";
 const RELANCER: &str = "relancer";
+const MONTRER: &str = "montrer";
+const DEVERROUILLER: &str = "deverrouiller";
 /// L'écart que l'accueil dessiné par egui garde entre sa dernière ligne et le bas du
 /// panneau : quand ses lignes — une mise à jour, un message — ne laissent plus ce jour, la
 /// fenêtre grandit d'autant.
@@ -330,6 +333,10 @@ pub struct Chaine {
     /// La pile a été montrée à la passe d'avant : cachée le temps d'une capture, ses fenêtres
     /// reviennent neuves.
     pile_montree: bool,
+    /// Les images épinglées (issue #36).
+    epingles: Epingles,
+    /// Ce que le menu de l'icône et l'accueil en disent.
+    etat_des_epingles: epingle::Etat,
     editeur: Option<Arc<Mutex<Editeur>>>,
     /// La fenêtre de la bibliothèque, quand elle est ouverte.
     rayons: Option<Arc<Mutex<Rayons>>>,
@@ -385,6 +392,8 @@ impl Chaine {
             message: None,
             pile: Pile::default(),
             pile_montree: false,
+            epingles: Epingles::default(),
+            etat_des_epingles: epingle::Etat::default(),
             editeur: None,
             rayons: None,
             focaliser_la_bibliotheque: 0,
@@ -486,6 +495,9 @@ impl Chaine {
         if let Some(document) = suite.annoter {
             self.ouvrir_l_editeur(ctx, Some(&document));
         }
+        for (entree, ecran) in suite.epingler {
+            self.epingler_la_capture(ctx, &entree, &ecran);
+        }
         if !suite.changee {
             return;
         }
@@ -502,6 +514,143 @@ impl Chaine {
         matches!(self.etat, Etat::Accueil)
     }
 
+    // --- Les images épinglées (issue #36) -------------------------------------------------
+
+    /// La densité de l'écran de la fenêtre principale : celle qu'on prête à une image qui ne
+    /// dit pas la sienne.
+    fn densite_de_l_ecran(ctx: &egui::Context) -> f32 {
+        ctx.input(|i| i.viewport().native_pixels_per_point)
+            .unwrap_or(1.0)
+    }
+
+    fn poser_l_epingle(&mut self, ctx: &egui::Context, epingle: Epingle) {
+        self.epingles.poser(epingle);
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+        ctx.request_repaint();
+    }
+
+    /// Épingle la capture d'une carte, au milieu de l'écran de sa carte : l'image que rend
+    /// son document, comme la vignette la montrait.
+    fn epingler_la_capture(
+        &mut self,
+        ctx: &egui::Context,
+        entree: &Entree,
+        ecran: &capture::Ecran,
+    ) {
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        let sortie = match bibliotheque::sortie(entree, &tampon) {
+            Ok(sortie) => sortie,
+            Err(e) => {
+                self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                self.montrer_l_accueil(ctx);
+                return;
+            }
+        };
+        let zone = ecran.zone_utile.or(ecran.cadre).map(|[x, y, l, h]| {
+            let unite = ecran.unite_par_point.max(0.1);
+            let [x, y] = plateforme::vers_points([x, y], unite as f32);
+            egui::Rect::from_min_size(
+                egui::pos2(x, y),
+                egui::vec2((l / unite) as f32, (h / unite) as f32),
+            )
+        });
+        let epingle = Epingle::de_la_sortie(
+            ctx,
+            sortie,
+            Some(entree.document.clone()),
+            Chaine::densite_de_l_ecran(ctx),
+            zone,
+            None,
+        );
+        self.poser_l_epingle(ctx, epingle);
+    }
+
+    /// Épingle un fichier, ou ce que porte le presse-papiers : le système la place, et
+    /// l'écran de la fenêtre principale la borne.
+    fn epingler(&mut self, ctx: &egui::Context, depuis: plateforme::DuPressePapiers) {
+        let ecran = ctx.input(|i| i.viewport().monitor_size);
+        let densite = Chaine::densite_de_l_ecran(ctx);
+        let epingle = match depuis {
+            plateforme::DuPressePapiers::Fichier(chemin) => {
+                let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+                bibliotheque::a_epingler(&chemin, &tampon).map(|(sortie, document)| {
+                    Epingle::de_la_sortie(ctx, sortie, document, densite, None, ecran)
+                })
+            }
+            plateforme::DuPressePapiers::Image(image) => {
+                Ok(Epingle::new(ctx, &image, None, None, densite, None, ecran))
+            }
+        };
+        match epingle {
+            Ok(epingle) => self.poser_l_epingle(ctx, epingle),
+            Err(e) => {
+                self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    /// *Épingler un fichier…* : une image PNG, ou un document.
+    fn epingler_un_fichier(&mut self, ctx: &egui::Context) {
+        let Some(chemin) = rfd::FileDialog::new()
+            .set_title(tr().epingle.epingler_un_fichier)
+            .add_filter(tr().epingle.image_ou_document, &["png", "json"])
+            .pick_file()
+        else {
+            return;
+        };
+        self.epingler(ctx, plateforme::DuPressePapiers::Fichier(chemin));
+    }
+
+    fn epingler_le_presse_papiers(&mut self, ctx: &egui::Context) {
+        match plateforme::lire_le_presse_papiers() {
+            Ok(depuis) => self.epingler(ctx, depuis),
+            Err(e) => {
+                self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    /// Les choix faits dans le menu du système d'une épingle.
+    fn suivre_les_menus_des_epingles(&mut self, ctx: &egui::Context) {
+        for choix in plateforme::choix_des_menus() {
+            if let Some((numero, action)) = epingle::depuis_le_menu(&choix) {
+                self.epingles.agir(ctx, &self.configuration, numero, action);
+                Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    /// Ce que les épingles ont demandé : en fermer une, les masquer, en annoter une. Le menu
+    /// de l'icône et l'accueil disent ce qui a changé.
+    fn suivre_les_epingles(&mut self, ctx: &egui::Context) {
+        if let Some(document) = self.epingles.suivre() {
+            self.ouvrir_l_editeur(ctx, Some(&document));
+        }
+        let etat = self.epingles.etat();
+        if etat != self.etat_des_epingles {
+            self.etat_des_epingles = etat;
+            if let Ok(barre) = &self.barre {
+                barre.epingles(etat);
+            }
+            if matches!(self.etat, Etat::Accueil) {
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    /// Montre les épingles pour cette passe — cachées le temps d'une capture, comme la pile.
+    fn montrer_les_epingles(&mut self, ctx: &egui::Context) {
+        let visibles =
+            self.capture_differee.is_none() && !matches!(self.etat, Etat::Selection { .. });
+        if self.epingles.montrer(ctx, &self.configuration, visibles) {
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+    }
+
     // --- La capture -------------------------------------------------------------------------
 
     fn demander_la_capture(&mut self, ctx: &egui::Context) {
@@ -509,8 +658,8 @@ impl Chaine {
             return;
         }
         let depuis_l_accueil = matches!(self.etat, Etat::Accueil);
-        // L'accueil et la pile disparaissent avant que les écrans soient figés.
-        if self.racine_visible() || !self.pile.est_vide() {
+        // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés.
+        if self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran() {
             Chaine::racine(ctx, ViewportCommand::Visible(false));
             self.etat = Etat::Repos;
             self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil));
@@ -826,6 +975,19 @@ impl Chaine {
                     self.montrer_l_accueil(ctx);
                 }
             },
+            ActionDuMenu::EpinglerUnFichier => self.epingler_un_fichier(ctx),
+            ActionDuMenu::EpinglerLePressePapiers => self.epingler_le_presse_papiers(ctx),
+            ActionDuMenu::MasquerLesEpingles => {
+                let masquees = self.epingles.etat().masquees;
+                self.epingles.masquer(!masquees);
+                Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+                ctx.request_repaint();
+            }
+            ActionDuMenu::DeverrouillerLesEpingles => {
+                self.epingles.deverrouiller();
+                Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+                ctx.request_repaint();
+            }
         }
     }
 
@@ -1172,6 +1334,25 @@ impl Chaine {
                 message.texte.clone(),
             );
         }
+        // Les épingles, quand il y en a : sous Linux, sans icône, c'est ici seulement qu'elles
+        // se remontrent et se déverrouillent.
+        let epingles = self.etat_des_epingles;
+        if epingles.nombre > 0 {
+            let e = &tr().epingle;
+            let bouton = if epingles.masquees {
+                Some((MONTRER, e.montrer.to_owned()))
+            } else if epingles.verrouillees > 0 {
+                Some((DEVERROUILLER, e.deverrouiller.to_owned()))
+            } else {
+                None
+            };
+            lignes.push(chrome::Ligne {
+                icone: Icone::Epingle,
+                texte: (e.sur_l_ecran)(epingles.nombre, epingles.verrouillees, epingles.masquees),
+                alerte: false,
+                bouton,
+            });
+        }
         // La mise à jour en dernier : sa ligne peut porter un bouton.
         if let Some(ligne) = self.ligne_de_mise_a_jour() {
             lignes.push(ligne);
@@ -1270,6 +1451,10 @@ impl Chaine {
                 Evenement::Clic { cle: REGLAGES, .. } => self.ouvrir_les_reglages(&ctx),
                 Evenement::Clic { cle: INSTALLER, .. } => self.mise_a_jour.installer(),
                 Evenement::Clic { cle: RELANCER, .. } => self.mise_a_jour.demander_la_relance(),
+                Evenement::Clic { cle: MONTRER, .. } => self.epingles.masquer(false),
+                Evenement::Clic {
+                    cle: DEVERROUILLER, ..
+                } => self.epingles.deverrouiller(),
                 _ => {}
             }
         }
@@ -1297,6 +1482,7 @@ impl eframe::App for Chaine {
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);
         }
+        self.suivre_les_menus_des_epingles(ctx);
         if let Some((quand, depuis_l_accueil)) = self.capture_differee {
             let maintenant = Instant::now();
             if maintenant >= quand {
@@ -1341,6 +1527,8 @@ impl eframe::App for Chaine {
         }
         self.suivre_la_pile(&ctx);
         self.montrer_la_pile(&ctx);
+        self.suivre_les_epingles(&ctx);
+        self.montrer_les_epingles(&ctx);
         self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
         self.montrer_les_reglages(&ctx);

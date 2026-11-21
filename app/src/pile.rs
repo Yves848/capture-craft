@@ -7,7 +7,7 @@
 //! forme comme pour le glisser, ainsi que la bibliothèque (issue #10). Ce qui ne regarde
 //! qu'elle — un clic sur *Copier*, un glisser — se fait dans sa fenêtre, et son message se pose
 //! sur elle. Ce qui regarde la pile — ⌘C ou Ctrl+C, Échap, *Annoter*, *Fermer*,
-//! *Tout fermer* — remonte à la fenêtre principale, qui la tient.
+//! *Tout fermer*, *Épingler* — remonte à la fenêtre principale, qui la tient.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,6 +84,8 @@ pub struct Demandes {
     pub copier: bool,
     /// Échap, dans la fenêtre de cette carte : il ferme la plus récente.
     pub echap: bool,
+    /// Épingler sa capture : la carte se ferme, l'épingle la remplace (issue #36).
+    pub epingler: bool,
 }
 
 /// La vignette d'une capture rangée : une carte de la pile.
@@ -363,6 +365,8 @@ pub struct Suite {
     pub copier: Option<Carte>,
     /// Le document à ouvrir dans l'éditeur.
     pub annoter: Option<PathBuf>,
+    /// Les captures à épingler, et l'écran de leur carte, où l'épingle se pose.
+    pub epingler: Vec<(Entree, Ecran)>,
     /// Des cartes se sont fermées : la pile est à redisposer, ou vide.
     pub changee: bool,
 }
@@ -433,6 +437,12 @@ impl Pile {
             }
             if demandes.annoter {
                 suite.annoter = Some(vignette.entree.document.clone());
+            }
+            if demandes.epingler {
+                a_fermer.push(vignette.numero);
+                suite
+                    .epingler
+                    .push((vignette.entree.clone(), vignette.ecran.clone()));
             }
             tout |= demandes.tout_fermer;
             copier |= demandes.copier;
@@ -592,6 +602,7 @@ fn dessiner(
     demandes.annoter |= gestes.annoter;
     demandes.fermer |= gestes.fermer || fermee;
     demandes.tout_fermer |= gestes.tout_fermer;
+    demandes.epingler |= gestes.epingler;
     demandes.copier |= copier_au_clavier;
     demandes.echap |= echap;
     let a_dire = *demandes != Demandes::default();
@@ -799,6 +810,30 @@ mod tests {
             numeros(&pile),
             vec![0, 2],
             "seule la carte déposée se ferme"
+        );
+
+        let entree = verrou(&carte(&pile, 2)).entree.clone();
+        verrou(&carte(&pile, 2)).demandes.epingler = true;
+        let suite = pile.suivre(reste);
+        assert!(suite.changee);
+        assert_eq!(
+            suite
+                .epingler
+                .iter()
+                .map(|(e, ecran)| (e.clone(), ecran.rang))
+                .collect::<Vec<_>>(),
+            vec![(entree, 0)]
+        );
+        assert_eq!(numeros(&pile), vec![0], "épinglée, sa carte se ferme");
+        pile.poser(
+            Vignette::new(
+                &egui::Context::default(),
+                verrou(&carte(&pile, 0)).entree.clone(),
+                ecran(0, 0.0),
+                Vec::new(),
+                &configuration::Partage::depuis(Err("pas de fichier".into())),
+            )
+            .unwrap(),
         );
 
         verrou(&carte(&pile, 0)).demandes.echap = true;

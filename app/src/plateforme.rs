@@ -322,6 +322,257 @@ pub fn carte_par_titre(titre: &str, refaire_l_ombre: bool) {
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn carte_par_titre(_titre: &str, _refaire_l_ombre: bool) {}
 
+// --- L'image épinglée (issue #36, ADR 0038) ----------------------------------------------
+
+/// La forme d'une épingle, pour la fenêtre fille titrée `titre` : ses coins, sa bordure, son
+/// ombre, son opacité. Rien tant que la fenêtre n'existe pas.
+///
+/// - sous macOS, le calque de la vue arrondit les coins et porte la bordure ; la fenêtre,
+///   non opaque, prend ou non l'ombre de leur forme, et l'opacité demandée ;
+/// - sous Windows 11, DWM arrondit les coins et pose la bordure ; l'ombre est celle que DWM
+///   donne à une fenêtre sans bordure dont le cadre s'étend d'un pixel dans la fenêtre ;
+///   l'opacité est celle d'une fenêtre « layered ». Verrouillée, winit la rend « layered »
+///   sans opacité, et la reprend à nu en la déverrouillant : l'opacité se repose après.
+#[cfg(target_os = "macos")]
+pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
+    use objc2_app_kit::NSColor;
+    let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
+        return;
+    };
+    let vue = &poignee._vue;
+    let Some(fenetre) = vue.window() else {
+        return;
+    };
+    vue.setWantsLayer(true);
+    let Some(calque) = vue.layer() else {
+        return;
+    };
+    calque.setCornerRadius(if allure.coins {
+        crate::carte::RAYON_MACOS
+    } else {
+        0.0
+    });
+    calque.setCornerCurve(unsafe { objc2_quartz_core::kCACornerCurveContinuous });
+    calque.setMasksToBounds(true);
+    let bordure = allure
+        .bordure
+        .then(|| objc2_core_graphics::CGColor::new_generic_gray(0.55, 1.0));
+    calque.setBorderColor(bordure.as_deref());
+    calque.setBorderWidth(if allure.bordure { 1.0 } else { 0.0 });
+    fenetre.setOpaque(false);
+    fenetre.setBackgroundColor(Some(&NSColor::clearColor()));
+    fenetre.setHasShadow(allure.ombre);
+    fenetre.setAlphaValue(f64::from(allure.opacite.clamp(0.0, 1.0)));
+    fenetre.invalidateShadow();
+}
+
+#[cfg(target_os = "windows")]
+pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
+    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::Graphics::Dwm::{
+        DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
+        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+    };
+    use windows::Win32::UI::Controls::MARGINS;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, SetLayeredWindowAttributes, SetWindowLongW,
+        WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    };
+    let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
+        return;
+    };
+    let hwnd = HWND(poignee.0.get() as *mut std::ffi::c_void);
+    let coins: DWM_WINDOW_CORNER_PREFERENCE = if allure.coins {
+        DWMWCP_ROUND
+    } else {
+        DWMWCP_DONOTROUND
+    };
+    // 0x00BBGGRR : un gris moyen, qui se voit sur une capture claire comme sur une sombre.
+    let bordure: u32 = if allure.bordure {
+        0x008C_8C8C
+    } else {
+        DWMWA_COLOR_NONE
+    };
+    let cadre = if allure.ombre { 1 } else { 0 };
+    let marges = MARGINS {
+        cxLeftWidth: cadre,
+        cxRightWidth: cadre,
+        cyTopHeight: cadre,
+        cyBottomHeight: cadre,
+    };
+    let alpha = (allure.opacite.clamp(0.0, 1.0) * 255.0).round() as u8;
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&coins as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            (&bordure as *const u32).cast(),
+            std::mem::size_of::<u32>() as u32,
+        );
+        let _ = DwmExtendFrameIntoClientArea(hwnd, &marges);
+        let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        if alpha < 255 || allure.verrouillee {
+            if style & WS_EX_LAYERED.0 == 0 {
+                SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_LAYERED.0) as i32);
+            }
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+        } else if style & WS_EX_LAYERED.0 != 0 && style & WS_EX_TRANSPARENT.0 == 0 {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, (style & !WS_EX_LAYERED.0) as i32);
+        }
+    }
+}
+
+/// Sous Linux, l'épingle reste opaque et à angles droits, sans ombre ; egui en dessine la
+/// bordure.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn epingle_par_titre(_titre: &str, _allure: &crate::epingle::Allure) {}
+
+/// Un élément de menu : un choix, coché ou non s'il se coche, un sous-menu, un séparateur.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ElementDeMenu {
+    Choix {
+        id: String,
+        texte: String,
+        coche: Option<bool>,
+    },
+    Sous {
+        texte: String,
+        elements: Vec<ElementDeMenu>,
+    },
+    Separateur,
+}
+
+/// Ouvre le menu du système fait de `elements` sous le pointeur, sur la fenêtre fille titrée
+/// `titre`, et ne rend la main qu'une fois fermé. Le choix fait n'est pas rendu ici : il
+/// arrive par [`choix_des_menus`], comme ceux du menu de l'icône.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub fn menu_contextuel(titre: &str, elements: &[ElementDeMenu]) -> Result<(), String> {
+    use tray_icon::menu::{ContextMenu, Menu};
+    let menu = Menu::new();
+    remplir_le_menu(&|e| menu.append(e).map_err(|e| e.to_string()), elements)?;
+    let poignee = Poignee::de_la_fenetre(titre)?;
+    // La vue et la fenêtre sont tenues par la poignée tout le temps du menu.
+    #[cfg(target_os = "macos")]
+    unsafe {
+        menu.show_context_menu_for_nsview(poignee.vue.as_ptr().cast_const(), None);
+    }
+    #[cfg(target_os = "windows")]
+    unsafe {
+        menu.show_context_menu_for_hwnd(poignee.0.get(), None);
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn menu_contextuel(_titre: &str, _elements: &[ElementDeMenu]) -> Result<(), String> {
+    Err(crate::langue::tr().menu.pas_d_icone_sous_linux.into())
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn remplir_le_menu(
+    ajouter: &dyn Fn(&dyn tray_icon::menu::IsMenuItem) -> Result<(), String>,
+    elements: &[ElementDeMenu],
+) -> Result<(), String> {
+    use tray_icon::menu::{CheckMenuItem, MenuItem, PredefinedMenuItem, Submenu};
+    for element in elements {
+        match element {
+            ElementDeMenu::Choix {
+                id,
+                texte,
+                coche: None,
+            } => ajouter(&MenuItem::with_id(id.as_str(), texte, true, None))?,
+            ElementDeMenu::Choix {
+                id,
+                texte,
+                coche: Some(coche),
+            } => ajouter(&CheckMenuItem::with_id(
+                id.as_str(),
+                texte,
+                true,
+                *coche,
+                None,
+            ))?,
+            ElementDeMenu::Sous { texte, elements } => {
+                let sous = Submenu::new(texte, true);
+                remplir_le_menu(&|e| sous.append(e).map_err(|e| e.to_string()), elements)?;
+                ajouter(&sous)?;
+            }
+            ElementDeMenu::Separateur => ajouter(&PredefinedMenuItem::separator())?,
+        }
+    }
+    Ok(())
+}
+
+/// Les choix faits dans un menu qui n'est pas celui de l'icône — le menu d'une épingle —,
+/// d'où qu'ils arrivent : par le menu de l'icône, qui les fait suivre, ou, sans icône, par
+/// le canal de muda.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+type CanalDesMenus = (
+    std::sync::mpsc::Sender<String>,
+    std::sync::Mutex<std::sync::mpsc::Receiver<String>>,
+);
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn autres_menus() -> &'static CanalDesMenus {
+    static AUTRES: std::sync::OnceLock<CanalDesMenus> = std::sync::OnceLock::new();
+    AUTRES.get_or_init(|| {
+        let (vers, depuis) = std::sync::mpsc::channel();
+        (vers, std::sync::Mutex::new(depuis))
+    })
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub fn choix_des_menus() -> Vec<String> {
+    let mut choix = Vec::new();
+    if let Ok(depuis) = autres_menus().1.lock() {
+        choix.extend(depuis.try_iter());
+    }
+    choix.extend(
+        tray_icon::menu::MenuEvent::receiver()
+            .try_iter()
+            .map(|evenement| evenement.id.0),
+    );
+    choix
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn choix_des_menus() -> Vec<String> {
+    Vec::new()
+}
+
+/// Ce que le presse-papiers porte à épingler : un fichier, ou une image.
+pub enum DuPressePapiers {
+    Fichier(std::path::PathBuf),
+    Image(ccraft_coeur::ImageRvba),
+}
+
+/// Le fichier du presse-papiers d'abord : un fichier copié dans le Finder y pose aussi son
+/// icône en image, qu'on épinglerait à sa place. Sinon, l'image.
+pub fn lire_le_presse_papiers() -> Result<DuPressePapiers, String> {
+    let mut presse = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    if let Ok(fichiers) = presse.get().file_list()
+        && let Some(fichier) = fichiers.into_iter().next()
+    {
+        return Ok(DuPressePapiers::Fichier(fichier));
+    }
+    match presse.get_image() {
+        Ok(image) => ccraft_coeur::ImageRvba::new(
+            image.width as u32,
+            image.height as u32,
+            image.bytes.into_owned(),
+        )
+        .map(DuPressePapiers::Image)
+        .map_err(|e| e.to_string()),
+        Err(_) => Err(crate::langue::tr().epingle.presse_papiers_vide.into()),
+    }
+}
+
 /// Ce que le système a fait d'une fenêtre de sélection qu'on voulait poser sur son écran,
 /// au-dessus de tout.
 #[derive(Clone, Debug, PartialEq)]
@@ -826,6 +1077,11 @@ pub enum ActionDuMenu {
     Quitter,
     /// Installer la version trouvée, ou relancer celle qui est installée (ADR 0026).
     MiseAJour,
+    /// Les épingles (issue #36).
+    EpinglerUnFichier,
+    EpinglerLePressePapiers,
+    MasquerLesEpingles,
+    DeverrouillerLesEpingles,
 }
 
 /// L'icône de la barre des menus (macOS) ou de la zone de notification (Windows), et son
@@ -846,6 +1102,9 @@ pub struct BarreDesMenus {
         tray_icon::menu::PredefinedMenuItem,
         std::cell::Cell<bool>,
     ),
+    /// *Masquer les épingles* — ou *Montrer* — et *Déverrouiller les épingles*.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    epingles: (tray_icon::menu::MenuItem, tray_icon::menu::MenuItem),
 }
 
 impl BarreDesMenus {
@@ -894,7 +1153,10 @@ impl BarreDesMenus {
         ];
         let menu = Menu::new();
         let mut ids = Vec::new();
-        for (texte, action) in elements {
+        let e = &crate::langue::tr().epingle;
+        let masquer = MenuItem::new(e.masquer_les_epingles, false, None);
+        let deverrouiller = MenuItem::new(e.deverrouiller_les_epingles, false, None);
+        for (rang, (texte, action)) in elements.into_iter().enumerate() {
             let raccourci_du_menu = if action == ActionDuMenu::Capturer {
                 equivalent
             } else {
@@ -903,6 +1165,27 @@ impl BarreDesMenus {
             let element = MenuItem::new(texte, true, raccourci_du_menu);
             ids.push((element.id().clone(), action));
             menu.append(&element).map_err(|e| e.to_string())?;
+            // Les épingles, entre l'éditeur et les réglages.
+            if rang == 2 {
+                let fichier = MenuItem::new(e.epingler_un_fichier, true, None);
+                let presse = MenuItem::new(e.epingler_le_presse_papiers, true, None);
+                ids.push((fichier.id().clone(), ActionDuMenu::EpinglerUnFichier));
+                ids.push((presse.id().clone(), ActionDuMenu::EpinglerLePressePapiers));
+                ids.push((masquer.id().clone(), ActionDuMenu::MasquerLesEpingles));
+                ids.push((
+                    deverrouiller.id().clone(),
+                    ActionDuMenu::DeverrouillerLesEpingles,
+                ));
+                menu.append_items(&[
+                    &PredefinedMenuItem::separator(),
+                    &fichier,
+                    &presse,
+                    &masquer,
+                    &deverrouiller,
+                    &PredefinedMenuItem::separator(),
+                ])
+                .map_err(|e| e.to_string())?;
+            }
         }
         let quitter = MenuItem::new(crate::langue::tr().menu.quitter, true, None);
         ids.push((quitter.id().clone(), ActionDuMenu::Quitter));
@@ -927,11 +1210,14 @@ impl BarreDesMenus {
         let (vers, actions) = std::sync::mpsc::channel();
         let table = ids.clone();
         let reveil = ctx.clone();
+        // Un choix d'un autre menu — celui d'une épingle — suit, par son propre canal.
         MenuEvent::set_event_handler(Some(move |evenement: MenuEvent| {
             if let Some((_, action)) = table.iter().find(|(id, _)| *id == evenement.id) {
                 let _ = vers.send(*action);
-                reveil.request_repaint();
+            } else {
+                let _ = autres_menus().0.send(evenement.id.0);
             }
+            reveil.request_repaint();
         }));
         Ok(BarreDesMenus {
             _icone: barre,
@@ -943,8 +1229,27 @@ impl BarreDesMenus {
                 PredefinedMenuItem::separator(),
                 std::cell::Cell::new(false),
             ),
+            epingles: (masquer, deverrouiller),
         })
     }
+
+    /// Accorde les éléments des épingles à leur état : *Masquer* ou *Montrer*, s'il y en a ;
+    /// *Déverrouiller*, si l'une l'est.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn epingles(&self, etat: crate::epingle::Etat) {
+        let e = &crate::langue::tr().epingle;
+        let (masquer, deverrouiller) = &self.epingles;
+        masquer.set_text(if etat.masquees {
+            e.montrer_les_epingles
+        } else {
+            e.masquer_les_epingles
+        });
+        masquer.set_enabled(etat.nombre > 0);
+        deverrouiller.set_enabled(etat.verrouillees > 0);
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    pub fn epingles(&self, _etat: crate::epingle::Etat) {}
 
     /// Montre en tête du menu ce qu'il y a à faire de la mise à jour — « Installer la
     /// version… », « Relancer pour passer à… » —, ou rien.
