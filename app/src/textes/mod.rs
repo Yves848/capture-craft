@@ -52,6 +52,7 @@ pub struct Textes {
     pub accueil: Accueil,
     pub vignette: Vignette,
     pub lecture: Lecture,
+    pub epingle: Epingle,
     pub bibliotheque: Bibliotheque,
     pub reglages: Reglages,
     pub raccourci: Raccourci,
@@ -332,6 +333,46 @@ pub struct Lecture {
     pub moteur_en_echec: fn(&str) -> String,
     pub fil_refuse: fn(&str) -> String,
     pub interrompue: S,
+}
+
+/// L'image épinglée (issue #36) : son menu, ce qu'en disent le menu de l'icône et l'accueil.
+pub struct Epingle {
+    /// Le bouton de la vignette.
+    pub epingler: S,
+    /// Le menu de l'icône, et la fenêtre qui choisit le fichier.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub epingler_un_fichier: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub epingler_le_presse_papiers: S,
+    pub masquer_les_epingles: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub montrer_les_epingles: S,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub deverrouiller_les_epingles: S,
+    /// Le filtre de la fenêtre qui choisit le fichier : une image ou un document.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub image_ou_document: S,
+    /// Les sous-menus d'une épingle.
+    pub taille: S,
+    pub opacite: S,
+    /// `100 % — taille réelle`, d'après le pourcentage écrit.
+    pub taille_reelle: fn(&str) -> String,
+    pub coins_arrondis: S,
+    pub bordure: S,
+    pub ombre: S,
+    /// Verrouiller : les clics la traversent.
+    pub verrouiller: S,
+    /// Ce qu'une molette vient de régler : `Opacité 60 %`.
+    pub opacite_de: fn(&str) -> String,
+    /// Ce que l'épingle dit à qui lit l'écran autrement.
+    pub glisse_pour_deplacer: S,
+    /// La ligne de l'accueil : combien d'épingles, combien verrouillées, masquées ou non.
+    pub sur_l_ecran: fn(usize, usize, bool) -> String,
+    pub deverrouiller: S,
+    pub montrer: S,
+    pub ne_s_epingle_pas: fn(&str) -> String,
+    pub presse_papiers_vide: S,
+    pub ni_png_ni_document: fn(&str) -> String,
 }
 
 /// La bibliothèque : sa fenêtre et le tiroir de l'éditeur.

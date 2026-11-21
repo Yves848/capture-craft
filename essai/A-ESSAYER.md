@@ -13,7 +13,7 @@ en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de noti
 (Windows). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` sous Windows — fige les écrans ;
 tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
 `Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
-annoter dans l'éditeur, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
+annoter dans l'éditeur, épingler au-dessus de tout, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
 glisse, annote et jette ses captures ; l'éditeur la porte aussi en tiroir, à gauche. On le
 quitte depuis le menu de son icône.
 
@@ -70,6 +70,49 @@ Mac, par ses essais natifs : Vision relit un texte dessiné, un écran Retina pl
 petit texte dans une grande zone, une langue choisie, une langue absente qui se dit. **Jamais
 vu** : l'application elle-même sur le Mac ; tout ce qui touche Windows, contrôlé en types
 seulement.
+
+**L'image épinglée** (issue #36). Une capture gardée au-dessus de tout, pendant que tu
+travailles ailleurs. Survole une vignette : le bouton à la punaise, en haut à droite,
+l'épingle, au milieu de l'écran, à sa taille d'écran. Le menu de l'icône a aussi *Épingler
+un fichier…* — une image PNG ou un document `.json` — et *Épingler le presse-papiers*.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **épingler depuis la vignette** : l'épingle a-t-elle des coins arrondis et une ombre, comme
+  la vignette ? La capture d'un écran Retina ou à 150 % a-t-elle la taille qu'elle avait à
+  l'écran, ni double ni floue ?
+- **les gestes** : glisse-la ; la molette ou le pincement la grandit — l'indication en pour-cent
+  se lit-elle ? ⌥ et la molette sous macOS, Alt et la molette sous Windows, règlent son
+  opacité. Les flèches la déplacent d'un point, de dix avec ⇧. Double-clic : l'éditeur
+  s'ouvre-t-il sur sa capture ? ⌘C ou Ctrl+C, puis colle-la ailleurs. Échap, ou la croix au
+  survol, la ferme ;
+- **le clic droit** : le menu est-il celui du système, en entier, même sur une petite épingle ?
+  Essaie chaque taille et chaque opacité ; décoche *Coins arrondis*, *Ombre*, coche
+  *Bordure* — l'épingle change-t-elle aussitôt, et le menu suivant les montre-t-il cochés ?
+- **le verrou** : *Verrouiller*, puis clique au travers, sur ce qui est dessous. Le clic y
+  arrive-t-il ? L'épingle est-elle restée à la même opacité ? Puis *Déverrouiller les
+  épingles* dans le menu de l'icône, ou dans l'accueil ;
+- **Windows et l'opacité** : à 60 %, l'épingle est-elle translucide — ou noire, ou disparue ?
+  Verrouille-la, déverrouille-la : garde-t-elle son opacité ?
+- **masquer** : deux épingles, puis *Masquer les épingles* dans le clic droit — toutes
+  disparaissent. Le menu de l'icône dit alors *Montrer les épingles* ;
+- **une capture** : avec une épingle posée, capture la zone où elle se trouve — elle ne doit
+  pas être dans l'image ; elle reparaît ensuite ;
+- **un fichier** : *Épingler un fichier…* sur une image de la bibliothèque, puis sur son
+  original, dans `.originaux` — les deux montrent l'image aplatie, masques compris, jamais
+  l'original ;
+- **le presse-papiers** : copie une image depuis un navigateur, puis *Épingler le
+  presse-papiers*. Puis copie un fichier PNG dans le Finder ou l'Explorateur, et recommence.
+
+`essai/capture.json` ne change pas : une épingle n'est pas dans le document.
+
+Vu sous Linux, sur un écran virtuel : l'épingle posée depuis la vignette, au milieu de son
+écran, à sa taille ; la molette ; le menu d'egui — sans opacité, ni coins, ni ombre ; la
+bordure ; le verrou, et un clic qui la traverse jusqu'au bouton dessous ; le déverrouillage et
+*Montrer* depuis l'accueil ; *Masquer* ; la croix ; *Annoter* au double-clic ; l'épingle
+cachée pendant la capture. **Jamais vu** : sur le Mac ou le PC — le menu du système, les
+coins, l'ombre et la bordure posés par le système, l'opacité, le presse-papiers, le clavier
+d'une épingle.
 
 **Les préréglages de capture** (issue #34). Dans les réglages, le groupe *Après la capture*
 dit ce qui suit chaque capture — *Montrer la vignette*, *Copier l'image*, *Ouvrir dans

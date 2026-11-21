@@ -18,6 +18,16 @@ la langue du texte reconnu, est en version 6 : la 0.6.0 la refuse en le disant.
   geste, et sous macOS la main revient à l'application d'avant, où coller. Le raccourci se
   choisit parmi ceux qui tiennent sur un clavier AZERTY comme QWERTY ; un raccourci refusé, ou
   gardé par macOS, se dit à l'accueil et sous son préréglage. ADR 0035 — #34.
+- L'image épinglée : une capture gardée sous les yeux, au-dessus de tout, pendant qu'on
+  travaille ailleurs. Elle s'épingle par le bouton en haut à droite de la vignette, ou par le
+  menu de l'icône : *Épingler un fichier…* — une image PNG ou un document — et *Épingler le
+  presse-papiers*. Elle se déplace en la glissant, ou aux flèches ; la molette ou le
+  pincement la grandit, ⌥ ou Alt et la molette règlent son opacité ; un double-clic l'annote,
+  Échap la ferme, ⌘C ou Ctrl+C la copie. Son menu, au clic droit, règle sa taille, son
+  opacité, ses coins arrondis, sa bordure et son ombre. *Verrouiller* laisse passer les
+  clics : le menu de l'icône ou l'accueil la déverrouille. *Masquer les épingles* les cache
+  toutes. Elle ne montre que l'image aplatie, jamais l'original d'une capture. Sous Linux,
+  ni opacité, ni coins, ni ombre. ADR 0038 — #36.
 - Le texte reconnu, et les codes QR. Dans la sélection, **T** passe en mode texte : la zone
   tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule
   ligne si ⇧ est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic.

@@ -40,10 +40,13 @@ pub const ENTREE: f32 = 0.24;
 /// Les deux boutons du voile, l'un sous l'autre.
 const BOUTON: [f32; 2] = [116.0, 28.0];
 const ENTRE_BOUTONS: f32 = 8.0;
-/// Le bouton qui ferme, rond, dans le coin haut gauche.
-const FERMER: f32 = 22.0;
-/// *Tout fermer*, dans le coin haut droit, quand d'autres cartes sont empilées.
+/// Le bouton qui ferme, rond, dans le coin haut gauche ; celui qui épingle, de même taille,
+/// dans le coin haut droit (issue #36).
+pub const ROND: f32 = 22.0;
+/// *Tout fermer*, à gauche du bouton qui épingle, quand d'autres cartes sont empilées.
 const TOUT_FERMER: [f32; 2] = [92.0, 22.0];
+/// L'écart entre *Tout fermer* et le bouton qui épingle.
+const ENTRE_RONDS: f32 = 6.0;
 const RETRAIT: f32 = 8.0;
 /// La bande du bas, où se lisent le message et la légende.
 const BANDE: f32 = 24.0;
@@ -87,6 +90,8 @@ pub struct Gestes {
     pub tout_fermer: bool,
     /// Copier le texte lu de l'autre façon : sur une ligne, ou ligne à ligne (issue #35).
     pub autre_variante: bool,
+    /// Épingler l'image au-dessus de tout (issue #36).
+    pub epingler: bool,
 }
 
 /// Ce que montre la carte d'une zone lue.
@@ -112,6 +117,7 @@ pub struct Places {
     pub copier: Rect,
     pub annoter: Rect,
     pub fermer: Rect,
+    pub epingler: Rect,
     pub tout_fermer: Rect,
     /// La rangée de la bande du bas, sur toute la largeur.
     pub bande: Rect,
@@ -121,13 +127,18 @@ pub fn places(carte: Rect) -> Places {
     let haut = carte.center().y - BOUTON[1] - ENTRE_BOUTONS / 2.0;
     let gauche = carte.center().x - BOUTON[0] / 2.0;
     let copier = Rect::from_min_size(pos2(gauche, haut), Vec2::from(BOUTON));
+    let epingler = Rect::from_min_size(
+        pos2(carte.max.x - RETRAIT - ROND, carte.min.y + RETRAIT),
+        Vec2::splat(ROND),
+    );
     Places {
         copier,
         annoter: copier.translate(vec2(0.0, BOUTON[1] + ENTRE_BOUTONS)),
-        fermer: Rect::from_min_size(carte.min + vec2(RETRAIT, RETRAIT), Vec2::splat(FERMER)),
+        fermer: Rect::from_min_size(carte.min + vec2(RETRAIT, RETRAIT), Vec2::splat(ROND)),
+        epingler,
         tout_fermer: Rect::from_min_size(
             pos2(
-                carte.max.x - RETRAIT - TOUT_FERMER[0],
+                epingler.min.x - ENTRE_RONDS - TOUT_FERMER[0],
                 carte.min.y + RETRAIT,
             ),
             Vec2::from(TOUT_FERMER),
@@ -207,7 +218,25 @@ pub fn carte(
             t,
         )
         .clicked();
-        gestes.fermer = rond(ui, id.with("fermer"), places.fermer, t).clicked();
+        let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
+        gestes.fermer = rond(
+            ui,
+            id.with("fermer"),
+            places.fermer,
+            Icone::Fermer,
+            &fermer,
+            t,
+        )
+        .clicked();
+        gestes.epingler = rond(
+            ui,
+            id.with("epingler"),
+            places.epingler,
+            Icone::Epingle,
+            tr().epingle.epingler,
+            t,
+        )
+        .clicked();
         if pile {
             gestes.tout_fermer = pilule(
                 ui,
@@ -339,7 +368,16 @@ pub fn carte_de_lecture(
                         .clicked();
             }
         }
-        gestes.fermer = rond(ui, id.with("fermer"), places.fermer, t).clicked();
+        let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
+        gestes.fermer = rond(
+            ui,
+            id.with("fermer"),
+            places.fermer,
+            Icone::Fermer,
+            &fermer,
+            t,
+        )
+        .clicked();
         if pile {
             gestes.tout_fermer = pilule(
                 ui,
@@ -400,8 +438,9 @@ fn pilule(ui: &mut Ui, id: Id, place: Rect, texte: &str, etiquette: &str, t: f32
     reponse
 }
 
-/// Le bouton qui ferme : un rond sombre, la croix en blanc.
-fn rond(ui: &mut Ui, id: Id, place: Rect, t: f32) -> Response {
+/// Un bouton rond, sombre, son icône en blanc : celui qui ferme, celui qui épingle. `nom` :
+/// ce qu'il dit à qui lit l'écran autrement.
+pub(crate) fn rond(ui: &mut Ui, id: Id, place: Rect, icone: Icone, nom: &str, t: f32) -> Response {
     let reponse = ui.interact(place, id, Sense::click_and_drag());
     let opacite = if reponse.hovered() { 200.0 } else { 150.0 };
     let peintre = ui.painter();
@@ -415,7 +454,7 @@ fn rond(ui: &mut Ui, id: Id, place: Rect, t: f32) -> Response {
     icones::dessiner(
         peintre,
         Rect::from_center_size(place.center(), Vec2::splat(14.0)),
-        Icone::Fermer,
+        icone,
         Color32::from_white_alpha((255.0 * t) as u8),
         fond,
         0.0,
@@ -423,14 +462,13 @@ fn rond(ui: &mut Ui, id: Id, place: Rect, t: f32) -> Response {
     if reponse.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    let nom = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
-    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, &nom));
+    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, nom));
     reponse
 }
 
 /// Une ligne de texte sur une bande sombre, en bas de la carte : un message, ou la légende
-/// au survol. Un échec porte l'icône d'alerte.
-fn bandeau(ui: &Ui, carte: Rect, texte: &str, echec: bool, t: f32) {
+/// au survol. Un échec porte l'icône d'alerte. L'épingle s'en sert aussi.
+pub(crate) fn bandeau(ui: &Ui, carte: Rect, texte: &str, echec: bool, t: f32) {
     let j = apparence::jetons(ui.ctx());
     let peintre = ui.painter();
     let icone = if echec { 14.0 } else { 0.0 };
@@ -497,7 +535,7 @@ mod tests {
             assert!(d.carte.x >= d.image.x && d.carte.y >= d.image.y);
             let carte = Rect::from_min_size(egui::Pos2::ZERO, d.carte);
             let p = places(carte);
-            for bouton in [p.copier, p.annoter, p.fermer, p.tout_fermer] {
+            for bouton in [p.copier, p.annoter, p.fermer, p.epingler, p.tout_fermer] {
                 assert!(
                     carte.contains_rect(bouton),
                     "{l}×{h} : {bouton:?} hors de {carte:?}"
@@ -505,6 +543,12 @@ mod tests {
             }
             assert!(!p.copier.intersects(p.annoter) && !p.copier.intersects(p.fermer));
             for bouton in [p.copier, p.annoter, p.fermer] {
+                assert!(
+                    !p.epingler.intersects(bouton),
+                    "{l}×{h} : « Épingler » couvre {bouton:?}"
+                );
+            }
+            for bouton in [p.copier, p.annoter, p.fermer, p.epingler] {
                 assert!(
                     !p.tout_fermer.intersects(bouton),
                     "{l}×{h} : « Tout fermer » couvre {bouton:?}"
@@ -640,6 +684,7 @@ mod tests {
             tout.fermer |= g.fermer;
             tout.glisser |= g.glisser;
             tout.tout_fermer |= g.tout_fermer;
+            tout.epingler |= g.epingler;
         };
         // Le survol d'abord : les boutons ne paraissent qu'avec lui.
         cumuler(passe(&ctx, vec![bouger(de)], pile));
@@ -699,6 +744,15 @@ mod tests {
             }
         );
 
+        let epingler = geste(p.epingler.center(), p.epingler.center());
+        assert_eq!(
+            epingler,
+            Gestes {
+                epingler: true,
+                ..Gestes::default()
+            }
+        );
+
         let tout_fermer = geste(p.tout_fermer.center(), p.tout_fermer.center());
         assert_eq!(
             tout_fermer,
@@ -717,6 +771,7 @@ mod tests {
             p.copier.center(),
             p.annoter.center(),
             p.fermer.center(),
+            p.epingler.center(),
             p.tout_fermer.center(),
         ] {
             let g = geste(depart, depart + vec2(60.0, 40.0));
