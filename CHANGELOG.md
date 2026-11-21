@@ -5,6 +5,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Une configuration qui choisit la langue du texte reconnu est en version 6 : la 0.6.0 la
+refuse en le disant.
+
+### Ajouté
+
+- Le texte reconnu, et les codes QR. Dans la sélection, **T** passe en mode texte : la zone
+  tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule
+  ligne si ⇧ est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic.
+  Une zone qui montre un code QR donne son contenu. Le moteur est celui du système — Vision
+  sous macOS, `Windows.Media.Ocr` sous Windows ; Linux n'en a pas, et le dit — ; les codes QR
+  se lisent partout. Le réglage *Texte reconnu* choisit la langue, ou la laisse au système ;
+  une langue que le système ne lit pas se dit, et rien n'est copié. ADR 0039 — #35.
+
 ## [0.6.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.5.0 : un document qui porte

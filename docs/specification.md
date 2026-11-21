@@ -2,9 +2,9 @@
 
 Outil de capture d'écran (screen-shot) commun à macOs et Windows
 
-- **État :** le produit est cadré ; l'architecture l'est presque — le découpage, le rendu,
-  le format du document, la boîte à outils, les chemins de capture et la bibliothèque sur
-  disque sont décidés ; reste le moteur de reconnaissance de texte.
+- **État :** le produit est cadré ; l'architecture est décidée — le découpage, le rendu,
+  le format du document, la boîte à outils, les chemins de capture, la bibliothèque sur
+  disque et le moteur de reconnaissance de texte ([ADR 0039](adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md)).
 - **Source des décisions :** l'issue #1 et le brainstorming du 2026-11-18, dont les réponses
   figurent dans la [synthèse](analyse/synthese.md#réponses-du-brainstorming).
 - **Ce document fait autorité** sur ce que l'outil fait et ne fait pas. La
@@ -64,7 +64,10 @@ mémoire. L'outil doit les deux.
   rapport d'aspect verrouillé, reprise de la dernière zone.
 - Tout-en-un : un seul raccourci, le mode se choisit dans la sélection.
 - Texte reconnu : un mode de capture dont le résultat est du texte dans le presse-papiers,
-  sans image intermédiaire.
+  sans image intermédiaire — avec ses sauts de ligne, ou sur une seule ligne si ⇧ est tenue
+  en lâchant ; la carte qui le montre copie l'autre façon d'un clic. Une zone qui montre un
+  code QR donne son contenu, par le même geste. La langue se règle : automatique, ou une
+  langue choisie (issue #35, [ADR 0039](adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md)).
 - Préréglages de capture nommés — mode, traitement, destination —, chacun avec son raccourci.
 
 **Après la capture**
@@ -241,15 +244,14 @@ bord de son écran ou le couvre ; un réglage le retire (issue #41,
 réglage pose aussi l'un des cadres de l'éditeur sur chaque capture — un filet, une ombre… —,
 dans son document (issue #42,
 [ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)). Les autres lettres ne sont pas
-arrêtées ; la proposition avance **E** écran, **T** texte, **D** défilement, **P** épingler,
-**L** dernière zone.
+arrêtées, sauf **T**, qui passe en mode texte et ramène à la zone (issue #35) ; la
+proposition avance **E** écran, **D** défilement, **P** épingler, **L** dernière zone.
 
 ## 7. Ce qui reste ouvert
 
 | Sujet | Où il se décide |
 |---|---|
-| Le moteur de reconnaissance de texte | [ADR 0002](adr/0002-architecture.md), point 5 — A-3 d'`AMELIORATIONS.md`. Le reste de l'architecture est décidé : le découpage et le rendu ([ADR 0004](adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md)), le document ([ADR 0005](adr/0005-le-document-d-une-capture-annotee.md)), la boîte à outils ([ADR 0008](adr/0008-l-interface-s-ecrit-avec-egui.md)), la capture ([ADR 0010](adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md)), la bibliothèque sur disque ([ADR 0011](adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)) |
-| Les lettres des modes | **F** est arrêtée (issue #9) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
+| Les lettres des modes | **F** et **T** sont arrêtées (issues #9 et #35) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
 | Tout ce que range le § 4.3 | quand la première version sera en main |
