@@ -66,6 +66,11 @@ mémoire. L'outil doit les deux.
 - Texte reconnu : un mode de capture dont le résultat est du texte dans le presse-papiers,
   sans image intermédiaire.
 - Préréglages de capture nommés — mode, traitement, destination —, chacun avec son raccourci.
+  Pour commencer, un préréglage a un nom, un raccourci, le mode où s'ouvre la sélection — zone
+  ou fenêtre — et ses actions — vignette, copie, éditeur —, qui remplacent celles de chaque
+  capture ; ce qui suit chaque capture se règle aussi. Le traitement et les destinations
+  viendront avec le § 4.2 (issue #34,
+  [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
 
 **Après la capture**
 
@@ -232,6 +237,13 @@ Elles valent pour toute fonction, présente ou à venir.
   et en QWERTY.
 - Un raccourci s'enregistre par la position de la touche et s'affiche par son étiquette sur
   le clavier actif.
+- **Le raccourci d'un préréglage** suit ces règles par construction : ⇧ avec ⌘ ou ⌥ — Ctrl ou
+  Alt sous Windows, jamais les deux —, et une lettre à la même place en AZERTY et en QWERTY
+  (toutes sauf A, M, Q, W et Z), un chiffre de la rangée du haut — ⇧ est là — ou F1 à F12. Il
+  se choisit dans des listes qui n'offrent que celles-là ; ⇧⌘4 reste à la capture. Un
+  raccourci qui ne s'enregistre pas, ou que macOS garde pour lui, se dit à l'accueil et sous
+  son préréglage (issue #34,
+  [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
 
 Dans la sélection, **F** passe en mode fenêtre, et **Espace** aussi — le geste de macOS
 après ⇧⌘4 ; la même touche ramène à la zone (issue #9). La fenêtre prise reçoit d'office un

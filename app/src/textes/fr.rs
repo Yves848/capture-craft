@@ -258,6 +258,7 @@ pub static TEXTES: Textes = Textes {
             )
         },
         rangee: "Rangée",
+        rangee_seulement: "Capture rangée dans la bibliothèque.",
         capture_non_rangee: |e| format!("La capture n'a pas pu être rangée — {e}"),
         vignette_ne_relit_pas: |e| format!("La vignette n'a pas pu relire l'image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("La bibliothèque ne s'ouvre pas — {e}"),
@@ -494,6 +495,42 @@ pub static TEXTES: Textes = Textes {
             "en bas",
             "en bas à droite",
         ],
+        apres_la_capture: "Après la capture",
+        apres_la_capture_detail: "Ce qui suit une capture, rangée dans la bibliothèque dans tous \
+                                  les cas.",
+        chaque_capture: |touche| format!("Chaque capture — {touche}"),
+        chaque_capture_detail: "Une capture faite par ce raccourci, par le menu ou par \
+                                l'accueil. Un préréglage fait ce qu'il dit, à la place.",
+        ranger_dans_la_bibliotheque: "Ranger dans la bibliothèque",
+        montrer_la_vignette: "Montrer la vignette",
+        copier_l_image: "Copier l'image",
+        ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",
+        rien_que_ranger: "Rien d'autre : la capture entre dans la bibliothèque sans rien montrer.",
+        prereglages: "Préréglages",
+        prereglages_detail: "Un raccourci qui fait d'un geste « zone puis action ». Ses actions \
+                             remplacent celles de chaque capture ; la sélection change de mode \
+                             comme d'habitude.",
+        regle_des_raccourcis: |commande, option| {
+            format!(
+                "{commande} ou {option}, avec une lettre à la même place en AZERTY et en QWERTY \
+                 — toutes sauf A, M, Q, W et Z —, un chiffre de la rangée du haut, ou F1 à F12."
+            )
+        },
+        ajouter_un_prereglage: "Ajouter un préréglage",
+        nouveau_prereglage: |n| format!("Préréglage {n}"),
+        nom_du_prereglage: "Nom",
+        raccourci: "Raccourci",
+        aucune_touche: "Aucune",
+        mode: "Mode",
+        sans_raccourci: "Sans raccourci, ce préréglage ne se déclenche pas.",
+        raccourci_en_attente: "Enregistrement du raccourci…",
+        raccourci_reserve: |touche| {
+            format!(
+                "{touche} est le raccourci de la capture sous macOS : un préréglage ne le prend pas."
+            )
+        },
+        meme_raccourci: |autre| format!("C'est déjà le raccourci de « {autre} »."),
+        trop_de_prereglages: |n| format!("{n} préréglages au plus."),
     },
     raccourci: Raccourci {
         impr_ecran: "Impr. écran",
@@ -530,6 +567,27 @@ pub static TEXTES: Textes = Textes {
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys n'est pas un dictionnaire",
         entree_pas_un_dictionnaire: "l'entrée 30 n'est pas un dictionnaire",
         code: |code| format!("code {code}"),
+        ctrl_maj: "Ctrl+Maj",
+        alt_maj: "Alt+Maj",
+        deja_pris: "déjà pris par une autre application",
+        autre_raccourci: "En choisir un autre dans les réglages, ou fermer l'application qui le \
+                          garde, puis Réessayer",
+        reglage_macos_clavier: "Réglages Système › Clavier › Raccourcis clavier…",
+        prereglage_dans_la_liste: |touche, nom| format!("{touche} « {nom} »"),
+        prereglages_prets: |liste| format!("Préréglages : {liste}."),
+        prereglage_pret: |nom, touche| format!("{touche} lance « {nom} »."),
+        prereglage_pris: |nom, touche, reglage| {
+            format!(
+                "« {nom} » : {touche} est gardé par le système, et ne parvient pas à \
+                 Capture-Craft. Pour le rendre : {reglage} ; ou en choisir un autre."
+            )
+        },
+        prereglage_refuse: |nom, touche, raison, conseil| {
+            format!("« {nom} » : {touche} n'a pas pu être enregistré ({raison}). {conseil}.")
+        },
+        prereglage_incertain: |nom, touche, raison| {
+            format!("« {nom} » : {touche} est enregistré, mais {raison}.")
+        },
     },
     menu: Menu {
         quitter: "Quitter Capture-Craft",

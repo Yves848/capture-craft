@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ccraft_coeur::{
-    Configuration, Document, Erreur, FiligranePret, ImageRvba, OrigineChargee, ReglageDeLaVignette,
-    SortieDeLImage, ramener_a_1x,
+    Actions, Configuration, Document, Erreur, FiligranePret, ImageRvba, OrigineChargee, Prereglage,
+    ReglageDeLaVignette, SortieDeLImage, ramener_a_1x,
 };
 
 use crate::fichiers::ecrire;
@@ -196,6 +196,10 @@ struct Etat {
 
 impl Etat {
     fn installer(&mut self, configuration: Configuration) -> Result<(), String> {
+        // Ce que le cœur refuserait à la relecture ne s'installe pas : deux préréglages au
+        // même raccourci, un nom vidé le temps de le retaper. Écrit, le fichier serait
+        // illisible au lancement suivant — filigrane et préréglages perdus (issue #34).
+        ccraft_coeur::verifier_les_prereglages(&configuration.prereglages)?;
         let tampon = |sortie| -> Result<Option<FiligranePret>, String> {
             configuration
                 .filigrane_pour(sortie)
@@ -316,6 +320,16 @@ impl Partage {
     /// Les réglages de la vignette, sans copier le reste — le logo du filigrane.
     pub fn vignette(&self) -> ReglageDeLaVignette {
         self.etat().configuration.vignette
+    }
+
+    /// Ce qui suit chaque capture (issue #34).
+    pub fn apres_capture(&self) -> Actions {
+        self.etat().configuration.apres_capture
+    }
+
+    /// Les préréglages, sans copier le reste (issue #34).
+    pub fn prereglages(&self) -> Vec<Prereglage> {
+        self.etat().configuration.prereglages.clone()
     }
 
     /// Ce qui se pose sur une capture rangée : le détourage d'une fenêtre (issue #41), le
@@ -513,5 +527,36 @@ mod tests {
         assert!(partage.appliquer(refusee).is_err());
         assert_eq!(partage.configuration(), avec_filigrane(true, true));
         assert_eq!(partage.generation(), generation);
+    }
+
+    /// La garde du fichier qu'on ne relirait pas : des préréglages que le cœur refuse à la
+    /// lecture ne s'appliquent pas, et ne s'écrivent donc pas.
+    #[test]
+    fn des_prereglages_que_le_coeur_refuserait_ne_s_appliquent_pas() {
+        use ccraft_coeur::{Accord, ModeDeCapture, Modificateur, Touche};
+        let d = dossier("prereglages");
+        let partage = Partage::depuis(Ok(d.join(FICHIER)));
+        let prereglage = |nom: &str| Prereglage {
+            nom: nom.into(),
+            raccourci: Some(Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap()),
+            mode: ModeDeCapture::Zone,
+            actions: Actions::default(),
+        };
+        let mut bonne = Configuration::default();
+        bonne.prereglages = vec![prereglage("Copier")];
+        partage.appliquer(bonne.clone()).unwrap();
+        partage.enregistrer().unwrap();
+
+        let mut en_double = bonne.clone();
+        en_double.prereglages.push(prereglage("Aussi"));
+        let mut sans_nom = bonne.clone();
+        sans_nom.prereglages[0].nom = "  ".into();
+        for refusee in [en_double, sans_nom] {
+            assert!(partage.appliquer(refusee).is_err());
+            assert_eq!(partage.configuration(), bonne);
+        }
+        partage.enregistrer().unwrap();
+        let relue = Configuration::lire(&fs::read_to_string(d.join(FICHIER)).unwrap());
+        assert_eq!(relue.unwrap(), bonne);
     }
 }
