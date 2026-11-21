@@ -70,6 +70,8 @@ pub enum Icone {
     Fenetre,
     /// Une capture qu'on emporte : la glisser vers une autre application.
     Glisser,
+    /// Une punaise : épingler l'image au-dessus de tout (issue #36).
+    Epingle,
     Fermer,
     /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
     /// elle ne fait pas de geste.
@@ -171,6 +173,7 @@ pub fn dessiner(
         Icone::Viseur => viseur(&p, t),
         Icone::Fenetre => fenetre(&p, t),
         Icone::Glisser => glisser(&p, t, fond),
+        Icone::Epingle => epingle(&p, t),
         Icone::Fermer => fermer(&p, t),
         Icone::Chercher => chercher(&p),
         Icone::Cadre => cadre_(&p, t),
@@ -983,6 +986,24 @@ fn glisser(p: &Pinceau, t: f32, fond: Color32) {
     p.trait_(&pointeur, 1.3);
 }
 
+/// Une punaise, sa tête et son aiguille ; au survol, elle s'enfonce.
+fn epingle(p: &Pinceau, t: f32) {
+    let d = 1.5 * t;
+    p.trait_(
+        &[
+            (7.6, 3.6 + d),
+            (12.4, 3.6 + d),
+            (12.0, 8.0 + d),
+            (14.8, 11.0 + d),
+            (5.2, 11.0 + d),
+            (8.0, 8.0 + d),
+            (7.6, 3.6 + d),
+        ],
+        TRAIT,
+    );
+    p.trait_(&[(10.0, 11.0 + d), (10.0, 17.0)], TRAIT);
+}
+
 /// Une croix, qui tourne d'un huitième de tour au survol.
 fn fermer(p: &Pinceau, t: f32) {
     let angle = PI / 4.0 * t;
@@ -1227,7 +1248,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 71] = [
+    pub(crate) const TOUTES: [Icone; 72] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1276,6 +1297,7 @@ pub(crate) mod tests {
         Icone::Viseur,
         Icone::Fenetre,
         Icone::Glisser,
+        Icone::Epingle,
         Icone::Fermer,
         Icone::Chercher,
         Icone::Cadre,
@@ -1302,7 +1324,7 @@ pub(crate) mod tests {
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 27] = [
+    const ANIMEES: [Icone; 28] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1326,6 +1348,7 @@ pub(crate) mod tests {
         Icone::Viseur,
         Icone::Fenetre,
         Icone::Glisser,
+        Icone::Epingle,
         Icone::Fermer,
         Icone::Cadre,
         Icone::Tiroir,
