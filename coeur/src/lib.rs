@@ -23,6 +23,7 @@
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
 mod alea;
+mod assemblage;
 mod base64;
 mod bibliotheque;
 mod boite;
@@ -44,6 +45,7 @@ mod projecteur;
 mod rendu;
 mod texte;
 
+pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
 pub use cadre::{
     Bord, Bordure, COULEURS_MAX_DEGRADE, COULEURS_MIN_DEGRADE, Cadre, Cote, Degrade, Emprise,

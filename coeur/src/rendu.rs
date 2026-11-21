@@ -111,8 +111,33 @@ impl OrigineChargee {
         })
     }
 
+    /// L'image d'un assemblage, que le cœur vient d'encoder lui-même : ses octets ont
+    /// l'empreinte `sha256` par construction, il n'y a rien à relire.
+    pub(crate) fn assemblee(sha256: String, image: ImageRvba) -> Self {
+        OrigineChargee {
+            sha256,
+            image,
+            avertissements: Vec::new(),
+            entour: Memoire::default(),
+        }
+    }
+
     pub fn image(&self) -> &ImageRvba {
         &self.image
+    }
+
+    /// Refuse un document qui annote une autre image que celle-ci.
+    pub(crate) fn verifier_pour(&self, document: &Document) -> Result<(), Erreur> {
+        let o = &document.origine;
+        if o.sha256 != self.sha256
+            || (o.largeur, o.hauteur) != (self.image.largeur(), self.image.hauteur())
+        {
+            return Err(Erreur::OrigineDifferente(format!(
+                "l'image chargée a l'empreinte {}, le document annote l'image d'empreinte {}",
+                self.sha256, o.sha256
+            )));
+        }
+        Ok(())
     }
 
     /// Ce que la lecture de l'image a laissé de côté.

@@ -510,6 +510,75 @@ impl Annotation {
     pub fn est_un_masque(&self) -> bool {
         matches!(self, Annotation::Masque { .. })
     }
+
+    /// L'annotation décalée de (`dx`, `dy`) pixels entiers, vers la droite et le bas : celle
+    /// d'une capture qu'on accole à une autre (ADR 0036). Un masque reste sur la grille et
+    /// couvre, décalés, exactement les mêmes pixels. `None` si une zone de masque sortirait
+    /// des entiers de la grille : la ramener au bord en changerait les pixels couverts.
+    pub fn decalee(&self, dx: u32, dy: u32) -> Option<Annotation> {
+        let (fx, fy) = (dx as f32, dy as f32);
+        let decale = |p: Point| Point::new(p.x + fx, p.y + fy);
+        let rect = |r: RectPx| {
+            Some(RectPx {
+                x: r.x.checked_add(dx)?,
+                y: r.y.checked_add(dy)?,
+                ..r
+            })
+        };
+        let mut a = self.clone();
+        match &mut a {
+            Annotation::Ligne { de, vers, .. } => {
+                *de = decale(*de);
+                *vers = decale(*vers);
+            }
+            Annotation::Fleche {
+                de, vers, milieu, ..
+            } => {
+                *de = decale(*de);
+                *vers = decale(*vers);
+                if let Some(m) = milieu {
+                    *m = decale(*m);
+                }
+            }
+            Annotation::Rectangle { zone, .. }
+            | Annotation::Ellipse { zone, .. }
+            | Annotation::Projecteur { zone, .. } => {
+                zone.x += fx;
+                zone.y += fy;
+            }
+            Annotation::Loupe { zone, centre, .. } => {
+                *zone = rect(*zone)?;
+                *centre = decale(*centre);
+            }
+            Annotation::Crayon { points, .. } | Annotation::Surligneur { points, .. } => {
+                for p in points {
+                    *p = decale(*p);
+                }
+            }
+            Annotation::Masque { zone, .. } => {
+                *zone = match zone {
+                    ZoneMasque::Rectangle(r) => ZoneMasque::Rectangle(rect(*r)?),
+                    ZoneMasque::Ellipse(r) => ZoneMasque::Ellipse(rect(*r)?),
+                    ZoneMasque::Contour(sommets) => ZoneMasque::Contour(
+                        sommets
+                            .iter()
+                            .map(|s| Some(PointPx::new(s.x.checked_add(dx)?, s.y.checked_add(dy)?)))
+                            .collect::<Option<_>>()?,
+                    ),
+                };
+            }
+            Annotation::Texte {
+                position, pointe, ..
+            } => {
+                *position = decale(*position);
+                if let Some(p) = pointe {
+                    *p = decale(*p);
+                }
+            }
+            Annotation::Etape { centre, .. } => *centre = decale(*centre),
+        }
+        Some(a)
+    }
 }
 
 /// L'empreinte SHA-256 d'une suite d'octets, en hexadécimal minuscule.

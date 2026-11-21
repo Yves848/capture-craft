@@ -34,7 +34,7 @@ pub const MESURE_MAX_CADRE: u32 = 1000;
 /// Le plus grand nombre de pixels d'une image encadrée : 16 384 × 16 384. Au-delà, sa
 /// mémoire se compterait en gigaoctets, et l'allocation qui échoue arrêterait l'outil au
 /// lieu de le dire.
-const PIXELS_MAX: u64 = 1 << 28;
+pub(crate) const PIXELS_MAX: u64 = 1 << 28;
 
 /// Le cadre d'une capture : ce qui l'entoure dans l'image aplatie. Absent du document, la
 /// capture sort telle qu'annotée.

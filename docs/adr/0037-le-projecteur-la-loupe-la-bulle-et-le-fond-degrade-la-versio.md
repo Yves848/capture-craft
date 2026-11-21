@@ -87,7 +87,17 @@ dégradé remplace le fond uni du cadre, sans s'y ajouter.
   - La boîte d'un projecteur est sa zone, alors qu'il peint l'image entière : c'est la seule
     annotation dans ce cas, et `boite.rs` le dit.
   - `Annotation::version_requise` doit nommer `pointe` à la main : aucun `match` ne l'y
-    oblige.
+    oblige. Il en va de même du décalage d'une annotation accolée
+    ([ADR 0036](0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md)) :
+    un `Texte { position, .. }` laissait la pointe à sa place.
+  - **L'assemblage** (ADR 0036) promet que le document accolé se rend comme les deux captures
+    rendues côte à côte. Le voile partagé l'aurait rompue : celui d'une capture aurait voilé
+    l'autre, et la marge. Chacune garde donc son voile sur elle seule — des zones
+    rectangulaires, ajoutées à la fin, éclairent la capture sans projecteur et la marge, et ce
+    que la pièce posait avant son premier projecteur passe devant le reste de la base. Deux
+    voiles différents ne font pas un document : la pièce prend celui de la base, et l'éditeur
+    comme `ccraft` le disent, comme pour son cadre. Ces zones se voient dans l'éditeur : ce
+    sont des projecteurs comme les autres.
 - **Ce que ça ferme** :
   - deux densités de voile dans une image ;
   - un dégradé d'angle quelconque ;

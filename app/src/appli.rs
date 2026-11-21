@@ -15,13 +15,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
-    Annotation, Document, Emprise, FormeEtape, ImageRvba, Point, Silhouette, SortieDeLImage,
+    Annotation, Cote, Document, Emprise, FormeEtape, ImageRvba, Point, Silhouette, SortieDeLImage,
 };
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key,
-    KeyboardShortcut, Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow,
-    Stroke, StrokeKind, TextEdit, TextureFilter, TextureOptions, TextureWrapMode, UiBuilder, Vec2,
-    emath,
+    self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
+    Layout, Margin, Modifiers, Order, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind,
+    TextEdit, TextureFilter, TextureOptions, TextureWrapMode, UiBuilder, Vec2, emath,
 };
 
 use crate::apparence;
@@ -91,12 +90,19 @@ struct Capture {
     /// rendu affiché, pas le dernier demandé.
     emprise: Emprise,
     encadree: bool,
+    /// La taille de l'image d'origine du rendu affiché : un assemblage la change avant que
+    /// son rendu arrive, et le pointeur doit se rapporter à l'image qu'on voit.
+    origine_affichee: (u32, u32),
+    /// Où l'image affichée est à l'écran, cadre compris : les bords où une image déposée
+    /// s'accole (ADR 0036).
+    image_a_l_ecran: Option<Rect>,
 }
 
 impl Capture {
     fn nouvelle(ouvert: Ouvert, depuis: Option<PathBuf>, premiere_generation: u64) -> Self {
         let origine = &ouvert.document.origine;
         let emprise = Emprise::sans_cadre(origine.largeur, origine.hauteur);
+        let origine_affichee = (origine.largeur, origine.hauteur);
         Capture {
             edition: Edition::nouvelle(ouvert.document.clone()),
             ouvert,
@@ -109,6 +115,8 @@ impl Capture {
             cadre: None,
             emprise,
             encadree: false,
+            origine_affichee,
+            image_a_l_ecran: None,
         }
     }
 
@@ -358,13 +366,13 @@ impl Appli {
             else {
                 return false;
             };
-            if let Err(erreur) = fichiers::placer(
-                &mut capture.ouvert,
-                capture.edition.document_mut_hors_historique(),
-                &image,
-            ) {
-                self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
-                return false;
+            let ancien = capture.edition.document().origine.fichier.clone();
+            match fichiers::placer(&mut capture.ouvert, &image) {
+                Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
+                Err(erreur) => {
+                    self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
+                    return false;
+                }
             }
         }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
@@ -508,6 +516,7 @@ impl Appli {
         {
             self.dire(tr().editeur.rien_a_annuler);
         }
+        self.accorder_l_origine();
     }
 
     fn retablir(&mut self) {
@@ -516,6 +525,82 @@ impl Appli {
         {
             self.dire(tr().editeur.rien_a_retablir);
         }
+        self.accorder_l_origine();
+    }
+
+    /// Après une annulation qui traverse un assemblage, l'image d'origine redevient celle
+    /// que désigne le document.
+    fn accorder_l_origine(&mut self) {
+        let Some(c) = &mut self.capture else {
+            return;
+        };
+        let origine = c.edition.document().origine.clone();
+        if let Err(erreur) = c.ouvert.accorder(&origine) {
+            self.signaler((tr().editeur.rendu_echoue)(&erreur));
+        }
+    }
+
+    /// Accole la capture du fichier `chemin` au côté `cote` de celle qu'on édite (ADR 0036).
+    /// `cote_max` : le plus grand côté d'image que l'écran affiche — un assemblage plus grand
+    /// ne se montrerait pas, il est refusé avant. Rend vrai s'il est fait.
+    fn accoler(&mut self, chemin: &Path, cote: Cote, cote_max: usize) -> bool {
+        let Some(capture) = &mut self.capture else {
+            return false;
+        };
+        let nom = chemin
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if let Err(raison) = capture.edition.valider_texte() {
+            self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
+            return false;
+        }
+        capture.edition.abandonner_geste();
+        let accole =
+            match capture
+                .ouvert
+                .preparer_l_accolement(capture.edition.document(), chemin, cote)
+            {
+                Ok(accole) => accole,
+                Err(erreur) => {
+                    self.signaler((tr().editeur.impossible_d_accoler)(&nom, &erreur));
+                    return false;
+                }
+            };
+        let emprise = accole.document.emprise();
+        if emprise.largeur as usize > cote_max || emprise.hauteur as usize > cote_max {
+            let raison = (tr().editeur.image_trop_grande)(
+                emprise.largeur as usize,
+                emprise.hauteur as usize,
+                cote_max,
+            );
+            self.signaler((tr().editeur.impossible_d_accoler)(&nom, &raison));
+            return false;
+        }
+        let mut texte = (tr().editeur.accolee)(&accole.nom, cote);
+        if accole.cadre_ecarte {
+            texte.push_str(tr().editeur.cadre_de_la_piece_ecarte);
+        }
+        if accole.densites_differentes {
+            texte.push_str(tr().editeur.densite_de_la_piece);
+        }
+        if accole.voile_change {
+            texte.push_str(tr().editeur.voile_de_la_piece);
+        }
+        for avertissement in &accole.avertissements {
+            texte = format!("{texte}{}{avertissement}", tr().commun.separateur);
+        }
+        let alerte = accole.cadre_ecarte || accole.densites_differentes || accole.voile_change;
+        texte.push_str(tr().editeur.annuler_la_retire);
+        let document = accole.document.clone();
+        capture.ouvert.adopter(accole);
+        capture.edition.assembler(document);
+        if alerte {
+            self.signaler(texte);
+        } else {
+            self.dire(texte);
+        }
+        true
     }
 
     fn supprimer(&mut self) {
@@ -638,13 +723,30 @@ impl Appli {
         }
     }
 
+    /// Un fichier lâché sur la fenêtre : près d'un bord de la capture, il s'y accole
+    /// (ADR 0036) ; ailleurs, il s'ouvre. Où il est lâché, le système le dit — sans quoi il
+    /// s'ouvre, plutôt que de s'accoler à un bord deviné.
     fn fichiers_deposes(&mut self, ctx: &egui::Context) {
         let depose = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
-        if let Some(chemin) = depose
-            && !chemin.as_os_str().is_empty()
-        {
-            self.ouvrir(Source::Fichier(chemin));
+        let Some(chemin) = depose.filter(|c| !c.as_os_str().is_empty()) else {
+            return;
+        };
+        let cote = self.cote_sous_le_pointeur(ctx);
+        match cote {
+            Some(cote) => {
+                let cote_max = ctx.input(|i| i.max_texture_side);
+                self.accoler(&chemin, cote, cote_max);
+            }
+            None => self.ouvrir(Source::Fichier(chemin)),
         }
+    }
+
+    /// Le côté de la capture où un fichier lâché maintenant s'accolerait.
+    fn cote_sous_le_pointeur(&self, ctx: &egui::Context) -> Option<Cote> {
+        let capture = self.capture.as_ref()?;
+        let image = capture.image_a_l_ecran?;
+        let toile = self.zone_toile?;
+        cote_du_depot(plateforme::pointeur_dans_la_fenetre(ctx)?, image, toile)
     }
 
     fn fermeture(&mut self, ctx: &egui::Context) {
@@ -1657,11 +1759,12 @@ impl Appli {
         let cadre = Rect::from_min_size(
             coin + Vec2::new(emprise.x as f32 * s, emprise.y as f32 * s),
             Vec2::new(
-                capture.ouvert.document.origine.largeur as f32 * s,
-                capture.ouvert.document.origine.hauteur as f32 * s,
+                capture.origine_affichee.0 as f32 * s,
+                capture.origine_affichee.1 as f32 * s,
             ),
         );
         capture.cadre = Some((cadre, s));
+        capture.image_a_l_ecran = Some(affichee);
         let reponse = ui.allocate_rect(cadre, Sense::click_and_drag());
         let peintre = ui.painter_at(toute);
         if capture.encadree {
@@ -1912,30 +2015,133 @@ impl Appli {
             }
         }
 
-        // Un fichier tenu au-dessus de la fenêtre : la toile dit qu'elle le prendra.
+        // Un fichier tenu au-dessus de la fenêtre : la toile dit ce qu'elle en fera — l'ouvrir,
+        // ou, près d'un bord, l'y accoler (ADR 0036). Le pointeur se lit du système à chaque
+        // image : la fenêtre ne reçoit pas ses mouvements pendant un glisser.
         let depot = ctx.input(|i| !i.raw.hovered_files.is_empty());
         let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, 0.16);
         composants::relancer(&ctx, depot, t);
         if t > 0.0 {
-            let zone = toute.shrink(6.0);
-            peintre.rect_filled(
-                zone,
-                CornerRadius::same(12),
-                j.accent.gamma_multiply(0.10 * t),
+            let pointeur = depot
+                .then(|| plateforme::pointeur_dans_la_fenetre(&ctx))
+                .flatten();
+            if depot {
+                ctx.request_repaint();
+            }
+            let cote = pointeur.and_then(|p| cote_du_depot(p, affichee, toute));
+            let id_cote = composants::id_d_animation("depot-cote");
+            let memoire = ctx.data_mut(|d| {
+                let m = d.get_temp_mut_or_insert_with(id_cote, || None::<Cote>);
+                if cote.is_some() {
+                    *m = cote;
+                }
+                *m
+            });
+            let pres = ctx.animate_bool_with_time(
+                composants::id_d_animation("depot-bord"),
+                cote.is_some(),
+                0.12,
             );
-            peintre.rect_stroke(
-                zone,
-                CornerRadius::same(12),
-                Stroke::new(2.0, j.accent.gamma_multiply(t)),
-                StrokeKind::Inside,
-            );
-            peintre.text(
-                zone.center(),
-                Align2::CENTER_CENTER,
-                tr().editeur.depose_pour_ouvrir,
-                apparence::gras(apparence::mesures().texte + 2.0),
-                j.texte.gamma_multiply(t),
-            );
+            let style = apparence::gras(apparence::mesures().texte + 2.0);
+            if let Some(montre) = memoire.filter(|_| pres > 0.0) {
+                // La bande où la capture s'accolera, contre le bord choisi.
+                let bande = bande_du_cote(affichee, montre, toute);
+                peintre.rect_filled(
+                    bande,
+                    CornerRadius::same(8),
+                    j.accent.gamma_multiply(0.22 * pres * t),
+                );
+                peintre.rect_stroke(
+                    bande,
+                    CornerRadius::same(8),
+                    Stroke::new(2.0, j.accent.gamma_multiply(pres * t)),
+                    StrokeKind::Inside,
+                );
+                peintre.line_segment(
+                    bord_du_cote(affichee, montre),
+                    Stroke::new(3.0, j.accent.gamma_multiply(pres * t)),
+                );
+                let etiquette = (tr().editeur.depose_pour_accoler)(montre);
+                let galet = peintre.layout_no_wrap(
+                    etiquette.to_owned(),
+                    style.clone(),
+                    j.texte.gamma_multiply(pres * t),
+                );
+                let centre = bande.center().clamp(
+                    toute.min + galet.size() / 2.0 + Vec2::splat(12.0),
+                    toute.max - galet.size() / 2.0 - Vec2::splat(12.0),
+                );
+                let fond = Rect::from_center_size(centre, galet.size() + Vec2::new(20.0, 10.0));
+                peintre.rect_filled(
+                    fond,
+                    CornerRadius::same(8),
+                    j.chrome.gamma_multiply(pres * t),
+                );
+                peintre.galley(
+                    fond.center() - galet.size() / 2.0,
+                    galet,
+                    j.texte.gamma_multiply(pres * t),
+                );
+            }
+            let ouvrir = t * (1.0 - pres);
+            if ouvrir > 0.0 {
+                let zone = toute.shrink(6.0);
+                peintre.rect_filled(
+                    zone,
+                    CornerRadius::same(12),
+                    j.accent.gamma_multiply(0.10 * ouvrir),
+                );
+                peintre.rect_stroke(
+                    zone,
+                    CornerRadius::same(12),
+                    Stroke::new(2.0, j.accent.gamma_multiply(ouvrir)),
+                    StrokeKind::Inside,
+                );
+                // Sur un galet : au milieu de la toile, le message passe sur l'image.
+                let titre = peintre.layout_no_wrap(
+                    tr().editeur.depose_pour_ouvrir.to_owned(),
+                    style,
+                    j.texte.gamma_multiply(ouvrir),
+                );
+                // Le geste ne s'apprend que s'il se dit : quand le système dit où est le
+                // pointeur, les bords prennent l'image.
+                let aide = pointeur.is_some().then(|| {
+                    peintre.layout_no_wrap(
+                        tr().editeur.pres_d_un_bord_pour_accoler.to_owned(),
+                        egui::FontId::proportional(apparence::mesures().texte),
+                        j.texte_second.gamma_multiply(ouvrir),
+                    )
+                });
+                let ecart = 4.0;
+                let taille = match &aide {
+                    Some(aide) => Vec2::new(
+                        titre.size().x.max(aide.size().x),
+                        titre.size().y + ecart + aide.size().y,
+                    ),
+                    None => titre.size(),
+                };
+                let fond = Rect::from_center_size(zone.center(), taille + Vec2::new(28.0, 16.0));
+                peintre.rect_filled(
+                    fond,
+                    CornerRadius::same(10),
+                    j.chrome.gamma_multiply(ouvrir),
+                );
+                let haut = fond.center().y - taille.y / 2.0;
+                let x = |largeur: f32| fond.center().x - largeur / 2.0;
+                let hauteur_du_titre = titre.size().y;
+                peintre.galley(
+                    Pos2::new(x(titre.size().x), haut),
+                    titre,
+                    j.texte.gamma_multiply(ouvrir),
+                );
+                if let Some(aide) = aide {
+                    peintre.galley(
+                        Pos2::new(x(aide.size().x), haut + hauteur_du_titre + ecart),
+                        aide,
+                        j.texte_second.gamma_multiply(ouvrir),
+                    );
+                }
+            }
         }
     }
 
@@ -2038,6 +2244,7 @@ impl Appli {
                 capture.affichee = rendue.generation;
                 capture.emprise = rendue.emprise;
                 capture.encadree = rendue.encadree;
+                capture.origine_affichee = rendue.origine;
                 match &mut capture.texture {
                     Some(texture) => texture.set(image, TextureOptions::LINEAR),
                     None => {
@@ -2156,6 +2363,78 @@ impl Appli {
         self.titre(&ctx);
         !self.fermer
     }
+}
+
+/// Le côté de l'image affichée `image` où s'accolerait un fichier lâché en `p` (ADR 0036),
+/// ou `None` s'il s'y ouvrirait : hors de la toile, ou au cœur de l'image. Près de l'image,
+/// le bord le plus proche — au-dehors, celui qu'on a franchi. La bande de chaque bord, en
+/// dedans, vaut le quart du petit côté de l'image, entre 24 et 120 points : une petite
+/// image a encore un cœur où ouvrir, une grande des bords faciles à viser.
+fn cote_du_depot(p: Pos2, image: Rect, toile: Rect) -> Option<Cote> {
+    if !toile.contains(p) || !image.is_positive() {
+        return None;
+    }
+    let bande = (image.width().min(image.height()) * 0.25).clamp(24.0, 120.0);
+    let coeur = image.shrink(bande);
+    if coeur.is_positive() && coeur.contains(p) {
+        return None;
+    }
+    [
+        (Cote::Haut, p.y - image.top()),
+        (Cote::Droite, image.right() - p.x),
+        (Cote::Bas, image.bottom() - p.y),
+        (Cote::Gauche, p.x - image.left()),
+    ]
+    .into_iter()
+    .min_by(|a, b| a.1.total_cmp(&b.1))
+    .map(|(cote, _)| cote)
+}
+
+/// Le bord `cote` de `image`, d'un coin à l'autre.
+fn bord_du_cote(image: Rect, cote: Cote) -> [Pos2; 2] {
+    match cote {
+        Cote::Haut => [image.left_top(), image.right_top()],
+        Cote::Droite => [image.right_top(), image.right_bottom()],
+        Cote::Bas => [image.left_bottom(), image.right_bottom()],
+        Cote::Gauche => [image.left_top(), image.left_bottom()],
+    }
+}
+
+/// La bande où une image accolée au côté `cote` paraîtrait : contre ce bord, au-dehors, dans
+/// ce qui reste de la toile. Quand la place y manque — une capture qui remplit la toile —, en
+/// dedans, contre le même bord : le bord choisi se voit toujours.
+fn bande_du_cote(image: Rect, cote: Cote, toile: Rect) -> Rect {
+    let toile = toile.shrink(6.0);
+    let place = match cote {
+        Cote::Haut => image.top() - toile.top(),
+        Cote::Bas => toile.bottom() - image.bottom(),
+        Cote::Gauche => image.left() - toile.left(),
+        Cote::Droite => toile.right() - image.right(),
+    };
+    // Vers le dehors si positive, vers le dedans sinon.
+    let e = if place >= 40.0 {
+        place.min(160.0)
+    } else {
+        -(image.width().min(image.height()) / 2.0).min(40.0)
+    };
+    match cote {
+        Cote::Haut => {
+            Rect::from_two_pos(Pos2::new(image.left(), image.top() - e), image.right_top())
+        }
+        Cote::Bas => Rect::from_two_pos(
+            image.left_bottom(),
+            Pos2::new(image.right(), image.bottom() + e),
+        ),
+        Cote::Gauche => Rect::from_two_pos(
+            Pos2::new(image.left() - e, image.top()),
+            image.left_bottom(),
+        ),
+        Cote::Droite => Rect::from_two_pos(
+            image.right_top(),
+            Pos2::new(image.right() + e, image.bottom()),
+        ),
+    }
+    .intersect(toile)
 }
 
 /// Ce que montre le tiroir quand la bibliothèque n'a pas de dossier où vivre.
@@ -2580,6 +2859,155 @@ mod tests {
 
     fn ouverte(appli: &Appli) -> Option<&Path> {
         appli.capture.as_ref().and_then(super::Capture::visible)
+    }
+
+    // --- Accoler une capture déposée (issue #37, ADR 0036) ---------------------------------
+
+    /// Près d'un bord de l'image, le dépôt s'y accole ; au cœur de l'image, ou hors de la
+    /// toile, il ouvre. Au-dehors de l'image, c'est le bord franchi qui compte.
+    #[test]
+    fn le_bord_le_plus_proche_prend_l_image_deposee() {
+        use super::cote_du_depot;
+        use ccraft_coeur::Cote;
+        use egui::{Rect, pos2};
+
+        let toile = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 800.0));
+        let image = Rect::from_min_max(pos2(200.0, 100.0), pos2(800.0, 500.0));
+        // La bande vaut 100 points : le quart du petit côté, 400.
+        assert_eq!(cote_du_depot(pos2(500.0, 300.0), image, toile), None);
+        assert_eq!(
+            cote_du_depot(pos2(500.0, 199.0), image, toile),
+            Some(Cote::Haut)
+        );
+        assert_eq!(cote_du_depot(pos2(500.0, 201.0), image, toile), None);
+        assert_eq!(
+            cote_du_depot(pos2(790.0, 300.0), image, toile),
+            Some(Cote::Droite)
+        );
+        assert_eq!(
+            cote_du_depot(pos2(500.0, 450.0), image, toile),
+            Some(Cote::Bas)
+        );
+        assert_eq!(
+            cote_du_depot(pos2(250.0, 300.0), image, toile),
+            Some(Cote::Gauche)
+        );
+        // Au-dehors : le bord franchi, même loin.
+        assert_eq!(
+            cote_du_depot(pos2(500.0, 790.0), image, toile),
+            Some(Cote::Bas)
+        );
+        assert_eq!(
+            cote_du_depot(pos2(20.0, 300.0), image, toile),
+            Some(Cote::Gauche)
+        );
+        assert_eq!(
+            cote_du_depot(pos2(990.0, 120.0), image, toile),
+            Some(Cote::Droite)
+        );
+        // Hors de la toile : sur le tiroir ou la barre, le dépôt ouvre.
+        assert_eq!(cote_du_depot(pos2(1010.0, 300.0), image, toile), None);
+        // Une image minuscule n'a plus de cœur : tout dépôt s'y accole.
+        let petite = Rect::from_min_size(pos2(490.0, 390.0), egui::vec2(30.0, 20.0));
+        assert!(cote_du_depot(petite.center(), petite, toile).is_some());
+        // Une grande image : la bande ne dépasse pas 120 points.
+        let grande = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 800.0));
+        assert_eq!(cote_du_depot(pos2(500.0, 125.0), grande, toile), None);
+        assert_eq!(
+            cote_du_depot(pos2(500.0, 115.0), grande, toile),
+            Some(Cote::Haut)
+        );
+    }
+
+    /// La bande du bord choisi se voit toujours : au-dehors s'il y a la place, en dedans
+    /// quand la capture remplit la toile.
+    #[test]
+    fn la_bande_du_bord_choisi_se_voit_toujours() {
+        use super::bande_du_cote;
+        use ccraft_coeur::Cote;
+        use egui::{Rect, pos2};
+
+        let toile = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 800.0));
+        let image = Rect::from_min_max(pos2(200.0, 100.0), pos2(800.0, 500.0));
+        let bas = bande_du_cote(image, Cote::Bas, toile);
+        assert_eq!((bas.top(), bas.height()), (500.0, 160.0));
+        let haut = bande_du_cote(image, Cote::Haut, toile);
+        assert_eq!((haut.bottom(), haut.height()), (100.0, 94.0));
+        let pleine = Rect::from_min_max(pos2(10.0, 10.0), pos2(990.0, 790.0));
+        for cote in Cote::TOUS {
+            let bande = bande_du_cote(pleine, cote, toile);
+            assert!(
+                bande.width() >= 40.0 && bande.height() >= 40.0,
+                "{cote:?} : {bande:?}"
+            );
+            assert!(pleine.contains_rect(bande), "{cote:?} : {bande:?}");
+        }
+    }
+
+    /// Une capture accolée s'annule par Annuler : l'image d'origine de la capture ouverte
+    /// revient avec le document, et ce qui s'enregistre ensuite est cohérent. Un assemblage
+    /// plus grand que ce que l'écran affiche est refusé sans rien changer.
+    #[test]
+    fn annuler_rend_l_image_d_avant_l_assemblage() {
+        use ccraft_coeur::Cote;
+
+        let racine = dossier("accoler");
+        let safari = ranger(&racine, 5, "Safari");
+        let teams = ranger(&racine, 6, "Microsoft Teams");
+        let ctx = egui::Context::default();
+        let mut appli = Appli::new(
+            &ctx,
+            Some(safari.clone()),
+            Ok(racine.clone()),
+            sans_configuration(),
+        );
+        let origine = |appli: &Appli| {
+            let c = appli.capture.as_ref().unwrap();
+            assert_eq!(
+                c.ouvert.document.origine,
+                c.edition.document().origine,
+                "l'image en mémoire est celle du document"
+            );
+            let o = &c.edition.document().origine;
+            (o.largeur, o.hauteur)
+        };
+        assert_eq!(origine(&appli), (40, 30));
+
+        assert!(!appli.accoler(&teams, Cote::Bas, 50));
+        assert_eq!(origine(&appli), (40, 30));
+        assert!(!appli.est_modifie());
+        assert!(appli.message.as_ref().unwrap().erreur);
+
+        annoter(&mut appli);
+        assert!(appli.accoler(&teams, Cote::Bas, 8192));
+        assert_eq!(origine(&appli), (40, 60));
+        assert_eq!(
+            appli
+                .capture
+                .as_ref()
+                .unwrap()
+                .edition
+                .document()
+                .annotations
+                .len(),
+            1
+        );
+        assert!(appli.enregistrer());
+        appli.annuler();
+        assert_eq!(origine(&appli), (40, 30));
+        assert!(appli.enregistrer());
+        appli.retablir();
+        assert_eq!(origine(&appli), (40, 60));
+        assert!(appli.enregistrer());
+        let rouvert = crate::fichiers::ouvrir(&safari).unwrap();
+        assert_eq!(
+            (
+                rouvert.document.origine.largeur,
+                rouvert.document.origine.hauteur
+            ),
+            (40, 60)
+        );
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// Un clic dans le tiroir ouvre une capture par le même chemin qu'« Ouvrir » : des

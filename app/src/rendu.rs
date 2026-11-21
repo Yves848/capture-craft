@@ -27,6 +27,8 @@ pub struct Rendue {
     /// doit placer le pointeur d'après lui.
     pub emprise: Emprise,
     pub encadree: bool,
+    /// La taille de l'image d'origine du document rendu : un assemblage la change (ADR 0036).
+    pub origine: (u32, u32),
 }
 
 pub struct Rendeur {
@@ -65,6 +67,10 @@ impl Rendeur {
                         image,
                         emprise: demande.document.emprise(),
                         encadree: demande.document.cadre.is_some(),
+                        origine: (
+                            demande.document.origine.largeur,
+                            demande.document.origine.hauteur,
+                        ),
                     });
                     if fini.is_err() {
                         break;

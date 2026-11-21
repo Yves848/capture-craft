@@ -120,6 +120,21 @@ annotations, export d'un guide : l'[analyse](docs/analyse/notice.md), qui les ra
 sortie de la version** : le site, qui décrit la version publiée — le guide gagne P et G, la
 bulle et le fond ; la fiche technique sort « bulle, projecteur » du prévu.
 
+### A-41 — Assembler des captures en déposant sur un bord
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #37, analyse de CleanShot X
+
+Une image lâchée près d'un bord de la capture ouverte s'y accole ; au cœur, elle s'ouvre comme
+avant. L'assemblage est une nouvelle image d'origine, le format ne change pas (ADR 0036) ;
+`ccraft accoler` fait de même. winit ne dit pas où tombe un fichier : l'éditeur lit le
+pointeur du système. **Vu marcher** : sous Linux, les tests — l'assemblage au pixel près, son
+annulation, ce qui s'enregistre où, le choix du bord —, `ccraft accoler`, et sur un écran
+virtuel X11 le survol, le dépôt, Annuler, Rétablir et l'enregistrement.
+
+**Jamais vu** : sur le Mac ni sur le PC, où le pointeur se lit autrement.
+
+**En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
+
 ### A-40 — Le texte reconnu, et les codes QR
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #35, analyse de CleanShot X

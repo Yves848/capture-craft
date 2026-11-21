@@ -38,10 +38,18 @@ relit comme avant.
   sous macOS, `Windows.Media.Ocr` sous Windows ; Linux n'en a pas, et le dit — ; les codes QR
   se lisent partout. Le réglage *Texte reconnu* choisit la langue, ou la laisse au système ;
   une langue que le système ne lit pas se dit, et rien n'est copié. ADR 0039 — #35.
+- Assembler des captures : une image déposée près d'un bord de la capture ouverte dans
+  l'éditeur s'y accole — un fichier, une capture de la bibliothèque avec ses annotations, un
+  document. Pendant le survol, la toile montre le bord choisi ; au cœur de l'image, le dépôt
+  ouvre, comme avant. L'assemblage est une nouvelle image d'origine : dans la bibliothèque,
+  elle remplace l'original à l'enregistrement ; ailleurs, elle prend un nom libre,
+  `capture-assemblee.png`, à côté. Annuler le retire. `ccraft accoler` fait de même. Le
+  format ne change pas : un assemblage se relit avec la 0.6.0. ADR 0036 — #37.
 - Le projecteur : il voile l'image hors de sa zone, rectangle ou ellipse, pour y mener l'œil.
   Plusieurs projecteurs percent un même voile, léger, moyen ou dense ; les flèches et les
   bulles posées ensuite restent nettes. Le voile n'est pas un masque : ce qu'il assombrit se
-  lit encore. Touche P. ADR 0037 — #44.
+  lit encore. Accolée à une autre, une capture garde son voile sur elle seule. Touche P.
+  ADR 0037 — #44.
 - La loupe : un détail de l'image, agrandi deux, trois ou quatre fois dans une lentille
   rectangulaire ou ronde, cernée et ombrée. Elle naît sur son détail ; on la tire ensuite où
   elle ne cache rien ; choisie, elle cerne de pointillés le détail qu'elle agrandit. Elle

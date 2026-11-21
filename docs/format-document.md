@@ -69,6 +69,10 @@ les annotations à la main, en attendant l'éditeur.
 - **L'image d'origine** se désigne par un chemin relatif au dossier du document, séparé par
   des `/` sur tous les systèmes, et par l'empreinte SHA-256 des octets de son fichier. Une
   image d'une autre empreinte est refusée — y compris la même image ré-encodée.
+- **Une capture assemblée** — deux captures accolées dans l'éditeur ou par `ccraft accoler` —
+  est un document comme un autre : son image d'origine est l'image assemblée, et ses
+  annotations celles des deux, décalées avec leur image. Rien n'y dit l'assemblage
+  ([ADR 0036](adr/0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md)).
 
 ## La provenance
 
@@ -282,6 +286,10 @@ sur ce qu'on montre.
   flèches et les bulles restent nettes partout.
 - **Un seul voile.** Deux projecteurs de voiles différents sont refusés : l'un des deux serait
   ignoré sans que rien ne le dise.
+- **Accolée à une autre**, une capture garde son voile sur elle seule : l'assemblage ajoute à
+  la fin des projecteurs rectangulaires qui éclairent la capture qui n'en avait pas, et la
+  marge transparente. Si la pièce avait un autre voile, elle prend celui de la capture, et
+  l'outil le dit.
 
 Le voile ne lit pas l'image : il assombrit d'une quantité qui ne dépend que du document. **Il
 n'est pas un masque** : ce qu'il assombrit se lit encore, et un secret hors des zones reçoit

@@ -219,6 +219,27 @@ pub static TEXTES: Textes = Textes {
             )
         },
         bibliotheque_ne_s_ouvre_pas: "The library won't open",
+        depose_pour_accoler: |cote| match cote {
+            Cote::Haut => "Drop to attach it at the top",
+            Cote::Droite => "Drop to attach it on the right",
+            Cote::Bas => "Drop to attach it at the bottom",
+            Cote::Gauche => "Drop to attach it on the left",
+        },
+        pres_d_un_bord_pour_accoler: "Near an edge, to attach it there",
+        accolee: |nom, cote| {
+            let ou = match cote {
+                Cote::Haut => "at the top",
+                Cote::Droite => "on the right",
+                Cote::Bas => "at the bottom",
+                Cote::Gauche => "on the left",
+            };
+            format!("“{nom}” attached {ou}")
+        },
+        cadre_de_la_piece_ecarte: " — its frame isn't kept",
+        densite_de_la_piece: " — at another density, it keeps its pixels",
+        voile_de_la_piece: " — its spotlight takes the capture's dimming",
+        annuler_la_retire: " — Undo removes it",
+        impossible_d_accoler: |nom, e| format!("Couldn't attach “{nom}” — {e}"),
     },
     selection: Selection {
         zone: "Region",
@@ -785,6 +806,7 @@ pub static TEXTES: Textes = Textes {
         image_illisible: |e| format!("the image this document annotates is unreadable — {e}"),
         nom_illisible: |chemin| format!("{chemin}: unreadable file name"),
         aucun_emplacement: "no location chosen for this document",
+        image_perdue: "the original image in memory isn't the document's: nothing is written",
     },
     configuration: Configuration {
         filigrane_ne_se_pose_pas: |e| format!("the watermark can't be applied — {e}"),
