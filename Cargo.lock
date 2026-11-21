@@ -642,6 +642,7 @@ dependencies = [
 name = "ccraft-app"
 version = "0.6.0"
 dependencies = [
+ "arboard",
  "block2 0.6.2",
  "ccraft-coeur",
  "chrono",

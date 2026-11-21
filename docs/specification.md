@@ -82,7 +82,13 @@ mémoire. L'outil doit les deux.
   récente en bas, et se ferment toutes d'un geste ; la plus ancienne se ferme quand la pile
   atteindrait le haut de l'écran (issue #40).
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
-  clics la traversent.
+  clics la traversent. Elle s'épingle depuis la vignette, depuis un fichier — une image PNG
+  ou un document —, ou depuis le presse-papiers. Un verrou laisse passer les clics ; elle se
+  déverrouille par le menu de l'icône ou par l'accueil. Ses coins arrondis, sa bordure et
+  son ombre se choisissent ; toutes les épingles se masquent d'un geste. Elle ne montre que
+  l'image aplatie, jamais l'original d'une capture
+  ([ADR 0038](adr/0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) ;
+  issue #36).
 - La densité : une capture d'un écran Retina, ou d'un écran Windows à 150 %, dit sa densité
   dans son PNG, et s'affiche à sa taille d'écran dans les applications qui la lisent. Un
   réglage ramène à 1× l'image qui sort, pour les pages web et les messageries, qui ne la

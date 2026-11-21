@@ -288,6 +288,51 @@ pub static TEXTES: Textes = Textes {
         copiee: "Copiée",
         tout_fermer: "Tout fermer",
     },
+    epingle: Epingle {
+        epingler: "Épingler",
+        epingler_un_fichier: "Épingler un fichier…",
+        epingler_le_presse_papiers: "Épingler le presse-papiers",
+        masquer_les_epingles: "Masquer les épingles",
+        montrer_les_epingles: "Montrer les épingles",
+        deverrouiller_les_epingles: "Déverrouiller les épingles",
+        image_ou_document: "Image PNG ou document",
+        taille: "Taille",
+        opacite: "Opacité",
+        taille_reelle: |pourcent| format!("{pourcent} — taille réelle"),
+        coins_arrondis: "Coins arrondis",
+        bordure: "Bordure",
+        ombre: "Ombre",
+        verrouiller: "Verrouiller — les clics la traversent",
+        opacite_de: |pourcent| format!("Opacité {pourcent}"),
+        glisse_pour_deplacer: "Image épinglée : glisse-la pour la déplacer, la molette change sa taille, ⌥ ou Alt et la molette son opacité",
+        sur_l_ecran: |nombre, verrouillees, masquees| {
+            let mut ligne = if nombre == 1 {
+                "Une image épinglée".to_owned()
+            } else {
+                format!("{nombre} images épinglées")
+            };
+            if verrouillees > 0 {
+                let s = if verrouillees > 1 { "s" } else { "" };
+                ligne += &if verrouillees == nombre {
+                    format!(", verrouillée{s}")
+                } else {
+                    format!(", dont {verrouillees} verrouillée{s}")
+                };
+            }
+            if masquees {
+                let s = if nombre > 1 { "s" } else { "" };
+                ligne += &format!(" — masquée{s}");
+            }
+            ligne
+        },
+        deverrouiller: "Déverrouiller",
+        montrer: "Montrer",
+        ne_s_epingle_pas: |e| format!("L'image ne s'épingle pas — {e}"),
+        presse_papiers_vide: "le presse-papiers ne porte ni image ni fichier",
+        ni_png_ni_document: |nom| {
+            format!("{nom} n'est ni une image PNG, ni un document de Capture-Craft")
+        },
+    },
     bibliotheque: Bibliotheque {
         nom: "Bibliothèque",
         ne_se_relit_pas: |e| format!("La bibliothèque ne se relit pas — {e}"),

@@ -216,6 +216,11 @@
       p.parts.push('<polygon class="fond" stroke="none" points="' + pt.slice(0, 7).map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') + '"/>');
       p.trait(pt, 1.3);
     },
+    epingle: function (p, t) {
+      var d = 1.5 * t;
+      p.trait([[7.6, 3.6 + d], [12.4, 3.6 + d], [12, 8 + d], [14.8, 11 + d], [5.2, 11 + d], [8, 8 + d], [7.6, 3.6 + d]]);
+      p.trait([[10, 11 + d], [10, 17]]);
+    },
     fermer: function (p, t) {
       var ang = PI / 4 * t;
       p.trait(tourner([[5.5, 5.5], [14.5, 14.5]], [10, 10], ang));
