@@ -334,7 +334,7 @@
     },
     "annoter": {
       "titre": "Annoter",
-      "texte": "L'éditeur s'ouvre sur la capture. Chaque outil a sa lettre ; sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l'image de la bibliothèque, aplatie.",
+      "texte": "L'éditeur s'ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l'image de la bibliothèque, aplatie.",
       "masque": "<strong>La mosaïque et l'aplat détruisent l'information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l'image qui sort de l'outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l'original reste chez vous, à part. La pixelisation, elle, garde l'allure de la zone, et un texte court s'y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l'aplat.",
       "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l'icône : un texte, un logo, ou les deux, posés à la copie, à l'enregistrement, ou aux deux. L'original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l'éditeur",
@@ -353,7 +353,7 @@
     },
     "outils": {
       "selection": "Sélection",
-      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l'étirent et la tournent ; la barre aligne et répartit ce qui est choisi.",
+      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l'étirent et la tournent ; le menu <em>Disposition</em> de la barre aligne et répartit ce qui est choisi.",
       "fleche": "Flèche",
       "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
       "ligne": "Ligne",

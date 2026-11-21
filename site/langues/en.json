@@ -334,7 +334,7 @@
     },
     "annoter": {
       "titre": "Annotate",
-      "texte": "The editor opens on the capture. Each tool has its letter; seven colours, three stroke widths. Saving updates the library image, flattened.",
+      "texte": "The editor opens on the capture. Each tool has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. Saving updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
       "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
@@ -353,7 +353,7 @@
     },
     "outils": {
       "selection": "Select",
-      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar aligns and distributes the selection.",
+      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar's <em>Arrange</em> menu aligns and distributes the selection.",
       "fleche": "Arrow",
       "fleche-texte": "Point at one precise spot; straight or curved, with one or two heads.",
       "ligne": "Line",
