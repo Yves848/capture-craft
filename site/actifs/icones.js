@@ -62,6 +62,18 @@
       pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
       '" stroke-width="' + n(TRAIT * 0.85) + '" stroke-dasharray="2 1.6" stroke-linecap="butt" fill="none"/>');
   };
+  Pinceau.prototype.polygone = function (pts, alpha) {
+    this.parts.push('<polygon points="' + pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
+      '" stroke="none" fill="currentColor"' + opacite('fill', alpha) + '/>');
+  };
+  /* Un disque de la couleur du fond : il perce ce qui est dessous. */
+  Pinceau.prototype.trou = function (c, r) {
+    this.parts.push('<circle cx="' + n(c[0]) + '" cy="' + n(c[1]) + '" r="' + n(r) + '" stroke="none" class="fond"/>');
+  };
+  Pinceau.prototype.evide = function (pts, e) {
+    this.parts.push('<polyline class="evide" points="' + pts.map(function (q) { return n(q[0]) + ',' + n(q[1]); }).join(' ') +
+      '" stroke-width="' + e + '" fill="none"/>');
+  };
   function opacite(quoi, alpha) {
     return alpha === undefined || alpha >= 0.999 ? '' : ' ' + quoi + '-opacity="' + n(Math.max(0, Math.min(1, alpha))) + '"';
   }
@@ -149,6 +161,30 @@
     textecontour: function (p) { lettreT(p, true, false); },
     textesimple: function (p) { lettreT(p, false, false); },
     texteencadre: function (p) { lettreT(p, true, true); },
+    /* La bulle : un texte encadré dont le fond pointe, en bas à gauche. */
+    textebulle: function (p) {
+      p.plein([2.6, 2.6], [17.4, 13.4], 3);
+      p.polygone([[5.2, 12.6], [10, 12.6], [4.4, 17.6]]);
+      p.evide([[6.6, 5.8], [13.4, 5.8]], TRAIT);
+      p.evide([[10, 5.8], [10, 10.6]], TRAIT);
+    },
+    /* Le projecteur : une image voilée, percée d'une tache claire qui glisse au survol. */
+    projecteur: function (p, t) {
+      p.plein([2.6, 3.6], [17.4, 16.4], 2, 0.55);
+      var c = [8.2 + 3.4 * t, 10 - 0.6 * t], r = 3.6 + 0.5 * t;
+      p.trou(c, r);
+      p.cercle(c, r);
+    },
+    /* La loupe : un petit détail relié à la lentille qui le montre en grand ; elle grossit
+       au survol. */
+    loupe: function (p, t) {
+      p.rect([3.2, 12.6], [7.4, 16.8], 0.6, false);
+      var r = 4.9 + 0.7 * t, c = [12.4, 7.6], d = Math.SQRT1_2, demi = 1.9 + 0.5 * t;
+      p.trait([[7.4, 12.6], [c[0] - r * d, c[1] + r * d]], 1.1, 0.6);
+      p.trou(c, r);
+      p.cercle(c, r);
+      p.plein([c[0] - demi, c[1] - demi], [c[0] + demi, c[1] + demi], 0.6, 0.75);
+    },
     masque: function (p, t) {
       var repos = [0.85, 0.30, 0.62, 0.22, 0.75, 0.40, 0.55, 0.26, 0.90];
       var survol = [0.30, 0.80, 0.36, 0.70, 0.24, 0.86, 0.32, 0.78, 0.46];
@@ -280,6 +316,13 @@
     passepartout: function (p) {
       p.plein([3, 3], [17, 17], 1.6, 0.4);
       p.rect([6.8, 6.8], [13.2, 13.2], 0.6, true);
+    },
+    /* Une capture sur un fond dégradé : des bandes en biais, arrêtées avant le coin. */
+    fond: function (p) {
+      p.plein([2.6, 2.6], [17.4, 17.4], 2.6, 0.25);
+      p.polygone([[17.4, 6.2], [17.4, 14.8], [14.8, 17.4], [6.2, 17.4]], 0.3);
+      p.polygone([[17.4, 11.8], [17.4, 14.8], [14.8, 17.4], [11.8, 17.4]], 0.4);
+      p.rect([6.4, 6.4], [13.6, 13.6], 1, true);
     },
     coins: function (p) {
       p.trait([[4.2, 16.4]].concat(arc([10.2, 10.2], 6, PI, 1.5 * PI, 12), [[16.4, 4.2]]));
