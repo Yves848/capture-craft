@@ -40,6 +40,36 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Assembler des captures** (issue #37). Dans l'éditeur, une image lâchée près d'un bord de la
+capture ouverte s'y accole : deux écrans d'une même démarche en une seule image. Lâchée au
+milieu, elle s'ouvre, comme avant. Pendant que tu la tiens au-dessus de la capture, la toile
+montre le bord où elle irait, ou dit qu'elle l'ouvrira.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **le survol** : glisse un PNG depuis le Finder ou l'Explorateur et promène-le sur la
+  capture. Le bord éclairé suit-il le pointeur, sans retard ni décalage ? Au milieu, le
+  message dit-il *Dépose pour ouvrir* ? Essaie aussi la fenêtre sur un autre écran ;
+- **les quatre bords** : lâche une capture en haut, à droite, en bas, à gauche. Elle se
+  pose contre ce bord, centrée ; autour, la transparence ;
+- **une capture de la bibliothèque** : glisse une vignette du tiroir sur un bord de la
+  capture ouverte. Ses annotations viennent avec elle, masques compris ;
+- **Annuler** (`⌘Z` / `Ctrl+Z`) : l'assemblage disparaît, la capture redevient celle d'avant.
+  Rétablir le remet ;
+- **enregistrer** : dans la bibliothèque, l'image du tiroir montre l'assemblage, et la capture
+  se rouvre assemblée. Hors de la bibliothèque, `capture-assemblee.png` et son document
+  paraissent à côté de l'image ouverte, qui ne change pas ;
+- **`ccraft accoler`** : `ccraft accoler essai/capture.json --piece essai/capture.json --cote
+  droite --sortie assemblage.json`, puis `ccraft rendre assemblage.json --sortie vue.png`. Deux
+  fois la capture d'essai côte à côte, chacune avec ses masques et ses annotations, dans un
+  seul cadre déchiré ; `ccraft` avertit que le cadre de la pièce n'est pas repris. La 0.6.0
+  doit relire ce document.
+
+Vu sous Linux : l'assemblage au pixel près, `ccraft accoler`, et sur un écran virtuel X11 un
+fichier glissé depuis une autre application — le bord éclairé, le dépôt, Annuler, Rétablir,
+l'enregistrement à côté. **Jamais vu** : sur le Mac ni sur le PC, où le pointeur se lit
+autrement — c'est là que le bord éclairé pourrait ne pas suivre.
+
 **Les styles de flèche et de texte** (issue #43). Avec la flèche, la barre a deux bascules :
 *Courbe* et *Double pointe*. Avec le texte, trois styles : *À liseré* — celui d'avant —,
 *Simple*, et *Encadré*, sur un fond aux coins arrondis de la couleur choisie. Le style

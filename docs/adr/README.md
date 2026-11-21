@@ -38,6 +38,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0032](0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md) | Le cadre posé d'office s'écrit dans la configuration comme un style de l'éditeur, et se dessine à chaque capture | proposé | 2026-11-20 |
 | [0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) | Chaque vignette est une fenêtre fille, retrouvée par son titre ; la fenêtre principale tient la pile | proposé | 2026-11-20 |
 | [0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) | La flèche courbe passe par son milieu, le texte encadré a son fond : la version 3 du format | proposé | 2026-11-21 |
+| [0036](0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) | Une capture accolée à une autre fait une nouvelle image d'origine ; le format ne change pas | proposé | 2026-11-21 |
 
 <!-- Dernier numéro attribué : 34 -->
 

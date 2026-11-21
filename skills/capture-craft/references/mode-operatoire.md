@@ -30,8 +30,21 @@ par capture. Ce qui change, c'est ce qui doit tenir **d'une capture à l'autre**
    flèche courte quand la place manque. Un encadré autour d'un champ à remplir aide.
 5. **La revue des masques, capture par capture**, comme le dit `SKILL.md` : chacune est
    partagée, chacune se vérifie.
-6. **`rendre`** chaque document dans un dossier `images/`, à côté du texte.
-7. **Le texte.** Un Markdown dont la liste suit la table du point 2 :
+6. **Deux écrans en une image**, quand le lecteur doit les voir ensemble — un menu et la
+   fenêtre qu'il ouvre : `ccraft accoler` pose la pièce contre le côté nommé de la capture,
+   annotations et masques compris, et écrit un nouveau document avec sa propre image
+   d'origine. Rien des fichiers donnés n'est remplacé. Revois l'assemblage par `reperer`
+   comme une capture : une annotation qui débordait d'une image paraît maintenant sur
+   l'autre. Si `ccraft` avertit d'une autre densité, la pièce paraîtra plus grande ou plus
+   petite : accole des captures du même écran.
+
+   ```sh
+   ccraft accoler travail/01-connexion.json --piece travail/02-reglages.json --cote droite --sortie travail/01-02.json
+   ccraft reperer travail/01-02.json --sortie travail/vue-01-02.png
+   ```
+
+7. **`rendre`** chaque document dans un dossier `images/`, à côté du texte.
+8. **Le texte.** Un Markdown dont la liste suit la table du point 2 :
 
    ```markdown
    ## Créer un jeton d'accès
@@ -50,6 +63,6 @@ par capture. Ce qui change, c'est ce qui doit tenir **d'une capture à l'autre**
    placé après une image ne repart pas à 1 — selon le moteur qui l'affiche, il faut alors
    écrire `3.` explicitement, ce que fait l'exemple.
 
-8. **Le contrôle final** : relis chaque image rendue avec la table. Chaque numéro y paraît
+9. **Le contrôle final** : relis chaque image rendue avec la table. Chaque numéro y paraît
    une fois, sur le bon élément, et dans l'ordre du texte. Rends à l'utilisateur le texte,
    le dossier `images/`, et la liste de ce qui a été masqué, capture par capture.

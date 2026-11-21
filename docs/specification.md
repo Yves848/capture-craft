@@ -114,6 +114,12 @@ mémoire. L'outil doit les deux.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
   IP, courriels, jetons et numéros, par motifs.
 - Une capture annotée se rouvre et ses annotations se modifient.
+- Assembler : une image déposée près d'un bord de la capture ouverte s'y accole — un fichier,
+  une capture de la bibliothèque, un document avec ses annotations. L'assemblage est une
+  nouvelle image d'origine ; les annotations des deux y suivent leur image, et Annuler le
+  retire. `ccraft accoler` fait de même
+  ([ADR 0036](adr/0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) ;
+  issue #37).
 - Encadrer : un cadre autour de la capture, enregistré avec ses annotations et modifiable
   comme elles. Six styles — sans cadre, filet, ombre, déchiré, relief, passe-partout —, chacun
   réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou transparent. Le
@@ -177,7 +183,7 @@ mémoire. L'outil doit les deux.
 - Enregistrement court en GIF ou MP4, sans montage.
 - Habillage au-delà du cadre : fonds dégradés ou papier peint, rapports d'aspect imposés,
   gabarits de mise en page.
-- Outils de mesure ; assemblage de plusieurs captures.
+- Outils de mesure.
 - Capture défilante automatique.
 - Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
   simplifier.

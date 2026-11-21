@@ -5,6 +5,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Assembler des captures : une image déposée près d'un bord de la capture ouverte dans
+  l'éditeur s'y accole — un fichier, une capture de la bibliothèque avec ses annotations, un
+  document. Pendant le survol, la toile montre le bord choisi ; au cœur de l'image, le dépôt
+  ouvre, comme avant. L'assemblage est une nouvelle image d'origine : dans la bibliothèque,
+  elle remplace l'original à l'enregistrement ; ailleurs, elle prend un nom libre,
+  `capture-assemblee.png`, à côté. Annuler le retire. `ccraft accoler` fait de même. Le
+  format ne change pas : un assemblage se relit avec la 0.6.0. ADR 0036 — #37.
+
 ## [0.6.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.5.0 : un document qui porte
