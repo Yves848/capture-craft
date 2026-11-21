@@ -47,7 +47,7 @@ langue qui manque, si.
 | 3 | Le mode des mises à jour, `mise_a_jour` | 0.4.0 |
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
-| 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | à venir |
+| 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en

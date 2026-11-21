@@ -630,7 +630,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ccraft-coeur",
  "image",
@@ -640,7 +640,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-app"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arboard",
  "block2 0.6.2",
@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-coeur"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "crc32fast",
  "harfrust 0.16.0",

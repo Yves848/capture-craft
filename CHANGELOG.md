@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.7.0] — 2026-11-21
+
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.6.0 : une configuration qui
 règle ce qui suit chaque capture, qui a un préréglage, ou qui choisit la langue du texte
 reconnu, est en version 6 ; un document qui porte un projecteur, une loupe, une bulle ou un
