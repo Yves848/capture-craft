@@ -40,6 +40,39 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les préréglages de capture** (issue #34). Dans les réglages, le groupe *Après la capture*
+dit ce qui suit chaque capture — *Montrer la vignette*, *Copier l'image*, *Ouvrir dans
+l'éditeur* — et tient les préréglages : un nom, un raccourci, le mode où s'ouvre la sélection,
+et des actions qui **remplacent** celles de chaque capture. Le raccourci se choisit en deux
+listes : ⇧⌘ ou ⌥⇧ sous macOS, Ctrl+Maj ou Alt+Maj sous Windows, puis la touche — les lettres
+à la même place en AZERTY et en QWERTY, les chiffres du haut, F1 à F12.
+
+À essayer, sur le Mac puis sur le PC :
+
+- **« zone puis copier »** : un préréglage sur ⇧⌘C (Ctrl+Maj+C), *Copier l'image* seule.
+  Depuis une autre application — un éditeur de texte —, presse-le, trace une zone. Aucune
+  vignette ne paraît ; ⌘V colle l'image. Sous macOS : la main est-elle revenue à l'éditeur de
+  texte, sans clic ?
+- **« fenêtre puis éditeur »** : un préréglage en mode *Fenêtre*, *Ouvrir dans l'éditeur*
+  seule. La sélection s'ouvre-t-elle en mode fenêtre ? F la ramène-t-elle à la zone ?
+- **ce qui suit chaque capture** : coche *Copier l'image* en plus de la vignette, puis ⇧⌘4
+  (Impr. écran) — la vignette paraît, et l'image est déjà copiée. Décoche tout : la capture
+  entre dans la bibliothèque sans rien montrer ;
+- **un raccourci pris** : ⇧⌘3 ou ⇧⌘5 sous macOS, s'ils sont encore cochés dans les réglages
+  du système — l'accueil et la ligne sous le préréglage doivent dire que macOS les garde.
+  Sous Windows, un raccourci d'une autre application — Greenshot, ShareX : l'accueil le dit,
+  et *Réessayer* le reprend une fois l'autre fermée ;
+- **les listes** : avec ⇧⌘ (Ctrl+Maj), le 4 est grisé. A, M, Q, W, Z n'y sont pas. Deux
+  préréglages au même raccourci : la ligne le dit, et rien ne s'enregistre ;
+- **la configuration** : avec un préréglage, elle passe en version 6 — la 0.6.0 doit la
+  refuser en le disant.
+
+Vu sous Linux, sur un écran virtuel : un raccourci gardé par un autre client X, dit à
+l'accueil puis repris par *Réessayer* ; « zone puis copier » — rangée, copiée, sans vignette ;
+« fenêtre puis éditeur » ; un raccourci changé dans les réglages, l'ancien ne répondant plus.
+**Jamais vu** : sur le Mac ou le PC — l'enregistrement des raccourcis, la lecture des
+raccourcis de macOS, la main rendue à l'application d'avant.
+
 **Les styles de flèche et de texte** (issue #43). Avec la flèche, la barre a deux bascules :
 *Courbe* et *Double pointe*. Avec le texte, trois styles : *À liseré* — celui d'avant —,
 *Simple*, et *Encadré*, sur un fond aux coins arrondis de la couleur choisie. Le style
