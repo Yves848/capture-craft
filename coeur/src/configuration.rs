@@ -32,7 +32,7 @@ const VERSION_DE_LA_VIGNETTE: u32 = 4;
 const VERSION_DES_FENETRES: u32 = 5;
 /// La version qui a ajouté le cadre posé d'office sur chaque capture (issue #42).
 const VERSION_DU_CADRE: u32 = 5;
-/// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0035).
+/// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0039).
 const VERSION_DU_TEXTE_RECONNU: u32 = 6;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
@@ -66,11 +66,11 @@ pub struct Configuration {
     /// Le cadre posé d'office sur chaque capture, dans son document (issue #42). Absent, rien
     /// n'est posé, et il ne s'écrit pas.
     pub cadre: Option<CadreDOffice>,
-    /// La lecture du texte d'une zone (issue #35, ADR 0035). Par défaut, elle ne s'écrit pas.
+    /// La lecture du texte d'une zone (issue #35, ADR 0039). Par défaut, elle ne s'écrit pas.
     pub texte_reconnu: ReglageDuTexteReconnu,
 }
 
-/// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0035).
+/// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0039).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReglageDuTexteReconnu {

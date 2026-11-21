@@ -1,4 +1,4 @@
-//! Le texte d'une image, par Vision — ADR 0035.
+//! Le texte d'une image, par Vision — ADR 0039.
 //!
 //! `VNRecognizeTextRequest`, au niveau *précis*, avec la correction de la langue : c'est le
 //! moteur de CleanShot X et de l'app Photos. L'image lui arrive en PNG, par `NSData` : il la

@@ -1,4 +1,4 @@
-//! Le texte d'une image, par `Windows.Media.Ocr` — ADR 0035.
+//! Le texte d'une image, par `Windows.Media.Ocr` — ADR 0039.
 //!
 //! Écrit et contrôlé en types sous Linux : ce code ne tourne que sur le PC d'Yves.
 //!

@@ -1,5 +1,5 @@
 //! La lecture d'une zone de l'écran : son texte, que reconnaît le moteur du système, et ses
-//! codes QR, que lit le cœur (issue #35, ADR 0035).
+//! codes QR, que lit le cœur (issue #35, ADR 0039).
 //!
 //! Le moteur du système — Vision sous macOS, `Windows.Media.Ocr` sous Windows — rend des
 //! lignes et leur place dans l'image, chacun dans l'ordre qu'il veut. Le cœur les range en

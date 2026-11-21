@@ -1,4 +1,4 @@
-//! La lecture d'une zone de l'écran — issue #35, ADR 0035 : le mode *Texte* de la sélection
+//! La lecture d'une zone de l'écran — issue #35, ADR 0039 : le mode *Texte* de la sélection
 //! en fait du texte dans le presse-papiers, sans image intermédiaire.
 //!
 //! Les codes QR d'abord, que lit le cœur sur les trois systèmes : une zone qui en montre un

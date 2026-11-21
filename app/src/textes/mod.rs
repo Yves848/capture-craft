@@ -294,7 +294,7 @@ pub struct Vignette {
     pub tout_fermer: S,
 }
 
-/// La lecture d'une zone : son texte, ses codes QR (issue #35, ADR 0035). Ce que dit sa
+/// La lecture d'une zone : son texte, ses codes QR (issue #35, ADR 0039). Ce que dit sa
 /// carte, et les raisons d'un échec — des phrases entières : elles se lisent seules sur la
 /// carte.
 pub struct Lecture {

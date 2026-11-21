@@ -428,7 +428,7 @@ impl FenetreDesReglages {
         }
     }
 
-    /// La langue du texte reconnu (issue #35, ADR 0035) : celle que cherche le moteur du
+    /// La langue du texte reconnu (issue #35, ADR 0039) : celle que cherche le moteur du
     /// système, ou une qu'on choisit. Une langue écrite à la main dans la configuration, que
     /// le formulaire ne propose pas, y paraît sous son code : elle reste choisie.
     fn texte_reconnu(&mut self, ui: &mut egui::Ui, j: &Jetons) {
