@@ -5,6 +5,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- L'image épinglée : une capture gardée sous les yeux, au-dessus de tout, pendant qu'on
+  travaille ailleurs. Elle s'épingle par le bouton en haut à droite de la vignette, ou par le
+  menu de l'icône : *Épingler un fichier…* — une image PNG ou un document — et *Épingler le
+  presse-papiers*. Elle se déplace en la glissant, ou aux flèches ; la molette ou le
+  pincement la grandit, ⌥ ou Alt et la molette règlent son opacité ; un double-clic l'annote,
+  Échap la ferme, ⌘C ou Ctrl+C la copie. Son menu, au clic droit, règle sa taille, son
+  opacité, ses coins arrondis, sa bordure et son ombre. *Verrouiller* laisse passer les
+  clics : le menu de l'icône ou l'accueil la déverrouille. *Masquer les épingles* les cache
+  toutes. Elle ne montre que l'image aplatie, jamais l'original d'une capture. Sous Linux,
+  ni opacité, ni coins, ni ombre. ADR 0038 — #36.
+
 ## [0.6.0] — 2026-11-21
 
 Ce qu'elle écrit avec ses nouveautés ne se relit plus avec la 0.5.0 : un document qui porte
