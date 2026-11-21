@@ -27,7 +27,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé | 2026-11-19 |
 | [0022](0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md) | La pixelisation lit ce qu'elle couvre ; l'aplat et la mosaïque restent destructeurs | proposé | 2026-11-20 |
 | [0023](0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) | La zone d'un masque : rectangle, ellipse ou contour sur la grille des pixels, couverte par le centre des pixels | proposé | 2026-11-20 |
-| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé | 2026-11-20 |
+| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé, revu en partie par ADR 0041 (la barre des réglages) | 2026-11-20 |
 | [0025](0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) | L'interface parle par des catalogues typés, et sa langue se décide au lancement | proposé | 2026-11-20 |
 | [0026](0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) | La mise à jour se fait dans l'application, par les outils du système, et prend au relancement | proposé | 2026-11-20 |
 | [0027](0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) | Les agents pilotent Capture-Craft par un skill qui appelle ccraft, pas par un serveur MCP | proposé | 2026-11-20 |
@@ -44,6 +44,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
 | [0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) | Le texte se reconnaît par le moteur du système, les codes QR et l'ordre des lignes par le cœur | proposé | 2026-11-21 |
 | [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
+| [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé | 2026-11-21 |
 
-<!-- Dernier numéro attribué : 40 -->
+<!-- Dernier numéro attribué : 41 -->
 
