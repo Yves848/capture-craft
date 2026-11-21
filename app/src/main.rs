@@ -43,6 +43,7 @@ mod gestionnaire;
 mod icone_application;
 mod icones;
 mod langue;
+mod lecture;
 mod mise_a_jour;
 mod modele;
 mod natif;

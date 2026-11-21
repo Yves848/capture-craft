@@ -2,6 +2,10 @@
 //! son écran ; les précédentes se rangent au-dessus, la plus récente au plus près du coin, et
 //! la plus ancienne se ferme quand la pile atteindrait le haut de l'écran.
 //!
+//! Une zone lue en mode *Texte* (issue #35) pose aussi sa carte : le texte qu'elle a copié, ou
+//! la raison pour laquelle elle n'a rien copié. La lecture se fait dans un fil ; la carte
+//! paraît tout de suite, et dit qu'elle lit.
+//!
 //! Chaque carte est une fenêtre fille, « différée », à la taille de la carte : le système en
 //! arrondit les coins et en porte l'ombre (ADR 0030). Elle se retrouve par son titre, pour sa
 //! forme comme pour le glisser, ainsi que la bibliothèque (issue #10). Ce qui ne regarde
@@ -11,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -24,6 +29,7 @@ use crate::capture::geometrie::{depart_de_la_vignette, empiler, reduire};
 use crate::carte;
 use crate::configuration;
 use crate::langue::tr;
+use crate::lecture::Lu;
 use crate::plateforme;
 use crate::selection::verrou;
 
@@ -86,21 +92,12 @@ pub struct Demandes {
     pub echap: bool,
 }
 
-/// La vignette d'une capture rangée : une carte de la pile.
+/// Une carte de la pile : la vignette d'une capture rangée, ou celle d'une zone lue.
 pub struct Vignette {
     /// Ce qui la distingue des autres cartes, sa fenêtre comprise.
     numero: u64,
-    pub entree: Entree,
-    sortie: Sortie,
-    texture: egui::TextureHandle,
-    /// L'image qui suit le pointeur pendant le glisser, en PNG.
-    apercu: Vec<u8>,
+    contenu: Contenu,
     ecran: Ecran,
-    /// La configuration avec laquelle l'image visible a été écrite : un autre filigrane la
-    /// fait réécrire avant qu'on la copie ou la glisse.
-    generation: u64,
-    /// Un glisser parti de cette carte a déposé la capture quelque part (issue #33).
-    pub deposee: Arc<AtomicBool>,
     /// Les cadres des autres écrans au moment de la capture : la carte n'entre pas en passant
     /// sur l'un d'eux (issue #39).
     voisins: Vec<[f64; 4]>,
@@ -114,6 +111,44 @@ pub struct Vignette {
     /// Le pointeur est sur sa fenêtre.
     survolee: bool,
     pub demandes: Demandes,
+}
+
+/// Ce que porte une carte.
+enum Contenu {
+    Capture(Capture),
+    Lecture(Lecture),
+}
+
+/// Une capture rangée : son entrée dans la bibliothèque, l'image qui en sort, et ce qu'en
+/// montre la carte.
+struct Capture {
+    entree: Entree,
+    sortie: Sortie,
+    texture: egui::TextureHandle,
+    /// L'image qui suit le pointeur pendant le glisser, en PNG.
+    apercu: Vec<u8>,
+    /// La configuration avec laquelle l'image visible a été écrite : un autre filigrane la
+    /// fait réécrire avant qu'on la copie ou la glisse.
+    generation: u64,
+    /// Un glisser parti de cette carte a déposé la capture quelque part (issue #33).
+    deposee: Arc<AtomicBool>,
+}
+
+/// La lecture d'une zone (issue #35). Rien n'en est rangé : la zone n'existe plus qu'en
+/// texte, dans le presse-papiers et sur la carte.
+struct Lecture {
+    etat: EtatDeLaLecture,
+    /// D'où vient la lecture tant qu'elle n'est pas rendue.
+    attente: Option<Receiver<Result<Lu, String>>>,
+    /// Le texte se copie sur une seule ligne, plutôt qu'avec ses sauts de ligne.
+    sur_une_ligne: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum EtatDeLaLecture {
+    EnCours,
+    Lue(Lu),
+    Echouee(String),
 }
 
 /// La carte glisse de `depart` à `fin`, dans le repère des écrans, en [`carte::ENTREE`].
@@ -161,15 +196,44 @@ impl Vignette {
             &configuration.tampon(SortieDeLImage::Enregistrement),
         )?;
         let (texture, apercu) = Vignette::images(ctx, &sortie)?;
-        Ok(Vignette {
-            numero: 0,
-            entree,
-            sortie,
-            texture,
-            apercu,
+        Ok(Vignette::avec(
+            Contenu::Capture(Capture {
+                entree,
+                sortie,
+                texture,
+                apercu,
+                generation,
+                deposee: Arc::default(),
+            }),
             ecran,
-            generation,
-            deposee: Arc::default(),
+            voisins,
+        ))
+    }
+
+    /// La carte d'une zone qu'on lit (issue #35) : elle paraît tout de suite, et attend ce que
+    /// rendra `attente`.
+    pub fn de_lecture(
+        ecran: Ecran,
+        voisins: Vec<[f64; 4]>,
+        attente: Receiver<Result<Lu, String>>,
+        sur_une_ligne: bool,
+    ) -> Vignette {
+        Vignette::avec(
+            Contenu::Lecture(Lecture {
+                etat: EtatDeLaLecture::EnCours,
+                attente: Some(attente),
+                sur_une_ligne,
+            }),
+            ecran,
+            voisins,
+        )
+    }
+
+    fn avec(contenu: Contenu, ecran: Ecran, voisins: Vec<[f64; 4]>) -> Vignette {
+        Vignette {
+            numero: 0,
+            contenu,
+            ecran,
             voisins,
             position: None,
             arrivee: None,
@@ -178,7 +242,15 @@ impl Vignette {
             message: None,
             survolee: false,
             demandes: Demandes::default(),
-        })
+        }
+    }
+
+    /// La capture que porte cette carte, si c'en est une.
+    fn capture(&self) -> Option<&Capture> {
+        match &self.contenu {
+            Contenu::Capture(capture) => Some(capture),
+            Contenu::Lecture(_) => None,
+        }
     }
 
     fn images(
@@ -200,19 +272,22 @@ impl Vignette {
 
     /// Relit l'image après un enregistrement de l'éditeur, ou un changement du filigrane —
     /// qui réécrit l'image visible. Un cadre posé dans l'éditeur change la taille de l'image,
-    /// donc celle de la carte, et son ombre.
+    /// donc celle de la carte, et son ombre. Une carte de texte n'a rien à relire.
     pub fn relire(
         &mut self,
         ctx: &egui::Context,
         configuration: &configuration::Partage,
     ) -> Result<(), String> {
+        let Contenu::Capture(capture) = &mut self.contenu else {
+            return Ok(());
+        };
         let generation = configuration.generation();
-        self.sortie = bibliotheque::sortie(
-            &self.entree,
+        capture.sortie = bibliotheque::sortie(
+            &capture.entree,
             &configuration.tampon(SortieDeLImage::Enregistrement),
         )?;
-        (self.texture, self.apercu) = Vignette::images(ctx, &self.sortie)?;
-        self.generation = generation;
+        (capture.texture, capture.apercu) = Vignette::images(ctx, &capture.sortie)?;
+        capture.generation = generation;
         self.ombre_a_refaire = PASSES_DE_L_OMBRE;
         Ok(())
     }
@@ -223,15 +298,23 @@ impl Vignette {
         ctx: &egui::Context,
         configuration: &configuration::Partage,
     ) -> Result<(), String> {
-        if self.generation == configuration.generation() {
-            return Ok(());
+        match self.capture() {
+            Some(capture) if capture.generation != configuration.generation() => {
+                self.relire(ctx, configuration)
+            }
+            _ => Ok(()),
         }
-        self.relire(ctx, configuration)
     }
 
     /// La carte et l'image qu'elle porte, en points.
     fn dimensions(&self) -> carte::Dimensions {
-        carte::dimensions(self.sortie.image.largeur(), self.sortie.image.hauteur())
+        match &self.contenu {
+            Contenu::Capture(capture) => carte::dimensions(
+                capture.sortie.image.largeur(),
+                capture.sortie.image.hauteur(),
+            ),
+            Contenu::Lecture(_) => carte::dimensions_de_la_lecture(),
+        }
     }
 
     pub fn titre(&self) -> String {
@@ -274,12 +357,32 @@ impl Vignette {
         self.message = Some(Message::signaler(texte));
     }
 
-    /// Copie l'image ; ce qui en sort se lit sur cette carte.
+    /// Copie l'image, ou le texte lu ; ce qui en sort se lit sur cette carte. Une lecture
+    /// en cours ou en échec n'a rien à copier.
     pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
+        if let Contenu::Lecture(lecture) = &self.contenu {
+            if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
+                let copie = plateforme::copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne));
+                let dit = match (copie, lu) {
+                    (Err(e), _) => Err((tr().commun.impossible_de_copier)(&e)),
+                    (Ok(()), Lu::Codes(codes)) => Ok((tr().lecture.codes_copies)(codes.len())),
+                    (Ok(()), Lu::Texte(texte)) => Ok((tr().lecture.texte_copie)(
+                        texte.rangees(),
+                        !lecture.sur_une_ligne,
+                    )),
+                };
+                match dit {
+                    Ok(texte) => self.dire(texte),
+                    Err(e) => self.signaler(e),
+                }
+            }
+            return;
+        }
         let tampon = configuration.tampon(SortieDeLImage::Copie);
-        let copie = self
-            .a_jour(ctx, configuration)
-            .and_then(|()| self.sortie.copier(ctx, &tampon));
+        let copie = self.a_jour(ctx, configuration).and_then(|()| match self.capture() {
+            Some(capture) => capture.sortie.copier(ctx, &tampon),
+            None => Ok(String::new()),
+        });
         match copie {
             Ok(texte) if tampon.alerte() => self.signaler(texte),
             Ok(texte) => self.dire(texte),
@@ -287,22 +390,57 @@ impl Vignette {
         }
     }
 
-    /// Ce qu'il faut pour glisser l'image visible : elle doit porter le filigrane réglé.
+    /// Le texte lu passe de ses sauts de ligne à une seule ligne, ou l'inverse, et se copie
+    /// ainsi.
+    fn changer_de_variante(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
+        if let Contenu::Lecture(lecture) = &mut self.contenu {
+            lecture.sur_une_ligne = !lecture.sur_une_ligne;
+            self.copier(ctx, configuration);
+        }
+    }
+
+    /// Prend la lecture si elle est rendue, et la copie : rend vrai si la carte a changé. Un
+    /// fil arrêté sans rien rendre est un échec, pas une attente sans fin.
+    fn recevoir(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) -> bool {
+        let Contenu::Lecture(lecture) = &mut self.contenu else {
+            return false;
+        };
+        let Some(attente) = &lecture.attente else {
+            return false;
+        };
+        lecture.etat = match attente.try_recv() {
+            Ok(Ok(lu)) => EtatDeLaLecture::Lue(lu),
+            Ok(Err(e)) => EtatDeLaLecture::Echouee(e),
+            Err(TryRecvError::Disconnected) => {
+                EtatDeLaLecture::Echouee(tr().lecture.interrompue.into())
+            }
+            Err(TryRecvError::Empty) => return false,
+        };
+        lecture.attente = None;
+        self.copier(ctx, configuration);
+        true
+    }
+
+    /// Ce qu'il faut pour glisser l'image visible : elle doit porter le filigrane réglé. Une
+    /// carte de texte ne se glisse pas.
     fn pour_le_glisser(
         &mut self,
         ctx: &egui::Context,
         configuration: &configuration::Partage,
-    ) -> Result<(String, std::path::PathBuf, Vec<u8>, Arc<AtomicBool>), String> {
-        self.a_jour(ctx, configuration)?;
+    ) -> Option<Result<(String, std::path::PathBuf, Vec<u8>, Arc<AtomicBool>), String>> {
+        if let Err(e) = self.a_jour(ctx, configuration) {
+            return Some(Err(e));
+        }
+        let capture = self.capture()?;
         // Le glisser-déposer exige un chemin absolu.
-        let fichier = std::fs::canonicalize(&self.sortie.fichier)
-            .unwrap_or_else(|_| self.sortie.fichier.clone());
-        Ok((
+        let fichier = std::fs::canonicalize(&capture.sortie.fichier)
+            .unwrap_or_else(|_| capture.sortie.fichier.clone());
+        Some(Ok((
             self.titre(),
             fichier,
-            self.apercu.clone(),
-            Arc::clone(&self.deposee),
-        ))
+            capture.apercu.clone(),
+            Arc::clone(&capture.deposee),
+        )))
     }
 
     /// Envoie la carte à `fin` : en glissant depuis où elle est, ou, nouvelle, depuis le bord
@@ -402,7 +540,11 @@ impl Pile {
     pub fn relue(&self, visible: &Path) -> Option<Carte> {
         self.cartes
             .iter()
-            .find(|carte| verrou(carte).entree.visible == visible)
+            .find(|carte| {
+                verrou(carte)
+                    .capture()
+                    .is_some_and(|capture| capture.entree.visible == visible)
+            })
             .cloned()
     }
 
@@ -428,11 +570,16 @@ impl Pile {
         for carte in &self.cartes {
             let mut vignette = verrou(carte);
             let demandes = std::mem::take(&mut vignette.demandes);
-            if demandes.fermer || fermer_apres_le_glisser(&vignette.deposee, reglage) {
+            let deposee = vignette
+                .capture()
+                .is_some_and(|capture| fermer_apres_le_glisser(&capture.deposee, reglage));
+            if demandes.fermer || deposee {
                 a_fermer.push(vignette.numero);
             }
-            if demandes.annoter {
-                suite.annoter = Some(vignette.entree.document.clone());
+            if demandes.annoter
+                && let Some(capture) = vignette.capture()
+            {
+                suite.annoter = Some(capture.entree.document.clone());
             }
             tout |= demandes.tout_fermer;
             copier |= demandes.copier;
@@ -532,6 +679,20 @@ impl Pile {
         encore
     }
 
+    /// Prend les lectures rendues depuis la dernière passe, et copie leur texte. Rend vrai si
+    /// une carte a changé : sa fenêtre est à repeindre.
+    pub fn recevoir(&self, ctx: &egui::Context, configuration: &configuration::Partage) -> bool {
+        let mut changee = false;
+        for carte in &self.cartes {
+            let mut vignette = verrou(carte);
+            if vignette.recevoir(ctx, configuration) {
+                ctx.request_repaint_of(vignette.identifiant());
+                changee = true;
+            }
+        }
+        changee
+    }
+
     /// Après une pause — la pile cachée le temps d'une capture —, les fenêtres des cartes sont
     /// neuves : leur forme et leur ombre sont à refaire.
     pub fn reparaitre(&self) {
@@ -555,11 +716,6 @@ fn dessiner(
     let echap = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let fermee = ctx.input(|i| i.viewport().close_requested());
     let mut vignette = verrou(partagee);
-    let legende = format!(
-        "{} × {}",
-        vignette.sortie.image.largeur(),
-        vignette.sortie.image.hauteur()
-    );
     let restant = vignette.message.as_ref().and_then(Message::a_lire);
     let message = vignette
         .message
@@ -569,15 +725,50 @@ fn dessiner(
             texte: &m.texte,
             echec: m.erreur,
         });
-    let gestes = carte::carte(
-        ui,
-        vignette.numero,
-        vignette.texture.id(),
-        vignette.dimensions(),
-        message,
-        &legende,
-        empilee,
-    );
+    let gestes = match &vignette.contenu {
+        Contenu::Capture(capture) => {
+            let legende = format!(
+                "{} × {}",
+                capture.sortie.image.largeur(),
+                capture.sortie.image.hauteur()
+            );
+            carte::carte(
+                ui,
+                vignette.numero,
+                capture.texture.id(),
+                vignette.dimensions(),
+                message,
+                &legende,
+                empilee,
+            )
+        }
+        Contenu::Lecture(lecture) => {
+            let l = &tr().lecture;
+            let ecrit;
+            let (corps, legende, variante) = match &lecture.etat {
+                EtatDeLaLecture::EnCours => (carte::Corps::EnCours, String::new(), None),
+                EtatDeLaLecture::Echouee(raison) => {
+                    (carte::Corps::Echec(raison), String::new(), None)
+                }
+                EtatDeLaLecture::Lue(lu) => {
+                    ecrit = lu.ecrire(lecture.sur_une_ligne);
+                    let (legende, variante) = match lu {
+                        Lu::Codes(codes) => ((l.legende_codes)(codes.len()), None),
+                        Lu::Texte(texte) => (
+                            (l.legende_texte)(texte.rangees()),
+                            Some(if lecture.sur_une_ligne {
+                                l.ligne_a_ligne
+                            } else {
+                                l.sur_une_ligne
+                            }),
+                        ),
+                    };
+                    (carte::Corps::Texte(&ecrit), legende, variante)
+                }
+            };
+            carte::carte_de_lecture(ui, vignette.numero, corps, message, &legende, variante, empilee)
+        }
+    };
     // La carte remplit sa fenêtre : le pointeur y est, ou n'y est plus — egui garderait sa
     // dernière position jusqu'à une passe d'après qui peut ne pas venir.
     vignette.survolee = ctx.input(|i| i.pointer.has_pointer());
@@ -586,6 +777,10 @@ fn dessiner(
     }
     if gestes.copier {
         vignette.copier(&ctx, configuration);
+        ctx.request_repaint();
+    }
+    if gestes.autre_variante {
+        vignette.changer_de_variante(&ctx, configuration);
         ctx.request_repaint();
     }
     let demandes = &mut vignette.demandes;
@@ -597,7 +792,8 @@ fn dessiner(
     let a_dire = *demandes != Demandes::default();
     let glisser = gestes
         .glisser
-        .then(|| vignette.pour_le_glisser(&ctx, configuration));
+        .then(|| vignette.pour_le_glisser(&ctx, configuration))
+        .flatten();
     // Le verrou se rend avant le glisser : sous Windows, il ne rend la main qu'au dépôt.
     drop(vignette);
     if a_dire {
@@ -781,19 +977,25 @@ mod tests {
         assert_eq!(suite.copier.map(|c| verrou(&c).numero), Some(0));
         verrou(&carte(&pile, 0)).survolee = false;
 
-        let document = verrou(&carte(&pile, 1)).entree.document.clone();
+        let document = verrou(&carte(&pile, 1))
+            .capture()
+            .unwrap()
+            .entree
+            .document
+            .clone();
         verrou(&carte(&pile, 1)).demandes.annoter = true;
         assert_eq!(pile.suivre(reste).annoter, Some(document));
 
-        carte(&pile, 1)
-            .lock()
-            .unwrap()
-            .deposee
-            .store(true, Ordering::Release);
+        let deposer = |pile: &Pile| {
+            verrou(&carte(pile, 1))
+                .capture()
+                .unwrap()
+                .deposee
+                .store(true, Ordering::Release)
+        };
+        deposer(&pile);
         assert!(!pile.suivre(reste).changee, "sans le réglage");
-        verrou(&carte(&pile, 1))
-            .deposee
-            .store(true, Ordering::Release);
+        deposer(&pile);
         assert!(pile.suivre(ferme).changee);
         assert_eq!(
             numeros(&pile),
@@ -859,6 +1061,157 @@ mod tests {
     }
 
     /// *Tout fermer* ferme toute la pile, d'où qu'il vienne.
+    /// Ce qu'une passe de la pile a envoyé au presse-papiers d'egui — celui de Linux.
+    fn copie(ctx: &egui::Context) -> Vec<String> {
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
+        sortie.textures_delta.clear();
+        sortie
+            .platform_output
+            .commands
+            .into_iter()
+            .filter_map(|c| match c {
+                egui::OutputCommand::CopyText(texte) => Some(texte),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// L'issue #35 : la carte d'une zone lue paraît en lisant ; la lecture rendue se copie
+    /// d'elle-même, avec ses sauts de ligne ou sur une ligne, et l'autre façon se copie au
+    /// bouton ; un code QR se copie tel qu'il est écrit.
+    #[test]
+    fn la_lecture_rendue_se_copie_et_change_de_facon() {
+        let ctx = egui::Context::default();
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let mut pile = Pile::default();
+        let (vers, depuis) = std::sync::mpsc::channel();
+        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        assert!(!pile.recevoir(&ctx, &configuration), "rien n'est rendu");
+        assert!(copie(&ctx).is_empty());
+
+        let texte = ccraft_coeur::TexteReconnu::ranger([
+            ccraft_coeur::LigneLue {
+                texte: "192.168.50.10".into(),
+                cadre: [200.0, 11.0, 110.0, 15.0],
+            },
+            ccraft_coeur::LigneLue {
+                texte: "Adresse".into(),
+                cadre: [10.0, 10.0, 70.0, 16.0],
+            },
+            ccraft_coeur::LigneLue {
+                texte: "Masque".into(),
+                cadre: [10.0, 40.0, 60.0, 16.0],
+            },
+        ]);
+        vers.send(Ok(Lu::Texte(texte))).unwrap();
+        assert!(pile.recevoir(&ctx, &configuration));
+        assert_eq!(copie(&ctx), ["Adresse 192.168.50.10\nMasque"]);
+        let carte = Arc::clone(&pile.cartes[0]);
+        let message = |carte: &Mutex<Vignette>| verrou(carte).message.as_ref().map(|m| m.texte.clone());
+        assert_eq!(message(&carte), Some((tr().lecture.texte_copie)(2, true)));
+        assert!(!pile.recevoir(&ctx, &configuration), "une seule fois");
+
+        verrou(&carte).changer_de_variante(&ctx, &configuration);
+        assert_eq!(copie(&ctx), ["Adresse 192.168.50.10 Masque"]);
+        assert_eq!(message(&carte), Some((tr().lecture.texte_copie)(2, false)));
+
+        let (vers, depuis) = std::sync::mpsc::channel();
+        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, true));
+        vers.send(Ok(Lu::Codes(vec!["WIFI:S:maison;;\nfin".into()])))
+            .unwrap();
+        assert!(pile.recevoir(&ctx, &configuration));
+        assert_eq!(copie(&ctx), ["WIFI:S:maison;;\nfin"]);
+    }
+
+    /// Une lecture qui échoue le dit sur sa carte, et ne copie rien ; un fil arrêté sans rien
+    /// rendre est un échec, pas une attente sans fin.
+    #[test]
+    fn une_lecture_en_echec_le_dit_et_ne_copie_rien() {
+        let ctx = egui::Context::default();
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let mut pile = Pile::default();
+        let (vers, depuis) = std::sync::mpsc::channel();
+        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        vers.send(Err("langue absente".into())).unwrap();
+        assert!(pile.recevoir(&ctx, &configuration));
+        // La plus récente.
+        let etat = |pile: &Pile| match &verrou(pile.cartes.last().unwrap()).contenu {
+            Contenu::Lecture(lecture) => lecture.etat.clone(),
+            Contenu::Capture(_) => unreachable!(),
+        };
+        assert_eq!(etat(&pile), EtatDeLaLecture::Echouee("langue absente".into()));
+        verrou(pile.cartes.last().unwrap()).copier(&ctx, &configuration);
+        assert!(copie(&ctx).is_empty());
+
+        let (vers, depuis) = std::sync::mpsc::channel::<Result<Lu, String>>();
+        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        drop(vers);
+        assert!(pile.recevoir(&ctx, &configuration));
+        assert_eq!(
+            etat(&pile),
+            EtatDeLaLecture::Echouee(tr().lecture.interrompue.into())
+        );
+    }
+
+    /// La carte d'une lecture se dessine dans chacun de ses états, et ne propose de copier que
+    /// ce qu'elle a lu.
+    #[test]
+    fn la_carte_de_lecture_se_dessine() {
+        let ctx = egui::Context::default();
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let (vers, depuis) = std::sync::mpsc::channel();
+        let carte = Arc::new(Mutex::new(Vignette::de_lecture(
+            ecran(0, 0.0),
+            Vec::new(),
+            depuis,
+            false,
+        )));
+        let taille = verrou(&carte).dimensions().carte;
+        let passe = |evenements: Vec<egui::Event>| {
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, taille)),
+                events: evenements,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| dessiner(ui, &carte, &configuration, false));
+            sortie.textures_delta.clear();
+            sortie
+        };
+        passe(vec![egui::Event::PointerMoved(egui::pos2(40.0, 40.0))]);
+        vers.send(Ok(Lu::Codes(vec!["https://exemple.org".into()])))
+            .unwrap();
+        assert!(verrou(&carte).recevoir(&ctx, &configuration));
+        passe(vec![egui::Event::PointerMoved(egui::pos2(40.0, 40.0))]);
+        // ⌘C remonte à la pile, comme pour une capture : la chaîne copie.
+        passe(vec![egui::Event::Copy]);
+        assert!(std::mem::take(&mut verrou(&carte).demandes).copier);
+        // La pilule *Copier* copie elle-même.
+        let copier = carte::places(egui::Rect::from_min_size(egui::Pos2::ZERO, taille)).copier;
+        passe(vec![egui::Event::PointerMoved(copier.center())]);
+        passe(vec![egui::Event::PointerButton {
+            pos: copier.center(),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        let sortie = passe(vec![egui::Event::PointerButton {
+            pos: copier.center(),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        let copies: Vec<_> = sortie
+            .platform_output
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                egui::OutputCommand::CopyText(texte) => Some(texte.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(copies, ["https://exemple.org"]);
+    }
+
     #[test]
     fn tout_fermer_vide_la_pile() {
         let a = ecran(0, 0.0);
@@ -874,7 +1227,12 @@ mod tests {
     fn la_carte_relue_est_celle_du_document_enregistre() {
         let a = ecran(0, 0.0);
         let (_ctx, pile) = empilees("relue", &[a.clone(), a.clone(), a]);
-        let visible = verrou(&pile.cartes[1]).entree.visible.clone();
+        let visible = verrou(&pile.cartes[1])
+            .capture()
+            .unwrap()
+            .entree
+            .visible
+            .clone();
         let relue = pile.relue(&visible).map(|c| verrou(&c).numero);
         assert_eq!(relue, Some(1));
         assert!(pile.relue(Path::new("/ailleurs.png")).is_none());

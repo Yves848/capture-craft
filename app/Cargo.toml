@@ -51,6 +51,17 @@ objc2-core-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-screen-capture-kit = "0.3"
 block2 = "0.6"
+# La reconnaissance du texte, par Vision — ADR 0035. Sans ses fonctions par défaut, qui
+# tireraient Core ML, AVFoundation et Core Image.
+objc2-vision = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2-core-foundation",
+  "VNObservation",
+  "VNRecognizeTextRequest",
+  "VNRequest",
+  "VNRequestHandler",
+  "VNTypes",
+] }
 
 # Windows Graphics Capture — ADR 0010 —, et les fonctions du système autour.
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -59,6 +70,13 @@ windows-capture = "2"
 # compilé pour arboard, par egui.
 clipboard-win = { version = "5.4", features = ["std"] }
 windows = { version = "0.62", features = [
+  # La reconnaissance du texte, par Windows.Media.Ocr — ADR 0035.
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage_Streams",
   "Win32_Foundation",
   "Win32_Devices_Display",
   "Win32_Globalization",

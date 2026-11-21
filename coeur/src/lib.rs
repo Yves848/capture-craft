@@ -36,6 +36,7 @@ mod filigrane;
 mod fleche;
 mod geometrie;
 mod image;
+mod lecture;
 mod masque;
 mod rendu;
 mod texte;
@@ -44,7 +45,7 @@ pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_app
 pub use cadre::{Bord, Bordure, Cadre, Cote, Emprise, MESURE_MAX_CADRE, Ombre, Relief};
 pub use configuration::{
     CadreDOffice, Configuration, CoteDeLaVignette, FORMAT_CONFIGURATION, ModeDeMiseAJour,
-    ReglageDeLaVignette, ReglageDuFiligrane, SortieDeLImage, StyleDuCadre, TailleDuCadre,
+    ReglageDeLaVignette, ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre, TailleDuCadre,
     VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
@@ -63,5 +64,6 @@ pub use geometrie::{Point, PointPx, Rect, RectPx};
 pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
 };
+pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};

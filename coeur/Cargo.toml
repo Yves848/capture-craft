@@ -19,3 +19,10 @@ crc32fast = "1.5"
 # Le texte — ADR 0006 : harfrust le façonne, skrifa lit les contours des glyphes.
 harfrust = { version = "0.16", default-features = false, features = ["std"] }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
+# Les codes QR, lus par le cœur sur les trois systèmes — ADR 0035. Sans `image`, qu'il
+# tirerait dans une autre version.
+rqrr = { version = "0.11", default-features = false }
+
+[dev-dependencies]
+# Fabrique les codes QR que les essais font relire.
+qrcode = { version = "0.15", default-features = false }
