@@ -38,6 +38,9 @@ const PERMISES: &[&str] = &[
     // Classes Objective-C déclarées à l'exécution.
     "CaptureCraftCible",
     "CaptureCraftDelegueDeBarre",
+    // Les noms des touches de la norme W3C, que lit `keyboard-types` : des identifiants.
+    "Key{c}",
+    "Digit{n}",
     // Clés et valeurs des réglages de macOS et du registre de Windows.
     "AppleActionOnDoubleClick",
     "Minimize",

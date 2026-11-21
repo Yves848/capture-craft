@@ -37,6 +37,7 @@ mod fleche;
 mod geometrie;
 mod image;
 mod masque;
+mod prereglage;
 mod rendu;
 mod texte;
 
@@ -62,6 +63,10 @@ pub use fleche::trace_de_fleche;
 pub use geometrie::{Point, PointPx, Rect, RectPx};
 pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
+};
+pub use prereglage::{
+    Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
+    PREREGLAGES_MAX, Prereglage, Touche, verifier as verifier_les_prereglages,
 };
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};
