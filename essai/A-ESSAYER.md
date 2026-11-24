@@ -40,6 +40,56 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La mise à jour sur un réseau d'entreprise, sous Windows** (issue #51). Sur un PC de bureau,
+la 0.9.0 échouait à chaque recherche : « CRYPT_E_NO_REVOCATION_CHECK », et des accents
+perdus — « r�vocation ». Le réseau ne laisse pas lire la liste de révocation du certificat
+du GitLab, et Schannel, sous `curl.exe`, refusait alors la connexion. `curl.exe` vérifie
+désormais la révocation au mieux : un certificat connu révoqué reste refusé, une liste
+injoignable ne bloque plus. Le message d'un outil du système se lit dans la page de code de
+Windows, accents compris. **À essayer sur le PC du réseau où l'échec se produit**, dans
+PowerShell.
+
+- **le réseau, sans Capture-Craft** : la première commande doit échouer comme la 0.9.0, la
+  seconde ne rien dire :
+
+  ```powershell
+  $release = 'https://gitlab.yg-devworks.com/api/v4/projects/yves%2Fcapture-craft/releases/permalink/latest'
+  curl.exe -sS -o NUL $release
+  curl.exe -sS -o NUL --ssl-revoke-best-effort $release
+  ```
+
+- **la copie d'essai** : quitte ton Capture-Craft habituel, puis, depuis le dossier de cette
+  version testable :
+
+  ```powershell
+  New-Item -ItemType Directory -Force $HOME\essai-mise-a-jour
+  Copy-Item windows\capture-craft.exe, windows\ccraft.exe $HOME\essai-mise-a-jour
+  $env:CAPTURE_CRAFT_CONFIGURATION = "$HOME\essai-mise-a-jour\configuration.json"
+  $env:CAPTURE_CRAFT_VERSION_INSTALLEE = '0.8.0'
+  ```
+
+- **les accents, d'abord** : une adresse dont le certificat a expiré fait parler Schannel
+  en français. L'accueil doit dire l'échec de `curl` avec ses accents intacts, sans « � ».
+  Quitte ensuite par le menu de l'icône :
+
+  ```powershell
+  $env:CAPTURE_CRAFT_MISES_A_JOUR = 'https://expired.badssl.com/'
+  & $HOME\essai-mise-a-jour\capture-craft.exe
+  ```
+
+- **la mise à jour, ensuite** : une quinzaine de secondes après le lancement, l'accueil doit
+  dire qu'il télécharge et installe la 0.9.0, puis proposer **Relancer**, sans échec :
+
+  ```powershell
+  Remove-Item Env:CAPTURE_CRAFT_MISES_A_JOUR
+  & $HOME\essai-mise-a-jour\capture-craft.exe
+  ```
+
+La copie devient la 0.9.0 publiée, qui n'a pas la correction : sur ce réseau, sa propre
+recherche échouera de nouveau. C'est attendu. La version qui portera la correction
+s'installera une fois à la main sur ce PC ; les suivantes viendront seules. Vu sous Linux, et
+sous Wine pour la lecture d'un message en page 1252. Jamais vu : Schannel sur ce réseau.
+
 **La barre de l'éditeur sur une rangée** (issue #50). Comme celle de CleanShot X : les
 outils, puis les réglages de l'outil en menus — *Couleur*, *Style*, *Taille* ou *Texte*, et
 *Disposition* quand des annotations sont choisies. Un menu montre ses choix en images — le nom

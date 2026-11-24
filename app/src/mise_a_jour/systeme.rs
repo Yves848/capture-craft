@@ -103,7 +103,7 @@ fn executer(commande: &mut Command, nom: &str) -> Result<Vec<u8>, String> {
     if sortie.status.success() {
         return Ok(sortie.stdout);
     }
-    let erreur = String::from_utf8_lossy(&sortie.stderr);
+    let erreur = texte_d_un_outil(&sortie.stderr);
     let detail = erreur
         .lines()
         .map(str::trim)
@@ -112,8 +112,50 @@ fn executer(commande: &mut Command, nom: &str) -> Result<Vec<u8>, String> {
     Err((m.outil_en_echec)(nom, &detail))
 }
 
+/// Ce qu'un outil du système a écrit, en texte. Sous Windows, `curl.exe` et `tar.exe`
+/// écrivent dans la page de code ANSI du système — 1252 en français —, où « révocation »
+/// n'est pas de l'UTF-8 : lu comme tel, il devenait « r�vocation » (issue #51). L'UTF-8
+/// valide passe d'abord, tel quel : les autres systèmes, et un Windows réglé en UTF-8.
+fn texte_d_un_outil(octets: &[u8]) -> String {
+    match std::str::from_utf8(octets) {
+        Ok(texte) => texte.to_owned(),
+        Err(_) => page_ansi(octets).unwrap_or_else(|| String::from_utf8_lossy(octets).into_owned()),
+    }
+}
+
+/// Des octets dans la page de code ANSI du système, en texte.
+#[cfg(target_os = "windows")]
+fn page_ansi(octets: &[u8]) -> Option<String> {
+    depuis_la_page(windows::Win32::Globalization::CP_ACP, octets)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn page_ansi(_octets: &[u8]) -> Option<String> {
+    None
+}
+
+/// Des octets dans la page de code `page`, en texte ; `None` s'ils n'en sont pas.
+#[cfg(target_os = "windows")]
+fn depuis_la_page(page: u32, octets: &[u8]) -> Option<String> {
+    use windows::Win32::Globalization::{MB_ERR_INVALID_CHARS, MultiByteToWideChar};
+    // Une première fois pour la place à prévoir, une seconde pour le texte.
+    let longueur = unsafe { MultiByteToWideChar(page, MB_ERR_INVALID_CHARS, octets, None) };
+    let mut large = vec![0u16; usize::try_from(longueur).ok().filter(|&n| n > 0)?];
+    let ecrits =
+        unsafe { MultiByteToWideChar(page, MB_ERR_INVALID_CHARS, octets, Some(&mut large)) };
+    large.truncate(usize::try_from(ecrits).ok().filter(|&n| n > 0)?);
+    String::from_utf16(&large).ok()
+}
+
 /// `curl`, réglé pour ne jamais attendre sans fin : une connexion qui ne s'établit pas, un
 /// transfert qui se traîne. D'une adresse `https`, il ne suit que des redirections `https`.
+///
+/// Sous Windows, il vérifie la révocation du certificat du serveur au mieux. Schannel la
+/// vérifie, et refuse la connexion entière s'il ne peut pas la lire. Or le certificat du
+/// GitLab, de Let's Encrypt, ne la publie que dans une liste en HTTP, qu'un réseau
+/// d'entreprise ne laisse pas toujours passer : la mise à jour y échouait à chaque essai,
+/// quand le navigateur téléchargeait l'archive sans peine (issue #51). Au mieux, un
+/// certificat connu révoqué reste refusé ; seule une liste injoignable est passée.
 fn curl(adresse: &str) -> Command {
     let mut commande = Command::new(outil("curl"));
     commande.args([
@@ -130,6 +172,9 @@ fn curl(adresse: &str) -> Command {
     ]);
     if adresse.starts_with("https://") {
         commande.args(["--proto", "=https", "--proto-redir", "=https"]);
+    }
+    if cfg!(target_os = "windows") {
+        commande.arg("--ssl-revoke-best-effort");
     }
     commande
         .arg("--user-agent")
@@ -509,6 +554,27 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// L'UTF-8 valide se lit tel quel, avant toute page de code : lu en 1252, « révocation »
+    /// deviendrait « rÃ©vocation ».
+    #[test]
+    fn texte_d_un_outil_lit_l_utf8_tel_quel() {
+        let texte = "La fonction de révocation n’a pas pu vérifier";
+        assert_eq!(texte_d_un_outil(texte.as_bytes()), texte);
+    }
+
+    /// Le message de `curl.exe` d'un Windows français, en 1252 (issue #51). Dans une page
+    /// ANSI d'un seul octet, celle des Windows européens, il se lit sans caractère perdu.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn texte_d_un_outil_lit_la_page_ansi_de_windows() {
+        let octets = b"La fonction de r\xe9vocation n\x92a pas pu v\xe9rifier la r\xe9vocation";
+        assert_eq!(
+            depuis_la_page(1252, octets).as_deref(),
+            Some("La fonction de révocation n’a pas pu vérifier la révocation")
+        );
+        assert!(!texte_d_un_outil(octets).contains('\u{FFFD}'));
     }
 
     #[test]
