@@ -5,13 +5,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.9.1] — 2026-11-24
+
 ### Corrigé
 
 - Sous Windows, la mise à jour passe sur un réseau qui ne laisse pas vérifier la révocation
   des certificats, comme souvent en entreprise. Elle y échouait à chaque essai, sur
   « CRYPT_E_NO_REVOCATION_CHECK ». Un certificat connu révoqué reste refusé. Une
-  installation touchée ne peut pas recevoir cette correction d'elle-même : la version qui
-  la porte s'installe une fois à la main. #51.
+  installation touchée ne peut pas recevoir cette correction d'elle-même : la 0.9.1 s'y
+  installe une fois à la main. #51.
 - Sous Windows, le message d'une mise à jour en échec garde ses accents. #51.
 
 ## [0.9.0] — 2026-11-21
