@@ -5,18 +5,30 @@
     "ignoreValues": [
       {
         "rule": "design-system-font",
-        "value": "archivo",
-        "createdAt": "2026-11-19T15:22:27.677Z",
-        "reason": "Le site (issue #12) a son propre monde, « La notice », choisi par Yves au tirage du 2026-11-19 ; DESIGN.md à la racine décrit l'éditeur egui, le site sera documenté dans site/DESIGN.md"
-      },
-      {
-        "rule": "side-tab",
-        "value": "*",
+        "value": "familjen grotesk",
         "files": [
           "site/actifs/site.css"
         ],
-        "createdAt": "2026-11-19T16:11:07.753Z",
-        "reason": "Agent : les seuls side-tab de la feuille sont les équerres .cadre__coin (46 px, deux côtés chacune) qui dessinent le cadre de sélection de la couverture, pas une carte bordée d'un côté"
+        "createdAt": "2026-11-27T21:21:51.406Z",
+        "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "ibm plex sans",
+        "files": [
+          "site/actifs/site.css"
+        ],
+        "createdAt": "2026-11-27T21:21:51.416Z",
+        "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "jetbrains mono",
+        "files": [
+          "site/actifs/site.css"
+        ],
+        "createdAt": "2026-11-27T21:21:51.425Z",
+        "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
       }
     ]
   }

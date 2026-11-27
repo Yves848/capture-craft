@@ -205,7 +205,7 @@ test('l\'écriture produit un dossier complet, actifs compris', () => {
   const sortie = mkdtempSync(join(tmpdir(), 'site-cc-'));
   try {
     ecrire(sortie, RACINE);
-    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/polices/archivo.woff2']) {
+    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
       assert.ok(existsSync(join(sortie, f)), f);
     }
   } finally {
