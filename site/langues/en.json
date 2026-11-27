@@ -26,7 +26,8 @@
       "nom": "Main navigation",
       "guide": "Guide",
       "telecharger": "Download",
-      "langues": "Language"
+      "langues": "Language",
+      "sombre": "Dark mode"
     },
     "touches": {
       "impr": "Print Screen"

@@ -186,9 +186,14 @@
     if (!ctx || !hote) return;
     var styles = getComputedStyle(racine);
     var jeton = function (n) { return styles.getPropertyValue(n).trim(); };
-    var teintes = ['--color-glyph-1', '--color-glyph-2', '--color-glyph-3', '--color-glyph-4', '--color-accent-deep'].map(jeton);
+    var teintes = [], bord = '';
+    // Les teintes suivent le mode : mode.js annonce chaque bascule par l'événement cc-mode.
+    function lireLesTeintes() {
+      teintes = ['--color-glyph-1', '--color-glyph-2', '--color-glyph-3', '--color-glyph-4', '--color-accent-deep'].map(jeton);
+      bord = jeton('--color-accent');
+    }
+    lireLesTeintes();
     var police = jeton('--font-outlier');
-    var bord = jeton('--color-accent');
     var CW = parseFloat(jeton('--cell-w')) || 8, CH = parseFloat(jeton('--cell-h')) || 16, LOUPE = 84;
     var l = 0, h = 0, dpr = 1, visible = false, pointeur = null, dernier = 0, raf = 0, t0 = performance.now();
     var calme = [], cols = 0, rangs = 0;
@@ -292,6 +297,7 @@
     });
     hote.addEventListener('pointerleave', function () { pointeur = null; if (mouvementReduit.matches) dessiner(0); });
     doc.addEventListener('visibilitychange', relancer);
+    doc.addEventListener('cc-mode', function () { lireLesTeintes(); dessiner(performance.now()); });
     if (mouvementReduit.addEventListener) mouvementReduit.addEventListener('change', relancer);
   }
   tous('[data-champ]').forEach(champ);

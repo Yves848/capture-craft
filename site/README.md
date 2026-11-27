@@ -36,6 +36,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `gabarits/fragments/` | Les morceaux inclus, dont les dessins (`symboles.html` porte les scènes) |
 | `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site. Le site ne copie aucun code tiers |
 | `actifs/icones.js` | Les icônes de l'application, transcrites d'`app/src/icones.rs` |
+| `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
 | `actifs/polices/` | Familjen Grotesk (titres), IBM Plex Sans (texte) et JetBrains Mono (noms de fichiers, code), toutes trois sous OFL 1.1, chacune avec sa licence ; `licences.txt` les relie |
 | `test/site.test.mjs` | Les contrôles |
 | `deploy/` | La mise en ligne |
@@ -77,6 +78,9 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - tous les liens et ancres internes résolus ;
 - `hreflang` réciproques ;
 - même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
+- chaque script et feuille que les pages chargent reçoit son empreinte à la mise en ligne ;
+- les deux blocs du mode sombre (choix du visiteur, système) déclarent les mêmes jetons ;
+- `mode.js` se charge dans `<head>`, sans `defer`, avant la feuille de style ;
 - `version` a sa section dans `CHANGELOG.md`, donc un tag ;
 - la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé.
 

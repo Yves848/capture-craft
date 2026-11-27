@@ -42,6 +42,38 @@ colors:
   app-jaune: "#ffd60a"
   app-bleu: "#0090ff"
   app-projecteur: "rgb(15 23 36 / 0.58)"
+  app-fenetre: "#ffffff"
+  app-bouton: "#ffffff"
+  # Mode sombre : les jetons qui bougent, redérivés des valeurs claires, teinte inchangée.
+  paper-sombre: "oklch(17% 0.014 258)"       # ≈ #0c1016
+  paper-2-sombre: "oklch(20% 0.016 258)"     # ≈ #12161d
+  paper-3-sombre: "oklch(23% 0.018 258)"     # ≈ #181d25
+  ink-sombre: "oklch(94% 0.01 255)"          # ≈ #e7ecf2
+  ink-2-sombre: "oklch(83% 0.014 256)"       # ≈ #c1c8d1
+  muted-sombre: "oklch(71% 0.016 256)"       # ≈ #9ba2ac
+  rule-sombre: "oklch(29% 0.016 258)"        # ≈ #262c33
+  rule-2-sombre: "oklch(37% 0.018 258)"      # ≈ #3a4049
+  accent-sombre: "oklch(70% 0.15 259)"       # ≈ #639efa
+  accent-deep-sombre: "oklch(77% 0.12 258)"  # ≈ #84b6ff
+  accent-edge-sombre: "oklch(48% 0.16 262)"  # ≈ #2757b6
+  accent-wash-sombre: "oklch(27% 0.05 259)"  # ≈ #17273f
+  accent-ink-sombre: "oklch(17% 0.03 262)"   # ≈ #080f1c
+  key-face-sombre: "oklch(25% 0.016 258)"    # ≈ #1d2229
+  key-edge-sombre: "oklch(11% 0.014 260)"    # ≈ #030409
+  glyph-1-sombre: "oklch(25% 0.03 256)"      # ≈ #182230
+  glyph-2-sombre: "oklch(32% 0.05 256)"      # ≈ #21344c
+  glyph-3-sombre: "oklch(42% 0.09 257)"      # ≈ #2b4d7d
+  glyph-4-sombre: "oklch(52% 0.13 258)"      # ≈ #3568b2
+  app-accent-sombre: "#0a6cff"
+  app-encre-sombre: "#ececee"
+  app-gris-sombre: "#9e9ea5"
+  app-gris-2-sombre: "#76767d"
+  app-barre-sombre: "#28282b"
+  app-groupe-sombre: "#1f1f22"
+  app-filet-sombre: "#3a3a3e"
+  app-toile-sombre: "#19191b"
+  app-fenetre-sombre: "#28282b"
+  app-bouton-sombre: "#3a3a3e"
 typography:
   display:
     fontFamily: "Familjen Grotesk, system-ui, sans-serif"
@@ -236,7 +268,8 @@ outils, l'essai à la main, les fichiers, les autres questions, la clôture de v
 pied en forme de lettre signée.
 
 **Key Characteristics :**
-- Clair, sans fond sombre de page ; le graphite ne tient que des panneaux.
+- Clair par défaut, sombre quand le système l'est ou que le visiteur le choisit : le même
+  système rendu deux fois, jamais inversé. En clair, le graphite ne tient que des panneaux.
 - Deux familles et une mono : Familjen Grotesk pour ce qui se lit comme titre ou se presse,
   IBM Plex Sans pour la prose, JetBrains Mono pour les valeurs machine.
 - Des touches à rebord qui s'enfoncent de 3 px ; c'est le seul relief franc du site.
@@ -300,7 +333,35 @@ le site que là. Le script de l'essai lit ces jetons (`getComputedStyle`) : auc
 est écrite en dur. Les scènes SVG de `symboles.html` gardent leurs teintes dans leurs
 attributs, comme une image.
 
+### Mode sombre
+Le même système, rendu une seconde fois. Chaque jeton qui bouge est redérivé de sa valeur
+claire, et la teinte ne bouge jamais (250 à 262). Le papier descend à 17 % ; `paper-2` et
+`paper-3` montent de 3 points chacun, car en sombre un plan qui en couvre un autre est plus
+clair que lui. L'encre monte à 94 %, `ink-2` à 83 %, `muted` à 71 % ; les filets passent à 29
+et 37 %. Le bleu de l'icône ne se lirait pas en texte sur ce papier : l'accent sombre monte à
+70 % et perd un peu de chroma, et la touche principale prend une encre sombre (`accent-ink` à
+17 %). `accent-deep` devient un survol plus clair (77 %). Les signes du champ vont de 25 à
+52 %, plus clairs que le papier comme ils étaient plus sombres en clair. Les touches ont une
+face à 25 % et un rebord à 11 %. Le graphite ne bouge pas : à 21 %, il reste un panneau plus
+clair que le papier.
+
+Les écrans dessinés passent dans le thème sombre de l'application, comme l'application suit
+celui du système. Les captures qu'ils montrent (les scènes de `symboles.html`) sont des images
+et ne changent pas. Deux jetons servent ce passage, tous deux blancs en clair : `app-fenetre`,
+le fond d'une fenêtre (la bibliothèque, la surface d'essai), et `app-bouton`, le fond d'un menu
+ou d'un bouton.
+
+Les contrastes ont été calculés dans les deux modes le 2026-11-27. En sombre : texte 16,0 sur
+`paper` ; `muted` 7,0 sur `paper-2` ; accent en texte 6,7 sur `paper-2` ; touche principale
+7,1 ; focus 6,7 sur `paper-2` ; outil actif de l'application, blanc sur `app-accent`, 4,56.
+
 ### Named Rules
+**La règle du second rendu.** Le sombre n'est pas une inversion : pas de `filter: invert()`,
+pas de gris retournés, pas de teinte déplacée. Tout jeton sombre est déclaré deux fois à
+l'identique : sous `[data-mode="dark"]`, le choix du visiteur, et sous
+`@media (prefers-color-scheme: dark)` pour `:root:not([data-mode])`, le système quand le
+visiteur n'a rien choisi. Un test vérifie que les deux blocs disent la même chose.
+
 **La règle du bleu unique.** Sur le papier, un seul accent, le bleu de l'icône, et ses trois
 forces. Pas de second accent, pas de dégradé de couleur, pas de rouge pour dire « jamais » :
 l'avis « jamais » du guide est en lavis bleu.
@@ -340,7 +401,8 @@ sans de travail, régulière, pour la prose ; une mono pour ce qui doit être 
 - **Lead** (Plex 400, interligne 1,45, `ink-2`, 30 à 52ch selon la section) : la phrase sous un
   titre. Le pied reprend ce corps pour sa lettre.
 - **Body** (Plex 400, 1rem, interligne 1,55, 65ch pour un paragraphe sans classe, 60ch dans le
-  guide) : le texte courant. Le gras est à 600.
+  guide) : le texte courant. Le gras est à 600. En sombre, le corps passe à 350
+  (`--body-weight`) : un texte clair sur fond sombre paraît plus gras.
 - **Small** (0,875rem) et **XS** (0,8125rem) : notes, mentions, barre d'état de l'essai.
 - **Label** (Familjen 500, 0,875rem, `muted`) : en-têtes de table, intitulé du sommaire,
   « macOS » et « Windows » du bloc à deux systèmes.
@@ -422,6 +484,12 @@ un rebord et s'enfoncent. Les écrans dessinés gardent les ombres de l'applicat
   bibliothèque posés dans l'écran de la chaîne, la capture dans l'éditeur dessiné et dans
   l'écran du sélecteur.
 
+En sombre, les ombres portées s'éteignent : `--shadow-card` devient transparente ; les touches
+gardent leur rebord net, perdent leur ombre portée, et leur reflet intérieur tombe à 7 % (30 %
+sur la touche principale). La profondeur vient de la clarté, chaque plan plus clair que celui
+qu'il couvre. Les écrans de l'application gardent leurs ombres, plus denses, et un filet clair
+d'un pixel autour de leurs fenêtres.
+
 ### Named Rules
 **La règle de la touche.** Seule une touche porte un rebord net, et elle s'enfonce à l'appui :
 `translateY(3px)` en 120 ms, le rebord remplacé par l'ombre intérieure. Une surface qui n'est
@@ -460,6 +528,16 @@ Liens à gauche, marque au centre, langues à droite, filet bas de 1 px sur le p
 et les langues sont en Familjen 500 à 0,875rem, `ink-2`, et passent en encre au survol ; la
 page courante (`aria-current="page"`) et la langue courante sont soulignées d'un filet bleu de
 1 px. Un lien d'évitement, caché au-dessus de la page, descend au focus.
+
+À droite des langues, le bouton du mode : 44 px, une icône dessinée (un disque à moitié
+plein), en `ink-2`, qui passe en encre sur `paper-2` au survol. `aria-pressed` dit si le
+sombre est affiché ; son libellé, « Mode sombre », est caché à l'œil et repris en bulle. Le
+bouton n'existe qu'avec le script. Un clic choisit l'autre mode et le garde (`localStorage`,
+clé `cc-mode`) ; un choix égal à celui du système s'efface, et la page suit de nouveau le
+système, même s'il change en cours de visite. `mode.js`, chargé dans `<head>` sans `defer` et
+avant la feuille, pose le mode avant le premier rendu, met la couleur de barre (`theme-color`)
+au papier affiché, et annonce chaque bascule par l'événement `cc-mode`, pour que le champ de
+signes relise ses teintes.
 
 ### Touches
 - **Touche** : face `key-face`, bord `rule-2`, rayon 6 px, 48 px de haut, `0 24px` de marge,
@@ -591,7 +669,8 @@ version et langues).
 Télécharger ouvre sur le champ de signes, son titre, et les trois systèmes en cartes coupées,
 touche en bas de carte, alignée quelle que soit la longueur du texte. La section Sources suit
 en 5/7 avec la commande en graphite. La racine `/` et la 404 sont une colonne centrée sur la
-hauteur de la fenêtre : l'icône à 72 px, le titre en Display S, des touches.
+hauteur de la fenêtre : l'icône à 72 px, le titre en Display S, des touches. Elles n'ont pas le bouton du mode : elles suivent le choix gardé,
+sinon le système.
 
 ### Mouvement
 Trois durées (`--dur-micro` 120 ms pour un appui, `--dur-short` 220 ms pour un survol,
@@ -605,8 +684,8 @@ change encore de temps au défilement, sans fondu.
 ### Named Rules
 **La règle de la page complète.** Sans script, tout est là : le texte, les liens, les cinq
 temps, les écrans dessinés, le choix des outils par `:has()`, les questions. Le script
-n'ajoute que le champ animé, la chaîne réglée, les lettres, l'essai, le bouton Copier et le
-choix de la plateforme.
+n'ajoute que le champ animé, la chaîne réglée, les lettres, l'essai, le bouton Copier, le
+choix de la plateforme et le bouton du mode. Sans script, la page suit le mode du système.
 
 **La règle du clavier poli.** La page ne vole aucune touche : les lettres du sélecteur et de
 l'essai n'écoutent que quand leur bloc a le focus, et cèdent dès que Ctrl, ⌘ ou Alt est tenu.
@@ -621,6 +700,9 @@ l'essai n'écoutent que quand leur bloc a le focus, et cèdent dès que Ctrl, �
   vérifie qu'aucune clé ne dort.
 - **Do** dessiner les écrans de l'application dans sa palette (`--app-*`) et les mettre à jour
   quand l'application change de barre d'outils.
+- **Do** redériver un jeton sombre de sa valeur claire sans bouger sa teinte, le déclarer dans
+  les deux blocs sombres, et calculer ses contrastes dans les deux modes : le rendu de
+  sloplint ne voit que le clair.
 - **Do** marquer `data-champ-calme` tout bloc de texte posé sur le champ de signes.
 - **Do** donner à chaque mouvement son état sous mouvement réduit et sans script.
 - **Do** écrire le français avec ses espaces : insécable avant « : » et dans « », fine
@@ -638,7 +720,7 @@ l'essai n'écoutent que quand leur bloc a le focus, et cèdent dès que Ctrl, �
   `on…`.
 - **Don't** écrire de tiret cadratin, ni dans les gabarits, ni dans les langues, ni dans la
   feuille, le script ou ce document. Un test l'interdit dans le texte visible.
-- **Don't** poser un second accent, un dégradé de couleur, un fond sombre de page, une photo,
+- **Don't** poser un second accent, un dégradé de couleur, un fond sombre de page hors du mode sombre, une photo,
   une vidéo, un texte cinétique ou une indication « faites défiler ».
 - **Don't** donner un rebord décalé à autre chose qu'une touche, ni couper un panneau sur
   quatre coins.
@@ -689,6 +771,9 @@ garder leurs proportions 16/10 et leur panneau coupé.
   Linux dans Chromium, à 1440, 1280 et 390 px, sous mouvement réduit et sans script. Aucun
   navigateur réel sous Windows ou macOS n'a été vu : lissage des polices, ombres des touches et
   rendu du canevas y restent à confirmer.
+- **Le mode sombre hors de Chromium.** Il n'a été vu que dans Chromium sous Linux, par
+  émulation de `prefers-color-scheme`. La couleur de barre n'a été vérifiée que dans le DOM,
+  pas sur un navigateur mobile.
 - **La police du champ de signes.** JetBrains Mono n'est pas préchargée. Le canevas se
   redessine dès qu'elle est chargée (`document.fonts.load`) : la toute première image peut
   passer dans la mono de repli. Non observé.
