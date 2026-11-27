@@ -5,6 +5,12 @@
         <a href="{{lien guide}}" data-page-lien="guide">{{t commun.nav.guide}}</a>
         <a href="{{lien telecharger}}" data-page-lien="telecharger">{{t commun.nav.telecharger}}</a>
       </nav>
-      <span class="langues" role="group" aria-label="{{t commun.nav.langues}}">{{var langues}}</span>
+      <div class="entete__droite">
+        <span class="langues" role="group" aria-label="{{t commun.nav.langues}}">{{var langues}}</span>
+        <button class="mode-bouton" type="button" data-mode-bouton aria-pressed="false" title="{{t commun.nav.sombre}}">
+          <svg class="icone" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.25a6.75 6.75 0 0 1 0 13.5z" fill="currentColor"/></svg>
+          <span class="visuellement-cache">{{t commun.nav.sombre}}</span>
+        </button>
+      </div>
     </div>
   </header>

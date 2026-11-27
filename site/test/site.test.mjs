@@ -130,6 +130,55 @@ test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
   assert.deepEqual(fautes, []);
 });
 
+// --- Le mode sombre : un choix du visiteur ou, sans choix, celui du système.
+
+/** Les déclarations d'un bloc de site.css, à partir de son sélecteur, dans l'ordre. */
+function declarations(css, selecteur) {
+  const debut = css.indexOf(`${selecteur} {`);
+  assert.ok(debut >= 0, `site.css : bloc ${selecteur} absent`);
+  const fin = css.indexOf('}', debut);
+  return [...css.slice(css.indexOf('{', debut) + 1, fin).matchAll(/([\w-]+):\s*([^;]+);/g)].map((m) => `${m[1]}: ${m[2].trim()}`);
+}
+
+test('le mode sombre choisi et celui du système déclarent les mêmes jetons', () => {
+  // Deux copies du même bloc : l'une sert le bouton, l'autre le système sans choix gardé.
+  // Une valeur corrigée dans une seule donnerait deux sombres, selon le chemin du visiteur.
+  const css = readFileSync(join(RACINE, 'actifs', 'site.css'), 'utf8');
+  const choisi = declarations(css, '[data-mode="dark"]');
+  const systeme = declarations(css, ':root:not([data-mode])');
+  assert.ok(choisi.length > 20, 'le bloc sombre a perdu ses jetons');
+  assert.deepEqual(systeme, choisi);
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-mode\]\) \{/,
+    'le bloc du système doit vivre sous @media (prefers-color-scheme: dark)');
+});
+
+test('chaque page pose son mode avant la feuille de style, sans attendre', () => {
+  // Un mode.js différé ou placé après la feuille laisserait passer une image claire
+  // avant la sombre : rien ne casse, la page clignote.
+  const fautes = [];
+  for (const [chemin, html] of pagesHtml) {
+    const tete = html.slice(0, html.indexOf('</head>'));
+    const script = tete.match(/<script\b[^>]*\bsrc="[^"]*actifs\/mode\.js"[^>]*>/);
+    if (!script) { fautes.push(`${chemin} : mode.js absent de <head>`); continue; }
+    if (/\s(defer|async)\b/.test(script[0])) fautes.push(`${chemin} : mode.js différé`);
+    if (tete.indexOf(script[0]) > tete.search(/<link rel="stylesheet"/)) fautes.push(`${chemin} : mode.js après la feuille`);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test('la mise en ligne empreinte chaque script et chaque feuille que les pages chargent', () => {
+  // Un actif chargé sans empreinte resterait en cache chez le visiteur après une mise à jour.
+  const script = readFileSync(join(RACINE, 'deploy', 'mise-en-ligne.sh'), 'utf8');
+  const boucle = script.match(/^for rel in ([^;]+); do$/m);
+  assert.ok(boucle, 'mise-en-ligne.sh : la boucle des empreintes est introuvable');
+  const empreintes = new Set(boucle[1].trim().split(/\s+/));
+  const charges = new Set();
+  for (const [, html] of pagesHtml) {
+    for (const m of html.matchAll(/(?:src|href)="[^"]*actifs\/([\w./-]+\.(?:js|css))"/g)) charges.add(m[1]);
+  }
+  assert.deepEqual([...charges].filter((f) => !empreintes.has(f)).sort(), []);
+});
+
 // --- La version publiée : ce que la page Télécharger propose, et sous quel nom.
 
 /** Les chemins des archives dans la release, tels que scripts/publier-version.sh les déclare. */
@@ -205,7 +254,7 @@ test('l\'écriture produit un dossier complet, actifs compris', () => {
   const sortie = mkdtempSync(join(tmpdir(), 'site-cc-'));
   try {
     ecrire(sortie, RACINE);
-    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
+    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/mode.js', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
       assert.ok(existsSync(join(sortie, f)), f);
     }
   } finally {

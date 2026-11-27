@@ -1,6 +1,6 @@
 /* Hallmark · shape: conversational-faq · genre: modern-minimal · theme: Cobalt (deal 2/3, seed capture-craft-desktop-screen-capture-1d45·f9593767·2026-11-27·r0) · redesign: full
  * hero: counter · nav: masthead · footer: letter close · imagery: product built (the editor, drawn) · signature: the chain, from frozen screen to library, pinned beside its five steps
- * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+ * axes: light/grotesk-sans/cool · modes: light+dark (system, or the header toggle) · posture: restrained · contrast: pass, both modes · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V4 · weakest: E, the hero editor carries five annotations at once; the tools switcher then shows them one at a time */
 /* Hallmark · waive 84 · the editor and the chain are drawn in HTML and SVG · Yves chose drawn screens for #52: the only machine here runs the GNOME build, and visitors run macOS and Windows */
 /* Hallmark · waive 44c · the guide's 316px head sits over its contents list, and the download head runs straight into its three archives · both are tool pages whose first screen is the work itself, the guide's contents and the download's archives */
@@ -63,13 +63,67 @@
   --app-hud: #1f1f22; --app-voile: rgb(15 23 36 / 0.46); --app-voile-clair: rgb(15 23 36 / 0.34); --app-ombre: rgb(0 0 0 / 0.28);
   --app-rouge: #e5484d; --app-jaune: #ffd60a; --app-bleu: #0090ff; --app-projecteur: rgb(15 23 36 / 0.58);
   --app-carte: 0 18px 40px -12px rgb(8 20 50 / 0.45), 0 0 0 1px rgb(0 0 0 / 0.08);
+  --app-fenetre: #ffffff; --app-bouton: #ffffff;
+  --body-weight: 400;
+}
+
+/* ------------------------------------------------------------ mode sombre -- */
+/* Le même système, rendu une seconde fois : le papier descend à 17 %, l'encre monte à 94 %, la
+   teinte ne bouge pas. L'accent s'éclaircit pour se lire en texte, et la touche principale prend
+   une encre sombre. Les ombres portées s'éteignent ; la profondeur vient de la clarté, chaque
+   plan plus clair que celui qu'il couvre. Les écrans dessinés de l'application passent dans son
+   thème sombre, comme l'application suit celui du système ; les captures qu'ils montrent ne
+   changent pas.
+   Sans choix gardé, la page suit le système ; mode.js pose data-mode quand le visiteur choisit.
+   Les deux blocs ci-dessous sont identiques, et un test le vérifie. */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(17% 0.014 258); --color-paper-2: oklch(20% 0.016 258); --color-paper-3: oklch(23% 0.018 258);
+  --color-ink: oklch(94% 0.01 255); --color-ink-2: oklch(83% 0.014 256); --color-muted: oklch(71% 0.016 256);
+  --color-rule: oklch(29% 0.016 258); --color-rule-2: oklch(37% 0.018 258);
+  --color-accent: oklch(70% 0.15 259); --color-accent-wash: oklch(27% 0.05 259); --color-accent-ink: oklch(17% 0.03 262); --color-focus: oklch(70% 0.15 259);
+  --color-accent-deep: oklch(77% 0.12 258); --color-accent-edge: oklch(48% 0.16 262);
+  --color-glyph-1: oklch(25% 0.03 256); --color-glyph-2: oklch(32% 0.05 256); --color-glyph-3: oklch(42% 0.09 257); --color-glyph-4: oklch(52% 0.13 258);
+  --color-key-face: oklch(25% 0.016 258); --color-key-edge: oklch(11% 0.014 260);
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), inset 0 1px 0 oklch(100% 0 0 / 0.07);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), inset 0 1px 0 oklch(100% 0 0 / 0.3);
+  --shadow-key-press: inset 0 1px 2px oklch(8% 0.02 262 / 0.6);
+  --shadow-tray: inset 0 1px 2px oklch(8% 0.02 262 / 0.5);
+  --body-weight: 350;
+  --app-accent: #0a6cff; --app-encre: #ececee; --app-gris: #9e9ea5; --app-gris-2: #76767d;
+  --app-barre: #28282b; --app-groupe: #1f1f22; --app-filet: #3a3a3e; --app-toile: #19191b; --app-survol: rgb(255 255 255 / 0.086);
+  --app-ombre: rgb(0 0 0 / 0.59); --app-carte: 0 18px 40px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.1);
+  --app-fenetre: #28282b; --app-bouton: #3a3a3e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    --color-paper: oklch(17% 0.014 258); --color-paper-2: oklch(20% 0.016 258); --color-paper-3: oklch(23% 0.018 258);
+    --color-ink: oklch(94% 0.01 255); --color-ink-2: oklch(83% 0.014 256); --color-muted: oklch(71% 0.016 256);
+    --color-rule: oklch(29% 0.016 258); --color-rule-2: oklch(37% 0.018 258);
+    --color-accent: oklch(70% 0.15 259); --color-accent-wash: oklch(27% 0.05 259); --color-accent-ink: oklch(17% 0.03 262); --color-focus: oklch(70% 0.15 259);
+    --color-accent-deep: oklch(77% 0.12 258); --color-accent-edge: oklch(48% 0.16 262);
+    --color-glyph-1: oklch(25% 0.03 256); --color-glyph-2: oklch(32% 0.05 256); --color-glyph-3: oklch(42% 0.09 257); --color-glyph-4: oklch(52% 0.13 258);
+    --color-key-face: oklch(25% 0.016 258); --color-key-edge: oklch(11% 0.014 260);
+    --shadow-card: 0 0 0 0 transparent;
+    --shadow-key: 0 3px 0 0 var(--color-key-edge), inset 0 1px 0 oklch(100% 0 0 / 0.07);
+    --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), inset 0 1px 0 oklch(100% 0 0 / 0.3);
+    --shadow-key-press: inset 0 1px 2px oklch(8% 0.02 262 / 0.6);
+    --shadow-tray: inset 0 1px 2px oklch(8% 0.02 262 / 0.5);
+    --body-weight: 350;
+    --app-accent: #0a6cff; --app-encre: #ececee; --app-gris: #9e9ea5; --app-gris-2: #76767d;
+    --app-barre: #28282b; --app-groupe: #1f1f22; --app-filet: #3a3a3e; --app-toile: #19191b; --app-survol: rgb(255 255 255 / 0.086);
+    --app-ombre: rgb(0 0 0 / 0.59); --app-carte: 0 18px 40px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.1);
+    --app-fenetre: #28282b; --app-bouton: #3a3a3e;
+  }
 }
 
 /* ------------------------------------------------------------------- socle -- */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-lg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: var(--body-weight); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
 ::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 a { color: inherit; text-decoration-thickness: 1px; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; transition: text-decoration-color var(--dur-short) var(--ease-out); }
@@ -134,7 +188,14 @@ main:focus { outline: none; }
 .entete__nav a, .langues__a { font: 500 var(--text-sm)/1 var(--font-display); color: var(--color-ink-2); text-decoration: none; padding-block: var(--space-xs); border-bottom: 1px solid transparent; transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
 .entete__nav a:hover, .langues__a:hover { color: var(--color-ink); }
 .entete__nav a[aria-current="page"], .langues__a[aria-current="true"] { color: var(--color-ink); border-bottom-color: var(--color-accent); }
-.langues { grid-area: langues; justify-self: end; display: flex; gap: var(--space-md); }
+.entete__droite { grid-area: langues; justify-self: end; display: flex; align-items: center; gap: var(--space-sm); }
+.langues { display: flex; gap: var(--space-md); }
+/* Le mode se choisit en script : sans lui, la page suit le système et le bouton n'existe pas. */
+.mode-bouton { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-inline-end: calc(-1 * var(--space-sm)); padding: 0; border: 0; border-radius: var(--radius-input); background: none; color: var(--color-ink-2); cursor: pointer; transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.mode-bouton:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.mode-bouton:active { background: var(--color-paper-3); }
+.mode-bouton:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+html:not(.js) .mode-bouton { display: none; }
 
 /* ------------------------------------------------------------------ le pied -- */
 .pied { border-top: 1px solid var(--color-rule); padding-block: var(--space-3xl) var(--space-xl); }
@@ -175,11 +236,11 @@ main:focus { outline: none; }
 .editeur__groupe > span { display: inline-flex; }
 .editeur__groupe > span .icone { padding: 0; }
 .editeur .est-actif { background: var(--app-accent); color: var(--app-blanc); }
-.editeur__menu { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.3em 0.45em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-blanc); }
+.editeur__menu { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.3em 0.45em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-bouton); }
 .editeur__menu::after { content: ""; width: 0.38em; height: 0.38em; margin: -0.2em 0.1em 0 0; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
 .editeur__pastille { width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--app-rouge); box-shadow: inset 0 0 0 1px var(--app-survol); }
 .editeur__fin { display: flex; gap: 0.4em; margin-left: auto; }
-.editeur__bouton { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.38em 0.7em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-blanc); white-space: nowrap; font-size: 1.05em; }
+.editeur__bouton { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.38em 0.7em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-bouton); white-space: nowrap; font-size: 1.05em; }
 .editeur__bouton .icone { width: 1.25em; height: 1.25em; }
 .editeur__bouton--copier { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-blanc); }
 .editeur__toile { padding: 1.8em; background: var(--app-toile); }
@@ -253,8 +314,8 @@ main:focus { outline: none; }
 [data-temps="3"] .vignette { transform: none; }
 .vignette > svg { width: 100%; height: 100%; }
 .vignette__voile { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em; background: var(--app-voile-clair); font-size: 1.25cqi; font-weight: 500; }
-.vignette__voile span { min-width: 7em; padding: 0.4em 1em; border-radius: 0.5em; background: var(--app-blanc); text-align: center; }
-.vignette__coin { position: absolute; top: 5%; display: grid; place-items: center; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: var(--app-blanc); box-shadow: 0 0 0 1px var(--app-survol); }
+.vignette__voile span { min-width: 7em; padding: 0.4em 1em; border-radius: 0.5em; background: var(--app-bouton); color: var(--app-encre); text-align: center; }
+.vignette__coin { position: absolute; top: 5%; display: grid; place-items: center; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: var(--app-bouton); color: var(--app-encre); box-shadow: 0 0 0 1px var(--app-survol); }
 .vignette__coin .icone { width: 1.6cqi; height: 1.6cqi; }
 .vignette__coin--fermer { left: 4%; }
 .vignette__coin--epingle { right: 4%; }
@@ -265,7 +326,7 @@ main:focus { outline: none; }
 .editeur--plein .editeur__toile svg { width: auto; height: 100%; max-width: 100%; }
 
 .couche--bibliotheque { display: grid; padding: 3.5%; background: var(--app-toile); }
-.bibli { display: flex; flex-direction: column; gap: 1.2em; min-height: 0; padding: 1.6em; border-radius: 0.8em; background: var(--app-blanc); box-shadow: var(--app-carte); font-size: 1.3cqi; }
+.bibli { display: flex; flex-direction: column; gap: 1.2em; min-height: 0; padding: 1.6em; border-radius: 0.8em; background: var(--app-fenetre); color: var(--app-encre); box-shadow: var(--app-carte); font-size: 1.3cqi; }
 .bibli__tete { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: 1.15em; }
 .bibli__chercher { display: inline-flex; align-items: center; gap: 0.4em; min-width: 12em; padding: 0.35em 0.6em; border: 1px solid var(--app-filet); border-radius: 0.45em; color: var(--app-gris); font-size: 0.85em; }
 .bibli__chercher .icone { width: 1.1em; height: 1.1em; }
@@ -309,7 +370,7 @@ main:focus { outline: none; }
 
 /* ------------------------------------------------------------------- l'essai -- */
 .essai__tete .lead { max-width: 52ch; }
-.surface { margin-top: var(--space-xl); overflow: hidden; border: 1px solid var(--color-rule-2); background: var(--app-blanc); box-shadow: var(--shadow-card); color: var(--app-encre); }
+.surface { margin-top: var(--space-xl); overflow: hidden; border: 1px solid var(--color-rule-2); background: var(--app-fenetre); box-shadow: var(--shadow-card); color: var(--app-encre); }
 .surface__barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding: var(--space-sm); background: var(--app-barre); border-bottom: 1px solid var(--app-filet); }
 .surface__outils { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-2xs); border-radius: 10px; background: var(--app-groupe); }
 .surface__outils button { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 0; border-radius: 7px; background: transparent; font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }

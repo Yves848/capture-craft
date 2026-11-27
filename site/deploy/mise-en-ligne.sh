@@ -101,7 +101,7 @@ PUBLIE="$WORK_DIR/site"
   ecrire(sortie, racine);
 ' "$SITE_SRC" "$PUBLIE"
 
-for rel in site.css site.js icones.js; do
+for rel in site.css site.js icones.js mode.js; do
   v="$(empreinte "$PUBLIE/actifs/$rel")"
   motif="$(printf '%s' "actifs/$rel" | sed 's/[.]/[.]/g')"
   echo "Empreinte : $rel?v=$v"
