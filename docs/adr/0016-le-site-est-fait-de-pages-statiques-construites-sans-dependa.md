@@ -73,3 +73,6 @@ lie aucun exécutable tant que `premiereVersion` vaut `null` dans `site/site.jso
 
 - Poser l'enregistrement DNS de `capture-craft.yg-devworks.com` avant la première
   publication.
+- 2026-11-27 (#52) : la refonte retire ScrollCraft. La chaîne de l'accueil s'épingle en CSS
+  (`position: sticky`) et suit le défilement par `IntersectionObserver` ; le site ne copie plus
+  aucun code tiers.

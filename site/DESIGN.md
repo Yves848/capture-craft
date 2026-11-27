@@ -1,666 +1,699 @@
 ---
 name: Capture-Craft, le site
-description: La notice de Capture-Craft, un mode opératoire imprimé, numéroté, annoté avec les outils mêmes de l'application.
+description: Le monde « Cobalt » du site public. Papier froid, filets, touches de clavier qui s'enfoncent, panneaux coupés, graphite pour ce qui se recopie, un seul bleu, celui de l'icône.
 colors:
-  papier: "#ffffff"
-  papier-2: "#f2f4f8"
-  papier-3: "#e4e9f1"
-  encre: "#0f1724"
-  encre-2: "#4b5568"
-  encre-3: "#8a93a6"
-  filet: "#d6dce6"
-  bleu: "#1662e0"
-  bleu-fonce: "#0d4fbf"
-  bleu-nuit: "#082a66"
-  jaune: "#ffd60a"
-  rouge: "#e5484d"
-  rose-jamais: "#fff1f1"
-  code-texte: "#e8edf6"
-  code-commentaire: "#9fb0c8"
+  paper: "oklch(98.6% 0.005 250)"            # ≈ #f8fbfe
+  paper-2: "oklch(96.2% 0.008 252)"          # ≈ #eff3f8
+  paper-3: "oklch(93% 0.011 252)"            # ≈ #e3e8ef
+  ink: "oklch(21% 0.028 262)"                # ≈ #111825
+  ink-2: "oklch(36% 0.022 260)"              # ≈ #363e49
+  muted: "oklch(50% 0.018 258)"              # ≈ #5d646e
+  rule: "oklch(90% 0.009 252)"               # ≈ #dadee4
+  rule-2: "oklch(83% 0.012 252)"             # ≈ #c2c8cf
+  accent: "oklch(53.2% 0.205 260.6)"         # ≈ #1662e0, le bleu de l'icône
+  accent-deep: "oklch(44% 0.2 262)"          # ≈ #0244be
+  accent-edge: "oklch(40% 0.17 262)"         # ≈ #093da1
+  accent-2: "oklch(76% 0.13 256)"            # ≈ #78b3ff
+  accent-wash: "oklch(95% 0.028 258)"        # ≈ #e3f0ff
+  accent-ink: "oklch(98.6% 0.005 250)"       # ≈ #f8fbfe
+  key-face: "oklch(99.4% 0.003 250)"         # ≈ #fcfdff
+  key-edge: "oklch(80% 0.016 254)"           # ≈ #b7bec8
+  graphite: "oklch(21% 0.024 262)"           # ≈ #121823
+  graphite-2: "oklch(26.5% 0.026 262)"       # ≈ #1e2532
+  graphite-ink: "oklch(93% 0.010 250)"       # ≈ #e3e8ee
+  graphite-muted: "oklch(69% 0.022 256)"     # ≈ #939ca9
+  graphite-glyph-1: "oklch(33% 0.03 262)"    # ≈ #2d3645
+  graphite-glyph-2: "oklch(41% 0.05 260)"    # ≈ #3a4b66
+  glyph-1: "oklch(89% 0.025 254)"            # ≈ #d0dceb
+  glyph-2: "oklch(81% 0.045 255)"            # ≈ #aec3de
+  glyph-3: "oklch(70% 0.085 256)"            # ≈ #7ba1d3
+  glyph-4: "oklch(60% 0.13 257)"             # ≈ #4a81cc
+  app-accent: "#0068d6"
+  app-blanc: "#ffffff"
+  app-encre: "#1d1d1f"
+  app-gris: "#5c5c62"
+  app-gris-2: "#636368"
+  app-barre: "#f5f5f6"
+  app-groupe: "#e8e8eb"
+  app-filet: "#d4d4d8"
+  app-toile: "#e4e7ec"
+  app-hud: "#1f1f22"
+  app-rouge: "#e5484d"
+  app-jaune: "#ffd60a"
+  app-bleu: "#0090ff"
+  app-projecteur: "rgb(15 23 36 / 0.58)"
 typography:
-  affiche:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(2.5rem, 0.9rem + 4.2vw, 5.4rem)"
-    fontWeight: 790
-    lineHeight: 0.93
-    letterSpacing: "-0.04em"
-    fontVariation: "'wdth' 125"
-  titre:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(2.05rem, 1.2rem + 2.7vw, 3.75rem)"
-    fontWeight: 760
-    lineHeight: 1
-    letterSpacing: "-0.03em"
-    fontVariation: "'wdth' 118"
-  sous-titre:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(1.3rem, 1.12rem + 0.6vw, 1.6rem)"
-    fontWeight: 700
-    lineHeight: 1.15
+  display:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "clamp(2.75rem, 4.2vw + 0.75rem, 4.75rem)"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "-0.028em"
+  display-s:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 4vw + 0.5rem, 3.75rem)"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "-0.028em"
+  section:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "clamp(2rem, 2.5vw + 1rem, 3.5rem)"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "-0.028em"
+  title:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem)"
+    fontWeight: 500
+    lineHeight: 1.2
     letterSpacing: "-0.012em"
-    fontVariation: "'wdth' 110"
-  chapeau:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(1.1rem, 1rem + 0.45vw, 1.3rem)"
+  lead:
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontSize: "clamp(1.125rem, 0.35vw + 1rem, 1.375rem)"
     fontWeight: 400
-    lineHeight: 1.5
-  texte:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "clamp(1rem, 0.96rem + 0.2vw, 1.0875rem)"
+    lineHeight: 1.45
+  body:
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.6
-    letterSpacing: "0"
-  petit:
-    fontFamily: "Archivo, system-ui, sans-serif"
+    lineHeight: 1.55
+  small:
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.6
-  etiquette:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "0.8125rem"
-    fontWeight: 650
-    letterSpacing: "0.03em"
-    fontVariation: "'wdth' 112"
+    lineHeight: 1.4
+  label:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: 1.3
+  key:
+    fontFamily: "Familjen Grotesk, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1
   mono:
-    fontFamily: "ui-monospace, SF Mono, Cascadia Mono, Menlo, Consolas, monospace"
-    fontSize: "0.9em"
-    fontFeature: "'tnum'"
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "0.92em"
+    fontWeight: 400
 rounded:
-  touche: "6px"
-  bouton: "8px"
-  fenetre: "12px"
-  vignette: "14px"
-  pastille: "50%"
+  kbd: "4px"
+  input: "6px"
+  card: "8px"
+  cut: "16px"
+  cut-soft: "4px"
 spacing:
-  gouttiere: "clamp(16px, 4.4vw, 64px)"
-  section: "clamp(4.5rem, 9vw, 9.5rem)"
-  largeur: "84rem"
+  3xs: "2px"
+  2xs: "4px"
+  xs: "8px"
+  sm: "12px"
+  md: "16px"
+  lg: "24px"
+  xl: "40px"
+  2xl: "64px"
+  3xl: "96px"
+  container: "1440px"
+  gutter: "64px"
+  gap-columns: "32px"
+  section: "120px"
 components:
-  bouton-principal:
-    backgroundColor: "{colors.bleu}"
-    textColor: "{colors.papier}"
-    rounded: "{rounded.bouton}"
-    padding: "0 1.15em"
-    height: "46px"
-  bouton-principal-hover:
-    backgroundColor: "{colors.bleu-fonce}"
-  bouton-second:
-    backgroundColor: "{colors.papier}"
-    textColor: "{colors.encre}"
-    rounded: "{rounded.bouton}"
-    padding: "0 1.15em"
-    height: "46px"
-  bouton-second-hover:
-    backgroundColor: "{colors.papier-2}"
-  bouton-inverse:
-    backgroundColor: "{colors.papier}"
-    textColor: "{colors.bleu-fonce}"
-    rounded: "{rounded.bouton}"
-    padding: "0 1.15em"
-    height: "46px"
-  bouton-inverse-hover:
-    backgroundColor: "{colors.papier-2}"
-  pastille:
-    backgroundColor: "{colors.bleu}"
-    textColor: "{colors.papier}"
-    rounded: "{rounded.pastille}"
-    size: "2rem"
-  pastille-grande:
-    backgroundColor: "{colors.bleu}"
-    textColor: "{colors.papier}"
-    rounded: "{rounded.pastille}"
-    size: "2.75rem"
-  pastille-renvoi:
-    backgroundColor: "{colors.jaune}"
-    textColor: "{colors.encre}"
-    rounded: "{rounded.pastille}"
-    size: "1.7rem"
-  touche:
-    backgroundColor: "{colors.papier}"
-    textColor: "{colors.encre}"
-    rounded: "{rounded.touche}"
-    height: "1.85em"
-    padding: "0 0.45em"
-  cote:
-    backgroundColor: "{colors.encre}"
-    textColor: "{colors.papier}"
+  key:
+    backgroundColor: "{colors.key-face}"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.input}"
+    padding: "0 24px"
+    height: "48px"
+  key-hover:
+    backgroundColor: "{colors.paper}"
+  key-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.input}"
+    padding: "0 24px"
+    height: "48px"
+  key-primary-hover:
+    backgroundColor: "{colors.accent-deep}"
+  key-small:
+    backgroundColor: "{colors.key-face}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.input}"
+    padding: "0 16px"
+    height: "44px"
+  kbd:
+    backgroundColor: "{colors.key-face}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.kbd}"
+    height: "1.75em"
+    padding: "0 0.42em"
+  tool-key:
+    backgroundColor: "{colors.key-face}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.input}"
+    padding: "0 12px"
+    height: "44px"
+  tool-key-checked:
+    backgroundColor: "{colors.paper-2}"
+    textColor: "{colors.accent}"
+  key-tray:
+    backgroundColor: "{colors.paper-3}"
+    rounded: "{rounded.card}"
+    padding: "8px"
+  panel-cut:
+    backgroundColor: "{colors.paper}"
+    rounded: "{rounded.cut}"
+  archive-card:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    padding: "40px 24px 24px"
+  graphite-panel:
+    backgroundColor: "{colors.graphite}"
+    textColor: "{colors.graphite-ink}"
     typography: "{typography.mono}"
-    rounded: "{rounded.touche}"
-    padding: "3px 9px"
-  vignette:
-    backgroundColor: "{colors.papier}"
-    textColor: "{colors.encre}"
-    rounded: "{rounded.vignette}"
-    padding: "12px"
-  avis:
-    backgroundColor: "{colors.papier-2}"
-    textColor: "{colors.encre-2}"
-    rounded: "10px"
-    padding: "14px 16px"
-  avis-jamais:
-    backgroundColor: "{colors.rose-jamais}"
-    textColor: "{colors.encre-2}"
-    rounded: "10px"
-    padding: "14px 16px"
-  bloc-code:
-    backgroundColor: "{colors.encre}"
-    textColor: "{colors.code-texte}"
-    typography: "{typography.mono}"
-    rounded: "10px"
-    padding: "16px 18px"
-  mentions:
-    backgroundColor: "{colors.encre}"
-    textColor: "{colors.papier}"
-    typography: "{typography.petit}"
-    padding: "40px 0 36px"
+    rounded: "{rounded.cut}"
+    padding: "24px"
+  copy-key:
+    backgroundColor: "{colors.graphite-2}"
+    textColor: "{colors.graphite-ink}"
+    rounded: "{rounded.input}"
+    height: "44px"
+  notice:
+    backgroundColor: "{colors.paper-2}"
+    textColor: "{colors.ink}"
+    padding: "16px 24px"
+  notice-never:
+    backgroundColor: "{colors.accent-wash}"
+    textColor: "{colors.ink}"
+    padding: "16px 24px"
+  step-number:
+    backgroundColor: "{colors.key-face}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.input}"
+    size: "1.9em"
+  hud:
+    backgroundColor: "{colors.app-hud}"
+    textColor: "{colors.app-blanc}"
 ---
 
 # Design System: Capture-Craft, le site
 
 Ce document décrit le système visuel du site public de Capture-Craft (`site/`), tel qu'il est
-livré le 2026-11-19 (issue #12). Il est tiré de `site/actifs/site.css`, `site/actifs/site.js`,
-des gabarits et de `site/langues/fr.json`, et vérifié sur l'aperçu `/fr/`. L'éditeur de
-l'application a son propre système, dans le [DESIGN.md](../DESIGN.md) de la racine ; ce
-document ne le remplace pas. La direction d'origine est le contrat « La notice »
-(`.impeccable/surfaces/site-gabarits-accueil-html.md`) ; le parcours de l'accueil est dans
-[BRIEF.md](BRIEF.md). Là où le contrat et le site livré divergent, c'est le site livré qui
-est décrit ici, et l'écart est dit.
+livré le 2026-11-27 par la refonte de l'issue #52. Il remplace le monde « La notice » de
+l'issue #12 (Archivo, papier blanc, aplats bleus, pastilles numérotées, cadre de sélection à
+quatre coins, scène pilotée par ScrollCraft) : rien de ce monde ne reste en vigueur. Il est
+tiré de `site/actifs/site.css` (jetons sur `:root`, en tête de feuille), `site/actifs/site.js`,
+des gabarits de `site/gabarits/` et de `site/langues/fr.json`, et confronté aux vues servies
+de `.hallmark/apres/` et `.hallmark/shots/`. Là où le résumé de la refonte et le code livré
+divergent, c'est le code livré qui est décrit. L'éditeur de l'application a son propre
+système, dans le [DESIGN.md](../DESIGN.md) de la racine ; ce document ne le remplace pas. Le
+parcours de l'accueil est dans [BRIEF.md](BRIEF.md).
 
-Les titres des huit sections restent en anglais : c'est la forme canonique du format
-DESIGN.md, que les outils lisent.
+Les jetons de couleur sont normatifs dans leur forme OKLCH, celle de la feuille ; les valeurs
+hexadécimales en commentaire ne sont que des repères. Les titres de section restent en
+anglais : c'est la forme canonique du format DESIGN.md, que les outils lisent.
 
 ## Overview
 
-**Creative North Star : « La notice »**
+**Creative North Star : « Cobalt », l'atelier d'un outil de capture**
 
-Le site est la notice de Capture-Craft : un mode opératoire imprimé, numéroté, annoté avec
-les outils mêmes de l'application. Chaque étape a un numéro, et ce numéro est son adresse
-(`#etape-3` sur l'accueil, `#annoter` dans le guide, avec la pastille 5). Les figures sont
-dessinées au trait, légendées, cotées en pixels. Le site refuse la page de catégorie : pas
-de titre centré, pas de grande capture flottante sur dégradé, pas de grille de fonctions.
+Le site montre l'outil au travail plutôt que d'en parler. Ses matières sont celles d'un poste
+de travail : du papier froid presque blanc, des filets fins, des touches de clavier qu'on
+enfonce, des panneaux coupés en biais sur deux coins opposés, un graphite pour ce qui se
+recopie (code, arborescence), et un seul bleu, celui de l'icône. Derrière l'ouverture et la
+tête de la page Télécharger, un champ de caractères ASCII figure l'écran figé, clairsemé sous
+le texte, dense vers l'éditeur.
 
-La matière est celle d'un imprimé technique. Papier blanc franc, encre bleu-noir, et le bleu
-de l'icône en aplats qui possèdent des régions entières : la couverture, la plaque de fin,
-l'en-tête de Télécharger. Le jaune est celui de l'annotation (flèche, surligneur, pastilles
-de renvoi, sélection de texte). Le rouge, sur le papier du site, dit « jamais ». Le trait
-est celui des icônes de l'application : rond, sur une grille de 20 unités, transcrit de
-`app/src/icones.rs` par `site/actifs/icones.js`.
+Le signe du site est **la chaîne** : un écran épinglé à côté de ses cinq temps (l'écran se
+fige, la zone, la vignette, l'éditeur annoté, la bibliothèque), réglé par le temps qui passe au
+milieu de la fenêtre. Les écrans de l'application sont dessinés en HTML et SVG, dans la palette
+de l'application et non dans celle du site.
 
-Les écrans dessinés à l'intérieur de la notice (la scène de la chaîne, l'éditeur, la
-bibliothèque, la vignette, la surface de l'essai) ne sont pas en couleurs de site : ils
-citent la palette de l'application (`#0068d6`, `#f5f5f6`, `#e8e8eb`, `#d4d4d8`, `#1d1d1f`,
-`#5c5c62`, et les sept couleurs d'annotation). Une notice montre l'appareil tel qu'il est.
+L'accueil suit une forme de questions et réponses : ouverture (« Un geste, deux systèmes. »),
+pourquoi (raccourcis, dossier, lettres des outils, et ce qu'il n'y a pas), la chaîne, les
+outils, l'essai à la main, les fichiers, les autres questions, la clôture de version, puis le
+pied en forme de lettre signée.
 
-**Key Characteristics:**
-- Des aplats bleus pleins, sans dégradé, qui tiennent une région entière.
-- Des numéros partout : pastilles d'étape, renvois, sommaire, index de marge.
-- Le vocabulaire de l'outil comme ornement : cadre de sélection à quatre coins, cote en
-  pixels, touches dessinées, loupe à pixels.
-- Archivo large et grasse pour les titres, Archivo pour le texte, mono système pour les
-  cotes, chemins et noms de fichiers.
-- Des surfaces de papier plates, séparées par des filets ; l'ombre est réservée aux objets
-  d'écran.
-- Un mouvement de cran : ça claque, dépasse et se pose ; rien ne glisse mollement, rien ne
-  fond.
+**Key Characteristics :**
+- Clair, sans fond sombre de page ; le graphite ne tient que des panneaux.
+- Deux familles et une mono : Familjen Grotesk pour ce qui se lit comme titre ou se presse,
+  IBM Plex Sans pour la prose, JetBrains Mono pour les valeurs machine.
+- Des touches à rebord qui s'enfoncent de 3 px ; c'est le seul relief franc du site.
+- Des coins coupés, jamais quatre : deux biseaux opposés, deux arrondis.
+- Un mouvement retenu : des fondus de 420 ms, des appuis de 120 ms, aucun texte cinétique.
+- Tout fonctionne sans script : la page est complète, le mouvement s'ajoute.
 
 ## Colors
 
-Un papier, une encre, un bleu qui possède des régions, et deux couleurs d'annotation.
+Un papier froid en trois tons, une encre bleu-noir en trois forces, deux filets, un graphite,
+et un bleu.
 
 ### Primary
-- **Bleu de l'icône** (`bleu`) : aplat de la couverture, de la plaque, de l'en-tête de
-  Télécharger, de l'aperçu de la vignette ; fond du bouton principal ; pastille d'étape
-  pleine et pastille courante du sommaire et de l'index ; contour de focus
-  (`outline: 2.5px`). Aussi la `theme-color` des pages.
-- **Bleu foncé** (`bleu-fonce`) : survol du bouton principal ; texte du bouton inversé posé
-  sur le bleu.
-- **Bleu nuit** (`bleu-nuit`) : fond de l'acte « Des fichiers, pas un service » ; bord des
-  touches de la couverture.
+- **Bleu de l'icône** (`accent`) : le seul accent. Fond de la touche principale ; numéro du
+  temps courant de la chaîne ; soulignement de la page et de la langue courantes dans la
+  masthead ; filet au survol des liens et des cartes d'archive ; outil choisi dans le
+  sélecteur d'outils ; contour de focus (`--color-focus` vaut le même bleu, 2 px, décalé de
+  2 à 3 px) ; bord de la loupe du champ de signes ; `caret-color`. La sélection de texte en
+  est un mélange à 22 % sur le papier.
+- **Bleu profond** (`accent-deep`) : survol de la touche principale, appui d'un lien, survol
+  d'une question, et la teinte la plus dense du champ de signes.
+- **Bord bleu** (`accent-edge`) : bord et rebord de la touche principale.
 
 ### Secondary
-- **Jaune de surligneur** (`jaune`) : pastilles de renvoi (1, 2, 3 de la couverture), flèche
-  de la couverture, surligneur des scènes, `::selection` du texte. Jamais en fond de
-  région.
+- **Lavis bleu** (`accent-wash`) : fond de la ligne nouvelle de l'index des fichiers et de
+  l'avis « jamais » du guide. Avec lui, **bleu clair** (`accent-2`) : bord de cet avis et
+  focus du bouton Copier sur le graphite.
 
 ### Tertiary
-- **Rouge d'interdit** (`rouge`) : anneau et barre des quatre pictogrammes « Ce qu'il n'y a
-  pas ». Sur le papier du site, il ne sert qu'à dire « jamais » ; son pendant clair, le
-  **rose de l'avis** (`rose-jamais`), est le fond de l'avis du guide qui dit que le masque
-  n'est jamais un flou. Dans les écrans dessinés, le même rouge est la couleur d'annotation
-  par défaut de l'application (cadre, flèche, texte de la scène, couleur de départ de
-  l'essai) et le carré central de la loupe : c'est la palette de l'outil, pas un « jamais ».
+- **Signes** (`glyph-1` à `glyph-4`, puis `accent-deep`) : les cinq teintes du champ de
+  caractères, du plus clairsemé au plus dense. `glyph-2` fait aussi la grille de points qui le
+  remplace sans script.
+- **Graphite** (`graphite`, `graphite-2`, `graphite-ink`, `graphite-muted`) : fond et texte
+  des panneaux de code et de l'arborescence, commentaires en `graphite-muted`.
+  `graphite-glyph-1` et `graphite-glyph-2` ne servent qu'au bouton Copier posé sur ces
+  panneaux (bord, rebord, survol).
 
 ### Neutral
-- **Papier** (`papier`) : fond des pages et des actes clairs ; texte et traits posés sur le
-  bleu.
-- **Papier 2** (`papier-2`) : fond de la chaîne, de l'avis ordinaire, du survol des boutons
-  seconds, du `code` en ligne.
-- **Papier 3** (`papier-3`) : fond de l'écran de la chaîne et de la surface de l'essai ;
-  gris des moniteurs dans le dessin « avant ».
-- **Encre** (`encre`) : texte des titres, bord des touches, filet fort de 2 px, fond de la
-  cote, des mentions, des blocs de code, des étiquettes de l'index.
-- **Encre 2** (`encre-2`) : texte courant, chapeaux, légendes.
-- **Encre 3** (`encre-3`) : traits secondaires des dessins ; bord du bouton second au
-  survol ; texte du bouton désactivé.
-- **Filet** (`filet`) : filets de 1 px entre lignes de table, entre sections, sous l'en-tête.
-- **Texte de code** (`code-texte`) et **commentaire** (`code-commentaire`) : sur le fond
-  d'encre des blocs de code.
+- **Papier** (`paper`) : fond des pages, des cartes, de l'en-tête.
+- **Papier 2** (`paper-2`) : fond des bandes de la chaîne et de la clôture de version, de
+  l'avis ordinaire, du survol des lignes de table, de l'outil choisi.
+- **Papier 3** (`paper-3`) : le plateau où reposent les touches du sélecteur d'outils.
+- **Encre** (`ink`) : titres, texte fort, filet de tête des listes (questions, sommaire,
+  étapes du guide).
+- **Encre 2** (`ink-2`) : chapeaux, réponses, texte secondaire, liens de la masthead.
+- **Atténué** (`muted`) : en-têtes de table, notes, mentions, numéros de temps à venir,
+  noms de fichier sous les cartes d'archive. Contraste de 5,8 sur `paper` et de 5,2 sur
+  `accent-wash` (calcul sur les valeurs converties).
+- **Filet** (`rule`) et **filet 2** (`rule-2`) : filets de 1 px entre lignes, sections,
+  colonnes ; `rule-2` pour les bords de cartes, d'écrans et de touches, et le filet sous les
+  en-têtes de table.
+- **Touche** (`key-face`, `key-edge`) : face et rebord des touches et des `kbd`.
 
-Sur le bleu et sur le bleu nuit, le texte est blanc, à pleine opacité pour le titre et la
-phrase ; les textes seconds descendent à `rgb(255 255 255 / 0.86)` puis `0.72` (mentions)
-et `0.68` (intitulés des légendes du rail).
+### Palette de l'application
+Les écrans dessinés (éditeur, chaîne, sélecteur d'outils, surface d'essai) portent les jetons
+`--app-*`, relevés sur l'application : son bleu d'outil actif (`app-accent`), sa barre
+(`app-barre`), ses groupes (`app-groupe`), ses filets (`app-filet`), sa toile (`app-toile`), son
+HUD (`app-hud`), ses voiles, son projecteur (`app-projecteur`) et ses ombres, et ses trois
+couleurs d'annotation de l'essai (`app-rouge`, `app-jaune`, `app-bleu`). Le rouge n'existe sur
+le site que là. Le script de l'essai lit ces jetons (`getComputedStyle`) : aucune couleur n'y
+est écrite en dur. Les scènes SVG de `symboles.html` gardent leurs teintes dans leurs
+attributs, comme une image.
 
 ### Named Rules
-**La règle de l'aplat plein.** Un bleu possède sa région d'un bord à l'autre, sans dégradé,
-sans texture, sans halo. Les seuls tracés qui s'y posent sont blancs, à opacité réduite
-(`0.34`, `0.30`, `0.16`, `0.06` pour le bureau dessiné), et le jaune de la flèche.
+**La règle du bleu unique.** Sur le papier, un seul accent, le bleu de l'icône, et ses trois
+forces. Pas de second accent, pas de dégradé de couleur, pas de rouge pour dire « jamais » :
+l'avis « jamais » du guide est en lavis bleu.
 
-**La règle des deux palettes.** Les couleurs de site habillent le papier ; les écrans
-dessinés gardent la palette de l'application. On ne repeint pas l'éditeur aux couleurs du
-site, et on ne pose pas `#0068d6` sur le papier.
+**La règle des deux palettes.** Les jetons `--color-*` habillent la page ; les jetons
+`--app-*` ne servent qu'aux écrans dessinés. On ne repeint pas l'éditeur aux couleurs du site,
+et on ne pose pas `app-accent` sur le papier.
+
+**La règle du jeton.** Toute couleur et toute police de la feuille passent par un jeton de
+`:root`. Une valeur nouvelle entre d'abord comme jeton.
 
 ## Typography
 
-**Display Font :** Archivo (police variable auto-hébergée, `polices/archivo.woff2`, graisses
-400 à 800, chasse 100 % à 125 %), repli `system-ui, sans-serif`.
-**Body Font :** Archivo, chasse normale (100 %).
-**Label/Mono Font :** mono du système (`ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
-Consolas, monospace`), pour cotes, chemins, noms de fichiers, blocs de code.
+**Display Font :** Familjen Grotesk (variable, 400 à 700, `polices/familjen-grotesk.woff2`),
+repli `system-ui, sans-serif`.
+**Body Font :** IBM Plex Sans (variable, 100 à 700, `polices/ibm-plex-sans.woff2`), repli
+`system-ui, sans-serif`.
+**Mono Font :** JetBrains Mono (variable, 100 à 800, `polices/jetbrains-mono.woff2`), repli
+`ui-monospace, monospace`.
 
-**Character :** une seule famille, tenue par sa chasse. Large et très grasse, elle fait
-l'affiche ; normale, elle fait le texte d'une notice. La mono n'apparaît que là où un
-chiffre ou un chemin doit être lu à l'identique.
+Les trois sont auto-hébergées en woff2, sous SIL OFL 1.1 (une licence par police dans
+`polices/`), limitées au latin par `unicode-range`, en `font-display: swap`. Les deux
+premières sont préchargées par `page.html` ; la mono ne l'est pas.
+
+**Character :** une grotesque serrée et un peu excentrique pour tout ce qui se lit d'un coup
+d'œil ou se presse (titres, touches, liens de navigation, en-têtes de table, questions) ; une
+sans de travail, régulière, pour la prose ; une mono pour ce qui doit être lu à l'identique.
 
 ### Hierarchy
-- **Affiche** (790, chasse 125 %, `--t-affiche`, interligne 0,93, approche -0,04em) : le
-  titre de la couverture, en deux lignes qui ne coupent pas au-dessus de 860 px. Les
-  titres de page du guide, de Télécharger et de la 404 reprennent la même graisse, la même
-  chasse et la même approche, avec leur propre `clamp` (jusqu'à 5,2 et 5,6rem).
-- **Titre** (760, chasse 118 %, `--t-titre`, interligne 1, approche -0,03em) : les titres
-  d'acte. La plaque le pousse à 122 % et `clamp(2.3rem, …, 4.6rem)`.
-- **Titre d'étape** (760, chasse 116 %, `clamp(1.45rem, 1.1rem + 1.2vw, 2.2rem)`,
-  interligne 1,02) : les cinq étapes de la chaîne. Les étapes du guide sont des titres à
-  `clamp(1.7rem, …, 2.6rem)`.
-- **Sous-titre** (700, chasse 110 %, `--t-sous-titre`, interligne 1,15) : les `h3`. Les
-  colonnes de l'état les ramènent à 1,15rem.
-- **Chapeau** (400, `encre-2`, interligne 1,5, 40ch par défaut) : la phrase qui suit un
-  titre. La phrase de couverture est un chapeau plus grand (jusqu'à 1,45rem, 34ch).
-- **Texte** (400, `--t-texte`, interligne 1,6, 62ch) : le corps. Le gras de mise en relief
-  est à 650, en `encre`.
-- **Petit** (`--t-petit`, 0,875rem) : légendes de figure, notes, mentions.
-- **Étiquette** (650, chasse 112 %, `--t-etiquette`, approche 0,03em, capitales) : en-têtes
-  de colonnes des tables, intitulé du sommaire, noms « macOS » et « Windows » dans le bloc
-  à deux systèmes, intitulé « Mentions ».
-- **Interface** (600 à 700, chasse 105 % à 112 %) : boutons (650, 105 %, 1rem), liens de
-  l'en-tête (600), marque (760, 112 %), sélecteur de langue (700, 112 %, capitales).
+- **Display** (600, approche -0,028em, interligne 1,04, 14ch au plus) : le `h1` de l'accueil,
+  à interligne 1 dans l'ouverture.
+- **Display S** (mêmes réglages, 18ch) : le `h1` du guide, de Télécharger et de la 404.
+- **Section** (600, 22ch) : les `h2` des sections, les noms de système des cartes d'archive et
+  de Télécharger.
+- **Title** (500, approche -0,012em, interligne 1,2, 40ch) : les `h3`, les temps de la chaîne,
+  les questions. Les étapes du guide sont des `h2` ramenés à 1,953rem.
+- **Lead** (Plex 400, interligne 1,45, `ink-2`, 30 à 52ch selon la section) : la phrase sous un
+  titre. Le pied reprend ce corps pour sa lettre.
+- **Body** (Plex 400, 1rem, interligne 1,55, 65ch pour un paragraphe sans classe, 60ch dans le
+  guide) : le texte courant. Le gras est à 600.
+- **Small** (0,875rem) et **XS** (0,8125rem) : notes, mentions, barre d'état de l'essai.
+- **Label** (Familjen 500, 0,875rem, `muted`) : en-têtes de table, intitulé du sommaire,
+  « macOS » et « Windows » du bloc à deux systèmes.
+- **Key** (Familjen 500, 1rem ; 0,875rem pour la petite touche) : le texte des touches.
+- **Mono** (0,92em) : noms de fichier, tailles en pixels, chemins, commandes, barre d'état
+  de l'éditeur dessiné, étiquette de cote, signes du champ (12 px sur le canevas).
 
-Les chiffres des pastilles, des cotes et des barres d'état sont en chiffres tabulaires.
-Titres en `text-wrap: balance`, paragraphes en `text-wrap: pretty`.
+Titres en `text-wrap: balance`, paragraphes en `text-wrap: pretty`. Les numéros de la chaîne,
+les pastilles du guide et la barre d'état de l'essai sont en chiffres tabulaires. Pas de
+graisse synthétique (`font-synthesis: none` sur les titres).
 
 ### Named Rules
-**La règle de la chasse.** La hiérarchie se fait par la chasse autant que par le corps :
-125 % pour l'affiche, 118 % pour les titres, 110 % à 116 % pour les intertitres, 100 % pour
-le texte. Une nouvelle surface reprend ces paliers au lieu d'en inventer un.
+**La règle des deux familles.** Ce qui se presse ou se survole d'un coup d'œil est en
+Familjen Grotesk ; ce qui se lit en phrase est en IBM Plex Sans. Une nouvelle surface ne mêle
+pas les rôles.
 
-**La règle de la mono utile.** La mono sert ce qui se recopie ou se mesure : cote, chemin,
-nom de fichier, commande. Elle ne sert pas d'ornement.
+**La règle de la mono utile.** JetBrains Mono sert ce qui se recopie ou se mesure : nom de
+fichier, taille, chemin, commande. Elle ne sert pas d'ornement ni de surtitre.
+
+**La règle de la typographie française.** Le texte français porte une espace insécable avant
+« : » et à l'intérieur des guillemets « », et une espace fine insécable avant ; ? !. Aucun
+tiret cadratin, nulle part, ni dans les gabarits, ni dans les langues, ni dans ce document.
 
 ## Layout
 
-**Boîte et gouttière.** Le contenu tient dans une boîte de `largeur` (84rem) centrée, avec
-une gouttière de `clamp(16px, 4.4vw, 64px)` de chaque côté. Les actes ont un rythme vertical
-de `section` (`clamp(4.5rem, 9vw, 9.5rem)`) en haut et en bas. La couverture et la chaîne
-sortent de la boîte : la couverture va d'un bord à l'autre, la scène de la chaîne s'étend à
-`largeur + 120px` et laisse 56 px de plus à gauche pour l'index de marge.
+**Boîte et gouttière.** Le contenu tient dans une boîte de 1440 px centrée, gouttière de 64 px
+(24 px sous 60rem, 16 px sous 40rem). Les sections ont 120 px de rythme vertical (80 puis
+56 px). L'écart entre colonnes est de 32 px (16 px sous 40rem). L'échelle d'espacement va de
+2 à 96 px (jetons `--space-*`).
 
-**Grilles.** La couverture est une grille de 12 colonnes (gouttière de colonne
-`clamp(12px, 2vw, 32px)`) : le cadre sur 8 colonnes, la vignette sur les 4 dernières, les
-touches sur 6. Les actes de lecture sont à deux colonnes asymétriques : 5/7 (avant),
-4/8 (fiche, sources), 6/5 (tête des fichiers), 7/5 (plaque), 3/9 (guide :
-sommaire et notice), avec des écarts en `clamp(24px … 28px, 5vw, 80px … 88px)`. L'état et
-les systèmes de Télécharger sont en trois colonnes séparées par des filets verticaux.
+**Grilles.** Les sections de lecture sont à deux colonnes asymétriques sur douze : 5/7
+(ouverture, pourquoi, outils, sources), 4/8 (chaîne, questions), 7/5 (fichiers, tête de
+version, pied), 3/9 (guide : sommaire et étapes). Les cartes d'archive et les systèmes de
+Télécharger vont par trois. « Ce qu'il n'y a pas » est une rangée de quatre, séparée par des
+filets verticaux.
 
-**Hauteurs.** La couverture prend `max(100svh, 640px)`. Le silence tient `92svh`, centré.
-La scène de la chaîne tient `100svh` pendant l'épinglage. L'écran de la chaîne est en
-16/10, limité à `100svh - 150px`.
+**Masthead.** Une rangée de 72 px sur trois colonnes : les liens Guide et Télécharger à gauche,
+la marque (icône de 32 px et nom) au centre, les langues à droite.
 
-**Densité.** Une notice aérée dans les actes de lecture, dense dans les mentions et la
-fiche technique (lignes de 14 px de marge, filets de 1 px).
+**La chaîne.** Chaque temps tient au moins 62vh, pour laisser l'écran épinglé en face le temps
+d'être lu. L'écran colle à mi-hauteur de la fenêtre
+(`top: calc(50vh - min(28vw, 400px) * 0.625 - 24px)`).
+
+**Densité.** Aérée dans les sections de lecture, serrée dans les tables (lignes à 16 px de
+marge, filets de 1 px) et dans les mentions.
 
 ### Responsive
-- **Au-dessous de 1180 px** (`max-width: 1179px`) : l'index de marge disparaît ; cinq traits
-  de 26 × 4 px sous l'étape de la chaîne (`.chaine__compteur`) en tiennent lieu : fait en
-  encre, courant en bleu, à venir en filet. Au-dessus, ils ne sont pas montrés.
-- **Au-dessous de 1080 px** (`max-width: 1079px`) : sur la couverture, le cadre prend les
-  12 colonnes ; la vignette passe en deuxième rangée, colonnes 7 à 12, à côté des touches.
-  La chaîne passe en une colonne : texte de l'étape au-dessus, écran dessous, limité à
-  `100svh - 300px` ; le texte des étapes s'élargit à 60ch.
-- **Au-dessous de 861 px** (`max-width: 860px`) : la couverture perd sa hauteur minimale et
-  passe en une colonne (cadre, puis touches, puis vignette pleine largeur) ; la flèche jaune
-  disparaît ; les deux lignes du titre peuvent couper. Toutes les grilles à deux colonnes
-  s'empilent ; « Ce qu'il n'y a pas » passe à deux colonnes ; l'état et les systèmes
-  s'empilent avec un filet horizontal ; la fiche met chaque intitulé au-dessus de sa valeur ;
-  le sommaire du guide n'est plus collant ; le bloc à deux systèmes s'empile ; la surface de
-  l'essai passe en 4/3 ; les captures du rail font 74vw et l'arborescence 82vw.
-- **Au-dessous de 601 px** (`max-width: 600px`) : le bureau dessiné de la couverture
-  disparaît ; rogné, il ne laisserait que des traits.
-- **Au-dessous de 521 px** (`max-width: 520px`) : la marque de l'en-tête perd son nom et
-  garde l'icône ; les touches de l'étape 4 disparaissent ; les titres d'étape tombent à
-  1,4rem ; les tables d'outils resserrent leurs marges et gardent leurs quatre colonnes.
-
-Choix tranchés à la construction, à garder : pas de ligne de renvoi qui traverse la page
-(à 390 px la gouttière fait 16 px, le trait passerait sur le texte) ; l'index des étapes ne
-va pas dans l'en-tête, qui porte les trois parties du site ; la chaîne reste une miniature
-sur téléphone, parce que grossir l'écran rognerait l'éditeur et la bibliothèque.
+- **Au-dessous de 75rem** : la chaîne passe à 5/7 ; « Ce qu'il n'y a pas » à deux colonnes.
+- **Au-dessous de 60rem** : toutes les grilles à deux colonnes s'empilent, les archives aussi.
+  La masthead passe sur deux rangées (marque et langues, puis les liens). L'écran de la chaîne
+  n'est plus collant : il passe au-dessus des cinq temps, montre l'éditeur annoté, et les
+  temps se lisent à la suite, tous à pleine encre. Le sommaire du guide n'est plus collant.
+- **Au-dessous de 40rem** : « Ce qu'il n'y a pas » en une colonne ; le bloc à deux systèmes
+  s'empile ; les boutons d'outils de l'essai ne gardent que leur icône et leur lettre ; les
+  liens du pied passent en une colonne. L'index des fichiers se réécrit en blocs : le nom de
+  fichier en tête, puis l'application, la fenêtre, la date ; la ligne nouvelle garde son lavis.
+- **Éditeur dessiné** (requêtes de conteneur) : sous 620 px de large, il perd les groupes
+  Fichier et Historique ; sous 520 px, ses quatorze outils se replient en un menu qui ne garde
+  que l'outil en cours, comme l'application, et seul Copier reste.
 
 ## Elevation & Depth
 
-Le papier est plat. Les surfaces du site se séparent par des filets (1 px `filet`, 2 px
-`encre` en tête d'un bloc) et par les aplats, jamais par une ombre. L'ombre est réservée
-aux objets d'écran, qui flottent au-dessus de leur fond comme sur un vrai bureau : la
-vignette, l'écran de la chaîne, les fenêtres dessinées, les captures du rail. Les ombres
-sont teintées du bleu nuit (`rgb(8 30 80 / …)`), sauf celles du rail sur fond bleu nuit,
-en noir.
+Le papier est presque plat. Les surfaces se séparent par des filets de 1 px et par les tons de
+papier. Les cartes, l'éditeur, l'écran de la chaîne et la surface d'essai portent une ombre
+de contact d'un pixel, à peine visible. Le seul relief franc est celui des touches : elles ont
+un rebord et s'enfoncent. Les écrans dessinés gardent les ombres de l'application.
 
 ### Shadow Vocabulary
-- **Vignette** (`box-shadow: 0 2px 4px rgb(8 30 80 / 0.18), 0 22px 48px -10px rgb(8 30 80 / 0.5)`) :
-  la vignette de la couverture.
-- **Écran** (`box-shadow: 0 0 0 2.5px var(--encre), 0 30px 60px -24px rgb(8 30 80 / 0.45)`) :
-  l'écran de la chaîne, contour d'encre compris.
-- **Fenêtre dessinée** (`box-shadow: 0 0 0 1px rgb(10 18 32 / 0.18), 0 26px 50px -16px rgb(8 30 80 / 0.6)`) :
-  l'éditeur et la bibliothèque posés sur l'écran.
-- **Mini-vignette** (`box-shadow: 0 2px 4px rgb(8 30 80 / 0.2), 0 18px 34px -10px rgb(8 30 80 / 0.55)`) :
-  la vignette qui paraît dans l'écran de la chaîne.
-- **Capture du rail** (`box-shadow: 0 18px 36px -16px rgb(0 0 0 / 0.6)`) : les aperçus sur
-  le bleu nuit.
-- **Bulle d'aide** (`box-shadow: 0 10px 24px -8px rgb(8 30 80 / 0.5)`) : « Tracez une zone »
-  au centre de la surface de l'essai.
-- **Capture dans l'éditeur** (`filter: drop-shadow(0 6px 13px rgb(0 0 0 / 0.27))`) : reprise
-  de l'ombre de capture de l'application.
+- **Contact** (`--shadow-card` : `0 1px 2px` encre à 6 %) : cartes d'archive et de système,
+  éditeur de l'ouverture, écran de la chaîne, surface d'essai.
+- **Touche** (`--shadow-key` : rebord net de 3 px en `key-edge`, ombre portée de 6/8 px à
+  28 %, reflet intérieur blanc de 1 px) : touches, touches du sélecteur d'outils.
+- **Touche principale** (`--shadow-key-accent` : même dessin, rebord en `accent-edge`, ombre
+  bleutée à 45 %, reflet à 22 %).
+- **Touche enfoncée** (`--shadow-key-press` : ombre intérieure de 1/2 px) : appui, et outil
+  choisi du sélecteur.
+- **Plateau** (`--shadow-tray` : ombre intérieure à 8 %) : le plateau du sélecteur d'outils.
+- **Écrans de l'application** (`--app-carte`, `app-ombre`) : la vignette, l'éditeur et la
+  bibliothèque posés dans l'écran de la chaîne, la capture dans l'éditeur dessiné et dans
+  l'écran du sélecteur.
 
 ### Named Rules
-**La règle du papier plat.** Ce qui est imprimé ne flotte pas. Une ombre ne se pose que sous
-un objet qui est un écran ou une fenêtre de l'application.
+**La règle de la touche.** Seule une touche porte un rebord net, et elle s'enfonce à l'appui :
+`translateY(3px)` en 120 ms, le rebord remplacé par l'ombre intérieure. Une surface qui n'est
+pas une touche n'a pas de rebord décalé.
+
+**La règle du papier presque plat.** Une ombre de papier ne dépasse pas l'ombre de contact.
+Les ombres profondes appartiennent aux objets de l'application.
 
 ## Shapes
 
-Le trait est rond (`stroke-linecap` et `stroke-linejoin` à `round`), à épaisseur constante
-quel que soit l'agrandissement (`vector-effect: non-scaling-stroke`). Les icônes sont sur une
-grille de 20 unités, à 20 px par défaut, 26 px dans les tables et les avis.
+**Panneaux coupés.** Les panneaux du site (éditeur de l'ouverture, écran de la chaîne, écran
+du sélecteur d'outils, surface d'essai, arborescence, cartes d'archive, systèmes de
+Télécharger, bloc de code de Télécharger) sont coupés en biseau de 16 px aux coins haut gauche
+et bas droit, et arrondis de 4 px aux deux autres (`corner-shape: bevel round bevel round`,
+sous `@supports (corner-shape: bevel)`). Sans `corner-shape`, ils retombent sur un rayon de
+8 px sur les quatre coins.
 
-Rayons : `touche` (6 px) pour les touches, la cote et les étiquettes de l'index ;
-`bouton` (8 px) pour les boutons et le sélecteur de langue ; `fenetre` (12 px) pour les
-fenêtres dessinées, l'arborescence et le bloc à deux systèmes ; `vignette` (14 px) pour la
-vignette et l'écran de la chaîne. Hors jetons : 5 px pour le `code` en ligne, 10 px pour
-l'avis, les blocs de code et les captures du rail, 16 px pour la surface de l'essai,
-999 px pour la bulle d'aide. Pastilles, marques d'état et puces de couleur sont des disques.
+**Rayons.** 4 px pour les `kbd` ; 6 px pour les touches, les touches du sélecteur, les
+pastilles du guide, le bouton Copier ; 8 px pour les cartes, le plateau d'outils et le bloc de
+code. Les écrans dessinés gardent les rayons de l'application, en `em` (0,42 à 0,8em).
 
-Bords : 1,5 px d'encre pour les touches (3 px en bas) et les contours dessinés ; 2 px
-d'encre pour le filet de tête d'un bloc ; 2,5 px pour le contour de l'écran et de la
-surface ; 6 px blancs pour les coins du cadre de sélection.
+**Traits.** Les icônes sont celles de l'application, transcrites de `app/src/icones.rs` par
+`actifs/icones.js` : grille de 20 unités, 20 px par défaut, trait rond
+(`stroke-linecap` et `stroke-linejoin` à `round`), épaisseur constante
+(`vector-effect: non-scaling-stroke`). Les pictogrammes « Ce qu'il n'y a pas » (42 px) sont
+un objet au trait d'`ink-2` barré d'un anneau et d'une barre d'encre.
+
+### Named Rules
+**La règle des deux coins.** Un panneau est coupé sur deux coins opposés, jamais sur quatre ni
+sur un seul. Le biseau est la signature ; l'arrondi des deux autres coins reste discret.
 
 ## Components
 
-### Cadre de sélection à quatre coins
-Le titre de la couverture est tenu comme une sélection. Quatre équerres blanches de
-`clamp(28px, 3.4vw, 46px)`, trait de 6 px, angle arrondi à 10 px, aux quatre coins d'une
-boîte ajustée au titre et à sa phrase. Le renvoi 2 (« la zone ») est posé au-dessus du coin
-haut gauche. La flèche jaune entre par le coin haut droit, trait de 15 unités, à bouts ronds.
-L'aperçu de la vignette reprend les mêmes équerres en petit.
+### Masthead
+Liens à gauche, marque au centre, langues à droite, filet bas de 1 px sur le papier. Les liens
+et les langues sont en Familjen 500 à 0,875rem, `ink-2`, et passent en encre au survol ; la
+page courante (`aria-current="page"`) et la langue courante sont soulignées d'un filet bleu de
+1 px. Un lien d'évitement, caché au-dessus de la page, descend au focus.
 
-### Cote
-Une étiquette d'encre, texte blanc en mono tabulaire (0,78rem), rayon 6 px, posée sur le bord
-bas du cadre, à droite. Elle donne la taille réelle du cadre en pixels du visiteur
-(`largeur × hauteur`, multipliées par `devicePixelRatio`) et se met à jour au
-redimensionnement. Dans la chaîne et l'essai, la même étiquette, dessinée en SVG, suit la
-zone tracée et donne sa taille en pixels de l'écran dessiné (un point de scène vaut deux
-pixels).
+### Touches
+- **Touche** : face `key-face`, bord `rule-2`, rayon 6 px, 48 px de haut, `0 24px` de marge,
+  texte Familjen 500. Au survol elle monte d'un pixel ; à l'appui elle s'enfonce de 3 px.
+  Désactivée, elle passe à 50 % d'opacité et ne bouge plus.
+- **Touche principale** : bleu de l'icône, texte papier, rebord `accent-edge` ; survol en bleu
+  profond. Une seule par groupe : le script la donne à l'archive de la machine du visiteur
+  (`data-plateforme` : `mac`, `win`, `linux`), et la place en tête du groupe. Sans script,
+  c'est celle du Mac.
+- **Petite touche** : 44 px de haut, `0 16px`, 0,875rem. Annuler et Recommencer de l'essai.
+- **`kbd`** : une touche dans le texte, face `key-face`, bord de 1 px et 2 px en bas, rayon
+  4 px, Familjen 500 à 0,8em. Les touches montrées sont celles de chaque système, côte à
+  côte (⇧ ⌘ 4 sous macOS, Impr. écran sous Windows).
 
-### Pastilles et renvois
-- **Pastille d'étape** : disque bleu plein, chiffre blanc à 750, 2rem ; 2,75rem en grande
-  (tête des étapes de la chaîne, de l'essai, du guide). Son numéro est l'adresse de
-  l'étape.
-- **Pastille creuse** : disque de papier cerclé d'encre (2 px, en ombre intérieure), pour
-  les étapes à venir du sommaire et de l'index. L'étape courante passe au bleu plein ;
-  dans l'index, les étapes passées passent à l'encre pleine et la courante grossit à 1,12.
-- **Renvoi** : une pastille jaune de 1,7rem (chiffre d'encre), un trait de 2 px de
-  `clamp(18px, 2.4vw, 36px)`, un mot à 650. Les trois renvois de la couverture désignent
-  les touches (1), la zone (2), la vignette (3). Ils sont masqués aux lecteurs d'écran.
-- **Index de marge** : la colonne des six pastilles creuses, reliées par un trait d'encre
-  de 2 px, fixée au bord gauche. Elle paraît quand la chaîne atteint le milieu de l'écran et
-  s'en va après l'essai. Le nom de l'étape sort au survol ou au focus, dans une étiquette
-  d'encre.
-- **Sommaire du guide** : même vocabulaire, trait de liaison en `filet`, collant à 24 px du
-  haut, étape courante suivie à la lecture.
-- **Sous-étapes du guide** : lettres a, b, c dans un cercle d'encre de 26 px, trait de
-  1,5 px, sans remplissage. Elles ne remplacent pas les pastilles numérotées.
+### Champ de signes
+Un canevas (`canvas.champ`, `aria-hidden`) derrière l'ouverture de l'accueil et la tête de
+Télécharger. Des caractères de la rampe ` .:-=+*#%@` sur une cellule de 8 × 16 px, en
+JetBrains Mono de 12 px, teintés de `glyph-1` à `accent-deep` selon leur densité. Un bruit lent
+les anime à 30 images par seconde, et seulement quand le champ est à l'écran et l'onglet
+visible. Le champ est clairsemé à gauche et dense à droite (sous 900 px de large, uniforme à
+80 %). Il se tient à l'écart des blocs marqués `data-champ-calme` : aucune cellule à moins de
+12 px de leurs bords, pleine densité à 84 px. Sous le pointeur d'une souris, une loupe de
+84 px de rayon grossit deux fois les cellules, cerclée d'un trait bleu de 1 px.
+Sous `prefers-reduced-motion`, une seule image fixe, sans loupe. Sans script, une grille de
+points `glyph-2` sur la même cellule, masquée en dégradé de gauche à droite, en tient lieu.
 
-### Touches `kbd`
-Une touche dessinée : fond de papier, bord d'encre de 1,5 px, rebord de 3 px en bas, rayon
-6 px, Archivo à 650 (pas la mono), 1,85em de haut. Sur la couverture, le bord passe au bleu
-nuit. Dans le silence, elles deviennent énormes (`clamp(1.9rem, 1rem + 4vw, 4.4rem)`, bord de
-3 px, rebord jusqu'à 11 px). Dans la barre d'outils de l'essai et dans les réglages de
-l'éditeur dessiné, elles s'aplatissent (bord de 1 px partout) et prennent la couleur de leur
-bouton. La plateforme du visiteur décide quelles touches montrer (`data-plateforme` posé par
-le script, `mac` par défaut, `win` si le système le dit) ; sans script, les deux jeux sont
-visibles.
+### Éditeur dessiné
+L'éditeur 0.9 dans l'ouverture, en panneau coupé : une seule rangée d'outils (Ouvrir,
+Enregistrer ; Annuler, Rétablir ; les quatorze outils, projecteur actif ; menus Couleur et
+Style ; Exporter ; Copier en bleu d'application), la capture d'un ticket inventé avec ses cinq
+annotations (masque, projecteur, loupe, bulle, numéros), et la barre d'état (nom de fichier en
+mono, Règles, Grille, Aimant). Tout est mesuré en `em`, et l'`em` suit la largeur du conteneur
+(`clamp(8px, 1.5cqi, 14px)`). Il est `aria-hidden` et décrit par une légende cachée.
 
-### Vignette
-La vignette de l'application, en grand : papier, rayon 14 px, 12 px de marge intérieure,
-ombre « vignette ». Elle porte un aperçu 16/9 sur le bleu (coins de sélection blancs,
-lignes blanches, flèche jaune) et les deux actions de l'accueil empilées pleine largeur :
-« Télécharger » (principal) et « Lire le guide » (second). Le renvoi 3 est
-posé au-dessus, en blanc sur le bleu.
+### La chaîne
+Une liste de cinq temps numérotés par compteur CSS, et en face un écran 16/10 en panneau coupé,
+collant (`position: sticky`). Un `IntersectionObserver` (marge de -48 % en haut et en bas)
+désigne le temps qui passe au milieu de la fenêtre : il devient courant (numéro bleu, texte à
+pleine encre, les autres en `muted`) et règle `data-temps` de l'écran, de 1 à 5 :
+1. **L'écran se fige** : voile sur l'écran, HUD de consigne en haut (« Trace une zone »,
+   F une fenêtre, T du texte, Échap pour annuler), viseur.
+2. **La zone** : la sélection découpée dans le voile, cadre blanc, étiquette de cote
+   « 1500 × 1130 » en mono, loupe à pixels.
+3. **La vignette** : en bas à droite, avec Copier et Annoter, fermer et épingler ; elle monte
+   de 6 % en arrivant.
+4. **L'éditeur annoté** : l'éditeur plein écran, flèche active, annotations posées.
+5. **La bibliothèque** : six vignettes, la nouvelle cerclée de bleu d'application.
 
-### Boutons
-- **Forme** : rayon `bouton` (8 px), 46 px de haut au moins, `0 1.15em` de marge, bord de
-  1,5 px, Archivo 650 chasse 105 %, 1rem.
-- **Principal** : bleu plein, texte blanc ; survol bleu foncé.
-- **Second** : papier, texte d'encre, bord `filet` ; survol bord `encre-3` et fond
-  `papier-2`.
-- **Inversé** (sur le bleu) : blanc, texte bleu foncé ; survol `papier-2`.
-- **Sur bleu** : transparent, texte blanc, bord blanc à 55 % ; survol bord blanc plein et
-  voile blanc à 8 %.
-- **Appui** : `translateY(1px) scale(0.985)` en 120 ms.
-- **Focus** : contour bleu de 2,5 px décalé de 3 px ; blanc sur la couverture, la plaque,
-  l'en-tête de Télécharger et les mentions.
+Les couches passent en fondu d'opacité de 420 ms. L'observateur n'agit qu'au-dessus de 60rem ;
+au-dessous et sans script, l'écran reste sur le temps 4.
 
-### Filets
-Le filet fort (2 px d'encre) ouvre un bloc de référence : « Ce qu'il n'y a pas », la fiche
-technique, l'état, les systèmes de Télécharger, le titre des pages, l'en-tête des tables.
-Le filet fin (1 px `filet`) sépare les lignes et les colonnes à l'intérieur. Sur le bleu
-nuit, le filet est blanc à 50 % ; dans les mentions, blanc à 20 %.
+### Sélecteur d'outils
+Cinq touches radio (Projecteur P, Loupe G, Bulle D, Numéro N, Masque M) sur un plateau
+`paper-3` à ombre intérieure. La touche choisie reste enfoncée, en `paper-2`, texte bleu. Le
+choix montre l'annotation de cet outil sur l'écran voisin et sa légende, par `:has()` en CSS
+pur, en fondu de 420 ms. Le script ajoute les lettres : la touche de l'outil choisit l'outil
+quand le plateau a le focus. Sans `:has()`, les cinq légendes et les cinq annotations restent
+visibles ensemble.
 
-### Avis du guide
-Une note encadrée par sa couleur de fond, sans bord : grille icône de 30 px et texte,
-`14px 16px` de marge, rayon 10 px, 66ch au plus, texte `encre-2` avec le gras en encre.
-Fond `papier-2` pour un avis ; fond rose pour un « jamais » (le masque n'est jamais un
-flou). L'icône est l'alerte de l'application, au trait.
+### Surface d'essai
+L'essai à la main, en panneau coupé : la barre d'outils de l'application (Zone, Flèche,
+Rectangle, Surligneur, Numéro, Projecteur, Masque, chacun avec sa lettre ; l'outil pressé en
+bleu d'application), trois pastilles de couleur, Annuler et Recommencer en petites touches ;
+la toile 16/10 avec le même écran figé ; la barre d'état, annoncée par `aria-live`, avec la
+taille de la zone en mono. On trace d'abord une zone ; les autres outils s'ouvrent ensuite. Le
+masque est une vraie mosaïque par filtre SVG, sur une grille de 20 unités. Ses couleurs
+viennent des jetons `--app-*`. Le clavier n'écoute
+que quand l'essai a le focus (lettres, Échap, Entrée ou Espace pour une zone par défaut,
+Ctrl ou ⌘ Z). Sans script, un message sur papier le dit au centre de la toile.
 
-### Table des outils
-Pleine largeur jusqu'à 66rem, sans cadre. En-tête en étiquette (capitales, 112 %), filet
-d'encre de 2 px dessous ; lignes séparées par un filet fin. Première colonne de 44 px pour
-l'icône de l'outil à 26 px, au trait d'encre ; nom de l'outil en gras d'encre ; la lettre en
-touche ; l'usage en `encre-2`. Au survol ou au focus d'une ligne, l'icône fait le geste de
-son outil, comme dans l'application. La table des raccourcis de l'éditeur suit le même
-modèle.
+### Pourquoi et « Ce qu'il n'y a pas »
+Une table sans cadre (macOS, Windows) : raccourci en `kbd`, dossier en mono (coupé après
+ses barres obliques, jamais au milieu d'un mot), les quatorze
+lettres des outils en petites `kbd`. Dessous, la rangée des quatre refus (Pas de compte, Pas de
+nuage, Pas d'abonnement, Pas de vidéo), pictogramme barré et mot en Familjen 500 à 1,5625rem,
+séparés par des filets.
 
-### État « fait / à l'essai / prévu »
-Trois colonnes sous un filet d'encre, chacune titrée par une marque de 14 px : disque
-d'encre plein pour **Fait**, disque de papier cerclé d'encre pour **À l'essai**, disque
-hachuré à 45° (`repeating-linear-gradient`, encre 2 px, vide 3 px) pour **Prévu**. Les
-listes sont en `encre-2`. Tout ce qui n'est pas fait est dans « À l'essai » ou « Prévu »,
-jamais ailleurs. La page Télécharger reprend le principe pour l'état de chaque système, avec
-un disque cerclé de 12 px.
+### Index des fichiers et arborescence
+Une table des captures : nom de fichier en mono, application, fenêtre, date ; la capture
+nouvelle sur lavis bleu. La première colonne garde le retrait de ce lavis, et la table sort
+d'autant à gauche pour que les noms s'alignent sur le texte. Elle défile en largeur dans une région focusable au-dessus de 40rem,
+et se réécrit en blocs au-dessous. À côté, l'arborescence `Images/Capture-Craft/` en panneau
+graphite coupé, commentaires en `graphite-muted` sur leur propre ligne, et une phrase sous un
+filet `graphite-2`. Sur un téléphone, la mono passe à 0,8125rem : chaque ligne finit entière.
 
-### Interdits
-Quatre pictogrammes de 42 px : un objet au trait d'encre (2,4 unités) barré d'un anneau et
-d'une barre rouges (4,5 unités, bouts ronds), suivis de leur mot à 650. « Pas de compte »,
-« Pas de nuage », « Pas d'abonnement », « Pas de vidéo ». Grille de quatre colonnes à la
-taille du contenu, deux sous 861 px.
+### Questions
+Des `details` natifs, sans script : un filet d'encre en tête de la liste, des filets fins
+entre les questions. La question est un titre Familjen 500 ; à droite, une croix de 16 px
+dessinée en deux dégradés, qui tourne de 45° à l'ouverture. Survol en bleu profond. La
+dernière question ouvre l'état « Fait, à l'essai, prévu » sur trois colonnes. « Sur quels
+systèmes ? » est ouverte d'office : c'est ce que l'ancienne fiche technique donnait d'un coup
+d'œil.
 
-### Plaque
-La plaque du constructeur ferme l'accueil : aplat bleu plein, deux colonnes 7/5. À gauche,
-la version publiée en titre de 122 % (« La version 0.1.0 est publiée. ») et son chapeau ; à
-droite, le bouton inversé « Télécharger », le bouton sur bleu « Suivre les versions », et une
-note en petit. L'en-tête de Télécharger est la
-même plaque, en tête de page.
+### Clôture de version
+Sur une bande `paper-2` : le titre « La version … est publiée. » et son chapeau, puis trois
+cartes d'archive en panneaux coupés (macOS, Windows, Linux), chacune un lien entier : nom du
+système en corps de section, nom de l'archive en mono `muted`, et une touche qui suit le
+survol et l'appui de la carte. Le bord de la carte passe au bleu au survol. Comme à
+l'ouverture, la touche de l'archive du système du visiteur passe en principale (celle du
+Mac, sans script). Dessous, Suivre
+les versions, Lire le guide, et une note.
 
-### Mentions
-Le pied de page est un bloc de mentions d'affiche : fond d'encre, texte blanc à 86 %,
-0,875rem. Une rangée tête (marque et résumé d'une phrase), une rangée de liens à 600 entre
-deux filets blancs à 20 %, puis le bloc des mentions en 0,8125rem, blanc à 72 % : trois
-paragraphes sur une grille (`repeat(auto-fit, minmax(min(100%, 16em), 1fr))`), chacun
-limité à 62ch, si bien qu'aucune phrase ne passe d'une colonne à l'autre. Le premier s'ouvre
-sur l'intitulé « MENTIONS » en capitales (0,75rem, 700, chasse 112 %). Dans l'ordre : licence
-et absence de traceurs ; scènes inventées et crédits ; état de la version et langue de
-l'application.
+### Pied
+Une lettre plutôt qu'un plan : une phrase en corps de chapeau, la signature « Yves Godart »
+en Familjen 600 à 1,5625rem, puis six liens sur deux colonnes, et trois lignes de mentions en
+0,8125rem `muted` sous un filet (licence, absence de traceurs ; écrans dessinés et polices ;
+version et langues).
 
-### En-tête
-Une rangée de 72 px : la marque (icône de 34 px et nom), puis à droite Guide, Télécharger et
-le sélecteur FR · EN (deux cases cerclées, la langue courante en plein). La page courante
-est soulignée de 2 px. Sur l'accueil, l'en-tête est imprimé sur l'aplat de la couverture :
-transparent, blanc, sans filet.
+### Guide
+- **Sommaire** collant à 24 px, sous un filet d'encre, intitulé en Label : huit liens, chacun
+  avec une **pastille**, un petit carré de touche (`key-face`, bord `rule-2`, rayon 6 px,
+  Familjen 600, chiffres tabulaires). L'étape lue (`aria-current="step"`, suivie par
+  `IntersectionObserver`) passe sa pastille au bleu.
+- **Étapes** sous un filet (d'encre pour la première), tête faite d'une grande pastille et
+  d'un `h2` ; texte à 60ch ; chaque pas numéroté par compteur, son numéro en Familjen `muted`
+  accroché dans la marge, pour que touches et texte du pas coulent comme une phrase.
+- **Avis** : icône d'alerte et texte, bord `rule-2`, fond `paper-2` ; l'avis « jamais »
+  (le masque n'est jamais un flou) en lavis bleu, bord `accent-2`, icône bleue.
+- **Tables d'outils et de raccourcis** : sans cadre, en-têtes en Label, icône de l'outil à
+  22 px qui fait le geste de son outil au survol de la ligne. Les tables d'outils tiennent en
+  40rem, pour que leur colonne de texte reste sous 80 signes.
+- **Bloc à deux systèmes** : deux colonnes séparées d'un filet, intitulées en Label.
+- **Code** : panneau graphite coupé, mono 0,875rem, interligne 1,7, sur toute la largeur de la
+  colonne. Quand le presse-papiers est disponible, le script pose le bouton Copier dans une
+  bande au-dessus du code, hors de la boîte qui défile (« Copié » 1,6 s). Sur un téléphone, la
+  mono passe à 0,8125rem ; seule une longue commande y défile encore.
 
-### Écran dessiné, éditeur, bibliothèque, essai
-Les scènes sont des SVG en 1600 × 1000 (`fragments/symboles.html`) : une barre des menus
-avec son horloge, un navigateur ouvert sur un ticket, une roue qui tourne. L'éditeur et la
-bibliothèque dessinés reprennent la barre d'outils, les couleurs et les états de
-l'application (outil actif en `#0068d6`, groupe en `#e8e8eb`). La surface de l'essai est le
-même écran figé, encadré d'encre (2,5 px, rayon 16 px), avec une barre d'outils réelle :
-Zone, Flèche, Rectangle, Surligneur, Masque, trois couleurs, Annuler, Recommencer. Le masque
-y est une vraie mosaïque par filtre SVG, sur une grille de 20 unités, comme celui de la
-chaîne. Chaque capture montrée porte sa provenance : application, fenêtre, date, nom de
-fichier daté ; la capture faite par la chaîne prend l'heure du gel et la donne au rail et à
-l'arborescence.
+### Télécharger, racine, 404
+Télécharger ouvre sur le champ de signes, son titre, et les trois systèmes en cartes coupées,
+touche en bas de carte, alignée quelle que soit la longueur du texte. La section Sources suit
+en 5/7 avec la commande en graphite. La racine `/` et la 404 sont une colonne centrée sur la
+hauteur de la fenêtre : l'icône à 72 px, le titre en Display S, des touches.
 
-### Le mouvement
-**Grammaire.** Les étapes claquent d'un cran, dépassent et se posent. Deux courbes :
-`ressort` (`cubic-bezier(0.34, 1.45, 0.5, 1)`, qui dépasse) pour ce qui arrive, `sortie`
-(`cubic-bezier(0.23, 1, 0.32, 1)`) pour les transitions d'état. Durées employées : 90 ms
-(appui d'une touche, bouton Copier de l'éditeur), 120 ms (appui d'un bouton, retrait d'une
-fenêtre dessinée), 140 à 160 ms (survols, couleurs, nom de l'index), 180 ms à l'aller et
-140 ms au retour pour le geste des icônes, 200 ms (index de marge), 220 ms (cran d'étape),
-340 ms (arrivée d'une fenêtre dessinée, en ressort).
-
-**Comment le site se sert de ScrollCraft.** Le moteur est vendu tel quel sous
-`actifs/vendor/scrollcraft/`. Le site redéfinit ses jetons sur `:root` (`--sc-canvas`,
-`--sc-surface`, `--sc-ink`, `--sc-ink-soft`, `--sc-accent`, `--sc-accent-ink`, les trois
-familles `--sc-font-*`, `--sc-shadow-color`) et ne pose que ces attributs :
-`data-sc-act` (`flow`, `pin`, `pan`), `data-sc-span`, `data-sc-stage`, `data-sc-parallax`,
-`data-sc-reveal` et `data-sc-reveal-at`, `data-sc-pan`. Le reste de la chaîne est écrit dans
-`site.js`.
-
-- **Couverture, trois plans** : l'acte est en `flow` ; le bureau dessiné se déplace en
-  parallaxe (`data-sc-parallax="2.4"`), la flèche jaune en sens contraire (`-2`), le titre,
-  le cadre et la vignette restent au plan du texte. Le moteur traduit un taux en
-  `taux × (p - 0,5) × 100` px sur la course de l'acte.
-- **Avant** : le calque « après » balaie le dessin « avant » de gauche à droite
-  (`data-sc-reveal="left"`, entre 0,3 et 0,58 de l'acte).
-- **Silence** : pas un acte du moteur. Les touches s'enfoncent une fois (4 px, rebord
-  ramené à 3 px, 90 ms) quand elles passent au milieu de l'écran, puis remontent à 260 ms.
-- **La chaîne, épinglée** : `data-sc-act="pin"`, `data-sc-span="5.6"`. Le moteur tient la
-  scène collante ; `site.js` calcule lui-même l'avancement `p` et rend tout en fonction de
-  `p`, si bien que remonter la page rejoue la chaîne à l'envers, à l'image près. Étapes aux
-  bornes 0 ; 0,2 ; 0,38 ; 0,56 ; 0,8.
-  - **Le gel net** (de 0,1 à 0,37) : le pointeur va au raccourci, puis tout s'arrête d'un
-    coup, sans fondu : l'horloge de la barre des menus, qui marquait les secondes, se fige
-    sur l'heure du gel ; la roue s'arrête ; le voile (`rgb(10 18 32 / 0.5)`) tombe.
-    L'horloge repart quand la zone est prise (0,37). L'instant de la capture est pris dès
-    que le défilement passe 0,1, même s'il saute le gel (lien de la marge, défilement
-    rapide) : il nomme le fichier dans l'éditeur, dans la première carte du rail et dans
-    l'arborescence, et date la vignette.
-  - **La zone** (de 0,14 à 0,34) : tracée du coin haut gauche au coin bas droit, cadre
-    blanc et ombre, réticule, cote qui suit.
-  - **La loupe** : un disque de 78 unités, bord blanc, qui grossit quatre fois la scène sous
-    le pointeur à travers un filtre de pixels, avec la grille des pixels et le pixel visé
-    cerclé de rouge. Elle suit le glissé et ne paraît que pendant le tracé.
-  - **La vignette, l'éditeur, la bibliothèque** : chacun arrive en ressort (340 ms) et
-    repart en 120 ms. Dans l'éditeur, un outil par lettre : surligneur, rectangle, flèche,
-    masque, texte, puis Copier s'enfonce.
-  - **Le cran** : l'étape courante entre par un cran de 14 px en 220 ms (`ressort`), sans
-    fondu ; l'étape qui sort coupe net.
-- **L'essai** : aucune animation de défilement ; une surface vivante, au pointeur et au
-  clavier.
-- **Les fichiers, en travers** : `data-sc-act="pan"`, `data-sc-span="2.6"` ; le rail des
-  captures et l'arborescence défilent latéralement (`data-sc-pan="0.35"`).
-- **Les icônes** : au survol ou au focus de leur bouton, de leur ligne ou de leur avis, les
-  icônes font le geste de leur outil (180 ms à l'aller, 140 ms au retour).
-
-**Sous `prefers-reduced-motion`.**
-- La couverture ne bouge plus : la parallaxe est annulée par le moteur.
-- Les deux dessins d'« Avant » se suivent, l'avant puis l'après, au lieu de se recouvrir.
-  Le recouvrement attend la classe `sc-ready` que le moteur pose sur `<html>` : sans script,
-  les dessins se suivent aussi.
-- Les touches du silence ne s'enfoncent pas.
-- La chaîne n'est pas épinglée (le script retire `data-sc-act`) : les cinq étapes se lisent
-  à la suite, l'écran reste collant à 24 px à son état final (l'éditeur, annotations
-  posées) ; le gel, le pointeur, la vignette et la bibliothèque ne sont pas montrés ; la roue
-  ne tourne pas. C'est aussi l'état sans script. La provenance porte l'heure du chargement.
-- Le rail des fichiers ne défile pas en travers : le script retire l'acte et le rail se pose
-  en grille (`minmax(min(100%, 240px), 1fr)`), toutes les captures visibles.
-- Les icônes passent directement à leur état ; les boutons, les pastilles de l'index et les
-  outils de l'essai n'ont plus de transition.
-- L'essai reste entier.
+### Mouvement
+Trois durées (`--dur-micro` 120 ms pour un appui, `--dur-short` 220 ms pour un survol,
+`--dur-long` 420 ms pour un fondu de couche ou de légende) et une courbe de sortie
+(`cubic-bezier(0.16, 1, 0.3, 1)`). Les icônes font le geste de leur outil au survol ou au
+focus de leur hôte : 180 ms à l'aller, 140 ms au retour, en sortie cubique. Sous
+`prefers-reduced-motion`, toutes les transitions tombent à 0,01 ms, les touches ne montent
+plus au survol, la vignette ne monte plus, le champ de signes est une image fixe. La chaîne
+change encore de temps au défilement, sans fondu.
 
 ### Named Rules
-**La règle du cran.** Ce qui arrive claque, dépasse et se pose. Ce qui part coupe net. Pas
-de fondu enchaîné entre deux étapes, pas de glissement long.
+**La règle de la page complète.** Sans script, tout est là : le texte, les liens, les cinq
+temps, les écrans dessinés, le choix des outils par `:has()`, les questions. Le script
+n'ajoute que le champ animé, la chaîne réglée, les lettres, l'essai, le bouton Copier et le
+choix de la plateforme.
 
-**La règle du réversible.** Tout ce qui est joué au défilement est une fonction de la
-position. Remonter défait, image par image.
+**La règle du clavier poli.** La page ne vole aucune touche : les lettres du sélecteur et de
+l'essai n'écoutent que quand leur bloc a le focus, et cèdent dès que Ctrl, ⌘ ou Alt est tenu.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** donner à chaque étape un numéro, et faire de ce numéro son adresse (une ancre).
-- **Do** poser le bleu en aplat plein sur une région entière, ou ne pas le poser.
-- **Do** coter en pixels réels ce qui se présente comme une sélection.
-- **Do** montrer les touches de la plateforme du visiteur, et les deux sans script.
-- **Do** donner sa provenance (application, fenêtre, date, nom de fichier) à chaque capture
-  montrée.
-- **Do** dire l'état réel : ce qui n'est pas fait va dans « À l'essai » ou « Prévu ».
+- **Do** passer chaque couleur et chaque police par un jeton de `:root`.
 - **Do** poser les styles calculés par le script par CSSOM (`style.setProperty`) ou par
   attribut SVG, jamais par un attribut `style`.
-- **Do** donner à chaque animation son équivalent sous `prefers-reduced-motion` et sans
-  script : le contenu est complet sans mouvement.
+- **Do** garder les clés de `fr.json` et `en.json` identiques ; un test le vérifie, comme il
+  vérifie qu'aucune clé ne dort.
+- **Do** dessiner les écrans de l'application dans sa palette (`--app-*`) et les mettre à jour
+  quand l'application change de barre d'outils.
+- **Do** marquer `data-champ-calme` tout bloc de texte posé sur le champ de signes.
+- **Do** donner à chaque mouvement son état sous mouvement réduit et sans script.
+- **Do** écrire le français avec ses espaces : insécable avant « : » et dans « », fine
+  insécable avant ; ? !.
+- **Do** montrer les touches de chaque système côte à côte, et des raccourcis propres au site
+  en lettres.
 
 ### Don't:
-- **Don't** écrire de style ni de script en ligne. La CSP du site
+- **Don't** ajouter de dépendance ni de code tiers : le site se construit sans paquet, ses
+  polices et ses icônes sont dans le dépôt.
+- **Don't** écrire de style ni de script en ligne. La CSP
   (`default-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`,
-  la même dans `servir.mjs` et dans le Caddy) n'autorise ni `<style>`, ni attribut `style`,
-  ni `<script>` en ligne, ni gestionnaire `on…`. Les attributs de présentation SVG (`fill`,
-  `stroke`) restent permis.
-- **Don't** écrire de tiret cadratin, ni dans les gabarits, ni dans les fichiers de langue,
-  ni dans la feuille ou le script.
-- **Don't** inventer de raccourci sur la rangée des chiffres : les claviers d'Yves sont
-  AZERTY, où les chiffres demandent `⇧`. Les raccourcis propres au site et à l'éditeur sont
-  des lettres (F, R, S, M dans l'essai ; V, F, L, R, E, C, S, T, M dans l'éditeur), Échap,
-  Entrée et ⌘/Ctrl Z. `⇧ ⌘ 4` n'est pas une invention du site : c'est le raccourci du
-  système que l'application reprend, et il est montré tel quel.
-- **Don't** promettre une fonction absente. Texte reconnu, épingles, préréglages, capture
-  de l'écran entier et le reste sont « Prévu », nulle part ailleurs.
-- **Don't** lier une autre version que celle de `site.json`, ni `permalink/latest` : le
-  site dirait une version et en servirait une autre. Les boutons de Télécharger mènent aux
-  archives du tag, alignés en bas de leur colonne quelle que soit la longueur du texte.
-- **Don't** poser de dégradé sur un aplat, de fond photographique, de vidéo pilotée par le
-  défilement, de texte cinétique, de bouton aimanté, ni d'indication « faites défiler ».
-- **Don't** mettre d'ombre sous une surface de papier ; l'ombre est aux objets d'écran.
-- **Don't** repeindre les écrans dessinés aux couleurs du site, ni poser la palette de
-  l'application sur le papier.
-- **Don't** faire voler une touche à la page : le clavier de l'essai n'écoute que quand
-  l'essai a le focus.
+  la même dans `servir.mjs` et dans `deploy/mise-en-ligne.sh`, et un test le vérifie)
+  n'autorise ni `<style>`, ni attribut `style=`, ni `<script>` en ligne, ni gestionnaire
+  `on…`.
+- **Don't** écrire de tiret cadratin, ni dans les gabarits, ni dans les langues, ni dans la
+  feuille, le script ou ce document. Un test l'interdit dans le texte visible.
+- **Don't** poser un second accent, un dégradé de couleur, un fond sombre de page, une photo,
+  une vidéo, un texte cinétique ou une indication « faites défiler ».
+- **Don't** donner un rebord décalé à autre chose qu'une touche, ni couper un panneau sur
+  quatre coins.
+- **Don't** poser de surtitre au-dessus d'un titre : le site n'en a aucun.
+- **Don't** inventer de raccourci sur la rangée des chiffres : sur un clavier AZERTY les
+  chiffres demandent ⇧. Les lettres du site sont P, G, D, N, M (sélecteur) et F, R, S, N, P, M
+  (essai), avec Échap, Entrée, Espace et Ctrl ou ⌘ Z. ⇧ ⌘ 4 est le raccourci du système que
+  l'application reprend, montré tel quel.
+- **Don't** promettre une fonction absente : ce qui n'est pas fait est « À l'essai » ou
+  « Prévu », dans la dernière question.
+- **Don't** lier une autre version que celle de `site.json`, ni `permalink/latest` ; un test
+  vérifie les liens d'archive.
+
+### Exemptions assumées
+L'en-tête de `site.css` porte le tampon Hallmark, sa critique et ses exemptions. Elles sont
+voulues :
+- **waive 84** : l'éditeur et la chaîne sont dessinés en HTML et SVG, et non des captures,
+  parce qu'Yves l'a choisi pour #52 : les visiteurs sont sous macOS et Windows, et la seule
+  machine de développement est sous Linux.
+- **waive 44c** : la tête de 316 px du guide repose sur son sommaire, et celle de Télécharger
+  enchaîne sur ses trois archives : ce sont des pages d'outil dont le premier écran est le
+  travail même.
+- **waive 79** : sous la tête du guide, le sommaire et l'étape 1 sont au-dessus de la ligne de
+  flottaison ; le guide se lit, il ne se vend pas.
+- **dismissed F18** : les emplacements d'image tiennent l'éditeur dessiné, sans image à y
+  déposer, et la CSP interdit le script d'emplacement en ligne.
+- **dismissed 77** : le guide et Télécharger sont un document et un outil, pas des pages de
+  présentation ; leurs sections suivent les huit étapes et les trois systèmes.
+- **dismissed render** : les rendus en `file://` n'ont pas les polices, que Chromium refuse
+  d'y charger ; les rendus par URL les montrent.
+- **answered field** : la relecture finale a lu le champ de signes comme une texture. Il reste :
+  il porte sous le pointeur la loupe de la sélection de l'application, s'écarte de tout texte,
+  et n'est qu'une image fixe sous mouvement réduit.
+- **answered fiche** : l'ancienne fiche technique vit dans les questions ; « Sur quels
+  systèmes ? » s'ouvre d'office, et les listes « Fait, à l'essai, prévu » restent à un clic,
+  car ouvertes elles repousseraient la clôture d'un écran.
+- **finish-review** : relecture dans un contexte neuf, huit constats, huit résolus.
+
+Des captures réelles de l'application pourront remplacer les écrans dessinés le jour où elles
+seront faites sur macOS et Windows ; la chaîne, le sélecteur et l'ouverture devront alors
+garder leurs proportions 16/10 et leur panneau coupé.
 
 ### Ce qui reste incertain
-- **Le rouge.** Le contrat dit « rouge seulement pour jamais ». Le site livré tient cette
-  règle sur son papier, mais le rouge est aussi la couleur d'annotation par défaut dans les
-  écrans dessinés. La règle est écrite ici dans sa forme livrée (deux palettes), pas dans
-  celle du contrat.
-- **Le texte des écrans dessinés.** À 1440 px, les légendes de la bibliothèque dessinée
-  tombent à 8,4 px, sous le plancher de 11 px que relève le détecteur. Elles sont dans une
-  image (`role="img"`, avec sa description) et se lisent comme une texture d'écran ; le
-  texte qui porte le sens est celui des étapes, à côté. Sur téléphone, la chaîne entière
-  est une miniature : la grossir rognerait l'éditeur et la bibliothèque.
-- **Le rendu.** Ce document est écrit depuis le code. Les vues qui l'ont confronté au rendu
-  ont été prises sur l'aperçu local le 2026-11-19, à 1440 et 390 px et sous mouvement
-  réduit, dans Chrome seulement. Safari et Firefox n'ont pas été regardés.
+- **`corner-shape`.** Les biseaux n'ont été vus que dans Chromium. Safari et Firefox n'ont
+  pas été regardés ; s'ils ignorent `corner-shape`, le repli à 8 px sur quatre coins
+  s'applique, ce qui est voulu mais n'a pas été vu.
+- **Le rendu sur les machines des visiteurs.** Les vues de `.hallmark/apres/` sont prises sous
+  Linux dans Chromium, à 1440, 1280 et 390 px, sous mouvement réduit et sans script. Aucun
+  navigateur réel sous Windows ou macOS n'a été vu : lissage des polices, ombres des touches et
+  rendu du canevas y restent à confirmer.
+- **La police du champ de signes.** JetBrains Mono n'est pas préchargée. Le canevas se
+  redessine dès qu'elle est chargée (`document.fonts.load`) : la toute première image peut
+  passer dans la mono de repli. Non observé.
+- **La lisibilité des écrans dessinés.** Leur texte suit la largeur du conteneur et descend
+  sous 11 px dans la bibliothèque et la consigne de la chaîne ; il est dans une image décrite
+  (`role="img"` ou `aria-hidden` avec légende) et le sens est porté par le texte voisin.
+- **La fidélité des écrans dessinés.** Ils suivent l'application 0.9 à la date de la refonte ;
+  rien ne vérifie qu'ils suivent ses versions suivantes.

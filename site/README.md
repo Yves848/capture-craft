@@ -15,7 +15,7 @@ node 26 ; une version plus ancienne n'a pas été essayée.
 ```sh
 node site/construire.mjs          # construit site/dist/
 node site/servir.mjs              # aperçu sur http://localhost:4600/, avec les en-têtes de production
-node site/servir.mjs --lan        # le même, joignable depuis le Mac ou le PC du réseau local
+node site/servir.mjs --lan        # le même, joignable depuis un autre poste du réseau local
 node --test site/test/            # les contrôles, que lance aussi scripts/verifier.sh
 bash site/deploy/mise-en-ligne.sh # publie (voir plus bas)
 ```
@@ -34,10 +34,9 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `gabarits/accueil.html`, `guide.html`, `telecharger.html` | Le contenu des trois pages |
 | `gabarits/racine.html`, `404.html` | Le choix de la langue à la racine, et la page d'erreur bilingue |
 | `gabarits/fragments/` | Les morceaux inclus, dont les dessins (`symboles.html` porte les scènes) |
-| `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site |
+| `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site. Le site ne copie aucun code tiers |
 | `actifs/icones.js` | Les icônes de l'application, transcrites d'`app/src/icones.rs` |
-| `actifs/vendor/scrollcraft/` | Le moteur de défilement ScrollCraft, copié tel quel (MIT) : ne pas le modifier |
-| `actifs/polices/` | Archivo (OFL 1.1), avec sa licence et `licences.txt` |
+| `actifs/polices/` | Familjen Grotesk (titres), IBM Plex Sans (texte) et JetBrains Mono (noms de fichiers, code), toutes trois sous OFL 1.1, chacune avec sa licence ; `licences.txt` les relie |
 | `test/site.test.mjs` | Les contrôles |
 | `deploy/` | La mise en ligne |
 
@@ -100,7 +99,8 @@ page *Releases* du projet, par une demande de fusion :
    (`{{config version}}`) la suivent ;
 2. si la version change ce que le site décrit (un système de plus, la signature sous
    Windows, la capture sous Linux), les textes changent dans la même demande, en français et
-   en anglais : `telecharger.*`, `accueil.plaque`, `accueil.etat`, `accueil.fiche`.
+   en anglais : `telecharger.*`, `accueil.ouverture`, `accueil.plaque`, `accueil.etat`,
+   `accueil.questions`.
 
 Puis republier. Avant d'envoyer quoi que ce soit, la mise en ligne essaie chaque lien vers
 la release : une version portée dans `site.json` avant la fin du pipeline de son tag est

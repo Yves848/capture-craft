@@ -1,47 +1,41 @@
-<section class="telecharger-tete" aria-labelledby="titre-telecharger">
+<section class="tete-page" aria-labelledby="titre-telecharger">
+  <canvas class="champ" data-champ aria-hidden="true"></canvas>
   <div class="boite">
-    <h1 id="titre-telecharger">{{t telecharger.titre}}</h1>
-    <p class="chapeau">{{t telecharger.chapeau}}</p>
-    <p class="actions">
-      <a class="bouton bouton--inverse" href="{{config flux}}">{{t commun.action.suivre}}</a>
-      <a class="bouton bouton--sur-bleu" href="#sources">{{t commun.action.sources}}</a>
-    </p>
+    <h1 id="titre-telecharger" data-champ-calme>{{t telecharger.titre}}</h1>
+    <p class="lead" data-champ-calme>{{t telecharger.chapeau}}</p>
+    <p class="tete-page__liens" data-champ-calme><a href="{{config flux}}">{{t commun.action.suivre}}</a> <a href="#sources">{{t commun.action.sources}}</a></p>
+    <div class="systemes" data-telechargements data-champ-calme>
+      <article class="systeme decoupe" aria-labelledby="sys-mac">
+        <h2 id="sys-mac">macOS</h2>
+        <p>{{t telecharger.mac}}</p>
+        <a class="touche touche--principale" data-archive="mac" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-macos-arm64.zip">{{t telecharger.bouton-mac}}</a>
+      </article>
+      <article class="systeme decoupe" aria-labelledby="sys-win">
+        <h2 id="sys-win">Windows</h2>
+        <p>{{t telecharger.win}}</p>
+        <a class="touche" data-archive="win" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-windows-x86_64.zip">{{t telecharger.bouton-win}}</a>
+      </article>
+      <article class="systeme decoupe" aria-labelledby="sys-linux">
+        <h2 id="sys-linux">Linux</h2>
+        <p>{{t telecharger.linux}}</p>
+        <a class="touche" data-archive="linux" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-linux-x86_64.tar.gz">{{t telecharger.bouton-linux}}</a>
+      </article>
+    </div>
+    <p class="systemes__release" data-champ-calme>{{t telecharger.release}}</p>
   </div>
 </section>
 
-<div class="boite">
-  <div class="systemes">
-    <article aria-labelledby="sys-mac">
-      <h2 id="sys-mac">macOS</h2>
-      <p>{{t telecharger.mac}}</p>
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-macos-arm64.zip">{{t telecharger.bouton-mac}}</a>
-    </article>
-    <article aria-labelledby="sys-win">
-      <h2 id="sys-win">Windows</h2>
-      <p>{{t telecharger.win}}</p>
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-windows-x86_64.zip">{{t telecharger.bouton-win}}</a>
-    </article>
-    <article aria-labelledby="sys-linux">
-      <h2 id="sys-linux">Linux</h2>
-      <p>{{t telecharger.linux}}</p>
-      <a class="bouton bouton--principal" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-linux-x86_64.tar.gz">{{t telecharger.bouton-linux}}</a>
-    </article>
-  </div>
-  <p class="texte systemes__release">{{t telecharger.release}}</p>
-</div>
-
-<section class="sources" id="sources" aria-labelledby="titre-sources">
+<section class="section sources" id="sources" aria-labelledby="titre-sources">
   <div class="boite sources__grille">
     <div>
       <h2 id="titre-sources">{{t telecharger.sources.titre}}</h2>
-      <p class="chapeau">{{t telecharger.sources.chapeau}}</p>
+      <p class="lead">{{t telecharger.sources.chapeau}}</p>
     </div>
-    <div>
-      <p class="texte">{{t telecharger.sources.texte}}</p>
-      <pre class="code" data-copiable><code>{{t telecharger.sources.code}}</code></pre>
-      <p class="texte">{{t telecharger.sources.mac}}</p>
-      <p class="texte">{{t telecharger.sources.suite}}</p>
+    <div class="sources__pas">
+      <p>{{t telecharger.sources.texte}}</p>
+      <pre class="code graphite decoupe" data-copiable><code>{{t telecharger.sources.code}}</code></pre>
+      <p>{{t telecharger.sources.mac}}</p>
+      <p>{{t telecharger.sources.suite}}</p>
     </div>
   </div>
 </section>
-

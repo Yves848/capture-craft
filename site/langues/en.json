@@ -33,7 +33,6 @@
     },
     "action": {
       "suivre": "Follow releases",
-      "telecharger": "Download",
       "guide": "Read the guide",
       "sources": "Build from source"
     },
@@ -41,26 +40,23 @@
     "copie": "Copied"
   },
   "pied": {
-    "resume": "Screen capture and annotation, the same tool on macOS and Windows. A personal project, in development.",
+    "lettre": "Capture-Craft is a personal project, in development. A problem, an idea: open an issue.",
+    "signature": "Yves Godart",
     "liens": "Site map",
     "accueil": "Home",
     "code": "Source code",
     "signaler": "Report a problem",
     "flux": "Release feed (Atom)",
     "mentions": {
-      "titre": "Notices",
       "licence": "Capture-Craft: MIT or Apache 2.0 licence, your choice. © 2026 Yves Godart.",
       "traceurs": "No cookies, no analytics.",
       "scenes": "The screens shown are drawings; names, addresses and tickets are made up.",
-      "credits": "Archivo typeface (SIL OFL 1.1). Scrolling: scrollcraft (MIT)."
+      "credits": "Familjen Grotesk, IBM Plex Sans and JetBrains Mono typefaces (SIL OFL 1.1)."
     },
     "etat": "Public release: {{config version}}.",
     "langue": "The app speaks English and French."
   },
   "scene": {
-    "menu": "File     Edit     View     History",
-    "horloge": "Thu 19 Nov  2:02:11 PM",
-    "discussion": "Product team",
     "ticket": {
       "fil": "Workshop › Tickets",
       "titre": "The Save button does nothing",
@@ -86,97 +82,89 @@
       "agenda": "17 Nov, 11:30 AM",
       "courriel": "17 Nov, 9:48 AM",
       "tableau": "17 Nov, 10:05 AM",
-      "notes": "16 Nov, 9:12 AM",
-      "schema2": "14 Nov, 3:21 PM",
-      "courriel2": "13 Nov, 8:57 AM"
+      "notes": "16 Nov, 9:12 AM"
     }
   },
   "accueil": {
-    "index": {
-      "nom": "The steps"
+    "ouverture": {
+      "titre": "One gesture, two systems.",
+      "phrase": "Freeze the screen, take a region, annotate it, on Mac or PC.",
+      "linux": "On Linux: the editor, without capture",
+      "note": "Version {{config version}}, open source, no account.",
+      "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
     },
-    "couverture": {
-      "titre": "<span>One gesture,</span> <span>two systems.</span>",
-      "phrase": "Capture-Craft freezes the screen, takes a region or a window, annotates it and files it in a folder on your machine. The same tool, the same keys, on macOS and on Windows.",
-      "renvoi-zone": "the region",
-      "renvoi-vignette": "the thumbnail",
-      "sous-macos": "on macOS",
-      "sous-windows": "on Windows"
+    "editeur": {
+      "exporter": "Export",
+      "regles": "Rulers",
+      "grille": "Grid",
+      "aimant": "Snap"
     },
-    "avant": {
-      "titre": "Two machines, two tools.",
-      "chapeau": "On the Mac, the system's screenshot bar; on the PC, the Snipping Tool. The gestures change from one machine to the other, captures land in different places, annotations can't be picked up again. Capture-Craft puts the same tool on both sides.",
-      "legende": "The same tools, in the same places, under the same letters.",
-      "dessin-avant": "Before: on macOS, the system's screenshot bar; on Windows, the Snipping Tool.",
-      "dessin-apres": "After: Capture-Craft, identical on both screens.",
-      "outil-mac": "the system bar",
-      "outil-win": "the Snipping Tool"
+    "pourquoi": {
+      "titre": "Why not the system’s own tool?",
+      "texte": "The Mac and the PC each capture their own way: other gestures, other folders, annotations you can’t pick up again. Capture-Craft puts the same tool on both sides.",
+      "legende": "The same tool on both systems",
+      "raccourci": "Shortcut",
+      "dossier": "Folder",
+      "lettres": "Tools"
     },
     "interdits": {
-      "titre": "What isn't there",
+      "titre": "What isn’t there",
       "compte": "No account",
       "nuage": "No cloud",
       "abonnement": "No subscription",
       "video": "No video",
       "note": "Capture-Craft works on your machine and files ordinary files. It makes images, and only images."
     },
-    "silence": {
-      "titre": "The shortcut",
-      "sous-windows": "On Windows: <kbd>Print Screen</kbd>",
-      "sous-macos": "On macOS: <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd>"
-    },
     "chaine": {
-      "titre": "The chain, from screen to ticket",
+      "titre": "What does the shortcut do?",
       "e1": {
-        "court": "The shortcut",
-        "titre": "The shortcut freezes the screen.",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows. Every screen stops dead, exactly as it was: nothing moves while you choose."
+        "titre": "The screen freezes.",
+        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows. Every screen stops exactly as it was: nothing moves while you choose."
       },
       "e2": {
-        "court": "The region",
         "titre": "Draw the region.",
-        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>F</kbd> or <kbd>Space</kbd> takes a whole window, <kbd>Esc</kbd> cancels everything."
+        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>F</kbd> takes a window, <kbd>T</kbd> reads the text."
       },
       "e3": {
-        "court": "The thumbnail",
         "titre": "The thumbnail appears.",
-        "texte": "The capture is already filed. In the corner of the screen: copy, drag into another app, annotate, pin, close."
+        "texte": "The capture is already filed. In the corner of the screen: copy, drag, annotate, or pin the image above everything."
       },
       "e4": {
-        "court": "Annotate",
         "titre": "Annotate.",
-        "texte": "One letter per tool. Highlight the title, box the button, add an arrow, write, and mask the address: a mosaic, never a blur."
+        "texte": "One letter per tool, their settings in menus on the same row. The address is masked with a mosaic, never a blur."
       },
       "e5": {
-        "court": "Find again",
         "titre": "Paste. Find it again.",
-        "texte": "The image goes into the ticket flattened. It stays in the library, with its app, its window and its time."
+        "texte": "The image goes into the ticket flattened, and stays in the library with its app, its window and its time."
       },
-      "ecran-alt": "Drawn demonstration: a ticket open in a browser. The screen freezes, a region is drawn, the thumbnail appears, the editor annotates the capture, then it joins the library.",
-      "copier": "Copy",
-      "outil": {
-        "selection": "Select",
-        "fleche": "Arrow",
-        "ligne": "Line",
-        "rectangle": "Rectangle",
-        "ellipse": "Ellipse",
-        "crayon": "Pencil",
-        "surligneur": "Highlighter",
-        "texte": "Text",
-        "masque": "Mask"
+      "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, the thumbnail appears in the corner, the editor annotates the capture, then it joins the library.",
+      "consigne": {
+        "zone": "Draw a region",
+        "fenetre": "<kbd>F</kbd> a window",
+        "texte": "<kbd>T</kbd> text",
+        "annuler": "<kbd>Esc</kbd> to cancel"
       },
-      "format-nom": "{date} {heure} Firefox.png",
       "etat-nom": "2026-11-19 14.02.11 Firefox.png",
-      "etat-annotations": "5 annotations",
       "bibliotheque": "Library",
       "chercher": "Search",
       "mois": "November 2026",
       "provenance": "Today, 2:02 PM"
     },
+    "outils": {
+      "titre": "What does each letter do?",
+      "chapeau": "Fourteen tools on one row, each under its letter. Five of them, on the same capture:",
+      "choix": "Tool shown",
+      "projecteur": "The spotlight dims everything but what matters.",
+      "loupe": "The magnifier enlarges a detail and links it to its lens: with a line, a beam, a bubble.",
+      "bulle": "The speech bubble points and speaks: rounded, oval, cloud or shout.",
+      "numero": "Numbers lay out the steps, in the order you click.",
+      "masque": "The mosaic erases for good: the image that leaves the tool no longer contains the address.",
+      "mise-en-page": "And for layout: handles and rotation, alignment, rulers and guides, a snapping grid.",
+      "ecran": "The ticket capture, annotated with the chosen tool."
+    },
     "essai": {
-      "court": "Your turn",
-      "titre": "Your turn.",
-      "chapeau": "Draw a region on this frozen screen, then annotate it with the app's letters. It's a demonstration inside the page: nothing is captured, nothing is sent.",
+      "titre": "And by hand?",
+      "chapeau": "Draw a region on this frozen screen, then annotate it with the app’s letters. Nothing is captured, nothing is sent.",
       "outils": "Tools",
       "zone": "Region",
       "fleche": "Arrow",
@@ -193,18 +181,20 @@
       "aide": "Draw a region",
       "sans-script": "This demonstration needs JavaScript. The rest of the site does without.",
       "etat-depart": "Screen frozen. Draw a region.",
-      "note": "Keyboard: <kbd>F</kbd> <kbd>R</kbd> <kbd>S</kbd> <kbd>M</kbd> pick the tool, <kbd>Esc</kbd> cancels, <kbd>Enter</kbd> draws a region in the centre.",
+      "note": "Keyboard: <kbd>F</kbd> <kbd>R</kbd> <kbd>S</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>M</kbd> pick the tool, <kbd>Esc</kbd> cancels, <kbd>Enter</kbd> draws a region in the centre.",
       "msg": {
-        "trace": "Region of {l} × {h} pixels. Pick a tool: F, R, S or M.",
+        "trace": "Region of {l} × {h} pixels. Pick a tool: F, R, S, N, P or M.",
         "outil": "{outil}: draw on the capture.",
         "annule": "Cancelled. Nothing was filed.",
         "une": "1 annotation",
         "plusieurs": "{n} annotations"
-      }
+      },
+      "numero": "Number",
+      "projecteur": "Spotlight"
     },
     "fichiers": {
-      "titre": "Files, not a service.",
-      "chapeau": "Each capture is a PNG image, already flattened, with a dated name, in <span class=\"mono\">Pictures/Capture-Craft</span>. What leaves the tool is flattened; the original and its annotations stay on your machine, apart, so you can correct them.",
+      "titre": "Why a folder, not an account?",
+      "chapeau": "Into <span class=\"mono\">Pictures/Capture-Craft</span>, on your machine: one flattened PNG per capture, with a dated name. The original and its annotations stay apart, so you can correct them.",
       "app": "App",
       "fenetre": "Window",
       "date": "Date",
@@ -229,53 +219,61 @@
         "date": "16 November 2026, 9:12 AM"
       },
       "arbre": {
-        "racine": "Pictures/Capture-Craft/",
+        "racine": "Pictures/<wbr>Capture-Craft/",
         "texte": "One folder per month. Back it up, sync it, open it with whatever you like: they are files."
-      }
+      },
+      "nom": "File"
     },
-    "fiche": {
-      "titre": "Spec sheet",
+    "questions": {
+      "titre": "Other questions",
       "systemes": {
-        "nom": "Systems",
-        "texte": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. On Linux, everything but capture."
-      },
-      "raccourci": {
-        "nom": "Shortcut",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows, in place of the system tool."
-      },
-      "fichiers": {
-        "nom": "Files",
-        "texte": "One flattened PNG per capture, with a dated name, one folder per month, that states its density: a Retina capture shows at its on-screen size. The original and its annotations apart, in readable JSON."
+        "q": "Which systems?",
+        "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. On Linux, everything but capture."
       },
       "masque": {
-        "nom": "Mask",
-        "texte": "Mosaic, opaque fill or pixelation, as a rectangle, an ellipse, a lasso or freehand. Under mosaic and fill, the image that leaves the tool no longer contains what was masked; pixelation keeps its look, and short text can be recovered from it."
+        "q": "Does the mask really hide?",
+        "r": "Mosaic, opaque fill or pixelation, as a rectangle, an ellipse, a lasso or freehand. Under mosaic and fill, the image that leaves the tool no longer contains what was masked; pixelation keeps its look, and short text can be recovered from it."
       },
-      "commande": {
-        "nom": "Command line",
-        "texte": "<code>ccraft</code>: an annotated document rendered to an image, a JSON description, exit codes."
+      "texte": {
+        "q": "Can I copy the text in a capture?",
+        "r": "Yes. While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, and a QR code gives its content. Recognition is the system’s own; on Linux, only QR codes are read."
       },
-      "interface": {
-        "nom": "Interface language",
-        "texte": "English and French: the system's language, or the one chosen in its settings."
+      "epingle": {
+        "q": "Can I keep a capture in sight?",
+        "r": "Pinned from the thumbnail, it stays above everything while you work elsewhere. The scroll wheel enlarges it, a double-click annotates it, <kbd>Esc</kbd> closes it; locked, it lets clicks pass through."
+      },
+      "prereglages": {
+        "q": "Can I capture and copy in one gesture?",
+        "r": "Yes, with a preset: a name, a shortcut, the selection mode and what follows the capture. “Region then copy” takes one gesture; on macOS, focus then returns to the previous app, ready to paste."
+      },
+      "fichiers": {
+        "q": "Which format, which density?",
+        "r": "One flattened PNG per capture, with a dated name, one folder per month, that states its density: a Retina capture shows at its on-screen size. The original and its annotations apart, in readable JSON."
       },
       "mises-a-jour": {
-        "nom": "Updates",
-        "texte": "At launch and then daily, Capture-Craft asks the project's releases whether a newer version exists, installs it, and switches to it on relaunch. In its settings, it can ask first, or contact no server at all."
+        "q": "How does it update?",
+        "r": "At launch and then daily, Capture-Craft asks the project’s releases whether a newer version exists, installs it, and switches to it on relaunch. In its settings, it can ask first, or contact no server at all."
       },
-      "licence": {
-        "nom": "Licence",
-        "texte": "Open source, under the MIT or Apache 2.0 licence, your choice."
+      "commande": {
+        "q": "And from the command line?",
+        "r": "<code>ccraft</code>: an annotated document rendered to an image, a JSON description, exit codes."
+      },
+      "langue": {
+        "q": "Which language, which licence?",
+        "r": "English and French: the system’s language, or the one chosen in its settings. Open source, under the MIT or Apache 2.0 licence, your choice."
+      },
+      "etat": {
+        "q": "What’s done, being tried, planned?"
       }
     },
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Thirteen-tool editor, numbered steps, spotlight, linked magnifier and speech bubble included; curved arrows, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system's own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; curved arrows, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
-        "texte": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author's machines so far. Trials are happening now, on the public release: if something misbehaves, <a href=\"{{config issues}}\">open an issue</a>."
+        "texte": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author’s machines so far. Trials are happening now, on the public release: if something misbehaves, <a href=\"{{config issues}}\">open an issue</a>."
       },
       "prevu": {
         "titre": "Planned",
@@ -294,12 +292,12 @@
     "sommaire": "Steps",
     "preparer": {
       "titre": "Set up, once",
-      "texte": "Capture-Craft lives in the background: its icon sits in the menu bar on macOS, in the notification area on Windows. It takes over the system's shortcut, so the system has to let it go.",
+      "texte": "Capture-Craft lives in the background: its icon sits in the menu bar on macOS, in the notification area on Windows. It takes over the system’s shortcut, so the system has to let it go.",
       "mac1": "<strong>The shortcut.</strong> In <em>System Settings › Keyboard › Keyboard Shortcuts… › Screenshots</em>, untick “Save picture of selected area as a file”.",
       "mac2": "<strong>Screen recording.</strong> macOS asks on the first capture. Grant it in <em>System Settings › Privacy &amp; Security › Screen &amp; System Audio Recording</em>, then restart Capture-Craft.",
       "win1": "<strong>The shortcut.</strong> Windows 11 keeps <kbd>Print Screen</kbd> for its Snipping Tool. In <em>Settings › Accessibility › Keyboard</em>, turn off “Use the Print screen key to open screen capture”.",
       "win2": "<strong>The rest.</strong> No permission to grant.",
-      "accueil": "Capture-Craft's welcome window tells you whether the shortcut is free; <em>Try Again</em> reads the setting again.",
+      "accueil": "Capture-Craft’s welcome window tells you whether the shortcut is free; <em>Try Again</em> reads the setting again.",
       "avis": "<strong>First, install it.</strong> The <a href=\"{{lien telecharger}}\">Download</a> page has the archive for each system, and what it asks on first launch."
     },
     "zone": {
@@ -314,8 +312,8 @@
     "fenetre": {
       "titre": "Capture a window",
       "a": "After the shortcut, press <kbd>F</kbd> or <kbd>Space</kbd>. A bar at the bottom of the screen shows the mode; you can click it too.",
-      "b": "Hover over windows: the one under the pointer lights up, with its app's name.",
-      "c": "Click: the window is taken, and the capture carries its app's name.",
+      "b": "Hover over windows: the one under the pointer lights up, with its app’s name.",
+      "c": "Click: the window is taken, and the capture carries its app’s name.",
       "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is."
     },
     "vignette": {
@@ -330,13 +328,13 @@
       "fermer": "Close",
       "fermer-texte": "The thumbnail goes away; the capture stays in the library. <kbd>Esc</kbd> closes the latest.",
       "epingler": "Pin",
-      "epingler-texte": "The image stays above everything while you work elsewhere. Drag it to move it; the scroll wheel resizes it, <kbd>⌥</kbd> or <kbd>Alt</kbd> with the wheel sets its opacity; a double-click annotates it, <kbd>Esc</kbd> closes it. Its right-click menu sets its corners, border and shadow, and locks it: clicks then pass through. The icon's menu can also pin a file, or the clipboard."
+      "epingler-texte": "The image stays above everything while you work elsewhere. Drag it to move it; the scroll wheel resizes it, <kbd>⌥</kbd> or <kbd>Alt</kbd> with the wheel sets its opacity; a double-click annotates it, <kbd>Esc</kbd> closes it. Its right-click menu sets its corners, border and shadow, and locks it: clicks then pass through. The icon’s menu can also pin a file, or the clipboard."
     },
     "annoter": {
       "titre": "Annotate",
       "texte": "The editor opens on the capture. Each tool has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. Saving updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
-      "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon's menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
+      "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon’s menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
       "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included.",
       "assembler": "<strong>Joining two captures.</strong> Drop an image near an edge of the capture open in the editor, and it is joined there: a file, a library capture with its annotations, or a document. While hovering, the canvas shows the chosen edge; <em>Undo</em> removes the join.",
@@ -353,7 +351,7 @@
     },
     "outils": {
       "selection": "Select",
-      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar's <em>Arrange</em> menu aligns and distributes the selection.",
+      "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar’s <em>Arrange</em> menu aligns and distributes the selection.",
       "fleche": "Arrow",
       "fleche-texte": "Point at one precise spot; straight or curved, with one or two heads.",
       "ligne": "Line",
@@ -400,8 +398,8 @@
     "bibliotheque": {
       "titre": "The library",
       "texte": "Each capture is a file, kept on your machine:",
-      "arbre": "Pictures/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  .originaux/     <span class=\"commentaire\"># hidden: originals and annotations</span>",
-      "p1": "<strong>The library window</strong> opens from the icon's menu: captures by month, newest first. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
+      "arbre": "Pictures/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  <span class=\"commentaire\"># hidden: originals and annotations</span>\n  .originaux/",
+      "p1": "<strong>The library window</strong> opens from the icon’s menu: captures by month, newest first. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
       "p2": "<strong>Search</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>): by app, window title or date. Not yet the text inside images.",
       "p3": "<strong>On a capture</strong>: copy, drag, annotate (double-click or <kbd>↩</kbd>), show in Finder or Explorer.",
       "p4": "<strong>To the bin</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Delete</kbd>): the image, its original and its annotations go together.",
@@ -409,21 +407,21 @@
     },
     "commande": {
       "titre": "The command line",
-      "texte": "<code>ccraft</code> works without a window, for a script or continuous integration. It doesn't capture: it creates and renders annotated documents. Its commands are French words.",
+      "texte": "<code>ccraft</code> works without a window, for a script or continuous integration. It doesn’t capture: it creates and renders annotated documents. Its commands are French words.",
       "code": "<span class=\"commentaire\"># a document with no annotation, for an image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># the flattened image of an annotated document</span>\nccraft rendre capture.json --sortie flattened.png\n\n<span class=\"commentaire\"># two screens of one procedure, in one image</span>\nccraft accoler step1.json --piece step2.png --cote droite --sortie procedure.json",
       "codes": "On standard output, a JSON description of what was produced. Exit codes: <code>0</code> success, <code>1</code> refused (document, image or file), <code>2</code> misused. <code>ccraft rendre</code> refuses if the original image is no longer the one the document annotated."
     },
     "quitter": {
       "titre": "Quit",
-      "texte": "Closing the editor or the welcome window doesn't quit Capture-Craft: it stays in the background, ready for the shortcut. You quit it from its icon's menu.",
-      "suite": "If an annotation isn't saved, Capture-Craft asks before quitting; <em>Cancel</em> keeps it open."
+      "texte": "Closing the editor or the welcome window doesn’t quit Capture-Craft: it stays in the background, ready for the shortcut. You quit it from its icon’s menu.",
+      "suite": "If an annotation isn’t saved, Capture-Craft asks before quitting; <em>Cancel</em> keeps it open."
     }
   },
   "telecharger": {
     "titre": "Capture-Craft {{config version}}",
     "chapeau": "For macOS and Windows, and for Linux without screen capture. The archives download without an account; the code is open, and also builds from source.",
     "mac": "macOS 14 or later, on Apple silicon. The app is signed and notarized: drag it into the Applications folder, then open it with a double-click.",
-    "win": "Windows 11, on Intel or AMD processors. The app isn't signed: on first launch, Windows shows a warning. Click “More info”, then “Run anyway”.",
+    "win": "Windows 11, on Intel or AMD processors. The app isn’t signed: on first launch, Windows shows a warning. Click “More info”, then “Run anyway”.",
     "linux": "The editor, the library and the command line, on Intel or AMD processors. Screen capture on Linux will come later.",
     "bouton-mac": "Download for macOS",
     "bouton-win": "Download for Windows",
@@ -431,10 +429,10 @@
     "release": "Release notes and the SHA-256 checksums of the archives are on <a href=\"{{config depot}}/-/releases/v{{config version}}\">its GitLab page</a>.",
     "sources": {
       "titre": "Build from source",
-      "chapeau": "To change it, or for a machine the archives don't cover, with Rust.",
+      "chapeau": "To change it, or for a machine the archives don’t cover, with Rust.",
       "texte": "You need git and <a href=\"https://rustup.rs\">Rust</a>, in a version that knows the 2024 edition. Then:",
       "code": "git clone {{config depot}}.git\ncd capture-craft\n\n<span class=\"commentaire\"># the app</span>\ncargo build --release -p ccraft-app\n\n<span class=\"commentaire\"># the command line</span>\ncargo build --release -p ccraft",
-      "mac": "The executables are in <code>target/release/</code>: <code>capture-craft</code> and <code>ccraft</code>. The macOS app builds on a Mac, with Xcode's command line tools; for a signed app that keeps its screen recording permission, the repository provides <code>scripts/construire-sur-mac.sh</code>.",
+      "mac": "The executables are in <code>target/release/</code>: <code>capture-craft</code> and <code>ccraft</code>. The macOS app builds on a Mac, with Xcode’s command line tools; for a signed app that keeps its screen recording permission, the repository provides <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "A problem, a question? <a href=\"{{config issues}}\">Open a ticket</a>."
     }
   }

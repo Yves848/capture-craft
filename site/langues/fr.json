@@ -6,8 +6,8 @@
   "pages": {
     "accueil": {
       "chemin": "",
-      "titre": "Capture-Craft · Capture d'écran et annotation, sur Mac et sur PC",
-      "description": "Capture-Craft fige l'écran, prend une zone ou une fenêtre, l'annote et la range dans un dossier chez vous. Le même outil sous macOS et sous Windows, sans compte, sans nuage, sans abonnement."
+      "titre": "Capture-Craft · Capture d’écran et annotation, sur Mac et sur PC",
+      "description": "Capture-Craft fige l’écran, prend une zone ou une fenêtre, l’annote et la range dans un dossier chez vous. Le même outil sous macOS et sous Windows, sans compte, sans nuage, sans abonnement."
     },
     "guide": {
       "chemin": "guide",
@@ -33,7 +33,6 @@
     },
     "action": {
       "suivre": "Suivre les versions",
-      "telecharger": "Télécharger",
       "guide": "Lire le guide",
       "sources": "Construire depuis les sources"
     },
@@ -41,33 +40,30 @@
     "copie": "Copié"
   },
   "pied": {
-    "resume": "Capture d'écran et annotation, le même outil sous macOS et sous Windows. Un projet personnel, en développement.",
+    "lettre": "Capture-Craft est un projet personnel, en développement. Un problème, une idée : ouvrez un ticket.",
+    "signature": "Yves Godart",
     "liens": "Plan du site",
     "accueil": "Accueil",
     "code": "Le code source",
     "signaler": "Signaler un problème",
     "flux": "Le flux des versions (Atom)",
     "mentions": {
-      "titre": "Mentions",
       "licence": "Capture-Craft : licence MIT ou Apache 2.0, au choix. © 2026 Yves Godart.",
-      "traceurs": "Aucun cookie, aucune mesure d'audience.",
+      "traceurs": "Aucun cookie, aucune mesure d’audience.",
       "scenes": "Les écrans montrés sont dessinés ; noms, adresses et tickets sont inventés.",
-      "credits": "Police Archivo (SIL OFL 1.1). Défilement : scrollcraft (MIT)."
+      "credits": "Polices Familjen Grotesk, IBM Plex Sans et JetBrains Mono (SIL OFL 1.1)."
     },
     "etat": "Version publique : {{config version}}.",
-    "langue": "L'application parle français et anglais."
+    "langue": "L’application parle français et anglais."
   },
   "scene": {
-    "menu": "Fichier     Édition     Affichage     Historique",
-    "horloge": "jeu. 19 nov.  14:02:11",
-    "discussion": "Équipe produit",
     "ticket": {
       "fil": "Atelier › Tickets",
       "titre": "Le bouton Enregistrer ne répond pas",
       "ouvert": "Ouvert",
       "meta": "Camille a ouvert ce ticket il y a 2 heures",
       "ligne1": "Je modifie mon profil, puis je clique sur Enregistrer.",
-      "ligne2": "La roue tourne sans fin, et rien n'est sauvegardé.",
+      "ligne2": "La roue tourne sans fin, et rien n’est sauvegardé.",
       "profil": "Profil",
       "courriel": "Adresse électronique",
       "nom": "Nom affiché",
@@ -86,97 +82,89 @@
       "agenda": "17 nov., 11:30",
       "courriel": "17 nov., 09:48",
       "tableau": "17 nov., 10:05",
-      "notes": "16 nov., 09:12",
-      "schema2": "14 nov., 15:21",
-      "courriel2": "13 nov., 08:57"
+      "notes": "16 nov., 09:12"
     }
   },
   "accueil": {
-    "index": {
-      "nom": "Les étapes"
+    "ouverture": {
+      "titre": "Un geste, deux systèmes.",
+      "phrase": "Figez l’écran, prenez une zone, annotez-la, sur Mac comme sur PC.",
+      "linux": "Sous Linux : l’éditeur, sans la capture",
+      "note": "Version {{config version}}, au code ouvert, sans compte.",
+      "ecran": "L’éditeur de Capture-Craft, dessiné. Sur la capture d’un ticket : un projecteur sur le bouton Enregistrer, deux étapes numérotées, une loupe reliée à la roue d’attente, une bulle « Rien ne se passe » et une mosaïque sur l’adresse électronique."
     },
-    "couverture": {
-      "titre": "<span>Un geste,</span> <span>deux systèmes.</span>",
-      "phrase": "Capture-Craft fige l'écran, prend une zone ou une fenêtre, l'annote et la range dans un dossier chez vous. Le même outil, les mêmes touches, sous macOS et sous Windows.",
-      "renvoi-zone": "la zone",
-      "renvoi-vignette": "la vignette",
-      "sous-macos": "sous macOS",
-      "sous-windows": "sous Windows"
+    "editeur": {
+      "exporter": "Exporter",
+      "regles": "Règles",
+      "grille": "Grille",
+      "aimant": "Aimant"
     },
-    "avant": {
-      "titre": "Deux machines, deux outils.",
-      "chapeau": "Sur le Mac, la barre de capture du système ; sur le PC, l'Outil Capture. Les gestes changent d'une machine à l'autre, les captures se rangent ailleurs, les annotations ne se reprennent pas. Capture-Craft met le même outil des deux côtés.",
-      "legende": "Les mêmes outils, aux mêmes places, sous les mêmes lettres.",
-      "dessin-avant": "Avant : sous macOS, la barre de capture du système ; sous Windows, l'Outil Capture.",
-      "dessin-apres": "Après : Capture-Craft, identique sur les deux écrans.",
-      "outil-mac": "la barre du système",
-      "outil-win": "l'Outil Capture"
+    "pourquoi": {
+      "titre": "Pourquoi pas l’outil du système ?",
+      "texte": "Le Mac et le PC capturent chacun à leur façon : d’autres gestes, d’autres dossiers, des annotations qu’on ne reprend pas. Capture-Craft met le même outil des deux côtés.",
+      "legende": "Le même outil sur les deux systèmes",
+      "raccourci": "Raccourci",
+      "dossier": "Dossier",
+      "lettres": "Outils"
     },
     "interdits": {
-      "titre": "Ce qu'il n'y a pas",
+      "titre": "Ce qu’il n’y a pas",
       "compte": "Pas de compte",
       "nuage": "Pas de nuage",
-      "abonnement": "Pas d'abonnement",
+      "abonnement": "Pas d’abonnement",
       "video": "Pas de vidéo",
       "note": "Capture-Craft travaille sur votre machine et range des fichiers. Il fait des images, et seulement des images."
     },
-    "silence": {
-      "titre": "Le raccourci",
-      "sous-windows": "Sous Windows : <kbd>Impr. écran</kbd>",
-      "sous-macos": "Sous macOS : <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd>"
-    },
     "chaine": {
-      "titre": "La chaîne, de l'écran au ticket",
+      "titre": "Que fait le raccourci ?",
       "e1": {
-        "court": "Le raccourci",
-        "titre": "Le raccourci fige l'écran.",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Chaque écran s'arrête net, tel qu'il était : plus rien ne bouge pendant que vous choisissez."
+        "titre": "L’écran se fige.",
+        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Tous les écrans s’arrêtent tels quels : rien ne bouge pendant le choix."
       },
       "e2": {
-        "court": "La zone",
         "titre": "Tracez la zone.",
-        "texte": "La cote donne la taille en pixels réels ; la loupe montre les pixels un à un. <kbd>F</kbd> ou <kbd>Espace</kbd> prend une fenêtre entière, <kbd>Échap</kbd> annule tout."
+        "texte": "La cote donne la taille en pixels réels, la loupe montre les pixels un à un. <kbd>F</kbd> prend une fenêtre, <kbd>T</kbd> lit le texte."
       },
       "e3": {
-        "court": "La vignette",
         "titre": "La vignette paraît.",
-        "texte": "La capture est déjà rangée. Dans le coin de l'écran : copier, glisser vers une autre application, annoter, épingler, fermer."
+        "texte": "La capture est déjà rangée. Dans le coin de l’écran : copier, glisser, annoter, ou épingler l’image au-dessus de tout."
       },
       "e4": {
-        "court": "Annoter",
         "titre": "Annotez.",
-        "texte": "Une lettre par outil. Surligner le titre, encadrer le bouton, flécher, écrire, et masquer l'adresse : une mosaïque, jamais un flou."
+        "texte": "Une lettre par outil, leurs réglages en menus sur la même rangée. L’adresse se masque d’une mosaïque, jamais d’un flou."
       },
       "e5": {
-        "court": "Retrouver",
-        "titre": "Collez. Retrouvez.",
-        "texte": "L'image part aplatie dans le ticket. Elle reste dans la bibliothèque, avec son application, sa fenêtre et son heure."
+        "titre": "Collez, retrouvez.",
+        "texte": "L’image part aplatie dans le ticket, et reste dans la bibliothèque avec son application, sa fenêtre et son heure."
       },
-      "ecran-alt": "Démonstration dessinée : un ticket ouvert dans un navigateur. L'écran se fige, une zone est tracée, la vignette paraît, l'éditeur annote la capture, puis elle rejoint la bibliothèque.",
-      "copier": "Copier",
-      "outil": {
-        "selection": "Sélection",
-        "fleche": "Flèche",
-        "ligne": "Ligne",
-        "rectangle": "Rectangle",
-        "ellipse": "Ellipse",
-        "crayon": "Crayon",
-        "surligneur": "Surligneur",
-        "texte": "Texte",
-        "masque": "Masque"
+      "ecran-alt": "Démonstration dessinée sur la page d’un ticket : l’écran se fige, une zone se trace avec sa cote et sa loupe, la vignette paraît dans le coin, l’éditeur annote la capture, puis elle rejoint la bibliothèque.",
+      "consigne": {
+        "zone": "Trace une zone",
+        "fenetre": "<kbd>F</kbd> une fenêtre",
+        "texte": "<kbd>T</kbd> du texte",
+        "annuler": "<kbd>Échap</kbd> pour annuler"
       },
-      "format-nom": "{date} {heure} Firefox.png",
       "etat-nom": "2026-11-19 14.02.11 Firefox.png",
-      "etat-annotations": "5 annotations",
       "bibliotheque": "Bibliothèque",
       "chercher": "Chercher",
       "mois": "Novembre 2026",
-      "provenance": "Aujourd'hui, 14:02"
+      "provenance": "Aujourd’hui, 14:02"
+    },
+    "outils": {
+      "titre": "Que fait chaque lettre ?",
+      "chapeau": "Quatorze outils sur une rangée, chacun sous sa lettre. Cinq, sur la même capture :",
+      "choix": "Outil montré",
+      "projecteur": "Le projecteur assombrit tout, sauf ce qui compte.",
+      "loupe": "La loupe grossit un détail et le relie à sa lentille : d’un trait, d’un faisceau, d’une bulle.",
+      "bulle": "La bulle désigne et parle : arrondie, ovale, nuage ou cri.",
+      "numero": "Les numéros posent les étapes, dans l’ordre des clics.",
+      "masque": "La mosaïque efface pour de bon : l’image qui sort ne contient plus l’adresse.",
+      "mise-en-page": "Et pour la mise en page : poignées et rotation, alignement, règles et repères, grille aimantée.",
+      "ecran": "La capture du ticket, annotée de l’outil choisi."
     },
     "essai": {
-      "court": "À vous",
-      "titre": "À vous.",
-      "chapeau": "Tracez une zone sur cet écran figé, puis annotez-la avec les lettres de l'application. C'est une démonstration dans la page : rien n'est capturé, rien n'est envoyé.",
+      "titre": "Et à la main ?",
+      "chapeau": "Tracez une zone sur cet écran figé, puis annotez-la avec les lettres de l’application. Rien n’est capturé, rien n’est envoyé.",
       "outils": "Outils",
       "zone": "Zone",
       "fleche": "Flèche",
@@ -191,20 +179,22 @@
       "recommencer": "Recommencer",
       "toile": "Écran figé de démonstration. Tracez une zone au pointeur ou au doigt ; au clavier, Entrée en trace une au centre.",
       "aide": "Tracez une zone",
-      "sans-script": "Cette démonstration demande JavaScript. Le reste du site s'en passe.",
+      "sans-script": "Cette démonstration demande JavaScript. Le reste du site s’en passe.",
       "etat-depart": "Écran figé. Tracez une zone.",
-      "note": "Au clavier : <kbd>F</kbd> <kbd>R</kbd> <kbd>S</kbd> <kbd>M</kbd> choisissent l'outil, <kbd>Échap</kbd> annule, <kbd>Entrée</kbd> trace une zone au centre.",
+      "note": "Au clavier : <kbd>F</kbd> <kbd>R</kbd> <kbd>S</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>M</kbd> choisissent l’outil, <kbd>Échap</kbd> annule, <kbd>Entrée</kbd> trace une zone au centre.",
       "msg": {
-        "trace": "Zone de {l} × {h} pixels. Choisissez un outil : F, R, S ou M.",
+        "trace": "Zone de {l} × {h} pixels. Choisissez un outil : F, R, S, N, P ou M.",
         "outil": "{outil} : tracez sur la capture.",
-        "annule": "Annulé. Rien n'est rangé.",
+        "annule": "Annulé. Rien n’est rangé.",
         "une": "1 annotation",
         "plusieurs": "{n} annotations"
-      }
+      },
+      "numero": "Numéro",
+      "projecteur": "Projecteur"
     },
     "fichiers": {
-      "titre": "Des fichiers, pas un service.",
-      "chapeau": "Chaque capture est une image PNG, déjà aplatie, au nom daté, dans <span class=\"mono\">Images/Capture-Craft</span>. Ce qui sort de l'outil est aplati ; l'original et ses annotations restent chez vous, à part, pour corriger.",
+      "titre": "Pourquoi un dossier, et pas un compte ?",
+      "chapeau": "Dans <span class=\"mono\">Images/Capture-Craft</span>, chez vous : une image PNG aplatie par capture, au nom daté. L’original et ses annotations restent à part, pour corriger.",
       "app": "Application",
       "fenetre": "Fenêtre",
       "date": "Date",
@@ -229,63 +219,71 @@
         "date": "16 novembre 2026, 09:12"
       },
       "arbre": {
-        "racine": "Images/Capture-Craft/",
+        "racine": "Images/<wbr>Capture-Craft/",
         "texte": "Un dossier par mois. Sauvegardez-le, synchronisez-le, ouvrez-le avec ce que vous voulez : ce sont des fichiers."
-      }
+      },
+      "nom": "Fichier"
     },
-    "fiche": {
-      "titre": "Fiche technique",
+    "questions": {
+      "titre": "Les autres questions",
       "systemes": {
-        "nom": "Systèmes",
-        "texte": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Sous Linux, tout sauf la capture."
-      },
-      "raccourci": {
-        "nom": "Raccourci",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows, à la place de l'outil du système."
-      },
-      "fichiers": {
-        "nom": "Fichiers",
-        "texte": "Une image PNG aplatie par capture, au nom daté, un dossier par mois, qui dit sa densité : une capture Retina paraît à sa taille d'écran. L'original et ses annotations à part, en JSON lisible."
+        "q": "Sur quels systèmes ?",
+        "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Sous Linux, tout sauf la capture."
       },
       "masque": {
-        "nom": "Masque",
-        "texte": "Mosaïque, aplat opaque ou pixelisation, en rectangle, en ellipse, au lasso ou à main levée. Sous la mosaïque et l'aplat, l'image qui sort de l'outil ne contient plus ce qui a été masqué ; la pixelisation en garde l'allure, et un texte court s'y reconstitue."
+        "q": "Le masque cache-t-il vraiment ?",
+        "r": "Mosaïque, aplat opaque ou pixelisation, en rectangle, en ellipse, au lasso ou à main levée. Sous la mosaïque et l’aplat, l’image qui sort de l’outil ne contient plus ce qui a été masqué ; la pixelisation en garde l’allure, et un texte court s’y reconstitue."
       },
-      "commande": {
-        "nom": "Ligne de commande",
-        "texte": "<code>ccraft</code> : un document annoté rendu en image, une description en JSON, des codes de retour."
+      "texte": {
+        "q": "Peut-on copier le texte d’une capture ?",
+        "r": "Oui. Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, et un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent."
       },
-      "interface": {
-        "nom": "Langue de l'interface",
-        "texte": "Français et anglais : celle du système, ou celle choisie dans ses réglages."
+      "epingle": {
+        "q": "Peut-on garder une capture sous les yeux ?",
+        "r": "Épinglée depuis la vignette, elle reste au-dessus de tout pendant que vous travaillez ailleurs. La molette la grandit, un double-clic l’annote, <kbd>Échap</kbd> la ferme ; verrouillée, elle laisse passer les clics."
+      },
+      "prereglages": {
+        "q": "Peut-on capturer et copier d’un seul geste ?",
+        "r": "Oui, par un préréglage : un nom, un raccourci, le mode de la sélection et ce qui suit la capture. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller."
+      },
+      "fichiers": {
+        "q": "Quel format, quelle densité ?",
+        "r": "Une image PNG aplatie par capture, au nom daté, un dossier par mois, qui dit sa densité : une capture Retina paraît à sa taille d’écran. L’original et ses annotations à part, en JSON lisible."
       },
       "mises-a-jour": {
-        "nom": "Mises à jour",
-        "texte": "Au lancement puis chaque jour, Capture-Craft demande aux releases du projet s'il existe une version plus récente, l'installe, et la prend au relancement. Dans ses réglages, il peut demander d'abord, ou ne contacter aucun serveur."
+        "q": "Comment se met-il à jour ?",
+        "r": "Au lancement puis chaque jour, Capture-Craft demande aux releases du projet s’il existe une version plus récente, l’installe, et la prend au relancement. Dans ses réglages, il peut demander d’abord, ou ne contacter aucun serveur."
       },
-      "licence": {
-        "nom": "Licence",
-        "texte": "Code source ouvert, sous licence MIT ou Apache 2.0, au choix."
+      "commande": {
+        "q": "Et en ligne de commande ?",
+        "r": "<code>ccraft</code> : un document annoté rendu en image, une description en JSON, des codes de retour."
+      },
+      "langue": {
+        "q": "Quelle langue, quelle licence ?",
+        "r": "Français et anglais : celle du système, ou celle choisie dans ses réglages. Code source ouvert, sous licence MIT ou Apache 2.0, au choix."
+      },
+      "etat": {
+        "q": "Qu’est-ce qui est fait, à l’essai, prévu ?"
       }
     },
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d'une zone ou d'une fenêtre, sur l'écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d'un geste</li><li>Vignettes empilées : copier l'image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d'écran, ou réduites à 1×</li><li>Éditeur à treize outils, dont l'étape numérotée, le projecteur, la loupe reliée à son détail et le phylactère ; flèche courbe, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l'enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l'éditeur</li><li>L'allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone ou d’une fenêtre, sur l’écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèche courbe, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
-        "titre": "À l'essai",
-        "texte": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n'a encore tourné que sur les machines de l'auteur. Les essais ont lieu maintenant, sur la version publique : ce qui cloche se signale <a href=\"{{config issues}}\">par un ticket</a>."
+        "titre": "À l’essai",
+        "texte": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n’a encore tourné que sur les machines de l’auteur. Les essais ont lieu maintenant, sur la version publique : ce qui cloche se signale <a href=\"{{config issues}}\">par un ticket</a>."
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Capture de l'écran entier</li><li>Masquage assisté</li><li>Rognage</li><li>Styles et thèmes d'annotation</li>"
+        "liste": "<li>Capture de l’écran entier</li><li>Masquage assisté</li><li>Rognage</li><li>Styles et thèmes d’annotation</li>"
       }
     },
     "plaque": {
       "titre": "La version {{config version}} est publiée.",
-      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
-      "note": "Le flux s'ouvre dans n'importe quel lecteur de flux Atom."
+      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l’écran, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
+      "note": "Le flux s’ouvre dans n’importe quel lecteur de flux Atom."
     }
   },
   "guide": {
@@ -295,52 +293,52 @@
     "preparer": {
       "titre": "Préparer, une fois",
       "texte": "Capture-Craft vit en tâche de fond : son icône dans la barre des menus sous macOS, dans la zone de notification sous Windows. Il prend le raccourci du système à sa place ; il faut donc le lui laisser.",
-      "mac1": "<strong>Le raccourci.</strong> Dans <em>Réglages Système › Clavier › Raccourcis clavier… › Captures d'écran</em>, décochez « Enregistrer une image de la zone sélectionnée dans un fichier ».",
-      "mac2": "<strong>L'enregistrement de l'écran.</strong> À la première capture, macOS le demande. Accordez-le dans <em>Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de l'audio du système</em>, puis relancez Capture-Craft.",
-      "win1": "<strong>Le raccourci.</strong> Windows 11 garde <kbd>Impr. écran</kbd> pour son outil Capture. Dans <em>Paramètres › Accessibilité › Clavier</em>, désactivez « Utiliser la touche Impr. écran pour ouvrir la capture d'écran ».",
+      "mac1": "<strong>Le raccourci.</strong> Dans <em>Réglages Système › Clavier › Raccourcis clavier… › Captures d’écran</em>, décochez « Enregistrer une image de la zone sélectionnée dans un fichier ».",
+      "mac2": "<strong>L’enregistrement de l’écran.</strong> À la première capture, macOS le demande. Accordez-le dans <em>Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran et de l’audio du système</em>, puis relancez Capture-Craft.",
+      "win1": "<strong>Le raccourci.</strong> Windows 11 garde <kbd>Impr. écran</kbd> pour son outil Capture. Dans <em>Paramètres › Accessibilité › Clavier</em>, désactivez « Utiliser la touche Impr. écran pour ouvrir la capture d’écran ».",
       "win2": "<strong>Le reste.</strong> Aucune autorisation à accorder.",
-      "accueil": "La fenêtre d'accueil de Capture-Craft dit si le raccourci est libre ; <em>Réessayer</em> relit le réglage.",
-      "avis": "<strong>D'abord, l'installer.</strong> La page <a href=\"{{lien telecharger}}\">Télécharger</a> donne l'archive de chaque système, et ce qu'il demande au premier lancement."
+      "accueil": "La fenêtre d’accueil de Capture-Craft dit si le raccourci est libre ; <em>Réessayer</em> relit le réglage.",
+      "avis": "<strong>D’abord, l’installer.</strong> La page <a href=\"{{lien telecharger}}\">Télécharger</a> donne l’archive de chaque système, et ce qu’il demande au premier lancement."
     },
     "zone": {
       "titre": "Capturer une zone",
       "a": "Appuyez sur <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Tous les écrans se figent, barre des menus et barre des tâches comprises.",
-      "b": "Tracez la zone. La cote, sur son bord, donne la taille de l'image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
-      "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l'écran.",
-      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s'arrête au bord de l'écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d'un côté.",
-      "texte": "<strong>Le texte plutôt que l'image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l'autre façon d'un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent.",
-      "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s'ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l'image, l'éditeur. « Zone puis copier » se fait d'un geste ; sous macOS, la main revient ensuite à l'application d'avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
+      "b": "Tracez la zone. La cote, sur son bord, donne la taille de l’image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
+      "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l’écran.",
+      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
+      "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent.",
+      "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
       "titre": "Capturer une fenêtre",
-      "a": "Après le raccourci, appuyez sur <kbd>F</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l'écran, montre le mode ; elle se clique aussi.",
-      "b": "Survolez les fenêtres : celle qui est sous le pointeur s'éclaire, avec le nom de son application.",
+      "a": "Après le raccourci, appuyez sur <kbd>F</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l’écran, montre le mode ; elle se clique aussi.",
+      "b": "Survolez les fenêtres : celle qui est sous le pointeur s’éclaire, avec le nom de son application.",
       "c": "Cliquez : la fenêtre est prise, et la capture porte le nom de son application.",
-      "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l'image. Une fenêtre coupée par le bord de l'écran, ou qui le couvre, n'est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles."
+      "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l’image. Une fenêtre coupée par le bord de l’écran, ou qui le couvre, n’est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles."
     },
     "vignette": {
       "titre": "La vignette",
-      "texte": "Après chaque capture, une carte paraît en bas de l'écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l'image seule, ses actions au survol. Les captures suivantes s'empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite.",
+      "texte": "Après chaque capture, une carte paraît en bas de l’écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l’image seule, ses actions au survol. Les captures suivantes s’empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite.",
       "copier": "Copier",
-      "copier-texte": "L'image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copie la vignette sous le pointeur, sinon la plus récente.",
+      "copier-texte": "L’image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copie la vignette sous le pointeur, sinon la plus récente.",
       "glisser": "Glisser",
-      "glisser-texte": "Glissez la vignette vers une autre application : c'est l'image qui arrive, pas un lien. Les réglages peuvent fermer la vignette une fois l'image déposée.",
+      "glisser-texte": "Glissez la vignette vers une autre application : c’est l’image qui arrive, pas un lien. Les réglages peuvent fermer la vignette une fois l’image déposée.",
       "annoter": "Annoter",
-      "annoter-texte": "Ouvre l'éditeur sur la capture.",
+      "annoter-texte": "Ouvre l’éditeur sur la capture.",
       "fermer": "Fermer",
-      "fermer-texte": "La vignette s'en va ; la capture reste dans la bibliothèque. <kbd>Échap</kbd> ferme la plus récente.",
+      "fermer-texte": "La vignette s’en va ; la capture reste dans la bibliothèque. <kbd>Échap</kbd> ferme la plus récente.",
       "epingler": "Épingler",
-      "epingler-texte": "L'image reste au-dessus de tout pendant que vous travaillez ailleurs. Glissez-la pour la déplacer ; la molette la grandit, <kbd>⌥</kbd> ou <kbd>Alt</kbd> et la molette règlent son opacité ; un double-clic l'annote, <kbd>Échap</kbd> la ferme. Son menu, au clic droit, règle ses coins, sa bordure et son ombre, et la verrouille : les clics passent alors au travers. Le menu de l'icône épingle aussi un fichier, ou le presse-papiers."
+      "epingler-texte": "L’image reste au-dessus de tout pendant que vous travaillez ailleurs. Glissez-la pour la déplacer ; la molette la grandit, <kbd>⌥</kbd> ou <kbd>Alt</kbd> et la molette règlent son opacité ; un double-clic l’annote, <kbd>Échap</kbd> la ferme. Son menu, au clic droit, règle ses coins, sa bordure et son ombre, et la verrouille : les clics passent alors au travers. Le menu de l’icône épingle aussi un fichier, ou le presse-papiers."
     },
     "annoter": {
       "titre": "Annoter",
-      "texte": "L'éditeur s'ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l'image de la bibliothèque, aplatie.",
-      "masque": "<strong>La mosaïque et l'aplat détruisent l'information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l'image qui sort de l'outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l'original reste chez vous, à part. La pixelisation, elle, garde l'allure de la zone, et un texte court s'y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l'aplat.",
-      "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l'icône : un texte, un logo, ou les deux, posés à la copie, à l'enregistrement, ou aux deux. L'original et les annotations ne le portent jamais.",
-      "raccourcis": "Les raccourcis de l'éditeur",
-      "clavier": "Le texte s'écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris.",
-      "assembler": "<strong>Assembler deux captures.</strong> Déposez une image près d'un bord de la capture ouverte dans l'éditeur, et elle s'y accole : un fichier, une capture de la bibliothèque avec ses annotations, ou un document. Pendant le survol, la toile montre le bord choisi ; <em>Annuler</em> retire l'assemblage.",
-      "mise-en-page": "<strong>Mettre en page.</strong> <em>Règles</em>, <em>Grille</em> et <em>Aimant</em> sont en bas à droite de l'éditeur. Tirez un repère d'une règle ; rendez-le à sa règle, il s'en va. Ce que l'on déplace, étire ou trace en zone s'accroche à la grille, aux repères, à l'image et aux autres annotations, et une ligne de rappel montre où."
+      "texte": "L’éditeur s’ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l’image de la bibliothèque, aplatie.",
+      "masque": "<strong>La mosaïque et l’aplat détruisent l’information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l’image qui sort de l’outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l’original reste chez vous, à part. La pixelisation, elle, garde l’allure de la zone, et un texte court s’y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l’aplat.",
+      "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l’icône : un texte, un logo, ou les deux, posés à la copie, à l’enregistrement, ou aux deux. L’original et les annotations ne le portent jamais.",
+      "raccourcis": "Les raccourcis de l’éditeur",
+      "clavier": "Le texte s’écrit au clavier AZERTY comme QWERTY, accents par touches mortes compris.",
+      "assembler": "<strong>Assembler deux captures.</strong> Déposez une image près d’un bord de la capture ouverte dans l’éditeur, et elle s’y accole : un fichier, une capture de la bibliothèque avec ses annotations, ou un document. Pendant le survol, la toile montre le bord choisi ; <em>Annuler</em> retire l’assemblage.",
+      "mise-en-page": "<strong>Mettre en page.</strong> <em>Règles</em>, <em>Grille</em> et <em>Aimant</em> sont en bas à droite de l’éditeur. Tirez un repère d’une règle ; rendez-le à sa règle, il s’en va. Ce que l’on déplace, étire ou trace en zone s’accroche à la grille, aux repères, à l’image et aux autres annotations, et une ligne de rappel montre où."
     },
     "table": {
       "icone": "Icône",
@@ -353,9 +351,9 @@
     },
     "outils": {
       "selection": "Sélection",
-      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l'étirent et la tournent ; le menu <em>Disposition</em> de la barre aligne et répartit ce qui est choisi.",
+      "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l’étirent et la tournent ; le menu <em>Disposition</em> de la barre aligne et répartit ce qui est choisi.",
       "fleche": "Flèche",
-      "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
+      "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
       "ligne": "Ligne",
       "ligne-texte": "Relier, souligner.",
       "rectangle": "Rectangle",
@@ -367,64 +365,64 @@
       "surligneur": "Surligneur",
       "surligneur-texte": "Faire ressortir une ligne de texte.",
       "texte": "Texte",
-      "texte-texte": "Écrire sur la capture : à liseré, simple, encadré, ou en bulle qui pointe.",
+      "texte-texte": "Écrire sur la capture : à liseré, simple, encadré, ou en bulle qui pointe.",
       "bulle": "Bulle",
-      "bulle-texte": "Un phylactère qui désigne : appuyez sur ce qu'il montre, relâchez où il s'écrit. Arrondie, rectangulaire, ovale, en nuage ou en éclat ; queue en pointe, courbe, de pensée ou en trait ; bord et ombre.",
+      "bulle-texte": "Un phylactère qui désigne : appuyez sur ce qu’il montre, relâchez où il s’écrit. Arrondie, rectangulaire, ovale, en nuage ou en éclat ; queue en pointe, courbe, de pensée ou en trait ; bord et ombre.",
       "masque": "Masque",
-      "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
+      "masque-texte": "Cacher une adresse, un nom, un jeton : en rectangle, en ellipse, au lasso ou à main levée.",
       "numero": "Numéro",
       "numero-texte": "Poser des étapes numérotées, chacune du numéro qui suit.",
       "cadre": "Cadre",
-      "cadre-texte": "Entourer l'image : filet, ombre, bord déchiré, passe-partout ; ou la poser sur un fond dégradé. Les réglages peuvent poser un cadre sur chaque capture, sauf le fond.",
+      "cadre-texte": "Entourer l’image : filet, ombre, bord déchiré, passe-partout ; ou la poser sur un fond dégradé. Les réglages peuvent poser un cadre sur chaque capture, sauf le fond.",
       "projecteur": "Projecteur",
-      "projecteur-texte": "Voiler tout le reste pour mener l'œil à une zone, rectangle ou ellipse. Ce qui est voilé se lit encore : ce n'est pas un masque.",
+      "projecteur-texte": "Voiler tout le reste pour mener l’œil à une zone, rectangle ou ellipse. Ce qui est voilé se lit encore : ce n’est pas un masque.",
       "loupe": "Loupe",
-      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l'on tire où elle ne cache rien ; reliée à son détail, nette, en pointillé, en faisceau, en bulle ou en éclair."
+      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l’on tire où elle ne cache rien ; reliée à son détail, nette, en pointillé, en faisceau, en bulle ou en éclair."
     },
     "raccourcis": {
       "annuler": "Annuler",
       "retablir": "Rétablir",
-      "copier": "Copier l'image",
+      "copier": "Copier l’image",
       "enregistrer": "Enregistrer",
       "ouvrir": "Ouvrir",
       "exporter": "Exporter",
       "tiroir": "Ouvrir ou fermer le tiroir de la bibliothèque",
       "tout": "Tout choisir",
-      "pousser": "Pousser la sélection d'un pixel, de dix avec <kbd>⇧</kbd>",
+      "pousser": "Pousser la sélection d’un pixel, de dix avec <kbd>⇧</kbd>",
       "regles": "Afficher ou masquer les règles",
       "grille": "Afficher ou masquer la grille",
-      "aimant": "Suspendre l'aimant, pendant un geste",
+      "aimant": "Suspendre l’aimant, pendant un geste",
       "fleches": "Flèches",
       "tenir": "tenu"
     },
     "bibliotheque": {
       "titre": "La bibliothèque",
       "texte": "Chaque capture est un fichier, rangé chez vous :",
-      "arbre": "Images/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  .originaux/     <span class=\"commentaire\"># caché : originaux et annotations</span>",
-      "p1": "<strong>La fenêtre de la bibliothèque</strong> s'ouvre depuis le menu de l'icône : les captures par mois, la plus récente en tête. Dans l'éditeur, le tiroir de gauche (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) la porte aussi.",
+      "arbre": "Images/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  <span class=\"commentaire\"># caché : originaux et annotations</span>\n  .originaux/",
+      "p1": "<strong>La fenêtre de la bibliothèque</strong> s’ouvre depuis le menu de l’icône : les captures par mois, la plus récente en tête. Dans l’éditeur, le tiroir de gauche (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) la porte aussi.",
       "p2": "<strong>Chercher</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>) : par application, titre de fenêtre ou date. Pas encore le texte dans les images.",
-      "p3": "<strong>D'une capture</strong> : copier, glisser, annoter (double-clic ou <kbd>↩</kbd>), afficher dans le Finder ou l'Explorateur.",
-      "p4": "<strong>À la corbeille</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Suppr</kbd>) : l'image, son original et ses annotations partent ensemble.",
+      "p3": "<strong>D’une capture</strong> : copier, glisser, annoter (double-clic ou <kbd>↩</kbd>), afficher dans le Finder ou l’Explorateur.",
+      "p4": "<strong>À la corbeille</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Suppr</kbd>) : l’image, son original et ses annotations partent ensemble.",
       "p5": "<strong>Une image effacée ailleurs</strong>, dans le Finder par exemple : la fenêtre le signale, et offre de la restaurer depuis son original, masques compris."
     },
     "commande": {
       "titre": "La ligne de commande",
       "texte": "<code>ccraft</code> travaille sans fenêtre, pour un script ou une intégration continue. Elle ne capture pas : elle crée et rend des documents annotés.",
       "code": "<span class=\"commentaire\"># un document sans annotation, pour une image</span>\nccraft nouveau capture.png\n\n<span class=\"commentaire\"># l'image aplatie d'un document annoté</span>\nccraft rendre capture.json --sortie aplatie.png\n\n<span class=\"commentaire\"># deux écrans d'une démarche, en une image</span>\nccraft accoler etape1.json --piece etape2.png --cote droite --sortie demarche.json",
-      "codes": "Sur la sortie standard, une description en JSON de ce qui a été produit. Codes de retour : <code>0</code> réussi, <code>1</code> refusé (document, image ou fichier), <code>2</code> mal appelée. <code>ccraft rendre</code> refuse si l'image d'origine n'est plus celle que le document a annotée."
+      "codes": "Sur la sortie standard, une description en JSON de ce qui a été produit. Codes de retour : <code>0</code> réussi, <code>1</code> refusé (document, image ou fichier), <code>2</code> mal appelée. <code>ccraft rendre</code> refuse si l’image d’origine n’est plus celle que le document a annotée."
     },
     "quitter": {
       "titre": "Quitter",
-      "texte": "Fermer l'éditeur ou la fenêtre d'accueil ne quitte pas Capture-Craft : il reste en tâche de fond, prêt pour le raccourci. On le quitte depuis le menu de son icône.",
-      "suite": "Si une annotation n'est pas enregistrée, Capture-Craft le demande avant de quitter ; <em>Annuler</em> le garde ouvert."
+      "texte": "Fermer l’éditeur ou la fenêtre d’accueil ne quitte pas Capture-Craft : il reste en tâche de fond, prêt pour le raccourci. On le quitte depuis le menu de son icône.",
+      "suite": "Si une annotation n’est pas enregistrée, Capture-Craft le demande avant de quitter ; <em>Annuler</em> le garde ouvert."
     }
   },
   "telecharger": {
     "titre": "Capture-Craft {{config version}}",
-    "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l'écran. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
-    "mac": "macOS 14 ou plus récent, sur processeur Apple. L'application est signée et notarisée : glissez-la dans le dossier Applications, puis ouvrez-la d'un double-clic.",
-    "win": "Windows 11, sur processeur Intel ou AMD. L'application n'est pas signée : au premier lancement, Windows avertit. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
-    "linux": "L'éditeur, la bibliothèque et la ligne de commande, sur processeur Intel ou AMD. La capture d'écran sous Linux viendra plus tard.",
+    "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l’écran. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
+    "mac": "macOS 14 ou plus récent, sur processeur Apple. L’application est signée et notarisée : glissez-la dans le dossier Applications, puis ouvrez-la d’un double-clic.",
+    "win": "Windows 11, sur processeur Intel ou AMD. L’application n’est pas signée : au premier lancement, Windows avertit. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
+    "linux": "L’éditeur, la bibliothèque et la ligne de commande, sur processeur Intel ou AMD. La capture d’écran sous Linux viendra plus tard.",
     "bouton-mac": "Télécharger pour macOS",
     "bouton-win": "Télécharger pour Windows",
     "bouton-linux": "Télécharger pour Linux",
@@ -432,9 +430,9 @@
     "sources": {
       "titre": "Construire depuis les sources",
       "chapeau": "Pour le modifier, ou pour une machine que les archives ne couvrent pas, avec Rust.",
-      "texte": "Il faut git et <a href=\"https://rustup.rs\">Rust</a>, dans une version qui connaît l'édition 2024. Puis :",
+      "texte": "Il faut git et <a href=\"https://rustup.rs\">Rust</a>, dans une version qui connaît l’édition 2024. Puis :",
       "code": "git clone {{config depot}}.git\ncd capture-craft\n\n<span class=\"commentaire\"># l'application</span>\ncargo build --release -p ccraft-app\n\n<span class=\"commentaire\"># la ligne de commande</span>\ncargo build --release -p ccraft",
-      "mac": "Les exécutables sont dans <code>target/release/</code> : <code>capture-craft</code> et <code>ccraft</code>. L'application pour macOS se construit sur un Mac, avec les outils de ligne de commande d'Xcode ; pour une application signée qui garde l'autorisation d'enregistrer l'écran, le dépôt fournit <code>scripts/construire-sur-mac.sh</code>.",
+      "mac": "Les exécutables sont dans <code>target/release/</code> : <code>capture-craft</code> et <code>ccraft</code>. L’application pour macOS se construit sur un Mac, avec les outils de ligne de commande d’Xcode ; pour une application signée qui garde l’autorisation d’enregistrer l’écran, le dépôt fournit <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "Un problème, une question ? <a href=\"{{config issues}}\">Ouvrez un ticket</a>."
     }
   }

@@ -14,3 +14,5 @@
 # un réseau privé.
 /site/dist/
 /site/deploy/deploy.env
+# Le travail de Hallmark (#52) : captures d'avant, socle, scripts jetables. Refait à chaque passe.
+/.hallmark/
