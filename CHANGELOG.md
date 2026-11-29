@@ -5,6 +5,25 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Un document tamponné est en version 6 : la 0.9.1 le refuse en le disant ; tout le reste
+s'écrit et se relit comme avant.
+
+### Ajouté
+
+- Les tampons. L'outil *Tampon*, `I`, ouvre un tiroir à droite : des icônes, des encreurs —
+  « APPROUVÉ », « CONFIDENTIEL »… — dans la langue de l'interface, et tes propres tampons. Un
+  clic pose le tampon à sa taille, un glissé à la sienne, sans le déformer ; il tourne, s'étire
+  par un coin sans se déformer, et *Style* ▾ règle son opacité. Le document contient le dessin
+  de chaque tampon posé, vectoriel ou image : il se rend pareil partout. ADR 0042 — #53.
+- Le détourage : une zone tracée sur la capture devient un tampon, son fond rendu transparent
+  et ses bords adoucis. Il se prend sur l'image telle qu'on la voit : ce qu'un masque cache ne
+  passe pas dans le tampon. Les tampons de l'utilisateur sont des PNG, dans le dossier
+  `tampons` voisin de la configuration ; une image s'importe, un tampon se jette à la
+  corbeille. #53.
+- `ccraft tampons`, `ccraft tamponner` et `ccraft detourer` : la bibliothèque standard, poser un
+  tampon — standard ou PNG — sur un document, détourer une image. Le skill des agents les
+  connaît. #53.
+
 ## [0.9.1] — 2026-11-24
 
 ### Corrigé

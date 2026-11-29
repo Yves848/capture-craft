@@ -40,6 +40,54 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les tampons** (issue #53). L'outil *Tampon*, `I`, le sceau de la barre, ouvre un tiroir à
+droite : tes tampons, des icônes, et des encreurs — « APPROUVÉ », « CONFIDENTIEL »… Un clic
+sur la capture pose le tampon choisi à sa taille ; un glissé lui donne la sienne, sans le
+déformer. *Style* ▾ règle son opacité. Un tampon se fait aussi d'une capture : son fond
+s'en va, et il rejoint *Mes tampons*. Le document contient le dessin de chaque tampon posé :
+il se rend pareil sur un poste qui n'a pas tes tampons.
+
+`essai/capture.json` est passé en version 6 : « CONFIDENTIEL » y est posé de biais, à 85 %,
+sous la pensée en nuage ; à droite, une copie du bouton vert est un tampon détouré de la
+capture.
+
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe` :
+
+- **le document d'essai** : ouvre-le (`Ctrl+O`). Choisis « CONFIDENTIEL » : tire un coin,
+  il grandit sans se déformer, le coin opposé immobile ; tire un côté, il s'étire. *Style* ▾
+  montre son opacité ; passe-le à 50 %. Annule (`Ctrl+Z`) ;
+- **poser** : outil *Tampon* (`I`), clique la coche verte du tiroir, puis la capture. Choisis
+  « URGENT », glisse sur la capture : sa largeur suit le pointeur, sa hauteur ses proportions.
+  Sans tampon choisi, un clic le rappelle dans le bandeau du bas ;
+- **détourer** : *Détourer dans la capture*, puis trace une zone autour du bouton vert, son bord
+  sur le fond sombre seulement. Le dialogue montre le bouton sur un damier : le fond est
+  parti. Joue de la *Tolérance* ; *Ajouter à mes tampons* — il est dans *Mes tampons*, en main.
+  Pose-le. `Échap` renonce à tracer ;
+- **ce qu'un masque cache le reste** : détoure la ligne « alerte envoyée à », son aplat noir
+  compris. L'adresse ne doit jamais paraître dans le tampon : au plus le noir, ou rien là où
+  il était, s'il est parti avec le fond ;
+- **importer et jeter** : *Importer une image…*, un PNG de ton choix ; puis clic droit sur lui
+  dans le tiroir, *Mettre à la corbeille* : il part dans la Corbeille de Windows. Une capture
+  qui le porte le garde ;
+- **le dossier des tampons** : dans PowerShell, `explorer "$env:APPDATA\Capture-Craft\tampons"`.
+  Déposes-y un PNG, puis reprends l'outil *Tampon* : il est dans *Mes tampons* ;
+- **la ligne de commande**, depuis le dossier de cette version testable :
+
+  ```powershell
+  windows\ccraft.exe tampons
+  Copy-Item essai\capture.png, essai\capture.json $env:TEMP
+  windows\ccraft.exe tamponner "$env:TEMP\capture.json" --tampon approuve --zone 900,40,120 --rotation 6
+  windows\ccraft.exe rendre "$env:TEMP\capture.json" --sortie "$env:TEMP\tamponnee.png"
+  ```
+
+  Le JSON rendu dit `"version": 6` ; l'image a un « APPROUVÉ » vert en haut à droite.
+- **la 0.9.1** doit refuser ce document, en le disant trop récent.
+
+Vu sous Linux, sur un écran virtuel : le tiroir, un clic et un glissé, l'opacité, un
+détourage jusqu'à *Mes tampons*, la mise à la corbeille ; et le rendu de chaque tampon par
+`ccraft`. **Jamais vu** : Windows — le tiroir à sa densité, le dialogue de fichier, la
+Corbeille ; et macOS, où l'icône de l'outil est le symbole du système `seal`.
+
 **La mise à jour sur un réseau d'entreprise, sous Windows** (issue #51). Sur un PC de bureau,
 la 0.9.0 échouait à chaque recherche : « CRYPT_E_NO_REVOCATION_CHECK », et des accents
 perdus — « r�vocation ». Le réseau ne laisse pas lire la liste de révocation du certificat
