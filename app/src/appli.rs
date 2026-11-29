@@ -16,7 +16,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
     Alignement, Annotation, Cote, Document, Emprise, FormeDeBulle, FormeEtape, ImageRvba, Lien,
-    Point, Queue, Silhouette, SortieDeLImage,
+    OPACITE_PLEINE, Point, Queue, Silhouette, SortieDeLImage,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
@@ -70,6 +70,11 @@ const MENU_COULEUR: &str = "menu-couleur";
 const MENU_STYLE: &str = "menu-style";
 const MENU_TAILLE: &str = "menu-taille";
 const MENU_DISPOSITION: &str = "menu-disposition";
+const OPACITE: &str = "opacite";
+
+/// Les opacités d'un tampon que propose la barre, en pourcents, dans l'ordre de
+/// `Icone::Opacite`.
+const OPACITES: [u8; 4] = [OPACITE_PLEINE, 75, 50, 25];
 
 /// La mise en page de la toile (issues #47, #49) : ce qu'on y montre, ce qui aimante, et
 /// par rapport à quoi s'alignent les annotations choisies. Elle vaut pour la session.
@@ -116,6 +121,7 @@ use crate::modele::{
 };
 use crate::plateforme;
 use crate::rendu::Rendeur;
+use crate::tampons::{self, Demande, Issue};
 use crate::textes;
 
 /// Une capture ouverte dans la fenêtre.
@@ -229,6 +235,10 @@ pub struct Appli {
     /// Le filigrane que portent la copie, l'export et l'image visible (ADR 0020).
     configuration: Partage,
     disposition: Disposition,
+    /// Le tiroir des tampons, à droite, ouvert avec l'outil tampon (issue #53).
+    tampons: tampons::Tiroir,
+    /// Le dialogue du détourage, ouvert sur la zone que l'outil tampon a tracée.
+    detourage: Option<tampons::Detourage>,
 }
 
 impl Appli {
@@ -262,6 +272,8 @@ impl Appli {
             bibliotheque_demandee: false,
             configuration,
             disposition: Disposition::default(),
+            tampons: tampons::Tiroir::default(),
+            detourage: None,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -546,6 +558,13 @@ impl Appli {
 
     fn choisir_outil(&mut self, outil: Outil) {
         self.outil = outil;
+        // Le tracé d'un détourage appartient à l'outil tampon ; le prendre relit ses tampons,
+        // qu'on a pu déposer dans leur dossier.
+        if outil == Outil::Tampon {
+            self.tampons.relire();
+        } else {
+            self.reglages.detourer = false;
+        }
         if let Some(capture) = &mut self.capture {
             // Un lasso ouvert appartient à l'outil qui l'a commencé.
             capture.edition.abandonner_geste();
@@ -733,6 +752,7 @@ impl Appli {
                     pressed: true,
                     ..
                 } if !saisie => {
+                    self.reglages.detourer = false;
                     if let Some(c) = &mut self.capture {
                         c.edition.abandonner_geste();
                         c.edition.selectionner(None);
@@ -1212,7 +1232,10 @@ impl Appli {
         if reglable == Reglable::Selection {
             style = zone.into_iter().collect();
         } else {
-            if !matches!(reglable, Reglable::Masque | Reglable::Projecteur) {
+            if !matches!(
+                reglable,
+                Reglable::Masque | Reglable::Projecteur | Reglable::Tampon
+            ) {
                 couleur = Some(Section::sans_titre(Reglage::Couleurs {
                     cle: COULEUR,
                     couleurs: palette()
@@ -1244,8 +1267,9 @@ impl Appli {
                 sections: style,
             }));
         }
-        // La sélection, rien de choisi, ne règle que la forme de sa zone.
-        if reglable != Reglable::Selection {
+        // La sélection, rien de choisi, ne règle que la forme de sa zone ; un tampon n'a pas
+        // de taille à choisir.
+        if !matches!(reglable, Reglable::Selection | Reglable::Tampon) {
             elements.extend(self.menu_des_tailles(reglable).map(Element::Menu));
         }
         if !choisies.is_empty() {
@@ -1280,6 +1304,30 @@ impl Appli {
         let b = &tr().menus;
         let o = &tr().outils;
         let mut style = Vec::new();
+        if reglable == Reglable::Tampon {
+            // Celle des tampons choisis s'ils l'ont tous la même ; à défaut, celle de l'outil.
+            let montree = self
+                .capture
+                .as_ref()
+                .filter(|_| !choisies.is_empty())
+                .and_then(|c| c.edition.opacite_des_tampons())
+                .unwrap_or(self.reglages.opacite_du_tampon);
+            style.push(Section::new(
+                b.opacite,
+                Reglage::Groupe(Groupe::new(
+                    OPACITE,
+                    Genre::Exclusif,
+                    OPACITES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &opacite)| {
+                            chrome::Article::new(Icone::Opacite(i as u8), o.opacites[i])
+                                .actif(opacite == montree)
+                        })
+                        .collect(),
+                )),
+            ));
+        }
         if let Some((courbe, double)) = self.bascules_de_fleche(choisies) {
             style.push(Section::new(
                 o.fleche,
@@ -1715,6 +1763,17 @@ impl Appli {
                     }
                 }
                 Evenement::Clic { cle: EXPORTER, .. } => self.exporter(),
+                Evenement::Clic {
+                    cle: OPACITE,
+                    index,
+                } => {
+                    if let Some(&opacite) = OPACITES.get(index) {
+                        self.reglages.opacite_du_tampon = opacite;
+                        if let Some(c) = &mut self.capture {
+                            c.edition.opacifier_les_tampons(opacite);
+                        }
+                    }
+                }
                 Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
                 Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
                 Evenement::Clic { cle: ZONE, index } => {
@@ -2022,6 +2081,60 @@ impl Appli {
         // Refermé en tirant son bord.
         if ouvert != self.tiroir_ouvert {
             self.basculer_le_tiroir(&ctx);
+        }
+    }
+
+    /// Le tiroir des tampons, à droite sous les barres (issue #53) : ouvert tant que l'outil
+    /// tampon est en main.
+    fn tiroir_des_tampons(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons(ui.ctx());
+        let mut ouvert = self.outil == Outil::Tampon;
+        let (detourage, capture) = (self.reglages.detourer, self.capture.is_some());
+        let tiroir = &mut self.tampons;
+        egui::Panel::right("tiroir-des-tampons")
+            .default_size(tampons::LARGEUR_DU_TIROIR)
+            .size_range(tampons::LARGEUR_DU_TIROIR..=2.0 * tampons::LARGEUR_DU_TIROIR)
+            .drag_to_open(false)
+            .frame(Frame::new().fill(j.chrome))
+            .show_collapsible(ui, &mut ouvert, |ui| {
+                tiroir.afficher(ui, detourage, capture);
+            });
+    }
+
+    /// Ce que le tiroir des tampons demande, la zone à détourer que la toile a tracée, et le
+    /// dialogue du détourage.
+    fn suivre_les_tampons(&mut self, ctx: &egui::Context) {
+        if let Some(c) = &mut self.capture
+            && let Some(zone) = c.edition.prendre_la_zone_a_detourer()
+        {
+            self.reglages.detourer = false;
+            match tampons::morceau_a_detourer(&c.ouvert.origine, c.edition.document(), zone) {
+                Ok(morceau) => self.detourage = Some(tampons::Detourage::nouveau(morceau)),
+                Err(e) => self.signaler((tr().editeur.rendu_echoue)(&e.to_string())),
+            }
+        }
+        if let Some(dialogue) = &mut self.detourage
+            && let Some(issue) = dialogue.afficher(ctx)
+        {
+            self.detourage = None;
+            if let Issue::Ajouter(image) = issue {
+                self.tampons.ajouter_un_detourage(&image);
+            }
+        }
+        for demande in self.tampons.demandes() {
+            match demande {
+                Demande::Choisir(dessin) => {
+                    self.reglages.tampon = dessin;
+                    self.reglages.detourer = false;
+                }
+                Demande::Detourer(oui) => {
+                    self.reglages.detourer = oui && self.capture.is_some();
+                    if let Some(c) = &mut self.capture {
+                        c.edition.abandonner_geste();
+                    }
+                }
+                Demande::Message(message) => self.message = Some(message),
+            }
         }
     }
 
@@ -2417,6 +2530,12 @@ impl Appli {
             }
         }
         if !clic_consomme {
+            let sans_tampon = self.outil == Outil::Tampon
+                && !self.reglages.detourer
+                && self.reglages.tampon.is_none();
+            if sans_tampon && (reponse.drag_started() || reponse.clicked()) {
+                self.message = Some(Message::info(tr().tampons.choisir_un_tampon));
+            }
             if reponse.drag_started()
                 && let Some(depart) = ctx.input(|i| i.pointer.press_origin())
             {
@@ -2466,6 +2585,9 @@ impl Appli {
                         self.donner_le_focus_au_texte = true;
                     }
                     Outil::Numero => edition.poser_etape(point, &self.reglages),
+                    Outil::Tampon if !self.reglages.detourer => {
+                        edition.apposer(point, &self.reglages);
+                    }
                     _ => {}
                 }
             }
@@ -3185,6 +3307,7 @@ impl Appli {
         }
         self.appliquer(&ctx, evenements);
         self.tiroir(ui);
+        self.tiroir_des_tampons(ui);
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
@@ -3196,6 +3319,7 @@ impl Appli {
             .frame(Frame::new().fill(j.toile))
             .show(ui, |ui| self.toile(ui));
         self.suivre_le_tiroir();
+        self.suivre_les_tampons(&ctx);
         self.bandeau(&ctx);
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
@@ -3306,6 +3430,7 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Numero => Icone::Numero,
         Outil::Projecteur => Icone::Projecteur,
         Outil::Loupe => Icone::Loupe,
+        Outil::Tampon => Icone::Tampon,
         Outil::Cadre => Icone::Cadre,
     }
 }
@@ -3413,6 +3538,9 @@ enum Reglable {
     Loupe,
     /// La sélection, rien de choisi : la forme de la zone qui choisit, et rien d'autre.
     Selection,
+    /// Un tampon (issue #53) : son opacité seule — ses couleurs sont les siennes, sa taille
+    /// celle qu'on lui donne en le tirant.
+    Tampon,
 }
 
 impl Reglable {
@@ -3426,6 +3554,7 @@ impl Reglable {
             Annotation::Etape { .. } => Reglable::Etape,
             Annotation::Projecteur { .. } => Reglable::Projecteur,
             Annotation::Loupe { .. } => Reglable::Loupe,
+            Annotation::Tampon { .. } => Reglable::Tampon,
             _ => Reglable::Trait,
         };
         match choisies {
@@ -3435,6 +3564,7 @@ impl Reglable {
                 Outil::Numero => Reglable::Etape,
                 Outil::Projecteur => Reglable::Projecteur,
                 Outil::Loupe => Reglable::Loupe,
+                Outil::Tampon => Reglable::Tampon,
                 Outil::Selection => Reglable::Selection,
                 _ => Reglable::Trait,
             },
@@ -3458,6 +3588,7 @@ impl Reglable {
             Reglable::Masque => b.grain,
             Reglable::Projecteur => b.voile,
             Reglable::Loupe => b.grossissement,
+            Reglable::Tampon => b.opacite,
         }
     }
 
@@ -3480,6 +3611,7 @@ impl Reglable {
                 Icone::Grossissement(n),
                 tr().outils.grossissements[n as usize],
             ),
+            Reglable::Tampon => (Icone::Opacite(n), tr().outils.opacites[n as usize]),
         }
     }
 }
@@ -4052,7 +4184,7 @@ mod tests {
             appli.appliquer(&ctx, vec![Evenement::Clic { cle, index }]);
         };
         let tracer = |appli: &mut Appli, y: f32| {
-            let reglages = appli.reglages;
+            let reglages = appli.reglages.clone();
             let edition = &mut appli.capture.as_mut().unwrap().edition;
             edition.appuyer(Outil::Fleche, Point::new(4.0, y), 1.0, &reglages);
             edition.glisser(Point::new(40.0, y));
@@ -4133,7 +4265,7 @@ mod tests {
             articles(&appli, STYLE_DE_TEXTE),
             Some(vec![false, false, true, false])
         );
-        let reglages = appli.reglages;
+        let reglages = appli.reglages.clone();
         let edition = &mut appli.capture.as_mut().unwrap().edition;
         edition.commencer_texte(Point::new(10.0, 10.0), &reglages, 1.0);
         edition.texte_en_cours_mut().unwrap().contenu = "Ok".into();
@@ -4204,7 +4336,7 @@ mod tests {
         let ctx = egui::Context::default();
         apparence::installer(&ctx);
         let mut appli = Appli::new(&ctx, Some(safari), Ok(racine.clone()), sans_configuration());
-        let reglages = appli.reglages;
+        let reglages = appli.reglages.clone();
         let edition = &mut appli.capture.as_mut().unwrap().edition;
         edition.poser_etape(Point::new(10.0, 10.0), &reglages);
         edition.selectionner(Some(0));

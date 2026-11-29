@@ -278,6 +278,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Numero => "1.circle",
         Icone::Projecteur => "flashlight.on.fill",
         Icone::Loupe => "plus.magnifyingglass",
+        Icone::Tampon => "seal",
         Icone::TexteBulle => "text.bubble",
         Icone::Cadre => "photo.artframe",
         Icone::Ouvrir => "folder",

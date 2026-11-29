@@ -5,7 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use ccraft_coeur::{ImageRvba, decoder_png, empreinte_sha256, encoder_png};
+use ccraft_coeur::{
+    Annotation, Dessin, Document, ImageRvba, decoder_png, empreinte_sha256, encoder_png,
+};
 use serde_json::Value;
 
 /// Un dossier propre à un essai, vidé à sa création et retiré à la fin de l'essai.
@@ -350,7 +352,7 @@ fn rendre_refuse_un_document_trop_recent_en_le_disant() {
     let texte = fs::read_to_string(d.join("capture.json")).unwrap();
     fs::write(
         d.join("capture.json"),
-        texte.replace("\"version\": 1", "\"version\": 6"),
+        texte.replace("\"version\": 1", "\"version\": 7"),
     )
     .unwrap();
     let sortie = ccraft(&[
@@ -360,7 +362,7 @@ fn rendre_refuse_un_document_trop_recent_en_le_disant() {
         chemin(&d.join("a.png")),
     ]);
     assert_eq!(sortie.status.code(), Some(1));
-    assert!(erreur(&sortie).contains("version 6"), "{}", erreur(&sortie));
+    assert!(erreur(&sortie).contains("version 7"), "{}", erreur(&sortie));
     assert!(!d.join("a.png").exists());
 }
 
@@ -447,6 +449,74 @@ fn un_mauvais_appel_rend_2_et_l_aide() {
         vec![
             "rendre", "doc.json", "--sortie", "x.png", "--piece", "b.png",
         ],
+        vec!["tampons", "coche"],
+        vec!["tamponner", "doc.json"],
+        vec!["tamponner", "doc.json", "--zone", "1,2,3"],
+        vec!["tamponner", "doc.json", "--tampon", "coche"],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "licorne",
+            "--zone",
+            "1,2,3",
+        ],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "coche",
+            "--zone",
+            "1,2",
+        ],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "coche",
+            "--zone",
+            "1,2,0",
+        ],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "coche",
+            "--zone",
+            "1,2,3",
+            "--opacite",
+            "0",
+        ],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "coche",
+            "--zone",
+            "1,2,3",
+            "--rotation",
+            "un",
+        ],
+        vec![
+            "tamponner",
+            "doc.json",
+            "--tampon",
+            "coche",
+            "--zone",
+            "1,2,3",
+            "--partout",
+        ],
+        vec!["detourer", "a.png"],
+        vec![
+            "detourer",
+            "a.png",
+            "--sortie",
+            "x.png",
+            "--tolerance",
+            "101",
+        ],
+        vec!["detourer", "a.png", "--sortie", "x.png", "--zone", "1,2,3"],
+        vec!["detourer", "a.png", "--sortie", "x.png", "--opacite", "50"],
         vec!["aide", "inconnu"],
         vec!["aide", "document", "configuration"],
     ] {
@@ -1040,4 +1110,335 @@ fn accoler_dit_le_cadre_ecarte_et_une_autre_densite() {
         erreur(&resultat).contains("densité"),
         "dit aussi sur l'erreur standard"
     );
+}
+
+// --- Les tampons (issue #53) -----------------------------------------------------------
+
+/// Une image blanche de `largeur` × `hauteur`, un carré rouge dedans.
+fn carre_rouge(largeur: u32, hauteur: u32, carre: (u32, u32, u32, u32)) -> ImageRvba {
+    let (cx, cy, cl, ch) = carre;
+    let mut octets = Vec::new();
+    for y in 0..hauteur {
+        for x in 0..largeur {
+            let dedans = (cx..cx + cl).contains(&x) && (cy..cy + ch).contains(&y);
+            octets.extend_from_slice(if dedans {
+                &[229, 72, 77, 255]
+            } else {
+                &[255, 255, 255, 255]
+            });
+        }
+    }
+    ImageRvba::new(largeur, hauteur, octets).unwrap()
+}
+
+#[test]
+fn tampons_liste_la_bibliotheque_standard() {
+    let liste = json(&ccraft(&["tampons"]));
+    assert_eq!(liste["commande"], "tampons");
+    let tampons = liste["tampons"].as_array().unwrap();
+    let proportions = |nom: &str| {
+        tampons
+            .iter()
+            .find(|t| t["nom"] == nom)
+            .unwrap_or_else(|| panic!("{nom} absent"))["proportions"]
+            .as_f64()
+            .unwrap()
+    };
+    assert_eq!(proportions("coche"), 1.0);
+    assert!(proportions("confidentiel") > 3.0);
+}
+
+#[test]
+fn tamponner_pose_un_tampon_standard_que_rendre_dessine() {
+    let d = dossier("tamponner");
+    let origine = carre_rouge(80, 40, (0, 0, 0, 0));
+    poser_image(&d.join("capture.png"), &origine);
+    let document = d.join("capture.json");
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+
+    let pose = json(&ccraft(&[
+        "tamponner",
+        chemin(&document),
+        "--tampon",
+        "coche",
+        "--zone",
+        "10,5,30",
+    ]));
+    assert_eq!(pose["commande"], "tamponner");
+    assert_eq!(pose["tampon"], "coche");
+    assert_eq!(
+        pose["zone"]["hauteur"], 30.0,
+        "la coche garde ses proportions"
+    );
+    assert_eq!(
+        (pose["version"].as_u64(), pose["annotations"].as_u64()),
+        (Some(6), Some(1))
+    );
+    assert_eq!(
+        pose["fichier"],
+        chemin(&fs::canonicalize(&document).unwrap())
+    );
+    let ecrit: Value = serde_json::from_slice(&fs::read(&document).unwrap()).unwrap();
+    assert_eq!(ecrit["version"], 6);
+    assert!(ecrit["annotations"][0]["dessin"]["vecteur"].is_object());
+    // L'image d'origine ne bouge pas.
+    assert_eq!(lire_image(&d.join("capture.png")), origine);
+
+    json(&ccraft(&[
+        "tamponner",
+        chemin(&document),
+        "--tampon",
+        "approuve",
+        "--zone",
+        "45,10,30,12",
+        "--opacite",
+        "60",
+        "--rotation",
+        "-10",
+    ]));
+    let rendu = json(&ccraft(&[
+        "rendre",
+        chemin(&document),
+        "--sortie",
+        chemin(&d.join("aplatie.png")),
+    ]));
+    assert_eq!(rendu["annotations"], 2);
+    let aplatie = lire_image(&d.join("aplatie.png"));
+    // Le cœur du disque vert de la coche, et le blanc autour de la zone.
+    let [r, v, b, _] = aplatie.pixel(25, 12);
+    assert!(v > r + 40 && v > b, "{:?}", aplatie.pixel(25, 12));
+    assert_eq!(aplatie.pixel(5, 35), [255, 255, 255, 255]);
+}
+
+/// La somme de contrôle d'un bloc PNG.
+fn crc32(octets: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &o in octets {
+        crc ^= u32::from(o);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+#[test]
+fn tamponner_une_image_n_en_garde_que_les_pixels() {
+    let d = dossier("tamponner-image");
+    poser_image(&d.join("capture.png"), &carre_rouge(40, 30, (0, 0, 0, 0)));
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    // Une image de 4 × 2, et un commentaire glissé dans son fichier.
+    let mut png = encoder_png(&carre_rouge(4, 2, (0, 0, 2, 2))).unwrap();
+    let mut bloc = b"tEXtComment\0chez Yves, bureau 12".to_vec();
+    let longueur = (bloc.len() - 4) as u32;
+    bloc.extend_from_slice(&crc32(&bloc).to_be_bytes());
+    let mut glisse = longueur.to_be_bytes().to_vec();
+    glisse.extend_from_slice(&bloc);
+    png.splice(33..33, glisse);
+    assert!(decoder_png(&png).is_ok(), "le PNG commenté se lit");
+    fs::write(d.join("logo.png"), &png).unwrap();
+
+    let pose = json(&ccraft(&[
+        "tamponner",
+        chemin(&d.join("capture.json")),
+        "--tampon",
+        chemin(&d.join("logo.png")),
+        "--zone",
+        "4,4,20",
+    ]));
+    assert_eq!(pose["zone"]["hauteur"], 10.0);
+    let ecrit = fs::read_to_string(d.join("capture.json")).unwrap();
+    let document: Value = serde_json::from_str(&ecrit).unwrap();
+    let donnee = document["annotations"][0]["dessin"]["image"]
+        .as_str()
+        .unwrap();
+    assert!(donnee.starts_with("data:image/png;base64,"));
+    // Le document contient l'image : il se rend sans le fichier.
+    fs::remove_file(d.join("logo.png")).unwrap();
+    json(&ccraft(&[
+        "rendre",
+        chemin(&d.join("capture.json")),
+        "--sortie",
+        chemin(&d.join("aplatie.png")),
+    ]));
+    // Le carré rouge à gauche du tampon, le blanc à droite : agrandie cinq fois, l'image
+    // garde ses couleurs, au lissage près.
+    let aplatie = lire_image(&d.join("aplatie.png"));
+    let proche = |p: [u8; 4], q: [u8; 4]| p.iter().zip(q).all(|(a, b)| a.abs_diff(b) <= 8);
+    assert!(
+        proche(aplatie.pixel(7, 8), [229, 72, 77, 255]),
+        "{:?}",
+        aplatie.pixel(7, 8)
+    );
+    assert!(
+        proche(aplatie.pixel(20, 8), [255, 255, 255, 255]),
+        "{:?}",
+        aplatie.pixel(20, 8)
+    );
+    // Le commentaire n'a pas suivi : le PNG embarqué est réécrit, ses pixels gardés.
+    let relu = Document::lire(&ecrit).unwrap();
+    let Annotation::Tampon {
+        dessin: Dessin::Image(embarquee),
+        ..
+    } = &relu.annotations[0]
+    else {
+        panic!("un tampon bitmap");
+    };
+    assert!(
+        !embarquee.png().windows(4).any(|b| b == b"tEXt"),
+        "le commentaire du fichier est passé dans le document"
+    );
+    assert_eq!(
+        decoder_png(embarquee.png()).unwrap().image,
+        decoder_png(&png).unwrap().image
+    );
+}
+
+#[test]
+fn tamponner_ne_remplace_ni_l_image_ni_un_fichier_sans_le_dire() {
+    let d = dossier("tamponner-refus");
+    poser_image(&d.join("capture.png"), &image(40, 30, 3));
+    let document = d.join("capture.json");
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    let avant = fs::read(&document).unwrap();
+    let tamponner = |suite: &[&str]| {
+        let mut arguments = vec![
+            "tamponner",
+            chemin(&document),
+            "--tampon",
+            "croix",
+            "--zone",
+            "1,1,10",
+        ];
+        arguments.extend_from_slice(suite);
+        ccraft(&arguments)
+    };
+    let sur_l_image = tamponner(&["--sortie", chemin(&d.join("capture.png"))]);
+    assert_eq!(sur_l_image.status.code(), Some(1));
+    assert!(
+        erreur(&sur_l_image).contains("image d'origine"),
+        "{}",
+        erreur(&sur_l_image)
+    );
+    fs::write(d.join("autre.json"), "{}").unwrap();
+    let existe = tamponner(&["--sortie", chemin(&d.join("autre.json"))]);
+    assert_eq!(existe.status.code(), Some(1));
+    assert!(erreur(&existe).contains("--ecraser"), "{}", erreur(&existe));
+    fs::create_dir(d.join("ailleurs")).unwrap();
+    let ailleurs = tamponner(&["--sortie", chemin(&d.join("ailleurs/capture.json"))]);
+    assert_eq!(ailleurs.status.code(), Some(1));
+    assert!(erreur(&ailleurs).contains("dans le dossier du document"));
+    // Un tampon que le format refuse ne s'écrit pas : le document reste tel quel.
+    let tourne = tamponner(&["--rotation", "400"]);
+    assert_eq!(tourne.status.code(), Some(1), "{}", erreur(&tourne));
+    assert!(
+        erreur(&tourne).contains("rotation 400"),
+        "{}",
+        erreur(&tourne)
+    );
+    assert_eq!(fs::read(&document).unwrap(), avant);
+    // Avec --sortie, à côté : le document donné ne bouge pas.
+    json(&tamponner(&["--sortie", chemin(&d.join("tamponne.json"))]));
+    assert_eq!(fs::read(&document).unwrap(), avant);
+
+    // Un tampon qui sort de l'image se pose, mais se dit : sa partie dehors ne se verra pas.
+    let dehors = ccraft(&[
+        "tamponner",
+        chemin(&document),
+        "--tampon",
+        "croix",
+        "--zone",
+        "35,5,10",
+    ]);
+    let pose = json(&dehors);
+    assert!(
+        pose["avertissements"][0]
+            .as_str()
+            .is_some_and(|a| a.contains("dépasse de l'image")),
+        "{pose}"
+    );
+    assert!(erreur(&dehors).contains("avertissement"));
+    let loin = json(&ccraft(&[
+        "tamponner",
+        chemin(&document),
+        "--tampon",
+        "croix",
+        "--zone",
+        "500,500,10",
+    ]));
+    assert!(
+        loin["avertissements"][0]
+            .as_str()
+            .is_some_and(|a| a.contains("hors de l'image")),
+        "{loin}"
+    );
+}
+
+#[test]
+fn detourer_fait_un_tampon_d_une_capture() {
+    let d = dossier("detourer");
+    poser_image(&d.join("capture.png"), &carre_rouge(60, 40, (40, 10, 8, 6)));
+    let sortie = json(&ccraft(&[
+        "detourer",
+        chemin(&d.join("capture.png")),
+        "--sortie",
+        chemin(&d.join("tampon.png")),
+    ]));
+    assert_eq!(sortie["commande"], "detourer");
+    assert_eq!(
+        (sortie["largeur"].as_u64(), sortie["hauteur"].as_u64()),
+        (Some(8), Some(6))
+    );
+    assert_eq!(sortie["tolerance"], 12);
+    let tampon = lire_image(&d.join("tampon.png"));
+    assert!(
+        tampon
+            .octets()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|p| *p == [229, 72, 77, 255])
+    );
+    // Une zone hors du carré : rien ne se détache, refusé.
+    let rien = ccraft(&[
+        "detourer",
+        chemin(&d.join("capture.png")),
+        "--sortie",
+        chemin(&d.join("rien.png")),
+        "--zone",
+        "0,0,20,20",
+    ]);
+    assert_eq!(rien.status.code(), Some(1));
+    assert!(
+        erreur(&rien).contains("rien ne se détache"),
+        "{}",
+        erreur(&rien)
+    );
+    assert!(!d.join("rien.png").exists());
+    // Le tampon ne remplace pas l'image.
+    let dessus = ccraft(&[
+        "detourer",
+        chemin(&d.join("capture.png")),
+        "--sortie",
+        chemin(&d.join("capture.png")),
+        "--ecraser",
+    ]);
+    assert_eq!(dessus.status.code(), Some(1));
+
+    // Et il se pose sur une autre capture.
+    poser_image(&d.join("autre.png"), &carre_rouge(50, 50, (0, 0, 0, 0)));
+    json(&ccraft(&["nouveau", chemin(&d.join("autre.png"))]));
+    let pose = json(&ccraft(&[
+        "tamponner",
+        chemin(&d.join("autre.json")),
+        "--tampon",
+        chemin(&d.join("tampon.png")),
+        "--zone",
+        "10,10,16",
+    ]));
+    assert_eq!(pose["zone"]["hauteur"], 12.0);
 }

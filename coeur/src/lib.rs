@@ -16,6 +16,10 @@
 //!   image d'origine qui n'est pas celle du document : le rendu est refusé, jamais approché
 //!   (ADR 0005).
 //!
+//! Un tampon ([`Annotation::Tampon`]) contient son dessin — vectoriel, ou une image PNG —, et
+//! le document reste le seul à décrire ce qui se dessine (ADR 0042). [`detourer`] tire d'une
+//! capture l'image d'un tampon, son fond rendu transparent.
+//!
 //! Le filigrane ([`Filigrane`]) se pose sur l'image aplatie, à sa sortie, et n'entre jamais
 //! dans le document (ADR 0020) ; il se règle dans la [`Configuration`] (ADR 0019).
 //!
@@ -29,8 +33,10 @@ mod bibliotheque;
 mod boite;
 mod bulle;
 mod cadre;
+mod chemin;
 mod configuration;
 mod couleur;
+mod detourage;
 mod document;
 mod erreur;
 mod etape;
@@ -42,9 +48,11 @@ mod lecture;
 mod lien;
 mod loupe;
 mod masque;
+mod modeles;
 mod prereglage;
 mod projecteur;
 mod rendu;
+mod tampon;
 mod texte;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
@@ -59,6 +67,7 @@ pub use configuration::{
     TailleDuCadre, VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
+pub use detourage::{Detourage, TOLERANCE_PAR_DEFAUT, decouper, detourer};
 pub use document::{
     Alignement, Annotation, Document, FORMAT, FormeDeBulle, GRAIN_MIN_PIXELISATION,
     GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, Origine, Provenance, Queue,
@@ -78,9 +87,14 @@ pub use image::{
 };
 pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use loupe::lentille;
+pub use modeles::{ENCREURS, Encreur, Tampon, encreur, icones, standards};
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
     PREREGLAGES_MAX, Prereglage, Touche, verifier as verifier_les_prereglages,
 };
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
+pub use tampon::{
+    COTE_MAX_IMAGE, COTE_MAX_VECTEUR, Dessin, FormeDeTampon, ImageDeTampon, OCTETS_MAX_IMAGE,
+    OPACITE_PLEINE, Vecteur, vignette,
+};
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};

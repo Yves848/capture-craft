@@ -162,6 +162,14 @@ impl Annotation {
             // Le voile peint toute l'image hors de la zone : la boîte d'un projecteur est sa
             // zone, ce qui le désigne — la seule annotation qui peigne hors de sa boîte.
             Annotation::Projecteur { zone, .. } => *zone,
+            // Rien d'un tampon ne sort de sa zone : sa boîte est celle de la zone tournée.
+            Annotation::Tampon { zone, rotation, .. } => {
+                if *rotation == 0.0 {
+                    *zone
+                } else {
+                    englobant(&zone.coins_tournes(*rotation))?
+                }
+            }
             // La lentille, son trait et son ombre ; et son lien : le cadre du détail, et ce qui
             // les relie, qui tient entre les deux.
             Annotation::Loupe {
@@ -208,7 +216,8 @@ impl Annotation {
     pub fn corps(&self) -> Option<(Rect, f32)> {
         match self {
             Annotation::Rectangle { zone, rotation, .. }
-            | Annotation::Ellipse { zone, rotation, .. } => Some((*zone, *rotation)),
+            | Annotation::Ellipse { zone, rotation, .. }
+            | Annotation::Tampon { zone, rotation, .. } => Some((*zone, *rotation)),
             Annotation::Texte {
                 position,
                 texte: contenu,

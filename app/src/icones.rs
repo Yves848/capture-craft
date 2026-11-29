@@ -138,6 +138,11 @@ pub enum Icone {
     Repartir(u8),
     /// Par rapport à quoi : 0 la sélection, 1 l'image, 2 les repères.
     Reference(u8),
+    /// L'outil tampon (issue #53) : un tampon encreur, son empreinte dessous. Au survol, il
+    /// s'abaisse, et l'empreinte fonce.
+    Tampon,
+    /// L'opacité d'un tampon : 0 pleine, 1 aux trois quarts, 2 à moitié, 3 au quart.
+    Opacite(u8),
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -241,7 +246,38 @@ pub fn dessiner(
         Icone::Aligner(n) => aligner(&p, n),
         Icone::Repartir(n) => repartir(&p, n),
         Icone::Reference(n) => reference(&p, n),
+        Icone::Tampon => tampon(&p, t),
+        Icone::Opacite(n) => opacite(&p, n),
     }
+}
+
+/// Le tampon : sa poignée ronde, son col, son pied, et l'empreinte qu'il laisse. Au survol,
+/// il descend vers elle, et elle se marque.
+fn tampon(p: &Pinceau, t: f32) {
+    let d = 1.6 * t;
+    p.cercle((10.0, 4.2 + d), 2.2, p.couleur);
+    p.courbe_fermee(
+        &[
+            (8.6, 6.4 + d),
+            (11.4, 6.4 + d),
+            (12.4, 9.6 + d),
+            (7.6, 9.6 + d),
+        ],
+        TRAIT,
+    );
+    p.rect((4.2, 9.6 + d), (15.8, 12.6 + d), 1.0, None);
+    p.trait_de(
+        &[(4.6, 16.4), (15.4, 16.4)],
+        1.4,
+        p.estompee(0.35 + 0.65 * t),
+    );
+}
+
+/// Une opacité : un carré plein, d'autant plus pâle qu'il est transparent, dans son filet.
+fn opacite(p: &Pinceau, n: u8) {
+    let alpha = [1.0, 0.7, 0.45, 0.2][n.min(3) as usize];
+    p.rect_plein((3.6, 3.6), (16.4, 16.4), 2.0, p.estompee(alpha));
+    p.rect((3.6, 3.6), (16.4, 16.4), 2.0, None);
 }
 
 type P = (f32, f32);
@@ -1670,7 +1706,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 114] = [
+    pub(crate) const TOUTES: [Icone; 119] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1785,11 +1821,17 @@ pub(crate) mod tests {
         Icone::Reference(0),
         Icone::Reference(1),
         Icone::Reference(2),
+        Icone::Tampon,
+        Icone::Opacite(0),
+        Icone::Opacite(1),
+        Icone::Opacite(2),
+        Icone::Opacite(3),
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 31] = [
+    const ANIMEES: [Icone; 32] = [
         Icone::Phylactere,
+        Icone::Tampon,
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,

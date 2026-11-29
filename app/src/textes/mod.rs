@@ -66,6 +66,7 @@ pub struct Textes {
     pub fichiers: Fichiers,
     pub configuration: Configuration,
     pub mise_a_jour: MiseAJour,
+    pub tampons: Tampons,
 }
 
 /// Ce qui revient d'une fenêtre à l'autre.
@@ -149,7 +150,10 @@ pub struct Outils {
     pub numero: S,
     pub projecteur: S,
     pub loupe: S,
+    pub tampon: S,
     pub cadre: S,
+    /// L'opacité d'un tampon : pleine, aux trois quarts, à moitié, au quart.
+    pub opacites: [S; 4],
     /// Fin, moyen, épais.
     pub traits: [S; 3],
     pub tailles_d_etape: [S; 3],
@@ -247,6 +251,8 @@ pub struct Menus {
     pub grain: S,
     pub voile: S,
     pub grossissement: S,
+    /// L'opacité d'un tampon.
+    pub opacite: S,
     /// Le fond d'un cadre : ses dégradés, ses couleurs.
     pub degrades: S,
     pub couleurs: S,
@@ -808,6 +814,43 @@ pub struct Configuration {
     pub dossier_inconnu: S,
     pub illisible: fn(&str) -> String,
     pub pas_mise_de_cote: fn(&str, &str) -> String,
+}
+
+/// Les tampons (issue #53) : le tiroir où on les choisit, le détourage qui en fait d'une
+/// capture.
+pub struct Tampons {
+    /// Le titre du tiroir.
+    pub titre: S,
+    pub icones: S,
+    pub encreurs: S,
+    /// Le texte des tampons encreurs, dans l'ordre de `ccraft_coeur::ENCREURS` : approuvé,
+    /// refusé, confidentiel, brouillon, urgent, à vérifier, corrigé, nouveau. En capitales :
+    /// le tampon les écrit telles quelles.
+    pub textes_des_encreurs: [S; 8],
+    pub les_miens: S,
+    pub aucun_des_miens: S,
+    pub detourer: S,
+    /// Ce que dit le tiroir pendant qu'on trace la zone à détourer.
+    pub aide_du_detourage: S,
+    pub importer: S,
+    pub image_png: S,
+    pub choisir_une_image: S,
+    pub mettre_a_la_corbeille: S,
+    /// Un clic sur la capture sans tampon en main.
+    pub choisir_un_tampon: S,
+    /// Le dialogue du détourage.
+    pub titre_du_detourage: S,
+    pub tolerance: S,
+    pub aide_de_la_tolerance: S,
+    pub partout: S,
+    pub aide_de_partout: S,
+    pub ajouter: S,
+    pub rien_ne_se_detache: S,
+    pub ajoute: S,
+    pub impossible_d_importer: fn(&str) -> String,
+    pub impossible_d_enregistrer: fn(&str) -> String,
+    pub impossible_de_lire: fn(&str) -> String,
+    pub impossible_de_jeter: fn(&str) -> String,
 }
 
 /// La mise à jour de l'application — issue #28, ADR 0026 : la section des réglages, la ligne

@@ -85,7 +85,14 @@ pub static TEXTES: Textes = Textes {
         numero: "Numéro",
         projecteur: "Projecteur",
         loupe: "Loupe",
+        tampon: "Tampon",
         cadre: "Cadre",
+        opacites: [
+            "Opacité pleine",
+            "Opacité aux trois quarts",
+            "Opacité à moitié",
+            "Opacité au quart",
+        ],
         traits: ["Trait fin", "Trait moyen", "Trait épais"],
         tailles_d_etape: ["Petite étape", "Étape moyenne", "Grande étape"],
         tailles_de_texte: ["Petit texte", "Texte moyen", "Grand texte"],
@@ -204,6 +211,7 @@ pub static TEXTES: Textes = Textes {
         grain: "Grain",
         voile: "Voile",
         grossissement: "Grossissement",
+        opacite: "Opacité",
         degrades: "Dégradés",
         couleurs: "Couleurs",
         options: "Options",
@@ -935,6 +943,47 @@ pub static TEXTES: Textes = Textes {
                  remplacé"
             )
         },
+    },
+    tampons: Tampons {
+        titre: "Tampons",
+        icones: "Icônes",
+        encreurs: "Encreurs",
+        textes_des_encreurs: [
+            "APPROUVÉ",
+            "REFUSÉ",
+            "CONFIDENTIEL",
+            "BROUILLON",
+            "URGENT",
+            "À VÉRIFIER",
+            "CORRIGÉ",
+            "NOUVEAU",
+        ],
+        les_miens: "Mes tampons",
+        aucun_des_miens: "Détoure une partie d'une capture, ou importe une image PNG : elle \
+                          rejoint tes tampons.",
+        detourer: "Détourer dans la capture",
+        aide_du_detourage: "Trace sur la capture la zone à détourer : son bord ne doit \
+                            toucher que le fond. Échap pour renoncer.",
+        importer: "Importer une image…",
+        image_png: "Image PNG",
+        choisir_une_image: "L'image d'un tampon",
+        mettre_a_la_corbeille: "Mettre à la corbeille",
+        choisir_un_tampon: "Choisis d'abord un tampon, dans le tiroir de droite",
+        titre_du_detourage: "Détourer",
+        tolerance: "Tolérance",
+        aide_de_la_tolerance: "Plus haute, elle prend pour du fond des couleurs plus éloignées \
+                               de lui",
+        partout: "Retirer aussi le fond enfermé",
+        aide_de_partout: "Le fond que le sujet entoure part aussi : le dedans d'un « o », \
+                          d'un anneau",
+        ajouter: "Ajouter à mes tampons",
+        rien_ne_se_detache: "Rien ne se détache du fond. Baisse la tolérance, ou trace une \
+                             zone dont le bord ne touche que le fond.",
+        ajoute: "Le tampon a rejoint tes tampons",
+        impossible_d_importer: |e| format!("Cette image ne fait pas un tampon — {e}"),
+        impossible_d_enregistrer: |e| format!("Le tampon ne s'enregistre pas — {e}"),
+        impossible_de_lire: |e| format!("Tes tampons ne se lisent pas — {e}"),
+        impossible_de_jeter: |e| format!("Le tampon reste — {e}"),
     },
     mise_a_jour: MiseAJour {
         titre: "Mises à jour",

@@ -86,7 +86,14 @@ pub static TEXTES: Textes = Textes {
         numero: "Number",
         projecteur: "Spotlight",
         loupe: "Magnifier",
+        tampon: "Stamp",
         cadre: "Frame",
+        opacites: [
+            "Full opacity",
+            "Three-quarter opacity",
+            "Half opacity",
+            "Quarter opacity",
+        ],
         traits: ["Thin stroke", "Medium stroke", "Thick stroke"],
         tailles_d_etape: ["Small step", "Medium step", "Large step"],
         tailles_de_texte: ["Small text", "Medium text", "Large text"],
@@ -201,6 +208,7 @@ pub static TEXTES: Textes = Textes {
         grain: "Grain",
         voile: "Dimming",
         grossissement: "Magnification",
+        opacite: "Opacity",
         degrades: "Gradients",
         couleurs: "Colors",
         options: "Options",
@@ -887,6 +895,47 @@ pub static TEXTES: Textes = Textes {
         pas_mise_de_cote: |fichier, e| {
             format!("{fichier} is unreadable and couldn't be set aside — {e}; it isn't replaced")
         },
+    },
+    tampons: Tampons {
+        titre: "Stamps",
+        icones: "Icons",
+        encreurs: "Rubber stamps",
+        textes_des_encreurs: [
+            "APPROVED",
+            "REJECTED",
+            "CONFIDENTIAL",
+            "DRAFT",
+            "URGENT",
+            "TO CHECK",
+            "FIXED",
+            "NEW",
+        ],
+        les_miens: "My stamps",
+        aucun_des_miens: "Cut out part of a capture, or import a PNG image: it joins your \
+                          stamps.",
+        detourer: "Cut out from the capture",
+        aide_du_detourage: "Drag over the part of the capture to cut out: its edge should only \
+                            touch the background. Esc to give up.",
+        importer: "Import an image…",
+        image_png: "PNG image",
+        choisir_une_image: "A stamp image",
+        mettre_a_la_corbeille: "Move to Bin",
+        choisir_un_tampon: "First pick a stamp, in the drawer on the right",
+        titre_du_detourage: "Cut out",
+        tolerance: "Tolerance",
+        aide_de_la_tolerance: "Higher, it takes colors further from the background for \
+                               background",
+        partout: "Also remove enclosed background",
+        aide_de_partout: "Background surrounded by the subject goes too: the inside of an “o”, \
+                          of a ring",
+        ajouter: "Add to my stamps",
+        rien_ne_se_detache: "Nothing stands out from the background. Lower the tolerance, or \
+                             drag a zone whose edge only touches the background.",
+        ajoute: "The stamp joined your stamps",
+        impossible_d_importer: |e| format!("This image can't be a stamp — {e}"),
+        impossible_d_enregistrer: |e| format!("The stamp couldn't be saved — {e}"),
+        impossible_de_lire: |e| format!("Your stamps can't be read — {e}"),
+        impossible_de_jeter: |e| format!("The stamp stays — {e}"),
     },
     mise_a_jour: MiseAJour {
         titre: "Updates",
