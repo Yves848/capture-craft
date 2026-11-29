@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.10.0] — 2026-11-29
+
 Un document tamponné est en version 6 : la 0.9.1 le refuse en le disant ; tout le reste
 s'écrit et se relit comme avant.
 

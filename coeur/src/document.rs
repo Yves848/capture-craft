@@ -37,7 +37,7 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 5 — figée par la 0.8.0 : la rotation d'un rectangle, d'une ellipse et d'un texte,
 ///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
 ///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040) ;
-/// - version 6 — ouverte : le tampon (ADR 0042).
+/// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042).
 pub const VERSION: u32 = 6;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
