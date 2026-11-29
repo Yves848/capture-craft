@@ -13,15 +13,13 @@
 //! calque sur l'image, à l'opacité demandée. Posés directement à demi transparents, le liseré
 //! et les lettres qui le recouvrent se verraient l'un à travers l'autre.
 
-use image::imageops::{self, FilterType};
-use image::{ImageBuffer, Rgba};
 use serde::{Deserialize, Serialize};
 use tiny_skia::{
     FillRule, FilterQuality, LineCap, LineJoin, Paint, Pixmap, PixmapPaint, Point as PointSkia,
     Stroke, Transform,
 };
 
-use crate::rendu::{depuis_toile, vers_toile};
+use crate::rendu::{depuis_toile, reduire_en_toile, vers_toile};
 use crate::texte::{self, Graisse, MiseEnPage};
 use crate::{Couleur, Erreur, ImageRvba, Point, base64, decoder_png};
 
@@ -582,25 +580,7 @@ impl FiligranePret {
             let largeur = ((logo.largeur() as f32 * cible as f32 / logo.hauteur() as f32).ceil()
                 as u32)
                 .max(1);
-            let premultipliee =
-                ImageBuffer::<Rgba<u8>, _>::from_fn(logo.largeur(), logo.hauteur(), |x, y| {
-                    let [r, v, b, a] = logo.pixel(x, y);
-                    let p = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
-                    Rgba([p(r), p(v), p(b), a])
-                });
-            let reduite = imageops::resize(&premultipliee, largeur, cible, FilterType::Triangle);
-            let mut octets = reduite.into_raw();
-            // Le filtre peut arrondir une composante au-dessus de son opacité : une couleur
-            // prémultipliée ne le peut pas.
-            for pixel in octets.as_chunks_mut::<4>().0 {
-                let a = pixel[3];
-                for c in &mut pixel[..3] {
-                    *c = (*c).min(a);
-                }
-            }
-            let taille = tiny_skia::IntSize::from_wh(largeur, cible)
-                .ok_or_else(|| Erreur::Filigrane("logo réduit à rien".into()))?;
-            Pixmap::from_vec(octets, taille)
+            reduire_en_toile(logo, largeur, cible)
                 .ok_or_else(|| Erreur::Filigrane("logo réduit à rien".into()))?
         } else {
             vers_toile(logo)?

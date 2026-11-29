@@ -7,6 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use image::imageops::{self, FilterType};
+use image::{ImageBuffer, Rgba};
 use tiny_skia::{
     BlendMode, ColorU8, FillRule, FilterQuality, IntSize, LineCap, LineJoin, Paint, Path,
     PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
@@ -17,7 +19,7 @@ use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, FormeDeBulle, ImageRvba, Origine,
-    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, projecteur, texte,
+    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, projecteur, tampon, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -267,6 +269,30 @@ pub(crate) fn vers_toile(image: &ImageRvba) -> Result<Pixmap, Erreur> {
         .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))?;
     Pixmap::from_vec(octets, taille)
         .ok_or_else(|| Erreur::Image(format!("image de {largeur} × {hauteur} : trop grande")))
+}
+
+/// Réduit une image à `largeur` × `hauteur` pixels, prémultipliée, en toile du moteur : ce
+/// qu'il faut à une image qui se pose bien plus petite qu'elle n'est — le logo d'un filigrane,
+/// un tampon. Réduite en une passe par le moteur, elle crènelerait : un filtre bicubique ne
+/// lit que seize pixels autour de chaque point. `None` pour une taille nulle.
+pub(crate) fn reduire_en_toile(image: &ImageRvba, largeur: u32, hauteur: u32) -> Option<Pixmap> {
+    let premultipliee =
+        ImageBuffer::<Rgba<u8>, _>::from_fn(image.largeur(), image.hauteur(), |x, y| {
+            let [r, v, b, a] = image.pixel(x, y);
+            let p = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
+            Rgba([p(r), p(v), p(b), a])
+        });
+    let reduite = imageops::resize(&premultipliee, largeur, hauteur, FilterType::Triangle);
+    let mut octets = reduite.into_raw();
+    // Le filtre peut arrondir une composante au-dessus de son opacité : une couleur
+    // prémultipliée ne le peut pas.
+    for pixel in octets.as_chunks_mut::<4>().0 {
+        let a = pixel[3];
+        for c in &mut pixel[..3] {
+            *c = (*c).min(a);
+        }
+    }
+    Pixmap::from_vec(octets, IntSize::from_wh(largeur, hauteur)?)
 }
 
 /// Revient d'une toile à des pixels non prémultipliés. Un pixel que rien n'a touché reprend
@@ -549,6 +575,12 @@ fn dessiner(
                 &detruites_ensuite,
             );
         }
+        Annotation::Tampon {
+            zone,
+            dessin,
+            opacite,
+            rotation,
+        } => tampon::poser(toile, *zone, dessin, *rotation, *opacite)?,
     }
     Ok(())
 }

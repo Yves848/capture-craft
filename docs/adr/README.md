@@ -45,6 +45,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) | Le texte se reconnaît par le moteur du système, les codes QR et l'ordre des lignes par le cœur | proposé | 2026-11-21 |
 | [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
 | [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé | 2026-11-21 |
+| [0042](0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) | Le tampon contient son dessin, vectoriel ou bitmap : la version 6 du format | proposé | 2026-11-29 |
 
-<!-- Dernier numéro attribué : 41 -->
+<!-- Dernier numéro attribué : 42 -->
 

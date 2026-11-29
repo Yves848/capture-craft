@@ -1,6 +1,6 @@
 ---
 name: capture-craft
-description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, bulles, étapes numérotées, projecteur, loupe, cadre, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
+description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, bulles, étapes numérotées, projecteur, loupe, cadre, tampons, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
 ---
 
 # Annoter et masquer une capture avec `ccraft`
@@ -259,12 +259,60 @@ niveau du document, à côté d'`annotations` :
              "marge": 48, "fond": "#ffffff" } }
 ```
 
+## Tamponner
+
+Un **tampon** est un dessin qu'on pose tel quel : une icône — une coche, une croix, un
+pointeur, une ampoule… —, un tampon encreur — « APPROUVÉ », « CONFIDENTIEL »… —, ou une
+image PNG à fond transparent, un logo par exemple. Le document en **contient** le dessin : il
+se rend partout pareil, même sans le fichier dont il vient. Version 6 du format.
+
+```sh
+ccraft tampons                                                    # la bibliothèque standard
+ccraft tamponner travail/capture.json --tampon coche --zone 1480,60,96
+ccraft tamponner travail/capture.json --tampon confidentiel --zone 1300,900,520 --rotation -8 --opacite 85
+ccraft detourer capture.png --zone 24,18,64,64 --sortie travail/icone.png   # un tampon tiré d'une capture
+ccraft tamponner travail/capture.json --tampon travail/icone.png --zone 200,700,128
+```
+
+- **`--zone X,Y,LARGEUR`** suffit : la hauteur suit les proportions du tampon, que
+  `ccraft tampons` donne. Quatre nombres l'étirent. `tamponner` réécrit le document donné ;
+  `--sortie` en écrit un autre, dans le même dossier.
+- **Un tampon n'est pas un masque.** « CONFIDENTIEL » posé sur un jeton ne le cache pas : à
+  `--opacite` sous 100, il se lit au travers, et ses lettres laissent voir entre elles. Un
+  secret reçoit son aplat ou sa mosaïque, avant tout tampon.
+- **`detourer`** lit le fond sur le bord de la zone, le rend transparent et rogne l'image à ce
+  qui reste : choisis une zone dont le bord ne touche que du fond — un aplat, un dégradé
+  léger. Un fond chargé, une photographie, ne se détoure pas. Regarde le PNG obtenu avant de
+  le poser : `--tolerance` plus basse s'il a mangé le sujet, plus haute s'il garde un liseré
+  du fond ; `--partout` retire aussi le fond enfermé, comme le dedans d'un « o ».
+- **Une image tamponnée voyage dans le document**, en clair. Ne détoure jamais une zone qui
+  montre un secret.
+- Peu de tampons : un ou deux par capture. Une coche ou une croix dit « ce qui marche » et
+  « ce qui ne marche pas » mieux qu'un texte ; un encreur dit l'état du document entier.
+
+Un tampon s'écrit aussi à la main — un dessin vectoriel en chemins SVG, ses formes remplies
+ou tracées dans une boîte de dessin que `zone` étire. `ccraft aide document` en donne tout ;
+`tamponner` reste le plus sûr :
+
+```json
+{ "version": 6,
+  "annotations": [
+    { "type": "tampon", "zone": { "x": 1500, "y": 60, "largeur": 96, "hauteur": 96 },
+      "dessin": { "vecteur": { "largeur": 100, "hauteur": 100, "formes": [
+        { "chemin": "M50 4 C75 4 96 25 96 50 C96 75 75 96 50 96 C25 96 4 75 4 50 C4 25 25 4 50 4 Z",
+          "fond": "#e5484d" },
+        { "chemin": "M35 35 L65 65 M65 35 L35 65",
+          "trace": { "couleur": "#ffffff", "epaisseur": 10 } } ] } },
+      "opacite": 90, "rotation": 0 }
+  ] }
+```
+
 ## Quand `ccraft` refuse
 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  monte `"version"` — 2, 3, 4 ou 5 selon ce que tu emploies ;
+  monte `"version"` — de 2 à 6 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

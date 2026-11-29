@@ -55,6 +55,7 @@ mod raccourci;
 mod reglages;
 mod rendu;
 mod selection;
+mod tampons;
 mod textes;
 
 use std::path::PathBuf;

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::etape::{self, FormeEtape, TAILLE_MAX_ETAPE};
+use crate::tampon::{self, Dessin, OPACITE_PLEINE};
 use crate::texte::{self, Graisse};
 use crate::{
     Avertissement, Cadre, Couleur, Emprise, Erreur, Point, PointPx, Rect, RectPx, decoder_png,
@@ -35,8 +36,9 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   qui pointe —, le fond dégradé du cadre (ADR 0037) ;
 /// - version 5 — figée par la 0.8.0 : la rotation d'un rectangle, d'une ellipse et d'un texte,
 ///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
-///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040).
-pub const VERSION: u32 = 5;
+///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040) ;
+/// - version 6 — ouverte : le tampon (ADR 0042).
+pub const VERSION: u32 = 6;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -48,6 +50,9 @@ pub(crate) const VERSION_DE_LA_NOTICE: u32 = 4;
 /// La version du format qui a introduit la mise en page : la rotation, l'alignement des
 /// lignes, le phylactère, le lien d'une loupe, les repères (ADR 0040, issues #45 à #49).
 pub(crate) const VERSION_DE_LA_MISE_EN_PAGE: u32 = 5;
+
+/// La version du format qui a introduit le tampon (ADR 0042, issue #53).
+pub(crate) const VERSION_DES_TAMPONS: u32 = 6;
 
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
 /// et pour la lecture : elles ne peuvent pas se contredire.
@@ -331,6 +336,26 @@ pub enum Annotation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lien: Option<Lien>,
     },
+    /// Un tampon (issue #53) : un dessin, vectoriel ou bitmap, contenu dans le document,
+    /// étiré dans `zone`, tourné de `rotation` degrés autour de son centre comme un
+    /// rectangle, à `opacite` pourcents. Rien n'en sort de sa zone — voir le module `tampon`.
+    /// Version 6 du format.
+    Tampon {
+        zone: Rect,
+        dessin: Dessin,
+        #[serde(default = "opacite_pleine", skip_serializing_if = "est_pleine")]
+        opacite: u8,
+        #[serde(default, skip_serializing_if = "est_nul")]
+        rotation: f32,
+    },
+}
+
+fn opacite_pleine() -> u8 {
+    OPACITE_PLEINE
+}
+
+fn est_pleine(opacite: &u8) -> bool {
+    *opacite == OPACITE_PLEINE
 }
 
 /// L'alignement des lignes d'un texte entre elles : sur la gauche, au centre, sur la droite de
@@ -660,6 +685,7 @@ impl Annotation {
             Annotation::Etape { .. } => "etape",
             Annotation::Projecteur { .. } => "projecteur",
             Annotation::Loupe { .. } => "loupe",
+            Annotation::Tampon { .. } => "tampon",
         }
     }
 
@@ -727,6 +753,7 @@ impl Annotation {
             Annotation::Etape { .. } => 2,
             Annotation::Loupe { lien: Some(_), .. } => VERSION_DE_LA_MISE_EN_PAGE,
             Annotation::Projecteur { .. } | Annotation::Loupe { .. } => VERSION_DE_LA_NOTICE,
+            Annotation::Tampon { .. } => VERSION_DES_TAMPONS,
         }
     }
 
@@ -765,7 +792,8 @@ impl Annotation {
             }
             Annotation::Rectangle { zone, .. }
             | Annotation::Ellipse { zone, .. }
-            | Annotation::Projecteur { zone, .. } => {
+            | Annotation::Projecteur { zone, .. }
+            | Annotation::Tampon { zone, .. } => {
                 zone.x += fx;
                 zone.y += fy;
             }
@@ -1348,6 +1376,17 @@ impl Annotation {
                 }
                 trace.valider()
             }
+            Annotation::Tampon {
+                zone,
+                dessin,
+                opacite,
+                rotation,
+            } => {
+                zone.valider()?;
+                valider_la_rotation(*rotation)?;
+                tampon::valider_l_opacite(*opacite)?;
+                dessin.valider()
+            }
         }
     }
 }
@@ -1485,6 +1524,30 @@ mod tests {
                 r#",
   "reperes": { "verticaux": [4, 10.5], "horizontaux": [5] }
 }"#,
+                1,
+            )
+    }
+
+    /// Un tampon bitmap : un pixel rouge et un transparent.
+    fn tampon_bitmap() -> String {
+        let image = ImageRvba::new(2, 1, vec![255, 0, 0, 255, 0, 0, 0, 0]).unwrap();
+        String::from(crate::ImageDeTampon::depuis_image(&image).unwrap())
+    }
+
+    /// La version 6 : un tampon vectoriel tourné et translucide, et un tampon bitmap.
+    fn exemple_v6() -> String {
+        exemple_v5()
+            .replacen(r#""version": 5"#, r#""version": 6"#, 1)
+            .replacen(
+                "\n  ],\n  \"cadre\"",
+                &format!(
+                    r##",
+    {{ "type": "tampon", "zone": {{ "x": 2, "y": 2, "largeur": 6, "hauteur": 6 }}, "dessin": {{ "vecteur": {{ "largeur": 100, "hauteur": 100, "formes": [ {{ "chemin": "M50 4 C75 4 96 25 96 50 C96 75 75 96 50 96 C25 96 4 75 4 50 C4 25 25 4 50 4 Z", "fond": "#30a46c" }}, {{ "chemin": "M29 51 L44 66 L72 36", "trace": {{ "couleur": "#ffffff", "epaisseur": 10 }} }} ] }} }}, "opacite": 80, "rotation": -8 }},
+    {{ "type": "tampon", "zone": {{ "x": 12, "y": 4, "largeur": 4, "hauteur": 2 }}, "dessin": {{ "image": "{}" }} }}
+  ],
+  "cadre""##,
+                    tampon_bitmap()
+                ),
                 1,
             )
     }
@@ -1662,16 +1725,16 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 6, 17] {
+        for version in [0, 7, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 6, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(6));
+        let json = remplacer(r#""version": 1,"#, r#""version": 7, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(7));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 5"), "{message}");
+        assert!(message.contains("versions 1 à 6"), "{message}");
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1733,8 +1796,115 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v5()).unwrap();
+        let document = Document::lire(&exemple_v6()).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
+    }
+
+    // --- La version 6 et le tampon (ADR 0042) ---------------------------------------------
+
+    #[test]
+    fn lit_les_tampons_en_version_6_et_les_reecrit() {
+        let document = Document::lire(&exemple_v6()).unwrap();
+        let n = document.annotations.len();
+        let [vectoriel, bitmap] = &document.annotations[n - 2..] else {
+            unreachable!()
+        };
+        assert!(matches!(
+            vectoriel,
+            Annotation::Tampon { dessin: Dessin::Vecteur(v), opacite: 80, rotation, .. }
+                if v.formes.len() == 2 && *rotation == -8.0
+        ));
+        assert!(matches!(
+            bitmap,
+            Annotation::Tampon { dessin: Dessin::Image(_), opacite: 100, rotation, .. }
+                if *rotation == 0.0
+        ));
+        let ecrit = document.ecrire();
+        assert_eq!(Document::lire(&ecrit).unwrap(), document);
+        // L'opacité pleine et la rotation nulle ne s'écrivent pas.
+        let relu: serde_json::Value = serde_json::from_str(&ecrit).unwrap();
+        let bitmap = &relu["annotations"][n - 1];
+        assert!(bitmap.get("opacite").is_none() && bitmap.get("rotation").is_none());
+        assert_eq!(relu["annotations"][n - 2]["opacite"], 80);
+
+        // Ses tampons retirés, le document revient à la version 5.
+        let mut sans = document.clone();
+        sans.annotations.truncate(n - 2);
+        assert_eq!(version_ecrite(&sans), 5);
+        let mut seul = sans.clone();
+        seul.annotations.push(document.annotations[n - 1].clone());
+        assert_eq!(version_ecrite(&seul), 6);
+    }
+
+    #[test]
+    fn refuse_un_tampon_dans_un_document_de_version_5() {
+        let json = exemple_v6().replacen(r#""version": 6"#, r#""version": 5"#, 1);
+        let message = refus(&json).to_string();
+        assert!(
+            message.contains("(tampon) : ce type est de la version 6 du format"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn refuse_un_tampon_qui_ne_se_rend_pas() {
+        let v6 = exemple_v6();
+        let changer = |de: &str, par: &str| {
+            assert!(v6.contains(de), "« {de} » absent de l'exemple");
+            refus(&v6.replacen(de, par, 1)).to_string()
+        };
+        for (de, par, attendu) in [
+            (r#""opacite": 80"#, r#""opacite": 0"#, "opacité 0"),
+            (r#""opacite": 80"#, r#""opacite": 101"#, "opacité 101"),
+            (r#""rotation": -8"#, r#""rotation": 400"#, "rotation 400"),
+            (
+                r#""largeur": 6, "hauteur": 6"#,
+                r#""largeur": 0, "hauteur": 6"#,
+                "largeur et une hauteur positives",
+            ),
+            (
+                r#""largeur": 100, "hauteur": 100"#,
+                r#""largeur": -1, "hauteur": 100"#,
+                "largeur de la boîte de dessin",
+            ),
+            (
+                r#""M29 51 L44 66 L72 36""#,
+                r#""M29 51 A4 4 0 0 0 72 36""#,
+                "forme n° 2 : chemin : position 8",
+            ),
+            (
+                r##""fond": "#30a46c" "##,
+                r##""fond": "#30a46c", "ombre": true "##,
+                "unknown field `ombre`",
+            ),
+            (
+                r#""dessin": { "image""#,
+                r#""dessin": { "gif""#,
+                "unknown variant `gif`",
+            ),
+            (
+                r#""data:image/png;base64,"#,
+                r#""data:image/png;base64,!"#,
+                "base64",
+            ),
+        ] {
+            let message = changer(de, par);
+            assert!(message.contains(attendu), "{par} : {message}");
+        }
+        // Un dessin vide, ou deux dessins.
+        let sans_dessin = v6.replacen(r#", "dessin": { "image""#, r#", "rien": { "image""#, 1);
+        assert!(refus(&sans_dessin).to_string().contains("dessin"));
+    }
+
+    #[test]
+    fn un_tampon_decale_garde_son_dessin() {
+        let document = Document::lire(&exemple_v6()).unwrap();
+        let tampon = document.annotations.last().unwrap();
+        let Some(Annotation::Tampon { zone, dessin, .. }) = tampon.decalee(10, 20) else {
+            panic!("un tampon se décale");
+        };
+        assert_eq!((zone.x, zone.y, zone.largeur), (22.0, 24.0, 4.0));
+        assert!(matches!(dessin, Dessin::Image(_)));
     }
 
     // --- La version 4 et la notice : projecteur, loupe, bulle, dégradé (ADR 0037) -------

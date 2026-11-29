@@ -88,7 +88,10 @@ pub fn gabarit_du_groupe(annotations: &[&Annotation]) -> Option<Gabarit> {
 pub fn tourne(annotation: &Annotation) -> bool {
     matches!(
         annotation,
-        Annotation::Rectangle { .. } | Annotation::Ellipse { .. } | Annotation::Texte { .. }
+        Annotation::Rectangle { .. }
+            | Annotation::Ellipse { .. }
+            | Annotation::Texte { .. }
+            | Annotation::Tampon { .. }
     )
 }
 
@@ -153,7 +156,7 @@ const COTE_MIN: f32 = 2.0;
 
 /// L'annotation `avant`, étirée par la poignée `prise` tirée jusqu'à `pointeur`. Le côté ou
 /// le coin opposé ne bouge pas. Un texte et une étape gardent leurs proportions : leur taille
-/// suit ; un trait se prend par ses bouts.
+/// suit ; un tampon les garde quand on le tire par un coin ; un trait se prend par ses bouts.
 pub fn etiree(
     avant: &Annotation,
     g: &Gabarit,
@@ -196,9 +199,27 @@ pub fn etiree(
         largeur: x1 - x0,
         hauteur: y1 - y0,
     };
+    // Un tampon tiré par un coin garde ses proportions, celles qu'il a : le plus grand des
+    // deux côtés tirés l'emporte, depuis le coin opposé. Par un côté, il s'étire.
+    let local = match avant {
+        Annotation::Tampon { .. } if hx != 0.0 && hy != 0.0 => {
+            let k = proportion(g.rect, local, hx, hy);
+            let (l, h) = (
+                (g.rect.largeur * k).max(COTE_MIN),
+                (g.rect.hauteur * k).max(COTE_MIN),
+            );
+            Rect {
+                x: if hx > 0.0 { fixe.x } else { fixe.x - l },
+                y: if hy > 0.0 { fixe.y } else { fixe.y - h },
+                largeur: l,
+                hauteur: h,
+            }
+        }
+        _ => local,
+    };
     match avant {
         // Un corps qui tourne : son nouveau centre, ramené à l'écran autour de l'ancien.
-        Annotation::Rectangle { .. } | Annotation::Ellipse { .. } => {
+        Annotation::Rectangle { .. } | Annotation::Ellipse { .. } | Annotation::Tampon { .. } => {
             let centre = local.centre().tourne(c, g.angle);
             let zone = Rect {
                 x: centre.x - local.largeur / 2.0,
@@ -207,8 +228,9 @@ pub fn etiree(
                 hauteur: local.hauteur,
             };
             let mut a = avant.clone();
-            if let Annotation::Rectangle { zone: z, .. } | Annotation::Ellipse { zone: z, .. } =
-                &mut a
+            if let Annotation::Rectangle { zone: z, .. }
+            | Annotation::Ellipse { zone: z, .. }
+            | Annotation::Tampon { zone: z, .. } = &mut a
             {
                 *z = au_dixieme_r(zone);
             }
@@ -363,7 +385,8 @@ fn replacer(
             }
         }
         Annotation::Rectangle { zone, rotation, .. }
-        | Annotation::Ellipse { zone, rotation, .. } => {
+        | Annotation::Ellipse { zone, rotation, .. }
+        | Annotation::Tampon { zone, rotation, .. } => {
             if *rotation == 0.0 {
                 *zone = fr(*zone);
             } else {
@@ -505,7 +528,8 @@ pub fn normaliser(degres: f32) -> f32 {
 pub fn tourner(annotation: &mut Annotation, degres: f32) {
     if let Annotation::Rectangle { rotation, .. }
     | Annotation::Ellipse { rotation, .. }
-    | Annotation::Texte { rotation, .. } = annotation
+    | Annotation::Texte { rotation, .. }
+    | Annotation::Tampon { rotation, .. } = annotation
     {
         *rotation = normaliser(degres);
     }

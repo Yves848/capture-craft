@@ -6,7 +6,8 @@
 //!
 //! Un agent la pilote comme un script, par le skill de `skills/capture-craft` (ADR 0027) :
 //! elle lui dit elle-même le format qu'elle lit (`aide document`), et lui montre où tombent
-//! les coordonnées (`reperer`).
+//! les coordonnées (`reperer`). Il y trouve aussi les tampons (`tampons`, `tamponner`), et
+//! de quoi en faire un d'une capture (`detourer`).
 //!
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
@@ -16,8 +17,9 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use ccraft_coeur::{
-    Annotation, Configuration, Cote, Document, ImageRvba, OrigineChargee, Piece, aplatir,
-    aplatir_avec, decoder_png, empreinte_sha256, encoder_png,
+    Annotation, Configuration, Cote, Dessin, Detourage, Document, ImageDeTampon, ImageRvba,
+    OPACITE_PLEINE, OrigineChargee, Piece, Rect, RectPx, TOLERANCE_PAR_DEFAUT, aplatir,
+    aplatir_avec, decoder_png, detourer, empreinte_sha256, encoder_png, standards,
 };
 use serde_json::{Value, json};
 
@@ -55,6 +57,28 @@ USAGE
         leur image, masques compris ; le cadre et la provenance sont ceux de la
         capture. Un document s'y donne avec ses annotations ; une image, telle quelle.
         Rien des fichiers donnés n'est remplacé, même avec --ecraser.
+
+    ccraft tampons
+        Liste les tampons standards : des icônes — coche, croix, attention… — et des
+        tampons encreurs — approuve, confidentiel… —, chacun avec ses proportions.
+
+    ccraft tamponner DOCUMENT.json --tampon NOM|IMAGE.png --zone X,Y,LARGEUR[,HAUTEUR]
+                     [--opacite POURCENTS] [--rotation DEGRES] [--sortie DOCUMENT.json]
+                     [--ecraser]
+        Pose un tampon sur le document : un tampon standard, par son nom, ou une image
+        PNG, sa transparence comprise. Le document en contient alors le dessin. Sans
+        HAUTEUR, le tampon garde ses proportions. --opacite de 1 à 100, 100 par
+        défaut ; --rotation en degrés, dans le sens des aiguilles d'une montre.
+        Sans --sortie, le document donné est réécrit ; son image d'origine, jamais.
+
+    ccraft detourer IMAGE.png --sortie TAMPON.png [--zone X,Y,LARGEUR,HAUTEUR]
+                    [--tolerance POURCENTS] [--partout] [--ecraser]
+        Détoure ce que montre la zone — l'image entière sans --zone : le fond, lu sur
+        le bord de la zone, devient transparent, et l'image se rogne à ce qui reste.
+        De quoi faire un tampon d'une icône ou d'un logo pris à l'écran. --tolerance
+        de 0 à 100, 12 par défaut : l'écart de couleur encore pris pour du fond.
+        --partout retire aussi le fond enfermé dans le sujet, comme le dedans d'un
+        « o ». Un fond chargé — une photographie — ne se détoure pas.
 
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
@@ -118,6 +142,11 @@ struct Arguments {
     zone: Option<String>,
     piece: Option<PathBuf>,
     cote: Option<String>,
+    tampon: Option<String>,
+    opacite: Option<String>,
+    rotation: Option<String>,
+    tolerance: Option<String>,
+    partout: bool,
     ecraser: bool,
 }
 
@@ -129,6 +158,21 @@ fn options_de(commande: &str) -> &'static [&'static str] {
         "rendre" => &["--sortie", "--filigrane", "--ecraser"],
         "reperer" => &["--sortie", "--zone", "--ecraser"],
         "accoler" => &["--piece", "--cote", "--sortie", "--ecraser"],
+        "tamponner" => &[
+            "--tampon",
+            "--zone",
+            "--opacite",
+            "--rotation",
+            "--sortie",
+            "--ecraser",
+        ],
+        "detourer" => &[
+            "--sortie",
+            "--zone",
+            "--tolerance",
+            "--partout",
+            "--ecraser",
+        ],
         _ => &[],
     }
 }
@@ -137,7 +181,8 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
     let mut chemin = None;
     let (mut sortie, mut filigrane, mut zone) = (None, None, None);
     let (mut piece, mut cote) = (None, None);
-    let mut ecraser = false;
+    let (mut tampon, mut opacite, mut rotation, mut tolerance) = (None, None, None, None);
+    let (mut ecraser, mut partout) = (false, false);
     let mut suite = suite.iter();
     while let Some(argument) = suite.next() {
         match argument.as_str() {
@@ -147,12 +192,20 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
                 )));
             }
             "--ecraser" => ecraser = true,
+            "--partout" => partout = true,
             option if option.starts_with('-') => {
                 let (place, attendu) = match option {
                     "--sortie" => (&mut sortie, "un chemin"),
                     "--filigrane" => (&mut filigrane, "un chemin"),
                     "--piece" => (&mut piece, "un chemin"),
                     "--cote" => (&mut cote, "haut, droite, bas ou gauche"),
+                    "--tampon" => (&mut tampon, "le nom d'un tampon, ou une image PNG"),
+                    "--opacite" => (&mut opacite, "un pourcentage, de 1 à 100"),
+                    "--rotation" => (&mut rotation, "un angle en degrés"),
+                    "--tolerance" => (&mut tolerance, "un pourcentage, de 0 à 100"),
+                    "--zone" if commande == "tamponner" => {
+                        (&mut zone, "X,Y,LARGEUR ou X,Y,LARGEUR,HAUTEUR")
+                    }
                     _ => (&mut zone, "X,Y,LARGEUR,HAUTEUR"),
                 };
                 let valeur = suite
@@ -179,6 +232,11 @@ fn lire_arguments(commande: &str, suite: &[String]) -> Result<Arguments, Echec> 
         zone,
         piece: piece.map(PathBuf::from),
         cote,
+        tampon,
+        opacite,
+        rotation,
+        tolerance,
+        partout,
         ecraser,
     })
 }
@@ -200,6 +258,14 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
         "rendre" => rendre(lire_arguments(commande, suite)?).map(Some),
         "reperer" => reperer(lire_arguments(commande, suite)?).map(Some),
         "accoler" => accoler(lire_arguments(commande, suite)?).map(Some),
+        "tampons" => match suite {
+            [] => Ok(Some(tampons())),
+            [premier, ..] => Err(Echec::Usage(format!(
+                "« tampons » ne prend rien — reçu « {premier} »"
+            ))),
+        },
+        "tamponner" => tamponner(lire_arguments(commande, suite)?).map(Some),
+        "detourer" => detourer_image(lire_arguments(commande, suite)?).map(Some),
         autre => Err(Echec::Usage(format!("commande inconnue : {autre}"))),
     }
 }
@@ -879,6 +945,252 @@ fn accoler(arguments: Arguments) -> Result<Value, Echec> {
         "piece": [assemblage.piece.x, assemblage.piece.y],
         "annotations": assemble.annotations.len(),
         "masques": assemble.annotations.iter().filter(|a| a.est_un_masque()).count(),
+        "avertissements": avertissements,
+    }))
+}
+
+fn tampons() -> Value {
+    let tampons: Vec<Value> = standards()
+        .iter()
+        .map(|t| {
+            let (largeur, hauteur) = t.dessin.dimensions().expect("un tampon standard se mesure");
+            json!({
+                "nom": t.nom,
+                "proportions": (largeur / hauteur * 100.0).round() / 100.0,
+            })
+        })
+        .collect();
+    json!({ "commande": "tampons", "tampons": tampons })
+}
+
+/// Le dessin que nomme `--tampon` : un tampon standard, ou une image PNG. Une image se
+/// réencode : le document n'en garde que les pixels et la densité, rien de ce que le fichier
+/// portait d'autre — date, logiciel, commentaire.
+fn dessin_du_tampon(nom: &str) -> Result<(Dessin, String), Echec> {
+    if let Some(tampon) = standards().into_iter().find(|t| t.nom == nom) {
+        return Ok((tampon.dessin, tampon.nom));
+    }
+    let chemin = Path::new(nom);
+    if !chemin
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+    {
+        return Err(Echec::Usage(format!(
+            "--tampon {nom} : ni un tampon standard — « ccraft tampons » les liste —, ni une \
+             image .png"
+        )));
+    }
+    let chemin = absolu(chemin)?;
+    let refus = |e: &dyn std::fmt::Display| Echec::Refus(format!("{} : {e}", chemin.display()));
+    let lue = decoder_png(&lire(&chemin)?).map_err(|e| refus(&e))?;
+    let image = ImageDeTampon::depuis_image(&lue.image).map_err(|e| refus(&e))?;
+    Ok((Dessin::Image(image), en_texte(&chemin)?))
+}
+
+/// Une zone de tampon : `X,Y,LARGEUR,HAUTEUR`, ou `X,Y,LARGEUR` et la hauteur que donnent
+/// les proportions du dessin.
+fn zone_du_tampon(texte: &str, dessin: &Dessin) -> Result<Rect, Echec> {
+    let mal_ecrite = || {
+        Echec::Usage(format!(
+            "--zone attend X,Y,LARGEUR ou X,Y,LARGEUR,HAUTEUR — reçu « {texte} »"
+        ))
+    };
+    let nombres = texte
+        .split(',')
+        .map(|n| n.trim().parse::<f32>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| mal_ecrite())?;
+    let (x, y, largeur, hauteur) = match nombres[..] {
+        [x, y, largeur, hauteur] => (x, y, largeur, hauteur),
+        [x, y, largeur] => {
+            let (l, h) = dessin.dimensions()?;
+            (x, y, largeur, (largeur * h / l * 100.0).round() / 100.0)
+        }
+        _ => return Err(mal_ecrite()),
+    };
+    if !(largeur > 0.0 && hauteur > 0.0) || !x.is_finite() || !y.is_finite() {
+        return Err(Echec::Usage(format!(
+            "--zone : une largeur et une hauteur positives — reçu « {texte} »"
+        )));
+    }
+    Ok(Rect {
+        x,
+        y,
+        largeur,
+        hauteur,
+    })
+}
+
+fn tamponner(arguments: Arguments) -> Result<Value, Echec> {
+    let usage = |m: &str| Echec::Usage(format!("« tamponner » attend {m}"));
+    let nom = arguments
+        .tampon
+        .as_deref()
+        .ok_or_else(|| usage("--tampon NOM|IMAGE.png"))?;
+    let zone = arguments
+        .zone
+        .as_deref()
+        .ok_or_else(|| usage("--zone X,Y,LARGEUR[,HAUTEUR]"))?;
+    let opacite = match arguments.opacite.as_deref() {
+        Some(texte) => texte
+            .trim()
+            .trim_end_matches('%')
+            .parse::<u8>()
+            .ok()
+            .filter(|o| (1..=100).contains(o))
+            .ok_or_else(|| {
+                Echec::Usage(format!(
+                    "--opacite attend un entier de 1 à 100 — reçu « {texte} »"
+                ))
+            })?,
+        None => OPACITE_PLEINE,
+    };
+    let rotation = match arguments.rotation.as_deref() {
+        Some(texte) => texte
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|r| r.is_finite())
+            .ok_or_else(|| {
+                Echec::Usage(format!(
+                    "--rotation attend un angle en degrés — reçu « {texte} »"
+                ))
+            })?,
+        None => 0.0,
+    };
+    // Le tampon et sa zone d'abord : un appel mal écrit se dit avant de lire un fichier.
+    let (dessin, source) = dessin_du_tampon(nom)?;
+    let zone = zone_du_tampon(zone, &dessin)?;
+    let chemin_document = absolu(&arguments.chemin)?;
+    let texte = fs::read_to_string(&chemin_document)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin_document.display())))?;
+    let mut document = Document::lire(&texte)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin_document.display())))?;
+    let dossier = chemin_document
+        .parent()
+        .expect("un chemin absolu a un dossier");
+
+    // Sans --sortie, le document se réécrit : c'est ce qu'on demande. Ailleurs, rien ne
+    // s'écrase sans --ecraser ; l'image d'origine, jamais.
+    let (sortie, ecraser) = match &arguments.sortie {
+        Some(sortie) => (absolu_a_venir(sortie)?, arguments.ecraser),
+        None => (chemin_document.clone(), true),
+    };
+    if let Ok(origine) = absolu(&dossier.join(&document.origine.fichier))
+        && meme_fichier(&sortie, &origine)
+    {
+        return Err(Echec::Refus(format!(
+            "{} : le document remplacerait son image d'origine",
+            sortie.display()
+        )));
+    }
+    if sortie.parent() != Some(dossier) {
+        return Err(Echec::Refus(format!(
+            "{} : le document tamponné s'écrit dans le dossier du document donné, {} — il y \
+             désigne son image d'origine par le même chemin",
+            sortie.display(),
+            dossier.display()
+        )));
+    }
+    let tampon = Annotation::Tampon {
+        zone,
+        dessin,
+        opacite,
+        rotation,
+    };
+    // Le format admet un tampon qui sort de l'image, comme un rectangle : seule sa partie
+    // dans l'image se voit. Des coordonnées fausses ne se voient pas plus ; elles se disent.
+    let (l, h) = (
+        document.origine.largeur as f32,
+        document.origine.hauteur as f32,
+    );
+    let mut avertissements = Vec::new();
+    if let Some(boite) = tampon.boite() {
+        let (droite, bas) = (boite.x + boite.largeur, boite.y + boite.hauteur);
+        if droite <= 0.0 || bas <= 0.0 || boite.x >= l || boite.y >= h {
+            avertissements.push(format!(
+                "le tampon tombe hors de l'image, qui fait {l} × {h} : il ne se verra pas"
+            ));
+        } else if boite.x < 0.0 || boite.y < 0.0 || droite > l || bas > h {
+            avertissements.push(format!(
+                "le tampon dépasse de l'image, qui fait {l} × {h} : sa partie dehors ne se \
+                 verra pas"
+            ));
+        }
+    }
+    document.annotations.push(tampon);
+    document.valider()?;
+    let ecrit = document.ecrire();
+    let version = serde_json::from_str::<Value>(&ecrit)?["version"].clone();
+    let fichier = en_texte(&sortie)?;
+    ecrire(&sortie, ecrit.as_bytes(), ecraser)?;
+    let avertissements = signaler(&avertissements);
+    Ok(json!({
+        "commande": "tamponner",
+        "fichier": fichier,
+        "tampon": source,
+        "zone": { "x": zone.x, "y": zone.y, "largeur": zone.largeur, "hauteur": zone.hauteur },
+        "opacite": opacite,
+        "rotation": rotation,
+        "annotations": document.annotations.len(),
+        "version": version,
+        "avertissements": avertissements,
+    }))
+}
+
+fn detourer_image(arguments: Arguments) -> Result<Value, Echec> {
+    let sortie = arguments
+        .sortie
+        .as_deref()
+        .ok_or_else(|| Echec::Usage("« detourer » attend --sortie TAMPON.png".into()))?;
+    let tolerance = match arguments.tolerance.as_deref() {
+        Some(texte) => texte
+            .trim()
+            .trim_end_matches('%')
+            .parse::<u8>()
+            .ok()
+            .filter(|t| *t <= 100)
+            .ok_or_else(|| {
+                Echec::Usage(format!(
+                    "--tolerance attend un entier de 0 à 100 — reçu « {texte} »"
+                ))
+            })?,
+        None => TOLERANCE_PAR_DEFAUT,
+    };
+    let zone = arguments.zone.as_deref().map(lire_zone).transpose()?;
+    let source = absolu(&arguments.chemin)?;
+    let sortie = absolu_a_venir(sortie)?;
+    if meme_fichier(&sortie, &source) {
+        return Err(Echec::Refus(format!(
+            "{} : le tampon remplacerait l'image",
+            sortie.display()
+        )));
+    }
+    let lue = decoder_png(&lire(&source)?)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", source.display())))?;
+    let reglage = Detourage {
+        tolerance,
+        partout: arguments.partout,
+    };
+    let zone = zone.map(|z| RectPx {
+        x: z.x,
+        y: z.y,
+        largeur: z.largeur,
+        hauteur: z.hauteur,
+    });
+    let tampon = detourer(&lue.image, zone, reglage)?;
+    let png = encoder_png(&tampon)?;
+    let (fichier, fichier_source) = (en_texte(&sortie)?, en_texte(&source)?);
+    ecrire(&sortie, &png, arguments.ecraser)?;
+    let avertissements = signaler(&lue.avertissements);
+    Ok(json!({
+        "commande": "detourer",
+        "fichier": fichier,
+        "source": fichier_source,
+        "largeur": tampon.largeur(),
+        "hauteur": tampon.hauteur(),
+        "tolerance": tolerance,
+        "partout": arguments.partout,
         "avertissements": avertissements,
     }))
 }

@@ -3,9 +3,9 @@
 //! sans écran ; la couche egui ne fait que lui passer des points, en pixels de l'image.
 
 use ccraft_coeur::{
-    Alignement, Annotation, Cadre, Couleur, Document, FormeDeBulle, FormeEtape,
-    GRAIN_MIN_PIXELISATION, GenreMasque, Graisse, Lien, Origine, Point, PointPx, Queue, Rect,
-    RectPx, Reperes, Silhouette, Trace, ZoneMasque, lentille, trace_de_fleche,
+    Alignement, Annotation, Cadre, Couleur, Dessin, Document, FormeDeBulle, FormeEtape,
+    GRAIN_MIN_PIXELISATION, GenreMasque, Graisse, Lien, OPACITE_PLEINE, Origine, Point, PointPx,
+    Queue, Rect, RectPx, Reperes, Silhouette, Trace, ZoneMasque, lentille, trace_de_fleche,
 };
 
 use crate::langue::tr;
@@ -31,12 +31,15 @@ pub enum Outil {
     Projecteur,
     /// Agrandit un détail de l'image dans une lentille (issue #44).
     Loupe,
+    /// Appose un tampon — une icône, un tampon encreur, une image détourée (issue #53) :
+    /// un clic le pose à sa taille, un glissé le dimensionne sans le déformer.
+    Tampon,
     /// Ne dessine rien sur l'image : il règle ce qui l'entoure (issue #18).
     Cadre,
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 14] = [
+    pub const TOUS: [Outil; 15] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -50,6 +53,7 @@ impl Outil {
         Outil::Numero,
         Outil::Projecteur,
         Outil::Loupe,
+        Outil::Tampon,
         Outil::Cadre,
     ];
 
@@ -69,6 +73,7 @@ impl Outil {
             Outil::Numero => o.numero,
             Outil::Projecteur => o.projecteur,
             Outil::Loupe => o.loupe,
+            Outil::Tampon => o.tampon,
             Outil::Cadre => o.cadre,
         }
     }
@@ -93,6 +98,9 @@ impl Outil {
             Outil::Projecteur => 'p',
             // G comme grossir : L est à la ligne, et Z garde le zoom pour plus tard.
             Outil::Loupe => 'g',
+            // I comme icône, comme image : T est au texte, A est loin de la main gauche sur
+            // un clavier QWERTY.
+            Outil::Tampon => 'i',
             // B comme bordure — et la lettre de l'outil « fond » de CleanShot X.
             Outil::Cadre => 'b',
         }
@@ -280,7 +288,8 @@ fn dimensionner(a: &mut Annotation, reglages: &Reglages) {
         },
         Annotation::Etape { taille, .. } => *taille = reglages.taille_d_etape(),
         Annotation::Loupe { grossissement, .. } => *grossissement = reglages.grossissement(),
-        Annotation::Projecteur { .. } => {}
+        // Un tampon a la taille qu'on lui donne en le tirant.
+        Annotation::Projecteur { .. } | Annotation::Tampon { .. } => {}
     }
 }
 
@@ -483,13 +492,19 @@ const GRIS_MOSAIQUE: Couleur = Couleur::opaque(0x5a, 0x60, 0x70);
 /// noir d'encre.
 const VOILE_DES_PROJECTEURS: Couleur = Couleur::opaque(0x0b, 0x0d, 0x12);
 const NOIR_APLAT: Couleur = Couleur::opaque(0, 0, 0);
+/// Le côté d'un tampon posé d'un clic, en points d'écran — voir [`Reglages`].
+const COTE_DU_TAMPON: f32 = 96.0;
+/// La part de l'image, sur chaque côté, que ne dépasse pas un tampon posé d'un clic.
+const PART_MAX_DU_TAMPON: f32 = 0.6;
+/// En deçà de ce glissé, en pixels de l'image, l'outil tampon a fait un clic.
+const GLISSE_MIN_DU_TAMPON: f32 = 4.0;
 
 /// Ce que l'utilisateur a choisi dans la barre d'outils.
 ///
 /// Les tailles sont en points d'écran ; `echelle` — les pixels de l'image par point —
 /// les convertit. Une capture Retina compte deux pixels par point : sans elle, un trait
 /// « moyen » y paraîtrait deux fois plus fin que sur une capture ordinaire.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Reglages {
     pub couleur: Couleur,
     pub taille: Taille,
@@ -516,6 +531,12 @@ pub struct Reglages {
     pub alignement: Alignement,
     /// Ce qui relie une loupe au détail qu'elle agrandit (issue #45) ; `None`, rien.
     pub lien_de_loupe: Option<Lien>,
+    /// Le tampon en main, que l'outil tampon appose (issue #53) ; `None`, aucun de choisi.
+    pub tampon: Option<Dessin>,
+    /// L'opacité des tampons, en pourcents.
+    pub opacite_du_tampon: u8,
+    /// L'outil tampon trace la zone d'une capture à détourer, au lieu d'apposer.
+    pub detourer: bool,
     pub echelle: f32,
 }
 
@@ -543,6 +564,9 @@ impl Default for Reglages {
             // L'encadrement se fait seul : une lentille posée loin de son détail dit d'où elle
             // vient.
             lien_de_loupe: Some(Lien::Net),
+            tampon: None,
+            opacite_du_tampon: OPACITE_PLEINE,
+            detourer: false,
             echelle: 1.0,
         }
     }
@@ -637,6 +661,38 @@ impl Reglages {
     /// pavés de la hauteur d'une lettre la laisseraient presque lire.
     fn grain_de_pixelisation(&self) -> u32 {
         (self.par_taille(8.0, 12.0, 18.0).round() as u32).max(GRAIN_MIN_PIXELISATION)
+    }
+
+    /// La taille d'un tampon posé d'un clic, en pixels de l'image. Un dessin vectoriel prend
+    /// la surface d'un carré de [`COTE_DU_TAMPON`] points : une coche est carrée,
+    /// « CONFIDENTIEL » s'allonge sans grossir. Une image se pose à sa taille d'écran : celle
+    /// que dit sa densité, 1× sans densité. Ni l'un ni l'autre ne dépassent
+    /// [`PART_MAX_DU_TAMPON`] de l'image, de chaque côté.
+    fn taille_du_tampon(
+        &self,
+        dessin: &Dessin,
+        (largeur, hauteur): (u32, u32),
+    ) -> Option<(f32, f32)> {
+        let (l, h) = dessin.dimensions().ok()?;
+        let echelle = self.echelle.max(0.25);
+        let (tl, th) = match dessin {
+            Dessin::Image(_) => {
+                let densite = dessin
+                    .densite()
+                    .map_or(1.0, |d| (d.ppp() / crate::plateforme::PPP_DE_BASE) as f32)
+                    .max(0.25);
+                (l / densite * echelle, h / densite * echelle)
+            }
+            Dessin::Vecteur(_) => {
+                let r = (l / h).sqrt();
+                let cote = COTE_DU_TAMPON * echelle;
+                (cote * r, cote / r)
+            }
+        };
+        let k = (largeur as f32 * PART_MAX_DU_TAMPON / tl)
+            .min(hauteur as f32 * PART_MAX_DU_TAMPON / th)
+            .min(1.0);
+        Some((dixieme(tl * k).max(1.0), dixieme(th * k).max(1.0)))
     }
 }
 
@@ -869,6 +925,9 @@ pub struct Edition {
     rappels: Vec<Rappel>,
     /// Le geste en cours ajoute à la sélection, au lieu de la remplacer (Maj).
     ajout: bool,
+    /// La zone que l'outil tampon vient de tracer pour un détourage (issue #53), que la
+    /// fenêtre n'a pas encore prise.
+    a_detourer: Option<RectPx>,
 }
 
 impl Edition {
@@ -892,6 +951,7 @@ impl Edition {
             aimant: None,
             rappels: Vec::new(),
             ajout: false,
+            a_detourer: None,
         }
     }
 
@@ -1141,6 +1201,20 @@ impl Edition {
                 points: vec![point],
             }),
             Outil::Texte | Outil::Cadre => None,
+            // Le tampon trace la zone d'un détourage, ou s'appose ; sans tampon en main, il
+            // n'a rien à faire.
+            Outil::Tampon if reglages.detourer => {
+                self.selection.clear();
+                Some(zone_commencee(outil, FormeDeZone::Rectangle, point))
+            }
+            Outil::Tampon => reglages.tampon.as_ref().map(|_| {
+                self.selection.clear();
+                Geste::Trace {
+                    outil,
+                    de: point,
+                    vers: point,
+                }
+            }),
             Outil::Numero => {
                 self.selection.clear();
                 Some(Geste::Pose { centre: point })
@@ -1359,6 +1433,19 @@ impl Edition {
     /// Fait du geste achevé ce qu'il trace : une annotation, ou une sélection. Rend vrai si
     /// le document a changé.
     fn achever(&mut self, geste: Geste, reglages: &Reglages) -> bool {
+        if let Geste::Zone {
+            outil: Outil::Tampon,
+            points,
+            ..
+        } = &geste
+        {
+            if let Some(ZoneMasque::Rectangle(zone)) =
+                self.zone_de_masque(FormeDeZone::Rectangle, points)
+            {
+                self.a_detourer = Some(zone);
+            }
+            return false;
+        }
         if let Geste::Zone {
             outil: Outil::Selection,
             forme,
@@ -1593,6 +1680,53 @@ impl Edition {
         self.geste = None;
     }
 
+    /// Appose le tampon en main d'un clic, centré sur `centre`, à sa taille. Rend vrai si le
+    /// document a changé : faux sans tampon en main.
+    pub fn apposer(&mut self, centre: Point, reglages: &Reglages) -> bool {
+        let centre = au_dixieme(centre);
+        let Some(dessin) = reglages.tampon.as_ref() else {
+            return false;
+        };
+        let Some(zone) = self.zone_du_tampon(dessin, centre, centre, reglages) else {
+            return false;
+        };
+        self.selection.clear();
+        self.ajouter(Annotation::Tampon {
+            zone,
+            dessin: dessin.clone(),
+            opacite: reglages.opacite_du_tampon,
+            rotation: 0.0,
+        });
+        true
+    }
+
+    /// La zone que l'outil tampon vient de tracer pour un détourage, une seule fois.
+    pub fn prendre_la_zone_a_detourer(&mut self) -> Option<RectPx> {
+        self.a_detourer.take()
+    }
+
+    /// Donne aux tampons choisis l'opacité `opacite`. Rend vrai si le document a changé.
+    pub fn opacifier_les_tampons(&mut self, opacite: u8) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Tampon { opacite: o, .. } = a {
+                *o = opacite;
+            }
+        })
+    }
+
+    /// L'opacité des tampons choisis, s'ils l'ont tous la même.
+    pub fn opacite_des_tampons(&self) -> Option<u8> {
+        let mut opacites =
+            self.selection
+                .iter()
+                .filter_map(|&i| match self.document.annotations.get(i) {
+                    Some(Annotation::Tampon { opacite, .. }) => Some(*opacite),
+                    _ => None,
+                });
+        let premiere = opacites.next()?;
+        opacites.all(|o| o == premiere).then_some(premiere)
+    }
+
     /// La zone de masque que trace `points` : sur la grille des pixels, dans l'image, et qui
     /// en couvre au moins un — sinon, aucune.
     fn zone_de_masque(&self, forme: FormeDeZone, points: &[Point]) -> Option<ZoneMasque> {
@@ -1631,6 +1765,38 @@ impl Edition {
             }
         };
         zone.couvre_un_pixel(largeur, hauteur).then_some(zone)
+    }
+
+    /// La zone d'un tampon apposé de `de` à `vers`. Un clic le centre sur `de`, à sa taille ;
+    /// un glissé le tire depuis `de`, comme un rectangle, mais sans le déformer : le plus
+    /// grand des deux côtés tirés l'emporte.
+    fn zone_du_tampon(
+        &self,
+        dessin: &Dessin,
+        de: Point,
+        vers: Point,
+        reglages: &Reglages,
+    ) -> Option<Rect> {
+        let (dx, dy) = (vers.x - de.x, vers.y - de.y);
+        if dx.hypot(dy) < GLISSE_MIN_DU_TAMPON {
+            let (l, h) = reglages.taille_du_tampon(dessin, self.dimensions())?;
+            return Some(Rect {
+                x: dixieme(de.x - l / 2.0),
+                y: dixieme(de.y - h / 2.0),
+                largeur: l,
+                hauteur: h,
+            });
+        }
+        let (l, h) = dessin.dimensions().ok()?;
+        let r = l / h;
+        let largeur = dx.abs().max(dy.abs() * r).max(2.0);
+        let hauteur = (largeur / r).max(1.0);
+        Some(Rect {
+            x: dixieme(if dx < 0.0 { de.x - largeur } else { de.x }),
+            y: dixieme(if dy < 0.0 { de.y - hauteur } else { de.y }),
+            largeur: dixieme(largeur),
+            hauteur: dixieme(hauteur),
+        })
     }
 
     fn annotation_du_geste(&self, geste: &Geste, reglages: &Reglages) -> Option<Annotation> {
@@ -1718,6 +1884,16 @@ impl Edition {
                             forme: reglages.forme_de_la_loupe,
                             trace: reglages.trait_de_loupe(),
                             lien,
+                        })
+                    }
+                    Outil::Tampon => {
+                        let dessin = reglages.tampon.as_ref()?;
+                        let zone = self.zone_du_tampon(dessin, de, vers, reglages)?;
+                        Some(Annotation::Tampon {
+                            zone,
+                            dessin: dessin.clone(),
+                            opacite: reglages.opacite_du_tampon,
+                            rotation: 0.0,
                         })
                     }
                     _ => None,
@@ -1857,8 +2033,10 @@ impl Edition {
             }
             Annotation::Etape { couleur: c, .. } => *c = couleur,
             Annotation::Loupe { trace, .. } => trace.couleur = couleur,
-            // Le voile n'a pas de couleur à choisir : il assombrit.
-            Annotation::Masque { .. } | Annotation::Projecteur { .. } => {}
+            // Le voile n'a pas de couleur à choisir : il assombrit. Un tampon a les siennes.
+            Annotation::Masque { .. }
+            | Annotation::Projecteur { .. }
+            | Annotation::Tampon { .. } => {}
         })
     }
 
@@ -2709,7 +2887,8 @@ fn reperes(annotation: &Annotation) -> Vec<Point> {
         Annotation::Fleche {
             de, vers, milieu, ..
         } => trace_de_fleche(*de, *vers, *milieu),
-        Annotation::Rectangle { zone, rotation, .. } => zone.coins_tournes(*rotation).to_vec(),
+        Annotation::Rectangle { zone, rotation, .. }
+        | Annotation::Tampon { zone, rotation, .. } => zone.coins_tournes(*rotation).to_vec(),
         Annotation::Ellipse { zone, rotation, .. } => {
             let c = zone.centre();
             extremites(*zone)
@@ -2836,7 +3015,7 @@ pub fn deplacee(
             }
         }
         Annotation::Etape { centre, .. } => *centre = decale(*centre),
-        Annotation::Projecteur { zone, .. } => {
+        Annotation::Projecteur { zone, .. } | Annotation::Tampon { zone, .. } => {
             zone.x += dx;
             zone.y += dy;
         }
@@ -2947,6 +3126,11 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
                     || cotes(&sommets).any(|(a, b)| distance_au_segment(p, a, b) <= tolerance)
             }
         },
+        // Un tampon se prend partout dans sa zone, même là où il est transparent : on le
+        // vise comme on le voit, d'un bloc.
+        Annotation::Tampon { zone, rotation, .. } => {
+            dans(p.tourne(zone.centre(), -*rotation), *zone, tolerance)
+        }
         // Un texte tourné se touche dans son corps ; sa queue suit sa pointe.
         Annotation::Texte { rotation, .. } if *rotation != 0.0 => annotation
             .corps()
@@ -4062,7 +4246,7 @@ mod tests {
         e.selectionner(Some(0));
         let gros = Reglages {
             taille: Taille::Grande,
-            ..reglages
+            ..reglages.clone()
         };
         assert!(e.dimensionner_selection(&gros));
         assert_eq!(grain(&e), 18);
@@ -5403,5 +5587,187 @@ mod tests {
         // Sous le fond : la boîte, qui la compte, s'arrête à elle.
         assert_eq!(pointe.y, boite.y + boite.hauteur);
         assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    // --- Les tampons (issue #53, ADR 0042) -------------------------------------------------
+
+    fn rect(x: f32, y: f32, largeur: f32, hauteur: f32) -> Rect {
+        Rect {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    /// Une image de `l` × `h` pixels, sans densité, en tampon.
+    fn tampon_image(l: u32, h: u32) -> Dessin {
+        let image = ImageRvba::new(l, h, [30, 60, 90, 255].repeat((l * h) as usize)).unwrap();
+        Dessin::Image(ccraft_coeur::ImageDeTampon::depuis_image(&image).unwrap())
+    }
+
+    fn avec_tampon(dessin: Dessin) -> Reglages {
+        Reglages {
+            tampon: Some(dessin),
+            ..Reglages::default()
+        }
+    }
+
+    fn zone_et_opacite(e: &Edition, i: usize) -> (Rect, u8) {
+        match &e.document().annotations[i] {
+            Annotation::Tampon { zone, opacite, .. } => (*zone, *opacite),
+            autre => panic!("pas un tampon : {autre:?}"),
+        }
+    }
+
+    /// D'un clic, une image se pose à sa taille, centrée sur le clic ; un dessin vectoriel
+    /// prend la surface d'un carré de `COTE_DU_TAMPON` points et garde ses proportions.
+    /// Sans tampon en main, le clic ne pose rien.
+    #[test]
+    fn un_clic_appose_le_tampon_a_sa_taille_centre_sur_le_clic() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(!e.apposer(p(200.0, 150.0), &Reglages::default()));
+        assert!(e.document().annotations.is_empty());
+
+        assert!(e.apposer(p(200.0, 150.0), &avec_tampon(tampon_image(40, 20))));
+        assert_eq!(zone_et_opacite(&e, 0).0, rect(180.0, 140.0, 40.0, 20.0));
+
+        let encreur = ccraft_coeur::encreur("OK", Couleur::opaque(0, 0, 0)).unwrap();
+        let (l, h) = Dessin::Vecteur(encreur.clone()).dimensions().unwrap();
+        assert!(e.apposer(p(200.0, 150.0), &avec_tampon(Dessin::Vecteur(encreur))));
+        let (zone, opacite) = zone_et_opacite(&e, 1);
+        assert_eq!(opacite, OPACITE_PLEINE);
+        let surface = zone.largeur * zone.hauteur;
+        assert!(
+            (surface - COTE_DU_TAMPON * COTE_DU_TAMPON).abs() < 40.0,
+            "{zone:?}"
+        );
+        assert!(
+            (zone.largeur / zone.hauteur - l / h).abs() < 0.01,
+            "{zone:?}"
+        );
+        assert!((zone.centre().x - 200.0).abs() < 0.1 && (zone.centre().y - 150.0).abs() < 0.1);
+        assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    /// Une image plus grande que la capture ne la couvre pas : elle se réduit à 60 % de
+    /// l'image sur son côté le plus serré, sans se déformer.
+    #[test]
+    fn un_grand_tampon_se_reduit_a_la_capture() {
+        let mut e = Edition::nouvelle(document(100, 50));
+        assert!(e.apposer(p(50.0, 25.0), &avec_tampon(tampon_image(400, 100))));
+        let (zone, _) = zone_et_opacite(&e, 0);
+        assert_eq!((zone.largeur, zone.hauteur), (60.0, 15.0));
+    }
+
+    /// Un glissé donne au tampon sa largeur, ou sa hauteur, et l'autre côté suit ses
+    /// proportions — dans les quatre sens. Un glissé trop court pose le tampon à sa taille.
+    #[test]
+    fn un_glisse_garde_les_proportions_du_tampon() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let r = avec_tampon(tampon_image(40, 20));
+        tracer_avec(&mut e, &r, Outil::Tampon, p(10.0, 10.0), p(110.0, 20.0));
+        assert_eq!(zone_et_opacite(&e, 0).0, rect(10.0, 10.0, 100.0, 50.0));
+        tracer_avec(&mut e, &r, Outil::Tampon, p(210.0, 210.0), p(200.0, 150.0));
+        assert_eq!(zone_et_opacite(&e, 1).0, rect(90.0, 150.0, 120.0, 60.0));
+        tracer_avec(&mut e, &r, Outil::Tampon, p(300.0, 100.0), p(301.0, 101.0));
+        assert_eq!(zone_et_opacite(&e, 2).0, rect(280.0, 90.0, 40.0, 20.0));
+        // Sans tampon en main, le glissé ne trace rien.
+        e.appuyer(Outil::Tampon, p(10.0, 10.0), 4.0, &Reglages::default());
+        e.glisser(p(80.0, 80.0));
+        assert!(!e.relacher(&Reglages::default()));
+        assert_eq!(e.document().annotations.len(), 3);
+    }
+
+    /// Détourer trace une zone, la rend une seule fois à l'éditeur, et ne change pas le
+    /// document — même avec un tampon en main.
+    #[test]
+    fn le_detourage_trace_une_zone_sans_toucher_au_document() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let r = Reglages {
+            detourer: true,
+            ..avec_tampon(tampon_image(4, 4))
+        };
+        e.appuyer(Outil::Tampon, p(10.2, 12.0), 4.0, &r);
+        e.glisser(p(50.0, 40.0));
+        assert!(e.zone_en_cours().is_some(), "le bord de la zone se dessine");
+        assert!(!e.relacher(&r));
+        assert!(e.document().annotations.is_empty());
+        assert!(!e.est_modifie());
+        assert_eq!(
+            e.prendre_la_zone_a_detourer(),
+            Some(RectPx {
+                x: 10,
+                y: 12,
+                largeur: 40,
+                hauteur: 28
+            })
+        );
+        assert_eq!(e.prendre_la_zone_a_detourer(), None);
+    }
+
+    /// L'opacité se règle sur les tampons choisis, s'annule, et se lit quand ils l'ont tous
+    /// la même. Une sélection sans tampon n'en a pas.
+    #[test]
+    fn l_opacite_se_regle_sur_les_tampons_choisis() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        let r = avec_tampon(tampon_image(20, 20));
+        assert!(e.apposer(p(50.0, 50.0), &r));
+        assert!(e.apposer(p(150.0, 50.0), &r));
+        assert!(tracer(
+            &mut e,
+            Outil::Fleche,
+            p(4.0, 200.0),
+            p(300.0, 200.0)
+        ));
+        e.selectionner(Some(2));
+        assert_eq!(e.opacite_des_tampons(), None);
+        assert!(!e.opacifier_les_tampons(50));
+
+        e.selectionner(Some(0));
+        e.basculer_dans_la_selection(1);
+        assert_eq!(e.opacite_des_tampons(), Some(OPACITE_PLEINE));
+        assert!(e.opacifier_les_tampons(50));
+        assert_eq!(e.opacite_des_tampons(), Some(50));
+        assert_eq!(zone_et_opacite(&e, 1).1, 50);
+        assert!(e.annuler());
+        assert_eq!(zone_et_opacite(&e, 0).1, OPACITE_PLEINE);
+        assert_eq!(e.document().valider(), Ok(()));
+    }
+
+    /// Tiré par un coin, un tampon garde ses proportions, le coin opposé immobile ; tiré
+    /// par un côté, il s'étire — on peut vouloir l'élargir.
+    #[test]
+    fn un_tampon_tire_par_un_coin_garde_ses_proportions() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(e.apposer(p(140.0, 120.0), &avec_tampon(tampon_image(80, 40))));
+        e.selectionner(Some(0));
+        let r = Reglages::default();
+        e.appuyer(Outil::Selection, p(180.0, 140.0), 4.0, &r);
+        e.glisser(p(260.0, 150.0));
+        assert!(e.relacher(&r));
+        let (zone, _) = zone_et_opacite(&e, 0);
+        assert_eq!((zone.x, zone.y), (100.0, 100.0), "{zone:?}");
+        assert!((zone.largeur / zone.hauteur - 2.0).abs() < 0.01, "{zone:?}");
+        assert!(zone.largeur > 80.0, "{zone:?}");
+
+        let avant = zone;
+        e.appuyer(
+            Outil::Selection,
+            p(avant.x + avant.largeur, avant.y + avant.hauteur / 2.0),
+            4.0,
+            &r,
+        );
+        e.glisser(p(
+            avant.x + avant.largeur + 30.0,
+            avant.y + avant.hauteur / 2.0,
+        ));
+        assert!(e.relacher(&r));
+        let (zone, _) = zone_et_opacite(&e, 0);
+        assert_eq!(zone.hauteur, avant.hauteur);
+        assert!(
+            (zone.largeur - avant.largeur - 30.0).abs() < 0.2,
+            "{zone:?}"
+        );
     }
 }

@@ -203,6 +203,14 @@
       p.cercle(c, r);
       p.plein([c[0] - demi, c[1] - demi], [c[0] + demi, c[1] + demi], 0.6, 0.75);
     },
+    /* Le tampon : un sceau qui descend frapper sa marque au survol ; l'empreinte fonce. */
+    tampon: function (p, t) {
+      var d = 1.6 * t;
+      p.cercle([10, 4.2 + d], 2.2);
+      p.fermee([[8.6, 6.4 + d], [11.4, 6.4 + d], [12.4, 9.6 + d], [7.6, 9.6 + d]]);
+      p.rect([4.2, 9.6 + d], [15.8, 12.6 + d], 1, false);
+      p.trait([[4.6, 16.4], [15.4, 16.4]], 1.4, 0.35 + 0.65 * t);
+    },
     masque: function (p, t) {
       var repos = [0.85, 0.30, 0.62, 0.22, 0.75, 0.40, 0.55, 0.26, 0.90];
       var survol = [0.30, 0.80, 0.36, 0.70, 0.24, 0.86, 0.32, 0.78, 0.46];

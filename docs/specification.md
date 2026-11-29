@@ -139,6 +139,14 @@ mémoire. L'outil doit les deux.
   retire. `ccraft accoler` fait de même
   ([ADR 0036](adr/0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) ;
   issue #37).
+- Tamponner : poser un dessin tel quel — une icône, un tampon encreur, un logo —, vectoriel
+  ou bitmap, à la taille et à l'opacité voulues, tourné s'il le faut. Une bibliothèque de
+  tampons standards est fournie ; on y ajoute les siens, tirés d'une capture par un
+  détourage qui rend le fond transparent, sans modèle appris (§ 5.7), ou d'une image PNG. Le
+  document contient le dessin du tampon, et se rend partout pareil. `ccraft tampons`,
+  `tamponner` et `detourer` font de même
+  ([ADR 0042](adr/0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) ;
+  issue #53).
 - Encadrer : un cadre autour de la capture, enregistré avec ses annotations et modifiable
   comme elles. Sept styles — sans cadre, filet, ombre, déchiré, relief, passe-partout, fond —,
   chacun réglable : couleur, taille, coins arrondis, côtés déchirés, fond blanc ou

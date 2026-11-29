@@ -1,7 +1,8 @@
-# Le format du document — versions 1 à 5
+# Le format du document — versions 1 à 6
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
-contient aucun pixel. Le pourquoi de ce format est dans
+contient aucun pixel de la capture — seul un [tampon](#le-tampon--version-6) bitmap porte les
+siens, ceux de son propre dessin. Le pourquoi de ce format est dans
 l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit est
 [`coeur/src/document.rs`](../coeur/src/document.rs).
 
@@ -14,6 +15,7 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 3 | La [flèche](#la-flèche--version-3-pour-ses-styles) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **figée** par la 0.6.0 |
 | 4 | Le [projecteur](#le-projecteur--version-4), `projecteur` ; la [loupe](#la-loupe--version-4), `loupe` ; la [bulle](#la-bulle--version-4), `pointe` d'un texte ; le [fond dégradé](#le-fond-dégradé--version-4) du cadre, `degrade` ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md)) | **figée** par la 0.7.0 |
 | 5 | La [rotation](#la-rotation--version-5) du rectangle, de l'ellipse et du texte, `rotation` ; le [phylactère](#le-phylactère--version-5) — `forme`, `queue`, `bord` et `ombre` d'une bulle — et l'`alignement` des lignes d'un texte ; le [lien](#le-lien-de-la-loupe--version-5) d'une loupe à son détail, `lien` ; les [repères](#les-repères--version-5) du document, `reperes` ([ADR 0040](adr/0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md)) | **figée** par la 0.8.0 |
+| 6 | Le [tampon](#le-tampon--version-6), `tampon` : un dessin vectoriel ou une image, contenu dans le document ([ADR 0042](adr/0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md)) | ouverte |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
@@ -21,8 +23,8 @@ qu'il porte une étape, un cadre, un masque en ellipse ou en contour, ou une pix
 s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur un fond, le fait
 passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4 ;
 une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
-centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5.
-Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
+centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
+en version 6. Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
 lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
 et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
 document de version 1, une flèche courbe dans un document de version 2.
@@ -107,13 +109,15 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 | `projecteur` | `zone`, `forme`, `voile` | Version 4 — voile l'image hors de sa zone, pour y mener l'œil — voir plus bas |
 | `loupe` | `zone`, `centre`, `grossissement`, `forme`, `trace`, `lien` | Version 4 — un détail de l'image, agrandi dans une lentille, relié à elle en version 5 — voir plus bas |
+| `tampon` | `zone`, `dessin`, `opacite`, `rotation` | Version 6 — un dessin, vectoriel ou bitmap, étiré dans sa zone — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
 `trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
 
 ## La rotation — version 5
 
-`rotation`, facultatif sur un `rectangle`, une `ellipse` et un `texte` : un nombre de degrés,
+`rotation`, facultatif sur un `rectangle`, une `ellipse` et un `texte` — et sur un
+[`tampon`](#le-tampon--version-6), en version 6 : un nombre de degrés,
 de -360 à 360, dans le sens des aiguilles d'une montre à l'écran. L'annotation tourne autour
 du centre de son corps :
 
@@ -516,3 +520,57 @@ l'image rendue est la même avec ou sans eux.
 Chacun est facultatif, mais l'un des deux au moins a un repère : des repères vides ne
 s'écrivent pas. Au plus 256 repères de chaque sens. Accolée à une autre, une capture garde ses
 repères, décalés avec elle ; ceux de la pièce ne la suivent pas, comme son cadre.
+
+## Le tampon — version 6
+
+Un dessin qu'on appose tel quel : une icône, un tampon encreur — « APPROUVÉ »,
+« CONFIDENTIEL » —, un logo, un morceau de capture détouré. **Le document contient le
+dessin** : il se rend de la même façon partout, que la bibliothèque de tampons d'où il vient
+ait changé ou qu'elle manque sur la machine qui le lit
+([ADR 0042](adr/0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md)).
+
+```json
+{ "type": "tampon", "zone": { "x": 1500, "y": 60, "largeur": 96, "hauteur": 96 },
+  "dessin": { "vecteur": { "largeur": 100, "hauteur": 100, "formes": [
+    { "chemin": "M50 4 C75 4 96 25 96 50 C96 75 75 96 50 96 C25 96 4 75 4 50 C4 25 25 4 50 4 Z",
+      "fond": "#30a46c" },
+    { "chemin": "M29 51 L44 66 L72 36", "trace": { "couleur": "#ffffff", "epaisseur": 10 } }
+  ] } },
+  "opacite": 90, "rotation": -8 }
+```
+
+| Champ | Ce qu'il porte |
+|---|---|
+| `zone` | Où le dessin s'étire, en pixels de l'image : sa boîte de dessin — ou son image — y est mise à l'échelle, sur chaque axe. Pour ne pas le déformer, la zone garde les proportions du dessin |
+| `dessin` | `{ "vecteur": … }` ou `{ "image": … }`, l'un des deux — voir dessous |
+| `opacite` | Facultatif : de 1 à 100 pourcents, 100 par défaut. Le tampon se pose d'un bloc : deux formes qui se recouvrent ne foncent pas là où elles se touchent |
+| `rotation` | Facultatif : voir [la rotation](#la-rotation--version-5) ; le tampon tourne autour du centre de sa zone |
+
+**Rien du tampon ne sort de sa zone** : une forme qui déborde de sa boîte de dessin y est
+coupée. La place d'un tampon dans l'image est donc sa zone, tournée.
+
+### Le dessin vectoriel
+
+`{ "largeur", "hauteur", "formes" }` : une boîte de dessin de `largeur` × `hauteur` unités —
+positives, de 100 000 au plus —, et de 1 à 1 024 formes, dessinées dans l'ordre, la dernière
+au-dessus. Une forme :
+
+| Champ | Ce qu'il porte |
+|---|---|
+| `chemin` | Un chemin dans la syntaxe de l'attribut `d` de SVG, en unités de la boîte : les commandes `M` `L` `H` `V` `C` `S` `Q` `T` `Z`, absolues en capitales, relatives en minuscules. L'arc `A` n'est pas pris : il s'écrit en courbes `C`. Les chemins de toutes les formes font au plus 1 Mio |
+| `fond` | Facultatif : la couleur qui remplit le chemin, selon la règle non nulle, celle de SVG |
+| `trace` | Facultatif : le trait du chemin, `{ "couleur", "epaisseur" }`, l'épaisseur en unités de la boîte ; bouts et angles arrondis, par-dessus le fond |
+
+L'un des deux, `fond` ou `trace`, au moins. Le texte d'un tampon encreur est fait des contours
+des lettres, des chemins comme les autres : il ne dépend d'aucune police une fois posé.
+
+### Le dessin bitmap
+
+`"image": "data:image/png;base64,…"` : un fichier PNG, en base64, de 4 Mio au plus et de
+4 096 pixels au plus de chaque côté, qui ne soit pas tout transparent. Sa transparence est
+celle du tampon. Réduite, l'image se lisse comme le logo d'un filigrane ; agrandie, elle
+s'interpole. L'éditeur et `ccraft tamponner` réécrivent le PNG qu'on leur donne : le document
+n'en garde que les pixels et la densité, rien de ce que le fichier portait d'autre.
+
+**Une image tamponnée voyage dans le document**, et le document se partage moins que l'image
+aplatie, mais il se partage : ce qu'on détoure d'une capture, on le donne.
