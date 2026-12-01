@@ -88,7 +88,11 @@ mémoire. L'outil doit les deux.
   coins arrondis et à l'ombre du système ; ses actions paraissent au survol, et elle entre en
   glissant depuis le bord (issue #39). Plusieurs vignettes s'empilent dans le coin, la plus
   récente en bas, et se ferment toutes d'un geste ; la plus ancienne se ferme quand la pile
-  atteindrait le haut de l'écran (issue #40).
+  atteindrait le haut de l'écran (issue #40). *Enregistrer sous…* — ⌘S ou Ctrl+S sur la
+  carte — écrit l'image aplatie, filigrane de l'enregistrement compris, dans le dossier
+  choisi ; un clic droit ouvre le menu du système, avec toutes ses actions. Les dix dernières
+  vignettes fermées se rouvrent, la dernière d'abord, depuis le menu de l'icône ou l'accueil ;
+  celle dont l'écran a été débranché depuis revient là où le système la pose (issue #60).
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
   clics la traversent. Elle s'épingle depuis la vignette, depuis un fichier — une image PNG
   ou un document —, ou depuis le presse-papiers. Un verrou laisse passer les clics ; elle se

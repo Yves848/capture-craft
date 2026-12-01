@@ -98,6 +98,29 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #60, spécification § 4.1
+
+La vignette ne savait ni s'enregistrer ailleurs ni revenir une fois fermée. *Enregistrer
+sous…* — ⌘S ou Ctrl+S sur la carte, ou son menu — écrit l'image aplatie, celle de la
+bibliothèque, filigrane de l'enregistrement compris, sous le nom de l'image visible, dans le
+dossier choisi. Un clic droit ouvre le menu du système, avec toutes les actions de la carte ;
+son choix revient à la fenêtre principale par son identifiant, comme celui d'une épingle
+(ADR 0038). La pile garde de quoi rouvrir ses dix dernières cartes fermées — jamais leur
+image : une capture se relit de la bibliothèque —, la dernière d'abord, depuis *Rouvrir la
+dernière vignette fermée* du menu de l'icône ou le bouton *Rouvrir* de l'accueil. Une carte
+épinglée ne s'est pas fermée : elle ne se rouvre pas. **Vu marcher** : sous Linux, les tests,
+chaque garde vue rouge.
+
+**Jamais vu** : sur le Mac ou le PC — le menu du clic droit, le dialogue d'enregistrement,
+⌘S et Ctrl+S, la liste des écrans branchés, lue sans capture par Core Graphics et par
+`EnumDisplayMonitors`. **Reste** : le dialogue est celui de l'éditeur, bloquant et sans
+fenêtre parente — A-23 le concerne aussi ; la liste des cartes fermées ne survit pas à un
+redémarrage de l'application.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-43 — Le menu de l'icône : préréglages, quatre captures, dernières captures
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #61 · **Dépend de :** A-38

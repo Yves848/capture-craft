@@ -40,6 +40,36 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La vignette : enregistrer sous, rouvrir, clic droit** (issue #60). À essayer sur le PC, le
+z4 ou le xps, avec `windows\capture-craft.exe`. Fais deux ou trois captures, `Impr. écran` :
+
+- **Enregistrer sous…** : la souris sur la plus récente, `Ctrl+S`. Le dialogue de Windows
+  s'ouvre, le nom de la capture déjà écrit (« 2026-12-01 14.02.11 Code.png »). Choisis le
+  Bureau : la carte dit « Enregistrée : … ». Ouvre le fichier : c'est l'image de la vignette,
+  annotations comprises. Annote une capture dans l'éditeur, enregistre, puis `Ctrl+S` sur sa
+  carte : le fichier écrit porte l'annotation. Dis-moi si le dialogue paraît **devant** les
+  vignettes et l'application où tu étais ;
+- **le clic droit** : sur l'image d'une carte, puis sur son bouton *Copier* — les deux ouvrent
+  le menu de Windows : *Copier (Ctrl+C)*, *Enregistrer sous… (Ctrl+S)*, *Annoter*, *Épingler*,
+  *Fermer (Échap)*, et *Tout fermer* s'il y a plusieurs cartes. Choisis chacune sur une carte
+  qui **n'est pas** la plus récente : c'est elle qui est copiée, annotée, épinglée, fermée. Sur
+  la carte d'une zone lue en mode *Texte*, le menu a *Copier* et *Sur une ligne* ;
+- **rouvrir** : ferme une carte par sa croix, puis une autre par `Échap`. Le menu de l'icône
+  a *Rouvrir la dernière vignette fermée* — grisé avant la première fermeture. Choisis-le deux
+  fois : la carte d'`Échap` revient d'abord, puis l'autre, chacune en bas de la pile. Fais
+  *Tout fermer* sur trois cartes : trois *Rouvrir* les ramènent, la plus récente d'abord ;
+- **à l'accueil** : *Capture-Craft…* dans le menu de l'icône. Après une fermeture, une ligne
+  dit « Vignette fermée : 1 déc. · 14:02 — Code », et son bouton *Rouvrir* la ramène ;
+- **une capture jetée** : ferme une carte, jette sa capture dans la bibliothèque, puis
+  *Rouvrir* : l'accueil dit que la vignette ne se rouvre pas, et pourquoi ;
+- **un écran débranché**, si le xps a un écran externe : capture sur l'écran externe, ferme
+  la carte, débranche l'écran, puis *Rouvrir* : la carte doit paraître **sur l'écran du xps**,
+  là où Windows la pose — pas forcément dans le coin de la pile. Si rien ne paraît, dis-le :
+  c'est la panne que cet essai cherche.
+
+Vu sous Linux : les tests. **Jamais vu** : tout le reste, sur le PC — le menu du clic droit, le
+dialogue, `Ctrl+S`, la liste des écrans branchés.
+
 **Le menu de l'icône** (issue #61). Il ne capturait qu'une zone. Il capture maintenant une
 zone, une fenêtre, l'écran entier ou du texte, et lance chaque préréglage. *Copier une capture
 récente* montre les cinq dernières ; un clic en copie une, comme *Copier* de la bibliothèque.
