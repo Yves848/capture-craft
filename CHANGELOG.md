@@ -34,6 +34,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- Le zoom de l'éditeur. ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur.
+  `⌘=` et `⌘-` — `Ctrl` sous Windows et Linux — vont de palier en palier, de 10 % à 3 200 %,
+  sans Maj en AZERTY. Un clic sur le pourcentage de la barre d'état ouvre *Ajuster*, *100 %* et
+  les paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien
+  tracer. Agrandie, elle se montre pixel pour pixel, comme `ccraft reperer --zone` : on voit
+  où s'arrête un masque. #56.
 - La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
   en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
   main revient à l'application d'avant, où la coller. #66.
@@ -47,6 +53,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
+- `⌘=`, `⌘-` et `⌘0` — `Ctrl` sous Windows et Linux — n'agrandissent plus toute l'interface,
+  dans toutes les fenêtres : les deux premiers sont au zoom de l'éditeur. #56.
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,

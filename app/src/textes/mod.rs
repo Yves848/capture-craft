@@ -325,6 +325,13 @@ pub struct Editeur {
     pub enregistrer_avant_d_ouvrir: S,
     pub annotations_non_enregistrees: fn(&str) -> String,
     pub taille_d_affichage: S,
+    /// Sous `taille_d_affichage` : les gestes du zoom et du défilement, d'après le nom de la
+    /// touche de commande du système, `Ctrl` ou `⌘` (issue #56).
+    pub aide_du_zoom: fn(&str) -> String,
+    /// Le menu du pourcentage de la barre d'état : l'image entière, puis les paliers.
+    pub ajuster: S,
+    pub zoom_avant: S,
+    pub zoom_arriere: S,
     pub non_enregistre: S,
     pub encadree: fn(u32, u32) -> String,
     pub depose_ta_capture: S,

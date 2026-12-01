@@ -281,6 +281,12 @@ pub static TEXTES: Textes = Textes {
         },
         taille_d_affichage: "Display size of the image: at 100%, one pixel of the image takes \
                              one pixel of the screen",
+        aide_du_zoom: |command| {
+            format!("{command}+scroll or pinch: zoom\nScroll, or hold Space and drag: pan")
+        },
+        ajuster: "Fit",
+        zoom_avant: "Zoom in",
+        zoom_arriere: "Zoom out",
         non_enregistre: "Not saved",
         encadree: |l, h| format!("framed: {l} × {h} px"),
         depose_ta_capture: "Drop your capture",
