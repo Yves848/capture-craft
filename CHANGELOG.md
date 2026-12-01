@@ -17,7 +17,6 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
   colonne, en crée, filtre la grille sur l'un d'eux, et change une capture de projet d'un
   clic droit, ses trois fichiers ensemble. Les captures sans projet ne bougent pas.
   ADR 0045 — #68.
-
 - Le menu de l'icône capture une fenêtre, l'écran entier ou du texte, en plus d'une zone.
   L'écran entier est celui du pointeur, rangé d'un clic, sans sélection. Le menu s'efface
   avant que les écrans soient figés : il n'entre pas dans l'image. ADR 0043 — #61.
@@ -33,6 +32,9 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
+  en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
+  main revient à l'application d'avant, où la coller. #66.
 
 ### Modifié
 
@@ -41,6 +43,11 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+
+### Corrigé
+
+- Ctrl+Q ne ferme plus la fenêtre qui a le clavier, sous Windows et Linux. Ce raccourci
+  d'egui fermait l'éditeur sans rien demander quand le document était enregistré. #65.
 
 ## [0.10.0] — 2026-11-29
 

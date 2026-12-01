@@ -328,6 +328,7 @@ pub static TEXTES: Textes = Textes {
         consigne_zone: "Draw a region · F: a window · T: text · Esc to cancel",
         consigne_fenetre: "Click a window · F: a region · T: text · Esc to cancel",
         consigne_texte: "Draw around the text · hold ⇧ on release: one line · Esc to cancel",
+        copier_la_couleur: "C: copy",
     },
     accueil: Accueil {
         sous_titre: "Capture, annotate, keep, find.",
@@ -372,6 +373,7 @@ pub static TEXTES: Textes = Textes {
         },
         rangee: "Filed",
         rangee_seulement: "Capture filed in the library.",
+        couleur_copiee: |couleur| format!("Color copied: {couleur}"),
         capture_non_rangee: |e| format!("The capture couldn't be filed — {e}"),
         vignette_ne_relit_pas: |e| format!("The thumbnail couldn't reload the image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("The library won't open — {e}"),
