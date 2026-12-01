@@ -79,6 +79,7 @@ const INSTALLER: &str = "installer";
 const RELANCER: &str = "relancer";
 const MONTRER: &str = "montrer";
 const DEVERROUILLER: &str = "deverrouiller";
+const ROUVRIR: &str = "rouvrir";
 /// L'écart que l'accueil dessiné par egui garde entre sa dernière ligne et le bas du
 /// panneau : quand ses lignes — une mise à jour, un message — ne laissent plus ce jour, la
 /// fenêtre grandit d'autant.
@@ -689,10 +690,12 @@ impl Chaine {
     }
 
     /// Ce que les cartes ont demandé depuis la dernière passe : copier au clavier, annoter,
-    /// fermer — l'une, la plus récente, toutes —, et ce qu'un glisser a déposé.
+    /// fermer — l'une, la plus récente, toutes —, ce qu'un glisser a déposé, et enregistrer
+    /// sous un nom choisi, en dernier : son dialogue ne rend la main qu'une fois fermé.
     fn suivre_la_pile(&mut self, ctx: &egui::Context) {
         self.pile.recevoir(ctx, &self.configuration);
-        let suite = self.pile.suivre(self.configuration.vignette());
+        let mut suite = self.pile.suivre(self.configuration.vignette());
+        let enregistrer = suite.enregistrer.take();
         if let Some(carte) = suite.copier {
             let mut vignette = verrou(&carte);
             vignette.copier(ctx, &self.configuration);
@@ -704,15 +707,37 @@ impl Chaine {
         for (entree, ecran) in suite.epingler {
             self.epingler_la_capture(ctx, &entree, &ecran);
         }
-        if !suite.changee {
-            return;
+        if suite.changee {
+            if !self.pile.est_vide() {
+                self.disposer_la_pile(ctx);
+            } else if matches!(self.etat, Etat::Repos) {
+                // La dernière carte fermée : sans icône dans la barre des menus, l'accueil
+                // revient, comme après la vignette seule — et propose de la rouvrir.
+                self.au_repos(ctx);
+            }
         }
-        if !self.pile.est_vide() {
-            self.disposer_la_pile(ctx);
-        } else if matches!(self.etat, Etat::Repos) {
-            // La dernière carte fermée : sans icône dans la barre des menus, l'accueil
-            // revient, comme après la vignette seule.
-            self.au_repos(ctx);
+        if let Some(carte) = enregistrer {
+            pile::enregistrer_sous(&carte, ctx, &self.configuration);
+        }
+    }
+
+    /// Rouvre la carte fermée en dernier (issue #60), depuis le menu de l'icône ou l'accueil.
+    /// Son écran se vérifie d'abord ; ce qui l'empêche de revenir se dit à l'accueil.
+    fn rouvrir_la_vignette(&mut self, ctx: &egui::Context) {
+        let ecrans = self.capteur.cadres_des_ecrans();
+        match self
+            .pile
+            .rouvrir(ctx, &self.configuration, ecrans.as_deref())
+        {
+            None => {}
+            Some(Ok(())) => {
+                self.disposer_la_pile(ctx);
+                plateforme::au_premier_plan();
+            }
+            Some(Err(e)) => {
+                self.signaler((tr().vignette.ne_se_rouvre_pas)(&e));
+                self.montrer_l_accueil(ctx);
+            }
         }
     }
 
@@ -818,14 +843,19 @@ impl Chaine {
         }
     }
 
-    /// Les choix faits dans le menu du système d'une épingle.
-    fn suivre_les_menus_des_epingles(&mut self, ctx: &egui::Context) {
+    /// Les choix faits dans le menu du système d'une épingle, ou d'une carte de la pile
+    /// (issue #60) : chacun revient à sa fenêtre par son identifiant.
+    fn suivre_les_menus_contextuels(&mut self, ctx: &egui::Context) {
         for choix in plateforme::choix_des_menus() {
             if let Some((numero, action)) = epingle::depuis_le_menu(&choix) {
                 self.epingles.agir(ctx, &self.configuration, numero, action);
-                Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
-                ctx.request_repaint();
+            } else if let Some((numero, action)) = pile::depuis_le_menu(&choix) {
+                self.pile.agir(ctx, &self.configuration, numero, action);
+            } else {
+                continue;
             }
+            Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
         }
     }
 
@@ -1379,6 +1409,7 @@ impl Chaine {
                 }
             }
             ActionDuMenu::Copier(visible) => self.copier_une_recente(ctx, &visible),
+            ActionDuMenu::RouvrirLaVignette => self.rouvrir_la_vignette(ctx),
             ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
             ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
@@ -1471,6 +1502,7 @@ impl Chaine {
             ),
             recentes: self.recentes.clone(),
             epingles: self.etat_des_epingles,
+            vignette_a_rouvrir: self.pile.derniere_fermee().is_some(),
         }
     }
 
@@ -1842,6 +1874,16 @@ impl Chaine {
                 bouton,
             });
         }
+        // La dernière vignette fermée, qu'un bouton rouvre (issue #60) : sous Linux, sans
+        // icône, c'est le seul endroit d'où elle revient.
+        if let Some(fermee) = self.pile.derniere_fermee() {
+            lignes.push(chrome::Ligne {
+                icone: Icone::Annuler,
+                texte: (tr().vignette.fermee)(&fermee),
+                alerte: false,
+                bouton: Some((ROUVRIR, tr().vignette.rouvrir.to_owned())),
+            });
+        }
         // La mise à jour en dernier : sa ligne peut porter un bouton.
         if let Some(ligne) = self.ligne_de_mise_a_jour() {
             lignes.push(ligne);
@@ -2007,6 +2049,7 @@ impl Chaine {
                 Evenement::Clic {
                     cle: DEVERROUILLER, ..
                 } => self.epingles.deverrouiller(),
+                Evenement::Clic { cle: ROUVRIR, .. } => self.rouvrir_la_vignette(&ctx),
                 _ => {}
             }
         }
@@ -2053,7 +2096,7 @@ impl eframe::App for Chaine {
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);
         }
-        self.suivre_les_menus_des_epingles(ctx);
+        self.suivre_les_menus_contextuels(ctx);
         if let Some((quand, depuis_l_accueil, suite)) = self.capture_differee {
             let maintenant = Instant::now();
             if maintenant >= quand {

@@ -22,11 +22,11 @@ use objc2::AllocAnyThread;
 use objc2::rc::Retained;
 use objc2_core_foundation::{CFDictionary, CFNumber, CFString, CFType, CGRect};
 use objc2_core_graphics::{
-    CGDataProvider, CGEvent, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
-    CGPreflightScreenCaptureAccess, CGRectMakeWithDictionaryRepresentation,
-    CGRequestScreenCaptureAccess, CGWindowListCopyWindowInfo, CGWindowListOption,
-    kCGColorSpaceSRGB, kCGNullWindowID, kCGWindowBounds, kCGWindowLayer, kCGWindowName,
-    kCGWindowOwnerName, kCGWindowOwnerPID,
+    CGDataProvider, CGDisplayBounds, CGError, CGEvent, CGGetActiveDisplayList, CGImage,
+    CGImageAlphaInfo, CGImageByteOrderInfo, CGPreflightScreenCaptureAccess,
+    CGRectMakeWithDictionaryRepresentation, CGRequestScreenCaptureAccess,
+    CGWindowListCopyWindowInfo, CGWindowListOption, kCGColorSpaceSRGB, kCGNullWindowID,
+    kCGWindowBounds, kCGWindowLayer, kCGWindowName, kCGWindowOwnerName, kCGWindowOwnerPID,
 };
 use objc2_foundation::{NSArray, NSError};
 use objc2_screen_capture_kit::{
@@ -89,6 +89,30 @@ impl Capteur for ScreenCaptureKit {
         let evenement = CGEvent::new(None)?;
         let p = CGEvent::location(Some(&evenement));
         Some([p.x, p.y])
+    }
+
+    /// Les écrans actifs, par Core Graphics : leurs bornes sont dans le repère des cadres de
+    /// ScreenCaptureKit — en points, origine au coin haut-gauche de l'écran principal —, et
+    /// les lire ne demande aucune autorisation.
+    fn cadres_des_ecrans(&self) -> Option<Vec<[f64; 4]>> {
+        let mut ecrans = [0u32; 32];
+        let mut nombre = 0u32;
+        let erreur = unsafe {
+            CGGetActiveDisplayList(ecrans.len() as u32, ecrans.as_mut_ptr(), &mut nombre)
+        };
+        if erreur != CGError::Success {
+            return None;
+        }
+        Some(
+            ecrans
+                .iter()
+                .take(nombre as usize)
+                .map(|&ecran| {
+                    let r = CGDisplayBounds(ecran);
+                    [r.origin.x, r.origin.y, r.size.width, r.size.height]
+                })
+                .collect(),
+        )
     }
 
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {

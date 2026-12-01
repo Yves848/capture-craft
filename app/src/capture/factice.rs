@@ -105,6 +105,22 @@ impl Capteur for Factice {
         self.pointeur
     }
 
+    fn cadres_des_ecrans(&self) -> Option<Vec<[f64; 4]>> {
+        Some(
+            ecrans()
+                .iter()
+                .map(|(_, origine, taille, _, _)| {
+                    [
+                        f64::from(origine[0]),
+                        f64::from(origine[1]),
+                        f64::from(taille[0]),
+                        f64::from(taille[1]),
+                    ]
+                })
+                .collect(),
+        )
+    }
+
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
         Ok(ecrans()
             .into_iter()
@@ -179,4 +195,23 @@ pub fn mire(largeur: u32, hauteur: u32, teinte: [u8; 3]) -> ImageRvba {
         }
     }
     ImageRvba::new(largeur, hauteur, octets).expect("taille cohérente")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Les écrans qu'on liste sans capturer (issue #60) sont ceux que porte une capture, au
+    /// même cadre : sinon, chaque vignette rouverte passerait pour être sur un écran débranché.
+    #[test]
+    fn les_cadres_listes_sont_ceux_des_captures() {
+        let factice = Factice::accordee();
+        let captures: Vec<_> = factice
+            .capturer_tout()
+            .unwrap()
+            .into_iter()
+            .map(|prise| prise.ecran.cadre.unwrap())
+            .collect();
+        assert_eq!(factice.cadres_des_ecrans(), Some(captures));
+    }
 }

@@ -869,8 +869,9 @@ fn dessiner(
     }
 }
 
-/// Le menu d'egui d'un clic droit : rend l'identifiant du choix fait.
-fn menu_d_egui(ui: &mut egui::Ui, elements: &[ElementDeMenu]) -> Option<String> {
+/// Le menu d'egui d'un clic droit : rend l'identifiant du choix fait. Celui d'une carte de
+/// la pile s'en sert aussi (issue #60).
+pub(crate) fn menu_d_egui(ui: &mut egui::Ui, elements: &[ElementDeMenu]) -> Option<String> {
     let mut choisi = None;
     for element in elements {
         match element {

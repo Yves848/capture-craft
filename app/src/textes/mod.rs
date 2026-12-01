@@ -395,6 +395,19 @@ pub struct Vignette {
     pub glisse_l_image: S,
     pub copiee: S,
     pub tout_fermer: S,
+    /// *Enregistrer sous…* (issue #60) : le choix du menu de la carte, le titre du dialogue,
+    /// ce qu'en dit la carte.
+    pub enregistrer_sous: S,
+    pub enregistrer_l_image: S,
+    pub enregistree: S,
+    pub impossible_d_enregistrer: fn(&str) -> String,
+    /// La dernière vignette fermée, à l'accueil : ce qu'elle portait, et le bouton qui la
+    /// rouvre (issue #60).
+    pub fermee: fn(&str) -> String,
+    /// Ce que portait la carte d'une zone lue.
+    pub texte_lu: S,
+    pub rouvrir: S,
+    pub ne_se_rouvre_pas: fn(&str) -> String,
 }
 
 /// La lecture d'une zone : son texte, ses codes QR (issue #35, ADR 0039). Ce que dit sa
@@ -702,6 +715,8 @@ pub struct Menu {
     pub capture_recente: fn(&str, &str) -> String,
     /// Le préréglage choisi dans le menu n'est plus dans la configuration.
     pub prereglage_disparu: S,
+    /// Rouvre la carte fermée en dernier (issue #60).
+    pub rouvrir_la_vignette: S,
 }
 
 /// La capture du système.

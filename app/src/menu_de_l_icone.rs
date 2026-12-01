@@ -2,7 +2,8 @@
 //! l'application, et ce que demande chacun de ses choix.
 //!
 //! Il lance la capture sous ses quatre formes — une zone, une fenêtre, l'écran entier, du
-//! texte —, chaque préréglage, et copie l'une des cinq dernières captures. Il se décrit ici,
+//! texte —, chaque préréglage, rouvre la dernière vignette fermée (issue #60), et copie l'une
+//! des cinq dernières captures. Il se décrit ici,
 //! sans le système : [`crate::plateforme::BarreDesMenus`] le pose sous macOS et sous Windows,
 //! et le refait quand la description change.
 //!
@@ -43,6 +44,8 @@ pub enum ActionDuMenu {
     Prereglage(usize),
     /// Copier la capture rangée dont c'est l'image visible.
     Copier(PathBuf),
+    /// Rouvrir la dernière vignette fermée (issue #60).
+    RouvrirLaVignette,
     Bibliotheque,
     Editeur,
     /// Les réglages (issue #21).
@@ -59,7 +62,7 @@ pub enum ActionDuMenu {
 }
 
 /// Les choix sans paramètre, et leur nom dans l'identifiant.
-const SIMPLES: [(&str, ActionDuMenu); 14] = [
+const SIMPLES: [(&str, ActionDuMenu); 15] = [
     ("zone", ActionDuMenu::Capturer(Cible::Selection(Mode::Zone))),
     (
         "fenetre",
@@ -70,6 +73,7 @@ const SIMPLES: [(&str, ActionDuMenu); 14] = [
         ActionDuMenu::Capturer(Cible::Selection(Mode::Texte)),
     ),
     ("ecran", ActionDuMenu::Capturer(Cible::EcranEntier)),
+    ("rouvrir-la-vignette", ActionDuMenu::RouvrirLaVignette),
     ("bibliotheque", ActionDuMenu::Bibliotheque),
     ("editeur", ActionDuMenu::Editeur),
     ("reglages", ActionDuMenu::Reglages),
@@ -143,6 +147,8 @@ pub struct EtatDuMenu {
     /// Les dernières captures, de la plus récente à la plus ancienne.
     pub recentes: Vec<Recente>,
     pub epingles: epingle::Etat,
+    /// Une vignette fermée peut se rouvrir (issue #60).
+    pub vignette_a_rouvrir: bool,
 }
 
 /// Les préréglages tels que le menu les montre : leur nom, et leur raccourci seulement si
@@ -209,7 +215,8 @@ fn actif(element: ElementDeMenu, oui: bool) -> ElementDeMenu {
 ///
 /// - la mise à jour, s'il y en a une ;
 /// - les quatre captures, puis les préréglages ;
-/// - les dernières captures, la bibliothèque et l'éditeur ;
+/// - la dernière vignette fermée, grisée s'il n'y en a pas ; les dernières captures, la
+///   bibliothèque et l'éditeur ;
 /// - les épingles ;
 /// - les réglages et l'accueil ;
 /// - *Quitter*.
@@ -249,6 +256,10 @@ pub fn elements(etat: &EtatDuMenu) -> Vec<ElementDeMenu> {
         }
     }
     elements.push(ElementDeMenu::Separateur);
+    elements.push(actif(
+        choix(ActionDuMenu::RouvrirLaVignette, m.rouvrir_la_vignette),
+        etat.vignette_a_rouvrir,
+    ));
     let recentes = if etat.recentes.is_empty() {
         // Grisé : il ne demande rien, son identifiant ne se relit pas.
         vec![ElementDeMenu::Choix {
@@ -529,6 +540,41 @@ mod tests {
             ),
             "{vide:#?}"
         );
+    }
+
+    /// *Rouvrir la dernière vignette fermée* (issue #60) est toujours là, juste avant les
+    /// dernières captures, et grisé tant qu'aucune carte n'a été fermée : une entrée active
+    /// qui ne ferait rien passerait pour cassée.
+    #[test]
+    fn rouvrir_la_derniere_vignette_n_est_actif_que_s_il_y_en_a_une() {
+        let rouvrir = |vignette_a_rouvrir| {
+            let etat = EtatDuMenu {
+                vignette_a_rouvrir,
+                ..EtatDuMenu::default()
+            };
+            let elements = elements(&etat);
+            let rang = elements
+                .iter()
+                .position(|e| {
+                    matches!(e, ElementDeMenu::Choix { id, .. }
+                        if *id == ActionDuMenu::RouvrirLaVignette.identifiant())
+                })
+                .expect("l'entrée est là");
+            assert!(
+                matches!(&elements[rang + 1], ElementDeMenu::Sous { texte, .. }
+                    if texte == tr().menu.copier_une_capture_recente),
+                "{elements:#?}"
+            );
+            match &elements[rang] {
+                ElementDeMenu::Choix { texte, actif, .. } => {
+                    assert_eq!(texte, tr().menu.rouvrir_la_vignette);
+                    *actif
+                }
+                _ => unreachable!(),
+            }
+        };
+        assert!(!rouvrir(false));
+        assert!(rouvrir(true));
     }
 
     /// Le libellé d'une capture : sa date et son heure, puis son application ; une image
