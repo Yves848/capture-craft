@@ -1,8 +1,9 @@
 //! La bibliothèque sur disque — ADR 0011 : l'écriture des fichiers que le cœur nomme.
 //!
 //! `Images/Capture-Craft/`, un dossier par mois ; l'image aplatie à la vue, l'image
-//! d'origine, son document et le texte qu'on y a lu à l'écart, dans `.originaux/`
-//! (ADR 0048). La variable d'environnement
+//! d'origine, son document et le texte qu'on y a lu à l'écart, dans `.originaux/` (ADR 0048).
+//! Un projet est un dossier de la racine qui a ses propres mois ; ce qu'il garde à l'écart
+//! reste sous le `.originaux` de la racine (ADR 0045). La variable d'environnement
 //! `CAPTURE_CRAFT_BIBLIOTHEQUE` en déplace la racine — pour les essais.
 //!
 //! La panne silencieuse gardée ici : **ce qui sort de l'outil est aplati**. La vignette, le
@@ -21,7 +22,8 @@ use std::time::SystemTime;
 
 use ccraft_coeur::{
     DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, OrigineChargee,
-    Provenance, TexteDeCapture, decoder_png, encoder_png,
+    Provenance, TexteDeCapture, decoder_png, encoder_png, est_un_mois, est_un_projet,
+    nom_de_projet,
 };
 
 use crate::configuration::{self, Tampon};
@@ -33,8 +35,12 @@ use crate::textes::{self, Textes};
 /// La variable qui déplace la racine de la bibliothèque.
 pub const VARIABLE: &str = "CAPTURE_CRAFT_BIBLIOTHEQUE";
 
+#[derive(Clone, Debug)]
 pub struct Bibliotheque {
     racine: PathBuf,
+    /// Le projet où [`Bibliotheque::ranger_encadree`] range une capture ; `None`, sans
+    /// projet.
+    projet: Option<String>,
 }
 
 /// Une capture rangée : son image visible et son document.
@@ -125,11 +131,42 @@ impl Bibliotheque {
     }
 
     pub fn a(racine: PathBuf) -> Bibliotheque {
-        Bibliotheque { racine }
+        Bibliotheque {
+            racine,
+            projet: None,
+        }
+    }
+
+    /// La même bibliothèque, qui range les nouvelles captures dans `projet` — le projet en
+    /// cours de la configuration (ADR 0045). Un nom qui n'est pas celui d'un projet range
+    /// sans projet : la configuration n'en laisse passer aucun.
+    pub fn dans_le_projet(&self, projet: Option<&str>) -> Bibliotheque {
+        Bibliotheque {
+            racine: self.racine.clone(),
+            projet: projet.filter(|p| est_un_projet(p)).map(str::to_owned),
+        }
     }
 
     pub fn racine(&self) -> &Path {
         &self.racine
+    }
+
+    /// Crée les dossiers de la capture `e` : celui de son image visible, et celui de son
+    /// original sous `.originaux`, caché s'il vient d'être créé.
+    fn preparer_les_dossiers(&self, e: &Emplacement) -> Result<(), String> {
+        let originaux = self.racine.join(DOSSIER_DES_ORIGINAUX);
+        let cree = !originaux.exists();
+        let visible = sous(&self.racine, &e.image_visible());
+        let originale = sous(&self.racine, &e.image_originale());
+        for dossier in [originale.parent(), visible.parent()].into_iter().flatten() {
+            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
+        }
+        if cree {
+            // Le point ne cache rien sous Windows. Un échec n'empêche pas de ranger : le
+            // dossier reste seulement visible dans l'Explorateur.
+            let _ = plateforme::cacher(&originaux);
+        }
+        Ok(())
     }
 
     /// Range une capture prise à `quand` : l'image d'origine et son document à l'écart,
@@ -162,7 +199,10 @@ impl Bibliotheque {
         let png = encoder_png(image).map_err(|e| e.to_string())?;
         let application = provenance.application.clone();
         let emplacement = (1..10_000)
-            .map(|rang| Emplacement::nouveau(quand, application.as_deref(), rang))
+            .map(|rang| {
+                Emplacement::nouveau(quand, application.as_deref(), rang)
+                    .dans_le_projet(self.projet.as_deref())
+            })
             .find(|e| {
                 ![
                     sous(&self.racine, &e.image_visible()),
@@ -177,16 +217,9 @@ impl Bibliotheque {
         let originale = sous(&self.racine, &emplacement.image_originale());
         let document_ = sous(&self.racine, &emplacement.document());
         let visible = sous(&self.racine, &emplacement.image_visible());
-        let originaux = self.racine.join(ccraft_coeur::DOSSIER_DES_ORIGINAUX);
-        let cree = !originaux.exists();
-        for dossier in [originale.parent(), visible.parent()].into_iter().flatten() {
-            fs::create_dir_all(dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
-        }
-        if cree {
-            // Le point ne cache rien sous Windows. Un échec n'empêche pas de ranger : le
-            // dossier reste seulement visible dans l'Explorateur.
-            let _ = plateforme::cacher(&originaux);
-        }
+        // Le dossier du projet en cours a pu disparaître — supprimé, renommé dans le
+        // Finder : il se recrée, la capture ne se perd pas (ADR 0045).
+        self.preparer_les_dossiers(&emplacement)?;
 
         let (mut document, _) =
             Document::nouveau(&emplacement.fichier_d_origine(), &png).map_err(|e| e.to_string())?;
@@ -320,29 +353,47 @@ fn document_d_origine(image: &Path) -> Option<PathBuf> {
     meme(&origine, image).then_some(chemin)
 }
 
+/// Les `n` derniers éléments de `chemin`, dans l'ordre, et le dossier qui les contient.
+fn derniers(chemin: &Path, n: usize) -> Option<(&Path, Vec<&str>)> {
+    let mut parties = Vec::with_capacity(n);
+    let mut ici = chemin;
+    for _ in 0..n {
+        parties.push(ici.file_name()?.to_str()?);
+        ici = ici.parent()?;
+    }
+    parties.reverse();
+    Some((ici, parties))
+}
+
 /// L'image visible d'un document de la bibliothèque — `.originaux/2026-11/nom.json` donne
-/// `2026-11/nom.png` —, ou `None` si le document n'est pas rangé ainsi.
+/// `2026-11/nom.png`, `.originaux/Client A/2026-11/nom.json` donne `Client A/2026-11/nom.png`
+/// —, ou `None` si le document n'est pas rangé ainsi.
 pub fn visible_du_document(document: &Path) -> Option<PathBuf> {
-    let fichier = document.file_name()?.to_str()?;
-    let mois = document.parent()?;
-    let originaux = mois.parent()?;
-    let racine = originaux.parent()?;
-    let emplacement = Emplacement::du_document(
-        originaux.file_name()?.to_str()?,
-        mois.file_name()?.to_str()?,
-        fichier,
-    )?;
-    Some(sous(racine, &emplacement.image_visible()))
+    // Les deux formes s'excluent : sous `.originaux`, un projet ne commence pas par un point.
+    [4, 3].into_iter().find_map(|n| {
+        let (racine, parties) = derniers(document, n)?;
+        let emplacement = Emplacement::du_document(&parties)?;
+        Some(sous(racine, &emplacement.image_visible()))
+    })
+}
+
+/// Les documents que pourrait avoir l'image `image`, à la fin de son chemin : sans projet,
+/// `mois/fichier`, puis dans un projet, `projet/mois/fichier`. Seul le disque les départage :
+/// le dossier qui contient un mois peut être la racine, ou un projet.
+fn documents_possibles(image: &Path) -> Vec<PathBuf> {
+    [2, 3]
+        .into_iter()
+        .filter_map(|n| {
+            let (racine, parties) = derniers(image, n)?;
+            let emplacement = Emplacement::de_l_image_visible(&parties)?;
+            Some(sous(racine, &emplacement.document()))
+        })
+        .collect()
 }
 
 /// Le document d'une image visible de la bibliothèque, s'il existe.
 pub fn document_de_l_image(image: &Path) -> Option<PathBuf> {
-    let fichier = image.file_name()?.to_str()?;
-    let mois = image.parent()?;
-    let racine = mois.parent()?;
-    let emplacement = Emplacement::de_l_image_visible(mois.file_name()?.to_str()?, fichier)?;
-    let document = sous(racine, &emplacement.document());
-    document.is_file().then_some(document)
+    documents_possibles(image).into_iter().find(|d| d.is_file())
 }
 
 // --- Le gestionnaire de bibliothèque (issue #10) : lire, chercher, jeter ---------------------
@@ -365,6 +416,8 @@ fn signature(chemin: &Path) -> Option<Signature> {
 /// restauration les reprend par le nom, pas d'après ce que la lecture a trouvé.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fiche {
+    /// `Client A` ; `None` sans projet (ADR 0045).
+    pub projet: Option<String>,
     /// `2026-11`.
     pub mois: String,
     /// `2026-11-19 14.02.11 Safari`.
@@ -434,6 +487,14 @@ impl Fiche {
         }
         application_du_nom(&self.nom)
     }
+
+    /// Son emplacement, tel que le cœur le nomme.
+    fn emplacement(&self) -> Option<Emplacement> {
+        let mut parties: Vec<&str> = self.projet.iter().map(String::as_str).collect();
+        let fichier = format!("{}.png", self.nom);
+        parties.extend([self.mois.as_str(), fichier.as_str()]);
+        Emplacement::de_l_image_visible(&parties)
+    }
 }
 
 /// L'application qu'un nom de capture porte après sa date : `Safari` pour
@@ -485,6 +546,12 @@ fn du_plus_recent(
     (mois_b, date(nom_b), nom_b).cmp(&(mois_a, date(nom_a), nom_a))
 }
 
+/// L'ordre des projets, tel qu'on les lit : sans tenir compte de la casse ni des accents,
+/// comme le Finder.
+pub fn ordre_des_projets(a: &str, b: &str) -> std::cmp::Ordering {
+    (normaliser(a), a).cmp(&(normaliser(b), b))
+}
+
 /// Une capture récente, telle que le menu de l'icône la montre : son nom, et son image
 /// visible.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -501,62 +568,154 @@ pub struct Inventaire {
     pub captures: Vec<Fiche>,
     /// Les captures dont il ne reste que l'original ou le document : l'image visible a été
     /// effacée hors de l'outil, ou n'a jamais été écrite. Ce qu'elles cachent reste sur le
-    /// disque sans qu'on le voie — ADR 0014.
+    /// disque sans qu'on le voie — ADR 0014. Celles d'un projet renommé ou supprimé dans le
+    /// Finder en sont : leurs originaux sont restés sous l'ancien nom (ADR 0045).
     pub orphelines: Vec<Fiche>,
+    /// Les projets : les dossiers de la racine qui ne sont pas des mois (ADR 0045), même
+    /// vides, dans l'ordre de [`ordre_des_projets`].
+    pub projets: Vec<String>,
     /// Les dossiers ou fichiers qui n'ont pas pu être lus.
     pub echecs: Vec<String>,
 }
 
-/// Ce que la lecture trouve d'une capture, avant d'en lire le document.
+/// Ce que la lecture trouve d'une capture sous `.originaux`, avant d'en lire le document.
 #[derive(Default)]
 struct Trouve {
-    visible: Option<PathBuf>,
     document: bool,
     originale: bool,
     texte: bool,
 }
 
+/// Une capture : son projet, son mois, son nom.
+type Cle = (Option<String>, String, String);
+
 impl Bibliotheque {
+    /// Les projets de la bibliothèque : les dossiers de sa racine qui ne sont ni des mois ni
+    /// cachés (ADR 0045), dans l'ordre de [`ordre_des_projets`]. Le menu de l'icône les relit
+    /// souvent : rien d'autre ne se lit.
+    pub fn projets(&self) -> Vec<String> {
+        projets_sous(&self.racine, &mut Vec::new())
+    }
+
+    /// Crée le projet `brut`, nettoyé comme le nom d'un dossier doit l'être partout
+    /// (ADR 0045) ; rend son nom. Un projet qui existe déjà sous ce nom, à la casse près,
+    /// est repris tel qu'il s'écrit : sous macOS et Windows, ce serait le même dossier.
+    pub fn creer_projet(&self, brut: &str) -> Result<String, String> {
+        let nom = nom_de_projet(brut)
+            .ok_or_else(|| (tr().bibliotheque.nom_de_projet_refuse)(brut.trim()))?;
+        if let Some(existant) = self
+            .projets()
+            .into_iter()
+            .find(|p| p.to_lowercase() == nom.to_lowercase())
+        {
+            return Ok(existant);
+        }
+        let dossier = self.racine.join(&nom);
+        fs::create_dir_all(&dossier).map_err(|e| textes::deux_points(dossier.display(), e))?;
+        Ok(nom)
+    }
+
     /// Lit la bibliothèque sur le disque. Une racine qui n'existe pas encore est une
     /// bibliothèque vide.
+    ///
+    /// Une image visible a son document s'il est **sur le disque** à son chemin, et un
+    /// original n'est orphelin que si son image visible **n'y est pas** : sous macOS et
+    /// Windows, un projet dont on n'a changé que la casse dans le Finder reste le même
+    /// dossier, et ses captures, entières.
     pub fn inventaire(&self) -> Inventaire {
         let mut inventaire = Inventaire::default();
-        let mut trouves: BTreeMap<(String, String), Trouve> = BTreeMap::new();
         if !self.racine.exists() {
             return inventaire;
         }
-        for (mois, fichier, chemin) in lister_les_mois(&self.racine, &mut inventaire.echecs) {
-            if let Some(e) = Emplacement::de_l_image_visible(&mois, &fichier) {
-                trouves
-                    .entry((mois, e.nom().to_owned()))
-                    .or_default()
-                    .visible = Some(chemin);
-            }
-        }
-        let originaux = self.racine.join(ccraft_coeur::DOSSIER_DES_ORIGINAUX);
-        if originaux.is_dir() {
-            for (mois, fichier, _) in lister_les_mois(&originaux, &mut inventaire.echecs) {
-                if let Some(e) = Emplacement::du_document(DOSSIER_DES_ORIGINAUX, &mois, &fichier) {
-                    trouves
-                        .entry((mois, e.nom().to_owned()))
-                        .or_default()
-                        .document = true;
-                } else if let Some(e) =
-                    Emplacement::du_texte(DOSSIER_DES_ORIGINAUX, &mois, &fichier)
-                {
-                    trouves.entry((mois, e.nom().to_owned())).or_default().texte = true;
-                } else if let Some(e) = Emplacement::de_l_image_visible(&mois, &fichier) {
-                    trouves
-                        .entry((mois, e.nom().to_owned()))
-                        .or_default()
-                        .originale = true;
+        inventaire.projets = projets_sous(&self.racine, &mut inventaire.echecs);
+
+        // Les images visibles : sans projet, puis dans chaque projet.
+        let mut visibles: BTreeMap<Cle, PathBuf> = BTreeMap::new();
+        let lieux = std::iter::once((None, self.racine.clone())).chain(
+            inventaire
+                .projets
+                .iter()
+                .map(|p| (Some(p.clone()), self.racine.join(p))),
+        );
+        for (projet, dossier) in lieux {
+            for (mois, fichier, chemin) in lister_les_mois(&dossier, &mut inventaire.echecs) {
+                let mut parties: Vec<&str> = projet.iter().map(String::as_str).collect();
+                parties.extend([mois.as_str(), fichier.as_str()]);
+                if let Some(e) = Emplacement::de_l_image_visible(&parties) {
+                    visibles.insert((projet.clone(), mois, e.nom().to_owned()), chemin);
                 }
             }
         }
-        let mut trouves: Vec<_> = trouves.into_iter().collect();
-        trouves.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
-        for ((mois, nom), trouve) in trouves {
-            let fiche = self.fiche(mois, nom, trouve);
+
+        // Ce qui est à l'écart : sans projet, puis sous chaque projet de `.originaux` — un
+        // projet supprimé ou renommé dans le Finder y est encore.
+        let mut a_l_ecart: BTreeMap<Cle, Trouve> = BTreeMap::new();
+        let originaux = self.racine.join(DOSSIER_DES_ORIGINAUX);
+        if originaux.is_dir() {
+            let projets = projets_sous(&originaux, &mut inventaire.echecs);
+            let lieux = std::iter::once((None, originaux.clone())).chain(
+                projets
+                    .into_iter()
+                    .map(|p| (Some(p.clone()), originaux.join(&p))),
+            );
+            for (projet, dossier) in lieux {
+                for (mois, fichier, _) in lister_les_mois(&dossier, &mut inventaire.echecs) {
+                    let mut parties = vec![DOSSIER_DES_ORIGINAUX];
+                    parties.extend(projet.as_deref());
+                    parties.extend([mois.as_str(), fichier.as_str()]);
+                    // Le document, le texte lu (ADR 0048) ou l'original.
+                    let (e, quoi): (_, fn(&mut Trouve)) =
+                        if let Some(e) = Emplacement::du_document(&parties) {
+                            (e, |t| t.document = true)
+                        } else if let Some(e) = Emplacement::du_texte(&parties) {
+                            (e, |t| t.texte = true)
+                        } else if let Some(e) = Emplacement::de_l_image_originale(&parties) {
+                            (e, |t| t.originale = true)
+                        } else {
+                            continue;
+                        };
+                    quoi(
+                        a_l_ecart
+                            .entry((projet.clone(), mois, e.nom().to_owned()))
+                            .or_default(),
+                    );
+                }
+            }
+        }
+
+        let mut fiches: Vec<Fiche> = Vec::new();
+        for ((projet, mois, nom), visible) in visibles.iter() {
+            let mut fiche = self.fiche(projet.clone(), mois.clone(), nom.clone());
+            fiche.signature = signature(visible);
+            // Le fichier trouvé, tel qu'il s'écrit — `.PNG` compris.
+            fiche.visible = visible.clone();
+            fiche.avec_document = fiche.document.is_file();
+            fiche.avec_originale = fiche.originale.is_file();
+            fiche.avec_texte = fiche.texte.is_file();
+            fiches.push(fiche);
+        }
+        for (cle, trouve) in a_l_ecart {
+            let (projet, mois, nom) = cle.clone();
+            let fiche = self.fiche(projet, mois, nom);
+            if visibles.contains_key(&cle) || fiche.visible.exists() {
+                continue;
+            }
+            fiches.push(Fiche {
+                avec_document: trouve.document,
+                avec_originale: trouve.originale,
+                avec_texte: trouve.texte,
+                ..fiche
+            });
+        }
+        fiches.sort_by(|a, b| {
+            du_plus_recent(
+                &(a.mois.clone(), a.nom.clone()),
+                &(b.mois.clone(), b.nom.clone()),
+            )
+            .then_with(|| a.projet.cmp(&b.projet))
+        });
+        for mut fiche in fiches {
+            self.lire_la_fiche(&mut fiche);
             if fiche.signature.is_some() {
                 inventaire.captures.push(fiche);
             } else {
@@ -571,34 +730,53 @@ impl Bibliotheque {
     /// menu la relit souvent : ni les documents, ni les mois plus anciens qu'il ne faut ne
     /// se lisent. Ce qui ne se lit pas est passé, comme un mois vide.
     pub fn dernieres(&self, n: usize) -> Vec<Recente> {
-        let Ok(dossiers) = fs::read_dir(&self.racine) else {
-            return Vec::new();
-        };
-        let mut mois: Vec<String> = dossiers
-            .flatten()
-            .filter(|d| d.file_type().is_ok_and(|t| t.is_dir()))
-            .filter_map(|d| d.file_name().to_str().map(str::to_owned))
-            .filter(|m| Emplacement::de_l_image_visible(m, "x.png").is_some())
-            .collect();
-        mois.sort_by(|a, b| b.cmp(a));
-        let mut recentes = Vec::new();
-        for mois in mois {
-            if recentes.len() >= n {
-                break;
-            }
-            let Ok(contenu) = fs::read_dir(self.racine.join(&mois)) else {
+        let mut lieux = vec![(None, self.racine.clone())];
+        lieux.extend(
+            self.projets()
+                .into_iter()
+                .map(|p| (Some(p.clone()), self.racine.join(&p))),
+        );
+        // Les dossiers de mois de la racine et de chaque projet, du plus récent au plus ancien.
+        let mut mois: Vec<(String, Option<String>, PathBuf)> = Vec::new();
+        for (projet, dossier) in lieux {
+            let Ok(contenu) = fs::read_dir(&dossier) else {
                 continue;
             };
-            let mut du_mois: BTreeMap<(String, String), PathBuf> = BTreeMap::new();
-            for entree in contenu.flatten() {
-                if let Some(fichier) = entree.file_name().to_str()
-                    && entree.file_type().is_ok_and(|t| t.is_file())
-                    && let Some(e) = Emplacement::de_l_image_visible(&mois, fichier)
+            for d in contenu.flatten() {
+                if let Some(nom) = d.file_name().to_str()
+                    && est_un_mois(nom)
+                    && d.file_type().is_ok_and(|t| t.is_dir())
                 {
-                    du_mois.insert((mois.clone(), e.nom().to_owned()), entree.path());
+                    mois.push((nom.to_owned(), projet.clone(), d.path()));
                 }
             }
-            let mut du_mois: Vec<_> = du_mois.into_iter().collect();
+        }
+        mois.sort_by(|a, b| b.0.cmp(&a.0));
+        let mut recentes = Vec::new();
+        let mut i = 0;
+        while i < mois.len() && recentes.len() < n {
+            let ce_mois = mois[i].0.clone();
+            let mut du_mois: Vec<((String, String), PathBuf)> = Vec::new();
+            while i < mois.len() && mois[i].0 == ce_mois {
+                let (_, projet, dossier) = &mois[i];
+                i += 1;
+                let Ok(contenu) = fs::read_dir(dossier) else {
+                    continue;
+                };
+                for entree in contenu.flatten() {
+                    let mut parties: Vec<&str> = projet.iter().map(String::as_str).collect();
+                    let fichier = entree.file_name();
+                    let Some(fichier) = fichier.to_str() else {
+                        continue;
+                    };
+                    parties.extend([ce_mois.as_str(), fichier]);
+                    if entree.file_type().is_ok_and(|t| t.is_file())
+                        && let Some(e) = Emplacement::de_l_image_visible(&parties)
+                    {
+                        du_mois.push(((ce_mois.clone(), e.nom().to_owned()), entree.path()));
+                    }
+                }
+            }
             du_mois.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
             recentes.extend(
                 du_mois
@@ -610,51 +788,162 @@ impl Bibliotheque {
         recentes
     }
 
-    fn fiche(&self, mois: String, nom: String, trouve: Trouve) -> Fiche {
-        let e = Emplacement::de_l_image_visible(&mois, &format!("{nom}.png"))
-            .expect("un nom trouvé dans la bibliothèque s'y reconnaît");
+    /// La fiche d'une capture, d'après son nom : ses trois chemins, et rien de lu.
+    fn fiche(&self, projet: Option<String>, mois: String, nom: String) -> Fiche {
         let mut fiche = Fiche {
-            // Le fichier trouvé, tel qu'il s'écrit — `.PNG` compris.
-            visible: trouve
-                .visible
-                .clone()
-                .unwrap_or_else(|| sous(&self.racine, &e.image_visible())),
-            document: sous(&self.racine, &e.document()),
-            originale: sous(&self.racine, &e.image_originale()),
-            texte: sous(&self.racine, &e.texte()),
-            signature: trouve.visible.as_deref().and_then(signature),
-            avec_document: trouve.document,
-            avec_originale: trouve.originale,
-            avec_texte: trouve.texte,
+            projet,
+            mois,
+            nom,
+            visible: PathBuf::new(),
+            document: PathBuf::new(),
+            originale: PathBuf::new(),
+            texte: PathBuf::new(),
+            signature: None,
+            avec_document: false,
+            avec_originale: false,
+            avec_texte: false,
             provenance: None,
             annotations: 0,
             dimensions: None,
             empreinte: None,
             texte_lu: TexteLu::Aucun,
             probleme: None,
-            mois,
-            nom,
         };
-        if trouve.document {
-            let lu = fs::read_to_string(&fiche.document)
-                .map_err(|e| e.to_string())
-                .and_then(|json| Document::lire(&json).map_err(|e| e.to_string()));
-            match lu {
-                Ok(document) => {
-                    fiche.annotations = document.annotations.len();
-                    fiche.dimensions = Some((document.origine.largeur, document.origine.hauteur));
-                    fiche.provenance = document.provenance;
-                    if trouve.texte {
-                        fiche.texte_lu = texte_lu(&fiche.texte, &document.origine.sha256);
-                    }
-                    fiche.empreinte = Some(document.origine.sha256);
-                }
-                // L'erreur de lecture se présente déjà : « document illisible : … ».
-                Err(e) => fiche.probleme = Some(e),
-            }
-        }
+        let e = fiche
+            .emplacement()
+            .expect("un nom trouvé dans la bibliothèque s'y reconnaît");
+        fiche.visible = sous(&self.racine, &e.image_visible());
+        fiche.document = sous(&self.racine, &e.document());
+        fiche.originale = sous(&self.racine, &e.image_originale());
+        fiche.texte = sous(&self.racine, &e.texte());
         fiche
     }
+
+    /// Ce que dit le document de la fiche, s'il est là, et le texte lu sur l'original qu'il
+    /// désigne (ADR 0048).
+    fn lire_la_fiche(&self, fiche: &mut Fiche) {
+        if !fiche.avec_document {
+            return;
+        }
+        let lu = fs::read_to_string(&fiche.document)
+            .map_err(|e| e.to_string())
+            .and_then(|json| Document::lire(&json).map_err(|e| e.to_string()));
+        match lu {
+            Ok(document) => {
+                fiche.annotations = document.annotations.len();
+                fiche.dimensions = Some((document.origine.largeur, document.origine.hauteur));
+                fiche.provenance = document.provenance;
+                if fiche.avec_texte {
+                    fiche.texte_lu = texte_lu(&fiche.texte, &document.origine.sha256);
+                }
+                fiche.empreinte = Some(document.origine.sha256);
+            }
+            // L'erreur de lecture se présente déjà : « document illisible : … ».
+            Err(e) => fiche.probleme = Some(e),
+        }
+    }
+
+    /// Range la capture de `fiche` dans le projet `vers` — ou sans projet — en y déplaçant
+    /// ses fichiers, sans changer leur nom (ADR 0045) ; rend sa nouvelle entrée.
+    ///
+    /// La panne gardée ici : **une capture coupée en deux**. L'original, le texte lu et le
+    /// document partent d'abord, l'image visible en dernier — comme pour la corbeille (ADR 0014) :
+    /// tant qu'elle n'a pas bougé, la capture est là où on la voit. Un échec remet en place
+    /// ce qui a déjà bougé ; un nom déjà pris à l'arrivée refuse tout, avant de rien
+    /// déplacer : le document désigne son original par son seul nom.
+    pub fn deplacer(&self, fiche: &Fiche, vers: Option<&str>) -> Result<Entree, String> {
+        self.deplacer_par(fiche, vers, &|de, a| fs::rename(de, a))
+    }
+
+    fn deplacer_par(
+        &self,
+        fiche: &Fiche,
+        vers: Option<&str>,
+        renommer: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    ) -> Result<Entree, String> {
+        let b = &tr().bibliotheque;
+        if vers.is_some_and(|p| !est_un_projet(p)) {
+            return Err((b.nom_de_projet_refuse)(vers.unwrap_or_default()));
+        }
+        let arrivee = fiche
+            .emplacement()
+            .ok_or_else(|| (b.ne_se_deplace_pas)(&fiche.nom))?
+            .dans_le_projet(vers);
+        let a = |parties: Vec<String>| sous(&self.racine, &parties);
+        let trajets = [
+            (&fiche.originale, a(arrivee.image_originale())),
+            // Le texte lu dit ce que les masques cachent (ADR 0048) : laissé derrière, il
+            // resterait orphelin à l'ancienne place.
+            (&fiche.texte, a(arrivee.texte())),
+            (&fiche.document, a(arrivee.document())),
+            // Le fichier trouvé, tel qu'il s'écrit — `.PNG` compris —, sous son nom.
+            (
+                &fiche.visible,
+                a(arrivee.image_visible())
+                    .with_file_name(fiche.visible.file_name().unwrap_or_default()),
+            ),
+        ];
+        if trajets.iter().all(|(de, a)| *de == a) {
+            return Ok(fiche.entree());
+        }
+        if let Some((_, pris)) = trajets
+            .iter()
+            .find(|(_, a)| fs::symlink_metadata(a).is_ok())
+        {
+            return Err((b.nom_deja_pris)(&pris.display().to_string()));
+        }
+        self.preparer_les_dossiers(&arrivee)?;
+        let mut faits: Vec<(&Path, &Path)> = Vec::new();
+        for (de, a) in &trajets {
+            if fs::symlink_metadata(de).is_err() {
+                continue;
+            }
+            if let Err(e) = renommer(de, a) {
+                let echec = textes::deux_points(de.display(), e);
+                // Ce qui a bougé revient, dans l'ordre inverse.
+                let restes: Vec<String> = faits
+                    .iter()
+                    .rev()
+                    .filter_map(|(de, a)| {
+                        renommer(a, de)
+                            .err()
+                            .map(|e| textes::deux_points(a.display(), e))
+                    })
+                    .collect();
+                return Err(if restes.is_empty() {
+                    (b.deplacement_annule)(&echec)
+                } else {
+                    (b.deplacement_interrompu)(&echec, &restes.join(" ; "))
+                });
+            }
+            faits.push((de.as_path(), a.as_path()));
+        }
+        Ok(Entree {
+            visible: trajets[3].1.clone(),
+            document: trajets[2].1.clone(),
+        })
+    }
+}
+
+/// Les projets sous `racine` : ses dossiers qui ne sont ni des mois ni cachés, dans l'ordre
+/// de [`ordre_des_projets`]. Une racine qui ne se lit pas est notée dans `echecs`.
+fn projets_sous(racine: &Path, echecs: &mut Vec<String>) -> Vec<String> {
+    let dossiers = match fs::read_dir(racine) {
+        Ok(d) => d,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(e) => {
+            echecs.push(textes::deux_points(racine.display(), e));
+            return Vec::new();
+        }
+    };
+    let mut projets: Vec<String> = dossiers
+        .flatten()
+        .filter(|d| d.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|d| d.file_name().to_str().map(str::to_owned))
+        .filter(|nom| est_un_projet(nom))
+        .collect();
+    projets.sort_by(|a, b| ordre_des_projets(a, b));
+    projets
 }
 
 /// Ce que dit le fichier de texte `chemin` pour l'image d'origine d'empreinte `empreinte`.
@@ -741,10 +1030,7 @@ fn lister_les_mois(racine: &Path, echecs: &mut Vec<String>) -> Vec<(String, Stri
         let Some(mois) = dossier.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        // Un dossier de mois : le cœur le reconnaît sur un nom de fichier quelconque.
-        if Emplacement::de_l_image_visible(&mois, "x.png").is_none()
-            || !dossier.file_type().is_ok_and(|t| t.is_dir())
-        {
+        if !est_un_mois(&mois) || !dossier.file_type().is_ok_and(|t| t.is_dir()) {
             continue;
         }
         match fs::read_dir(dossier.path()) {
@@ -804,10 +1090,10 @@ pub fn normaliser(texte: &str) -> String {
 }
 
 /// Une capture répond à une recherche si chacun de ses mots se trouve dans son nom — date,
-/// heure, application —, son mois en lettres, sa provenance — application, titre de la
-/// fenêtre —, ou le texte lu dans son image d'origine (spécification, § 4.1 ; ADR 0048).
-/// Ce texte comprend ce que les masques cachent : la recherche trouve une capture par un
-/// mot masqué, et ne le montre pas.
+/// heure, application —, son projet, son mois en lettres, sa provenance — application,
+/// titre de la fenêtre —, ou le texte lu dans son image d'origine (spécification, § 4.1 ;
+/// ADR 0048). Ce texte comprend ce que les masques cachent : la recherche trouve une capture
+/// par un mot masqué, et ne le montre pas.
 ///
 /// Le mois s'y écrit dans toutes les langues de l'application, pas seulement celle de
 /// l'interface : « novembre » trouve encore la capture après qu'on est passé à l'anglais.
@@ -820,6 +1106,7 @@ pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
         return true;
     }
     let mut botte = vec![fiche.nom.clone()];
+    botte.extend(fiche.projet.clone());
     botte.extend(
         Langue::TOUTES
             .iter()
@@ -960,15 +1247,12 @@ pub fn png_a_exporter(entree: &Entree, tampon: &Tampon) -> Result<Vec<u8>, Strin
 /// L'entrée d'une image visible de la bibliothèque : elle, et le document qui lui revient,
 /// qu'il existe ou non. Une image rangée ailleurs n'a pas de document.
 pub fn entree_de_l_image(visible: &Path) -> Entree {
-    let document = (|| {
-        let mois = visible.parent()?;
-        let racine = mois.parent()?;
-        let e = Emplacement::de_l_image_visible(
-            mois.file_name()?.to_str()?,
-            visible.file_name()?.to_str()?,
-        )?;
-        Some(sous(racine, &e.document()))
-    })();
+    let possibles = documents_possibles(visible);
+    let document = possibles
+        .iter()
+        .find(|d| d.is_file())
+        .or(possibles.first())
+        .cloned();
     Entree {
         visible: visible.to_path_buf(),
         document: document.unwrap_or_default(),
@@ -2259,5 +2543,461 @@ mod tests {
             document_de_l_image(Path::new("/tmp/2026-11/absent.png")),
             None
         );
+    }
+
+    // --- Les projets (issue #68, ADR 0045) ------------------------------------------------
+
+    /// Les fichiers sous `dossier`, relatifs à lui, cachés compris, triés.
+    fn tout_sous(dossier: &Path) -> Vec<String> {
+        fn parcourir(racine: &Path, ici: &Path, fichiers: &mut Vec<String>) {
+            for entree in fs::read_dir(ici).unwrap().flatten() {
+                let chemin = entree.path();
+                if chemin.is_dir() {
+                    parcourir(racine, &chemin, fichiers);
+                } else {
+                    let relatif = chemin.strip_prefix(racine).unwrap();
+                    fichiers.push(relatif.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        let mut fichiers = Vec::new();
+        parcourir(dossier, dossier, &mut fichiers);
+        fichiers.sort();
+        fichiers
+    }
+
+    /// La garde de l'ADR 0045 : le dossier d'un projet ne contient que l'image aplatie.
+    /// L'original — ce que cachent les masques — et le document vont sous le `.originaux` de
+    /// la racine : copier, compresser ou remettre le dossier du projet ne les emporte pas.
+    #[test]
+    fn le_dossier_d_un_projet_ne_contient_que_l_image_aplatie() {
+        let racine = dossier("projet-aplati");
+        let bibliotheque = Bibliotheque::a(racine.clone()).dans_le_projet(Some("Client A"));
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert_eq!(
+            entree.visible,
+            racine.join("Client A/2026-11/2026-11-19 14.02.11 Safari.png")
+        );
+        assert_eq!(
+            entree.document,
+            racine.join(".originaux/Client A/2026-11/2026-11-19 14.02.11 Safari.json")
+        );
+        assert_eq!(
+            tout_sous(&racine.join("Client A")),
+            ["2026-11/2026-11-19 14.02.11 Safari.png"],
+            "le dossier du projet emporterait autre chose que l'image aplatie"
+        );
+        assert_eq!(
+            tout_sous(&racine.join(".originaux")),
+            [
+                "Client A/2026-11/2026-11-19 14.02.11 Safari.json",
+                "Client A/2026-11/2026-11-19 14.02.11 Safari.png",
+            ]
+        );
+
+        // Le masque posé au document est dans l'image qui sort, comme sans projet.
+        ajouter_un_masque(&entree);
+        let sortie = sortie(&entree, &Tampon::AUCUN).unwrap();
+        assert_eq!(sortie.image.pixel(5, 5), [0, 0, 0, 255]);
+        assert_eq!(
+            decoder_png(&fs::read(&entree.visible).unwrap())
+                .unwrap()
+                .image,
+            sortie.image
+        );
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// L'éditeur rouvre une capture d'un projet par son document : sans lui, elle s'ouvrirait
+    /// comme une image quelconque, annotations figées, sans que rien le dise.
+    #[test]
+    fn l_image_d_un_projet_et_son_document_se_retrouvent() {
+        let racine = dossier("projet-paire");
+        let bibliotheque = Bibliotheque::a(racine.clone()).dans_le_projet(Some("Client A"));
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert_eq!(
+            document_de_l_image(&entree.visible),
+            Some(entree.document.clone())
+        );
+        assert_eq!(
+            visible_du_document(&entree.document),
+            Some(entree.visible.clone())
+        );
+        assert_eq!(entree_de_l_image(&entree.visible), entree);
+        let originale = racine.join(".originaux/Client A/2026-11/2026-11-19 14.02.11 Safari.png");
+        let (_, ouvert) = a_epingler(&originale, &Tampon::AUCUN).unwrap();
+        assert_eq!(ouvert, Some(entree.document.clone()));
+        // La même capture sans projet ne prend pas le document de celle du projet.
+        let sans = Bibliotheque::a(racine.clone())
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert_eq!(
+            document_de_l_image(&sans.visible),
+            Some(sans.document.clone())
+        );
+        assert_ne!(sans.document, entree.document);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un projet disparu — supprimé, renommé dans le Finder — se recrée à la capture
+    /// suivante : une capture ne se perd pas.
+    #[test]
+    fn le_dossier_du_projet_en_cours_se_recree() {
+        let racine = dossier("projet-recree");
+        let bibliotheque = Bibliotheque::a(racine.clone()).dans_le_projet(Some("Client A"));
+        assert!(!racine.exists());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert!(entree.visible.is_file());
+        // Ce qui n'est pas un projet range sans projet, plutôt que hors de la bibliothèque.
+        let ailleurs = Bibliotheque::a(racine.clone()).dans_le_projet(Some("../ailleurs"));
+        let entree = ailleurs
+            .ranger(&capture(), le(20, 9), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert_eq!(entree.visible.parent().unwrap(), racine.join("2026-11"));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La garde de l'appariement : deux captures de même nom, dans deux projets, sont deux
+    /// captures, chacune avec son document — pas une image visible prise pour l'autre.
+    #[test]
+    fn l_inventaire_lit_chaque_projet_et_apparie_dans_le_projet() {
+        let racine = dossier("projet-inventaire");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let sans = bibliotheque
+            .ranger(&capture(), le(3, 9), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let a = bibliotheque
+            .dans_le_projet(Some("Client A"))
+            .ranger(&capture(), le(3, 9), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let b = bibliotheque
+            .dans_le_projet(Some("client b"))
+            .ranger(&capture(), le(19, 14), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        ajouter_un_masque(&a);
+        fs::create_dir_all(racine.join("Vide")).unwrap();
+        fs::create_dir_all(racine.join(".cache")).unwrap();
+
+        let inventaire = bibliotheque.inventaire();
+        assert_eq!(inventaire.projets, ["Client A", "client b", "Vide"]);
+        assert!(
+            inventaire.orphelines.is_empty(),
+            "{:?}",
+            inventaire.orphelines
+        );
+        let vues: Vec<_> = inventaire
+            .captures
+            .iter()
+            .map(|f| (f.projet.as_deref(), &f.visible, &f.document, f.annotations))
+            .collect();
+        assert_eq!(
+            vues,
+            [
+                (Some("client b"), &b.visible, &b.document, 0),
+                (None, &sans.visible, &sans.document, 0),
+                (Some("Client A"), &a.visible, &a.document, 1),
+            ]
+        );
+        assert!(
+            inventaire
+                .captures
+                .iter()
+                .all(|f| f.avec_document && f.avec_originale)
+        );
+        // La recherche trouve le projet.
+        let trouvees: Vec<_> = inventaire
+            .captures
+            .iter()
+            .filter(|f| correspond(f, "client"))
+            .map(|f| f.projet.clone())
+            .collect();
+        assert_eq!(trouvees, [Some("client b".into()), Some("Client A".into())]);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un projet renommé dans le Finder laisse ses originaux sous l'ancien nom : ils se
+    /// montrent parmi les orphelines, et l'image renommée, sans document (ADR 0045).
+    #[test]
+    fn un_projet_renomme_hors_de_l_outil_laisse_des_orphelines_visibles() {
+        let racine = dossier("projet-renomme");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        bibliotheque
+            .dans_le_projet(Some("Client A"))
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        fs::rename(racine.join("Client A"), racine.join("Client B")).unwrap();
+
+        let inventaire = bibliotheque.inventaire();
+        assert_eq!(inventaire.projets, ["Client B"]);
+        assert_eq!(inventaire.captures.len(), 1);
+        assert_eq!(inventaire.captures[0].projet.as_deref(), Some("Client B"));
+        assert!(!inventaire.captures[0].avec_document);
+        assert_eq!(inventaire.orphelines.len(), 1);
+        let orpheline = &inventaire.orphelines[0];
+        assert_eq!(orpheline.projet.as_deref(), Some("Client A"));
+        assert!(orpheline.avec_document && orpheline.avec_originale);
+        // Restaurée, elle reprend sa place dans l'ancien projet.
+        restaurer(orpheline, &Tampon::AUCUN).unwrap();
+        assert!(
+            racine
+                .join("Client A/2026-11/2026-11-19 14.02.11 Safari.png")
+                .is_file()
+        );
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn les_dernieres_captures_viennent_de_tous_les_projets() {
+        let racine = dossier("projet-dernieres");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        for (jour, heure, projet) in [
+            (3, 9, None),
+            (19, 14, Some("Client A")),
+            (19, 8, Some("Client B")),
+            (20, 7, None),
+        ] {
+            bibliotheque
+                .dans_le_projet(projet)
+                .ranger(&capture(), le(jour, heure), provenance(), &Tampon::AUCUN)
+                .unwrap();
+        }
+        bibliotheque
+            .dans_le_projet(Some("Client B"))
+            .ranger(
+                &capture(),
+                Horodatage::new(2026, 10, 30, 8, 0, 0).unwrap(),
+                provenance(),
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+        let noms: Vec<_> = bibliotheque
+            .dernieres(4)
+            .into_iter()
+            .map(|r| r.nom)
+            .collect();
+        assert_eq!(
+            noms,
+            [
+                "2026-11-20 07.00.00 Safari",
+                "2026-11-19 14.00.00 Safari",
+                "2026-11-19 08.00.00 Safari",
+                "2026-11-03 09.00.00 Safari",
+            ]
+        );
+        let inventaire: Vec<_> = bibliotheque
+            .inventaire()
+            .captures
+            .into_iter()
+            .take(4)
+            .map(|f| f.nom)
+            .collect();
+        assert_eq!(inventaire, noms);
+        assert_eq!(bibliotheque.dernieres(5).len(), 5);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn creer_un_projet_nettoie_son_nom_et_reprend_celui_qui_existe() {
+        let racine = dossier("projet-creer");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        assert_eq!(
+            bibliotheque.creer_projet("  Client : A ").unwrap(),
+            "Client A"
+        );
+        assert!(racine.join("Client A").is_dir());
+        assert_eq!(bibliotheque.creer_projet("client a").unwrap(), "Client A");
+        assert!(bibliotheque.creer_projet("2026-11").is_err());
+        assert!(bibliotheque.creer_projet(" ... ").is_err());
+        assert_eq!(bibliotheque.projets(), ["Client A"]);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Déplacer une capture emporte ses trois fichiers, sous le même nom : son document se
+    /// rouvre, ses masques restent dans l'image qui sort.
+    #[test]
+    fn deplacer_une_capture_emporte_ses_trois_fichiers() {
+        let racine = dossier("projet-deplacer");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        ajouter_un_masque(&entree);
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+
+        let deplacee = bibliotheque.deplacer(&fiche, Some("Client A")).unwrap();
+        assert_eq!(
+            deplacee.visible,
+            racine.join("Client A/2026-11/2026-11-19 14.02.11 Safari.png")
+        );
+        assert!(!fiche.visible.exists() && !fiche.document.exists() && !fiche.originale.exists());
+        assert_eq!(
+            document_de_l_image(&deplacee.visible),
+            Some(deplacee.document.clone())
+        );
+        let sortie = sortie(&deplacee, &Tampon::AUCUN).unwrap();
+        assert_eq!(
+            sortie.image.pixel(5, 5),
+            [0, 0, 0, 255],
+            "le masque est perdu"
+        );
+        let inventaire = bibliotheque.inventaire();
+        assert_eq!(inventaire.captures.len(), 1);
+        assert!(inventaire.orphelines.is_empty());
+        let fiche = &inventaire.captures[0];
+        assert_eq!(fiche.projet.as_deref(), Some("Client A"));
+        assert_eq!(fiche.annotations, 1);
+
+        // Et revient, sans projet.
+        let revenue = bibliotheque.deplacer(fiche, None).unwrap();
+        assert_eq!(revenue, entree);
+        assert_eq!(tout_sous(&racine.join("Client A")), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un nom déjà pris à l'arrivée refuse le déplacement avant que rien ne bouge : rien ne
+    /// se remplace (ADR 0011).
+    #[test]
+    fn deplacer_vers_un_nom_pris_ne_bouge_rien() {
+        let racine = dossier("projet-pris");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let ici = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let la = bibliotheque
+            .dans_le_projet(Some("Client A"))
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let avant = tout_sous(&racine);
+        let fiche = bibliotheque
+            .inventaire()
+            .captures
+            .into_iter()
+            .find(|f| f.visible == ici.visible)
+            .unwrap();
+        let erreur = bibliotheque.deplacer(&fiche, Some("Client A")).unwrap_err();
+        assert!(erreur.contains("Client A"), "{erreur}");
+        assert_eq!(tout_sous(&racine), avant);
+        assert!(la.visible.is_file());
+        assert!(bibliotheque.deplacer(&fiche, Some("2026-11")).is_err());
+        assert_eq!(tout_sous(&racine), avant);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La garde du déplacement : l'image visible part en dernier, et un échec remet en place
+    /// ce qui a bougé. Sans quoi la capture serait coupée en deux — son original dans un
+    /// projet, son image dans l'autre — sans que rien le dise.
+    #[test]
+    fn un_deplacement_qui_echoue_remet_tout_en_place() {
+        let (racine, bibliotheque, fiche) = une_capture("projet-echec");
+        // Le texte lu en est (ADR 0048) : quatre fichiers à déplacer.
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Jeton : 4f9a"])),
+            Ok(true)
+        );
+        let avant: Vec<_> = tout_sous(&racine);
+        assert_eq!(avant.len(), 4, "{avant:?}");
+
+        for echoue in 0..4 {
+            let appels = std::cell::RefCell::new(Vec::new());
+            let renommer = |de: &Path, a: &Path| {
+                let rang = appels.borrow().len();
+                appels.borrow_mut().push(de.to_path_buf());
+                if rang == echoue {
+                    return Err(std::io::Error::other("refusé"));
+                }
+                fs::rename(de, a)
+            };
+            let erreur = bibliotheque
+                .deplacer_par(&fiche, Some("Client A"), &renommer)
+                .unwrap_err();
+            assert!(erreur.contains("refusé"), "{echoue} : {erreur}");
+            // L'ordre : l'original, le texte, le document, l'image visible.
+            assert_eq!(
+                appels.borrow()[..echoue + 1],
+                [
+                    &fiche.originale,
+                    &fiche.texte,
+                    &fiche.document,
+                    &fiche.visible
+                ][..echoue + 1]
+                    .iter()
+                    .map(|c| c.to_path_buf())
+                    .collect::<Vec<_>>()
+            );
+            let apres: Vec<_> = tout_sous(&racine);
+            assert_eq!(apres, avant, "{echoue} : rien ne doit avoir bougé");
+        }
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// La garde du raccord avec l'issue #63 : le texte lu suit sa capture d'un projet à
+    /// l'autre. Laissé derrière, il dirait à l'ancienne place ce que les masques cachent,
+    /// parmi les originaux sans image ; à la nouvelle, la capture serait relue pour rien.
+    #[test]
+    fn le_texte_lu_suit_sa_capture_d_un_projet_a_l_autre() {
+        let (racine, bibliotheque, fiche) = une_capture("projet-texte");
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Facture n° 2026-118"])),
+            Ok(true)
+        );
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert!(fiche.avec_texte);
+
+        bibliotheque.deplacer(&fiche, Some("Client A")).unwrap();
+        assert!(!fiche.texte.exists(), "le texte est resté derrière");
+        let inventaire = bibliotheque.inventaire();
+        assert!(
+            inventaire.orphelines.is_empty(),
+            "{:?}",
+            inventaire.orphelines
+        );
+        let deplacee = &inventaire.captures[0];
+        assert_eq!(
+            deplacee.texte,
+            racine.join(".originaux/Client A/2026-11/2026-11-19 14.02.11 Safari.txt")
+        );
+        assert!(deplacee.avec_texte);
+        assert!(
+            matches!(deplacee.texte_lu, TexteLu::Lu(_)),
+            "{:?}",
+            deplacee.texte_lu
+        );
+        assert!(correspond(deplacee, "facture"));
+        assert!(bibliotheque.a_lire().is_empty(), "rien à relire");
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un texte resté seul sous un projet de `.originaux` se montre parmi les orphelines,
+    /// comme sans projet : sinon ce qu'il dit des masques resterait sur le disque, invisible.
+    #[test]
+    fn un_texte_seul_dans_un_projet_se_montre_parmi_les_orphelines() {
+        let racine = dossier("projet-texte-seul");
+        let bibliotheque = Bibliotheque::a(racine.clone()).dans_le_projet(Some("Client A"));
+        bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Jeton : 4f9a"])),
+            Ok(true)
+        );
+        for chemin in [&fiche.originale, &fiche.document, &fiche.visible] {
+            fs::remove_file(chemin).unwrap();
+        }
+        let inventaire = bibliotheque.inventaire();
+        assert!(inventaire.captures.is_empty());
+        let [orpheline] = &inventaire.orphelines[..] else {
+            panic!("{:?}", inventaire.orphelines);
+        };
+        assert_eq!(orpheline.projet.as_deref(), Some("Client A"));
+        assert!(orpheline.avec_texte && !orpheline.avec_document && !orpheline.avec_originale);
+        assert_eq!(orpheline.texte, fiche.texte);
+        let _ = fs::remove_dir_all(&racine);
     }
 }

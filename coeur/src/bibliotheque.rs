@@ -1,21 +1,33 @@
 //! La bibliothèque sur disque — ADR 0011 : où vont les fichiers d'une capture, et comment on
-//! les retrouve d'après leur nom. Ce module ne lit ni n'écrit aucun fichier : il nomme, et
-//! qui l'appelle écrit (ADR 0004).
+//! les retrouve d'après leur nom ; ADR 0045 : les projets. Ce module ne lit ni n'écrit aucun
+//! fichier : il nomme, et qui l'appelle écrit (ADR 0004).
 //!
 //! ```text
 //! Capture-Craft/
 //!   2026-11/
 //!     2026-11-19 14.02.11 Safari.png       l'image aplatie : ce qu'on voit, ce qui se partage
+//!   Client A/                              un projet : rien que des images aplaties
+//!     2026-11/
+//!       2026-11-20 09.15.42 Teams.png
 //!   .originaux/
 //!     2026-11/
 //!       2026-11-19 14.02.11 Safari.png     l'image d'origine, sous les annotations
 //!       2026-11-19 14.02.11 Safari.json    le document qui la désigne (ADR 0005)
 //!       2026-11-19 14.02.11 Safari.txt     le texte lu dans l'image d'origine (ADR 0048)
+//!     Client A/
+//!       2026-11/
+//!         2026-11-20 09.15.42 Teams.png
+//!         2026-11-20 09.15.42 Teams.json
+//!         2026-11-20 09.15.42 Teams.txt
 //! ```
 //!
-//! L'image visible et son document se retrouvent par leur nom : même mois, même nom. Une
-//! image renommée à la main perd son document — elle se rouvre alors comme une image
+//! L'image visible et son document se retrouvent par leur nom : même projet, même mois, même
+//! nom. Une image renommée à la main perd son document — elle se rouvre alors comme une image
 //! quelconque, sans rien perdre de ce qu'elle montre.
+//!
+//! La panne silencieuse gardée ici : **un dossier de projet qui contiendrait un original**.
+//! Le dossier d'un projet se copie, se compresse, se remet en entier ; ses originaux vivent
+//! donc sous le `.originaux` de la racine, jamais dans le sien (ADR 0045).
 //!
 //! Le texte lu dans l'image d'origine ([`TexteDeCapture`]) dit sur quelle image il a été lu,
 //! par son empreinte : celui d'une image d'origine remplacée depuis — un assemblage — ne vaut
@@ -32,8 +44,15 @@ pub const DOSSIER_DES_ORIGINAUX: &str = ".originaux";
 const EN_TETE_DU_TEXTE: &str = "capture-craft/texte 1 sha256=";
 
 /// Au-delà, le nom d'une application est coupé : un nom de fichier doit rester lisible dans
-/// une colonne du Finder ou de l'Explorateur.
+/// une colonne du Finder ou de l'Explorateur. Le nom d'un projet que l'outil crée aussi.
 const LONGUEUR_MAX_APPLICATION: usize = 60;
+
+/// Les noms que Windows réserve à ses périphériques : un dossier ne s'y appelle pas ainsi,
+/// avec ou sans extension.
+const NOMS_RESERVES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
 
 /// Un instant, à la seconde, en heure locale : c'est l'heure de l'horloge de l'utilisateur
 /// qui nomme ses captures, pas celle de Greenwich.
@@ -73,17 +92,19 @@ impl Horodatage {
     }
 }
 
-/// Une capture dans la bibliothèque : son dossier du mois, et son nom sans extension.
+/// Une capture dans la bibliothèque : son projet, s'il en a un, son dossier du mois, et son
+/// nom sans extension.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Emplacement {
+    projet: Option<String>,
     mois: String,
     nom: String,
 }
 
 impl Emplacement {
-    /// L'emplacement d'une capture prise à `quand` dans `application`. `rang` départage les
-    /// captures qui tomberaient sous le même nom : 1 pour la première, puis 2, 3… ajoutés à la
-    /// fin, comme le fait le Finder.
+    /// L'emplacement d'une capture prise à `quand` dans `application`, sans projet. `rang`
+    /// départage les captures qui tomberaient sous le même nom : 1 pour la première, puis 2,
+    /// 3… ajoutés à la fin, comme le fait le Finder.
     pub fn nouveau(quand: Horodatage, application: Option<&str>, rang: u32) -> Emplacement {
         let mut nom = format!(
             "{} {:02}.{:02}.{:02}",
@@ -100,41 +121,73 @@ impl Emplacement {
             nom.push_str(&format!(" {rang}"));
         }
         Emplacement {
+            projet: None,
             mois: quand.mois(),
             nom,
         }
     }
 
-    /// Reconnaît une image visible de la bibliothèque à la fin de son chemin : le dossier du
-    /// mois, puis le fichier.
-    pub fn de_l_image_visible(mois: &str, fichier: &str) -> Option<Emplacement> {
-        let nom = sans_extension(fichier, ".png")?;
-        est_un_mois(mois).then(|| Emplacement {
-            mois: mois.to_owned(),
-            nom: nom.to_owned(),
-        })
+    /// La même capture, rangée dans `projet` — ou sans projet. Le nom et le mois ne changent
+    /// pas : le document désigne son original par son seul nom, et le suit sans être réécrit.
+    ///
+    /// `projet` doit être un nom que [`est_un_projet`] reconnaît : un autre ferait sortir les
+    /// fichiers de la bibliothèque, ou les mêlerait à un mois.
+    pub fn dans_le_projet(self, projet: Option<&str>) -> Emplacement {
+        debug_assert!(projet.is_none_or(est_un_projet), "{projet:?}");
+        Emplacement {
+            projet: projet.map(str::to_owned),
+            ..self
+        }
     }
 
-    /// Reconnaît un document de la bibliothèque à la fin de son chemin : le dossier des
-    /// originaux, celui du mois, puis le fichier.
-    pub fn du_document(originaux: &str, mois: &str, fichier: &str) -> Option<Emplacement> {
-        Emplacement::sous_les_originaux(originaux, mois, fichier, ".json")
+    /// Reconnaît une image visible de la bibliothèque à la fin de son chemin, relatif à la
+    /// racine : `[mois, fichier]` sans projet, `[projet, mois, fichier]` dans un projet.
+    pub fn de_l_image_visible(parties: &[&str]) -> Option<Emplacement> {
+        let (projet, mois, fichier) = match *parties {
+            [mois, fichier] => (None, mois, fichier),
+            [projet, mois, fichier] if est_un_projet(projet) => (Some(projet), mois, fichier),
+            _ => return None,
+        };
+        Emplacement::reconnu(projet, mois, fichier, ".png")
     }
 
-    /// Reconnaît le texte d'une capture à la fin de son chemin : le dossier des originaux,
-    /// celui du mois, puis le fichier.
-    pub fn du_texte(originaux: &str, mois: &str, fichier: &str) -> Option<Emplacement> {
-        Emplacement::sous_les_originaux(originaux, mois, fichier, ".txt")
+    /// Reconnaît un document de la bibliothèque à la fin de son chemin, relatif à la racine :
+    /// `[.originaux, mois, fichier]` sans projet, `[.originaux, projet, mois, fichier]` dans
+    /// un projet.
+    pub fn du_document(parties: &[&str]) -> Option<Emplacement> {
+        Emplacement::sous_les_originaux(parties, ".json")
     }
 
-    fn sous_les_originaux(
-        originaux: &str,
+    /// Reconnaît une image d'origine, comme [`Emplacement::du_document`].
+    pub fn de_l_image_originale(parties: &[&str]) -> Option<Emplacement> {
+        Emplacement::sous_les_originaux(parties, ".png")
+    }
+
+    /// Reconnaît le texte d'une capture (ADR 0048), comme [`Emplacement::du_document`].
+    pub fn du_texte(parties: &[&str]) -> Option<Emplacement> {
+        Emplacement::sous_les_originaux(parties, ".txt")
+    }
+
+    fn sous_les_originaux(parties: &[&str], extension: &str) -> Option<Emplacement> {
+        let (projet, mois, fichier) = match *parties {
+            [DOSSIER_DES_ORIGINAUX, mois, fichier] => (None, mois, fichier),
+            [DOSSIER_DES_ORIGINAUX, projet, mois, fichier] if est_un_projet(projet) => {
+                (Some(projet), mois, fichier)
+            }
+            _ => return None,
+        };
+        Emplacement::reconnu(projet, mois, fichier, extension)
+    }
+
+    fn reconnu(
+        projet: Option<&str>,
         mois: &str,
         fichier: &str,
         extension: &str,
     ) -> Option<Emplacement> {
         let nom = sans_extension(fichier, extension)?;
-        (originaux == DOSSIER_DES_ORIGINAUX && est_un_mois(mois)).then(|| Emplacement {
+        est_un_mois(mois).then(|| Emplacement {
+            projet: projet.map(str::to_owned),
             mois: mois.to_owned(),
             nom: nom.to_owned(),
         })
@@ -144,37 +197,48 @@ impl Emplacement {
         &self.nom
     }
 
-    /// L'image aplatie, relative à la racine : `[mois, fichier]`.
-    pub fn image_visible(&self) -> [String; 2] {
-        [self.mois.clone(), format!("{}.png", self.nom)]
+    /// `2026-11`.
+    pub fn mois(&self) -> &str {
+        &self.mois
     }
 
-    /// L'image d'origine, relative à la racine : `[.originaux, mois, fichier]`.
-    pub fn image_originale(&self) -> [String; 3] {
-        [
-            DOSSIER_DES_ORIGINAUX.to_owned(),
-            self.mois.clone(),
-            self.fichier_d_origine(),
-        ]
+    /// Le projet de la capture ; `None` sans projet.
+    pub fn projet(&self) -> Option<&str> {
+        self.projet.as_deref()
     }
 
-    /// Le document, relatif à la racine : `[.originaux, mois, fichier]`.
-    pub fn document(&self) -> [String; 3] {
-        [
-            DOSSIER_DES_ORIGINAUX.to_owned(),
-            self.mois.clone(),
-            format!("{}.json", self.nom),
-        ]
+    /// L'image aplatie, relative à la racine : `[projet,] mois, fichier`.
+    pub fn image_visible(&self) -> Vec<String> {
+        let mut parties: Vec<String> = self.projet.iter().cloned().collect();
+        parties.push(self.mois.clone());
+        parties.push(format!("{}.png", self.nom));
+        parties
     }
 
-    /// Le texte lu dans l'image d'origine, relatif à la racine : `[.originaux, mois, fichier]`.
-    /// Il est à l'écart avec elle : il dit aussi ce que les masques cachent.
-    pub fn texte(&self) -> [String; 3] {
-        [
-            DOSSIER_DES_ORIGINAUX.to_owned(),
-            self.mois.clone(),
-            format!("{}.txt", self.nom),
-        ]
+    /// L'image d'origine, relative à la racine : `.originaux, [projet,] mois, fichier`.
+    pub fn image_originale(&self) -> Vec<String> {
+        self.a_l_ecart(self.fichier_d_origine())
+    }
+
+    /// Le document, relatif à la racine : `.originaux, [projet,] mois, fichier`.
+    pub fn document(&self) -> Vec<String> {
+        self.a_l_ecart(format!("{}.json", self.nom))
+    }
+
+    /// Sous le `.originaux` de la racine, jamais sous celui d'un projet : le dossier d'un
+    /// projet ne contient que ce qui se partage.
+    fn a_l_ecart(&self, fichier: String) -> Vec<String> {
+        let mut parties = vec![DOSSIER_DES_ORIGINAUX.to_owned()];
+        parties.extend(self.projet.iter().cloned());
+        parties.push(self.mois.clone());
+        parties.push(fichier);
+        parties
+    }
+
+    /// Le texte lu dans l'image d'origine, relatif à la racine : `.originaux, [projet,] mois,
+    /// fichier`. Il est à l'écart avec elle : il dit aussi ce que les masques cachent.
+    pub fn texte(&self) -> Vec<String> {
+        self.a_l_ecart(format!("{}.txt", self.nom))
     }
 
     /// Ce que le document écrit dans `origine.fichier` : l'image d'origine est sa voisine.
@@ -283,14 +347,42 @@ pub fn nom_d_application(brut: &str) -> Option<String> {
     (!nom.is_empty()).then(|| nom.to_owned())
 }
 
+/// Le nom d'un projet que l'outil crée, ou que la configuration désigne : nettoyé comme celui
+/// d'une application, il entre dans un nom de dossier sur les trois systèmes (ADR 0045).
+/// `None` s'il n'en reste rien, s'il a la forme d'un mois — `2026-11` se lirait comme le
+/// dossier de novembre, et ses captures s'y mêleraient —, ou si Windows le réserve à un
+/// périphérique : `CON`, `NUL`, `COM1`…
+pub fn nom_de_projet(brut: &str) -> Option<String> {
+    let nom = nom_d_application(brut)?;
+    let tronc = nom.split('.').next().unwrap_or_default().trim_end();
+    let reserve = NOMS_RESERVES.iter().any(|r| tronc.eq_ignore_ascii_case(r));
+    (!est_un_mois(&nom) && !reserve).then_some(nom)
+}
+
+/// Le dossier `dossier`, à la racine de la bibliothèque, est-il un projet ? Tout dossier qui
+/// n'est pas un mois et dont le nom ne commence pas par un point — un dossier fait dans le
+/// Finder en est un, même si l'outil ne l'aurait pas nommé ainsi (ADR 0045).
+///
+/// Un nom qui porte `/`, `\`, `:` ou un caractère de contrôle n'en est pas un : joint à la
+/// racine, il en sortirait — `C:` désigne un lecteur sous Windows — ou n'y désignerait pas
+/// un seul dossier.
+pub fn est_un_projet(dossier: &str) -> bool {
+    !dossier.is_empty()
+        && !dossier.starts_with('.')
+        && !est_un_mois(dossier)
+        && !dossier
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'))
+}
+
 fn sans_extension<'a>(fichier: &'a str, extension: &str) -> Option<&'a str> {
     let coupure = fichier.len().checked_sub(extension.len())?;
     let (nom, fin) = (fichier.get(..coupure)?, fichier.get(coupure..)?);
     (fin.eq_ignore_ascii_case(extension) && !nom.is_empty() && !nom.starts_with('.')).then_some(nom)
 }
 
-/// `AAAA-MM`, le mois entre 01 et 12.
-fn est_un_mois(dossier: &str) -> bool {
+/// `AAAA-MM`, le mois entre 01 et 12 : le nom d'un dossier de mois.
+pub fn est_un_mois(dossier: &str) -> bool {
     let o = dossier.as_bytes();
     o.len() == 7
         && o[..4].iter().all(u8::is_ascii_digit)
@@ -310,10 +402,16 @@ mod tests {
         Horodatage::new(2026, 11, 19, 14, 2, 11).unwrap()
     }
 
+    /// Reconnaît `chemin`, relatif à la racine, par `f`.
+    fn reconnu(chemin: &[String], f: fn(&[&str]) -> Option<Emplacement>) -> Option<Emplacement> {
+        f(&chemin.iter().map(String::as_str).collect::<Vec<_>>())
+    }
+
     #[test]
     fn une_capture_se_range_au_mois_sous_sa_date_et_son_application() {
         let e = Emplacement::nouveau(quand(), Some("Safari"), 1);
         assert_eq!(e.nom(), "2026-11-19 14.02.11 Safari");
+        assert_eq!(e.projet(), None);
         assert_eq!(
             e.image_visible(),
             ["2026-11", "2026-11-19 14.02.11 Safari.png"]
@@ -327,6 +425,43 @@ mod tests {
             [".originaux", "2026-11", "2026-11-19 14.02.11 Safari.json"]
         );
         assert_eq!(e.fichier_d_origine(), "2026-11-19 14.02.11 Safari.png");
+    }
+
+    /// La garde de l'ADR 0045 : le dossier d'un projet ne contient que l'image aplatie. Son
+    /// original et son document vont sous le `.originaux` de la racine — copier le dossier du
+    /// projet ne les emporte pas.
+    #[test]
+    fn dans_un_projet_seule_l_image_visible_est_dans_son_dossier() {
+        let e = Emplacement::nouveau(quand(), Some("Teams"), 1).dans_le_projet(Some("Client A"));
+        assert_eq!(e.projet(), Some("Client A"));
+        assert_eq!(
+            e.image_visible(),
+            ["Client A", "2026-11", "2026-11-19 14.02.11 Teams.png"]
+        );
+        assert_eq!(
+            e.image_originale(),
+            [
+                ".originaux",
+                "Client A",
+                "2026-11",
+                "2026-11-19 14.02.11 Teams.png"
+            ]
+        );
+        assert_eq!(
+            e.document(),
+            [
+                ".originaux",
+                "Client A",
+                "2026-11",
+                "2026-11-19 14.02.11 Teams.json"
+            ]
+        );
+        // Le document désigne toujours son original par son seul nom.
+        assert_eq!(e.fichier_d_origine(), "2026-11-19 14.02.11 Teams.png");
+        assert_eq!(
+            e.clone().dans_le_projet(None),
+            Emplacement::nouveau(quand(), Some("Teams"), 1)
+        );
     }
 
     #[test]
@@ -379,6 +514,72 @@ mod tests {
     }
 
     #[test]
+    fn le_nom_d_un_projet_entre_dans_un_nom_de_dossier_partout() {
+        assert_eq!(nom_de_projet("Client A").as_deref(), Some("Client A"));
+        assert_eq!(
+            nom_de_projet("  Refonte : site  ").as_deref(),
+            Some("Refonte site")
+        );
+        // Sortir de la bibliothèque, ou se cacher sous un point : nettoyé.
+        assert_eq!(nom_de_projet("../Ailleurs").as_deref(), Some("Ailleurs"));
+        assert_eq!(nom_de_projet(".originaux").as_deref(), Some("originaux"));
+        assert_eq!(nom_de_projet("C:").as_deref(), Some("C"));
+        assert_eq!(nom_de_projet(" ... "), None);
+        assert_eq!(nom_de_projet(&"x".repeat(80)).unwrap().len(), 60);
+        // Ce que nom_de_projet rend, la bibliothèque le lit comme un projet.
+        for brut in [
+            "Client A",
+            "../Ailleurs",
+            ".originaux",
+            "C:",
+            "2026-13",
+            "COM10",
+        ] {
+            let nom = nom_de_projet(brut).unwrap();
+            assert!(est_un_projet(&nom), "{nom}");
+        }
+    }
+
+    /// La garde : un projet nommé comme un mois se lirait comme le dossier de ce mois, et
+    /// ses captures s'y mêleraient sans que rien le dise.
+    #[test]
+    fn un_projet_ne_s_appelle_pas_comme_un_mois() {
+        assert_eq!(nom_de_projet("2026-11"), None);
+        assert_eq!(nom_de_projet(" 2026-11. "), None);
+        assert!(!est_un_projet("2026-11"));
+        // Ce qui ressemble à un mois sans en être un reste un nom possible.
+        assert_eq!(nom_de_projet("2026-13").as_deref(), Some("2026-13"));
+        assert_eq!(
+            nom_de_projet("2026-11 Client").as_deref(),
+            Some("2026-11 Client")
+        );
+    }
+
+    #[test]
+    fn un_projet_ne_prend_pas_un_nom_que_windows_reserve() {
+        for nom in ["CON", "con", "Nul", "aux.txt", "COM1", "lpt9", "PRN . x"] {
+            assert_eq!(nom_de_projet(nom), None, "{nom}");
+        }
+        assert_eq!(nom_de_projet("Console").as_deref(), Some("Console"));
+        assert_eq!(nom_de_projet("COM10").as_deref(), Some("COM10"));
+    }
+
+    #[test]
+    fn un_dossier_fait_a_la_main_est_un_projet_s_il_n_est_ni_mois_ni_cache() {
+        assert!(est_un_projet("Client A"));
+        assert!(est_un_projet(&"long ".repeat(30)));
+        assert!(est_un_projet("Fin. "));
+        assert!(!est_un_projet(""));
+        assert!(!est_un_projet(".originaux"));
+        assert!(!est_un_projet(".."));
+        assert!(!est_un_projet("2026-11"));
+        assert!(!est_un_projet("a/b"));
+        assert!(!est_un_projet(r"a\b"));
+        assert!(!est_un_projet("C:"));
+        assert!(!est_un_projet("a\nb"));
+    }
+
+    #[test]
     fn une_date_impossible_est_refusee() {
         assert!(Horodatage::new(2026, 13, 1, 0, 0, 0).is_none());
         assert!(Horodatage::new(2026, 0, 1, 0, 0, 0).is_none());
@@ -391,18 +592,22 @@ mod tests {
     #[test]
     fn l_image_visible_et_le_document_se_retrouvent_l_un_l_autre() {
         let e = Emplacement::nouveau(quand(), Some("Safari"), 1);
-        let [mois, fichier] = e.image_visible();
+        for e in [e.clone(), e.clone().dans_le_projet(Some("Client A"))] {
+            assert_eq!(
+                reconnu(&e.image_visible(), Emplacement::de_l_image_visible),
+                Some(e.clone())
+            );
+            assert_eq!(
+                reconnu(&e.document(), Emplacement::du_document),
+                Some(e.clone())
+            );
+            assert_eq!(
+                reconnu(&e.image_originale(), Emplacement::de_l_image_originale),
+                Some(e.clone())
+            );
+        }
         assert_eq!(
-            Emplacement::de_l_image_visible(&mois, &fichier),
-            Some(e.clone())
-        );
-        let [originaux, mois, fichier] = e.document();
-        assert_eq!(
-            Emplacement::du_document(&originaux, &mois, &fichier),
-            Some(e.clone())
-        );
-        assert_eq!(
-            Emplacement::de_l_image_visible("2026-11", "2026-11-19 14.02.11 Safari.PNG"),
+            Emplacement::de_l_image_visible(&["2026-11", "2026-11-19 14.02.11 Safari.PNG"]),
             Some(e)
         );
     }
@@ -414,23 +619,34 @@ mod tests {
             e.texte(),
             [".originaux", "2026-11", "2026-11-19 14.02.11 Safari.txt"]
         );
-        let [originaux, mois, fichier] = e.texte();
-        assert_eq!(
-            Emplacement::du_texte(&originaux, &mois, &fichier),
-            Some(e.clone())
-        );
+        assert_eq!(reconnu(&e.texte(), Emplacement::du_texte), Some(e.clone()));
         // Le texte n'est ni un document, ni une image : rien ne le prend pour une capture.
-        assert_eq!(Emplacement::du_document(&originaux, &mois, &fichier), None);
-        assert_eq!(Emplacement::de_l_image_visible(&mois, &fichier), None);
-        assert_eq!(Emplacement::du_texte("2026-11", "x", "a.txt"), None);
+        assert_eq!(reconnu(&e.texte(), Emplacement::du_document), None);
         assert_eq!(
-            Emplacement::du_texte(".originaux", "2026-11", "a.json"),
+            reconnu(&e.texte()[1..], Emplacement::de_l_image_visible),
+            None
+        );
+        assert_eq!(Emplacement::du_texte(&["2026-11", "x", "a.txt"]), None);
+        assert_eq!(
+            Emplacement::du_texte(&[".originaux", "2026-11", "a.json"]),
             None
         );
         assert_eq!(
-            Emplacement::du_texte(".originaux", "2026-11", ".a.txt.12.provisoire"),
+            Emplacement::du_texte(&[".originaux", "2026-11", ".a.txt.12.provisoire"]),
             None
         );
+        // Dans un projet, il reste à l'écart avec l'original, sous `.originaux/<projet>/`.
+        let dans = e.dans_le_projet(Some("Client A"));
+        assert_eq!(
+            dans.texte(),
+            [
+                ".originaux",
+                "Client A",
+                "2026-11",
+                "2026-11-19 14.02.11 Safari.txt"
+            ]
+        );
+        assert_eq!(reconnu(&dans.texte(), Emplacement::du_texte), Some(dans));
     }
 
     const EMPREINTE: &str = "9f2c000000000000000000000000000000000000000000000000000000000abc";
@@ -506,37 +722,33 @@ mod tests {
 
     #[test]
     fn ce_qui_n_est_pas_range_ainsi_n_est_pas_reconnu() {
+        let visible = Emplacement::de_l_image_visible;
+        assert_eq!(visible(&["Bureau", "capture.png"]), None);
+        assert_eq!(visible(&["2026-13", "capture.png"]), None);
+        assert_eq!(visible(&["2026-1", "capture.png"]), None);
+        assert_eq!(visible(&["2026-11", "capture.json"]), None);
+        assert_eq!(visible(&["2026-11", ".png"]), None);
+        assert_eq!(visible(&["2026-11", ".cache.png"]), None);
+        assert_eq!(visible(&["capture.png"]), None);
+        // Un original n'est pas une image visible d'un projet nommé « .originaux ».
+        assert_eq!(visible(&[".originaux", "2026-11", "a.png"]), None);
+        assert_eq!(visible(&["Client A", "Bureau", "a.png"]), None);
+        assert_eq!(visible(&["a", "Client A", "2026-11", "a.png"]), None);
+        let document = Emplacement::du_document;
+        assert_eq!(document(&["originaux", "2026-11", "a.json"]), None);
+        assert_eq!(document(&[".originaux", "2026-11", "a.png"]), None);
+        assert_eq!(document(&[".originaux", "11-2026", "a.json"]), None);
         assert_eq!(
-            Emplacement::de_l_image_visible("Bureau", "capture.png"),
+            document(&[".originaux", ".cache", "2026-11", "a.json"]),
             None
         );
         assert_eq!(
-            Emplacement::de_l_image_visible("2026-13", "capture.png"),
+            document(&[".originaux", "2026-10", "2026-11", "a.json"]),
             None
         );
+        assert_eq!(document(&["Client A", "2026-11", "a.json"]), None);
         assert_eq!(
-            Emplacement::de_l_image_visible("2026-1", "capture.png"),
-            None
-        );
-        assert_eq!(
-            Emplacement::de_l_image_visible("2026-11", "capture.json"),
-            None
-        );
-        assert_eq!(Emplacement::de_l_image_visible("2026-11", ".png"), None);
-        assert_eq!(
-            Emplacement::de_l_image_visible("2026-11", ".cache.png"),
-            None
-        );
-        assert_eq!(
-            Emplacement::du_document("originaux", "2026-11", "a.json"),
-            None
-        );
-        assert_eq!(
-            Emplacement::du_document(".originaux", "2026-11", "a.png"),
-            None
-        );
-        assert_eq!(
-            Emplacement::du_document(".originaux", "11-2026", "a.json"),
+            Emplacement::de_l_image_originale(&[".originaux", "2026-11", "a.json"]),
             None
         );
     }

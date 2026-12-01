@@ -388,6 +388,15 @@ impl Appli {
         matches!(self.en_attente, Some(EnAttente::Fermer))
     }
 
+    /// L'image visible de la bibliothèque ouverte ici : la fenêtre de la bibliothèque ne la
+    /// déplace pas d'un projet à l'autre (issue #68).
+    pub fn visible_ouverte(&self) -> Option<PathBuf> {
+        self.capture
+            .as_ref()
+            .and_then(Capture::visible)
+            .map(Path::to_path_buf)
+    }
+
     /// L'image visible de la bibliothèque réécrite depuis la dernière fois.
     pub fn visible_reecrite(&mut self) -> Option<PathBuf> {
         self.visible_reecrite.take()

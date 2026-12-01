@@ -10,7 +10,9 @@ langue de l'application
 mises à jour
 ([ADR 0026](adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)) et la
 réduction des captures à 1×
-([ADR 0028](adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md)).
+([ADR 0028](adr/0028-une-image-dit-sa-densite-dans-son-png-et-l-image-qui-sort-se.md)) et le
+projet où se rangent les nouvelles captures
+([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)).
 
 | Système | Fichier |
 |---|---|
@@ -48,7 +50,7 @@ langue qui manque, si.
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
 | 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
-| 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | pas encore publiée |
+| 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | à paraître |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -57,7 +59,8 @@ dès que les mises à jour ne sont plus automatiques, en version 4 dès que les 
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
 que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture,
 en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
-langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré.
+langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré ou qu'un
+projet est en cours.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -281,6 +284,27 @@ minuscules confondues, et aucun ne s'appelle *Capture-Craft*.
 **`theme`** — version 7, facultatif : le nom du thème où s'ouvre l'éditeur, l'un de `themes`
 à la lettre près. Absent, l'éditeur s'ouvre sur *Capture-Craft*. Choisir un thème dans le menu
 de l'éditeur l'écrit ici.
+
+**`projet`** — version 7, facultatif : le projet où se rangent les nouvelles captures, le nom
+de son dossier à la racine de la bibliothèque
+([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)).
+Absent, elles se rangent sans projet, dans les dossiers de mois de la racine. Le menu de
+l'icône et la fenêtre de la bibliothèque le changent ; la fenêtre des réglages ne le montre
+pas.
+
+```json
+"projet": "Client A"
+```
+
+Le nom est celui d'un dossier que l'outil sait créer partout : sans `/ \ : * ? " < > |` ni
+caractère de contrôle, sans espace ni point aux bouts, soixante caractères au plus, ni en
+forme de mois (`2026-11`), ni un nom que Windows réserve (`CON`, `PRN`, `AUX`, `NUL`, `COM1`
+à `COM9`, `LPT1` à `LPT9`). Un autre nom rend la configuration illisible : le fichier voyage
+d'une machine à l'autre, et un chemin comme `../Ailleurs` rangerait les captures hors de la
+bibliothèque. Un dossier disparu n'est pas une erreur : la capture suivante le recrée.
+
+Tant que la configuration est illisible, le menu de l'icône et la bibliothèque refusent de
+changer le projet, et le disent : l'écrire remplacerait le fichier, filigrane compris.
 
 **`filigrane`** :
 

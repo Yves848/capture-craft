@@ -195,9 +195,10 @@ impl FenetreDesReglages {
     }
 
     /// Ce qu'une autre fenêtre a écrit dans la configuration — l'éditeur, ses thèmes (issue
-    /// #64) — entre dans le brouillon : sans quoi le réglage suivant, proposé de lui,
-    /// l'effacerait sans rien dire. Un brouillon que la configuration refuse garde ce qu'on y
-    /// tape ; les thèmes y sont ceux de la configuration.
+    /// #64) ; le menu de l'icône, le projet en cours (issue #68) — entre dans le brouillon :
+    /// sans quoi le réglage suivant, proposé de lui, l'effacerait sans rien dire. Un brouillon
+    /// en attente, ou que la configuration refuse, garde ce qu'on y tape ; les thèmes et le
+    /// projet y sont ceux de la configuration.
     fn suivre_la_configuration(&mut self) {
         let generation = self.configuration.generation();
         if generation == self.generation {
@@ -212,6 +213,7 @@ impl FenetreDesReglages {
             for c in [&mut self.brouillon, &mut self.propose] {
                 c.themes = en_vigueur.themes.clone();
                 c.theme = en_vigueur.theme.clone();
+                c.projet = en_vigueur.projet.clone();
             }
         }
     }
@@ -1768,6 +1770,21 @@ mod tests {
         f.suivre_la_configuration();
         assert_eq!(f.brouillon.prereglages[0].nom, "  ");
         assert_eq!(f.brouillon.themes, ecrite.themes);
+
+        // Le projet choisi dans le menu de l'icône (issue #68), le brouillon toujours refusé :
+        // le nom corrigé, le réglage suivant garde le projet.
+        let mut ecrite = f.configuration.configuration();
+        ecrite.projet = Some("Client A".into());
+        f.configuration.appliquer(ecrite).unwrap();
+        f.suivre_la_configuration();
+        f.brouillon.prereglages[0].nom = "Zone".into();
+        f.appliquer();
+        assert!(f.refus.is_none(), "{:?}", f.refus);
+        assert_eq!(
+            f.configuration.configuration().projet.as_deref(),
+            Some("Client A"),
+            "le réglage a remis l'ancien projet"
+        );
     }
 
     #[test]

@@ -61,7 +61,8 @@ mod theme;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
 pub use bibliotheque::{
-    DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, TexteDeCapture, nom_d_application,
+    DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, TexteDeCapture, est_un_mois, est_un_projet,
+    nom_d_application, nom_de_projet,
 };
 pub use cadre::{
     Bord, Bordure, COULEURS_MAX_DEGRADE, COULEURS_MIN_DEGRADE, Cadre, Cote, Degrade, Emprise,
