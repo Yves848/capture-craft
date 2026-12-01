@@ -40,6 +40,41 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Le menu de l'icône** (issue #61). Il ne capturait qu'une zone. Il capture maintenant une
+zone, une fenêtre, l'écran entier ou du texte, et lance chaque préréglage. *Copier une capture
+récente* montre les cinq dernières ; un clic en copie une, comme *Copier* de la bibliothèque.
+Un raccourci n'est affiché à droite d'une entrée que s'il marche.
+
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe`. Le menu s'ouvre d'un
+clic sur l'icône de Capture-Craft dans la zone de notification — sous la flèche `^` si elle
+y est cachée :
+
+- **les quatre captures** : *Capturer une fenêtre* ouvre la sélection en mode fenêtre, *Capturer
+  du texte* en mode texte. *Capturer l'écran entier* range tout l'écran principal, sans
+  sélection. Dans les trois cas, **le menu ne doit pas être dans l'image** : regarde la
+  vignette, ou ouvre la capture dans l'éditeur ;
+- **le raccourci affiché** : *Capturer une zone* porte `Impr. écran`, aligné à droite ;
+- **les préréglages** : dans *Paramètres…*, fais-en deux — « Zone puis copier » sur
+  `Ctrl+Maj+C`, *Copier l'image* seule, et « Fenêtre puis éditeur », sans raccourci, en mode
+  *Fenêtre*, *Ouvrir dans l'éditeur* seule. Rouvre le menu : les deux y sont, dans cet ordre,
+  `Ctrl+Maj+C` à droite du premier, rien à droite du second. Choisis « Fenêtre puis éditeur » :
+  la sélection s'ouvre en mode fenêtre, puis l'éditeur. Supprime-le dans *Paramètres…* : il
+  quitte le menu ;
+- **un raccourci qui ne marche pas** : si une autre application garde `Ctrl+Maj+C`, l'accueil
+  le dit, et l'entrée du menu reste, sans raccourci ;
+- **les captures récentes** : après quelques captures, *Copier une capture récente ▸* montre
+  les cinq dernières, la plus récente en haut : « 1 déc. · 14:02 — Code ». Choisis-en une,
+  puis colle (`Ctrl+V`) dans Paint ou une conversation : c'est elle, avec ses annotations s'il
+  y en a. Dis-moi si `Ctrl+V` colle directement dans l'application où tu étais, ou s'il faut
+  d'abord la recliquer ;
+- **une capture jetée** : jette la plus récente dans la bibliothèque, ferme celle-ci, rouvre
+  le menu : elle n'y est plus. Sans aucune capture, la ligne grisée *Aucune capture pour
+  l'instant* le dit.
+
+Vu sous Linux : les tests — le menu n'existe pas sous Linux. **Jamais vu** : tout le reste, sur
+le PC — le menu lui-même, le temps qu'il met à s'effacer avant que l'écran soit figé, le
+raccourci aligné à droite.
+
 **Les tampons** (issue #53). L'outil *Tampon*, `I`, le sceau de la barre, ouvre un tiroir à
 droite : tes tampons, des icônes, et des encreurs — « APPROUVÉ », « CONFIDENTIEL »… Un clic
 sur la capture pose le tampon choisi à sa taille ; un glissé lui donne la sienne, sans le
