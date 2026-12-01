@@ -47,8 +47,9 @@ le z4 ou le xps, avec `windows\capture-craft.exe` :
 - **une couleur connue** : ouvre Paint, prends le rouge de sa palette et peins un trait épais.
   `Impr. écran`, la souris sur le trait : la bande sous la loupe dit **`#ed1c24`**. Appuie
   sur `C` : la sélection se ferme, et rien n'entre dans la bibliothèque. Paint doit revenir
-  devant ; dis-moi s'il ne revient pas. Colle dans le Bloc-notes : `#ed1c24`. Si tu lis une autre valeur, dis-la-moi, et dis-moi si
-  le HDR est allumé sur cet écran (*Paramètres › Système › Écran*) ;
+  devant ; dis-moi s'il ne revient pas. Colle dans le Bloc-notes : `#ed1c24`. Si tu lis une
+  autre valeur, dis-la-moi, et dis-moi si le HDR est allumé sur cet écran (*Paramètres ›
+  Système › Écran*) ;
 - **le pixel cerné** : la loupe avance d'un pixel entier, et le petit carré au milieu, là où
   s'arrête la croix rouge, est le pixel copié. Approche-toi d'un filet d'un pixel — le bord
   d'une fenêtre — : quand le carré est à côté du filet, c'est la couleur d'à côté qui s'écrit ;
@@ -61,18 +62,24 @@ le z4 ou le xps, avec `windows\capture-craft.exe` :
 - **le bas de l'écran** : la loupe et sa bande passent au-dessus du pointeur près du bord bas,
   et restent entières ; près de la barre des modes, la bande se lit par-dessus elle.
 
+**Ctrl+Q ne ferme plus de fenêtre** (issue #65). Il fermait celle qui avait le clavier :
+l'éditeur, sans rien demander si le document était enregistré. À essayer sur le PC, le z4 ou
+le xps, avec `windows\capture-craft.exe` :
+
+- **l'éditeur** : ouvre une capture, enregistre (`Ctrl+S`), puis `Ctrl+Q` : l'éditeur reste
+  ouvert. Fais de même dans la bibliothèque et dans *Paramètres…* : rien ne se ferme ;
+- **les fermetures qui restent** : `Alt+F4` ou la case ✕ ferment l'éditeur, qui demande
+  d'enregistrer si le document a changé ; *Quitter Capture-Craft*, dans le menu de l'icône,
+  quitte.
+
+Vu sous Linux : le test, rouge tant que le raccourci d'egui reste, vert sans lui. **Jamais
+vu** : Windows.
+
 **La version d'essai a son propre nom sur le Mac** (issue #69). Elle s'appelle « Capture-Craft
 essai » et n'enlève plus l'autorisation d'enregistrer l'écran à la version installée dans
-`/Applications`. À essayer sur le Mac :
-
-- quitte la version installée, ouvre l'essai, fais une capture : macOS demande l'autorisation
-  pour **« Capture-Craft essai »**. Accorde-la, quitte, relance, capture : elle marche ;
-- dans *Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de
-  l'audio du système*, il y a **deux lignes**, « Capture-Craft » et « Capture-Craft essai »,
-  toutes les deux cochées ;
-- quitte l'essai, relance la version installée, capture : elle marche **sans** rien redemander ;
-- les essais plus anciens, dans `~/Downloads/capture-craft-…`, portent encore l'ancien
-  identifiant : ne les autorise pas, jette-les.
+`/Applications`. Rien à essayer : l'issue est fermée sur ce qui a été vu sans l'écran du Mac
+(A-45). Les essais plus anciens, dans `~/Downloads/capture-craft-…`, portent encore l'ancien
+identifiant : ne les autorise pas.
 
 **La vignette : enregistrer sous, rouvrir, clic droit** (issue #60). À essayer sur le PC, le
 z4 ou le xps, avec `windows\capture-craft.exe`. Fais deux ou trois captures, `Impr. écran` :

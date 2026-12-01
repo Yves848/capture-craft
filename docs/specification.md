@@ -280,6 +280,10 @@ Elles valent pour toute fonction, présente ou à venir.
   et en QWERTY.
 - Un raccourci s'enregistre par la position de la touche et s'affiche par son étiquette sur
   le clavier actif.
+- **Aucun raccourci ne ferme de fenêtre** sous Windows et Linux : Ctrl+Q n'est pas un geste
+  de Windows, et Q touche A, Z et S en AZERTY. Une fenêtre se ferme par sa case ou Alt+F4 ;
+  l'application se quitte depuis le menu de son icône, ou en fermant l'accueil sous Linux
+  (issue #65).
 - **Le raccourci d'un préréglage** suit ces règles par construction : ⇧ avec ⌘ ou ⌥ — Ctrl ou
   Alt sous Windows, jamais les deux —, et une lettre à la même place en AZERTY et en QWERTY
   (toutes sauf A, M, Q, W et Z), un chiffre de la rangée du haut — ⇧ est là — ou F1 à F12. Il
