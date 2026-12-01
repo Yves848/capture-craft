@@ -15,8 +15,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
-    Alignement, Annotation, Cote, Document, Emprise, FormeDeBulle, FormeEtape, ImageRvba, Lien,
-    OPACITE_PLEINE, Point, Queue, Silhouette, SortieDeLImage,
+    Alignement, Annotation, Configuration, Cote, Document, Emprise, FormeDeBulle, FormeEtape,
+    ImageRvba, Lien, NOM_MAX_DE_THEME, OPACITE_PLEINE, Point, Queue, Silhouette, SortieDeLImage,
+    THEME_PAR_DEFAUT, THEMES_MAX, Theme, meme_nom,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
@@ -30,6 +31,7 @@ use crate::cadres::{self, ReglagesCadre, Style, palette_du_cadre};
 use crate::chrome::{self, Apercu, Element, Evenement, Genre, Groupe, Menu, Reglage, Section};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration::{self, Partage, Tampon};
+use crate::styles::{self, Styles, refus_du_nom};
 
 /// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
 const COPIE: &str = "copier-editeur";
@@ -71,6 +73,29 @@ const MENU_STYLE: &str = "menu-style";
 const MENU_TAILLE: &str = "menu-taille";
 const MENU_DISPOSITION: &str = "menu-disposition";
 const OPACITE: &str = "opacite";
+const OMBRE: &str = "ombre";
+const MENU_THEME: &str = "menu-theme";
+const THEMES: &str = "themes";
+const GESTES_DU_THEME: &str = "gestes-du-theme";
+/// Les réglages de la barre qui font le style d'un outil : ce qu'on y choisit va au style des
+/// outils réglés (ADR 0046). La forme d'une zone, le numéro d'une étape n'en sont pas ; ni le
+/// choix d'un outil ou d'un thème, qui changent les réglages sans rien choisir.
+const CLES_DU_STYLE: [&str; 14] = [
+    COULEUR,
+    TAILLE,
+    FORME_ETAPE,
+    MOTIF,
+    FLECHE,
+    STYLE_DE_TEXTE,
+    SILHOUETTE,
+    FORME_DE_BULLE,
+    QUEUE,
+    HABILLAGE,
+    ALIGNEMENT,
+    LIEN,
+    OPACITE,
+    OMBRE,
+];
 
 /// Les opacités d'un tampon que propose la barre, en pourcents, dans l'ordre de
 /// `Icone::Opacite`.
@@ -209,7 +234,19 @@ pub struct Appli {
     rendeur: Rendeur,
     capture: Option<Capture>,
     outil: Outil,
+    /// Les réglages de l'outil en main : son style, et ce qui n'est à aucun outil.
     reglages: Reglages,
+    /// Le style de chaque outil (issue #64, ADR 0046) : celui du thème en cours, et ce que la
+    /// barre y a changé depuis.
+    styles: Styles,
+    /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
+    /// « Enregistrer dans » remplace, et à quoi les styles se comparent.
+    theme: Theme,
+    /// Les thèmes de la configuration, lus à sa génération `generation_des_themes`.
+    themes: Vec<Theme>,
+    generation_des_themes: u64,
+    /// Le dialogue « Nouveau thème… », ouvert : le nom qu'on y tape.
+    nouveau_theme: Option<String>,
     /// Le dernier style de cadre choisi, et ses réglages : ce que le cadre d'un document
     /// ne dit pas — la couleur d'un autre style — en vient.
     reglages_cadre: ReglagesCadre,
@@ -250,11 +287,19 @@ impl Appli {
         racine: Result<PathBuf, String>,
         configuration: Partage,
     ) -> Self {
+        // L'éditeur s'ouvre sur le thème en cours.
+        let (theme, themes, generation_des_themes) = lire_les_themes(&configuration);
+        let styles = Styles::du_theme(&theme);
         let mut appli = Appli {
             rendeur: Rendeur::lancer(ctx.clone(), Appli::identifiant()),
             capture: None,
             outil: Outil::Fleche,
-            reglages: Reglages::default(),
+            reglages: styles.reglages_de(Outil::Fleche, &Reglages::default()),
+            styles,
+            theme,
+            themes,
+            generation_des_themes,
+            nouveau_theme: None,
             reglages_cadre: ReglagesCadre::default(),
             damier: None,
             message: None,
@@ -558,6 +603,9 @@ impl Appli {
 
     fn choisir_outil(&mut self, outil: Outil) {
         self.outil = outil;
+        // L'outil pris, son style : la sélection et le cadre n'en ont pas, et gardent celui
+        // d'avant.
+        self.styles.porter_sur(outil, &mut self.reglages);
         // Le tracé d'un détourage appartient à l'outil tampon ; le prendre relit ses tampons,
         // qu'on a pu déposer dans leur dossier.
         if outil == Outil::Tampon {
@@ -577,6 +625,206 @@ impl Appli {
                 capture.edition.abandonner_texte();
                 self.signaler((tr().editeur.texte_abandonne)(&raison));
             }
+        }
+    }
+
+    // --- Les thèmes (issue #64, ADR 0046) ------------------------------------------------
+
+    /// Prend `theme` : le style de chaque outil, celui de l'outil en main, et celui des
+    /// annotations choisies, sauf des masques — en une étape de l'historique. La configuration
+    /// retient le thème où l'éditeur s'ouvrira.
+    fn choisir_le_theme(&mut self, theme: Theme) {
+        self.styles = Styles::du_theme(&theme);
+        self.styles.porter_sur(self.outil, &mut self.reglages);
+        if let Some(c) = &mut self.capture {
+            c.edition.styler_la_selection(&self.styles, &self.reglages);
+        }
+        let nom = (!meme_nom(&theme.nom, THEME_PAR_DEFAUT)).then(|| theme.nom.clone());
+        self.theme = theme;
+        if self.configuration.configuration().theme != nom {
+            self.ecrire_les_themes(|c| c.theme = nom);
+        }
+    }
+
+    /// Enregistre les styles de l'éditeur dans le thème en cours.
+    fn enregistrer_le_theme(&mut self) {
+        let theme = self.styles.vers_theme(&self.theme.nom);
+        let nom = theme.nom.clone();
+        if nom == THEME_PAR_DEFAUT || !self.themes.iter().any(|t| t.nom == nom) {
+            return;
+        }
+        let ecrit = self.ecrire_les_themes(|c| {
+            if let Some(t) = c.themes.iter_mut().find(|t| t.nom == nom) {
+                *t = theme;
+            }
+        });
+        if ecrit {
+            self.dire((tr().themes.enregistre)(&nom));
+        }
+    }
+
+    /// Ouvre le dialogue « Nouveau thème… », un nom libre proposé — ou dit pourquoi aucun
+    /// thème ne peut s'ajouter.
+    fn ouvrir_le_nouveau_theme(&mut self) {
+        let t = &tr().themes;
+        if let Some(illisible) = self.configuration.illisible() {
+            self.signaler((t.configuration_illisible)(&illisible));
+            return;
+        }
+        if self.themes.len() >= THEMES_MAX {
+            self.signaler((t.trop_de_themes)(THEMES_MAX));
+            return;
+        }
+        let propose = (1..)
+            .map(t.nom_propose)
+            .find(|nom| refus_du_nom(nom, &self.themes, None).is_none())
+            .expect("un nom libre finit par se trouver");
+        self.nouveau_theme = Some(propose);
+    }
+
+    /// Crée le thème `nom` des styles de l'éditeur, et en fait le thème en cours.
+    fn creer_le_theme(&mut self, nom: String) {
+        if let Some(refus) = refus_du_nom(&nom, &self.themes, None) {
+            self.signaler(refus);
+            return;
+        }
+        let theme = self.styles.vers_theme(&nom);
+        let ecrit = self.ecrire_les_themes(|c| {
+            c.themes.push(theme);
+            c.theme = Some(nom.clone());
+        });
+        if ecrit {
+            self.dire((tr().themes.enregistre)(&nom));
+        }
+    }
+
+    /// Écrit dans la configuration ce que `changer` fait de ses thèmes, puis les relit. Une
+    /// configuration qui ne se lit pas ne s'écrit pas d'ici : le fichier serait remplacé par
+    /// les réglages par défaut et un thème, sans qu'on l'ait voulu. Rend vrai si c'est écrit.
+    fn ecrire_les_themes(&mut self, changer: impl FnOnce(&mut Configuration)) -> bool {
+        let t = &tr().themes;
+        if let Some(illisible) = self.configuration.illisible() {
+            self.signaler((t.configuration_illisible)(&illisible));
+            return false;
+        }
+        let mut configuration = self.configuration.configuration();
+        changer(&mut configuration);
+        let ecrit = self
+            .configuration
+            .appliquer(configuration)
+            .and_then(|()| self.configuration.enregistrer().map(|_| ()));
+        let (theme, themes, generation) = lire_les_themes(&self.configuration);
+        (self.theme, self.themes, self.generation_des_themes) = (theme, themes, generation);
+        match ecrit {
+            Ok(()) => true,
+            Err(raison) => {
+                self.signaler((t.pas_enregistre)(&raison));
+                false
+            }
+        }
+    }
+
+    /// Suit les thèmes qu'une autre fenêtre a changés — les réglages les renomment et les
+    /// retirent. Le thème en cours renommé garde les styles de l'éditeur, et ce qu'on y a
+    /// changé ; retiré, ou remplacé, l'éditeur prend celui qui le remplace.
+    fn suivre_les_themes(&mut self) {
+        if self.configuration.generation() == self.generation_des_themes {
+            return;
+        }
+        let (theme, themes, generation) = lire_les_themes(&self.configuration);
+        self.themes = themes;
+        self.generation_des_themes = generation;
+        if theme == self.theme {
+            return;
+        }
+        if !theme.memes_styles(&self.theme) {
+            self.styles = Styles::du_theme(&theme);
+            self.styles.porter_sur(self.outil, &mut self.reglages);
+        }
+        self.theme = theme;
+    }
+
+    /// Le dialogue « Nouveau thème… » : un nom, que le cœur accepterait.
+    fn dialogue_du_nouveau_theme(&mut self, ctx: &egui::Context) {
+        let Some(nom) = &mut self.nouveau_theme else {
+            return;
+        };
+        let t = &tr().themes;
+        let j = apparence::jetons(ctx);
+        let m = apparence::mesures();
+        let refus = refus_du_nom(nom.trim(), &self.themes, None);
+        let mut issue = None;
+        let cadre = Frame::new()
+            .fill(j.fenetre)
+            .stroke(Stroke::new(1.0, j.filet))
+            .corner_radius(CornerRadius::same(m.arrondi_fenetre))
+            .shadow(apparence::ombre_de_fenetre(&j, m))
+            .inner_margin(Margin::same(20));
+        let modal = egui::Modal::new(Id::unique("dialogue-du-nouveau-theme"))
+            .frame(cadre)
+            .show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.label(
+                    RichText::new(t.titre_du_nouveau_theme)
+                        .font(apparence::gras(m.titre))
+                        .color(j.texte),
+                );
+                ui.add_space(8.0);
+                ui.label(RichText::new(t.explication_du_nouveau_theme).color(j.texte_second));
+                ui.add_space(12.0);
+                let champ = ui.add(
+                    TextEdit::singleline(nom)
+                        .char_limit(NOM_MAX_DE_THEME)
+                        .hint_text(t.nom)
+                        .desired_width(f32::INFINITY),
+                );
+                if ui.memory(|memoire| memoire.focused().is_none()) {
+                    champ.request_focus();
+                }
+                let entree = champ.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                if let Some(refus) = &refus {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(refus).color(j.erreur));
+                }
+                ui.add_space(16.0);
+                ui.horizontal(|ui| {
+                    for reponse in composants::ordre_des_reponses(m.dialogue) {
+                        match reponse {
+                            Reponse::Principale => {
+                                let permis = refus.is_none();
+                                if composants::bouton_principal(
+                                    ui, None, t.creer, permis, None, None,
+                                )
+                                .clicked()
+                                {
+                                    issue = Some(true);
+                                }
+                            }
+                            Reponse::Annuler => {
+                                if composants::bouton_secondaire(ui, tr().commun.annuler).clicked()
+                                {
+                                    issue = Some(false);
+                                }
+                            }
+                            Reponse::Autre => {}
+                        }
+                    }
+                });
+                if entree && refus.is_none() {
+                    issue = Some(true);
+                }
+            });
+        if issue.is_none() && modal.should_close() {
+            issue = Some(false);
+        }
+        match issue {
+            Some(true) => {
+                let nom = nom.trim().to_owned();
+                self.nouveau_theme = None;
+                self.creer_le_theme(nom);
+            }
+            Some(false) => self.nouveau_theme = None,
+            None => {}
         }
     }
 
@@ -992,6 +1240,10 @@ impl Appli {
                 Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
             ),
         ];
+        // Le thème avant les menus de l'outil : il en donne le style, qu'ils retouchent. Entre
+        // deux menus, l'écart est le plus court : la barre la plus chargée tient encore à 1280
+        // points de large sous l'allure de Windows.
+        debut.push(Element::Menu(self.menu_des_themes()));
         debut.extend(self.reglages_de_la_barre());
         chrome::Barre {
             debut,
@@ -1072,6 +1324,72 @@ impl Appli {
             .as_ref()
             .and_then(|c| c.edition.habit_des_textes())
             .unwrap_or_else(|| Habit::des(&self.reglages))
+    }
+
+    /// L'ombre que la barre montre, quand ce qu'on règle peut en porter une hors d'une bulle —
+    /// la bulle a la sienne, avec son bord : celle des annotations choisies, vraie si toutes
+    /// l'ont ; celle du texte en saisie ; à défaut celle des réglages. `None` sans rien
+    /// d'ombrable : un masque, un projecteur, une loupe, le surligneur.
+    fn ombre_montree(&self, reglable: Reglable, choisies: &[Annotation]) -> Option<bool> {
+        if reglable == Reglable::Texte
+            && matches!(
+                self.style_de_texte_montre(),
+                StyleTexte::Encadre | StyleTexte::Bulle
+            )
+        {
+            return None;
+        }
+        if !choisies.is_empty() {
+            return self.capture.as_ref()?.edition.ombre_des_choisies();
+        }
+        if !styles::porte_une_ombre(self.outil) {
+            return None;
+        }
+        let en_saisie = self
+            .capture
+            .as_ref()
+            .and_then(|c| c.edition.habit_des_textes())
+            .map(|habit| habit.ombre);
+        Some(en_saisie.unwrap_or(self.reglages.ombre))
+    }
+
+    /// Le menu des thèmes (issue #64, ADR 0046) : le thème fourni et ceux de la configuration,
+    /// le thème en cours coché ; enregistrer les styles dans le thème en cours, en créer un.
+    fn menu_des_themes(&self) -> Menu {
+        let t = &tr().themes;
+        let fourni = Theme::capture_craft();
+        let themes = std::iter::once(&fourni)
+            .chain(&self.themes)
+            .map(|theme| {
+                chrome::Article::new(Icone::Theme, theme.nom.clone())
+                    .actif(theme.nom == self.theme.nom)
+            })
+            .collect();
+        // Le thème fourni ne s'écrit pas ; un thème que les styles n'ont pas quitté n'a rien
+        // à recevoir.
+        let a_enregistrer = self.theme.nom != THEME_PAR_DEFAUT
+            && self.styles.vers_theme(&self.theme.nom) != self.theme;
+        let gestes = vec![
+            chrome::Article::new(Icone::Enregistrer, (t.enregistrer_dans)(&self.theme.nom))
+                .permis(a_enregistrer),
+            chrome::Article::new(Icone::Plus, t.nouveau_theme),
+        ];
+        Menu {
+            cle: MENU_THEME,
+            nom: t.theme.into(),
+            apercu: Apercu::Icone(Icone::Theme),
+            sections: vec![
+                Section::new(
+                    t.themes,
+                    Reglage::Liste(Groupe::new(THEMES, Genre::Exclusif, themes)),
+                ),
+                Section::sans_titre(Reglage::Liste(Groupe::new(
+                    GESTES_DU_THEME,
+                    Genre::Actions,
+                    gestes,
+                ))),
+            ],
+        }
     }
 
     /// Le lien que la barre montre : celui des loupes choisies si elles l'ont toutes, à
@@ -1408,7 +1726,7 @@ impl Appli {
                         vec![
                             chrome::Article::new(Icone::Habillage(0), o.bord_de_bulle)
                                 .actif(habit.bord),
-                            chrome::Article::new(Icone::Habillage(1), o.ombre_de_bulle)
+                            chrome::Article::new(Icone::Habillage(1), o.ombre_portee)
                                 .actif(habit.ombre),
                         ],
                     )),
@@ -1481,6 +1799,16 @@ impl Appli {
                             chrome::Article::new(icone, nom).actif(self.reglages.motif == motif)
                         })
                         .collect(),
+                )),
+            ));
+        }
+        if let Some(ombre) = self.ombre_montree(reglable, choisies) {
+            style.push(Section::new(
+                b.ombre,
+                Reglage::Groupe(Groupe::new(
+                    OMBRE,
+                    Genre::Bascules,
+                    vec![chrome::Article::new(Icone::Habillage(1), o.ombre_portee).actif(ombre)],
                 )),
             ));
         }
@@ -1739,293 +2067,361 @@ impl Appli {
     }
 
     /// Fait ce que le chrome a reçu.
+    /// Ce que la barre a reçu. Un choix de style va aussi au style des outils qu'il règle —
+    /// ceux des annotations choisies, ou l'outil en main —, champ par champ (ADR 0046).
     fn appliquer(&mut self, ctx: &egui::Context, evenements: Vec<Evenement>) {
         for evenement in evenements {
-            match evenement {
-                Evenement::Clic { cle: TIROIR, .. } => self.basculer_le_tiroir(ctx),
-                Evenement::Clic {
-                    cle: FICHIER,
-                    index: 0,
-                } => self.dialogue_ouvrir(),
-                Evenement::Clic { cle: FICHIER, .. } => {
-                    self.enregistrer();
+            let du_style =
+                matches!(&evenement, Evenement::Clic { cle, .. } if CLES_DU_STYLE.contains(cle));
+            let avant = du_style.then(|| (self.reglages.clone(), self.outils_regles()));
+            self.appliquer_un(ctx, evenement);
+            if let Some((avant, outils)) = avant
+                && self.reglages != avant
+            {
+                self.styles.retenir(&outils, &avant, &self.reglages);
+                // Ce qu'on a changé sur d'autres outils ne change pas celui en main.
+                self.styles.porter_sur(self.outil, &mut self.reglages);
+            }
+        }
+    }
+
+    /// Les outils dont la barre règle le style : ceux des annotations choisies ; à défaut,
+    /// celui du texte en saisie — une bulle reprise par l'outil texte reste une bulle —, ou
+    /// l'outil en main.
+    fn outils_regles(&self) -> Vec<Outil> {
+        let mut outils = Vec::new();
+        for a in self.choisies() {
+            let outil = styles::outil_de(&a);
+            if !outils.contains(&outil) {
+                outils.push(outil);
+            }
+        }
+        if outils.is_empty() {
+            let bulle_en_saisie = self
+                .capture
+                .as_ref()
+                .and_then(|c| c.edition.texte_en_cours())
+                .is_some_and(|t| t.pointe().is_some());
+            outils.push(if bulle_en_saisie {
+                Outil::Bulle
+            } else {
+                self.outil
+            });
+        }
+        outils
+    }
+
+    fn appliquer_un(&mut self, ctx: &egui::Context, evenement: Evenement) {
+        match evenement {
+            Evenement::Clic { cle: TIROIR, .. } => self.basculer_le_tiroir(ctx),
+            Evenement::Clic {
+                cle: FICHIER,
+                index: 0,
+            } => self.dialogue_ouvrir(),
+            Evenement::Clic { cle: FICHIER, .. } => {
+                self.enregistrer();
+            }
+            Evenement::Clic {
+                cle: HISTORIQUE,
+                index: 0,
+            } => self.annuler(),
+            Evenement::Clic {
+                cle: HISTORIQUE, ..
+            } => self.retablir(),
+            Evenement::Clic { cle: OUTILS, index } => {
+                if let Some(&outil) = Outil::TOUS.get(index) {
+                    self.choisir_outil(outil);
                 }
-                Evenement::Clic {
-                    cle: HISTORIQUE,
-                    index: 0,
-                } => self.annuler(),
-                Evenement::Clic {
-                    cle: HISTORIQUE, ..
-                } => self.retablir(),
-                Evenement::Clic { cle: OUTILS, index } => {
-                    if let Some(&outil) = Outil::TOUS.get(index) {
-                        self.choisir_outil(outil);
-                    }
-                }
-                Evenement::Clic { cle: EXPORTER, .. } => self.exporter(),
-                Evenement::Clic {
-                    cle: OPACITE,
-                    index,
-                } => {
-                    if let Some(&opacite) = OPACITES.get(index) {
-                        self.reglages.opacite_du_tampon = opacite;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.opacifier_les_tampons(opacite);
-                        }
-                    }
-                }
-                Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
-                Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
-                Evenement::Clic { cle: ZONE, index } => {
-                    let Some(&forme) = FormeDeZone::TOUTES.get(index) else {
-                        continue;
-                    };
-                    let actuelle = if self.outil == Outil::Masque {
-                        &mut self.reglages.zone_du_masque
-                    } else {
-                        &mut self.reglages.zone_de_selection
-                    };
-                    if *actuelle != forme {
-                        *actuelle = forme;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.abandonner_geste();
-                        }
-                    }
-                }
-                Evenement::Clic {
-                    cle: COULEUR,
-                    index,
-                } => {
-                    if let Some(&(_, couleur)) = palette().get(index) {
-                        self.reglages.couleur = couleur;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.colorer_selection(couleur);
-                        }
-                    }
-                }
-                Evenement::Clic {
-                    cle: FORME_ETAPE,
-                    index,
-                } => {
-                    if let Some(&(forme, _, _)) = formes_d_etape().get(index) {
-                        self.reglages.forme = forme;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.changer_forme_selection(&self.reglages);
-                        }
-                    }
-                }
-                Evenement::Clic { cle: FLECHE, index } => {
-                    let choisies = self.choisies();
-                    if let Some((courbe, double)) = self.bascules_de_fleche(&choisies) {
-                        match index {
-                            0 => {
-                                self.reglages.courbe = !courbe;
-                                if let Some(c) = &mut self.capture {
-                                    c.edition.courber_selection(!courbe);
-                                }
-                            }
-                            1 => {
-                                self.reglages.double = !double;
-                                if let Some(c) = &mut self.capture {
-                                    c.edition.doubler_selection(!double);
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                Evenement::Clic {
-                    cle: STYLE_DE_TEXTE,
-                    index,
-                } => {
-                    if let Some(&style) = StyleTexte::TOUS.get(index) {
-                        self.reglages.style_de_texte = style;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.styler_les_textes(style);
-                        }
-                    }
-                }
-                Evenement::Clic { cle: MOTIF, index } => {
-                    if let Some(&(motif, _, _)) = motifs().get(index) {
-                        self.reglages.motif = motif;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.changer_motif_selection(&self.reglages);
-                        }
-                    }
-                }
-                Evenement::Clic { cle: TAILLE, index } => {
-                    if let Some(&taille) = Taille::TOUTES.get(index) {
-                        self.reglages.taille = taille;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.dimensionner_selection(&self.reglages);
-                        }
-                    }
-                }
-                Evenement::Valeur {
-                    cle: NUMERO,
-                    valeur,
-                } => {
+            }
+            Evenement::Clic { cle: EXPORTER, .. } => self.exporter(),
+            Evenement::Clic {
+                cle: OPACITE,
+                index,
+            } => {
+                if let Some(&opacite) = OPACITES.get(index) {
+                    self.reglages.opacite_du_tampon = opacite;
                     if let Some(c) = &mut self.capture {
-                        match c.edition.numero_de_la_selection() {
-                            Some(_) => {
-                                c.edition.renumeroter_selection(valeur);
-                            }
-                            None => c.edition.choisir_numero_suivant(valeur),
-                        }
+                        c.edition.opacifier_les_tampons(opacite);
                     }
                 }
-                Evenement::Clic { cle: STYLE, index } => {
-                    if let Some(&style) = Style::TOUS.get(index) {
-                        self.changer_le_cadre(|actuels, choisis| *choisis = actuels.vers(style));
+            }
+            Evenement::Clic { cle: OMBRE, .. } => {
+                let choisies = self.choisies();
+                let reglable = Reglable::de(self.outil, &choisies);
+                if let Some(ombre) = self.ombre_montree(reglable, &choisies) {
+                    self.reglages.ombre = !ombre;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.ombrer_selection(!ombre);
                     }
                 }
-                Evenement::Clic {
-                    cle: COULEUR_DU_CADRE,
-                    index,
-                } => {
-                    if let Some(&(_, couleur)) = palette_du_cadre().get(index) {
-                        self.changer_le_cadre(|_, choisis| choisis.couleur = couleur);
+            }
+            Evenement::Clic { cle: THEMES, index } => {
+                let theme = match index {
+                    0 => Some(Theme::capture_craft()),
+                    n => self.themes.get(n - 1).cloned(),
+                };
+                if let Some(theme) = theme {
+                    self.choisir_le_theme(theme);
+                }
+            }
+            Evenement::Clic {
+                cle: GESTES_DU_THEME,
+                index: 0,
+            } => self.enregistrer_le_theme(),
+            Evenement::Clic {
+                cle: GESTES_DU_THEME,
+                ..
+            } => self.ouvrir_le_nouveau_theme(),
+            Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
+            Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
+            Evenement::Clic { cle: ZONE, index } => {
+                let Some(&forme) = FormeDeZone::TOUTES.get(index) else {
+                    return;
+                };
+                let actuelle = if self.outil == Outil::Masque {
+                    &mut self.reglages.zone_du_masque
+                } else {
+                    &mut self.reglages.zone_de_selection
+                };
+                if *actuelle != forme {
+                    *actuelle = forme;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.abandonner_geste();
                     }
                 }
-                Evenement::Clic {
-                    cle: DEGRADE_DU_CADRE,
-                    index,
-                } => self.changer_le_cadre(|_, choisis| choisis.choisir_le_degrade(index)),
-                Evenement::Clic {
-                    cle: SILHOUETTE,
-                    index,
-                } => {
-                    if let Some(&forme) = Silhouette::TOUTES.get(index) {
-                        match Reglable::de(self.outil, &self.choisies()) {
-                            Reglable::Projecteur => self.reglages.forme_du_projecteur = forme,
-                            Reglable::Loupe => self.reglages.forme_de_la_loupe = forme,
-                            _ => continue,
-                        }
-                        if let Some(c) = &mut self.capture {
-                            c.edition.changer_silhouette_selection(&self.reglages);
-                        }
+            }
+            Evenement::Clic {
+                cle: COULEUR,
+                index,
+            } => {
+                if let Some(&(_, couleur)) = palette().get(index) {
+                    self.reglages.couleur = couleur;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.colorer_selection(couleur);
                     }
                 }
-                Evenement::Clic {
-                    cle: TAILLE_DU_CADRE,
-                    index,
-                } => {
-                    if let Some(&taille) = Taille::TOUTES.get(index) {
-                        self.changer_le_cadre(|_, choisis| choisis.taille = taille);
+            }
+            Evenement::Clic {
+                cle: FORME_ETAPE,
+                index,
+            } => {
+                if let Some(&(forme, _, _)) = formes_d_etape().get(index) {
+                    self.reglages.forme = forme;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.changer_forme_selection(&self.reglages);
                     }
                 }
-                Evenement::Clic {
-                    cle: BASCULES_DU_CADRE,
-                    index,
-                } => self.changer_le_cadre(|actuels, choisis| {
-                    if let Some(bascule) = bascules_du_cadre(&actuels.style.options()).get(index) {
-                        bascule.ecrire(choisis, !bascule.lire(actuels));
-                    }
-                }),
-                Evenement::Clic { cle: COTES, index } => {
-                    self.changer_le_cadre(|actuels, choisis| {
-                        if index < 4 {
-                            choisis.cotes[index] = !actuels.cotes[index];
-                            // Au moins un côté : sans lui, la déchirure n'aurait rien à déchirer.
-                            if !choisis.cotes.contains(&true) {
-                                choisis.cotes[index] = true;
-                            }
-                        }
-                    })
-                }
-                Evenement::Clic {
-                    cle: FORME_DE_BULLE,
-                    index,
-                } => {
-                    if let Some(&forme) = FormeDeBulle::TOUTES.get(index) {
-                        self.reglages.forme_de_bulle = forme;
-                        self.habiller_les_bulles();
-                    }
-                }
-                Evenement::Clic { cle: QUEUE, index } => {
-                    if let Some(&queue) = Queue::TOUTES.get(index) {
-                        self.reglages.queue = queue;
-                        self.habiller_les_bulles();
-                    }
-                }
-                Evenement::Clic {
-                    cle: HABILLAGE,
-                    index,
-                } => {
-                    let habit = self.habit_montre();
+            }
+            Evenement::Clic { cle: FLECHE, index } => {
+                let choisies = self.choisies();
+                if let Some((courbe, double)) = self.bascules_de_fleche(&choisies) {
                     match index {
-                        0 => self.reglages.bord = !habit.bord,
-                        1 => self.reglages.ombre = !habit.ombre,
-                        _ => continue,
+                        0 => {
+                            self.reglages.courbe = !courbe;
+                            if let Some(c) = &mut self.capture {
+                                c.edition.courber_selection(!courbe);
+                            }
+                        }
+                        1 => {
+                            self.reglages.double = !double;
+                            if let Some(c) = &mut self.capture {
+                                c.edition.doubler_selection(!double);
+                            }
+                        }
+                        _ => {}
                     }
-                    // Ce qu'on n'a pas touché reste tel que la barre le montrait.
-                    if index == 0 {
-                        self.reglages.ombre = habit.ombre;
-                    } else {
-                        self.reglages.bord = habit.bord;
+                }
+            }
+            Evenement::Clic {
+                cle: STYLE_DE_TEXTE,
+                index,
+            } => {
+                if let Some(&style) = StyleTexte::TOUS.get(index) {
+                    self.reglages.style_de_texte = style;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.styler_les_textes(style);
                     }
-                    self.reglages.forme_de_bulle = habit.forme;
-                    self.reglages.queue = habit.queue;
+                }
+            }
+            Evenement::Clic { cle: MOTIF, index } => {
+                if let Some(&(motif, _, _)) = motifs().get(index) {
+                    self.reglages.motif = motif;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.changer_motif_selection(&self.reglages);
+                    }
+                }
+            }
+            Evenement::Clic { cle: TAILLE, index } => {
+                if let Some(&taille) = Taille::TOUTES.get(index) {
+                    self.reglages.taille = taille;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.dimensionner_selection(&self.reglages);
+                    }
+                }
+            }
+            Evenement::Valeur {
+                cle: NUMERO,
+                valeur,
+            } => {
+                if let Some(c) = &mut self.capture {
+                    match c.edition.numero_de_la_selection() {
+                        Some(_) => {
+                            c.edition.renumeroter_selection(valeur);
+                        }
+                        None => c.edition.choisir_numero_suivant(valeur),
+                    }
+                }
+            }
+            Evenement::Clic { cle: STYLE, index } => {
+                if let Some(&style) = Style::TOUS.get(index) {
+                    self.changer_le_cadre(|actuels, choisis| *choisis = actuels.vers(style));
+                }
+            }
+            Evenement::Clic {
+                cle: COULEUR_DU_CADRE,
+                index,
+            } => {
+                if let Some(&(_, couleur)) = palette_du_cadre().get(index) {
+                    self.changer_le_cadre(|_, choisis| choisis.couleur = couleur);
+                }
+            }
+            Evenement::Clic {
+                cle: DEGRADE_DU_CADRE,
+                index,
+            } => self.changer_le_cadre(|_, choisis| choisis.choisir_le_degrade(index)),
+            Evenement::Clic {
+                cle: SILHOUETTE,
+                index,
+            } => {
+                if let Some(&forme) = Silhouette::TOUTES.get(index) {
+                    match Reglable::de(self.outil, &self.choisies()) {
+                        Reglable::Projecteur => self.reglages.forme_du_projecteur = forme,
+                        Reglable::Loupe => self.reglages.forme_de_la_loupe = forme,
+                        _ => return,
+                    }
+                    if let Some(c) = &mut self.capture {
+                        c.edition.changer_silhouette_selection(&self.reglages);
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: TAILLE_DU_CADRE,
+                index,
+            } => {
+                if let Some(&taille) = Taille::TOUTES.get(index) {
+                    self.changer_le_cadre(|_, choisis| choisis.taille = taille);
+                }
+            }
+            Evenement::Clic {
+                cle: BASCULES_DU_CADRE,
+                index,
+            } => self.changer_le_cadre(|actuels, choisis| {
+                if let Some(bascule) = bascules_du_cadre(&actuels.style.options()).get(index) {
+                    bascule.ecrire(choisis, !bascule.lire(actuels));
+                }
+            }),
+            Evenement::Clic { cle: COTES, index } => {
+                self.changer_le_cadre(|actuels, choisis| {
+                    if index < 4 {
+                        choisis.cotes[index] = !actuels.cotes[index];
+                        // Au moins un côté : sans lui, la déchirure n'aurait rien à déchirer.
+                        if !choisis.cotes.contains(&true) {
+                            choisis.cotes[index] = true;
+                        }
+                    }
+                })
+            }
+            Evenement::Clic {
+                cle: FORME_DE_BULLE,
+                index,
+            } => {
+                if let Some(&forme) = FormeDeBulle::TOUTES.get(index) {
+                    self.reglages.forme_de_bulle = forme;
                     self.habiller_les_bulles();
                 }
-                Evenement::Clic {
-                    cle: ALIGNEMENT,
-                    index,
-                } => {
-                    if let Some(&alignement) = Alignement::TOUS.get(index) {
-                        self.reglages.alignement = alignement;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.aligner_les_textes(alignement);
-                        }
-                    }
-                }
-                Evenement::Clic { cle: LIEN, index } => {
-                    let lien = index
-                        .checked_sub(1)
-                        .and_then(|i| Lien::TOUS.get(i).copied());
-                    if index <= Lien::TOUS.len() {
-                        self.reglages.lien_de_loupe = lien;
-                        if let Some(c) = &mut self.capture {
-                            c.edition.lier_les_loupes(lien);
-                        }
-                    }
-                }
-                Evenement::Clic {
-                    cle: ALIGNER,
-                    index,
-                } => {
-                    if let (Some(&bord), Some(c)) = (Bord::TOUS.get(index), &mut self.capture) {
-                        c.edition.aligner(bord, self.disposition.reference);
-                    }
-                }
-                Evenement::Clic {
-                    cle: REPARTIR,
-                    index,
-                } => {
-                    let axe = if index == 0 {
-                        Axe::Horizontal
-                    } else {
-                        Axe::Vertical
-                    };
-                    let ecart =
-                        (self.disposition.ecart > 0).then_some(self.disposition.ecart as f32);
-                    if let Some(c) = &mut self.capture {
-                        c.edition.repartir(axe, ecart, self.disposition.reference);
-                    }
-                }
-                Evenement::Clic {
-                    cle: REFERENCE,
-                    index,
-                } => {
-                    if let Some(&reference) = Reference::TOUTES.get(index) {
-                        self.disposition.reference = reference;
-                    }
-                }
-                Evenement::Valeur { cle: ECART, valeur } => {
-                    self.disposition.ecart = valeur.min(10_000);
-                }
-                _ => {}
             }
+            Evenement::Clic { cle: QUEUE, index } => {
+                if let Some(&queue) = Queue::TOUTES.get(index) {
+                    self.reglages.queue = queue;
+                    self.habiller_les_bulles();
+                }
+            }
+            Evenement::Clic {
+                cle: HABILLAGE,
+                index,
+            } => {
+                let habit = self.habit_montre();
+                match index {
+                    0 => self.reglages.bord = !habit.bord,
+                    1 => self.reglages.ombre = !habit.ombre,
+                    _ => return,
+                }
+                // Ce qu'on n'a pas touché reste tel que la barre le montrait.
+                if index == 0 {
+                    self.reglages.ombre = habit.ombre;
+                } else {
+                    self.reglages.bord = habit.bord;
+                }
+                self.reglages.forme_de_bulle = habit.forme;
+                self.reglages.queue = habit.queue;
+                self.habiller_les_bulles();
+            }
+            Evenement::Clic {
+                cle: ALIGNEMENT,
+                index,
+            } => {
+                if let Some(&alignement) = Alignement::TOUS.get(index) {
+                    self.reglages.alignement = alignement;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.aligner_les_textes(alignement);
+                    }
+                }
+            }
+            Evenement::Clic { cle: LIEN, index } => {
+                let lien = index
+                    .checked_sub(1)
+                    .and_then(|i| Lien::TOUS.get(i).copied());
+                if index <= Lien::TOUS.len() {
+                    self.reglages.lien_de_loupe = lien;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.lier_les_loupes(lien);
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: ALIGNER,
+                index,
+            } => {
+                if let (Some(&bord), Some(c)) = (Bord::TOUS.get(index), &mut self.capture) {
+                    c.edition.aligner(bord, self.disposition.reference);
+                }
+            }
+            Evenement::Clic {
+                cle: REPARTIR,
+                index,
+            } => {
+                let axe = if index == 0 {
+                    Axe::Horizontal
+                } else {
+                    Axe::Vertical
+                };
+                let ecart = (self.disposition.ecart > 0).then_some(self.disposition.ecart as f32);
+                if let Some(c) = &mut self.capture {
+                    c.edition.repartir(axe, ecart, self.disposition.reference);
+                }
+            }
+            Evenement::Clic {
+                cle: REFERENCE,
+                index,
+            } => {
+                if let Some(&reference) = Reference::TOUTES.get(index) {
+                    self.disposition.reference = reference;
+                }
+            }
+            Evenement::Valeur { cle: ECART, valeur } => {
+                self.disposition.ecart = valeur.min(10_000);
+            }
+            _ => {}
         }
     }
 
@@ -3276,10 +3672,14 @@ impl Appli {
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
         self.reglages.echelle = ctx.pixels_per_point();
+        self.suivre_les_themes();
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         self.fichiers_deposes(&ctx);
-        self.clavier(&ctx);
+        // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
+        if self.nouveau_theme.is_none() {
+            self.clavier(&ctx);
+        }
         plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
         let m = apparence::mesures();
@@ -3323,6 +3723,7 @@ impl Appli {
         self.bandeau(&ctx);
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
+        self.dialogue_du_nouveau_theme(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
         !self.fermer
@@ -3621,18 +4022,43 @@ impl Reglable {
 /// choix unique, la première bascule mise ; sans bascule mise, la flèche droite : seules les
 /// bascules de la flèche font un menu sans choix unique.
 fn apercu_du_style(sections: &[Section]) -> Apercu {
+    // L'ombre ne dit pas le style : une flèche ombrée reste montrée par sa flèche.
     let premier_actif = |genre: Genre| {
         sections.iter().find_map(|s| match &s.reglage {
-            Reglage::Groupe(g) if g.genre == genre => {
+            Reglage::Groupe(g) if g.genre == genre && g.cle != OMBRE => {
                 g.articles.iter().find(|a| a.actif).map(|a| a.icone)
             }
             _ => None,
         })
     };
+    // Un trait n'a que son ombre à régler : elle montre le menu.
+    let seule_l_ombre = || {
+        sections
+            .iter()
+            .all(|s| matches!(&s.reglage, Reglage::Groupe(g) if g.cle == OMBRE))
+            .then_some(Icone::Habillage(1))
+    };
     let icone = premier_actif(Genre::Exclusif)
         .or_else(|| premier_actif(Genre::Bascules))
+        .or_else(seule_l_ombre)
         .unwrap_or(Icone::Fleche);
     Apercu::Icone(icone)
+}
+
+/// Le thème en cours, les thèmes de la configuration, et la génération où on les a lus. Un
+/// thème en cours que la configuration ne contient pas — elle l'aurait refusée — est le thème
+/// fourni.
+fn lire_les_themes(configuration: &Partage) -> (Theme, Vec<Theme>, u64) {
+    // La génération d'abord : un changement entre les deux lectures se relira.
+    let generation = configuration.generation();
+    let c = configuration.configuration();
+    let theme = c
+        .theme
+        .as_deref()
+        .and_then(|nom| c.themes.iter().find(|t| t.nom == nom))
+        .cloned()
+        .unwrap_or_else(Theme::capture_craft);
+    (theme, c.themes, generation)
 }
 
 pub(crate) fn nombre_d_annotations(n: usize) -> String {
@@ -4280,7 +4706,7 @@ mod tests {
     }
 
     /// La barre d'une seule rangée (ADR 0041) tient dans la fenêtre la plus étroite, chargée
-    /// de tout ce qu'elle peut porter — une étape choisie : couleur, style, taille,
+    /// de tout ce qu'elle peut porter — une étape choisie : thème, couleur, style, taille,
     /// disposition, corbeille —, sous chaque allure dessinée. L'allure se fixe au démarrage :
     /// l'essai se relance donc lui-même, une fois par système.
     #[test]
@@ -4370,8 +4796,9 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&racine);
         assert_eq!(
-            menus, 4,
-            "la barre n'a pas les quatre menus d'une étape choisie"
+            menus, 5,
+            "la barre n'a pas les cinq menus d'une étape choisie : thème, couleur, style, \
+             taille, disposition"
         );
         let dessinee = dessinee.unwrap();
         (dessinee.libre, dessinee.repliee)
@@ -4391,6 +4818,411 @@ mod tests {
         appli.repondre_au_tiroir(vec![Requete::Fenetre]);
         assert!(appli.bibliotheque_demandee());
         assert!(!appli.bibliotheque_demandee());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    // --- Le style de chaque outil, les thèmes (issue #64, ADR 0046) ----------------------
+
+    use super::{
+        CLES_DU_STYLE, COULEUR, GESTES_DU_THEME, MENU_COULEUR, MENU_STYLE, MENU_TAILLE, MOTIF,
+        NUMERO, OMBRE, OUTILS, TAILLE, THEMES, ZONE,
+    };
+    use crate::chrome::Menu;
+    use crate::langue::tr;
+    use crate::modele::{Motif, Taille, palette};
+    use ccraft_coeur::{Configuration, MotifDeMasque, Theme};
+
+    fn cliquer(appli: &mut Appli, cle: &'static str, index: usize) {
+        appli.appliquer(
+            &egui::Context::default(),
+            vec![Evenement::Clic { cle, index }],
+        );
+    }
+
+    /// Prend l'outil, comme d'un clic dans la palette.
+    fn prendre(appli: &mut Appli, outil: Outil) {
+        let rang = Outil::TOUS.iter().position(|&o| o == outil).unwrap();
+        cliquer(appli, OUTILS, rang);
+    }
+
+    /// Trace avec `outil`, aux réglages de l'éditeur ; rend le rang de ce qui est posé.
+    fn tracer(appli: &mut Appli, outil: Outil, de: (f32, f32), vers: (f32, f32)) -> usize {
+        let reglages = appli.reglages.clone();
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.appuyer(outil, Point::new(de.0, de.1), 1.0, &reglages);
+        edition.glisser(Point::new(vers.0, vers.1));
+        assert!(edition.relacher(&reglages));
+        edition.document().annotations.len() - 1
+    }
+
+    fn annotation(appli: &Appli, rang: usize) -> Annotation {
+        appli
+            .capture
+            .as_ref()
+            .unwrap()
+            .edition
+            .document()
+            .annotations[rang]
+            .clone()
+    }
+
+    fn choisir(appli: &mut Appli, rangs: &[usize]) {
+        prendre(appli, Outil::Selection);
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.selectionner(None);
+        for &rang in rangs {
+            edition.basculer_dans_la_selection(rang);
+        }
+    }
+
+    fn couleur_de(a: &Annotation) -> Couleur {
+        match a {
+            Annotation::Fleche { trace, .. } => trace.couleur,
+            Annotation::Rectangle { trace: Some(t), .. } => t.couleur,
+            autre => panic!("ni flèche ni rectangle : {autre:?}"),
+        }
+    }
+
+    /// Les lignes d'une liste du menu : (nom, coché, permis).
+    fn liste(menu: &Menu, cle: &str) -> Vec<(String, bool, bool)> {
+        menu.sections
+            .iter()
+            .find_map(|s| match &s.reglage {
+                Reglage::Liste(g) if g.cle == cle => Some(
+                    g.articles
+                        .iter()
+                        .map(|a| (a.nom.clone(), a.actif, a.permis))
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    fn editeur(nom: &str, configuration: Partage) -> (Appli, PathBuf) {
+        let racine = dossier(nom);
+        let safari = ranger(&racine, 5, "Safari");
+        let appli = Appli::new(
+            &egui::Context::default(),
+            Some(safari),
+            Ok(racine.clone()),
+            configuration,
+        );
+        (appli, racine)
+    }
+
+    /// Chaque outil garde son style : le bleu de la flèche ne va pas au rectangle, et revient
+    /// avec la flèche. Sur une sélection, un réglage va au style de l'outil de chaque
+    /// annotation choisie, et à lui seul.
+    #[test]
+    fn chaque_outil_garde_son_style_et_la_selection_le_donne_a_ses_outils() {
+        let (mut appli, racine) = editeur("styles-par-outil", sans_configuration());
+        let [rouge, _, _, vert, bleu, ..] = palette().map(|(_, c)| c);
+        prendre(&mut appli, Outil::Fleche);
+        cliquer(&mut appli, COULEUR, 4);
+        prendre(&mut appli, Outil::Rectangle);
+        assert_eq!(
+            appli.reglages.couleur, rouge,
+            "le bleu est allé au rectangle"
+        );
+        let rectangle = tracer(&mut appli, Outil::Rectangle, (2.0, 2.0), (20.0, 15.0));
+        prendre(&mut appli, Outil::Fleche);
+        assert_eq!(appli.reglages.couleur, bleu, "la flèche a perdu son bleu");
+        let fleche = tracer(&mut appli, Outil::Fleche, (5.0, 25.0), (35.0, 25.0));
+
+        // Le vert, sur le rectangle et la flèche choisis : à eux, et à leurs outils.
+        choisir(&mut appli, &[rectangle, fleche]);
+        cliquer(&mut appli, COULEUR, 3);
+        assert_eq!(couleur_de(&annotation(&appli, rectangle)), vert);
+        assert_eq!(couleur_de(&annotation(&appli, fleche)), vert);
+        for (outil, attendue) in [
+            (Outil::Rectangle, vert),
+            (Outil::Fleche, vert),
+            (Outil::Ellipse, rouge),
+        ] {
+            prendre(&mut appli, outil);
+            assert_eq!(appli.reglages.couleur, attendue, "{outil:?}");
+        }
+        // La taille de la flèche seule choisie ne va pas au rectangle.
+        choisir(&mut appli, &[fleche]);
+        cliquer(&mut appli, TAILLE, 2);
+        prendre(&mut appli, Outil::Rectangle);
+        assert_eq!(appli.reglages.taille, Taille::Moyenne);
+        prendre(&mut appli, Outil::Fleche);
+        assert_eq!(appli.reglages.taille, Taille::Grande);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Un thème se crée des styles de l'éditeur et s'enregistre dans la configuration ;
+    /// choisi, il donne son style à chaque outil et aux annotations choisies, sauf aux
+    /// masques, en une seule étape de l'historique. Ce qu'on retouche ensuite s'y enregistre
+    /// sur demande.
+    #[test]
+    fn un_theme_se_cree_se_choisit_et_s_enregistre() {
+        let racine_de_la_configuration = dossier("themes-configuration");
+        let fichier = racine_de_la_configuration.join("configuration.json");
+        let configuration = Partage::depuis(Ok(fichier.clone()));
+        let (mut appli, racine) = editeur("themes-de-l-editeur", configuration);
+        let relue = || Configuration::lire(&std::fs::read_to_string(&fichier).unwrap()).unwrap();
+        let [rouge, _, _, vert, bleu, ..] = palette().map(|(_, c)| c);
+        assert_eq!(appli.theme, Theme::capture_craft());
+
+        // La charte : une flèche bleue ombrée, des masques pixelisés au grain fin — qu'un
+        // masque posé, plus fort, ne doit pas prendre.
+        prendre(&mut appli, Outil::Fleche);
+        cliquer(&mut appli, COULEUR, 4);
+        cliquer(&mut appli, OMBRE, 0);
+        prendre(&mut appli, Outil::Masque);
+        cliquer(&mut appli, MOTIF, 2);
+        cliquer(&mut appli, TAILLE, 0);
+        cliquer(&mut appli, GESTES_DU_THEME, 1);
+        assert_eq!(
+            appli.nouveau_theme,
+            Some((tr().themes.nom_propose)(1)),
+            "le dialogue ne s'ouvre pas sur un nom libre"
+        );
+        appli.nouveau_theme = None;
+        appli.creer_le_theme("Charte".into());
+        let c = relue();
+        assert_eq!(c.theme.as_deref(), Some("Charte"));
+        assert_eq!(c.themes, vec![appli.styles.vers_theme("Charte")]);
+        assert_eq!(
+            (c.themes[0].fleche.couleur, c.themes[0].fleche.ombre),
+            (bleu, true)
+        );
+        assert_eq!(
+            (c.themes[0].masque.motif, c.themes[0].masque.taille),
+            (MotifDeMasque::Pixelisation, ccraft_coeur::Taille::Fine)
+        );
+        let menu = appli.menu_des_themes();
+        assert_eq!(
+            liste(&menu, THEMES),
+            vec![
+                ("Capture-Craft".to_owned(), false, true),
+                ("Charte".to_owned(), true, true)
+            ]
+        );
+        assert!(
+            !liste(&menu, GESTES_DU_THEME)[0].2,
+            "rien n'est à enregistrer"
+        );
+
+        // Le thème fourni : la flèche rouge, le masque en mosaïque ; la configuration l'oublie.
+        cliquer(&mut appli, THEMES, 0);
+        assert_eq!(relue().theme, None);
+        prendre(&mut appli, Outil::Fleche);
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.ombre),
+            (rouge, false)
+        );
+        let fleche = tracer(&mut appli, Outil::Fleche, (5.0, 25.0), (35.0, 25.0));
+        prendre(&mut appli, Outil::Masque);
+        assert_eq!(appli.reglages.motif, Motif::Mosaique);
+        let masque = tracer(&mut appli, Outil::Masque, (2.0, 2.0), (20.0, 15.0));
+        let avant = appli
+            .capture
+            .as_ref()
+            .unwrap()
+            .edition
+            .document()
+            .annotations
+            .clone();
+
+        // Choisis, la flèche et le masque prennent la charte : la flèche seule change.
+        choisir(&mut appli, &[fleche, masque]);
+        cliquer(&mut appli, THEMES, 1);
+        assert_eq!(relue().theme.as_deref(), Some("Charte"));
+        let ombree = annotation(&appli, fleche);
+        assert_eq!((couleur_de(&ombree), ombree.ombre()), (bleu, true));
+        assert_eq!(
+            annotation(&appli, masque),
+            avant[masque],
+            "le masque a changé"
+        );
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        assert!(edition.annuler());
+        assert_eq!(edition.document().annotations, avant, "plus d'une étape");
+
+        // Une retouche se propose à l'enregistrement, et s'y enregistre.
+        prendre(&mut appli, Outil::Fleche);
+        cliquer(&mut appli, COULEUR, 3);
+        assert!(liste(&appli.menu_des_themes(), GESTES_DU_THEME)[0].2);
+        cliquer(&mut appli, GESTES_DU_THEME, 0);
+        assert_eq!(relue().themes[0].fleche.couleur, vert);
+        assert!(!liste(&appli.menu_des_themes(), GESTES_DU_THEME)[0].2);
+        let _ = std::fs::remove_dir_all(&racine);
+        let _ = std::fs::remove_dir_all(&racine_de_la_configuration);
+    }
+
+    /// Une configuration illisible ne s'écrit pas depuis l'éditeur : elle serait remplacée par
+    /// les réglages par défaut et un thème. Le fichier reste tel quel, et l'éditeur le dit.
+    #[test]
+    fn l_editeur_n_ecrit_pas_une_configuration_illisible() {
+        let racine_de_la_configuration = dossier("themes-illisible");
+        std::fs::create_dir_all(&racine_de_la_configuration).unwrap();
+        let fichier = racine_de_la_configuration.join("configuration.json");
+        std::fs::write(&fichier, "{ pas du json").unwrap();
+        let configuration = Partage::depuis(Ok(fichier.clone()));
+        assert!(configuration.illisible().is_some());
+        let (mut appli, racine) = editeur("themes-illisible-editeur", configuration);
+        cliquer(&mut appli, GESTES_DU_THEME, 1);
+        assert_eq!(appli.nouveau_theme, None);
+        assert!(appli.message.as_ref().is_some_and(|m| m.erreur));
+        appli.message = None;
+        appli.creer_le_theme("Charte".into());
+        assert!(appli.message.as_ref().is_some_and(|m| m.erreur));
+        assert_eq!(std::fs::read_to_string(&fichier).unwrap(), "{ pas du json");
+        assert_eq!(
+            std::fs::read_dir(&racine_de_la_configuration)
+                .unwrap()
+                .count(),
+            1,
+            "le fichier a été mis de côté"
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+        let _ = std::fs::remove_dir_all(&racine_de_la_configuration);
+    }
+
+    /// L'éditeur s'ouvre sur le thème en cours, et suit ce qu'une autre fenêtre en fait :
+    /// renommé, il garde ce qu'on y a retouché ; retiré, l'éditeur passe au thème fourni.
+    #[test]
+    fn l_editeur_suit_les_themes_qu_une_autre_fenetre_change() {
+        let [rouge, _, _, _, bleu, ..] = palette().map(|(_, c)| c);
+        let configuration = Partage::depuis(Err("en mémoire".into()));
+        let mut charte = Theme::nomme("Charte");
+        charte.fleche.couleur = bleu;
+        let mut c = Configuration::default();
+        c.themes = vec![charte];
+        c.theme = Some("Charte".into());
+        configuration.appliquer(c.clone()).unwrap();
+        let (mut appli, racine) = editeur("themes-suivis", configuration.clone());
+        prendre(&mut appli, Outil::Fleche);
+        assert_eq!(appli.reglages.couleur, bleu);
+        cliquer(&mut appli, FLECHE, 1);
+        assert!(appli.reglages.double);
+
+        let mut renomme = c.clone();
+        renomme.themes[0].nom = "Équipe".into();
+        renomme.theme = Some("Équipe".into());
+        configuration.appliquer(renomme.clone()).unwrap();
+        appli.suivre_les_themes();
+        assert_eq!(appli.theme.nom, "Équipe");
+        assert!(appli.reglages.double, "la retouche est perdue");
+        assert_eq!(appli.reglages.couleur, bleu);
+
+        let mut retire = renomme;
+        retire.themes.clear();
+        retire.theme = None;
+        configuration.appliquer(retire).unwrap();
+        appli.suivre_les_themes();
+        assert_eq!(appli.theme, Theme::capture_craft());
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.double),
+            (rouge, false)
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// L'ombre se règle sur ce qui en porte une, et sur cela seul : pas le surligneur, ni le
+    /// masque, ni le projecteur, ni la loupe ; un texte sans fond en porte une.
+    #[test]
+    fn l_ombre_se_regle_sur_ce_qui_en_porte_une() {
+        let (mut appli, racine) = editeur("ombre", sans_configuration());
+        for outil in [
+            Outil::Surligneur,
+            Outil::Masque,
+            Outil::Projecteur,
+            Outil::Loupe,
+        ] {
+            prendre(&mut appli, outil);
+            assert_eq!(articles(&appli, OMBRE), None, "{outil:?}");
+        }
+        prendre(&mut appli, Outil::Rectangle);
+        assert_eq!(articles(&appli, OMBRE), Some(vec![false]));
+        cliquer(&mut appli, OMBRE, 0);
+        assert_eq!(articles(&appli, OMBRE), Some(vec![true]));
+        let rectangle = tracer(&mut appli, Outil::Rectangle, (2.0, 2.0), (20.0, 15.0));
+        assert!(annotation(&appli, rectangle).ombre());
+        prendre(&mut appli, Outil::Masque);
+        let masque = tracer(&mut appli, Outil::Masque, (22.0, 2.0), (38.0, 15.0));
+
+        // Un texte au liseré, ombré.
+        prendre(&mut appli, Outil::Texte);
+        assert_eq!(articles(&appli, OMBRE), Some(vec![false]));
+        cliquer(&mut appli, OMBRE, 0);
+        let reglages = appli.reglages.clone();
+        let edition = &mut appli.capture.as_mut().unwrap().edition;
+        edition.commencer_texte(Point::new(4.0, 20.0), &reglages, 1.0);
+        edition.texte_en_cours_mut().unwrap().contenu = "Ok".into();
+        assert_eq!(edition.valider_texte(), Ok(true));
+        let texte = edition.document().annotations.last().unwrap().clone();
+        assert!(matches!(
+            texte,
+            Annotation::Texte {
+                fond: None,
+                ombre: true,
+                ..
+            }
+        ));
+        assert_eq!(edition.document().version(), 7);
+        // Encadré, l'ombre est celle de la bulle, avec son bord.
+        cliquer(&mut appli, super::STYLE_DE_TEXTE, 2);
+        assert_eq!(articles(&appli, OMBRE), None);
+
+        // Le rectangle et le masque choisis : l'ombre est celle du rectangle, et s'en va.
+        choisir(&mut appli, &[rectangle, masque]);
+        assert_eq!(articles(&appli, OMBRE), Some(vec![true]));
+        cliquer(&mut appli, OMBRE, 0);
+        assert!(!annotation(&appli, rectangle).ombre());
+        prendre(&mut appli, Outil::Rectangle);
+        assert!(
+            !appli.reglages.ombre,
+            "l'outil n'a pas retenu l'ombre retirée"
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Tout réglage des menus de l'outil va à son style : une clé de la barre qui manquerait à
+    /// `CLES_DU_STYLE` changerait l'annotation sans que l'outil le retienne.
+    #[test]
+    fn chaque_reglage_de_l_outil_va_a_son_style() {
+        let (mut appli, racine) = editeur("cles-du-style", sans_configuration());
+        let mut vues = Vec::new();
+        for outil in Outil::TOUS {
+            if outil == Outil::Cadre {
+                continue;
+            }
+            prendre(&mut appli, outil);
+            // Le texte montre aussi ce qui habille une bulle.
+            let styles: &[usize] = if outil == Outil::Texte { &[0, 3] } else { &[0] };
+            for &style in styles {
+                if outil == Outil::Texte {
+                    cliquer(&mut appli, super::STYLE_DE_TEXTE, style);
+                }
+                for element in appli.reglages_de_la_barre() {
+                    let Element::Menu(menu) = element else {
+                        continue;
+                    };
+                    if ![MENU_COULEUR, MENU_STYLE, MENU_TAILLE].contains(&menu.cle) {
+                        continue;
+                    }
+                    for section in menu.sections {
+                        let cle = match section.reglage {
+                            Reglage::Groupe(g) | Reglage::Liste(g) => g.cle,
+                            Reglage::Couleurs { cle, .. } | Reglage::Compteur { cle, .. } => cle,
+                        };
+                        assert!(
+                            CLES_DU_STYLE.contains(&cle) || [ZONE, NUMERO].contains(&cle),
+                            "« {cle} » ({outil:?}) ne va pas au style de l'outil"
+                        );
+                        vues.push(cle);
+                    }
+                }
+            }
+        }
+        for cle in CLES_DU_STYLE {
+            assert!(vues.contains(&cle), "« {cle} » n'est dans aucun menu");
+        }
         let _ = std::fs::remove_dir_all(&racine);
     }
 }

@@ -158,7 +158,7 @@ pub static TEXTES: Textes = Textes {
             "Queue en trait",
         ],
         bord_de_bulle: "Bord à l'encre du texte",
-        ombre_de_bulle: "Ombre portée",
+        ombre_portee: "Ombre portée",
         alignements: ["Lignes à gauche", "Lignes centrées", "Lignes à droite"],
         liens: [
             "Sans lien : la lentille seule",
@@ -203,6 +203,7 @@ pub static TEXTES: Textes = Textes {
         forme: "Forme",
         queue: "Queue",
         bord_et_ombre: "Bord et ombre",
+        ombre: "Ombre",
         alignement: "Alignement",
         lien: "Lien",
         effet: "Effet",
@@ -1111,5 +1112,34 @@ pub static TEXTES: Textes = Textes {
             format!("{chemin} n'a pas pu être remplacé — {e} ; la version installée reste")
         },
         pas_relancee: |e| format!("la nouvelle version ne s'est pas lancée — {e}"),
+    },
+    themes: Themes {
+        theme: "Thème",
+        themes: "Thèmes",
+        enregistrer_dans: |nom| format!("Enregistrer dans « {nom} »"),
+        nouveau_theme: "Nouveau thème…",
+        titre_du_nouveau_theme: "Nouveau thème",
+        explication_du_nouveau_theme: "Le style de chaque outil, tel qu'il est maintenant, \
+            sous un nom. Il devient le thème où s'ouvre l'éditeur.",
+        nom: "Nom",
+        nom_propose: |n| format!("Thème {n}"),
+        creer: "Créer",
+        nom_vide: "Un thème a un nom.",
+        nom_pris: |nom| format!("« {nom} » est déjà le nom d'un thème."),
+        nom_trop_long: |n| format!("Un nom de thème tient en {n} caractères."),
+        trop_de_themes: |n| {
+            format!("{n} thèmes au plus : retirez-en un dans les réglages pour en créer un autre.")
+        },
+        configuration_illisible: |illisible| {
+            crate::textes::fin_de_phrase(&format!("Les thèmes ne s'enregistrent pas : {illisible}"))
+        },
+        enregistre: |nom| format!("Thème « {nom} » enregistré."),
+        pas_enregistre: |raison| format!("Le thème ne s'est pas enregistré : {raison}"),
+        groupe: "Thèmes",
+        detail: "Un thème est le style de chaque outil : sa couleur, sa taille, ses variantes, \
+            son ombre. Il s'enregistre dans l'éditeur, par son menu Thème.",
+        aucun: "Aucun thème enregistré : l'éditeur s'ouvre sur Capture-Craft, le thème fourni.",
+        en_cours: "Thème en cours",
+        ouvrir_sur: "L'éditeur s'ouvre sur",
     },
 };

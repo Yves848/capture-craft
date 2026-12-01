@@ -200,6 +200,8 @@ impl Etat {
         // même raccourci, un nom vidé le temps de le retaper. Écrit, le fichier serait
         // illisible au lancement suivant — filigrane et préréglages perdus (issue #34).
         ccraft_coeur::verifier_les_prereglages(&configuration.prereglages)?;
+        // De même des thèmes (issue #64) : deux du même nom, un thème en cours retiré.
+        ccraft_coeur::verifier_les_themes(&configuration.themes, configuration.theme.as_deref())?;
         let tampon = |sortie| -> Result<Option<FiligranePret>, String> {
             configuration
                 .filigrane_pour(sortie)
@@ -554,6 +556,34 @@ mod tests {
         for refusee in [en_double, sans_nom] {
             assert!(partage.appliquer(refusee).is_err());
             assert_eq!(partage.configuration(), bonne);
+        }
+        partage.enregistrer().unwrap();
+        let relue = Configuration::lire(&fs::read_to_string(d.join(FICHIER)).unwrap());
+        assert_eq!(relue.unwrap(), bonne);
+    }
+
+    /// De même des thèmes (issue #64) : deux du même nom, un thème en cours qui n'en est plus
+    /// un ne s'appliquent pas — le fichier écrit ne se relirait pas, et tous les réglages
+    /// seraient perdus au lancement suivant.
+    #[test]
+    fn des_themes_que_le_coeur_refuserait_ne_s_appliquent_pas() {
+        use ccraft_coeur::Theme;
+        let d = dossier("themes");
+        let partage = Partage::depuis(Ok(d.join(FICHIER)));
+        let mut bonne = Configuration::default();
+        bonne.themes = vec![Theme::nomme("Charte")];
+        bonne.theme = Some("Charte".into());
+        partage.appliquer(bonne.clone()).unwrap();
+        let generation = partage.generation();
+
+        let mut en_double = bonne.clone();
+        en_double.themes.push(Theme::nomme("CHARTE"));
+        let mut retire = bonne.clone();
+        retire.themes.clear();
+        for refusee in [en_double, retire] {
+            assert!(partage.appliquer(refusee).is_err());
+            assert_eq!(partage.configuration(), bonne);
+            assert_eq!(partage.generation(), generation);
         }
         partage.enregistrer().unwrap();
         let relue = Configuration::lire(&fs::read_to_string(d.join(FICHIER)).unwrap());

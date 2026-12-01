@@ -203,6 +203,18 @@
       p.cercle(c, r);
       p.plein([c[0] - demi, c[1] - demi], [c[0] + demi, c[1] + demi], 0.6, 0.75);
     },
+    /* Le thème (issue #64) : une palette de peintre, immobile — son ovale, le trou du pouce,
+       trois couleurs. */
+    theme: function (p) {
+      var pts = [];
+      for (var i = 0; i < 48; i++) {
+        var a = i / 48 * TAU;
+        pts.push([10 + 7.6 * Math.cos(a), 10 + 6.4 * Math.sin(a)]);
+      }
+      p.fermee(pts);
+      p.cercle([12.6, 13], 1.5);
+      [[6.2, 9.4], [8.4, 6.4], [12.2, 6.2]].forEach(function (c) { p.disque(c, 1.3); });
+    },
     /* Le tampon : un sceau qui descend frapper sa marque au survol ; l'empreinte fonce. */
     tampon: function (p, t) {
       var d = 1.6 * t;

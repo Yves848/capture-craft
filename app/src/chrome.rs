@@ -196,6 +196,10 @@ pub enum Reglage {
         couleurs: Vec<(String, Vec<Color32>)>,
         choisie: Option<usize>,
     },
+    /// Des choix qui se lisent par leur nom — des thèmes qu'on a nommés soi-même —, en
+    /// lignes : une coche devant le choix en vigueur d'un groupe `Exclusif`, l'icône devant
+    /// chaque geste d'un groupe `Actions`.
+    Liste(Groupe),
     /// Un nombre, un de plus, un de moins.
     Compteur {
         cle: &'static str,
@@ -309,6 +313,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Chercher => "magnifyingglass",
         Icone::Tiroir => "sidebar.left",
         Icone::Reglages => "gearshape",
+        Icone::Theme => "paintpalette",
         Icone::Moins => "minus",
         Icone::Plus => "plus",
         Icone::Phylactere => "bubble.left",
@@ -621,6 +626,20 @@ fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
                         }
                     }
                 });
+            }
+        }
+        Reglage::Liste(groupe) => {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (index, a) in groupe.articles.iter().enumerate() {
+                let coche = a.actif && groupe.genre != Genre::Actions;
+                let icone = (groupe.genre == Genre::Actions).then_some(a.icone);
+                if composants::ligne_de_menu(ui, icone, coche, a.permis, &a.nom).clicked() {
+                    evenements.push(Evenement::Clic {
+                        cle: groupe.cle,
+                        index,
+                    });
+                    ui.close();
+                }
             }
         }
         Reglage::Couleurs {
@@ -1077,6 +1096,74 @@ mod tests {
             essai.cliquer(&barre, "Bleu"),
             vec![Evenement::Clic {
                 cle: "couleur",
+                index: 1
+            }]
+        );
+    }
+
+    /// Une liste de noms (issue #64) : des lignes l'une sous l'autre, larges de leur nom, et
+    /// dont le clic revient sous la clé de leur groupe, comme celui d'une tuile.
+    #[test]
+    fn une_liste_de_menu_montre_des_lignes_et_rend_son_clic() {
+        let barre = Barre {
+            debut: vec![Element::Menu(Menu {
+                cle: "menu-theme",
+                nom: "Thème".into(),
+                apercu: Apercu::Icone(Icone::Theme),
+                sections: vec![
+                    Section::new(
+                        "Thèmes",
+                        Reglage::Liste(Groupe::new(
+                            "themes",
+                            Genre::Exclusif,
+                            vec![
+                                Article::new(Icone::Theme, "Capture-Craft"),
+                                Article::new(Icone::Theme, "Charte de l'équipe").actif(true),
+                            ],
+                        )),
+                    ),
+                    Section::sans_titre(Reglage::Liste(Groupe::new(
+                        "gestes",
+                        Genre::Actions,
+                        vec![
+                            Article::new(Icone::Enregistrer, "Enregistrer").permis(false),
+                            Article::new(Icone::Plus, "Nouveau thème…"),
+                        ],
+                    ))),
+                ],
+            })],
+            centre: Vec::new(),
+            fin: Vec::new(),
+        };
+        let mut essai = Essai::new(800.0);
+        essai.poser(&barre);
+        essai.cliquer(&barre, "Thème");
+        let fourni = essai
+            .place("Capture-Craft")
+            .expect("le menu ne s'ouvre pas");
+        let charte = essai.place("Charte de l'équipe").unwrap();
+        assert!(
+            fourni.width() > 3.0 * fourni.height(),
+            "un thème est une ligne, pas une tuile : {fourni:?}"
+        );
+        assert!(
+            charte.top() >= fourni.bottom() - 0.5,
+            "les lignes ne s'empilent pas"
+        );
+        // Un geste éteint ne rend rien ; un autre, son rang.
+        assert_eq!(essai.cliquer(&barre, "Enregistrer"), Vec::new());
+        assert_eq!(
+            essai.cliquer(&barre, "Nouveau thème…"),
+            vec![Evenement::Clic {
+                cle: "gestes",
+                index: 1
+            }]
+        );
+        essai.cliquer(&barre, "Thème");
+        assert_eq!(
+            essai.cliquer(&barre, "Charte de l'équipe"),
+            vec![Evenement::Clic {
+                cle: "themes",
                 index: 1
             }]
         );
