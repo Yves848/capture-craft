@@ -945,6 +945,18 @@ pub fn sortie_de_l_entree(entree: &Entree, tampon: &Tampon) -> Result<Sortie, St
     })
 }
 
+/// Le PNG qu'un mode opératoire exporte d'une capture (issue #67) : l'image que montre la
+/// bibliothèque — son document rendu, avec le filigrane `tampon`, celui de l'enregistrement ;
+/// sans document, l'image visible telle qu'elle est. Jamais l'image d'origine, et rien n'est
+/// réécrit dans la bibliothèque : l'export se fait hors du fil de l'interface, qui peut
+/// réécrire l'image visible au même moment.
+pub fn png_a_exporter(entree: &Entree, tampon: &Tampon) -> Result<Vec<u8>, String> {
+    if entree.document.is_file() {
+        return rendre(&entree.document, &entree.visible, tampon).map(|sortie| sortie.png);
+    }
+    fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))
+}
+
 /// L'entrée d'une image visible de la bibliothèque : elle, et le document qui lui revient,
 /// qu'il existe ou non. Une image rangée ailleurs n'a pas de document.
 pub fn entree_de_l_image(visible: &Path) -> Entree {

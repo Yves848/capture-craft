@@ -17,9 +17,10 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use ccraft_coeur::{
-    Annotation, Configuration, Cote, Dessin, Detourage, Document, ImageDeTampon, ImageRvba,
-    OPACITE_PLEINE, OrigineChargee, Piece, Rect, RectPx, TOLERANCE_PAR_DEFAUT, aplatir,
-    aplatir_avec, decoder_png, detourer, empreinte_sha256, encoder_png, standards,
+    Annotation, Configuration, Cote, Dessin, Detourage, Document, FiligranePret, ImageDeTampon,
+    ImageRvba, OPACITE_PLEINE, OrigineChargee, Piece, Rect, RectPx, TEXTE_DU_MODE_OPERATOIRE,
+    TOLERANCE_PAR_DEFAUT, aplatir, aplatir_avec, decoder_png, detourer, empreinte_sha256,
+    encoder_png, mode_operatoire as texte_du_mode_operatoire, standards,
 };
 use serde_json::{Value, json};
 
@@ -79,6 +80,19 @@ USAGE
         de 0 à 100, 12 par défaut : l'écart de couleur encore pris pour du fond.
         --partout retire aussi le fond enfermé dans le sujet, comme le dedans d'un
         « o ». Un fond chargé — une photographie — ne se détoure pas.
+
+    ccraft mode-operatoire --sortie DOSSIER [--titre TITRE]
+                           --etape CAPTURE.json|IMAGE.png [--legende TEXTE]
+                           [--etape ... [--legende ...]]... [--filigrane CONFIGURATION.json]
+        Exporte un mode opératoire dans un dossier neuf : README.md donne le titre
+        puis chaque étape, dans l'ordre des --etape — « Étape 1 », sa légende, son
+        image —, et chaque image est posée à côté, aplatie : 01.png, 02.png…
+        Une --legende va à l'--etape qui la précède. C'est du texte, pas du
+        Markdown : elle paraît telle qu'on l'a tapée, ses sauts de ligne compris.
+        Un document se rend, masques compris ; une image se prend telle quelle,
+        sauf l'image d'origine d'un document posé à côté d'elle, que ses masques ne
+        couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
+        DOSSIER ne doit pas exister : rien n'est remplacé.
 
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
@@ -266,6 +280,7 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
         },
         "tamponner" => tamponner(lire_arguments(commande, suite)?).map(Some),
         "detourer" => detourer_image(lire_arguments(commande, suite)?).map(Some),
+        "mode-operatoire" => mode_operatoire(lire_serie(suite)?).map(Some),
         autre => Err(Echec::Usage(format!("commande inconnue : {autre}"))),
     }
 }
@@ -451,24 +466,7 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
 
     // Le filigrane se lit et se vérifie avant tout rendu : un filigrane qui ne se dessine
     // pas refuse le rendu, plutôt que de rendre une image sans lui.
-    let filigrane = match &arguments.filigrane {
-        Some(chemin) => {
-            let chemin = absolu(chemin)?;
-            let texte = fs::read_to_string(&chemin)
-                .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
-            let configuration = Configuration::lire(&texte)
-                .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
-            let dessin = &configuration.filigrane.dessin;
-            if dessin.est_vide() {
-                return Err(Echec::Refus(format!(
-                    "{} : le filigrane n'a ni texte ni logo, il n'y a rien à poser",
-                    chemin.display()
-                )));
-            }
-            Some((en_texte(&chemin)?, dessin.preparer()?))
-        }
-        None => None,
-    };
+    let filigrane = lire_filigrane(arguments.filigrane.as_deref())?;
 
     let (fichier, fichier_document) = (en_texte(&sortie)?, en_texte(&chemin_document)?);
     // Le filigrane se pose sur la capture, sous le cadre (ADR 0020).
@@ -493,6 +491,28 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
         "masques": document.annotations.iter().filter(|a| a.est_un_masque()).count(),
         "avertissements": avertissements,
     }))
+}
+
+/// Le filigrane d'un fichier de configuration de Capture-Craft, prêt à poser, et le chemin
+/// absolu de ce fichier. Refusé s'il n'a rien à poser : `--filigrane` demande un filigrane,
+/// une image qui sortirait sans lui serait plausible et fausse.
+fn lire_filigrane(chemin: Option<&Path>) -> Result<Option<(String, FiligranePret)>, Echec> {
+    let Some(chemin) = chemin else {
+        return Ok(None);
+    };
+    let chemin = absolu(chemin)?;
+    let texte = fs::read_to_string(&chemin)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
+    let configuration = Configuration::lire(&texte)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))?;
+    let dessin = &configuration.filigrane.dessin;
+    if dessin.est_vide() {
+        return Err(Echec::Refus(format!(
+            "{} : le filigrane n'a ni texte ni logo, il n'y a rien à poser",
+            chemin.display()
+        )));
+    }
+    Ok(Some((en_texte(&chemin)?, dessin.preparer()?)))
 }
 
 /// Une zone de l'image, en pixels entiers.
@@ -1191,6 +1211,264 @@ fn detourer_image(arguments: Arguments) -> Result<Value, Echec> {
         "hauteur": tampon.hauteur(),
         "tolerance": tolerance,
         "partout": arguments.partout,
+        "avertissements": avertissements,
+    }))
+}
+
+/// Les arguments de `mode-operatoire` : chaque `--etape` avec la `--legende` qui la suit.
+struct Serie {
+    sortie: Option<PathBuf>,
+    titre: Option<String>,
+    filigrane: Option<PathBuf>,
+    etapes: Vec<(PathBuf, Option<String>)>,
+}
+
+fn lire_serie(suite: &[String]) -> Result<Serie, Echec> {
+    let mut serie = Serie {
+        sortie: None,
+        titre: None,
+        filigrane: None,
+        etapes: Vec::new(),
+    };
+    let mut suite = suite.iter();
+    while let Some(argument) = suite.next() {
+        let option = argument.as_str();
+        let attendu = match option {
+            "--sortie" => "un dossier",
+            "--titre" => "un titre",
+            "--filigrane" => "un chemin",
+            "--etape" => "une capture : un document ou une image PNG",
+            "--legende" => "un texte",
+            option if option.starts_with('-') => {
+                return Err(Echec::Usage(format!(
+                    "option inconnue pour « mode-operatoire » : {option}"
+                )));
+            }
+            valeur => {
+                return Err(Echec::Usage(format!(
+                    "« mode-operatoire » prend chaque capture par --etape — reçu « {valeur} »"
+                )));
+            }
+        };
+        let valeur = suite
+            .next()
+            .ok_or_else(|| Echec::Usage(format!("{option} attend {attendu}")))?
+            .clone();
+        let deux_fois = || Echec::Usage(format!("{option} donné deux fois"));
+        match option {
+            "--sortie" => {
+                if serie.sortie.replace(PathBuf::from(valeur)).is_some() {
+                    return Err(deux_fois());
+                }
+            }
+            "--titre" => {
+                if serie.titre.replace(valeur).is_some() {
+                    return Err(deux_fois());
+                }
+            }
+            "--filigrane" => {
+                if serie.filigrane.replace(PathBuf::from(valeur)).is_some() {
+                    return Err(deux_fois());
+                }
+            }
+            "--etape" => serie.etapes.push((PathBuf::from(valeur), None)),
+            _ => {
+                // Une légende sans étape, ou deux pour la même, se donnerait à une autre
+                // étape que celle qu'on croit : le décalage ne se verrait qu'à la lecture.
+                let Some((etape, legende)) = serie.etapes.last_mut() else {
+                    return Err(Echec::Usage(
+                        "--legende va à l'--etape qui la précède : il n'y en a pas".into(),
+                    ));
+                };
+                if legende.replace(valeur).is_some() {
+                    return Err(Echec::Usage(format!(
+                        "deux --legende pour l'étape {}",
+                        etape.display()
+                    )));
+                }
+            }
+        }
+    }
+    Ok(serie)
+}
+
+/// L'image aplatie d'une étape : son PNG, ses dimensions, et ce qu'en dit le JSON.
+struct ImageDEtape {
+    png: Vec<u8>,
+    largeur: u32,
+    hauteur: u32,
+    masques: usize,
+    avertissements: Vec<String>,
+}
+
+/// Rend une étape : un document, aplati sur son image d'origine ; une image, telle quelle.
+/// Le filigrane se pose sur l'une comme sur l'autre.
+fn image_d_etape(source: &Path, filigrane: Option<&FiligranePret>) -> Result<ImageDEtape, Echec> {
+    let refus = |e: &dyn std::fmt::Display| Echec::Refus(format!("{} : {e}", source.display()));
+    let dossier = source.parent().expect("un chemin absolu a un dossier");
+    if source
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        let texte = fs::read_to_string(source).map_err(|e| refus(&e))?;
+        let document = Document::lire(&texte).map_err(|e| refus(&e))?;
+        let origine = absolu(&dossier.join(&document.origine.fichier))?;
+        let aplatie =
+            aplatir_avec(&document, &lire(&origine)?, filigrane).map_err(|e| refus(&e))?;
+        let png = encoder_png(&aplatie.image)?;
+        return Ok(ImageDEtape {
+            png,
+            largeur: aplatie.image.largeur(),
+            hauteur: aplatie.image.hauteur(),
+            masques: document
+                .annotations
+                .iter()
+                .filter(|a| a.est_un_masque())
+                .count(),
+            avertissements: aplatie
+                .avertissements
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        });
+    }
+    // L'image d'origine d'un document est ce que ses masques recouvrent : partie telle
+    // quelle, elle montrerait tout ce qu'ils cachent. C'est le document qui se donne.
+    let voisin = source.with_extension("json");
+    if let Some(document) = fs::read_to_string(&voisin)
+        .ok()
+        .and_then(|texte| Document::lire(&texte).ok())
+        && meme_fichier(&dossier.join(&document.origine.fichier), source)
+    {
+        return Err(Echec::Refus(format!(
+            "{} est l'image d'origine de {}, sous ses annotations et ses masques : donne \
+             le document",
+            source.display(),
+            voisin.display()
+        )));
+    }
+    let octets = lire(source)?;
+    let lue = decoder_png(&octets).map_err(|e| refus(&e))?;
+    let avertissements = lue.avertissements.iter().map(ToString::to_string).collect();
+    let (png, image) = match filigrane {
+        Some(pret) => {
+            let posee = pret.poser(&lue.image).map_err(|e| refus(&e))?;
+            (encoder_png(&posee)?, posee)
+        }
+        None => (octets, lue.image),
+    };
+    Ok(ImageDEtape {
+        png,
+        largeur: image.largeur(),
+        hauteur: image.hauteur(),
+        masques: 0,
+        avertissements,
+    })
+}
+
+/// Écrit le mode opératoire dans le dossier `dossier`, qui ne doit pas exister : chaque
+/// fichier dans un dossier voisin, renommé une fois complet. Un dossier interrompu en route
+/// aurait toutes les apparences d'un mode opératoire, une étape en moins.
+fn ecrire_le_dossier(dossier: &Path, fichiers: &[(&str, &[u8])]) -> Result<(), Echec> {
+    if dossier.exists() {
+        return Err(Echec::Refus(format!(
+            "{} existe déjà : un mode opératoire s'écrit dans un dossier neuf",
+            dossier.display()
+        )));
+    }
+    let nom = dossier
+        .file_name()
+        .expect("un chemin absolu à venir a un nom")
+        .to_string_lossy();
+    let provisoire = dossier.with_file_name(format!(".{nom}.ccraft-{}", std::process::id()));
+    let resultat = (|| {
+        fs::create_dir(&provisoire)?;
+        for (nom, octets) in fichiers {
+            let mut fichier = fs::File::create(provisoire.join(nom))?;
+            fichier.write_all(octets)?;
+            fichier.sync_all()?;
+        }
+        fs::rename(&provisoire, dossier)
+    })();
+    if let Err(e) = resultat {
+        let _ = fs::remove_dir_all(&provisoire);
+        return Err(Echec::Refus(format!("{} : {e}", dossier.display())));
+    }
+    Ok(())
+}
+
+fn mode_operatoire(serie: Serie) -> Result<Value, Echec> {
+    let usage = |m: &str| Echec::Usage(format!("« mode-operatoire » attend {m}"));
+    let sortie = serie
+        .sortie
+        .as_deref()
+        .ok_or_else(|| usage("--sortie DOSSIER"))?;
+    if serie.etapes.is_empty() {
+        return Err(usage("au moins une --etape"));
+    }
+    let dossier = absolu_a_venir(sortie)?;
+    let fichier_dossier = en_texte(&dossier)?;
+    if dossier.exists() {
+        return Err(Echec::Refus(format!(
+            "{} existe déjà : un mode opératoire s'écrit dans un dossier neuf",
+            dossier.display()
+        )));
+    }
+    let filigrane = lire_filigrane(serie.filigrane.as_deref())?;
+
+    // Toutes les images se rendent avant d'écrire quoi que ce soit : une étape refusée ne
+    // laisse pas un dossier à moitié fait.
+    let mut sources = Vec::new();
+    let mut images = Vec::new();
+    for (etape, _) in &serie.etapes {
+        let source = absolu(etape)?;
+        images.push(image_d_etape(&source, filigrane.as_ref().map(|(_, p)| p))?);
+        sources.push(en_texte(&source)?);
+    }
+    let legendes: Vec<&str> = serie
+        .etapes
+        .iter()
+        .map(|(_, legende)| legende.as_deref().unwrap_or(""))
+        .collect();
+    let plan = texte_du_mode_operatoire(serie.titre.as_deref().unwrap_or(""), "Étape", &legendes);
+    let mut fichiers: Vec<(&str, &[u8])> = vec![(TEXTE_DU_MODE_OPERATOIRE, plan.texte.as_bytes())];
+    fichiers.extend(
+        plan.images
+            .iter()
+            .map(String::as_str)
+            .zip(images.iter().map(|i| i.png.as_slice())),
+    );
+    ecrire_le_dossier(&dossier, &fichiers)?;
+
+    let mut avertissements = Vec::new();
+    let etapes: Vec<Value> = images
+        .iter()
+        .zip(&plan.images)
+        .zip(&sources)
+        .zip(&legendes)
+        .map(|(((image, nom), source), legende)| {
+            for a in &image.avertissements {
+                avertissements.push(format!("{source} : {a}"));
+            }
+            json!({
+                "image": en_texte(&dossier.join(nom)).unwrap_or_default(),
+                "source": source,
+                "legende": legende,
+                "largeur": image.largeur,
+                "hauteur": image.hauteur,
+                "sha256": empreinte_sha256(&image.png),
+                "masques": image.masques,
+            })
+        })
+        .collect();
+    let avertissements = signaler(&avertissements);
+    Ok(json!({
+        "commande": "mode-operatoire",
+        "dossier": fichier_dossier,
+        "texte": en_texte(&dossier.join(TEXTE_DU_MODE_OPERATOIRE))?,
+        "titre": serie.titre,
+        "filigrane": filigrane.as_ref().map(|(chemin, _)| chemin),
+        "etapes": etapes,
         "avertissements": avertissements,
     }))
 }

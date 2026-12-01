@@ -583,6 +583,7 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "the system doesn't say where the user's Pictures folder is",
         aucun_nom_libre: "ten thousand captures under the same name: no free name",
         ni_document_ni_original: "neither document nor original image",
+        captures_choisies: |n| format!("{n} captures selected"),
     },
     reglages: Reglages {
         nom_macos: "Settings",
@@ -1065,5 +1066,30 @@ pub static TEXTES: Textes = Textes {
             format!("{chemin} couldn't be replaced — {e}; the installed version stays")
         },
         pas_relancee: |e| format!("the new version didn't start — {e}"),
+    },
+    mode_operatoire: ModeOperatoire {
+        exporter: "Export a step-by-step guide…",
+        titre_du_dialogue: "Export a step-by-step guide",
+        explication: "A new folder: README.md, with the flattened image of each step next \
+                      to it. Captions are text, not Markdown: they appear exactly as you \
+                      type them.",
+        titre: "Title",
+        titre_par_defaut: "Step-by-step guide",
+        etape: "Step",
+        invite_de_legende: "What to do at this step",
+        monter: "Move up",
+        descendre: "Move down",
+        retirer: "Remove from the guide",
+        nombre_d_etapes: |n| match n {
+            0 => "No steps".into(),
+            1 => "1 step".into(),
+            n => format!("{n} steps"),
+        },
+        exporter_vers: "Export…",
+        en_cours: "Exporting…",
+        choisir_le_dossier: "Where to put the guide's folder",
+        exporte: "Guide exported",
+        echec: |e| format!("The guide wasn't exported — {e}"),
+        interrompu: "the export stopped without returning anything",
     },
 };

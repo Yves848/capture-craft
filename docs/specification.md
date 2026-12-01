@@ -178,6 +178,11 @@ mémoire. L'outil doit les deux.
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière
   ([ADR 0014](adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
+- Plusieurs captures choisies à la fois dans la fenêtre — ⌘ ou Ctrl et un clic, ⇧ et un clic,
+  ⌘A ou Ctrl+A — s'exportent en **mode opératoire** : ordonnées et légendées dans un
+  dialogue, elles sortent en un dossier neuf, `README.md` et l'image aplatie de chaque étape
+  à côté ; `ccraft mode-operatoire` fait de même. Une légende est du texte, pas du Markdown
+  (issue #67, [ADR 0051](adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
 - La bibliothèque dans l'éditeur, en tiroir escamotable à gauche : les mêmes captures et la
   même recherche ; un clic ouvre une capture dans l'éditeur, qui demande d'abord
   d'enregistrer s'il le faut ; copier, glisser, afficher dans le dossier. Le tiroir ne jette
@@ -235,6 +240,8 @@ mémoire. L'outil doit les deux.
 - Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
   simplifier.
 - Mode opératoire enregistré pendant qu'on fait le geste.
+- Le mode opératoire en PDF ou en DOCX : il sort en Markdown
+  ([ADR 0051](adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
 - Détection des visages pour le masquage.
 
 ### 4.4 Hors périmètre
