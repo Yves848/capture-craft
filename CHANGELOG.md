@@ -7,6 +7,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- Les thèmes de l'éditeur : un style par outil — la couleur, la taille, les variantes et
+  l'ombre de la flèche, de la bulle, du masque… —, nommé, dans la configuration. L'éditeur
+  s'ouvre sur le thème en cours et en change d'un geste, par le menu *Thème* de sa barre, qui
+  donne aussi le thème aux annotations choisies. *Enregistrer dans le thème* et *Nouveau
+  thème…* y écrivent les styles du moment ; les réglages renomment et retirent les thèmes.
+  *Capture-Craft*, le thème par défaut, est fourni et ne s'écrit pas. La configuration passe
+  en version 7. ADR 0046 — #64.
+- L'ombre sous chaque annotation qui en veut une : la ligne, la flèche, le rectangle,
+  l'ellipse, le crayon, le texte, l'étape et le tampon, en plus de la bulle. Elle se règle
+  dans le menu *Style* de l'outil. Un document qui en porte une passe en version 7, que la
+  0.10.0 refuse. ADR 0046 — #64.
 - La bibliothèque cherche dans le texte des images, dans sa fenêtre comme dans le tiroir de
   l'éditeur. Le texte se lit une fois, dans l'image d'origine, en tâche de fond : la capture
   qu'on vient de prendre d'abord, puis les anciennes. Il se garde à côté du document, dans
@@ -34,6 +45,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
+- Chaque outil garde son style : la couleur choisie pour la flèche ne va plus au rectangle.
+  Ce qu'on change sur une sélection va à l'outil de chaque annotation choisie. #64.
+- Un texte sans fond garde son ombre, sous ses lettres, au lieu de la perdre. #64.
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,

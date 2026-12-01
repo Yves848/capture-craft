@@ -66,7 +66,9 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    en ellipse ou en contour, ou une pixelisation ; à `3` pour une flèche courbe ou à double
    pointe, ou un texte sur un `fond` ; à `4` pour un projecteur, une loupe, une bulle ou un
    fond dégradé ; à `5` pour une rotation, une bulle d'une autre forme ou d'une autre queue,
-   bordée ou ombrée, des lignes centrées ou à droite, ou une loupe reliée à son détail. Un
+   bordée ou ombrée, des lignes centrées ou à droite, ou une loupe reliée à son détail ; à
+   `6` pour un tampon ; à `7` pour une ombre — `"ombre": true` — sous une ligne, une flèche,
+   un rectangle, une ellipse, un crayon, un texte sans fond, une étape ou un tampon. Un
    document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un
@@ -312,7 +314,7 @@ ou tracées dans une boîte de dessin que `zone` étire. `ccraft aide document` 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  monte `"version"` — de 2 à 6 selon ce que tu emploies ;
+  monte `"version"` — de 2 à 7 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

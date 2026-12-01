@@ -25,10 +25,11 @@ s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur 
 passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4 ;
 une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
-en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
-lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
-et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
-document de version 1, une flèche courbe dans un document de version 2.
+en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Ceux-ci retirés, il
+revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
+connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
+que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
+courbe dans un document de version 2.
 
 ## Un exemple
 
