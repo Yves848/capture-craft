@@ -27,7 +27,9 @@ lesquels l'application compile sans retouche (A-22,
 
 Le cœur ne sait rendre qu'une image entière : 165 ms de dessin pour 5120 × 2880 pixels,
 mesuré sur le P720. Un éditeur fluide lui demandera une zone, à l'échelle affichée. À écrire
-avec l'éditeur, pas avant : c'est lui qui dira quelle zone et quelle échelle.
+avec l'éditeur, pas avant : c'est lui qui dira quelle zone et quelle échelle. Depuis le zoom
+(A-46), il le sait : la vue de la toile. Le zoom n'a rien demandé de plus au rendu — il
+agrandit la texture de l'image entière.
 
 ### A-10 — Confirmer le format éditable
 
@@ -104,6 +106,33 @@ de la zone de notification et de la barre des menus. **Reste** : renommer un pro
 l'outil, ses originaux avec lui ; un projet par préréglage ; le tiroir filtré par projet. Une
 vignette encore ouverte dont la capture change de projet désigne l'ancienne place et ne la
 suit pas ; ce qu'elle fait alors de *Annoter* n'a pas été essayé.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
+### A-46 — Le zoom et le défilement de l'éditeur
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #56
+
+La toile montrait toujours l'image entière, jamais plus grande qu'à 100 % : une grande
+capture s'y voyait réduite, et un masque pouvait laisser dépasser un bord de lettre sans que
+rien ne le montre. ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur ;
+`⌘=` et `⌘-` — `Ctrl` hors de macOS, sans Maj en AZERTY — vont de palier en palier, de 10 % à
+3 200 % ; un clic sur le pourcentage de la barre d'état ouvre *Ajuster*, *100 %* et les
+paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien tracer ni
+se décoller d'un bord. Agrandie, elle se montre pixel pour pixel. egui n'agrandit plus
+l'interface au clavier. La vue garde sa position exacte, l'affichage seul s'arrondit au pixel
+de l'écran : les crans de molette ne dérivent pas. La grille compte chaque ligne depuis le
+bord de l'image : en cumulant l'écart, elle s'écartait jusqu'à 5 points des pixels à fort
+zoom. Le menu écrit `Ctrl+=` et `Ctrl+-`, là où egui écrivait `Ctrl+Equals`. **Vu
+marcher** : sous Linux, les tests, dont cinq qui font passer le clavier, le pincement, la
+molette et Espace par l'éditeur ; chaque garde vue rouge. Sur un écran virtuel du P720 : le
+menu, `Ctrl+=`, la molette autour d'un mot, la main, la grille à 800 %.
+
+**Jamais vu** : sur le PC — `Ctrl+=` et `Ctrl+-` sur le clavier belge, le pincement du pavé
+tactile, la main ; sur le Mac, `⌘=` et `⌘-`. Le clic du menu n'a pas d'essai automatique.
+**Reste** : le rendu se fait toujours sur l'image entière (A-9). Sous X11, un cran simulé
+par xdotool arrive deux fois — winit lit aussi le défilement que le serveur en déduit — :
+l'écran virtuel zoome de ×1,49 par cran, l'éditeur de ×1,22.
 
 **En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
 
