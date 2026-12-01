@@ -86,6 +86,27 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-47 — Chercher dans le texte des captures
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #63, spécification § 4.1
+
+La bibliothèque ne cherchait que dans le nom, le mois et la provenance d'une capture. Le texte
+de son image d'origine se lit désormais une fois, en tâche de fond. Le moteur est celui du
+mode *Texte* (ADR 0039), sans les codes QR. La capture qu'on vient de prendre passe d'abord,
+puis les anciennes, à mi-vitesse. Le texte se garde dans `.originaux/AAAA-MM/<nom>.txt`,
+avec l'empreinte de l'image lue : un texte lu avant un assemblage ne fait plus rien trouver,
+et se relit. Le format du document ne change pas (ADR 0048). La fenêtre et le tiroir y
+cherchent. Une recherche vide dit combien de captures restent à lire, et ce qui empêche de
+lire. La corbeille prend le texte juste après l'original. **Vu marcher** : sous Linux, les
+tests avec un moteur d'essai, chacune des dix-huit gardes vue rouge.
+
+**Jamais vu** : Vision et `Windows.Media.Ocr` sur une vraie bibliothèque, la durée de
+l'arriéré, la machine pendant qu'il se lit. **Reste** : les codes QR ne se cherchent pas ; la
+recherche ne montre pas l'extrait trouvé ; une version d'avant qui jette une capture laisse son
+texte, que la suivante montre parmi les orphelines.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-7 — Décider la signature des exécutables
 
 **Type :** Décision · **Priorité :** Haute · **Provenance :** A-6, issue #58 · **Dépend de :** A-3
