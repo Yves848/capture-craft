@@ -50,11 +50,12 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
 | [0045](0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md) | Un projet est un dossier de la bibliothèque, ses originaux restent sous .originaux | proposé | 2026-12-01 |
 | [0046](0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md) | Un thème est un style par outil, dans la configuration ; l'ombre des annotations : les versions 7 | proposé | 2026-12-01 |
-| [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé | 2026-12-01 |
+| [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé, amendé par l'ADR 0052 | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |
 | [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
+| [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
 
-<!-- Dernier numéro attribué : 51 -->
+<!-- Dernier numéro attribué : 52 -->
 

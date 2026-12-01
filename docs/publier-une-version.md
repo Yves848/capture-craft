@@ -8,7 +8,7 @@ l'[ADR 0015](adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les
 | Job | Où | Ce qu'il fait |
 |---|---|---|
 | `preparer-version` | runner du P720 | refuse un tag mal formé, différent de la version de `Cargo.toml`, hors de `main`, ou sans section dans `CHANGELOG.md` ; en tire les notes et les licences tierces — `scripts/preparer-version.sh` |
-| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux, les exécutables Windows signés au nom d'Yves — `scripts/paquets.sh`, `scripts/signer-windows.sh` |
+| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux, les exécutables Windows signés au nom d'Yves, sauf déclaration (ADR 0052) — `scripts/paquets.sh`, `scripts/signer-windows.sh` |
 | `paquet-macos` | runner du Mac | tests, construction marquée publiée, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
 | `publier` | runner du P720 | dépose les archives dans le registre de paquets, crée la release, vérifie qu'on les télécharge sans compte — `scripts/publier-version.sh` |
 
@@ -70,6 +70,14 @@ d'Yves Godart avant de les archiver, donc avant `SHA256SUMS`
 Chaque signature est horodatée puis relue : `scripts/signer-windows.sh` refuse une signature
 sans horodatage, d'un autre éditeur, ou qui ne remonte pas à la racine épinglée. **Tant que
 ce qui suit n'est pas fait, un tag échoue à ce job**, et rien n'est publié.
+
+**Sauf déclaration** ([ADR 0052](adr/0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md)) :
+si `distribution/windows-sans-signature` nomme la version du tag, le job ne signe pas, et le
+dit dans son journal ; le `LISEZMOI.txt` et la release disent que les exécutables ne sont pas
+signés. Le fichier ne vaut que pour sa version : `preparer-version` refuse qu'il en nomme une
+autre que celle de `Cargo.toml`, dès la demande de fusion qui change la version. Celle-ci le
+retire, pour signer, ou le renouvelle. La 0.11.0 part ainsi. Le pipeline des demandes
+de fusion signe toujours d'un certificat jetable.
 
 1. **Le certificat**, une fois, puis à chaque renouvellement. Un certificat de signature de
    code à validation individuelle (*IV Code Signing*) chez SSL.com, émis dans **eSigner**,

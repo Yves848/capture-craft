@@ -12,7 +12,23 @@ dossier=${2:?$usage}
 racine=$(cd "$(dirname "$0")/.." && pwd)
 
 version=$(cat "$prep/version")
-sed "s|{{VERSION}}|$version|g" "$racine/distribution/LISEZMOI.txt" > "$dossier/LISEZMOI.txt"
+# Le paragraphe de Windows dit ce qui a été fait des exécutables (ADR 0052) : le LISEZMOI en
+# porte deux, entre {{SI_WINDOWS_SIGNEE}} ou {{SI_WINDOWS_NON_SIGNEE}} et {{FIN}}, et n'en
+# garde qu'un. Un état inconnu est refusé : il les effacerait tous deux sans un mot.
+signature_windows=$(cat "$prep/signature-windows" 2>/dev/null || true)
+case "$signature_windows" in
+  signee) garder=SI_WINDOWS_SIGNEE ;;
+  non-signee) garder=SI_WINDOWS_NON_SIGNEE ;;
+  *)
+    echo "joindre les documents : $prep/signature-windows dit « $signature_windows », attendu signee ou non-signee" >&2
+    exit 1
+    ;;
+esac
+awk -v garder="{{$garder}}" '
+  $0 == "{{SI_WINDOWS_SIGNEE}}" || $0 == "{{SI_WINDOWS_NON_SIGNEE}}" { bloc = $0; next }
+  $0 == "{{FIN}}" { bloc = ""; next }
+  bloc == "" || bloc == garder { print }
+' "$racine/distribution/LISEZMOI.txt" | sed "s|{{VERSION}}|$version|g" > "$dossier/LISEZMOI.txt"
 if grep -q '{{' "$dossier/LISEZMOI.txt"; then
   echo "joindre les documents : un champ du LISEZMOI n'a pas été rempli" >&2
   exit 1

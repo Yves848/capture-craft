@@ -19,8 +19,10 @@
 # Écrit dans DOSSIER : `version` (X.Y.Z), `marque` (ce que `capture-craft --version` doit
 # écrire : `capture-craft X.Y.Z` pour un tag, suivi de ` essai` à blanc — la marque de
 # publication, sans laquelle une version ne se met pas à jour, ADR 0026), `notes.md` (la
-# section du CHANGELOG, corps de la release) et `LICENCES-TIERCES.txt` (les licences des
-# composants embarqués, joint à chaque archive). Demande : cargo, cargo-about (`cargo install --locked --features cli cargo-about`).
+# section du CHANGELOG, corps de la release), `LICENCES-TIERCES.txt` (les licences des
+# composants embarqués, joint à chaque archive) et `signature-windows` (`signee`, ou
+# `non-signee` quand distribution/windows-sans-signature nomme cette version — ADR 0052 ;
+# il refuse ce fichier s'il en nomme une autre, au tag comme à blanc). Demande : cargo, cargo-about (`cargo install --locked --features cli cargo-about`).
 set -eu
 
 usage="usage : sh scripts/preparer-version.sh (vX.Y.Z | --essai) DOSSIER"
@@ -66,6 +68,21 @@ case "$mode" in
     ;;
 esac
 
+# La signature des exécutables Windows (ADR 0052). Elle est due, sauf si
+# distribution/windows-sans-signature nomme cette version : une exception lue dans le dépôt,
+# pas dans l'environnement, et qui ne vaut que pour sa version. Restée en place, elle fait
+# échouer dès sa demande de fusion la version suivante, qui doit la retirer ou la renouveler.
+declaration=distribution/windows-sans-signature
+if [ -f "$declaration" ]; then
+  declaree=$(grep -v '^[[:space:]]*#' "$declaration" | tr -d '[:space:]')
+  [ "$declaree" = "$version" ] \
+    || refuser "$declaration déclare « $declaree » sans signature Windows, et la version est $version : la déclaration ne vaut que pour sa version — la retirer pour signer, ou la renouveler par la demande de fusion de la version (ADR 0052)"
+  signature_windows=non-signee
+  echo "Exécutables Windows : NON signés, comme le déclare $declaration (ADR 0052)"
+else
+  signature_windows=signee
+fi
+
 mkdir -p "$sortie"
 
 # La section du CHANGELOG : de `## [titre]` à la section suivante, sans les lignes vides
@@ -109,4 +126,5 @@ cargo about generate --workspace --locked --offline --fail -c distribution/about
 
 printf '%s\n' "$version" > "$sortie/version"
 printf '%s\n' "$marque" > "$sortie/marque"
+printf '%s\n' "$signature_windows" > "$sortie/signature-windows"
 echo "Version $version préparée dans $sortie ($(grep -c . "$sortie/notes.md") lignes de notes)"
