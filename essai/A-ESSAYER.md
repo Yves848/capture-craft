@@ -40,6 +40,19 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Ctrl+Q ne ferme plus de fenêtre** (issue #65). Il fermait celle qui avait le clavier :
+l'éditeur, sans rien demander si le document était enregistré. À essayer sur le PC, le z4 ou
+le xps, avec `windows\capture-craft.exe` :
+
+- **l'éditeur** : ouvre une capture, enregistre (`Ctrl+S`), puis `Ctrl+Q` : l'éditeur reste
+  ouvert. Fais de même dans la bibliothèque et dans *Paramètres…* : rien ne se ferme ;
+- **les fermetures qui restent** : `Alt+F4` ou la case ✕ ferment l'éditeur, qui demande
+  d'enregistrer si le document a changé ; *Quitter Capture-Craft*, dans le menu de l'icône,
+  quitte.
+
+Vu sous Linux : le test, rouge tant que le raccourci d'egui reste, vert sans lui. **Jamais
+vu** : Windows.
+
 **La version d'essai a son propre nom sur le Mac** (issue #69). Elle s'appelle « Capture-Craft
 essai » et n'enlève plus l'autorisation d'enregistrer l'écran à la version installée dans
 `/Applications`. Rien à essayer : l'issue est fermée sur ce qui a été vu sans l'écran du Mac
