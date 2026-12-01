@@ -1,7 +1,7 @@
 # ADR 0014 — Supprimer une capture : ses trois fichiers à la corbeille, l'original d'abord
 
 - **Date** : 2026-11-19
-- **Statut** : proposé
+- **Statut** : proposé, complété par ADR 0048
 - **Portée** : toute suppression d'une capture de la bibliothèque — aujourd'hui le
   gestionnaire de bibliothèque (`app/src/gestionnaire.rs`, `app/src/bibliotheque.rs`,
   issue #10), demain la ligne de commande ou un ménage — et ce qu'on fait des originaux

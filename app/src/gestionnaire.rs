@@ -164,6 +164,9 @@ pub struct Gestionnaire {
     zone_toile: Option<Rect>,
     /// Le filigrane que portent la copie et l'image visible (ADR 0020).
     configuration: Partage,
+    /// Ce qui empêche de lire le texte des captures, que la chaîne fait suivre
+    /// (issue #63) : la recherche ne trouve pas ce texte, et elle doit le dire.
+    texte_illisible: Option<String>,
 }
 
 impl Gestionnaire {
@@ -223,6 +226,7 @@ impl Gestionnaire {
             defiler_vers_la_choisie: false,
             zone_toile: None,
             configuration,
+            texte_illisible: None,
         };
         gestionnaire.relire();
         gestionnaire
@@ -288,6 +292,15 @@ impl Gestionnaire {
         if self.ouverte.as_deref() != visible {
             self.ouverte = visible.map(Path::to_path_buf);
             self.defiler_vers_la_choisie = self.ouverte.is_some();
+        }
+    }
+
+    /// Ce qui empêche de lire le texte des captures, ou `None` : l'avis en tête de grille le
+    /// dit, et ce que dit une recherche qui ne trouve rien (spécification, § 5.5).
+    pub fn texte_illisible(&mut self, echec: Option<&str>) {
+        if self.texte_illisible.as_deref() != echec {
+            self.texte_illisible = echec.map(str::to_owned);
+            self.ctx.request_repaint_of(self.hote);
         }
     }
 
@@ -867,6 +880,10 @@ impl Gestionnaire {
                 let mut texte = (tr().bibliotheque.nombre_de_captures)(total);
                 if !self.recherche.trim().is_empty() {
                     texte.push_str(&(tr().bibliotheque.affichees)(self.filtre.2.len()));
+                    let a_lire = textes_a_lire(inventaire);
+                    if a_lire > 0 {
+                        texte.push_str(&(tr().bibliotheque.texte_a_lire_court)(a_lire));
+                    }
                 }
                 ui.add(egui::Label::new(petit(texte, j.texte_second)).truncate());
                 if self.forme == Forme::Fenetre {
@@ -910,12 +927,13 @@ impl Gestionnaire {
             return Vec::new();
         }
         if self.filtre.2.is_empty() && !inventaire.captures.is_empty() {
+            let detail = portee_de_la_recherche(inventaire, self.texte_illisible.as_deref());
             centre(
                 ui,
                 &j,
                 Icone::Chercher,
                 &(tr().bibliotheque.rien_ne_repond)(self.recherche.trim()),
-                tr().bibliotheque.portee_de_la_recherche,
+                &detail,
             );
             return Vec::new();
         }
@@ -943,7 +961,12 @@ impl Gestionnaire {
         self.colonnes = colonnes;
 
         // L'avis, en tête : ce qui ne se lit pas, et les originaux sans image visible.
-        let avis = texte_de_l_avis(inventaire, self.recherche.trim().is_empty(), forme);
+        let avis = texte_de_l_avis(
+            inventaire,
+            self.recherche.trim().is_empty(),
+            forme,
+            self.texte_illisible.as_deref(),
+        );
         let largeur_avis = utile.min(760.0);
         let galee_avis = avis.as_ref().map(|texte| {
             ctx.fonts_mut(|f| {
@@ -1198,9 +1221,40 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
     });
 }
 
+/// Les captures dont le texte n'est pas encore lu : la recherche ne les trouve pas encore
+/// par lui.
+fn textes_a_lire(inventaire: &Inventaire) -> usize {
+    inventaire
+        .captures
+        .iter()
+        .filter(|f| f.texte_a_lire())
+        .count()
+}
+
+/// Ce qu'on dit sous « Rien ne répond » : sur quoi porte la recherche, et ce qu'elle ne
+/// voit pas encore — un résultat vide n'est pas sûr tant que du texte reste à lire, ou ne se
+/// lit pas (spécification, § 5.5).
+fn portee_de_la_recherche(inventaire: &Inventaire, texte_illisible: Option<&str>) -> String {
+    let b = &tr().bibliotheque;
+    let mut lignes = vec![b.portee_de_la_recherche.to_owned()];
+    let a_lire = textes_a_lire(inventaire);
+    if a_lire > 0 {
+        lignes.push((b.texte_a_lire)(a_lire));
+    }
+    if let Some(echec) = texte_illisible {
+        lignes.push((b.texte_ne_se_lit_pas)(echec));
+    }
+    lignes.join("\n")
+}
+
 /// Le texte de l'avis en tête de grille, s'il y a quelque chose à dire. Celui du tiroir est
 /// court : il tient dans une colonne, et renvoie à la fenêtre, où l'on s'en occupe.
-fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool, forme: Forme) -> Option<String> {
+fn texte_de_l_avis(
+    inventaire: &Inventaire,
+    sans_recherche: bool,
+    forme: Forme,
+    texte_illisible: Option<&str>,
+) -> Option<String> {
     let mut lignes = Vec::new();
     let n = inventaire.orphelines.len();
     let b = &tr().bibliotheque;
@@ -1213,6 +1267,9 @@ fn texte_de_l_avis(inventaire: &Inventaire, sans_recherche: bool, forme: Forme) 
         lignes.push((b.ne_se_lit_pas)(
             &inventaire.echecs.join(tr().commun.separateur),
         ));
+    }
+    if let Some(echec) = texte_illisible {
+        lignes.push((b.texte_ne_se_lit_pas)(echec));
     }
     (!lignes.is_empty()).then(|| lignes.join("\n"))
 }
@@ -1657,6 +1714,75 @@ mod tests {
         fn jetes(&self) -> Vec<PathBuf> {
             self.0.lock().unwrap().clone()
         }
+    }
+
+    /// Issue #63 : la fenêtre et le tiroir cherchent dans le texte des images ; une
+    /// recherche qui ne trouve rien dit ce qu'elle ne voit pas encore — du texte à lire, une
+    /// lecture qui échoue —, plutôt qu'un « rien » qu'on croirait sûr.
+    #[test]
+    fn la_fenetre_et_le_tiroir_cherchent_dans_le_texte_des_images() {
+        let racine = dossier("cherchent-le-texte");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 5, "Safari");
+        ranger(&bibliotheque, 6, "Mail");
+        let lue = bibliotheque
+            .inventaire()
+            .captures
+            .into_iter()
+            .find(|f| f.visible == safari)
+            .unwrap();
+        let ecrit = bibliotheque::lire_le_texte(&lue, &mut |_: &ccraft_coeur::ImageRvba| {
+            Ok(ccraft_coeur::TexteReconnu::ranger([
+                ccraft_coeur::LigneLue {
+                    texte: "Facture n° 118".into(),
+                    cadre: [0.0, 0.0, 10.0, 10.0],
+                },
+            ]))
+        });
+        assert_eq!(ecrit, Ok(true));
+        let ctx = egui::Context::default();
+        let configuration = || Partage::depuis(Err("pas de configuration".into()));
+        let fenetre = Gestionnaire::new(&ctx, &racine, configuration());
+        let tiroir =
+            Gestionnaire::en_tiroir(&ctx, &racine, egui::ViewportId::ROOT, configuration());
+        for mut gestionnaire in [fenetre, tiroir] {
+            lire(&mut gestionnaire);
+            gestionnaire.recherche = "facture 118".into();
+            gestionnaire.filtrer();
+            let inventaire = gestionnaire.inventaire.as_ref().unwrap();
+            let trouvees: Vec<_> = gestionnaire
+                .filtre
+                .2
+                .iter()
+                .map(|&i| inventaire.captures[i].visible.clone())
+                .collect();
+            assert_eq!(trouvees, [safari.clone()], "{:?}", gestionnaire.forme);
+        }
+
+        let inventaire = Bibliotheque::a(racine.clone()).inventaire();
+        let b = &tr().bibliotheque;
+        assert_eq!(
+            portee_de_la_recherche(&inventaire, None),
+            format!("{}\n{}", b.portee_de_la_recherche, (b.texte_a_lire)(1))
+        );
+        let echec = "2026-11-19 14.06.00 Mail : pas de moteur";
+        assert_eq!(
+            portee_de_la_recherche(&inventaire, Some(echec)),
+            format!(
+                "{}\n{}\n{}",
+                b.portee_de_la_recherche,
+                (b.texte_a_lire)(1),
+                (b.texte_ne_se_lit_pas)(echec)
+            )
+        );
+        for forme in [Forme::Fenetre, Forme::Tiroir] {
+            assert_eq!(texte_de_l_avis(&inventaire, true, forme, None), None);
+            assert_eq!(
+                texte_de_l_avis(&inventaire, false, forme, Some(echec)),
+                Some((b.texte_ne_se_lit_pas)(echec))
+            );
+        }
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// Issue #15 : le tiroir de l'éditeur ne jette rien — ni une capture, ni les originaux
