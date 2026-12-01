@@ -329,6 +329,7 @@ pub static TEXTES: Textes = Textes {
         consigne_zone: "Draw a region · F: a window · T: text · Esc to cancel",
         consigne_fenetre: "Click a window · F: a region · T: text · Esc to cancel",
         consigne_texte: "Draw around the text · hold ⇧ on release: one line · Esc to cancel",
+        copier_la_couleur: "C: copy",
     },
     accueil: Accueil {
         sous_titre: "Capture, annotate, keep, find.",
@@ -373,6 +374,7 @@ pub static TEXTES: Textes = Textes {
         },
         rangee: "Filed",
         rangee_seulement: "Capture filed in the library.",
+        couleur_copiee: |couleur| format!("Color copied: {couleur}"),
         capture_non_rangee: |e| format!("The capture couldn't be filed — {e}"),
         vignette_ne_relit_pas: |e| format!("The thumbnail couldn't reload the image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("The library won't open — {e}"),
@@ -498,6 +500,18 @@ pub static TEXTES: Textes = Textes {
         nom: "Library",
         ne_se_relit_pas: |e| format!("The library can't be reloaded — {e}"),
         lecture_arretee: "Reading the library stopped without returning anything",
+        lecture_du_texte_refusee: |e| format!("Reading the text of captures won't start — {e}"),
+        texte_ne_se_lit_pas: |e| format!("The text in the images can't be read — {e}"),
+        texte_a_lire: |n| match n {
+            1 => "The text of one capture hasn't been read yet: the search can't find it there \
+                  yet."
+                .to_owned(),
+            n => format!(
+                "The text of {n} captures hasn't been read yet: the search can't find it there \
+                 yet."
+            ),
+        },
+        texte_a_lire_court: |n| format!(", text of {n} to read"),
         dossier_ne_s_ouvre_pas: |e| format!("The folder won't open — {e}"),
         capture_ne_se_lit_pas: |e| format!("The capture can't be read — {e}"),
         dans_la_corbeille: |nom| format!("“{nom}” is in the bin"),
@@ -514,7 +528,7 @@ pub static TEXTES: Textes = Textes {
         restauration_incomplete: |e| format!("Restoring incomplete — {e}"),
         originaux_a_la_corbeille: "The originals without a visible image are in the bin",
         corbeille_incomplete: |e| format!("Moving to the bin incomplete — {e}"),
-        invite_de_recherche: "Search: app, window, date",
+        invite_de_recherche: "Search: app, window, date, text",
         mettre_a_la_corbeille: "Move to Bin",
         annoter_dans_l_editeur: "Annotate in the editor",
         ouvrir_dans_l_editeur: "Open in Editor",
@@ -534,7 +548,8 @@ pub static TEXTES: Textes = Textes {
             format!("{touche} freezes the screens; what you capture lands here, by month.")
         },
         rien_ne_repond: |recherche| format!("Nothing matches “{recherche}”"),
-        portee_de_la_recherche: "The search looks at the app, the window title and the date.",
+        portee_de_la_recherche: "The search looks at the app, the window title, the date and \
+                                 the text in the images.",
         afficher_dans_le_finder: "Show in Finder",
         afficher_dans_l_explorateur: "Show in Explorer",
         ouvrir_son_dossier: "Open Its Folder",

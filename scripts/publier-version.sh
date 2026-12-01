@@ -85,6 +85,8 @@ if [ "$essai" = 0 ]; then
 fi
 
 # La requête de la release, écrite par python3 : les notes passent telles quelles en JSON.
+# Le programme est entre apostrophes pour le shell : une apostrophe de son texte s'y écrit
+# \x27, sinon le shell coupe le programme et `publier` échoue.
 printf '%s\n' "$archives" | python3 -c '
 import json, sys
 version, tag, registre, notes, sommes, sortie = sys.argv[1:7]
@@ -109,8 +111,8 @@ corps += (
     "\n\n### Installer\n\n"
     "Chaque archive porte un `LISEZMOI.txt` : comment lancer Capture-Craft sur son système, "
     "et les deux réglages à faire une fois. Capture-Craft pour macOS est signé et notarisé "
-    "par Apple ; les exécutables Windows ne sont pas signés, et Windows avertit au premier "
-    "lancement.\n\n"
+    "par Apple ; les exécutables Windows sont signés au nom d\x27Yves Godart. Tant que "
+    "Microsoft connaît peu cet éditeur, Windows peut encore avertir au premier lancement.\n\n"
     "### Empreintes SHA-256\n\n```\n" + empreintes + "\n```\n"
 )
 json.dump({

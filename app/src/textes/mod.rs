@@ -363,6 +363,8 @@ pub struct Selection {
     pub consigne_zone: S,
     pub consigne_fenetre: S,
     pub consigne_texte: S,
+    /// Sous la couleur que montre la loupe : la touche qui la copie (issue #66).
+    pub copier_la_couleur: S,
 }
 
 /// La fenêtre d'accueil.
@@ -389,6 +391,9 @@ pub struct Accueil {
     pub rangee: S,
     /// Une capture lancée depuis l'accueil, qui ne montre ni vignette ni éditeur (issue #34).
     pub rangee_seulement: S,
+    /// La couleur sous le pointeur, copiée par `C` dans une sélection lancée depuis
+    /// l'accueil (issue #66).
+    pub couleur_copiee: fn(&str) -> String,
     pub capture_non_rangee: fn(&str) -> String,
     pub vignette_ne_relit_pas: fn(&str) -> String,
     pub bibliotheque_ne_s_ouvre_pas: fn(&str) -> String,
@@ -497,6 +502,15 @@ pub struct Bibliotheque {
     pub nom: S,
     pub ne_se_relit_pas: fn(&str) -> String,
     pub lecture_arretee: S,
+    /// Le fil qui lit le texte des captures n'a pas pu démarrer (issue #63).
+    pub lecture_du_texte_refusee: fn(&str) -> String,
+    /// La lecture du texte des captures a échoué : `nom : raison`.
+    pub texte_ne_se_lit_pas: fn(&str) -> String,
+    /// Les captures dont le texte n'est pas encore lu, que la recherche ne trouve pas encore
+    /// par lui.
+    pub texte_a_lire: fn(usize) -> String,
+    /// Le même nombre, au bas de la fenêtre, après celui des captures affichées.
+    pub texte_a_lire_court: fn(usize) -> String,
     pub dossier_ne_s_ouvre_pas: fn(&str) -> String,
     pub capture_ne_se_lit_pas: fn(&str) -> String,
     pub dans_la_corbeille: fn(&str) -> String,

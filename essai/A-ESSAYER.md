@@ -40,18 +40,94 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Chercher dans le texte des captures** (issue #63). La recherche de la bibliothèque trouve
+une capture par ce que l'image montre, plus seulement par son application, sa fenêtre ou sa
+date. Le texte se lit une fois, en tâche de fond, la capture la plus récente d'abord ; les
+anciennes suivent, à mi-vitesse. À essayer sur le z4 ou le xps, avec
+`windows\capture-craft.exe` :
+
+- **l'arriéré** : lance cette version sur ta bibliothèque de tous les jours. Ouvre la
+  bibliothèque, cherche un mot que tu sais dans une capture ancienne. Au début, le bas de la
+  fenêtre dit « texte de N à lire », et N baisse. Si rien ne répond, la fenêtre dit combien
+  de captures restent à lire. Dis-moi le temps qu'il a fallu pour tout lire, et combien de
+  captures tu as : ce temps n'a jamais été mesuré ;
+- **une capture neuve** : ouvre le Bloc-notes, écris « girafe orange 4217 », capture la
+  fenêtre (`Impr. écran`). Tout de suite, dans la bibliothèque, cherche `girafe` puis
+  `ORANGE 4217` : la capture répond en quelques secondes. Même recherche dans le tiroir de
+  l'éditeur (`Ctrl+F`) ;
+- **un masque** : masque « 4217 » dans l'éditeur, enregistre. `4217` trouve encore la capture,
+  parce que le texte est celui de l'original. La vignette de la bibliothèque, elle, montre le
+  masque, et aucun extrait du texte n'est affiché ;
+- **un assemblage** : accole à cette capture une autre qui montre « zèbre », enregistre. En
+  quelques secondes, `zebre` la trouve ;
+- **une langue absente** : dans *Paramètres… › Texte reconnu*, choisis une langue dont Windows
+  n'a pas la reconnaissance, puis capture. La bibliothèque dit en tête « Le texte des images
+  ne se lit pas — … », avec la raison de Windows. Remets *Automatique*, capture encore :
+  l'avis s'en va ;
+- **le fichier** : dans PowerShell, sur le z4 ou le xps, le texte de la dernière capture :
+
+  ```powershell
+  $originaux = Join-Path ([Environment]::GetFolderPath('MyPictures')) 'Capture-Craft\.originaux'
+  Get-ChildItem $originaux -Recurse -Filter *.txt | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content
+  ```
+
+  La première ligne commence par `capture-craft/texte 1 sha256=`, et le texte suit ;
+- **la corbeille** : jette une capture depuis la fenêtre de la bibliothèque. Dans la Corbeille
+  de Windows, quatre fichiers de même nom : les deux PNG, le `.json` et le `.txt`.
+
+Vu sous Linux : les tests, avec un moteur d'essai. **Jamais vu** : `Windows.Media.Ocr` sur une
+vraie bibliothèque, sa durée, et la machine pendant qu'il lit l'arriéré.
+
+**La signature sous Windows** (issue #58). Rien à essayer dans cette version-ci : les
+exécutables d'une version testable ne sont pas signés, et ne le seront pas. Seule une version
+publiée se signe, au nom d'Yves Godart. Le pipeline de cette demande de fusion a signé une
+copie de l'archive d'un certificat jetable, pour éprouver le chemin. L'essai viendra avec la
+première version publiée après le certificat
+([Signer sous Windows](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/publier-une-version.md#signer-sous-windows)).
+Sur le z4 ou le xps, `Get-AuthenticodeSignature` doit dire `Valid` et `CN=Yves Godart`. Puis
+le premier lancement, sur un poste géré aussi : dis-moi si SmartScreen avertit encore, et
+quels boutons il propose.
+
+**La couleur sous le pointeur** (issue #66). Dans la sélection, la loupe cerne un pixel et
+écrit sa couleur dessous, `#rrvvbb` ; `C` la copie, sans rien capturer. À essayer sur le PC,
+le z4 ou le xps, avec `windows\capture-craft.exe` :
+
+- **une couleur connue** : ouvre Paint, prends le rouge de sa palette et peins un trait épais.
+  `Impr. écran`, la souris sur le trait : la bande sous la loupe dit **`#ed1c24`**. Appuie
+  sur `C` : la sélection se ferme, et rien n'entre dans la bibliothèque. Paint doit revenir
+  devant ; dis-moi s'il ne revient pas. Colle dans le Bloc-notes : `#ed1c24`. Si tu lis une
+  autre valeur, dis-la-moi, et dis-moi si le HDR est allumé sur cet écran (*Paramètres ›
+  Système › Écran*) ;
+- **le pixel cerné** : la loupe avance d'un pixel entier, et le petit carré au milieu, là où
+  s'arrête la croix rouge, est le pixel copié. Approche-toi d'un filet d'un pixel — le bord
+  d'une fenêtre — : quand le carré est à côté du filet, c'est la couleur d'à côté qui s'écrit ;
+- **sans loupe, rien** : passe en mode fenêtre, `F`, puis `C` — rien ne se passe, la
+  sélection reste ouverte. Sur la barre des modes non plus. `Ctrl+C` ne copie rien ;
+- **depuis l'accueil** : *Capture-Craft…* dans le menu de l'icône, *Capturer une zone*, puis
+  `C` sur une couleur : l'accueil revient et dit « Couleur copiée : #… » ;
+- **deux écrans**, si le xps a un écran externe à une autre mise à l'échelle : la couleur
+  sur chacun. Une ligne fine d'un pixel doit s'y lire comme sur l'écran du xps ;
+- **le bas de l'écran** : la loupe et sa bande passent au-dessus du pointeur près du bord bas,
+  et restent entières ; près de la barre des modes, la bande se lit par-dessus elle.
+
+**Ctrl+Q ne ferme plus de fenêtre** (issue #65). Il fermait celle qui avait le clavier :
+l'éditeur, sans rien demander si le document était enregistré. À essayer sur le PC, le z4 ou
+le xps, avec `windows\capture-craft.exe` :
+
+- **l'éditeur** : ouvre une capture, enregistre (`Ctrl+S`), puis `Ctrl+Q` : l'éditeur reste
+  ouvert. Fais de même dans la bibliothèque et dans *Paramètres…* : rien ne se ferme ;
+- **les fermetures qui restent** : `Alt+F4` ou la case ✕ ferment l'éditeur, qui demande
+  d'enregistrer si le document a changé ; *Quitter Capture-Craft*, dans le menu de l'icône,
+  quitte.
+
+Vu sous Linux : le test, rouge tant que le raccourci d'egui reste, vert sans lui. **Jamais
+vu** : Windows.
+
 **La version d'essai a son propre nom sur le Mac** (issue #69). Elle s'appelle « Capture-Craft
 essai » et n'enlève plus l'autorisation d'enregistrer l'écran à la version installée dans
-`/Applications`. À essayer sur le Mac :
-
-- quitte la version installée, ouvre l'essai, fais une capture : macOS demande l'autorisation
-  pour **« Capture-Craft essai »**. Accorde-la, quitte, relance, capture : elle marche ;
-- dans *Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de
-  l'audio du système*, il y a **deux lignes**, « Capture-Craft » et « Capture-Craft essai »,
-  toutes les deux cochées ;
-- quitte l'essai, relance la version installée, capture : elle marche **sans** rien redemander ;
-- les essais plus anciens, dans `~/Downloads/capture-craft-…`, portent encore l'ancien
-  identifiant : ne les autorise pas, jette-les.
+`/Applications`. Rien à essayer : l'issue est fermée sur ce qui a été vu sans l'écran du Mac
+(A-45). Les essais plus anciens, dans `~/Downloads/capture-craft-…`, portent encore l'ancien
+identifiant : ne les autorise pas.
 
 **La vignette : enregistrer sous, rouvrir, clic droit** (issue #60). À essayer sur le PC, le
 z4 ou le xps, avec `windows\capture-craft.exe`. Fais deux ou trois captures, `Impr. écran` :
@@ -1254,8 +1330,9 @@ notification.
    plusieurs écrans, et une application en plein écran ? L'image figée est-elle **nette**,
    indiscernable de l'écran d'avant ? Une bordure jaune paraît-elle sous Windows ? `Échap`
    doit tout annuler, sans rien ranger.
-2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs ? Les dimensions annoncées
-   pendant le tracé sont-elles celles de l'image rangée ?
+2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs, et dessous la couleur du
+   pixel qu'elle cerne ? `C` la copie, sans rien ranger. Les dimensions annoncées pendant le
+   tracé sont-elles celles de l'image rangée ?
 3. **Une fenêtre.** `F` ou `Espace`, puis survole les fenêtres : celle qu'on voit sous le
    pointeur s'éclaire-t-elle — pas une autre, derrière ou à côté —, avec son application ?
    Un clic : l'image rangée est-elle exactement la fenêtre, et porte-t-elle le nom de son

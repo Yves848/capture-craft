@@ -1,7 +1,7 @@
 # ADR 0015 — Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release
 
 - **Date** : 2026-11-19
-- **Statut** : accepté
+- **Statut** : accepté, complété par ADR 0047 (la signature sous Windows)
 - **Portée** : la publication d'une version de Capture-Craft — ce qui la déclenche, où se
   construit chaque système, comment chacun est signé, où vivent les fichiers, qui crée la
   release. Pas les versions testables des demandes de fusion, qui restent réservées aux

@@ -319,6 +319,12 @@ impl Partage {
         self.etat().configuration.clone()
     }
 
+    /// La langue du texte reconnu (ADR 0039), sans copier le reste — le logo du filigrane :
+    /// la lecture en tâche de fond la demande à chaque capture (issue #63).
+    pub fn langue_du_texte(&self) -> Option<String> {
+        self.etat().configuration.texte_reconnu.langue.clone()
+    }
+
     /// Les réglages de la vignette, sans copier le reste — le logo du filigrane.
     pub fn vignette(&self) -> ReglageDeLaVignette {
         self.etat().configuration.vignette
