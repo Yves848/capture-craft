@@ -395,6 +395,14 @@ pub static TEXTES: Textes = Textes {
         glisse_l_image: "Glisse l'image vers une autre application",
         copiee: "Copiée",
         tout_fermer: "Tout fermer",
+        enregistrer_sous: "Enregistrer sous…",
+        enregistrer_l_image: "Enregistrer l'image",
+        enregistree: "Enregistrée",
+        impossible_d_enregistrer: |e| format!("Impossible d'enregistrer — {e}"),
+        fermee: |quoi| format!("Vignette fermée : {quoi}"),
+        texte_lu: "texte lu",
+        rouvrir: "Rouvrir",
+        ne_se_rouvre_pas: |e| format!("La vignette ne se rouvre pas — {e}"),
     },
     lecture: Lecture {
         en_cours: "Lecture du texte…",
@@ -844,6 +852,7 @@ pub static TEXTES: Textes = Textes {
         aucune_capture: "Aucune capture pour l'instant",
         capture_recente: |quand, application| format!("{quand} — {application}"),
         prereglage_disparu: "Ce préréglage n'existe plus : rien n'a été capturé.",
+        rouvrir_la_vignette: "Rouvrir la dernière vignette fermée",
     },
     capture: Capture {
         factice: "capture factice",

@@ -100,6 +100,14 @@ pub trait Capteur {
 
     /// Capture tous les écrans.
     fn capturer_tout(&self) -> Result<Vec<Prise>, String>;
+
+    /// Les cadres des écrans branchés, dans le repère de [`Ecran::cadre`], sans rien capturer
+    /// ni demander d'autorisation (issue #60) : une vignette rouverte longtemps après sa
+    /// fermeture vérifie que son écran est encore là. `None` : le système ne le dit pas, et
+    /// la vignette revient où elle était.
+    fn cadres_des_ecrans(&self) -> Option<Vec<[f64; 4]>> {
+        None
+    }
 }
 
 /// La capture du système, ou la factice là où le système n'en a pas encore.

@@ -8,12 +8,15 @@
 //! La fenêtre de la vignette a la taille de la carte : ses coins arrondis et son ombre sont
 //! ceux du système — DWM sous Windows, le calque de la vue sous macOS (ADR 0030). egui ne
 //! dessine que ce qui est dedans : l'image, le voile du survol, ses boutons, et le message.
+//!
+//! Un clic droit, n'importe où sur la carte, ouvre son menu (issue #60) : la pile le fait,
+//! celui du système sous macOS et Windows, comme celui d'une épingle (ADR 0038).
 
 use eframe::egui;
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Rect, Response, Role, Sense, Stroke,
-    TextFormat, TextureId, Ui, Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, CornerRadius, CursorIcon, FontId, Id, PointerButton, Rect, Response, Role,
+    Sense, Stroke, TextFormat, TextureId, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use crate::apparence;
@@ -92,6 +95,17 @@ pub struct Gestes {
     pub autre_variante: bool,
     /// Épingler l'image au-dessus de tout (issue #36).
     pub epingler: bool,
+    /// Un clic droit sur la carte, sur l'image comme sur un bouton : son menu (issue #60).
+    pub menu: bool,
+}
+
+/// Un clic droit dans la carte `zone`. Il se lit au pointeur, pas à une réponse d'egui : un
+/// bouton du voile le prendrait pour lui, et le menu ne s'ouvrirait pas sur lui.
+fn clic_droit(ui: &Ui, zone: Rect) -> bool {
+    ui.rect_contains_pointer(zone)
+        && ui
+            .ctx()
+            .input(|i| i.pointer.button_clicked(PointerButton::Secondary))
 }
 
 /// Ce que montre la carte d'une zone lue.
@@ -181,9 +195,12 @@ pub fn carte(
     // jamais venir : la carte quittée resterait voilée, ses boutons dessus.
     let survolee = ui.rect_contains_pointer(zone) && ctx.input(|i| i.pointer.has_pointer());
     let t = ctx.animate_bool_with_time(id.with("voile"), survolee, apparence::duree(0.12));
+    // Le glisser ne part que du bouton principal : un clic droit un peu tremblé ouvre le
+    // menu, il n'envoie pas la capture ailleurs.
     let mut gestes = Gestes {
-        glisser: fond.drag_started(),
+        glisser: fond.drag_started_by(PointerButton::Primary),
         annoter: fond.double_clicked(),
+        menu: clic_droit(ui, zone),
         ..Gestes::default()
     };
     if t > 0.0 {
@@ -338,7 +355,10 @@ pub fn carte_de_lecture(
 
     let survolee = ui.rect_contains_pointer(zone) && ctx.input(|i| i.pointer.has_pointer());
     let t = ctx.animate_bool_with_time(id.with("voile"), survolee, apparence::duree(0.12));
-    let mut gestes = Gestes::default();
+    let mut gestes = Gestes {
+        menu: clic_droit(ui, zone),
+        ..Gestes::default()
+    };
     if t > 0.0 {
         peintre.rect_filled(
             zone,
@@ -660,10 +680,10 @@ mod tests {
         Event::PointerMoved(p)
     }
 
-    fn bouton(p: egui::Pos2, presse: bool) -> Event {
+    fn bouton_de(p: egui::Pos2, presse: bool, button: PointerButton) -> Event {
         Event::PointerButton {
             pos: p,
-            button: PointerButton::Primary,
+            button,
             pressed: presse,
             modifiers: Modifiers::NONE,
         }
@@ -676,6 +696,11 @@ mod tests {
     }
 
     fn geste_sur(de: egui::Pos2, vers: egui::Pos2, pile: bool) -> Gestes {
+        geste_du(de, vers, pile, PointerButton::Primary)
+    }
+
+    /// Le même geste, de ce bouton de la souris.
+    fn geste_du(de: egui::Pos2, vers: egui::Pos2, pile: bool, button: PointerButton) -> Gestes {
         let ctx = egui::Context::default();
         let mut tout = Gestes::default();
         let mut cumuler = |g: Gestes| {
@@ -685,16 +710,18 @@ mod tests {
             tout.glisser |= g.glisser;
             tout.tout_fermer |= g.tout_fermer;
             tout.epingler |= g.epingler;
+            tout.autre_variante |= g.autre_variante;
+            tout.menu |= g.menu;
         };
         // Le survol d'abord : les boutons ne paraissent qu'avec lui.
         cumuler(passe(&ctx, vec![bouger(de)], pile));
         cumuler(passe(&ctx, vec![bouger(de)], pile));
-        cumuler(passe(&ctx, vec![bouton(de, true)], pile));
+        cumuler(passe(&ctx, vec![bouton_de(de, true, button)], pile));
         let pas = (vers - de) / 4.0;
         for i in 1..=4 {
             cumuler(passe(&ctx, vec![bouger(de + pas * i as f32)], pile));
         }
-        cumuler(passe(&ctx, vec![bouton(vers, false)], pile));
+        cumuler(passe(&ctx, vec![bouton_de(vers, false, button)], pile));
         cumuler(passe(&ctx, vec![], pile));
         tout
     }
@@ -781,5 +808,43 @@ mod tests {
                 "un glisser parti de {depart:?} : {g:?}"
             );
         }
+    }
+
+    /// Un clic droit sur la carte, sur l'image comme sur un bouton du voile, demande son menu
+    /// (issue #60), et rien d'autre. Un glisser du bouton droit ne glisse pas la capture :
+    /// un clic droit tremblé ouvrirait sinon un glisser-déposer au lieu du menu.
+    #[test]
+    fn un_clic_droit_demande_le_menu_et_rien_d_autre() {
+        let carte = Rect::from_min_size(egui::Pos2::ZERO, dimensions(1440, 900).carte);
+        let p = places(carte);
+        let menu = Gestes {
+            menu: true,
+            ..Gestes::default()
+        };
+        let image = pos2(30.0, carte.max.y - 30.0);
+        for ici in [
+            image,
+            p.copier.center(),
+            p.annoter.center(),
+            p.fermer.center(),
+        ] {
+            assert_eq!(
+                geste_du(ici, ici, true, PointerButton::Secondary),
+                menu,
+                "clic droit en {ici:?}"
+            );
+        }
+        assert_eq!(
+            geste_du(
+                image,
+                pos2(90.0, carte.max.y - 10.0),
+                true,
+                PointerButton::Secondary
+            ),
+            Gestes::default(),
+            "un glisser du bouton droit"
+        );
+        // Le bouton principal n'ouvre pas le menu.
+        assert_eq!(geste(image, image), Gestes::default());
     }
 }

@@ -12,6 +12,20 @@
 //! qu'elle — un clic sur *Copier*, un glisser — se fait dans sa fenêtre, et son message se pose
 //! sur elle. Ce qui regarde la pile — ⌘C ou Ctrl+C, Échap, *Annoter*, *Fermer*,
 //! *Tout fermer*, *Épingler* — remonte à la fenêtre principale, qui la tient.
+//!
+//! L'issue #60 y ajoute trois choses :
+//!
+//! - *Enregistrer sous…*, ⌘S ou Ctrl+S : la fenêtre principale demande où, et y écrit l'image
+//!   aplatie — celle de la bibliothèque, filigrane de l'enregistrement compris ;
+//! - le menu du clic droit, avec toutes les actions de la carte : celui du système sous macOS
+//!   et Windows, dont le choix revient à la fenêtre principale par son identifiant, comme
+//!   celui d'une épingle (ADR 0038) ; celui d'egui sous Linux ;
+//! - la pile garde de quoi rouvrir ses dernières cartes fermées, la plus récente d'abord —
+//!   jamais leur image : une capture se relit de la bibliothèque.
+//!
+//! La panne silencieuse gardée ici : **une carte rouverte hors de tout écran**. Rouverte
+//! longtemps après, une carte reviendrait sur un écran débranché depuis, sans que rien ne
+//! se voie. Son écran se vérifie ; parti, le système la pose où il veut.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,10 +41,11 @@ use crate::bibliotheque::{self, Entree, Sortie};
 use crate::capture::Ecran;
 use crate::capture::geometrie::{depart_de_la_vignette, empiler, reduire};
 use crate::carte;
-use crate::configuration;
+use crate::configuration::{self, Tampon};
+use crate::epingle;
 use crate::langue::tr;
 use crate::lecture::Lu;
-use crate::plateforme;
+use crate::plateforme::{self, ElementDeMenu};
 use crate::selection::verrou;
 
 /// Le début du titre des fenêtres des cartes : c'est par lui que macOS et Windows les
@@ -47,6 +62,10 @@ const PASSES_DE_L_OMBRE: u8 = 6;
 /// Les passes pendant lesquelles on donne le clavier à une carte qui vient d'être posée : un
 /// `Focus` envoyé avant que sa fenêtre existe se perd.
 const PASSES_DU_CLAVIER: u8 = 3;
+/// Le nombre de cartes fermées que la pile sait rouvrir (issue #60) : *Tout fermer* fait par
+/// erreur sur une pile pleine se défait en entier. Ce qu'on en garde est petit — le chemin
+/// d'une capture, le texte d'une lecture —, jamais une image.
+const FERMEES: usize = 10;
 
 /// Un message : une confirmation, ou un échec. Il se lit 5 secondes, 12 pour un échec.
 pub struct Message {
@@ -92,6 +111,53 @@ pub struct Demandes {
     pub echap: bool,
     /// Épingler sa capture : la carte se ferme, l'épingle la remplace (issue #36).
     pub epingler: bool,
+    /// ⌘S ou Ctrl+S dans sa fenêtre, ou *Enregistrer sous…* de son menu : la fenêtre
+    /// principale demande où écrire son image (issue #60).
+    pub enregistrer: bool,
+}
+
+/// Ce qu'on fait d'une carte depuis le menu de son clic droit (issue #60).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Copier,
+    /// Copier le texte lu de l'autre façon.
+    AutreVariante,
+    EnregistrerSous,
+    Annoter,
+    Epingler,
+    Fermer,
+    ToutFermer,
+}
+
+/// Chaque action et son code, dans l'identifiant d'un choix du menu.
+const ACTIONS: [(Action, &str); 7] = [
+    (Action::Copier, "copier"),
+    (Action::AutreVariante, "variante"),
+    (Action::EnregistrerSous, "enregistrer"),
+    (Action::Annoter, "annoter"),
+    (Action::Epingler, "epingler"),
+    (Action::Fermer, "fermer"),
+    (Action::ToutFermer, "tout-fermer"),
+];
+
+/// L'identifiant du choix `action` dans le menu de la carte `numero` : c'est lui que rend le
+/// menu du système, et que la fenêtre principale lit.
+pub fn identifiant_de_menu(numero: u64, action: Action) -> String {
+    let code = ACTIONS
+        .iter()
+        .find(|(a, _)| *a == action)
+        .map(|(_, code)| *code)
+        .expect("chaque action a son code");
+    format!("{TITRE}:{numero}:{code}")
+}
+
+/// La carte et l'action qu'un identifiant désigne, s'il vient du menu d'une carte — ni de
+/// celui de l'icône, ni de celui d'une épingle.
+pub fn depuis_le_menu(identifiant: &str) -> Option<(u64, Action)> {
+    let reste = identifiant.strip_prefix(TITRE)?.strip_prefix(':')?;
+    let (numero, code) = reste.split_once(':')?;
+    let action = ACTIONS.iter().find(|(_, c)| *c == code)?.0;
+    Some((numero.parse().ok()?, action))
 }
 
 /// Une carte de la pile : la vignette d'une capture rangée, ou celle d'une zone lue.
@@ -144,6 +210,22 @@ struct Lecture {
     attente: Option<Receiver<Result<Lu, String>>>,
     /// Le texte se copie sur une seule ligne, plutôt qu'avec ses sauts de ligne.
     sur_une_ligne: bool,
+}
+
+/// Une carte fermée, et de quoi la rouvrir (issue #60) : son écran, et ce qu'elle portait.
+struct Fermee {
+    contenu: Rouvrable,
+    ecran: Ecran,
+    voisins: Vec<[f64; 4]>,
+}
+
+/// Ce que portait une carte fermée.
+enum Rouvrable {
+    /// Son entrée seulement : rouverte, elle se relit de la bibliothèque, telle que l'éditeur
+    /// l'a laissée — et une capture jetée depuis ne se rouvre pas.
+    Capture(Entree),
+    /// Ce qu'elle a lu, ou la lecture qu'elle attend encore.
+    Lecture(Lecture),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -382,6 +464,126 @@ impl Vignette {
         self.message = Some(Message::signaler(texte));
     }
 
+    /// Ce qu'il faut pour la rouvrir, une fois fermée : l'entrée d'une capture, ce qu'une
+    /// zone a lu — ou la lecture qu'elle attend encore, qui la suit.
+    fn pour_la_rouvrir(&mut self) -> Fermee {
+        let contenu = match &mut self.contenu {
+            Contenu::Capture(capture) => Rouvrable::Capture(capture.entree.clone()),
+            Contenu::Lecture(lecture) => Rouvrable::Lecture(Lecture {
+                etat: lecture.etat.clone(),
+                attente: lecture.attente.take(),
+                sur_une_ligne: lecture.sur_une_ligne,
+            }),
+        };
+        Fermee {
+            contenu,
+            ecran: self.ecran.clone(),
+            voisins: self.voisins.clone(),
+        }
+    }
+
+    /// Fait `action`, choisie dans son menu (issue #60). Copier se fait tout de suite, sur
+    /// cette carte ; le reste devient une demande, que [`Pile::suivre`] lit comme celles de
+    /// ses boutons.
+    pub fn agir(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+        action: Action,
+    ) {
+        match action {
+            Action::Copier => self.copier(ctx, configuration),
+            Action::AutreVariante => self.changer_de_variante(ctx, configuration),
+            Action::EnregistrerSous => self.demandes.enregistrer = true,
+            Action::Annoter => self.demandes.annoter = true,
+            Action::Epingler => self.demandes.epingler = true,
+            Action::Fermer => self.demandes.fermer = true,
+            Action::ToutFermer => self.demandes.tout_fermer = true,
+        }
+    }
+
+    /// Le menu de son clic droit (issue #60) : toutes ses actions, chacune avec sa touche
+    /// s'il y en a une. Une capture se copie, s'enregistre, s'annote et s'épingle ; une zone
+    /// lue se copie de ses deux façons ; toutes se ferment. `empilee` : d'autres cartes sont
+    /// posées, *Tout fermer* les ferme.
+    pub fn menu(&self, ctx: &egui::Context, empilee: bool) -> Vec<ElementDeMenu> {
+        let (c, v) = (&tr().commun, &tr().vignette);
+        let touche =
+            |cle| ctx.format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, cle));
+        let choix = |action, texte: String| ElementDeMenu::Choix {
+            id: identifiant_de_menu(self.numero, action),
+            texte,
+            coche: None,
+            actif: true,
+            raccourci: None,
+        };
+        let copier = || {
+            choix(
+                Action::Copier,
+                format!("{} ({})", c.copier, touche(egui::Key::C)),
+            )
+        };
+        let mut elements = Vec::new();
+        match &self.contenu {
+            Contenu::Capture(_) => {
+                elements.push(copier());
+                elements.push(choix(
+                    Action::EnregistrerSous,
+                    format!("{} ({})", v.enregistrer_sous, touche(egui::Key::S)),
+                ));
+                elements.push(choix(Action::Annoter, c.annoter.into()));
+                elements.push(choix(Action::Epingler, tr().epingle.epingler.into()));
+            }
+            Contenu::Lecture(lecture) => {
+                if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
+                    elements.push(copier());
+                    if let Lu::Texte(_) = lu {
+                        let l = &tr().lecture;
+                        let variante = if lecture.sur_une_ligne {
+                            l.ligne_a_ligne
+                        } else {
+                            l.sur_une_ligne
+                        };
+                        elements.push(choix(Action::AutreVariante, variante.into()));
+                    }
+                }
+            }
+        }
+        if !elements.is_empty() {
+            elements.push(ElementDeMenu::Separateur);
+        }
+        elements.push(choix(
+            Action::Fermer,
+            format!("{} ({})", c.fermer, c.touche_echap),
+        ));
+        if empilee {
+            elements.push(choix(Action::ToutFermer, v.tout_fermer.into()));
+        }
+        elements
+    }
+
+    /// Ce qu'*Enregistrer sous…* écrit (issue #60) : le nom de l'image visible, ses octets —
+    /// l'image aplatie, filigrane de l'enregistrement compris, relue s'il a changé —, et ce
+    /// filigrane. `None` pour une zone lue : elle n'a pas d'image.
+    fn a_enregistrer(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Option<Result<(String, Vec<u8>, Tampon), String>> {
+        self.capture()?;
+        if let Err(e) = self.a_jour(ctx, configuration) {
+            return Some(Err(e));
+        }
+        let sortie = &self.capture()?.sortie;
+        let nom = sortie
+            .fichier
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        Some(Ok((nom, sortie.png.clone(), sortie.tampon.clone())))
+    }
+
     /// Copie l'image, ou le texte lu ; ce qui en sort se lit sur cette carte. Une lecture
     /// en cours ou en échec n'a rien à copier.
     pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
@@ -533,6 +735,8 @@ pub struct Suite {
     pub annoter: Option<PathBuf>,
     /// Les captures à épingler, et l'écran de leur carte, où l'épingle se pose.
     pub epingler: Vec<(Entree, Ecran)>,
+    /// La carte dont l'image est à enregistrer sous un nom choisi (issue #60).
+    pub enregistrer: Option<Carte>,
     /// Des cartes se sont fermées : la pile est à redisposer, ou vide.
     pub changee: bool,
 }
@@ -542,6 +746,20 @@ pub struct Suite {
 pub struct Pile {
     cartes: Vec<Carte>,
     suivant: u64,
+    /// Les dernières cartes fermées, de la plus ancienne à la plus récente, au plus
+    /// [`FERMEES`] (issue #60).
+    fermees: Vec<Fermee>,
+}
+
+/// L'écran de ce cadre est-il encore branché, tel quel, parmi `ecrans` ? Faute de savoir —
+/// le cadre ou les écrans inconnus —, on le croit là.
+fn ecran_encore_la(cadre: Option<[f64; 4]>, ecrans: Option<&[[f64; 4]]>) -> bool {
+    let (Some(cadre), Some(ecrans)) = (cadre, ecrans) else {
+        return true;
+    };
+    ecrans
+        .iter()
+        .any(|ecran| ecran.iter().zip(cadre).all(|(a, b)| (a - b).abs() < 0.5))
 }
 
 impl Pile {
@@ -581,24 +799,116 @@ impl Pile {
     }
 
     /// Ferme ces cartes : leurs fenêtres se ferment à la fin de la passe, faute d'y avoir été
-    /// montrées. Rend vrai si la pile a changé.
+    /// montrées. Chacune se garde, pour être rouverte : la plus récente le sera d'abord. Rend
+    /// vrai si la pile a changé.
     fn fermer(&mut self, numeros: &[u64]) -> bool {
+        let (fermees, gardees): (Vec<Carte>, Vec<Carte>) = std::mem::take(&mut self.cartes)
+            .into_iter()
+            .partition(|carte| numeros.contains(&verrou(carte).numero));
+        self.cartes = gardees;
+        for carte in &fermees {
+            let fermee = verrou(carte).pour_la_rouvrir();
+            self.fermees.push(fermee);
+        }
+        let trop = self.fermees.len().saturating_sub(FERMEES);
+        self.fermees.drain(..trop);
+        !fermees.is_empty()
+    }
+
+    /// Retire ces cartes sans les garder : une carte épinglée ne s'est pas fermée, l'épingle
+    /// l'a remplacée.
+    fn retirer(&mut self, numeros: &[u64]) -> bool {
         let avant = self.cartes.len();
         self.cartes
             .retain(|carte| !numeros.contains(&verrou(carte).numero));
         self.cartes.len() != avant
     }
 
-    fn vider(&mut self) {
-        self.cartes.clear();
+    fn vider(&mut self) -> bool {
+        let numeros: Vec<u64> = self.cartes.iter().map(|c| verrou(c).numero).collect();
+        self.fermer(&numeros)
+    }
+
+    /// Ce que portait la carte fermée en dernier, pour l'accueil : la date, l'heure et
+    /// l'application de sa capture, ou « texte lu ». `None` : il n'y a rien à rouvrir.
+    pub fn derniere_fermee(&self) -> Option<String> {
+        Some(match &self.fermees.last()?.contenu {
+            Rouvrable::Capture(entree) => {
+                crate::menu_de_l_icone::libelle_de(&bibliotheque::Recente {
+                    nom: entree
+                        .visible
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                    visible: entree.visible.clone(),
+                })
+            }
+            Rouvrable::Lecture(_) => tr().vignette.texte_lu.into(),
+        })
+    }
+
+    /// Rouvre la carte fermée en dernier (issue #60), la plus récente de la pile, sur l'écran
+    /// où elle était — ou là où le système la pose, si cet écran n'est plus parmi `ecrans` ;
+    /// `None` : on ne sait pas, elle revient où elle était. Une capture se relit de la
+    /// bibliothèque : ce que l'éditeur y a changé depuis s'y voit, et une capture jetée ne se
+    /// rouvre pas — l'erreur le dit, et la suivante se rouvrira. `None` : rien à rouvrir.
+    pub fn rouvrir(
+        &mut self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+        ecrans: Option<&[[f64; 4]]>,
+    ) -> Option<Result<(), String>> {
+        let Fermee {
+            contenu,
+            mut ecran,
+            voisins,
+        } = self.fermees.pop()?;
+        if !ecran_encore_la(ecran.cadre, ecrans) {
+            ecran.cadre = None;
+            ecran.zone_utile = None;
+        }
+        let vignette = match contenu {
+            Rouvrable::Capture(entree) => {
+                match Vignette::new(ctx, entree, ecran, voisins, configuration) {
+                    Ok(vignette) => vignette,
+                    Err(e) => return Some(Err(e)),
+                }
+            }
+            Rouvrable::Lecture(lecture) => {
+                Vignette::avec(Contenu::Lecture(lecture), ecran, voisins)
+            }
+        };
+        self.poser(vignette);
+        Some(Ok(()))
+    }
+
+    /// Fait `action`, choisie dans le menu de la carte `numero` (issue #60). Rend faux si la
+    /// carte n'est plus là : fermée pendant que son menu était ouvert.
+    pub fn agir(
+        &self,
+        ctx: &egui::Context,
+        configuration: &configuration::Partage,
+        numero: u64,
+        action: Action,
+    ) -> bool {
+        let Some(carte) = self.cartes.iter().find(|c| verrou(c).numero == numero) else {
+            return false;
+        };
+        let mut vignette = verrou(carte);
+        vignette.agir(ctx, configuration, action);
+        ctx.request_repaint_of(vignette.identifiant());
+        true
     }
 
     /// Lit ce que les cartes ont demandé depuis la dernière passe, et ferme celles qui doivent
     /// l'être : celle qu'on ferme, celle dont un glisser a déposé la capture si `reglage` le
-    /// demande — elle seule —, la plus récente sur Échap, toutes sur *Tout fermer*.
+    /// demande — elle seule —, la plus récente sur Échap, toutes sur *Tout fermer*. Une carte
+    /// épinglée se retire sans se garder pour être rouverte : l'épingle la remplace.
     pub fn suivre(&mut self, reglage: ReglageDeLaVignette) -> Suite {
         let mut suite = Suite::default();
-        let (mut a_fermer, mut tout, mut copier, mut echap) = (Vec::new(), false, false, false);
+        let (mut a_fermer, mut a_retirer) = (Vec::new(), Vec::new());
+        let (mut tout, mut copier, mut echap) = (false, false, false);
         for carte in &self.cartes {
             let mut vignette = verrou(carte);
             let demandes = std::mem::take(&mut vignette.demandes);
@@ -613,11 +923,15 @@ impl Pile {
             {
                 suite.annoter = Some(capture.entree.document.clone());
             }
-            // Seule une capture s'épingle : la carte d'une lecture n'a pas d'image.
+            // Seule une capture s'enregistre, et s'épingle : la carte d'une lecture n'a pas
+            // d'image.
+            if demandes.enregistrer && vignette.capture().is_some() {
+                suite.enregistrer = Some(Arc::clone(carte));
+            }
             if demandes.epingler
                 && let Some(capture) = vignette.capture()
             {
-                a_fermer.push(vignette.numero);
+                a_retirer.push(vignette.numero);
                 suite
                     .epingler
                     .push((capture.entree.clone(), vignette.ecran.clone()));
@@ -632,12 +946,13 @@ impl Pile {
         if echap && let Some(carte) = self.cartes.last() {
             a_fermer.push(verrou(carte).numero);
         }
-        suite.changee = if tout && !self.cartes.is_empty() {
-            self.vider();
-            true
+        let retiree = self.retirer(&a_retirer);
+        let fermee = if tout {
+            self.vider()
         } else {
             self.fermer(&a_fermer)
         };
+        suite.changee = retiree || fermee;
         suite
     }
 
@@ -743,6 +1058,71 @@ impl Pile {
     }
 }
 
+/// *Enregistrer sous…* (issue #60) : demande où, puis y écrit l'image de la carte — l'image
+/// aplatie, celle de la bibliothèque, filigrane de l'enregistrement compris. Ce qui en sort
+/// se lit sur la carte ; une carte de lecture n'a rien à enregistrer. Le dialogue se tient
+/// sans le verrou de la carte : il ne rend la main qu'une fois fermé.
+pub fn enregistrer_sous(
+    carte: &Mutex<Vignette>,
+    ctx: &egui::Context,
+    configuration: &configuration::Partage,
+) {
+    let preparee = verrou(carte).a_enregistrer(ctx, configuration);
+    let message = match preparee {
+        None => return,
+        Some(Err(e)) => Message::signaler((tr().vignette.impossible_d_enregistrer)(&e)),
+        Some(Ok((nom, png, tampon))) => {
+            // Sous macOS, une application sans icône dans le Dock montrerait son dialogue
+            // derrière celle qui a la main.
+            plateforme::au_premier_plan();
+            let choisi = rfd::FileDialog::new()
+                .set_title(tr().vignette.enregistrer_l_image)
+                .set_file_name(&nom)
+                .add_filter(tr().commun.image_png, &["png"])
+                .save_file();
+            let Some(chemin) = choisi else {
+                return;
+            };
+            ecrire_l_image(&chemin, &png, &tampon)
+        }
+    };
+    let mut vignette = verrou(carte);
+    vignette.message = Some(message);
+    ctx.request_repaint_of(vignette.identifiant());
+}
+
+/// Écrit `png` en `chemin` — d'un coup, sans laisser d'image à moitié écrite —, `.png` ajouté
+/// s'il n'a pas d'extension, et rend ce qu'en dit la carte.
+fn ecrire_l_image(chemin: &Path, png: &[u8], tampon: &Tampon) -> Message {
+    let chemin = avec_l_extension_png(chemin);
+    match crate::fichiers::ecrire(&chemin, png) {
+        Ok(()) => {
+            let nom = chemin.file_name().unwrap_or_default().to_string_lossy();
+            let texte = configuration::avec_note(
+                tr().vignette.enregistree,
+                tampon,
+                &(tr().commun.deux_points)("", &nom),
+            );
+            if tampon.alerte() {
+                Message::signaler(texte)
+            } else {
+                Message::dire(texte)
+            }
+        }
+        Err(e) => Message::signaler((tr().vignette.impossible_d_enregistrer)(&e)),
+    }
+}
+
+/// Le dialogue de macOS et celui de Windows ajoutent `.png` au nom tapé sans extension ;
+/// celui de Linux, non. Une autre extension, choisie, se garde.
+fn avec_l_extension_png(chemin: &Path) -> PathBuf {
+    if chemin.extension().is_some() {
+        chemin.to_path_buf()
+    } else {
+        chemin.with_extension("png")
+    }
+}
+
 /// La passe de la fenêtre d'une carte. `empilee` : d'autres cartes sont posées.
 fn dessiner(
     ui: &mut egui::Ui,
@@ -755,6 +1135,12 @@ fn dessiner(
     // touches ne le voit jamais — la vignette seule l'attendait ainsi, et ne copiait pas.
     let copier_au_clavier = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)));
     let echap = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let enregistrer = ctx.input_mut(|i| {
+        i.consume_shortcut(&egui::KeyboardShortcut::new(
+            egui::Modifiers::COMMAND,
+            egui::Key::S,
+        ))
+    });
     let fermee = ctx.input(|i| i.viewport().close_requested());
     let mut vignette = verrou(partagee);
     let restant = vignette.message.as_ref().and_then(Message::a_lire);
@@ -831,13 +1217,48 @@ fn dessiner(
     demandes.epingler |= gestes.epingler;
     demandes.copier |= copier_au_clavier;
     demandes.echap |= echap;
+    demandes.enregistrer |= enregistrer;
     let a_dire = *demandes != Demandes::default();
     let glisser = gestes
         .glisser
         .then(|| vignette.pour_le_glisser(&ctx, configuration))
         .flatten();
-    // Le verrou se rend avant le glisser : sous Windows, il ne rend la main qu'au dépôt.
+    // Le menu du clic droit (issue #60) : celui du système, ou celui d'egui, qui se redessine
+    // à chaque passe tant qu'il est ouvert.
+    let du_systeme = epingle::Capacites::du_systeme().menu_du_systeme;
+    let id_du_menu = egui::Id::unique(("menu-de-la-carte", vignette.numero));
+    let menu = (gestes.menu || (!du_systeme && egui::Popup::is_id_open(&ctx, id_du_menu)))
+        .then(|| vignette.menu(&ctx, empilee));
+    let titre = vignette.titre();
+    // Le verrou se rend avant le glisser et le menu du système : sous Windows, l'un ne rend
+    // la main qu'au dépôt, l'autre qu'une fois fermé.
     drop(vignette);
+    if let Some(menu) = &menu {
+        if du_systeme {
+            if let Err(e) = plateforme::menu_contextuel(&titre, menu) {
+                verrou(partagee).signaler(e);
+                ctx.request_repaint();
+            }
+        } else {
+            let choisi = egui::Popup::new(
+                id_du_menu,
+                ctx.clone(),
+                egui::PopupAnchor::PointerFixed,
+                ui.layer_id(),
+            )
+            .kind(egui::PopupKind::Menu)
+            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+            .open_memory(gestes.menu.then_some(egui::SetOpenCommand::Bool(true)))
+            .show(|ui| epingle::menu_d_egui(ui, menu))
+            .and_then(|reponse| reponse.inner);
+            if let Some((_, action)) = choisi.as_deref().and_then(depuis_le_menu) {
+                verrou(partagee).agir(&ctx, configuration, action);
+                ctx.request_repaint();
+            }
+        }
+        // Le choix fait dans le menu du système arrive à la fenêtre principale.
+        ctx.request_repaint_of(ViewportId::ROOT);
+    }
     if a_dire {
         ctx.request_repaint_of(ViewportId::ROOT);
     }
@@ -1124,6 +1545,25 @@ mod tests {
                 ..Demandes::default()
             }
         );
+        // ⌘S ou Ctrl+S demande où enregistrer l'image (issue #60) ; S seul, rien.
+        let touche_s = |modifiers| egui::Event::Key {
+            key: egui::Key::S,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        assert_eq!(
+            passe(vec![touche_s(egui::Modifiers::COMMAND)]),
+            Demandes {
+                enregistrer: true,
+                ..Demandes::default()
+            }
+        );
+        assert_eq!(
+            passe(vec![touche_s(egui::Modifiers::NONE)]),
+            Demandes::default()
+        );
     }
 
     /// *Tout fermer* ferme toute la pile, d'où qu'il vienne.
@@ -1276,6 +1716,435 @@ mod tests {
             })
             .collect();
         assert_eq!(copies, ["https://exemple.org"]);
+    }
+
+    // --- Enregistrer sous, le menu, rouvrir (issue #60) ------------------------------------
+
+    /// Une configuration lisible et sans filigrane : son fichier n'existe pas encore. Celle
+    /// qu'on ne sait pas lire fait dire « sans filigrane » à chaque sortie.
+    fn sans_filigrane(racine: &Path) -> configuration::Partage {
+        configuration::Partage::depuis(Ok(racine.join("configuration.json")))
+    }
+
+    /// Une capture rangée dans `racine`, un masque noir ajouté ensuite à son document seul :
+    /// l'image visible montre encore l'original, que la carte réécrit en le relisant.
+    fn capture_masquee(racine: &Path) -> Entree {
+        use ccraft_coeur::{Annotation, Couleur, Document, GenreMasque, RectPx, ZoneMasque};
+        let bibliotheque = Bibliotheque::a(racine.to_path_buf());
+        let image = ImageRvba::new(40, 30, vec![200; 40 * 30 * 4]).unwrap();
+        let entree = bibliotheque
+            .ranger(
+                &image,
+                Horodatage::new(2026, 12, 1, 14, 2, 11).unwrap(),
+                Provenance {
+                    date: "2026-12-01T14:02:11+01:00".into(),
+                    application: Some("Code".into()),
+                    fenetre: None,
+                },
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+        let mut document =
+            Document::lire(&std::fs::read_to_string(&entree.document).unwrap()).unwrap();
+        document.annotations.push(Annotation::Masque {
+            zone: ZoneMasque::Rectangle(RectPx {
+                x: 2,
+                y: 2,
+                largeur: 10,
+                hauteur: 6,
+            }),
+            motif: GenreMasque::Aplat {
+                couleur: Couleur::opaque(0, 0, 0),
+            },
+        });
+        std::fs::write(&entree.document, document.ecrire()).unwrap();
+        entree
+    }
+
+    /// Exigence 2 : *Enregistrer sous…* écrit l'image aplatie — celle de la bibliothèque,
+    /// masque compris —, jamais l'original, et propose le nom de l'image visible. Un nom tapé
+    /// sans extension prend `.png` ; un dossier qui n'existe pas fait un échec qui se lit sur
+    /// la carte. Une carte de lecture n'a rien à enregistrer.
+    #[test]
+    fn enregistrer_sous_ecrit_l_image_aplatie_jamais_l_original() {
+        let racine = dossier("enregistrer");
+        let entree = capture_masquee(&racine);
+        let ctx = egui::Context::default();
+        let configuration = sans_filigrane(&racine);
+        let mut vignette = Vignette::new(
+            &ctx,
+            entree.clone(),
+            ecran(0, 0.0),
+            Vec::new(),
+            &configuration,
+        )
+        .unwrap();
+        let (nom, png, tampon) = vignette
+            .a_enregistrer(&ctx, &configuration)
+            .unwrap()
+            .unwrap();
+        assert_eq!(nom, "2026-12-01 14.02.11 Code.png");
+        let ecrite = ccraft_coeur::decoder_png(&png).unwrap().image;
+        assert_eq!(
+            ecrite.pixel(5, 5),
+            [0, 0, 0, 255],
+            "le masque manque : l'original est sorti"
+        );
+        assert_eq!(
+            png,
+            std::fs::read(&entree.visible).unwrap(),
+            "ce n'est pas l'image de la bibliothèque"
+        );
+
+        let ailleurs = racine.join("ailleurs");
+        std::fs::create_dir_all(&ailleurs).unwrap();
+        let message = ecrire_l_image(&ailleurs.join("pour le ticket"), &png, &tampon);
+        assert!(!message.erreur, "{}", message.texte);
+        assert_eq!(
+            message.texte,
+            format!(
+                "{}{}",
+                tr().vignette.enregistree,
+                (tr().commun.deux_points)("", "pour le ticket.png")
+            )
+        );
+        assert_eq!(
+            std::fs::read(ailleurs.join("pour le ticket.png")).unwrap(),
+            png
+        );
+        assert_eq!(
+            avec_l_extension_png(Path::new("/a/ticket.webp")),
+            PathBuf::from("/a/ticket.webp"),
+            "une extension choisie se garde"
+        );
+        let echec = ecrire_l_image(&racine.join("absent").join("x.png"), &png, &tampon);
+        assert!(echec.erreur, "{}", echec.texte);
+
+        let (_vers, depuis) = std::sync::mpsc::channel();
+        let mut lecture = Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false);
+        assert!(lecture.a_enregistrer(&ctx, &configuration).is_none());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Les actions d'un menu, dans l'ordre, et chaque choix relu de son identifiant.
+    fn actions_du_menu(elements: &[ElementDeMenu]) -> Vec<(u64, Action)> {
+        elements
+            .iter()
+            .filter_map(|e| match e {
+                ElementDeMenu::Choix { id, .. } => {
+                    Some(depuis_le_menu(id).unwrap_or_else(|| panic!("{id}")))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Le menu du clic droit porte toutes les actions de la carte, et chaque choix revient à
+    /// sa carte et à son action par son identifiant : ni l'épingle ni l'icône ne le prennent
+    /// pour le leur, ni lui le leur. Une lecture se copie de ses deux façons, une fois lue.
+    #[test]
+    fn le_menu_de_la_carte_porte_toutes_ses_actions() {
+        let a = ecran(0, 0.0);
+        let (ctx, pile) = empilees("menu", &[a.clone(), a]);
+        let carte = verrou(&pile.cartes[1]);
+        use Action::*;
+        assert_eq!(
+            actions_du_menu(&carte.menu(&ctx, true)),
+            [
+                Copier,
+                EnregistrerSous,
+                Annoter,
+                Epingler,
+                Fermer,
+                ToutFermer
+            ]
+            .map(|a| (1, a))
+        );
+        assert_eq!(
+            actions_du_menu(&carte.menu(&ctx, false)),
+            [Copier, EnregistrerSous, Annoter, Epingler, Fermer].map(|a| (1, a)),
+            "seule, la carte n'a pas de « Tout fermer »"
+        );
+        for element in carte.menu(&ctx, true) {
+            if let ElementDeMenu::Choix { id, .. } = element {
+                assert_eq!(epingle::depuis_le_menu(&id), None, "{id}");
+                assert_eq!(
+                    crate::menu_de_l_icone::ActionDuMenu::depuis_l_identifiant(&id),
+                    None,
+                    "{id}"
+                );
+            }
+        }
+        drop(carte);
+        for etranger in [
+            "capture-craft-epingle:3:copier",
+            "capture-craft-menu:copier:/a.png",
+            "capture-craft-vignette-3:copier",
+            "capture-craft-vignette:x:copier",
+            "capture-craft-vignette:3:inconnue",
+            "capture-craft-vignette:3",
+        ] {
+            assert_eq!(depuis_le_menu(etranger), None, "{etranger}");
+        }
+
+        let (vers, depuis) = std::sync::mpsc::channel();
+        let mut lecture = Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false);
+        assert_eq!(
+            actions_du_menu(&lecture.menu(&ctx, false)),
+            [(0, Fermer)],
+            "rien à copier tant qu'elle lit"
+        );
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let texte = ccraft_coeur::TexteReconnu::ranger([ccraft_coeur::LigneLue {
+            texte: "Adresse".into(),
+            cadre: [10.0, 10.0, 70.0, 16.0],
+        }]);
+        vers.send(Ok(Lu::Texte(texte))).unwrap();
+        assert!(lecture.recevoir(&ctx, &configuration));
+        assert_eq!(
+            actions_du_menu(&lecture.menu(&ctx, false)),
+            [(0, Copier), (0, AutreVariante), (0, Fermer)]
+        );
+    }
+
+    /// Un choix du menu agit sur la carte où il a été fait, pas sur la plus récente : *Copier*
+    /// la copie et le dit sur elle, *Enregistrer sous…* et *Annoter* la désignent à la
+    /// fenêtre principale, *Fermer* ne ferme qu'elle. Un choix fait sur une carte fermée
+    /// entre-temps ne fait rien.
+    #[test]
+    fn un_choix_du_menu_agit_sur_sa_carte() {
+        let a = ecran(0, 0.0);
+        let (ctx, mut pile) = empilees("agir", &[a.clone(), a.clone(), a]);
+        let configuration = sans_filigrane(&dossier("agir-configuration"));
+        let reste = ReglageDeLaVignette::default();
+        let numero = |carte: &Carte| verrou(carte).numero;
+
+        assert!(pile.agir(&ctx, &configuration, 0, Action::EnregistrerSous));
+        assert_eq!(pile.suivre(reste).enregistrer.as_ref().map(numero), Some(0));
+        assert!(pile.suivre(reste).enregistrer.is_none(), "une seule fois");
+
+        let document = verrou(&pile.cartes[0])
+            .capture()
+            .unwrap()
+            .entree
+            .document
+            .clone();
+        pile.agir(&ctx, &configuration, 0, Action::Annoter);
+        assert_eq!(pile.suivre(reste).annoter, Some(document));
+
+        pile.agir(&ctx, &configuration, 0, Action::Copier);
+        let copiee = configuration::avec_note(
+            tr().vignette.copiee,
+            &configuration.tampon(SortieDeLImage::Copie),
+            tr().editeur.colle_la,
+        );
+        assert_eq!(
+            verrou(&pile.cartes[0])
+                .message
+                .as_ref()
+                .map(|m| m.texte.clone()),
+            Some(copiee)
+        );
+        assert!(verrou(&pile.cartes[2]).message.is_none());
+
+        pile.agir(&ctx, &configuration, 1, Action::Fermer);
+        assert!(pile.suivre(reste).changee);
+        assert_eq!(numeros(&pile), vec![0, 2]);
+        assert!(!pile.agir(&ctx, &configuration, 1, Action::Fermer));
+    }
+
+    /// La garde : une carte fermée — son bouton, Échap, un glisser déposé, *Tout fermer*, la
+    /// pile trop haute — se rouvre, la dernière fermée d'abord, et revient la plus récente de
+    /// la pile. Une carte épinglée ne s'est pas fermée : l'épingle la remplace, elle ne se
+    /// rouvre pas.
+    #[test]
+    fn une_carte_fermee_se_rouvre_la_derniere_d_abord() {
+        let a = ecran(0, 0.0);
+        let (ctx, mut pile) = empilees("rouvrir", &[a.clone(), a.clone(), a.clone()]);
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let reste = ReglageDeLaVignette::default();
+        let entree = |carte: &Carte| verrou(carte).capture().unwrap().entree.clone();
+        let entrees: Vec<Entree> = pile.cartes.iter().map(entree).collect();
+        let rouvrir = |pile: &mut Pile| match pile.rouvrir(&ctx, &configuration, None) {
+            Some(Ok(())) => Some(entree(pile.cartes.last().unwrap())),
+            Some(Err(e)) => panic!("{e}"),
+            None => None,
+        };
+        assert_eq!(pile.derniere_fermee(), None);
+        assert_eq!(rouvrir(&mut pile), None, "rien n'a été fermé");
+
+        verrou(&pile.cartes[1]).demandes.fermer = true;
+        pile.suivre(reste);
+        verrou(&pile.cartes[0]).demandes.echap = true;
+        pile.suivre(reste);
+        assert_eq!(numeros(&pile), vec![0]);
+        assert_eq!(
+            pile.derniere_fermee(),
+            Some((tr().commun.date_courte)(20, 11, 10, 0)),
+            "l'accueil la dit par sa date"
+        );
+        assert_eq!(
+            rouvrir(&mut pile),
+            Some(entrees[2].clone()),
+            "Échap, en dernier"
+        );
+        assert_eq!(rouvrir(&mut pile), Some(entrees[1].clone()));
+        assert_eq!(rouvrir(&mut pile), None);
+        assert_eq!(
+            numeros(&pile),
+            vec![0, 3, 4],
+            "rouvertes, les plus récentes"
+        );
+
+        // *Tout fermer* se défait en entier, la plus récente d'abord.
+        verrou(&pile.cartes[0]).demandes.tout_fermer = true;
+        pile.suivre(reste);
+        assert!(pile.est_vide());
+        assert_eq!(rouvrir(&mut pile), Some(entrees[1].clone()));
+        assert_eq!(rouvrir(&mut pile), Some(entrees[2].clone()));
+        assert_eq!(rouvrir(&mut pile), Some(entrees[0].clone()));
+
+        // Un glisser déposé qui ferme la carte, aussi.
+        let ferme = ReglageDeLaVignette {
+            fermer_apres_glisser: true,
+            ..ReglageDeLaVignette::default()
+        };
+        verrou(&pile.cartes[1])
+            .capture()
+            .unwrap()
+            .deposee
+            .store(true, Ordering::Release);
+        assert!(pile.suivre(ferme).changee);
+        assert_eq!(rouvrir(&mut pile), Some(entrees[2].clone()));
+
+        // Épinglée, elle ne se garde pas.
+        verrou(&pile.cartes[0]).demandes.epingler = true;
+        assert!(pile.suivre(reste).changee);
+        assert_eq!(rouvrir(&mut pile), None);
+        assert_eq!(pile.derniere_fermee(), None);
+    }
+
+    /// Les dix dernières cartes fermées se rouvrent, la plus récente d'abord ; au-delà, les
+    /// plus anciennes se perdent. La pile trop haute ferme sa plus ancienne : elle se garde
+    /// comme les autres.
+    #[test]
+    fn la_pile_garde_ses_dix_dernieres_cartes_fermees() {
+        // Douze captures sur un écran qui en tient quatre : les huit premières se ferment en
+        // haut de la pile, *Tout fermer* ferme les quatre autres.
+        let (ctx, mut pile) = empilees("dix", &vec![ecran(0, 0.0); 12]);
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        assert_eq!(pile.cartes.len(), 4);
+        assert_eq!(pile.fermees.len(), 8, "fermées en haut de la pile");
+        verrou(&pile.cartes[0]).demandes.tout_fermer = true;
+        pile.suivre(ReglageDeLaVignette::default());
+        assert_eq!(pile.fermees.len(), FERMEES);
+        let mut secondes = Vec::new();
+        while let Some(rouverte) = pile.rouvrir(&ctx, &configuration, None) {
+            rouverte.unwrap();
+            let vignette = verrou(pile.cartes.last().unwrap());
+            let nom = vignette.capture().unwrap().entree.visible.clone();
+            secondes.push(nom.file_stem().unwrap().to_string_lossy().into_owned());
+        }
+        let attendues: Vec<String> = (2..12)
+            .rev()
+            .map(|s| format!("2026-11-20 10.00.{s:02}"))
+            .collect();
+        assert_eq!(secondes, attendues);
+    }
+
+    /// Rouverte, une capture se relit de la bibliothèque : jetée entre-temps, elle ne se
+    /// rouvre pas, l'erreur le dit, et la suivante se rouvrira. La carte d'une zone lue revient
+    /// avec son texte ; fermée pendant la lecture, elle reçoit le texte une fois rouverte.
+    #[test]
+    fn une_carte_rouverte_se_relit() {
+        let a = ecran(0, 0.0);
+        let (ctx, mut pile) = empilees("relit", &[a.clone(), a.clone()]);
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let reste = ReglageDeLaVignette::default();
+        verrou(&pile.cartes[0]).demandes.tout_fermer = true;
+        pile.suivre(reste);
+        let jetee = match &pile.fermees.last().unwrap().contenu {
+            Rouvrable::Capture(entree) => entree.clone(),
+            Rouvrable::Lecture(_) => unreachable!(),
+        };
+        std::fs::remove_file(&jetee.document).unwrap();
+        assert!(matches!(
+            pile.rouvrir(&ctx, &configuration, None),
+            Some(Err(_))
+        ));
+        assert!(matches!(
+            pile.rouvrir(&ctx, &configuration, None),
+            Some(Ok(()))
+        ));
+
+        let (vers, depuis) = std::sync::mpsc::channel();
+        pile.poser(Vignette::de_lecture(a, Vec::new(), depuis, false));
+        verrou(pile.cartes.last().unwrap()).demandes.fermer = true;
+        pile.suivre(reste);
+        assert_eq!(
+            pile.derniere_fermee(),
+            Some(tr().vignette.texte_lu.to_owned())
+        );
+        vers.send(Ok(Lu::Codes(vec!["https://exemple.org".into()])))
+            .unwrap();
+        assert!(matches!(
+            pile.rouvrir(&ctx, &configuration, None),
+            Some(Ok(()))
+        ));
+        assert!(
+            pile.recevoir(&ctx, &configuration),
+            "la lecture a suivi la carte"
+        );
+        assert_eq!(copie(&ctx), ["https://exemple.org"]);
+    }
+
+    /// La panne gardée : rouverte après qu'on a débranché son écran, la carte ne revient pas
+    /// sur lui, hors de tout écran — le système la pose où il veut. Sur un écran encore là,
+    /// ou faute de savoir, elle revient dans sa pile.
+    #[test]
+    fn une_carte_rouverte_ne_revient_pas_sur_un_ecran_debranche() {
+        let (a, b) = (ecran(0, 0.0), ecran(1, 1440.0));
+        let (ctx, mut pile) = empilees("debranche", std::slice::from_ref(&b));
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let reste = ReglageDeLaVignette::default();
+        let x = gauche_de_la_carte();
+        let rouvrir_avec = |pile: &mut Pile, ecrans: Option<&[[f64; 4]]>| {
+            verrou(&pile.cartes[0]).demandes.fermer = true;
+            pile.suivre(reste);
+            assert!(matches!(
+                pile.rouvrir(&ctx, &configuration, ecrans),
+                Some(Ok(()))
+            ));
+            pile.disposer(CoteDeLaVignette::Droite, false);
+            let vignette = verrou(&pile.cartes[0]);
+            (vignette.zone(), vignette.position)
+        };
+        let seul_a = [a.cadre.unwrap()];
+        assert_eq!(
+            rouvrir_avec(&mut pile, Some(&seul_a)),
+            (None, None),
+            "posée sur un écran débranché"
+        );
+        let les_deux = [a.cadre.unwrap(), b.cadre.unwrap()];
+        // Elle a perdu son écran : refermée, elle se rouvre où le système la pose.
+        assert_eq!(rouvrir_avec(&mut pile, Some(&les_deux)), (None, None));
+
+        let (ctx, mut pile) = empilees("rebranche", std::slice::from_ref(&b));
+        let rouvrir_avec = |pile: &mut Pile, ecrans: Option<&[[f64; 4]]>| {
+            verrou(&pile.cartes[0]).demandes.fermer = true;
+            pile.suivre(reste);
+            assert!(matches!(
+                pile.rouvrir(&ctx, &configuration, ecrans),
+                Some(Ok(()))
+            ));
+            pile.disposer(CoteDeLaVignette::Droite, false);
+            verrou(&pile.cartes[0]).position
+        };
+        assert_eq!(
+            rouvrir_avec(&mut pile, Some(&les_deux)),
+            Some([1440.0 + x, 712.0])
+        );
+        assert_eq!(rouvrir_avec(&mut pile, None), Some([1440.0 + x, 712.0]));
     }
 
     #[test]

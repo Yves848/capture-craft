@@ -380,6 +380,14 @@ pub static TEXTES: Textes = Textes {
         glisse_l_image: "Drag the image into another app",
         copiee: "Copied",
         tout_fermer: "Close all",
+        enregistrer_sous: "Save As…",
+        enregistrer_l_image: "Save the Image",
+        enregistree: "Saved",
+        impossible_d_enregistrer: |e| format!("Couldn't save — {e}"),
+        fermee: |quoi| format!("Closed thumbnail: {quoi}"),
+        texte_lu: "text read",
+        rouvrir: "Reopen",
+        ne_se_rouvre_pas: |e| format!("The thumbnail can't be reopened — {e}"),
     },
     lecture: Lecture {
         en_cours: "Reading text…",
@@ -808,6 +816,7 @@ pub static TEXTES: Textes = Textes {
         aucune_capture: "No Captures Yet",
         capture_recente: |quand, application| format!("{quand} — {application}"),
         prereglage_disparu: "This preset no longer exists: nothing was captured.",
+        rouvrir_la_vignette: "Reopen Last Closed Thumbnail",
     },
     capture: Capture {
         factice: "simulated capture",

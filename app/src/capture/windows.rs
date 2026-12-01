@@ -148,6 +148,17 @@ impl Capteur for GraphicsCapture {
         Some([f64::from(p.x), f64::from(p.y)])
     }
 
+    /// Les écrans dans l'ordre de `capturer_tout`, leur cadre lu par le même appel : celui
+    /// que porte l'écran d'une vignette. Un cadre illisible rend la liste inconnue, plutôt
+    /// que de faire passer son écran pour débranché.
+    fn cadres_des_ecrans(&self) -> Option<Vec<[f64; 4]>> {
+        Monitor::enumerate()
+            .ok()?
+            .into_iter()
+            .map(|moniteur| geometrie_du_moniteur(HMONITOR(moniteur.as_raw_hmonitor())).0)
+            .collect()
+    }
+
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
         let ecrans =
             Monitor::enumerate().map_err(|e| (tr().capture.enumeration)(&e.to_string()))?;

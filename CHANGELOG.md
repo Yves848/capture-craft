@@ -16,6 +16,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - *Copier une capture récente*, dans le menu de l'icône : les cinq dernières captures, par
   leur date, leur heure et leur application ; un clic en copie une, comme *Copier* de la
   bibliothèque. #61.
+- *Enregistrer sous…* sur la vignette, ⌘S ou Ctrl+S : l'image aplatie, filigrane de
+  l'enregistrement compris, dans le dossier choisi. #60.
+- Un clic droit sur la vignette ouvre le menu du système, avec toutes ses actions : copier,
+  enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
+- *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
+  dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+
+### Modifié
+
+- Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
+  tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 
 ## [0.10.0] — 2026-11-29
 
