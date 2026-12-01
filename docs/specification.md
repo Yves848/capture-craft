@@ -146,6 +146,11 @@ mémoire. L'outil doit les deux.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
   IP, courriels, jetons et numéros, par motifs.
 - Une capture annotée se rouvre et ses annotations se modifient.
+- Zoomer et défiler : ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur ;
+  ⌘= et ⌘- vont de palier en palier, de 10 % à 3 200 % ; *Ajuster* et *100 %* sont à un clic du
+  pourcentage de la barre d'état. Zoomée, l'image défile à la molette, ou à la main, Espace
+  tenu ; agrandie, elle se montre pixel pour pixel, et l'on voit où s'arrête un masque
+  (issue #56).
 - Assembler : une image déposée près d'un bord de la capture ouverte s'y accole — un fichier,
   une capture de la bibliothèque, un document avec ses annotations. L'assemblage est une
   nouvelle image d'origine ; les annotations des deux y suivent leur image, et Annuler le
@@ -284,6 +289,9 @@ Elles valent pour toute fonction, présente ou à venir.
   de Windows, et Q touche A, Z et S en AZERTY. Une fenêtre se ferme par sa case ou Alt+F4 ;
   l'application se quitte depuis le menu de son icône, ou en fermant l'accueil sous Linux
   (issue #65).
+- **⌘= et ⌘- zooment la toile de l'éditeur**, jamais l'interface entière ; ni `=` ni `-` ne
+  demandent ⇧, en AZERTY comme en QWERTY. *Ajuster* n'a pas de raccourci : ⌘0 est sur la
+  rangée des chiffres, et ne fait rien (issue #56).
 - **Le raccourci d'un préréglage** suit ces règles par construction : ⇧ avec ⌘ ou ⌥ — Ctrl ou
   Alt sous Windows, jamais les deux —, et une lettre à la même place en AZERTY et en QWERTY
   (toutes sauf A, M, Q, W et Z), un chiffre de la rangée du haut — ⇧ est là — ou F1 à F12. Il
