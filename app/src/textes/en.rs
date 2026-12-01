@@ -953,6 +953,50 @@ pub static TEXTES: Textes = Textes {
         impossible_de_lire: |e| format!("Your stamps can't be read — {e}"),
         impossible_de_jeter: |e| format!("The stamp stays — {e}"),
     },
+    masquage_assiste: MasquageAssiste {
+        bouton: "Assisted redaction: read the image and suggest areas to mask",
+        bouton_sans_moteur: "Assisted redaction: no text recognition on Linux",
+        titre: "Assisted redaction",
+        lecture_en_cours: "Reading the image…",
+        pas_de_moteur: "No text recognition on Linux: the system has none, so assisted \
+                        redaction has nothing to suggest. Mask by hand with the mask tool.",
+        genres: [
+            "Email addresses",
+            "IP addresses",
+            "Tokens and passwords",
+            "Numbers",
+        ],
+        genre_et_nombre: |genre, n| format!("{genre} ({n})"),
+        proposees: |n| match n {
+            0 => "No area suggested".into(),
+            1 => "1 area suggested".into(),
+            n => format!("{n} areas suggested"),
+        },
+        deja_masquees: |n| match n {
+            1 => "1 already under a mask".into(),
+            n => format!("{n} already under a mask"),
+        },
+        ne_voit_pas_tout: "Reading doesn't catch everything: a secret it didn't read isn't \
+                           suggested. Check the image before you share it.",
+        masquer_par: "Mask with",
+        mosaique: "Mosaic",
+        aplat: "Black fill",
+        masquer: |n| match n {
+            0 => "Mask".into(),
+            1 => "Mask 1 area".into(),
+            n => format!("Mask {n} areas"),
+        },
+        poses: |n| match n {
+            1 => "1 mask added — Undo removes it. Reading doesn't catch everything: check the \
+                  image."
+                .into(),
+            n => format!(
+                "{n} masks added — Undo removes them. Reading doesn't catch everything: check \
+                 the image."
+            ),
+        },
+        fil_arrete: "Reading stopped without returning anything.",
+    },
     mise_a_jour: MiseAJour {
         titre: "Updates",
         detail: "New versions come from the project's releases, on gitlab.yg-devworks.com.",

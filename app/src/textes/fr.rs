@@ -1001,6 +1001,51 @@ pub static TEXTES: Textes = Textes {
         impossible_de_lire: |e| format!("Tes tampons ne se lisent pas — {e}"),
         impossible_de_jeter: |e| format!("Le tampon reste — {e}"),
     },
+    masquage_assiste: MasquageAssiste {
+        bouton: "Masquage assisté : lire l'image et proposer les zones à masquer",
+        bouton_sans_moteur: "Masquage assisté : pas de lecture du texte sous Linux",
+        titre: "Masquage assisté",
+        lecture_en_cours: "Lecture de l'image…",
+        pas_de_moteur: "Pas de lecture du texte sous Linux : le système n'en a pas, et le \
+                        masquage assisté n'a rien à proposer. Masque à la main, avec l'outil \
+                        masque.",
+        genres: [
+            "Courriels",
+            "Adresses IP",
+            "Jetons et mots de passe",
+            "Numéros",
+        ],
+        genre_et_nombre: |genre, n| format!("{genre} ({n})"),
+        proposees: |n| match n {
+            0 => "Aucune zone proposée".into(),
+            1 => "1 zone proposée".into(),
+            n => format!("{n} zones proposées"),
+        },
+        deja_masquees: |n| match n {
+            1 => "1 déjà sous un masque".into(),
+            n => format!("{n} déjà sous un masque"),
+        },
+        ne_voit_pas_tout: "La lecture ne voit pas tout : un secret qu'elle n'a pas lu n'est \
+                           pas proposé. Relis l'image avant de la partager.",
+        masquer_par: "Masquer par",
+        mosaique: "Mosaïque",
+        aplat: "Aplat noir",
+        masquer: |n| match n {
+            0 => "Masquer".into(),
+            1 => "Masquer 1 zone".into(),
+            n => format!("Masquer {n} zones"),
+        },
+        poses: |n| match n {
+            1 => "1 masque posé — Annuler le retire. La lecture ne voit pas tout : relis \
+                  l'image."
+                .into(),
+            n => format!(
+                "{n} masques posés — Annuler les retire. La lecture ne voit pas tout : relis \
+                 l'image."
+            ),
+        },
+        fil_arrete: "La lecture s'est arrêtée sans rien rendre.",
+    },
     mise_a_jour: MiseAJour {
         titre: "Mises à jour",
         detail: "Les nouvelles versions viennent des releases du projet, sur \
