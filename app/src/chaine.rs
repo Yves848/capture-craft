@@ -56,7 +56,7 @@ use crate::pile::{self, Message, Pile, Vignette};
 use crate::plateforme::{self, BarreDesMenus, Pose};
 use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
-use crate::selection::{self, Action, EcranFige, Mode, Partage, verrou};
+use crate::selection::{self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, verrou};
 use crate::textes;
 
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
@@ -192,16 +192,18 @@ pub fn attente_avant_de_figer(a_cacher: bool, depuis_le_menu: bool) -> Duration 
 /// pour la sélection.
 pub fn ecran_entier(preparation: &Preparation) -> (usize, RectPx) {
     let indice = preparation.ecran_du_pointeur;
-    let image = &preparation.ecrans[indice].image;
-    (
-        indice,
-        RectPx {
-            x: 0,
-            y: 0,
-            largeur: image.largeur(),
-            hauteur: image.hauteur(),
-        },
-    )
+    (indice, toute_l_image(&preparation.ecrans[indice]))
+}
+
+/// Toute l'image d'un écran figé : ce que prend l'écran entier, depuis le menu de l'icône
+/// comme depuis la sélection (issue #59).
+fn toute_l_image(fige: &EcranFige) -> RectPx {
+    RectPx {
+        x: 0,
+        y: 0,
+        largeur: fige.image.largeur(),
+        hauteur: fige.image.hauteur(),
+    }
 }
 
 /// Où se dit ce que la capture avait à dire.
@@ -559,6 +561,12 @@ pub struct Chaine {
     relancer: bool,
     /// La hauteur ajoutée à l'accueil dessiné par egui pour ses lignes de plus.
     hauteur_en_plus: f32,
+    /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
+    /// temps de l'application, comme la contrainte qui suit.
+    derniere_zone: Option<DerniereZone>,
+    /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
+    /// à l'autre.
+    contrainte: Contrainte,
 }
 
 /// Aucun raccourci d'egui ne ferme de fenêtre (issue #65). Par défaut, `Ctrl+Q` ferme celle
@@ -627,6 +635,8 @@ impl Chaine {
             menu_de_mise_a_jour: None,
             relancer: false,
             hauteur_en_plus: 0.0,
+            derniere_zone: None,
+            contrainte: Contrainte::Libre,
         };
         if let Err(e) = densite {
             chaine.signaler((tr().accueil.densite_refusee)(&e));
@@ -973,8 +983,17 @@ impl Chaine {
                     .collect();
                 let poses = vec![Pose::Attendue; fenetres.len()];
                 let commun = selection::partage(&preparation.ecrans, preparation.ecran_du_pointeur);
-                // Le mode du préréglage ; les lettres de la sélection en changent toujours.
-                verrou(&commun).mode = mode;
+                {
+                    let mut c = verrou(&commun);
+                    // Le mode du préréglage ; les lettres de la sélection en changent toujours.
+                    c.mode = mode;
+                    // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
+                    c.contrainte = self.contrainte;
+                    c.derniere = self
+                        .derniere_zone
+                        .as_ref()
+                        .and_then(|d| d.retrouver(&preparation.ecrans));
+                }
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
@@ -1061,9 +1080,25 @@ impl Chaine {
             }
             ctx.request_repaint();
         }
-        let decision = verrou(commun).issue.take();
+        let (decision, contrainte) = {
+            let mut c = verrou(commun);
+            (c.issue.take(), c.contrainte)
+        };
+        if decision.is_some() {
+            self.contrainte = contrainte;
+        }
+        self.derniere_zone =
+            DerniereZone::apres(self.derniere_zone.take(), decision, &preparation.ecrans);
+        let ecran = decision
+            .and_then(|(indice, _)| preparation.ecrans.get(indice))
+            .map(toute_l_image);
         match decision {
             Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone, None),
+            Some((indice, Action::Ecran)) => {
+                if let Some(zone) = ecran {
+                    self.choisir(ctx, indice, zone, None);
+                }
+            }
             Some((indice, Action::Fenetre { zone, rang })) => {
                 self.choisir(ctx, indice, zone, Some(rang))
             }

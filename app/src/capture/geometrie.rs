@@ -41,6 +41,81 @@ pub fn selection_en_pixels(selection: [f32; 4], vue: [f32; 2], image: [u32; 2]) 
     })
 }
 
+/// Une zone tracée de `debut` vers `fin`, en pixels de l'image, à un rapport largeur sur
+/// hauteur verrouillé — `[1, 1]` quand ⇧ est tenue, `[16, 9]`… quand la barre le fixe
+/// (issue #59).
+///
+/// `debut` est l'ancre. La zone grandit jusqu'à contenir le pointeur, du côté où il va, et
+/// rapetisse au même rapport plutôt que de passer le bord de l'image. La hauteur se déduit
+/// de la largeur arrondie : un carré reste un carré au pixel près. `None` si elle n'a pas de
+/// surface — un clic, pas un tracé.
+pub fn zone_au_rapport(
+    debut: [f32; 2],
+    fin: [f32; 2],
+    rapport: [u32; 2],
+    image: [u32; 2],
+) -> Option<RectPx> {
+    if rapport[0] == 0 || rapport[1] == 0 || image[0] == 0 || image[1] == 0 {
+        return None;
+    }
+    let r = f64::from(rapport[0]) / f64::from(rapport[1]);
+    let (lmax, hmax) = (f64::from(image[0]), f64::from(image[1]));
+    let ax = f64::from(debut[0]).round().clamp(0.0, lmax);
+    let ay = f64::from(debut[1]).round().clamp(0.0, hmax);
+    let (dx, dy) = (f64::from(fin[0]) - ax, f64::from(fin[1]) - ay);
+    let (a_droite, en_bas) = (dx >= 0.0, dy >= 0.0);
+    // Ce que l'image laisse de l'ancre à son bord, du côté où va le pointeur.
+    let place_x = if a_droite { lmax - ax } else { ax };
+    let place_y = if en_bas { hmax - ay } else { ay };
+    let largeur = dx.abs().max(dy.abs() * r).min(place_x).min(place_y * r);
+    let largeur = largeur.round() as u32;
+    let hauteur = ((f64::from(largeur) / r).round() as u32).min(place_y as u32);
+    if largeur == 0 || hauteur == 0 {
+        return None;
+    }
+    let (ax, ay) = (ax as u32, ay as u32);
+    Some(RectPx {
+        x: if a_droite { ax } else { ax - largeur },
+        y: if en_bas { ay } else { ay - hauteur },
+        largeur,
+        hauteur,
+    })
+}
+
+/// Une zone de `taille` pixels centrée sur `centre`, en pixels de l'image, et rentrée dans
+/// l'image ; rognée à l'image si elle est plus grande — l'appelant le dit, puisqu'il compare
+/// à ce qu'il demandait (issue #59).
+pub fn zone_de_taille(centre: [f32; 2], taille: [u32; 2], image: [u32; 2]) -> Option<RectPx> {
+    let (largeur, hauteur) = (taille[0].min(image[0]), taille[1].min(image[1]));
+    if largeur == 0 || hauteur == 0 {
+        return None;
+    }
+    let coin = |c: f32, cote: u32, max: u32| {
+        (c - cote as f32 / 2.0)
+            .round()
+            .clamp(0.0, (max - cote) as f32) as u32
+    };
+    Some(RectPx {
+        x: coin(centre[0], largeur, image[0]),
+        y: coin(centre[1], hauteur, image[1]),
+        largeur,
+        hauteur,
+    })
+}
+
+/// `zone` déplacée de `de` pixels, arrêtée au bord de l'image : c'est ce que font les
+/// flèches sur une zone posée (issue #59).
+pub fn deplacer(zone: RectPx, de: [i64; 2], image: [u32; 2]) -> RectPx {
+    let borne = |v: u32, d: i64, cote: u32, max: u32| {
+        (i64::from(v) + d).clamp(0, i64::from(max.saturating_sub(cote))) as u32
+    };
+    RectPx {
+        x: borne(zone.x, de[0], zone.largeur, image[0]),
+        y: borne(zone.y, de[1], zone.hauteur, image[1]),
+        ..zone
+    }
+}
+
 /// Le rectangle `zone` de l'image, rapporté au repère où le système place ses fenêtres :
 /// ce qui permet de dire quelle fenêtre la zone montrait.
 pub fn zone_dans_le_repere(zone: RectPx, image: [u32; 2], ecran: [f64; 4]) -> [f64; 4] {
@@ -516,6 +591,79 @@ mod tests {
             selection_en_pixels([0.0, 0.0, 10.0, 10.0], [0.0, 600.0], [800, 600]),
             None
         );
+    }
+
+    /// ⇧ pendant le tracé (issue #59) : un carré, du côté où va le pointeur, assez grand
+    /// pour le contenir — vers le bas et la droite comme vers le haut et la gauche.
+    #[test]
+    fn un_rapport_de_un_fait_un_carre_qui_contient_le_pointeur() {
+        let image = [800, 600];
+        assert_eq!(
+            zone_au_rapport([10.0, 20.0], [110.0, 70.0], [1, 1], image),
+            Some(rect(10, 20, 100, 100))
+        );
+        assert_eq!(
+            zone_au_rapport([200.0, 200.0], [170.0, 120.0], [1, 1], image),
+            Some(rect(120, 120, 80, 80))
+        );
+        // Un clic n'a pas de surface.
+        assert_eq!(
+            zone_au_rapport([50.0, 50.0], [50.0, 50.0], [1, 1], image),
+            None
+        );
+    }
+
+    /// Un rapport fixé dans la barre : 16:9 au pixel près, la hauteur tirée de la largeur.
+    #[test]
+    fn un_rapport_fixe_se_tient_au_pixel_pres() {
+        let z = zone_au_rapport([0.0, 0.0], [160.0, 50.0], [16, 9], [1920, 1080]).unwrap();
+        assert_eq!(z, rect(0, 0, 160, 90));
+        // Le pointeur plus bas que large : c'est la hauteur qui mène.
+        let z = zone_au_rapport([0.0, 0.0], [10.0, 90.0], [16, 9], [1920, 1080]).unwrap();
+        assert_eq!(z, rect(0, 0, 160, 90));
+    }
+
+    /// Au bord de l'image, la zone rapetisse au même rapport plutôt que d'en sortir : une zone
+    /// rognée d'un seul côté perdrait son rapport sans que rien ne le dise.
+    #[test]
+    fn au_bord_le_rapport_tient_et_la_zone_reste_dans_l_image() {
+        let image = [800, 600];
+        // Vers la droite, 100 pixels de place, mais 200 vers le bas : un carré de 100.
+        let z = zone_au_rapport([700.0, 100.0], [900.0, 300.0], [1, 1], image).unwrap();
+        assert_eq!(z, rect(700, 100, 100, 100));
+        // 16:9 vers le bas, 45 pixels de place : 80 × 45.
+        let z = zone_au_rapport([0.0, 555.0], [400.0, 700.0], [16, 9], image).unwrap();
+        assert_eq!(z, rect(0, 555, 80, 45));
+    }
+
+    /// Une taille imposée se centre sur le pointeur, rentre dans l'image près d'un bord, et
+    /// s'y rogne quand l'image est plus petite.
+    #[test]
+    fn une_taille_imposee_se_centre_et_reste_dans_l_image() {
+        let image = [800, 600];
+        assert_eq!(
+            zone_de_taille([400.0, 300.0], [200, 100], image),
+            Some(rect(300, 250, 200, 100))
+        );
+        assert_eq!(
+            zone_de_taille([790.0, 5.0], [200, 100], image),
+            Some(rect(600, 0, 200, 100))
+        );
+        assert_eq!(
+            zone_de_taille([400.0, 300.0], [1920, 1080], image),
+            Some(rect(0, 0, 800, 600))
+        );
+    }
+
+    /// Les flèches déplacent une zone posée sans la faire sortir de l'image, ni changer sa
+    /// taille.
+    #[test]
+    fn deplacer_une_zone_s_arrete_au_bord() {
+        let image = [800, 600];
+        let z = rect(10, 20, 100, 50);
+        assert_eq!(deplacer(z, [1, 0], image), rect(11, 20, 100, 50));
+        assert_eq!(deplacer(z, [-10, -10], image), rect(0, 10, 100, 50));
+        assert_eq!(deplacer(z, [1000, 1000], image), rect(700, 550, 100, 50));
     }
 
     #[test]

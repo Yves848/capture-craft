@@ -681,7 +681,7 @@ pub enum Pose {
 /// dans la fenêtre au premier plan, et n'envoie le clavier qu'à elle.
 ///
 /// Ailleurs, rien à faire, et mieux vaut s'en abstenir : Windows et X11 envoient pointeur et
-/// curseur à la fenêtre qui est dessous, et `Échap`, `F` ou `Espace` font la même chose
+/// curseur à la fenêtre qui est dessous, et `Échap`, `Espace` ou une lettre font la même chose
 /// depuis n'importe quelle fenêtre de sélection. Sous Windows, passer une fenêtre au premier
 /// plan, pour winit, c'est simuler un appui sur `Alt`.
 pub const LE_PREMIER_PLAN_SUIT_LE_POINTEUR: bool = cfg!(target_os = "macos");
