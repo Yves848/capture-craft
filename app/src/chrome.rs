@@ -305,6 +305,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Alerte => "exclamationmark.triangle",
         Icone::Viseur => "viewfinder",
         Icone::Fenetre => "macwindow",
+        Icone::Ecran => "display",
         Icone::Glisser => "hand.draw",
         Icone::Fermer => "xmark",
         Icone::Chercher => "magnifyingglass",
