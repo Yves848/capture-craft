@@ -28,6 +28,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
+  en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
+  main revient à l'application d'avant, où la coller. #66.
 
 ### Modifié
 
