@@ -343,6 +343,7 @@ pub static TEXTES: Textes = Textes {
         consigne_zone: "Trace une zone · F : une fenêtre · T : du texte · Échap pour annuler",
         consigne_fenetre: "Clique une fenêtre · F : une zone · T : du texte · Échap pour annuler",
         consigne_texte: "Trace autour du texte · ⇧ en lâchant : sur une ligne · Échap pour annuler",
+        copier_la_couleur: "C : copier",
     },
     accueil: Accueil {
         sous_titre: "Capturer, annoter, conserver, retrouver.",
@@ -396,6 +397,7 @@ pub static TEXTES: Textes = Textes {
         },
         rangee: "Rangée",
         rangee_seulement: "Capture rangée dans la bibliothèque.",
+        couleur_copiee: |couleur| format!("Couleur copiée : {couleur}"),
         capture_non_rangee: |e| format!("La capture n'a pas pu être rangée — {e}"),
         vignette_ne_relit_pas: |e| format!("La vignette n'a pas pu relire l'image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("La bibliothèque ne s'ouvre pas — {e}"),

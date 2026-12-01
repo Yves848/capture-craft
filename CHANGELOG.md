@@ -28,17 +28,24 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   les paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien
   tracer. Agrandie, elle se montre pixel pour pixel, comme `ccraft reperer --zone` : on voit
   où s'arrête un masque. #56.
+- La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
+  en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
+  main revient à l'application d'avant, où la coller. #66.
 
 ### Modifié
 
 - `⌘=`, `⌘-` et `⌘0` — `Ctrl` sous Windows et Linux — n'agrandissent plus toute l'interface,
   dans toutes les fenêtres : les deux premiers sont au zoom de l'éditeur. #56.
-
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+
+### Corrigé
+
+- Ctrl+Q ne ferme plus la fenêtre qui a le clavier, sous Windows et Linux. Ce raccourci
+  d'egui fermait l'éditeur sans rien demander quand le document était enregistré. #65.
 
 ## [0.10.0] — 2026-11-29
 

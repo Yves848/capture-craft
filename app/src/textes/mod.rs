@@ -366,6 +366,8 @@ pub struct Selection {
     pub consigne_zone: S,
     pub consigne_fenetre: S,
     pub consigne_texte: S,
+    /// Sous la couleur que montre la loupe : la touche qui la copie (issue #66).
+    pub copier_la_couleur: S,
 }
 
 /// La fenêtre d'accueil.
@@ -392,6 +394,9 @@ pub struct Accueil {
     pub rangee: S,
     /// Une capture lancée depuis l'accueil, qui ne montre ni vignette ni éditeur (issue #34).
     pub rangee_seulement: S,
+    /// La couleur sous le pointeur, copiée par `C` dans une sélection lancée depuis
+    /// l'accueil (issue #66).
+    pub couleur_copiee: fn(&str) -> String,
     pub capture_non_rangee: fn(&str) -> String,
     pub vignette_ne_relit_pas: fn(&str) -> String,
     pub bibliotheque_ne_s_ouvre_pas: fn(&str) -> String,
