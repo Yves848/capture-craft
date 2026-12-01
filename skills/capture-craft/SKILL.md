@@ -321,7 +321,8 @@ Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréque
 ## Pour aller plus loin
 
 - **Un mode opératoire** — plusieurs captures, des étapes numérotées de l'une à l'autre, et
-  le texte qui les accompagne : [references/mode-operatoire.md](references/mode-operatoire.md).
+  le texte qui les accompagne, écrit en un dossier par `ccraft mode-operatoire` :
+  [references/mode-operatoire.md](references/mode-operatoire.md).
 - **Retrouver une capture** dans la bibliothèque de Capture-Craft, d'après son application,
   le titre de sa fenêtre ou sa date, et la partager sans y toucher :
   [references/bibliotheque.md](references/bibliotheque.md).
