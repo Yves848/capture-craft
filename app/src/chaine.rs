@@ -561,6 +561,18 @@ pub struct Chaine {
     hauteur_en_plus: f32,
 }
 
+/// Aucun raccourci d'egui ne ferme de fenêtre (issue #65). Par défaut, `Ctrl+Q` ferme celle
+/// qui a le clavier, sous Windows et Linux : ce n'est pas un geste de Windows, Q touche A, Z
+/// et S en AZERTY, et un document déjà enregistré quittait l'éditeur sans rien demander. Une
+/// fenêtre se ferme par sa case ou `Alt+F4` ; l'application se quitte depuis le menu de son
+/// icône, ou en fermant l'accueil sous Linux.
+///
+/// Sous macOS, ⌘Q n'arrive pas jusqu'à egui : le menu de l'application, que pose winit, le
+/// prend d'abord, et son *Quit* termine l'application (`terminate:`).
+fn sans_raccourci_pour_quitter(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.quit_shortcuts.clear());
+}
+
 impl Chaine {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
@@ -571,6 +583,7 @@ impl Chaine {
     ) -> Chaine {
         let ctx = &cc.egui_ctx;
         apparence::installer(ctx);
+        sans_raccourci_pour_quitter(ctx);
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
         let raccourcis = Raccourcis::installer(ctx);
@@ -2161,6 +2174,33 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
+
+    /// `Ctrl+Q` tapé en AZERTY — la touche Q à la place du A — ne ferme pas la fenêtre qui
+    /// a le clavier.
+    #[test]
+    fn ctrl_q_ne_ferme_pas_la_fenetre() {
+        let ctx = egui::Context::default();
+        sans_raccourci_pour_quitter(&ctx);
+        let entree = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Q,
+                physical_key: Some(egui::Key::A),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let mut sortie = ctx.run_ui(entree, |_| {});
+        sortie.textures_delta.clear();
+        let commandes = &sortie.viewport_output[&ViewportId::ROOT].commands;
+        assert!(
+            !commandes.contains(&ViewportCommand::Close),
+            "{commandes:?}"
+        );
+    }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------
 

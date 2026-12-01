@@ -31,6 +31,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
 
+### Corrigé
+
+- Ctrl+Q ne ferme plus la fenêtre qui a le clavier, sous Windows et Linux. Ce raccourci
+  d'egui fermait l'éditeur sans rien demander quand le document était enregistré. #65.
+
 ## [0.10.0] — 2026-11-29
 
 Un document tamponné est en version 6 : la 0.9.1 le refuse en le disant ; tout le reste
