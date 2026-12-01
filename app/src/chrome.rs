@@ -924,6 +924,8 @@ mod tests {
         largeur: f32,
         /// Les contrôles nommés de la dernière passe, et leur place.
         places: Vec<(String, Rect)>,
+        /// Les textes peints à la dernière passe, et leur couleur.
+        textes: Vec<(String, Color32)>,
         /// Les passes qu'egui a faites à la dernière image : plus d'une, la barre a changé de
         /// forme — ou bat.
         passes: usize,
@@ -938,6 +940,7 @@ mod tests {
                 ctx,
                 largeur,
                 places: Vec::new(),
+                textes: Vec::new(),
                 passes: 0,
             }
         }
@@ -961,6 +964,24 @@ mod tests {
                 });
             });
             sortie.textures_delta.clear();
+            self.textes = sortie
+                .shapes
+                .iter()
+                .filter_map(|forme| match &forme.shape {
+                    egui::Shape::Text(t) => {
+                        let section = t.galley.job.sections.first()?.format.color;
+                        let couleur =
+                            t.override_text_color
+                                .unwrap_or(if section == Color32::PLACEHOLDER {
+                                    t.fallback_color
+                                } else {
+                                    section
+                                });
+                        Some((t.galley.text().to_owned(), couleur))
+                    }
+                    _ => None,
+                })
+                .collect();
             self.passes = sortie.platform_output.num_completed_passes;
             if sortie.platform_output.requested_discard() {
                 // Une passe de plus demandée, qu'egui a refusée : la forme n'est pas posée.
@@ -992,6 +1013,13 @@ mod tests {
                 self.passe(barre, Vec::new());
             }
             self.passe(barre, Vec::new())
+        }
+
+        fn couleur(&self, texte: &str) -> Option<Color32> {
+            self.textes
+                .iter()
+                .find(|(t, _)| t == texte)
+                .map(|(_, couleur)| *couleur)
         }
 
         fn place(&self, nom: &str) -> Option<Rect> {
@@ -1136,12 +1164,16 @@ mod tests {
             fin: Vec::new(),
         };
         let mut essai = Essai::new(800.0);
+        // Sans fondu : le menu paraît à sa couleur dès qu'il s'ouvre.
+        essai.ctx.all_styles_mut(|s| s.animation_time = 0.0);
         essai.poser(&barre);
         essai.cliquer(&barre, "Thème");
+        essai.poser(&barre);
         let fourni = essai
             .place("Capture-Craft")
             .expect("le menu ne s'ouvre pas");
         let charte = essai.place("Charte de l'équipe").unwrap();
+        let nouveau = essai.place("Nouveau thème…").unwrap();
         assert!(
             fourni.width() > 3.0 * fourni.height(),
             "un thème est une ligne, pas une tuile : {fourni:?}"
@@ -1150,6 +1182,17 @@ mod tests {
             charte.top() >= fourni.bottom() - 0.5,
             "les lignes ne s'empilent pas"
         );
+        // Le menu a la largeur de sa ligne la plus large, pas celle qu'egui offre pour le
+        // mesurer ; et toutes ses lignes la prennent.
+        assert!(fourni.width() < 300.0, "{fourni:?}");
+        assert!(
+            (fourni.width() - nouveau.width()).abs() < 0.5,
+            "{fourni:?} {nouveau:?}"
+        );
+        // Un geste éteint se lit éteint.
+        let j = apparence::jetons(&essai.ctx);
+        assert_eq!(essai.couleur("Enregistrer"), Some(j.texte_eteint));
+        assert_eq!(essai.couleur("Nouveau thème…"), Some(j.texte));
         // Un geste éteint ne rend rien ; un autre, son rang.
         assert_eq!(essai.cliquer(&barre, "Enregistrer"), Vec::new());
         assert_eq!(

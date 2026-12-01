@@ -546,11 +546,22 @@ pub fn ligne_de_menu(
     } else {
         Sense::hover()
     };
-    let galee =
-        ui.painter()
-            .layout_no_wrap(nom.to_owned(), egui::FontId::proportional(m.texte), j.texte);
+    // Sans couleur à la mise en page : celle de la ligne — éteinte, survolée — se décide
+    // après, et `galley` ne la pose que sur ce qui n'en a pas.
+    let galee = ui.painter().layout_no_wrap(
+        nom.to_owned(),
+        egui::FontId::proportional(m.texte),
+        Color32::PLACEHOLDER,
+    );
     let hauteur = (galee.size().y + 8.0).max(24.0);
-    let largeur = (galee.size().x + 52.0).max(ui.available_width()).max(200.0);
+    // Sa largeur à elle tant qu'egui mesure le menu, qui offre alors 600 points ; ensuite,
+    // celle du menu, que prend la plus large : les lignes s'alignent sous le survol.
+    let naturelle = (galee.size().x + 52.0).max(200.0);
+    let largeur = if ui.is_sizing_pass() {
+        naturelle
+    } else {
+        naturelle.max(ui.available_width())
+    };
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), sens);
     reponse.widget_info(|| WidgetInfo::selected(Role::MenuItem, permis, coche, nom));
     if !ui.is_rect_visible(cadre) {

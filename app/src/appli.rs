@@ -786,10 +786,12 @@ impl Appli {
                         .hint_text(t.nom)
                         .desired_width(f32::INFINITY),
                 );
-                if ui.memory(|memoire| memoire.focused().is_none()) {
+                // Entrée rend le focus : le lire avant de le reprendre, sans quoi le champ ne
+                // l'aurait jamais perdu.
+                let entree = champ.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                if !entree && ui.memory(|memoire| memoire.focused().is_none()) {
                     champ.request_focus();
                 }
-                let entree = champ.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 if let Some(refus) = &refus {
                     ui.add_space(6.0);
                     ui.label(RichText::new(refus).color(j.erreur));
@@ -4959,6 +4961,81 @@ mod tests {
         prendre(&mut appli, Outil::Fleche);
         assert_eq!(appli.reglages.taille, Taille::Grande);
         let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Le dialogue « Nouveau thème… » se valide au clavier : un nom tapé, puis Entrée. Un nom
+    /// pris ne se valide pas, et le champ garde la main pour qu'on le corrige.
+    #[test]
+    fn le_dialogue_du_nouveau_theme_se_valide_a_l_entree() {
+        let fichier = dossier("dialogue-du-theme").join("configuration.json");
+        let (mut appli, racine) = editeur(
+            "dialogue-du-theme-editeur",
+            Partage::depuis(Ok(fichier.clone())),
+        );
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut passe = |appli: &mut Appli, events: Vec<egui::Event>| {
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 800.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| appli.dialogue_du_nouveau_theme(ui.ctx()));
+            sortie.textures_delta.clear();
+        };
+        let touche = |key, pressed, modifiers| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        let taper =
+            |appli: &mut Appli, passe: &mut dyn FnMut(&mut Appli, Vec<egui::Event>), nom: &str| {
+                passe(
+                    appli,
+                    vec![
+                        touche(egui::Key::A, true, egui::Modifiers::COMMAND),
+                        touche(egui::Key::A, false, egui::Modifiers::COMMAND),
+                        egui::Event::Text(nom.into()),
+                    ],
+                );
+                passe(appli, Vec::new());
+                passe(
+                    appli,
+                    vec![
+                        touche(egui::Key::Enter, true, egui::Modifiers::NONE),
+                        touche(egui::Key::Enter, false, egui::Modifiers::NONE),
+                    ],
+                );
+                for _ in 0..2 {
+                    passe(appli, Vec::new());
+                }
+            };
+        cliquer(&mut appli, GESTES_DU_THEME, 1);
+        for _ in 0..3 {
+            passe(&mut appli, Vec::new());
+        }
+        taper(&mut appli, &mut passe, "Charte");
+        assert_eq!(appli.nouveau_theme, None, "Entrée ne valide pas");
+        assert_eq!(appli.theme.nom, "Charte");
+
+        // Un nom pris : le dialogue reste, et le champ reprend la main.
+        cliquer(&mut appli, GESTES_DU_THEME, 1);
+        for _ in 0..3 {
+            passe(&mut appli, Vec::new());
+        }
+        taper(&mut appli, &mut passe, "charte");
+        assert_eq!(appli.nouveau_theme.as_deref(), Some("charte"));
+        assert!(
+            ctx.memory(|m| m.focused().is_some()),
+            "le champ a perdu la main"
+        );
+        let _ = std::fs::remove_dir_all(racine);
+        let _ = std::fs::remove_dir_all(fichier.parent().unwrap());
     }
 
     /// Un thème se crée des styles de l'éditeur et s'enregistre dans la configuration ;

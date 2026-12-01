@@ -783,10 +783,15 @@ impl FenetreDesReglages {
         }
         let mut choisi = self.brouillon.theme.clone();
         ui.horizontal(|ui| {
-            etiquette(ui, j, t.ouvrir_sur);
+            // Plus longue qu'une étiquette de rangée : à sa largeur, la liste après elle.
+            ui.label(
+                RichText::new(t.ouvrir_sur)
+                    .font(egui::FontId::proportional(apparence::mesures().texte))
+                    .color(j.texte),
+            );
             egui::ComboBox::from_id_salt("theme-en-cours")
                 .selected_text(choisi.as_deref().unwrap_or(THEME_PAR_DEFAUT))
-                .width(220.0)
+                .width(200.0)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut choisi, None, THEME_PAR_DEFAUT);
                     for theme in &self.brouillon.themes {
