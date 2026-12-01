@@ -58,6 +58,7 @@ mod rendu;
 mod selection;
 mod tampons;
 mod textes;
+mod vue;
 
 use std::path::PathBuf;
 

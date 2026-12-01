@@ -287,6 +287,15 @@ pub static TEXTES: Textes = Textes {
         },
         taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
                              occupe un pixel de l'écran",
+        aide_du_zoom: |commande| {
+            format!(
+                "{commande}+molette ou pincement : zoomer\nMolette, ou Espace tenu et glisser : \
+                 défiler"
+            )
+        },
+        ajuster: "Ajuster",
+        zoom_avant: "Zoom avant",
+        zoom_arriere: "Zoom arrière",
         non_enregistre: "Non enregistré",
         encadree: |l, h| format!("encadrée : {l} × {h} px"),
         depose_ta_capture: "Dépose ta capture",
