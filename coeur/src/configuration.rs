@@ -2,7 +2,7 @@
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
 //! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), ce qui
 //! suit chacune et les préréglages (issue #34), la langue du texte qu'on y reconnaît
-//! (issue #35) — ou pour toute l'application — sa langue
+//! (issue #35), les thèmes de l'éditeur (issue #64) — ou pour toute l'application — sa langue
 //! (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -15,13 +15,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::prereglage::{self, Actions, Prereglage};
+use crate::theme::{self, Theme};
 use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 
 /// Ce que porte le champ `format` de toute configuration.
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 6;
+pub const VERSION_CONFIGURATION: u32 = 7;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
@@ -38,6 +39,8 @@ const VERSION_DU_CADRE: u32 = 5;
 const VERSION_DES_PREREGLAGES: u32 = 6;
 /// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0039).
 const VERSION_DU_TEXTE_RECONNU: u32 = 6;
+/// La version qui a ajouté les thèmes de l'éditeur et le thème en cours (issue #64, ADR 0046).
+const VERSION_DES_THEMES: u32 = 7;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +81,13 @@ pub struct Configuration {
     pub prereglages: Vec<Prereglage>,
     /// La lecture du texte d'une zone (issue #35, ADR 0039). Par défaut, elle ne s'écrit pas.
     pub texte_reconnu: ReglageDuTexteReconnu,
+    /// Les thèmes de l'éditeur (issue #64, ADR 0046), vingt au plus, aux noms distincts. Le
+    /// thème par défaut n'en est pas : l'outil le fournit. Aucun par défaut, et alors pas
+    /// écrits.
+    pub themes: Vec<Theme>,
+    /// Le nom du thème où s'ouvre l'éditeur, l'un de `themes`. Absent, le thème par défaut, et
+    /// alors pas écrit.
+    pub theme: Option<String>,
 }
 
 /// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0039).
@@ -239,6 +249,14 @@ struct Ecrite<'a> {
     prereglages: &'a Vec<Prereglage>,
     #[serde(skip_serializing_if = "ReglageDuTexteReconnu::est_par_defaut")]
     texte_reconnu: &'a ReglageDuTexteReconnu,
+    #[serde(skip_serializing_if = "sans_theme")]
+    themes: &'a Vec<Theme>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    theme: &'a Option<String>,
+}
+
+fn sans_theme(themes: &&Vec<Theme>) -> bool {
+    themes.is_empty()
 }
 
 fn par_defaut(actions: &&Actions) -> bool {
@@ -272,6 +290,8 @@ impl Serialize for Configuration {
             apres_capture: &self.apres_capture,
             prereglages: &self.prereglages,
             texte_reconnu: &self.texte_reconnu,
+            themes: &self.themes,
+            theme: &self.theme,
         }
         .serialize(s)
     }
@@ -301,7 +321,8 @@ impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
     /// glisser, les fenêtres détourées, aucun cadre posé d'office, la vignette seule après
-    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur.
+    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur,
+    /// aucun thème que celui que l'outil fournit.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -315,6 +336,8 @@ impl Default for Configuration {
             apres_capture: Actions::default(),
             prereglages: Vec::new(),
             texte_reconnu: ReglageDuTexteReconnu::default(),
+            themes: Vec::new(),
+            theme: None,
         }
     }
 }
@@ -361,6 +384,12 @@ struct Lue {
     /// De même, la version 6.
     #[serde(default)]
     texte_reconnu: Option<ReglageDuTexteReconnu>,
+    /// De même, la version 7.
+    #[serde(default)]
+    themes: Option<Vec<Theme>>,
+    /// De même, la version 7.
+    #[serde(default)]
+    theme: Option<String>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -373,7 +402,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
+        if !self.themes.is_empty() || self.theme.is_some() {
+            VERSION_DES_THEMES
+        } else if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
             VERSION_DES_PREREGLAGES
         } else if !self.texte_reconnu.est_par_defaut() {
             VERSION_DU_TEXTE_RECONNU
@@ -504,6 +535,21 @@ impl Configuration {
                 )));
             }
         }
+        // Et pour les thèmes : la 0.10.0, en version 6, refuserait l'un comme l'autre champ.
+        for (champ, present) in [
+            ("themes", lue.themes.is_some()),
+            ("theme", lue.theme.is_some()),
+        ] {
+            if present && lue.version < VERSION_DES_THEMES {
+                return Err(illisible(format!(
+                    "le champ « {champ} » est de la version {VERSION_DES_THEMES} du format, et \
+                     la configuration se déclare en version {}",
+                    lue.version
+                )));
+            }
+        }
+        let themes = lue.themes.unwrap_or_default();
+        theme::verifier(&themes, lue.theme.as_deref()).map_err(illisible)?;
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
@@ -516,6 +562,8 @@ impl Configuration {
             apres_capture: lue.apres_capture.unwrap_or_default(),
             prereglages,
             texte_reconnu: lue.texte_reconnu.unwrap_or_default(),
+            themes,
+            theme: lue.theme,
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -600,9 +648,9 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 7");
+        let plus_recente = json.replace("\"version\": 1", "\"version\": 8");
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 7"), "{erreur}");
+        assert!(erreur.contains("version 8"), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -972,7 +1020,11 @@ mod tests {
     #[test]
     fn la_langue_du_texte_reconnu_demande_la_version_6() {
         let defaut = Configuration::default();
-        assert!(!defaut.ecrire().contains("texte_reconnu"), "{}", defaut.ecrire());
+        assert!(
+            !defaut.ecrire().contains("texte_reconnu"),
+            "{}",
+            defaut.ecrire()
+        );
 
         let francais = Configuration {
             texte_reconnu: ReglageDuTexteReconnu {
@@ -982,7 +1034,10 @@ mod tests {
         };
         let json = francais.ecrire();
         assert_eq!(version_ecrite(&francais), 6);
-        assert!(json.contains("\"texte_reconnu\": {\n    \"langue\": \"fr\""), "{json}");
+        assert!(
+            json.contains("\"texte_reconnu\": {\n    \"langue\": \"fr\""),
+            "{json}"
+        );
         assert_eq!(Configuration::lire(&json).unwrap(), francais);
 
         for ancienne in [1, 2, 3, 4, 5] {
@@ -1160,6 +1215,106 @@ mod tests {
             ),
             (json.replace("\"Ranger seulement\"", "\"\""), "pas de nom"),
             (json.replace("\"fenetre\"", "\"ecran\""), "ecran"),
+        ] {
+            let erreur = Configuration::lire(&mauvaise)
+                .map(|_| ())
+                .unwrap_err()
+                .to_string();
+            assert!(erreur.contains(raison), "{raison} : {erreur}");
+        }
+    }
+
+    // --- La version 7 et les thèmes (issue #64, ADR 0046) ---------------------------------
+
+    fn avec_themes() -> Configuration {
+        let mut notice = Theme::nomme("Notice");
+        notice.fleche.ombre = true;
+        notice.bulle.couleur = Couleur::opaque(0, 0x90, 0xff);
+        Configuration {
+            themes: vec![notice, Theme::nomme("Ticket")],
+            theme: Some("Notice".into()),
+            ..avec_texte("Confidentiel")
+        }
+    }
+
+    /// Les thèmes et le thème en cours demandent la version 7, chacun seul ; ils se relisent
+    /// tels qu'écrits, et sans eux la configuration garde sa version.
+    #[test]
+    fn les_themes_demandent_la_version_7() {
+        let avec = avec_themes();
+        let json = avec.ecrire();
+        assert_eq!(version_ecrite(&avec), 7);
+        assert_eq!(Configuration::lire(&json).unwrap(), avec);
+        assert!(json.contains("\"theme\": \"Notice\""), "{json}");
+        // L'éditeur écrit tous les champs d'un thème : neuf outils portent une ombre.
+        assert_eq!(json.matches("\"ombre\"").count(), 2 * 9, "{json}");
+        let sans_en_cours = Configuration {
+            theme: None,
+            ..avec.clone()
+        };
+        assert_eq!(version_ecrite(&sans_en_cours), 7);
+        assert!(!sans_en_cours.ecrire().contains("\"theme\""));
+        let rien = Configuration {
+            themes: Vec::new(),
+            theme: None,
+            ..avec
+        };
+        assert_eq!(version_ecrite(&rien), 1);
+        assert!(!rien.ecrire().contains("themes"));
+    }
+
+    /// La 0.10.0 lit les versions 1 à 6 et refuserait ces champs.
+    #[test]
+    fn les_themes_se_refusent_avant_la_version_7() {
+        let json = avec_themes().ecrire();
+        for ancienne in 1..=6 {
+            let declare = json.replace("\"version\": 7", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« themes »") && erreur.contains("version 7"),
+                "{ancienne} : {erreur}"
+            );
+        }
+    }
+
+    /// Un thème écrit à la main ne dit que ce qu'il change : le reste est celui du thème par
+    /// défaut. Un thème hors des règles rend la configuration illisible, et le dit.
+    #[test]
+    fn un_theme_ecrit_a_la_main_se_lit_et_un_theme_hors_des_regles_se_refuse() {
+        let ecrit = Configuration::default()
+            .ecrire()
+            .replace("\"version\": 1", "\"version\": 7")
+            .replace(
+                "\n}\n",
+                r##",
+  "themes": [ { "nom": "Notice", "bulle": { "couleur": "#0090ff", "ombre": true } } ],
+  "theme": "Notice"
+}
+"##,
+            );
+        let ecrit = ecrit.as_str();
+        let lue = Configuration::lire(ecrit).unwrap();
+        let mut attendu = Theme::nomme("Notice");
+        attendu.bulle.couleur = Couleur::opaque(0, 0x90, 0xff);
+        attendu.bulle.ombre = true;
+        assert_eq!(lue.themes, vec![attendu]);
+        for (mauvaise, raison) in [
+            (
+                ecrit.replace("\"theme\": \"Notice\"", "\"theme\": \"Ticket\""),
+                "« Ticket »",
+            ),
+            (
+                ecrit.replace("\"nom\": \"Notice\"", "\"nom\": \"Capture-Craft\""),
+                "défaut",
+            ),
+            (
+                ecrit.replace("\"ombre\": true", "\"ombre\": true, \"lueur\": 2"),
+                "lueur",
+            ),
+            (
+                ecrit.replace("\"bulle\"", "\"surligneur\""),
+                "unknown field `ombre`",
+            ),
         ] {
             let erreur = Configuration::lire(&mauvaise)
                 .map(|_| ())

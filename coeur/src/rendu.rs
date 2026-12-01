@@ -19,7 +19,8 @@ use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, FormeDeBulle, ImageRvba, Origine,
-    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, projecteur, tampon, texte,
+    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, ombre, projecteur, tampon,
+    texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -384,8 +385,18 @@ fn dessiner(
     i: usize,
 ) -> Result<(), String> {
     let (annotation, suivantes) = (&annotations[i], &annotations[i + 1..]);
+    // L'ombre d'abord, sous ce qu'elle porte (ADR 0046) ; celle d'une bulle se pose avec elle.
+    if let Some(geometrie) = ombre::geometrie(annotation)
+        && let Some(boite) = annotation.boite()
+    {
+        ombre::poser(toile, annotation, boite, geometrie, |calque, seule| {
+            dessiner(calque, None, std::slice::from_ref(seule), 0)
+        })?;
+    }
     match annotation {
-        Annotation::Ligne { de, vers, trace } => {
+        Annotation::Ligne {
+            de, vers, trace, ..
+        } => {
             if let Some(chemin) = ligne_brisee(&[*de, *vers]) {
                 tracer(toile, &chemin, *trace, LineCap::Round, LineJoin::Round);
             }
@@ -396,6 +407,7 @@ fn dessiner(
             trace,
             milieu: None,
             double: false,
+            ..
         } => fleche(toile, *de, *vers, *trace),
         Annotation::Fleche {
             de,
@@ -403,12 +415,14 @@ fn dessiner(
             trace,
             milieu,
             double,
+            ..
         } => fleche_stylee(toile, *de, *vers, *trace, *milieu, *double),
         Annotation::Rectangle {
             zone,
             trace,
             fond,
             rotation,
+            ..
         } => {
             if let Some(chemin) = rectangle(*zone)
                 .map(PathBuilder::from_rect)
@@ -422,6 +436,7 @@ fn dessiner(
             trace,
             fond,
             rotation,
+            ..
         } => {
             if let Some(chemin) = rectangle(*zone)
                 .and_then(PathBuilder::from_oval)
@@ -430,7 +445,7 @@ fn dessiner(
                 forme(toile, &chemin, *trace, *fond);
             }
         }
-        Annotation::Crayon { points, trace } => {
+        Annotation::Crayon { points, trace, .. } => {
             if let Some(chemin) = ligne_brisee(points) {
                 tracer(toile, &chemin, *trace, LineCap::Round, LineJoin::Round);
             }
@@ -534,6 +549,7 @@ fn dessiner(
             taille,
             forme,
             couleur,
+            ..
         } => {
             let pastille = etape::pastille(*centre, *numero, *taille, *forme)?;
             remplir(toile, &pastille.fond, *couleur);
@@ -580,6 +596,7 @@ fn dessiner(
             dessin,
             opacite,
             rotation,
+            ..
         } => tampon::poser(toile, *zone, dessin, *rotation, *opacite)?,
     }
     Ok(())
@@ -882,7 +899,7 @@ mod tests {
     use super::*;
     use crate::{
         FORMAT, FormeEtape, GenreMasque, Graisse, Origine, RectPx, ZoneMasque, empreinte_sha256,
-        encoder_png,
+        encoder_png, ombre,
     };
 
     const BLANC: [u8; 4] = [255, 255, 255, 255];
@@ -968,6 +985,7 @@ mod tests {
                 trace: None,
                 fond: Some(ROUGE),
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         for y in 0..30 {
@@ -993,6 +1011,7 @@ mod tests {
             trace: None,
             fond: Some(ROUGE),
             rotation,
+            ombre: false,
         };
         let large = Rect {
             x: 10.0,
@@ -1050,6 +1069,7 @@ mod tests {
             de: Point::new(1.0, 1.0),
             vers: Point::new(15.0, 8.0),
             trace: trace(ROUGE, 2.0),
+            ombre: false,
         });
 
         // Charger refuse des octets qui ne sont pas ceux du document.
@@ -1196,6 +1216,7 @@ mod tests {
                 de: Point::new(1.0, 1.0),
                 vers: Point::new(30.0, 20.0),
                 trace: trace(ROUGE, 2.0),
+                ombre: false,
             });
             assert_eq!(aplatir(&doc, &png).unwrap().image.densite(), densite);
             assert_eq!(
@@ -1605,6 +1626,7 @@ mod tests {
             trace: None,
             fond: Some(ROUGE),
             rotation: 0.0,
+            ombre: false,
         };
         let dessus = rendu(&image, vec![aplat(0, 0, 30, 20), carre.clone()]);
         assert_eq!(dessus.pixel(10, 10), pixel_de(ROUGE));
@@ -1623,6 +1645,7 @@ mod tests {
                 de: Point::new(10.0, 20.0),
                 vers: Point::new(50.0, 20.0),
                 trace: trace(ROUGE, 4.0),
+                ombre: false,
             }],
         );
         for y in 18..22 {
@@ -1646,6 +1669,7 @@ mod tests {
                     trace: trace(ROUGE, 4.0),
                     milieu: None,
                     double: false,
+                    ombre: false,
                 }],
             )
         };
@@ -1680,6 +1704,7 @@ mod tests {
                 trace: trace(ROUGE, 4.0),
                 milieu: None,
                 double: false,
+                ombre: false,
             }],
         );
         // Une pointe de 16 pixels aurait sa base en x = 20, 10 pixels derrière le départ.
@@ -1707,6 +1732,7 @@ mod tests {
             trace: trace(c, 4.0),
             milieu,
             double,
+            ombre: false,
         }
     }
 
@@ -1838,6 +1864,7 @@ mod tests {
                 trace: Some(trace(ROUGE, 4.0)),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         assert_eq!(contour.pixel(7, 20), BLANC);
@@ -1855,6 +1882,7 @@ mod tests {
                 trace: Some(trace(ROUGE, 4.0)),
                 fond: Some(vert),
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         assert_eq!(plein.pixel(30, 20), pixel_de(vert));
@@ -1878,6 +1906,7 @@ mod tests {
                 trace: Some(trace(ROUGE, 2.0)),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         assert!(
@@ -1902,6 +1931,7 @@ mod tests {
                 trace: None,
                 fond: Some(ROUGE),
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         assert_eq!(pleine.pixel(30, 20), pixel_de(ROUGE));
@@ -1920,6 +1950,7 @@ mod tests {
                     Point::new(30.0, 30.0),
                 ],
                 trace: trace(ROUGE, 4.0),
+                ombre: false,
             }],
         );
         assert_eq!(sortie.pixel(20, 9), pixel_de(ROUGE));
@@ -1973,6 +2004,7 @@ mod tests {
                     a: 128,
                 }),
                 rotation: 0.0,
+                ombre: false,
             }],
         );
         assert!(
@@ -2158,6 +2190,7 @@ mod tests {
             taille,
             forme,
             couleur: c,
+            ombre: false,
         }
     }
 
@@ -2337,6 +2370,256 @@ mod tests {
             empreinte_sha256(sortie.octets()),
             "7c73ae9fe60b12a8e524930a102f6420962b0848d956e674a567deda9b2a5792",
             "le rendu de la notice a changé : voile, loupe, bulle ou dégradé (ADR 0037)"
+        );
+    }
+
+    // --- L'ombre des annotations (ADR 0046) ------------------------------------------------
+
+    const VERT: Couleur = Couleur::opaque(0, 128, 0);
+    const BLEU: Couleur = Couleur::opaque(0, 0x90, 0xff);
+
+    /// Un rectangle de 40 × 20 en (20, 15), cerné d'un trait de 4 : une ombre de 6 pixels
+    /// d'estompe et de 2 de chute.
+    fn rectangle(ombre: bool) -> Annotation {
+        Annotation::Rectangle {
+            zone: Rect {
+                x: 20.0,
+                y: 15.0,
+                largeur: 40.0,
+                hauteur: 20.0,
+            },
+            trace: Some(trace(ROUGE, 4.0)),
+            fond: Some(VERT),
+            rotation: 0.0,
+            ombre,
+        }
+    }
+
+    fn bande(y: f32, couleur: Couleur) -> Annotation {
+        Annotation::Rectangle {
+            zone: Rect {
+                x: 0.0,
+                y,
+                largeur: 80.0,
+                hauteur: 12.0,
+            },
+            trace: None,
+            fond: Some(couleur),
+            rotation: 0.0,
+            ombre: false,
+        }
+    }
+
+    /// L'ombre tombe sous l'annotation, vers le bas, et s'estompe : elle fonce ce qui borde
+    /// son bas plus que son haut, ne touche rien au loin, et rien de ce que l'annotation
+    /// couvre.
+    #[test]
+    fn l_ombre_tombe_sous_l_annotation_vers_le_bas() {
+        let image = unie(80, 60, BLANC);
+        let sans = rendu(&image, vec![rectangle(false)]);
+        let avec = rendu(&image, vec![rectangle(true)]);
+        for y in 14..36 {
+            for x in 19..61 {
+                assert_eq!(avec.pixel(x, y), sans.pixel(x, y), "({x}, {y})");
+            }
+        }
+        let (dessous, dessus) = (avec.pixel(40, 39), avec.pixel(40, 11));
+        assert!(dessous[0] < 220, "sous le bas : {dessous:?}");
+        assert!(dessus[0] > dessous[0], "au-dessus : {dessus:?}");
+        // Une ombre grise, sur une image qui reste opaque.
+        assert!(dessous[0] == dessous[1] && dessous[1] == dessous[2] && dessous[3] == 255);
+        assert_eq!(avec.pixel(40, 50), BLANC);
+        assert_eq!(avec.pixel(5, 25), BLANC);
+    }
+
+    /// L'ombre se pose à la place de l'annotation dans la liste : ce qui est dessiné avant elle
+    /// fonce, ce qui vient après la recouvre.
+    #[test]
+    fn l_ombre_se_pose_a_la_place_de_l_annotation() {
+        let image = unie(80, 60, BLANC);
+        let avant = rendu(&image, vec![bande(36.0, BLEU), rectangle(true)]);
+        let apres = rendu(&image, vec![rectangle(true), bande(36.0, BLEU)]);
+        assert_eq!(apres.pixel(40, 39), pixel_de(BLEU));
+        let fonce = avant.pixel(40, 39);
+        assert!(fonce[1] < 0x90 && fonce[2] < 0xff, "{fonce:?}");
+    }
+
+    /// Chaque annotation qui porte une ombre en pose une, et une ombre ne fait que foncer —
+    /// sur du blanc, aucun pixel ne s'éclaircit —, au plus à son estompe et sa chute de ce que
+    /// l'annotation dessine.
+    #[test]
+    fn chaque_ombre_fonce_et_reste_pres_de_ce_qui_la_porte() {
+        let image = unie(90, 70, BLANC);
+        for sans in ombrees() {
+            let mut avec = sans.clone();
+            assert!(avec.ombrer(true));
+            let (flou, chute) = ombre::geometrie(&avec).expect("une ombre");
+            let (a, b) = (rendu(&image, vec![avec.clone()]), rendu(&image, vec![sans]));
+            assert_ne!(a, b, "{} : pas d'ombre", avec.nom());
+            let (r, m) = (avec.boite().unwrap(), (flou + chute + 1) as f32);
+            let boite = Rect {
+                x: r.x - m,
+                y: r.y - m,
+                largeur: r.largeur + 2.0 * m,
+                hauteur: r.hauteur + 2.0 * m,
+            };
+            for y in 0..70 {
+                for x in 0..90 {
+                    let (pa, pb) = (a.pixel(x, y), b.pixel(x, y));
+                    assert!(
+                        pa.iter().zip(pb).all(|(a, b)| *a <= b),
+                        "{} : ({x}, {y}) s'éclaircit, {pa:?} sur {pb:?}",
+                        avec.nom()
+                    );
+                    let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let dedans = fx >= boite.x
+                        && fy >= boite.y
+                        && fx <= boite.x + boite.largeur
+                        && fy <= boite.y + boite.hauteur;
+                    assert!(dedans || pa == pb, "{} : ({x}, {y}) touché", avec.nom());
+                }
+            }
+        }
+    }
+
+    /// Les huit annotations qui portent une ombre, sans elle.
+    fn ombrees() -> Vec<Annotation> {
+        let zone = Rect {
+            x: 30.0,
+            y: 20.0,
+            largeur: 30.0,
+            hauteur: 24.0,
+        };
+        let carre = crate::Vecteur {
+            largeur: 10.0,
+            hauteur: 10.0,
+            formes: vec![crate::FormeDeTampon {
+                chemin: "M0 0 L10 0 L10 10 Z".into(),
+                fond: Some(Couleur::opaque(0x11, 0x11, 0x11)),
+                trace: None,
+            }],
+        };
+        vec![
+            Annotation::Ligne {
+                de: Point::new(10.0, 30.0),
+                vers: Point::new(80.0, 40.0),
+                trace: trace(ROUGE, 4.0),
+                ombre: false,
+            },
+            Annotation::Fleche {
+                de: Point::new(10.0, 50.0),
+                vers: Point::new(80.0, 20.0),
+                trace: trace(BLEU, 3.0),
+                milieu: Some(Point::new(30.0, 15.0)),
+                double: false,
+                ombre: false,
+            },
+            Annotation::Rectangle {
+                zone,
+                trace: Some(trace(ROUGE, 2.0)),
+                fond: None,
+                rotation: 20.0,
+                ombre: false,
+            },
+            Annotation::Ellipse {
+                zone,
+                trace: None,
+                fond: Some(VERT),
+                rotation: 0.0,
+                ombre: false,
+            },
+            Annotation::Crayon {
+                points: vec![
+                    Point::new(10.0, 10.0),
+                    Point::new(40.0, 50.0),
+                    Point::new(70.0, 20.0),
+                ],
+                trace: trace(VERT, 8.0),
+                ombre: false,
+            },
+            texte("Ombre", 15.0, 20.0, 24.0, Graisse::Grasse),
+            etape(7, 45.0, 35.0, 30.0, FormeEtape::Cercle, BLEU),
+            Annotation::Tampon {
+                zone,
+                dessin: crate::Dessin::Vecteur(carre),
+                opacite: crate::OPACITE_PLEINE,
+                rotation: 0.0,
+                ombre: false,
+            },
+        ]
+    }
+
+    /// Une annotation qui sort de l'image porte son ombre dans ce qui en reste ; tout entière
+    /// dehors, elle ne touche rien.
+    #[test]
+    fn l_ombre_d_une_annotation_qui_sort_de_l_image() {
+        let image = unie(80, 60, BLANC);
+        let deborde = |x: f32, y: f32| Annotation::Rectangle {
+            zone: Rect {
+                x,
+                y,
+                largeur: 100_000.0,
+                hauteur: 30.0,
+            },
+            trace: Some(trace(ROUGE, 4.0)),
+            fond: Some(VERT),
+            rotation: 0.0,
+            ombre: true,
+        };
+        let a = rendu(&image, vec![deborde(-50_000.0, 10.0)]);
+        assert!(a.pixel(40, 44)[0] < 255, "{:?}", a.pixel(40, 44));
+        assert_eq!(rendu(&image, vec![deborde(200.0, 10.0)]), image);
+        assert_eq!(rendu(&image, vec![deborde(-50_000.0, -500.0)]), image);
+    }
+
+    /// Les ombres des huit annotations qui en portent une, rendues au pixel près : leurs
+    /// proportions font partie de la version 7 du format (ADR 0046). Cette empreinte change si
+    /// l'une change — c'est un changement du format —, ou si une autre machine ne dessine pas
+    /// les mêmes pixels.
+    #[test]
+    fn le_rendu_d_ombres_de_reference_est_fige() {
+        let image = unie(90, 70, [0xee, 0xee, 0xf2, 255]);
+        let annotations = ombrees()
+            .into_iter()
+            .map(|mut a| {
+                a.ombrer(true);
+                a
+            })
+            .collect();
+        let sortie = rendu(&image, annotations);
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "fc1c2e2b6953ea1d64f282be7dd5c04f67b5b644619f1ce080017c34a3266c4a",
+            "le rendu des ombres a changé : c'est un changement de la version 7 (ADR 0046)"
+        );
+    }
+
+    /// L'ombre d'une bulle est celle de la version 5, au pixel près : celle de la version 7
+    /// ne la remplace pas.
+    #[test]
+    fn le_rendu_d_une_bulle_ombree_est_celui_de_la_version_5() {
+        let image = unie(120, 80, [0xee, 0xee, 0xf2, 255]);
+        let bulle = Annotation::Texte {
+            position: Point::new(14.0, 12.0),
+            texte: "Ici".into(),
+            taille: 20.0,
+            couleur: Couleur::opaque(255, 255, 255),
+            graisse: Graisse::Grasse,
+            contour: None,
+            fond: Some(BLEU),
+            pointe: Some(Point::new(90.0, 66.0)),
+            alignement: crate::Alignement::Gauche,
+            forme: Some(crate::FormeDeBulle::Nuage),
+            queue: None,
+            bord: Some(trace(Couleur::opaque(0x11, 0x11, 0x11), 1.5)),
+            ombre: true,
+            rotation: 6.0,
+        };
+        let sortie = rendu(&image, vec![bulle]);
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "7dcb8551157b81eddb3aa3bbd8ccdb285290168198fca2f4404673848ed6d80e",
+            "le rendu d'une bulle ombrée a changé : c'est un changement de la version 5"
         );
     }
 

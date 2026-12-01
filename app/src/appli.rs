@@ -3836,6 +3836,7 @@ mod tests {
             },
             milieu: None,
             double: false,
+            ombre: false,
         };
         let etape = Annotation::Etape {
             numero: 3,
@@ -3843,6 +3844,7 @@ mod tests {
             taille: 30.0,
             forme: FormeEtape::Cercle,
             couleur: noir,
+            ombre: false,
         };
         assert_eq!(Reglable::de(Outil::Masque, &[]), Reglable::Masque);
         assert_eq!(Reglable::de(Outil::Texte, &[]), Reglable::Texte);

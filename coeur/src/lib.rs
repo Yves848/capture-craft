@@ -21,7 +21,8 @@
 //! capture l'image d'un tampon, son fond rendu transparent.
 //!
 //! Le filigrane ([`Filigrane`]) se pose sur l'image aplatie, à sa sortie, et n'entre jamais
-//! dans le document (ADR 0020) ; il se règle dans la [`Configuration`] (ADR 0019).
+//! dans le document (ADR 0020) ; il se règle dans la [`Configuration`] (ADR 0019), comme les
+//! thèmes de l'éditeur ([`Theme`], ADR 0046).
 //!
 //! Le cœur ne touche ni aux fichiers ni à l'écran : il travaille sur des octets et des
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
@@ -49,11 +50,13 @@ mod lien;
 mod loupe;
 mod masque;
 mod modeles;
+mod ombre;
 mod prereglage;
 mod projecteur;
 mod rendu;
 mod tampon;
 mod texte;
+mod theme;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
 pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
@@ -98,3 +101,9 @@ pub use tampon::{
     OPACITE_PLEINE, Vecteur, vignette,
 };
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};
+pub use theme::{
+    MotifDeMasque, NOM_MAX_DE_THEME, StyleDEtape, StyleDeBulle, StyleDeFleche, StyleDeLaLoupe,
+    StyleDeSurligneur, StyleDeTexte, StyleDeTrait, StyleDuMasque, StyleDuProjecteur,
+    StyleDuTampon, StyleDuTexte, THEME_PAR_DEFAUT, THEMES_MAX, Taille, Theme, meme_nom,
+    nom_de_theme_refuse,
+};

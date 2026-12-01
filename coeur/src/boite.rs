@@ -9,11 +9,15 @@ impl Annotation {
     /// Le plus petit rectangle qui contient ce que l'annotation dessine, trait et liseré
     /// compris. `None` pour une annotation qui ne se dessine pas — un texte dont la police
     /// n'a pas un caractère, des points qui ne sont pas des nombres finis.
+    ///
+    /// L'ombre de la version 7 n'y entre pas (ADR 0046) : une annotation s'aligne, s'aimante
+    /// et se désigne par ce qu'elle dessine, et l'ombre la déborde de son estompe et de sa
+    /// chute. Celle d'une bulle, de la version 5, y est.
     pub fn boite(&self) -> Option<Rect> {
         let boite = match self {
-            Annotation::Ligne { de, vers, trace } => {
-                englobant(&[*de, *vers])?.agrandi(trace.epaisseur / 2.0)
-            }
+            Annotation::Ligne {
+                de, vers, trace, ..
+            } => englobant(&[*de, *vers])?.agrandi(trace.epaisseur / 2.0),
             // La pointe déborde du segment de part et d'autre d'au plus sa demi-largeur, plus
             // large que le trait ; sa longueur reste entre les deux extrémités.
             Annotation::Fleche {
@@ -31,6 +35,7 @@ impl Annotation {
                 trace,
                 milieu: Some(milieu),
                 double,
+                ..
             } => {
                 let mut points = fleche::bornes(*de, *vers, *milieu);
                 let forme = fleche::forme(*de, *vers, Some(*milieu), *double, trace.epaisseur)?;
@@ -82,7 +87,7 @@ impl Annotation {
                     }
                 }
             }
-            Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => {
+            Annotation::Crayon { points, trace, .. } | Annotation::Surligneur { points, trace } => {
                 englobant(points)?.agrandi(trace.epaisseur / 2.0)
             }
             Annotation::Masque { zone, .. } => {
@@ -408,6 +413,7 @@ mod tests {
                 de: Point::new(20.0, 20.0),
                 vers: Point::new(150.0, 90.0),
                 trace: trace(9.0),
+                ombre: false,
             },
             Annotation::Fleche {
                 de: Point::new(20.0, 60.0),
@@ -415,6 +421,7 @@ mod tests {
                 trace: trace(6.0),
                 milieu: None,
                 double: false,
+                ombre: false,
             },
             Annotation::Fleche {
                 de: Point::new(100.0, 100.0),
@@ -422,6 +429,7 @@ mod tests {
                 trace: trace(5.0),
                 milieu: None,
                 double: false,
+                ombre: false,
             },
             Annotation::Rectangle {
                 zone: Rect {
@@ -433,6 +441,7 @@ mod tests {
                 trace: Some(trace(10.0)),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             },
             Annotation::Ellipse {
                 zone: Rect {
@@ -444,6 +453,7 @@ mod tests {
                 trace: Some(trace(10.0)),
                 fond: Some(ROUGE),
                 rotation: 0.0,
+                ombre: false,
             },
             Annotation::Crayon {
                 points: vec![
@@ -452,6 +462,7 @@ mod tests {
                     Point::new(120.0, 30.0),
                 ],
                 trace: trace(8.0),
+                ombre: false,
             },
             Annotation::Surligneur {
                 points: vec![Point::new(20.0, 50.0), Point::new(160.0, 50.0)],
@@ -497,6 +508,7 @@ mod tests {
                 trace: trace(6.0),
                 milieu: Some(Point::new(120.0, 20.0)),
                 double: false,
+                ombre: false,
             },
             Annotation::Fleche {
                 de: Point::new(30.0, 30.0),
@@ -504,6 +516,7 @@ mod tests {
                 trace: trace(5.0),
                 milieu: Some(Point::new(40.0, 90.0)),
                 double: true,
+                ombre: false,
             },
             Annotation::Fleche {
                 de: Point::new(150.0, 20.0),
@@ -511,6 +524,7 @@ mod tests {
                 trace: trace(7.0),
                 milieu: None,
                 double: true,
+                ombre: false,
             },
             Annotation::Texte {
                 position: Point::new(20.0, 30.0),
@@ -629,6 +643,7 @@ mod tests {
                 taille: 31.0,
                 forme: FormeEtape::Cercle,
                 couleur: ROUGE,
+                ombre: false,
             },
             Annotation::Etape {
                 numero: 8,
@@ -636,6 +651,7 @@ mod tests {
                 taille: 40.0,
                 forme: FormeEtape::Carre,
                 couleur: Couleur::opaque(255, 255, 0),
+                ombre: false,
             },
         ];
         for annotation in &annotations {
@@ -668,12 +684,14 @@ mod tests {
                 trace: Some(trace(7.0)),
                 fond: None,
                 rotation,
+                ombre: false,
             });
             annotations.push(Annotation::Ellipse {
                 zone,
                 trace: Some(trace(5.0)),
                 fond: Some(ROUGE),
                 rotation,
+                ombre: false,
             });
         }
         let texte = |forme, queue, pointe, bord, ombre, rotation| Annotation::Texte {
@@ -757,6 +775,7 @@ mod tests {
             trace: None,
             fond: Some(ROUGE),
             rotation: 30.0,
+            ombre: false,
         };
         assert_eq!(rectangle.corps(), Some((zone, 30.0)));
         let texte = |fond| Annotation::Texte {
@@ -784,6 +803,7 @@ mod tests {
             de: Point::new(0.0, 0.0),
             vers: Point::new(5.0, 5.0),
             trace: trace(1.0),
+            ombre: false,
         };
         assert_eq!(ligne.corps(), None);
     }
@@ -794,6 +814,7 @@ mod tests {
             de: Point::new(10.0, 50.0),
             vers: Point::new(110.0, 50.0),
             trace: trace(4.0),
+            ombre: false,
         };
         assert_eq!(
             ligne.boite(),
@@ -839,6 +860,7 @@ mod tests {
             taille: 30.0,
             forme: FormeEtape::Cercle,
             couleur: ROUGE,
+            ombre: false,
         };
         assert_eq!(
             etape(5).boite(),

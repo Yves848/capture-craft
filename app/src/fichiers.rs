@@ -517,6 +517,7 @@ mod tests {
                 couleur: Couleur::opaque(255, 0, 0),
                 epaisseur: 1.0,
             },
+            ombre: false,
         }
     }
 

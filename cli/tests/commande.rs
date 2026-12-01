@@ -352,7 +352,7 @@ fn rendre_refuse_un_document_trop_recent_en_le_disant() {
     let texte = fs::read_to_string(d.join("capture.json")).unwrap();
     fs::write(
         d.join("capture.json"),
-        texte.replace("\"version\": 1", "\"version\": 7"),
+        texte.replace("\"version\": 1", "\"version\": 8"),
     )
     .unwrap();
     let sortie = ccraft(&[
@@ -362,7 +362,7 @@ fn rendre_refuse_un_document_trop_recent_en_le_disant() {
         chemin(&d.join("a.png")),
     ]);
     assert_eq!(sortie.status.code(), Some(1));
-    assert!(erreur(&sortie).contains("version 7"), "{}", erreur(&sortie));
+    assert!(erreur(&sortie).contains("version 8"), "{}", erreur(&sortie));
     assert!(!d.join("a.png").exists());
 }
 

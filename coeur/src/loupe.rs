@@ -89,7 +89,7 @@ fn div255(x: u32) -> u32 {
 
 /// Pose `dessus`, prémultiplié et ramené à la couverture `k`, sur le pixel prémultiplié
 /// `dessous`.
-fn poser_sur(dessous: &mut [u8], dessus: [u8; 4], k: u8) {
+pub(crate) fn poser_sur(dessous: &mut [u8], dessus: [u8; 4], k: u8) {
     let dessus = dessus.map(|c| div255(u32::from(c) * u32::from(k)));
     let reste = 255 - dessus[3];
     for (d, s) in dessous.iter_mut().zip(dessus) {

@@ -37,8 +37,10 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 5 — figée par la 0.8.0 : la rotation d'un rectangle, d'une ellipse et d'un texte,
 ///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
 ///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040) ;
-/// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042).
-pub const VERSION: u32 = 6;
+/// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042) ;
+/// - version 7 — ouverte : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
+///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
+pub const VERSION: u32 = 7;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -53,6 +55,10 @@ pub(crate) const VERSION_DE_LA_MISE_EN_PAGE: u32 = 5;
 
 /// La version du format qui a introduit le tampon (ADR 0042, issue #53).
 pub(crate) const VERSION_DES_TAMPONS: u32 = 6;
+
+/// La version du format qui a introduit l'ombre des annotations — celle d'une bulle est de la
+/// version 5 (ADR 0046, issue #64).
+pub(crate) const VERSION_DE_L_OMBRE: u32 = 7;
 
 /// La version du format qui a introduit le cadre (ADR 0018). Un seul nombre pour l'écriture
 /// et pour la lecture : elles ne peuvent pas se contredire.
@@ -211,10 +217,14 @@ pub struct Trace {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Annotation {
+    /// `ombre`, sur chacune des annotations qui en portent une : une ombre douce sous ce
+    /// qu'elle dessine — voir le module `ombre`. Version 7 du format.
     Ligne {
         de: Point,
         vers: Point,
         trace: Trace,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
     /// La pointe est en `vers`. Droite, ou courbe : elle passe alors par `milieu` à
     /// mi-chemin — voir le module `fleche`. `double` : une pointe en `de` aussi. Ces deux
@@ -227,6 +237,8 @@ pub enum Annotation {
         milieu: Option<Point>,
         #[serde(default, skip_serializing_if = "est_faux")]
         double: bool,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
     /// Un contour, un fond, ou les deux. `rotation` : en degrés, dans le sens des aiguilles
     /// d'une montre, autour du centre de la zone — version 5 du format.
@@ -238,6 +250,8 @@ pub enum Annotation {
         fond: Option<Couleur>,
         #[serde(default, skip_serializing_if = "est_nul")]
         rotation: f32,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
     /// Inscrite dans `zone`, tournée comme un rectangle.
     Ellipse {
@@ -248,9 +262,16 @@ pub enum Annotation {
         fond: Option<Couleur>,
         #[serde(default, skip_serializing_if = "est_nul")]
         rotation: f32,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
     /// Un trait à main levée, par ses points.
-    Crayon { points: Vec<Point>, trace: Trace },
+    Crayon {
+        points: Vec<Point>,
+        trace: Trace,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
+    },
     /// Comme un crayon, mais qui teinte ce qu'il couvre au lieu de le recouvrir : un texte
     /// noir surligné reste noir.
     Surligneur { points: Vec<Point>, trace: Trace },
@@ -295,7 +316,8 @@ pub enum Annotation {
         /// Le trait qui cerne le fond et sa queue. Il demande un fond. Version 5 du format.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bord: Option<Trace>,
-        /// Une ombre douce sous le fond et sa queue. Elle demande un fond. Version 5 du format.
+        /// Une ombre douce sous le fond et sa queue — version 5 du format —, ou, sans fond, sous
+        /// les lettres et leur liseré — version 7.
         #[serde(default, skip_serializing_if = "est_faux")]
         ombre: bool,
         /// En degrés, dans le sens des aiguilles d'une montre, autour du centre des lignes. La
@@ -312,6 +334,8 @@ pub enum Annotation {
         taille: f32,
         forme: FormeEtape,
         couleur: Couleur,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
     /// Un projecteur (issue #44) : il voile l'image hors de sa zone, pour y mener l'œil. Les
     /// projecteurs d'un document percent un même voile, posé à la place du premier d'entre
@@ -347,6 +371,8 @@ pub enum Annotation {
         opacite: u8,
         #[serde(default, skip_serializing_if = "est_nul")]
         rotation: f32,
+        #[serde(default, skip_serializing_if = "est_faux")]
+        ombre: bool,
     },
 }
 
@@ -689,11 +715,65 @@ impl Annotation {
         }
     }
 
+    /// L'annotation porte-t-elle une ombre ? Celle d'une bulle comprise ; pas celle d'une
+    /// loupe, qui fait partie de sa lentille.
+    pub fn ombre(&self) -> bool {
+        match self {
+            Annotation::Ligne { ombre, .. }
+            | Annotation::Fleche { ombre, .. }
+            | Annotation::Rectangle { ombre, .. }
+            | Annotation::Ellipse { ombre, .. }
+            | Annotation::Crayon { ombre, .. }
+            | Annotation::Texte { ombre, .. }
+            | Annotation::Etape { ombre, .. }
+            | Annotation::Tampon { ombre, .. } => *ombre,
+            Annotation::Surligneur { .. }
+            | Annotation::Masque { .. }
+            | Annotation::Projecteur { .. }
+            | Annotation::Loupe { .. } => false,
+        }
+    }
+
+    /// Pose ou retire l'ombre d'une annotation qui peut en porter une ; rend faux pour une
+    /// autre — un surligneur, qui multiplie, la foncerait ; un masque, un projecteur, une
+    /// loupe n'en ont pas.
+    pub fn ombrer(&mut self, oui: bool) -> bool {
+        match self {
+            Annotation::Ligne { ombre, .. }
+            | Annotation::Fleche { ombre, .. }
+            | Annotation::Rectangle { ombre, .. }
+            | Annotation::Ellipse { ombre, .. }
+            | Annotation::Crayon { ombre, .. }
+            | Annotation::Texte { ombre, .. }
+            | Annotation::Etape { ombre, .. }
+            | Annotation::Tampon { ombre, .. } => {
+                *ombre = oui;
+                true
+            }
+            Annotation::Surligneur { .. }
+            | Annotation::Masque { .. }
+            | Annotation::Projecteur { .. }
+            | Annotation::Loupe { .. } => false,
+        }
+    }
+
     /// La version du format qui a introduit ce qu'emploie cette annotation (ADR 0017) : son
     /// type, pour un masque sa zone et son motif, pour une flèche et un texte leur style.
     /// Pas de cas par défaut : un type, une zone ou un motif ajouté ne compile pas tant que
     /// sa version n'est pas dite ici. Un champ ajouté, lui, se dit à la main.
     pub fn version_requise(&self) -> u32 {
+        // L'ombre est de la version 7, sauf sous le fond d'une bulle, où elle est de la 5.
+        let bulle_ombree = matches!(
+            self,
+            Annotation::Texte {
+                fond: Some(_),
+                ombre: true,
+                ..
+            }
+        );
+        if self.ombre() && !bulle_ombree {
+            return VERSION_DE_L_OMBRE;
+        }
         match self {
             Annotation::Rectangle { rotation, .. } | Annotation::Ellipse { rotation, .. } => {
                 if *rotation != 0.0 {
@@ -912,6 +992,7 @@ impl Document {
                 // Un masque, une flèche, un texte sont de la version 1 ; une zone, un motif,
                 // un style peut ne pas l'être.
                 let quoi = match annotation {
+                    _ if requise == VERSION_DE_L_OMBRE && annotation.ombre() => "cette ombre",
                     Annotation::Masque { .. } => "cette zone ou ce motif de masque",
                     Annotation::Fleche { .. } => "cette courbe ou cette double pointe",
                     Annotation::Rectangle { .. } | Annotation::Ellipse { .. } => "cette rotation",
@@ -1171,7 +1252,9 @@ fn valider_points(points: &[Point], minimum: usize) -> Result<(), String> {
 impl Annotation {
     fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
         match self {
-            Annotation::Ligne { de, vers, trace } => {
+            Annotation::Ligne {
+                de, vers, trace, ..
+            } => {
                 valider_points(&[*de, *vers], 2)?;
                 if de == vers {
                     return Err("ses deux extrémités sont confondues".into());
@@ -1199,12 +1282,14 @@ impl Annotation {
                 trace,
                 fond,
                 rotation,
+                ..
             }
             | Annotation::Ellipse {
                 zone,
                 trace,
                 fond,
                 rotation,
+                ..
             } => {
                 zone.valider()?;
                 valider_la_rotation(*rotation)?;
@@ -1213,7 +1298,7 @@ impl Annotation {
                 }
                 trace.map_or(Ok(()), |t| t.valider())
             }
-            Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => {
+            Annotation::Crayon { points, trace, .. } | Annotation::Surligneur { points, trace } => {
                 valider_points(points, 2)?;
                 trace.valider()
             }
@@ -1273,7 +1358,6 @@ impl Annotation {
                 forme,
                 queue,
                 bord,
-                ombre,
                 rotation,
                 ..
             } => {
@@ -1287,9 +1371,6 @@ impl Annotation {
                     }
                     if bord.is_some() {
                         return Err("un bord sans fond : il n'aurait rien à cerner".into());
-                    }
-                    if *ombre {
-                        return Err("une ombre sans fond : elle n'aurait rien à porter".into());
                     }
                 }
                 if queue.is_some() && pointe.is_none() {
@@ -1381,6 +1462,7 @@ impl Annotation {
                 dessin,
                 opacite,
                 rotation,
+                ..
             } => {
                 zone.valider()?;
                 valider_la_rotation(*rotation)?;
@@ -1552,6 +1634,28 @@ mod tests {
             )
     }
 
+    /// La version 7 : l'ombre de chaque annotation qui en porte une — une ligne, une flèche
+    /// courbe, un rectangle, une ellipse, un crayon, un texte sans fond, une étape, un tampon.
+    fn exemple_v7() -> String {
+        exemple_v6()
+            .replacen(r#""version": 6"#, r#""version": 7"#, 1)
+            .replacen(
+                "\n  ],\n  \"cadre\"",
+                r##",
+    { "type": "ligne", "de": [2, 3], "vers": [18, 3], "trace": { "couleur": "#e5484d", "epaisseur": 1 }, "ombre": true },
+    { "type": "fleche", "de": [2, 9], "vers": [18, 9], "trace": { "couleur": "#0090ff", "epaisseur": 1 }, "milieu": [10, 6], "ombre": true },
+    { "type": "rectangle", "zone": { "x": 3, "y": 3, "largeur": 6, "hauteur": 4 }, "trace": { "couleur": "#30a46c", "epaisseur": 1 }, "ombre": true },
+    { "type": "ellipse", "zone": { "x": 11, "y": 2, "largeur": 6, "hauteur": 5 }, "fond": "#ffd60a", "ombre": true },
+    { "type": "crayon", "points": [[2, 7], [6, 8], [9, 7]], "trace": { "couleur": "#111111", "epaisseur": 1 }, "ombre": true },
+    { "type": "texte", "position": [4, 1], "texte": "Ok", "taille": 4, "couleur": "#ffffff", "graisse": "grasse", "ombre": true },
+    { "type": "etape", "numero": 3, "centre": [15, 5], "taille": 6, "forme": "cercle", "couleur": "#f76b15", "ombre": true },
+    { "type": "tampon", "zone": { "x": 6, "y": 4, "largeur": 4, "hauteur": 4 }, "dessin": { "vecteur": { "largeur": 10, "hauteur": 10, "formes": [ { "chemin": "M0 0 L10 0 L10 10 Z", "fond": "#111111" } ] } }, "ombre": true }
+  ],
+  "cadre""##,
+                1,
+            )
+    }
+
     fn refus(json: &str) -> Erreur {
         Document::lire(json).expect_err("ce document aurait dû être refusé")
     }
@@ -1629,6 +1733,7 @@ mod tests {
                 },
                 milieu: None,
                 double: false,
+                ombre: false,
             }
         );
         assert_eq!(
@@ -1700,7 +1805,7 @@ mod tests {
         for (de, par) in [
             (r#""version": 1,"#, r#""version": 1, "calques": [],"#),
             (r#""largeur": 20,"#, r#""largeur": 20, "profil": "P3","#),
-            (r#""type": "ligne","#, r#""type": "ligne", "ombre": true,"#),
+            (r#""type": "ligne","#, r#""type": "ligne", "lueur": true,"#),
             (
                 r#""epaisseur": 2 }"#,
                 r#""epaisseur": 2, "pointilles": [2, 2] }"#,
@@ -1725,16 +1830,16 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 7, 17] {
+        for version in [0, 8, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 7, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(7));
+        let json = remplacer(r#""version": 1,"#, r#""version": 8, "calques": [],"#);
+        assert_eq!(refus(&json), Erreur::VersionInconnue(8));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 6"), "{message}");
+        assert!(message.contains("versions 1 à 7"), "{message}");
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1751,6 +1856,7 @@ mod tests {
                 taille: 8.0,
                 forme: FormeEtape::Cercle,
                 couleur: Couleur::opaque(0xe5, 0x48, 0x4d),
+                ombre: false,
             }
         );
         assert!(matches!(
@@ -1796,7 +1902,7 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v6()).unwrap();
+        let document = Document::lire(&exemple_v7()).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
     }
 
@@ -1894,6 +2000,95 @@ mod tests {
         // Un dessin vide, ou deux dessins.
         let sans_dessin = v6.replacen(r#", "dessin": { "image""#, r#", "rien": { "image""#, 1);
         assert!(refus(&sans_dessin).to_string().contains("dessin"));
+    }
+
+    // --- La version 7 et l'ombre des annotations (ADR 0046) ------------------------------
+
+    /// Les huit ombres de l'exemple, dans l'ordre où il les pose.
+    const OMBREES: usize = 8;
+
+    #[test]
+    fn lit_les_ombres_en_version_7_et_les_reecrit() {
+        let document = Document::lire(&exemple_v7()).unwrap();
+        let n = document.annotations.len();
+        let ombrees = &document.annotations[n - OMBREES..];
+        assert!(ombrees.iter().all(Annotation::ombre), "{ombrees:?}");
+        let noms: Vec<_> = ombrees.iter().map(Annotation::nom).collect();
+        assert_eq!(
+            noms,
+            [
+                "ligne",
+                "fleche",
+                "rectangle",
+                "ellipse",
+                "crayon",
+                "texte",
+                "etape",
+                "tampon"
+            ]
+        );
+        let ecrit = document.ecrire();
+        assert_eq!(Document::lire(&ecrit).unwrap(), document);
+        // Sans ombre, le champ ne s'écrit pas, et le document revient à la version 6.
+        let mut sans = document.clone();
+        for a in &mut sans.annotations[n - OMBREES..] {
+            assert!(a.ombrer(false));
+        }
+        assert_eq!(version_ecrite(&sans), 6);
+        let relu: serde_json::Value = serde_json::from_str(&sans.ecrire()).unwrap();
+        assert!(relu["annotations"][n - 1].get("ombre").is_none());
+        // Une seule ombre suffit à la version 7, quelle qu'elle soit.
+        for i in n - OMBREES..n {
+            let mut une = sans.clone();
+            une.annotations[i].ombrer(true);
+            assert_eq!(version_ecrite(&une), 7, "{}", une.annotations[i].nom());
+        }
+    }
+
+    /// L'ombre d'une bulle est de la version 5 ; celle d'un texte sans fond, de la 7.
+    #[test]
+    fn l_ombre_sous_un_fond_reste_de_la_version_5() {
+        let v5 = Document::lire(&exemple_v5()).unwrap();
+        assert!(v5.annotations.iter().any(|a| matches!(
+            a,
+            Annotation::Texte {
+                fond: Some(_),
+                ombre: true,
+                ..
+            }
+        )));
+        assert_eq!(version_ecrite(&v5), 5);
+    }
+
+    #[test]
+    fn refuse_une_ombre_dans_un_document_de_version_6() {
+        let json = exemple_v7().replacen(r#""version": 7"#, r#""version": 6"#, 1);
+        let message = refus(&json).to_string();
+        assert!(
+            message.contains("(ligne) : cette ombre est de la version 7 du format"),
+            "{message}"
+        );
+    }
+
+    /// Le surligneur, le masque, le projecteur et la loupe ne portent pas d'ombre : le champ
+    /// leur est inconnu, et refusé comme tel.
+    #[test]
+    fn refuse_l_ombre_de_ce_qui_n_en_porte_pas() {
+        let v7 = exemple_v7();
+        for (de, par) in [
+            (r#""type": "surligneur","#, r#""type": "surligneur", "ombre": true,"#),
+            (r#""type": "masque","#, r#""type": "masque", "ombre": true,"#),
+            (r#""type": "projecteur","#, r#""type": "projecteur", "ombre": true,"#),
+            (r#""type": "loupe","#, r#""type": "loupe", "ombre": true,"#),
+        ] {
+            assert!(v7.contains(de), "« {de} » absent de l'exemple");
+            let message = refus(&v7.replacen(de, par, 1)).to_string();
+            assert!(message.contains("unknown field `ombre`"), "{par} : {message}");
+        }
+        let mut surligneur = Document::lire(&exemple()).unwrap().annotations;
+        surligneur.retain(|a| matches!(a, Annotation::Surligneur { .. }));
+        assert!(!surligneur[0].ombrer(true));
+        assert!(!surligneur[0].ombre());
     }
 
     #[test]
@@ -2086,6 +2281,7 @@ mod tests {
             trace: None,
             fond: Some(Couleur::opaque(0, 0, 0)),
             rotation: 0.0,
+            ombre: false,
         };
         let texte = Annotation::Texte {
             position: Point::new(2.0, 2.0),
@@ -2306,7 +2502,8 @@ mod tests {
                 r##""bord": { "couleur": "#111111", "epaisseur": 0.5 }"##,
                 "bord sans fond",
             ),
-            (phylactere, r#""ombre": true"#, "ombre sans fond"),
+            // Sans fond, l'ombre tombe sous les lettres : c'est la version 7.
+            (phylactere, r#""ombre": true"#, "cette ombre est de la version 7"),
             (
                 phylactere,
                 r##""fond": "#ffffff", "queue": "trait""##,
@@ -2474,6 +2671,7 @@ mod tests {
             },
             milieu,
             double,
+            ombre: false,
         };
         let texte = |fond| Annotation::Texte {
             position: Point::new(1.0, 1.0),

@@ -1613,6 +1613,7 @@ impl Edition {
             taille: reglages.taille_d_etape(),
             forme: reglages.forme,
             couleur: reglages.couleur,
+            ombre: reglages.ombre,
         }
     }
 
@@ -1696,6 +1697,7 @@ impl Edition {
             dessin: dessin.clone(),
             opacite: reglages.opacite_du_tampon,
             rotation: 0.0,
+            ombre: reglages.ombre,
         });
         true
     }
@@ -1816,9 +1818,15 @@ impl Edition {
                                 trace,
                                 milieu: reglages.courbe.then(|| milieu_par_defaut(de, vers)),
                                 double: reglages.double,
+                                ombre: reglages.ombre,
                             }
                         } else {
-                            Annotation::Ligne { de, vers, trace }
+                            Annotation::Ligne {
+                                de,
+                                vers,
+                                trace,
+                                ombre: reglages.ombre,
+                            }
                         })
                     }
                     Outil::Rectangle | Outil::Ellipse => {
@@ -1838,6 +1846,7 @@ impl Edition {
                                 trace,
                                 fond: None,
                                 rotation: 0.0,
+                                ombre: reglages.ombre,
                             }
                         } else {
                             Annotation::Ellipse {
@@ -1845,6 +1854,7 @@ impl Edition {
                                 trace,
                                 fond: None,
                                 rotation: 0.0,
+                                ombre: reglages.ombre,
                             }
                         })
                     }
@@ -1894,6 +1904,7 @@ impl Edition {
                             dessin: dessin.clone(),
                             opacite: reglages.opacite_du_tampon,
                             rotation: 0.0,
+                            ombre: reglages.ombre,
                         })
                     }
                     _ => None,
@@ -1913,6 +1924,7 @@ impl Edition {
                     Annotation::Crayon {
                         points,
                         trace: reglages.trait_(),
+                        ombre: reglages.ombre,
                     }
                 })
             }
@@ -3070,9 +3082,9 @@ fn zone_deplacee(
 /// pouvoir atteindre ce qu'il entoure.
 fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
     match annotation {
-        Annotation::Ligne { de, vers, trace } => {
-            distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance
-        }
+        Annotation::Ligne {
+            de, vers, trace, ..
+        } => distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance,
         Annotation::Fleche {
             de,
             vers,
@@ -3082,14 +3094,17 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         } => trace_de_fleche(*de, *vers, *milieu)
             .windows(2)
             .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur * 2.0 + tolerance),
-        Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => points
-            .windows(2)
-            .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance),
+        Annotation::Crayon { points, trace, .. } | Annotation::Surligneur { points, trace } => {
+            points
+                .windows(2)
+                .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance)
+        }
         Annotation::Rectangle {
             zone,
             trace,
             fond,
             rotation,
+            ..
         } => {
             // Tourné, on le touche dans son repère.
             let p = p.tourne(zone.centre(), -*rotation);
@@ -3105,6 +3120,7 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             trace,
             fond,
             rotation,
+            ..
         } => {
             let p = p.tourne(zone.centre(), -*rotation);
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
@@ -3584,6 +3600,7 @@ mod tests {
             },
             milieu: Some(p(110.0, 100.0)),
             double: false,
+            ombre: false,
         });
         // Touchée sur sa courbe, pas sur sa corde.
         assert_eq!(e.toucher(p(110.0, 101.0), 3.0), Some(0));
@@ -3730,6 +3747,7 @@ mod tests {
                 trace: Reglages::default().trait_(),
                 milieu: None,
                 double: false,
+                ombre: false,
             }
         );
         // Un rectangle tracé de bas en haut et de droite à gauche a la même zone.
@@ -4046,6 +4064,7 @@ mod tests {
             trace: Reglages::default().trait_(),
             milieu: None,
             double: false,
+            ombre: false,
         }
     }
 
@@ -4371,6 +4390,7 @@ mod tests {
                 de: p(120.0, 130.0),
                 vers: p(220.0, 130.0),
                 trace: Reglages::default().trait_(),
+                ombre: false,
             }
         );
         assert_eq!(e.selection(), [0]);
@@ -4502,6 +4522,7 @@ mod tests {
                 trace: Some(Reglages::default().trait_()),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             }
         );
     }
@@ -4719,6 +4740,7 @@ mod tests {
                 taille: 30.0,
                 forme: FormeEtape::Carre,
                 couleur: palette()[4].1,
+                ombre: false,
             }
         );
         assert!(e.document().valider().is_ok());
@@ -4780,6 +4802,7 @@ mod tests {
                 taille: 30.0,
                 forme: FormeEtape::Cercle,
                 couleur: palette()[0].1,
+                ombre: false,
             });
         }
         let mut e = Edition::nouvelle(doc);
@@ -4822,6 +4845,7 @@ mod tests {
                 taille: 42.0,
                 forme: FormeEtape::Carre,
                 couleur: palette()[2].1,
+                ombre: false,
             }
         );
         // Elle se déplace d'un geste, comme les autres.
@@ -4983,6 +5007,7 @@ mod tests {
             trace: None,
             fond: Some(Couleur::opaque(0, 0, 0)),
             rotation: 0.0,
+            ombre: false,
         }
     }
 
