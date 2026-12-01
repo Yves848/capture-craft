@@ -9,18 +9,6 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
-### A-7 — Décider la signature des exécutables
-
-**Type :** Décision · **Priorité :** Basse · **Provenance :** A-6 · **Dépend de :** A-3
-
-**Tranchée pour macOS** le 2026-11-19 : la version publiée est signée de l'identité Developer
-ID d'Yves et notarisée
-([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)) ;
-les versions d'essai gardent leur identité stable
-([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
-**Reste Windows** : la version publiée n'est pas signée, et Windows avertit au premier
-lancement. Signer demande un certificat de signature de code, à acheter ou à louer.
-
 ### A-16 — Les accents par touches mortes dans l'éditeur
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #2, ADR 0010
@@ -118,6 +106,34 @@ vignette encore ouverte dont la capture change de projet désigne l'ancienne pla
 suit pas ; ce qu'elle fait alors de *Annoter* n'a pas été essayé.
 
 **En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
+### A-7 — Décider la signature des exécutables
+
+**Type :** Décision · **Priorité :** Haute · **Provenance :** A-6, issue #58 · **Dépend de :** A-3
+
+**Tranchée pour macOS** le 2026-11-19 : la version publiée est signée de l'identité Developer
+ID d'Yves et notarisée
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)) ;
+les versions d'essai gardent leur identité stable
+([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
+**Tranchée pour Windows** le 2026-12-01
+([ADR 0047](docs/adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)) :
+le pipeline d'un tag signe `capture-craft.exe` et `ccraft.exe` au nom d'Yves Godart, par
+jsign, avant le zip et donc avant `SHA256SUMS` ; le certificat est un certificat IV chez
+SSL.com, la clé dans eSigner — Artifact Signing est fermé aux particuliers hors des
+États-Unis et du Canada. Une version publiée ne part plus sans signature. **Vu marcher**,
+sous Debian 13 comme le runner : la signature d'essai et sa vérification sur les vrais
+exécutables, l'archive et `SHA256SUMS` qui les portent, `ccraft.exe` signé qui se lance sous
+Wine ; chaque refus du script vu rouge — sans horodatage, autre éditeur, autre racine, deux
+signatures, variables absentes.
+
+**Jamais vu** : une signature par eSigner, et un exécutable signé sous Windows. **Reste** :
+signer n'apporte pas la réputation SmartScreen d'office, et un poste géré peut encore
+refuser un éditeur nouveau.
+
+**En attente d'Yves** : le certificat, les variables du pipeline et le coffre
+([Signer sous Windows](docs/publier-une-version.md#signer-sous-windows)) ; puis la racine
+épinglée, par une demande de fusion. Jusque-là, un tag échoue avant de rien publier.
 
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 

@@ -86,6 +86,16 @@ Vu sous Linux : les tests — la bibliothèque, la configuration, la fenêtre et
 écran. **Jamais vu** : tout le reste, sur le PC — la colonne dessinée, le champ du nom, le
 sous-menu coché de la zone de notification, l'Explorateur.
 
+**La signature sous Windows** (issue #58). Rien à essayer dans cette version-ci : les
+exécutables d'une version testable ne sont pas signés, et ne le seront pas. Seule une version
+publiée se signe, au nom d'Yves Godart. Le pipeline de cette demande de fusion a signé une
+copie de l'archive d'un certificat jetable, pour éprouver le chemin. L'essai viendra avec la
+première version publiée après le certificat
+([Signer sous Windows](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/main/docs/publier-une-version.md#signer-sous-windows)).
+Sur le z4 ou le xps, `Get-AuthenticodeSignature` doit dire `Valid` et `CN=Yves Godart`. Puis
+le premier lancement, sur un poste géré aussi : dis-moi si SmartScreen avertit encore, et
+quels boutons il propose.
+
 **La couleur sous le pointeur** (issue #66). Dans la sélection, la loupe cerne un pixel et
 écrit sa couleur dessous, `#rrvvbb` ; `C` la copie, sans rien capturer. À essayer sur le PC,
 le z4 ou le xps, avec `windows\capture-craft.exe` :

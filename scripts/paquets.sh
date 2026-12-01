@@ -4,12 +4,14 @@
 #
 # VERSION_TESTABLE : la sortie de scripts/version-testable.sh. Les exécutables publiés sont
 # ceux-là — construits après les tests, l'icône de l'éditeur Windows vérifiée — : la
-# publication ne recompile rien, elle n'a donc rien à contrôler de plus.
+# publication ne recompile rien. Elle signe ceux de Windows, sur la copie qu'elle archive
+# (scripts/signer-windows.sh, ADR 0047) : la version testable reste intacte.
 # PREPARATION : la sortie de scripts/preparer-version.sh (version, licences tierces).
 #
 # Écrit dans DOSSIER capture-craft-X.Y.Z-windows-x86_64.zip et
 # capture-craft-X.Y.Z-linux-x86_64.tar.gz : un dossier du même nom, les exécutables, le
 # LISEZMOI, les licences. La version macOS se fait sur un Mac : scripts/paquet-macos.sh.
+# Demande : python3, et ce que demande scripts/signer-windows.sh.
 set -eu
 
 usage="usage : sh scripts/paquets.sh VERSION_TESTABLE PREPARATION DOSSIER"
@@ -38,6 +40,16 @@ trap 'rm -rf "$travail"' EXIT
 windows=capture-craft-$version-windows-x86_64
 mkdir "$travail/$windows"
 cp "$vt/windows/capture-craft.exe" "$vt/windows/ccraft.exe" "$travail/$windows/"
+# La signature, avant le zip, donc avant SHA256SUMS, que publier-version.sh calcule sur
+# l'archive (ADR 0047). Le genre vient de la préparation, comme la marque, et pas de
+# l'environnement : une version publiée ne part pas non signée parce qu'une variable du
+# pipeline manquait. Celle d'une demande de fusion est signée d'un certificat jetable.
+case "$(cat "$prep/marque")" in
+  *" essai") signature=--essai ;;
+  *) signature=--publication ;;
+esac
+sh scripts/signer-windows.sh "$signature" \
+  "$travail/$windows/capture-craft.exe" "$travail/$windows/ccraft.exe"
 sh scripts/joindre-documents.sh "$prep" "$travail/$windows"
 # Un zip, que l'Explorateur ouvre sans rien installer. L'image du pipeline n'a pas `zip`.
 rm -f "$sortie/$windows.zip"
