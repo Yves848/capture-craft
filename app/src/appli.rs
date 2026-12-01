@@ -123,6 +123,17 @@ use crate::plateforme;
 use crate::rendu::Rendeur;
 use crate::tampons::{self, Demande, Issue};
 use crate::textes;
+use crate::vue::{self, Commande, Geometrie, Vue};
+
+/// La texture de la capture : lissée quand l'image est réduite, pixel pour pixel quand elle
+/// est agrandie — comme `ccraft reperer --zone` : zoomé, on voit où s'arrête un masque
+/// (issue #56).
+const TEXTURE_DE_LA_CAPTURE: TextureOptions = TextureOptions {
+    magnification: TextureFilter::Nearest,
+    minification: TextureFilter::Linear,
+    wrap_mode: TextureWrapMode::ClampToEdge,
+    mipmap_mode: None,
+};
 
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
@@ -148,9 +159,15 @@ struct Capture {
     /// La taille de l'image d'origine du rendu affiché : un assemblage la change avant que
     /// son rendu arrive, et le pointeur doit se rapporter à l'image qu'on voit.
     origine_affichee: (u32, u32),
-    /// Où l'image affichée est à l'écran, cadre compris : les bords où une image déposée
+    /// La part visible de l'image affichée, cadre compris : les bords où une image déposée
     /// s'accole (ADR 0036).
     image_a_l_ecran: Option<Rect>,
+    /// Ce que la toile en montre : son zoom, et quelle part (issue #56).
+    vue: Vue,
+    /// Ce que le clavier et la barre d'état demandent à la vue, que la toile applique.
+    commandes: Vec<Commande>,
+    /// Un glisser à Espace tenu est en cours : il déplace l'image, il ne trace rien.
+    main: bool,
 }
 
 impl Capture {
@@ -172,6 +189,9 @@ impl Capture {
             encadree: false,
             origine_affichee,
             image_a_l_ecran: None,
+            vue: Vue::default(),
+            commandes: Vec::new(),
+            main: false,
         }
     }
 
@@ -673,6 +693,8 @@ impl Appli {
         let document = accole.document.clone();
         capture.ouvert.adopter(accole);
         capture.edition.assembler(document);
+        // L'image a changé : on la montre entière.
+        capture.commandes.push(Commande::Ajuster);
         if alerte {
             self.signaler(texte);
         } else {
@@ -706,6 +728,22 @@ impl Appli {
             if !self.tiroir_ouvert {
                 self.basculer_le_tiroir(ctx);
             }
+        }
+        // Le zoom de la toile (issue #56), même depuis un champ : `⌘=` et `⌘-` — `Ctrl` hors
+        // de macOS — n'y écrivent rien, et ni l'un ni l'autre ne demande Maj en AZERTY. `⌘+`
+        // — Maj et `=` en QWERTY, le pavé numérique — rapproche aussi.
+        let (plus, moins) = ctx.input_mut(|i| {
+            (
+                i.count_and_consume_key(Modifiers::COMMAND, Key::Equals)
+                    + i.count_and_consume_key(Modifiers::COMMAND, Key::Plus),
+                i.count_and_consume_key(Modifiers::COMMAND, Key::Minus),
+            )
+        });
+        if let Some(c) = &mut self.capture {
+            c.commandes
+                .extend(std::iter::repeat_n(Commande::Plus, plus));
+            c.commandes
+                .extend(std::iter::repeat_n(Commande::Moins, moins));
         }
         let saisie = ctx.egui_wants_keyboard_input();
         let evenements = ctx.input(|i| i.events.clone());
@@ -2192,24 +2230,58 @@ impl Appli {
         let corps = apparence::mesures().etat;
         let petit = |texte: String, couleur| RichText::new(texte).size(corps).color(couleur);
         const ECART: f32 = 14.0;
+        // Ce que le menu du pourcentage demande à la vue.
+        let mut demandee = None;
         // La droite d'abord : la gauche prend ce qui reste, et ne passe jamais dessous.
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
         let droite = ui.scope_builder(a_droite, |ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
-            if let Some((_, s)) = c.cadre {
-                let echelle = (s * ui.ctx().pixels_per_point() * 100.0).round();
-                ui.label(petit((tr().commun.pourcent)(echelle), j.texte_second))
-                    .on_hover_text(tr().editeur.taille_d_affichage);
-            }
-            // La mise en page de la toile (issues #47, #49) : de droite à gauche, l'aimant,
-            // la grille et son pas, les règles.
-            let mep = &tr().mise_en_page;
             let contexte = ui.ctx().clone();
             let commande = |touche| {
                 contexte.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche))
             };
+            let signe = |signe| commande_et_signe(&contexte, signe);
+            // L'échelle, et d'un clic son menu : ajuster, 100 %, les paliers (issue #56).
+            if let Some((_, s)) = c.cadre {
+                let e = &tr().editeur;
+                let echelle = (s * contexte.pixels_per_point() * 100.0).round();
+                let aide = format!(
+                    "{}\n{}",
+                    e.taille_d_affichage,
+                    (e.aide_du_zoom)(&contexte.format_modifiers(Modifiers::COMMAND))
+                );
+                let pourcentage = ui
+                    .add(
+                        egui::Button::new(petit((tr().commun.pourcent)(echelle), j.texte_second))
+                            .frame(false),
+                    )
+                    .on_hover_text(aide);
+                egui::Popup::menu(&pourcentage).show(|ui| {
+                    let choix = [
+                        (e.ajuster.to_owned(), None, Commande::Ajuster),
+                        ((tr().commun.pourcent)(100.0), None, Commande::CentPourCent),
+                        (e.zoom_avant.to_owned(), Some(signe("=")), Commande::Plus),
+                        (e.zoom_arriere.to_owned(), Some(signe("-")), Commande::Moins),
+                    ];
+                    for (n, (texte, raccourci, voulue)) in choix.into_iter().enumerate() {
+                        if n == 2 {
+                            ui.separator();
+                        }
+                        let mut bouton = egui::Button::new(texte);
+                        if let Some(raccourci) = raccourci {
+                            bouton = bouton.shortcut_text(raccourci);
+                        }
+                        if ui.add(bouton).clicked() {
+                            demandee = Some(voulue);
+                        }
+                    }
+                });
+            }
+            // La mise en page de la toile (issues #47, #49) : de droite à gauche, l'aimant,
+            // la grille et son pas, les règles.
+            let mep = &tr().mise_en_page;
             let d = &mut self.disposition;
             if ui
                 .selectable_label(d.aimant, petit(mep.aimant.to_owned(), j.texte_second))
@@ -2309,6 +2381,11 @@ impl Appli {
             }
             ui.label(petit(nombre, j.texte_second));
         });
+        if let Some(commande) = demandee
+            && let Some(c) = &mut self.capture
+        {
+            c.commandes.push(commande);
+        }
     }
 
     /// L'écran d'accueil : une zone où déposer, ou de quoi ouvrir et coller.
@@ -2422,30 +2499,70 @@ impl Appli {
         // Une marge autour de la capture, pour qu'elle se détache de la toile — moindre
         // dans une petite fenêtre.
         let marge = (utile.width().min(utile.height()) * 0.04).clamp(8.0, 28.0);
-        let disponible = utile.shrink(marge);
-        // Des points d'écran par pixel de l'image : l'image entière, et jamais plus grande
-        // qu'un pixel de l'écran par pixel — elle resterait nette, mais serait plus grande
-        // que ce qu'elle montre.
-        let s = (disponible.width() / largeur)
-            .min(disponible.height() / hauteur)
-            .min(1.0 / ppp)
-            .max(1e-3);
-        let taille = Vec2::new(largeur * s, hauteur * s);
-        let coin = disponible.center() - taille / 2.0;
-        let coin = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
-        let affichee = Rect::from_min_size(coin, taille);
+        let geometrie = Geometrie {
+            zone: utile.shrink(marge),
+            taille: Vec2::new(largeur, hauteur),
+            origine: Vec2::new(emprise.x as f32, emprise.y as f32),
+            ppp,
+        };
+        // Le zoom et le défilement (issue #56) : ce que le clavier et la barre d'état ont
+        // demandé ; puis, le pointeur sur la toile, ⌘ ou Ctrl et la molette, ou le pincement,
+        // autour de lui, et la molette seule pour défiler.
+        for commande in std::mem::take(&mut capture.commandes) {
+            capture.vue.commander(commande, &geometrie);
+        }
+        let survolee = ui.rect_contains_pointer(utile);
+        if survolee && let Some(pointeur) = ctx.pointer_hover_pos() {
+            let (zoom, defilement) =
+                ctx.input_mut(|i| (i.zoom_delta(), std::mem::take(&mut i.smooth_scroll_delta)));
+            if zoom != 1.0 {
+                capture.vue.zoomer(zoom, pointeur, &geometrie);
+            }
+            capture.vue.defiler(defilement, &geometrie);
+        }
+        // Espace tenu, la toile se prend à la main : un glisser déplace l'image, et ne trace
+        // rien. Il dure jusqu'au bouton relâché, Espace lâché ou non ; Espace pressé pendant
+        // un tracé ne l'interrompt pas. Un champ qui a le clavier garde Espace pour lui.
+        let espace = !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(Key::Space));
+        let (appui, tenu, deplacement) = ctx.input(|i| {
+            (
+                i.pointer.primary_pressed(),
+                i.pointer.primary_down(),
+                i.pointer.delta(),
+            )
+        });
+        if espace && survolee && appui {
+            capture.main = true;
+        }
+        // Le geste de cette passe est à la main jusqu'au relâchement compris : le clic ou la
+        // fin de glisser qu'egui y voit ne vont pas à l'outil.
+        let a_la_main = capture.main;
+        if a_la_main {
+            capture.vue.defiler(deplacement, &geometrie);
+            capture.main = tenu;
+        }
+        let main_tenue = capture.main;
+        // Des points d'écran par pixel de l'image, et où la poser. Ajustée, l'image est
+        // entière, et jamais plus grande qu'un pixel de l'écran par pixel — elle resterait
+        // nette, mais serait plus grande que ce qu'elle montre.
+        let placement = capture.vue.placer(&geometrie);
+        let s = placement.s;
+        let affichee = Rect::from_min_size(placement.coin, Vec2::new(largeur * s, hauteur * s));
         // L'origine, dans l'image affichée : c'est d'elle que parlent les annotations, et
         // le pointeur s'y rapporte.
         let cadre = Rect::from_min_size(
-            coin + Vec2::new(emprise.x as f32 * s, emprise.y as f32 * s),
+            placement.origine(&geometrie),
             Vec2::new(
                 capture.origine_affichee.0 as f32 * s,
                 capture.origine_affichee.1 as f32 * s,
             ),
         );
         capture.cadre = Some((cadre, s));
-        capture.image_a_l_ecran = Some(affichee);
-        let reponse = ui.allocate_rect(cadre, Sense::click_and_drag());
+        // Zoomée, l'image déborde de la toile : on s'accole aux bords de ce qu'on en voit.
+        let visible = affichee.intersect(toute);
+        capture.image_a_l_ecran = Some(visible);
+        // Sans prendre de place : zoomée, l'image est plus grande que la toile.
+        let reponse = ui.interact(cadre, ui.scope_id().with("image"), Sense::click_and_drag());
         let peintre = ui.painter_at(toute);
         if capture.encadree {
             // Le cadre est sa propre mise en valeur : une ombre de l'éditeur sous un bord
@@ -2509,8 +2626,10 @@ impl Appli {
             );
         }
 
-        let vers_image =
-            |pos: Pos2| Point::new((pos.x - cadre.min.x) / s, (pos.y - cadre.min.y) / s);
+        let vers_image = |pos: Pos2| {
+            let p = placement.vers_image(&geometrie, pos);
+            Point::new(p.x, p.y)
+        };
         let tolerance = 6.0 / s;
         let edition = &mut capture.edition;
         // L'aimant (issue #49) : ⌘ ou Ctrl tenu le suspend, le temps d'un geste précis.
@@ -2524,9 +2643,13 @@ impl Appli {
             seuil: 6.0 / s,
         }));
 
-        // Un clic ailleurs valide le texte en saisie, et ne fait rien d'autre.
-        let mut clic_consomme = false;
-        if (reponse.drag_started() || reponse.clicked()) && edition.texte_en_cours().is_some() {
+        // Un clic ailleurs valide le texte en saisie, et ne fait rien d'autre. Le geste de la
+        // main ne fait rien du tout.
+        let mut clic_consomme = a_la_main;
+        if !a_la_main
+            && (reponse.drag_started() || reponse.clicked())
+            && edition.texte_en_cours().is_some()
+        {
             clic_consomme = true;
             if let Err(raison) = edition.valider_texte() {
                 self.message = Some(Message {
@@ -2645,8 +2768,13 @@ impl Appli {
                 _ => CursorIcon::Crosshair,
             });
         }
+        if main_tenue {
+            ctx.set_cursor_icon(CursorIcon::Grabbing);
+        } else if espace && survolee {
+            ctx.set_cursor_icon(CursorIcon::Grab);
+        }
 
-        let vers_ecran = |p: Point| cadre.min + Vec2::new(p.x * s, p.y * s);
+        let vers_ecran = |p: Point| placement.vers_ecran(&geometrie, Pos2::new(p.x, p.y));
         // La grille et les repères, sous la sélection : ils servent à la poser.
         if self.disposition.grille {
             grille(&peintre, cadre, s, self.disposition.pas, ppp);
@@ -2853,7 +2981,7 @@ impl Appli {
             if depot {
                 ctx.request_repaint();
             }
-            let cote = pointeur.and_then(|p| cote_du_depot(p, affichee, toute));
+            let cote = pointeur.and_then(|p| cote_du_depot(p, visible, toute));
             let id_cote = composants::id_d_animation("depot-cote");
             let memoire = ctx.data_mut(|d| {
                 let m = d.get_temp_mut_or_insert_with(id_cote, || None::<Cote>);
@@ -2870,7 +2998,7 @@ impl Appli {
             let style = apparence::gras(apparence::mesures().texte + 2.0);
             if let Some(montre) = memoire.filter(|_| pres > 0.0) {
                 // La bande où la capture s'accolera, contre le bord choisi.
-                let bande = bande_du_cote(affichee, montre, toute);
+                let bande = bande_du_cote(visible, montre, toute);
                 peintre.rect_filled(
                     bande,
                     CornerRadius::same(8),
@@ -2883,7 +3011,7 @@ impl Appli {
                     StrokeKind::Inside,
                 );
                 peintre.line_segment(
-                    bord_du_cote(affichee, montre),
+                    bord_du_cote(visible, montre),
                     Stroke::new(3.0, j.accent.gamma_multiply(pres * t)),
                 );
                 let etiquette = (tr().editeur.depose_pour_accoler)(montre);
@@ -3226,10 +3354,10 @@ impl Appli {
                 capture.encadree = rendue.encadree;
                 capture.origine_affichee = rendue.origine;
                 match &mut capture.texture {
-                    Some(texture) => texture.set(image, TextureOptions::LINEAR),
+                    Some(texture) => texture.set(image, TEXTURE_DE_LA_CAPTURE),
                     None => {
                         capture.texture =
-                            Some(ctx.load_texture("capture", image, TextureOptions::LINEAR));
+                            Some(ctx.load_texture("capture", image, TEXTURE_DE_LA_CAPTURE));
                     }
                 }
             }
@@ -3647,6 +3775,19 @@ pub(crate) fn nombre_d_annotations(n: usize) -> String {
     (tr().commun.nombre_d_annotations)(n)
 }
 
+/// ⌘ ou Ctrl et une touche de ponctuation, écrite par son signe — `Ctrl+=`, `⌘-`. Hors du
+/// Mac, egui écrit le nom de la touche, `Ctrl+Equals`, qui ne dit pas laquelle frapper
+/// (issue #56).
+fn commande_et_signe(ctx: &egui::Context, signe: &str) -> String {
+    let commande = ctx.format_modifiers(Modifiers::COMMAND);
+    let liant = if commande == egui::ModifierNames::SYMBOLS.mac_cmd {
+        ""
+    } else {
+        "+"
+    };
+    format!("{commande}{liant}{signe}")
+}
+
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -3671,7 +3812,8 @@ fn pas_de_graduation(s: f32) -> (u32, u32) {
 
 /// La grille sur l'image d'origine affichée en `cadre`, d'un trait gris à demi transparent :
 /// elle se voit sur une image claire comme sur une sombre. Rien quand ses lignes seraient à
-/// moins de 6 points l'une de l'autre.
+/// moins de 6 points l'une de l'autre. Zoomée, l'image déborde de la toile : seules les
+/// lignes qu'on voit se tracent.
 fn grille(peintre: &egui::Painter, cadre: Rect, s: f32, pas: u32, ppp: f32) {
     let ecart = pas.max(1) as f32 * s;
     if ecart < 6.0 {
@@ -3681,21 +3823,18 @@ fn grille(peintre: &egui::Painter, cadre: Rect, s: f32, pas: u32, ppp: f32) {
         1.0 / ppp,
         Color32::from_rgba_unmultiplied(128, 128, 128, 96),
     );
-    let mut x = cadre.min.x + ecart;
-    while x < cadre.max.x - 0.5 {
+    let visible = peintre.clip_rect().intersect(cadre);
+    for x in vue::lignes_de_grille(cadre.min.x, cadre.max.x, ecart, visible.x_range()) {
         peintre.line_segment(
-            [Pos2::new(x, cadre.min.y), Pos2::new(x, cadre.max.y)],
+            [Pos2::new(x, visible.min.y), Pos2::new(x, visible.max.y)],
             trait_,
         );
-        x += ecart;
     }
-    let mut y = cadre.min.y + ecart;
-    while y < cadre.max.y - 0.5 {
+    for y in vue::lignes_de_grille(cadre.min.y, cadre.max.y, ecart, visible.y_range()) {
         peintre.line_segment(
-            [Pos2::new(cadre.min.x, y), Pos2::new(cadre.max.x, y)],
+            [Pos2::new(visible.min.x, y), Pos2::new(visible.max.x, y)],
             trait_,
         );
-        y += ecart;
     }
 }
 
@@ -3913,7 +4052,19 @@ mod tests {
 
     /// Range une capture de `application`, prise à 14 h `minute`, et rend son image visible.
     fn ranger(racine: &Path, minute: u8, application: &str) -> PathBuf {
-        let image = ImageRvba::new(40, 30, [90u8, 120, 200, 255].repeat(40 * 30)).unwrap();
+        ranger_de(racine, minute, application, 40, 30)
+    }
+
+    /// Range une capture de `largeur` × `hauteur` pixels.
+    fn ranger_de(
+        racine: &Path,
+        minute: u8,
+        application: &str,
+        largeur: u32,
+        hauteur: u32,
+    ) -> PathBuf {
+        let pixels = (largeur * hauteur) as usize;
+        let image = ImageRvba::new(largeur, hauteur, [90u8, 120, 200, 255].repeat(pixels)).unwrap();
         let provenance = Provenance {
             date: format!("2026-11-19T14:{minute:02}:00+01:00"),
             application: Some(application.into()),
@@ -4067,6 +4218,11 @@ mod tests {
         annoter(&mut appli);
         assert!(appli.accoler(&teams, Cote::Bas, 8192));
         assert_eq!(origine(&appli), (40, 60));
+        // L'image a changé : la toile la montre entière, même zoomée avant (issue #56).
+        assert_eq!(
+            appli.capture.as_ref().unwrap().commandes,
+            vec![super::Commande::Ajuster]
+        );
         assert_eq!(
             appli
                 .capture
@@ -4398,5 +4554,277 @@ mod tests {
         assert!(appli.bibliotheque_demandee());
         assert!(!appli.bibliotheque_demandee());
         let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    // --- Le zoom et le défilement de la toile (issue #56) ----------------------------------
+
+    use egui::{Event, Key, Modifiers, Pos2, Vec2, vec2};
+
+    /// L'éditeur dans une fenêtre de 1 000 × 700 points, une capture de 1 600 × 1 200 pixels
+    /// ouverte et rendue : la toile la montre réduite.
+    struct Banc {
+        ctx: egui::Context,
+        appli: Appli,
+        racine: PathBuf,
+    }
+
+    impl Banc {
+        fn ouvrir(nom: &str) -> Banc {
+            let racine = dossier(nom);
+            let grande = ranger_de(&racine, 5, "Safari", 1600, 1200);
+            let ctx = egui::Context::default();
+            apparence::installer(&ctx);
+            let appli = Appli::new(&ctx, Some(grande), Ok(racine.clone()), sans_configuration());
+            let mut banc = Banc { ctx, appli, racine };
+            // Le rendu arrive d'un autre fil.
+            for _ in 0..500 {
+                banc.passe(vec![]);
+                if banc.capture().cadre.is_some() {
+                    return banc;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panic!("le rendu de la capture n'est jamais arrivé");
+        }
+
+        fn passe(&mut self, events: Vec<Event>) {
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
+                events,
+                ..Default::default()
+            };
+            let appli = &mut self.appli;
+            let mut sortie = self.ctx.run_ui(entree, |ui| {
+                appli.afficher(ui);
+            });
+            sortie.textures_delta.clear();
+        }
+
+        fn capture(&self) -> &super::Capture {
+            self.appli.capture.as_ref().unwrap()
+        }
+
+        /// Les pixels de l'écran par pixel de l'image : 1 à 100 %.
+        fn zoom(&self) -> f32 {
+            self.capture().cadre.unwrap().1 * self.ctx.pixels_per_point()
+        }
+
+        /// Le coin de l'image d'origine à l'écran.
+        fn coin(&self) -> Pos2 {
+            self.capture().cadre.unwrap().0.min
+        }
+
+        /// Le point de l'image, en pixels, sous `p`.
+        fn sous(&self, p: Pos2) -> Vec2 {
+            let (cadre, s) = self.capture().cadre.unwrap();
+            (p - cadre.min) / s
+        }
+
+        /// Le milieu de ce qu'on voit de l'image.
+        fn milieu(&self) -> Pos2 {
+            self.capture().image_a_l_ecran.unwrap().center()
+        }
+
+        fn annotations(&self) -> usize {
+            self.capture().edition.document().annotations.len()
+        }
+
+        /// Un glisser du bouton principal de `de` à `de + chemin`, en quatre pas.
+        fn glisser(&mut self, de: Pos2, chemin: Vec2) {
+            let bouton = |pos, pressed| Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            self.passe(vec![Event::PointerMoved(de)]);
+            self.passe(vec![bouton(de, true)]);
+            for pas in 1..=4 {
+                self.passe(vec![Event::PointerMoved(de + chemin * pas as f32 / 4.0)]);
+            }
+            self.passe(vec![bouton(de + chemin, false)]);
+            self.passe(vec![]);
+        }
+    }
+
+    impl Drop for Banc {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.racine);
+        }
+    }
+
+    fn touche(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    /// `Ctrl+=` et `Ctrl+-` arrivent à l'éditeur : ils changent l'échelle de la toile, de
+    /// palier en palier, et l'interface garde sa taille. Le menu du pourcentage ramène
+    /// l'image entière.
+    #[test]
+    fn le_zoom_au_clavier_va_a_la_toile() {
+        let mut banc = Banc::ouvrir("zoom-au-clavier");
+        let ajuste = banc.zoom();
+        assert!(ajuste < 0.5, "{ajuste}");
+        banc.passe(vec![touche(Key::Equals, true, Modifiers::COMMAND)]);
+        assert_eq!(banc.zoom(), 0.5);
+        banc.passe(vec![touche(Key::Equals, true, Modifiers::COMMAND)]);
+        assert!((banc.zoom() - 2.0 / 3.0).abs() < 1e-6, "{}", banc.zoom());
+        banc.passe(vec![touche(Key::Minus, true, Modifiers::COMMAND)]);
+        assert_eq!(banc.zoom(), 0.5);
+        assert_eq!(banc.ctx.zoom_factor(), 1.0, "egui a agrandi l'interface");
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .commandes
+            .push(super::Commande::Ajuster);
+        banc.passe(vec![]);
+        assert_eq!(banc.zoom(), ajuste);
+    }
+
+    /// egui n'agrandit plus l'interface au clavier : `Ctrl+=`, `Ctrl++`, `Ctrl+-` et
+    /// `Ctrl+0` lui échappent, dans toutes les fenêtres.
+    #[test]
+    fn egui_n_agrandit_plus_l_interface_au_clavier() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        for key in [Key::Equals, Key::Plus, Key::Minus, Key::Num0] {
+            for events in [vec![touche(key, true, Modifiers::COMMAND)], vec![]] {
+                let entree = egui::RawInput {
+                    events,
+                    ..Default::default()
+                };
+                let mut sortie = ctx.run_ui(entree, |_| {});
+                sortie.textures_delta.clear();
+            }
+            assert_eq!(ctx.zoom_factor(), 1.0, "Ctrl et {key:?}");
+        }
+    }
+
+    /// Le menu du pourcentage écrit les touches à frapper — `Ctrl+=`, `Ctrl+-` —, jamais
+    /// `Ctrl+Equals` ; sur le Mac, `⌘=` quand la police a le symbole.
+    #[test]
+    fn les_raccourcis_du_zoom_s_ecrivent_par_leur_signe() {
+        use egui::os::OperatingSystem;
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
+        sortie.textures_delta.clear();
+        for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
+            ctx.set_os(os);
+            assert_eq!(super::commande_et_signe(&ctx, "="), "Ctrl+=", "{os:?}");
+            assert_eq!(super::commande_et_signe(&ctx, "-"), "Ctrl+-", "{os:?}");
+        }
+        ctx.set_os(OperatingSystem::Mac);
+        let mac = super::commande_et_signe(&ctx, "=");
+        assert!(mac == "⌘=" || mac == "Cmd+=", "{mac}");
+    }
+
+    /// Le pincement — ou Ctrl et la molette — zoome autour du pointeur : le point de
+    /// l'image qu'il désigne reste sous lui.
+    #[test]
+    fn le_pincement_zoome_autour_du_pointeur() {
+        let mut banc = Banc::ouvrir("pincement");
+        let pointeur = banc.milieu() + vec2(60.0, -40.0);
+        banc.passe(vec![Event::PointerMoved(pointeur)]);
+        let avant = (banc.zoom(), banc.sous(pointeur));
+        banc.passe(vec![Event::PointerMoved(pointeur), Event::Zoom(2.0)]);
+        let apres = (banc.zoom(), banc.sous(pointeur));
+        assert!(
+            (apres.0 / avant.0 - 2.0).abs() < 1e-3,
+            "{avant:?} → {apres:?}"
+        );
+        assert!((apres.1 - avant.1).length() < 1.0, "{avant:?} → {apres:?}");
+    }
+
+    /// Un cran de Ctrl et la molette zoome une fois du pas d'egui — une ligne vaut 40 points,
+    /// et 200 points un facteur e —, pas deux.
+    #[test]
+    fn un_cran_de_molette_zoome_une_seule_fois() {
+        let mut banc = Banc::ouvrir("cran");
+        let pointeur = banc.milieu();
+        banc.passe(vec![Event::PointerMoved(pointeur)]);
+        let avant = banc.zoom();
+        banc.passe(vec![
+            Event::PointerMoved(pointeur),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: vec2(0.0, 1.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::COMMAND,
+            },
+        ]);
+        for _ in 0..60 {
+            banc.passe(vec![]);
+        }
+        let facteur = banc.zoom() / avant;
+        assert!(
+            (facteur - (40.0f32 / 200.0).exp()).abs() < 1e-3,
+            "{avant} → {}, ×{facteur}",
+            banc.zoom()
+        );
+    }
+
+    /// Zoomée, l'image défile à la molette, et se prend à la main, Espace tenu : le glisser
+    /// la déplace et ne trace rien. Le même glisser, sans Espace, trace une flèche.
+    #[test]
+    fn la_molette_et_la_main_deplacent_l_image_zoomee() {
+        let mut banc = Banc::ouvrir("main");
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .commandes
+            .push(super::Commande::CentPourCent);
+        banc.passe(vec![]);
+        assert_eq!(banc.zoom(), 1.0);
+        assert_eq!(banc.appli.outil, Outil::Fleche);
+        let milieu = banc.milieu();
+
+        // La molette : 120 points vers le haut, lissés sur quelques passes.
+        let depart = banc.coin();
+        banc.passe(vec![
+            Event::PointerMoved(milieu),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+        for _ in 0..60 {
+            banc.passe(vec![]);
+        }
+        let defile = banc.coin() - depart;
+        assert!(
+            (defile - vec2(0.0, -120.0)).length() <= 1.0,
+            "la molette a déplacé l'image de {defile:?}"
+        );
+
+        // Espace tenu : la main.
+        let depart = banc.coin();
+        banc.passe(vec![touche(Key::Space, true, Modifiers::NONE)]);
+        banc.glisser(milieu, vec2(-90.0, -60.0));
+        banc.passe(vec![touche(Key::Space, false, Modifiers::NONE)]);
+        let deplace = banc.coin() - depart;
+        assert!(
+            (deplace - vec2(-90.0, -60.0)).length() <= 1.0,
+            "la main a déplacé l'image de {deplace:?}"
+        );
+        assert_eq!(banc.annotations(), 0, "le glisser à la main a tracé");
+
+        // Sans Espace, le même glisser trace, et l'image reste.
+        let depart = banc.coin();
+        banc.glisser(milieu, vec2(-90.0, -60.0));
+        assert_eq!(banc.coin(), depart);
+        assert_eq!(banc.annotations(), 1, "le glisser n'a pas tracé de flèche");
     }
 }
