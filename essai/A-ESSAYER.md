@@ -50,6 +50,28 @@ Sur le z4 ou le xps, `Get-AuthenticodeSignature` doit dire `Valid` et `CN=Yves G
 le premier lancement, sur un poste géré aussi : dis-moi si SmartScreen avertit encore, et
 quels boutons il propose.
 
+**La couleur sous le pointeur** (issue #66). Dans la sélection, la loupe cerne un pixel et
+écrit sa couleur dessous, `#rrvvbb` ; `C` la copie, sans rien capturer. À essayer sur le PC,
+le z4 ou le xps, avec `windows\capture-craft.exe` :
+
+- **une couleur connue** : ouvre Paint, prends le rouge de sa palette et peins un trait épais.
+  `Impr. écran`, la souris sur le trait : la bande sous la loupe dit **`#ed1c24`**. Appuie
+  sur `C` : la sélection se ferme, et rien n'entre dans la bibliothèque. Paint doit revenir
+  devant ; dis-moi s'il ne revient pas. Colle dans le Bloc-notes : `#ed1c24`. Si tu lis une
+  autre valeur, dis-la-moi, et dis-moi si le HDR est allumé sur cet écran (*Paramètres ›
+  Système › Écran*) ;
+- **le pixel cerné** : la loupe avance d'un pixel entier, et le petit carré au milieu, là où
+  s'arrête la croix rouge, est le pixel copié. Approche-toi d'un filet d'un pixel — le bord
+  d'une fenêtre — : quand le carré est à côté du filet, c'est la couleur d'à côté qui s'écrit ;
+- **sans loupe, rien** : passe en mode fenêtre, `F`, puis `C` — rien ne se passe, la
+  sélection reste ouverte. Sur la barre des modes non plus. `Ctrl+C` ne copie rien ;
+- **depuis l'accueil** : *Capture-Craft…* dans le menu de l'icône, *Capturer une zone*, puis
+  `C` sur une couleur : l'accueil revient et dit « Couleur copiée : #… » ;
+- **deux écrans**, si le xps a un écran externe à une autre mise à l'échelle : la couleur
+  sur chacun. Une ligne fine d'un pixel doit s'y lire comme sur l'écran du xps ;
+- **le bas de l'écran** : la loupe et sa bande passent au-dessus du pointeur près du bord bas,
+  et restent entières ; près de la barre des modes, la bande se lit par-dessus elle.
+
 **Ctrl+Q ne ferme plus de fenêtre** (issue #65). Il fermait celle qui avait le clavier :
 l'éditeur, sans rien demander si le document était enregistré. À essayer sur le PC, le z4 ou
 le xps, avec `windows\capture-craft.exe` :
@@ -1270,8 +1292,9 @@ notification.
    plusieurs écrans, et une application en plein écran ? L'image figée est-elle **nette**,
    indiscernable de l'écran d'avant ? Une bordure jaune paraît-elle sous Windows ? `Échap`
    doit tout annuler, sans rien ranger.
-2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs ? Les dimensions annoncées
-   pendant le tracé sont-elles celles de l'image rangée ?
+2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs, et dessous la couleur du
+   pixel qu'elle cerne ? `C` la copie, sans rien ranger. Les dimensions annoncées pendant le
+   tracé sont-elles celles de l'image rangée ?
 3. **Une fenêtre.** `F` ou `Espace`, puis survole les fenêtres : celle qu'on voit sous le
    pointeur s'éclaire-t-elle — pas une autre, derrière ou à côté —, avec son application ?
    Un clic : l'image rangée est-elle exactement la fenêtre, et porte-t-elle le nom de son
