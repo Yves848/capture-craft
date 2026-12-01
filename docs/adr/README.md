@@ -51,6 +51,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0045](0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md) | Un projet est un dossier de la bibliothèque, ses originaux restent sous .originaux | proposé | 2026-12-01 |
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
+| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 
 <!-- Dernier numéro attribué : 51 -->
