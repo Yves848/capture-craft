@@ -68,6 +68,43 @@ pub fn lire(image: &ImageRvba, langue: Option<&str>) -> Result<Lu, String> {
     Ok(Lu::Texte(texte))
 }
 
+/// Les lignes de `image` et leurs mots, chacun à sa place dans l'image entière — ce que lit
+/// le masquage assisté (issue #62). Le moteur ne voit que le contenu, le fond uni autour
+/// rogné, comme pour [`lire`] ; les cadres reviennent ensuite à l'image entière. Une image sans
+/// texte rend une liste vide : ce n'est pas un échec, il n'y a rien à proposer.
+///
+/// Sous Linux, sans moteur, le masquage assisté ne l'appelle pas : il dit d'emblée qu'il ne
+/// peut rien proposer.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneLue>, String> {
+    let cadre = cadre_du_texte(image);
+    let rognee;
+    let a_lire = match cadre {
+        Some(cadre) => {
+            rognee = rogner(image, cadre)?;
+            &rognee
+        }
+        None => image,
+    };
+    let mut lignes = reconnaitre(a_lire, langue)?;
+    if let Some(cadre) = cadre {
+        let (dx, dy) = (cadre.x as f32, cadre.y as f32);
+        for ligne in &mut lignes {
+            decaler(&mut ligne.cadre, dx, dy);
+            for mot in &mut ligne.mots {
+                decaler(&mut mot.cadre, dx, dy);
+            }
+        }
+    }
+    Ok(lignes)
+}
+
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn decaler(cadre: &mut [f32; 4], dx: f32, dy: f32) {
+    cadre[0] += dx;
+    cadre[1] += dy;
+}
+
 /// Lit `image` dans un fil à part — le moteur du système peut y passer des secondes, une
 /// minute la première fois sous macOS —, et appelle `reveil` une fois la lecture rendue. Un
 /// fil qui s'arrête sans rien rendre lâche l'émetteur : c'est au récepteur de le dire.
@@ -76,11 +113,28 @@ pub fn lancer(
     langue: Option<String>,
     reveil: impl Fn() + Send + 'static,
 ) -> Receiver<Result<Lu, String>> {
+    dans_un_fil(move || lire(&image, langue.as_deref()), reveil)
+}
+
+/// Comme [`lancer`], pour [`lire_les_mots`].
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+pub fn lancer_les_mots(
+    image: ImageRvba,
+    langue: Option<String>,
+    reveil: impl Fn() + Send + 'static,
+) -> Receiver<Result<Vec<LigneLue>, String>> {
+    dans_un_fil(move || lire_les_mots(&image, langue.as_deref()), reveil)
+}
+
+fn dans_un_fil<T: Send + 'static>(
+    lecture: impl FnOnce() -> Result<T, String> + Send + 'static,
+    reveil: impl Fn() + Send + 'static,
+) -> Receiver<Result<T, String>> {
     let (vers, depuis) = mpsc::channel();
     let lancement = std::thread::Builder::new()
         .name("lecture".into())
         .spawn(move || {
-            let _ = vers.send(lire(&image, langue.as_deref()));
+            let _ = vers.send(lecture());
             reveil();
         });
     if let Err(e) = lancement {
@@ -146,6 +200,18 @@ mod tests {
         assert!(!erreur.is_empty());
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         assert_eq!(erreur, tr().lecture.pas_de_moteur);
+    }
+
+    /// Sous Linux, pas de moteur : la lecture des mots le dit, elle ne rend pas une liste
+    /// vide qui passerait pour « rien à masquer ».
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[test]
+    fn sans_moteur_la_lecture_des_mots_le_dit() {
+        let image = ImageRvba::new(64, 32, [250; 64 * 32 * 4].to_vec()).unwrap();
+        assert_eq!(
+            lire_les_mots(&image, None),
+            Err(tr().lecture.pas_de_moteur.to_owned())
+        );
     }
 
     /// Le délai est large : sous macOS, Vision charge son modèle à la première lecture du

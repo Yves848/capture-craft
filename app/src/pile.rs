@@ -1599,14 +1599,17 @@ mod tests {
             ccraft_coeur::LigneLue {
                 texte: "192.168.50.10".into(),
                 cadre: [200.0, 11.0, 110.0, 15.0],
+                mots: Vec::new(),
             },
             ccraft_coeur::LigneLue {
                 texte: "Adresse".into(),
                 cadre: [10.0, 10.0, 70.0, 16.0],
+                mots: Vec::new(),
             },
             ccraft_coeur::LigneLue {
                 texte: "Masque".into(),
                 cadre: [10.0, 40.0, 60.0, 16.0],
+                mots: Vec::new(),
             },
         ]);
         vers.send(Ok(Lu::Texte(texte))).unwrap();
@@ -1909,6 +1912,7 @@ mod tests {
         let texte = ccraft_coeur::TexteReconnu::ranger([ccraft_coeur::LigneLue {
             texte: "Adresse".into(),
             cadre: [10.0, 10.0, 70.0, 16.0],
+            mots: Vec::new(),
         }]);
         vers.send(Ok(Lu::Texte(texte))).unwrap();
         assert!(lecture.recevoir(&ctx, &configuration));
