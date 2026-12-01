@@ -837,6 +837,13 @@ pub static TEXTES: Textes = Textes {
     menu: Menu {
         quitter: "Quitter Capture-Craft",
         pas_d_icone_sous_linux: "pas d'icône dans la zone de notification sous Linux",
+        capturer_une_fenetre: "Capturer une fenêtre",
+        capturer_l_ecran: "Capturer l'écran entier",
+        capturer_du_texte: "Capturer du texte",
+        copier_une_capture_recente: "Copier une capture récente",
+        aucune_capture: "Aucune capture pour l'instant",
+        capture_recente: |quand, application| format!("{quand} — {application}"),
+        prereglage_disparu: "Ce préréglage n'existe plus : rien n'a été capturé.",
     },
     capture: Capture {
         factice: "capture factice",

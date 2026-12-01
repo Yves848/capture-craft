@@ -5,6 +5,18 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Le menu de l'icône capture une fenêtre, l'écran entier ou du texte, en plus d'une zone.
+  L'écran entier est celui du pointeur, rangé d'un clic, sans sélection. Le menu s'efface
+  avant que les écrans soient figés : il n'entre pas dans l'image. ADR 0043 — #61.
+- Chaque préréglage a son entrée dans le menu de l'icône, sous son nom, avec son raccourci
+  s'il marche. Un préréglage sans raccourci, ou dont le raccourci est refusé, se lance de là.
+  #61.
+- *Copier une capture récente*, dans le menu de l'icône : les cinq dernières captures, par
+  leur date, leur heure et leur application ; un clic en copie une, comme *Copier* de la
+  bibliothèque. #61.
+
 ## [0.10.0] — 2026-11-29
 
 Un document tamponné est en version 6 : la 0.9.1 le refuse en le disant ; tout le reste

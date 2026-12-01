@@ -38,7 +38,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0032](0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md) | Le cadre posé d'office s'écrit dans la configuration comme un style de l'éditeur, et se dessine à chaque capture | proposé | 2026-11-20 |
 | [0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) | Chaque vignette est une fenêtre fille, retrouvée par son titre ; la fenêtre principale tient la pile | proposé | 2026-11-20 |
 | [0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) | La flèche courbe passe par son milieu, le texte encadré a son fond : la version 3 du format | proposé | 2026-11-21 |
-| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé | 2026-11-21 |
+| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé, complété par ADR 0043 | 2026-11-21 |
 | [0036](0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) | Une capture accolée à une autre fait une nouvelle image d'origine ; le format ne change pas | proposé | 2026-11-21 |
 | [0037](0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) | Le projecteur, la loupe, la bulle et le fond dégradé : la version 4 du format | proposé | 2026-11-21 |
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
@@ -46,6 +46,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
 | [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé | 2026-11-21 |
 | [0042](0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) | Le tampon contient son dessin, vectoriel ou bitmap : la version 6 du format | proposé | 2026-11-29 |
+| [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 
-<!-- Dernier numéro attribué : 42 -->
+<!-- Dernier numéro attribué : 43 -->
 

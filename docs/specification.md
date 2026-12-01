@@ -74,6 +74,11 @@ mémoire. L'outil doit les deux.
   capture ; ce qui suit chaque capture se règle aussi. Le traitement et les destinations
   viendront avec le § 4.2 (issue #34,
   [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
+- Le menu de l'icône, dans la barre des menus du Mac et la zone de notification de Windows :
+  capturer une zone, une fenêtre, l'écran entier — celui du pointeur, sans sélection — ou du
+  texte ; chaque préréglage, avec son raccourci s'il marche ; et les cinq dernières captures,
+  qu'un clic copie (issue #61,
+  [ADR 0043](adr/0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md)).
 
 **Après la capture**
 

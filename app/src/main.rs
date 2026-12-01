@@ -45,6 +45,7 @@ mod icone_application;
 mod icones;
 mod langue;
 mod lecture;
+mod menu_de_l_icone;
 mod mise_a_jour;
 mod mise_en_page;
 mod modele;

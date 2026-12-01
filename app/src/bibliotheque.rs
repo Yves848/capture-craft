@@ -397,9 +397,15 @@ impl Fiche {
         if let Some(application) = self.provenance.as_ref().and_then(|p| p.application.clone()) {
             return Some(application);
         }
-        let reste = self.nom.get(INSTANT.len()..)?.trim();
-        (instant_du_nom(&self.nom).is_some() && !reste.is_empty()).then(|| reste.to_owned())
+        application_du_nom(&self.nom)
     }
+}
+
+/// L'application qu'un nom de capture porte après sa date : `Safari` pour
+/// `2026-11-19 14.02.11 Safari`. `None` sans date en tête, ou rien après.
+pub fn application_du_nom(nom: &str) -> Option<String> {
+    let reste = nom.get(INSTANT.len()..)?.trim();
+    (instant_du_nom(nom).is_some() && !reste.is_empty()).then(|| reste.to_owned())
 }
 
 /// `2026-11-19 14.02.11` : la date et l'heure en tête du nom d'une capture.
@@ -431,6 +437,26 @@ pub fn instant_du_nom(nom: &str) -> Option<[u16; 6]> {
     ];
     let suite = nom[INSTANT.len()..].chars().next();
     matches!(suite, None | Some(' ')).then_some(instant)
+}
+
+/// L'ordre de la bibliothèque, du plus récent au plus ancien : le mois, puis le nom, qui
+/// commence par l'instant. Une image renommée à la main n'en dit rien : elle va au bout de
+/// son mois.
+fn du_plus_recent(
+    (mois_a, nom_a): &(String, String),
+    (mois_b, nom_b): &(String, String),
+) -> std::cmp::Ordering {
+    let date = |nom: &str| instant_du_nom(nom).is_some();
+    (mois_b, date(nom_b), nom_b).cmp(&(mois_a, date(nom_a), nom_a))
+}
+
+/// Une capture récente, telle que le menu de l'icône la montre : son nom, et son image
+/// visible.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recente {
+    /// `2026-11-19 14.02.11 Safari`.
+    pub nom: String,
+    pub visible: PathBuf,
 }
 
 /// Ce que la lecture de la bibliothèque a trouvé.
@@ -487,13 +513,8 @@ impl Bibliotheque {
                 }
             }
         }
-        // Du plus récent au plus ancien : le mois, puis le nom, qui commence par l'instant.
-        // Une image renommée à la main n'en dit rien : elle va au bout de son mois.
         let mut trouves: Vec<_> = trouves.into_iter().collect();
-        trouves.sort_by(|((mois_a, nom_a), _), ((mois_b, nom_b), _)| {
-            let date = |nom: &str| instant_du_nom(nom).is_some();
-            (mois_b, date(nom_b), nom_b).cmp(&(mois_a, date(nom_a), nom_a))
-        });
+        trouves.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
         for ((mois, nom), trouve) in trouves {
             let fiche = self.fiche(mois, nom, trouve);
             if fiche.signature.is_some() {
@@ -503,6 +524,50 @@ impl Bibliotheque {
             }
         }
         inventaire
+    }
+
+    /// Les `n` captures les plus récentes qui ont leur image visible, dans l'ordre de
+    /// [`Bibliotheque::inventaire`] — celles que montre le menu de l'icône (issue #61). Le
+    /// menu la relit souvent : ni les documents, ni les mois plus anciens qu'il ne faut ne
+    /// se lisent. Ce qui ne se lit pas est passé, comme un mois vide.
+    pub fn dernieres(&self, n: usize) -> Vec<Recente> {
+        let Ok(dossiers) = fs::read_dir(&self.racine) else {
+            return Vec::new();
+        };
+        let mut mois: Vec<String> = dossiers
+            .flatten()
+            .filter(|d| d.file_type().is_ok_and(|t| t.is_dir()))
+            .filter_map(|d| d.file_name().to_str().map(str::to_owned))
+            .filter(|m| Emplacement::de_l_image_visible(m, "x.png").is_some())
+            .collect();
+        mois.sort_by(|a, b| b.cmp(a));
+        let mut recentes = Vec::new();
+        for mois in mois {
+            if recentes.len() >= n {
+                break;
+            }
+            let Ok(contenu) = fs::read_dir(self.racine.join(&mois)) else {
+                continue;
+            };
+            let mut du_mois: BTreeMap<(String, String), PathBuf> = BTreeMap::new();
+            for entree in contenu.flatten() {
+                if let Some(fichier) = entree.file_name().to_str()
+                    && entree.file_type().is_ok_and(|t| t.is_file())
+                    && let Some(e) = Emplacement::de_l_image_visible(&mois, fichier)
+                {
+                    du_mois.insert((mois.clone(), e.nom().to_owned()), entree.path());
+                }
+            }
+            let mut du_mois: Vec<_> = du_mois.into_iter().collect();
+            du_mois.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
+            recentes.extend(
+                du_mois
+                    .into_iter()
+                    .map(|((_, nom), visible)| Recente { nom, visible }),
+            );
+        }
+        recentes.truncate(n);
+        recentes
     }
 
     fn fiche(&self, mois: String, nom: String, trouve: Trouve) -> Fiche {
@@ -729,19 +794,43 @@ pub fn restaurer(fiche: &Fiche, tampon: &Tampon) -> Result<(), String> {
 /// réécrite, et rien ne dit si elle porte déjà un filigrane : la copie pose le sien
 /// par-dessus, comme sur toute image.
 pub fn sortie_de(fiche: &Fiche, tampon: &Tampon) -> Result<Sortie, String> {
-    if fiche.document.is_file() {
-        return sortie(&fiche.entree(), tampon);
+    sortie_de_l_entree(&fiche.entree(), tampon)
+}
+
+/// [`sortie_de`], pour une capture connue par son entrée : une capture récente du menu de
+/// l'icône, une capture qui vient d'être rangée.
+pub fn sortie_de_l_entree(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
+    if entree.document.is_file() {
+        return sortie(entree, tampon);
     }
     let png =
-        fs::read(&fiche.visible).map_err(|e| textes::deux_points(fiche.visible.display(), e))?;
+        fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))?;
     let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
     Ok(Sortie {
         source: Source::Image(image.clone()),
         image,
         tampon: Tampon::AUCUN,
-        fichier: fiche.visible.clone(),
+        fichier: entree.visible.clone(),
         png,
     })
+}
+
+/// L'entrée d'une image visible de la bibliothèque : elle, et le document qui lui revient,
+/// qu'il existe ou non. Une image rangée ailleurs n'a pas de document.
+pub fn entree_de_l_image(visible: &Path) -> Entree {
+    let document = (|| {
+        let mois = visible.parent()?;
+        let racine = mois.parent()?;
+        let e = Emplacement::de_l_image_visible(
+            mois.file_name()?.to_str()?,
+            visible.file_name()?.to_str()?,
+        )?;
+        Some(sous(racine, &e.document()))
+    })();
+    Entree {
+        visible: visible.to_path_buf(),
+        document: document.unwrap_or_default(),
+    }
 }
 
 #[cfg(test)]
@@ -1384,6 +1473,98 @@ mod tests {
         assert_eq!(fiche_a.annotations, 0);
         assert_eq!(inventaire.captures[1].annotations, 1);
         assert!(fiche_a.signature.is_some());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Le menu de l'icône (issue #61) : ses dernières captures sont les premières de
+    /// l'inventaire, dans son ordre — d'un mois à l'autre, l'image renommée au bout du sien —,
+    /// sans les orphelines ni ce qui n'est pas rangé ainsi.
+    #[test]
+    fn les_dernieres_captures_sont_les_premieres_de_l_inventaire() {
+        let racine = dossier("dernieres");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        assert!(bibliotheque.dernieres(5).is_empty());
+        // Trois mois, rangés dans le désordre.
+        for (mois, jour, heure, application) in [
+            (11, 3, 9, "Safari"),
+            (12, 1, 8, "Mail"),
+            (10, 30, 17, "Code"),
+            (11, 19, 14, "Teams"),
+            (12, 1, 7, "Notes"),
+            (10, 2, 6, "Finder"),
+        ] {
+            bibliotheque
+                .ranger(
+                    &capture(),
+                    Horodatage::new(2026, mois, jour, heure, 0, 0).unwrap(),
+                    provenance_de(application, None),
+                    &Tampon::AUCUN,
+                )
+                .unwrap();
+        }
+        let renommee = racine.join("2026-11/zut.png");
+        fs::write(&renommee, encoder_png(&capture()).unwrap()).unwrap();
+        // La plus récente de toutes, mais son image visible a été effacée hors de l'outil.
+        let orpheline = bibliotheque
+            .ranger(
+                &capture(),
+                Horodatage::new(2026, 12, 2, 10, 0, 0).unwrap(),
+                provenance_de("Perdue", None),
+                &Tampon::AUCUN,
+            )
+            .unwrap();
+        fs::remove_file(&orpheline.visible).unwrap();
+        fs::create_dir_all(racine.join("Bureau")).unwrap();
+        fs::write(racine.join("Bureau/autre.png"), b"x").unwrap();
+        fs::write(racine.join("2026-12/notes.txt"), b"x").unwrap();
+
+        let inventaire: Vec<_> = bibliotheque
+            .inventaire()
+            .captures
+            .into_iter()
+            .map(|f| (f.nom, f.visible))
+            .collect();
+        // Décembre, puis novembre, l'image renommée au bout, puis octobre.
+        assert_eq!(inventaire.len(), 7);
+        assert_eq!(inventaire[4].1, renommee);
+        for n in [0, 1, 2, 3, 5, 7, 9] {
+            let dernieres: Vec<_> = bibliotheque
+                .dernieres(n)
+                .into_iter()
+                .map(|r| (r.nom, r.visible))
+                .collect();
+            assert_eq!(dernieres, inventaire[..n.min(7)], "les {n} dernières");
+        }
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une capture récente se copie comme dans la bibliothèque : avec son document, l'image
+    /// qu'il rend ; sans document — une image renommée —, telle qu'elle est.
+    #[test]
+    fn une_image_visible_retrouve_son_document() {
+        let racine = dossier("entree-de-l-image");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        ajouter_un_masque(&entree);
+        assert_eq!(entree_de_l_image(&entree.visible), entree);
+        let masquee = sortie_de_l_entree(&entree_de_l_image(&entree.visible), &Tampon::AUCUN)
+            .unwrap()
+            .image;
+        assert_ne!(masquee, capture(), "le masque n'est pas passé");
+        let renommee = racine.join("2026-11/zut.png");
+        fs::write(&renommee, encoder_png(&capture()).unwrap()).unwrap();
+        let sans_document = entree_de_l_image(&renommee);
+        assert!(!sans_document.document.is_file());
+        assert_eq!(
+            sortie_de_l_entree(&sans_document, &Tampon::AUCUN)
+                .unwrap()
+                .image,
+            capture()
+        );
+        let ailleurs = entree_de_l_image(Path::new("/ailleurs/plan.png"));
+        assert_eq!(ailleurs.document, PathBuf::new());
         let _ = fs::remove_dir_all(&racine);
     }
 

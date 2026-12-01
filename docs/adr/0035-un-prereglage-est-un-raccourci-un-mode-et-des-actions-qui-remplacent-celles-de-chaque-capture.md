@@ -1,7 +1,7 @@
 # ADR 0035 — Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture
 
 - **Date** : 2026-11-21
-- **Statut** : proposé
+- **Statut** : proposé, complété par ADR 0043
 - **Portée** : les préréglages de capture (issue #34) — les champs `apres_capture` et
   `prereglages` de la configuration, en version 6, et le raccourci d'un préréglage
   (`coeur/src/prereglage.rs`, `coeur/src/configuration.rs`) ; l'enregistrement des raccourcis

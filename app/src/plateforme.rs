@@ -477,6 +477,10 @@ pub enum ElementDeMenu {
         id: String,
         texte: String,
         coche: Option<bool>,
+        /// Grisé quand faux.
+        actif: bool,
+        /// Le raccourci qui fait la même chose, montré à droite (issue #61).
+        raccourci: Option<crate::raccourci::Declencheur>,
     },
     Sous {
         texte: String,
@@ -490,9 +494,8 @@ pub enum ElementDeMenu {
 /// arrive par [`choix_des_menus`], comme ceux du menu de l'icône.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn menu_contextuel(titre: &str, elements: &[ElementDeMenu]) -> Result<(), String> {
-    use tray_icon::menu::{ContextMenu, Menu};
-    let menu = Menu::new();
-    remplir_le_menu(&|e| menu.append(e).map_err(|e| e.to_string()), elements)?;
+    use tray_icon::menu::ContextMenu;
+    let menu = construire_le_menu(elements)?;
     let poignee = Poignee::de_la_fenetre(titre)?;
     // La vue et la fenêtre sont tenues par la poignée tout le temps du menu.
     #[cfg(target_os = "macos")]
@@ -523,20 +526,30 @@ fn remplir_le_menu(
                 id,
                 texte,
                 coche: None,
-            } => ajouter(&MenuItem::with_id(id.as_str(), texte, true, None))?,
+                actif,
+                raccourci,
+            } => {
+                let (texte, equivalent) = texte_et_equivalent(texte, *raccourci);
+                ajouter(&MenuItem::with_id(id.as_str(), texte, *actif, equivalent))?
+            }
             ElementDeMenu::Choix {
                 id,
                 texte,
                 coche: Some(coche),
-            } => ajouter(&CheckMenuItem::with_id(
-                id.as_str(),
-                texte,
-                true,
-                *coche,
-                None,
-            ))?,
+                actif,
+                raccourci,
+            } => {
+                let (texte, equivalent) = texte_et_equivalent(texte, *raccourci);
+                ajouter(&CheckMenuItem::with_id(
+                    id.as_str(),
+                    texte,
+                    *actif,
+                    *coche,
+                    equivalent,
+                ))?
+            }
             ElementDeMenu::Sous { texte, elements } => {
-                let sous = Submenu::new(texte, true);
+                let sous = Submenu::new(texte_pour_muda(texte), true);
                 remplir_le_menu(&|e| sous.append(e).map_err(|e| e.to_string()), elements)?;
                 ajouter(&sous)?;
             }
@@ -546,9 +559,50 @@ fn remplir_le_menu(
     Ok(())
 }
 
+/// Le texte d'un menu tel que muda l'affiche : un `&` seul y marque la lettre mnémonique —
+/// muda le retire sous macOS, Windows souligne la lettre qui suit. Le nom d'un préréglage ou
+/// d'une application en porte peut-être un : « Zone & copier » perdrait le sien. Doublé, il
+/// s'affiche tel quel.
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", test)),
+    allow(dead_code)
+)]
+fn texte_pour_muda(texte: &str) -> String {
+    texte.replace('&', "&&")
+}
+
+/// Le texte d'un choix et l'équivalent clavier qui l'accompagne. Sous macOS, le raccourci
+/// est un équivalent du menu, aligné à droite comme dans tout menu d'Apple : la touche même
+/// que le système enregistre ; sous Windows, il suit une tabulation, qui l'aligne à droite.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn texte_et_equivalent(
+    texte: &str,
+    raccourci: Option<crate::raccourci::Declencheur>,
+) -> (String, Option<tray_icon::menu::accelerator::Accelerator>) {
+    #[cfg(target_os = "macos")]
+    {
+        let equivalent = raccourci.map(|declencheur| {
+            let touche = crate::raccourci::touche_du(declencheur);
+            tray_icon::menu::accelerator::Accelerator::new(touche.mods, touche.key)
+        });
+        (texte_pour_muda(texte), equivalent)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        (
+            crate::menu_de_l_icone::libelle(
+                &texte_pour_muda(texte),
+                raccourci,
+                crate::raccourci::Systeme::Windows,
+            ),
+            None,
+        )
+    }
+}
+
 /// Les choix faits dans un menu qui n'est pas celui de l'icône — le menu d'une épingle —,
-/// d'où qu'ils arrivent : par le menu de l'icône, qui les fait suivre, ou, sans icône, par
-/// le canal de muda.
+/// d'où qu'ils arrivent : par le gestionnaire du menu de l'icône, qui les fait suivre, ou,
+/// sans icône, par le canal de muda.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 type CanalDesMenus = (
     std::sync::mpsc::Sender<String>,
@@ -1219,136 +1273,40 @@ impl raw_window_handle::HasWindowHandle for Poignee {
     }
 }
 
-/// Ce que demande le menu de l'icône.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
-pub enum ActionDuMenu {
-    Capturer,
-    Bibliotheque,
-    Editeur,
-    /// Les réglages (issue #21).
-    Reglages,
-    Accueil,
-    Quitter,
-    /// Installer la version trouvée, ou relancer celle qui est installée (ADR 0026).
-    MiseAJour,
-    /// Les épingles (issue #36).
-    EpinglerUnFichier,
-    EpinglerLePressePapiers,
-    MasquerLesEpingles,
-    DeverrouillerLesEpingles,
-}
-
 /// L'icône de la barre des menus (macOS) ou de la zone de notification (Windows), et son
-/// menu. Absente sous Linux.
+/// menu, fait de ce que décrit [`crate::menu_de_l_icone::elements`] et refait quand la
+/// description change (issue #61). Absente sous Linux.
+///
+/// Le menu remplacé reste en vie jusqu'au remplacement suivant : relâché aussitôt, il se
+/// fermerait sous le pointeur s'il était ouvert — macOS en arrête le suivi —, ou serait
+/// détruit pendant que Windows l'affiche. Ses choix arrivent encore : leur identifiant dit
+/// tout ce qu'ils demandent.
 pub struct BarreDesMenus {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    _icone: tray_icon::TrayIcon,
+    icone: tray_icon::TrayIcon,
+    /// Ce que le menu montre, et le menu lui-même, puis celui qu'il a remplacé.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    ids: Vec<(tray_icon::menu::MenuId, ActionDuMenu)>,
-    actions: std::sync::mpsc::Receiver<ActionDuMenu>,
-    /// Le menu, et l'élément de la mise à jour avec son séparateur, posés en tête quand une
-    /// version est à installer ou installée.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    menu: tray_icon::menu::Menu,
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    mise_a_jour: (
-        tray_icon::menu::MenuItem,
-        tray_icon::menu::PredefinedMenuItem,
-        std::cell::Cell<bool>,
-    ),
-    /// *Masquer les épingles* — ou *Montrer* — et *Déverrouiller les épingles*.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    epingles: (tray_icon::menu::MenuItem, tray_icon::menu::MenuItem),
+    montre: std::cell::RefCell<(
+        Vec<ElementDeMenu>,
+        tray_icon::menu::Menu,
+        Option<tray_icon::menu::Menu>,
+    )>,
+    /// L'identifiant de chaque choix fait, dans l'ordre.
+    actions: std::sync::mpsc::Receiver<String>,
 }
 
 impl BarreDesMenus {
     /// À appeler une fois la boucle d'événements lancée — à la création de l'application.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub fn installer(ctx: &eframe::egui::Context, raccourci: &str) -> Result<Self, String> {
-        use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    pub fn installer(
+        ctx: &eframe::egui::Context,
+        raccourci: &str,
+        elements: Vec<ElementDeMenu>,
+    ) -> Result<Self, String> {
+        use tray_icon::menu::MenuEvent;
         use tray_icon::{Icon, TrayIconBuilder};
 
-        // Sous macOS, le raccourci se montre en équivalent clavier, aligné à droite comme
-        // dans tout menu d'Apple — c'est celui de `raccourci::touche()`. Sous Windows, une
-        // tabulation l'aligne à droite.
-        #[cfg(target_os = "macos")]
-        let (capturer, equivalent) = {
-            use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
-            let _ = raccourci;
-            (
-                crate::langue::tr().commun.capturer_une_zone.to_owned(),
-                Some(Accelerator::new(
-                    Modifiers::SHIFT | Modifiers::META,
-                    Code::Digit4,
-                )),
-            )
-        };
-        #[cfg(not(target_os = "macos"))]
-        let (capturer, equivalent) = (
-            format!(
-                "{}\t{raccourci}",
-                crate::langue::tr().commun.capturer_une_zone
-            ),
-            None,
-        );
-        let commun = &crate::langue::tr().commun;
-        let elements = [
-            (capturer, ActionDuMenu::Capturer),
-            (
-                commun.ouvrir_la_bibliotheque.to_owned(),
-                ActionDuMenu::Bibliotheque,
-            ),
-            (commun.ouvrir_l_editeur.to_owned(), ActionDuMenu::Editeur),
-            (
-                format!("{}…", crate::reglages::nom()),
-                ActionDuMenu::Reglages,
-            ),
-            ("Capture-Craft…".to_owned(), ActionDuMenu::Accueil),
-        ];
-        let menu = Menu::new();
-        let mut ids = Vec::new();
-        let e = &crate::langue::tr().epingle;
-        let masquer = MenuItem::new(e.masquer_les_epingles, false, None);
-        let deverrouiller = MenuItem::new(e.deverrouiller_les_epingles, false, None);
-        for (rang, (texte, action)) in elements.into_iter().enumerate() {
-            let raccourci_du_menu = if action == ActionDuMenu::Capturer {
-                equivalent
-            } else {
-                None
-            };
-            let element = MenuItem::new(texte, true, raccourci_du_menu);
-            ids.push((element.id().clone(), action));
-            menu.append(&element).map_err(|e| e.to_string())?;
-            // Les épingles, entre l'éditeur et les réglages.
-            if rang == 2 {
-                let fichier = MenuItem::new(e.epingler_un_fichier, true, None);
-                let presse = MenuItem::new(e.epingler_le_presse_papiers, true, None);
-                ids.push((fichier.id().clone(), ActionDuMenu::EpinglerUnFichier));
-                ids.push((presse.id().clone(), ActionDuMenu::EpinglerLePressePapiers));
-                ids.push((masquer.id().clone(), ActionDuMenu::MasquerLesEpingles));
-                ids.push((
-                    deverrouiller.id().clone(),
-                    ActionDuMenu::DeverrouillerLesEpingles,
-                ));
-                menu.append_items(&[
-                    &PredefinedMenuItem::separator(),
-                    &fichier,
-                    &presse,
-                    &masquer,
-                    &deverrouiller,
-                    &PredefinedMenuItem::separator(),
-                ])
-                .map_err(|e| e.to_string())?;
-            }
-        }
-        let quitter = MenuItem::new(crate::langue::tr().menu.quitter, true, None);
-        ids.push((quitter.id().clone(), ActionDuMenu::Quitter));
-        let mise_a_jour = MenuItem::new("", true, None);
-        ids.push((mise_a_jour.id().clone(), ActionDuMenu::MiseAJour));
-        menu.append_items(&[&PredefinedMenuItem::separator(), &quitter])
-            .map_err(|e| e.to_string())?;
-
+        let menu = construire_le_menu(&elements)?;
         let modele = cfg!(target_os = "macos");
         let cote = 36;
         let icone =
@@ -1363,84 +1321,67 @@ impl BarreDesMenus {
         let barre = barre.build().map_err(|e| e.to_string())?;
 
         let (vers, actions) = std::sync::mpsc::channel();
-        let table = ids.clone();
         let reveil = ctx.clone();
         // Un choix d'un autre menu — celui d'une épingle — suit, par son propre canal.
         MenuEvent::set_event_handler(Some(move |evenement: MenuEvent| {
-            if let Some((_, action)) = table.iter().find(|(id, _)| *id == evenement.id) {
-                let _ = vers.send(*action);
+            if crate::menu_de_l_icone::est_du_menu(&evenement.id.0) {
+                let _ = vers.send(evenement.id.0);
             } else {
                 let _ = autres_menus().0.send(evenement.id.0);
             }
             reveil.request_repaint();
         }));
         Ok(BarreDesMenus {
-            _icone: barre,
-            ids,
+            icone: barre,
+            montre: std::cell::RefCell::new((elements, menu, None)),
             actions,
-            menu,
-            mise_a_jour: (
-                mise_a_jour,
-                PredefinedMenuItem::separator(),
-                std::cell::Cell::new(false),
-            ),
-            epingles: (masquer, deverrouiller),
         })
     }
 
-    /// Accorde les éléments des épingles à leur état : *Masquer* ou *Montrer*, s'il y en a ;
-    /// *Déverrouiller*, si l'une l'est.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub fn epingles(&self, etat: crate::epingle::Etat) {
-        let e = &crate::langue::tr().epingle;
-        let (masquer, deverrouiller) = &self.epingles;
-        masquer.set_text(if etat.masquees {
-            e.montrer_les_epingles
-        } else {
-            e.masquer_les_epingles
-        });
-        masquer.set_enabled(etat.nombre > 0);
-        deverrouiller.set_enabled(etat.verrouillees > 0);
-    }
-
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn epingles(&self, _etat: crate::epingle::Etat) {}
-
-    /// Montre en tête du menu ce qu'il y a à faire de la mise à jour — « Installer la
-    /// version… », « Relancer pour passer à… » —, ou rien.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub fn mise_a_jour(&self, texte: Option<&str>) {
-        let (element, separateur, present) = &self.mise_a_jour;
-        match texte {
-            Some(texte) => {
-                element.set_text(texte);
-                if !present.get() && self.menu.prepend_items(&[element, separateur]).is_ok() {
-                    present.set(true);
-                }
-            }
-            None if present.get() => {
-                let _ = self.menu.remove(element);
-                let _ = self.menu.remove(separateur);
-                present.set(false);
-            }
-            None => {}
-        }
-    }
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn mise_a_jour(&self, _texte: Option<&str>) {}
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn installer(_ctx: &eframe::egui::Context, _raccourci: &str) -> Result<Self, String> {
+    pub fn installer(
+        _ctx: &eframe::egui::Context,
+        _raccourci: &str,
+        _elements: Vec<ElementDeMenu>,
+    ) -> Result<Self, String> {
         Err(crate::langue::tr().menu.pas_d_icone_sous_linux.into())
     }
 
-    /// La prochaine action demandée, s'il y en a une.
-    pub fn action(&self) -> Option<ActionDuMenu> {
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
-        let _ = &self.ids;
-        self.actions.try_recv().ok()
+    /// Refait le menu, s'il ne montre pas déjà `elements`. Un menu qui ne se construit pas
+    /// laisse le précédent, et l'erreur est rendue une fois.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn accorder(&self, elements: Vec<ElementDeMenu>) -> Result<(), String> {
+        let mut montre = self.montre.borrow_mut();
+        if montre.0 == elements {
+            return Ok(());
+        }
+        let nouveau = construire_le_menu(&elements);
+        montre.0 = elements;
+        let nouveau = nouveau?;
+        self.icone.set_menu(Some(Box::new(nouveau.clone())));
+        let remplace = std::mem::replace(&mut montre.1, nouveau);
+        montre.2 = Some(remplace);
+        Ok(())
     }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    pub fn accorder(&self, _elements: Vec<ElementDeMenu>) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Le prochain choix fait dans le menu, s'il y en a un.
+    pub fn action(&self) -> Option<crate::menu_de_l_icone::ActionDuMenu> {
+        self.actions
+            .try_iter()
+            .find_map(|id| crate::menu_de_l_icone::ActionDuMenu::depuis_l_identifiant(&id))
+    }
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn construire_le_menu(elements: &[ElementDeMenu]) -> Result<tray_icon::menu::Menu, String> {
+    let menu = tray_icon::menu::Menu::new();
+    remplir_le_menu(&|e| menu.append(e).map_err(|e| e.to_string()), elements)?;
+    Ok(menu)
 }
 
 /// L'icône de la barre des menus : les quatre coins d'un viseur autour d'une zone.
@@ -1517,6 +1458,15 @@ pub fn pictogramme(cote: u32, modele: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #61 : le nom d'un préréglage ou d'une application s'affiche tel quel dans le
+    /// menu, `&` compris — muda ne doit pas y voir une lettre mnémonique.
+    #[test]
+    fn une_esperluette_reste_dans_le_menu() {
+        assert_eq!(texte_pour_muda("Zone & copier"), "Zone && copier");
+        assert_eq!(texte_pour_muda("R&D"), "R&&D");
+        assert_eq!(texte_pour_muda("Capturer une zone"), "Capturer une zone");
+    }
 
     fn alpha(octets: &[u8], cote: u32, x: u32, y: u32) -> u8 {
         octets[((y * cote + x) * 4 + 3) as usize]

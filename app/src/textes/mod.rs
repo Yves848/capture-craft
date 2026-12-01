@@ -687,10 +687,21 @@ pub struct Raccourci {
 
 /// Le menu de l'icône, dans la barre des menus ou la zone de notification.
 pub struct Menu {
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub quitter: S,
     #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
     pub pas_d_icone_sous_linux: S,
+    /// Les captures que lance le menu, à côté de *Capturer une zone* (issue #61).
+    pub capturer_une_fenetre: S,
+    pub capturer_l_ecran: S,
+    pub capturer_du_texte: S,
+    /// Le sous-menu des dernières captures : un clic en copie une.
+    pub copier_une_capture_recente: S,
+    /// Ce qu'il montre tant que la bibliothèque est vide.
+    pub aucune_capture: S,
+    /// Une capture récente : quand elle a été prise, puis l'application d'où elle vient.
+    pub capture_recente: fn(&str, &str) -> String,
+    /// Le préréglage choisi dans le menu n'est plus dans la configuration.
+    pub prereglage_disparu: S,
 }
 
 /// La capture du système.
