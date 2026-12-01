@@ -2,8 +2,8 @@
 //! ses captures — le filigrane (issue #21), leur réduction à 1× (issue #31), leur vignette
 //! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), ce qui
 //! suit chacune et les préréglages (issue #34), la langue du texte qu'on y reconnaît
-//! (issue #35) — ou pour toute l'application — sa langue
-//! (issue #27), la façon dont elle se met à jour (issue #28).
+//! (issue #35), le projet où elles se rangent (issue #68) — ou pour toute l'application — sa
+//! langue (issue #27), la façon dont elle se met à jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
 //! se copie tel quel d'une machine à l'autre (ADR 0019). Comme le document (ADR 0005), elle
@@ -21,7 +21,7 @@ use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 6;
+pub const VERSION_CONFIGURATION: u32 = 7;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
@@ -38,6 +38,8 @@ const VERSION_DU_CADRE: u32 = 5;
 const VERSION_DES_PREREGLAGES: u32 = 6;
 /// La version qui a ajouté la langue du texte reconnu (issue #35, ADR 0039).
 const VERSION_DU_TEXTE_RECONNU: u32 = 6;
+/// La version qui a ajouté le projet des nouvelles captures (issue #68, ADR 0045).
+const VERSION_DU_PROJET: u32 = 7;
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +80,13 @@ pub struct Configuration {
     pub prereglages: Vec<Prereglage>,
     /// La lecture du texte d'une zone (issue #35, ADR 0039). Par défaut, elle ne s'écrit pas.
     pub texte_reconnu: ReglageDuTexteReconnu,
+    /// Le projet en cours, où se rangent les nouvelles captures : un dossier de la
+    /// bibliothèque (issue #68, ADR 0045). Absent, sans projet, et alors pas écrit.
+    ///
+    /// Un nom que [`crate::nom_de_projet`] rend tel quel : la configuration se copie d'une
+    /// machine à l'autre (ADR 0019), et un nom qu'un des trois systèmes refuserait pour un
+    /// dossier y ferait échouer chaque capture.
+    pub projet: Option<String>,
 }
 
 /// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0039).
@@ -239,6 +248,8 @@ struct Ecrite<'a> {
     prereglages: &'a Vec<Prereglage>,
     #[serde(skip_serializing_if = "ReglageDuTexteReconnu::est_par_defaut")]
     texte_reconnu: &'a ReglageDuTexteReconnu,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    projet: &'a Option<String>,
 }
 
 fn par_defaut(actions: &&Actions) -> bool {
@@ -272,6 +283,7 @@ impl Serialize for Configuration {
             apres_capture: &self.apres_capture,
             prereglages: &self.prereglages,
             texte_reconnu: &self.texte_reconnu,
+            projet: &self.projet,
         }
         .serialize(s)
     }
@@ -301,7 +313,8 @@ impl Default for Configuration {
     /// Aucun filigrane posé nulle part, la langue du système, les mises à jour automatiques,
     /// les captures telles qu'elles sont prises, la vignette à droite, ouverte après un
     /// glisser, les fenêtres détourées, aucun cadre posé d'office, la vignette seule après
-    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur.
+    /// chaque capture, aucun préréglage, la langue du texte reconnu cherchée par le moteur,
+    /// les captures rangées sans projet.
     fn default() -> Self {
         Configuration {
             format: FORMAT_CONFIGURATION.into(),
@@ -315,6 +328,7 @@ impl Default for Configuration {
             apres_capture: Actions::default(),
             prereglages: Vec::new(),
             texte_reconnu: ReglageDuTexteReconnu::default(),
+            projet: None,
         }
     }
 }
@@ -361,6 +375,8 @@ struct Lue {
     /// De même, la version 6.
     #[serde(default)]
     texte_reconnu: Option<ReglageDuTexteReconnu>,
+    #[serde(default)]
+    projet: Option<String>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -373,7 +389,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
+        if self.projet.is_some() {
+            VERSION_DU_PROJET
+        } else if !self.apres_capture.est_par_defaut() || !self.prereglages.is_empty() {
             VERSION_DES_PREREGLAGES
         } else if !self.texte_reconnu.est_par_defaut() {
             VERSION_DU_TEXTE_RECONNU
@@ -504,6 +522,23 @@ impl Configuration {
                 )));
             }
         }
+        // Et pour le projet : la 0.10.0, en version 6, refuserait le champ.
+        if let Some(projet) = &lue.projet {
+            if lue.version < VERSION_DU_PROJET {
+                return Err(illisible(format!(
+                    "le champ « projet » est de la version {VERSION_DU_PROJET} du format, et la \
+                     configuration se déclare en version {}",
+                    lue.version
+                )));
+            }
+            if crate::nom_de_projet(projet).as_deref() != Some(projet.as_str()) {
+                return Err(illisible(format!(
+                    "« {projet} » ne peut pas nommer un projet : un nom de dossier sans \
+                     / \\ : * ? \" < > |, ni espace ou point aux bouts, d'au plus soixante \
+                     caractères, qui n'a pas la forme d'un mois et que Windows ne réserve pas"
+                )));
+            }
+        }
         let configuration = Configuration {
             format: FORMAT_CONFIGURATION.into(),
             filigrane: lue.filigrane,
@@ -516,6 +551,7 @@ impl Configuration {
             apres_capture: lue.apres_capture.unwrap_or_default(),
             prereglages,
             texte_reconnu: lue.texte_reconnu.unwrap_or_default(),
+            projet: lue.projet,
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -600,9 +636,10 @@ mod tests {
     #[test]
     fn refuse_l_inconnu_en_le_disant() {
         let json = Configuration::default().ecrire();
-        let plus_recente = json.replace("\"version\": 1", "\"version\": 7");
+        let suivante = VERSION_CONFIGURATION + 1;
+        let plus_recente = json.replace("\"version\": 1", &format!("\"version\": {suivante}"));
         let erreur = Configuration::lire(&plus_recente).unwrap_err().to_string();
-        assert!(erreur.contains("version 7"), "{erreur}");
+        assert!(erreur.contains(&format!("version {suivante}")), "{erreur}");
 
         let mut valeur: serde_json::Value = serde_json::from_str(&json).unwrap();
         valeur["raccourci"] = "⇧⌘4".into();
@@ -972,7 +1009,11 @@ mod tests {
     #[test]
     fn la_langue_du_texte_reconnu_demande_la_version_6() {
         let defaut = Configuration::default();
-        assert!(!defaut.ecrire().contains("texte_reconnu"), "{}", defaut.ecrire());
+        assert!(
+            !defaut.ecrire().contains("texte_reconnu"),
+            "{}",
+            defaut.ecrire()
+        );
 
         let francais = Configuration {
             texte_reconnu: ReglageDuTexteReconnu {
@@ -982,7 +1023,10 @@ mod tests {
         };
         let json = francais.ecrire();
         assert_eq!(version_ecrite(&francais), 6);
-        assert!(json.contains("\"texte_reconnu\": {\n    \"langue\": \"fr\""), "{json}");
+        assert!(
+            json.contains("\"texte_reconnu\": {\n    \"langue\": \"fr\""),
+            "{json}"
+        );
         assert_eq!(Configuration::lire(&json).unwrap(), francais);
 
         for ancienne in [1, 2, 3, 4, 5] {
@@ -1005,6 +1049,65 @@ mod tests {
         let lue = Configuration::lire(&vide).unwrap();
         assert_eq!(lue.texte_reconnu, ReglageDuTexteReconnu::default());
         assert_eq!(version_ecrite(&lue), 1, "réécrite, elle redescend");
+    }
+
+    /// Le projet en cours demande la version 7 ; sans projet, rien ne s'écrit, et la 0.10.0
+    /// lit encore le fichier. Déclaré plus ancien, il est refusé — la 0.10.0 refuserait le
+    /// champ.
+    #[test]
+    fn le_projet_demande_la_version_7() {
+        let defaut = Configuration::default();
+        assert!(!defaut.ecrire().contains("projet"), "{}", defaut.ecrire());
+
+        let client = Configuration {
+            projet: Some("Client A".into()),
+            ..Configuration::default()
+        };
+        let json = client.ecrire();
+        assert_eq!(version_ecrite(&client), 7);
+        assert!(json.contains("\"projet\": \"Client A\""), "{json}");
+        assert_eq!(Configuration::lire(&json).unwrap(), client);
+
+        for ancienne in 1..=6 {
+            let declare = json.replace("\"version\": 7", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« projet »") && erreur.contains("version 7"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        let revenue = Configuration {
+            projet: None,
+            ..client
+        };
+        assert_eq!(version_ecrite(&revenue), 1, "sans projet, elle redescend");
+    }
+
+    /// La garde : la configuration se copie d'une machine à l'autre. Un projet qu'un système
+    /// refuserait pour nom de dossier — ou qui sortirait de la bibliothèque, ou se lirait
+    /// comme un mois — y ferait échouer chaque capture, ou la rangerait ailleurs.
+    #[test]
+    fn un_projet_qui_ne_nomme_pas_un_dossier_est_refuse() {
+        let json = Configuration {
+            projet: Some("Client A".into()),
+            ..Configuration::default()
+        }
+        .ecrire();
+        for mauvais in [
+            "../Ailleurs",
+            "/tmp/x",
+            r"C:\\Windows",
+            ".originaux",
+            "2026-11",
+            "CON",
+            "Client A ",
+            "a:b",
+            "",
+        ] {
+            let ecrit = json.replace("\"Client A\"", &serde_json::to_string(mauvais).unwrap());
+            let erreur = Configuration::lire(&ecrit).map(|c| c.projet);
+            assert!(erreur.is_err(), "{mauvais:?} : {erreur:?}");
+        }
     }
 
     /// Écrite à la main, même à ses valeurs par défaut, la vignette demande la version 4 : la

@@ -40,6 +40,55 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les projets** (issue #68). La bibliothèque range aussi par projet : un dossier par projet
+dans `Images\Capture-Craft`, à côté des mois, qui ne contient que des images aplaties. Les
+originaux et les documents restent dans le dossier caché `.originaux` : copier ou compresser
+le dossier d'un projet pour le remettre à un client n'emporte rien d'autre que les images.
+
+**Avant d'essayer** : choisir un projet écrit la configuration en version 7, que la 0.10.0
+installée **refuse en entier, filigrane compris** — elle le dit à l'accueil. Avant de revenir
+à la version installée, choisis *Sans projet* dans le menu de l'icône de l'essai : la
+configuration redevient lisible. La 0.10.0 ne voit pas les captures des projets ; elles ne
+craignent rien, elle les ignore.
+
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe` :
+
+- **le menu de l'icône** : *Projet : aucun ▸* montre *Sans projet*, coché, puis *Nouveau
+  projet…*. Choisis *Nouveau projet…* : la fenêtre de la bibliothèque s'ouvre, un champ *Nom
+  du projet* en bas de la colonne de gauche, le curseur dedans. Tape « Client A », `Entrée` ;
+- **la colonne** : « Client A » y est, avec un point de couleur — les nouvelles captures y
+  vont — et la grille est vide, qui le dit. Le pied de la colonne dit « Nouvelles captures :
+  Client A ». Rouvre le menu de l'icône : il s'appelle *Projet : Client A*, et « Client A »
+  y est coché ;
+- **une capture** : `Impr. écran`, une zone. Dans l'Explorateur, elle est dans
+  `Images\Capture-Craft\Client A\2026-12\`, **seule** : ni `.json` ni original à côté,
+  même avec les fichiers cachés affichés. Dans la fenêtre, elle est dans « Client A », dans
+  *Toutes les captures*, et pas dans *Sans projet* ;
+- **déplacer** : clic droit sur une ancienne capture, *Déplacer vers ▸ Client A*. Elle quitte
+  *Sans projet*, entre dans « Client A » ; ouvre-la dans l'éditeur : ses annotations sont
+  là, modifiables. Dans l'Explorateur, fichiers cachés affichés, `.originaux\Client A\<mois>\`
+  a ses deux PNG, son `.json` et son `.txt` — le texte lu (issue #63) —, et il n'en reste rien
+  sous `.originaux\<mois>\`. Cherche dans la fenêtre un mot que l'image montre : elle répond,
+  sans que le compte « texte de N à lire » remonte. *Déplacer vers ▸ Sans projet* la remet ;
+- **la capture ouverte dans l'éditeur** : ouvre une capture dans l'éditeur, puis, dans la
+  fenêtre, essaie de la déplacer : le bandeau refuse, et dit pourquoi. Ferme-la dans
+  l'éditeur : le déplacement passe ;
+- **changer de projet** : dans le menu de l'icône, *Sans projet*, puis une capture : elle va
+  dans le mois de la racine, comme avant. Dans la fenêtre, choisis « Client A » dans la
+  colonne : le bouton *Y ranger les nouvelles captures* le refait ;
+- **un nom refusé** : *Nouveau projet* (le `+` de la colonne), « 2026-11 » puis `Entrée` : le
+  bandeau refuse un nom en forme de mois, et le champ garde ce que tu as tapé ; `Échap` le
+  ferme. « con » est refusé aussi : Windows réserve ce nom ;
+- **un projet renommé dans l'Explorateur** : renomme `Client A` en `Client Z`. Reviens dans la
+  fenêtre : « Client Z » y est, ses captures s'ouvrent, mais sans leurs annotations, et
+  l'avis en tête parle d'originaux sans image — restés sous l'ancien nom. *Restaurer les
+  images* refait « Client A » et ses images annotées, à côté de « Client Z », qui garde ses
+  copies sans annotations. C'est le prix connu de l'ADR 0045 : dis-moi s'il est trop cher.
+
+Vu sous Linux : les tests — la bibliothèque, la configuration, la fenêtre et le menu, sans
+écran. **Jamais vu** : tout le reste, sur le PC — la colonne dessinée, le champ du nom, le
+sous-menu coché de la zone de notification, l'Explorateur.
+
 **La sélection : l'écran entier, la dernière zone, le carré, les proportions** (issue #59).
 La barre en bas de la sélection montre maintenant quatre modes, chacun avec sa lettre —
 *Zone*, *Fenêtre* `W`, *Écran* `F`, *Texte* `T` —, puis le bouton des proportions, *Libre* ˄.

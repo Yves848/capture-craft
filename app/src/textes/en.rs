@@ -563,8 +563,8 @@ pub static TEXTES: Textes = Textes {
             format!("{touche} freezes the screens; what you capture lands here, by month.")
         },
         rien_ne_repond: |recherche| format!("Nothing matches “{recherche}”"),
-        portee_de_la_recherche: "The search looks at the app, the window title, the date and \
-                                 the text in the images.",
+        portee_de_la_recherche: "The search looks at the app, the window title, the project, the \
+                                 date and the text in the images.",
         afficher_dans_le_finder: "Show in Finder",
         afficher_dans_l_explorateur: "Show in Explorer",
         ouvrir_son_dossier: "Open Its Folder",
@@ -578,13 +578,14 @@ pub static TEXTES: Textes = Textes {
             ),
         },
         orphelines: |n| match n {
-            1 => "A capture no longer has a visible image — deleted outside Capture-Craft? Its \
-                  original, with what its masks hid, remains in the hidden folder .originaux."
+            1 => "A capture no longer has a visible image — deleted, or its project renamed, \
+                  outside Capture-Craft? Its original, with what its masks hid, remains in the \
+                  hidden folder .originaux."
                 .to_owned(),
             n => format!(
-                "{n} captures no longer have a visible image — deleted outside Capture-Craft? \
-                 Their originals, with what their masks hid, remain in the hidden folder \
-                 .originaux."
+                "{n} captures no longer have a visible image — deleted, or their project \
+                 renamed, outside Capture-Craft? Their originals, with what their masks hid, \
+                 remain in the hidden folder .originaux."
             ),
         },
         ne_se_lit_pas: |e| format!("Can't be read: {e}"),
@@ -599,6 +600,49 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "the system doesn't say where the user's Pictures folder is",
         aucun_nom_libre: "ten thousand captures under the same name: no free name",
         ni_document_ni_original: "neither document nor original image",
+        nom_de_projet_refuse: |nom| {
+            format!(
+                "“{nom}” can't name a project: it must not be a month (YYYY-MM), nor a name \
+                 Windows reserves, and needs at least one letter or digit"
+            )
+        },
+        ne_se_deplace_pas: |nom| format!("“{nom}” can't be moved: its name isn't a capture's"),
+        nom_deja_pris: |chemin| {
+            format!("Nothing moved: {chemin} already exists, and nothing is replaced")
+        },
+        deplacement_annule: |e| format!("Nothing moved — {e}"),
+        projets: "Projects",
+        toutes_les_captures: "All Captures",
+        sans_projet: "No Project",
+        nouveau_projet: "New Project",
+        nom_du_projet: "Project name",
+        nouvelles_captures: |projet| match projet {
+            Some(projet) => format!("New captures: {projet}"),
+            None => "New captures: no project".to_owned(),
+        },
+        ranger_ici: "Save New Captures Here",
+        vont_ici: "New captures go here",
+        nouvelles_vont: |projet| match projet {
+            Some(projet) => format!("New captures go to “{projet}”"),
+            None => "New captures go to no project".to_owned(),
+        },
+        deplacer_vers: "Move To",
+        deplacee: |nom, projet| match projet {
+            Some(projet) => format!("“{nom}” is in “{projet}”"),
+            None => format!("“{nom}” has no project"),
+        },
+        ouverte_dans_l_editeur: "This capture is open in the editor: close it before moving it, \
+                                 or saving it would rewrite its image in the old place, without \
+                                 its original",
+        projet_vide: |projet| match projet {
+            Some(projet) => format!("No captures in “{projet}”"),
+            None => "No captures without a project".to_owned(),
+        },
+        projet_vide_detail: "Save new captures there, at the bottom left, or move a capture \
+                             there with a right click.",
+        deplacement_interrompu: |e, restes| {
+            format!("Move interrupted — {e}. These files did not go back to their place: {restes}")
+        },
         captures_choisies: |n| format!("{n} captures selected"),
     },
     reglages: Reglages {
@@ -849,6 +893,12 @@ pub static TEXTES: Textes = Textes {
         capture_recente: |quand, application| format!("{quand} — {application}"),
         prereglage_disparu: "This preset no longer exists: nothing was captured.",
         rouvrir_la_vignette: "Reopen Last Closed Thumbnail",
+        projet_en_cours: |projet| match projet {
+            Some(projet) => format!("Project: {projet}"),
+            None => "Project: None".to_owned(),
+        },
+        sans_projet: "No Project",
+        nouveau_projet: "New Project…",
     },
     capture: Capture {
         factice: "simulated capture",
@@ -942,6 +992,12 @@ pub static TEXTES: Textes = Textes {
         illisible: |raison| format!("the configuration is unreadable — {raison}"),
         pas_mise_de_cote: |fichier, e| {
             format!("{fichier} is unreadable and couldn't be set aside — {e}; it isn't replaced")
+        },
+        projet_pas_change: |raison| {
+            format!(
+                "The current project didn't change — {raison}. A change made in the settings \
+                 replaces it; until then, nothing overwrites it"
+            )
         },
     },
     tampons: Tampons {

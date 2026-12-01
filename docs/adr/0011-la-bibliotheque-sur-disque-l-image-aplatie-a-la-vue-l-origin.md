@@ -1,7 +1,7 @@
 # ADR 0011 — La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart
 
 - **Date** : 2026-11-19
-- **Statut** : accepté, complété par ADR 0048
+- **Statut** : accepté, complété par ADR 0045 (les projets) et ADR 0048 (le texte lu)
 - **Portée** : où et sous quel nom vivent les fichiers d'une capture —
   `coeur/src/bibliotheque.rs`, `app/src/bibliotheque.rs` —, et tout ce qui les lira : la
   vignette, l'éditeur, le futur index de recherche. Tranche le point 6 de

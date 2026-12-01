@@ -5,8 +5,18 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Une configuration qui a un projet en cours est en version 7 : la 0.10.0 la refuse en entier,
+filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
+
 ### Ajouté
 
+- Des projets dans la bibliothèque : un dossier par projet, à côté des mois, qui ne contient
+  que des images aplaties — leurs originaux et leurs documents restent sous `.originaux`, et
+  le dossier d'un projet se copie ou se compresse sans les emporter. Le menu de l'icône
+  choisit le projet des nouvelles captures ; la fenêtre de la bibliothèque les montre en
+  colonne, en crée, filtre la grille sur l'un d'eux, et change une capture de projet d'un
+  clic droit, ses fichiers ensemble — le texte lu compris. Les captures sans projet ne
+  bougent pas. ADR 0045 — #68.
 - La bibliothèque cherche dans le texte des images, dans sa fenêtre comme dans le tiroir de
   l'éditeur. Le texte se lit une fois, dans l'image d'origine, en tâche de fond : la capture
   qu'on vient de prendre d'abord, puis les anciennes. Il se garde à côté du document, dans
