@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
+    Actions, Configuration, Couleur, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
     SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
@@ -1061,6 +1061,7 @@ impl Chaine {
                     sur_une_ligne,
                 },
             )) => self.lire(ctx, indice, zone, sur_une_ligne),
+            Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -1283,6 +1284,40 @@ impl Chaine {
             .poser(Vignette::de_lecture(ecran, voisins, attente, sur_une_ligne));
         self.disposer_la_pile(ctx);
         plateforme::au_premier_plan();
+    }
+
+    /// Copie la couleur sous le pointeur (issue #66) : rien ne se capture, rien ne se range.
+    /// Comme une capture qui ne fait que copier, sans carte : la main revient à l'application
+    /// d'avant, où on la collera ; l'accueil ne se montre que pour une sélection lancée de
+    /// lui, ou pour ce qui doit se voir — un presse-papiers qui refuse, un écran manquant.
+    fn copier_la_couleur(&mut self, ctx: &egui::Context, couleur: Couleur) {
+        let Etat::Selection {
+            preparation,
+            depuis_l_accueil,
+            ..
+        } = std::mem::replace(&mut self.etat, Etat::Repos)
+        else {
+            return;
+        };
+        let texte = couleur.to_string();
+        let copie = match plateforme::copier_texte(ctx, &texte) {
+            Ok(()) => Message::dire((tr().accueil.couleur_copiee)(&texte)),
+            Err(e) => Message::signaler(e),
+        };
+        let (message, doit_se_voir) = ce_qui_se_dit(&preparation.avertissements, vec![copie]);
+        self.message = None;
+        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
+        // montrées.
+        match ou_dire(false, false, doit_se_voir, depuis_l_accueil) {
+            Ou::Accueil => {
+                self.message = message;
+                self.montrer_l_accueil(ctx);
+            }
+            Ou::Carte | Ou::Nulle => {
+                self.au_repos(ctx);
+                plateforme::rendre_la_main(self.appli_d_avant.take());
+            }
+        }
     }
 
     // --- L'éditeur ------------------------------------------------------------------------
