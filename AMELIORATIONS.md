@@ -88,6 +88,35 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-52 — Les thèmes et l'ombre des annotations
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #64, `docs/analyse/notice.md`
+
+Chaque outil de l'éditeur garde son style — sa couleur, sa taille, ses variantes, son ombre — :
+le bleu de la flèche ne va plus au rectangle, et ce qu'on change sur une sélection va aux
+outils des annotations choisies. Un thème est ce style par outil, nommé, dans la
+configuration, qui passe en version 7 : le menu *Thème* de la barre en change d'un geste et le
+donne aux annotations choisies, en une étape, sans toucher aux masques ; *Enregistrer dans* et
+*Nouveau thème…* y écrivent ; les réglages renomment et retirent. L'ombre se pose sous la
+ligne, la flèche, le rectangle, l'ellipse, le crayon, le texte, l'étape et le tampon : le
+document passe en version 7, que `ccraft` rend aux mêmes octets
+([ADR 0046](docs/adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)).
+**Vu marcher** : sous Linux, les tests, chaque garde vue rouge ; `cargo check` pour macOS et
+Windows. Sur l'écran virtuel du P720 : le menu *Thème*, le choix d'un thème, *Enregistrer
+dans* qui s'allume, le dialogue — nom pris refusé, Entrée —, le refus d'une configuration
+illisible, et les réglages qui renomment, retirent et refusent un nom pris. Cet essai a
+trouvé quatre défauts que les tests laissaient passer — le menu large de 600 points, la ligne
+éteinte qui se lisait allumée, Entrée sans effet, une étiquette qui chevauchait sa liste — :
+les trois premiers ont maintenant leur garde.
+
+**Jamais vu** : sur le PC, rien — la barre à 1280 points sous l'allure de Windows n'est que
+calculée ; l'ombre dans l'éditeur n'a été vue que par les tests du rendu. **Reste** : un nom
+de thème se tape dans les réglages comme celui d'un préréglage, appliqué à chaque lettre —
+« NOTICE » refusé laisse « NOTIC » dans le fichier tant qu'on ne l'a pas corrigé ; plusieurs
+styles par outil, à la Snagit, n'y sont pas (ADR 0046).
+
+**En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
+
 ### A-46 — Le zoom et le défilement de l'éditeur
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #56
