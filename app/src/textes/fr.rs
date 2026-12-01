@@ -587,7 +587,7 @@ pub static TEXTES: Textes = Textes {
         },
         rien_ne_repond: |recherche| format!("Rien ne répond à « {recherche} »"),
         portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre, \
-                                 la date et le texte des images.",
+                                 le projet, la date et le texte des images.",
         afficher_dans_le_finder: "Afficher dans le Finder",
         afficher_dans_l_explorateur: "Afficher dans l'Explorateur",
         ouvrir_son_dossier: "Ouvrir son dossier",
@@ -600,14 +600,14 @@ pub static TEXTES: Textes = Textes {
             ),
         },
         orphelines: |n| match n {
-            1 => "Une capture n'a plus d'image visible — effacée hors de Capture-Craft ? Son \
-                  original, avec ce que cachaient ses masques, reste dans le dossier caché \
-                  .originaux."
+            1 => "Une capture n'a plus d'image visible — effacée, ou son projet renommé, hors \
+                  de Capture-Craft ? Son original, avec ce que cachaient ses masques, reste dans \
+                  le dossier caché .originaux."
                 .to_owned(),
             n => format!(
-                "{n} captures n'ont plus d'image visible — effacées hors de Capture-Craft ? \
-                 Leurs originaux, avec ce que cachaient leurs masques, restent dans le dossier \
-                 caché .originaux."
+                "{n} captures n'ont plus d'image visible — effacées, ou leur projet renommé, \
+                 hors de Capture-Craft ? Leurs originaux, avec ce que cachaient leurs masques, \
+                 restent dans le dossier caché .originaux."
             ),
         },
         ne_se_lit_pas: |e| format!("Ne se lit pas : {e}"),
@@ -623,6 +623,54 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "le système ne dit pas où est le dossier Images de l'utilisateur",
         aucun_nom_libre: "dix mille captures sous le même nom : aucun nom libre",
         ni_document_ni_original: "ni document ni image d'origine",
+        nom_de_projet_refuse: |nom| {
+            format!(
+                "« {nom} » ne peut pas nommer un projet : il en faut un qui ne soit pas un mois \
+                 (AAAA-MM), ni un nom que Windows réserve, avec au moins une lettre ou un chiffre"
+            )
+        },
+        ne_se_deplace_pas: |nom| {
+            format!("« {nom} » ne se déplace pas : son nom n'est pas celui d'une capture")
+        },
+        nom_deja_pris: |chemin| {
+            format!("Rien n'a bougé : {chemin} existe déjà, et rien ne se remplace")
+        },
+        deplacement_annule: |e| format!("Rien n'a bougé — {e}"),
+        projets: "Projets",
+        toutes_les_captures: "Toutes les captures",
+        sans_projet: "Sans projet",
+        nouveau_projet: "Nouveau projet",
+        nom_du_projet: "Nom du projet",
+        nouvelles_captures: |projet| match projet {
+            Some(projet) => format!("Nouvelles captures : {projet}"),
+            None => "Nouvelles captures : sans projet".to_owned(),
+        },
+        ranger_ici: "Y ranger les nouvelles captures",
+        vont_ici: "Les nouvelles captures vont ici",
+        nouvelles_vont: |projet| match projet {
+            Some(projet) => format!("Les nouvelles captures vont dans « {projet} »"),
+            None => "Les nouvelles captures vont sans projet".to_owned(),
+        },
+        deplacer_vers: "Déplacer vers",
+        deplacee: |nom, projet| match projet {
+            Some(projet) => format!("« {nom} » est dans « {projet} »"),
+            None => format!("« {nom} » est sans projet"),
+        },
+        ouverte_dans_l_editeur: "Cette capture est ouverte dans l'éditeur : ferme-la avant de \
+                                 la déplacer, ou l'enregistrer referait son image à l'ancienne \
+                                 place, sans son original",
+        projet_vide: |projet| match projet {
+            Some(projet) => format!("Aucune capture dans « {projet} »"),
+            None => "Aucune capture sans projet".to_owned(),
+        },
+        projet_vide_detail: "Y ranger les nouvelles captures, en bas à gauche, ou y déplacer \
+                             une capture d'un clic droit.",
+        deplacement_interrompu: |e, restes| {
+            format!(
+                "Déplacement interrompu — {e}. Ces fichiers ne sont pas revenus à leur place : \
+                 {restes}"
+            )
+        },
         captures_choisies: |n| format!("{n} captures choisies"),
     },
     reglages: Reglages {
@@ -889,6 +937,12 @@ pub static TEXTES: Textes = Textes {
         capture_recente: |quand, application| format!("{quand} — {application}"),
         prereglage_disparu: "Ce préréglage n'existe plus : rien n'a été capturé.",
         rouvrir_la_vignette: "Rouvrir la dernière vignette fermée",
+        projet_en_cours: |projet| match projet {
+            Some(projet) => format!("Projet : {projet}"),
+            None => "Projet : aucun".to_owned(),
+        },
+        sans_projet: "Sans projet",
+        nouveau_projet: "Nouveau projet…",
     },
     capture: Capture {
         factice: "capture factice",
@@ -993,6 +1047,12 @@ pub static TEXTES: Textes = Textes {
             format!(
                 "{fichier} est illisible et n'a pas pu être mis de côté — {e} ; il n'est pas \
                  remplacé"
+            )
+        },
+        projet_pas_change: |raison| {
+            format!(
+                "Le projet en cours n'a pas changé — {raison}. Un réglage fait dans les \
+                 réglages la remplace ; d'ici là, rien ne l'écrase"
             )
         },
     },

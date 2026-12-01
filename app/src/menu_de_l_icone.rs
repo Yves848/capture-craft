@@ -2,8 +2,9 @@
 //! l'application, et ce que demande chacun de ses choix.
 //!
 //! Il lance la capture sous ses quatre formes — une zone, une fenêtre, l'écran entier, du
-//! texte —, chaque préréglage, rouvre la dernière vignette fermée (issue #60), et copie l'une
-//! des cinq dernières captures. Il se décrit ici,
+//! texte —, chaque préréglage, choisit le projet où elles se rangent (issue #68), rouvre la
+//! dernière vignette fermée (issue #60), et copie l'une des cinq dernières captures. Il se
+//! décrit ici,
 //! sans le système : [`crate::plateforme::BarreDesMenus`] le pose sous macOS et sous Windows,
 //! et le refait quand la description change.
 //!
@@ -46,6 +47,10 @@ pub enum ActionDuMenu {
     Copier(PathBuf),
     /// Rouvrir la dernière vignette fermée (issue #60).
     RouvrirLaVignette,
+    /// Ranger les nouvelles captures dans ce projet, ou sans projet (issue #68).
+    Projet(Option<String>),
+    /// Créer un projet : la fenêtre de la bibliothèque, le nom à taper.
+    NouveauProjet,
     Bibliotheque,
     Editeur,
     /// Les réglages (issue #21).
@@ -62,7 +67,7 @@ pub enum ActionDuMenu {
 }
 
 /// Les choix sans paramètre, et leur nom dans l'identifiant.
-const SIMPLES: [(&str, ActionDuMenu); 15] = [
+const SIMPLES: [(&str, ActionDuMenu); 17] = [
     ("zone", ActionDuMenu::Capturer(Cible::Selection(Mode::Zone))),
     (
         "fenetre",
@@ -74,6 +79,8 @@ const SIMPLES: [(&str, ActionDuMenu); 15] = [
     ),
     ("ecran", ActionDuMenu::Capturer(Cible::EcranEntier)),
     ("rouvrir-la-vignette", ActionDuMenu::RouvrirLaVignette),
+    ("sans-projet", ActionDuMenu::Projet(None)),
+    ("nouveau-projet", ActionDuMenu::NouveauProjet),
     ("bibliotheque", ActionDuMenu::Bibliotheque),
     ("editeur", ActionDuMenu::Editeur),
     ("reglages", ActionDuMenu::Reglages),
@@ -94,6 +101,7 @@ const SIMPLES: [(&str, ActionDuMenu); 15] = [
 
 const PREREGLAGE: &str = "prereglage:";
 const COPIER: &str = "copier:";
+const PROJET: &str = "projet:";
 
 impl ActionDuMenu {
     /// L'identifiant du choix qui la demande.
@@ -101,6 +109,7 @@ impl ActionDuMenu {
         let reste = match self {
             ActionDuMenu::Prereglage(rang) => format!("{PREREGLAGE}{rang}"),
             ActionDuMenu::Copier(visible) => format!("{COPIER}{}", visible.to_string_lossy()),
+            ActionDuMenu::Projet(Some(projet)) => format!("{PROJET}{projet}"),
             simple => SIMPLES
                 .iter()
                 .find(|(_, action)| action == simple)
@@ -119,6 +128,9 @@ impl ActionDuMenu {
         }
         if let Some(visible) = reste.strip_prefix(COPIER) {
             return (!visible.is_empty()).then(|| ActionDuMenu::Copier(PathBuf::from(visible)));
+        }
+        if let Some(projet) = reste.strip_prefix(PROJET) {
+            return (!projet.is_empty()).then(|| ActionDuMenu::Projet(Some(projet.to_owned())));
         }
         SIMPLES
             .iter()
@@ -149,6 +161,10 @@ pub struct EtatDuMenu {
     pub epingles: epingle::Etat,
     /// Une vignette fermée peut se rouvrir (issue #60).
     pub vignette_a_rouvrir: bool,
+    /// Les projets de la bibliothèque, et celui où se rangent les nouvelles captures
+    /// (issue #68).
+    pub projets: Vec<String>,
+    pub projet: Option<String>,
 }
 
 /// Les préréglages tels que le menu les montre : leur nom, et leur raccourci seulement si
@@ -214,7 +230,7 @@ fn actif(element: ElementDeMenu, oui: bool) -> ElementDeMenu {
 /// Le menu, de haut en bas :
 ///
 /// - la mise à jour, s'il y en a une ;
-/// - les quatre captures, puis les préréglages ;
+/// - les quatre captures, puis les préréglages, et le projet où elles se rangent ;
 /// - la dernière vignette fermée, grisée s'il n'y en a pas ; les dernières captures, la
 ///   bibliothèque et l'éditeur ;
 /// - les épingles ;
@@ -255,6 +271,10 @@ pub fn elements(etat: &EtatDuMenu) -> Vec<ElementDeMenu> {
             ));
         }
     }
+    elements.push(ElementDeMenu::Sous {
+        texte: (m.projet_en_cours)(etat.projet.as_deref()),
+        elements: projets(etat),
+    });
     elements.push(ElementDeMenu::Separateur);
     elements.push(actif(
         choix(ActionDuMenu::RouvrirLaVignette, m.rouvrir_la_vignette),
@@ -315,6 +335,41 @@ pub fn elements(etat: &EtatDuMenu) -> Vec<ElementDeMenu> {
     elements.push(choix(ActionDuMenu::Accueil, "Capture-Craft…"));
     elements.push(ElementDeMenu::Separateur);
     elements.push(choix(ActionDuMenu::Quitter, m.quitter));
+    elements
+}
+
+/// Le sous-menu du projet en cours : *Sans projet*, chaque projet, le projet en cours coché
+/// — même si son dossier a disparu : la capture suivante le recrée —, puis *Nouveau projet…*.
+fn projets(etat: &EtatDuMenu) -> Vec<ElementDeMenu> {
+    let m = &tr().menu;
+    let coche = |action: ActionDuMenu, texte: String, oui: bool| ElementDeMenu::Choix {
+        id: action.identifiant(),
+        texte,
+        coche: Some(oui),
+        actif: true,
+        raccourci: None,
+    };
+    let mut noms = etat.projets.clone();
+    if let Some(projet) = &etat.projet
+        && !noms.contains(projet)
+    {
+        noms.push(projet.clone());
+        noms.sort_by(|a, b| bibliotheque::ordre_des_projets(a, b));
+    }
+    let mut elements = vec![coche(
+        ActionDuMenu::Projet(None),
+        m.sans_projet.into(),
+        etat.projet.is_none(),
+    )];
+    if !noms.is_empty() {
+        elements.push(ElementDeMenu::Separateur);
+    }
+    for nom in noms {
+        let oui = etat.projet.as_ref() == Some(&nom);
+        elements.push(coche(ActionDuMenu::Projet(Some(nom.clone())), nom, oui));
+    }
+    elements.push(ElementDeMenu::Separateur);
+    elements.push(choix(ActionDuMenu::NouveauProjet, m.nouveau_projet));
     elements
 }
 
@@ -593,6 +648,100 @@ mod tests {
         assert_eq!(libelle_de(&recente("plan du salon")), "plan du salon");
     }
 
+    /// Le sous-menu du projet (issue #68) : *Sans projet*, chaque projet, *Nouveau projet…* ;
+    /// seul le projet en cours est coché — même quand son dossier a disparu, puisque la
+    /// capture suivante y va et le recrée —, et le titre le nomme.
+    #[test]
+    fn le_sous_menu_du_projet_coche_celui_en_cours() {
+        let sous_menu =
+            |etat: &EtatDuMenu| -> (String, Vec<(String, Option<ActionDuMenu>, Option<bool>)>) {
+                let elements = elements(etat);
+                let (texte, sous) = elements
+                    .iter()
+                    .find_map(|e| match e {
+                        ElementDeMenu::Sous { texte, elements }
+                            if elements.iter().any(|e| {
+                                matches!(e,
+                            ElementDeMenu::Choix { id, .. }
+                                if id == &ActionDuMenu::NouveauProjet.identifiant())
+                            }) =>
+                        {
+                            Some((texte.clone(), elements.clone()))
+                        }
+                        _ => None,
+                    })
+                    .expect("le sous-menu du projet");
+                let choix = sous
+                    .iter()
+                    .filter_map(|e| match e {
+                        ElementDeMenu::Choix {
+                            id, texte, coche, ..
+                        } => Some((
+                            texte.clone(),
+                            ActionDuMenu::depuis_l_identifiant(id),
+                            *coche,
+                        )),
+                        _ => None,
+                    })
+                    .collect();
+                (texte, choix)
+            };
+        let m = &tr().menu;
+        let sans = EtatDuMenu {
+            projets: vec!["Client A".into(), "client b".into()],
+            ..EtatDuMenu::default()
+        };
+        let (titre, choix) = sous_menu(&sans);
+        assert_eq!(titre, (m.projet_en_cours)(None));
+        assert_eq!(
+            choix,
+            [
+                (
+                    m.sans_projet.to_owned(),
+                    Some(ActionDuMenu::Projet(None)),
+                    Some(true)
+                ),
+                (
+                    "Client A".to_owned(),
+                    Some(ActionDuMenu::Projet(Some("Client A".into()))),
+                    Some(false)
+                ),
+                (
+                    "client b".to_owned(),
+                    Some(ActionDuMenu::Projet(Some("client b".into()))),
+                    Some(false)
+                ),
+                (
+                    m.nouveau_projet.to_owned(),
+                    Some(ActionDuMenu::NouveauProjet),
+                    None
+                ),
+            ]
+        );
+
+        // Le projet en cours, son dossier disparu : il reste là, coché, à sa place.
+        let disparu = EtatDuMenu {
+            projet: Some("Bureau".into()),
+            ..sans
+        };
+        let (titre, choix) = sous_menu(&disparu);
+        assert_eq!(titre, (m.projet_en_cours)(Some("Bureau")));
+        let coches: Vec<_> = choix
+            .iter()
+            .map(|(texte, _, coche)| (texte.as_str(), *coche))
+            .collect();
+        assert_eq!(
+            coches,
+            [
+                (m.sans_projet, Some(false)),
+                ("Bureau", Some(true)),
+                ("Client A", Some(false)),
+                ("client b", Some(false)),
+                (m.nouveau_projet, None),
+            ]
+        );
+    }
+
     /// Chaque choix se relit de son identifiant, chemins de Windows compris ; ceux d'un autre
     /// menu, d'une épingle, ne se prennent pas pour lui.
     #[test]
@@ -608,6 +757,10 @@ mod tests {
             ActionDuMenu::Copier(PathBuf::from(
                 "/Users/yves/Pictures/Capture-Craft/2026-11/2026-11-30 18.05.09 Safari.png",
             )),
+            ActionDuMenu::Projet(Some("Client A".into())),
+            // Un projet qui porte le nom d'un choix n'est pas ce choix.
+            ActionDuMenu::Projet(Some("sans-projet".into())),
+            ActionDuMenu::Projet(Some("zone".into())),
         ]);
         for action in &toutes {
             let identifiant = action.identifiant();
@@ -633,6 +786,7 @@ mod tests {
             "capture-craft-menu:aucune",
             "capture-craft-menu:prereglage:x",
             "capture-craft-menu:copier:",
+            "capture-craft-menu:projet:",
         ] {
             assert_eq!(
                 ActionDuMenu::depuis_l_identifiant(etranger),

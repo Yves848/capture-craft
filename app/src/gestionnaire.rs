@@ -16,6 +16,12 @@
 //!   l'ADR 0014, et les captures dont l'image visible a disparu sont montrées, avec de quoi
 //!   la restaurer ou jeter le reste.
 //!
+//! La fenêtre range aussi par **projet** — issue #68, ADR 0045 : une colonne les montre, filtre
+//! la grille sur l'un d'eux, choisit celui où vont les nouvelles captures, et en crée ; un clic
+//! droit déplace une capture d'un projet à l'autre. Elle ne déplace pas la capture ouverte
+//! dans l'éditeur : l'y enregistrer referait son image visible et son document à l'ancienne
+//! place, sans leur original.
+//!
 //! Dans la fenêtre, plusieurs captures se choisissent à la fois — ⌘ ou Ctrl et un clic,
 //! ⇧ et un clic, ⌘A ou Ctrl+A — pour en exporter un mode opératoire (issue #67,
 //! [`crate::mode_operatoire`]). Ce que fait la barre à une capture — copier, glisser,
@@ -80,6 +86,9 @@ const MARGE: f32 = 20.0;
 /// La marge du tiroir, plus étroite : une colonne de cases y tient dès 212 points.
 const MARGE_DU_TIROIR: f32 = 12.0;
 const ENTETE_MOIS: f32 = 42.0;
+/// La colonne des projets de la fenêtre (issue #68), et la hauteur de chacune de ses rangées.
+const LARGEUR_DES_PROJETS: f32 = 200.0;
+const RANGEE_DE_PROJET: f32 = 28.0;
 /// La rangée du haut du tiroir : la recherche, et la fenêtre de la bibliothèque.
 pub const HAUTEUR_ENTETE_DU_TIROIR: f32 = 44.0;
 /// La largeur du tiroir : une colonne de cases au moins, trois au plus.
@@ -106,11 +115,40 @@ pub enum Requete {
     Fenetre,
 }
 
+/// Ce que montre la grille : toutes les captures, ou celles d'un projet — `None`, celles qui
+/// n'en ont pas (issue #68).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum Vue {
+    #[default]
+    Toutes,
+    Projet(Option<String>),
+}
+
+impl Vue {
+    fn montre(&self, fiche: &Fiche) -> bool {
+        match self {
+            Vue::Toutes => true,
+            Vue::Projet(projet) => &fiche.projet == projet,
+        }
+    }
+}
+
 /// Ce qu'on fait d'une capture, ou des orphelines.
 #[derive(Clone, Debug, PartialEq)]
 enum Geste {
     /// Choisir cette capture seule.
     Choisir(PathBuf),
+    /// Montrer ce projet dans la grille.
+    Voir(Vue),
+    /// Y ranger les nouvelles captures.
+    RangerIci(Option<String>),
+    /// Ouvrir le champ du nom d'un nouveau projet, ou créer celui qu'on y a tapé.
+    NommerUnProjet,
+    CreerLeProjet,
+    /// Déplacer la capture choisie dans ce projet.
+    Deplacer(Option<String>),
+    /// Ouvrir le dossier d'un projet.
+    MontrerLeProjet(Option<String>),
     /// L'ajouter aux captures choisies, ou l'en retirer : ⌘ ou Ctrl et un clic.
     Basculer(PathBuf),
     /// Choisir toutes celles de la grille, de la dernière choisie à celle-ci : ⇧ et un clic.
@@ -154,8 +192,14 @@ pub struct Gestionnaire {
     hote: egui::ViewportId,
     /// Son titre : c'est par lui que la plateforme la retrouve pour un glisser.
     titre_hote: String,
-    /// Dans le tiroir, la capture ouverte dans l'éditeur : c'est elle qu'il met en évidence.
+    /// La capture ouverte dans l'éditeur : le tiroir la met en évidence, la fenêtre ne la
+    /// déplace pas.
     ouverte: Option<PathBuf>,
+    /// Le projet que montre la grille de la fenêtre ; le tiroir les montre toutes.
+    vue: Vue,
+    /// Le nom du projet qu'on tape, tant que son champ est ouvert.
+    nom_du_projet: Option<String>,
+    focaliser_le_nom: bool,
     corbeille: Box<dyn Corbeille + Send>,
     bibliotheque: Bibliotheque,
     inventaire: Option<Inventaire>,
@@ -166,6 +210,8 @@ pub struct Gestionnaire {
     recherche: String,
     /// Les captures qui répondent à la recherche, et pour quelle recherche et quelle lecture.
     filtre: (String, u64, Vec<usize>),
+    /// La vue pour laquelle le filtre a été fait.
+    vue_du_filtre: Vue,
     /// Les captures choisies dans la fenêtre, dans l'ordre où on les a choisies : la
     /// dernière est celle d'où partent les flèches et ⇧ et un clic. Dans le tiroir, une au
     /// plus.
@@ -229,6 +275,9 @@ impl Gestionnaire {
             hote,
             titre_hote: titre_hote.to_owned(),
             ouverte: None,
+            vue: Vue::Toutes,
+            nom_du_projet: None,
+            focaliser_le_nom: false,
             corbeille: Box::new(CorbeilleDuSysteme),
             bibliotheque: Bibliotheque::a(racine.to_path_buf()),
             inventaire: None,
@@ -237,6 +286,7 @@ impl Gestionnaire {
             relire_ensuite: false,
             recherche: String::new(),
             filtre: (String::new(), 0, Vec::new()),
+            vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
             dossier_d_export: None,
@@ -320,6 +370,17 @@ impl Gestionnaire {
         }
     }
 
+    /// La capture ouverte dans l'éditeur, pour la fenêtre : elle ne la déplace pas.
+    pub fn ouverte_dans_l_editeur(&mut self, visible: Option<&Path>) {
+        self.ouverte = visible.map(Path::to_path_buf);
+    }
+
+    /// Ouvre le champ du nom d'un nouveau projet, et lui donne le clavier — *Nouveau
+    /// projet…* du menu de l'icône.
+    pub fn nommer_un_projet(&mut self) {
+        self.faire(Geste::NommerUnProjet);
+    }
+
     /// Ce qui empêche de lire le texte des captures, ou `None` : l'avis en tête de grille le
     /// dit, et ce que dit une recherche qui ne trouve rien (spécification, § 5.5).
     pub fn texte_illisible(&mut self, echec: Option<&str>) {
@@ -371,6 +432,17 @@ impl Gestionnaire {
         };
         self.lecture = None;
         self.lecture_montree += 1;
+        // Un projet renommé ou supprimé dans le Finder ne se montre plus : la grille revient
+        // à toutes les captures plutôt que de rester vide.
+        if let Vue::Projet(Some(projet)) = &self.vue
+            && !inventaire.projets.contains(projet)
+            && !inventaire
+                .captures
+                .iter()
+                .any(|f| f.projet.as_ref() == Some(projet))
+        {
+            self.vue = Vue::Toutes;
+        }
         self.choisies
             .retain(|choisie| inventaire.captures.iter().any(|f| &f.visible == choisie));
         if let Some(preparee) = &self.preparee
@@ -393,14 +465,17 @@ impl Gestionnaire {
         let Some(inventaire) = &self.inventaire else {
             return;
         };
-        if self.filtre.0 == self.recherche && self.filtre.1 == self.lecture_montree {
+        if self.filtre.0 == self.recherche
+            && self.filtre.1 == self.lecture_montree
+            && self.vue_du_filtre == self.vue
+        {
             return;
         }
         let rangs = inventaire
             .captures
             .iter()
             .enumerate()
-            .filter(|(_, f)| bibliotheque::correspond(f, &self.recherche))
+            .filter(|(_, f)| self.vue.montre(f) && bibliotheque::correspond(f, &self.recherche))
             .map(|(i, _)| i)
             .collect::<Vec<_>>();
         // Une capture que la recherche cache n'est plus choisie : la barre agirait sur une
@@ -411,6 +486,7 @@ impl Gestionnaire {
                 .any(|&i| &inventaire.captures[i].visible == choisie)
         });
         self.filtre = (self.recherche.clone(), self.lecture_montree, rangs);
+        self.vue_du_filtre = self.vue.clone();
     }
 
     /// La capture choisie, si elle est seule : ce que la barre copie, glisse, annote ou jette.
@@ -436,8 +512,29 @@ impl Gestionnaire {
             // original. Aucun de ses contrôles ne le propose ; ceci tient si l'un venait à
             // le faire.
             Geste::Jeter | Geste::JeterLesOrphelines if self.forme == Forme::Tiroir => {}
+            // Ni ne déplace : pour la même raison — la capture déplacée peut être celle
+            // de l'éditeur.
+            Geste::Deplacer(_) if self.forme == Forme::Tiroir => {}
             Geste::Choisir(visible) => {
                 self.choisies = vec![visible];
+            }
+            Geste::Voir(vue) => self.vue = vue,
+            Geste::RangerIci(projet) => self.ranger_ici(projet),
+            Geste::NommerUnProjet => {
+                self.nom_du_projet.get_or_insert_with(String::new);
+                self.focaliser_le_nom = true;
+            }
+            Geste::CreerLeProjet => self.creer_le_projet(),
+            Geste::Deplacer(projet) => self.deplacer_vers(projet),
+            Geste::MontrerLeProjet(projet) => {
+                let racine = self.bibliotheque.racine();
+                let dossier = projet.map_or_else(|| racine.to_path_buf(), |p| racine.join(p));
+                let resultat = std::fs::create_dir_all(&dossier)
+                    .map_err(|e| textes::deux_points(dossier.display(), e))
+                    .and_then(|()| plateforme::ouvrir_dossier(&dossier));
+                if let Err(e) = resultat {
+                    self.signaler((tr().bibliotheque.dossier_ne_s_ouvre_pas)(&e));
+                }
             }
             // Le tiroir n'en choisit qu'une : il ouvre celle qu'on clique.
             Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
@@ -602,6 +699,55 @@ impl Gestionnaire {
                 self.preparee = None;
             }
             Err(e) => self.signaler((tr().bibliotheque.corbeille_interrompue)(&e)),
+        }
+        self.relire();
+    }
+
+    /// Range les nouvelles captures dans `projet`, et le dit.
+    fn ranger_ici(&mut self, projet: Option<String>) {
+        let dit = (tr().bibliotheque.nouvelles_vont)(projet.as_deref());
+        match self.configuration.choisir_le_projet(projet) {
+            Ok(()) => self.dire(dit),
+            Err(e) => self.signaler(e),
+        }
+    }
+
+    /// Crée le projet dont le nom est tapé, le montre, et y range les nouvelles captures.
+    fn creer_le_projet(&mut self) {
+        let Some(nom) = self.nom_du_projet.take() else {
+            return;
+        };
+        match self.bibliotheque.creer_projet(&nom) {
+            Ok(projet) => {
+                self.vue = Vue::Projet(Some(projet.clone()));
+                self.ranger_ici(Some(projet));
+            }
+            Err(e) => {
+                // Le champ reste ouvert, le nom tapé dedans : on le corrige.
+                self.nom_du_projet = Some(nom);
+                self.focaliser_le_nom = true;
+                self.signaler(e);
+            }
+        }
+        self.relire();
+    }
+
+    /// Déplace la capture choisie dans `projet` (ADR 0045) — sauf celle de l'éditeur.
+    fn deplacer_vers(&mut self, projet: Option<String>) {
+        let Some(fiche) = self.fiche_choisie().cloned() else {
+            return;
+        };
+        if self.ouverte.as_ref() == Some(&fiche.visible) {
+            self.signaler(tr().bibliotheque.ouverte_dans_l_editeur);
+            return;
+        }
+        match self.bibliotheque.deplacer(&fiche, projet.as_deref()) {
+            Ok(entree) => {
+                self.dire((tr().bibliotheque.deplacee)(&fiche.nom, projet.as_deref()));
+                self.choisies = vec![entree.visible];
+                self.preparee = None;
+            }
+            Err(e) => self.signaler(e),
         }
         self.relire();
     }
@@ -1043,6 +1189,9 @@ impl Gestionnaire {
                 .filter(|_| self.forme == Forme::Fenetre);
             if let Some(fiche) = choisie {
                 let mut details = Vec::new();
+                if let Some(projet) = &fiche.projet {
+                    details.push(projet.clone());
+                }
                 if let Some((l, h)) = fiche.dimensions {
                     details.push(format!("{l} × {h} px"));
                 }
@@ -1076,7 +1225,14 @@ impl Gestionnaire {
                     .truncate(),
                 );
             } else if let Some(inventaire) = &self.inventaire {
-                let total = inventaire.captures.len();
+                let total = match self.forme {
+                    Forme::Fenetre => inventaire
+                        .captures
+                        .iter()
+                        .filter(|f| self.vue.montre(f))
+                        .count(),
+                    Forme::Tiroir => inventaire.captures.len(),
+                };
                 let mut texte = (tr().bibliotheque.nombre_de_captures)(total);
                 if !self.recherche.trim().is_empty() {
                     texte.push_str(&(tr().bibliotheque.affichees)(self.filtre.2.len()));
@@ -1099,6 +1255,177 @@ impl Gestionnaire {
         });
     }
 
+    /// Les rangées de la colonne des projets et leur nombre de captures : toutes, celles sans
+    /// projet, puis chaque projet — celui en cours compris, même si son dossier a disparu :
+    /// la capture suivante le recrée.
+    fn rangees_des_projets(&self, en_cours: Option<&str>) -> Vec<(Vue, usize)> {
+        let Some(inventaire) = &self.inventaire else {
+            return Vec::new();
+        };
+        let mut noms = inventaire.projets.clone();
+        if let Some(projet) = en_cours
+            && !noms.iter().any(|n| n == projet)
+        {
+            noms.push(projet.to_owned());
+            noms.sort_by(|a, b| bibliotheque::ordre_des_projets(a, b));
+        }
+        let mut nombres: std::collections::HashMap<Option<&str>, usize> = Default::default();
+        for fiche in &inventaire.captures {
+            *nombres.entry(fiche.projet.as_deref()).or_default() += 1;
+        }
+        let mut rangees = vec![
+            (Vue::Toutes, inventaire.captures.len()),
+            (Vue::Projet(None), nombres.get(&None).copied().unwrap_or(0)),
+        ];
+        for nom in noms {
+            let n = nombres.get(&Some(nom.as_str())).copied().unwrap_or(0);
+            rangees.push((Vue::Projet(Some(nom)), n));
+        }
+        rangees
+    }
+
+    /// La colonne des projets de la fenêtre (issue #68, ADR 0045) : ce que montre la grille,
+    /// le champ d'un nouveau projet, et, en bas, où vont les nouvelles captures.
+    fn colonne_des_projets(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        let j = apparence::jetons(ui.ctx());
+        let m = apparence::mesures();
+        let b = &tr().bibliotheque;
+        let en_cours = self.configuration.projet();
+        let mut gestes = Vec::new();
+
+        // Le pied, d'abord, de bas en haut : la liste prend ce qui reste.
+        let pied = ui
+            .with_layout(Layout::bottom_up(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.add(
+                    egui::Label::new(
+                        RichText::new((b.nouvelles_captures)(en_cours.as_deref()))
+                            .size(m.petit)
+                            .color(j.texte_second),
+                    )
+                    .truncate(),
+                );
+                if let Vue::Projet(projet) = &self.vue
+                    && projet != &en_cours
+                    && composants::bouton_secondaire(ui, b.ranger_ici).clicked()
+                {
+                    gestes.push(Geste::RangerIci(projet.clone()));
+                }
+                ui.separator();
+                ui.min_rect().height()
+            })
+            .inner;
+
+        let liste = Rect::from_min_max(
+            ui.max_rect().min,
+            Pos2::new(ui.max_rect().right(), ui.max_rect().bottom() - pied),
+        );
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(liste)
+                .layout(Layout::top_down(Align::Min)),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_height(m.bouton.y);
+                    ui.label(
+                        RichText::new(b.projets)
+                            .size(m.petit)
+                            .strong()
+                            .color(j.texte_second),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if composants::bouton_icone(
+                            ui,
+                            Icone::Plus,
+                            false,
+                            true,
+                            b.nouveau_projet,
+                            None,
+                        )
+                        .clicked()
+                        {
+                            gestes.push(Geste::NommerUnProjet);
+                        }
+                    });
+                });
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        for (vue, nombre) in self.rangees_des_projets(en_cours.as_deref()) {
+                            let projet = match &vue {
+                                Vue::Toutes => None,
+                                Vue::Projet(p) => Some(p.clone()),
+                            };
+                            let ici = projet.as_ref() == Some(&en_cours);
+                            let nom = match &vue {
+                                Vue::Toutes => b.toutes_les_captures,
+                                Vue::Projet(None) => b.sans_projet,
+                                Vue::Projet(Some(p)) => p.as_str(),
+                            };
+                            let reponse =
+                                rangee_de_projet(ui, &j, nom, nombre, self.vue == vue, ici);
+                            let reponse = if ici {
+                                reponse.on_hover_text(b.vont_ici)
+                            } else {
+                                reponse
+                            };
+                            if reponse.clicked() {
+                                gestes.push(Geste::Voir(vue.clone()));
+                            }
+                            if let Some(projet) = projet {
+                                reponse.context_menu(|ui| {
+                                    if ui
+                                        .add_enabled(!ici, egui::Button::new(b.ranger_ici))
+                                        .clicked()
+                                    {
+                                        gestes.push(Geste::RangerIci(projet.clone()));
+                                        ui.close();
+                                    }
+                                    if ui.button(nom_du_gestionnaire_de_fichiers()).clicked() {
+                                        gestes.push(Geste::MontrerLeProjet(projet.clone()));
+                                        ui.close();
+                                    }
+                                });
+                            }
+                        }
+                        if self.nom_du_projet.is_some() {
+                            ui.add_space(4.0);
+                            gestes.extend(self.champ_du_projet(ui));
+                        }
+                    });
+            },
+        );
+        gestes
+    }
+
+    /// Le champ du nom d'un nouveau projet : `Entrée` le crée, `Échap` y renonce.
+    fn champ_du_projet(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
+        let b = &tr().bibliotheque;
+        let Some(nom) = &mut self.nom_du_projet else {
+            return Vec::new();
+        };
+        let reponse = ui.add(
+            egui::TextEdit::singleline(nom)
+                .hint_text(b.nom_du_projet)
+                .desired_width(f32::INFINITY),
+        );
+        if std::mem::take(&mut self.focaliser_le_nom) {
+            reponse.request_focus();
+        }
+        let mut gestes = Vec::new();
+        if reponse.lost_focus() {
+            let (entree, echap) =
+                ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
+            if entree && !nom.trim().is_empty() {
+                gestes.push(Geste::CreerLeProjet);
+            } else if echap || nom.trim().is_empty() {
+                self.nom_du_projet = None;
+            }
+        }
+        gestes
+    }
+
     /// Le milieu de la fenêtre : la grille, ou ce qui en tient lieu.
     fn toile(&mut self, ui: &mut egui::Ui) -> Vec<Geste> {
         self.zone_toile = Some(ui.max_rect());
@@ -1116,6 +1443,7 @@ impl Gestionnaire {
         if inventaire.captures.is_empty()
             && inventaire.orphelines.is_empty()
             && inventaire.echecs.is_empty()
+            && self.vue == Vue::Toutes
         {
             centre(
                 ui,
@@ -1126,7 +1454,23 @@ impl Gestionnaire {
             );
             return Vec::new();
         }
-        if self.filtre.2.is_empty() && !inventaire.captures.is_empty() {
+        let sans_recherche = self.recherche.trim().is_empty();
+        if let Vue::Projet(projet) = &self.vue
+            && self.filtre.2.is_empty()
+            && sans_recherche
+            && inventaire.orphelines.is_empty()
+            && inventaire.echecs.is_empty()
+        {
+            centre(
+                ui,
+                &j,
+                Icone::Image,
+                &(tr().bibliotheque.projet_vide)(projet.as_deref()),
+                tr().bibliotheque.projet_vide_detail,
+            );
+            return Vec::new();
+        }
+        if self.filtre.2.is_empty() && !sans_recherche && !inventaire.captures.is_empty() {
             let detail = portee_de_la_recherche(inventaire, self.texte_illisible.as_deref());
             centre(
                 ui,
@@ -1223,6 +1567,21 @@ impl Gestionnaire {
         let origine = cadre.min.to_vec2();
 
         let mut gestes = Vec::new();
+        // Où déplacer une capture, au clic droit de la fenêtre : le projet en cours compris.
+        let projets = match forme {
+            Forme::Fenetre => {
+                let en_cours = self.configuration.projet();
+                let mut projets = inventaire.projets.clone();
+                if let Some(p) = en_cours
+                    && !projets.contains(&p)
+                {
+                    projets.push(p);
+                    projets.sort_by(|a, b| bibliotheque::ordre_des_projets(a, b));
+                }
+                projets
+            }
+            Forme::Tiroir => Vec::new(),
+        };
         let defiler = std::mem::take(&mut self.defiler_vers_la_choisie);
         let en_evidence = self.en_evidence().cloned();
         let plusieurs = forme == Forme::Fenetre && self.choisies.len() > 1;
@@ -1246,7 +1605,7 @@ impl Gestionnaire {
                         .map(|s| self.apercus.apercu(&fiche.visible, s));
                     let parmi = plusieurs && choisie;
                     gestes.extend(tuile(
-                        ui, &j, ppp, rect, fiche, choisie, parmi, apercu, forme,
+                        ui, &j, ppp, rect, fiche, choisie, parmi, apercu, forme, &projets,
                     ));
                 }
                 Case::Mois { mois, nombre } => {
@@ -1311,6 +1670,11 @@ impl Gestionnaire {
             .exact_size(m.hauteur_etat)
             .frame(fond)
             .show(ui, |ui| self.etat(ui));
+        egui::Panel::left("projets-de-la-bibliotheque")
+            .exact_size(LARGEUR_DES_PROJETS)
+            .resizable(false)
+            .frame(fond.inner_margin(Margin::symmetric(10, 8)))
+            .show(ui, |ui| gestes.extend(self.colonne_des_projets(ui)));
         egui::CentralPanel::default()
             .frame(Frame::new().fill(j.toile))
             .show(ui, |ui| gestes.extend(self.toile(ui)));
@@ -1584,6 +1948,65 @@ fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
     );
 }
 
+/// Une rangée de la colonne des projets : son nom, son nombre de captures, et un point
+/// d'accent pour le projet où vont les nouvelles captures. Choisie, elle se teinte comme une
+/// case de la grille.
+fn rangee_de_projet(
+    ui: &mut egui::Ui,
+    j: &Jetons,
+    nom: &str,
+    nombre: usize,
+    choisie: bool,
+    en_cours: bool,
+) -> egui::Response {
+    let largeur = ui.available_width();
+    let (rect, reponse) =
+        ui.allocate_exact_size(Vec2::new(largeur, RANGEE_DE_PROJET), Sense::click());
+    reponse.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, choisie, nom));
+    let t = composants::survol(ui, &reponse, true);
+    let m = apparence::mesures();
+    let arrondi = CornerRadius::same(m.arrondi.max(4));
+    let peintre = ui.painter();
+    if choisie {
+        let fond = if apparence::systeme() == apparence::Systeme::MacOs {
+            j.presse
+        } else {
+            accent_de_selection(j)
+        };
+        peintre.rect_filled(rect, arrondi, fond);
+    } else if t > 0.0 {
+        peintre.rect_filled(rect, arrondi, j.survol.gamma_multiply(t));
+    }
+    let compte = peintre.layout_no_wrap(
+        nombre.to_string(),
+        FontId::proportional(m.petit),
+        j.texte_second,
+    );
+    let droite = rect.right() - 8.0;
+    peintre.galley(
+        Pos2::new(
+            droite - compte.size().x,
+            rect.center().y - compte.size().y / 2.0,
+        ),
+        Arc::clone(&compte),
+        j.texte_second,
+    );
+    let mut fin_du_nom = droite - compte.size().x - 8.0;
+    if en_cours {
+        let point = Pos2::new(fin_du_nom - 3.0, rect.center().y);
+        peintre.circle_filled(point, 3.5, j.accent);
+        fin_du_nom -= 14.0;
+    }
+    let debut = rect.left() + 8.0;
+    let galee = ligne(ui, nom, m.texte, j.texte, (fin_du_nom - debut).max(0.0));
+    ui.painter().galley(
+        Pos2::new(debut, rect.center().y - galee.size().y / 2.0),
+        galee,
+        j.texte,
+    );
+    reponse
+}
+
 /// Le fond d'une case choisie sous Windows et GNOME : l'accent, léger, sur la toile.
 fn accent_de_selection(j: &Jetons) -> Color32 {
     apparence::pose_sur(
@@ -1624,6 +2047,7 @@ fn tuile(
     parmi: bool,
     apercu: Option<Apercu<'_>>,
     forme: Forme,
+    projets: &[String],
 ) -> Vec<Geste> {
     let mut gestes = Vec::new();
     // L'identifiant porte la forme : la fenêtre et le tiroir peuvent montrer la même
@@ -1866,8 +2290,6 @@ fn tuile(
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
-                None,
-                Some((tr().bibliotheque.mettre_a_la_corbeille, Geste::Jeter)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),
@@ -1887,6 +2309,30 @@ fn tuile(
                 None => {
                     ui.separator();
                 }
+            }
+        }
+        if forme == Forme::Fenetre {
+            // Déplacer vers un autre projet (ADR 0045) : celui où elle est se grise.
+            ui.menu_button(tr().bibliotheque.deplacer_vers, |ui| {
+                let vers = std::iter::once((None, tr().bibliotheque.sans_projet))
+                    .chain(projets.iter().map(|p| (Some(p.clone()), p.as_str())));
+                for (i, (projet, nom)) in vers.enumerate() {
+                    if i == 1 {
+                        ui.separator();
+                    }
+                    let ailleurs = projet != fiche.projet;
+                    if ui.add_enabled(ailleurs, egui::Button::new(nom)).clicked() {
+                        gestes.push(choisir.clone());
+                        gestes.push(Geste::Deplacer(projet));
+                        ui.close();
+                    }
+                }
+            });
+            ui.separator();
+            if ui.button(tr().bibliotheque.mettre_a_la_corbeille).clicked() {
+                gestes.push(choisir.clone());
+                gestes.push(Geste::Jeter);
+                ui.close();
             }
         }
     });
@@ -2281,5 +2727,123 @@ mod tests {
         assert_eq!(inventaire.captures[0].visible, nouvelle);
         assert_eq!(gestionnaire.filtre.2, [0]);
         let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// La garde (ADR 0045) : la fenêtre ne change pas de projet la capture ouverte dans
+    /// l'éditeur. L'y enregistrer ensuite referait, à l'ancienne place, une image visible et
+    /// un document sans leur original, et rien ne le montrerait. Le refus se dit ; une autre
+    /// capture se déplace, ses fichiers ensemble, et reste choisie à sa nouvelle place.
+    #[test]
+    fn la_capture_de_l_editeur_ne_change_pas_de_projet() {
+        let racine = dossier("deplacer-l-ouverte");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 9, "Safari");
+        let mail = ranger(&bibliotheque, 10, "Mail");
+        bibliotheque.creer_projet("Client A").unwrap();
+        let mut fenetre = Gestionnaire::new(
+            &egui::Context::default(),
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
+        lire(&mut fenetre);
+
+        fenetre.ouverte_dans_l_editeur(Some(&safari));
+        fenetre.faire(Geste::Choisir(safari.clone()));
+        fenetre.faire(Geste::Deplacer(Some("Client A".into())));
+        lire(&mut fenetre);
+        assert!(
+            safari.is_file(),
+            "la capture de l'éditeur reste où elle est"
+        );
+        assert!(!racine.join("Client A").join("2026-11").exists());
+        let refus = fenetre.message.take().unwrap();
+        assert!(
+            refus.erreur && refus.texte.contains("éditeur"),
+            "{}",
+            refus.texte
+        );
+
+        fenetre.faire(Geste::Choisir(mail.clone()));
+        fenetre.faire(Geste::Deplacer(Some("Client A".into())));
+        lire(&mut fenetre);
+        let arrivee = racine
+            .join("Client A")
+            .join("2026-11")
+            .join(mail.file_name().unwrap());
+        assert!(!mail.exists() && arrivee.is_file());
+        assert!(
+            bibliotheque::document_de_l_image(&arrivee).is_some(),
+            "le document a suivi l'image"
+        );
+        assert_eq!(fenetre.fiche_choisie().map(|f| &f.visible), Some(&arrivee));
+
+        // Le tiroir, lui, ne déplace rien : la capture déplacée pourrait être la sienne.
+        let mut tiroir = Gestionnaire::en_tiroir(
+            &egui::Context::default(),
+            &racine,
+            egui::ViewportId::ROOT,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
+        lire(&mut tiroir);
+        tiroir.faire(Geste::Choisir(safari.clone()));
+        tiroir.faire(Geste::Deplacer(Some("Client A".into())));
+        assert!(safari.is_file());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Un projet créé dans la fenêtre a son dossier, se montre, et reçoit les nouvelles
+    /// captures ; la grille ne montre que les siennes, *Sans projet* les autres, *Toutes*
+    /// l'ensemble.
+    #[test]
+    fn un_projet_cree_dans_la_fenetre_recoit_les_nouvelles_captures() {
+        let racine = dossier("creer-un-projet");
+        let configuration = dossier("creer-un-projet-configuration");
+        let partage = Partage::depuis(Ok(configuration.join("configuration.json")));
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 11, "Safari");
+        let mut fenetre = Gestionnaire::new(&egui::Context::default(), &racine, partage.clone());
+        lire(&mut fenetre);
+
+        fenetre.faire(Geste::NommerUnProjet);
+        fenetre.nom_du_projet = Some(" Client A ".into());
+        fenetre.faire(Geste::CreerLeProjet);
+        assert!(racine.join("Client A").is_dir());
+        assert_eq!(partage.projet().as_deref(), Some("Client A"));
+        assert_eq!(fenetre.vue, Vue::Projet(Some("Client A".into())));
+        assert!(fenetre.nom_du_projet.is_none());
+        lire(&mut fenetre);
+        assert!(fenetre.filtre.2.is_empty());
+
+        let teams = ranger(
+            &bibliotheque.dans_le_projet(partage.projet().as_deref()),
+            12,
+            "Teams",
+        );
+        fenetre.relire();
+        lire(&mut fenetre);
+        let montrees = |g: &Gestionnaire| -> Vec<PathBuf> {
+            let fiches = g.fiches();
+            g.filtre
+                .2
+                .iter()
+                .map(|&r| fiches[r].visible.clone())
+                .collect()
+        };
+        assert_eq!(montrees(&fenetre), [teams.clone()]);
+        fenetre.faire(Geste::Voir(Vue::Projet(None)));
+        fenetre.filtrer();
+        assert_eq!(montrees(&fenetre), [safari.clone()]);
+        fenetre.faire(Geste::Voir(Vue::Toutes));
+        fenetre.filtrer();
+        assert_eq!(montrees(&fenetre), [teams, safari]);
+
+        // Un nom refusé laisse le champ ouvert, le nom dedans, et ne change rien.
+        fenetre.faire(Geste::NommerUnProjet);
+        fenetre.nom_du_projet = Some("2026-11".into());
+        fenetre.faire(Geste::CreerLeProjet);
+        assert_eq!(fenetre.nom_du_projet.as_deref(), Some("2026-11"));
+        assert_eq!(partage.projet().as_deref(), Some("Client A"));
+        let _ = std::fs::remove_dir_all(&racine);
+        let _ = std::fs::remove_dir_all(&configuration);
     }
 }
