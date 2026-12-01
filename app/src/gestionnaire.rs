@@ -22,6 +22,11 @@
 //! dans l'éditeur : l'y enregistrer referait son image visible et son document à l'ancienne
 //! place, sans leur original.
 //!
+//! Dans la fenêtre, plusieurs captures se choisissent à la fois — ⌘ ou Ctrl et un clic,
+//! ⇧ et un clic, ⌘A ou Ctrl+A — pour en exporter un mode opératoire (issue #67,
+//! [`crate::mode_operatoire`]). Ce que fait la barre à une capture — copier, glisser,
+//! annoter, jeter — ne se fait alors plus : il ne le ferait qu'à l'une d'elles.
+//!
 //! Le même gestionnaire se montre aussi en **tiroir**, à gauche de l'éditeur — issue #15 :
 //! [`Forme::Tiroir`]. Il y lit le même disque, de la même façon, et fait venir une capture
 //! dans l'éditeur d'un clic. Il n'y jette rien : la capture qu'on jetterait peut être celle
@@ -50,9 +55,10 @@ use crate::bibliotheque::{
 };
 use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
-use crate::configuration::Partage;
+use crate::configuration::{self, Partage};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
+use crate::mode_operatoire::{self, Etape, Issue};
 use crate::plateforme;
 use crate::raccourci;
 use crate::textes;
@@ -71,6 +77,7 @@ const RECHERCHE: &str = "recherche";
 const DOSSIER: &str = "dossier";
 const ANNOTER: &str = "annoter";
 const COPIER: &str = "copier";
+const EXPORTER: &str = "exporter";
 /// Une case de la grille, et l'image qu'elle porte, en points.
 const TUILE: Vec2 = Vec2::new(188.0, 160.0);
 const CASE_IMAGE: Vec2 = Vec2::new(172.0, 108.0);
@@ -129,6 +136,7 @@ impl Vue {
 /// Ce qu'on fait d'une capture, ou des orphelines.
 #[derive(Clone, Debug, PartialEq)]
 enum Geste {
+    /// Choisir cette capture seule.
     Choisir(PathBuf),
     /// Montrer ce projet dans la grille.
     Voir(Vue),
@@ -141,6 +149,14 @@ enum Geste {
     Deplacer(Option<String>),
     /// Ouvrir le dossier d'un projet.
     MontrerLeProjet(Option<String>),
+    /// L'ajouter aux captures choisies, ou l'en retirer : ⌘ ou Ctrl et un clic.
+    Basculer(PathBuf),
+    /// Choisir toutes celles de la grille, de la dernière choisie à celle-ci : ⇧ et un clic.
+    Etendre(PathBuf),
+    /// Choisir toutes celles que montre la grille : ⌘A ou Ctrl+A.
+    ToutChoisir,
+    /// Exporter les captures choisies en mode opératoire (issue #67).
+    ModeOperatoire,
     Copier,
     Glisser,
     Annoter,
@@ -196,7 +212,14 @@ pub struct Gestionnaire {
     filtre: (String, u64, Vec<usize>),
     /// La vue pour laquelle le filtre a été fait.
     vue_du_filtre: Vue,
-    choisie: Option<PathBuf>,
+    /// Les captures choisies dans la fenêtre, dans l'ordre où on les a choisies : la
+    /// dernière est celle d'où partent les flèches et ⇧ et un clic. Dans le tiroir, une au
+    /// plus.
+    choisies: Vec<PathBuf>,
+    /// Le dialogue d'export d'un mode opératoire, ouvert.
+    mode_operatoire: Option<mode_operatoire::Dialogue>,
+    /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
+    dossier_d_export: Option<PathBuf>,
     apercus: Apercus,
     preparee: Option<Preparee>,
     message: Option<Message>,
@@ -264,7 +287,9 @@ impl Gestionnaire {
             recherche: String::new(),
             filtre: (String::new(), 0, Vec::new()),
             vue_du_filtre: Vue::Toutes,
-            choisie: None,
+            choisies: Vec::new(),
+            mode_operatoire: None,
+            dossier_d_export: None,
             apercus: Apercus::lancer(ctx, hote),
             preparee: None,
             message: None,
@@ -379,7 +404,7 @@ impl Gestionnaire {
     /// La capture que la fenêtre montre choisie, ou celle que le tiroir montre ouverte.
     fn en_evidence(&self) -> Option<&PathBuf> {
         match self.forme {
-            Forme::Fenetre => self.choisie.as_ref(),
+            Forme::Fenetre => self.choisies.last(),
             Forme::Tiroir => self.ouverte.as_ref(),
         }
     }
@@ -418,11 +443,8 @@ impl Gestionnaire {
         {
             self.vue = Vue::Toutes;
         }
-        if let Some(choisie) = &self.choisie
-            && !inventaire.captures.iter().any(|f| &f.visible == choisie)
-        {
-            self.choisie = None;
-        }
+        self.choisies
+            .retain(|choisie| inventaire.captures.iter().any(|f| &f.visible == choisie));
         if let Some(preparee) = &self.preparee
             && !inventaire
                 .captures
@@ -457,20 +479,23 @@ impl Gestionnaire {
             .map(|(i, _)| i)
             .collect::<Vec<_>>();
         // Une capture que la recherche cache n'est plus choisie : la barre agirait sur une
-        // image qu'on ne voit pas — la corbeille surtout.
-        if let Some(choisie) = &self.choisie
-            && !rangs
+        // image qu'on ne voit pas — la corbeille surtout, et l'export d'un mode opératoire.
+        self.choisies.retain(|choisie| {
+            rangs
                 .iter()
                 .any(|&i| &inventaire.captures[i].visible == choisie)
-        {
-            self.choisie = None;
-        }
+        });
         self.filtre = (self.recherche.clone(), self.lecture_montree, rangs);
         self.vue_du_filtre = self.vue.clone();
     }
 
+    /// La capture choisie, si elle est seule : ce que la barre copie, glisse, annote ou jette.
+    /// Plusieurs captures choisies n'en donnent aucune — la corbeille n'en jetterait qu'une,
+    /// sans dire laquelle.
     fn fiche_choisie(&self) -> Option<&Fiche> {
-        let choisie = self.choisie.as_ref()?;
+        let [choisie] = self.choisies.as_slice() else {
+            return None;
+        };
         self.inventaire
             .as_ref()?
             .captures
@@ -491,7 +516,7 @@ impl Gestionnaire {
             // de l'éditeur.
             Geste::Deplacer(_) if self.forme == Forme::Tiroir => {}
             Geste::Choisir(visible) => {
-                self.choisie = Some(visible);
+                self.choisies = vec![visible];
             }
             Geste::Voir(vue) => self.vue = vue,
             Geste::RangerIci(projet) => self.ranger_ici(projet),
@@ -511,6 +536,33 @@ impl Gestionnaire {
                     self.signaler((tr().bibliotheque.dossier_ne_s_ouvre_pas)(&e));
                 }
             }
+            // Le tiroir n'en choisit qu'une : il ouvre celle qu'on clique.
+            Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
+                self.choisies = vec![visible];
+            }
+            Geste::ToutChoisir | Geste::ModeOperatoire if self.forme == Forme::Tiroir => {}
+            Geste::Basculer(visible) => {
+                if let Some(rang) = self.choisies.iter().position(|c| c == &visible) {
+                    self.choisies.remove(rang);
+                } else {
+                    self.choisies.push(visible);
+                }
+            }
+            Geste::Etendre(visible) => self.etendre(visible),
+            Geste::ToutChoisir => {
+                if let Some(inventaire) = &self.inventaire {
+                    let ancre = self.choisies.last().cloned();
+                    self.choisies = self
+                        .filtre
+                        .2
+                        .iter()
+                        .map(|&i| inventaire.captures[i].visible.clone())
+                        .filter(|v| Some(v) != ancre.as_ref())
+                        .chain(ancre.clone())
+                        .collect();
+                }
+            }
+            Geste::ModeOperatoire => self.ouvrir_le_mode_operatoire(),
             Geste::Copier => self.copier(),
             Geste::Glisser => self.glisser(),
             Geste::Annoter => {
@@ -643,7 +695,7 @@ impl Gestionnaire {
         match bibliotheque::jeter(&fiche, self.corbeille.as_ref()) {
             Ok(()) => {
                 self.dire((tr().bibliotheque.dans_la_corbeille)(&fiche.nom));
-                self.choisie = suivante;
+                self.choisies = suivante.into_iter().collect();
                 self.preparee = None;
             }
             Err(e) => self.signaler((tr().bibliotheque.corbeille_interrompue)(&e)),
@@ -692,7 +744,7 @@ impl Gestionnaire {
         match self.bibliotheque.deplacer(&fiche, projet.as_deref()) {
             Ok(entree) => {
                 self.dire((tr().bibliotheque.deplacee)(&fiche.nom, projet.as_deref()));
-                self.choisie = Some(entree.visible);
+                self.choisies = vec![entree.visible];
                 self.preparee = None;
             }
             Err(e) => self.signaler(e),
@@ -750,7 +802,7 @@ impl Gestionnaire {
         if rangs.is_empty() {
             return;
         }
-        let ici = self.choisie.as_ref().and_then(|choisie| {
+        let ici = self.choisies.last().and_then(|choisie| {
             rangs
                 .iter()
                 .position(|&i| &inventaire.captures[i].visible == choisie)
@@ -759,11 +811,130 @@ impl Gestionnaire {
             Some(ici) => (ici as isize + pas).clamp(0, rangs.len() as isize - 1) as usize,
             None => 0,
         };
-        self.choisie = Some(inventaire.captures[rangs[la]].visible.clone());
+        self.choisies = vec![inventaire.captures[rangs[la]].visible.clone()];
         self.defiler_vers_la_choisie = true;
     }
 
+    /// Choisit les captures de la grille entre la dernière choisie et `visible`, bornes
+    /// comprises ; la dernière choisie reste celle d'où part le prochain ⇧ et un clic.
+    fn etendre(&mut self, visible: PathBuf) {
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        let rangs = &self.filtre.2;
+        let ou = |chemin: &PathBuf| {
+            rangs
+                .iter()
+                .position(|&i| &inventaire.captures[i].visible == chemin)
+        };
+        let (Some(ancre), Some(la)) = (
+            self.choisies
+                .last()
+                .and_then(|a| ou(a).map(|i| (a.clone(), i))),
+            ou(&visible),
+        ) else {
+            self.choisies = vec![visible];
+            return;
+        };
+        let (ancre, ici) = ancre;
+        let (debut, fin) = (ici.min(la), ici.max(la));
+        self.choisies = rangs[debut..=fin]
+            .iter()
+            .map(|&i| inventaire.captures[i].visible.clone())
+            .filter(|v| v != &ancre)
+            .chain(std::iter::once(ancre.clone()))
+            .collect();
+    }
+
+    /// Ouvre le dialogue de l'export, sur les captures choisies — de la plus ancienne à la
+    /// plus récente : l'ordre où l'on a fait le geste qu'elles montrent, le plus souvent.
+    fn ouvrir_le_mode_operatoire(&mut self) {
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        let etapes: Vec<Etape> = inventaire
+            .captures
+            .iter()
+            .rev()
+            .filter(|f| self.choisies.contains(&f.visible))
+            .map(|fiche| {
+                let titre = fiche.application().unwrap_or_else(|| fiche.nom.clone());
+                let nom = match quand(fiche) {
+                    Some(quand) => format!("{titre} · {quand}"),
+                    None => titre,
+                };
+                Etape {
+                    fiche: fiche.clone(),
+                    nom,
+                    legende: String::new(),
+                }
+            })
+            .collect();
+        if !etapes.is_empty() {
+            self.mode_operatoire = Some(mode_operatoire::Dialogue::new(etapes));
+        }
+    }
+
+    /// Le dialogue de l'export, s'il est ouvert : ce qu'on y choisit, et ce que rend
+    /// l'export lancé.
+    fn suivre_le_mode_operatoire(&mut self, ctx: &egui::Context) {
+        let Some(dialogue) = &mut self.mode_operatoire else {
+            return;
+        };
+        match dialogue.recevoir() {
+            Some(Ok(dossier)) => {
+                self.mode_operatoire = None;
+                let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+                let texte = configuration::avec_note(
+                    tr().mode_operatoire.exporte,
+                    &tampon,
+                    &(tr().commun.deux_points)("", &dossier.display().to_string()),
+                );
+                if tampon.alerte() {
+                    self.signaler(texte);
+                } else {
+                    self.dire(texte);
+                }
+                // Ce qui vient d'être écrit, sous les yeux : le texte, dans son dossier.
+                let texte = dossier.join(ccraft_coeur::TEXTE_DU_MODE_OPERATOIRE);
+                if let Err(e) = plateforme::montrer_dans_le_dossier(&texte) {
+                    self.signaler((tr().bibliotheque.dossier_ne_s_ouvre_pas)(&e));
+                }
+                return;
+            }
+            // L'échec est dans le dialogue, qui reste ouvert avec ce qu'on y a tapé.
+            Some(Err(_)) | None => {}
+        }
+        match dialogue.afficher(ctx, &mut self.apercus) {
+            Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Exporter) => {
+                // Sous macOS, une application sans icône dans le Dock montrerait son
+                // dialogue derrière celle qui a la main.
+                plateforme::au_premier_plan();
+                let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
+                let mut choix =
+                    rfd::FileDialog::new().set_title(tr().mode_operatoire.choisir_le_dossier);
+                if let Some(depart) = depart {
+                    choix = choix.set_directory(depart);
+                }
+                if let Some(parent) = choix.pick_folder() {
+                    let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+                    if let Some(dialogue) = &mut self.mode_operatoire {
+                        dialogue.lancer(parent.clone(), tampon, ctx, self.hote);
+                    }
+                    self.dossier_d_export = Some(parent);
+                }
+            }
+            None => {}
+        }
+    }
+
     fn clavier(&mut self, ctx: &egui::Context) {
+        // Le dialogue de l'export a le clavier : Suppr y efface une lettre de la légende,
+        // pas la capture choisie derrière lui.
+        if self.mode_operatoire.is_some() {
+            return;
+        }
         let saisie = ctx.egui_wants_keyboard_input();
         let copier = !saisie && ctx.input(|i| i.events.iter().any(|e| matches!(e, Event::Copy)));
         let chercher = ctx
@@ -776,6 +947,11 @@ impl Gestionnaire {
         }
         if saisie {
             return;
+        }
+        let tout = ctx
+            .input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::A)));
+        if tout {
+            self.faire(Geste::ToutChoisir);
         }
         let (jeter, annoter, gauche, droite, haut, bas, echap) = ctx.input_mut(|i| {
             (
@@ -811,7 +987,7 @@ impl Gestionnaire {
         }
         if echap {
             if self.recherche.is_empty() {
-                self.choisie = None;
+                self.choisies.clear();
             } else {
                 self.recherche.clear();
             }
@@ -823,7 +999,11 @@ impl Gestionnaire {
     /// La barre du haut : la recherche au début ; au bout, ce qu'on fait de la capture
     /// choisie, la copie en bouton plein comme dans l'éditeur.
     fn barre(&mut self, ctx: &egui::Context) -> chrome::Barre {
-        let choisie = self.fiche_choisie().is_some();
+        // Le dialogue de l'export ouvert, rien d'autre ne se fait : sous macOS, la barre
+        // d'AppKit resterait cliquable au-dessus de lui.
+        let libre = self.mode_operatoire.is_none();
+        let choisie = libre && self.fiche_choisie().is_some();
+        let a_exporter = libre && !self.choisies.is_empty();
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let jeter = if cfg!(target_os = "macos") {
             "⌘⌫"
@@ -867,6 +1047,14 @@ impl Gestionnaire {
                         .glissable(),
                     ],
                 )),
+                Element::Groupe(Groupe::new(
+                    EXPORTER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Exporter, tr().mode_operatoire.exporter)
+                            .permis(a_exporter),
+                    ],
+                )),
                 Element::Principal {
                     cle: COPIER,
                     icone: Icone::Copier,
@@ -883,6 +1071,9 @@ impl Gestionnaire {
     /// Les gestes que demande ce que la barre a reçu.
     fn gestes_de_la_barre(&mut self, evenements: Vec<Evenement>) -> Vec<Geste> {
         let mut gestes = Vec::new();
+        if self.mode_operatoire.is_some() {
+            return gestes;
+        }
         for evenement in evenements {
             match evenement {
                 Evenement::Texte {
@@ -903,6 +1094,7 @@ impl Gestionnaire {
                 }
                 Evenement::Glisse { cle: ANNOTER, .. } => gestes.push(Geste::Glisser),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
+                Evenement::Clic { cle: EXPORTER, .. } => gestes.push(Geste::ModeOperatoire),
                 _ => {}
             }
         }
@@ -1024,6 +1216,14 @@ impl Gestionnaire {
                     .unwrap_or_default();
                 ui.add(egui::Label::new(petit(nom, j.texte)).truncate());
                 ui.add(egui::Label::new(petit(details.join("  ·  "), j.texte_second)).truncate());
+            } else if self.forme == Forme::Fenetre && self.choisies.len() > 1 {
+                ui.add(
+                    egui::Label::new(petit(
+                        (tr().bibliotheque.captures_choisies)(self.choisies.len()),
+                        j.texte,
+                    ))
+                    .truncate(),
+                );
             } else if let Some(inventaire) = &self.inventaire {
                 let total = match self.forme {
                     Forme::Fenetre => inventaire
@@ -1384,13 +1584,17 @@ impl Gestionnaire {
         };
         let defiler = std::mem::take(&mut self.defiler_vers_la_choisie);
         let en_evidence = self.en_evidence().cloned();
+        let plusieurs = forme == Forme::Fenetre && self.choisies.len() > 1;
         for (rect, case) in &cases {
             let rect = rect.translate(origine);
             match case {
                 Case::Capture(rang) => {
                     let fiche = &inventaire.captures[*rang];
-                    let choisie = en_evidence.as_ref() == Some(&fiche.visible);
-                    if choisie && defiler {
+                    let choisie = match forme {
+                        Forme::Fenetre => self.choisies.contains(&fiche.visible),
+                        Forme::Tiroir => en_evidence.as_ref() == Some(&fiche.visible),
+                    };
+                    if en_evidence.as_ref() == Some(&fiche.visible) && defiler {
                         ui.scroll_to_rect(rect.expand(ECART.y), None);
                     }
                     if !ui.is_rect_visible(rect) {
@@ -1399,8 +1603,9 @@ impl Gestionnaire {
                     let apercu = fiche
                         .signature
                         .map(|s| self.apercus.apercu(&fiche.visible, s));
+                    let parmi = plusieurs && choisie;
                     gestes.extend(tuile(
-                        ui, &j, ppp, rect, fiche, choisie, apercu, forme, &projets,
+                        ui, &j, ppp, rect, fiche, choisie, parmi, apercu, forme, &projets,
                     ));
                 }
                 Case::Mois { mois, nombre } => {
@@ -1476,6 +1681,7 @@ impl Gestionnaire {
         for geste in gestes {
             self.faire(geste);
         }
+        self.suivre_le_mode_operatoire(&ctx);
         if let Some(zone) = self.zone_toile {
             composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
         }
@@ -1828,7 +2034,8 @@ fn quand(fiche: &Fiche) -> Option<String> {
 }
 
 /// Une capture dans la grille : son aperçu, son application, sa date. `choisie` : mise en
-/// évidence — la capture choisie dans la fenêtre, celle de l'éditeur dans le tiroir.
+/// évidence — une capture choisie dans la fenêtre, celle de l'éditeur dans le tiroir.
+/// `parmi` : elle est l'une de plusieurs captures choisies — son menu agit sur toutes.
 #[allow(clippy::too_many_arguments)]
 fn tuile(
     ui: &mut egui::Ui,
@@ -1837,6 +2044,7 @@ fn tuile(
     rect: Rect,
     fiche: &Fiche,
     choisie: bool,
+    parmi: bool,
     apercu: Option<Apercu<'_>>,
     forme: Forme,
     projets: &[String],
@@ -2033,7 +2241,20 @@ fn tuile(
     let choisir = Geste::Choisir(fiche.visible.clone());
     match forme {
         Forme::Fenetre => {
-            if reponse.clicked() || reponse.secondary_clicked() {
+            if reponse.clicked() {
+                // ⌘ sous macOS, Ctrl ailleurs : ajouter ou retirer ; ⇧ : jusqu'à celle-ci.
+                let touches = ui.input(|i| i.modifiers);
+                gestes.push(if touches.command {
+                    Geste::Basculer(fiche.visible.clone())
+                } else if touches.shift {
+                    Geste::Etendre(fiche.visible.clone())
+                } else {
+                    choisir.clone()
+                });
+            }
+            // Le clic droit sur l'une de plusieurs captures choisies les garde toutes : son
+            // menu agit sur elles.
+            if reponse.secondary_clicked() && !parmi {
                 gestes.push(choisir.clone());
             }
             if reponse.double_clicked() {
@@ -2055,11 +2276,20 @@ fn tuile(
         gestes.push(Geste::Glisser);
     }
     reponse.context_menu(|ui| {
+        if parmi {
+            if ui.button(tr().mode_operatoire.exporter).clicked() {
+                gestes.push(Geste::ModeOperatoire);
+                ui.close();
+            }
+            return;
+        }
         let elements: &[Option<(&str, Geste)>] = match forme {
             Forme::Fenetre => &[
                 Some((tr().commun.copier, Geste::Copier)),
                 Some((tr().commun.annoter, Geste::Annoter)),
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
+                None,
+                Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),
@@ -2352,6 +2582,126 @@ mod tests {
             gestionnaire.fiche_choisie().map(|f| &f.visible),
             Some(&safari)
         );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Les chemins des captures choisies, dans leur ordre.
+    fn choisies(gestionnaire: &Gestionnaire) -> Vec<PathBuf> {
+        gestionnaire.choisies.clone()
+    }
+
+    /// Issue #67 : plusieurs captures choisies, la barre ne fait plus ce qu'elle fait à une
+    /// seule — la corbeille n'en jetterait qu'une, sans dire laquelle — ; le mode
+    /// opératoire, lui, les prend toutes, de la plus ancienne à la plus récente, quel que
+    /// soit l'ordre des clics.
+    #[test]
+    fn plusieurs_captures_choisies_s_exportent_et_ne_se_jettent_pas() {
+        let racine = dossier("plusieurs");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 5, "Safari");
+        let mail = ranger(&bibliotheque, 6, "Mail");
+        let teams = ranger(&bibliotheque, 7, "Teams");
+        let carnet = Carnet::default();
+        let mut fenetre = Gestionnaire::new(
+            &egui::Context::default(),
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
+        fenetre.corbeille = Box::new(carnet.clone());
+        lire(&mut fenetre);
+
+        fenetre.faire(Geste::Choisir(teams.clone()));
+        fenetre.faire(Geste::Basculer(safari.clone()));
+        assert_eq!(choisies(&fenetre), [teams.clone(), safari.clone()]);
+        assert!(fenetre.fiche_choisie().is_none());
+        fenetre.faire(Geste::Jeter);
+        fenetre.faire(Geste::Annoter);
+        assert_eq!(carnet.jetes(), Vec::<PathBuf>::new());
+        assert!(fenetre.requetes.is_empty());
+
+        fenetre.faire(Geste::ModeOperatoire);
+        let dialogue = fenetre
+            .mode_operatoire
+            .as_ref()
+            .expect("le dialogue s'ouvre");
+        let etapes: Vec<&PathBuf> = dialogue.etapes.iter().map(|e| &e.fiche.visible).collect();
+        assert_eq!(etapes, [&safari, &teams]);
+        fenetre.mode_operatoire = None;
+
+        // Un second clic avec ⌘ la retire.
+        fenetre.faire(Geste::Basculer(safari.clone()));
+        assert_eq!(choisies(&fenetre), [teams.clone()]);
+        assert_eq!(fenetre.fiche_choisie().map(|f| &f.visible), Some(&teams));
+
+        // ⇧ et un clic : toutes celles d'entre deux, la première choisie restant l'ancre.
+        fenetre.faire(Geste::Etendre(safari.clone()));
+        assert_eq!(
+            choisies(&fenetre),
+            [mail.clone(), safari.clone(), teams.clone()]
+        );
+        fenetre.faire(Geste::Etendre(mail.clone()));
+        assert_eq!(choisies(&fenetre), [mail.clone(), teams.clone()]);
+
+        // Une recherche qui en cache une la retire : l'export ne prend que ce qu'on voit.
+        // ⌘A : toutes, dans l'ordre de la grille, l'ancre au bout.
+        fenetre.faire(Geste::ToutChoisir);
+        assert_eq!(
+            choisies(&fenetre),
+            [mail.clone(), safari.clone(), teams.clone()]
+        );
+        fenetre.recherche = "a".into();
+        fenetre.filtrer();
+        assert_eq!(choisies(&fenetre).len(), 3);
+        fenetre.recherche = "safari".into();
+        fenetre.filtrer();
+        assert_eq!(choisies(&fenetre), [safari.clone()]);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Le dialogue de l'export ouvert, Suppr ne jette pas la capture choisie derrière lui :
+    /// on efface une lettre de légende, pas une capture. Fermé, la même touche la jette.
+    #[test]
+    fn le_dialogue_de_l_export_garde_le_clavier() {
+        let racine = dossier("dialogue-clavier");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let safari = ranger(&bibliotheque, 8, "Safari");
+        let carnet = Carnet::default();
+        let ctx = egui::Context::default();
+        let mut fenetre = Gestionnaire::new(
+            &ctx,
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
+        fenetre.corbeille = Box::new(carnet.clone());
+        lire(&mut fenetre);
+        fenetre.faire(Geste::Choisir(safari.clone()));
+        let suppr = || {
+            let mut entree = egui::RawInput::default();
+            entree.events.push(Event::Key {
+                key: Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            });
+            entree
+        };
+
+        fenetre.faire(Geste::ModeOperatoire);
+        assert!(fenetre.mode_operatoire.is_some());
+        let mut sortie = ctx.run_ui(suppr(), |ui| fenetre.clavier(ui.ctx()));
+        sortie.textures_delta.clear();
+        assert_eq!(carnet.jetes(), Vec::<PathBuf>::new());
+        assert!(fenetre.barre(&ctx).fin.iter().all(|e| match e {
+            Element::Groupe(g) => g.articles.iter().all(|a| !a.permis || g.cle == DOSSIER),
+            Element::Principal { permis, .. } => !permis,
+            _ => true,
+        }));
+
+        fenetre.mode_operatoire = None;
+        let mut sortie = ctx.run_ui(suppr(), |ui| fenetre.clavier(ui.ctx()));
+        sortie.textures_delta.clear();
+        assert!(carnet.jetes().contains(&safari));
         let _ = std::fs::remove_dir_all(&racine);
     }
 

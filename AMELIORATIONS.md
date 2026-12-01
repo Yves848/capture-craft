@@ -107,6 +107,33 @@ suit pas ; ce qu'elle fait alors de *Annoter* n'a pas été essayé.
 
 **En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
 
+### A-48 — Exporter un mode opératoire
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #67, `docs/analyse/notice.md` ·
+**Dépend de :** A-19
+
+Plusieurs captures se choisissent à la fois dans la fenêtre de la bibliothèque — ⌘ ou Ctrl et
+un clic, ⇧ et un clic, ⌘A ou Ctrl+A ; la barre ne copie, n'annote ni ne jette plus rien
+alors. *Exporter un mode opératoire…*, dans la barre ou le menu du clic droit, ouvre un
+dialogue : un titre, les étapes de la plus ancienne à la plus récente, chacune avec son
+aperçu et sa légende, à monter, descendre ou retirer. Le dossier choisi reçoit un dossier
+neuf, nommé d'après le titre — `README.md` et l'image aplatie de chaque étape, `01.png`,
+`02.png`… —, puis s'ouvre. `ccraft mode-operatoire` fait de même pour les agents. Une
+légende est du texte, échappé ; ni PDF ni DOCX
+([ADR 0051](docs/adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
+**Vu marcher** : sous Linux, les tests — les légendes relues par un vrai lecteur Markdown —,
+chaque garde vue rouge ; sur l'écran virtuel du P720, la sélection, le dialogue, ↑, ✕, Échap
+et le clic à côté qui ne le ferment pas, Suppr dans une légende qui ne jette rien.
+
+**Jamais vu** : l'export de bout en bout dans l'application — sur le P720, le sélecteur de
+dossier passerait par le bureau d'Yves, il n'a pas été ouvert ; sur le PC, rien : Ctrl et un
+clic, le dossier montré dans l'Explorateur ; sous macOS, que les tests ; le rendu de
+`README.md` par GitLab. **Reste** : le sélecteur de dossier bloque, sans fenêtre parente
+(A-23) ; le dialogue fermé, ses légendes ne vivent plus que dans `README.md` ; le tiroir de
+l'éditeur ne choisit qu'une capture ; l'ordre se change par boutons, pas en glissant.
+
+**En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
+
 ### A-47 — Chercher dans le texte des captures
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #63, spécification § 4.1
@@ -536,7 +563,8 @@ ni Windows, et la corbeille de macOS passe par `NSFileManager`, dont *Remettre* 
 garanti.
 
 Pas encore : la recherche sur le texte des images (le moteur de reconnaissance reste à
-décider, A-3) ; choisir plusieurs captures à la fois ; renommer.
+décider, A-3) ; renommer. Choisir plusieurs captures à la fois : fait avec l'export d'un mode
+opératoire (A-48).
 
 ### A-17 — Le premier retour d'un testeur
 
