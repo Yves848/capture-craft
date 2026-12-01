@@ -48,6 +48,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0042](0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) | Le tampon contient son dessin, vectoriel ou bitmap : la version 6 du format | proposé | 2026-11-29 |
 | [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
+| [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |
 
-<!-- Dernier numéro attribué : 44 -->
+<!-- Dernier numéro attribué : 49 -->
 
