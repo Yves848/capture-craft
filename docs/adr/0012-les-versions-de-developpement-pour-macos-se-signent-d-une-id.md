@@ -1,7 +1,7 @@
 # ADR 0012 — Les versions de développement pour macOS se signent d'une identité stable
 
 - **Date** : 2026-11-19
-- **Statut** : proposé
+- **Statut** : proposé, revu en partie par ADR 0044 (l'identifiant de l'essai)
 - **Portée** : la version testable macOS — `scripts/construire-sur-mac.sh` : identifiant de
   l'application, identité de signature, et ce qu'elles laissent sur le Mac. Pas une version
   distribuée, qui se signera autrement.

@@ -40,6 +40,19 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La version d'essai a son propre nom sur le Mac** (issue #69). Elle s'appelle « Capture-Craft
+essai » et n'enlève plus l'autorisation d'enregistrer l'écran à la version installée dans
+`/Applications`. À essayer sur le Mac :
+
+- quitte la version installée, ouvre l'essai, fais une capture : macOS demande l'autorisation
+  pour **« Capture-Craft essai »**. Accorde-la, quitte, relance, capture : elle marche ;
+- dans *Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de
+  l'audio du système*, il y a **deux lignes**, « Capture-Craft » et « Capture-Craft essai »,
+  toutes les deux cochées ;
+- quitte l'essai, relance la version installée, capture : elle marche **sans** rien redemander ;
+- les essais plus anciens, dans `~/Downloads/capture-craft-…`, portent encore l'ancien
+  identifiant : ne les autorise pas, jette-les.
+
 **La vignette : enregistrer sous, rouvrir, clic droit** (issue #60). À essayer sur le PC, le
 z4 ou le xps, avec `windows\capture-craft.exe`. Fais deux ou trois captures, `Impr. écran` :
 
@@ -1214,7 +1227,9 @@ La bibliothèque : une image par capture, déjà aplatie, au nom daté —
   `Réessayer` relit le réglage ;
 - **l'enregistrement de l'écran** : à la première capture, macOS le demande. Accorde-le dans
   *Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de l'audio
-  du système*, puis quitte Capture-Craft et relance-le.
+  du système*, puis quitte Capture-Craft et relance-le. La version d'essai s'y appelle
+  **« Capture-Craft essai »** : « Capture-Craft » est la version installée dans
+  `/Applications`, qui garde sa propre autorisation (ADR 0044).
 
 **Windows**, dans PowerShell, depuis le dossier décompressé :
 

@@ -98,6 +98,22 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-45 — La version d'essai macOS a son propre identifiant
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac
+
+L'essai et la version publiée portaient le même identifiant sous deux signatures : macOS ne
+garde qu'une autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la
+retirait à l'autre. L'essai s'appelle désormais `com.yg-devworks.capture-craft.essai`,
+« Capture-Craft essai » ; la publication garde l'identifiant que vérifie la mise à jour
+(ADR 0044). **Vu marcher** : le test des deux identifiants, vu rouge trois fois ; le signataire
+qui refuse l'identifiant publié, sur le Mac.
+
+**Jamais vu** : les deux autorisations côte à côte dans les Réglages. **Reste** : les essais déjà
+déposés dans `~/Downloads` gardent l'ancien identifiant.
+
+**En attente d'Yves** : l'essai sur le Mac (`essai/A-ESSAYER.md`).
+
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #60, spécification § 4.1

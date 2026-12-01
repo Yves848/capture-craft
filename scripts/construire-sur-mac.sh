@@ -21,7 +21,10 @@
 # crée au premier passage dans un trousseau à part, sous
 # ~/Library/Application Support/capture-craft/signature/ (ADR 0012) : l'autorisation
 # d'enregistrer l'écran survit ainsi d'une version à l'autre. Supprimer ce dossier recrée
-# l'identité, et fait redonner l'autorisation une fois.
+# l'identité, et fait redonner l'autorisation une fois. Elle porte son propre identifiant,
+# com.yg-devworks.capture-craft.essai, et le nom « Capture-Craft essai » (ADR 0044) : sous
+# celui de la version publiée, l'autoriser retirerait l'autorisation à celle-ci, installée sur
+# le même Mac.
 set -eu
 
 hote=${1:?usage : sh scripts/construire-sur-mac.sh HOTE}
@@ -66,7 +69,15 @@ cat > "$local/signer.sh" <<'SIGNER'
 # sur elle — ADR 0012. Usage : sh signer.sh CHEMIN/Capture-Craft.app
 set -eu
 app=$1
-identifiant=com.yg-devworks.capture-craft
+# L'identifiant que l'assemblage a écrit. Celui de la version publiée est refusé : l'essai
+# prendrait l'autorisation d'enregistrer l'écran de l'application installée (ADR 0044).
+identifiant=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
+case "$identifiant" in
+  *.essai) ;;
+  *)
+    echo "signature refusée : $identifiant n'est pas un identifiant d'essai (ADR 0044)" >&2
+    exit 1 ;;
+esac
 nom="Capture-Craft essai"
 dossier="$HOME/Library/Application Support/capture-craft/signature"
 trousseau="$dossier/signature.keychain-db"
@@ -167,7 +178,7 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   tar -xf - -C \"\$dest\"
   # Le même assemblage que la version publiée (scripts/paquet-macos.sh).
   sh \"\$c/scripts/assembler-app-macos.sh\" \"\$c/target/release/capture-craft\" \\
-    \"\$dest/Capture-Craft.app\" \"$version\" \"$commit\"
+    \"\$dest/Capture-Craft.app\" \"$version\" \"$commit\" essai
   cp \"\$c/target/release/ccraft\" \"\$dest/macos/\"
   cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$c/essai/configuration.json\" \"\$dest/essai/\"
   cp -R \"\$c/skills\" \"\$dest/skills\"
