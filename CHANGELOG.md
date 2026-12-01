@@ -22,6 +22,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- Plusieurs captures se choisissent à la fois dans la bibliothèque : ⌘ ou Ctrl et un clic,
+  ⇧ et un clic, ⌘A ou Ctrl+A. #67.
+- *Exporter un mode opératoire…*, dans la bibliothèque : les captures choisies, ordonnées et
+  légendées dans un dialogue, sortent en un dossier neuf — `README.md`, et l'image aplatie de
+  chaque étape à côté. Une légende paraît telle qu'on l'a tapée. ADR 0051 — #67.
+- `ccraft mode-operatoire` : le même export pour les agents, une `--etape` et sa `--legende`
+  par capture. Il refuse l'image d'origine d'un document et un dossier qui existe. #67.
 
 ### Modifié
 

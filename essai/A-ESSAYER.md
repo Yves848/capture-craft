@@ -40,6 +40,38 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Exporter un mode opératoire** (issue #67). Plusieurs captures se choisissent à la fois dans
+la bibliothèque, et sortent en un dossier : `README.md`, puis l'image de chaque étape à côté.
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe`. Fais trois ou quatre
+captures, `Impr. écran`, dont une où tu poses un masque dans l'éditeur, puis ouvre la
+bibliothèque :
+
+- **choisir** : un clic sur une capture, puis `Ctrl` et un clic sur deux autres. La barre du bas
+  dit « 3 captures choisies » ; la corbeille, le crayon et *Copier* sont grisés. `Ctrl` et un
+  clic sur l'une d'elles la retire. Un clic, puis `Maj` et un clic plus loin : toutes celles
+  d'entre deux. `Ctrl+A` : toutes celles que montre la grille ;
+- **ouvrir le dialogue** : le bouton à la flèche qui sort d'une boîte, dans la barre, ou un
+  clic droit sur l'une des captures choisies — le menu n'a alors que *Exporter un mode
+  opératoire…*. Les étapes vont de la plus ancienne à la plus récente, chacune avec son
+  aperçu ;
+- **légender** : tape un titre, puis dans une légende `1. Ouvre <Réglages>`, `Entrée`, puis
+  `*valide*`. `↑`, `↓` et `✕` changent l'ordre et retirent ; la légende suit son étape.
+  `Échap` et un clic à côté ne ferment **pas** le dialogue ; `Suppr` dans une légende efface
+  une lettre, jamais une capture ;
+- **exporter** : *Exporter…*, choisis tes Documents. L'Explorateur s'ouvre sur le dossier
+  neuf, au nom du titre, `README.md` choisi. Il contient `README.md`, `01.png`, `02.png`… :
+  ouvre l'image de la capture masquée, le masque y est ; si le filigrane est réglé pour
+  l'enregistrement, il est sur chaque image. Exporte une seconde fois sous le même titre :
+  le dossier s'appelle « Titre 2 », le premier n'a pas bougé ;
+- **lire** : ouvre `README.md` dans un lecteur de Markdown — l'aperçu de VS Code,
+  `Ctrl+K V`, ou déposé dans une issue de GitLab. La légende paraît **telle que tu l'as
+  tapée** : `1. Ouvre <Réglages>` sur une ligne, `*valide*` avec ses étoiles, sur la
+  suivante ; les images dans l'ordre.
+
+Vu sous Linux : les tests, et le dialogue sur un écran virtuel. **Jamais vu** : l'export de
+bout en bout dans l'application, et tout sur le PC — `Ctrl` et un clic, le sélecteur de
+dossier, l'Explorateur.
+
 **La version d'essai a son propre nom sur le Mac** (issue #69). Elle s'appelle « Capture-Craft
 essai » et n'enlève plus l'autorisation d'enregistrer l'écran à la version installée dans
 `/Applications`. À essayer sur le Mac :
@@ -1358,5 +1390,7 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
 - l'essai du dialogue et du glisser, tes réponses aux six essais des deux écrans, aux six
   essais du masque, aux douze points et aux cinq essais du cadre ;
 - tes réponses aux essais de la notice — projecteur, loupe, bulle, fond ;
+- l'essai du mode opératoire : le choix, le dialogue, le dossier écrit, et `README.md` tel
+  que le montre ton lecteur de Markdown ;
 - ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
   compris.
