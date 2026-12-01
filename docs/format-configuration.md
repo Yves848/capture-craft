@@ -48,6 +48,7 @@ langue qui manque, si.
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
 | 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
+| 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | pas encore publiée |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -56,7 +57,7 @@ dès que les mises à jour ne sont plus automatiques, en version 4 dès que les 
 réduites à 1× ou que la vignette change de côté ou se ferme après un glisser, en version 5 dès
 que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture,
 en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
-langue est choisie pour le texte reconnu.
+langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -88,7 +89,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `6` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `7` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
@@ -220,6 +221,66 @@ seul champ, facultatif lui aussi :
 
 Une langue que le système ne sait pas lire se dit à la lecture, avec celles qu'il lit, et rien
 n'est copié. Les codes QR se lisent sans langue. Sans langue choisie, le champ ne s'écrit pas.
+
+**`themes`** — version 7, facultatif : vingt thèmes au plus, chacun un style par outil de
+l'éditeur — sa couleur, sa taille, ses variantes, son ombre
+([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)).
+L'éditeur part du thème en cours et n'y écrit que sur demande : *Enregistrer dans le thème*,
+*Nouveau thème…*, dans son menu *Thème*. Les réglages les renomment et les retirent.
+
+```json
+"themes": [
+  {
+    "nom": "Notice",
+    "fleche": { "couleur": "#0090ff", "taille": "grande", "ombre": true },
+    "bulle": { "couleur": "#ffffff", "forme": "rectangle", "bord": true },
+    "masque": { "motif": "aplat" }
+  }
+],
+"theme": "Notice"
+```
+
+Un thème porte un `nom` — exigé —, et un objet par outil, chacun facultatif, comme chacun de
+ses champs : **un champ absent prend la valeur du thème par défaut**, *Capture-Craft*, que
+l'outil fournit et qui ne s'écrit pas. L'éditeur écrit tous les champs d'un thème qu'il
+enregistre.
+
+| Outil | Champs | Par défaut |
+|---|---|---|
+| `fleche` | `couleur`, `taille`, `courbe`, `double`, `ombre` | rouge, moyenne, droite, une pointe, sans ombre |
+| `ligne`, `rectangle`, `ellipse`, `crayon` | `couleur`, `taille`, `ombre` | rouge, moyenne, sans ombre |
+| `surligneur` | `couleur`, `taille` | jaune, moyenne |
+| `texte` | `couleur`, `taille`, `style`, `forme`, `queue`, `bord`, `alignement`, `ombre` | rouge, moyenne, `contour`, `arrondie`, `pointe`, sans bord, `gauche`, sans ombre |
+| `bulle` | `couleur` — celle du fond —, `taille`, `forme`, `queue`, `bord`, `alignement`, `ombre` | rouge, moyenne, `arrondie`, `pointe`, sans bord, `gauche`, sans ombre |
+| `masque` | `motif`, `taille` — son grain | `mosaique`, moyenne |
+| `etape` | `couleur`, `taille`, `forme`, `ombre` | rouge, moyenne, `cercle`, sans ombre |
+| `projecteur` | `taille` — la densité du voile —, `forme` | moyenne, `rectangle` |
+| `loupe` | `couleur` — celle du filet —, `taille` — le grossissement —, `forme`, `lien` | rouge, moyenne, `rectangle`, `net` |
+| `tampon` | `opacite`, de 1 à 100, `ombre` | 100, sans ombre |
+
+Le format nomme ce qu'on choisit dans la barre de l'éditeur, pas ce qui se dessine : l'éditeur
+en tire l'épaisseur d'un trait à la densité de chaque capture.
+
+- `couleur` : `#rrggbb` ou `#rrggbbaa` ;
+- `taille` : `fine`, `moyenne` ou `grande` ;
+- `style` d'un texte : `contour` — un liseré autour des lettres —, `simple`, `encadre` — sur un
+  fond — ou `bulle` — l'outil texte pose alors des bulles ;
+- `forme` d'une bulle et `queue` : celles du
+  [phylactère](format-document.md#le-phylactère--version-5) ; `alignement` : `gauche`,
+  `centre` ou `droite` ;
+- `forme` d'une étape : `cercle` ou `carre` ; d'un projecteur ou d'une loupe : `rectangle` ou
+  `ellipse` ;
+- `lien` d'une loupe : `net`, `pointille`, `faisceau`, `bulle`, ou `null` — pas de lien ;
+- `motif` d'un masque : `mosaique`, `aplat` ou `pixelisation`. Un thème ne touche jamais aux
+  masques posés : il règle ceux à venir.
+
+**Le nom d'un thème** tient sur une ligne, sans espace au début ni à la fin ni caractère de
+contrôle, en 40 caractères au plus. Deux thèmes ne portent pas le même nom, majuscules et
+minuscules confondues, et aucun ne s'appelle *Capture-Craft*.
+
+**`theme`** — version 7, facultatif : le nom du thème où s'ouvre l'éditeur, l'un de `themes`
+à la lettre près. Absent, l'éditeur s'ouvre sur *Capture-Craft*. Choisir un thème dans le menu
+de l'éditeur l'écrit ici.
 
 **`filigrane`** :
 

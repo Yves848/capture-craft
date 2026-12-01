@@ -7,9 +7,9 @@
   (`coeur/src/theme.rs`, `coeur/src/configuration.rs`) ; le champ `ombre` des annotations,
   qui ouvre la version 7 du document (`coeur/src/document.rs`, `coeur/src/rendu.rs`,
   `coeur/src/boite.rs`) ; l'éditeur, qui tient un style par outil et choisit le thème
-  (`app/src/modele.rs`, `app/src/appli.rs`), la présentation en liste des menus de sa barre
-  (`app/src/chrome.rs`, `app/src/appkit/mac.rs`), la fenêtre des réglages
-  (`app/src/reglages.rs`). Prolonge l'[ADR 0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)
+  (`app/src/styles.rs`, `app/src/modele.rs`, `app/src/appli.rs`), la présentation en liste
+  des menus de sa barre (`app/src/chrome.rs`, `app/src/appkit/mac.rs`), la fenêtre des
+  réglages (`app/src/reglages.rs`). Prolonge l'[ADR 0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)
   et l'[ADR 0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md).
 
 ## Contexte
@@ -74,7 +74,7 @@ masque, ni le projecteur, ni la loupe, qui a la sienne.
 
 | Option | Ce qu'elle apporte | Ce qu'elle coûte | Verdict |
 |---|---|---|---|
-| **Un menu *Thème* au bout de la barre de l'éditeur**, ses thèmes nommés en liste — une présentation des menus nouvelle, dans les deux barres — ; les nommer et les retirer dans les réglages | Le geste se fait là où l'on annote, et s'applique aux annotations choisies comme tout réglage | Une présentation à réaliser deux fois, egui et AppKit ; un menu de plus dans la barre la plus chargée | **retenue** |
+| **Un menu *Thème* dans la barre de l'éditeur, devant les menus de l'outil**, ses thèmes nommés en liste — une présentation des menus nouvelle, dans les deux barres — ; les nommer et les retirer dans les réglages | Le geste se fait là où l'on annote, et s'applique aux annotations choisies comme tout réglage | Une présentation à réaliser deux fois, egui et AppKit ; un menu de plus dans la barre la plus chargée, qui sous l'allure de Windows ne tient plus à 1280 points qu'en le serrant contre les menus de l'outil | **retenue** |
 | Dans les réglages seulement | Rien dans la barre | Changer de charte demande d'ouvrir une autre fenêtre : ce n'est plus « un geste » | écartée |
 | Les thèmes en palette d'icônes, comme les autres menus | Rien de nouveau dans les barres | Tous les thèmes ont la même icône, et leur nom ne se lit qu'en bulle | écartée |
 
@@ -105,6 +105,15 @@ le crayon, l'étape, le tampon, et sur le texte sans fond, où elle tombe sous l
     thème écrit à la main sans ce champ change avec lui. Ceux que l'éditeur enregistre sont
     complets, et ne bougent pas.
   - La fenêtre des réglages relit la configuration quand une autre fenêtre l'a changée.
+  - Le menu *Thème* se tient devant les menus de l'outil, pas au bout de la barre : serré
+    contre eux, il ne coûte qu'un écart de deux points. Au bout, la barre la plus chargée —
+    une étape choisie — ne tenait plus à 1280 points sous l'allure de Windows, la largeur
+    d'un écran de 1920 pixels à 150 % ; la place du chevron de chaque menu passe aussi de 12
+    à 10 points pour qu'elle y tienne.
+  - Choisir un thème laisse chaque annotation de sa sorte : un texte, quand le thème veut
+    des bulles à l'outil texte, s'encadre sans recevoir de pointe.
+  - La boîte d'une annotation ne compte pas son ombre de la version 7 : elle s'aligne,
+    s'aimante et se désigne par ce qu'elle dessine.
   - Le document d'une annotation ombrée, et la configuration d'un thème, ne se lisent plus
     dans la 0.10.0, qui les refuse en entier et le dit ; sans ombre ni thème, ils gardent
     leur version.
