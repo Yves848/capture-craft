@@ -105,5 +105,5 @@ pub use theme::{
     MotifDeMasque, NOM_MAX_DE_THEME, StyleDEtape, StyleDeBulle, StyleDeFleche, StyleDeLaLoupe,
     StyleDeSurligneur, StyleDeTexte, StyleDeTrait, StyleDuMasque, StyleDuProjecteur,
     StyleDuTampon, StyleDuTexte, THEME_PAR_DEFAUT, THEMES_MAX, Taille, Theme, meme_nom,
-    nom_de_theme_refuse,
+    nom_de_theme_refuse, verifier as verifier_les_themes,
 };

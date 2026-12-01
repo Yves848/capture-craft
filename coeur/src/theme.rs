@@ -38,7 +38,8 @@ pub enum Taille {
     Grande,
 }
 
-/// Le style d'un texte sans pointe : un liseré autour des lettres, rien, ou un fond.
+/// Le style d'un texte : un liseré autour des lettres, rien, un fond — ou un fond qui pointe,
+/// la bulle, que l'outil texte sait poser aussi.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StyleDeTexte {
@@ -46,6 +47,7 @@ pub enum StyleDeTexte {
     Contour,
     Simple,
     Encadre,
+    Bulle,
 }
 
 /// L'effet d'un masque.
@@ -116,8 +118,8 @@ impl Default for StyleDeSurligneur {
     }
 }
 
-/// Le style de l'outil texte. `forme` et `bord` habillent un texte encadré ; `couleur` est
-/// celle des lettres, ou celle du fond d'un texte encadré.
+/// Le style de l'outil texte. `forme` et `bord` habillent un texte qui a un fond, `queue` un
+/// texte qui pointe ; `couleur` est celle des lettres, ou celle du fond.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct StyleDuTexte {
@@ -125,6 +127,7 @@ pub struct StyleDuTexte {
     pub taille: Taille,
     pub style: StyleDeTexte,
     pub forme: FormeDeBulle,
+    pub queue: Queue,
     pub bord: bool,
     pub alignement: Alignement,
     pub ombre: bool,
@@ -137,6 +140,7 @@ impl Default for StyleDuTexte {
             taille: Taille::Moyenne,
             style: StyleDeTexte::Contour,
             forme: FormeDeBulle::Arrondie,
+            queue: Queue::Pointe,
             bord: false,
             alignement: Alignement::Gauche,
             ombre: false,
@@ -366,7 +370,7 @@ pub fn meme_nom(a: &str, b: &str) -> bool {
 
 /// Vérifie ce que serde ne vérifie pas : le nombre de thèmes, leurs noms, l'opacité des
 /// tampons, et que le thème en cours en soit un.
-pub(crate) fn verifier(themes: &[Theme], en_cours: Option<&str>) -> Result<(), String> {
+pub fn verifier(themes: &[Theme], en_cours: Option<&str>) -> Result<(), String> {
     if themes.len() > THEMES_MAX {
         return Err(format!(
             "{} thèmes : une configuration en admet {THEMES_MAX}",
@@ -433,7 +437,8 @@ mod tests {
         let mut theme = Theme::nomme("Charte");
         theme.bulle.ombre = true;
         theme.bulle.queue = Queue::Pensee;
-        theme.texte.style = StyleDeTexte::Encadre;
+        theme.texte.style = StyleDeTexte::Bulle;
+        theme.texte.queue = Queue::Trait;
         theme.masque.motif = MotifDeMasque::Aplat;
         theme.loupe.lien = None;
         theme.tampon.opacite = 60;
@@ -441,6 +446,10 @@ mod tests {
         theme.projecteur.taille = Taille::Grande;
         let json = serde_json::to_string(&theme).unwrap();
         assert!(json.contains(r#""lien":null"#), "{json}");
+        assert!(
+            json.contains(r#""style":"bulle","forme":"arrondie","queue":"trait""#),
+            "{json}"
+        );
         assert_eq!(lire(&json).unwrap(), theme);
     }
 
@@ -453,7 +462,7 @@ mod tests {
             r##"{ "nom": "A", "projecteur": { "couleur": "#000000" } }"##,
             r#"{ "nom": "A", "masque": { "ombre": true } }"#,
             r#"{ "nom": "A", "loupe": { "ombre": true } }"#,
-            r#"{ "nom": "A", "texte": { "queue": "pointe" } }"#,
+            r#"{ "nom": "A", "texte": { "lien": "net" } }"#,
             r#"{ "nom": "A", "ligne": { "taille": "enorme" } }"#,
             r#"{ "fleche": {} }"#,
         ] {
