@@ -98,6 +98,27 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-49 — Ranger les captures par projet
+
+**Type :** Tâche · **Priorité :** Basse · **Provenance :** issue #68, spécification § 4.1
+
+Des dossiers, pas des étiquettes (ADR 0045) : un projet est un dossier de la racine de la
+bibliothèque, à côté des mois, qui ne contient que des images aplaties ; ses originaux et ses
+documents vont sous `.originaux/<projet>/`. Le projet des nouvelles captures est dans la
+configuration, `projet`, version 7. Le menu de l'icône le choisit ; la fenêtre de la
+bibliothèque montre les projets en colonne, en crée, filtre la grille, et change une capture de
+projet d'un clic droit — l'original, le document, puis l'image visible, remis en place si l'un
+échoue. Elle refuse de déplacer la capture ouverte dans l'éditeur, et le menu de refaire une
+configuration illisible. **Vu marcher** : sous Linux, les tests, chaque garde vue rouge.
+
+**Jamais vu** : sur le PC ou le Mac — la colonne dessinée, le champ du nom, le sous-menu coché
+de la zone de notification et de la barre des menus. **Reste** : renommer un projet dans
+l'outil, ses originaux avec lui ; un projet par préréglage ; le tiroir filtré par projet. Une
+vignette encore ouverte dont la capture change de projet désigne l'ancienne place et ne la
+suit pas ; ce qu'elle fait alors de *Annoter* n'a pas été essayé.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-45 — La version d'essai macOS a son propre identifiant
 
 **Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac

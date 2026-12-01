@@ -173,6 +173,13 @@ mémoire. L'outil doit les deux.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance ;
   d'une capture, ce que fait la vignette ; la corbeille, qui prend une capture entière
   ([ADR 0014](adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
+- Des projets : un dossier par projet à la racine de la bibliothèque, à côté des mois, qui
+  ne contient que des images aplaties — ses originaux restent sous `.originaux`. Le menu de
+  l'icône et la fenêtre de la bibliothèque choisissent celui où vont les nouvelles captures ;
+  la fenêtre en crée, les montre un à un, et change une capture de projet d'un clic droit,
+  sauf celle qui est ouverte dans l'éditeur
+  ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md),
+  issue #68).
 - La bibliothèque dans l'éditeur, en tiroir escamotable à gauche : les mêmes captures et la
   même recherche ; un clic ouvre une capture dans l'éditeur, qui demande d'abord
   d'enregistrer s'il le faut ; copier, glisser, afficher dans le dossier. Le tiroir ne jette
