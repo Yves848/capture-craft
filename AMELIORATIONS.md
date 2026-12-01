@@ -627,8 +627,8 @@ la même app jetable ». L'éditeur passe donc avant le reste du cœur, sous egu
 ou collée —, y pose les huit annotations du cœur à la souris, les choisit, les déplace, les
 supprime, annule et rétablit, enregistre, exporte et copie. Vu marcher sous Linux, sur un
 affichage virtuel ; **en attente des essais d'Yves sur le Mac et le PC**, rendus dans
-l'issue #6. La capture et la vignette sont venues avec A-15. Pas encore : le zoom, un rendu
-partiel pour les grandes images (A-9).
+l'issue #6. La capture et la vignette sont venues avec A-15, le zoom avec A-46. Pas encore :
+un rendu partiel pour les grandes images (A-9).
 
 ### A-14 — Donner à l'éditeur l'allure d'un outil de la catégorie
 
