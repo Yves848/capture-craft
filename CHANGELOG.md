@@ -27,6 +27,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
+- La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
+  et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
+  l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
 
 ## [0.10.0] — 2026-11-29
 
