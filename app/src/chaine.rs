@@ -27,7 +27,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Horodatage, ModeDeCapture, Provenance, RectPx, SortieDeLImage,
+    Actions, Configuration, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
+    SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
@@ -35,7 +36,7 @@ use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
 use crate::apparence;
 use crate::appkit;
 use crate::appli::Appli;
-use crate::bibliotheque::{self, Bibliotheque, Entree};
+use crate::bibliotheque::{self, Bibliotheque, Entree, Recente};
 use crate::cadres::{self, Habillage};
 use crate::capture::geometrie::{
     ecran_sous, est_unie, fenetre_a_detourer, fenetre_montree, rogner, zone_dans_le_repere,
@@ -49,9 +50,10 @@ use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
 use crate::lecture;
+use crate::menu_de_l_icone::{self, ActionDuMenu, EtatDuMenu};
 use crate::mise_a_jour::{self, MiseAJour};
 use crate::pile::{self, Message, Pile, Vignette};
-use crate::plateforme::{self, ActionDuMenu, BarreDesMenus, Pose};
+use crate::plateforme::{self, BarreDesMenus, Pose};
 use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
 use crate::selection::{self, Action, EcranFige, Mode, Partage, verrou};
@@ -89,12 +91,26 @@ const DISPARITION: Duration = Duration::from_millis(250);
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
 
-/// Ce qui suit la capture en cours : le mode où s'ouvre la sélection, et les actions — celles
-/// de chaque capture, ou celles du préréglage dont on a pressé le raccourci, jamais les deux
-/// mêlées (ADR 0035).
+/// Le temps qu'on laisse au menu de l'icône pour disparaître, un choix fait, avant de figer
+/// les écrans (issue #61) : macOS l'efface en fondu, et Windows aussi l'élément choisi —
+/// « Faire disparaître les éléments de menu après un clic ». Sans lui, le menu entrerait
+/// dans l'image, et dans celle de l'écran entier, aucune sélection ne permet de l'éviter.
+/// Choisi au-dessus de ces fondus, non mesuré : l'essai le dira.
+const DISPARITION_DU_MENU: Duration = Duration::from_millis(400);
+
+/// Ce qu'une capture prend : une sélection, ouverte dans ce mode — ses lettres en changent
+/// toujours —, ou l'écran entier, celui du pointeur, sans sélection (issue #61).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cible {
+    Selection(Mode),
+    EcranEntier,
+}
+
+/// Ce qui suit la capture en cours : ce qu'elle prend, et les actions — celles de chaque
+/// capture, ou celles du préréglage choisi, jamais les deux mêlées (ADR 0035).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suite {
-    pub mode: Mode,
+    pub cible: Cible,
     pub actions: Actions,
 }
 
@@ -102,8 +118,20 @@ impl Suite {
     /// Ce que fait chaque capture : la zone, et ce que disent les réglages.
     pub fn ordinaire(actions: Actions) -> Suite {
         Suite {
-            mode: Mode::Zone,
+            cible: Cible::Selection(Mode::Zone),
             actions,
+        }
+    }
+
+    /// Ce que fait le préréglage `p`, par son raccourci comme par le menu : la sélection
+    /// dans son mode, et ses actions.
+    pub fn du_prereglage(p: &Prereglage) -> Suite {
+        Suite {
+            cible: Cible::Selection(match p.mode {
+                ModeDeCapture::Zone => Mode::Zone,
+                ModeDeCapture::Fenetre => Mode::Fenetre,
+            }),
+            actions: p.actions,
         }
     }
 }
@@ -119,15 +147,60 @@ pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suit
             .find(|p| p.raccourci == Some(accord)),
     };
     match prereglage {
-        Some(p) => Suite {
-            mode: match p.mode {
-                ModeDeCapture::Zone => Mode::Zone,
-                ModeDeCapture::Fenetre => Mode::Fenetre,
-            },
-            actions: p.actions,
-        },
+        Some(p) => Suite::du_prereglage(p),
         None => Suite::ordinaire(configuration.apres_capture),
     }
+}
+
+/// Ce que fait un choix de capture du menu de l'icône, d'après `configuration` : la forme
+/// choisie, avec ce que les réglages disent de chaque capture ; un préréglage, ce qu'il dit.
+/// `None` pour un préréglage qui n'est plus là.
+pub fn suite_du_menu(action: &ActionDuMenu, configuration: &Configuration) -> Option<Suite> {
+    match action {
+        ActionDuMenu::Capturer(cible) => Some(Suite {
+            cible: *cible,
+            actions: configuration.apres_capture,
+        }),
+        ActionDuMenu::Prereglage(rang) => configuration
+            .prereglages
+            .get(*rang)
+            .map(Suite::du_prereglage),
+        _ => None,
+    }
+}
+
+/// Le temps à attendre avant de figer les écrans : que disparaisse ce qui est à l'écran —
+/// l'accueil, la pile, les épingles —, et le menu de l'icône quand la capture en vient.
+pub fn attente_avant_de_figer(a_cacher: bool, depuis_le_menu: bool) -> Duration {
+    let fenetres = if a_cacher {
+        DISPARITION
+    } else {
+        Duration::ZERO
+    };
+    let menu = if depuis_le_menu {
+        DISPARITION_DU_MENU
+    } else {
+        Duration::ZERO
+    };
+    fenetres.max(menu)
+}
+
+/// L'écran entier : l'écran du pointeur, et toute son image (issue #61). Le pointeur est
+/// celui du moment où les écrans sont figés — sur l'écran dont on a ouvert le menu de
+/// l'icône ; un écran qui n'a pas pu être capturé est remplacé par le plus proche, comme
+/// pour la sélection.
+pub fn ecran_entier(preparation: &Preparation) -> (usize, RectPx) {
+    let indice = preparation.ecran_du_pointeur;
+    let image = &preparation.ecrans[indice].image;
+    (
+        indice,
+        RectPx {
+            x: 0,
+            y: 0,
+            largeur: image.largeur(),
+            hauteur: image.hauteur(),
+        },
+    )
 }
 
 /// Où se dit ce que la capture avait à dire.
@@ -445,6 +518,9 @@ pub struct Chaine {
     /// capture ne montre rien (macOS).
     appli_d_avant: Option<plateforme::AppliDAvant>,
     barre: Result<BarreDesMenus, String>,
+    /// Les dernières captures que montre le menu de l'icône, et quand elles ont été lues.
+    recentes: Vec<Recente>,
+    recentes_lues: Option<Instant>,
     etat: Etat,
     message: Option<Message>,
     /// Les vignettes posées (issue #40).
@@ -473,7 +549,8 @@ pub struct Chaine {
     /// « Quitter » a été demandé : on attend que l'éditeur ait répondu.
     quitter: bool,
     sortie_permise: bool,
-    /// La mise à jour (ADR 0026) : son veilleur, et ce que le menu en montre.
+    /// La mise à jour (ADR 0026) : son veilleur, et le dernier état suivi, dont un
+    /// changement redessine l'accueil.
     mise_a_jour: MiseAJour,
     menu_de_mise_a_jour: Option<mise_a_jour::Etat>,
     /// « Relancer » a été demandé : on quitte comme « Quitter », puis la nouvelle version
@@ -496,7 +573,12 @@ impl Chaine {
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
         let raccourcis = Raccourcis::installer(ctx);
-        let barre = BarreDesMenus::installer(ctx, raccourci::etiquette());
+        // Le menu se refait d'après l'état à la première passe.
+        let barre = BarreDesMenus::installer(
+            ctx,
+            raccourci::etiquette(),
+            menu_de_l_icone::elements(&EtatDuMenu::default()),
+        );
         let reveil = ctx.clone();
         let mise_a_jour = MiseAJour::demarrer(configuration.clone(), move || {
             reveil.request_repaint_of(ViewportId::ROOT);
@@ -509,6 +591,8 @@ impl Chaine {
             generation_des_raccourcis: None,
             appli_d_avant: None,
             barre,
+            recentes: Vec::new(),
+            recentes_lues: None,
             etat: Etat::Accueil,
             message: None,
             pile: Pile::default(),
@@ -754,9 +838,6 @@ impl Chaine {
         let etat = self.epingles.etat();
         if etat != self.etat_des_epingles {
             self.etat_des_epingles = etat;
-            if let Ok(barre) = &self.barre {
-                barre.epingles(etat);
-            }
             if matches!(self.etat, Etat::Accueil) {
                 ctx.request_repaint();
             }
@@ -778,10 +859,12 @@ impl Chaine {
     /// Une capture ordinaire : ce que les réglages disent de chaque capture.
     fn demander_une_capture(&mut self, ctx: &egui::Context) {
         let suite = Suite::ordinaire(self.configuration.apres_capture());
-        self.demander_la_capture(ctx, suite);
+        self.demander_la_capture(ctx, suite, false);
     }
 
-    fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite) {
+    /// `depuis_le_menu` : le choix vient du menu de l'icône, qui doit avoir disparu avant que
+    /// les écrans soient figés.
+    fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite, depuis_le_menu: bool) {
         if matches!(self.etat, Etat::Selection { .. }) {
             return;
         }
@@ -796,18 +879,48 @@ impl Chaine {
                 matches!(self.etat, Etat::Accueil)
             }
         };
-        // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés.
-        if self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran() {
+        // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés,
+        // et le menu de l'icône aussi.
+        let a_cacher = self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran();
+        let attente = attente_avant_de_figer(a_cacher, depuis_le_menu);
+        if a_cacher {
             Chaine::racine(ctx, ViewportCommand::Visible(false));
-            self.etat = Etat::Repos;
-            self.capture_differee = Some((Instant::now() + DISPARITION, depuis_l_accueil, suite));
-            ctx.request_repaint_after(DISPARITION);
-        } else {
+        }
+        if attente.is_zero() {
             self.capturer(ctx, depuis_l_accueil, suite);
+        } else {
+            self.etat = Etat::Repos;
+            self.capture_differee = Some((Instant::now() + attente, depuis_l_accueil, suite));
+            ctx.request_repaint_after(attente);
         }
     }
 
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool, suite: Suite) {
+        let mode = match suite.cible {
+            Cible::Selection(mode) => mode,
+            Cible::EcranEntier => {
+                // Sans sélection : l'écran du pointeur, tout entier, se range aussitôt.
+                match preparer(self.capteur.as_ref(), Local::now()) {
+                    Ok(preparation) => {
+                        let (indice, zone) = ecran_entier(&preparation);
+                        self.ranger(
+                            ctx,
+                            preparation,
+                            indice,
+                            zone,
+                            None,
+                            suite,
+                            depuis_l_accueil,
+                        );
+                    }
+                    Err(e) => {
+                        self.signaler(e);
+                        self.montrer_l_accueil(ctx);
+                    }
+                }
+                return;
+            }
+        };
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(preparation) => {
                 let fenetres: Vec<_> = preparation
@@ -818,7 +931,7 @@ impl Chaine {
                 let poses = vec![Pose::Attendue; fenetres.len()];
                 let commun = selection::partage(&preparation.ecrans, preparation.ecran_du_pointeur);
                 // Le mode du préréglage ; les lettres de la sélection en changent toujours.
-                verrou(&commun).mode = suite.mode;
+                verrou(&commun).mode = mode;
                 self.etat = Etat::Selection {
                     preparation,
                     fenetres,
@@ -911,9 +1024,13 @@ impl Chaine {
             Some((indice, Action::Fenetre { zone, rang })) => {
                 self.choisir(ctx, indice, zone, Some(rang))
             }
-            Some((indice, Action::Texte { zone, sur_une_ligne })) => {
-                self.lire(ctx, indice, zone, sur_une_ligne)
-            }
+            Some((
+                indice,
+                Action::Texte {
+                    zone,
+                    sur_une_ligne,
+                },
+            )) => self.lire(ctx, indice, zone, sur_une_ligne),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -950,6 +1067,32 @@ impl Chaine {
         else {
             return;
         };
+        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
+        // montrées ; les images des écrans partent avec elles.
+        self.ranger(
+            ctx,
+            preparation,
+            indice,
+            zone,
+            fenetre,
+            suite,
+            depuis_l_accueil,
+        );
+    }
+
+    /// Range la zone choisie sur l'écran `indice` — par la sélection, ou l'écran entier —,
+    /// puis fait ce qui suit la capture.
+    #[allow(clippy::too_many_arguments)]
+    fn ranger(
+        &mut self,
+        ctx: &egui::Context,
+        preparation: Preparation,
+        indice: usize,
+        zone: RectPx,
+        fenetre: Option<usize>,
+        suite: Suite,
+        depuis_l_accueil: bool,
+    ) {
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
             Ok(bibliotheque) => ranger_la_zone(
@@ -963,8 +1106,6 @@ impl Chaine {
             ),
             Err(e) => Err(e.clone()),
         };
-        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
-        // montrées ; les images des écrans partent avec elles.
         match rangee {
             Ok(entree) => {
                 let ecran = preparation.ecrans[indice].ecran.clone();
@@ -1004,6 +1145,10 @@ impl Chaine {
     ) {
         self.relire_la_bibliotheque();
         self.relire_le_tiroir();
+        // Le menu de l'icône la montre aussitôt : sans carte ni éditeur, il pourrait ne plus
+        // y avoir de passe avant qu'on l'ouvre.
+        self.relire_les_recentes(true);
+        self.accorder_le_menu();
         self.message = None;
         let configuration = self.configuration.clone();
         let Rangee {
@@ -1224,7 +1369,16 @@ impl Chaine {
 
     fn action_du_menu(&mut self, ctx: &egui::Context, action: ActionDuMenu) {
         match action {
-            ActionDuMenu::Capturer => self.demander_une_capture(ctx),
+            ActionDuMenu::Capturer(_) | ActionDuMenu::Prereglage(_) => {
+                match suite_du_menu(&action, &self.configuration.configuration()) {
+                    Some(suite) => self.demander_la_capture(ctx, suite, true),
+                    None => {
+                        self.signaler(tr().menu.prereglage_disparu);
+                        self.montrer_l_accueil(ctx);
+                    }
+                }
+            }
+            ActionDuMenu::Copier(visible) => self.copier_une_recente(ctx, &visible),
             ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
             ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
@@ -1254,6 +1408,80 @@ impl Chaine {
                 Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
                 ctx.request_repaint();
             }
+        }
+    }
+
+    /// Copie une capture récente choisie dans le menu de l'icône, comme *Copier* de la
+    /// bibliothèque : avec son document, l'image qu'il rend, et le filigrane de la copie. Rien
+    /// ne se montre quand elle réussit — la main reste à l'application où l'on collera ; un
+    /// échec, ou une copie sans le filigrane qu'on ne sait pas lire, se dit à l'accueil. Une
+    /// capture qui n'est plus là le dit aussi, et le menu se relit.
+    fn copier_une_recente(&mut self, ctx: &egui::Context, visible: &Path) {
+        let entree = bibliotheque::entree_de_l_image(visible);
+        let message = copier_l_entree(ctx, &entree, &self.configuration);
+        let (message, doit_se_voir) = ce_qui_se_dit(&[], vec![message]);
+        if doit_se_voir {
+            self.message = message;
+            self.montrer_l_accueil(ctx);
+        }
+        self.relire_les_recentes(true);
+    }
+
+    /// Relit les dernières captures, pour le menu de l'icône : au plus toutes les deux
+    /// secondes, sauf si `forcer` — une capture vient d'entrer, ou de manquer. Sans icône,
+    /// rien.
+    fn relire_les_recentes(&mut self, forcer: bool) {
+        const ECART: Duration = Duration::from_secs(2);
+        let (Ok(_), Ok(bibliotheque)) = (&self.barre, &self.bibliotheque) else {
+            return;
+        };
+        let maintenant = Instant::now();
+        if !forcer
+            && self
+                .recentes_lues
+                .is_some_and(|lues| maintenant - lues < ECART)
+        {
+            return;
+        }
+        self.recentes = bibliotheque.dernieres(menu_de_l_icone::RECENTES);
+        self.recentes_lues = Some(maintenant);
+    }
+
+    /// Ce que montre le menu de l'icône, d'après l'état de l'application.
+    fn etat_du_menu(&self) -> EtatDuMenu {
+        let m = &tr().mise_a_jour;
+        let mise_a_jour = match self.mise_a_jour.etat() {
+            mise_a_jour::Etat::Installee(v) => Some((m.menu_relancer)(&v.to_string())),
+            autre => autre
+                .a_installer()
+                .map(|p| (m.menu_installer)(&p.version.to_string())),
+        };
+        let inscriptions = self.raccourcis.prereglages();
+        let marche = |accord| {
+            inscriptions
+                .iter()
+                .any(|i| i.accord == accord && i.verdict.est_pret())
+        };
+        EtatDuMenu {
+            mise_a_jour,
+            principal_pret: self.raccourcis.verdict.est_pret(),
+            prereglages: menu_de_l_icone::prereglages_du_menu(
+                &self.configuration.prereglages(),
+                marche,
+            ),
+            recentes: self.recentes.clone(),
+            epingles: self.etat_des_epingles,
+        }
+    }
+
+    /// Refait le menu de l'icône s'il ne montre plus l'état de l'application. Un menu qui ne
+    /// se refait pas garde le précédent ; l'accueil le dira.
+    fn accorder_le_menu(&mut self) {
+        let Ok(barre) = &self.barre else {
+            return;
+        };
+        if let Err(e) = barre.accorder(menu_de_l_icone::elements(&self.etat_du_menu())) {
+            self.signaler(e);
         }
     }
 
@@ -1308,7 +1536,8 @@ impl Chaine {
         }
     }
 
-    /// Accorde le menu de l'icône à l'état de la mise à jour, quand il a changé.
+    /// Suit la mise à jour : une relance demandée, et l'accueil redessiné quand son état
+    /// change. Le menu de l'icône la suit de lui-même ([`Chaine::etat_du_menu`]).
     fn suivre_la_mise_a_jour(&mut self, ctx: &egui::Context) {
         if self.mise_a_jour.relance_demandee() {
             self.relancer = true;
@@ -1317,16 +1546,6 @@ impl Chaine {
         let etat = self.mise_a_jour.etat();
         if self.menu_de_mise_a_jour.as_ref() == Some(&etat) {
             return;
-        }
-        if let Ok(barre) = &self.barre {
-            let m = &tr().mise_a_jour;
-            let element = match &etat {
-                mise_a_jour::Etat::Installee(v) => Some((m.menu_relancer)(&v.to_string())),
-                autre => autre
-                    .a_installer()
-                    .map(|p| (m.menu_installer)(&p.version.to_string())),
-            };
-            barre.mise_a_jour(element.as_deref());
         }
         self.menu_de_mise_a_jour = Some(etat);
         if matches!(self.etat, Etat::Accueil) {
@@ -1445,6 +1664,8 @@ impl Chaine {
         if !ouvert {
             self.rayons = None;
             plateforme::dans_le_dock(self.fenetre_ouverte());
+            // Une capture a pu y être jetée : le menu de l'icône ne la montre plus.
+            self.relire_les_recentes(true);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -1792,14 +2013,16 @@ impl Chaine {
     }
 }
 
-/// Copie une capture rangée qui n'a pas de carte, comme le fait *Copier* sur la sienne.
+/// Copie une capture rangée qui n'a pas de carte, comme le fait *Copier* sur la sienne : une
+/// capture qui vient d'être rangée, ou une capture récente du menu de l'icône — sans document,
+/// telle qu'elle est.
 fn copier_l_entree(
     ctx: &egui::Context,
     entree: &Entree,
     configuration: &configuration::Partage,
 ) -> Message {
     let tampon = configuration.tampon(SortieDeLImage::Copie);
-    let copie = bibliotheque::sortie(
+    let copie = bibliotheque::sortie_de_l_entree(
         entree,
         &configuration.tampon(SortieDeLImage::Enregistrement),
     )
@@ -1825,7 +2048,7 @@ impl eframe::App for Chaine {
         self.accorder_les_raccourcis(ctx);
         if let Some(declencheur) = self.raccourcis.presse() {
             let suite = suite_de(declencheur, &self.configuration.configuration());
-            self.demander_la_capture(ctx, suite);
+            self.demander_la_capture(ctx, suite, false);
         }
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);
@@ -1844,6 +2067,8 @@ impl eframe::App for Chaine {
         self.suivre_la_bibliotheque(ctx);
         self.suivre_les_reglages(ctx);
         self.suivre_la_mise_a_jour(ctx);
+        self.relire_les_recentes(false);
+        self.accorder_le_menu();
         if self.quitter
             && self.editeur.is_none()
             && !self.sortie_permise
@@ -1880,6 +2105,8 @@ impl eframe::App for Chaine {
         self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
         self.montrer_les_reglages(&ctx);
+        // Les épingles ont pu changer, ou une capture entrer.
+        self.accorder_le_menu();
     }
 }
 
@@ -1928,7 +2155,7 @@ mod tests {
         assert_eq!(
             suite,
             Suite {
-                mode: Mode::Fenetre,
+                cible: Cible::Selection(Mode::Fenetre),
                 actions: Actions {
                     vignette: false,
                     copier: true,
@@ -1945,6 +2172,128 @@ mod tests {
         assert_eq!(
             suite_de(Declencheur::Prereglage(retire), &configuration),
             Suite::ordinaire(configuration.apres_capture)
+        );
+    }
+
+    /// Issue #61 : un choix du menu de l'icône fait ce qu'il montre. Une capture de l'une des
+    /// quatre formes suit ce que les réglages disent de chaque capture ; un préréglage, choisi
+    /// par son rang, fait ce que fait son raccourci — qu'il en ait un ou non ; un rang qui
+    /// n'est plus là ne capture rien.
+    #[test]
+    fn un_choix_du_menu_fait_ce_qu_il_montre() {
+        let mut configuration = avec_un_prereglage();
+        configuration.prereglages.push(Prereglage {
+            nom: "Sans raccourci".into(),
+            raccourci: None,
+            mode: ModeDeCapture::Zone,
+            actions: Actions {
+                annoter: true,
+                ..Actions::AUCUNE
+            },
+        });
+        let accord = configuration.prereglages[0].raccourci.unwrap();
+        assert_eq!(
+            suite_du_menu(&ActionDuMenu::Prereglage(0), &configuration),
+            Some(suite_de(Declencheur::Prereglage(accord), &configuration))
+        );
+        assert_eq!(
+            suite_du_menu(&ActionDuMenu::Prereglage(1), &configuration),
+            Some(Suite {
+                cible: Cible::Selection(Mode::Zone),
+                actions: Actions {
+                    annoter: true,
+                    ..Actions::AUCUNE
+                },
+            })
+        );
+        assert_eq!(
+            suite_du_menu(&ActionDuMenu::Prereglage(2), &configuration),
+            None
+        );
+        for cible in [
+            Cible::Selection(Mode::Zone),
+            Cible::Selection(Mode::Fenetre),
+            Cible::EcranEntier,
+            Cible::Selection(Mode::Texte),
+        ] {
+            assert_eq!(
+                suite_du_menu(&ActionDuMenu::Capturer(cible), &configuration),
+                Some(Suite {
+                    cible,
+                    actions: configuration.apres_capture,
+                })
+            );
+        }
+        assert_eq!(
+            suite_du_menu(&ActionDuMenu::Bibliotheque, &configuration),
+            None
+        );
+    }
+
+    /// Une capture lancée du menu de l'icône attend qu'il ait disparu, même quand rien d'autre
+    /// n'est à l'écran ; le raccourci, lui, fige aussitôt ce qui est là.
+    #[test]
+    fn le_menu_disparait_avant_que_les_ecrans_soient_figes() {
+        assert_eq!(attente_avant_de_figer(false, false), Duration::ZERO);
+        assert_eq!(attente_avant_de_figer(true, false), DISPARITION);
+        assert!(attente_avant_de_figer(false, true) >= DISPARITION_DU_MENU);
+        assert!(attente_avant_de_figer(true, true) >= DISPARITION);
+        assert!(attente_avant_de_figer(true, true) >= DISPARITION_DU_MENU);
+    }
+
+    /// L'écran entier (issue #61) : celui du pointeur, tout entier — l'image rangée est celle
+    /// de cet écran, pixel pour pixel. L'écran du pointeur qui n'a pas pu être capturé laisse
+    /// la place au plus proche, comme pour la sélection.
+    #[test]
+    fn l_ecran_entier_est_celui_du_pointeur() {
+        let racine = dossier("ecran-entier");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(
+            &Factice::accordee().avec_le_pointeur([1500.0, 300.0]),
+            maintenant(),
+        )
+        .unwrap();
+        let (indice, zone) = ecran_entier(&preparation);
+        assert_eq!(indice, 1);
+        let entree = ranger_la_zone(
+            &preparation,
+            indice,
+            zone,
+            None,
+            &Habillage::detoure(),
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        let rangee = decoder_png(&std::fs::read(&entree.visible).unwrap())
+            .unwrap()
+            .image;
+        let ecran = &preparation.ecrans[1].image;
+        assert_eq!(
+            (rangee.largeur(), rangee.hauteur()),
+            (ecran.largeur(), ecran.hauteur())
+        );
+        assert!(rangee.octets() == ecran.octets(), "pas l'écran B tel quel");
+        let _ = std::fs::remove_dir_all(&racine);
+
+        let sans_c = preparer(
+            &TroisEcrans {
+                echoue: 2,
+                pointeur: [1700.0, 700.0],
+            },
+            maintenant(),
+        )
+        .unwrap();
+        let (indice, zone) = ecran_entier(&sans_c);
+        assert_eq!(sans_c.ecrans[indice].ecran.nom, "B");
+        assert_eq!(
+            zone,
+            RectPx {
+                x: 0,
+                y: 0,
+                largeur: 64,
+                hauteur: 48
+            }
         );
     }
 

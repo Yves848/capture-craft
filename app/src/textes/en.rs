@@ -801,6 +801,13 @@ pub static TEXTES: Textes = Textes {
     menu: Menu {
         quitter: "Quit Capture-Craft",
         pas_d_icone_sous_linux: "no notification area icon under Linux",
+        capturer_une_fenetre: "Capture a Window",
+        capturer_l_ecran: "Capture Entire Screen",
+        capturer_du_texte: "Capture Text",
+        copier_une_capture_recente: "Copy a Recent Capture",
+        aucune_capture: "No Captures Yet",
+        capture_recente: |quand, application| format!("{quand} — {application}"),
+        prereglage_disparu: "This preset no longer exists: nothing was captured.",
     },
     capture: Capture {
         factice: "simulated capture",

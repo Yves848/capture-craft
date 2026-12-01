@@ -211,6 +211,8 @@ pub fn menu(
         id: identifiant_de_menu(numero, action),
         texte,
         coche,
+        actif: true,
+        raccourci: None,
     };
     let mut elements = Vec::new();
     if copiable {
@@ -872,12 +874,20 @@ fn menu_d_egui(ui: &mut egui::Ui, elements: &[ElementDeMenu]) -> Option<String> 
     let mut choisi = None;
     for element in elements {
         match element {
-            ElementDeMenu::Choix { id, texte, coche } => {
+            ElementDeMenu::Choix {
+                id,
+                texte,
+                coche,
+                actif,
+                ..
+            } => {
                 // Une case, pour ce qui se coche : la sélection d'egui, bleu sur bleu, se lit
                 // mal dans un menu.
                 let reponse = match *coche {
-                    Some(mut coche) => ui.checkbox(&mut coche, texte.as_str()),
-                    None => ui.button(texte.as_str()),
+                    Some(mut coche) => {
+                        ui.add_enabled(*actif, egui::Checkbox::new(&mut coche, texte.as_str()))
+                    }
+                    None => ui.add_enabled(*actif, egui::Button::new(texte.as_str())),
                 };
                 if reponse.clicked() {
                     choisi = Some(id.clone());

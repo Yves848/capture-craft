@@ -98,6 +98,27 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-43 — Le menu de l'icône : préréglages, quatre captures, dernières captures
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #61 · **Dépend de :** A-38
+
+Le menu de l'icône ne capturait qu'une zone. Il capture aussi une fenêtre, l'écran entier —
+celui du pointeur, sans sélection — et du texte ; il a une entrée par préréglage, son raccourci
+affiché seulement s'il marche ; et *Copier une capture récente* copie l'une des cinq
+dernières, comme *Copier* de la bibliothèque. Une capture lancée du menu attend qu'il se soit
+effacé (ADR 0043). **Vu marcher** : sous Linux, les tests — le menu n'y existe pas.
+
+**Jamais vu** : sur le Mac ou le PC — le menu lui-même, l'attente de 400 ms avant de figer les
+écrans, le raccourci aligné à droite sous Windows, à qui revient la main après une copie sous
+Windows.
+
+**Reste** : l'écran entier d'un autre écran que celui du pointeur — sous Windows, la zone de
+notification est sur l'écran principal ; une capture rangée par `ccraft` pendant que
+l'application dort n'entre au menu qu'au prochain passage. **À la sortie de la version** : le
+site, qui décrit la version publiée — le menu de l'icône, ses captures et ses préréglages.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-39 — La notice : projecteur, loupe, bulle, fond dégradé
 
 **Type :** Tâche · **Priorité :** Haute · **Échéance :** 2026-11-21 · **Provenance :** issue #44,
@@ -193,8 +214,9 @@ sur un écran virtuel un raccourci pris par un autre client puis rendu par *Rée
 réglages et réenregistré.
 
 **Jamais vu** : sur le Mac ou le PC — l'enregistrement des raccourcis, la lecture des
-raccourcis de macOS, la main rendue à l'application d'avant. **Reste** : pas d'entrée de
-préréglage dans le menu de l'icône ; le traitement et les destinations de la spécification.
+raccourcis de macOS, la main rendue à l'application d'avant. **Reste** : le traitement et les
+destinations de la spécification. Chaque préréglage a son entrée dans le menu de l'icône
+depuis A-43.
 
 **En attente d'Yves** : l'essai sur le Mac et le PC (`essai/A-ESSAYER.md`).
 

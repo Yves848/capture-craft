@@ -161,7 +161,12 @@ pub fn juger(
 
 /// La touche, pour les messages.
 pub fn etiquette() -> &'static str {
-    match Systeme::ICI {
+    etiquette_sur(Systeme::ICI)
+}
+
+/// La touche du raccourci principal, telle qu'on la lit sur `systeme`.
+fn etiquette_sur(systeme: Systeme) -> &'static str {
+    match systeme {
         Systeme::MacOs => "⇧⌘4",
         Systeme::Windows | Systeme::Linux => tr().raccourci.impr_ecran,
     }
@@ -179,6 +184,24 @@ fn touche() -> HotKey {
 pub enum Declencheur {
     Principal,
     Prereglage(Accord),
+}
+
+/// La touche que ce système enregistre pour `declencheur` : le menu de l'icône la montre
+/// telle quelle sous macOS (issue #61).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn touche_du(declencheur: Declencheur) -> HotKey {
+    match declencheur {
+        Declencheur::Principal => touche(),
+        Declencheur::Prereglage(accord) => touche_de(accord, Systeme::ICI),
+    }
+}
+
+/// `declencheur` tel qu'on le lit sur `systeme` : `⇧⌘4`, `Impr. écran`, `Ctrl+Maj+C`.
+pub fn etiquette_du(declencheur: Declencheur, systeme: Systeme) -> String {
+    match declencheur {
+        Declencheur::Principal => etiquette_sur(systeme).to_owned(),
+        Declencheur::Prereglage(accord) => etiquette_de(accord, systeme),
+    }
 }
 
 /// La touche d'un préréglage pour `global-hotkey`, sur ce système : `commande` est ⌘ sous
