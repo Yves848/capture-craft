@@ -46,7 +46,8 @@ mémoire. L'outil doit les deux.
 1. Un raccourci global lance la capture. Les écrans sont **figés** à cet instant : la
    sélection porte sur ce qui était affiché, menus ouverts et infobulles compris.
 2. La sélection est une zone par défaut ; une lettre bascule vers un autre mode. Un réticule,
-   une loupe et les dimensions accompagnent le pointeur.
+   une loupe et les dimensions accompagnent le pointeur ; la loupe écrit la couleur du pixel
+   visé, que **C** copie sans rien capturer.
 3. **Une vignette apparaît** dans un coin de l'écran. La capture est déjà dans la
    bibliothèque, avec sa provenance.
 4. De la vignette : copier, glisser-déposer vers une autre application, épingler, annoter,
@@ -62,6 +63,9 @@ mémoire. L'outil doit les deux.
 - Zone, fenêtre, écran entier ; plusieurs écrans, de densités différentes.
 - Écrans figés pendant la sélection ; réticule, loupe, dimensions affichées, taille imposée,
   rapport d'aspect verrouillé, reprise de la dernière zone.
+- La couleur sous le pointeur : la loupe cerne un pixel et écrit sa couleur, `#rrvvbb` comme
+  dans le document ; **C** la copie, la sélection se ferme sans rien ranger, et la main
+  revient à l'application d'avant (issue #66).
 - Tout-en-un : un seul raccourci, le mode se choisit dans la sélection.
 - Texte reconnu : un mode de capture dont le résultat est du texte dans le presse-papiers,
   sans image intermédiaire — avec ses sauts de ligne, ou sur une seule ligne si ⇧ est tenue
@@ -292,8 +296,9 @@ bord de son écran ou le couvre ; un réglage le retire (issue #41,
 réglage pose aussi l'un des cadres de l'éditeur sur chaque capture — un filet, une ombre… —,
 dans son document (issue #42,
 [ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)). Les autres lettres ne sont pas
-arrêtées, sauf **T**, qui passe en mode texte et ramène à la zone (issue #35) ; la
-proposition avance **E** écran, **D** défilement, **P** épingler, **L** dernière zone.
+arrêtées, sauf **T**, qui passe en mode texte et ramène à la zone (issue #35), et **C**, qui
+copie la couleur sous le pointeur, là où la loupe la montre (issue #66) ; la proposition
+avance **E** écran, **D** défilement, **P** épingler, **L** dernière zone.
 
 ## 7. Ce qui reste ouvert
 
