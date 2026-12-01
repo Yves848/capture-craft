@@ -67,6 +67,7 @@ pub struct Textes {
     pub configuration: Configuration,
     pub mise_a_jour: MiseAJour,
     pub tampons: Tampons,
+    pub themes: Themes,
     pub masquage_assiste: MasquageAssiste,
     pub mode_operatoire: ModeOperatoire,
 }
@@ -200,7 +201,8 @@ pub struct Outils {
     /// Ses queues, dans l'ordre de `Queue::TOUTES` : pointe, courbe, pensée, trait.
     pub queues: [S; 4],
     pub bord_de_bulle: S,
-    pub ombre_de_bulle: S,
+    /// L'ombre portée : celle d'une bulle, et celle de tout ce qui en porte une (issue #64).
+    pub ombre_portee: S,
     /// L'alignement des lignes d'un texte : à gauche, centrées, à droite.
     pub alignements: [S; 3],
     /// Ce qui relie une loupe à son détail : rien, puis dans l'ordre de `Lien::TOUS` — net,
@@ -242,6 +244,8 @@ pub struct Menus {
     pub forme: S,
     pub queue: S,
     pub bord_et_ombre: S,
+    /// L'ombre d'une annotation sans fond (issue #64).
+    pub ombre: S,
     pub alignement: S,
     pub lien: S,
     /// Ce que fait un masque : aplat, pixelisation.
@@ -914,6 +918,41 @@ pub struct Configuration {
     /// Le projet en cours ne change pas tant que la configuration est illisible
     /// (issue #68).
     pub projet_pas_change: fn(&str) -> String,
+}
+
+/// Les thèmes (issue #64, ADR 0046) : le menu de l'éditeur, le dialogue d'un nouveau thème,
+/// leur place dans les réglages.
+pub struct Themes {
+    /// Le menu de la barre de l'éditeur.
+    pub theme: S,
+    /// Sa section des thèmes.
+    pub themes: S,
+    /// Enregistrer les styles de l'éditeur dans le thème en cours.
+    pub enregistrer_dans: fn(&str) -> String,
+    pub nouveau_theme: S,
+    /// Le dialogue « Nouveau thème… ».
+    pub titre_du_nouveau_theme: S,
+    pub explication_du_nouveau_theme: S,
+    pub nom: S,
+    /// Le nom proposé au thème qu'on crée : le n-ième.
+    pub nom_propose: fn(usize) -> String,
+    pub creer: S,
+    /// Les noms refusés.
+    pub nom_vide: S,
+    pub nom_pris: fn(&str) -> String,
+    pub nom_trop_long: fn(usize) -> String,
+    pub trop_de_themes: fn(usize) -> String,
+    /// Le fichier de la configuration ne se lit pas : l'éditeur n'y écrit pas.
+    pub configuration_illisible: fn(&str) -> String,
+    pub enregistre: fn(&str) -> String,
+    pub pas_enregistre: fn(&str) -> String,
+    /// Le groupe des réglages.
+    pub groupe: S,
+    pub detail: S,
+    pub aucun: S,
+    /// Le thème où s'ouvre l'éditeur, dans les réglages.
+    pub en_cours: S,
+    pub ouvrir_sur: S,
 }
 
 /// Les tampons (issue #53) : le tiroir où on les choisit, le détourage qui en fait d'une

@@ -10,6 +10,7 @@ use ccraft_coeur::{
 
 use crate::langue::tr;
 use crate::mise_en_page::{self, Aimant, Axe, Bord, Gabarit, Poignee, Prise, Rappel, Reference};
+use crate::styles::{Styles, outil_de, porte_une_ombre};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outil {
@@ -317,14 +318,14 @@ fn styler_texte(annotation: &mut Annotation, choisie: Couleur, style: StyleTexte
         }
     }
     // Ce qui ne vit qu'avec un fond s'en va avec lui ; la queue, avec la pointe. Le bord
-    // prend l'encre du fond, comme les lettres.
+    // prend l'encre du fond, comme les lettres. L'ombre reste : sans fond, elle tombe sous les
+    // lettres (version 7, ADR 0046).
     if let Annotation::Texte {
         fond,
         pointe,
         forme,
         queue,
         bord,
-        ombre,
         taille,
         ..
     } = annotation
@@ -333,7 +334,6 @@ fn styler_texte(annotation: &mut Annotation, choisie: Couleur, style: StyleTexte
             None => {
                 *forme = None;
                 *bord = None;
-                *ombre = false;
             }
             Some(f) => {
                 if bord.is_some() {
@@ -375,6 +375,81 @@ fn habiller(annotation: &mut Annotation, reglages: &Reglages) {
         *bord = reglages.bord.then(|| lisere(*f, *taille));
         *ombre = reglages.ombre;
     }
+}
+
+/// Donne la couleur `couleur` à une annotation, selon sa sorte.
+fn colorer(a: &mut Annotation, couleur: Couleur) {
+    match a {
+        Annotation::Ligne { trace, .. }
+        | Annotation::Fleche { trace, .. }
+        | Annotation::Crayon { trace, .. }
+        | Annotation::Surligneur { trace, .. } => trace.couleur = couleur,
+        Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
+            if let Some(t) = trace {
+                t.couleur = couleur;
+            }
+        }
+        Annotation::Texte { .. } => {
+            if let Some(style) = StyleTexte::de(a) {
+                styler_texte(a, couleur, style);
+            }
+        }
+        Annotation::Etape { couleur: c, .. } => *c = couleur,
+        Annotation::Loupe { trace, .. } => trace.couleur = couleur,
+        // Le voile n'a pas de couleur à choisir : il assombrit. Un tampon a les siennes.
+        Annotation::Masque { .. } | Annotation::Projecteur { .. } | Annotation::Tampon { .. } => {}
+    }
+}
+
+/// Donne à une annotation le style `reglages` de son outil : sa couleur, sa taille, ses
+/// variantes, son ombre. Elle reste de sa sorte : une bulle reste une bulle, et un texte ne
+/// le devient pas — un style de texte « bulle » l'encadre. Le voile d'un projecteur, commun
+/// à tous, est à l'appelant.
+fn donner_le_style(a: &mut Annotation, reglages: &Reglages) {
+    match a {
+        Annotation::Texte { pointe, .. } => {
+            let style = match (pointe.is_some(), reglages.style_de_texte) {
+                (true, _) => StyleTexte::Bulle,
+                (false, StyleTexte::Bulle) => StyleTexte::Encadre,
+                (false, style) => style,
+            };
+            dimensionner(a, reglages);
+            styler_texte(a, reglages.couleur, style);
+            habiller(a, reglages);
+            if let Annotation::Texte { alignement, .. } = a {
+                *alignement = reglages.alignement;
+            }
+        }
+        _ => {
+            colorer(a, reglages.couleur);
+            dimensionner(a, reglages);
+        }
+    }
+    match a {
+        Annotation::Fleche {
+            de,
+            vers,
+            milieu,
+            double,
+            ..
+        } => {
+            *milieu = match (reglages.courbe, *milieu) {
+                (false, _) => None,
+                (true, Some(m)) => Some(m),
+                (true, None) => Some(milieu_par_defaut(*de, *vers)),
+            };
+            *double = reglages.double;
+        }
+        Annotation::Etape { forme, .. } => *forme = reglages.forme,
+        Annotation::Projecteur { forme, .. } => *forme = reglages.forme_du_projecteur,
+        Annotation::Loupe { forme, lien, .. } => {
+            *forme = reglages.forme_de_la_loupe;
+            *lien = reglages.lien_de_loupe;
+        }
+        Annotation::Tampon { opacite, .. } => *opacite = reglages.opacite_du_tampon,
+        _ => {}
+    }
+    a.ombrer(reglages.ombre);
 }
 
 /// La pointe que reçoit une bulle sans en avoir : sous son fond, un peu à gauche, à la
@@ -834,7 +909,7 @@ impl TexteEnCours {
             queue: (style == StyleTexte::Bulle && reglages.queue != Queue::Pointe)
                 .then_some(reglages.queue),
             bord: encadre && reglages.bord,
-            ombre: encadre && reglages.ombre,
+            ombre: reglages.ombre,
             rotation: 0.0,
         }
     }
@@ -842,6 +917,11 @@ impl TexteEnCours {
     /// Sa taille, en pixels de l'image.
     pub fn taille(&self) -> f32 {
         self.taille
+    }
+
+    /// La pointe d'une bulle ; aucune pour un texte.
+    pub fn pointe(&self) -> Option<Point> {
+        self.pointe
     }
 
     fn annotation(&self) -> Option<Annotation> {
@@ -1651,6 +1731,7 @@ impl Edition {
             taille: reglages.taille_d_etape(),
             forme: reglages.forme,
             couleur: reglages.couleur,
+            ombre: reglages.ombre,
         }
     }
 
@@ -1734,6 +1815,7 @@ impl Edition {
             dessin: dessin.clone(),
             opacite: reglages.opacite_du_tampon,
             rotation: 0.0,
+            ombre: reglages.ombre,
         });
         true
     }
@@ -1854,9 +1936,15 @@ impl Edition {
                                 trace,
                                 milieu: reglages.courbe.then(|| milieu_par_defaut(de, vers)),
                                 double: reglages.double,
+                                ombre: reglages.ombre,
                             }
                         } else {
-                            Annotation::Ligne { de, vers, trace }
+                            Annotation::Ligne {
+                                de,
+                                vers,
+                                trace,
+                                ombre: reglages.ombre,
+                            }
                         })
                     }
                     Outil::Rectangle | Outil::Ellipse => {
@@ -1876,6 +1964,7 @@ impl Edition {
                                 trace,
                                 fond: None,
                                 rotation: 0.0,
+                                ombre: reglages.ombre,
                             }
                         } else {
                             Annotation::Ellipse {
@@ -1883,6 +1972,7 @@ impl Edition {
                                 trace,
                                 fond: None,
                                 rotation: 0.0,
+                                ombre: reglages.ombre,
                             }
                         })
                     }
@@ -1932,6 +2022,7 @@ impl Edition {
                             dessin: dessin.clone(),
                             opacite: reglages.opacite_du_tampon,
                             rotation: 0.0,
+                            ombre: reglages.ombre,
                         })
                     }
                     _ => None,
@@ -1951,6 +2042,7 @@ impl Edition {
                     Annotation::Crayon {
                         points,
                         trace: reglages.trait_(),
+                        ombre: reglages.ombre,
                     }
                 })
             }
@@ -2054,27 +2146,60 @@ impl Edition {
 
     /// Donne la couleur des réglages aux annotations choisies. Rend vrai si l'une a changé.
     pub fn colorer_selection(&mut self, couleur: Couleur) -> bool {
-        self.retoucher_selection(|a| match a {
-            Annotation::Ligne { trace, .. }
-            | Annotation::Fleche { trace, .. }
-            | Annotation::Crayon { trace, .. }
-            | Annotation::Surligneur { trace, .. } => trace.couleur = couleur,
-            Annotation::Rectangle { trace, .. } | Annotation::Ellipse { trace, .. } => {
-                if let Some(t) = trace {
-                    t.couleur = couleur;
+        self.retoucher_selection(|a| colorer(a, couleur))
+    }
+
+    /// Pose ou retire l'ombre des annotations choisies qui peuvent en porter une, et du texte
+    /// en saisie (issue #64).
+    pub fn ombrer_selection(&mut self, oui: bool) -> bool {
+        if let Some(t) = &mut self.texte {
+            t.ombre = oui;
+        }
+        self.retoucher_selection(|a| {
+            a.ombrer(oui);
+        })
+    }
+
+    /// L'ombre des annotations choisies qui peuvent en porter une : vraie si toutes l'ont ;
+    /// `None` si aucune ne le peut.
+    pub fn ombre_des_choisies(&self) -> Option<bool> {
+        let mut ombres = self
+            .selection
+            .iter()
+            .filter_map(|&i| self.document.annotations.get(i))
+            .filter(|a| porte_une_ombre(outil_de(a)))
+            .map(Annotation::ombre)
+            .peekable();
+        ombres.peek()?;
+        Some(ombres.all(|o| o))
+    }
+
+    /// Donne à chaque annotation choisie le style de son outil dans `styles` — sa couleur, sa
+    /// taille, ses variantes, son ombre —, en une seule modification de l'historique : ce que
+    /// fait le choix d'un thème (ADR 0046). Les masques n'y sont pas : passer un aplat en
+    /// pixelisation l'affaiblirait sans le dire (ADR 0022).
+    pub fn styler_la_selection(&mut self, styles: &Styles, base: &Reglages) -> bool {
+        self.retoucher(|annotations, selection| {
+            let mut voile = None;
+            for &i in selection {
+                let a = &mut annotations[i];
+                if a.est_un_masque() {
+                    continue;
+                }
+                let reglages = styles.reglages_de(outil_de(a), base);
+                if matches!(a, Annotation::Projecteur { .. }) {
+                    voile = Some(reglages.voile());
+                }
+                donner_le_style(a, &reglages);
+            }
+            // Tous les projecteurs n'ont qu'un voile.
+            if let Some(voile) = voile {
+                for a in annotations.iter_mut() {
+                    if let Annotation::Projecteur { voile: v, .. } = a {
+                        *v = voile;
+                    }
                 }
             }
-            Annotation::Texte { .. } => {
-                if let Some(style) = StyleTexte::de(a) {
-                    styler_texte(a, couleur, style);
-                }
-            }
-            Annotation::Etape { couleur: c, .. } => *c = couleur,
-            Annotation::Loupe { trace, .. } => trace.couleur = couleur,
-            // Le voile n'a pas de couleur à choisir : il assombrit. Un tampon a les siennes.
-            Annotation::Masque { .. }
-            | Annotation::Projecteur { .. }
-            | Annotation::Tampon { .. } => {}
         })
     }
 
@@ -3108,9 +3233,9 @@ fn zone_deplacee(
 /// pouvoir atteindre ce qu'il entoure.
 fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
     match annotation {
-        Annotation::Ligne { de, vers, trace } => {
-            distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance
-        }
+        Annotation::Ligne {
+            de, vers, trace, ..
+        } => distance_au_segment(p, *de, *vers) <= trace.epaisseur / 2.0 + tolerance,
         Annotation::Fleche {
             de,
             vers,
@@ -3120,14 +3245,17 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
         } => trace_de_fleche(*de, *vers, *milieu)
             .windows(2)
             .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur * 2.0 + tolerance),
-        Annotation::Crayon { points, trace } | Annotation::Surligneur { points, trace } => points
-            .windows(2)
-            .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance),
+        Annotation::Crayon { points, trace, .. } | Annotation::Surligneur { points, trace } => {
+            points
+                .windows(2)
+                .any(|s| distance_au_segment(p, s[0], s[1]) <= trace.epaisseur / 2.0 + tolerance)
+        }
         Annotation::Rectangle {
             zone,
             trace,
             fond,
             rotation,
+            ..
         } => {
             // Tourné, on le touche dans son repère.
             let p = p.tourne(zone.centre(), -*rotation);
@@ -3143,6 +3271,7 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             trace,
             fond,
             rotation,
+            ..
         } => {
             let p = p.tourne(zone.centre(), -*rotation);
             let marge = trace.map_or(0.0, |t| t.epaisseur / 2.0) + tolerance;
@@ -3622,6 +3751,7 @@ mod tests {
             },
             milieu: Some(p(110.0, 100.0)),
             double: false,
+            ombre: false,
         });
         // Touchée sur sa courbe, pas sur sa corde.
         assert_eq!(e.toucher(p(110.0, 101.0), 3.0), Some(0));
@@ -3768,6 +3898,7 @@ mod tests {
                 trace: Reglages::default().trait_(),
                 milieu: None,
                 double: false,
+                ombre: false,
             }
         );
         // Un rectangle tracé de bas en haut et de droite à gauche a la même zone.
@@ -4199,6 +4330,7 @@ mod tests {
             trace: Reglages::default().trait_(),
             milieu: None,
             double: false,
+            ombre: false,
         }
     }
 
@@ -4524,6 +4656,7 @@ mod tests {
                 de: p(120.0, 130.0),
                 vers: p(220.0, 130.0),
                 trace: Reglages::default().trait_(),
+                ombre: false,
             }
         );
         assert_eq!(e.selection(), [0]);
@@ -4655,6 +4788,7 @@ mod tests {
                 trace: Some(Reglages::default().trait_()),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             }
         );
     }
@@ -4872,6 +5006,7 @@ mod tests {
                 taille: 30.0,
                 forme: FormeEtape::Carre,
                 couleur: palette()[4].1,
+                ombre: false,
             }
         );
         assert!(e.document().valider().is_ok());
@@ -4933,6 +5068,7 @@ mod tests {
                 taille: 30.0,
                 forme: FormeEtape::Cercle,
                 couleur: palette()[0].1,
+                ombre: false,
             });
         }
         let mut e = Edition::nouvelle(doc);
@@ -4975,6 +5111,7 @@ mod tests {
                 taille: 42.0,
                 forme: FormeEtape::Carre,
                 couleur: palette()[2].1,
+                ombre: false,
             }
         );
         // Elle se déplace d'un geste, comme les autres.
@@ -5136,6 +5273,7 @@ mod tests {
             trace: None,
             fond: Some(Couleur::opaque(0, 0, 0)),
             rotation: 0.0,
+            ombre: false,
         }
     }
 
@@ -5650,7 +5788,8 @@ mod tests {
             }
         ));
         assert_eq!(e.document().valider(), Ok(()));
-        // Simple : sans fond, rien de la bulle ne reste.
+        // Simple : sans fond, la forme et le bord s'en vont avec lui ; l'ombre reste, et tombe
+        // sous les lettres — ce que dit la version 7 (ADR 0046).
         assert!(e.styler_les_textes(StyleTexte::Simple));
         assert!(matches!(
             e.document().annotations[1],
@@ -5658,10 +5797,11 @@ mod tests {
                 fond: None,
                 forme: None,
                 bord: None,
-                ombre: false,
+                ombre: true,
                 ..
             }
         ));
+        assert_eq!(e.document().version(), 7);
         assert_eq!(e.document().valider(), Ok(()));
         // Les réglages de la barre rhabillent la bulle choisie.
         e.selectionner(Some(0));

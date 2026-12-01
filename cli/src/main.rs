@@ -1117,6 +1117,7 @@ fn tamponner(arguments: Arguments) -> Result<Value, Echec> {
         dessin,
         opacite,
         rotation,
+        ombre: false,
     };
     // Le format admet un tampon qui sort de l'image, comme un rectangle : seule sa partie
     // dans l'image se voit. Des coordonnées fausses ne se voient pas plus ; elles se disent.

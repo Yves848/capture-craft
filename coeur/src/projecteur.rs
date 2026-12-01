@@ -134,6 +134,7 @@ mod tests {
             trace: None,
             fond: Some(rouge),
             rotation: 0.0,
+            ombre: false,
         };
         let apres = rendre(vec![
             projecteur(10.0, 10.0, Silhouette::Rectangle),

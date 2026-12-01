@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 6
+# Le format du document — versions 1 à 7
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel de la capture — seul un [tampon](#le-tampon--version-6) bitmap porte les
@@ -16,6 +16,7 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 4 | Le [projecteur](#le-projecteur--version-4), `projecteur` ; la [loupe](#la-loupe--version-4), `loupe` ; la [bulle](#la-bulle--version-4), `pointe` d'un texte ; le [fond dégradé](#le-fond-dégradé--version-4) du cadre, `degrade` ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md)) | **figée** par la 0.7.0 |
 | 5 | La [rotation](#la-rotation--version-5) du rectangle, de l'ellipse et du texte, `rotation` ; le [phylactère](#le-phylactère--version-5) — `forme`, `queue`, `bord` et `ombre` d'une bulle — et l'`alignement` des lignes d'un texte ; le [lien](#le-lien-de-la-loupe--version-5) d'une loupe à son détail, `lien` ; les [repères](#les-repères--version-5) du document, `reperes` ([ADR 0040](adr/0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md)) | **figée** par la 0.8.0 |
 | 6 | Le [tampon](#le-tampon--version-6), `tampon` : un dessin vectoriel ou une image, contenu dans le document ([ADR 0042](adr/0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md)) | **figée** par la 0.10.0 |
+| 7 | L'[ombre](#lombre--version-7), `ombre`, de la ligne, de la flèche, du rectangle, de l'ellipse, du crayon, du texte sans fond, de l'étape et du tampon ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | ouverte |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
@@ -24,10 +25,11 @@ s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur 
 passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4 ;
 une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
-en version 6. Ceux-ci retirés, il revient à la version de ce qu'il emploie encore. Un
-lecteur lit toutes les versions qu'il connaît, refuse une version plus récente en le disant,
-et refuse un document qui emploie ce que sa version déclarée n'a pas — une étape dans un
-document de version 1, une flèche courbe dans un document de version 2.
+en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Ceux-ci retirés, il
+revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
+connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
+que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
+courbe dans un document de version 2.
 
 ## Un exemple
 
@@ -98,21 +100,23 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 
 | `type` | Champs | Ce qu'elle dessine |
 |---|---|---|
-| `ligne` | `de`, `vers`, `trace` | Un trait aux bouts arrondis |
-| `fleche` | `de`, `vers`, `trace`, `milieu`, `double` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
-| `rectangle` | `zone`, `trace`, `fond`, `rotation` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins. Tourné en version 5 — voir plus bas |
-| `ellipse` | `zone`, `trace`, `fond`, `rotation` | Inscrite dans la zone ; mêmes règles que le rectangle |
-| `crayon` | `points`, `trace` | Un trait à main levée, deux points au moins |
+| `ligne` | `de`, `vers`, `trace`, `ombre` | Un trait aux bouts arrondis |
+| `fleche` | `de`, `vers`, `trace`, `milieu`, `double`, `ombre` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
+| `rectangle` | `zone`, `trace`, `fond`, `rotation`, `ombre` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins. Tourné en version 5 — voir plus bas |
+| `ellipse` | `zone`, `trace`, `fond`, `rotation`, `ombre` | Inscrite dans la zone ; mêmes règles que le rectangle |
+| `crayon` | `points`, `trace`, `ombre` | Un trait à main levée, deux points au moins |
 | `surligneur` | `points`, `trace` | Comme un crayon, mais il teinte ce qu'il couvre au lieu de le recouvrir : un texte noir reste noir |
 | `masque` | `zone`, `motif` | Cache ce qu'il couvre : l'aplat et la mosaïque le détruisent, la pixelisation le brouille — voir plus bas |
 | `texte` | `position`, `texte`, `taille`, `couleur`, `graisse`, `contour`, `fond`, `pointe`, `alignement`, `forme`, `queue`, `bord`, `ombre`, `rotation` | Un texte, écrit avec la police de l'outil, sur un fond en version 3, en bulle en version 4, en phylactère et tourné en version 5 — voir plus bas |
-| `etape` | `numero`, `centre`, `taille`, `forme`, `couleur` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
+| `etape` | `numero`, `centre`, `taille`, `forme`, `couleur`, `ombre` | Version 2 — une étape numérotée : une pastille pleine et son numéro — voir plus bas |
 | `projecteur` | `zone`, `forme`, `voile` | Version 4 — voile l'image hors de sa zone, pour y mener l'œil — voir plus bas |
 | `loupe` | `zone`, `centre`, `grossissement`, `forme`, `trace`, `lien` | Version 4 — un détail de l'image, agrandi dans une lentille, relié à elle en version 5 — voir plus bas |
-| `tampon` | `zone`, `dessin`, `opacite`, `rotation` | Version 6 — un dessin, vectoriel ou bitmap, étiré dans sa zone — voir plus bas |
+| `tampon` | `zone`, `dessin`, `opacite`, `rotation`, `ombre` | Version 6 — un dessin, vectoriel ou bitmap, étiré dans sa zone — voir plus bas |
 
 Un point s'écrit `[x, y]`. Une `zone` s'écrit `{ "x", "y", "largeur", "hauteur" }`. Un
-`trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels.
+`trace` s'écrit `{ "couleur", "epaisseur" }`, l'épaisseur en pixels. `ombre`, facultatif,
+pose une [ombre](#lombre--version-7) sous l'annotation : version 5 sous une bulle, version 7
+partout ailleurs.
 
 ## La rotation — version 5
 
@@ -276,7 +280,7 @@ telle quelle, à l'octet près.
 | `forme` | `arrondie` — le fond des versions 3 et 4 —, `rectangle` — aux coins vifs —, `ovale` — l'ellipse qui passe par les quatre coins du fond —, `nuage` — l'ovale bordé de festons — ou `cri` — l'ovale hérissé de pointes inégales | `arrondie` |
 | `queue` | `pointe` — le triangle de la version 4 —, `courbe` — aux côtés courbes, qui s'effile —, `pensee` — trois ronds qui décroissent jusqu'à la pointe — ou `trait` — un trait droit jusqu'à elle. Seulement avec une `pointe` | `pointe` |
 | `bord` | Un `trace` : un liseré tout entier à l'extérieur du fond et de sa queue | Pas de bord |
-| `ombre` | `true` : une ombre douce sous le fond et sa queue | Pas d'ombre |
+| `ombre` | `true` : une ombre douce sous le fond et sa queue. Sans fond, c'est l'[ombre de la version 7](#lombre--version-7), sous les lettres | Pas d'ombre |
 
 - **Les mesures suivent la `taille`** :
   - les festons d'un nuage ont un rayon de 0,5 fois la `taille`, espacés de 1,5 rayon ;
@@ -293,7 +297,7 @@ telle quelle, à l'octet près.
   recouvrir. Une bulle translucide ne fonce nulle part, et son bord ne se voit pas à travers
   son fond.
 - **Sont refusés** :
-  - une `forme`, un `bord` ou une `ombre` sans `fond` ;
+  - une `forme` ou un `bord` sans `fond` ; une `ombre` sans `fond` avant la version 7 ;
   - une `queue` sans `pointe` ;
   - un `bord` d'épaisseur nulle.
 
@@ -520,6 +524,40 @@ l'image rendue est la même avec ou sans eux.
 Chacun est facultatif, mais l'un des deux au moins a un repère : des repères vides ne
 s'écrivent pas. Au plus 256 repères de chaque sens. Accolée à une autre, une capture garde ses
 repères, décalés avec elle ; ceux de la pièce ne la suivent pas, comme son cadre.
+
+## L'ombre — version 7
+
+`"ombre": true` sur une ligne, une flèche, un rectangle, une ellipse, un crayon, un texte sans
+fond, une étape ou un tampon : une ombre douce et noire, tirée de ce que l'annotation dessine,
+qui se détache vers le bas. Absent ou `false`, pas d'ombre, et le document n'emploie rien de
+la version 7 ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)).
+
+```json
+{ "type": "fleche", "de": [120, 80], "vers": [400, 260],
+  "trace": { "couleur": "#e5484d", "epaisseur": 6 }, "ombre": true }
+```
+
+- **Elle se tire de ce qui est dessiné** : le trait, la pointe, le fond, les lettres et leur
+  liseré, la pastille et son numéro, le dessin du tampon — à son opacité. Ce dessin, estompé,
+  devient l'ombre, d'une opacité de 0x70 là où il est plein.
+- **Son estompe suit l'annotation** :
+  - l'épaisseur du trait, pour la ligne, la flèche, le crayon, et le rectangle ou l'ellipse
+    qui ont un `trace` ;
+  - 0,06 fois le petit côté de la zone, pour un rectangle ou une ellipse sans trait, et pour
+    le tampon ;
+  - 0,12 fois la `taille` d'un texte ; 0,25 fois celle d'une étape.
+
+  Elle reste entre 2 et 40 pixels, arrondie au pixel, et l'ombre tombe vers le bas de la
+  moitié de son estompe, arrondie au-dessus.
+- **Elle se pose juste sous l'annotation**, à sa place dans la liste : ce qui est dessiné
+  avant elle s'assombrit, ce qui vient après la recouvre.
+- **Sous une bulle**, c'est l'ombre de la version 5, sous le fond et sa queue, aux mesures du
+  [phylactère](#le-phylactère--version-5).
+- **Le surligneur, le masque, le projecteur et la loupe n'en ont pas** : le surligneur
+  foncerait ce qu'il éclaire, et la loupe a la sienne. `ombre` y est refusé, comme un champ
+  inconnu.
+
+Ces proportions sont celles de la version 7 : elles ne changeront pas sans une autre version.
 
 ## Le tampon — version 6
 

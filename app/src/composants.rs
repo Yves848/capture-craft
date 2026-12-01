@@ -421,8 +421,10 @@ pub enum Apercu<'a> {
     Couleurs(&'a [Color32]),
 }
 
-/// La place du chevron d'un bouton de menu.
-const CHEVRON: f32 = 12.0;
+/// La place du chevron d'un bouton de menu : le V et son air. Elle était de 12 ; à 10, la
+/// barre la plus chargée tient encore à 1280 points sous l'allure de Windows, son menu Thème
+/// compris (issue #64).
+const CHEVRON: f32 = 10.0;
 
 /// Ce qu'occupe le bouton d'un menu de la barre, capsule comprise.
 pub fn taille_de_menu() -> Vec2 {
@@ -526,6 +528,74 @@ pub fn titre_de_section(ui: &mut Ui, titre: &str) {
             .size(apparence::mesures().petit)
             .color(j.texte_second),
     );
+}
+
+/// Une ligne de menu : une coche ou une icône, puis un nom — ce qu'une tuile ne dit pas, un
+/// nom qu'on a donné soi-même. Le survol la couvre de l'accent, comme un menu du système.
+pub fn ligne_de_menu(
+    ui: &mut Ui,
+    icone: Option<Icone>,
+    coche: bool,
+    permis: bool,
+    nom: &str,
+) -> Response {
+    let j = apparence::jetons(ui.ctx());
+    let m = apparence::mesures();
+    let sens = if permis {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    // Sans couleur à la mise en page : celle de la ligne — éteinte, survolée — se décide
+    // après, et `galley` ne la pose que sur ce qui n'en a pas.
+    let galee = ui.painter().layout_no_wrap(
+        nom.to_owned(),
+        egui::FontId::proportional(m.texte),
+        Color32::PLACEHOLDER,
+    );
+    let hauteur = (galee.size().y + 8.0).max(24.0);
+    // Sa largeur à elle tant qu'egui mesure le menu, qui offre alors 600 points ; ensuite,
+    // celle du menu, que prend la plus large : les lignes s'alignent sous le survol.
+    let naturelle = (galee.size().x + 52.0).max(200.0);
+    let largeur = if ui.is_sizing_pass() {
+        naturelle
+    } else {
+        naturelle.max(ui.available_width())
+    };
+    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), sens);
+    reponse.widget_info(|| WidgetInfo::selected(Role::MenuItem, permis, coche, nom));
+    if !ui.is_rect_visible(cadre) {
+        return reponse;
+    }
+    let survole = permis && reponse.hovered();
+    let peintre = ui.painter();
+    if survole {
+        peintre.rect_filled(cadre, CornerRadius::same(m.arrondi), j.accent);
+    }
+    let couleur = match (permis, survole) {
+        (false, _) => j.texte_eteint,
+        (true, true) => j.sur_accent,
+        (true, false) => j.texte,
+    };
+    let fond = if survole {
+        j.accent
+    } else {
+        ui.visuals().window_fill
+    };
+    let case = Rect::from_center_size(
+        egui::pos2(cadre.left() + 16.0, cadre.center().y),
+        Vec2::splat(16.0),
+    );
+    let montree = if coche { Some(Icone::Coche) } else { icone };
+    if let Some(i) = montree {
+        icones::dessiner(peintre, case, i, couleur, fond, 0.0);
+    }
+    peintre.galley(
+        egui::pos2(cadre.left() + 32.0, cadre.center().y - galee.size().y / 2.0),
+        galee,
+        couleur,
+    );
+    reponse
 }
 
 // --- Boutons de texte ----------------------------------------------------------------------

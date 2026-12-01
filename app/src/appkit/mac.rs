@@ -556,6 +556,8 @@ fn forme_d_element(element: &Element) -> String {
                 .map(|s| {
                     let reglage = match &s.reglage {
                         Reglage::Groupe(g) => forme_de_groupe(g),
+                        // Des lignes de noms : une de plus ou de moins refait le menu.
+                        Reglage::Liste(g) => format!("{}:liste:{}", g.cle, g.articles.len()),
                         Reglage::Couleurs { cle, couleurs, .. } => format!("{cle}:{couleurs:?}"),
                         Reglage::Compteur { cle, .. } => format!("{cle}:compteur"),
                     };
@@ -1002,6 +1004,20 @@ fn menu_natif(
                     faits.push(article);
                 }
             }
+            // Des noms, en articles ordinaires du menu : une coche devant le choix en vigueur,
+            // l'image du geste devant une action.
+            Reglage::Liste(groupe) => {
+                for (index, a) in groupe.articles.iter().enumerate() {
+                    let article = article_de_menu(mtm, etat, cible, groupe.cle, index, &a.nom);
+                    if groupe.genre == Genre::Actions {
+                        article.setImage(Some(&image(a.icone, &a.nom)));
+                    }
+                    article.setEnabled(a.permis);
+                    article.setState(etat_coche(a.actif && groupe.genre != Genre::Actions));
+                    deroule.addItem(&article);
+                    faits.push(article);
+                }
+            }
             Reglage::Couleurs { cle, couleurs, .. } => {
                 let palette = palette(mtm, &deroule, titre);
                 for (index, (nom, couleur)) in couleurs.iter().enumerate() {
@@ -1188,7 +1204,7 @@ fn mettre_a_jour_la_barre(native: &BarreNative, barre: &Barre, cible: &Cible) {
                 let mut compteurs = compteurs.iter();
                 for (section, faits) in menu.sections.iter().zip(sections) {
                     match &section.reglage {
-                        Reglage::Groupe(groupe) => {
+                        Reglage::Groupe(groupe) | Reglage::Liste(groupe) => {
                             for (a, article) in groupe.articles.iter().zip(faits) {
                                 article.setEnabled(a.permis);
                                 article.setTitle(&ns(&a.nom));

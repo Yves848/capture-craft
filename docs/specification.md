@@ -143,8 +143,18 @@ mémoire. L'outil doit les deux.
   ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md),
   [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) ;
   issue #20).
-- Styles enregistrés et thèmes : un jeu de styles se rappelle d'un geste, et un thème par
-  défaut est fourni.
+- Styles enregistrés et thèmes : chaque outil garde son style — sa couleur, sa taille, ses
+  variantes, son ombre —, et un thème, un style par outil nommé dans la configuration, se
+  rappelle d'un geste, par le menu *Thème* de la barre de l'éditeur ; il va aussi aux
+  annotations choisies, jamais aux masques posés. *Capture-Craft*, le thème par défaut, est
+  fourni. On enregistre les styles du moment dans le thème en cours ou dans un nouveau ; les
+  réglages renomment et retirent les thèmes
+  ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md) ;
+  issue #64).
+- Une ombre douce sous la ligne, la flèche, le rectangle, l'ellipse, le crayon, le texte,
+  la bulle, l'étape et le tampon, au choix : le document la porte, et `ccraft` la rend aux
+  mêmes octets ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md) ;
+  issue #64).
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
   IP, courriels, jetons et numéros, par motifs. Chaque zone proposée se montre d'abord,
   décochée ; on coche ce qu'on masque, et chaque masque posé est un aplat ou une mosaïque

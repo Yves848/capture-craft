@@ -10,6 +10,17 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
 
 ### Ajouté
 
+- Les thèmes de l'éditeur : un style par outil — la couleur, la taille, les variantes et
+  l'ombre de la flèche, de la bulle, du masque… —, nommé, dans la configuration. L'éditeur
+  s'ouvre sur le thème en cours et en change d'un geste, par le menu *Thème* de sa barre, qui
+  donne aussi le thème aux annotations choisies. *Enregistrer dans le thème* et *Nouveau
+  thème…* y écrivent les styles du moment ; les réglages renomment et retirent les thèmes.
+  *Capture-Craft*, le thème par défaut, est fourni et ne s'écrit pas. La configuration passe
+  en version 7. ADR 0046 — #64.
+- L'ombre sous chaque annotation qui en veut une : la ligne, la flèche, le rectangle,
+  l'ellipse, le crayon, le texte, l'étape et le tampon, en plus de la bulle. Elle se règle
+  dans le menu *Style* de l'outil. Un document qui en porte une passe en version 7, que la
+  0.10.0 refuse. ADR 0046 — #64.
 - Le masquage assisté, dans l'éditeur, avec l'outil masque : un bouton lit l'image et propose
   de masquer courriels, adresses IP, jetons et mots de passe, numéros de téléphone, de carte
   ou de compte. Chaque zone se montre d'abord, décochée ; on coche ce qu'on masque, et chaque
@@ -72,6 +83,9 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
 
 ### Modifié
 
+- Chaque outil garde son style : la couleur choisie pour la flèche ne va plus au rectangle.
+  Ce qu'on change sur une sélection va à l'outil de chaque annotation choisie. #64.
+- Un texte sans fond garde son ombre, sous ses lettres, au lieu de la perdre. #64.
 - Dans la sélection, **F** passe à l'écran entier et non plus à la fenêtre : la fenêtre se
   prend par **Espace**, comme avant, ou **W**. La barre montre la lettre de chaque mode.
   ADR 0050 — #59.

@@ -25,8 +25,8 @@ use std::time::{Duration, Instant};
 use ccraft_coeur::{
     ANGLE, Accord, Actions, Ancre, Configuration, CoteDeLaVignette, Couleur, Disposition, ECART,
     Filigrane, Graisse, Hauteur, ImageRvba, Logo, MARGE, ModeDeCapture, ModeDeMiseAJour,
-    Modificateur, NOM_MAX, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT, PREREGLAGES_MAX, Prereglage,
-    Touche,
+    Modificateur, NOM_MAX, NOM_MAX_DE_THEME, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
+    PREREGLAGES_MAX, Prereglage, THEME_PAR_DEFAUT, Touche,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
@@ -42,6 +42,7 @@ use crate::langue::{self, Langue, Origine, tr};
 use crate::mise_a_jour::{self, Inactive, MiseAJour};
 use crate::modele::{Taille, palette};
 use crate::raccourci::{self, Systeme};
+use crate::styles::refus_du_nom;
 use crate::textes;
 
 /// Le temps qu'on laisse passer après un changement avant d'écrire le fichier : un curseur
@@ -93,6 +94,9 @@ pub struct FenetreDesReglages {
     /// Le dernier brouillon proposé à la configuration, pour ne pas le proposer à chaque
     /// image.
     propose: Configuration,
+    /// La génération de la configuration que le brouillon a vue : une autre, c'est qu'une
+    /// autre fenêtre l'a écrite — l'éditeur, ses thèmes (issue #64).
+    generation: u64,
     /// Pourquoi le brouillon ne s'applique pas.
     refus: Option<String>,
     /// Quand écrire le fichier : un peu après le dernier changement appliqué.
@@ -133,10 +137,12 @@ impl FenetreDesReglages {
         mise_a_jour: MiseAJour,
         raccourcis: raccourci::Etats,
     ) -> FenetreDesReglages {
+        let generation = configuration.generation();
         let brouillon = configuration.configuration();
         let mut fenetre = FenetreDesReglages {
             ctx: ctx.clone(),
             propose: brouillon.clone(),
+            generation,
             brouillon,
             refus: None,
             a_enregistrer: None,
@@ -181,9 +187,34 @@ impl FenetreDesReglages {
     /// Reprend la configuration en vigueur — à la réouverture de la fenêtre.
     pub fn relire(&mut self) {
         if self.a_enregistrer.is_none() && self.refus.is_none() {
+            self.generation = self.configuration.generation();
             self.brouillon = self.configuration.configuration();
             self.propose = self.brouillon.clone();
             self.retenir();
+        }
+    }
+
+    /// Ce qu'une autre fenêtre a écrit dans la configuration — l'éditeur, ses thèmes (issue
+    /// #64) ; le menu de l'icône, le projet en cours (issue #68) — entre dans le brouillon :
+    /// sans quoi le réglage suivant, proposé de lui, l'effacerait sans rien dire. Un brouillon
+    /// en attente, ou que la configuration refuse, garde ce qu'on y tape ; les thèmes et le
+    /// projet y sont ceux de la configuration.
+    fn suivre_la_configuration(&mut self) {
+        let generation = self.configuration.generation();
+        if generation == self.generation {
+            return;
+        }
+        self.generation = generation;
+        let en_vigueur = self.configuration.configuration();
+        if self.brouillon == self.propose && self.refus.is_none() {
+            self.brouillon = en_vigueur.clone();
+            self.propose = en_vigueur;
+        } else {
+            for c in [&mut self.brouillon, &mut self.propose] {
+                c.themes = en_vigueur.themes.clone();
+                c.theme = en_vigueur.theme.clone();
+                c.projet = en_vigueur.projet.clone();
+            }
         }
     }
 
@@ -220,6 +251,8 @@ impl FenetreDesReglages {
             self.propose = self.brouillon.clone();
             match self.configuration.appliquer(self.brouillon.clone()) {
                 Ok(()) => {
+                    // Ce qu'on vient d'appliquer, le brouillon l'a déjà.
+                    self.generation = self.configuration.generation();
                     self.refus = None;
                     self.a_enregistrer = Some(Instant::now() + DELAI_D_ENREGISTREMENT);
                     // La chaîne enregistre les raccourcis des préréglages, même cachée.
@@ -338,6 +371,7 @@ impl FenetreDesReglages {
         if ctx.input(|i| i.viewport().close_requested()) {
             self.fermer = true;
         }
+        self.suivre_la_configuration();
         let j = apparence::jetons(&ctx);
         let m = apparence::mesures();
         let chrome = Frame::new().fill(j.chrome);
@@ -740,6 +774,88 @@ impl FenetreDesReglages {
         }
     }
 
+    /// Les thèmes (issue #64, ADR 0046) : celui où s'ouvre l'éditeur, et ceux qu'on y a
+    /// enregistrés, à renommer ou à retirer. Ils se créent dans l'éditeur.
+    fn themes(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+        let t = &tr().themes;
+        groupe(ui, j, t.groupe, Some(t.detail));
+        if self.brouillon.themes.is_empty() {
+            note(ui, j, t.aucun);
+            return;
+        }
+        let mut choisi = self.brouillon.theme.clone();
+        ui.horizontal(|ui| {
+            // Plus longue qu'une étiquette de rangée : à sa largeur, la liste après elle.
+            ui.label(
+                RichText::new(t.ouvrir_sur)
+                    .font(egui::FontId::proportional(apparence::mesures().texte))
+                    .color(j.texte),
+            );
+            egui::ComboBox::from_id_salt("theme-en-cours")
+                .selected_text(choisi.as_deref().unwrap_or(THEME_PAR_DEFAUT))
+                .width(200.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut choisi, None, THEME_PAR_DEFAUT);
+                    for theme in &self.brouillon.themes {
+                        ui.selectable_value(&mut choisi, Some(theme.nom.clone()), &theme.nom);
+                    }
+                });
+        });
+        self.brouillon.theme = choisi;
+        let mut a_retirer = None;
+        for rang in 0..self.brouillon.themes.len() {
+            ui.push_id(("theme", rang), |ui| {
+                let avant = self.brouillon.themes[rang].nom.clone();
+                ui.horizontal(|ui| {
+                    etiquette(ui, j, t.nom);
+                    let largeur = (ui.available_width() - 110.0).max(80.0);
+                    Frame::new()
+                        .fill(j.champ)
+                        .stroke(Stroke::new(1.0, j.bord_champ))
+                        .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
+                        .inner_margin(Margin::symmetric(6, 4))
+                        .show(ui, |ui| {
+                            ui.add(
+                                TextEdit::singleline(&mut self.brouillon.themes[rang].nom)
+                                    .frame(Frame::NONE)
+                                    .char_limit(NOM_MAX_DE_THEME)
+                                    .desired_width(largeur),
+                            );
+                        });
+                    if composants::bouton_secondaire(ui, tr().reglages.retirer).clicked() {
+                        a_retirer = Some(rang);
+                    }
+                });
+                // Renommé, le thème en cours le reste.
+                let nom = self.brouillon.themes[rang].nom.clone();
+                if nom != avant && self.brouillon.theme.as_deref() == Some(avant.as_str()) {
+                    self.brouillon.theme = Some(nom.clone());
+                }
+                let autres: Vec<_> = self
+                    .brouillon
+                    .themes
+                    .iter()
+                    .enumerate()
+                    .filter(|(n, _)| *n != rang)
+                    .map(|(_, t)| t.clone())
+                    .collect();
+                match refus_du_nom(&nom, &autres, None) {
+                    Some(raison) => avertir(ui, j, &raison),
+                    None if self.brouillon.theme.as_deref() == Some(nom.as_str()) => {
+                        note(ui, j, t.en_cours)
+                    }
+                    None => {}
+                }
+            });
+        }
+        if let Some(rang) = a_retirer {
+            let retire = self.brouillon.themes.remove(rang);
+            if self.brouillon.theme.as_deref() == Some(retire.nom.as_str()) {
+                self.brouillon.theme = None;
+            }
+        }
+    }
+
     /// Un préréglage : son nom, son raccourci et ce qu'on en sait, son mode, ses actions.
     /// Rend vrai quand on demande de le retirer.
     fn prereglage(&mut self, ui: &mut egui::Ui, j: &Jetons, rang: usize) -> bool {
@@ -915,6 +1031,9 @@ impl FenetreDesReglages {
 
         // Ce qui suit chaque capture, et les préréglages (issue #34).
         self.apres_la_capture(ui, j);
+
+        // Les thèmes de l'éditeur (issue #64).
+        self.themes(ui, j);
 
         // La vignette (issue #33).
         groupe(ui, j, r.vignette, None);
@@ -1612,6 +1731,60 @@ mod tests {
             f.refus
         );
         assert_eq!(f.configuration.configuration(), en_vigueur);
+    }
+
+    /// Un thème que l'éditeur enregistre pendant que la fenêtre est ouverte entre dans son
+    /// brouillon : le réglage suivant ne l'efface pas (issue #64). Ce qu'on tape et que la
+    /// configuration refuse encore reste dans le brouillon.
+    #[test]
+    fn un_theme_enregistre_ailleurs_survit_au_reglage_suivant() {
+        use ccraft_coeur::Theme;
+        let mut f = fenetre();
+        f.brouillon.reduire_a_1x = !f.brouillon.reduire_a_1x;
+        f.appliquer();
+        // L'éditeur écrit un thème, et en fait le thème en cours.
+        let mut ecrite = f.configuration.configuration();
+        ecrite.themes.push(Theme::nomme("Charte"));
+        ecrite.theme = Some("Charte".into());
+        f.configuration.appliquer(ecrite.clone()).unwrap();
+        // Une passe de la fenêtre, puis un réglage.
+        f.suivre_la_configuration();
+        f.brouillon.fenetres_detourees = !f.brouillon.fenetres_detourees;
+        f.appliquer();
+        let en_vigueur = f.configuration.configuration();
+        assert_eq!(en_vigueur.themes, ecrite.themes, "le thème est effacé");
+        assert_eq!(en_vigueur.theme.as_deref(), Some("Charte"));
+
+        // Un nom de préréglage vidé, refusé, reste à retaper malgré un thème écrit entre-temps.
+        f.brouillon.prereglages = vec![Prereglage {
+            nom: "  ".into(),
+            raccourci: None,
+            mode: ModeDeCapture::Zone,
+            actions: Actions::default(),
+        }];
+        f.appliquer();
+        assert!(f.refus.is_some());
+        let mut ecrite = f.configuration.configuration();
+        ecrite.themes.push(Theme::nomme("Démo"));
+        f.configuration.appliquer(ecrite.clone()).unwrap();
+        f.suivre_la_configuration();
+        assert_eq!(f.brouillon.prereglages[0].nom, "  ");
+        assert_eq!(f.brouillon.themes, ecrite.themes);
+
+        // Le projet choisi dans le menu de l'icône (issue #68), le brouillon toujours refusé :
+        // le nom corrigé, le réglage suivant garde le projet.
+        let mut ecrite = f.configuration.configuration();
+        ecrite.projet = Some("Client A".into());
+        f.configuration.appliquer(ecrite).unwrap();
+        f.suivre_la_configuration();
+        f.brouillon.prereglages[0].nom = "Zone".into();
+        f.appliquer();
+        assert!(f.refus.is_none(), "{:?}", f.refus);
+        assert_eq!(
+            f.configuration.configuration().projet.as_deref(),
+            Some("Client A"),
+            "le réglage a remis l'ancien projet"
+        );
     }
 
     #[test]

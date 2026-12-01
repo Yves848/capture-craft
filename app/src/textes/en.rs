@@ -155,7 +155,7 @@ pub static TEXTES: Textes = Textes {
             "Line tail",
         ],
         bord_de_bulle: "Outline in the text ink",
-        ombre_de_bulle: "Drop shadow",
+        ombre_portee: "Drop shadow",
         alignements: ["Lines to the left", "Centred lines", "Lines to the right"],
         liens: [
             "No link: the lens alone",
@@ -200,6 +200,7 @@ pub static TEXTES: Textes = Textes {
         forme: "Shape",
         queue: "Tail",
         bord_et_ombre: "Border and shadow",
+        ombre: "Shadow",
         alignement: "Alignment",
         lien: "Link",
         effet: "Effect",
@@ -1182,6 +1183,35 @@ pub static TEXTES: Textes = Textes {
             format!("{chemin} couldn't be replaced — {e}; the installed version stays")
         },
         pas_relancee: |e| format!("the new version didn't start — {e}"),
+    },
+    themes: Themes {
+        theme: "Theme",
+        themes: "Themes",
+        enregistrer_dans: |nom| format!("Save to “{nom}”"),
+        nouveau_theme: "New Theme…",
+        titre_du_nouveau_theme: "New Theme",
+        explication_du_nouveau_theme: "The style of each tool, as it is now, under a name. \
+            The editor will open on it.",
+        nom: "Name",
+        nom_propose: |n| format!("Theme {n}"),
+        creer: "Create",
+        nom_vide: "A theme needs a name.",
+        nom_pris: |nom| format!("“{nom}” is already the name of a theme."),
+        nom_trop_long: |n| format!("A theme name fits in {n} characters."),
+        trop_de_themes: |n| {
+            format!("{n} themes at most: remove one in Settings to create another.")
+        },
+        configuration_illisible: |illisible| {
+            crate::textes::fin_de_phrase(&format!("Themes can't be saved: {illisible}"))
+        },
+        enregistre: |nom| format!("Theme “{nom}” saved."),
+        pas_enregistre: |raison| format!("The theme wasn't saved: {raison}"),
+        groupe: "Themes",
+        detail: "A theme is the style of each tool: its color, size, variants and shadow. \
+            Themes are saved in the editor, from its Theme menu.",
+        aucun: "No saved theme: the editor opens on Capture-Craft, the built-in theme.",
+        en_cours: "Current theme",
+        ouvrir_sur: "The editor opens on",
     },
     mode_operatoire: ModeOperatoire {
         exporter: "Export a step-by-step guide…",

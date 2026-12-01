@@ -422,6 +422,7 @@ mod tests {
                 },
                 milieu: Some(Point::new(l / 2.0 + 3.5, h / 2.0 - 6.25)),
                 double: true,
+                ombre: false,
             },
             Annotation::Ellipse {
                 zone: Rect {
@@ -436,6 +437,7 @@ mod tests {
                 }),
                 fond: None,
                 rotation: 0.0,
+                ombre: false,
             },
             masque(
                 2,
@@ -483,6 +485,7 @@ mod tests {
                 taille: 14.0,
                 forme: FormeEtape::Cercle,
                 couleur: ROUGE,
+                ombre: false,
             },
         ]
     }
@@ -593,6 +596,7 @@ mod tests {
                 },
                 milieu: None,
                 double: false,
+                ombre: false,
             },
             Annotation::Projecteur {
                 zone: Rect {

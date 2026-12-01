@@ -49,6 +49,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
 | [0045](0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md) | Un projet est un dossier de la bibliothèque, ses originaux restent sous .originaux | proposé | 2026-12-01 |
+| [0046](0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md) | Un thème est un style par outil, dans la configuration ; l'ombre des annotations : les versions 7 | proposé | 2026-12-01 |
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |

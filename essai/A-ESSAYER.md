@@ -40,6 +40,58 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les thèmes et l'ombre** (issue #64). Chaque outil de l'éditeur garde son style — la
+couleur de la flèche ne va plus au rectangle —, et un thème, le style de chaque outil sous un
+nom, se rappelle d'un geste. L'ombre se pose sous la flèche, le trait, le rectangle,
+l'ellipse, le crayon, le texte, l'étape et le tampon, plus seulement sous la bulle. À essayer
+sur le z4 ou le xps, avec `windows\capture-craft.exe`.
+
+**Une configuration à part.** Un thème enregistré fait passer la configuration en version 7 :
+ton Capture-Craft habituel la refuserait en entier, filigrane compris. Et une capture
+enregistrée avec une ombre passe en version 7 : il ne la rouvrirait pas. Quitte-le, puis, en
+PowerShell, depuis le dossier de cette version testable :
+
+```powershell
+New-Item -ItemType Directory -Force $HOME\essai-themes
+Copy-Item windows\capture-craft.exe $HOME\essai-themes
+$env:CAPTURE_CRAFT_CONFIGURATION = "$HOME\essai-themes\configuration.json"
+& $HOME\essai-themes\capture-craft.exe
+```
+
+Puis, sur une capture dont tu n'as pas besoin :
+
+- **chaque outil garde son style** : flèche en bleu, puis le rectangle — il est rouge —, puis
+  la flèche à nouveau : elle est restée bleue ;
+- **la sélection** : choisis une flèche et un rectangle, prends le vert. Les deux passent au
+  vert, et l'outil rectangle aussi, pas seulement celui que tu as en main ;
+- **un thème** : le menu *Thème* — la palette, juste après les outils — › *Nouveau thème…*.
+  Tape « Notice », Entrée : « Thème « Notice » enregistré. » Rouvre *Nouveau thème…*, tape
+  « notice » : le dialogue dit que le nom est pris, et *Créer* s'éteint ; `Échap`. La flèche
+  en vert : *Enregistrer dans « Notice »* s'allume, il était éteint ;
+- **en changer** : *Capture-Craft* dans le menu *Thème* : la flèche redevient rouge. Choisis
+  des annotations, puis *Notice* : elles prennent son style, et un seul `Ctrl+Z` le leur
+  retire. Un masque choisi avec elles ne change pas ;
+- **l'ombre** : la flèche, menu *Style* › *Ombre portée* : une ombre douce, tombée vers le bas.
+  Même chose sur un texte sans fond — l'ombre est sous les lettres —, une étape, un tampon.
+  Rien de tel dans le menu du surligneur, du masque, du projecteur ou de la loupe ;
+- **les réglages** : *Paramètres… › Thèmes*, l'éditeur ouvert à côté. Renomme « Notice » en
+  « Manuel » : le menu *Thème* de l'éditeur suit, la coche aussi. *Retirer* : l'éditeur revient à
+  *Capture-Craft*. Un nom déjà pris est dit sous le champ ;
+- **la barre** : sur le xps, si son écran est à 150 %, choisis une étape numérotée : la barre
+  tient sur une rangée, aucun outil ne se replie ;
+- **le fichier** : les thèmes, tels qu'ils sont écrits :
+
+  ```powershell
+  Get-Content $HOME\essai-themes\configuration.json
+  ```
+
+  `"version": 7`, un objet par thème sous `"themes"`, et `"theme"`, celui où s'ouvre
+  l'éditeur.
+
+Ce qu'il faut me rendre : ce qui t'a surpris, et si un thème t'a manqué en vrai — sur quel
+manuel, avec quelle charte. Le Mac n'a pas eu d'écran : son menu *Thème* natif n'a été vu que
+par ses tests.
+
 **Le masquage assisté** (issue #62). Avec l'outil masque, un bouton lit l'image et propose les
 zones à masquer : courriels, adresses IP, jetons et mots de passe, numéros. Rien n'est masqué
 avant que tu coches. À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe` :

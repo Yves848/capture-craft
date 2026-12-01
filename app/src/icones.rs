@@ -145,6 +145,8 @@ pub enum Icone {
     Tampon,
     /// L'opacité d'un tampon : 0 pleine, 1 aux trois quarts, 2 à moitié, 3 au quart.
     Opacite(u8),
+    /// Le thème : une palette de peintre, ses couleurs et le trou du pouce (issue #64).
+    Theme,
     /// Le masquage assisté (issue #62) : une ligne de texte dont un mot est sous une
     /// mosaïque, et l'étincelle de ce que l'outil propose de lui-même. Au survol, l'étincelle
     /// grandit et la mosaïque change de teinte.
@@ -255,7 +257,17 @@ pub fn dessiner(
         Icone::Reference(n) => reference(&p, n),
         Icone::Tampon => tampon(&p, t),
         Icone::Opacite(n) => opacite(&p, n),
+        Icone::Theme => theme(&p),
         Icone::MasquageAssiste => masquage_assiste(&p, t),
+    }
+}
+
+/// Le thème : une palette de peintre — son ovale, le trou du pouce, trois couleurs.
+fn theme(p: &Pinceau) {
+    p.courbe_fermee(&arc_ovale((10.0, 10.0), 7.6, 6.4), TRAIT);
+    p.cercle((12.6, 13.0), 1.5, p.couleur);
+    for c in [(6.2, 9.4), (8.4, 6.4), (12.2, 6.2)] {
+        p.disque(c, 1.3, p.couleur);
     }
 }
 
@@ -1755,7 +1767,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 121] = [
+    pub(crate) const TOUTES: [Icone; 122] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1876,6 +1888,7 @@ pub(crate) mod tests {
         Icone::Opacite(1),
         Icone::Opacite(2),
         Icone::Opacite(3),
+        Icone::Theme,
         Icone::MasquageAssiste,
     ];
 

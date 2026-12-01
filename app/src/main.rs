@@ -58,6 +58,7 @@ mod raccourci;
 mod reglages;
 mod rendu;
 mod selection;
+mod styles;
 mod tampons;
 mod textes;
 mod vue;

@@ -196,6 +196,10 @@ pub enum Reglage {
         couleurs: Vec<(String, Vec<Color32>)>,
         choisie: Option<usize>,
     },
+    /// Des choix qui se lisent par leur nom — des thèmes qu'on a nommés soi-même —, en
+    /// lignes : une coche devant le choix en vigueur d'un groupe `Exclusif`, l'icône devant
+    /// chaque geste d'un groupe `Actions`.
+    Liste(Groupe),
     /// Un nombre, un de plus, un de moins.
     Compteur {
         cle: &'static str,
@@ -311,6 +315,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Chercher => "magnifyingglass",
         Icone::Tiroir => "sidebar.left",
         Icone::Reglages => "gearshape",
+        Icone::Theme => "paintpalette",
         Icone::Moins => "minus",
         Icone::Plus => "plus",
         Icone::Phylactere => "bubble.left",
@@ -625,6 +630,20 @@ fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
                 });
             }
         }
+        Reglage::Liste(groupe) => {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (index, a) in groupe.articles.iter().enumerate() {
+                let coche = a.actif && groupe.genre != Genre::Actions;
+                let icone = (groupe.genre == Genre::Actions).then_some(a.icone);
+                if composants::ligne_de_menu(ui, icone, coche, a.permis, &a.nom).clicked() {
+                    evenements.push(Evenement::Clic {
+                        cle: groupe.cle,
+                        index,
+                    });
+                    ui.close();
+                }
+            }
+        }
         Reglage::Couleurs {
             cle,
             couleurs,
@@ -907,6 +926,8 @@ mod tests {
         largeur: f32,
         /// Les contrôles nommés de la dernière passe, et leur place.
         places: Vec<(String, Rect)>,
+        /// Les textes peints à la dernière passe, et leur couleur.
+        textes: Vec<(String, Color32)>,
         /// Les passes qu'egui a faites à la dernière image : plus d'une, la barre a changé de
         /// forme — ou bat.
         passes: usize,
@@ -921,6 +942,7 @@ mod tests {
                 ctx,
                 largeur,
                 places: Vec::new(),
+                textes: Vec::new(),
                 passes: 0,
             }
         }
@@ -944,6 +966,24 @@ mod tests {
                 });
             });
             sortie.textures_delta.clear();
+            self.textes = sortie
+                .shapes
+                .iter()
+                .filter_map(|forme| match &forme.shape {
+                    egui::Shape::Text(t) => {
+                        let section = t.galley.job.sections.first()?.format.color;
+                        let couleur =
+                            t.override_text_color
+                                .unwrap_or(if section == Color32::PLACEHOLDER {
+                                    t.fallback_color
+                                } else {
+                                    section
+                                });
+                        Some((t.galley.text().to_owned(), couleur))
+                    }
+                    _ => None,
+                })
+                .collect();
             self.passes = sortie.platform_output.num_completed_passes;
             if sortie.platform_output.requested_discard() {
                 // Une passe de plus demandée, qu'egui a refusée : la forme n'est pas posée.
@@ -975,6 +1015,13 @@ mod tests {
                 self.passe(barre, Vec::new());
             }
             self.passe(barre, Vec::new())
+        }
+
+        fn couleur(&self, texte: &str) -> Option<Color32> {
+            self.textes
+                .iter()
+                .find(|(t, _)| t == texte)
+                .map(|(_, couleur)| *couleur)
         }
 
         fn place(&self, nom: &str) -> Option<Rect> {
@@ -1079,6 +1126,89 @@ mod tests {
             essai.cliquer(&barre, "Bleu"),
             vec![Evenement::Clic {
                 cle: "couleur",
+                index: 1
+            }]
+        );
+    }
+
+    /// Une liste de noms (issue #64) : des lignes l'une sous l'autre, larges de leur nom, et
+    /// dont le clic revient sous la clé de leur groupe, comme celui d'une tuile.
+    #[test]
+    fn une_liste_de_menu_montre_des_lignes_et_rend_son_clic() {
+        let barre = Barre {
+            debut: vec![Element::Menu(Menu {
+                cle: "menu-theme",
+                nom: "Thème".into(),
+                apercu: Apercu::Icone(Icone::Theme),
+                sections: vec![
+                    Section::new(
+                        "Thèmes",
+                        Reglage::Liste(Groupe::new(
+                            "themes",
+                            Genre::Exclusif,
+                            vec![
+                                Article::new(Icone::Theme, "Capture-Craft"),
+                                Article::new(Icone::Theme, "Charte de l'équipe").actif(true),
+                            ],
+                        )),
+                    ),
+                    Section::sans_titre(Reglage::Liste(Groupe::new(
+                        "gestes",
+                        Genre::Actions,
+                        vec![
+                            Article::new(Icone::Enregistrer, "Enregistrer").permis(false),
+                            Article::new(Icone::Plus, "Nouveau thème…"),
+                        ],
+                    ))),
+                ],
+            })],
+            centre: Vec::new(),
+            fin: Vec::new(),
+        };
+        let mut essai = Essai::new(800.0);
+        // Sans fondu : le menu paraît à sa couleur dès qu'il s'ouvre.
+        essai.ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        essai.poser(&barre);
+        essai.cliquer(&barre, "Thème");
+        essai.poser(&barre);
+        let fourni = essai
+            .place("Capture-Craft")
+            .expect("le menu ne s'ouvre pas");
+        let charte = essai.place("Charte de l'équipe").unwrap();
+        let nouveau = essai.place("Nouveau thème…").unwrap();
+        assert!(
+            fourni.width() > 3.0 * fourni.height(),
+            "un thème est une ligne, pas une tuile : {fourni:?}"
+        );
+        assert!(
+            charte.top() >= fourni.bottom() - 0.5,
+            "les lignes ne s'empilent pas"
+        );
+        // Le menu a la largeur de sa ligne la plus large, pas celle qu'egui offre pour le
+        // mesurer ; et toutes ses lignes la prennent.
+        assert!(fourni.width() < 300.0, "{fourni:?}");
+        assert!(
+            (fourni.width() - nouveau.width()).abs() < 0.5,
+            "{fourni:?} {nouveau:?}"
+        );
+        // Un geste éteint se lit éteint.
+        let j = apparence::jetons(&essai.ctx);
+        assert_eq!(essai.couleur("Enregistrer"), Some(j.texte_eteint));
+        assert_eq!(essai.couleur("Nouveau thème…"), Some(j.texte));
+        // Un geste éteint ne rend rien ; un autre, son rang.
+        assert_eq!(essai.cliquer(&barre, "Enregistrer"), Vec::new());
+        assert_eq!(
+            essai.cliquer(&barre, "Nouveau thème…"),
+            vec![Evenement::Clic {
+                cle: "gestes",
+                index: 1
+            }]
+        );
+        essai.cliquer(&barre, "Thème");
+        assert_eq!(
+            essai.cliquer(&barre, "Charte de l'équipe"),
+            vec![Evenement::Clic {
+                cle: "themes",
                 index: 1
             }]
         );
