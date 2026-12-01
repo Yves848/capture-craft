@@ -92,6 +92,50 @@ Ce qu'il faut me rendre : ce qui t'a surpris, et si un thème t'a manqué en vra
 manuel, avec quelle charte. Le Mac n'a pas eu d'écran : son menu *Thème* natif n'a été vu que
 par ses tests.
 
+**La sélection : l'écran entier, la dernière zone, le carré, les proportions** (issue #59).
+La barre en bas de la sélection montre maintenant quatre modes, chacun avec sa lettre —
+*Zone*, *Fenêtre* `W`, *Écran* `F`, *Texte* `T` —, puis le bouton des proportions, *Libre* ˄.
+**F ne mène plus à la fenêtre** : c'est l'écran entier. La fenêtre se prend par `Espace`,
+comme avant, ou `W`. Une règle : ce que la souris pose part au relâché, ce que le clavier pose
+attend `Entrée`.
+
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe`, au clavier AZERTY
+belge. `Impr. écran` ouvre la sélection :
+
+- **l'écran entier** : `F`. L'écran sous le pointeur s'éclaire, avec son nom et sa taille ; un
+  clic le capture tout entier. `Entrée`, au lieu du clic, prend celui du pointeur. Avec un
+  écran externe sur le xps : passe de l'un à l'autre, l'éclairage suit ; capture l'externe ;
+- **la fenêtre** : `W`, puis `Espace` : les deux passent en mode fenêtre et la même touche
+  ramène à la zone. `F` ne doit plus y mener ;
+- **un carré** : en mode zone, tiens `⇧` pendant le tracé. La zone reste carrée, dans les
+  quatre directions ; la capture rangée a deux côtés égaux. En mode texte (`T`), `⇧` garde son
+  sens : tenue au relâché, le texte tient sur une ligne ;
+- **la dernière zone** : relance `Impr. écran` et tape `L`. La zone de la capture précédente
+  revient, entourée, et la consigne parle des flèches. `→` la déplace d'un pixel, `⇧+↓` de dix ;
+  tiens une flèche : elle doit glisser sans à-coups. `Entrée` la capture. Recommence : un clic
+  dedans la capture aussi ; un glisser dedans la déplace, puis la capture au relâché ; un
+  tracé ailleurs la remplace. Juste après le lancement de Capture-Craft, `L` dit qu'il n'y a
+  pas encore de zone à reprendre ;
+- **les proportions** : un clic sur *Libre* ˄ ouvre le menu — *Libre*, 1:1, 4:3, 3:2, 16:10,
+  16:9, et deux champs, largeur × hauteur, avec *Imposer*. Choisis 16:9 et trace : la zone
+  garde le rapport, même contre le bord de l'écran. Tape 800 et 600, puis `Entrée` : une zone
+  de 800 × 600 suit le pointeur, un clic la capture. Tape une taille plus grande que l'écran :
+  la zone est rognée, et son étiquette dit que l'écran est plus petit. `Échap`, menu ouvert, le
+  ferme sans annuler la capture. La capture suivante garde le rapport ou la taille ; *Libre* le
+  retire ;
+- **le clavier sur deux écrans**, avec l'écran externe : pose la dernière zone par `L` sur un
+  écran, puis passe le pointeur sur l'autre et tape `Entrée` : c'est la zone posée qui doit
+  partir, de son écran.
+
+Dis-moi si une lettre ne répond pas, ou en tape une autre, et si les flèches tenues se
+répètent.
+
+Vu sous Linux : les tests, et l'application sur deux écrans simulés (Xvfb) — la barre en
+français et en anglais, `F` puis un clic sur le second écran (1600 × 1200 à la densité 2), un
+carré de 200 × 200, `L` puis `⇧+↓`, `→` et `Entrée`, 16:9, une taille de 320 × 240 imposée.
+**Jamais vu** : Windows et macOS, un vrai clavier AZERTY, la répétition des flèches, deux
+vrais écrans.
+
 **Le zoom et le défilement de l'éditeur** (issue #56). La toile montrait toujours l'image
 entière : une grande capture s'y voyait réduite, et un masque pouvait laisser dépasser un bord
 de lettre sans que rien ne le montre. À essayer sur le z4 ou le xps, avec
@@ -223,8 +267,8 @@ le z4 ou le xps, avec `windows\capture-craft.exe` :
 - **le pixel cerné** : la loupe avance d'un pixel entier, et le petit carré au milieu, là où
   s'arrête la croix rouge, est le pixel copié. Approche-toi d'un filet d'un pixel — le bord
   d'une fenêtre — : quand le carré est à côté du filet, c'est la couleur d'à côté qui s'écrit ;
-- **sans loupe, rien** : passe en mode fenêtre, `F`, puis `C` — rien ne se passe, la
-  sélection reste ouverte. Sur la barre des modes non plus. `Ctrl+C` ne copie rien ;
+- **sans loupe, rien** : passe en mode fenêtre, `W`, puis `C` — rien ne se passe, la
+  sélection reste ouverte ; de même en mode écran, `F`. Sur la barre des modes non plus. `Ctrl+C` ne copie rien ;
 - **depuis l'accueil** : *Capture-Craft…* dans le menu de l'icône, *Capturer une zone*, puis
   `C` sur une couleur : l'accueil revient et dit « Couleur copiée : #… » ;
 - **deux écrans**, si le xps a un écran externe à une autre mise à l'échelle : la couleur
@@ -662,7 +706,7 @@ listes : ⇧⌘ ou ⌥⇧ sous macOS, Ctrl+Maj ou Alt+Maj sous Windows, puis la 
   vignette ne paraît ; ⌘V colle l'image. Sous macOS : la main est-elle revenue à l'éditeur de
   texte, sans clic ?
 - **« fenêtre puis éditeur »** : un préréglage en mode *Fenêtre*, *Ouvrir dans l'éditeur*
-  seule. La sélection s'ouvre-t-elle en mode fenêtre ? F la ramène-t-elle à la zone ?
+  seule. La sélection s'ouvre-t-elle en mode fenêtre ? W la ramène-t-elle à la zone ?
 - **ce qui suit chaque capture** : coche *Copier l'image* en plus de la vignette, puis ⇧⌘4
   (Impr. écran) — la vignette paraît, et l'image est déjà copiée. Décoche tout : la capture
   entre dans la bibliothèque sans rien montrer ;
@@ -745,8 +789,8 @@ Vu sous Linux, sur un écran virtuel : le formulaire, la configuration qu'il éc
 version 5, une zone et une fenêtre capturées avec le filet. **Jamais vu** : sur le Mac ou le
 PC. L'aperçu des réglages ne montre pas le cadre, seulement le filigrane.
 
-**La fenêtre avec son ombre** (issue #41). Une fenêtre prise en mode fenêtre — **F** ou
-**Espace** dans la sélection — sort détourée : ses coins arrondis, sur un fond transparent, et
+**La fenêtre avec son ombre** (issue #41). Une fenêtre prise en mode fenêtre — **Espace** ou
+**W** dans la sélection — sort détourée : ses coins arrondis, sur un fond transparent, et
 une ombre portée, comme une capture de fenêtre de CleanShot X. C'est un cadre : l'éditeur le
 montre dans *Cadre*, style *Ombre*, et le retire. Les réglages ont une case *Détourer les
 fenêtres capturées*, cochée.
@@ -1098,7 +1142,7 @@ donner : dis-le aussi.
 
 **Plusieurs écrans : la capture commence sous le pointeur** (issue #23). Le raccourci fige
 toujours chaque écran, mais c'est celui où est le pointeur qui prend la main : la barre des
-modes y paraît tout de suite, et `Échap`, `F` et `Espace` vont à lui. Passe sur un autre
+modes y paraît tout de suite, et `Échap`, `Espace` et `W` vont à lui. Passe sur un autre
 écran : la barre, le réticule et la loupe le suivent ; en mode fenêtre, la fenêtre sous le
 pointeur s'éclaire, sur n'importe quel écran. Sous macOS, la sélection de chaque écran
 reçoit maintenant les mouvements du pointeur sans être au premier plan : avant, un seul
@@ -1117,9 +1161,9 @@ restait inerte, sans réticule ni fenêtre éclairée.
 - **d'un écran à l'autre** avant de tracer : la barre quitte-t-elle l'écran d'où tu viens —
   une seule barre à la fois ? Sous macOS, le curseur devient-il un réticule dès l'entrée sur
   l'autre écran ?
-- **le mode fenêtre** (`F`) : sur chacun des deux écrans, la fenêtre sous le pointeur
+- **le mode fenêtre** (`W`) : sur chacun des deux écrans, la fenêtre sous le pointeur
   s'éclaire-t-elle au survol, et un clic la prend-il ?
-- **`Échap`, `F` et `Espace`**, le pointeur sur l'écran externe : répondent-ils, sans clic
+- **`Échap`, `W` et `Espace`**, le pointeur sur l'écran externe : répondent-ils, sans clic
   préalable ?
 - **une zone commencée sur un écran et relâchée sur l'autre** : elle s'arrête au bord du
   premier, comme avant, et l'autre écran ne doit pas prendre la main pendant le tracé.
@@ -1395,7 +1439,7 @@ fenêtre s'ouvre, les captures par mois, la plus récente en tête.
 - **la barre des menus en double**, après `⇧⌘4` : les fenêtres de sélection passent
   désormais au-dessus de tout, barre des menus comprise, et si elles n'y arrivent pas, la
   fenêtre d'accueil le dit ;
-- **une fenêtre seule** : dans la sélection, `F` — ou `Espace`, comme après `⇧⌘4` sous
+- **une fenêtre seule** : dans la sélection, `W` — ou `Espace`, comme après `⇧⌘4` sous
   macOS — passe en mode fenêtre ; la fenêtre sous le pointeur s'éclaire, un clic la prend.
   Une barre, en bas de l'écran, montre le mode et se clique. La fenêtre se découpe dans
   l'écran figé : sans ombre, et ce qui la couvre est dans l'image
@@ -1455,7 +1499,7 @@ notification.
 2. **Une zone.** Trace-la. La loupe montre-t-elle des pixels francs, et dessous la couleur du
    pixel qu'elle cerne ? `C` la copie, sans rien ranger. Les dimensions annoncées pendant le
    tracé sont-elles celles de l'image rangée ?
-3. **Une fenêtre.** `F` ou `Espace`, puis survole les fenêtres : celle qu'on voit sous le
+3. **Une fenêtre.** `W` ou `Espace`, puis survole les fenêtres : celle qu'on voit sous le
    pointeur s'éclaire-t-elle — pas une autre, derrière ou à côté —, avec son application ?
    Un clic : l'image rangée est-elle exactement la fenêtre, et porte-t-elle le nom de son
    application ? Essaie aussi la barre en bas de l'écran, et un tap du pavé tactile.

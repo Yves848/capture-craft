@@ -74,6 +74,8 @@ pub enum Icone {
     Viseur,
     /// Une fenêtre et sa barre de titre : capturer une fenêtre.
     Fenetre,
+    /// Un écran sur son pied : capturer l'écran entier (issue #59).
+    Ecran,
     /// Une capture qu'on emporte : la glisser vers une autre application.
     Glisser,
     /// Une punaise : épingler l'image au-dessus de tout (issue #36).
@@ -213,6 +215,7 @@ pub fn dessiner(
         Icone::Alerte => alerte(&p),
         Icone::Viseur => viseur(&p, t),
         Icone::Fenetre => fenetre(&p, t),
+        Icone::Ecran => ecran(&p, t),
         Icone::Glisser => glisser(&p, t, fond),
         Icone::Epingle => epingle(&p, t),
         Icone::Fermer => fermer(&p, t),
@@ -1413,6 +1416,17 @@ fn fenetre(p: &Pinceau, t: f32) {
     }
 }
 
+/// Un écran sur son pied ; au survol, il s'allume, comme sur l'écran figé celui qu'un clic
+/// prendra.
+fn ecran(p: &Pinceau, t: f32) {
+    if t > 0.0 {
+        p.rect_plein((4.3, 5.3), (15.7, 11.7), 0.8, p.estompee(0.45 * t));
+    }
+    p.rect((2.5, 3.5), (17.5, 13.5), 1.8, None);
+    p.trait_(&[(10.0, 13.5), (10.0, 16.5)], TRAIT);
+    p.trait_(&[(6.5, 16.5), (13.5, 16.5)], TRAIT);
+}
+
 /// Une capture et le pointeur qui l'emporte ; elle glisse en biais au survol.
 fn glisser(p: &Pinceau, t: f32, fond: Color32) {
     let d = 1.0 * t;
@@ -1718,7 +1732,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 120] = [
+    pub(crate) const TOUTES: [Icone; 121] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1766,6 +1780,7 @@ pub(crate) mod tests {
         Icone::Alerte,
         Icone::Viseur,
         Icone::Fenetre,
+        Icone::Ecran,
         Icone::Glisser,
         Icone::Epingle,
         Icone::Fermer,
@@ -1842,7 +1857,7 @@ pub(crate) mod tests {
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 32] = [
+    const ANIMEES: [Icone; 33] = [
         Icone::Phylactere,
         Icone::Tampon,
         Icone::Selection,
@@ -1869,6 +1884,7 @@ pub(crate) mod tests {
         Icone::Image,
         Icone::Viseur,
         Icone::Fenetre,
+        Icone::Ecran,
         Icone::Glisser,
         Icone::Epingle,
         Icone::Fermer,
