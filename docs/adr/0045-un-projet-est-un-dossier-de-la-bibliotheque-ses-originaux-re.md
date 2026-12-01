@@ -49,8 +49,9 @@ se voit nulle part.
 
 Un projet est un dossier à la racine de la bibliothèque, à côté des dossiers de mois, qui
 contient ses propres mois ; l'original et le document d'une capture rangée dans un projet
-vont sous `.originaux/<projet>/<mois>/`, au même nom que son image. Les captures sans projet
-restent où l'ADR 0011 les met : rien ne migre.
+vont sous `.originaux/<projet>/<mois>/`, au même nom que son image ; le texte qu'on y a lu
+(ADR 0048) les y suit. Les captures sans projet restent où l'ADR 0011 les met : rien ne
+migre.
 
 ```text
 Capture-Craft/
@@ -67,6 +68,7 @@ Capture-Craft/
       2026-11/
         2026-11-20 09.15.42 Teams.png
         2026-11-20 09.15.42 Teams.json
+        2026-11-20 09.15.42 Teams.txt
 ```
 
 - **Ce qui est un projet** : tout dossier de la racine qui n'est pas un mois et dont le nom
@@ -78,10 +80,10 @@ Capture-Craft/
   l'icône et la fenêtre de la bibliothèque, et que garde le champ `projet` de la
   configuration — absent, sans projet. Si son dossier a disparu, la capture suivante le
   recrée : une capture ne se perd pas.
-- **Changer une capture de projet** déplace ses trois fichiers sans changer leur nom :
-  l'original, le document, puis l'image visible — la visible en dernier, comme pour la
-  corbeille (ADR 0014). Un échec remet en place ce qui a déjà bougé ; un nom déjà pris à
-  l'arrivée refuse le déplacement. La capture ouverte dans l'éditeur ne se déplace pas :
+- **Changer une capture de projet** déplace ses fichiers sans changer leur nom :
+  l'original, le texte lu, le document, puis l'image visible — la visible en dernier, comme
+  pour la corbeille (ADR 0014). Un échec remet en place ce qui a déjà bougé ; un nom déjà
+  pris à l'arrivée refuse le déplacement. La capture ouverte dans l'éditeur ne se déplace pas :
   l'enregistrer referait, à l'ancienne place, une image et un document sans leur original.
 
 ## Conséquences

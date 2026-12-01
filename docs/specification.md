@@ -174,8 +174,9 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
-- Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance ;
-  d'une capture, ce que fait la vignette ; la corbeille, qui prend une capture entière
+- Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
+  sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
+  une capture entière
   ([ADR 0014](adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
 - Des projets : un dossier par projet à la racine de la bibliothèque, à côté des mois, qui
   ne contient que des images aplaties — ses originaux restent sous `.originaux`. Le menu de
@@ -189,7 +190,11 @@ mémoire. L'outil doit les deux.
   d'enregistrer s'il le faut ; copier, glisser, afficher dans le dossier. Le tiroir ne jette
   rien : la corbeille et les originaux sans image restent à la fenêtre, qu'il ouvre
   (issue #15).
-- Recherche sur le texte reconnu dans les images.
+- Recherche sur le texte reconnu dans les images. Le texte se lit dans l'image d'origine, une
+  fois, en tâche de fond — la capture qu'on vient de prendre d'abord, puis les anciennes —, et
+  se garde à côté de son document. La fenêtre et le tiroir y cherchent, et disent ce qui reste
+  à lire ou ne se lit pas (issue #63,
+  [ADR 0048](adr/0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md)).
 
 **Piloter**
 

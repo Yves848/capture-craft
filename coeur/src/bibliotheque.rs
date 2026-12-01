@@ -13,10 +13,12 @@
 //!     2026-11/
 //!       2026-11-19 14.02.11 Safari.png     l'image d'origine, sous les annotations
 //!       2026-11-19 14.02.11 Safari.json    le document qui la désigne (ADR 0005)
+//!       2026-11-19 14.02.11 Safari.txt     le texte lu dans l'image d'origine (ADR 0048)
 //!     Client A/
 //!       2026-11/
 //!         2026-11-20 09.15.42 Teams.png
 //!         2026-11-20 09.15.42 Teams.json
+//!         2026-11-20 09.15.42 Teams.txt
 //! ```
 //!
 //! L'image visible et son document se retrouvent par leur nom : même projet, même mois, même
@@ -26,11 +28,20 @@
 //! La panne silencieuse gardée ici : **un dossier de projet qui contiendrait un original**.
 //! Le dossier d'un projet se copie, se compresse, se remet en entier ; ses originaux vivent
 //! donc sous le `.originaux` de la racine, jamais dans le sien (ADR 0045).
+//!
+//! Le texte lu dans l'image d'origine ([`TexteDeCapture`]) dit sur quelle image il a été lu,
+//! par son empreinte : celui d'une image d'origine remplacée depuis — un assemblage — ne vaut
+//! plus pour la capture, et ne doit rien lui faire trouver.
+
+use crate::TexteReconnu;
 
 /// Le dossier, à la racine de la bibliothèque, où vivent les images d'origine et les
 /// documents. Le point le cache sous macOS et Linux ; sous Windows, qui l'ignore, l'attribut
 /// « caché » s'y ajoute à sa création.
 pub const DOSSIER_DES_ORIGINAUX: &str = ".originaux";
+
+/// La première ligne d'un fichier de texte, avant l'empreinte : son format et sa version.
+const EN_TETE_DU_TEXTE: &str = "capture-craft/texte 1 sha256=";
 
 /// Au-delà, le nom d'une application est coupé : un nom de fichier doit rester lisible dans
 /// une colonne du Finder ou de l'Explorateur. Le nom d'un projet que l'outil crée aussi.
@@ -152,6 +163,11 @@ impl Emplacement {
         Emplacement::sous_les_originaux(parties, ".png")
     }
 
+    /// Reconnaît le texte d'une capture (ADR 0048), comme [`Emplacement::du_document`].
+    pub fn du_texte(parties: &[&str]) -> Option<Emplacement> {
+        Emplacement::sous_les_originaux(parties, ".txt")
+    }
+
     fn sous_les_originaux(parties: &[&str], extension: &str) -> Option<Emplacement> {
         let (projet, mois, fichier) = match *parties {
             [DOSSIER_DES_ORIGINAUX, mois, fichier] => (None, mois, fichier),
@@ -219,10 +235,93 @@ impl Emplacement {
         parties
     }
 
+    /// Le texte lu dans l'image d'origine, relatif à la racine : `.originaux, [projet,] mois,
+    /// fichier`. Il est à l'écart avec elle : il dit aussi ce que les masques cachent.
+    pub fn texte(&self) -> Vec<String> {
+        self.a_l_ecart(format!("{}.txt", self.nom))
+    }
+
     /// Ce que le document écrit dans `origine.fichier` : l'image d'origine est sa voisine.
     pub fn fichier_d_origine(&self) -> String {
         format!("{}.png", self.nom)
     }
+}
+
+/// Le texte lu dans l'image d'origine d'une capture, tel que l'écrit son fichier `.txt`
+/// (ADR 0048) : une première ligne qui dit le format et l'empreinte de l'image lue, puis le
+/// texte, une rangée de l'écran par ligne. Une image sans texte donne l'en-tête seul : elle
+/// est lue, et ne se relit pas.
+///
+/// ```text
+/// capture-craft/texte 1 sha256=9f2c…64 caractères hexadécimaux…
+/// Issue #42 — GitLab
+/// Le rendu échoue sur une image de 1 × 1
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TexteDeCapture {
+    /// L'empreinte SHA-256 des octets de l'image lue, en minuscules : celle qu'écrit le
+    /// document dans `origine.sha256` tant que l'image d'origine n'a pas changé.
+    empreinte: String,
+    /// Le texte, une rangée par ligne, sans saut de ligne final ; vide quand l'image n'en
+    /// montrait pas.
+    texte: String,
+}
+
+impl TexteDeCapture {
+    /// Le texte `texte`, lu dans l'image dont les octets ont l'empreinte `empreinte`. `None`
+    /// pour une empreinte qui n'en est pas une : elle ne désignerait aucune image.
+    pub fn new(empreinte: &str, texte: &TexteReconnu) -> Option<TexteDeCapture> {
+        est_une_empreinte(empreinte).then(|| TexteDeCapture {
+            empreinte: empreinte.to_owned(),
+            texte: texte.ecrire(true),
+        })
+    }
+
+    /// Lit un fichier de texte. `None` pour ce qui n'en est pas un dans ce format et cette
+    /// version : un tel fichier ne vaut pour aucune image, et ne se remplace pas.
+    pub fn lire(contenu: &str) -> Option<TexteDeCapture> {
+        let (premiere, reste) = contenu.split_once('\n').unwrap_or((contenu, ""));
+        let empreinte = premiere
+            .trim_end_matches('\r')
+            .strip_prefix(EN_TETE_DU_TEXTE)?;
+        est_une_empreinte(empreinte).then(|| TexteDeCapture {
+            empreinte: empreinte.to_owned(),
+            texte: reste.lines().collect::<Vec<_>>().join("\n"),
+        })
+    }
+
+    /// Le contenu du fichier, `\n` en fin de chaque ligne sur tous les systèmes.
+    pub fn ecrire(&self) -> String {
+        let mut contenu = format!("{EN_TETE_DU_TEXTE}{}\n", self.empreinte);
+        if !self.texte.is_empty() {
+            contenu.push_str(&self.texte);
+            contenu.push('\n');
+        }
+        contenu
+    }
+
+    /// Le texte vaut-il pour l'image d'origine d'empreinte `empreinte` — celle que désigne
+    /// le document ? Lu sur une autre, il dirait ce que la capture ne montre plus.
+    pub fn vaut_pour(&self, empreinte: &str) -> bool {
+        self.empreinte.eq_ignore_ascii_case(empreinte)
+    }
+
+    pub fn empreinte(&self) -> &str {
+        &self.empreinte
+    }
+
+    pub fn texte(&self) -> &str {
+        &self.texte
+    }
+}
+
+/// Soixante-quatre chiffres hexadécimaux en minuscules : la forme que rend
+/// [`crate::empreinte_sha256`].
+fn est_une_empreinte(texte: &str) -> bool {
+    texte.len() == 64
+        && texte
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
 }
 
 /// Le nom d'une application, tel qu'il peut entrer dans un nom de fichier sur les trois
@@ -510,6 +609,114 @@ mod tests {
         assert_eq!(
             Emplacement::de_l_image_visible(&["2026-11", "2026-11-19 14.02.11 Safari.PNG"]),
             Some(e)
+        );
+    }
+
+    #[test]
+    fn le_texte_se_range_a_cote_du_document_et_s_y_reconnait() {
+        let e = Emplacement::nouveau(quand(), Some("Safari"), 1);
+        assert_eq!(
+            e.texte(),
+            [".originaux", "2026-11", "2026-11-19 14.02.11 Safari.txt"]
+        );
+        assert_eq!(reconnu(&e.texte(), Emplacement::du_texte), Some(e.clone()));
+        // Le texte n'est ni un document, ni une image : rien ne le prend pour une capture.
+        assert_eq!(reconnu(&e.texte(), Emplacement::du_document), None);
+        assert_eq!(
+            reconnu(&e.texte()[1..], Emplacement::de_l_image_visible),
+            None
+        );
+        assert_eq!(Emplacement::du_texte(&["2026-11", "x", "a.txt"]), None);
+        assert_eq!(
+            Emplacement::du_texte(&[".originaux", "2026-11", "a.json"]),
+            None
+        );
+        assert_eq!(
+            Emplacement::du_texte(&[".originaux", "2026-11", ".a.txt.12.provisoire"]),
+            None
+        );
+        // Dans un projet, il reste à l'écart avec l'original, sous `.originaux/<projet>/`.
+        let dans = e.dans_le_projet(Some("Client A"));
+        assert_eq!(
+            dans.texte(),
+            [
+                ".originaux",
+                "Client A",
+                "2026-11",
+                "2026-11-19 14.02.11 Safari.txt"
+            ]
+        );
+        assert_eq!(reconnu(&dans.texte(), Emplacement::du_texte), Some(dans));
+    }
+
+    const EMPREINTE: &str = "9f2c000000000000000000000000000000000000000000000000000000000abc";
+
+    fn rangees(lignes: &[&str]) -> TexteReconnu {
+        TexteReconnu::ranger(lignes.iter().enumerate().map(|(i, texte)| crate::LigneLue {
+            texte: (*texte).to_owned(),
+            cadre: [0.0, 30.0 * i as f32, 100.0, 20.0],
+        }))
+    }
+
+    #[test]
+    fn le_texte_d_une_capture_dit_l_image_lue_puis_ses_rangees() {
+        let texte =
+            TexteDeCapture::new(EMPREINTE, &rangees(&["Issue #42 — GitLab", "Relevé"])).unwrap();
+        let contenu = texte.ecrire();
+        assert_eq!(
+            contenu,
+            format!("capture-craft/texte 1 sha256={EMPREINTE}\nIssue #42 — GitLab\nRelevé\n")
+        );
+        assert_eq!(TexteDeCapture::lire(&contenu), Some(texte.clone()));
+        assert_eq!(texte.texte(), "Issue #42 — GitLab\nRelevé");
+        // Relu après un passage par Windows, ses fins de ligne changées.
+        assert_eq!(
+            TexteDeCapture::lire(&contenu.replace('\n', "\r\n")),
+            Some(texte)
+        );
+    }
+
+    #[test]
+    fn une_image_sans_texte_est_lue_quand_meme() {
+        let vide = TexteDeCapture::new(EMPREINTE, &TexteReconnu::default()).unwrap();
+        assert_eq!(
+            vide.ecrire(),
+            format!("capture-craft/texte 1 sha256={EMPREINTE}\n")
+        );
+        let relu = TexteDeCapture::lire(&vide.ecrire()).unwrap();
+        assert_eq!(relu.texte(), "");
+        assert!(relu.vaut_pour(EMPREINTE));
+    }
+
+    #[test]
+    fn le_texte_ne_vaut_que_pour_l_image_ou_il_a_ete_lu() {
+        let texte = TexteDeCapture::new(EMPREINTE, &rangees(&["un"])).unwrap();
+        assert!(texte.vaut_pour(EMPREINTE));
+        assert!(texte.vaut_pour(&EMPREINTE.to_uppercase()));
+        let autre = EMPREINTE.replace("abc", "abd");
+        assert!(!texte.vaut_pour(&autre));
+        assert!(!texte.vaut_pour(""));
+    }
+
+    #[test]
+    fn un_fichier_d_un_autre_format_ne_vaut_pour_aucune_image() {
+        for contenu in [
+            "",
+            "Issue #42 — GitLab\n",
+            &format!("capture-craft/texte 2 sha256={EMPREINTE}\nun\n"),
+            &format!("capture-craft/texte 1 sha256={}\nun\n", &EMPREINTE[1..]),
+            &format!(
+                "capture-craft/texte 1 sha256={}\n",
+                EMPREINTE.to_uppercase()
+            ),
+            &format!("capture-craft/texte 1 sha256={EMPREINTE} \n"),
+            &format!(" capture-craft/texte 1 sha256={EMPREINTE}\n"),
+        ] {
+            assert_eq!(TexteDeCapture::lire(contenu), None, "{contenu:?}");
+        }
+        assert_eq!(
+            TexteDeCapture::new("pas une empreinte", &rangees(&["un"])),
+            None
         );
     }
 

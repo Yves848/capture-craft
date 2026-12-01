@@ -349,6 +349,14 @@ impl Appli {
         }
     }
 
+    /// Ce qui empêche de lire le texte des captures : le tiroir le dit, comme la fenêtre de
+    /// la bibliothèque (issue #63).
+    pub fn texte_illisible(&mut self, echec: Option<&str>) {
+        if let Ok(tiroir) = &mut self.tiroir {
+            tiroir.texte_illisible(echec);
+        }
+    }
+
     fn dire(&mut self, texte: impl Into<String>) {
         self.message = Some(Message {
             texte: texte.into(),

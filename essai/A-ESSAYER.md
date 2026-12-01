@@ -66,7 +66,10 @@ craignent rien, elle les ignore.
   *Toutes les captures*, et pas dans *Sans projet* ;
 - **déplacer** : clic droit sur une ancienne capture, *Déplacer vers ▸ Client A*. Elle quitte
   *Sans projet*, entre dans « Client A » ; ouvre-la dans l'éditeur : ses annotations sont
-  là, modifiables. *Déplacer vers ▸ Sans projet* la remet ;
+  là, modifiables. Dans l'Explorateur, fichiers cachés affichés, `.originaux\Client A\<mois>\`
+  a ses deux PNG, son `.json` et son `.txt` — le texte lu (issue #63) —, et il n'en reste rien
+  sous `.originaux\<mois>\`. Cherche dans la fenêtre un mot que l'image montre : elle répond,
+  sans que le compte « texte de N à lire » remonte. *Déplacer vers ▸ Sans projet* la remet ;
 - **la capture ouverte dans l'éditeur** : ouvre une capture dans l'éditeur, puis, dans la
   fenêtre, essaie de la déplacer : le bandeau refuse, et dit pourquoi. Ferme-la dans
   l'éditeur : le déplacement passe ;
@@ -85,6 +88,44 @@ craignent rien, elle les ignore.
 Vu sous Linux : les tests — la bibliothèque, la configuration, la fenêtre et le menu, sans
 écran. **Jamais vu** : tout le reste, sur le PC — la colonne dessinée, le champ du nom, le
 sous-menu coché de la zone de notification, l'Explorateur.
+
+**Chercher dans le texte des captures** (issue #63). La recherche de la bibliothèque trouve
+une capture par ce que l'image montre, plus seulement par son application, sa fenêtre ou sa
+date. Le texte se lit une fois, en tâche de fond, la capture la plus récente d'abord ; les
+anciennes suivent, à mi-vitesse. À essayer sur le z4 ou le xps, avec
+`windows\capture-craft.exe` :
+
+- **l'arriéré** : lance cette version sur ta bibliothèque de tous les jours. Ouvre la
+  bibliothèque, cherche un mot que tu sais dans une capture ancienne. Au début, le bas de la
+  fenêtre dit « texte de N à lire », et N baisse. Si rien ne répond, la fenêtre dit combien
+  de captures restent à lire. Dis-moi le temps qu'il a fallu pour tout lire, et combien de
+  captures tu as : ce temps n'a jamais été mesuré ;
+- **une capture neuve** : ouvre le Bloc-notes, écris « girafe orange 4217 », capture la
+  fenêtre (`Impr. écran`). Tout de suite, dans la bibliothèque, cherche `girafe` puis
+  `ORANGE 4217` : la capture répond en quelques secondes. Même recherche dans le tiroir de
+  l'éditeur (`Ctrl+F`) ;
+- **un masque** : masque « 4217 » dans l'éditeur, enregistre. `4217` trouve encore la capture,
+  parce que le texte est celui de l'original. La vignette de la bibliothèque, elle, montre le
+  masque, et aucun extrait du texte n'est affiché ;
+- **un assemblage** : accole à cette capture une autre qui montre « zèbre », enregistre. En
+  quelques secondes, `zebre` la trouve ;
+- **une langue absente** : dans *Paramètres… › Texte reconnu*, choisis une langue dont Windows
+  n'a pas la reconnaissance, puis capture. La bibliothèque dit en tête « Le texte des images
+  ne se lit pas — … », avec la raison de Windows. Remets *Automatique*, capture encore :
+  l'avis s'en va ;
+- **le fichier** : dans PowerShell, sur le z4 ou le xps, le texte de la dernière capture :
+
+  ```powershell
+  $originaux = Join-Path ([Environment]::GetFolderPath('MyPictures')) 'Capture-Craft\.originaux'
+  Get-ChildItem $originaux -Recurse -Filter *.txt | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content
+  ```
+
+  La première ligne commence par `capture-craft/texte 1 sha256=`, et le texte suit ;
+- **la corbeille** : jette une capture depuis la fenêtre de la bibliothèque. Dans la Corbeille
+  de Windows, quatre fichiers de même nom : les deux PNG, le `.json` et le `.txt`.
+
+Vu sous Linux : les tests, avec un moteur d'essai. **Jamais vu** : `Windows.Media.Ocr` sur une
+vraie bibliothèque, sa durée, et la machine pendant qu'il lit l'arriéré.
 
 **La signature sous Windows** (issue #58). Rien à essayer dans cette version-ci : les
 exécutables d'une version testable ne sont pas signés, et ne le seront pas. Seule une version
