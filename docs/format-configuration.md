@@ -50,7 +50,7 @@ langue qui manque, si.
 | 4 | La réduction des captures à 1×, `reduire_a_1x` ; la vignette, `vignette` | 0.5.0 |
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
 | 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
-| 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | à paraître |
+| 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | 0.11.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en

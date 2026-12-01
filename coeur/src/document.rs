@@ -38,7 +38,7 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   l'alignement des lignes d'un texte, le phylactère — la forme, la queue, le bord et
 ///   l'ombre d'une bulle —, le lien d'une loupe à son détail, et les repères (ADR 0040) ;
 /// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042) ;
-/// - version 7 — ouverte : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
+/// - version 7 — figée par la 0.11.0 : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
 pub const VERSION: u32 = 7;
 

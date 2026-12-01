@@ -5,8 +5,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Une configuration qui a un projet en cours est en version 7 : la 0.10.0 la refuse en entier,
-filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
+## [0.11.0] — 2026-12-01
+
+Une configuration qui a un projet en cours, un thème enregistré ou un thème choisi est en
+version 7 : la 0.10.0 la refuse en entier, filigrane compris, et le dit. Un document qui porte
+une ombre est en version 7 aussi, et la 0.10.0 ne l'ouvre pas. Sans eux, l'une et l'autre
+s'écrivent comme avant.
 
 ### Ajouté
 
