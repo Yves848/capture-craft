@@ -1,0 +1,623 @@
+//! Exporter un mode opératoire — issue #67, ADR 0051 : les captures choisies dans la
+//! bibliothèque, ordonnées et légendées, sortent en un dossier neuf, le texte en Markdown et
+//! l'image de chaque étape à côté. Le cœur écrit le texte et nomme les images
+//! ([`ccraft_coeur::mode_operatoire`]) ; ce module rend les images, écrit le dossier, et
+//! tient le dialogue où l'on ordonne et légende les étapes.
+//!
+//! Les pannes silencieuses gardées ici, chacune par un essai :
+//!
+//! - **ce qui sort est aplati** (spécification, § 5.2) : chaque image est celle que montre la
+//!   bibliothèque, rendue de son document par [`bibliotheque::png_a_exporter`] — jamais
+//!   l'image d'origine, que ses masques ne couvrent pas ;
+//! - **rien n'est remplacé, rien n'est à moitié écrit** : le dossier prend un nom libre, et
+//!   s'écrit d'abord sous un nom provisoire, renommé une fois complet. Un export interrompu
+//!   ne laisse pas un mode opératoire plausible, une étape en moins ;
+//! - **les légendes tapées ne se perdent pas** : ni Échap ni un clic à côté ne ferment le
+//!   dialogue, et un échec le laisse ouvert, avec ce qu'on y a écrit.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+use ccraft_coeur::{TEXTE_DU_MODE_OPERATOIRE, mode_operatoire, nom_du_dossier};
+use eframe::egui::{self, Color32, CornerRadius, Id, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+
+use crate::apercus::{Apercu, Apercus};
+use crate::apparence;
+use crate::bibliotheque::{self, Entree, Fiche};
+use crate::composants::{self, Reponse};
+use crate::configuration::Tampon;
+use crate::icones::Icone;
+use crate::langue::tr;
+use crate::textes;
+
+/// Une étape du mode opératoire : sa capture, ce qui la nomme dans le dialogue, et sa légende.
+#[derive(Clone, Debug)]
+pub struct Etape {
+    pub fiche: Fiche,
+    /// `Safari · 19 nov. · 14:02` : de quoi la reconnaître sans l'ouvrir.
+    pub nom: String,
+    pub legende: String,
+}
+
+/// Ce que le dialogue demande à la bibliothèque qui le porte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Issue {
+    /// Fermer, sans rien exporter.
+    Annuler,
+    /// Demander où, puis exporter : [`Dialogue::lancer`].
+    Exporter,
+}
+
+/// Le dialogue de l'export : le titre, les étapes dans leur ordre, l'export en cours, et le
+/// dernier échec.
+pub struct Dialogue {
+    pub titre: String,
+    pub etapes: Vec<Etape>,
+    travail: Option<Receiver<Result<PathBuf, String>>>,
+    echec: Option<String>,
+}
+
+impl Dialogue {
+    pub fn new(etapes: Vec<Etape>) -> Dialogue {
+        Dialogue {
+            titre: String::new(),
+            etapes,
+            travail: None,
+            echec: None,
+        }
+    }
+
+    /// Un export tourne : on ne ferme pas, on ne relance pas.
+    pub fn en_cours(&self) -> bool {
+        self.travail.is_some()
+    }
+
+    pub fn monter(&mut self, rang: usize) {
+        if rang > 0 && rang < self.etapes.len() {
+            self.etapes.swap(rang - 1, rang);
+        }
+    }
+
+    pub fn descendre(&mut self, rang: usize) {
+        if rang + 1 < self.etapes.len() {
+            self.etapes.swap(rang, rang + 1);
+        }
+    }
+
+    pub fn retirer(&mut self, rang: usize) {
+        if rang < self.etapes.len() {
+            self.etapes.remove(rang);
+        }
+    }
+
+    /// Le titre tapé, ou celui par défaut.
+    fn titre_ou_defaut(&self) -> String {
+        let titre = self.titre.trim();
+        if titre.is_empty() {
+            tr().mode_operatoire.titre_par_defaut.to_owned()
+        } else {
+            titre.to_owned()
+        }
+    }
+
+    /// Lance l'export dans `parent`, hors du fil de l'interface : rendre une dizaine de
+    /// captures Retina et les encoder prend des secondes. `hote`, la fenêtre à réveiller
+    /// quand c'est fait.
+    pub fn lancer(
+        &mut self,
+        parent: PathBuf,
+        tampon: Tampon,
+        ctx: &egui::Context,
+        hote: egui::ViewportId,
+    ) {
+        if self.en_cours() || self.etapes.is_empty() {
+            return;
+        }
+        let titre = self.titre_ou_defaut();
+        let etapes: Vec<(Entree, String)> = self
+            .etapes
+            .iter()
+            .map(|e| (e.fiche.entree(), e.legende.clone()))
+            .collect();
+        let (envoi, recu) = mpsc::channel();
+        let ctx = ctx.clone();
+        let lance = std::thread::Builder::new()
+            .name("export-du-mode-operatoire".into())
+            .spawn(move || {
+                let _ = envoi.send(exporter(&parent, &titre, &etapes, &tampon));
+                ctx.request_repaint_of(hote);
+            });
+        match lance {
+            Ok(_) => {
+                self.echec = None;
+                self.travail = Some(recu);
+            }
+            Err(e) => self.echec = Some((tr().mode_operatoire.echec)(&e.to_string())),
+        }
+    }
+
+    /// Ce que l'export a rendu, une fois fini : le dossier écrit, ou pourquoi il ne l'est
+    /// pas. Un échec reste aussi dans le dialogue, qui reste ouvert.
+    pub fn recevoir(&mut self) -> Option<Result<PathBuf, String>> {
+        let travail = self.travail.as_ref()?;
+        let resultat = match travail.try_recv() {
+            Ok(resultat) => resultat,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Err(tr().mode_operatoire.interrompu.to_owned()),
+        };
+        self.travail = None;
+        if let Err(e) = &resultat {
+            self.echec = Some((tr().mode_operatoire.echec)(e));
+        }
+        Some(resultat)
+    }
+
+    /// Dessine le dialogue. Rend l'issue choisie, une fois.
+    pub fn afficher(&mut self, ctx: &egui::Context, apercus: &mut Apercus) -> Option<Issue> {
+        let j = apparence::jetons(ctx);
+        let m = apparence::mesures();
+        let t = &tr().mode_operatoire;
+        let largeur = 600.0;
+        let mut issue = None;
+        let cadre = egui::Frame::new()
+            .fill(j.fenetre)
+            .stroke(Stroke::new(1.0, j.filet))
+            .corner_radius(CornerRadius::same(m.arrondi_fenetre))
+            .shadow(apparence::ombre_de_fenetre(&j, m))
+            .inner_margin(egui::Margin::same(20));
+        // Ni Échap ni un clic à côté ne le ferment : les légendes tapées se perdraient.
+        egui::Modal::new(Id::unique("dialogue-du-mode-operatoire"))
+            .frame(cadre)
+            .backdrop_color(Color32::from_black_alpha(if j.sombre { 90 } else { 40 }))
+            .show(ctx, |ui| {
+                ui.set_width(largeur);
+                let en_cours = self.en_cours();
+                ui.label(
+                    RichText::new(t.titre_du_dialogue)
+                        .font(apparence::gras(m.titre))
+                        .color(j.texte),
+                );
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(RichText::new(t.explication).color(j.texte_second)).wrap());
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(t.titre).color(j.texte));
+                    ui.add_enabled(
+                        !en_cours,
+                        egui::TextEdit::singleline(&mut self.titre)
+                            .hint_text(t.titre_par_defaut)
+                            .desired_width(f32::INFINITY),
+                    );
+                });
+                ui.add_space(12.0);
+                ui.label(
+                    RichText::new((t.nombre_d_etapes)(self.etapes.len()))
+                        .size(m.petit)
+                        .color(j.texte_second),
+                );
+                ui.add_space(4.0);
+                let mut geste: Option<(usize, i8)> = None;
+                egui::ScrollArea::vertical()
+                    .max_height(420.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        let total = self.etapes.len();
+                        for (rang, etape) in self.etapes.iter_mut().enumerate() {
+                            if rang > 0 {
+                                ui.separator();
+                            }
+                            if let Some(g) = ligne(ui, apercus, rang, total, etape, en_cours) {
+                                geste = Some((rang, g));
+                            }
+                        }
+                    });
+                match geste {
+                    Some((rang, -1)) => self.monter(rang),
+                    Some((rang, 1)) => self.descendre(rang),
+                    Some((rang, _)) => self.retirer(rang),
+                    None => {}
+                }
+                if let Some(echec) = &self.echec {
+                    ui.add_space(10.0);
+                    ui.add(egui::Label::new(RichText::new(echec).color(j.erreur)).wrap());
+                }
+                ui.add_space(16.0);
+                ui.horizontal(|ui| {
+                    if en_cours {
+                        ui.spinner();
+                        ui.label(RichText::new(t.en_cours).color(j.texte_second));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Les boutons à la place que leur donne le système, comme ceux des
+                        // autres dialogues — de droite à gauche ici.
+                        let mut ordre = composants::ordre_des_reponses(m.dialogue);
+                        ordre.reverse();
+                        for reponse in ordre {
+                            match reponse {
+                                Reponse::Principale => {
+                                    let permis = !en_cours && !self.etapes.is_empty();
+                                    if composants::bouton_principal(
+                                        ui,
+                                        Some(Icone::Exporter),
+                                        t.exporter_vers,
+                                        permis,
+                                        None,
+                                        None,
+                                    )
+                                    .clicked()
+                                        && permis
+                                    {
+                                        issue = Some(Issue::Exporter);
+                                    }
+                                }
+                                Reponse::Annuler => {
+                                    if composants::bouton_secondaire(ui, tr().commun.annuler)
+                                        .clicked()
+                                        && !en_cours
+                                    {
+                                        issue = Some(Issue::Annuler);
+                                    }
+                                }
+                                Reponse::Autre => {}
+                            }
+                        }
+                    });
+                });
+            });
+        issue
+    }
+}
+
+/// La taille de l'aperçu d'une étape dans le dialogue, en points.
+const APERCU: Vec2 = Vec2::new(112.0, 70.0);
+/// La largeur de la colonne des numéros d'étape : deux chiffres.
+const RANG: f32 = 24.0;
+
+/// Une étape dans le dialogue : son rang, son aperçu, son nom, ses boutons, sa légende. Rend
+/// le geste demandé : -1 monter, 1 descendre, 0 retirer.
+fn ligne(
+    ui: &mut egui::Ui,
+    apercus: &mut Apercus,
+    rang: usize,
+    total: usize,
+    etape: &mut Etape,
+    en_cours: bool,
+) -> Option<i8> {
+    let j = apparence::jetons(ui.ctx());
+    let m = apparence::mesures();
+    let t = &tr().mode_operatoire;
+    let mut geste = None;
+    ui.horizontal_top(|ui| {
+        // Une colonne de largeur fixe : « 1 » est plus étroit que « 2 », et les aperçus ne
+        // s'aligneraient pas.
+        ui.allocate_ui_with_layout(
+            Vec2::new(RANG, APERCU.y),
+            egui::Layout::top_down(egui::Align::Max),
+            |ui| {
+                ui.label(
+                    RichText::new(format!("{}", rang + 1))
+                        .font(apparence::gras(m.titre))
+                        .color(j.texte_second),
+                );
+            },
+        );
+        let (case, _) = ui.allocate_exact_size(APERCU, Sense::hover());
+        let texture =
+            etape
+                .fiche
+                .signature
+                .and_then(|s| match apercus.apercu(&etape.fiche.visible, s) {
+                    Apercu::Pret(texture) | Apercu::Attente(Some(texture)) => {
+                        Some((texture.id(), texture.size_vec2()))
+                    }
+                    _ => None,
+                });
+        match texture {
+            Some((id, taille)) if taille.x > 0.0 && taille.y > 0.0 => {
+                let s = (APERCU.x / taille.x).min(APERCU.y / taille.y);
+                let place = Rect::from_center_size(case.center(), taille * s);
+                ui.painter().image(
+                    id,
+                    place,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            _ => {
+                ui.painter().rect_filled(case, CornerRadius::ZERO, j.groupe);
+            }
+        }
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::Label::new(RichText::new(&etape.nom).color(j.texte)).truncate());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if composants::bouton_icone(
+                        ui,
+                        Icone::Fermer,
+                        false,
+                        !en_cours,
+                        t.retirer,
+                        None,
+                    )
+                    .clicked()
+                        && !en_cours
+                    {
+                        geste = Some(0);
+                    }
+                    let bas = ui
+                        .add_enabled(!en_cours && rang + 1 < total, egui::Button::new("↓"))
+                        .on_hover_text(t.descendre);
+                    if bas.clicked() {
+                        geste = Some(1);
+                    }
+                    let haut = ui
+                        .add_enabled(!en_cours && rang > 0, egui::Button::new("↑"))
+                        .on_hover_text(t.monter);
+                    if haut.clicked() {
+                        geste = Some(-1);
+                    }
+                });
+            });
+            ui.add_enabled(
+                !en_cours,
+                egui::TextEdit::multiline(&mut etape.legende)
+                    .hint_text(t.invite_de_legende)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY),
+            );
+        });
+    });
+    geste
+}
+
+/// Exporte le mode opératoire `titre` dans un dossier neuf de `parent`, nommé d'après le
+/// titre — ` 2`, ` 3`… s'il est pris —, une étape par capture, dans l'ordre donné. Rend le
+/// dossier écrit.
+///
+/// Toutes les images se rendent avant d'écrire quoi que ce soit ; le dossier s'écrit sous un
+/// nom provisoire, caché sous macOS et Linux, et ne prend le sien qu'une fois complet.
+pub fn exporter(
+    parent: &Path,
+    titre: &str,
+    etapes: &[(Entree, String)],
+    tampon: &Tampon,
+) -> Result<PathBuf, String> {
+    let images = etapes
+        .iter()
+        .map(|(entree, _)| bibliotheque::png_a_exporter(entree, tampon))
+        .collect::<Result<Vec<_>, _>>()?;
+    let legendes: Vec<&str> = etapes.iter().map(|(_, l)| l.as_str()).collect();
+    let texte = mode_operatoire(titre, tr().mode_operatoire.etape, &legendes);
+    let nom = nom_du_dossier(titre)
+        .or_else(|| nom_du_dossier(tr().mode_operatoire.titre_par_defaut))
+        .unwrap_or_else(|| "Capture-Craft".to_owned());
+
+    let brouillon = parent.join(format!(".{nom}.{}.provisoire", std::process::id()));
+    let ecrit = (|| {
+        fs::create_dir(&brouillon)?;
+        fs::write(
+            brouillon.join(TEXTE_DU_MODE_OPERATOIRE),
+            texte.texte.as_bytes(),
+        )?;
+        for (nom, png) in texte.images.iter().zip(&images) {
+            fs::write(brouillon.join(nom), png)?;
+        }
+        Ok::<(), std::io::Error>(())
+    })();
+    if let Err(e) = ecrit {
+        let _ = fs::remove_dir_all(&brouillon);
+        return Err(textes::deux_points(parent.display(), e));
+    }
+    for rang in 1..10_000u32 {
+        let dossier = if rang == 1 {
+            parent.join(&nom)
+        } else {
+            parent.join(format!("{nom} {rang}"))
+        };
+        if dossier.exists() {
+            continue;
+        }
+        match fs::rename(&brouillon, &dossier) {
+            Ok(()) => return Ok(dossier),
+            // Pris entre-temps : le suivant.
+            Err(_) if dossier.exists() => continue,
+            Err(e) => {
+                let _ = fs::remove_dir_all(&brouillon);
+                return Err(textes::deux_points(dossier.display(), e));
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&brouillon);
+    Err(tr().bibliotheque.aucun_nom_libre.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bibliotheque::Bibliotheque;
+    use ccraft_coeur::{
+        Annotation, Couleur, Document, GenreMasque, Horodatage, ImageRvba, Provenance, RectPx,
+        ZoneMasque, decoder_png,
+    };
+
+    fn dossier(nom: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "capture-craft-mode-operatoire-{}-{nom}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn contenu(dossier: &Path) -> Vec<String> {
+        let mut noms: Vec<String> = fs::read_dir(dossier)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        noms.sort();
+        noms
+    }
+
+    /// Range une capture de `teinte`, prise à 14 h `minute`, et la masque d'un aplat noir
+    /// sur son coin haut gauche — 4 × 4 pixels — si `masquee`.
+    fn ranger(bibliotheque: &Bibliotheque, minute: u8, teinte: u8, masquee: bool) -> Entree {
+        let image = ImageRvba::new(12, 8, [teinte, 90, 30, 255].repeat(96)).unwrap();
+        let provenance = Provenance {
+            date: format!("2026-11-19T14:{minute:02}:00+01:00"),
+            application: Some("Safari".into()),
+            fenetre: None,
+        };
+        let quand = Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap();
+        let entree = bibliotheque
+            .ranger(&image, quand, provenance, &Tampon::AUCUN)
+            .unwrap();
+        if masquee {
+            let mut document =
+                Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+            document.annotations.push(Annotation::Masque {
+                zone: ZoneMasque::Rectangle(RectPx {
+                    x: 0,
+                    y: 0,
+                    largeur: 4,
+                    hauteur: 4,
+                }),
+                motif: GenreMasque::Aplat {
+                    couleur: Couleur::opaque(0, 0, 0),
+                },
+            });
+            fs::write(&entree.document, document.ecrire()).unwrap();
+        }
+        entree
+    }
+
+    fn pixel(png: &Path, x: u32, y: u32) -> [u8; 4] {
+        decoder_png(&fs::read(png).unwrap())
+            .unwrap()
+            .image
+            .pixel(x, y)
+    }
+
+    /// L'image exportée est celle que rend le document, masques compris — même quand l'image
+    /// visible de la bibliothèque n'a pas encore été réécrite après l'ajout du masque, et
+    /// jamais l'original. L'ordre est celui des étapes, pas celui de la bibliothèque, et rien
+    /// n'est écrit dans la bibliothèque.
+    #[test]
+    fn l_export_sort_les_images_aplaties_dans_l_ordre_des_etapes() {
+        let d = dossier("aplaties");
+        let bibliotheque = Bibliotheque::a(d.join("bibliotheque"));
+        let premiere = ranger(&bibliotheque, 1, 200, true);
+        let seconde = ranger(&bibliotheque, 2, 20, false);
+        let avant = fs::read(&premiere.visible).unwrap();
+        let sortie = d.join("sortie");
+        fs::create_dir_all(&sortie).unwrap();
+
+        let ecrit = exporter(
+            &sortie,
+            "Créer un jeton",
+            &[
+                (seconde.clone(), "Ouvre".into()),
+                (premiere.clone(), "Valide".into()),
+            ],
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        assert_eq!(ecrit, sortie.join("Créer un jeton"));
+        assert_eq!(contenu(&sortie), ["Créer un jeton"]);
+        assert_eq!(contenu(&ecrit), ["01.png", "02.png", "README.md"]);
+        // La seconde capture en premier ; la première, masquée.
+        assert_eq!(pixel(&ecrit.join("01.png"), 0, 0), [20, 90, 30, 255]);
+        assert_eq!(pixel(&ecrit.join("02.png"), 0, 0), [0, 0, 0, 255]);
+        assert_eq!(pixel(&ecrit.join("02.png"), 6, 6), [200, 90, 30, 255]);
+        // L'image visible de la bibliothèque n'a pas été réécrite par l'export.
+        assert_eq!(fs::read(&premiere.visible).unwrap(), avant);
+        let texte = fs::read_to_string(ecrit.join("README.md")).unwrap();
+        assert!(
+            texte.find("Ouvre").unwrap() < texte.find("](01.png)").unwrap()
+                && texte.find("Valide").unwrap() > texte.find("](01.png)").unwrap(),
+            "{texte}"
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Un second export du même titre ne remplace pas le premier : il prend le nom suivant.
+    /// Un export refusé — une capture effacée entre-temps — ne laisse rien, pas même son
+    /// brouillon.
+    #[test]
+    fn l_export_ne_remplace_rien_et_ne_laisse_rien_a_moitie() {
+        let d = dossier("nom-libre");
+        let bibliotheque = Bibliotheque::a(d.join("bibliotheque"));
+        let capture = ranger(&bibliotheque, 3, 120, false);
+        let sortie = d.join("sortie");
+        fs::create_dir_all(sortie.join("Guide")).unwrap();
+        fs::write(sortie.join("Guide/README.md"), "le mien").unwrap();
+        let etapes = [(capture.clone(), String::new())];
+
+        let premier = exporter(&sortie, "Guide", &etapes, &Tampon::AUCUN).unwrap();
+        let second = exporter(&sortie, "Guide", &etapes, &Tampon::AUCUN).unwrap();
+        assert_eq!(premier, sortie.join("Guide 2"));
+        assert_eq!(second, sortie.join("Guide 3"));
+        assert_eq!(
+            fs::read_to_string(sortie.join("Guide/README.md")).unwrap(),
+            "le mien"
+        );
+        // Un dossier vide aussi est à quelqu'un : sous Linux et macOS, le renommage le
+        // remplacerait sans rien dire.
+        fs::create_dir(sortie.join("Vide")).unwrap();
+        let a_cote = exporter(&sortie, "Vide", &etapes, &Tampon::AUCUN).unwrap();
+        assert_eq!(a_cote, sortie.join("Vide 2"));
+        assert!(contenu(&sortie.join("Vide")).is_empty());
+        fs::remove_dir_all(sortie.join("Vide")).unwrap();
+        fs::remove_dir_all(sortie.join("Vide 2")).unwrap();
+
+        let effacee = ranger(&bibliotheque, 4, 60, false);
+        fs::remove_file(&effacee.visible).unwrap();
+        fs::remove_file(&effacee.document).unwrap();
+        let refus = exporter(
+            &sortie,
+            "Autre",
+            &[(capture, String::new()), (effacee, String::new())],
+            &Tampon::AUCUN,
+        );
+        assert!(refus.is_err());
+        assert_eq!(contenu(&sortie), ["Guide", "Guide 2", "Guide 3"]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Monter, descendre, retirer : l'ordre suit, et les bords ne bougent pas.
+    #[test]
+    fn les_etapes_se_reordonnent() {
+        // Des fiches lues par la bibliothèque, pas écrites en littéral : un champ ajouté à
+        // `Fiche` ne casse pas ce test.
+        let d = dossier("ordre");
+        let bibliotheque = Bibliotheque::a(d.clone());
+        for minute in 1..=3 {
+            ranger(&bibliotheque, minute, 100, false);
+        }
+        let fiches = bibliotheque.inventaire().captures;
+        assert_eq!(fiches.len(), 3);
+        let etapes = ["a", "b", "c"]
+            .iter()
+            .zip(fiches)
+            .map(|(nom, fiche)| Etape {
+                fiche,
+                nom: (*nom).into(),
+                legende: String::new(),
+            })
+            .collect();
+        let mut dialogue = Dialogue::new(etapes);
+        let ordre = |d: &Dialogue| d.etapes.iter().map(|e| e.nom.clone()).collect::<Vec<_>>();
+        dialogue.monter(0);
+        dialogue.descendre(2);
+        assert_eq!(ordre(&dialogue), ["a", "b", "c"]);
+        dialogue.monter(2);
+        assert_eq!(ordre(&dialogue), ["a", "c", "b"]);
+        dialogue.descendre(0);
+        assert_eq!(ordre(&dialogue), ["c", "a", "b"]);
+        dialogue.retirer(1);
+        dialogue.retirer(7);
+        assert_eq!(ordre(&dialogue), ["c", "b"]);
+        let _ = fs::remove_dir_all(&d);
+    }
+}

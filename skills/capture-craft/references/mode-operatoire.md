@@ -43,26 +43,31 @@ par capture. Ce qui change, c'est ce qui doit tenir **d'une capture à l'autre**
    ccraft reperer travail/01-02.json --sortie travail/vue-01-02.png
    ```
 
-7. **`rendre`** chaque document dans un dossier `images/`, à côté du texte.
-8. **Le texte.** Un Markdown dont la liste suit la table du point 2 :
+7. **`ccraft mode-operatoire`** écrit le dossier : une `--etape` par document, dans l'ordre
+   du geste, chacune suivie de sa `--legende` — le texte des points de cette capture. Il rend
+   chaque document, masques compris, écrit `README.md` — le titre, puis « Étape 1 », sa
+   légende, son image… — et pose `01.png`, `02.png`… à côté. Le dossier ne doit pas exister :
+   rien n'est remplacé.
 
-   ```markdown
-   ## Créer un jeton d'accès
-
-   ![Écran de connexion](images/01-connexion.png)
-
-   1. Saisis ton identifiant.
-   2. Clique sur **Continuer**.
-
-   ![Réglages du compte](images/02-reglages.png)
-
-   3. Ouvre **Jetons d'accès**.
+   ```sh
+   ccraft mode-operatoire --sortie guide --titre "Créer un jeton d'accès" --etape travail/01-connexion.json --legende "1. Saisis ton identifiant. 2. Clique sur Continuer." --etape travail/02-reglages.json --legende "3. Ouvre Jetons d'accès."
    ```
 
-   La liste Markdown numérote d'elle-même : écris les vrais numéros, et vérifie qu'un point
-   placé après une image ne repart pas à 1 — selon le moteur qui l'affiche, il faut alors
-   écrire `3.` explicitement, ce que fait l'exemple.
+   **Une légende est du texte, pas du Markdown** : `ccraft` l'échappe, et elle paraît telle
+   qu'on l'a tapée — `**Continuer**` garderait ses étoiles, `1.` reste « 1. » et n'ouvre pas
+   une liste qui renumérote. Ses numéros sont donc ceux que tu écris : ceux des pastilles. Un
+   saut de ligne dans la légende en est un dans le texte. « Étape N » compte les captures, pas
+   les pastilles : dis-le à l'utilisateur si la différence peut tromper.
 
-9. **Le contrôle final** : relis chaque image rendue avec la table. Chaque numéro y paraît
-   une fois, sur le bon élément, et dans l'ordre du texte. Rends à l'utilisateur le texte,
-   le dossier `images/`, et la liste de ce qui a été masqué, capture par capture.
+   Donne les **documents**, pas leurs images d'origine : `ccraft` refuse l'image d'origine
+   d'un document posé à côté d'elle, que ses masques ne couvrent pas. Une image sans document
+   passe telle quelle. Sur la sortie standard, le JSON dit le dossier, `README.md`, et pour
+   chaque étape l'image écrite, sa source, son `sha256` et le nombre de ses masques.
+
+8. **Le contrôle final** : relis `README.md` et chaque image écrite avec la table du point 2.
+   Chaque numéro y paraît une fois, sur le bon élément, et dans l'ordre du texte. Rends à
+   l'utilisateur le dossier, et la liste de ce qui a été masqué, capture par capture.
+
+Dans l'application, la même chose se fait à la main : plusieurs captures choisies dans la
+bibliothèque, puis *Exporter un mode opératoire…* — le même dossier, la même règle des
+légendes.

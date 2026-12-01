@@ -39,15 +39,30 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- Le zoom de l'éditeur. ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur.
+  `⌘=` et `⌘-` — `Ctrl` sous Windows et Linux — vont de palier en palier, de 10 % à 3 200 %,
+  sans Maj en AZERTY. Un clic sur le pourcentage de la barre d'état ouvre *Ajuster*, *100 %* et
+  les paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien
+  tracer. Agrandie, elle se montre pixel pour pixel, comme `ccraft reperer --zone` : on voit
+  où s'arrête un masque. #56.
 - La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
   en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
   main revient à l'application d'avant, où la coller. #66.
+- Plusieurs captures se choisissent à la fois dans la bibliothèque : ⌘ ou Ctrl et un clic,
+  ⇧ et un clic, ⌘A ou Ctrl+A. #67.
+- *Exporter un mode opératoire…*, dans la bibliothèque : les captures choisies, ordonnées et
+  légendées dans un dialogue, sortent en un dossier neuf — `README.md`, et l'image aplatie de
+  chaque étape à côté. Une légende paraît telle qu'on l'a tapée. ADR 0051 — #67.
+- `ccraft mode-operatoire` : le même export pour les agents, une `--etape` et sa `--legende`
+  par capture. Il refuse l'image d'origine d'un document et un dossier qui existe. #67.
 
 ### Modifié
 
 - Chaque outil garde son style : la couleur choisie pour la flèche ne va plus au rectangle.
   Ce qu'on change sur une sélection va à l'outil de chaque annotation choisie. #64.
 - Un texte sans fond garde son ombre, sous ses lettres, au lieu de la perdre. #64.
+- `⌘=`, `⌘-` et `⌘0` — `Ctrl` sous Windows et Linux — n'agrandissent plus toute l'interface,
+  dans toutes les fenêtres : les deux premiers sont au zoom de l'éditeur. #56.
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,

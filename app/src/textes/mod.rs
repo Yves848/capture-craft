@@ -68,6 +68,7 @@ pub struct Textes {
     pub mise_a_jour: MiseAJour,
     pub tampons: Tampons,
     pub themes: Themes,
+    pub mode_operatoire: ModeOperatoire,
 }
 
 /// Ce qui revient d'une fenêtre à l'autre.
@@ -327,6 +328,13 @@ pub struct Editeur {
     pub enregistrer_avant_d_ouvrir: S,
     pub annotations_non_enregistrees: fn(&str) -> String,
     pub taille_d_affichage: S,
+    /// Sous `taille_d_affichage` : les gestes du zoom et du défilement, d'après le nom de la
+    /// touche de commande du système, `Ctrl` ou `⌘` (issue #56).
+    pub aide_du_zoom: fn(&str) -> String,
+    /// Le menu du pourcentage de la barre d'état : l'image entière, puis les paliers.
+    pub ajuster: S,
+    pub zoom_avant: S,
+    pub zoom_arriere: S,
     pub non_enregistre: S,
     pub encadree: fn(u32, u32) -> String,
     pub depose_ta_capture: S,
@@ -549,6 +557,8 @@ pub struct Bibliotheque {
     pub dossier_images_inconnu: S,
     pub aucun_nom_libre: S,
     pub ni_document_ni_original: S,
+    /// Plusieurs captures choisies à la fois (issue #67) : la barre d'état le dit.
+    pub captures_choisies: fn(usize) -> String,
 }
 
 /// La fenêtre des réglages.
@@ -996,4 +1006,31 @@ pub struct MiseAJour {
     pub dossier_ferme: fn(&str, &str) -> String,
     pub pas_remplacee: fn(&str, &str) -> String,
     pub pas_relancee: fn(&str) -> String,
+}
+
+/// L'export d'un mode opératoire (issue #67, ADR 0051) : le bouton de la bibliothèque, son
+/// dialogue, et ce qu'il dit une fois fait.
+pub struct ModeOperatoire {
+    /// Le bouton de la barre et l'entrée du menu d'une capture.
+    pub exporter: S,
+    pub titre_du_dialogue: S,
+    pub explication: S,
+    pub titre: S,
+    /// Le titre, et le nom du dossier, quand on n'en tape pas.
+    pub titre_par_defaut: S,
+    /// Le mot qui intitule chaque étape dans le texte exporté : `Étape 2`.
+    pub etape: S,
+    pub invite_de_legende: S,
+    pub monter: S,
+    pub descendre: S,
+    pub retirer: S,
+    pub nombre_d_etapes: fn(usize) -> String,
+    /// Le bouton qui exporte, et qui demande où.
+    pub exporter_vers: S,
+    pub en_cours: S,
+    pub choisir_le_dossier: S,
+    /// Le début du message qui dit l'export fait ; le filigrane et le dossier le suivent.
+    pub exporte: S,
+    pub echec: fn(&str) -> String,
+    pub interrompu: S,
 }

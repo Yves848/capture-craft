@@ -27,7 +27,9 @@ lesquels l'application compile sans retouche (A-22,
 
 Le cœur ne sait rendre qu'une image entière : 165 ms de dessin pour 5120 × 2880 pixels,
 mesuré sur le P720. Un éditeur fluide lui demandera une zone, à l'échelle affichée. À écrire
-avec l'éditeur, pas avant : c'est lui qui dira quelle zone et quelle échelle.
+avec l'éditeur, pas avant : c'est lui qui dira quelle zone et quelle échelle. Depuis le zoom
+(A-46), il le sait : la vue de la toile. Le zoom n'a rien demandé de plus au rendu — il
+agrandit la texture de l'image entière.
 
 ### A-10 — Confirmer le format éditable
 
@@ -85,6 +87,60 @@ GitLab reste la source. **En attente d'Yves** : le dépôt GitHub, et le jeton d
 qu'il dépose lui-même au coffre.
 
 ## En cours
+
+### A-46 — Le zoom et le défilement de l'éditeur
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #56
+
+La toile montrait toujours l'image entière, jamais plus grande qu'à 100 % : une grande
+capture s'y voyait réduite, et un masque pouvait laisser dépasser un bord de lettre sans que
+rien ne le montre. ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur ;
+`⌘=` et `⌘-` — `Ctrl` hors de macOS, sans Maj en AZERTY — vont de palier en palier, de 10 % à
+3 200 % ; un clic sur le pourcentage de la barre d'état ouvre *Ajuster*, *100 %* et les
+paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien tracer ni
+se décoller d'un bord. Agrandie, elle se montre pixel pour pixel. egui n'agrandit plus
+l'interface au clavier. La vue garde sa position exacte, l'affichage seul s'arrondit au pixel
+de l'écran : les crans de molette ne dérivent pas. La grille compte chaque ligne depuis le
+bord de l'image : en cumulant l'écart, elle s'écartait jusqu'à 5 points des pixels à fort
+zoom. Le menu écrit `Ctrl+=` et `Ctrl+-`, là où egui écrivait `Ctrl+Equals`. **Vu
+marcher** : sous Linux, les tests, dont cinq qui font passer le clavier, le pincement, la
+molette et Espace par l'éditeur ; chaque garde vue rouge. Sur un écran virtuel du P720 : le
+menu, `Ctrl+=`, la molette autour d'un mot, la main, la grille à 800 %.
+
+**Jamais vu** : sur le PC — `Ctrl+=` et `Ctrl+-` sur le clavier belge, le pincement du pavé
+tactile, la main ; sur le Mac, `⌘=` et `⌘-`. Le clic du menu n'a pas d'essai automatique.
+**Reste** : le rendu se fait toujours sur l'image entière (A-9). Sous X11, un cran simulé
+par xdotool arrive deux fois — winit lit aussi le défilement que le serveur en déduit — :
+l'écran virtuel zoome de ×1,49 par cran, l'éditeur de ×1,22.
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
+### A-48 — Exporter un mode opératoire
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #67, `docs/analyse/notice.md` ·
+**Dépend de :** A-19
+
+Plusieurs captures se choisissent à la fois dans la fenêtre de la bibliothèque — ⌘ ou Ctrl et
+un clic, ⇧ et un clic, ⌘A ou Ctrl+A ; la barre ne copie, n'annote ni ne jette plus rien
+alors. *Exporter un mode opératoire…*, dans la barre ou le menu du clic droit, ouvre un
+dialogue : un titre, les étapes de la plus ancienne à la plus récente, chacune avec son
+aperçu et sa légende, à monter, descendre ou retirer. Le dossier choisi reçoit un dossier
+neuf, nommé d'après le titre — `README.md` et l'image aplatie de chaque étape, `01.png`,
+`02.png`… —, puis s'ouvre. `ccraft mode-operatoire` fait de même pour les agents. Une
+légende est du texte, échappé ; ni PDF ni DOCX
+([ADR 0051](docs/adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
+**Vu marcher** : sous Linux, les tests — les légendes relues par un vrai lecteur Markdown —,
+chaque garde vue rouge ; sur l'écran virtuel du P720, la sélection, le dialogue, ↑, ✕, Échap
+et le clic à côté qui ne le ferment pas, Suppr dans une légende qui ne jette rien.
+
+**Jamais vu** : l'export de bout en bout dans l'application — sur le P720, le sélecteur de
+dossier passerait par le bureau d'Yves, il n'a pas été ouvert ; sur le PC, rien : Ctrl et un
+clic, le dossier montré dans l'Explorateur ; sous macOS, que les tests ; le rendu de
+`README.md` par GitLab. **Reste** : le sélecteur de dossier bloque, sans fenêtre parente
+(A-23) ; le dialogue fermé, ses légendes ne vivent plus que dans `README.md` ; le tiroir de
+l'éditeur ne choisit qu'une capture ; l'ordre se change par boutons, pas en glissant.
+
+**En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
 
 ### A-47 — Chercher dans le texte des captures
 
@@ -515,7 +571,8 @@ ni Windows, et la corbeille de macOS passe par `NSFileManager`, dont *Remettre* 
 garanti.
 
 Pas encore : la recherche sur le texte des images (le moteur de reconnaissance reste à
-décider, A-3) ; choisir plusieurs captures à la fois ; renommer.
+décider, A-3) ; renommer. Choisir plusieurs captures à la fois : fait avec l'export d'un mode
+opératoire (A-48).
 
 ### A-17 — Le premier retour d'un testeur
 

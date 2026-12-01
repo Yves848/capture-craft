@@ -40,6 +40,76 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Le zoom et le défilement de l'éditeur** (issue #56). La toile montrait toujours l'image
+entière : une grande capture s'y voyait réduite, et un masque pouvait laisser dépasser un bord
+de lettre sans que rien ne le montre. À essayer sur le z4 ou le xps, avec
+`windows\capture-craft.exe` : ouvre `essai\capture.png` dans l'éditeur (`Ctrl+O`), ou mieux,
+une capture de tout l'écran (`Impr. écran`, puis *Annoter*). La barre d'état, en bas à droite,
+dit à quelle échelle elle est montrée — « 62 % », par exemple.
+
+- **`Ctrl` et la molette**, la souris sur l'image : elle grandit ou rapetisse **autour du
+  pointeur** — le mot qu'il désigne reste sous lui. Sur le pavé tactile du xps, **le
+  pincement** fait de même ;
+- **au clavier**, `Ctrl+=` — la touche `=` en bas à droite, à côté de `:` — et `Ctrl+-` — la
+  dernière de la rangée des chiffres —, sans Maj : 50 %, 67 %, 100 %, 150 %, 200 %… jusqu'à
+  3 200 %. Toute l'interface, elle, **garde sa taille** : avant, ces touches agrandissaient les
+  boutons et les textes de toutes les fenêtres. `Ctrl+0` ne fait plus rien ;
+- **un clic sur le pourcentage** ouvre un menu : *Ajuster* — l'image entière, comme avant —,
+  *100 %* — un pixel de l'image sur un pixel de l'écran —, *Zoom avant*, *Zoom arrière* ;
+- **zoomée, l'image défile** : la molette en hauteur, `Maj` et la molette en largeur, deux
+  doigts sur le pavé tactile dans tous les sens. Elle ne se décolle jamais d'un bord ;
+- **Espace tenu**, le pointeur devient une main : un glisser déplace l'image, et **ne trace
+  rien**, même avec la flèche ou le masque en main. Lâche Espace avant le bouton : le glisser
+  va jusqu'au bout. Pendant la saisie d'un texte, Espace écrit une espace ;
+- **de près**, à 800 % sur un texte masqué : les pixels sont des carrés nets, pas un flou. On
+  voit si un bord de lettre dépasse du masque ;
+- **les tracés à toute échelle** : zoomé à 400 %, trace une flèche, un rectangle, un masque ;
+  choisis-les, tire leurs poignées, tourne-les. Avec *Grille* et *Aimant* dans la barre d'état,
+  la grille reste sur les bords des pixels, et ce que tu poses s'y aimante. Les *Règles*
+  suivent le zoom. Un texte posé zoomé garde son champ de saisie dessous ;
+- **la fenêtre** : agrandis-la ou réduis-la. Ajustée, l'image suit ; zoomée, elle garde son
+  échelle ;
+- **accoler**, zoomé : lâche une autre capture près d'un bord de ce que tu vois de l'image.
+  Elle s'accole de ce côté, et la toile remontre l'image entière.
+
+Vu sous Linux : les tests, dont ceux qui font passer le clavier, le pincement, la molette et
+Espace par l'éditeur ; et sur un écran virtuel du P720, clavier américain, le menu du
+pourcentage, `Ctrl+=`, `Ctrl` et la molette autour d'un mot, la main, la grille à 800 %.
+**Jamais vu** : tout le reste, sur le PC — `Ctrl+=` et `Ctrl+-` sur le clavier belge, le
+pincement du xps, la molette d'une vraie souris, le curseur de la main.
+
+**Exporter un mode opératoire** (issue #67). Plusieurs captures se choisissent à la fois dans
+la bibliothèque, et sortent en un dossier : `README.md`, puis l'image de chaque étape à côté.
+À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe`. Fais trois ou quatre
+captures, `Impr. écran`, dont une où tu poses un masque dans l'éditeur, puis ouvre la
+bibliothèque :
+
+- **choisir** : un clic sur une capture, puis `Ctrl` et un clic sur deux autres. La barre du bas
+  dit « 3 captures choisies » ; la corbeille, le crayon et *Copier* sont grisés. `Ctrl` et un
+  clic sur l'une d'elles la retire. Un clic, puis `Maj` et un clic plus loin : toutes celles
+  d'entre deux. `Ctrl+A` : toutes celles que montre la grille ;
+- **ouvrir le dialogue** : le bouton à la flèche qui sort d'une boîte, dans la barre, ou un
+  clic droit sur l'une des captures choisies — le menu n'a alors que *Exporter un mode
+  opératoire…*. Les étapes vont de la plus ancienne à la plus récente, chacune avec son
+  aperçu ;
+- **légender** : tape un titre, puis dans une légende `1. Ouvre <Réglages>`, `Entrée`, puis
+  `*valide*`. `↑`, `↓` et `✕` changent l'ordre et retirent ; la légende suit son étape.
+  `Échap` et un clic à côté ne ferment **pas** le dialogue ; `Suppr` dans une légende efface
+  une lettre, jamais une capture ;
+- **exporter** : *Exporter…*, choisis tes Documents. L'Explorateur s'ouvre sur le dossier
+  neuf, au nom du titre, `README.md` choisi. Il contient `README.md`, `01.png`, `02.png`… :
+  ouvre l'image de la capture masquée, le masque y est ; si le filigrane est réglé pour
+  l'enregistrement, il est sur chaque image. Exporte une seconde fois sous le même titre :
+  le dossier s'appelle « Titre 2 », le premier n'a pas bougé ;
+- **lire** : ouvre `README.md` dans un lecteur de Markdown — l'aperçu de VS Code,
+  `Ctrl+K V`, ou déposé dans une issue de GitLab. La légende paraît **telle que tu l'as
+  tapée** : `1. Ouvre <Réglages>` sur une ligne, `*valide*` avec ses étoiles, sur la
+  suivante ; les images dans l'ordre.
+
+Vu sous Linux : les tests, et le dialogue sur un écran virtuel. **Jamais vu** : l'export de
+bout en bout dans l'application, et tout sur le PC — `Ctrl` et un clic, le sélecteur de
+dossier, l'Explorateur.
+
 **Chercher dans le texte des captures** (issue #63). La recherche de la bibliothèque trouve
 une capture par ce que l'image montre, plus seulement par son application, sa fenêtre ou sa
 date. Le texte se lit une fois, en tâche de fond, la capture la plus récente d'abord ; les
@@ -1435,5 +1505,7 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
 - l'essai du dialogue et du glisser, tes réponses aux six essais des deux écrans, aux six
   essais du masque, aux douze points et aux cinq essais du cadre ;
 - tes réponses aux essais de la notice — projecteur, loupe, bulle, fond ;
+- l'essai du mode opératoire : le choix, le dialogue, le dossier écrit, et `README.md` tel
+  que le montre ton lecteur de Markdown ;
 - ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
   compris.

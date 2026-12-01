@@ -794,6 +794,9 @@ pub fn installer(ctx: &egui::Context) {
         Ok("sombre") => ctx.set_theme(Theme::Dark),
         _ => ctx.set_theme(ThemePreference::System),
     }
+    // egui agrandirait toute l'interface, dans toutes les fenêtres, à `Ctrl+=`, `Ctrl+-` et
+    // `Ctrl+0` : les deux premiers sont au zoom de la toile de l'éditeur (issue #56).
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
 }
 
 /// La police de l'interface du système, régulière et semi-grasse : SF Pro sous macOS,

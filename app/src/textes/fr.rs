@@ -288,6 +288,15 @@ pub static TEXTES: Textes = Textes {
         },
         taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
                              occupe un pixel de l'écran",
+        aide_du_zoom: |commande| {
+            format!(
+                "{commande}+molette ou pincement : zoomer\nMolette, ou Espace tenu et glisser : \
+                 défiler"
+            )
+        },
+        ajuster: "Ajuster",
+        zoom_avant: "Zoom avant",
+        zoom_arriere: "Zoom arrière",
         non_enregistre: "Non enregistré",
         encadree: |l, h| format!("encadrée : {l} × {h} px"),
         depose_ta_capture: "Dépose ta capture",
@@ -605,6 +614,7 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "le système ne dit pas où est le dossier Images de l'utilisateur",
         aucun_nom_libre: "dix mille captures sous le même nom : aucun nom libre",
         ni_document_ni_original: "ni document ni image d'origine",
+        captures_choisies: |n| format!("{n} captures choisies"),
     },
     reglages: Reglages {
         nom_macos: "Réglages",
@@ -1157,5 +1167,30 @@ pub static TEXTES: Textes = Textes {
         aucun: "Aucun thème enregistré : l'éditeur s'ouvre sur Capture-Craft, le thème fourni.",
         en_cours: "Thème en cours",
         ouvrir_sur: "L'éditeur s'ouvre sur",
+    },
+    mode_operatoire: ModeOperatoire {
+        exporter: "Exporter un mode opératoire…",
+        titre_du_dialogue: "Exporter un mode opératoire",
+        explication: "Un dossier neuf : README.md, et l'image aplatie de chaque étape à \
+                      côté. Les légendes sont du texte, pas du Markdown : elles paraissent \
+                      comme tu les tapes.",
+        titre: "Titre",
+        titre_par_defaut: "Mode opératoire",
+        etape: "Étape",
+        invite_de_legende: "Ce qu'on fait à cette étape",
+        monter: "Monter",
+        descendre: "Descendre",
+        retirer: "Retirer du mode opératoire",
+        nombre_d_etapes: |n| match n {
+            0 => "Aucune étape".into(),
+            1 => "1 étape".into(),
+            n => format!("{n} étapes"),
+        },
+        exporter_vers: "Exporter…",
+        en_cours: "Export en cours…",
+        choisir_le_dossier: "Où ranger le dossier du mode opératoire",
+        exporte: "Mode opératoire exporté",
+        echec: |e| format!("Le mode opératoire ne s'est pas exporté — {e}"),
+        interrompu: "l'export s'est arrêté sans rien rendre",
     },
 };

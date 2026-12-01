@@ -519,6 +519,48 @@ fn un_mauvais_appel_rend_2_et_l_aide() {
         vec!["detourer", "a.png", "--sortie", "x.png", "--opacite", "50"],
         vec!["aide", "inconnu"],
         vec!["aide", "document", "configuration"],
+        vec!["mode-operatoire"],
+        vec!["mode-operatoire", "--sortie", "x"],
+        vec!["mode-operatoire", "--etape", "a.png"],
+        vec!["mode-operatoire", "--sortie", "x", "--etape"],
+        vec!["mode-operatoire", "--sortie", "x", "a.png"],
+        vec![
+            "mode-operatoire",
+            "--sortie",
+            "x",
+            "--legende",
+            "t",
+            "--etape",
+            "a.png",
+        ],
+        vec![
+            "mode-operatoire",
+            "--sortie",
+            "x",
+            "--etape",
+            "a.png",
+            "--legende",
+            "t",
+            "--legende",
+            "u",
+        ],
+        vec![
+            "mode-operatoire",
+            "--sortie",
+            "x",
+            "--sortie",
+            "y",
+            "--etape",
+            "a.png",
+        ],
+        vec![
+            "mode-operatoire",
+            "--sortie",
+            "x",
+            "--etape",
+            "a.png",
+            "--ecraser",
+        ],
     ] {
         let sortie = ccraft(&arguments);
         assert_eq!(sortie.status.code(), Some(2), "{arguments:?}");
@@ -1441,4 +1483,176 @@ fn detourer_fait_un_tampon_d_une_capture() {
         "10,10,16",
     ]));
     assert_eq!(pose["zone"]["hauteur"], 12.0);
+}
+
+/// Les fichiers d'un dossier, par ordre de nom, cachés compris.
+fn contenu(dossier: &Path) -> Vec<String> {
+    let mut noms: Vec<String> = fs::read_dir(dossier)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    noms.sort();
+    noms
+}
+
+/// Issue #67 : un mode opératoire est un dossier neuf, son texte et une image par étape, dans
+/// l'ordre des `--etape` — pas dans celui des fichiers. Un document y sort aplati, masques
+/// compris ; une image, telle quelle ; chaque légende va à son étape.
+#[test]
+fn mode_operatoire_ecrit_les_etapes_dans_l_ordre_donne() {
+    let d = dossier("mode-operatoire");
+    let (premiere, seconde) = (image(30, 20, 6), image(24, 16, 7));
+    poser_image(&d.join("a.png"), &premiere);
+    json(&ccraft(&["nouveau", chemin(&d.join("a.png"))]));
+    annoter(&d.join("a.json"), UN_MASQUE);
+    poser_image(&d.join("b.png"), &seconde);
+
+    let sortie = json(&ccraft(&[
+        "mode-operatoire",
+        "--sortie",
+        chemin(&d.join("guide")),
+        "--titre",
+        "Créer un jeton",
+        "--etape",
+        chemin(&d.join("b.png")),
+        "--legende",
+        "Ouvre les réglages",
+        "--etape",
+        chemin(&d.join("a.json")),
+        "--legende",
+        "Valide",
+    ]));
+    let guide = fs::canonicalize(d.join("guide")).unwrap();
+    assert_eq!(sortie["commande"], "mode-operatoire");
+    assert_eq!(sortie["dossier"], chemin(&guide));
+    assert_eq!(sortie["texte"], chemin(&guide.join("README.md")));
+    // Rien d'autre : ni fichier provisoire, ni dossier provisoire à côté.
+    assert_eq!(contenu(&guide), ["01.png", "02.png", "README.md"]);
+    assert_eq!(contenu(&d), ["a.json", "a.png", "b.png", "guide"]);
+
+    // La première étape est l'image donnée en premier, telle quelle ; la seconde, le
+    // document aplati.
+    assert_eq!(lire_image(&guide.join("01.png")), seconde);
+    let aplatie = lire_image(&guide.join("02.png"));
+    assert_eq!(aplatie.pixel(2, 3), [0, 0, 0, 255]);
+    assert_eq!(aplatie.pixel(7, 6), premiere.pixel(7, 6));
+    assert_eq!(sortie["etapes"][1]["masques"], 1);
+    for (n, nom) in ["01.png", "02.png"].iter().enumerate() {
+        assert_eq!(sortie["etapes"][n]["image"], chemin(&guide.join(nom)));
+        assert_eq!(
+            sortie["etapes"][n]["sha256"],
+            empreinte_sha256(&fs::read(guide.join(nom)).unwrap())
+        );
+    }
+
+    // Chaque légende sous l'intitulé de son étape, avant son image.
+    let texte = fs::read_to_string(guide.join("README.md")).unwrap();
+    let place = |motif: &str| {
+        texte
+            .find(motif)
+            .unwrap_or_else(|| panic!("« {motif} » absent de :\n{texte}"))
+    };
+    assert!(texte.starts_with("# Créer un jeton\n"), "{texte}");
+    let ordre = [
+        place("## Étape 1"),
+        place("Ouvre les réglages"),
+        place("](01.png)"),
+        place("## Étape 2"),
+        place("Valide"),
+        place("](02.png)"),
+    ];
+    assert!(ordre.is_sorted(), "{texte}");
+}
+
+/// L'image d'origine d'un document montre ce que ses masques cachent : donnée pour une
+/// étape, elle est refusée, et rien n'est écrit. `ccraft nouveau` pose le document à côté
+/// d'elle, la bibliothèque aussi.
+#[test]
+fn mode_operatoire_refuse_l_image_d_origine_d_un_document() {
+    let d = dossier("mode-operatoire-origine");
+    poser_image(&d.join("a.png"), &image(30, 20, 8));
+    poser_image(&d.join("b.png"), &image(30, 20, 9));
+    json(&ccraft(&["nouveau", chemin(&d.join("a.png"))]));
+    annoter(&d.join("a.json"), UN_MASQUE);
+
+    let refus = ccraft(&[
+        "mode-operatoire",
+        "--sortie",
+        chemin(&d.join("guide")),
+        "--etape",
+        chemin(&d.join("b.png")),
+        "--etape",
+        chemin(&d.join("a.png")),
+    ]);
+    assert_eq!(refus.status.code(), Some(1));
+    assert!(
+        erreur(&refus).contains("image d'origine") && erreur(&refus).contains("a.json"),
+        "{}",
+        erreur(&refus)
+    );
+    // Une étape refusée, même la dernière, ne laisse rien : ni le dossier, ni son brouillon.
+    assert_eq!(contenu(&d), ["a.json", "a.png", "b.png"]);
+}
+
+/// Un mode opératoire s'écrit dans un dossier neuf : un dossier qui existe, vide ou non, n'est
+/// ni remplacé ni complété.
+#[test]
+fn mode_operatoire_ne_remplace_aucun_dossier() {
+    let d = dossier("mode-operatoire-existe");
+    poser_image(&d.join("b.png"), &image(30, 20, 10));
+    fs::create_dir(d.join("vide")).unwrap();
+    fs::create_dir(d.join("plein")).unwrap();
+    fs::write(d.join("plein/README.md"), "le mien").unwrap();
+    for existant in ["vide", "plein"] {
+        let refus = ccraft(&[
+            "mode-operatoire",
+            "--sortie",
+            chemin(&d.join(existant)),
+            "--etape",
+            chemin(&d.join("b.png")),
+        ]);
+        assert_eq!(refus.status.code(), Some(1), "{existant}");
+        assert!(erreur(&refus).contains("existe déjà"), "{}", erreur(&refus));
+    }
+    assert!(contenu(&d.join("vide")).is_empty());
+    assert_eq!(contenu(&d.join("plein")), ["README.md"]);
+    assert_eq!(
+        fs::read_to_string(d.join("plein/README.md")).unwrap(),
+        "le mien"
+    );
+    assert_eq!(contenu(&d), ["b.png", "plein", "vide"]);
+}
+
+/// `--filigrane` le pose sur chaque étape, document ou image.
+#[test]
+fn mode_operatoire_pose_le_filigrane_sur_chaque_etape() {
+    let d = dossier("mode-operatoire-filigrane");
+    let origine = image(120, 40, 11);
+    poser_image(&d.join("a.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("a.png"))]));
+    poser_image(&d.join("b.png"), &origine);
+    configuration(&d.join("configuration.json"), "YG");
+
+    let sortie = json(&ccraft(&[
+        "mode-operatoire",
+        "--sortie",
+        chemin(&d.join("guide")),
+        "--etape",
+        chemin(&d.join("a.json")),
+        "--etape",
+        chemin(&d.join("b.png")),
+        "--filigrane",
+        chemin(&d.join("configuration.json")),
+    ]));
+    assert_eq!(
+        sortie["filigrane"],
+        chemin(&fs::canonicalize(d.join("configuration.json")).unwrap())
+    );
+    for nom in ["01.png", "02.png"] {
+        let marquee = lire_image(&d.join("guide").join(nom));
+        assert_eq!(marquee.pixel(0, 0), origine.pixel(0, 0), "{nom}");
+        let touche =
+            (28..40).any(|y| (60..120).any(|x| marquee.pixel(x, y) != origine.pixel(x, y)));
+        assert!(touche, "{nom} : pas de filigrane");
+    }
 }
