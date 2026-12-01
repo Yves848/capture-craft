@@ -50,6 +50,7 @@ mod loupe;
 mod masquage_assiste;
 mod masque;
 mod modeles;
+mod mode_operatoire;
 mod prereglage;
 mod projecteur;
 mod rendu;
@@ -91,6 +92,9 @@ pub use image::{
 pub use lecture::{LigneLue, MotLu, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use loupe::lentille;
 pub use masquage_assiste::{Genre as GenreDeSecret, Proposition, deja_masquee, proposer};
+pub use mode_operatoire::{
+    ModeOperatoire, TEXTE_DU_MODE_OPERATOIRE, mode_operatoire, nom_du_dossier,
+};
 pub use modeles::{ENCREURS, Encreur, Tampon, encreur, icones, standards};
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,

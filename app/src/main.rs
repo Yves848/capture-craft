@@ -49,6 +49,7 @@ mod masquage_assiste;
 mod menu_de_l_icone;
 mod mise_a_jour;
 mod mise_en_page;
+mod mode_operatoire;
 mod modele;
 mod natif;
 mod pile;

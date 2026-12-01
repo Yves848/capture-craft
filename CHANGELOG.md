@@ -37,6 +37,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
   en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
   main revient à l'application d'avant, où la coller. #66.
+- Plusieurs captures se choisissent à la fois dans la bibliothèque : ⌘ ou Ctrl et un clic,
+  ⇧ et un clic, ⌘A ou Ctrl+A. #67.
+- *Exporter un mode opératoire…*, dans la bibliothèque : les captures choisies, ordonnées et
+  légendées dans un dialogue, sortent en un dossier neuf — `README.md`, et l'image aplatie de
+  chaque étape à côté. Une légende paraît telle qu'on l'a tapée. ADR 0051 — #67.
+- `ccraft mode-operatoire` : le même export pour les agents, une `--etape` et sa `--legende`
+  par capture. Il refuse l'image d'origine d'un document et un dossier qui existe. #67.
 
 ### Modifié
 
