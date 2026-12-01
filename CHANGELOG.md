@@ -25,8 +25,21 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
   en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
   main revient à l'application d'avant, où la coller. #66.
+- La sélection prend l'écran entier : **F**, ou le bouton *Écran* de sa barre ; un clic prend
+  l'écran sous le pointeur, Entrée celui du pointeur. ADR 0050 — #59.
+- **L**, dans la sélection, reprend la dernière zone capturée sur le même écran ; les flèches
+  la déplacent d'un pixel, de dix avec ⇧, et Entrée ou un clic dedans la capture. Elle dure
+  le temps de l'application. ADR 0050 — #59.
+- ⇧ tenue pendant le tracé d'une zone fait un carré. Le bouton des proportions, dans la barre
+  de la sélection, fixe un rapport — 1:1, 4:3, 3:2, 16:10, 16:9 — ou une taille tapée, qui se
+  capture d'un clic ; une taille plus grande que l'écran est rognée, et la sélection le dit.
+  #59.
 
 ### Modifié
+
+- Dans la sélection, **F** passe à l'écran entier et non plus à la fenêtre : la fenêtre se
+  prend par **Espace**, comme avant, ou **W**. La barre montre la lettre de chaque mode.
+  ADR 0050 — #59.
 
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
