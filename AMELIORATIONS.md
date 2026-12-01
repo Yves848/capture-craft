@@ -125,22 +125,6 @@ l'éditeur ne choisit qu'une capture ; l'ordre se change par boutons, pas en gli
 
 **En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
 
-### A-45 — La version d'essai macOS a son propre identifiant
-
-**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac
-
-L'essai et la version publiée portaient le même identifiant sous deux signatures : macOS ne
-garde qu'une autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la
-retirait à l'autre. L'essai s'appelle désormais `com.yg-devworks.capture-craft.essai`,
-« Capture-Craft essai » ; la publication garde l'identifiant que vérifie la mise à jour
-(ADR 0044). **Vu marcher** : le test des deux identifiants, vu rouge trois fois ; le signataire
-qui refuse l'identifiant publié, sur le Mac.
-
-**Jamais vu** : les deux autorisations côte à côte dans les Réglages. **Reste** : les essais déjà
-déposés dans `~/Downloads` gardent l'ancien identifiant.
-
-**En attente d'Yves** : l'essai sur le Mac (`essai/A-ESSAYER.md`).
-
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #60, spécification § 4.1
@@ -626,6 +610,25 @@ trancher avant le code — proposé dans l'issue : en dernier, sur l'image déj�
 masquée.
 
 ## Fait
+
+### A-45 — La version d'essai macOS a son propre identifiant
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac
+
+L'essai et la version publiée portaient le même identifiant sous deux signatures : macOS ne
+garde qu'une autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la
+retirait à l'autre. L'essai s'appelle désormais `com.yg-devworks.capture-craft.essai`,
+« Capture-Craft essai » ; la publication garde l'identifiant que vérifie la mise à jour
+(ADR 0044). **Vu marcher** : le test des deux identifiants, vu rouge trois fois ; le signataire
+qui refuse l'identifiant publié, sur le Mac ; l'essai déposé par `construire-sur-mac.sh`, signé
+sous `com.yg-devworks.capture-craft.essai`, sans toucher l'autorisation de la version installée.
+
+**Fermé sans l'essai des Réglages**, décidé par Yves le 2026-12-01 : le MacBook Pro n'est plus
+un poste de travail depuis le 2026-11-27, et personne n'est devant son écran pour accorder
+l'autorisation que macOS demande. Les deux autorisations côte à côte dans les Réglages n'ont
+donc **jamais été vues**. Le risque restant est faible : macOS range ces autorisations par
+identifiant, et les deux versions n'en partagent plus. **Reste** : les essais déjà déposés dans
+`~/Downloads` gardent l'ancien identifiant.
 
 ### A-3 — Décider l'architecture
 

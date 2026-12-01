@@ -22,6 +22,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
+  en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
+  main revient à l'application d'avant, où la coller. #66.
 - Plusieurs captures se choisissent à la fois dans la bibliothèque : ⌘ ou Ctrl et un clic,
   ⇧ et un clic, ⌘A ou Ctrl+A. #67.
 - *Exporter un mode opératoire…*, dans la bibliothèque : les captures choisies, ordonnées et
@@ -37,6 +40,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+
+### Corrigé
+
+- Ctrl+Q ne ferme plus la fenêtre qui a le clavier, sous Windows et Linux. Ce raccourci
+  d'egui fermait l'éditeur sans rien demander quand le document était enregistré. #65.
 
 ## [0.10.0] — 2026-11-29
 

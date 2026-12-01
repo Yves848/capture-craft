@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
+    Actions, Configuration, Couleur, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
     SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
@@ -561,6 +561,18 @@ pub struct Chaine {
     hauteur_en_plus: f32,
 }
 
+/// Aucun raccourci d'egui ne ferme de fenêtre (issue #65). Par défaut, `Ctrl+Q` ferme celle
+/// qui a le clavier, sous Windows et Linux : ce n'est pas un geste de Windows, Q touche A, Z
+/// et S en AZERTY, et un document déjà enregistré quittait l'éditeur sans rien demander. Une
+/// fenêtre se ferme par sa case ou `Alt+F4` ; l'application se quitte depuis le menu de son
+/// icône, ou en fermant l'accueil sous Linux.
+///
+/// Sous macOS, ⌘Q n'arrive pas jusqu'à egui : le menu de l'application, que pose winit, le
+/// prend d'abord, et son *Quit* termine l'application (`terminate:`).
+fn sans_raccourci_pour_quitter(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.quit_shortcuts.clear());
+}
+
 impl Chaine {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
@@ -571,6 +583,7 @@ impl Chaine {
     ) -> Chaine {
         let ctx = &cc.egui_ctx;
         apparence::installer(ctx);
+        sans_raccourci_pour_quitter(ctx);
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
         let raccourcis = Raccourcis::installer(ctx);
@@ -1061,6 +1074,7 @@ impl Chaine {
                     sur_une_ligne,
                 },
             )) => self.lire(ctx, indice, zone, sur_une_ligne),
+            Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -1283,6 +1297,40 @@ impl Chaine {
             .poser(Vignette::de_lecture(ecran, voisins, attente, sur_une_ligne));
         self.disposer_la_pile(ctx);
         plateforme::au_premier_plan();
+    }
+
+    /// Copie la couleur sous le pointeur (issue #66) : rien ne se capture, rien ne se range.
+    /// Comme une capture qui ne fait que copier, sans carte : la main revient à l'application
+    /// d'avant, où on la collera ; l'accueil ne se montre que pour une sélection lancée de
+    /// lui, ou pour ce qui doit se voir — un presse-papiers qui refuse, un écran manquant.
+    fn copier_la_couleur(&mut self, ctx: &egui::Context, couleur: Couleur) {
+        let Etat::Selection {
+            preparation,
+            depuis_l_accueil,
+            ..
+        } = std::mem::replace(&mut self.etat, Etat::Repos)
+        else {
+            return;
+        };
+        let texte = couleur.to_string();
+        let copie = match plateforme::copier_texte(ctx, &texte) {
+            Ok(()) => Message::dire((tr().accueil.couleur_copiee)(&texte)),
+            Err(e) => Message::signaler(e),
+        };
+        let (message, doit_se_voir) = ce_qui_se_dit(&preparation.avertissements, vec![copie]);
+        self.message = None;
+        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
+        // montrées.
+        match ou_dire(false, false, doit_se_voir, depuis_l_accueil) {
+            Ou::Accueil => {
+                self.message = message;
+                self.montrer_l_accueil(ctx);
+            }
+            Ou::Carte | Ou::Nulle => {
+                self.au_repos(ctx);
+                plateforme::rendre_la_main(self.appli_d_avant.take());
+            }
+        }
     }
 
     // --- L'éditeur ------------------------------------------------------------------------
@@ -2161,6 +2209,33 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
+
+    /// `Ctrl+Q` tapé en AZERTY — la touche Q à la place du A — ne ferme pas la fenêtre qui
+    /// a le clavier.
+    #[test]
+    fn ctrl_q_ne_ferme_pas_la_fenetre() {
+        let ctx = egui::Context::default();
+        sans_raccourci_pour_quitter(&ctx);
+        let entree = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Q,
+                physical_key: Some(egui::Key::A),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let mut sortie = ctx.run_ui(entree, |_| {});
+        sortie.textures_delta.clear();
+        let commandes = &sortie.viewport_output[&ViewportId::ROOT].commands;
+        assert!(
+            !commandes.contains(&ViewportCommand::Close),
+            "{commandes:?}"
+        );
+    }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------
 
