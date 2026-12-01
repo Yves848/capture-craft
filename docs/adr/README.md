@@ -50,6 +50,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
+| [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 
-<!-- Dernier numéro attribué : 48 -->
+<!-- Dernier numéro attribué : 51 -->
 
