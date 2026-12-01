@@ -200,6 +200,13 @@ impl Etat {
         // même raccourci, un nom vidé le temps de le retaper. Écrit, le fichier serait
         // illisible au lancement suivant — filigrane et préréglages perdus (issue #34).
         ccraft_coeur::verifier_les_prereglages(&configuration.prereglages)?;
+        // De même pour le projet en cours : un nom que la relecture refuserait rendrait tout
+        // le fichier illisible (issue #68).
+        if let Some(projet) = &configuration.projet
+            && ccraft_coeur::nom_de_projet(projet).as_deref() != Some(projet.as_str())
+        {
+            return Err((tr().bibliotheque.nom_de_projet_refuse)(projet));
+        }
         let tampon = |sortie| -> Result<Option<FiligranePret>, String> {
             configuration
                 .filigrane_pour(sortie)
@@ -320,6 +327,34 @@ impl Partage {
     /// Les réglages de la vignette, sans copier le reste — le logo du filigrane.
     pub fn vignette(&self) -> ReglageDeLaVignette {
         self.etat().configuration.vignette
+    }
+
+    /// Le projet en cours, où se rangent les nouvelles captures (issue #68, ADR 0045).
+    pub fn projet(&self) -> Option<String> {
+        self.etat().configuration.projet.clone()
+    }
+
+    /// Change le projet en cours et l'écrit. Refusé tant que le fichier est illisible : le
+    /// menu de l'icône et la bibliothèque le changent d'un clic, et l'écrire remplacerait
+    /// le fichier — filigrane et préréglages compris — par une configuration par défaut.
+    /// La fenêtre des réglages, elle, le dit avant de le faire.
+    pub fn choisir_le_projet(&self, projet: Option<String>) -> Result<(), String> {
+        if let Some(raison) = self.illisible() {
+            return Err((tr().configuration.projet_pas_change)(&raison));
+        }
+        let mut configuration = self.configuration();
+        if configuration.projet == projet {
+            return Ok(());
+        }
+        configuration.projet = projet;
+        let avant = self.configuration();
+        self.appliquer(configuration)?;
+        if let Err(e) = self.enregistrer() {
+            // Non écrit, il ne vaut pas : la prochaine capture irait où le fichier ne dit pas.
+            let _ = self.appliquer(avant);
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Ce qui suit chaque capture (issue #34).
@@ -558,5 +593,45 @@ mod tests {
         partage.enregistrer().unwrap();
         let relue = Configuration::lire(&fs::read_to_string(d.join(FICHIER)).unwrap());
         assert_eq!(relue.unwrap(), bonne);
+    }
+
+    /// Le projet en cours s'écrit dès qu'il change, et se relit.
+    #[test]
+    fn le_projet_choisi_s_ecrit_et_se_relit() {
+        let d = dossier("projet");
+        let partage = Partage::depuis(Ok(d.join(FICHIER)));
+        assert_eq!(partage.projet(), None);
+        partage.choisir_le_projet(Some("Client A".into())).unwrap();
+        assert_eq!(
+            Partage::depuis(Ok(d.join(FICHIER))).projet().as_deref(),
+            Some("Client A")
+        );
+        partage.choisir_le_projet(None).unwrap();
+        assert_eq!(Partage::depuis(Ok(d.join(FICHIER))).projet(), None);
+        // Un nom que la relecture refuserait ne s'installe pas : le fichier resterait
+        // illisible au lancement suivant, filigrane compris.
+        assert!(partage.choisir_le_projet(Some("2026-11".into())).is_err());
+        assert!(partage.choisir_le_projet(Some("a/b".into())).is_err());
+        assert_eq!(partage.projet(), None);
+        assert!(Partage::depuis(Ok(d.join(FICHIER))).illisible().is_none());
+    }
+
+    /// La garde : changer de projet d'un clic, dans le menu de l'icône, ne remplace pas une
+    /// configuration illisible — son filigrane et ses préréglages — par une configuration
+    /// par défaut. Le fichier reste tel quel, et le refus se dit.
+    #[test]
+    fn le_projet_ne_change_pas_une_configuration_illisible() {
+        let d = dossier("projet-illisible");
+        let fichier = d.join(FICHIER);
+        fs::write(&fichier, "{ pas du json").unwrap();
+        let partage = Partage::depuis(Ok(fichier.clone()));
+        assert!(partage.illisible().is_some());
+        let erreur = partage
+            .choisir_le_projet(Some("Client A".into()))
+            .unwrap_err();
+        assert!(erreur.contains("illisible"), "{erreur}");
+        assert_eq!(fs::read_to_string(&fichier).unwrap(), "{ pas du json");
+        assert_eq!(partage.projet(), None);
+        assert!(!d.join("configuration illisible.json").exists());
     }
 }

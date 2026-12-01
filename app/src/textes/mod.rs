@@ -531,6 +531,30 @@ pub struct Bibliotheque {
     pub dossier_images_inconnu: S,
     pub aucun_nom_libre: S,
     pub ni_document_ni_original: S,
+    /// Les projets (issue #68, ADR 0045).
+    pub nom_de_projet_refuse: fn(&str) -> String,
+    pub ne_se_deplace_pas: fn(&str) -> String,
+    pub nom_deja_pris: fn(&str) -> String,
+    pub deplacement_annule: fn(&str) -> String,
+    pub deplacement_interrompu: fn(&str, &str) -> String,
+    /// La colonne des projets de la fenêtre.
+    pub projets: S,
+    pub toutes_les_captures: S,
+    pub sans_projet: S,
+    pub nouveau_projet: S,
+    pub nom_du_projet: S,
+    /// Le pied de la colonne : où vont les nouvelles captures.
+    pub nouvelles_captures: fn(Option<&str>) -> String,
+    pub ranger_ici: S,
+    /// La bulle du projet en cours.
+    pub vont_ici: S,
+    /// Ce que dit la fenêtre quand le projet en cours change.
+    pub nouvelles_vont: fn(Option<&str>) -> String,
+    pub deplacer_vers: S,
+    pub deplacee: fn(&str, Option<&str>) -> String,
+    pub ouverte_dans_l_editeur: S,
+    pub projet_vide: fn(Option<&str>) -> String,
+    pub projet_vide_detail: S,
 }
 
 /// La fenêtre des réglages.
@@ -717,6 +741,10 @@ pub struct Menu {
     pub prereglage_disparu: S,
     /// Rouvre la carte fermée en dernier (issue #60).
     pub rouvrir_la_vignette: S,
+    /// Le sous-menu du projet où se rangent les nouvelles captures (issue #68), qui le nomme.
+    pub projet_en_cours: fn(Option<&str>) -> String,
+    pub sans_projet: S,
+    pub nouveau_projet: S,
 }
 
 /// La capture du système.
@@ -840,6 +868,9 @@ pub struct Configuration {
     pub dossier_inconnu: S,
     pub illisible: fn(&str) -> String,
     pub pas_mise_de_cote: fn(&str, &str) -> String,
+    /// Le projet en cours ne change pas tant que la configuration est illisible
+    /// (issue #68).
+    pub projet_pas_change: fn(&str) -> String,
 }
 
 /// Les tampons (issue #53) : le tiroir où on les choisit, le détourage qui en fait d'une

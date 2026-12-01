@@ -521,6 +521,8 @@ pub struct Chaine {
     barre: Result<BarreDesMenus, String>,
     /// Les dernières captures que montre le menu de l'icône, et quand elles ont été lues.
     recentes: Vec<Recente>,
+    /// Les projets de la bibliothèque, lus avec les dernières captures (issue #68).
+    projets: Vec<String>,
     recentes_lues: Option<Instant>,
     etat: Etat,
     message: Option<Message>,
@@ -593,6 +595,7 @@ impl Chaine {
             appli_d_avant: None,
             barre,
             recentes: Vec::new(),
+            projets: Vec::new(),
             recentes_lues: None,
             etat: Etat::Accueil,
             message: None,
@@ -1125,13 +1128,14 @@ impl Chaine {
     ) {
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
+            // Dans le projet en cours (ADR 0045).
             Ok(bibliotheque) => ranger_la_zone(
                 &preparation,
                 indice,
                 zone,
                 fenetre,
                 &self.configuration.habillage(),
-                bibliotheque,
+                &bibliotheque.dans_le_projet(self.configuration.projet().as_deref()),
                 &tampon,
             ),
             Err(e) => Err(e.clone()),
@@ -1409,6 +1413,13 @@ impl Chaine {
                 }
             }
             ActionDuMenu::Copier(visible) => self.copier_une_recente(ctx, &visible),
+            ActionDuMenu::Projet(projet) => self.choisir_le_projet(ctx, projet),
+            ActionDuMenu::NouveauProjet => {
+                self.ouvrir_la_bibliotheque(ctx);
+                if let Some(rayons) = &self.rayons {
+                    verrou(rayons).gestionnaire.nommer_un_projet();
+                }
+            }
             ActionDuMenu::RouvrirLaVignette => self.rouvrir_la_vignette(ctx),
             ActionDuMenu::Bibliotheque => self.ouvrir_la_bibliotheque(ctx),
             ActionDuMenu::Editeur => self.ouvrir_l_editeur(ctx, None),
@@ -1440,6 +1451,19 @@ impl Chaine {
                 ctx.request_repaint();
             }
         }
+    }
+
+    /// Range les nouvelles captures dans `projet` (issue #68). Le menu se refait quoi qu'il
+    /// arrive : muda a déjà basculé la coche du choix cliqué. Un refus se dit à l'accueil.
+    fn choisir_le_projet(&mut self, ctx: &egui::Context, projet: Option<String>) {
+        if let Ok(barre) = &self.barre {
+            barre.refaire();
+        }
+        if let Err(e) = self.configuration.choisir_le_projet(projet) {
+            self.signaler(e);
+            self.montrer_l_accueil(ctx);
+        }
+        self.relire_les_recentes(true);
     }
 
     /// Copie une capture récente choisie dans le menu de l'icône, comme *Copier* de la
@@ -1475,6 +1499,7 @@ impl Chaine {
             return;
         }
         self.recentes = bibliotheque.dernieres(menu_de_l_icone::RECENTES);
+        self.projets = bibliotheque.projets();
         self.recentes_lues = Some(maintenant);
     }
 
@@ -1503,6 +1528,8 @@ impl Chaine {
             recentes: self.recentes.clone(),
             epingles: self.etat_des_epingles,
             vignette_a_rouvrir: self.pile.derniere_fermee().is_some(),
+            projets: self.projets.clone(),
+            projet: self.configuration.projet(),
         }
     }
 
@@ -1689,8 +1716,16 @@ impl Chaine {
         let Some(partage) = &self.rayons else {
             return;
         };
+        // La capture de l'éditeur ne se déplace pas d'un projet à l'autre (ADR 0045).
+        let dans_l_editeur = self
+            .editeur
+            .as_ref()
+            .and_then(|e| verrou(e).appli.visible_ouverte());
         let (ouvert, requetes) = {
             let mut rayons = verrou(partage);
+            rayons
+                .gestionnaire
+                .ouverte_dans_l_editeur(dans_l_editeur.as_deref());
             (rayons.ouvert, rayons.gestionnaire.requetes())
         };
         if !ouvert {

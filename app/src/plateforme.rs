@@ -1369,6 +1369,17 @@ impl BarreDesMenus {
         Ok(())
     }
 
+    /// Le prochain [`BarreDesMenus::accorder`] refait le menu, même si sa description n'a
+    /// pas changé : un choix coché, cliqué, change de coche de lui-même — muda la bascule —,
+    /// et le menu montrerait ce que l'application n'a pas fait (issue #68).
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn refaire(&self) {
+        self.montre.borrow_mut().0.clear();
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    pub fn refaire(&self) {}
+
     /// Le prochain choix fait dans le menu, s'il y en a un.
     pub fn action(&self) -> Option<crate::menu_de_l_icone::ActionDuMenu> {
         self.actions
