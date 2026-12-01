@@ -140,7 +140,12 @@ mémoire. L'outil doit les deux.
 - Styles enregistrés et thèmes : un jeu de styles se rappelle d'un geste, et un thème par
   défaut est fourni.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
-  IP, courriels, jetons et numéros, par motifs.
+  IP, courriels, jetons et numéros, par motifs. Chaque zone proposée se montre d'abord,
+  décochée ; on coche ce qu'on masque, et chaque masque posé est un aplat ou une mosaïque
+  ordinaire, qui s'annule. Rien ne dit que tout est masqué : un secret que la lecture ne voit
+  pas n'est pas proposé. Sous Linux, sans moteur de lecture, le bouton le dit
+  ([ADR 0049](adr/0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) ;
+  issue #62).
 - Une capture annotée se rouvre et ses annotations se modifient.
 - Assembler : une image déposée près d'un bord de la capture ouverte s'y accole — un fichier,
   une capture de la bibliothèque, un document avec ses annotations. L'assemblage est une
