@@ -1600,6 +1600,44 @@ impl Edition {
         }
     }
 
+    /// Pose un masque rectangulaire sur chacune de `zones` — celles que le masquage assisté
+    /// a proposées et qu'on a cochées (issue #62) —, en une seule modification de
+    /// l'historique : Annuler les retire ensemble. Chacun est une annotation ordinaire, qui se
+    /// choisit, se déplace et se supprime seule.
+    ///
+    /// Le motif est celui des réglages, la pixelisation exceptée : elle garde la teinte de ce
+    /// qu'elle couvre, et ces masques doivent détruire ce qu'ils couvrent — une mosaïque la
+    /// remplace. Une zone qui ne couvre aucun pixel de l'image ne pose rien. Rend le nombre de
+    /// masques posés.
+    pub fn masquer_les_zones(&mut self, zones: &[RectPx], reglages: &Reglages) -> usize {
+        let (largeur, hauteur) = self.dimensions();
+        let mut reglages = reglages.clone();
+        if reglages.motif == Motif::Pixelisation {
+            reglages.motif = Motif::Mosaique;
+        }
+        let mut masques = Vec::new();
+        for &zone in zones {
+            let zone = ZoneMasque::Rectangle(zone);
+            if !zone.couvre_un_pixel(largeur, hauteur) {
+                continue;
+            }
+            masques.push(Annotation::Masque {
+                zone,
+                motif: reglages.motif_de_masque(self.graine),
+            });
+            self.graine = self.graine.wrapping_add(1);
+        }
+        let n = masques.len();
+        if n > 0 {
+            // Le texte en saisie reste : les masques s'ajoutent après lui, sans déplacer
+            // l'annotation qu'il remplace.
+            self.geste = None;
+            self.selection.clear();
+            self.modifier(|annotations| annotations.extend(masques));
+        }
+        n
+    }
+
     /// L'étape que poserait un clic en `centre` : le numéro suivant, les réglages. Son centre
     /// reste dans l'image, pour qu'elle ne disparaisse pas au-delà du bord.
     fn etape_en(&self, centre: Point, reglages: &Reglages) -> Annotation {
@@ -3792,6 +3830,121 @@ mod tests {
             p(120.0, 10.0),
             p(200.0, 50.0)
         ));
+    }
+
+    // --- Le masquage assisté (issue #62) ------------------------------------------------
+
+    fn zone(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+        RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    /// Les zones cochées deviennent des masques ordinaires, d'un seul pas d'historique : un
+    /// Annuler les retire toutes, un Rétablir les rend.
+    #[test]
+    fn les_zones_cochees_se_masquent_et_s_annulent_ensemble() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        let zones = [zone(10, 10, 40, 12), zone(60, 50, 30, 12)];
+        assert_eq!(e.masquer_les_zones(&zones, &Reglages::default()), 2);
+        let posees: Vec<&ZoneMasque> = e
+            .document()
+            .annotations
+            .iter()
+            .map(|a| match a {
+                Annotation::Masque { zone, motif } => {
+                    assert!(motif.detruit(), "{motif:?}");
+                    zone
+                }
+                autre => panic!("pas un masque : {autre:?}"),
+            })
+            .collect();
+        assert_eq!(
+            posees,
+            [
+                &ZoneMasque::Rectangle(zones[0]),
+                &ZoneMasque::Rectangle(zones[1])
+            ]
+        );
+        assert!(e.est_modifie());
+        assert!(e.annuler());
+        assert!(e.document().annotations.is_empty());
+        assert!(!e.peut_annuler());
+        assert!(e.retablir());
+        assert_eq!(e.document().annotations.len(), 2);
+        // Chacun se supprime seul.
+        e.selectionner(Some(0));
+        assert!(e.supprimer_selection());
+        assert_eq!(e.document().annotations.len(), 1);
+    }
+
+    /// Le motif choisi, sauf la pixelisation, qui ne détruit pas : une mosaïque la remplace.
+    /// Deux mosaïques posées ensemble n'ont pas le même tirage.
+    #[test]
+    fn le_masquage_assiste_pose_un_aplat_ou_une_mosaique_jamais_une_pixelisation() {
+        let zones = [zone(10, 10, 40, 12), zone(60, 50, 30, 12)];
+        let motifs = |motif: Motif| {
+            let mut e = Edition::nouvelle(document(200, 100));
+            let reglages = Reglages {
+                motif,
+                ..Reglages::default()
+            };
+            e.masquer_les_zones(&zones, &reglages);
+            e.document()
+                .annotations
+                .iter()
+                .map(|a| match a {
+                    Annotation::Masque { motif, .. } => *motif,
+                    autre => panic!("pas un masque : {autre:?}"),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            motifs(Motif::Aplat)
+                .iter()
+                .all(|m| matches!(m, GenreMasque::Aplat { .. }))
+        );
+        for motif in [Motif::Mosaique, Motif::Pixelisation] {
+            let poses = motifs(motif);
+            let graines: Vec<u32> = poses
+                .iter()
+                .map(|m| match m {
+                    GenreMasque::Mosaique { graine, .. } => *graine,
+                    autre => panic!("{motif:?} a posé {autre:?}"),
+                })
+                .collect();
+            assert_ne!(graines[0], graines[1], "{motif:?}");
+        }
+    }
+
+    /// Rien à poser, rien dans l'historique : une liste vide, une zone hors de l'image.
+    #[test]
+    fn une_zone_hors_de_l_image_ne_pose_rien() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        assert_eq!(e.masquer_les_zones(&[], &Reglages::default()), 0);
+        assert_eq!(
+            e.masquer_les_zones(&[zone(300, 10, 20, 10)], &Reglages::default()),
+            0
+        );
+        assert!(!e.peut_annuler());
+        assert!(!e.est_modifie());
+    }
+
+    /// Un texte en cours de saisie n'est pas perdu : les masques se posent à côté de lui.
+    #[test]
+    fn masquer_ne_perd_pas_le_texte_en_saisie() {
+        let mut e = Edition::nouvelle(document(200, 100));
+        e.commencer_texte(p(20.0, 20.0), &Reglages::default(), 4.0);
+        e.texte_en_cours_mut().unwrap().contenu = "note".into();
+        assert_eq!(
+            e.masquer_les_zones(&[zone(100, 50, 30, 12)], &Reglages::default()),
+            1
+        );
+        assert_eq!(e.valider_texte(), Ok(true));
+        assert_eq!(e.document().annotations.len(), 2);
     }
 
     // --- Les zones de masque et de sélection (issue #20) ----------------------------------

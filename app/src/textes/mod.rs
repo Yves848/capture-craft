@@ -67,6 +67,7 @@ pub struct Textes {
     pub configuration: Configuration,
     pub mise_a_jour: MiseAJour,
     pub tampons: Tampons,
+    pub masquage_assiste: MasquageAssiste,
     pub mode_operatoire: ModeOperatoire,
 }
 
@@ -950,6 +951,43 @@ pub struct Tampons {
     pub impossible_d_enregistrer: fn(&str) -> String,
     pub impossible_de_lire: fn(&str) -> String,
     pub impossible_de_jeter: fn(&str) -> String,
+}
+
+/// Le masquage assisté (issue #62, ADR 0049) : le bouton de la barre de l'outil masque, et
+/// le panneau où l'on coche ce que la lecture propose de masquer. Aucun de ces textes ne dit
+/// que tout est masqué : un secret que la lecture ne voit pas n'est pas proposé.
+pub struct MasquageAssiste {
+    /// Le bouton de la barre, dans sa bulle.
+    pub bouton: S,
+    /// Sa bulle là où le système n'a pas de moteur de lecture du texte : Linux.
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    pub bouton_sans_moteur: S,
+    /// Le titre du panneau.
+    pub titre: S,
+    pub lecture_en_cours: S,
+    /// Ce que dit le panneau sous Linux.
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    pub pas_de_moteur: S,
+    /// Les genres, dans l'ordre de `GenreDeSecret::TOUS` : courriels, adresses IP, jetons et
+    /// mots de passe, numéros.
+    pub genres: [S; 4],
+    /// Un genre et le nombre de ses propositions : `Courriels (2)`.
+    pub genre_et_nombre: fn(&str, usize) -> String,
+    /// Le nombre de zones proposées, zéro compris.
+    pub proposees: fn(usize) -> String,
+    /// Ce que la lecture a trouvé déjà sous un aplat ou une mosaïque.
+    pub deja_masquees: fn(usize) -> String,
+    /// Ce que le panneau dit toujours, sous la liste.
+    pub ne_voit_pas_tout: S,
+    pub masquer_par: S,
+    /// Les deux motifs qu'il pose, en un mot : la pixelisation n'en est pas.
+    pub mosaique: S,
+    pub aplat: S,
+    /// Le bouton qui masque ce qui est coché.
+    pub masquer: fn(usize) -> String,
+    /// Ce que dit le bandeau une fois les masques posés.
+    pub poses: fn(usize) -> String,
+    pub fil_arrete: S,
 }
 
 /// La mise à jour de l'application — issue #28, ADR 0026 : la section des réglages, la ligne

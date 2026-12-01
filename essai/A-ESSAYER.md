@@ -40,6 +40,52 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Le masquage assisté** (issue #62). Avec l'outil masque, un bouton lit l'image et propose les
+zones à masquer : courriels, adresses IP, jetons et mots de passe, numéros. Rien n'est masqué
+avant que tu coches. À essayer sur le PC, le z4 ou le xps, avec `windows\capture-craft.exe` :
+
+- **l'image nue** : à côté de son `capture.json`, `capture.png` s'ouvre comme le document, ses
+  masques compris. Copie-la seule ailleurs, dans PowerShell, sur le z4 ou le xps, depuis le
+  dossier de cette version testable :
+
+  ```powershell
+  Copy-Item essai\capture.png "$env:TEMP\capture-nue.png"
+  ```
+
+  Dans l'éditeur, `Ctrl+O`, ouvre `capture-nue.png` dans `%TEMP%` (tape `%TEMP%` dans la barre
+  d'adresse du dialogue). Prends l'outil masque, **M**. Au bout de la barre, un bouton nouveau — une ligne de texte dont un mot est
+  sous une mosaïque, une étincelle au-dessus ; sa bulle dit *Masquage assisté*. Clique : un
+  panneau s'ouvre à droite, *Lecture de l'image…*, puis « 3 zones proposées » —
+  `10.20.30.40:5432` sous *Adresses IP*, `exploitation@exemple.test` sous *Courriels*,
+  `sk_test_4f9a2c7e1b5d` sous *Jetons et mots de passe*. Sur la capture, trois zones bordées
+  de tirets, et **rien de masqué**. Rien d'autre ne doit venir : ni les dates et les heures,
+  ni la version 3.4.1, ni « 2 400 ms », ni « n° 48213 ». La lecture de Windows n'est pas celle
+  du Mac, où ces trois-là ont été vus : si un secret manque ou si autre chose s'ajoute,
+  dis-moi lequel ;
+- **cocher** : coche le courriel dans la liste, puis clique dans la zone de l'IP, sur la
+  capture : elle se remplit. Survole une ligne de la liste : sa zone se détache d'un liseré
+  blanc. La case d'un genre coche ou décoche toutes ses zones ;
+- **masquer** : choisis *Aplat noir*, puis *Masquer 2 zones*. Deux aplats paraissent, le
+  bandeau dit « 2 masques posés — Annuler les retire… », et le jeton reste seul dans la liste.
+  Les aplats couvrent-ils **tout** le courriel et toute l'adresse, sans mordre sur « alerte
+  envoyée à » ni sur « base » plus que de quelques pixels ? `Ctrl+Z` : les deux partent
+  ensemble, et leurs zones reviennent dans la liste, décochées ; `Ctrl+Y` : les aplats
+  reviennent, et les zones repartent. Chacun se choisit, se déplace et se supprime comme un
+  masque tracé à la main ;
+- **le document de l'essai** : ouvre `essai\capture.json`, qui masque déjà les trois secrets
+  à la main, et clique le bouton : « Aucune zone proposée ; 3 déjà sous un masque » ;
+- **une vraie capture** : un terminal, les réglages réseau, un mail avec une adresse et un
+  numéro de téléphone. Ce qui est proposé à tort m'intéresse, ce qui manque plus encore ;
+- **ce que rien ne dit** : nulle part « tout est masqué » — le panneau rappelle toujours que
+  la lecture ne voit pas tout.
+
+Vu sous Linux, sur un écran virtuel : le bouton qui dit dans sa bulle, puis dans le panneau,
+qu'il n'y a pas de lecture du texte ; puis, la lecture simulée le temps d'un essai, la liste,
+les cases, le clic sur une zone, un lot masqué, annulé et rétabli. Vu sur le Mac, par ses
+essais natifs : Vision sur `capture.png` propose les trois secrets et rien d'autre, chacun
+reconnu sous les masques de `capture.json`. **Jamais vu** : l'application sur le PC, et les
+mots que rend la lecture de Windows — contrôlés en types seulement.
+
 **Les projets** (issue #68). La bibliothèque range aussi par projet : un dossier par projet
 dans `Images\Capture-Craft`, à côté des mois, qui ne contient que des images aplaties. Les
 originaux et les documents restent dans le dossier caché `.originaux` : copier ou compresser

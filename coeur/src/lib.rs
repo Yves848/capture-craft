@@ -47,6 +47,7 @@ mod image;
 mod lecture;
 mod lien;
 mod loupe;
+mod masquage_assiste;
 mod masque;
 mod modeles;
 mod mode_operatoire;
@@ -89,8 +90,9 @@ pub use geometrie::{Point, PointPx, Rect, RectPx};
 pub use image::{
     Avertissement, Densite, ImageLue, ImageRvba, decoder_png, encoder_png, ramener_a_1x,
 };
-pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
+pub use lecture::{LigneLue, MotLu, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use loupe::lentille;
+pub use masquage_assiste::{Genre as GenreDeSecret, Proposition, deja_masquee, proposer};
 pub use mode_operatoire::{
     ModeOperatoire, TEXTE_DU_MODE_OPERATOIRE, mode_operatoire, nom_du_dossier,
 };

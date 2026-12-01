@@ -145,6 +145,10 @@ pub enum Icone {
     Tampon,
     /// L'opacité d'un tampon : 0 pleine, 1 aux trois quarts, 2 à moitié, 3 au quart.
     Opacite(u8),
+    /// Le masquage assisté (issue #62) : une ligne de texte dont un mot est sous une
+    /// mosaïque, et l'étincelle de ce que l'outil propose de lui-même. Au survol, l'étincelle
+    /// grandit et la mosaïque change de teinte.
+    MasquageAssiste,
 }
 
 /// L'épaisseur du trait, en unités de la grille.
@@ -251,7 +255,38 @@ pub fn dessiner(
         Icone::Reference(n) => reference(&p, n),
         Icone::Tampon => tampon(&p, t),
         Icone::Opacite(n) => opacite(&p, n),
+        Icone::MasquageAssiste => masquage_assiste(&p, t),
     }
+}
+
+/// Le masquage assisté : deux lignes de texte, la seconde finie par un mot sous six
+/// carreaux de mosaïque, et une étincelle à quatre branches dans le coin. Au survol, les
+/// carreaux changent de teinte comme ceux du masque, et l'étincelle grandit.
+fn masquage_assiste(p: &Pinceau, t: f32) {
+    p.trait_(&[(3.0, 6.0), (11.0, 6.0)], TRAIT);
+    p.trait_(&[(3.0, 13.0), (5.6, 13.0)], TRAIT);
+    const REPOS: [f32; 6] = [0.85, 0.32, 0.66, 0.30, 0.80, 0.46];
+    const SURVOL: [f32; 6] = [0.34, 0.82, 0.30, 0.78, 0.38, 0.86];
+    let (x0, y0, l, h) = (7.5, 9.5, 10.0 / 3.0, 7.0 / 2.0);
+    for (i, (&a, &b)) in REPOS.iter().zip(SURVOL.iter()).enumerate() {
+        let (cx, cy) = ((i % 3) as f32, (i / 3) as f32);
+        let debut = (x0 + cx * l, y0 + cy * h);
+        p.rect_plein(
+            debut,
+            (debut.0 + l, debut.1 + h),
+            0.0,
+            p.estompee(lerp(a, b, t)),
+        );
+    }
+    etincelle(p, (15.6, 4.4), 2.6 + 0.8 * t);
+}
+
+/// Une étincelle à quatre branches de rayon `r`, centrée en `c` : deux losanges croisés,
+/// chacun convexe.
+fn etincelle(p: &Pinceau, (x, y): P, r: f32) {
+    let e = 0.3 * r;
+    p.polygone(&[(x, y - r), (x + e, y), (x, y + r), (x - e, y)], p.couleur);
+    p.polygone(&[(x - r, y), (x, y - e), (x + r, y), (x, y + e)], p.couleur);
 }
 
 /// Le tampon : sa poignée ronde, son col, son pied, et l'empreinte qu'il laisse. Au survol,
@@ -1720,7 +1755,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 120] = [
+    pub(crate) const TOUTES: [Icone; 121] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1841,10 +1876,12 @@ pub(crate) mod tests {
         Icone::Opacite(1),
         Icone::Opacite(2),
         Icone::Opacite(3),
+        Icone::MasquageAssiste,
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 33] = [
+    const ANIMEES: [Icone; 34] = [
+        Icone::MasquageAssiste,
         Icone::Phylactere,
         Icone::Tampon,
         Icone::Selection,
