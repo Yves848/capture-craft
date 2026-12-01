@@ -57,7 +57,9 @@ mod tampon;
 mod texte;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
-pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
+pub use bibliotheque::{
+    DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, TexteDeCapture, nom_d_application,
+};
 pub use cadre::{
     Bord, Bordure, COULEURS_MAX_DEGRADE, COULEURS_MIN_DEGRADE, Cadre, Cote, Degrade, Emprise,
     MESURE_MAX_CADRE, Ombre, Relief, Sens,

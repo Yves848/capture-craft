@@ -334,6 +334,7 @@ pub static TEXTES: Textes = Textes {
         consigne_zone: "Trace une zone · F : une fenêtre · T : du texte · Échap pour annuler",
         consigne_fenetre: "Clique une fenêtre · F : une zone · T : du texte · Échap pour annuler",
         consigne_texte: "Trace autour du texte · ⇧ en lâchant : sur une ligne · Échap pour annuler",
+        copier_la_couleur: "C : copier",
     },
     accueil: Accueil {
         sous_titre: "Capturer, annoter, conserver, retrouver.",
@@ -387,6 +388,7 @@ pub static TEXTES: Textes = Textes {
         },
         rangee: "Rangée",
         rangee_seulement: "Capture rangée dans la bibliothèque.",
+        couleur_copiee: |couleur| format!("Couleur copiée : {couleur}"),
         capture_non_rangee: |e| format!("La capture n'a pas pu être rangée — {e}"),
         vignette_ne_relit_pas: |e| format!("La vignette n'a pas pu relire l'image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("La bibliothèque ne s'ouvre pas — {e}"),
@@ -515,6 +517,20 @@ pub static TEXTES: Textes = Textes {
         nom: "Bibliothèque",
         ne_se_relit_pas: |e| format!("La bibliothèque ne se relit pas — {e}"),
         lecture_arretee: "La lecture de la bibliothèque s'est arrêtée sans rien rendre",
+        lecture_du_texte_refusee: |e| {
+            format!("La lecture du texte des captures ne démarre pas — {e}")
+        },
+        texte_ne_se_lit_pas: |e| format!("Le texte des images ne se lit pas — {e}"),
+        texte_a_lire: |n| match n {
+            1 => "Le texte d'une capture n'est pas encore lu : la recherche ne l'y trouve pas \
+                  encore."
+                .to_owned(),
+            n => format!(
+                "Le texte de {n} captures n'est pas encore lu : la recherche ne l'y trouve pas \
+                 encore."
+            ),
+        },
+        texte_a_lire_court: |n| format!(", texte de {n} à lire"),
         dossier_ne_s_ouvre_pas: |e| format!("Le dossier ne s'ouvre pas — {e}"),
         capture_ne_se_lit_pas: |e| format!("La capture ne se lit pas — {e}"),
         dans_la_corbeille: |nom| format!("« {nom} » est dans la corbeille"),
@@ -531,7 +547,7 @@ pub static TEXTES: Textes = Textes {
         restauration_incomplete: |e| format!("Restauration incomplète — {e}"),
         originaux_a_la_corbeille: "Les originaux sans image visible sont dans la corbeille",
         corbeille_incomplete: |e| format!("Mise à la corbeille incomplète — {e}"),
-        invite_de_recherche: "Chercher : application, fenêtre, date",
+        invite_de_recherche: "Chercher : application, fenêtre, date, texte",
         mettre_a_la_corbeille: "Mettre à la corbeille",
         annoter_dans_l_editeur: "Annoter dans l'éditeur",
         ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",
@@ -551,8 +567,8 @@ pub static TEXTES: Textes = Textes {
             format!("{touche} fige les écrans ; ce que tu captures vient ici, rangé par mois.")
         },
         rien_ne_repond: |recherche| format!("Rien ne répond à « {recherche} »"),
-        portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre \
-                                 et la date.",
+        portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre, \
+                                 la date et le texte des images.",
         afficher_dans_le_finder: "Afficher dans le Finder",
         afficher_dans_l_explorateur: "Afficher dans l'Explorateur",
         ouvrir_son_dossier: "Ouvrir son dossier",

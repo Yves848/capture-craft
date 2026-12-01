@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
+    Actions, Configuration, Couleur, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
     SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
@@ -49,7 +49,7 @@ use crate::epingle::{self, Epingle, Epingles};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
-use crate::lecture;
+use crate::lecture::{self, fond::LectureDeFond};
 use crate::menu_de_l_icone::{self, ActionDuMenu, EtatDuMenu};
 use crate::mise_a_jour::{self, MiseAJour};
 use crate::pile::{self, Message, Pile, Vignette};
@@ -559,6 +559,23 @@ pub struct Chaine {
     relancer: bool,
     /// La hauteur ajoutée à l'accueil dessiné par egui pour ses lignes de plus.
     hauteur_en_plus: f32,
+    /// Le texte des captures, lu en tâche de fond (issue #63, ADR 0048) : `None` sans
+    /// bibliothèque.
+    lecture_du_texte: Option<LectureDeFond>,
+    /// Les textes écrits que la bibliothèque a déjà relus, et quand elle l'a fait.
+    textes_relus: (u64, Option<Instant>),
+}
+
+/// Aucun raccourci d'egui ne ferme de fenêtre (issue #65). Par défaut, `Ctrl+Q` ferme celle
+/// qui a le clavier, sous Windows et Linux : ce n'est pas un geste de Windows, Q touche A, Z
+/// et S en AZERTY, et un document déjà enregistré quittait l'éditeur sans rien demander. Une
+/// fenêtre se ferme par sa case ou `Alt+F4` ; l'application se quitte depuis le menu de son
+/// icône, ou en fermant l'accueil sous Linux.
+///
+/// Sous macOS, ⌘Q n'arrive pas jusqu'à egui : le menu de l'application, que pose winit, le
+/// prend d'abord, et son *Quit* termine l'application (`terminate:`).
+fn sans_raccourci_pour_quitter(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.quit_shortcuts.clear());
 }
 
 impl Chaine {
@@ -571,6 +588,7 @@ impl Chaine {
     ) -> Chaine {
         let ctx = &cc.egui_ctx;
         apparence::installer(ctx);
+        sans_raccourci_pour_quitter(ctx);
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
         let raccourcis = Raccourcis::installer(ctx);
@@ -614,7 +632,14 @@ impl Chaine {
             menu_de_mise_a_jour: None,
             relancer: false,
             hauteur_en_plus: 0.0,
+            lecture_du_texte: None,
+            textes_relus: (0, None),
         };
+        chaine.lecture_du_texte = chaine
+            .bibliotheque
+            .as_ref()
+            .ok()
+            .map(|b| lancer_la_lecture_du_texte(ctx, b.racine(), &chaine.configuration));
         if let Err(e) = densite {
             chaine.signaler((tr().accueil.densite_refusee)(&e));
         }
@@ -1061,6 +1086,7 @@ impl Chaine {
                     sur_une_ligne,
                 },
             )) => self.lire(ctx, indice, zone, sur_une_ligne),
+            Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -1173,6 +1199,8 @@ impl Chaine {
         suite: Suite,
         depuis_l_accueil: bool,
     ) {
+        // Son texte se lit tout de suite, avant ceux des anciennes (issue #63).
+        self.reveiller_la_lecture_du_texte();
         self.relire_la_bibliotheque();
         self.relire_le_tiroir();
         // Le menu de l'icône la montre aussitôt : sans carte ni éditeur, il pourrait ne plus
@@ -1285,6 +1313,40 @@ impl Chaine {
         plateforme::au_premier_plan();
     }
 
+    /// Copie la couleur sous le pointeur (issue #66) : rien ne se capture, rien ne se range.
+    /// Comme une capture qui ne fait que copier, sans carte : la main revient à l'application
+    /// d'avant, où on la collera ; l'accueil ne se montre que pour une sélection lancée de
+    /// lui, ou pour ce qui doit se voir — un presse-papiers qui refuse, un écran manquant.
+    fn copier_la_couleur(&mut self, ctx: &egui::Context, couleur: Couleur) {
+        let Etat::Selection {
+            preparation,
+            depuis_l_accueil,
+            ..
+        } = std::mem::replace(&mut self.etat, Etat::Repos)
+        else {
+            return;
+        };
+        let texte = couleur.to_string();
+        let copie = match plateforme::copier_texte(ctx, &texte) {
+            Ok(()) => Message::dire((tr().accueil.couleur_copiee)(&texte)),
+            Err(e) => Message::signaler(e),
+        };
+        let (message, doit_se_voir) = ce_qui_se_dit(&preparation.avertissements, vec![copie]);
+        self.message = None;
+        // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
+        // montrées.
+        match ou_dire(false, false, doit_se_voir, depuis_l_accueil) {
+            Ou::Accueil => {
+                self.message = message;
+                self.montrer_l_accueil(ctx);
+            }
+            Ou::Carte | Ou::Nulle => {
+                self.au_repos(ctx);
+                plateforme::rendre_la_main(self.appli_d_avant.take());
+            }
+        }
+    }
+
     // --- L'éditeur ------------------------------------------------------------------------
 
     fn ouvrir_l_editeur(&mut self, ctx: &egui::Context, chemin: Option<&Path>) {
@@ -1383,6 +1445,8 @@ impl Chaine {
         // Le tiroir de l'éditeur s'est relu de lui-même : c'est l'éditeur qui a écrit.
         if reecrite.is_some() {
             self.relire_la_bibliotheque();
+            // Un assemblage a pu remplacer l'original : son texte ne vaut plus, et se relit.
+            self.reveiller_la_lecture_du_texte();
         }
         // La carte relue est celle du document enregistré, où qu'elle soit dans la pile.
         if let Some(carte) = reecrite.and_then(|visible| self.pile.relue(&visible)) {
@@ -1661,6 +1725,44 @@ impl Chaine {
     fn relire_le_tiroir(&self) {
         if let Some(editeur) = &self.editeur {
             verrou(editeur).appli.relire_la_bibliotheque();
+        }
+    }
+
+    fn reveiller_la_lecture_du_texte(&self) {
+        if let Some(lecture) = &self.lecture_du_texte {
+            lecture.reveiller();
+        }
+    }
+
+    /// Ce que la lecture du texte a fait : la fenêtre et le tiroir relisent la bibliothèque
+    /// pour trouver les textes écrits — au plus toutes les [`RELIRE_LES_TEXTES`], le temps
+    /// que l'arriéré se lise —, et disent ce qui empêche de lire.
+    fn suivre_la_lecture_du_texte(&mut self, ctx: &egui::Context) {
+        let Some(lecture) = &self.lecture_du_texte else {
+            return;
+        };
+        let etat = lecture.etat();
+        if let Some(rayons) = &self.rayons {
+            verrou(rayons)
+                .gestionnaire
+                .texte_illisible(etat.echec.as_deref());
+        }
+        if let Some(editeur) = &self.editeur {
+            verrou(editeur).appli.texte_illisible(etat.echec.as_deref());
+        }
+        let (relus, quand) = self.textes_relus;
+        if etat.ecrits == relus {
+            return;
+        }
+        let attente = quand.map_or(Duration::ZERO, |q| {
+            RELIRE_LES_TEXTES.saturating_sub(q.elapsed())
+        });
+        if attente.is_zero() {
+            self.relire_la_bibliotheque();
+            self.relire_le_tiroir();
+            self.textes_relus = (etat.ecrits, Some(Instant::now()));
+        } else {
+            ctx.request_repaint_after(attente);
         }
     }
 
@@ -2059,6 +2161,30 @@ impl Chaine {
 /// Copie une capture rangée qui n'a pas de carte, comme le fait *Copier* sur la sienne : une
 /// capture qui vient d'être rangée, ou une capture récente du menu de l'icône — sans document,
 /// telle qu'elle est.
+/// L'écart le plus court entre deux relectures de la bibliothèque pour les textes que la
+/// lecture en tâche de fond écrit : l'arriéré en écrit un par seconde ou deux, et chaque
+/// relecture relit tous les documents.
+const RELIRE_LES_TEXTES: Duration = Duration::from_secs(5);
+
+/// Lance la lecture du texte des captures de la bibliothèque `racine`, par le moteur du
+/// système, dans la langue des réglages au moment de chaque lecture. Ce qu'elle fait réveille
+/// la chaîne, qui le fait suivre.
+fn lancer_la_lecture_du_texte(
+    ctx: &egui::Context,
+    racine: &Path,
+    configuration: &configuration::Partage,
+) -> LectureDeFond {
+    let configuration = configuration.clone();
+    let reveil = ctx.clone();
+    LectureDeFond::demarrer(
+        racine.to_path_buf(),
+        Box::new(move |image| {
+            lecture::lire_le_texte(image, configuration.langue_du_texte().as_deref())
+        }),
+        move || reveil.request_repaint_of(ViewportId::ROOT),
+    )
+}
+
 fn copier_l_entree(
     ctx: &egui::Context,
     entree: &Entree,
@@ -2108,6 +2234,7 @@ impl eframe::App for Chaine {
         }
         self.suivre_l_editeur(ctx);
         self.suivre_la_bibliotheque(ctx);
+        self.suivre_la_lecture_du_texte(ctx);
         self.suivre_les_reglages(ctx);
         self.suivre_la_mise_a_jour(ctx);
         self.relire_les_recentes(false);
@@ -2161,6 +2288,33 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
+
+    /// `Ctrl+Q` tapé en AZERTY — la touche Q à la place du A — ne ferme pas la fenêtre qui
+    /// a le clavier.
+    #[test]
+    fn ctrl_q_ne_ferme_pas_la_fenetre() {
+        let ctx = egui::Context::default();
+        sans_raccourci_pour_quitter(&ctx);
+        let entree = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Q,
+                physical_key: Some(egui::Key::A),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let mut sortie = ctx.run_ui(entree, |_| {});
+        sortie.textures_delta.clear();
+        let commandes = &sortie.viewport_output[&ViewportId::ROOT].commands;
+        assert!(
+            !commandes.contains(&ViewportCommand::Close),
+            "{commandes:?}"
+        );
+    }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------
 

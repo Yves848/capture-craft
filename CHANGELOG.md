@@ -13,7 +13,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   masque est un aplat ou une mosaïque ordinaire, qu'Annuler retire. Rien ne dit que tout est
   masqué : la lecture ne voit pas tout. Sous Linux, le bouton dit qu'il n'y a pas de moteur.
   ADR 0049 — #62.
-
+- La bibliothèque cherche dans le texte des images, dans sa fenêtre comme dans le tiroir de
+  l'éditeur. Le texte se lit une fois, dans l'image d'origine, en tâche de fond : la capture
+  qu'on vient de prendre d'abord, puis les anciennes. Il se garde à côté du document, dans
+  `.originaux/AAAA-MM/<nom>.txt`, et la corbeille le prend avec l'original. Le format du
+  document ne change pas. Une recherche qui ne trouve rien dit combien de captures restent à
+  lire, et ce qui empêche de lire. ADR 0048 — #63.
 - Le menu de l'icône capture une fenêtre, l'écran entier ou du texte, en plus d'une zone.
   L'écran entier est celui du pointeur, rangé d'un clic, sans sélection. Le menu s'efface
   avant que les écrans soient figés : il n'entre pas dans l'image. ADR 0043 — #61.
@@ -29,6 +34,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
+  en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
+  main revient à l'application d'avant, où la coller. #66.
 
 ### Modifié
 
@@ -37,6 +45,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+- Les exécutables Windows d'une version publiée, `capture-craft.exe` et `ccraft.exe`, sont
+  signés au nom d'Yves Godart, et horodatés : Windows montre leur éditeur, et `SHA256SUMS`
+  porte les exécutables signés. Tant que Microsoft connaît peu cet éditeur, Windows peut
+  encore avertir au premier lancement. ADR 0047 — #58.
+
+### Corrigé
+
+- Ctrl+Q ne ferme plus la fenêtre qui a le clavier, sous Windows et Linux. Ce raccourci
+  d'egui fermait l'éditeur sans rien demander quand le document était enregistré. #65.
 
 ## [0.10.0] — 2026-11-29
 

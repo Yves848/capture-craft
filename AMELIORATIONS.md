@@ -9,18 +9,6 @@ une ligne de métadonnées `**Clé :** valeur`, séparées par ` · ` — `Type`
 
 ## À faire
 
-### A-7 — Décider la signature des exécutables
-
-**Type :** Décision · **Priorité :** Basse · **Provenance :** A-6 · **Dépend de :** A-3
-
-**Tranchée pour macOS** le 2026-11-19 : la version publiée est signée de l'identité Developer
-ID d'Yves et notarisée
-([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)) ;
-les versions d'essai gardent leur identité stable
-([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
-**Reste Windows** : la version publiée n'est pas signée, et Windows avertit au premier
-lancement. Signer demande un certificat de signature de code, à acheter ou à louer.
-
 ### A-16 — Les accents par touches mortes dans l'éditeur
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #2, ADR 0010
@@ -127,21 +115,54 @@ ne rend pas les mots compte pour un seul mot, et son masque couvre la ligne.
 
 **En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
 
-### A-45 — La version d'essai macOS a son propre identifiant
+### A-47 — Chercher dans le texte des captures
 
-**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #63, spécification § 4.1
 
-L'essai et la version publiée portaient le même identifiant sous deux signatures : macOS ne
-garde qu'une autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la
-retirait à l'autre. L'essai s'appelle désormais `com.yg-devworks.capture-craft.essai`,
-« Capture-Craft essai » ; la publication garde l'identifiant que vérifie la mise à jour
-(ADR 0044). **Vu marcher** : le test des deux identifiants, vu rouge trois fois ; le signataire
-qui refuse l'identifiant publié, sur le Mac.
+La bibliothèque ne cherchait que dans le nom, le mois et la provenance d'une capture. Le texte
+de son image d'origine se lit désormais une fois, en tâche de fond. Le moteur est celui du
+mode *Texte* (ADR 0039), sans les codes QR. La capture qu'on vient de prendre passe d'abord,
+puis les anciennes, à mi-vitesse. Le texte se garde dans `.originaux/AAAA-MM/<nom>.txt`,
+avec l'empreinte de l'image lue : un texte lu avant un assemblage ne fait plus rien trouver,
+et se relit. Le format du document ne change pas (ADR 0048). La fenêtre et le tiroir y
+cherchent. Une recherche vide dit combien de captures restent à lire, et ce qui empêche de
+lire. La corbeille prend le texte juste après l'original. **Vu marcher** : sous Linux, les
+tests avec un moteur d'essai, chacune des dix-huit gardes vue rouge.
 
-**Jamais vu** : les deux autorisations côte à côte dans les Réglages. **Reste** : les essais déjà
-déposés dans `~/Downloads` gardent l'ancien identifiant.
+**Jamais vu** : Vision et `Windows.Media.Ocr` sur une vraie bibliothèque, la durée de
+l'arriéré, la machine pendant qu'il se lit. **Reste** : les codes QR ne se cherchent pas ; la
+recherche ne montre pas l'extrait trouvé ; une version d'avant qui jette une capture laisse son
+texte, que la suivante montre parmi les orphelines.
 
-**En attente d'Yves** : l'essai sur le Mac (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
+### A-7 — Décider la signature des exécutables
+
+**Type :** Décision · **Priorité :** Haute · **Provenance :** A-6, issue #58 · **Dépend de :** A-3
+
+**Tranchée pour macOS** le 2026-11-19 : la version publiée est signée de l'identité Developer
+ID d'Yves et notarisée
+([ADR 0015](docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)) ;
+les versions d'essai gardent leur identité stable
+([ADR 0012](docs/adr/0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md)).
+**Tranchée pour Windows** le 2026-12-01
+([ADR 0047](docs/adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)) :
+le pipeline d'un tag signe `capture-craft.exe` et `ccraft.exe` au nom d'Yves Godart, par
+jsign, avant le zip et donc avant `SHA256SUMS` ; le certificat est un certificat IV chez
+SSL.com, la clé dans eSigner — Artifact Signing est fermé aux particuliers hors des
+États-Unis et du Canada. Une version publiée ne part plus sans signature. **Vu marcher**,
+sous Debian 13 comme le runner : la signature d'essai et sa vérification sur les vrais
+exécutables, l'archive et `SHA256SUMS` qui les portent, `ccraft.exe` signé qui se lance sous
+Wine ; chaque refus du script vu rouge — sans horodatage, autre éditeur, autre racine, deux
+signatures, variables absentes.
+
+**Jamais vu** : une signature par eSigner, et un exécutable signé sous Windows. **Reste** :
+signer n'apporte pas la réputation SmartScreen d'office, et un poste géré peut encore
+refuser un éditeur nouveau.
+
+**En attente d'Yves** : le certificat, les variables du pipeline et le coffre
+([Signer sous Windows](docs/publier-une-version.md#signer-sous-windows)) ; puis la racine
+épinglée, par une demande de fusion. Jusque-là, un tag échoue avant de rien publier.
 
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 
@@ -627,6 +648,25 @@ trancher avant le code — proposé dans l'issue : en dernier, sur l'image déj�
 masquée.
 
 ## Fait
+
+### A-45 — La version d'essai macOS a son propre identifiant
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #69, essai de #60 sur le Mac
+
+L'essai et la version publiée portaient le même identifiant sous deux signatures : macOS ne
+garde qu'une autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la
+retirait à l'autre. L'essai s'appelle désormais `com.yg-devworks.capture-craft.essai`,
+« Capture-Craft essai » ; la publication garde l'identifiant que vérifie la mise à jour
+(ADR 0044). **Vu marcher** : le test des deux identifiants, vu rouge trois fois ; le signataire
+qui refuse l'identifiant publié, sur le Mac ; l'essai déposé par `construire-sur-mac.sh`, signé
+sous `com.yg-devworks.capture-craft.essai`, sans toucher l'autorisation de la version installée.
+
+**Fermé sans l'essai des Réglages**, décidé par Yves le 2026-12-01 : le MacBook Pro n'est plus
+un poste de travail depuis le 2026-11-27, et personne n'est devant son écran pour accorder
+l'autorisation que macOS demande. Les deux autorisations côte à côte dans les Réglages n'ont
+donc **jamais été vues**. Le risque restant est faible : macOS range ces autorisations par
+identifiant, et les deux versions n'en partagent plus. **Reste** : les essais déjà déposés dans
+`~/Downloads` gardent l'ancien identifiant.
 
 ### A-3 — Décider l'architecture
 
