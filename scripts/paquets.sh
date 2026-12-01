@@ -48,8 +48,17 @@ case "$(cat "$prep/marque")" in
   *" essai") signature=--essai ;;
   *) signature=--publication ;;
 esac
-sh scripts/signer-windows.sh "$signature" \
-  "$travail/$windows/capture-craft.exe" "$travail/$windows/ccraft.exe"
+# Une version publiée ne part sans signature que si la préparation l'a lu dans
+# distribution/windows-sans-signature, pour cette version (ADR 0052) ; le LISEZMOI et la
+# release le disent alors. Tout autre état signe. À blanc, la signature d'essai est toujours
+# rejouée : son chemin ne doit pas casser en silence avant la première version signée.
+signature_windows=$(cat "$prep/signature-windows" 2>/dev/null || true)
+if [ "$signature" = --publication ] && [ "$signature_windows" = non-signee ]; then
+  echo "paquets : exécutables Windows de la $version NON signés, comme le déclare distribution/windows-sans-signature (ADR 0052)" >&2
+else
+  sh scripts/signer-windows.sh "$signature" \
+    "$travail/$windows/capture-craft.exe" "$travail/$windows/ccraft.exe"
+fi
 sh scripts/joindre-documents.sh "$prep" "$travail/$windows"
 # Un zip, que l'Explorateur ouvre sans rien installer. L'image du pipeline n'a pas `zip`.
 rm -f "$sortie/$windows.zip"

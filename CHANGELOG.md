@@ -100,10 +100,12 @@ s'écrivent comme avant.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
-- Les exécutables Windows d'une version publiée, `capture-craft.exe` et `ccraft.exe`, sont
-  signés au nom d'Yves Godart, et horodatés : Windows montre leur éditeur, et `SHA256SUMS`
-  porte les exécutables signés. Tant que Microsoft connaît peu cet éditeur, Windows peut
-  encore avertir au premier lancement. ADR 0047 — #58.
+- Le pipeline d'une version sait signer les exécutables Windows, `capture-craft.exe` et
+  `ccraft.exe`, au nom d'Yves Godart, horodatés, avant `SHA256SUMS`. La 0.11.0 part encore
+  sans signature, le certificat n'étant pas là, et le dit : Windows avertit au premier
+  lancement, comme pour la 0.10.0, et le `LISEZMOI.txt` dit comment passer outre. Une version
+  ne part sans signature que si `distribution/windows-sans-signature` la nomme, elle seule.
+  ADR 0047, ADR 0052 — #58.
 
 ### Corrigé
 

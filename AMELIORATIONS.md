@@ -266,7 +266,10 @@ refuser un éditeur nouveau.
 
 **En attente d'Yves** : le certificat, les variables du pipeline et le coffre
 ([Signer sous Windows](docs/publier-une-version.md#signer-sous-windows)) ; puis la racine
-épinglée, par une demande de fusion. Jusque-là, un tag échoue avant de rien publier.
+épinglée, par une demande de fusion. Jusque-là, un tag échoue avant de rien publier, sauf
+s'il est nommé dans `distribution/windows-sans-signature` : le 2026-12-01, Yves publie ainsi la
+0.11.0 sans signature Windows ([ADR 0052](docs/adr/0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md)).
+À la première version signée, retirer ce fichier.
 
 ### A-50 — La sélection : écran entier, dernière zone, zone ajustable
 

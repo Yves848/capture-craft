@@ -89,7 +89,7 @@ fi
 # \x27, sinon le shell coupe le programme et `publier` échoue.
 printf '%s\n' "$archives" | python3 -c '
 import json, sys
-version, tag, registre, notes, sommes, sortie = sys.argv[1:7]
+version, tag, registre, notes, sommes, sortie, signature_windows = sys.argv[1:8]
 liens = []
 for ligne in sys.stdin.read().splitlines():
     fichier, chemin, systeme = ligne.split("|")
@@ -107,12 +107,24 @@ liens.append({
 })
 corps = open(notes, encoding="utf-8").read().strip()
 empreintes = open(sommes, encoding="utf-8").read().strip()
+# Ce que la release dit des exécutables Windows suit ce que paquets.sh en a fait (ADR 0052).
+if signature_windows == "signee":
+    windows = (
+        "les exécutables Windows sont signés au nom d\x27Yves Godart. Tant que Microsoft "
+        "connaît peu cet éditeur, Windows peut encore avertir au premier lancement."
+    )
+elif signature_windows == "non-signee":
+    windows = (
+        "les exécutables Windows de cette version ne sont pas signés : Windows avertit au "
+        "premier lancement, et le `LISEZMOI.txt` dit comment passer outre."
+    )
+else:
+    sys.exit(f"publier : signature-windows « {signature_windows} », attendu signee ou non-signee")
 corps += (
     "\n\n### Installer\n\n"
     "Chaque archive porte un `LISEZMOI.txt` : comment lancer Capture-Craft sur son système, "
     "et les deux réglages à faire une fois. Capture-Craft pour macOS est signé et notarisé "
-    "par Apple ; les exécutables Windows sont signés au nom d\x27Yves Godart. Tant que "
-    "Microsoft connaît peu cet éditeur, Windows peut encore avertir au premier lancement.\n\n"
+    "par Apple ; " + windows + "\n\n"
     "### Empreintes SHA-256\n\n```\n" + empreintes + "\n```\n"
 )
 json.dump({
@@ -121,7 +133,8 @@ json.dump({
     "description": corps,
     "assets": {"links": liens},
 }, open(sortie, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-' "$version" "$tag" "$registre" "$prep/notes.md" "$paquets/SHA256SUMS" "$paquets/release.json"
+' "$version" "$tag" "$registre" "$prep/notes.md" "$paquets/SHA256SUMS" "$paquets/release.json" \
+  "$(cat "$prep/signature-windows" 2>/dev/null || true)"
 
 if [ "$essai" = 1 ]; then
   echo "Essai : la requête de la release $tag est dans $paquets/release.json ; rien n'a été envoyé"
