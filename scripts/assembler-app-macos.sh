@@ -1,6 +1,6 @@
 #!/bin/sh
 # Assemble le paquet `Capture-Craft.app` autour de l'exécutable de l'éditeur, sans le signer.
-# Usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION
+# Usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION GENRE
 #
 # Un seul assemblage pour les deux versions macOS : celle d'essai, que
 # scripts/construire-sur-mac.sh dépose sur le Mac (ADR 0012), et celle qu'on publie,
@@ -10,12 +10,23 @@
 #
 # VERSION : CFBundleShortVersionString, celle de Cargo.toml. CONSTRUCTION : CFBundleVersion,
 # le commit pour un essai, la version pour une publication.
+#
+# GENRE : `publication` ou `essai`. Les deux ne sont pas signées de la même identité, et macOS
+# ne garde qu'une autorisation par identifiant : sous le même, autoriser l'une la retirerait à
+# l'autre. L'essai a donc le sien, et son nom dans les Réglages (ADR 0044). La publication
+# garde celui que vérifie la mise à jour des installations (app/src/mise_a_jour/systeme.rs).
 set -eu
 
-executable=${1:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
-app=${2:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
-version=${3:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
-construction=${4:?usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION}
+usage="usage : sh scripts/assembler-app-macos.sh EXECUTABLE APP VERSION CONSTRUCTION GENRE"
+executable=${1:?$usage}
+app=${2:?$usage}
+version=${3:?$usage}
+construction=${4:?$usage}
+case "${5:?$usage}" in
+  publication) identifiant=com.yg-devworks.capture-craft; nom=Capture-Craft ;;
+  essai) identifiant=com.yg-devworks.capture-craft.essai; nom="Capture-Craft essai" ;;
+  *) echo "assembler l'app : genre inconnu : $5 — publication ou essai" >&2; exit 2 ;;
+esac
 racine=$(cd "$(dirname "$0")/.." && pwd)
 
 # Les deux valeurs entrent telles quelles dans du XML.
@@ -43,9 +54,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Capture-Craft</string>
-  <key>CFBundleDisplayName</key><string>Capture-Craft</string>
-  <key>CFBundleIdentifier</key><string>com.yg-devworks.capture-craft</string>
+  <key>CFBundleName</key><string>$nom</string>
+  <key>CFBundleDisplayName</key><string>$nom</string>
+  <key>CFBundleIdentifier</key><string>$identifiant</string>
   <key>CFBundleExecutable</key><string>capture-craft</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>capture-craft</string>

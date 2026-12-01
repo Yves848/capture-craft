@@ -29,7 +29,7 @@ Ce que les systèmes offrent, vérifié sur leurs liaisons Rust déjà admises :
 
 - **macOS** : Vision, `VNRecognizeTextRequest` (crate `objc2-vision` 0.3), qui détecte la
   langue depuis macOS 13. L'application demande macOS 14
-  (`scripts/assembler-app-macos.sh:57`). Vision lit aussi les codes-barres
+  (`scripts/assembler-app-macos.sh:68`). Vision lit aussi les codes-barres
   (`VNDetectBarcodesRequest`).
 - **Windows** : `Windows.Media.Ocr` (crate `windows` 0.62, déjà présente). Il ne lit que les
   langues dont la reconnaissance est installée, ne détecte pas la langue d'un texte, et refuse

@@ -96,7 +96,7 @@ marque=$("$cible/release/capture-craft" --version)
 nom=capture-craft-$version-macos-arm64
 app="$travail/$nom/Capture-Craft.app"
 mkdir "$travail/$nom"
-sh scripts/assembler-app-macos.sh "$cible/release/capture-craft" "$app" "$version" "$version"
+sh scripts/assembler-app-macos.sh "$cible/release/capture-craft" "$app" "$version" "$version" publication
 cp "$cible/release/ccraft" "$travail/$nom/"
 sh scripts/joindre-documents.sh "$prep" "$travail/$nom"
 

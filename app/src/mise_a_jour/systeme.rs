@@ -40,6 +40,12 @@ const CCRAFT: &str = if cfg!(target_os = "windows") {
     "ccraft"
 };
 
+/// L'identifiant de l'application publiée, celui de son `Info.plist`
+/// (`scripts/assembler-app-macos.sh`, genre `publication`). Une nouvelle version ne remplace
+/// l'installation que signée sous lui. La version d'essai en porte un autre (ADR 0044).
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+const IDENTIFIANT: &str = "com.yg-devworks.capture-craft";
+
 /// L'équipe de l'identité « Developer ID Application » qui signe les versions publiées
 /// (ADR 0015), relevée sur la 0.3.0. Elle n'est pas un secret : toute application signée la
 /// montre. Une version signée d'une autre équipe ne remplace pas celle-ci.
@@ -250,7 +256,7 @@ fn verifier(application: &Path, ccraft: Option<&Path>, version: Version) -> Resu
         )
         .map_err(|e| (m.signature_refusee)(&e))
     };
-    signature(application, "com.yg-devworks.capture-craft")?;
+    signature(application, IDENTIFIANT)?;
     if let Some(ccraft) = ccraft {
         signature(ccraft, "com.yg-devworks.ccraft")?;
     }
@@ -554,6 +560,75 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// L'`Info.plist` que `scripts/assembler-app-macos.sh` écrit pour ce genre.
+    #[cfg(unix)]
+    fn info_plist(genre: &str) -> String {
+        let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let d = dossier(&format!("assembler-{genre}"));
+        let executable = d.join("capture-craft");
+        fs::write(&executable, b"").unwrap();
+        let app = d.join("Capture-Craft.app");
+        let sortie = Command::new("sh")
+            .arg(racine.join("scripts/assembler-app-macos.sh"))
+            .args([executable.as_path(), app.as_path()])
+            .args(["1.2.3", "abc1234", genre])
+            .output()
+            .unwrap();
+        assert!(
+            sortie.status.success(),
+            "{genre} : {}",
+            String::from_utf8_lossy(&sortie.stderr)
+        );
+        let plist = fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
+        let _ = fs::remove_dir_all(&d);
+        plist
+    }
+
+    fn cle<'a>(plist: &'a str, nom: &str) -> &'a str {
+        let ouverture = format!("<key>{nom}</key><string>");
+        let debut = plist
+            .find(&ouverture)
+            .unwrap_or_else(|| panic!("{nom} absent"))
+            + ouverture.len();
+        &plist[debut..debut + plist[debut..].find("</string>").unwrap()]
+    }
+
+    /// La garde d'ADR 0044. La version publiée porte l'identifiant sous lequel la mise à jour
+    /// accepte de remplacer une installation : changé, plus aucune installation ne se
+    /// mettrait à jour. La version d'essai en porte un autre, et son nom : sous le même
+    /// identifiant que l'application installée sur le même Mac, macOS ne garderait qu'une
+    /// autorisation d'enregistrer l'écran pour les deux, et l'accorder à l'une la retirerait
+    /// à l'autre. Un genre inconnu est refusé.
+    #[cfg(unix)]
+    #[test]
+    fn la_version_d_essai_n_a_pas_l_identifiant_publie() {
+        let publiee = info_plist("publication");
+        assert_eq!(cle(&publiee, "CFBundleIdentifier"), IDENTIFIANT);
+        assert_eq!(cle(&publiee, "CFBundleName"), "Capture-Craft");
+        let essai = info_plist("essai");
+        assert_eq!(
+            cle(&essai, "CFBundleIdentifier"),
+            "com.yg-devworks.capture-craft.essai"
+        );
+        assert_eq!(cle(&essai, "CFBundleName"), "Capture-Craft essai");
+        assert_eq!(cle(&essai, "CFBundleDisplayName"), "Capture-Craft essai");
+        assert_eq!(cle(&essai, "CFBundleVersion"), "abc1234");
+
+        // Tout est là pour assembler, sauf un genre connu : seul lui peut faire refuser.
+        let d = dossier("assembler-inconnu");
+        fs::write(d.join("x"), b"").unwrap();
+        let refus = Command::new("sh")
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/assembler-app-macos.sh"))
+            .args([d.join("x").as_path(), d.join("X.app").as_path()])
+            .args(["1.2.3", "abc1234", "beta"])
+            .output()
+            .unwrap();
+        assert!(!refus.status.success(), "le genre « beta » est accepté");
+        assert!(String::from_utf8_lossy(&refus.stderr).contains("genre inconnu"));
+        assert!(!d.join("X.app").exists());
+        let _ = fs::remove_dir_all(&d);
     }
 
     /// L'UTF-8 valide se lit tel quel, avant toute page de code : lu en 1252, « révocation »
