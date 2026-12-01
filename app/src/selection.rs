@@ -15,6 +15,13 @@
 //! Une **barre des modes**, en bas de l'écran du pointeur, les montre et se clique — ce que
 //! fait la barre de ⇧⌘5 sous macOS.
 //!
+//! **La couleur sous le pointeur** (issue #66) : en zone et en texte, une loupe suit le
+//! pointeur, et écrit dessous la couleur du pixel qu'elle cerne, `#rrvvbb` — l'écriture des
+//! couleurs du document et de la configuration. `C` la copie, comme Snipaste et PixPin :
+//! rien ne se capture, la sélection se ferme. Elle se lit dans l'image figée entière, pas
+//! dans la texture, que la carte graphique peut avoir reçue réduite. Sans loupe — en mode
+//! fenêtre, sur la barre —, `C` ne fait rien : on ne copie pas une couleur qu'on n'a pas vue.
+//!
 //! **Plusieurs écrans** (issue #23) : la sélection commence sur l'écran où est le pointeur
 //! au moment du raccourci — sa fenêtre prend le clavier, et la barre des modes y paraît
 //! dès la première image —, et elle suit le pointeur d'un écran à l'autre. Sous macOS, la
@@ -36,7 +43,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ccraft_coeur::{ImageRvba, RectPx};
+use ccraft_coeur::{Couleur, ImageRvba, RectPx};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, CursorIcon, FontId, Pos2, Rect, Stroke, StrokeKind,
     TextureOptions, Vec2, ViewportBuilder, ViewportId,
@@ -200,6 +207,8 @@ pub enum Action {
         zone: RectPx,
         sur_une_ligne: bool,
     },
+    /// La couleur du pixel sous le pointeur, que `C` copie (issue #66) : rien ne se capture.
+    Couleur(Couleur),
 }
 
 /// Ce que les fenêtres de sélection partagent : le mode, l'écran où est le pointeur, et la
@@ -358,7 +367,7 @@ pub fn vue(
 
     let taille_image = [fige.image.largeur(), fige.image.hauteur()];
     let vue = [cadre.width(), cadre.height()];
-    let (pointeur, pressee, enfoncee, relachee, echap, vers, maj) = ui.input(|i| {
+    let (pointeur, pressee, enfoncee, relachee, echap, vers, maj, copier) = ui.input(|i| {
         let vers = if i.key_pressed(egui::Key::F) || i.key_pressed(egui::Key::Space) {
             Some(Mode::Fenetre)
         } else if i.key_pressed(egui::Key::T) {
@@ -374,6 +383,8 @@ pub fn vue(
             i.key_pressed(egui::Key::Escape),
             vers,
             i.modifiers.shift,
+            // ⌘C et Ctrl+C arrivent en `Event::Copy`, pas en touche : seul C copie.
+            i.key_pressed(egui::Key::C),
         )
     });
     let dedans = pointeur.filter(|p| cadre.contains(*p));
@@ -432,10 +443,16 @@ pub fn vue(
         let zones: Vec<RectPx> = fige.fenetres.iter().map(|f| f.zone).collect();
         dedans.and_then(|p| fenetre_sous(vers_image(p), &zones))
     };
+    // Sur l'écran, hors de la barre : là où se dessinent le réticule et la loupe.
+    let pointeur_libre = dedans.filter(|p| !sur_la_barre(*p));
+    // La loupe se montre, et sa couleur se copie, là où une zone se trace.
+    let sous_la_loupe = |mode: Mode| pointeur_libre.filter(|_| mode.trace());
 
     let mut action = Action::Rien;
     if echap {
         action = Action::Annulee;
+    } else if copier && let Some(p) = sous_la_loupe(mode) {
+        action = Action::Couleur(couleur_sous(&fige.image, cadre, p));
     } else if let Some(vers) = vers {
         mode = mode.bascule(vers);
         fige.appui = None;
@@ -506,7 +523,6 @@ pub fn vue(
             peintre.rect_filled(bande, 0.0, couleur);
         }
     };
-    let pointeur_libre = dedans.filter(|p| !sur_la_barre(*p));
     if let Some(texture) = &fige.texture {
         let tout = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
         peintre.image(texture.id(), cadre, tout, Color32::WHITE);
@@ -554,12 +570,6 @@ pub fn vue(
                 }
             },
         }
-
-        if mode.trace()
-            && let Some(p) = pointeur_libre
-        {
-            loupe(peintre, texture.id(), cadre, p, taille_image);
-        }
     }
     if let Some(b) = &la_barre {
         dessiner_la_barre(
@@ -569,6 +579,12 @@ pub fn vue(
             pointeur,
             matches!(fige.appui, Some(Appui::Barre(_))),
         );
+    }
+    // Par-dessus la barre : sa couleur ne s'y cache pas quand le pointeur est juste au-dessus
+    // d'elle. Sur la barre, il n'y a pas de loupe.
+    if let (Some(texture), Some(p)) = (&fige.texture, sous_la_loupe(mode)) {
+        let couleur = couleur_sous(&fige.image, cadre, p);
+        loupe(peintre, texture.id(), cadre, p, taille_image, couleur);
     }
     ctx.set_cursor_icon(match (mode, pointeur_libre) {
         (_, None) => CursorIcon::Default,
@@ -701,46 +717,125 @@ fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, mode: Mode, pointeur: Option<Pos2
     );
 }
 
-/// Un agrandissement ×8 des pixels sous le pointeur, dessiné avec la texture déjà chargée.
+/// Le pixel de l'image sous le pointeur : celui que la loupe cerne en son milieu. Le bord
+/// droit et le bas du cadre comptent encore comme l'écran (`Rect::contains`) : ils donnent
+/// la dernière colonne et la dernière ligne, pas un pixel hors de l'image.
+fn pixel_sous(pointeur: Pos2, cadre: Rect, taille_image: [u32; 2]) -> [u32; 2] {
+    let axe = |p: f32, debut: f32, etendue: f32, taille: u32| {
+        let i = ((p - debut) / etendue.max(1.0) * taille as f32).floor();
+        // `as` sature, et rend 0 pour NaN.
+        (i as u32).min(taille.saturating_sub(1))
+    };
+    [
+        axe(pointeur.x, cadre.min.x, cadre.width(), taille_image[0]),
+        axe(pointeur.y, cadre.min.y, cadre.height(), taille_image[1]),
+    ]
+}
+
+/// La couleur du pixel sous le pointeur, lue dans l'image figée entière (issue #66). Un
+/// écran est opaque : son opacité n'y est pas.
+fn couleur_sous(image: &ImageRvba, cadre: Rect, pointeur: Pos2) -> Couleur {
+    let [x, y] = pixel_sous(pointeur, cadre, [image.largeur(), image.hauteur()]);
+    let [r, v, b, _] = image.pixel(x, y);
+    Couleur::opaque(r, v, b)
+}
+
+/// Un agrandissement ×8 des pixels sous le pointeur, dessiné avec la texture déjà chargée,
+/// et dessous, la couleur de celui du milieu (issue #66). La loupe avance d'un pixel
+/// entier : le pixel du milieu, cerné, est exactement celui dont la couleur s'écrit — sans
+/// quoi la croix tomberait entre deux pixels, et l'on ne saurait pas lequel est copié.
 fn loupe(
     peintre: &egui::Painter,
     texture: egui::TextureId,
     cadre: Rect,
     pointeur: Pos2,
     taille_image: [u32; 2],
+    couleur: Couleur,
 ) {
     const PIXELS_VUS: f32 = 21.0;
     const COTE: f32 = 168.0;
+    const ECART: f32 = 6.0;
+    const BANDE: f32 = 28.0;
     let (l, h) = (taille_image[0] as f32, taille_image[1] as f32);
-    let centre = Pos2::new(
-        (pointeur.x - cadre.min.x) / cadre.width() * l,
-        (pointeur.y - cadre.min.y) / cadre.height() * h,
-    );
+    let [px, py] = pixel_sous(pointeur, cadre, taille_image);
+    let centre = Pos2::new(px as f32 + 0.5, py as f32 + 0.5);
     let demi = PIXELS_VUS / 2.0;
     let uv = Rect::from_min_max(
         Pos2::new((centre.x - demi) / l, (centre.y - demi) / h),
         Pos2::new((centre.x + demi) / l, (centre.y + demi) / h),
     );
+    // La loupe et sa bande tiennent ensemble dans l'écran.
+    let hauteur = COTE + ECART + BANDE;
     let mut coin = pointeur + Vec2::new(24.0, 24.0);
     if coin.x + COTE > cadre.max.x {
         coin.x = pointeur.x - 24.0 - COTE;
     }
-    if coin.y + COTE > cadre.max.y {
-        coin.y = pointeur.y - 24.0 - COTE;
+    if coin.y + hauteur > cadre.max.y {
+        coin.y = pointeur.y - 24.0 - hauteur;
     }
     let zone = Rect::from_min_size(coin, Vec2::splat(COTE));
+    let vue = zone.shrink(1.0);
     peintre.rect_filled(zone, 6.0, Color32::BLACK);
-    peintre.image(texture, zone.shrink(1.0), uv, Color32::WHITE);
+    peintre.image(texture, vue, uv, Color32::WHITE);
     peintre.rect_stroke(
         zone,
         6.0,
         Stroke::new(2.0, Color32::WHITE),
         StrokeKind::Outside,
     );
+    // La croix s'arrête au pixel du milieu, qu'elle cerne sans le couvrir : c'est sa
+    // couleur qu'on lit.
     let milieu = zone.center();
+    let cerne = Rect::from_center_size(milieu, Vec2::splat(vue.width() / PIXELS_VUS));
     let trait_fin = Stroke::new(1.0, Color32::from_rgb(255, 80, 80));
-    peintre.hline(zone.x_range(), milieu.y, trait_fin);
-    peintre.vline(milieu.x, zone.y_range(), trait_fin);
+    peintre.hline(zone.left()..=cerne.left(), milieu.y, trait_fin);
+    peintre.hline(cerne.right()..=zone.right(), milieu.y, trait_fin);
+    peintre.vline(milieu.x, zone.top()..=cerne.top(), trait_fin);
+    peintre.vline(milieu.x, cerne.bottom()..=zone.bottom(), trait_fin);
+    peintre.rect_stroke(
+        cerne,
+        0.0,
+        Stroke::new(1.0, Color32::BLACK),
+        StrokeKind::Outside,
+    );
+    peintre.rect_stroke(
+        cerne.expand(1.0),
+        0.0,
+        Stroke::new(1.0, Color32::WHITE),
+        StrokeKind::Outside,
+    );
+
+    let bande = Rect::from_min_size(
+        zone.left_bottom() + Vec2::new(0.0, ECART),
+        Vec2::new(COTE, BANDE),
+    );
+    peintre.rect_filled(bande, 6.0, Color32::from_black_alpha(200));
+    let pastille = Rect::from_center_size(
+        Pos2::new(bande.left() + 15.0, bande.center().y),
+        Vec2::splat(14.0),
+    );
+    let teinte = Color32::from_rgb(couleur.r, couleur.v, couleur.b);
+    peintre.rect_filled(pastille, 3.0, teinte);
+    peintre.rect_stroke(
+        pastille,
+        3.0,
+        Stroke::new(1.0, Color32::from_white_alpha(170)),
+        StrokeKind::Outside,
+    );
+    peintre.text(
+        Pos2::new(pastille.right() + 7.0, bande.center().y),
+        Align2::LEFT_CENTER,
+        couleur.to_string(),
+        FontId::monospace(13.0),
+        Color32::WHITE,
+    );
+    peintre.text(
+        Pos2::new(bande.right() - 8.0, bande.center().y),
+        Align2::RIGHT_CENTER,
+        tr().selection.copier_la_couleur,
+        FontId::proportional(apparence::mesures().petit),
+        Color32::from_white_alpha(170),
+    );
 }
 
 #[cfg(test)]
@@ -797,9 +892,37 @@ mod tests {
         textes: Vec<String>,
     }
 
+    /// Une image dont chaque pixel dit où il est : rouge, la colonne ; vert, la ligne ; bleu,
+    /// leurs bits de poids fort. Une couleur lue désigne un seul pixel.
+    fn image_codee(largeur: u32, hauteur: u32) -> ImageRvba {
+        let mut octets = Vec::with_capacity(largeur as usize * hauteur as usize * 4);
+        for y in 0..hauteur {
+            for x in 0..largeur {
+                let fort = ((x >> 8) << 4 | (y >> 8)) as u8;
+                octets.extend_from_slice(&[x as u8, y as u8, fort, 255]);
+            }
+        }
+        ImageRvba::new(largeur, hauteur, octets).unwrap()
+    }
+
+    /// L'écran de [`ecran`], 1280 × 720 points, son image codée à `densite` pixels par point.
+    fn ecran_code(densite: u32) -> EcranFige {
+        let mut fige = ecran();
+        fige.ecran.unite_par_point = f64::from(densite);
+        EcranFige::new(fige.ecran, image_codee(1280 * densite, 720 * densite), &[])
+    }
+
+    fn couleur_du_pixel(fige: &EcranFige, x: u32, y: u32) -> Couleur {
+        let [r, v, b, _] = fige.image.pixel(x, y);
+        Couleur::opaque(r, v, b)
+    }
+
     impl Banc {
         fn new() -> Banc {
-            let fige = ecran();
+            Banc::sur(ecran())
+        }
+
+        fn sur(fige: EcranFige) -> Banc {
             let commun = partage(std::slice::from_ref(&fige), 0);
             Banc {
                 ctx: egui::Context::default(),
@@ -1170,6 +1293,114 @@ mod tests {
         banc.au_premier_plan = Some(false);
         banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
         assert!(!banc.premier_plan_demande);
+    }
+
+    /// L'issue #66 : la loupe écrit la couleur du pixel sous le pointeur, et C la copie, sans
+    /// rien capturer. Sur un écran de densité 2, c'est un pixel de l'image entière, pas un
+    /// point de l'écran : le point (100,7 ; 50,2) tombe sur le pixel (201, 100).
+    #[test]
+    fn la_loupe_ecrit_la_couleur_sous_le_pointeur_et_c_la_copie() {
+        for (densite, pixel) in [(1, [100, 50]), (2, [201, 100])] {
+            let mut banc = Banc::sur(ecran_code(densite));
+            let attendue = couleur_du_pixel(&banc.fige, pixel[0], pixel[1]);
+            banc.passe(vec![Event::PointerMoved(Pos2::new(100.7, 50.2))]);
+            assert!(
+                banc.textes.contains(&attendue.to_string()),
+                "densité {densite} : {attendue} attendue dans {:?}",
+                banc.textes
+            );
+            assert!(
+                banc.textes
+                    .iter()
+                    .any(|t| t == tr().selection.copier_la_couleur)
+            );
+            assert_eq!(
+                banc.touche(Key::C),
+                Action::Couleur(attendue),
+                "densité {densite}"
+            );
+            assert_eq!(banc.mode(), Mode::Zone);
+        }
+        // En mode texte aussi, où une zone se trace de même.
+        let mut banc = Banc::sur(ecran_code(1));
+        banc.touche(Key::T);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(300.0, 200.0))]);
+        assert_eq!(
+            banc.touche(Key::C),
+            Action::Couleur(couleur_du_pixel(&banc.fige, 300, 200))
+        );
+    }
+
+    /// La couleur se peint par-dessus la barre des modes : le pointeur juste au-dessus d'elle,
+    /// la loupe descend sur la barre, et c'est sa bande qu'on doit lire.
+    #[test]
+    fn la_couleur_se_peint_par_dessus_la_barre() {
+        let mut banc = Banc::sur(ecran_code(1));
+        banc.passe(Vec::new());
+        let b = barre(
+            &banc.ctx,
+            Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0)),
+            Mode::Zone,
+        );
+        let ici = Pos2::new(b.cadre.center().x, b.cadre.top() - 120.0);
+        banc.passe(vec![Event::PointerMoved(ici)]);
+        let couleur = couleur_du_pixel(&banc.fige, ici.x as u32, ici.y as u32).to_string();
+        let rang = |texte: &str| {
+            banc.textes
+                .iter()
+                .position(|t| t == texte)
+                .unwrap_or_else(|| panic!("« {texte} » absent de {:?}", banc.textes))
+        };
+        assert!(
+            rang(&couleur) > rang(consigne(Mode::Zone)),
+            "{:?}",
+            banc.textes
+        );
+    }
+
+    /// Le bas et la droite de l'écran sont encore l'écran : le dernier pixel, pas une
+    /// lecture hors de l'image — qui ferait tomber la sélection.
+    #[test]
+    fn au_bord_de_l_ecran_c_copie_le_dernier_pixel() {
+        for densite in [1, 2] {
+            let mut banc = Banc::sur(ecran_code(densite));
+            let dernier = couleur_du_pixel(&banc.fige, 1280 * densite - 1, 720 * densite - 1);
+            banc.passe(vec![Event::PointerMoved(Pos2::new(1280.0, 720.0))]);
+            assert_eq!(
+                banc.touche(Key::C),
+                Action::Couleur(dernier),
+                "densité {densite}"
+            );
+        }
+    }
+
+    /// Sans loupe, pas de couleur : C ne fait rien en mode fenêtre, sur la barre des modes,
+    /// ni pointeur hors de l'écran — et la sélection reste ouverte, dans son mode.
+    #[test]
+    fn sans_loupe_c_ne_copie_rien() {
+        let mut banc = Banc::new();
+        banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        banc.touche(Key::F);
+        assert_eq!(banc.touche(Key::C), Action::Rien);
+        assert_eq!(banc.mode(), Mode::Fenetre);
+        assert!(
+            !banc.textes.iter().any(|t| t.starts_with('#')),
+            "{:?}",
+            banc.textes
+        );
+
+        banc.touche(Key::F);
+        let b = barre(
+            &banc.ctx,
+            Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0)),
+            Mode::Zone,
+        );
+        banc.passe(vec![Event::PointerMoved(b.consigne + Vec2::new(4.0, 0.0))]);
+        assert_eq!(banc.touche(Key::C), Action::Rien);
+
+        banc.passe(vec![Event::PointerGone]);
+        assert_eq!(banc.touche(Key::C), Action::Rien);
+        assert_eq!(banc.mode(), Mode::Zone);
     }
 
     #[test]
