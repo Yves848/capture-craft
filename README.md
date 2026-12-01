@@ -62,7 +62,10 @@ Les versions publiées sont sur la page
 archive par système, chacune avec son `LISEZMOI.txt` :
 
 - **macOS** 14 ou plus récent, Mac à puce Apple — signé et notarisé par Apple ;
-- **Windows** 11 — non signé : Windows avertit au premier lancement ;
+- **Windows** 11 — signé au nom d'Yves Godart à partir de la version qui suit la 0.10.0
+  ([ADR 0047](docs/adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)) ;
+  les précédentes ne le sont pas. Tant que Microsoft connaît peu l'éditeur,
+  Windows peut encore avertir au premier lancement ;
 - **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande ; la capture de
   l'écran n'y existe pas encore.
 

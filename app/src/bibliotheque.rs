@@ -1,7 +1,8 @@
 //! La bibliothèque sur disque — ADR 0011 : l'écriture des fichiers que le cœur nomme.
 //!
 //! `Images/Capture-Craft/`, un dossier par mois ; l'image aplatie à la vue, l'image
-//! d'origine et son document à l'écart, dans `.originaux/`. La variable d'environnement
+//! d'origine, son document et le texte qu'on y a lu à l'écart, dans `.originaux/`
+//! (ADR 0048). La variable d'environnement
 //! `CAPTURE_CRAFT_BIBLIOTHEQUE` en déplace la racine — pour les essais.
 //!
 //! La panne silencieuse gardée ici : **ce qui sort de l'outil est aplati**. La vignette, le
@@ -20,7 +21,7 @@ use std::time::SystemTime;
 
 use ccraft_coeur::{
     DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, OrigineChargee,
-    Provenance, decoder_png, encoder_png,
+    Provenance, TexteDeCapture, decoder_png, encoder_png,
 };
 
 use crate::configuration::{self, Tampon};
@@ -347,7 +348,8 @@ pub fn document_de_l_image(image: &Path) -> Option<PathBuf> {
 // --- Le gestionnaire de bibliothèque (issue #10) : lire, chercher, jeter ---------------------
 //
 // Il n'y a pas d'index : la bibliothèque se relit sur le disque à chaque fois, d'après les
-// noms de l'ADR 0011 (spécification, § 5.6 — un index n'est jamais la source).
+// noms de l'ADR 0011 (spécification, § 5.6 — un index n'est jamais la source). Le texte lu
+// dans chaque image d'origine se relit de même, de son fichier (ADR 0048).
 
 /// Ce qui change quand un fichier est réécrit : sa taille et sa date. L'aperçu d'une image
 /// visible se recharge quand elle change — après un enregistrement de l'éditeur.
@@ -358,9 +360,9 @@ fn signature(chemin: &Path) -> Option<Signature> {
     Some((meta.len(), meta.modified().ok()))
 }
 
-/// Une capture telle que la bibliothèque la trouve sur le disque. Les trois chemins sont
-/// ceux de l'ADR 0011, que le fichier existe ou non : une suppression ou une restauration
-/// les reprend par le nom, pas d'après ce que la lecture a trouvé.
+/// Une capture telle que la bibliothèque la trouve sur le disque. Les quatre chemins sont
+/// ceux des ADR 0011 et 0048, que le fichier existe ou non : une suppression ou une
+/// restauration les reprend par le nom, pas d'après ce que la lecture a trouvé.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fiche {
     /// `2026-11`.
@@ -370,16 +372,39 @@ pub struct Fiche {
     pub visible: PathBuf,
     pub document: PathBuf,
     pub originale: PathBuf,
+    /// Le texte lu dans l'image d'origine (ADR 0048).
+    pub texte: PathBuf,
     /// Ce que la lecture a trouvé de l'image visible : sa signature, `None` si elle manque.
     pub signature: Option<Signature>,
     pub avec_document: bool,
     pub avec_originale: bool,
+    pub avec_texte: bool,
     /// Ce que dit le document, s'il a pu être lu.
     pub provenance: Option<Provenance>,
     pub annotations: usize,
     pub dimensions: Option<(u32, u32)>,
+    /// L'empreinte de l'image d'origine que désigne le document, s'il a pu être lu.
+    pub empreinte: Option<String>,
+    /// Ce que la bibliothèque sait du texte de son image d'origine.
+    pub texte_lu: TexteLu,
     /// Le document existe mais ne se lit pas : un échec se voit.
     pub probleme: Option<String>,
+}
+
+/// Ce que la bibliothèque sait du texte lu dans l'image d'origine d'une capture (ADR 0048).
+#[derive(Clone, Debug, PartialEq)]
+pub enum TexteLu {
+    /// Rien n'en dit : pas encore lu, ou une capture sans document.
+    Aucun,
+    /// Lu sur l'image d'origine que désigne le document : le texte tel que la recherche le
+    /// compare, déjà passé par [`normaliser`].
+    Lu(String),
+    /// Lu sur une autre image d'origine — celle d'avant un assemblage. Il dirait ce que la
+    /// capture ne montre plus : la recherche l'ignore, et il se relit.
+    Perime,
+    /// Un fichier que cette version ne lit pas — un autre format, une autre version, un
+    /// fichier abîmé à la main : ni cherché, ni remplacé.
+    Illisible,
 }
 
 impl Fiche {
@@ -389,6 +414,16 @@ impl Fiche {
             visible: self.visible.clone(),
             document: self.document.clone(),
         }
+    }
+
+    /// Le texte de son image d'origine est à lire : la capture a son image visible, son
+    /// document et son original, et rien de lisible ne dit ce que montre cet original.
+    pub fn texte_a_lire(&self) -> bool {
+        self.signature.is_some()
+            && self.avec_document
+            && self.avec_originale
+            && self.empreinte.is_some()
+            && matches!(self.texte_lu, TexteLu::Aucun | TexteLu::Perime)
     }
 
     /// L'application d'où vient la capture : celle de sa provenance, sinon la fin de son
@@ -478,6 +513,7 @@ struct Trouve {
     visible: Option<PathBuf>,
     document: bool,
     originale: bool,
+    texte: bool,
 }
 
 impl Bibliotheque {
@@ -505,6 +541,10 @@ impl Bibliotheque {
                         .entry((mois, e.nom().to_owned()))
                         .or_default()
                         .document = true;
+                } else if let Some(e) =
+                    Emplacement::du_texte(DOSSIER_DES_ORIGINAUX, &mois, &fichier)
+                {
+                    trouves.entry((mois, e.nom().to_owned())).or_default().texte = true;
                 } else if let Some(e) = Emplacement::de_l_image_visible(&mois, &fichier) {
                     trouves
                         .entry((mois, e.nom().to_owned()))
@@ -581,12 +621,16 @@ impl Bibliotheque {
                 .unwrap_or_else(|| sous(&self.racine, &e.image_visible())),
             document: sous(&self.racine, &e.document()),
             originale: sous(&self.racine, &e.image_originale()),
+            texte: sous(&self.racine, &e.texte()),
             signature: trouve.visible.as_deref().and_then(signature),
             avec_document: trouve.document,
             avec_originale: trouve.originale,
+            avec_texte: trouve.texte,
             provenance: None,
             annotations: 0,
             dimensions: None,
+            empreinte: None,
+            texte_lu: TexteLu::Aucun,
             probleme: None,
             mois,
             nom,
@@ -600,6 +644,10 @@ impl Bibliotheque {
                     fiche.annotations = document.annotations.len();
                     fiche.dimensions = Some((document.origine.largeur, document.origine.hauteur));
                     fiche.provenance = document.provenance;
+                    if trouve.texte {
+                        fiche.texte_lu = texte_lu(&fiche.texte, &document.origine.sha256);
+                    }
+                    fiche.empreinte = Some(document.origine.sha256);
                 }
                 // L'erreur de lecture se présente déjà : « document illisible : … ».
                 Err(e) => fiche.probleme = Some(e),
@@ -607,6 +655,74 @@ impl Bibliotheque {
         }
         fiche
     }
+}
+
+/// Ce que dit le fichier de texte `chemin` pour l'image d'origine d'empreinte `empreinte`.
+/// Un fichier qui ne se lit pas est [`TexteLu::Illisible`] comme un fichier d'un autre
+/// format : il ne fait rien trouver, et la lecture en tâche de fond ne le remplace pas.
+fn texte_lu(chemin: &Path, empreinte: &str) -> TexteLu {
+    match fs::read_to_string(chemin)
+        .ok()
+        .as_deref()
+        .and_then(TexteDeCapture::lire)
+    {
+        Some(texte) if texte.vaut_pour(empreinte) => TexteLu::Lu(normaliser(texte.texte())),
+        Some(_) => TexteLu::Perime,
+        None => TexteLu::Illisible,
+    }
+}
+
+// --- Le texte des captures (issue #63, ADR 0048) ----------------------------------------------
+
+impl Bibliotheque {
+    /// Les captures dont le texte est à lire ([`Fiche::texte_a_lire`]), de la plus récente à
+    /// la plus ancienne : celle qu'on vient de prendre d'abord.
+    pub fn a_lire(&self) -> Vec<Fiche> {
+        self.inventaire()
+            .captures
+            .into_iter()
+            .filter(Fiche::texte_a_lire)
+            .collect()
+    }
+}
+
+/// Lit par `moteur` le texte de l'image d'origine de `fiche`, et l'écrit à côté de son
+/// document. Rend `false` quand la capture a changé pendant la lecture — un assemblage
+/// enregistré, une mise à la corbeille : rien n'est écrit, et la passe suivante la reprend
+/// telle qu'elle est devenue.
+///
+/// Les pannes gardées ici :
+///
+/// - **le texte d'une autre image** : seul l'original que désigne le document se lit, et le
+///   texte dit l'empreinte des octets lus. Il ne s'écrit que si le document les désigne
+///   encore une fois la lecture finie ;
+/// - **un texte qui survit à sa capture** : il dit ce que les masques cachent. Une capture
+///   jetée pendant la lecture a déjà perdu son original — la corbeille le prend d'abord
+///   (ADR 0014) — : sans original, rien ne s'écrit.
+pub fn lire_le_texte(
+    fiche: &Fiche,
+    moteur: &mut dyn FnMut(&ImageRvba) -> Result<ccraft_coeur::TexteReconnu, String>,
+) -> Result<bool, String> {
+    let document = lire_le_document(&fiche.document)?;
+    let png = fs::read(&fiche.originale)
+        .map_err(|e| textes::deux_points(fiche.originale.display(), e))?;
+    document.origine.verifier(&png).map_err(|e| e.to_string())?;
+    let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
+    let texte = TexteDeCapture::new(&document.origine.sha256, &moteur(&image)?)
+        .expect("une empreinte vérifiée sur les octets de l'original en est une");
+    let encore = fiche.originale.is_file()
+        && lire_le_document(&fiche.document)
+            .is_ok_and(|document| texte.vaut_pour(&document.origine.sha256));
+    if !encore {
+        return Ok(false);
+    }
+    ecrire(&fiche.texte, texte.ecrire().as_bytes())?;
+    Ok(true)
+}
+
+fn lire_le_document(chemin: &Path) -> Result<Document, String> {
+    let json = fs::read_to_string(chemin).map_err(|e| textes::deux_points(chemin.display(), e))?;
+    Document::lire(&json).map_err(|e| e.to_string())
 }
 
 /// Les fichiers des dossiers de mois sous `racine` : `(mois, fichier, chemin)`. Ce qui
@@ -688,8 +804,10 @@ pub fn normaliser(texte: &str) -> String {
 }
 
 /// Une capture répond à une recherche si chacun de ses mots se trouve dans son nom — date,
-/// heure, application —, son mois en lettres, ou sa provenance : application, titre de la
-/// fenêtre. Le texte reconnu dans l'image viendra s'y ajouter (spécification, § 4.1).
+/// heure, application —, son mois en lettres, sa provenance — application, titre de la
+/// fenêtre —, ou le texte lu dans son image d'origine (spécification, § 4.1 ; ADR 0048).
+/// Ce texte comprend ce que les masques cachent : la recherche trouve une capture par un
+/// mot masqué, et ne le montre pas.
 ///
 /// Le mois s'y écrit dans toutes les langues de l'application, pas seulement celle de
 /// l'interface : « novembre » trouve encore la capture après qu'on est passé à l'anglais.
@@ -712,7 +830,12 @@ pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
         botte.extend(p.fenetre.clone());
     }
     let botte = normaliser(&botte.join("\n"));
-    mots.iter().all(|mot| botte.contains(mot.as_str()))
+    let texte = match &fiche.texte_lu {
+        TexteLu::Lu(texte) => texte.as_str(),
+        TexteLu::Aucun | TexteLu::Perime | TexteLu::Illisible => "",
+    };
+    mots.iter()
+        .all(|mot| botte.contains(mot.as_str()) || texte.contains(mot.as_str()))
 }
 
 /// Où va un fichier qu'on jette.
@@ -740,15 +863,22 @@ impl Corbeille for CorbeilleDuSysteme {
     }
 }
 
-/// Met une capture à la corbeille — ADR 0014 : l'image d'origine, puis le document, puis
-/// l'image visible, chacun repris par son nom, et l'on s'arrête au premier échec.
+/// Met une capture à la corbeille — ADR 0014 : l'image d'origine, puis le texte qu'on y a
+/// lu (ADR 0048), puis le document, puis l'image visible, chacun repris par son nom, et l'on
+/// s'arrête au premier échec.
 ///
 /// La panne gardée ici : **un original qui reste sans qu'on le voie**. L'image visible part
 /// en dernier : tant qu'elle est là, la capture reste dans la bibliothèque, et une
 /// suppression interrompue se voit et se reprend. Dans l'ordre inverse, un échec laisserait
-/// dans le dossier caché ce que les masques cachent, et plus rien ne le montrerait.
+/// dans le dossier caché ce que les masques cachent, et plus rien ne le montrerait. Le texte
+/// le dit aussi, en lettres : il part avec l'original, avant le document.
 pub fn jeter(fiche: &Fiche, corbeille: &dyn Corbeille) -> Result<(), String> {
-    for chemin in [&fiche.originale, &fiche.document, &fiche.visible] {
+    for chemin in [
+        &fiche.originale,
+        &fiche.texte,
+        &fiche.document,
+        &fiche.visible,
+    ] {
         if fs::symlink_metadata(chemin).is_ok() {
             corbeille.jeter(chemin)?;
         }
@@ -1683,13 +1813,17 @@ mod tests {
         }
     }
 
+    /// Le texte lu dit ce que les masques cachent : il part avec l'original, avant le
+    /// document et l'image visible (ADR 0014, ADR 0048).
     #[test]
-    fn jeter_met_les_trois_fichiers_a_la_corbeille_l_original_d_abord() {
+    fn jeter_met_les_quatre_fichiers_a_la_corbeille_l_original_et_son_texte_d_abord() {
         let racine = dossier("jeter");
         let bibliotheque = Bibliotheque::a(racine.clone());
         bibliotheque
             .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
             .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert!(lire_le_texte(&fiche, &mut moteur(&["Jeton : 4f9a"])).unwrap());
         let fiche = bibliotheque.inventaire().captures.remove(0);
         let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), None);
         jeter(&fiche, &corbeille).unwrap();
@@ -1697,6 +1831,7 @@ mod tests {
             *corbeille.jetes.borrow(),
             [
                 fiche.originale.clone(),
+                fiche.texte.clone(),
                 fiche.document.clone(),
                 fiche.visible.clone()
             ]
@@ -1711,12 +1846,14 @@ mod tests {
     /// ce qui reste. Jamais un original seul, que plus rien ne montrerait.
     #[test]
     fn une_suppression_interrompue_laisse_la_capture_visible_et_se_reprend() {
-        for refuse in [0, 1, 2] {
+        for refuse in [0, 1, 2, 3] {
             let racine = dossier(&format!("interrompue-{refuse}"));
             let bibliotheque = Bibliotheque::a(racine.clone());
             bibliotheque
                 .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
                 .unwrap();
+            let fiche = bibliotheque.inventaire().captures.remove(0);
+            assert!(lire_le_texte(&fiche, &mut moteur(&["Jeton : 4f9a"])).unwrap());
             let fiche = bibliotheque.inventaire().captures.remove(0);
             let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), Some(refuse));
             assert!(jeter(&fiche, &corbeille).is_err(), "échec non dit");
@@ -1852,6 +1989,267 @@ mod tests {
         assert_eq!(sans_document.image, sortie.image);
         assert_eq!(sans_document.png, fs::read(&fiche.visible).unwrap());
         let _ = fs::remove_dir_all(&racine);
+    }
+
+    // --- Le texte des captures (issue #63, ADR 0048) ----------------------------------------
+
+    /// Un moteur d'essai : il rend ces rangées, quelle que soit l'image.
+    fn moteur(
+        rangees: &[&str],
+    ) -> impl FnMut(&ImageRvba) -> Result<ccraft_coeur::TexteReconnu, String> + use<> {
+        let rangees: Vec<String> = rangees.iter().map(|r| (*r).to_owned()).collect();
+        move |_| Ok(rangees_lues(&rangees))
+    }
+
+    fn rangees_lues(rangees: &[String]) -> ccraft_coeur::TexteReconnu {
+        ccraft_coeur::TexteReconnu::ranger(rangees.iter().enumerate().map(|(i, texte)| {
+            ccraft_coeur::LigneLue {
+                texte: texte.clone(),
+                cadre: [0.0, 30.0 * i as f32, 200.0, 20.0],
+            }
+        }))
+    }
+
+    /// Ce que fait un assemblage enregistré dans l'éditeur (ADR 0036) : une autre image
+    /// d'origine, sous le même nom, que le document désigne désormais.
+    fn remplacer_l_original(fiche: &Fiche, image: &ImageRvba) {
+        let png = encoder_png(image).unwrap();
+        let mut document = Document::lire(&fs::read_to_string(&fiche.document).unwrap()).unwrap();
+        let (autre, _) = Document::nouveau(&document.origine.fichier, &png).unwrap();
+        document.origine = autre.origine;
+        fs::write(&fiche.originale, &png).unwrap();
+        fs::write(&fiche.document, document.ecrire()).unwrap();
+    }
+
+    /// La capture d'essai, un pixel changé : une autre image d'origine.
+    fn autre_capture() -> ImageRvba {
+        let mut octets = capture().octets().to_vec();
+        octets[..4].copy_from_slice(&[1, 2, 3, 255]);
+        ImageRvba::new(30, 20, octets).unwrap()
+    }
+
+    fn une_capture(nom: &str) -> (PathBuf, Bibliotheque, Fiche) {
+        let racine = dossier(nom);
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        (racine, bibliotheque, fiche)
+    }
+
+    #[test]
+    fn le_texte_lu_se_garde_a_l_ecart_et_la_recherche_le_trouve() {
+        let (racine, bibliotheque, fiche) = une_capture("texte-lu");
+        assert_eq!(fiche.texte_lu, TexteLu::Aucun);
+        assert_eq!(bibliotheque.a_lire(), [fiche.clone()]);
+        for avant in ["facture", "payer"] {
+            assert!(
+                !correspond(&fiche, avant),
+                "« {avant} » trouvé avant la lecture"
+            );
+        }
+
+        let lu = lire_le_texte(
+            &fiche,
+            &mut moteur(&["Facture n° 2026-118", "Total à payer : 42 €"]),
+        );
+        assert_eq!(lu, Ok(true));
+        // À côté du document, dans le dossier caché ; rien à côté de l'image qui se partage.
+        assert_eq!(
+            fiche.texte,
+            racine.join(".originaux/2026-11/2026-11-19 14.02.11 Safari.txt")
+        );
+        assert!(fiche.texte.is_file());
+        let visibles: Vec<_> = fs::read_dir(racine.join("2026-11"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(visibles, ["2026-11-19 14.02.11 Safari.png"]);
+
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert!(fiche.avec_texte);
+        assert_eq!(
+            fiche.texte_lu,
+            TexteLu::Lu("facture n° 2026-118\ntotal a payer : 42 €".into())
+        );
+        for oui in [
+            "facture",
+            "FACTURE 118",
+            "à payer",
+            "a payer",
+            "2026-118 safari",
+            "relevé total",
+        ] {
+            assert!(
+                correspond(&fiche, oui),
+                "« {oui} » ne trouve pas la capture"
+            );
+        }
+        for non in ["commande", "facture commande", "118 teams"] {
+            assert!(!correspond(&fiche, non), "« {non} » trouve la capture");
+        }
+        // Lue, elle ne se relit pas.
+        assert!(bibliotheque.a_lire().is_empty());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Une image sans texte est lue : elle a son fichier, vide, et ne se relit pas à chaque
+    /// passe.
+    #[test]
+    fn une_image_sans_texte_est_lue_une_fois() {
+        let (racine, bibliotheque, fiche) = une_capture("sans-texte");
+        assert_eq!(lire_le_texte(&fiche, &mut moteur(&[])), Ok(true));
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(fiche.texte_lu, TexteLu::Lu(String::new()));
+        assert!(bibliotheque.a_lire().is_empty());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Le texte se lit dans l'image d'origine, jamais dans l'image visible : celle-ci porte
+    /// le filigrane de l'enregistrement, et chaque capture se trouverait par ses mots.
+    #[test]
+    fn le_texte_se_lit_dans_l_original_pas_dans_l_image_visible() {
+        let racine = dossier("texte-de-l-original");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        bibliotheque
+            .ranger(
+                &capture(),
+                quand(),
+                provenance(),
+                &filigrane("CONFIDENTIEL"),
+            )
+            .unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_ne!(
+            lire_png(&fiche.visible),
+            capture(),
+            "l'essai ne filigrane rien"
+        );
+        let mut lue = None;
+        let ecrit = lire_le_texte(&fiche, &mut |image: &ImageRvba| {
+            lue = Some(image.clone());
+            Ok(ccraft_coeur::TexteReconnu::default())
+        });
+        assert_eq!(ecrit, Ok(true));
+        assert_eq!(lue, Some(capture()));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Après un assemblage, le texte de l'ancien original dirait ce que la capture ne montre
+    /// plus : la recherche l'ignore, et il se relit sur le nouvel original.
+    #[test]
+    fn un_texte_lu_sur_un_autre_original_ne_fait_rien_trouver_et_se_relit() {
+        let (racine, bibliotheque, fiche) = une_capture("texte-perime");
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Avant l'assemblage"])),
+            Ok(true)
+        );
+        let autre = autre_capture();
+        remplacer_l_original(&fiche, &autre);
+
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(fiche.texte_lu, TexteLu::Perime);
+        assert!(!correspond(&fiche, "assemblage"));
+        assert_eq!(bibliotheque.a_lire(), [fiche.clone()]);
+
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Après l'assemblage"])),
+            Ok(true)
+        );
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert!(correspond(&fiche, "apres assemblage"));
+        assert!(!correspond(&fiche, "avant"));
+        assert!(bibliotheque.a_lire().is_empty());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un fichier que cette version ne lit pas — celui d'une version plus récente — n'est ni
+    /// cherché, ni remplacé par la lecture en tâche de fond.
+    #[test]
+    fn un_fichier_de_texte_inconnu_n_est_ni_cherche_ni_remplace() {
+        let (racine, bibliotheque, fiche) = une_capture("texte-inconnu");
+        let empreinte = fiche.empreinte.clone().unwrap();
+        let inconnu = format!("capture-craft/texte 2 sha256={empreinte}\nFacture\n");
+        fs::write(&fiche.texte, &inconnu).unwrap();
+        let fiche = bibliotheque.inventaire().captures.remove(0);
+        assert_eq!(fiche.texte_lu, TexteLu::Illisible);
+        assert!(!correspond(&fiche, "facture"));
+        assert!(bibliotheque.a_lire().is_empty());
+        assert_eq!(fs::read_to_string(&fiche.texte).unwrap(), inconnu);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Ce qui change pendant la lecture — le moteur peut y passer des secondes — l'emporte :
+    /// un assemblage enregistré, une mise à la corbeille. Rien ne s'écrit alors : ni le texte
+    /// d'une image remplacée, ni un texte seul, qui dirait ce que les masques cachaient d'une
+    /// capture jetée.
+    #[test]
+    fn une_capture_changee_pendant_la_lecture_n_a_pas_de_texte() {
+        let (racine, bibliotheque, fiche) = une_capture("changee-pendant");
+        let autre = autre_capture();
+        let ecrit = lire_le_texte(&fiche, &mut |_: &ImageRvba| {
+            remplacer_l_original(&fiche, &autre);
+            Ok(rangees_lues(&["Avant l'assemblage".to_owned()]))
+        });
+        assert_eq!(ecrit, Ok(false));
+        assert!(!fiche.texte.exists());
+        assert_eq!(bibliotheque.a_lire().len(), 1, "elle se relira");
+
+        let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), None);
+        let ecrit = lire_le_texte(&fiche, &mut |_: &ImageRvba| {
+            corbeille.jeter(&fiche.originale).unwrap();
+            Ok(rangees_lues(&["Jeton : 4f9a".to_owned()]))
+        });
+        assert_eq!(ecrit, Ok(false));
+        assert!(!fiche.texte.exists());
+        let _ = fs::remove_dir_all(&racine);
+        let _ = fs::remove_dir_all(&corbeille.dossier);
+    }
+
+    /// Un original qui n'est pas celui que désigne le document ne se lit pas : son texte
+    /// vaudrait pour une image que la capture ne rend pas.
+    #[test]
+    fn un_original_qui_n_est_pas_celui_du_document_ne_se_lit_pas() {
+        let (racine, _, fiche) = une_capture("original-different");
+        let autre = autre_capture();
+        fs::write(&fiche.originale, encoder_png(&autre).unwrap()).unwrap();
+        let mut appele = false;
+        let lu = lire_le_texte(&fiche, &mut |_: &ImageRvba| {
+            appele = true;
+            Ok(ccraft_coeur::TexteReconnu::default())
+        });
+        assert!(lu.is_err());
+        assert!(!appele, "le moteur a lu une autre image");
+        assert!(!fiche.texte.exists());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Un texte resté seul — une version d'avant l'issue #63 a jeté les trois autres
+    /// fichiers — dit encore ce que cachaient les masques : il se montre parmi les
+    /// orphelines, et part à la corbeille avec elles.
+    #[test]
+    fn un_texte_reste_seul_se_montre_et_se_jette() {
+        let (racine, bibliotheque, fiche) = une_capture("texte-seul");
+        assert_eq!(
+            lire_le_texte(&fiche, &mut moteur(&["Jeton : 4f9a"])),
+            Ok(true)
+        );
+        for chemin in [&fiche.originale, &fiche.document, &fiche.visible] {
+            fs::remove_file(chemin).unwrap();
+        }
+        let inventaire = bibliotheque.inventaire();
+        assert!(inventaire.captures.is_empty());
+        assert_eq!(inventaire.orphelines.len(), 1);
+        let orpheline = &inventaire.orphelines[0];
+        assert!(orpheline.avec_texte);
+        assert!(!orpheline.texte_a_lire());
+        let corbeille = CorbeilleDEssai::new(racine.with_extension("corbeille"), None);
+        jeter(orpheline, &corbeille).unwrap();
+        assert_eq!(*corbeille.jetes.borrow(), [fiche.texte.clone()]);
+        assert_eq!(bibliotheque.inventaire(), Inventaire::default());
+        let _ = fs::remove_dir_all(&racine);
+        let _ = fs::remove_dir_all(&corbeille.dossier);
     }
 
     #[test]

@@ -6,10 +6,14 @@
 //! sous macOS, `Windows.Media.Ocr` sous Windows — et que le cœur range en rangées. Linux n'a
 //! pas de moteur : la lecture le dit, plutôt que de rendre un texte vide.
 //!
+//! Le même moteur lit, en tâche de fond, le texte de chaque capture de la bibliothèque, que
+//! la recherche y trouve ([`fond`] ; issue #63, ADR 0048).
+//!
 //! Les moteurs de macOS et de Windows ne se contrôlent ici qu'en types ; celui de macOS a
 //! son essai, qui tourne sur le Mac. Chacun rend la raison de ce qui échoue — une langue que
 //! le système ne lit pas, surtout (spécification, § 5.5) —, jamais un texte vide.
 
+pub mod fond;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "windows")]
@@ -53,6 +57,20 @@ pub fn lire(image: &ImageRvba, langue: Option<&str>) -> Result<Lu, String> {
     if !codes.is_empty() {
         return Ok(Lu::Codes(codes));
     }
+    let texte = lire_le_texte(image, langue)?;
+    if texte.est_vide() {
+        return Err(tr().lecture.aucun_texte.into());
+    }
+    Ok(Lu::Texte(texte))
+}
+
+/// Le texte de `image`, rangé, sans ses codes QR : ce que la bibliothèque garde de chaque
+/// capture (issue #63, ADR 0048). Une image sans texte n'est pas un échec : elle rend un texte
+/// vide. Seul le moteur échoue — une langue que le système ne lit pas, Linux qui n'en a pas.
+///
+/// Le moteur ne voit que le contenu, le fond uni autour rogné : Vision perd un texte court au
+/// milieu d'une grande zone vide (`cadre_du_texte`).
+pub fn lire_le_texte(image: &ImageRvba, langue: Option<&str>) -> Result<TexteReconnu, String> {
     let rognee;
     let a_lire = match cadre_du_texte(image) {
         Some(cadre) => {
@@ -61,11 +79,7 @@ pub fn lire(image: &ImageRvba, langue: Option<&str>) -> Result<Lu, String> {
         }
         None => image,
     };
-    let texte = TexteReconnu::ranger(reconnaitre(a_lire, langue)?);
-    if texte.est_vide() {
-        return Err(tr().lecture.aucun_texte.into());
-    }
-    Ok(Lu::Texte(texte))
+    Ok(TexteReconnu::ranger(reconnaitre(a_lire, langue)?))
 }
 
 /// Lit `image` dans un fil à part — le moteur du système peut y passer des secondes, une

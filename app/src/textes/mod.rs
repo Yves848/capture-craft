@@ -499,6 +499,15 @@ pub struct Bibliotheque {
     pub nom: S,
     pub ne_se_relit_pas: fn(&str) -> String,
     pub lecture_arretee: S,
+    /// Le fil qui lit le texte des captures n'a pas pu démarrer (issue #63).
+    pub lecture_du_texte_refusee: fn(&str) -> String,
+    /// La lecture du texte des captures a échoué : `nom : raison`.
+    pub texte_ne_se_lit_pas: fn(&str) -> String,
+    /// Les captures dont le texte n'est pas encore lu, que la recherche ne trouve pas encore
+    /// par lui.
+    pub texte_a_lire: fn(usize) -> String,
+    /// Le même nombre, au bas de la fenêtre, après celui des captures affichées.
+    pub texte_a_lire_court: fn(usize) -> String,
     pub dossier_ne_s_ouvre_pas: fn(&str) -> String,
     pub capture_ne_se_lit_pas: fn(&str) -> String,
     pub dans_la_corbeille: fn(&str) -> String,

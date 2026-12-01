@@ -1,6 +1,6 @@
 ---
 name: capture-craft
-description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, bulles, étapes numérotées, projecteur, loupe, cadre, tampons, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre ou sa date. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
+description: "Annoter et masquer des captures d'écran avec ccraft, la ligne de commande de Capture-Craft — flèches, encadrés, textes, bulles, étapes numérotées, projecteur, loupe, cadre, tampons, et des masques qui détruisent vraiment ce qu'ils couvrent. À utiliser dès qu'une capture d'écran PNG doit être annotée ou partagée — preuve de bug pour une issue, un courriel ou une conversation, mode opératoire en plusieurs captures numérotées, illustration d'une documentation — et dès qu'il faut cacher un secret, un jeton, un mot de passe, un courriel, une adresse IP ou un nom sur une image avant de l'envoyer, même si l'utilisateur dit « flouter ». Aussi pour retrouver une capture dans la bibliothèque de Capture-Craft (Images/Capture-Craft) par son application, sa fenêtre, sa date ou son texte. Déclencheurs : « annote cette capture », « mets une flèche », « masque le jeton », « floute », « screenshot », « mode opératoire », « numérote les étapes », « joins la capture à l'issue », « ccraft » — même sans nommer l'outil."
 ---
 
 # Annoter et masquer une capture avec `ccraft`
@@ -324,5 +324,5 @@ Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréque
   le texte qui les accompagne, écrit en un dossier par `ccraft mode-operatoire` :
   [references/mode-operatoire.md](references/mode-operatoire.md).
 - **Retrouver une capture** dans la bibliothèque de Capture-Craft, d'après son application,
-  le titre de sa fenêtre ou sa date, et la partager sans y toucher :
+  le titre de sa fenêtre, sa date ou le texte qu'elle montre, et la partager sans y toucher :
   [references/bibliotheque.md](references/bibliotheque.md).

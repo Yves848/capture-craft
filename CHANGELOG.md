@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- La bibliothèque cherche dans le texte des images, dans sa fenêtre comme dans le tiroir de
+  l'éditeur. Le texte se lit une fois, dans l'image d'origine, en tâche de fond : la capture
+  qu'on vient de prendre d'abord, puis les anciennes. Il se garde à côté du document, dans
+  `.originaux/AAAA-MM/<nom>.txt`, et la corbeille le prend avec l'original. Le format du
+  document ne change pas. Une recherche qui ne trouve rien dit combien de captures restent à
+  lire, et ce qui empêche de lire. ADR 0048 — #63.
 - Le menu de l'icône capture une fenêtre, l'écran entier ou du texte, en plus d'une zone.
   L'écran entier est celui du pointeur, rangé d'un clic, sans sélection. Le menu s'efface
   avant que les écrans soient figés : il n'entre pas dans l'image. ADR 0043 — #61.
@@ -40,6 +46,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+- Les exécutables Windows d'une version publiée, `capture-craft.exe` et `ccraft.exe`, sont
+  signés au nom d'Yves Godart, et horodatés : Windows montre leur éditeur, et `SHA256SUMS`
+  porte les exécutables signés. Tant que Microsoft connaît peu cet éditeur, Windows peut
+  encore avertir au premier lancement. ADR 0047 — #58.
 
 ### Corrigé
 

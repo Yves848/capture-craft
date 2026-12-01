@@ -588,26 +588,25 @@ mod tests {
     /// Monter, descendre, retirer : l'ordre suit, et les bords ne bougent pas.
     #[test]
     fn les_etapes_se_reordonnent() {
-        let fiche = |nom: &str| Fiche {
-            mois: "2026-11".into(),
-            nom: nom.into(),
-            visible: PathBuf::from(nom),
-            document: PathBuf::new(),
-            originale: PathBuf::new(),
-            signature: None,
-            avec_document: false,
-            avec_originale: false,
-            provenance: None,
-            annotations: 0,
-            dimensions: None,
-            probleme: None,
-        };
-        let etape = |nom: &str| Etape {
-            fiche: fiche(nom),
-            nom: nom.into(),
-            legende: String::new(),
-        };
-        let mut dialogue = Dialogue::new(vec![etape("a"), etape("b"), etape("c")]);
+        // Des fiches lues par la bibliothèque, pas écrites en littéral : un champ ajouté à
+        // `Fiche` ne casse pas ce test.
+        let d = dossier("ordre");
+        let bibliotheque = Bibliotheque::a(d.clone());
+        for minute in 1..=3 {
+            ranger(&bibliotheque, minute, 100, false);
+        }
+        let fiches = bibliotheque.inventaire().captures;
+        assert_eq!(fiches.len(), 3);
+        let etapes = ["a", "b", "c"]
+            .iter()
+            .zip(fiches)
+            .map(|(nom, fiche)| Etape {
+                fiche,
+                nom: (*nom).into(),
+                legende: String::new(),
+            })
+            .collect();
+        let mut dialogue = Dialogue::new(etapes);
         let ordre = |d: &Dialogue| d.etapes.iter().map(|e| e.nom.clone()).collect::<Vec<_>>();
         dialogue.monter(0);
         dialogue.descendre(2);
@@ -619,5 +618,6 @@ mod tests {
         dialogue.retirer(1);
         dialogue.retirer(7);
         assert_eq!(ordre(&dialogue), ["c", "b"]);
+        let _ = fs::remove_dir_all(&d);
     }
 }
