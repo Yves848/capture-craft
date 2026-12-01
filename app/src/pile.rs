@@ -1846,10 +1846,21 @@ mod tests {
     fn le_menu_de_la_carte_porte_toutes_ses_actions() {
         let a = ecran(0, 0.0);
         let (ctx, pile) = empilees("menu", &[a.clone(), a]);
+        // Le menu se construit pendant la passe de la carte : sous macOS, egui y lit les
+        // polices pour écrire ⌘C, et il n'en a aucune avant une première passe.
+        let menu = |vignette: &Vignette, empilee| {
+            let mut menu = Vec::new();
+            ctx.run_ui(egui::RawInput::default(), |_| {
+                menu = vignette.menu(&ctx, empilee);
+            })
+            .textures_delta
+            .clear();
+            menu
+        };
         let carte = verrou(&pile.cartes[1]);
         use Action::*;
         assert_eq!(
-            actions_du_menu(&carte.menu(&ctx, true)),
+            actions_du_menu(&menu(&carte, true)),
             [
                 Copier,
                 EnregistrerSous,
@@ -1861,11 +1872,11 @@ mod tests {
             .map(|a| (1, a))
         );
         assert_eq!(
-            actions_du_menu(&carte.menu(&ctx, false)),
+            actions_du_menu(&menu(&carte, false)),
             [Copier, EnregistrerSous, Annoter, Epingler, Fermer].map(|a| (1, a)),
             "seule, la carte n'a pas de « Tout fermer »"
         );
-        for element in carte.menu(&ctx, true) {
+        for element in menu(&carte, true) {
             if let ElementDeMenu::Choix { id, .. } = element {
                 assert_eq!(epingle::depuis_le_menu(&id), None, "{id}");
                 assert_eq!(
@@ -1890,7 +1901,7 @@ mod tests {
         let (vers, depuis) = std::sync::mpsc::channel();
         let mut lecture = Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false);
         assert_eq!(
-            actions_du_menu(&lecture.menu(&ctx, false)),
+            actions_du_menu(&menu(&lecture, false)),
             [(0, Fermer)],
             "rien à copier tant qu'elle lit"
         );
@@ -1902,7 +1913,7 @@ mod tests {
         vers.send(Ok(Lu::Texte(texte))).unwrap();
         assert!(lecture.recevoir(&ctx, &configuration));
         assert_eq!(
-            actions_du_menu(&lecture.menu(&ctx, false)),
+            actions_du_menu(&menu(&lecture, false)),
             [(0, Copier), (0, AutreVariante), (0, Fermer)]
         );
     }
