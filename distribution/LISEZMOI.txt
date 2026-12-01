@@ -36,11 +36,12 @@ d'abord dans le dossier Applications.
 
 WINDOWS 11 — PROCESSEUR INTEL OU AMD
 
-Les exécutables ne sont pas signés : Windows avertit au premier lancement (« Windows a
-protégé votre ordinateur »). Clique sur « Informations complémentaires », puis « Exécuter
-quand même ». Ou, dans PowerShell, depuis le dossier décompressé :
-
-    Unblock-File capture-craft.exe, ccraft.exe
+Les exécutables sont signés au nom d'Yves Godart : clic droit sur capture-craft.exe ›
+Propriétés › Signatures numériques. Tant que Microsoft connaît peu cet éditeur, Windows peut
+encore avertir au premier lancement (« Windows a protégé votre ordinateur »). Vérifie que
+l'éditeur affiché est Yves Godart, puis clique sur « Informations complémentaires » et
+« Exécuter quand même ». Sur un ordinateur géré par une entreprise, ce bouton peut manquer :
+c'est alors à son administrateur d'autoriser Capture-Craft.
 
   - Windows 11 garde la touche Impr. écran pour son outil Capture. Dans Paramètres ›
     Accessibilité › Clavier, désactive « Utiliser la touche Impr. écran pour ouvrir la

@@ -8,9 +8,9 @@
 # y est rejouée à blanc, pour qu'elle ne casse pas en silence entre deux versions.
 #
 # Chaque tag vX.Y.Z : la version publiée (ADR 0015). Préparée et contrôlée d'abord, construite
-# ensuite — Windows et Linux sur le runner du P720, macOS sur celui du Mac, signée et
-# notarisée —, puis publiée : la release du tag, et ses trois archives, téléchargeables sans
-# compte. docs/publier-une-version.md dit comment.
+# ensuite — Windows et Linux sur le runner du P720, Windows signé (ADR 0047), macOS sur celui
+# du Mac, signée et notarisée —, puis publiée : la release du tag, et ses trois archives,
+# téléchargeables sans compte. docs/publier-une-version.md dit comment.
 
 workflow:
   rules:
@@ -46,6 +46,25 @@ stages: [preparer, construire, publier]
     - cargo-zigbuild --help >/dev/null 2>&1 || cargo install --locked "cargo-zigbuild@$CARGO_ZIGBUILD_VERSION"
     - rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu
 
+# La signature des exécutables Windows (ADR 0047) : jsign signe, osslsigncode relit.
+# scripts/paquets.sh signe la copie qu'il archive — d'un certificat jetable dans une demande
+# de fusion, du certificat d'Yves pour un tag, par les variables protégées
+# SIGNATURE_WINDOWS_* (docs/publier-une-version.md#signer-sous-windows).
+.signature:
+  variables:
+    JSIGN_VERSION: "7.6"
+    # Le jar de Maven Central, le même que celui de la release GitHub de jsign : SHA-1 de
+    # Maven Central et SHA-256 du jar GitHub comparés le 2026-12-01.
+    JSIGN_SHA256: 6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5
+    JSIGN_JAR: /opt/jsign/jsign.jar
+  before_script:
+    - apt-get update -qq
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends
+      default-jre-headless osslsigncode openssl > /dev/null
+    - mkdir -p /opt/jsign
+    - curl -sSfL -o "$JSIGN_JAR" "https://repo1.maven.org/maven2/net/jsign/jsign/$JSIGN_VERSION/jsign-$JSIGN_VERSION.jar"
+    - echo "$JSIGN_SHA256  $JSIGN_JAR" | sha256sum -c -
+
 # Le tag, la version de Cargo.toml, main, les notes du CHANGELOG, les licences tierces : ce
 # qui se refuse ici n'occupe ni le P720 ni le Mac.
 preparer-version:
@@ -70,16 +89,20 @@ preparer-version:
     expire_in: 30 days
 
 version-testable:
-  extends: .croisement
+  extends: [.croisement, .signature]
   stage: construire
   needs: [preparer-version]
   rules:
     - if: $CI_COMMIT_TAG
       when: never
     - when: on_success
+  before_script:
+    - !reference [.croisement, before_script]
+    - !reference [.signature, before_script]
   script:
     - sh scripts/version-testable.sh "capture-craft-$CI_COMMIT_SHORT_SHA"
-    # La publication, à blanc, sur ces mêmes exécutables.
+    # La publication, à blanc, sur ces mêmes exécutables : la signature d'un certificat
+    # jetable comprise. Les artefacts gardent les exécutables tels que construits.
     - sh scripts/paquets.sh "capture-craft-$CI_COMMIT_SHORT_SHA" preparation /tmp/publication
     - sh scripts/publier-version.sh --essai preparation /tmp/publication
   artifacts:
@@ -89,13 +112,18 @@ version-testable:
     expire_in: 30 days
     access: developer
 
-# Windows et Linux : les exécutables de la version testable, testés, l'icône vérifiée.
+# Windows et Linux : les exécutables de la version testable, testés, l'icône vérifiée, et
+# ceux de Windows signés au nom d'Yves. Sans les variables SIGNATURE_WINDOWS_*, ou sans la
+# racine épinglée, ce job échoue et rien n'est publié.
 paquets-linux-windows:
-  extends: .croisement
+  extends: [.croisement, .signature]
   stage: construire
   needs: [preparer-version]
   rules:
     - if: $CI_COMMIT_TAG
+  before_script:
+    - !reference [.croisement, before_script]
+    - !reference [.signature, before_script]
   script:
     - sh scripts/version-testable.sh version-testable
     - sh scripts/paquets.sh version-testable preparation paquets

@@ -66,6 +66,10 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037, ADR 0039, ADR 0040,
   ADR 0042). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
   cœur ;
+- le tag signe les exécutables Windows au nom d'Yves, dans `scripts/paquets.sh`, avant le
+  zip et donc avant `SHA256SUMS` (ADR 0047). Sans les variables `SIGNATURE_WINDOWS_*` et la
+  racine épinglée, il échoue avant de rien publier. La signature ne se rend pas facultative :
+  une version non signée partirait sans que rien ne le dise ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
   `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
 - une fois la release en ligne, le site ne le sait pas de lui-même : `version` reçoit le

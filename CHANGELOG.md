@@ -41,6 +41,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,
   et s'appelle « Capture-Craft essai » : elle n'enlève plus l'autorisation d'enregistrer
   l'écran à la version installée. La version publiée garde le sien. ADR 0044 — #69.
+- Les exécutables Windows d'une version publiée, `capture-craft.exe` et `ccraft.exe`, sont
+  signés au nom d'Yves Godart, et horodatés : Windows montre leur éditeur, et `SHA256SUMS`
+  porte les exécutables signés. Tant que Microsoft connaît peu cet éditeur, Windows peut
+  encore avertir au premier lancement. ADR 0047 — #58.
 
 ### Corrigé
 

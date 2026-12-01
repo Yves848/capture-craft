@@ -8,13 +8,14 @@ l'[ADR 0015](adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les
 | Job | Où | Ce qu'il fait |
 |---|---|---|
 | `preparer-version` | runner du P720 | refuse un tag mal formé, différent de la version de `Cargo.toml`, hors de `main`, ou sans section dans `CHANGELOG.md` ; en tire les notes et les licences tierces — `scripts/preparer-version.sh` |
-| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux — `scripts/paquets.sh` |
+| `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux, les exécutables Windows signés au nom d'Yves — `scripts/paquets.sh`, `scripts/signer-windows.sh` |
 | `paquet-macos` | runner du Mac | tests, construction marquée publiée, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
 | `publier` | runner du P720 | dépose les archives dans le registre de paquets, crée la release, vérifie qu'on les télécharge sans compte — `scripts/publier-version.sh` |
 
 Le pipeline de chaque demande de fusion rejoue `preparer-version` et la publication à blanc
-pour Windows et Linux : une publication qui casserait se voit avant le tag. La partie macOS
-ne tourne qu'aux tags.
+pour Windows et Linux, la signature comprise, d'un certificat jetable : une publication qui
+casserait se voit avant le tag. La partie macOS ne tourne qu'aux tags, comme la signature au
+nom d'Yves.
 
 ## Préparer le Mac, une fois
 
@@ -60,6 +61,77 @@ préparer un autre Mac. Tout se fait dans le Terminal du Mac, ta session ouverte
 
 Le Mac ne travaille qu'aux tags. Un tag posé quand il dort attend ; au-delà d'un jour, GitLab
 abandonne le job, qui se relance depuis le pipeline.
+
+## Signer sous Windows
+
+Le job `paquets-linux-windows` d'un tag signe `capture-craft.exe` et `ccraft.exe` au nom
+d'Yves Godart avant de les archiver, donc avant `SHA256SUMS`
+([ADR 0047](adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)).
+Chaque signature est horodatée puis relue : `scripts/signer-windows.sh` refuse une signature
+sans horodatage, d'un autre éditeur, ou qui ne remonte pas à la racine épinglée. **Tant que
+ce qui suit n'est pas fait, un tag échoue à ce job**, et rien n'est publié.
+
+1. **Le certificat**, une fois, puis à chaque renouvellement. Un certificat de signature de
+   code à validation individuelle (*IV Code Signing*) chez SSL.com, émis dans **eSigner**,
+   leur service de signature en ligne, et pas sur une clé USB. La validation demande une
+   pièce d'identité ; le nom validé doit s'écrire `Yves Godart`, celui qu'attend
+   `scripts/signer-windows.sh`. Il faut ensuite l'abonnement eSigner, compté en signatures
+   (deux par tag), et la signature automatisée : à l'enrôlement, eSigner donne un secret
+   TOTP. C'est ce secret que demande le pipeline, pas un code à six chiffres.
+2. **Le coffre, dans la même opération** : le compte SSL.com, son mot de passe et le secret
+   TOTP entrent au coffre. Les variables du pipeline n'en sont que la copie.
+3. **Les variables du pipeline** : Projet › Paramètres › CI/CD › Variables. Chacune est
+   *protégée*, pour que seuls les tags `v*` la reçoivent, et a l'expansion des références
+   décochée, pour qu'un `$` du mot de passe reste un `$` :
+
+   | Variable | Valeur | Visibilité |
+   |---|---|---|
+   | `SIGNATURE_WINDOWS_MAGASIN` | `ESIGNER` | visible |
+   | `SIGNATURE_WINDOWS_ALIAS` | l'identifiant du certificat dans eSigner (*credential ID*, de la forme `8b072e22-…`) | visible |
+   | `SIGNATURE_WINDOWS_ACCES` | `compte\|mot de passe`, le compte SSL.com | masquée et cachée |
+   | `SIGNATURE_WINDOWS_CLE` | le secret TOTP d'eSigner | masquée et cachée |
+
+   Pas de `SIGNATURE_WINDOWS_ADRESSE` : avec `https://cs-try.ssl.com`, ce serait le bac à
+   sable de SSL.com, dont la racine épinglée refuse les signatures. Si GitLab refuse de
+   masquer une valeur, la déclarer de type *Fichier* : le script la passe alors à jsign par
+   son fichier, sans jamais l'écrire.
+4. **La racine, par une demande de fusion** : la racine de la chaîne du certificat, en PEM,
+   dans `scripts/signature-windows-racine.pem`. Elle se prend sur la page des certificats
+   racines de SSL.com, et son empreinte se compare à celle qu'y publie SSL.com :
+
+   ```sh
+   openssl x509 -noout -fingerprint -sha256 -in scripts/signature-windows-racine.pem
+   ```
+
+   Tant qu'elle manque, le tag signe, montre la chaîne de la signature dans le journal du
+   job, et échoue. C'est aussi une façon de savoir quelle racine épingler.
+5. **À la première version signée**, sur le z4 ou le xps : l'archive téléchargée depuis la
+   release, décompressée, puis dans PowerShell :
+
+   ```powershell
+   Get-AuthenticodeSignature "$env:USERPROFILE\Downloads\capture-craft-X.Y.Z-windows-x86_64\capture-craft.exe" |
+     Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+   ```
+
+   `Status` doit dire `Valid`, le certificat `CN=Yves Godart`, et l'horodatage être là. Puis
+   le premier lancement : signer ne donne pas de réputation SmartScreen d'office. Un poste
+   géré qui empêche le contournement peut encore refuser un éditeur nouveau.
+
+**Au renouvellement**, le nouveau certificat peut venir d'une autre intermédiaire, ou d'une
+autre racine : si le tag refuse la chaîne, la nouvelle racine s'épingle par une demande de
+fusion. Le nom de l'éditeur, lui, ne change pas.
+
+**Signer au nom d'une société** ouvrirait Artifact Signing, le service de Microsoft, fermé aux
+particuliers hors des États-Unis et du Canada. Le script ne change pas, seulement ce qu'on lui
+donne :
+
+- `SIGNATURE_WINDOWS_MAGASIN=TRUSTEDSIGNING` ;
+- `SIGNATURE_WINDOWS_ADRESSE`, le point d'accès de la région (`weu.codesigning.azure.net`) ;
+- `SIGNATURE_WINDOWS_ALIAS`, `compte/profil` ;
+- `SIGNATURE_WINDOWS_ACCES`, `locataire|application|secret`, ceux d'une application Entra
+  qui a le rôle de signataire du profil ;
+- la racine de Microsoft, épinglée ;
+- dans `scripts/signer-windows.sh`, l'éditeur : le nom légal de la société.
 
 ## Publier
 
@@ -140,6 +212,17 @@ mais elle arrive chez chacun sans geste.
 - **Avant `publier`**, rien n'est publié : corriger par une demande de fusion. Le tag peut
   être retiré et reposé sur le nouveau commit. Protégé, il ne se supprime pas par
   `git push` : Dépôt › Étiquettes dans GitLab, puis `git tag -d vX.Y.Z` sur le poste.
+- **`paquets-linux-windows` refuse de signer** — le message du script dit ce qui manque :
+  - une variable `SIGNATURE_WINDOWS_…` « n'est pas définie » : elle n'existe pas, ou le tag
+    n'est pas protégé, et ne reçoit donc pas les variables protégées ;
+  - « jsign n'a pas signé » : la réponse du service est au-dessus. Accès refusé : le compte,
+    le mot de passe ou le secret TOTP. Abonnement épuisé ou échu : chez SSL.com ;
+  - « aucune racine n'est épinglée », ou « la signature ne se vérifie pas » : la racine,
+    étape 4 de [Signer sous Windows](#signer-sous-windows), ou un certificat échu ou
+    révoqué. Le rapport d'osslsigncode est dans le journal ;
+  - « signé par … » : le certificat n'est pas celui d'Yves Godart, ou SSL.com a écrit le nom
+    autrement ;
+  - « pas horodatée » : les deux autorités d'horodatage n'ont pas répondu. Relancer le job.
 - **`paquet-macos` attend** : le Mac dort, ou le runner n'est pas démarré
   (`brew services info gitlab-runner`).
 - **`paquet-macos` refuse le profil de notarisation** : l'étape 4 ci-dessus, ou un mot de
