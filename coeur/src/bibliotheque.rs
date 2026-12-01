@@ -655,6 +655,7 @@ mod tests {
         TexteReconnu::ranger(lignes.iter().enumerate().map(|(i, texte)| crate::LigneLue {
             texte: (*texte).to_owned(),
             cadre: [0.0, 30.0 * i as f32, 100.0, 20.0],
+            mots: Vec::new(),
         }))
     }
 

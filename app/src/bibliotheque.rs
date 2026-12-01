@@ -2290,6 +2290,7 @@ mod tests {
             ccraft_coeur::LigneLue {
                 texte: texte.clone(),
                 cadre: [0.0, 30.0 * i as f32, 200.0, 20.0],
+                mots: Vec::new(),
             }
         }))
     }

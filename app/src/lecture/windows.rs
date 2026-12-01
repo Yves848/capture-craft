@@ -8,9 +8,10 @@
 //! ne lit pas, ou aucune langue de l'utilisateur, se dit avec celles qu'il lit (spécification,
 //! § 5.5) : sans cela, il rendrait un texte vide, ou du charabia.
 //!
-//! `OcrLine` n'a pas de cadre : celui d'une ligne est l'union de ceux de ses mots.
+//! `OcrLine` n'a pas de cadre : celui d'une ligne est l'union de ceux de ses mots, qu'elle
+//! rend aussi un à un — ce que le masquage assisté masque (issue #62).
 
-use ccraft_coeur::{ImageRvba, LigneLue};
+use ccraft_coeur::{ImageRvba, LigneLue, MotLu};
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
@@ -90,7 +91,16 @@ pub fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneL
     let mut lignes = Vec::new();
     for ligne in &resultat.Lines().map_err(echec)? {
         let texte = ligne.Text().map_err(echec)?.to_string();
+        let en_pixels = |[x0, y0, x1, y1]: [f64; 4]| {
+            [
+                (x0 * echelle) as f32,
+                (y0 * echelle) as f32,
+                ((x1 - x0) * echelle) as f32,
+                ((y1 - y0) * echelle) as f32,
+            ]
+        };
         let mut cadre: Option<[f64; 4]> = None;
+        let mut mots = Vec::new();
         for mot in &ligne.Words().map_err(echec)? {
             let r = mot.BoundingRect().map_err(echec)?;
             let (x0, y0) = (f64::from(r.X), f64::from(r.Y));
@@ -99,16 +109,15 @@ pub fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneL
                 None => [x0, y0, x1, y1],
                 Some(c) => [c[0].min(x0), c[1].min(y0), c[2].max(x1), c[3].max(y1)],
             });
+            mots.push(MotLu {
+                texte: mot.Text().map_err(echec)?.to_string(),
+                cadre: en_pixels([x0, y0, x1, y1]),
+            });
         }
-        let [x0, y0, x1, y1] = cadre.unwrap_or_default();
         lignes.push(LigneLue {
             texte,
-            cadre: [
-                (x0 * echelle) as f32,
-                (y0 * echelle) as f32,
-                ((x1 - x0) * echelle) as f32,
-                ((y1 - y0) * echelle) as f32,
-            ],
+            cadre: en_pixels(cadre.unwrap_or_default()),
+            mots,
         });
     }
     Ok(lignes)

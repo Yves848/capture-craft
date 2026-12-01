@@ -279,6 +279,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Surligneur => "highlighter",
         Icone::Texte => "character.textbox",
         Icone::Masque => "mosaic",
+        Icone::MasquageAssiste => "wand.and.stars",
         Icone::Numero => "1.circle",
         Icone::Projecteur => "flashlight.on.fill",
         Icone::Loupe => "plus.magnifyingglass",

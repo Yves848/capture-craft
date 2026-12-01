@@ -263,6 +263,7 @@ mod tests {
             Ok(TexteReconnu::ranger([LigneLue {
                 texte: format!("teinte {teinte}"),
                 cadre: [0.0, 0.0, 10.0, 10.0],
+                mots: Vec::new(),
             }]))
         })
     }

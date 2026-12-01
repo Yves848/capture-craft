@@ -156,7 +156,12 @@ mémoire. L'outil doit les deux.
   mêmes octets ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md) ;
   issue #64).
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
-  IP, courriels, jetons et numéros, par motifs.
+  IP, courriels, jetons et numéros, par motifs. Chaque zone proposée se montre d'abord,
+  décochée ; on coche ce qu'on masque, et chaque masque posé est un aplat ou une mosaïque
+  ordinaire, qui s'annule. Rien ne dit que tout est masqué : un secret que la lecture ne voit
+  pas n'est pas proposé. Sous Linux, sans moteur de lecture, le bouton le dit
+  ([ADR 0049](adr/0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) ;
+  issue #62).
 - Une capture annotée se rouvre et ses annotations se modifient.
 - Zoomer et défiler : ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur ;
   ⌘= et ⌘- vont de palier en palier, de 10 % à 3 200 % ; *Ajuster* et *100 %* sont à un clic du

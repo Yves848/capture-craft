@@ -117,6 +117,33 @@ styles par outil, à la Snagit, n'y sont pas (ADR 0046).
 
 **En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
 
+### A-51 — Le masquage assisté
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #62, spécification § 4.1 ·
+**Dépend de :** A-40
+
+Avec l'outil masque, rien de choisi, le bouton *Masquage assisté* de la barre lit l'image
+d'origine et ouvre à droite un panneau : courriels, adresses IP, jetons et mots de passe,
+numéros de téléphone, de carte ou de compte, chacun décoché, sa zone bordée de tirets sur la capture. On
+coche dans la liste, par genre ou un à un, ou d'un clic sur la zone ; *Masquer N zones* pose un
+aplat ou une mosaïque ordinaire sur chacune, d'un seul pas d'historique. Ce dont l'encre est
+déjà sous un aplat ou une mosaïque est compté à part, et revient si Annuler l'en découvre. Le
+panneau rappelle toujours que la lecture ne voit pas tout. Les motifs et les zones — des mots
+entiers, une marge autour — sont dans le cœur (ADR 0049). **Vu marcher** : sous Linux, les
+tests du cœur et de l'éditeur, et l'éditeur sur un écran virtuel — le bouton et sa bulle, le
+panneau qui dit qu'il n'y a pas de moteur, puis, la lecture simulée le temps d'un essai, la
+liste, les cases, le clic sur une zone, un lot masqué, annulé et rétabli ; sur le Mac, par SSH,
+Vision sur l'image de l'essai — ses trois secrets proposés, rien d'autre, chacun reconnu sous
+les masques de `capture.json` — et la zone d'un secret qui couvre toute son encre, sans son
+voisin.
+
+**Jamais vu** : les mots et leurs cadres rendus par `Windows.Media.Ocr` (contrôlés en types
+seulement) ; l'application elle-même sur le Mac comme sur le PC ; le bouton dans la barre
+AppKit.
+**Reste** : un secret collé à son étiquette fait masquer l'étiquette avec lui (`mdp=hunter2`) ;
+les motifs sont des heuristiques, à juger sur de vraies captures ; une ligne dont le moteur
+ne rend pas les mots compte pour un seul mot, et son masque couvre la ligne.
+
 ### A-49 — Ranger les captures par projet
 
 **Type :** Tâche · **Priorité :** Basse · **Provenance :** issue #68, spécification § 4.1

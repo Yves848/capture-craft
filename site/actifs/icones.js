@@ -233,6 +233,22 @@
       }
       p.rect([3.6, 3.6], [16.4, 16.4], 1.6);
     },
+    /* Le masquage assisté (issue #62) : deux lignes de texte, un mot sous six carreaux de
+       mosaïque, et une étincelle qui grandit au survol. */
+    masquageassiste: function (p, t) {
+      p.trait([[3, 6], [11, 6]]);
+      p.trait([[3, 13], [5.6, 13]]);
+      var repos = [0.85, 0.32, 0.66, 0.30, 0.80, 0.46];
+      var survol = [0.34, 0.82, 0.30, 0.78, 0.38, 0.86];
+      var x0 = 7.5, y0 = 9.5, l = 10 / 3, h = 7 / 2;
+      for (var i = 0; i < 6; i++) {
+        var d = [x0 + (i % 3) * l, y0 + Math.floor(i / 3) * h];
+        p.plein(d, [d[0] + l, d[1] + h], 0, lerp(repos[i], survol[i], t));
+      }
+      var r = 2.6 + 0.8 * t, e = 0.3 * r, c = [15.6, 4.4];
+      p.polygone([[c[0], c[1] - r], [c[0] + e, c[1]], [c[0], c[1] + r], [c[0] - e, c[1]]]);
+      p.polygone([[c[0] - r, c[1]], [c[0], c[1] - e], [c[0] + r, c[1]], [c[0], c[1] + e]]);
+    },
     numero: function (p, t) {
       p.cercle([10, 10], 7.4);
       var h = 6.4, monte = 1.2 * t;

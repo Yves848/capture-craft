@@ -96,6 +96,7 @@ const CLES_DU_STYLE: [&str; 14] = [
     OPACITE,
     OMBRE,
 ];
+const MASQUAGE_ASSISTE: &str = "masquage-assiste";
 
 /// Les opacités d'un tampon que propose la barre, en pourcents, dans l'ordre de
 /// `Icone::Opacite`.
@@ -139,6 +140,7 @@ use crate::gestionnaire::{
 };
 use crate::icones::{self, Icone};
 use crate::langue::tr;
+use crate::masquage_assiste::{self, Masquage};
 use crate::mise_en_page::{Aimant, Axe, Bord, Prise, Reference};
 use crate::modele::{
     ECART_DE_LA_ROTATION, Edition, FormeDeZone, Habit, Motif, Outil, Reglages, StyleTexte, Taille,
@@ -296,6 +298,8 @@ pub struct Appli {
     tampons: tampons::Tiroir,
     /// Le dialogue du détourage, ouvert sur la zone que l'outil tampon a tracée.
     detourage: Option<tampons::Detourage>,
+    /// Le masquage assisté de la capture ouverte, son panneau à droite (issue #62).
+    masquage: Option<Masquage>,
 }
 
 impl Appli {
@@ -339,6 +343,7 @@ impl Appli {
             disposition: Disposition::default(),
             tampons: tampons::Tiroir::default(),
             detourage: None,
+            masquage: None,
         };
         if let Some(chemin) = a_ouvrir {
             appli.charger(Source::Fichier(chemin));
@@ -1647,6 +1652,26 @@ impl Appli {
         if !matches!(reglable, Reglable::Selection | Reglable::Tampon) {
             elements.extend(self.menu_des_tailles(reglable).map(Element::Menu));
         }
+        // Le masquage assisté, avec l'outil masque, rien de choisi (issue #62). Sous Linux, sa
+        // bulle dit déjà qu'il n'y a pas de moteur ; un clic ouvre le panneau qui le redit.
+        if self.outil == Outil::Masque && choisies.is_empty() {
+            let t = &tr().masquage_assiste;
+            let nom = if cfg!(any(target_os = "macos", target_os = "windows")) {
+                t.bouton
+            } else {
+                t.bouton_sans_moteur
+            };
+            let en_lecture = self.masquage.as_ref().is_some_and(Masquage::en_lecture);
+            elements.push(Element::Groupe(Groupe::new(
+                MASQUAGE_ASSISTE,
+                Genre::Actions,
+                vec![
+                    chrome::Article::new(Icone::MasquageAssiste, nom)
+                        .permis(self.capture.is_some() && !en_lecture)
+                        .actif(self.masquage.is_some()),
+                ],
+            )));
+        }
         if !choisies.is_empty() {
             let supprimer = if cfg!(target_os = "macos") {
                 "⌫"
@@ -2231,6 +2256,10 @@ impl Appli {
             } => self.ouvrir_le_nouveau_theme(),
             Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
             Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
+            Evenement::Clic {
+                cle: MASQUAGE_ASSISTE,
+                ..
+            } => self.lancer_le_masquage(ctx),
             Evenement::Clic { cle: ZONE, index } => {
                 let Some(&forme) = FormeDeZone::TOUTES.get(index) else {
                     return;
@@ -2539,6 +2568,98 @@ impl Appli {
 
     /// Le tiroir des tampons, à droite sous les barres (issue #53) : ouvert tant que l'outil
     /// tampon est en main.
+    /// Lit l'image d'origine de la capture, et ouvre le panneau du masquage assisté : il
+    /// montrera ce que la lecture propose de masquer (issue #62). Rien n'est masqué ici.
+    fn lancer_le_masquage(&mut self, ctx: &egui::Context) {
+        let Some(c) = &self.capture else {
+            return;
+        };
+        let origine = c.edition.document().origine.clone();
+        let image = c.ouvert.origine.image();
+        // L'image chargée suit l'origine du document ; une image d'une autre taille donnerait
+        // des zones à côté de leurs mots.
+        if (image.largeur(), image.hauteur()) != (origine.largeur, origine.hauteur) {
+            return;
+        }
+        let reveil = ctx.clone();
+        self.masquage = Some(Masquage::lancer(
+            &origine,
+            c.ouvert.origine.clone(),
+            self.configuration.configuration().texte_reconnu.langue,
+            self.reglages.motif,
+            move || reveil.request_repaint_of(Appli::identifiant()),
+        ));
+    }
+
+    /// Le masquage assisté suit la capture : il part avec elle, ou quand une capture accolée
+    /// en change l'image ; sa lecture rendue, il en tire ses propositions.
+    fn suivre_le_masquage(&mut self) {
+        let Some(m) = &mut self.masquage else {
+            return;
+        };
+        match &self.capture {
+            Some(c) if m.vaut_pour(&c.edition.document().origine) => {
+                m.recevoir();
+                m.accorder(&c.edition.document().annotations);
+            }
+            _ => self.masquage = None,
+        }
+    }
+
+    /// Le panneau du masquage assisté, à droite, et ce qu'il demande.
+    fn panneau_du_masquage(&mut self, ui: &mut egui::Ui) {
+        let Some(m) = &mut self.masquage else {
+            return;
+        };
+        let j = apparence::jetons(ui.ctx());
+        let mut ouvert = true;
+        let mut demande = None;
+        egui::Panel::right("masquage-assiste")
+            .default_size(masquage_assiste::LARGEUR)
+            .size_range(masquage_assiste::LARGEUR..=2.0 * masquage_assiste::LARGEUR)
+            .drag_to_open(false)
+            .frame(Frame::new().fill(j.chrome))
+            .show_collapsible(ui, &mut ouvert, |ui| demande = m.afficher(ui));
+        match demande {
+            Some(masquage_assiste::Demande::Fermer) => self.masquage = None,
+            Some(masquage_assiste::Demande::Masquer) => self.masquer_les_propositions(),
+            None => {}
+        }
+    }
+
+    /// Les réglages des masques que pose le masquage assisté : le style de l'outil masque — son
+    /// grain —, quel que soit l'outil en main, puisque le panneau reste ouvert d'un outil à
+    /// l'autre ; le motif, celui du panneau (ADR 0046, issue #62).
+    fn reglages_du_masquage(&self, motif: Motif) -> Reglages {
+        Reglages {
+            motif,
+            ..self.styles.reglages_de(Outil::Masque, &self.reglages)
+        }
+    }
+
+    /// Pose un masque sur chaque zone cochée, d'un seul pas d'historique : elles quittent la
+    /// liste, que le panneau ferme s'il n'y reste rien. Le bandeau dit combien, qu'Annuler
+    /// les retire, et que la lecture ne voit pas tout.
+    fn masquer_les_propositions(&mut self) {
+        let Some(motif) = self.masquage.as_ref().map(Masquage::motif) else {
+            return;
+        };
+        let reglages = self.reglages_du_masquage(motif);
+        let (Some(c), Some(m)) = (&mut self.capture, &mut self.masquage) else {
+            return;
+        };
+        let n = c.edition.masquer_les_zones(&m.zones_cochees(), &reglages);
+        if n == 0 {
+            return;
+        }
+        // Les zones masquées quittent la liste ; un Annuler les y ramènerait.
+        m.accorder(&c.edition.document().annotations);
+        if !m.reste_a_proposer() {
+            self.masquage = None;
+        }
+        self.dire((tr().masquage_assiste.poses)(n));
+    }
+
     fn tiroir_des_tampons(&mut self, ui: &mut egui::Ui) {
         let j = apparence::jetons(ui.ctx());
         let mut ouvert = self.outil == Outil::Tampon;
@@ -3067,6 +3188,17 @@ impl Appli {
                 self.donner_le_focus_au_texte = true;
             }
         }
+        // Un clic sur une zone que propose le masquage assisté la coche, ou la décoche.
+        if !clic_consomme
+            && reponse.clicked()
+            && !edition.lasso_en_cours()
+            && let Some(m) = &mut self.masquage
+            && let Some(pos) = reponse.interact_pointer_pos()
+            && let Some(i) = m.sous(vers_image(pos))
+        {
+            m.basculer(i);
+            clic_consomme = true;
+        }
         if !clic_consomme {
             let sans_tampon = self.outil == Outil::Tampon
                 && !self.reglages.detourer
@@ -3174,6 +3306,14 @@ impl Appli {
                 Outil::Cadre => CursorIcon::Default,
                 _ => CursorIcon::Crosshair,
             });
+            if let Some(m) = &mut self.masquage
+                && let Some(i) = sous_le_pointeur.and_then(|p| m.sous(p))
+                && !edition.geste_en_cours()
+                && !edition.lasso_en_cours()
+            {
+                m.survoler(Some(i));
+                ctx.set_cursor_icon(CursorIcon::PointingHand);
+            }
         }
         if main_tenue {
             ctx.set_cursor_icon(CursorIcon::Grabbing);
@@ -3221,6 +3361,10 @@ impl Appli {
             peintre.line_segment(segment, trait_);
         }
 
+        // Les zones que propose le masquage assisté, au-dessus de l'image et sous la sélection.
+        if let Some(m) = &self.masquage {
+            m.peindre(&peintre, cadre, s, j.accent);
+        }
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
         // déplacement. Une annotation tournée, choisie seule, montre son corps tourné.
         let gabarit_seul = match (edition.selection(), capture.demande.as_ref()) {
@@ -3853,8 +3997,10 @@ impl Appli {
                 });
         }
         self.appliquer(&ctx, evenements);
+        self.suivre_le_masquage();
         self.tiroir(ui);
         self.tiroir_des_tampons(ui);
+        self.panneau_du_masquage(ui);
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
@@ -5084,6 +5230,25 @@ mod tests {
             configuration,
         );
         (appli, racine)
+    }
+
+    /// Le masquage assisté pose ses masques au style de l'outil masque, son grain, et non à
+    /// celui de l'outil en main : son panneau reste ouvert d'un outil à l'autre (issue #62).
+    #[test]
+    fn le_masquage_assiste_pose_ses_masques_au_style_du_masque() {
+        let (mut appli, racine) = editeur("masquage-au-style-du-masque", sans_configuration());
+        prendre(&mut appli, Outil::Masque);
+        cliquer(&mut appli, TAILLE, 2);
+        prendre(&mut appli, Outil::Fleche);
+        cliquer(&mut appli, TAILLE, 0);
+        assert_eq!(appli.reglages.taille, Taille::Fine);
+        let r = appli.reglages_du_masquage(Motif::Aplat);
+        assert_eq!(
+            (r.taille, r.motif),
+            (Taille::Grande, Motif::Aplat),
+            "le grain des masques vient de l'outil en main"
+        );
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// Chaque outil garde son style : le bleu de la flèche ne va pas au rectangle, et revient

@@ -26,6 +26,18 @@ pub struct LigneLue {
     pub texte: String,
     /// Le coin haut-gauche, la largeur et la hauteur, en pixels de l'image lue.
     pub cadre: [f32; 4],
+    /// Ses mots, de gauche à droite, chacun avec son cadre : le masquage assisté masque des
+    /// mots entiers (issue #62, ADR 0049). Vide quand le moteur ne les a pas rendus — la
+    /// ligne entière compte alors pour un mot. Le texte rangé ne s'en sert pas.
+    pub mots: Vec<MotLu>,
+}
+
+/// Un mot d'une [`LigneLue`] : ce que le moteur sépare d'une espace, et son cadre, en pixels
+/// de l'image lue.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MotLu {
+    pub texte: String,
+    pub cadre: [f32; 4],
 }
 
 /// Le texte d'une zone, rangé : une chaîne par rangée de l'écran, de haut en bas.
@@ -72,7 +84,9 @@ impl TexteReconnu {
 /// Range des éléments posés sur l'image — `[x, y, largeur, hauteur]` — en rangées : ceux qui
 /// partagent au moins la moitié de la hauteur du plus petit sont sur la même, lus de gauche
 /// à droite ; les rangées vont de haut en bas.
-fn en_ordre_de_lecture<T>(elements: impl IntoIterator<Item = ([f32; 4], T)>) -> Vec<Vec<T>> {
+pub(crate) fn en_ordre_de_lecture<T>(
+    elements: impl IntoIterator<Item = ([f32; 4], T)>,
+) -> Vec<Vec<T>> {
     let mut elements: Vec<([f32; 4], T)> = elements.into_iter().collect();
     elements.sort_by(|(a, _), (b, _)| a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0])));
     // Chaque rangée garde la bande de son premier élément : la comparer à une bande qui
@@ -369,6 +383,7 @@ mod tests {
         LigneLue {
             texte: texte.into(),
             cadre: [x, y, l, h],
+            mots: Vec::new(),
         }
     }
 

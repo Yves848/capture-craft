@@ -21,6 +21,12 @@ filigrane compris, et le dit. Sans projet en cours, elle s'écrit comme avant.
   l'ellipse, le crayon, le texte, l'étape et le tampon, en plus de la bulle. Elle se règle
   dans le menu *Style* de l'outil. Un document qui en porte une passe en version 7, que la
   0.10.0 refuse. ADR 0046 — #64.
+- Le masquage assisté, dans l'éditeur, avec l'outil masque : un bouton lit l'image et propose
+  de masquer courriels, adresses IP, jetons et mots de passe, numéros de téléphone, de carte
+  ou de compte. Chaque zone se montre d'abord, décochée ; on coche ce qu'on masque, et chaque
+  masque est un aplat ou une mosaïque ordinaire, qu'Annuler retire. Rien ne dit que tout est
+  masqué : la lecture ne voit pas tout. Sous Linux, le bouton dit qu'il n'y a pas de moteur.
+  ADR 0049 — #62.
 - Des projets dans la bibliothèque : un dossier par projet, à côté des mois, qui ne contient
   que des images aplaties — leurs originaux et leurs documents restent sous `.originaux`, et
   le dossier d'un projet se copie ou se compresse sans les emporter. Le menu de l'icône

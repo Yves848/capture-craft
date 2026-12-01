@@ -2414,6 +2414,7 @@ mod tests {
                 ccraft_coeur::LigneLue {
                     texte: "Facture n° 118".into(),
                     cadre: [0.0, 0.0, 10.0, 10.0],
+                    mots: Vec::new(),
                 },
             ]))
         });
