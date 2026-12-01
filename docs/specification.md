@@ -62,7 +62,9 @@ mémoire. L'outil doit les deux.
 
 - Zone, fenêtre, écran entier ; plusieurs écrans, de densités différentes.
 - Écrans figés pendant la sélection ; réticule, loupe, dimensions affichées, taille imposée,
-  rapport d'aspect verrouillé, reprise de la dernière zone.
+  rapport d'aspect verrouillé — un carré si ⇧ est tenue —, reprise de la dernière zone, que
+  les flèches déplacent au pixel ; l'écran entier se prend aussi depuis la sélection (issue
+  #59).
 - La couleur sous le pointeur : la loupe cerne un pixel et écrit sa couleur, `#rrvvbb` comme
   dans le document ; **C** la copie, la sélection se ferme sans rien ranger, et la main
   revient à l'application d'avant (issue #66).
@@ -312,23 +314,31 @@ Elles valent pour toute fonction, présente ou à venir.
   son préréglage (issue #34,
   [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
 
-Dans la sélection, **F** passe en mode fenêtre, et **Espace** aussi — le geste de macOS
-après ⇧⌘4 ; la même touche ramène à la zone (issue #9). La fenêtre prise reçoit d'office un
-cadre : ses coins arrondis, un fond transparent, une ombre — sauf si elle est coupée par le
-bord de son écran ou le couvre ; un réglage le retire (issue #41,
-[ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md)). Un
+Dans la sélection, **Espace** passe en mode fenêtre — le geste de macOS après ⇧⌘4 —, et
+**W** aussi ; la même touche ramène à la zone (issue #9). **F** passe à l'écran entier : un
+clic prend l'écran sous le pointeur, Entrée celui du pointeur. **T** passe en mode texte
+(issue #35). **L** pose la dernière zone capturée, si son écran est encore là ; les flèches la
+déplacent d'un pixel, de dix avec ⇧, et Entrée ou un clic dedans la prend. Ce que la souris
+pose se prend au relâché, ce que le clavier pose attend Entrée. En mode zone, ⇧ tenue pendant
+le tracé fait un carré ; un rapport ou une taille se fixe dans la barre, et la dernière zone
+comme ce rapport durent le temps de l'application (issue #59,
+[ADR 0050](adr/0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md)). Aucune
+lettre de la sélection n'est sur la rangée des chiffres ni sous AltGr. **C** copie la couleur
+sous le pointeur, là où la loupe la montre (issue #66). Les autres lettres ne sont pas
+arrêtées ; la proposition avance **D** défilement, **P** épingler.
+
+La fenêtre prise reçoit d'office un cadre : ses coins arrondis, un fond transparent, une
+ombre — sauf si elle est coupée par le bord de son écran ou le couvre ; un réglage le
+retire (issue #41, [ADR 0031](adr/0031-une-fenetre-capturee-recoit-d-office-un-cadre-ses-coins-un-fo.md)). Un
 réglage pose aussi l'un des cadres de l'éditeur sur chaque capture — un filet, une ombre… —,
 dans son document (issue #42,
-[ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)). Les autres lettres ne sont pas
-arrêtées, sauf **T**, qui passe en mode texte et ramène à la zone (issue #35), et **C**, qui
-copie la couleur sous le pointeur, là où la loupe la montre (issue #66) ; la proposition
-avance **E** écran, **D** défilement, **P** épingler, **L** dernière zone.
+[ADR 0032](adr/0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md)).
 
 ## 7. Ce qui reste ouvert
 
 | Sujet | Où il se décide |
 |---|---|
-| Les lettres des modes | **F** et **T** sont arrêtées (issues #9 et #35) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
+| Les lettres des modes | **Espace** et **W**, **F**, **T**, **L** et **C** sont arrêtées (issues #9, #35, #59 et #66) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
 | Tout ce que range le § 4.3 | quand la première version sera en main |

@@ -362,13 +362,31 @@ pub struct Editeur {
 pub struct Selection {
     pub zone: S,
     pub fenetre: S,
+    /// Le mode *Écran* : l'écran entier sous le pointeur (issue #59).
+    pub ecran: S,
     /// Le mode *Texte* : la zone devient du texte dans le presse-papiers (issue #35).
     pub texte: S,
     pub consigne_zone: S,
     pub consigne_fenetre: S,
+    pub consigne_ecran: S,
     pub consigne_texte: S,
     /// Sous la couleur que montre la loupe : la touche qui la copie (issue #66).
     pub copier_la_couleur: S,
+    /// Une taille imposée suit le pointeur ; un clic la prend.
+    pub consigne_taille: S,
+    /// Une zone posée au clavier — la dernière, par `L` — attend `Entrée`.
+    pub consigne_posee: S,
+    /// `L` alors qu'aucune zone n'a encore été capturée.
+    pub sans_derniere: S,
+    /// Le menu des proportions, sans contrainte.
+    pub libre: S,
+    /// Les deux champs de la taille imposée, vides.
+    pub largeur: S,
+    pub hauteur: S,
+    /// Le bouton qui impose la taille tapée.
+    pub imposer: S,
+    /// Une taille imposée plus grande que l'écran : celle qu'on avait demandée.
+    pub taille_rognee: fn(u32, u32) -> String,
 }
 
 /// La fenêtre d'accueil.

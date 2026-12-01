@@ -191,6 +191,33 @@ refuser un éditeur nouveau.
 ([Signer sous Windows](docs/publier-une-version.md#signer-sous-windows)) ; puis la racine
 épinglée, par une demande de fusion. Jusque-là, un tag échoue avant de rien publier.
 
+### A-50 — La sélection : écran entier, dernière zone, zone ajustable
+
+**Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #59, spécification § 4.1
+
+La sélection n'avait ni l'écran entier, ni la dernière zone, ni de zone contrainte. Elle a
+maintenant un mode *Écran* — `F`, ou son bouton dans la barre : un clic prend l'écran sous le
+pointeur, `Entrée` celui du pointeur —, et `F` ne mène plus à la fenêtre, qui se prend par
+`Espace` ou `W`. `L` pose la dernière zone, sur son écran ; les flèches la déplacent d'un
+pixel, de dix avec ⇧ ; `Entrée` ou un clic dedans la prend. En mode zone, ⇧ tenue fait un
+carré ; le bouton des proportions fixe un rapport ou une taille tapée. La règle : ce que la
+souris pose part au relâché, ce que le clavier pose attend `Entrée` (ADR 0050). **Vu
+marcher** : sous Linux, les tests, chaque garde vue rouge, et l'application sur deux écrans
+simulés (Xvfb), en français et en anglais.
+
+**Jamais vu** : sur le Mac ou le PC — les lettres lues sur un clavier AZERTY belge, la
+répétition des flèches tenues, une zone posée sur un écran pendant que le clavier va à
+l'autre.
+
+**Reste** : la dernière zone et la contrainte ne survivent pas à un redémarrage ; une zone
+tracée ne s'ajuste pas aux flèches avant de partir, et aucune zone n'a de poignées pour
+changer de taille ; un préréglage ne s'ouvre pas en mode écran — le format ne connaît que la
+zone et la fenêtre. **À la sortie de la version** : le site, qui décrit la version publiée —
+`site/langues/fr.json` et `en.json` disent encore que `F` prend une fenêtre (lignes 127, 144
+et 315).
+
+**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #60, spécification § 4.1
