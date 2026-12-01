@@ -287,6 +287,15 @@ pub static TEXTES: Textes = Textes {
         },
         taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
                              occupe un pixel de l'écran",
+        aide_du_zoom: |commande| {
+            format!(
+                "{commande}+molette ou pincement : zoomer\nMolette, ou Espace tenu et glisser : \
+                 défiler"
+            )
+        },
+        ajuster: "Ajuster",
+        zoom_avant: "Zoom avant",
+        zoom_arriere: "Zoom arrière",
         non_enregistre: "Non enregistré",
         encadree: |l, h| format!("encadrée : {l} × {h} px"),
         depose_ta_capture: "Dépose ta capture",
@@ -527,6 +536,20 @@ pub static TEXTES: Textes = Textes {
         nom: "Bibliothèque",
         ne_se_relit_pas: |e| format!("La bibliothèque ne se relit pas — {e}"),
         lecture_arretee: "La lecture de la bibliothèque s'est arrêtée sans rien rendre",
+        lecture_du_texte_refusee: |e| {
+            format!("La lecture du texte des captures ne démarre pas — {e}")
+        },
+        texte_ne_se_lit_pas: |e| format!("Le texte des images ne se lit pas — {e}"),
+        texte_a_lire: |n| match n {
+            1 => "Le texte d'une capture n'est pas encore lu : la recherche ne l'y trouve pas \
+                  encore."
+                .to_owned(),
+            n => format!(
+                "Le texte de {n} captures n'est pas encore lu : la recherche ne l'y trouve pas \
+                 encore."
+            ),
+        },
+        texte_a_lire_court: |n| format!(", texte de {n} à lire"),
         dossier_ne_s_ouvre_pas: |e| format!("Le dossier ne s'ouvre pas — {e}"),
         capture_ne_se_lit_pas: |e| format!("La capture ne se lit pas — {e}"),
         dans_la_corbeille: |nom| format!("« {nom} » est dans la corbeille"),
@@ -543,7 +566,7 @@ pub static TEXTES: Textes = Textes {
         restauration_incomplete: |e| format!("Restauration incomplète — {e}"),
         originaux_a_la_corbeille: "Les originaux sans image visible sont dans la corbeille",
         corbeille_incomplete: |e| format!("Mise à la corbeille incomplète — {e}"),
-        invite_de_recherche: "Chercher : application, fenêtre, date",
+        invite_de_recherche: "Chercher : application, fenêtre, date, texte",
         mettre_a_la_corbeille: "Mettre à la corbeille",
         annoter_dans_l_editeur: "Annoter dans l'éditeur",
         ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",
@@ -563,8 +586,8 @@ pub static TEXTES: Textes = Textes {
             format!("{touche} fige les écrans ; ce que tu captures vient ici, rangé par mois.")
         },
         rien_ne_repond: |recherche| format!("Rien ne répond à « {recherche} »"),
-        portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre \
-                                 et la date.",
+        portee_de_la_recherche: "La recherche porte sur l'application, le titre de la fenêtre, \
+                                 la date et le texte des images.",
         afficher_dans_le_finder: "Afficher dans le Finder",
         afficher_dans_l_explorateur: "Afficher dans l'Explorateur",
         ouvrir_son_dossier: "Ouvrir son dossier",
@@ -600,6 +623,7 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "le système ne dit pas où est le dossier Images de l'utilisateur",
         aucun_nom_libre: "dix mille captures sous le même nom : aucun nom libre",
         ni_document_ni_original: "ni document ni image d'origine",
+        captures_choisies: |n| format!("{n} captures choisies"),
     },
     reglages: Reglages {
         nom_macos: "Réglages",
@@ -1123,5 +1147,30 @@ pub static TEXTES: Textes = Textes {
             format!("{chemin} n'a pas pu être remplacé — {e} ; la version installée reste")
         },
         pas_relancee: |e| format!("la nouvelle version ne s'est pas lancée — {e}"),
+    },
+    mode_operatoire: ModeOperatoire {
+        exporter: "Exporter un mode opératoire…",
+        titre_du_dialogue: "Exporter un mode opératoire",
+        explication: "Un dossier neuf : README.md, et l'image aplatie de chaque étape à \
+                      côté. Les légendes sont du texte, pas du Markdown : elles paraissent \
+                      comme tu les tapes.",
+        titre: "Titre",
+        titre_par_defaut: "Mode opératoire",
+        etape: "Étape",
+        invite_de_legende: "Ce qu'on fait à cette étape",
+        monter: "Monter",
+        descendre: "Descendre",
+        retirer: "Retirer du mode opératoire",
+        nombre_d_etapes: |n| match n {
+            0 => "Aucune étape".into(),
+            1 => "1 étape".into(),
+            n => format!("{n} étapes"),
+        },
+        exporter_vers: "Exporter…",
+        en_cours: "Export en cours…",
+        choisir_le_dossier: "Où ranger le dossier du mode opératoire",
+        exporte: "Mode opératoire exporté",
+        echec: |e| format!("Le mode opératoire ne s'est pas exporté — {e}"),
+        interrompu: "l'export s'est arrêté sans rien rendre",
     },
 };

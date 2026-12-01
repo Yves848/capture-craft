@@ -2,7 +2,7 @@
 
 L'application Capture-Craft range chaque capture dans sa **bibliothèque**, un dossier
 ordinaire : on y lit tout sans l'outil. Tu y cherches, tu en sors une copie ; **tu n'y écris
-jamais** — l'application y tient trois fichiers par capture, qu'elle réécrit et jette
+jamais** — l'application y tient quatre fichiers par capture, qu'elle réécrit et jette
 ensemble, et une capture à moitié modifiée par un autre qu'elle s'y verrait mal.
 
 ## Où elle est
@@ -26,6 +26,7 @@ Capture-Craft/
     2026-11/
       2026-11-19 14.02.11 Safari.png      l'image d'origine, sous les annotations et les masques
       2026-11-19 14.02.11 Safari.json     le document, avec sa provenance
+      2026-11-19 14.02.11 Safari.txt      le texte lu dans l'image d'origine
 ```
 
 Le nom dit l'instant de la capture, à la seconde, et l'application qui était dessous ; un
@@ -38,6 +39,13 @@ document se retrouvent par leur nom : même mois, même nom.
   mois, la plus récente est la dernière par ordre alphabétique.
 - **Par le titre d'une fenêtre** : il n'est que dans le document, champ
   `provenance.fenetre`. Cherche-le dans `.originaux/*/*.json`.
+- **Par ce que l'image montre** : le texte que l'application y a lu est dans
+  `.originaux/*/*.txt`. Sa première ligne, `capture-craft/texte 1 sha256=…`, dit sur quelle
+  image d'origine il a été lu ; le texte suit, une ligne de l'écran par ligne. Ne te fie qu'à
+  un texte dont l'empreinte est celle de `origine.sha256` dans le document du même nom :
+  sinon l'image a changé depuis, et l'application le relira. Une capture récente, ou prise
+  sous Linux, peut ne pas encore avoir de texte : dis-le plutôt que « rien ne correspond ».
+  Ce texte dit aussi ce que les masques cachent : ne le recopie pas dans ce que tu rends.
 - **Plusieurs candidates** : montre-les à l'utilisateur — nom, application, fenêtre — et
   laisse-le choisir, plutôt que de prendre la plus probable.
 

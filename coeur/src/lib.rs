@@ -49,6 +49,7 @@ mod lien;
 mod loupe;
 mod masque;
 mod modeles;
+mod mode_operatoire;
 mod prereglage;
 mod projecteur;
 mod rendu;
@@ -56,7 +57,9 @@ mod tampon;
 mod texte;
 
 pub use assemblage::{Accolement, Assemblage, Piece, Placement, accoler, placement};
-pub use bibliotheque::{DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, nom_d_application};
+pub use bibliotheque::{
+    DOSSIER_DES_ORIGINAUX, Emplacement, Horodatage, TexteDeCapture, nom_d_application,
+};
 pub use cadre::{
     Bord, Bordure, COULEURS_MAX_DEGRADE, COULEURS_MIN_DEGRADE, Cadre, Cote, Degrade, Emprise,
     MESURE_MAX_CADRE, Ombre, Relief, Sens,
@@ -87,6 +90,9 @@ pub use image::{
 };
 pub use lecture::{LigneLue, TexteReconnu, cadre_du_texte, lire_les_codes_qr};
 pub use loupe::lentille;
+pub use mode_operatoire::{
+    ModeOperatoire, TEXTE_DU_MODE_OPERATOIRE, mode_operatoire, nom_du_dossier,
+};
 pub use modeles::{ENCREURS, Encreur, Tampon, encreur, icones, standards};
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,

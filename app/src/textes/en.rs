@@ -281,6 +281,12 @@ pub static TEXTES: Textes = Textes {
         },
         taille_d_affichage: "Display size of the image: at 100%, one pixel of the image takes \
                              one pixel of the screen",
+        aide_du_zoom: |command| {
+            format!("{command}+scroll or pinch: zoom\nScroll, or hold Space and drag: pan")
+        },
+        ajuster: "Fit",
+        zoom_avant: "Zoom in",
+        zoom_arriere: "Zoom out",
         non_enregistre: "Not saved",
         encadree: |l, h| format!("framed: {l} × {h} px"),
         depose_ta_capture: "Drop your capture",
@@ -509,6 +515,18 @@ pub static TEXTES: Textes = Textes {
         nom: "Library",
         ne_se_relit_pas: |e| format!("The library can't be reloaded — {e}"),
         lecture_arretee: "Reading the library stopped without returning anything",
+        lecture_du_texte_refusee: |e| format!("Reading the text of captures won't start — {e}"),
+        texte_ne_se_lit_pas: |e| format!("The text in the images can't be read — {e}"),
+        texte_a_lire: |n| match n {
+            1 => "The text of one capture hasn't been read yet: the search can't find it there \
+                  yet."
+                .to_owned(),
+            n => format!(
+                "The text of {n} captures hasn't been read yet: the search can't find it there \
+                 yet."
+            ),
+        },
+        texte_a_lire_court: |n| format!(", text of {n} to read"),
         dossier_ne_s_ouvre_pas: |e| format!("The folder won't open — {e}"),
         capture_ne_se_lit_pas: |e| format!("The capture can't be read — {e}"),
         dans_la_corbeille: |nom| format!("“{nom}” is in the bin"),
@@ -525,7 +543,7 @@ pub static TEXTES: Textes = Textes {
         restauration_incomplete: |e| format!("Restoring incomplete — {e}"),
         originaux_a_la_corbeille: "The originals without a visible image are in the bin",
         corbeille_incomplete: |e| format!("Moving to the bin incomplete — {e}"),
-        invite_de_recherche: "Search: app, window, date",
+        invite_de_recherche: "Search: app, window, date, text",
         mettre_a_la_corbeille: "Move to Bin",
         annoter_dans_l_editeur: "Annotate in the editor",
         ouvrir_dans_l_editeur: "Open in Editor",
@@ -545,7 +563,8 @@ pub static TEXTES: Textes = Textes {
             format!("{touche} freezes the screens; what you capture lands here, by month.")
         },
         rien_ne_repond: |recherche| format!("Nothing matches “{recherche}”"),
-        portee_de_la_recherche: "The search looks at the app, the window title and the date.",
+        portee_de_la_recherche: "The search looks at the app, the window title, the date and \
+                                 the text in the images.",
         afficher_dans_le_finder: "Show in Finder",
         afficher_dans_l_explorateur: "Show in Explorer",
         ouvrir_son_dossier: "Open Its Folder",
@@ -580,6 +599,7 @@ pub static TEXTES: Textes = Textes {
         dossier_images_inconnu: "the system doesn't say where the user's Pictures folder is",
         aucun_nom_libre: "ten thousand captures under the same name: no free name",
         ni_document_ni_original: "neither document nor original image",
+        captures_choisies: |n| format!("{n} captures selected"),
     },
     reglages: Reglages {
         nom_macos: "Settings",
@@ -1062,5 +1082,30 @@ pub static TEXTES: Textes = Textes {
             format!("{chemin} couldn't be replaced — {e}; the installed version stays")
         },
         pas_relancee: |e| format!("the new version didn't start — {e}"),
+    },
+    mode_operatoire: ModeOperatoire {
+        exporter: "Export a step-by-step guide…",
+        titre_du_dialogue: "Export a step-by-step guide",
+        explication: "A new folder: README.md, with the flattened image of each step next \
+                      to it. Captions are text, not Markdown: they appear exactly as you \
+                      type them.",
+        titre: "Title",
+        titre_par_defaut: "Step-by-step guide",
+        etape: "Step",
+        invite_de_legende: "What to do at this step",
+        monter: "Move up",
+        descendre: "Move down",
+        retirer: "Remove from the guide",
+        nombre_d_etapes: |n| match n {
+            0 => "No steps".into(),
+            1 => "1 step".into(),
+            n => format!("{n} steps"),
+        },
+        exporter_vers: "Export…",
+        en_cours: "Exporting…",
+        choisir_le_dossier: "Where to put the guide's folder",
+        exporte: "Guide exported",
+        echec: |e| format!("The guide wasn't exported — {e}"),
+        interrompu: "the export stopped without returning anything",
     },
 };

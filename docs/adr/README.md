@@ -14,10 +14,10 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0008](0008-l-interface-s-ecrit-avec-egui.md) | L'interface s'écrit avec egui, sans attendre les essais du prototype | accepté | 2026-11-18 |
 | [0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) | Les icônes de l'interface se dessinent dans le code, et s'animent au survol | accepté | 2026-11-19 |
 | [0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) | La capture se fait dans l'application, par ScreenCaptureKit et Windows Graphics Capture | accepté | 2026-11-19 |
-| [0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) | La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart | accepté | 2026-11-19 |
+| [0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) | La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart | accepté, complété par ADR 0048 | 2026-11-19 |
 | [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé, revu en partie par ADR 0044 (l'identifiant de l'essai) | 2026-11-19 |
 | [0013](0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md) | La capture d'une fenêtre se découpe dans l'écran figé | proposé | 2026-11-19 |
-| [0014](0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md) | Supprimer une capture : ses trois fichiers à la corbeille, l'original d'abord | proposé | 2026-11-19 |
+| [0014](0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md) | Supprimer une capture : ses trois fichiers à la corbeille, l'original d'abord | proposé, complété par ADR 0048 | 2026-11-19 |
 | [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté, complété par ADR 0047 (la signature sous Windows) | 2026-11-19 |
 | [0016](0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md) | Le site est fait de pages statiques construites sans dépendance et servies par le Caddy du homelab | proposé | 2026-11-19 |
 | [0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md) | Le format passe en version 2, et un document s'écrit dans la plus ancienne version qui le contient | proposé | 2026-11-19 |
@@ -49,7 +49,9 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé | 2026-12-01 |
+| [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé | 2026-12-01 |
+| [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 
-<!-- Dernier numéro attribué : 50 -->
+<!-- Dernier numéro attribué : 51 -->
 

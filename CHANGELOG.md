@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- La bibliothèque cherche dans le texte des images, dans sa fenêtre comme dans le tiroir de
+  l'éditeur. Le texte se lit une fois, dans l'image d'origine, en tâche de fond : la capture
+  qu'on vient de prendre d'abord, puis les anciennes. Il se garde à côté du document, dans
+  `.originaux/AAAA-MM/<nom>.txt`, et la corbeille le prend avec l'original. Le format du
+  document ne change pas. Une recherche qui ne trouve rien dit combien de captures restent à
+  lire, et ce qui empêche de lire. ADR 0048 — #63.
 - Le menu de l'icône capture une fenêtre, l'écran entier ou du texte, en plus d'une zone.
   L'écran entier est celui du pointeur, rangé d'un clic, sans sélection. Le menu s'efface
   avant que les écrans soient figés : il n'entre pas dans l'image. ADR 0043 — #61.
@@ -22,6 +28,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   enregistrer sous, annoter, épingler, fermer, tout fermer. #60.
 - *Rouvrir la dernière vignette fermée*, dans le menu de l'icône et à l'accueil : les dix
   dernières se rouvrent, la dernière d'abord, la capture relue telle qu'elle est devenue. #60.
+- Le zoom de l'éditeur. ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur.
+  `⌘=` et `⌘-` — `Ctrl` sous Windows et Linux — vont de palier en palier, de 10 % à 3 200 %,
+  sans Maj en AZERTY. Un clic sur le pourcentage de la barre d'état ouvre *Ajuster*, *100 %* et
+  les paliers. Zoomée, l'image défile à la molette, ou à la main, Espace tenu, sans rien
+  tracer. Agrandie, elle se montre pixel pour pixel, comme `ccraft reperer --zone` : on voit
+  où s'arrête un masque. #56.
 - La couleur sous le pointeur : la loupe de la sélection cerne un pixel et écrit sa couleur
   en hexadécimal, `#rrvvbb`. `C` la copie, sans rien capturer : la sélection se ferme, et la
   main revient à l'application d'avant, où la coller. #66.
@@ -34,13 +46,21 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   de la sélection, fixe un rapport — 1:1, 4:3, 3:2, 16:10, 16:9 — ou une taille tapée, qui se
   capture d'un clic ; une taille plus grande que l'écran est rognée, et la sélection le dit.
   #59.
+- Plusieurs captures se choisissent à la fois dans la bibliothèque : ⌘ ou Ctrl et un clic,
+  ⇧ et un clic, ⌘A ou Ctrl+A. #67.
+- *Exporter un mode opératoire…*, dans la bibliothèque : les captures choisies, ordonnées et
+  légendées dans un dialogue, sortent en un dossier neuf — `README.md`, et l'image aplatie de
+  chaque étape à côté. Une légende paraît telle qu'on l'a tapée. ADR 0051 — #67.
+- `ccraft mode-operatoire` : le même export pour les agents, une `--etape` et sa `--legende`
+  par capture. Il refuse l'image d'origine d'un document et un dossier qui existe. #67.
 
 ### Modifié
 
 - Dans la sélection, **F** passe à l'écran entier et non plus à la fenêtre : la fenêtre se
   prend par **Espace**, comme avant, ou **W**. La barre montre la lettre de chaque mode.
   ADR 0050 — #59.
-
+- `⌘=`, `⌘-` et `⌘0` — `Ctrl` sous Windows et Linux — n'agrandissent plus toute l'interface,
+  dans toutes les fenêtres : les deux premiers sont au zoom de l'éditeur. #56.
 - Un glisser ne part plus de la vignette qu'au bouton principal de la souris : un clic droit
   tremblé ouvre son menu, il n'envoie pas la capture ailleurs. #60.
 - La version d'essai pour macOS a son propre identifiant, `com.yg-devworks.capture-craft.essai`,

@@ -48,6 +48,7 @@ mod lecture;
 mod menu_de_l_icone;
 mod mise_a_jour;
 mod mise_en_page;
+mod mode_operatoire;
 mod modele;
 mod natif;
 mod pile;
@@ -58,6 +59,7 @@ mod rendu;
 mod selection;
 mod tampons;
 mod textes;
+mod vue;
 
 use std::path::PathBuf;
 

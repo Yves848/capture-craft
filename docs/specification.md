@@ -148,6 +148,11 @@ mémoire. L'outil doit les deux.
 - Masquage assisté : sur le texte reconnu dans l'image, l'outil propose de masquer adresses
   IP, courriels, jetons et numéros, par motifs.
 - Une capture annotée se rouvre et ses annotations se modifient.
+- Zoomer et défiler : ⌘ ou Ctrl et la molette, ou le pincement, zooment autour du pointeur ;
+  ⌘= et ⌘- vont de palier en palier, de 10 % à 3 200 % ; *Ajuster* et *100 %* sont à un clic du
+  pourcentage de la barre d'état. Zoomée, l'image défile à la molette, ou à la main, Espace
+  tenu ; agrandie, elle se montre pixel pour pixel, et l'on voit où s'arrête un masque
+  (issue #56).
 - Assembler : une image déposée près d'un bord de la capture ouverte s'y accole — un fichier,
   une capture de la bibliothèque, un document avec ses annotations. L'assemblage est une
   nouvelle image d'origine ; les annotations des deux y suivent leur image, et Annuler le
@@ -176,15 +181,25 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
-- Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance ;
-  d'une capture, ce que fait la vignette ; la corbeille, qui prend une capture entière
+- Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
+  sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
+  une capture entière
   ([ADR 0014](adr/0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md)).
+- Plusieurs captures choisies à la fois dans la fenêtre — ⌘ ou Ctrl et un clic, ⇧ et un clic,
+  ⌘A ou Ctrl+A — s'exportent en **mode opératoire** : ordonnées et légendées dans un
+  dialogue, elles sortent en un dossier neuf, `README.md` et l'image aplatie de chaque étape
+  à côté ; `ccraft mode-operatoire` fait de même. Une légende est du texte, pas du Markdown
+  (issue #67, [ADR 0051](adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
 - La bibliothèque dans l'éditeur, en tiroir escamotable à gauche : les mêmes captures et la
   même recherche ; un clic ouvre une capture dans l'éditeur, qui demande d'abord
   d'enregistrer s'il le faut ; copier, glisser, afficher dans le dossier. Le tiroir ne jette
   rien : la corbeille et les originaux sans image restent à la fenêtre, qu'il ouvre
   (issue #15).
-- Recherche sur le texte reconnu dans les images.
+- Recherche sur le texte reconnu dans les images. Le texte se lit dans l'image d'origine, une
+  fois, en tâche de fond — la capture qu'on vient de prendre d'abord, puis les anciennes —, et
+  se garde à côté de son document. La fenêtre et le tiroir y cherchent, et disent ce qui reste
+  à lire ou ne se lit pas (issue #63,
+  [ADR 0048](adr/0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md)).
 
 **Piloter**
 
@@ -232,6 +247,8 @@ mémoire. L'outil doit les deux.
 - Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
   simplifier.
 - Mode opératoire enregistré pendant qu'on fait le geste.
+- Le mode opératoire en PDF ou en DOCX : il sort en Markdown
+  ([ADR 0051](adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
 - Détection des visages pour le masquage.
 
 ### 4.4 Hors périmètre
@@ -286,6 +303,9 @@ Elles valent pour toute fonction, présente ou à venir.
   de Windows, et Q touche A, Z et S en AZERTY. Une fenêtre se ferme par sa case ou Alt+F4 ;
   l'application se quitte depuis le menu de son icône, ou en fermant l'accueil sous Linux
   (issue #65).
+- **⌘= et ⌘- zooment la toile de l'éditeur**, jamais l'interface entière ; ni `=` ni `-` ne
+  demandent ⇧, en AZERTY comme en QWERTY. *Ajuster* n'a pas de raccourci : ⌘0 est sur la
+  rangée des chiffres, et ne fait rien (issue #56).
 - **Le raccourci d'un préréglage** suit ces règles par construction : ⇧ avec ⌘ ou ⌥ — Ctrl ou
   Alt sous Windows, jamais les deux —, et une lettre à la même place en AZERTY et en QWERTY
   (toutes sauf A, M, Q, W et Z), un chiffre de la rangée du haut — ⇧ est là — ou F1 à F12. Il
