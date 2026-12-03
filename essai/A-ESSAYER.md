@@ -40,6 +40,12 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La vidéo de présentation** dure 49 secondes. Sur le Mac ou le PC, ouvre le MP4 de
+`docs/presentation/` depuis la demande de fusion liée à [l’issue #70](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/70).
+Vers 20 secondes, regarde l’adresse disparaître sous la mosaïque. Vers 37 secondes,
+retrouve la même mosaïque et la flèche dans l’image collée. Pour un essai sans le son,
+charge `presentation.fr.srt` dans le lecteur.
+
 **Les thèmes et l'ombre** (issue #64). Chaque outil de l'éditeur garde son style — la
 couleur de la flèche ne va plus au rectangle —, et un thème, le style de chaque outil sous un
 nom, se rappelle d'un geste. L'ombre se pose sous la flèche, le trait, le rectangle,

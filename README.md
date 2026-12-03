@@ -9,6 +9,9 @@ l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses cap
 l'éditeur la porte en tiroir, à gauche. Sous macOS et Windows, cette chaîne attend encore ses
 premiers essais ; sous Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
 
+[Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
+[Sous-titres français](docs/presentation/presentation.fr.srt)
+
 ## Par où commencer
 
 1. La [spécification](docs/specification.md) — ce que l'outil fait et ne fait pas.

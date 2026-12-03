@@ -1,0 +1,60 @@
+1
+00:00:00,650 --> 00:00:02,292
+Où est-ce qu’on réserve sa place ?
+
+2
+00:00:02,542 --> 00:00:06,359
+Avec Capture-Craft, une image suffit
+pour montrer le bon bouton.
+
+3
+00:00:07,700 --> 00:00:11,265
+Sur Mac ou sur Windows,
+un raccourci fige l’écran.
+
+4
+00:00:11,515 --> 00:00:15,334
+Je sélectionne la fiche de l’atelier,
+puis je l’ouvre dans l’éditeur.
+
+5
+00:00:16,617 --> 00:00:19,314
+Avant de l’envoyer,
+je veux cacher l’adresse de contact.
+
+6
+00:00:19,564 --> 00:00:22,596
+Je prends le masque
+et je recouvre toute la ligne.
+
+7
+00:00:24,417 --> 00:00:26,579
+Il reste à montrer où cliquer.
+
+8
+00:00:26,829 --> 00:00:29,285
+Je trace une flèche
+vers le bouton de réservation.
+
+9
+00:00:31,467 --> 00:00:32,880
+Je clique sur Copier.
+
+10
+00:00:33,130 --> 00:00:35,830
+Je peux maintenant coller la fiche
+dans mon message.
+
+11
+00:00:37,117 --> 00:00:39,779
+Le destinataire voit
+la flèche et la mosaïque.
+
+12
+00:00:40,029 --> 00:00:42,627
+L’original reste sur mon ordinateur.
+
+13
+00:00:43,967 --> 00:00:47,174
+Pour essayer Capture-Craft,
+rendez-vous sur le site du projet.
