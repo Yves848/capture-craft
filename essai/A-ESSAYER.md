@@ -40,6 +40,13 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**L'article LinkedIn** ([issue #71](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/71))
+est dans `docs/article-linkedin/` de la demande de fusion : `article.md` et ses six images,
+et `README.md`, qui dit comment le publier et donne la publication qui le partage. Sur le
+Mac ou le PC, lis `article.md` dans GitLab, qui en montre les images à leur place.
+Vérifie que chaque fait te ressemble, en particulier le passage sur Lineside, et ouvre les
+liens du site depuis l'article.
+
 **La vidéo de présentation** dure 49 secondes. Sur le Mac ou le PC, ouvre le MP4 de
 `docs/presentation/` depuis la demande de fusion liée à [l’issue #70](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/70).
 Vers 20 secondes, regarde l’adresse disparaître sous la mosaïque. Vers 37 secondes,

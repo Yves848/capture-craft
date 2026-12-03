@@ -10,7 +10,8 @@ l'éditeur la porte en tiroir, à gauche. Sous macOS et Windows, cette chaîne a
 premiers essais ; sous Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
 
 [Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
-[Sous-titres français](docs/presentation/presentation.fr.srt)
+[Sous-titres français](docs/presentation/presentation.fr.srt) ·
+[L'article de présentation pour LinkedIn](docs/article-linkedin/article.md)
 
 ## Par où commencer
 
