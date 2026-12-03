@@ -40,6 +40,13 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La mise en ligne sur YouTube** ([issue #72](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/72))
+est dans `docs/presentation/youtube.md` : titre, description, tags, réglages, sous-titres,
+écran de fin, commentaire épinglé et post d'annonce, dans l'ordre de YouTube Studio. Sur le
+Mac ou le PC, mets la vidéo en ligne en *Non répertoriée* en suivant la page, puis regarde
+sur la page de la vidéo : les trois chapitres sous le lecteur, les sous-titres français dans
+la roue dentée, les liens de la description cliquables.
+
 **L'article LinkedIn** ([issue #71](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/71))
 est dans `docs/article-linkedin/` de la demande de fusion : `article.md` et ses six images,
 et `README.md`, qui dit comment le publier et donne la publication qui le partage. Sur le
