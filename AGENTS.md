@@ -63,9 +63,9 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la
   configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration, la
   0.8.0 la version 5 du document, la 0.10.0 sa version 6, la 0.11.0 la version 7 du document
-  et la version 7 de la configuration (ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028,
-  ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037, ADR 0039, ADR 0040, ADR 0042, ADR 0045,
-  ADR 0046). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
+  et la version 7 de la configuration, la 0.12.0 la version 8 de la configuration (ADR 0007,
+  ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037,
+  ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
   cœur ;
 - le tag signe les exécutables Windows au nom d'Yves, dans `scripts/paquets.sh`, avant le
   zip et donc avant `SHA256SUMS` (ADR 0047). Sans les variables `SIGNATURE_WINDOWS_*` et la
@@ -73,8 +73,8 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   une version non signée partirait sans que rien ne le dise. Seule exception,
   `distribution/windows-sans-signature`, qui nomme la version qui part sans signature, et
   elle seule : `preparer-version` refuse qu'il en nomme une autre, et le LISEZMOI et la
-  release disent alors « non signés » (ADR 0052). La 0.11.0 part ainsi ; la demande de
-  fusion de la version suivante le retire, pour signer, ou le renouvelle ;
+  release disent alors « non signés » (ADR 0052). Capture-Craft ne prend pas de certificat
+  payant (ADR 0054) : la demande de fusion de chaque version renouvelle ce fichier pour elle ;
 - une dépendance qui apporte une licence absente de `distribution/about.toml` fait échouer
   `preparer-version` dès la demande de fusion : lire la licence avant de l'ajouter ;
 - une fois la release en ligne, le site ne le sait pas de lui-même : `version` reçoit le

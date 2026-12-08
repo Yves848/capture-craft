@@ -1,6 +1,7 @@
 # La version dont les exécutables Windows partent sans signature (ADR 0052), et elle seule.
+# Capture-Craft ne prend pas de certificat payant (ADR 0054) : la demande de fusion de chaque
+# version renouvelle ce fichier pour elle, et ce choix se voit dans son diff.
 # scripts/preparer-version.sh refuse ce fichier s'il nomme une autre version que celle de
-# Cargo.toml : la demande de fusion de la version suivante le retire, pour signer
-# (ADR 0047), ou le renouvelle, et ce choix se voit dans son diff. Le LISEZMOI et la release
-# disent alors que les exécutables ne sont pas signés.
-0.11.0
+# Cargo.toml. Le retirer fait signer le tag (ADR 0047), qui échoue sans certificat. Le
+# LISEZMOI et la release disent que les exécutables ne sont pas signés.
+0.12.0
