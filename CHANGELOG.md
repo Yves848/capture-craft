@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.12.0] — 2026-12-08
+
 Une configuration qui écrit le délai de la vignette du presse-papiers est en version 8 : la
 0.11.0 la refuse en entier, filigrane compris, et le dit. Sans lui, elle s'écrit comme avant.
 
@@ -17,6 +19,12 @@ Une configuration qui écrit le délai de la vignette du presse-papiers est en v
   réglages, de 1 à 60 ; la survoler le suspend. *Enregistrer* la range dans la bibliothèque ;
   l'éditeur l'ouvre sans la ranger, et en partir copie l'image annotée. La configuration passe
   en version 8 si le délai change. ADR 0053 — #73.
+
+### Modifié
+
+- Les exécutables Windows restent non signés : Capture-Craft ne prend pas de certificat
+  payant. Windows avertit au premier lancement, et le `LISEZMOI.txt` dit comment passer outre.
+  Chaque version le déclare pour elle. ADR 0054.
 
 ## [0.11.0] — 2026-12-01
 

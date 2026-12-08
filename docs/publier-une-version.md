@@ -76,8 +76,11 @@ si `distribution/windows-sans-signature` nomme la version du tag, le job ne sign
 dit dans son journal ; le `LISEZMOI.txt` et la release disent que les exécutables ne sont pas
 signés. Le fichier ne vaut que pour sa version : `preparer-version` refuse qu'il en nomme une
 autre que celle de `Cargo.toml`, dès la demande de fusion qui change la version. Celle-ci le
-retire, pour signer, ou le renouvelle. La 0.11.0 part ainsi. Le pipeline des demandes
-de fusion signe toujours d'un certificat jetable.
+retire, pour signer, ou le renouvelle. **Capture-Craft ne prend pas de certificat payant**
+([ADR 0054](adr/0054-sans-certificat-payant-chaque-version-declare-ses-executable.md)) : la
+demande de fusion de chaque version le renouvelle, et les étapes qui suivent ne servent que si
+cette décision tombe. Le pipeline des demandes de fusion signe toujours d'un certificat
+jetable.
 
 1. **Le certificat**, une fois, puis à chaque renouvellement. Un certificat de signature de
    code à validation individuelle (*IV Code Signing*) chez SSL.com, émis dans **eSigner**,
@@ -181,13 +184,13 @@ du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, l
 version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la
 configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration,
 la 0.8.0 la version 5 du document, la 0.10.0 sa version 6, la 0.11.0 la version 7 du
-document et la version 7 de la configuration (ADR 0007, ADR 0017, ADR 0025, ADR 0026,
-ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037, ADR 0039, ADR 0040, ADR 0042,
-ADR 0045, ADR 0046). Les fichiers ne changent pas : chacun s'écrit toujours dans la plus
-ancienne version qui le contient. Ce qui change, c'est la règle pour la suite — un ajout au
-document ouvre sa version 8, et `VERSION` passe à 8 dans `coeur/src/document.rs` ; un ajout
-à la configuration ouvre sa version 8, et `VERSION_CONFIGURATION` passe à 8 dans
-`coeur/src/configuration.rs`.
+document et la version 7 de la configuration, la 0.12.0 la version 8 de la configuration
+(ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035,
+ADR 0037, ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053). Les fichiers ne
+changent pas : chacun s'écrit toujours dans la plus ancienne version qui le contient. Ce qui
+change, c'est la règle pour la suite — un ajout au document ouvre sa version 8, et `VERSION`
+passe à 8 dans `coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 9, et
+`VERSION_CONFIGURATION` passe à 9 dans `coeur/src/configuration.rs`.
 
 ## Une version publiée part chez chacun
 

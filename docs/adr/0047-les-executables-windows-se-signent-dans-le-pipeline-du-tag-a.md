@@ -1,7 +1,7 @@
 # ADR 0047 — Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature
 
 - **Date** : 2026-12-01
-- **Statut** : proposé, amendé par l'ADR 0052
+- **Statut** : proposé, amendé par l'ADR 0052 et l'ADR 0054
 - **Portée** : ce que le pipeline d'un tag fait des exécutables Windows avant de les archiver
   — `scripts/signer-windows.sh`, `scripts/paquets.sh`, `.gitlab-ci.yml` — et le certificat
   qui les signe. Complète l'[ADR 0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md),
