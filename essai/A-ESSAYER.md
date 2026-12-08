@@ -49,12 +49,15 @@ dans la bibliothèque. Sa vignette propose de l'annoter ou de l'enregistrer, pui
 en version 8 : ton Capture-Craft habituel la refuserait en entier, filigrane compris.
 Quitte-le, puis lance celui-ci :
 
-- **sur le Mac**, dans le Terminal :
+- **sur le Mac**, dans le Terminal, depuis le dossier de cette version dans Téléchargements —
+  `capture-craft-` suivi du commit que dit « Construite depuis », en tête de ce fichier. Pas
+  `capture-craft-*` : d'autres versions déposées y répondent aussi, et la première serait
+  lancée sans un mot :
 
   ```sh
   mkdir -p ~/essai-presse-papiers
   CAPTURE_CRAFT_CONFIGURATION=~/essai-presse-papiers/configuration.json \
-    ~/Downloads/capture-craft-*/Capture-Craft.app/Contents/MacOS/capture-craft
+    ./Capture-Craft.app/Contents/MacOS/capture-craft
   ```
 
 - **sur le PC**, dans PowerShell, depuis le dossier de cette version testable :
