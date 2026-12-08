@@ -49,7 +49,8 @@ mémoire. L'outil doit les deux.
    une loupe et les dimensions accompagnent le pointeur ; la loupe écrit la couleur du pixel
    visé, que **C** copie sans rien capturer.
 3. **Une vignette apparaît** dans un coin de l'écran. La capture est déjà dans la
-   bibliothèque, avec sa provenance.
+   bibliothèque, avec sa provenance — sauf Ctrl tenue en la prenant : elle va alors au
+   presse-papiers seulement, et n'entre dans la bibliothèque que si on le demande (issue #73).
 4. De la vignette : copier, glisser-déposer vers une autre application, épingler, annoter,
    envoyer vers une destination, fermer.
 5. **L'éditeur ne s'ouvre que sur demande**, ou si le préréglage utilisé le prévoit.
@@ -99,6 +100,15 @@ mémoire. L'outil doit les deux.
   choisi ; un clic droit ouvre le menu du système, avec toutes ses actions. Les dix dernières
   vignettes fermées se rouvrent, la dernière d'abord, depuis le menu de l'icône ou l'accueil ;
   celle dont l'écran a été débranché depuis revient là où le système la pose (issue #60).
+- Capture pour le presse-papiers seulement : ⌃ sous macOS, Ctrl ailleurs, tenue au moment où
+  la zone, la fenêtre ou l'écran se prend — la consigne de la sélection le dit. L'image est
+  copiée et reste en mémoire, hors de la bibliothèque. Sa vignette ne prend pas le clavier — on colle
+  aussitôt où l'on était —, offre Annoter et Enregistrer, et se ferme d'elle-même après un
+  délai, 5 s par défaut, de 1 à 60 dans les réglages ; la survoler le suspend. Enregistrer la
+  range dans la bibliothèque comme une autre ; l'éditeur l'ouvre sans la ranger, et en partir
+  copie l'image annotée. Les actions d'après capture et celles des préréglages ne s'y
+  appliquent pas ; fermée, elle ne se rouvre pas (issue #73,
+  [ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)).
 - Image épinglée : toujours au premier plan, taille et opacité réglables, et un mode où les
   clics la traversent. Elle s'épingle depuis la vignette, depuis un fichier — une image PNG
   ou un document —, ou depuis le presse-papiers. Un verrou laisse passer les clics ; elle se
@@ -341,7 +351,9 @@ Dans la sélection, **Espace** passe en mode fenêtre — le geste de macOS apr�
 clic prend l'écran sous le pointeur, Entrée celui du pointeur. **T** passe en mode texte
 (issue #35). **L** pose la dernière zone capturée, si son écran est encore là ; les flèches la
 déplacent d'un pixel, de dix avec ⇧, et Entrée ou un clic dedans la prend. Ce que la souris
-pose se prend au relâché, ce que le clavier pose attend Entrée. En mode zone, ⇧ tenue pendant
+pose se prend au relâché, ce que le clavier pose attend Entrée. **Ctrl** — ⌃ sous macOS —
+tenue à ce moment fait une capture pour le presse-papiers seulement, en zone, en fenêtre ou en
+écran entier (issue #73). En mode zone, ⇧ tenue pendant
 le tracé fait un carré ; un rapport ou une taille se fixe dans la barre, et la dernière zone
 comme ce rapport durent le temps de l'application (issue #59,
 [ADR 0050](adr/0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md)). Aucune

@@ -5,6 +5,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Une configuration qui écrit le délai de la vignette du presse-papiers est en version 8 : la
+0.11.0 la refuse en entier, filigrane compris, et le dit. Sans lui, elle s'écrit comme avant.
+
+### Ajouté
+
+- La capture pour le presse-papiers seulement : ⌃ sous macOS, Ctrl ailleurs, tenue au moment
+  où la zone, la fenêtre ou l'écran se prend. L'image est copiée, et rien n'entre dans la
+  bibliothèque. Sa vignette laisse le clavier à l'application où l'on colle, propose *Annoter*
+  et *Enregistrer*, et se ferme d'elle-même après 5 secondes, ou le délai choisi dans les
+  réglages, de 1 à 60 ; la survoler le suspend. *Enregistrer* la range dans la bibliothèque ;
+  l'éditeur l'ouvre sans la ranger, et en partir copie l'image annotée. La configuration passe
+  en version 8 si le délai change. ADR 0053 — #73.
+
 ## [0.11.0] — 2026-12-01
 
 Une configuration qui a un projet en cours, un thème enregistré ou un thème choisi est en

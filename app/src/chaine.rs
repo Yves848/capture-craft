@@ -21,14 +21,18 @@
 //! raccourci d'un préréglage fait ce que dit le préréglage, à la place. La panne silencieuse
 //! gardée ici : **ce que la capture avait à dire, perdu faute de vignette**. Sans carte, il se
 //! dit à l'accueil ([`Chaine::apres_la_capture`]).
+//!
+//! ⌃ ou Ctrl tenue en prenant la capture (issue #73, ADR 0053) l'emporte sur tout cela : la
+//! capture ne se range pas, son image va au presse-papiers, et sa carte s'offre à l'annoter le
+//! temps réglé ([`Chaine::pour_le_presse_papiers`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Couleur, Horodatage, ModeDeCapture, Prereglage, Provenance, RectPx,
-    SortieDeLImage,
+    Actions, Configuration, Couleur, Horodatage, ImageRvba, ModeDeCapture, Prereglage, Provenance,
+    RectPx, SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
@@ -58,6 +62,7 @@ use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
 use crate::selection::{self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, verrou};
 use crate::textes;
+use crate::volante::Volante;
 
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
 /// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
@@ -371,6 +376,42 @@ pub fn ranger_la_zone(
     bibliotheque: &Bibliotheque,
     tampon: &Tampon,
 ) -> Result<Entree, String> {
+    let (image, provenance, cadre) =
+        decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
+    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)
+}
+
+/// Comme [`ranger_la_zone`], sans rien ranger : la capture faite pour le presse-papiers
+/// seulement (issue #73), en mémoire — la même image, la même provenance, le même cadre.
+pub fn prendre_la_zone(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+    habillage: &Habillage,
+) -> Result<Volante, String> {
+    let (image, provenance, cadre) =
+        decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
+    Volante::nouvelle(&image, preparation.quand, provenance, cadre)
+}
+
+/// La découpe de la zone choisie sur l'écran `indice`, sa provenance, et de quoi tirer de son
+/// document le cadre que `habillage` lui pose : ce qu'une capture rangée et une capture faite
+/// pour le presse-papiers ont en commun.
+fn decouper_la_zone<'a>(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+    habillage: &'a Habillage,
+) -> Result<
+    (
+        ImageRvba,
+        Provenance,
+        impl FnOnce(&ccraft_coeur::Document) -> Option<ccraft_coeur::Cadre> + 'a,
+    ),
+    String,
+> {
     let fige = preparation
         .ecrans
         .get(indice)
@@ -399,10 +440,11 @@ pub fn ranger_la_zone(
     let echelle = cadres::echelle_de_la_capture(image.densite());
     let detouree = a_detourer.then(|| cadres::de_fenetre(cadres::RAYON_DES_FENETRES, echelle));
     let d_office = habillage.cadre.as_ref();
-    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, |document| {
+    let cadre = move |document: &ccraft_coeur::Document| {
         let d_office = d_office.and_then(|r| r.cadre(echelle, cadres::graine(document)));
         cadres::composer(d_office, detouree)
-    })
+    };
+    Ok((image, provenance, cadre))
 }
 
 enum Etat {
@@ -739,8 +781,18 @@ impl Chaine {
             vignette.copier(ctx, &self.configuration);
             ctx.request_repaint_of(vignette.identifiant());
         }
-        if let Some(document) = suite.annoter {
-            self.ouvrir_l_editeur(ctx, Some(&document));
+        match suite.annoter {
+            Some(pile::AAnnoter::Document(document)) => self.ouvrir_l_editeur(ctx, Some(&document)),
+            Some(pile::AAnnoter::Volante(volante)) => {
+                self.ouvrir_l_editeur(ctx, None);
+                if let Some(editeur) = &self.editeur {
+                    verrou(editeur).appli.ouvrir_la_volante(volante);
+                }
+            }
+            None => {}
+        }
+        if let Some(carte) = &suite.ranger {
+            self.ranger_la_volante(ctx, carte);
         }
         for (entree, ecran) in suite.epingler {
             self.epingler_la_capture(ctx, &entree, &ecran);
@@ -753,6 +805,10 @@ impl Chaine {
                 // revient, comme après la vignette seule — et propose de la rouvrir.
                 self.au_repos(ctx);
             }
+        }
+        // La carte du presse-papiers la plus pressée se fermera : une passe à ce moment-là.
+        if let Some(echeance) = self.pile.echeance(self.configuration.vignette()) {
+            ctx.request_repaint_after(echeance);
         }
         if let Some(carte) = enregistrer {
             pile::enregistrer_sous(&carte, ctx, &self.configuration);
@@ -1095,9 +1151,9 @@ impl Chaine {
             }
             ctx.request_repaint();
         }
-        let (decision, contrainte) = {
+        let (decision, contrainte, presse_papiers) = {
             let mut c = verrou(commun);
-            (c.issue.take(), c.contrainte)
+            (c.issue.take(), c.contrainte, c.presse_papiers)
         };
         if decision.is_some() {
             self.contrainte = contrainte;
@@ -1108,14 +1164,16 @@ impl Chaine {
             .and_then(|(indice, _)| preparation.ecrans.get(indice))
             .map(toute_l_image);
         match decision {
-            Some((indice, Action::Choisie(zone))) => self.choisir(ctx, indice, zone, None),
+            Some((indice, Action::Choisie(zone))) => {
+                self.choisir(ctx, indice, zone, None, presse_papiers)
+            }
             Some((indice, Action::Ecran)) => {
                 if let Some(zone) = ecran {
-                    self.choisir(ctx, indice, zone, None);
+                    self.choisir(ctx, indice, zone, None, presse_papiers);
                 }
             }
             Some((indice, Action::Fenetre { zone, rang })) => {
-                self.choisir(ctx, indice, zone, Some(rang))
+                self.choisir(ctx, indice, zone, Some(rang), presse_papiers)
             }
             Some((
                 indice,
@@ -1145,12 +1203,15 @@ impl Chaine {
         }
     }
 
+    /// La zone est choisie : elle se range, ou, `presse_papiers` — ⌃ ou Ctrl tenue —, va au
+    /// presse-papiers seulement (issue #73).
     fn choisir(
         &mut self,
         ctx: &egui::Context,
         indice: usize,
         zone: RectPx,
         fenetre: Option<usize>,
+        presse_papiers: bool,
     ) {
         let Etat::Selection {
             preparation,
@@ -1163,6 +1224,10 @@ impl Chaine {
         };
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
+        if presse_papiers {
+            self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
+            return;
+        }
         self.ranger(
             ctx,
             preparation,
@@ -1223,6 +1288,118 @@ impl Chaine {
             Err(e) => {
                 self.signaler((tr().accueil.capture_non_rangee)(&e));
                 self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    /// La capture faite pour le presse-papiers seulement (issue #73, ADR 0053) : rien ne se
+    /// range. Son image se copie, et sa carte paraît — quels que soient les réglages et le
+    /// préréglage : c'est elle qui offre d'annoter, le temps réglé, ou de ranger. Le clavier
+    /// revient à l'application d'avant : on y colle aussitôt.
+    fn pour_le_presse_papiers(
+        &mut self,
+        ctx: &egui::Context,
+        preparation: Preparation,
+        indice: usize,
+        zone: RectPx,
+        fenetre: Option<usize>,
+    ) {
+        self.message = None;
+        let configuration = self.configuration.clone();
+        let vignette = prendre_la_zone(
+            &preparation,
+            indice,
+            zone,
+            fenetre,
+            &configuration.habillage(),
+        )
+        .and_then(|volante| {
+            let ecran = preparation.ecrans[indice].ecran.clone();
+            let voisins = preparation
+                .ecrans
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != indice)
+                .filter_map(|(_, fige)| fige.ecran.cadre)
+                .collect();
+            Vignette::volante(ctx, volante, ecran, voisins, &configuration)
+        });
+        match vignette {
+            Ok(vignette) => {
+                let carte = self.pile.poser(vignette);
+                let mut vignette = verrou(&carte);
+                // Copiée, la carte le dit en peu de mots — elle est étroite, et « pas
+                // enregistrée » est ce qui compte. Un échec, ou un filigrane qu'on ne sait pas
+                // lire, se dit tel quel, et qu'elle n'est pas rangée.
+                let copie = vignette.copie(ctx, &configuration);
+                let a_dire = if copie.erreur {
+                    vec![copie, Message::dire(tr().vignette.pas_enregistree)]
+                } else {
+                    vec![Message::dire(tr().vignette.copiee_seulement)]
+                };
+                vignette.message = ce_qui_se_dit(&preparation.avertissements, a_dire).0;
+                vignette.armer();
+                drop(vignette);
+                self.disposer_la_pile(ctx);
+                plateforme::rendre_la_main(self.appli_d_avant.take());
+            }
+            Err(e) => {
+                self.signaler((tr().accueil.capture_non_copiee)(&e));
+                self.montrer_l_accueil(ctx);
+            }
+        }
+    }
+
+    /// Range dans la bibliothèque — le projet en cours — la capture faite pour le
+    /// presse-papiers que porte `carte` (issue #73). La carte devient une carte ordinaire, et
+    /// le dit ; un échec se lit sur elle, et elle reste.
+    fn ranger_la_volante(&mut self, ctx: &egui::Context, carte: &pile::Carte) {
+        let Some(volante) = verrou(carte).la_volante().cloned() else {
+            return;
+        };
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        let rangee = match &self.bibliotheque {
+            Ok(bibliotheque) => volante.ranger(
+                &bibliotheque.dans_le_projet(self.configuration.projet().as_deref()),
+                &tampon,
+            ),
+            Err(e) => Err(e.clone()),
+        };
+        let mut vignette = verrou(carte);
+        match rangee {
+            Ok(entree) => {
+                let nom = entree
+                    .visible
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+                vignette.rangee(entree);
+                // Son image se relit de la bibliothèque : le glisser y prend son fichier.
+                let relue = vignette.relire(ctx, &self.configuration);
+                let texte = configuration::avec_note(
+                    tr().vignette.rangee,
+                    &tampon,
+                    &(tr().commun.deux_points)("", &nom),
+                );
+                vignette.message = Some(match relue {
+                    Err(e) => Message::signaler((tr().accueil.vignette_ne_relit_pas)(&e)),
+                    Ok(()) if tampon.alerte() => Message::signaler(texte),
+                    Ok(()) => Message::dire(texte),
+                });
+                ctx.request_repaint_of(vignette.identifiant());
+                drop(vignette);
+                // Elle entre dans la bibliothèque comme une capture rangée.
+                self.reveiller_la_lecture_du_texte();
+                self.relire_la_bibliotheque();
+                self.relire_le_tiroir();
+                self.relire_les_recentes(true);
+                self.accorder_le_menu();
+                self.disposer_la_pile(ctx);
+            }
+            Err(e) => {
+                vignette.signaler((tr().vignette.impossible_d_enregistrer)(&e));
+                ctx.request_repaint_of(vignette.identifiant());
             }
         }
     }
@@ -2562,6 +2739,39 @@ mod tests {
                 hauteur: 48
             }
         );
+    }
+
+    /// Ctrl tenue (issue #73) : la zone se découpe comme celle qu'on range — mêmes pixels,
+    /// même provenance, même nom —, et rien n'entre dans la bibliothèque.
+    #[test]
+    fn la_zone_du_presse_papiers_est_celle_qu_on_rangerait_sans_rien_ecrire() {
+        let racine = dossier("presse-papiers");
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let zone = RectPx {
+            x: 4,
+            y: 6,
+            largeur: 20,
+            hauteur: 10,
+        };
+        let volante = prendre_la_zone(&preparation, 0, zone, None, &Habillage::detoure()).unwrap();
+        assert!(!racine.exists(), "rien n'est écrit");
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            zone,
+            None,
+            &Habillage::detoure(),
+            &Bibliotheque::a(racine.clone()),
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        let rangee =
+            ccraft_coeur::Document::lire(&std::fs::read_to_string(&entree.document).unwrap())
+                .unwrap();
+        assert_eq!(volante.document, rangee);
+        let original = entree.document.with_file_name(&rangee.origine.fichier);
+        assert_eq!(*volante.png, std::fs::read(original).unwrap());
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     #[test]

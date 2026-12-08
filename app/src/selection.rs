@@ -288,6 +288,16 @@ pub enum Action {
     Couleur(Couleur),
 }
 
+impl Action {
+    /// Une capture : une zone, une fenêtre ou un écran — pas un texte à lire, ni une couleur.
+    pub fn capture(&self) -> bool {
+        matches!(
+            self,
+            Action::Choisie(_) | Action::Fenetre { .. } | Action::Ecran
+        )
+    }
+}
+
 /// Ce que donne une zone prise dans ce mode : une capture, ou du texte à lire.
 fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
     if mode == Mode::Texte {
@@ -356,6 +366,9 @@ pub struct Commun {
     pub mode: Mode,
     /// Ce qu'une fenêtre de sélection a décidé, et sur quel écran ; la chaîne le prend.
     pub issue: Option<(usize, Action)>,
+    /// La capture décidée l'a été ⌃ ou Ctrl tenue : elle va au presse-papiers seulement, et
+    /// ne se range pas (issue #73, ADR 0053). Posé avec [`Commun::issue`], à chaque décision.
+    pub presse_papiers: bool,
     /// Ce qui contraint le tracé en mode zone ; la chaîne la reprend d'une sélection à
     /// l'autre.
     pub contrainte: Contrainte,
@@ -433,22 +446,23 @@ impl Commun {
         }
     }
 
-    /// Ce que dit la barre, à droite des modes.
-    fn consigne(&self) -> &'static str {
+    /// Ce que dit la barre, à droite des modes ; `ctrl` nomme la touche du presse-papiers,
+    /// ⌃ sous macOS, Ctrl ailleurs.
+    fn consigne(&self, ctrl: &str) -> String {
         let s = &tr().selection;
         if self.sans_derniere {
-            s.sans_derniere
+            s.sans_derniere.to_owned()
         } else if self.posee.is_some() && self.mode.trace() {
-            s.consigne_posee
+            s.consigne_posee.to_owned()
         } else {
             match self.mode {
                 Mode::Zone if matches!(self.contrainte, Contrainte::Taille(..)) => {
-                    s.consigne_taille
+                    (s.consigne_taille)(ctrl)
                 }
-                Mode::Zone => s.consigne_zone,
-                Mode::Fenetre => s.consigne_fenetre,
-                Mode::Ecran => s.consigne_ecran,
-                Mode::Texte => s.consigne_texte,
+                Mode::Zone => (s.consigne_zone)(ctrl),
+                Mode::Fenetre => (s.consigne_fenetre)(ctrl),
+                Mode::Ecran => (s.consigne_ecran)(ctrl),
+                Mode::Texte => s.consigne_texte.to_owned(),
             }
         }
     }
@@ -522,7 +536,7 @@ struct Barre {
     /// Le bouton des proportions et son libellé : en mode zone seulement.
     proportions: Option<(Rect, String)>,
     consigne: Pos2,
-    texte: &'static str,
+    texte: String,
 }
 
 const HAUTEUR_BARRE: f32 = 40.0;
@@ -533,6 +547,12 @@ const MARGE_BARRE: f32 = 12.0;
 const TOUCHE: f32 = 16.0;
 /// La hauteur d'une ligne du menu des proportions.
 const LIGNE_MENU: f32 = 26.0;
+
+/// La touche qui fait d'une capture une capture pour le presse-papiers seulement, telle que
+/// la nomme le système : ⌃ sous macOS — le geste de ⇧⌘4 —, Ctrl ailleurs.
+fn touche_du_presse_papiers(ctx: &egui::Context) -> String {
+    ctx.format_modifiers(egui::Modifiers::CTRL)
+}
 
 fn libelle(mode: Mode) -> &'static str {
     match mode {
@@ -579,10 +599,10 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
         4.0 + boutons + proportions.as_ref().map_or(0.0, |(l, _)| 12.0 + l + 2.0) + 4.0;
     // Sur un écran trop étroit pour elle, la barre se passe de sa consigne plutôt que d'être
     // rognée par son bord : ses boutons restent tous là, et leurs lettres avec.
-    let mut texte = c.consigne();
-    let mut largeur = sans_consigne + 8.0 + largeur_texte(ctx, texte, m.petit) + 16.0;
+    let mut texte = c.consigne(&touche_du_presse_papiers(ctx));
+    let mut largeur = sans_consigne + 8.0 + largeur_texte(ctx, &texte, m.petit) + 16.0;
     if largeur > cadre.width() - 2.0 * MARGE_BARRE {
-        texte = "";
+        texte.clear();
         largeur = sans_consigne;
     }
     let centre_y = if m.barre_des_modes_en_haut {
@@ -712,6 +732,9 @@ struct Entree {
     enfoncee: bool,
     relachee: bool,
     maj: bool,
+    /// ⌃ ou Ctrl tenue : maintenant, au relâché du bouton ou avec `Entrée`. La capture que
+    /// prend ce geste va au presse-papiers seulement (issue #73).
+    ctrl: bool,
     echap: bool,
     /// `Entrée`, et si ⇧ l'accompagnait.
     valider: Option<bool>,
@@ -734,6 +757,19 @@ impl Entree {
         // vive, ⇧ comprise, tient dans une seule passe, et ⇧ y est déjà relâchée.
         let mut fleche = [0, 0];
         let mut valider = None;
+        // ⌃ se lit de même sur le relâché et sur `Entrée` : c'est leur geste qui compte.
+        let mut ctrl = i.modifiers.ctrl;
+        for e in &i.events {
+            if let egui::Event::PointerButton {
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers,
+                ..
+            } = e
+            {
+                ctrl |= modifiers.ctrl;
+            }
+        }
         for e in i.events.iter().filter(|_| clavier) {
             if let egui::Event::Key {
                 key,
@@ -748,7 +784,10 @@ impl Entree {
                     Key::ArrowLeft => fleche[0] -= pas,
                     Key::ArrowDown => fleche[1] += pas,
                     Key::ArrowUp => fleche[1] -= pas,
-                    Key::Enter => valider = Some(modifiers.shift),
+                    Key::Enter => {
+                        valider = Some(modifiers.shift);
+                        ctrl |= modifiers.ctrl;
+                    }
                     _ => {}
                 }
             }
@@ -766,6 +805,7 @@ impl Entree {
             enfoncee: i.pointer.primary_down(),
             relachee: i.pointer.primary_released(),
             maj: i.modifiers.shift,
+            ctrl,
             echap: presse(Key::Escape),
             valider,
             vers,
@@ -1045,12 +1085,31 @@ pub fn vue(
         }
     }
 
+    // Une capture décidée ⌃ tenue va au presse-papiers seulement ; toute autre décision —
+    // un texte, une couleur, une annulation — efface ce que la précédente avait dit.
+    if decision.1 != Action::Rien {
+        c.presse_papiers = entree.ctrl && decision.1.capture();
+    }
+
     let (la_barre, le_menu) = poser(&c);
     let sur_la_barre = |p: Pos2| {
         la_barre.as_ref().is_some_and(|b| b.cadre.contains(p))
             || le_menu.as_ref().is_some_and(|m| m.cadre.contains(p))
     };
     let j = apparence::jetons(&ctx);
+    // Ce que dit l'étiquette de ce qu'on vise quand ⌃ est tenue : la capture n'ira qu'au
+    // presse-papiers. Le mode texte va déjà au presse-papiers, sans capture : rien à dire.
+    let pour_le_presse_papiers = |texte: String| {
+        if entree.ctrl && c.mode != Mode::Texte {
+            format!(
+                "{texte}{}{}",
+                tr().commun.separateur,
+                tr().selection.presse_papiers_seulement
+            )
+        } else {
+            texte
+        }
+    };
     let peintre = ui.painter().clone();
     let voile_leger = Color32::from_black_alpha(36);
     let voile = Color32::from_black_alpha(110);
@@ -1121,7 +1180,7 @@ pub fn vue(
                                 (tr().selection.taille_rognee)(l, h)
                             );
                         }
-                        etiquette_au_dessus(&peintre, cadre, zone, &texte);
+                        etiquette_au_dessus(&peintre, cadre, zone, &pour_le_presse_papiers(texte));
                     }
                     None => {
                         peintre.rect_filled(cadre, 0.0, voile_leger);
@@ -1144,7 +1203,7 @@ pub fn vue(
                         Some(a) => format!("{a} · {dimensions}"),
                         None => dimensions,
                     };
-                    etiquette_au_dessus(&peintre, cadre, zone, &texte);
+                    etiquette_au_dessus(&peintre, cadre, zone, &pour_le_presse_papiers(texte));
                 }
                 None => {
                     peintre.rect_filled(cadre, 0.0, voile_leger);
@@ -1158,10 +1217,10 @@ pub fn vue(
                     etiquette(
                         &peintre,
                         cadre.left_top() + Vec2::new(16.0, 16.0),
-                        &format!(
+                        &pour_le_presse_papiers(format!(
                             "{} · {} × {}",
                             fige.ecran.nom, taille_image[0], taille_image[1]
-                        ),
+                        )),
                     );
                 }
                 None => {
@@ -1423,7 +1482,7 @@ fn dessiner_la_barre(
     peintre.text(
         b.consigne,
         Align2::LEFT_CENTER,
-        b.texte,
+        &b.texte,
         FontId::proportional(m.petit),
         a.consigne,
     );
@@ -1834,8 +1893,8 @@ mod tests {
         }
 
         fn montre_la_barre(&self) -> bool {
-            let consigne = verrou(&self.commun).consigne();
-            self.textes.iter().any(|t| t == consigne)
+            let consigne = verrou(&self.commun).consigne(&touche_du_presse_papiers(&self.ctx));
+            self.textes.iter().any(|t| *t == consigne)
         }
 
         fn touche(&mut self, touche: Key) -> Action {
@@ -2103,6 +2162,148 @@ mod tests {
         );
     }
 
+    // --- Le presse-papiers seulement : ⌃ ou Ctrl tenue (issue #73, ADR 0053) -------------
+
+    fn presse_papiers(banc: &Banc) -> bool {
+        verrou(&banc.commun).presse_papiers
+    }
+
+    /// Une zone tracée ⌃ tenue va au presse-papiers seulement ; tracée sans, elle se range —
+    /// la décision suivante efface la précédente.
+    #[test]
+    fn une_zone_tracee_ctrl_tenue_va_au_presse_papiers() {
+        let mut banc = Banc::new();
+        let (de, a) = (Pos2::new(10.0, 20.0), Pos2::new(110.0, 70.0));
+        let prise = banc.glisser(de, a, Modifiers::CTRL);
+        assert_eq!(prise, Action::Choisie(rect(10, 20, 100, 50)));
+        assert!(presse_papiers(&banc));
+        assert_eq!(banc.glisser(de, a, Modifiers::NONE), prise);
+        assert!(!presse_papiers(&banc), "sans ⌃, la capture se range");
+    }
+
+    /// Le geste compte au relâché : ⌃ pressée en cours de tracé suffit — c'est ainsi que
+    /// ⇧⌘4 l'apprend —, et ⌃ que seul l'événement du relâché porte aussi.
+    #[test]
+    fn ctrl_compte_au_relache() {
+        let mut banc = Banc::new();
+        let (de, a) = (Pos2::new(10.0, 20.0), Pos2::new(110.0, 70.0));
+        banc.passe(vec![Event::PointerMoved(de)]);
+        banc.passe(vec![Banc::bouton(de, true)]);
+        banc.passe(vec![Event::PointerMoved(a)]);
+        let relache = Event::PointerButton {
+            pos: a,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::CTRL,
+        };
+        assert_eq!(
+            banc.passe(vec![relache]),
+            Action::Choisie(rect(10, 20, 100, 50))
+        );
+        assert!(presse_papiers(&banc));
+    }
+
+    /// À `Entrée` de même : ⌃ que seul l'événement de la touche porte compte — ⌃ et Entrée
+    /// tapées dans la même passe, l'état des touches ne la montre déjà plus.
+    #[test]
+    fn ctrl_compte_a_entree() {
+        let mut banc = Banc::new();
+        banc.touche(Key::F);
+        let entree = Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::CTRL,
+        };
+        assert_eq!(
+            banc.passe_complete(0, vec![entree], Modifiers::NONE),
+            Action::Ecran
+        );
+        assert!(presse_papiers(&banc));
+    }
+
+    /// Une fenêtre cliquée, un écran cliqué, l'écran pris à `Entrée` : ⌃ tenue, chacun va
+    /// au presse-papiers seulement.
+    #[test]
+    fn une_fenetre_ou_un_ecran_ctrl_tenue_vont_au_presse_papiers() {
+        let mut banc = Banc::new();
+        banc.touche(Key::W);
+        let p = Pos2::new(150.0, 150.0);
+        banc.passe_complete(0, vec![Event::PointerMoved(p)], Modifiers::CTRL);
+        banc.passe_complete(0, vec![Banc::bouton(p, true)], Modifiers::CTRL);
+        let fenetre = banc.passe_complete(0, vec![Banc::bouton(p, false)], Modifiers::CTRL);
+        assert!(
+            matches!(fenetre, Action::Fenetre { rang: 1, .. }),
+            "{fenetre:?}"
+        );
+        assert!(presse_papiers(&banc));
+
+        banc.touche(Key::F);
+        assert_eq!(banc.clic(p), Action::Ecran);
+        assert!(!presse_papiers(&banc));
+        assert_eq!(
+            banc.touche_sur(0, Key::Enter, Modifiers::CTRL).1,
+            Action::Ecran
+        );
+        assert!(presse_papiers(&banc));
+    }
+
+    /// Le mode texte ne capture pas : ⌃ n'y change rien, et l'étiquette n'en dit rien.
+    #[test]
+    fn le_texte_ignore_ctrl() {
+        let mut banc = Banc::new();
+        banc.touche(Key::T);
+        let action = banc.glisser(
+            Pos2::new(10.0, 20.0),
+            Pos2::new(110.0, 70.0),
+            Modifiers::CTRL,
+        );
+        assert!(matches!(action, Action::Texte { .. }), "{action:?}");
+        assert!(!presse_papiers(&banc));
+    }
+
+    /// Pendant le tracé, ⌃ tenue, l'étiquette de la zone dit où ira la capture ; sans ⌃,
+    /// elle n'en dit rien.
+    #[test]
+    fn l_etiquette_dit_le_presse_papiers_quand_ctrl_est_tenue() {
+        let seulement = tr().selection.presse_papiers_seulement;
+        let mut banc = Banc::new();
+        let (de, a) = (Pos2::new(10.0, 20.0), Pos2::new(110.0, 70.0));
+        banc.passe(vec![Event::PointerMoved(de)]);
+        banc.passe(vec![Banc::bouton(de, true)]);
+        banc.passe(vec![Event::PointerMoved(a)]);
+        assert!(
+            banc.textes.iter().any(|t| t == "100 × 50"),
+            "{:?}",
+            banc.textes
+        );
+        banc.passe_complete(0, vec![Event::PointerMoved(a)], Modifiers::CTRL);
+        let attendue = format!("100 × 50{}{seulement}", tr().commun.separateur);
+        assert!(
+            banc.textes.iter().any(|t| *t == attendue),
+            "{:?}",
+            banc.textes
+        );
+    }
+
+    /// La barre nomme la touche du presse-papiers dans la consigne de chaque mode qui capture,
+    /// et elle tient encore sur un écran de 1280 points.
+    #[test]
+    fn la_consigne_nomme_la_touche_du_presse_papiers() {
+        let mut banc = Banc::new();
+        // Après une passe : sous macOS, nommer ⌃ lit les polices, qu'egui n'a pas avant.
+        banc.barre();
+        let ctrl = touche_du_presse_papiers(&banc.ctx);
+        for touche in [None, Some(Key::W), Some(Key::F)] {
+            if let Some(touche) = touche {
+                banc.touche(touche);
+            }
+            let b = banc.barre();
+            assert!(b.texte.contains(&ctrl), "{:?} : {}", banc.mode(), b.texte);
+        }
+    }
+
     /// Un tap du pavé tactile : l'appui et le relâché arrivent dans la même passe. Il prend
     /// la fenêtre comme un clic, et change de mode sur la barre comme un clic.
     #[test]
@@ -2176,7 +2377,8 @@ mod tests {
         assert!(
             banc.textes
                 .iter()
-                .any(|t| t == tr().selection.consigne_taille),
+                .any(|t| *t
+                    == (tr().selection.consigne_taille)(&touche_du_presse_papiers(&banc.ctx))),
             "{:?}",
             banc.textes
         );
@@ -2641,7 +2843,10 @@ mod tests {
                 .unwrap_or_else(|| panic!("« {texte} » absent de {:?}", banc.textes))
         };
         assert!(
-            rang(&couleur) > rang(tr().selection.consigne_zone),
+            rang(&couleur)
+                > rang(&(tr().selection.consigne_zone)(&touche_du_presse_papiers(
+                    &banc.ctx
+                ))),
             "{:?}",
             banc.textes
         );

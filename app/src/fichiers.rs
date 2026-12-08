@@ -394,6 +394,44 @@ pub fn depuis_image(image: &ImageRvba, horodatage: &str) -> Result<Ouvert, Strin
     })
 }
 
+/// Une capture faite pour le presse-papiers seulement (issue #73, ADR 0053) : son document —
+/// sa provenance et son cadre compris — et son image d'origine, en mémoire. Rien d'elle n'est
+/// sur le disque : elle s'enregistre dans la bibliothèque, à la place que celle-ci lui donne
+/// ([`placer_dans_la_bibliotheque`]).
+pub fn depuis_document(document: &Document, png: &Arc<Vec<u8>>) -> Result<Ouvert, String> {
+    document.valider().map_err(|e| e.to_string())?;
+    let origine =
+        Arc::new(OrigineChargee::charger(&document.origine, png).map_err(|e| e.to_string())?);
+    Ok(Ouvert {
+        document: document.clone(),
+        origine,
+        png: Arc::clone(png),
+        chemin: None,
+        visible: None,
+        avertissements: Vec::new(),
+        sur_le_disque: Vec::new(),
+        session: Vec::new(),
+        assemblee: None,
+    })
+}
+
+/// Fixe la place, dans la bibliothèque, d'une capture qui n'avait pas encore de fichier :
+/// `place`, que la bibliothèque vient de lui réserver — son document, son image d'origine,
+/// son image visible. Rend le nom de son image d'origine, que le document en cours d'édition
+/// doit prendre — historique compris.
+pub fn placer_dans_la_bibliotheque(
+    ouvert: &mut Ouvert,
+    place: &bibliotheque::Reservee,
+) -> Result<String, String> {
+    let mut essai = ouvert.document.clone();
+    essai.origine.fichier = place.fichier_d_origine.clone();
+    essai.valider().map_err(|e| e.to_string())?;
+    ouvert.document.origine.fichier = place.fichier_d_origine.clone();
+    ouvert.chemin = Some(place.document.clone());
+    ouvert.visible = Some(place.visible.clone());
+    Ok(place.fichier_d_origine.clone())
+}
+
 /// Fixe où s'enregistre une image collée, d'après le nom choisi pour son image. Rend ce
 /// nom, que le document en cours d'édition doit prendre — historique compris.
 pub fn placer(ouvert: &mut Ouvert, image: &Path) -> Result<String, String> {

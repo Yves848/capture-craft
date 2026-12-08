@@ -11,6 +11,11 @@
 //!
 //! Un clic droit, n'importe où sur la carte, ouvre son menu (issue #60) : la pile le fait,
 //! celui du système sous macOS et Windows, comme celui d'une épingle (ADR 0038).
+//!
+//! La carte d'une capture faite pour le presse-papiers seulement (issue #73, ADR 0053) a la
+//! même allure. Déjà copiée, elle offre au survol *Annoter* et *Enregistrer* ; elle ne se
+//! glisse ni ne s'épingle — rien d'elle n'est sur le disque —, et un fil, au bas de la
+//! carte, dit le temps qu'il lui reste.
 
 use eframe::egui;
 use egui::text::{LayoutJob, TextWrapping};
@@ -53,6 +58,18 @@ const ENTRE_RONDS: f32 = 6.0;
 const RETRAIT: f32 = 8.0;
 /// La bande du bas, où se lisent le message et la légende.
 const BANDE: f32 = 24.0;
+/// L'épaisseur du fil de la minuterie, au bas de la carte du presse-papiers.
+const FIL: f32 = 3.0;
+
+/// Ce que porte la carte d'une image.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Sorte {
+    /// Une capture rangée.
+    Rangee,
+    /// Une capture faite pour le presse-papiers seulement (issue #73), et ce qu'il lui reste
+    /// de son délai, de 1 à 0 — `None` : elle n'a pas de délai, elle reste.
+    Volante { reste: Option<f32> },
+}
 
 /// La taille de la carte, et celle de l'image qu'elle porte, en points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -97,6 +114,8 @@ pub struct Gestes {
     pub epingler: bool,
     /// Un clic droit sur la carte, sur l'image comme sur un bouton : son menu (issue #60).
     pub menu: bool,
+    /// Ranger dans la bibliothèque la capture faite pour le presse-papiers (issue #73).
+    pub ranger: bool,
 }
 
 /// Un clic droit dans la carte `zone`. Il se lit au pointeur, pas à une réponse d'egui : un
@@ -167,7 +186,7 @@ pub fn places(carte: Rect) -> Places {
 /// La carte, dans toute la place de `ui`. `legende` se lit au survol, faute de message.
 /// `cle` : ce qui la distingue des autres cartes de la pile — l'état d'egui est commun à
 /// toutes les fenêtres. `pile` : d'autres cartes sont posées, et *Tout fermer* paraît au
-/// survol.
+/// survol. `sorte` : une capture rangée, ou faite pour le presse-papiers.
 #[allow(clippy::too_many_arguments)]
 pub fn carte(
     ui: &mut Ui,
@@ -177,16 +196,24 @@ pub fn carte(
     message: Option<Message>,
     legende: &str,
     pile: bool,
+    sorte: Sorte,
 ) -> Gestes {
     let ctx = ui.ctx().clone();
     let j = apparence::jetons(&ctx);
     let zone = Rect::from_min_size(ui.max_rect().min, dimensions.carte);
     let peintre = ui.painter().clone();
     let id = Id::unique(("vignette-carte", cle));
+    let volante = matches!(sorte, Sorte::Volante { .. });
 
     // La carte entière se glisse ; un double-clic l'annote. Les boutons, posés après, la
-    // couvrent : ils prennent aussi les glissers, pour qu'aucun ne parte d'eux.
-    let fond = ui.interact(zone, id, Sense::click_and_drag());
+    // couvrent : ils prennent aussi les glissers, pour qu'aucun ne parte d'eux. Celle du
+    // presse-papiers n'a pas de fichier à déposer : elle ne se glisse pas.
+    let sens = if volante {
+        Sense::click()
+    } else {
+        Sense::click_and_drag()
+    };
+    let fond = ui.interact(zone, id, sens);
     peintre.rect_filled(zone, CornerRadius::ZERO, j.chrome);
     let image = Rect::from_center_size(zone.center(), dimensions.image);
     egui::Image::new(egui::load::SizedTexture::new(texture, dimensions.image)).paint_at(ui, image);
@@ -211,7 +238,27 @@ pub fn carte(
         );
     }
     let places = places(zone);
-    if survolee {
+    if survolee && volante {
+        // Déjà copiée : ce qui reste à faire d'elle, l'annoter, ou la garder.
+        gestes.annoter |= pilule(
+            ui,
+            id.with("annoter"),
+            places.copier,
+            tr().commun.annoter,
+            tr().commun.annoter,
+            t,
+        )
+        .clicked();
+        gestes.ranger = pilule(
+            ui,
+            id.with("ranger"),
+            places.annoter,
+            tr().vignette.enregistrer,
+            tr().vignette.ranger_dans_la_bibliotheque,
+            t,
+        )
+        .clicked();
+    } else if survolee {
         let copie = ctx.format_shortcut(&egui::KeyboardShortcut::new(
             egui::Modifiers::COMMAND,
             egui::Key::C,
@@ -235,6 +282,8 @@ pub fn carte(
             t,
         )
         .clicked();
+    }
+    if survolee {
         let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
         gestes.fermer = rond(
             ui,
@@ -245,15 +294,17 @@ pub fn carte(
             t,
         )
         .clicked();
-        gestes.epingler = rond(
-            ui,
-            id.with("epingler"),
-            places.epingler,
-            Icone::Epingle,
-            tr().epingle.epingler,
-            t,
-        )
-        .clicked();
+        if !volante {
+            gestes.epingler = rond(
+                ui,
+                id.with("epingler"),
+                places.epingler,
+                Icone::Epingle,
+                tr().epingle.epingler,
+                t,
+            )
+            .clicked();
+        }
         if pile {
             gestes.tout_fermer = pilule(
                 ui,
@@ -266,19 +317,41 @@ pub fn carte(
             .clicked();
         }
     }
-    if !gestes.glisser && fond.hovered() {
+    if !volante && !gestes.glisser && fond.hovered() {
         ctx.set_cursor_icon(CursorIcon::Grab);
     }
     // Pas d'infobulle : dans une fenêtre de la taille de la carte, elle la couvrirait. Ce
     // qu'elle dirait est l'étiquette de la carte, pour qui lit l'écran autrement.
-    fond.widget_info(|| WidgetInfo::labeled(Role::Image, true, tr().vignette.glisse_l_image));
+    let etiquette = if volante {
+        tr().vignette.copiee_seulement
+    } else {
+        tr().vignette.glisse_l_image
+    };
+    fond.widget_info(|| WidgetInfo::labeled(Role::Image, true, etiquette));
 
     match message {
         Some(m) => bandeau(ui, zone, m.texte, m.echec, 1.0),
         None if t > 0.0 => bandeau(ui, zone, legende, false, t),
         None => {}
     }
+    if let Sorte::Volante { reste: Some(reste) } = sorte {
+        fil(&peintre, zone, reste, j.accent);
+    }
     gestes
+}
+
+/// Le fil de la minuterie, au ras du bas de la carte : sa longueur dit ce qu'il reste du
+/// délai, `reste`, de 1 à 0. Il se vide vers la gauche, sur un rail sombre : sans lui, la
+/// couleur d'accent se perd sur une capture de la même teinte — vu sur l'écran virtuel.
+fn fil(peintre: &egui::Painter, carte: Rect, reste: f32, couleur: Color32) {
+    let rail = Rect::from_min_max(pos2(carte.min.x, carte.max.y - FIL), carte.max);
+    peintre.rect_filled(rail, CornerRadius::ZERO, Color32::from_black_alpha(150));
+    let largeur = carte.width() * reste.clamp(0.0, 1.0);
+    if largeur <= 0.0 {
+        return;
+    }
+    let fil = Rect::from_min_size(rail.min, vec2(largeur, FIL));
+    peintre.rect_filled(fil, CornerRadius::ZERO, couleur);
 }
 
 /// La carte d'une zone lue, dans toute la place de `ui` : le texte copié, ce qu'elle lit
@@ -383,9 +456,15 @@ pub fn carte_de_lecture(
             )
             .clicked();
             if let Some(variante) = variante {
-                gestes.autre_variante =
-                    pilule(ui, id.with("variante"), places.annoter, variante, variante, t)
-                        .clicked();
+                gestes.autre_variante = pilule(
+                    ui,
+                    id.with("variante"),
+                    places.annoter,
+                    variante,
+                    variante,
+                    t,
+                )
+                .clicked();
             }
         }
         let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
@@ -586,11 +665,6 @@ mod tests {
         assert_eq!(d.carte, d.image);
     }
 
-    /// Une passe de la carte, avec ces événements, posée sur d'autres si `pile`.
-    fn passe(ctx: &egui::Context, evenements: Vec<Event>, pile: bool) -> Gestes {
-        passe_avec(ctx, evenements, None, pile).0
-    }
-
     /// Une passe de la carte, avec ce message : ses gestes, et les textes qu'elle a écrits.
     fn passe_avec(
         ctx: &egui::Context,
@@ -598,6 +672,19 @@ mod tests {
         message: Option<Message>,
         pile: bool,
     ) -> (Gestes, Vec<String>) {
+        let (gestes, textes, _) = passe_de(ctx, evenements, message, pile, Sorte::Rangee);
+        (gestes, textes)
+    }
+
+    /// Une passe de la carte de cette sorte : ses gestes, ses textes, et les rectangles
+    /// pleins qu'elle a peints.
+    fn passe_de(
+        ctx: &egui::Context,
+        evenements: Vec<Event>,
+        message: Option<Message>,
+        pile: bool,
+        sorte: Sorte,
+    ) -> (Gestes, Vec<String>, Vec<(Rect, Color32)>) {
         let d = dimensions(1440, 900);
         let entree = RawInput {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, d.carte)),
@@ -606,7 +693,16 @@ mod tests {
         };
         let mut gestes = Gestes::default();
         let mut sortie = ctx.run_ui(entree, |ui| {
-            gestes = carte(ui, 7, TextureId::Managed(0), d, message, "1440 × 900", pile);
+            gestes = carte(
+                ui,
+                7,
+                TextureId::Managed(0),
+                d,
+                message,
+                "1440 × 900",
+                pile,
+                sorte,
+            );
         });
         sortie.textures_delta.clear();
         let textes = sortie
@@ -617,7 +713,15 @@ mod tests {
                 _ => None,
             })
             .collect();
-        (gestes, textes)
+        let pleins = sortie
+            .shapes
+            .iter()
+            .filter_map(|forme| match &forme.shape {
+                egui::Shape::Rect(r) => Some((r.rect, r.fill)),
+                _ => None,
+            })
+            .collect();
+        (gestes, textes, pleins)
     }
 
     /// L'état d'egui — l'animation du voile — est commun à toutes les fenêtres : la carte
@@ -633,7 +737,16 @@ mod tests {
                 ..Default::default()
             };
             let mut sortie = ctx.run_ui(entree, |ui| {
-                carte(ui, cle, TextureId::Managed(0), d, None, "1440 × 900", true);
+                carte(
+                    ui,
+                    cle,
+                    TextureId::Managed(0),
+                    d,
+                    None,
+                    "1440 × 900",
+                    true,
+                    Sorte::Rangee,
+                );
             });
             sortie.textures_delta.clear();
             sortie
@@ -701,6 +814,21 @@ mod tests {
 
     /// Le même geste, de ce bouton de la souris.
     fn geste_du(de: egui::Pos2, vers: egui::Pos2, pile: bool, button: PointerButton) -> Gestes {
+        geste_de(de, vers, pile, button, Sorte::Rangee)
+    }
+
+    /// Le même geste, sur une carte de cette sorte.
+    fn geste_de(
+        de: egui::Pos2,
+        vers: egui::Pos2,
+        pile: bool,
+        button: PointerButton,
+        sorte: Sorte,
+    ) -> Gestes {
+        // Une passe de la carte, avec ces événements, posée sur d'autres si `pile`.
+        let passe = |ctx: &egui::Context, evenements: Vec<Event>, pile: bool| {
+            passe_de(ctx, evenements, None, pile, sorte).0
+        };
         let ctx = egui::Context::default();
         let mut tout = Gestes::default();
         let mut cumuler = |g: Gestes| {
@@ -712,6 +840,7 @@ mod tests {
             tout.epingler |= g.epingler;
             tout.autre_variante |= g.autre_variante;
             tout.menu |= g.menu;
+            tout.ranger |= g.ranger;
         };
         // Le survol d'abord : les boutons ne paraissent qu'avec lui.
         cumuler(passe(&ctx, vec![bouger(de)], pile));
@@ -846,5 +975,77 @@ mod tests {
         );
         // Le bouton principal n'ouvre pas le menu.
         assert_eq!(geste(image, image), Gestes::default());
+    }
+
+    // --- La carte du presse-papiers (issue #73, ADR 0053) --------------------------------
+
+    const VOLANTE: Sorte = Sorte::Volante { reste: Some(1.0) };
+
+    /// Déjà copiée, la carte du presse-papiers offre *Annoter* en haut, *Enregistrer* en bas ;
+    /// ni *Copier*, ni l'épingle. Un double-clic l'annote, comme une autre.
+    #[test]
+    fn la_carte_du_presse_papiers_s_annote_ou_se_range() {
+        let carte = Rect::from_min_size(egui::Pos2::ZERO, dimensions(1440, 900).carte);
+        let p = places(carte);
+        let clic = |ici| geste_de(ici, ici, true, PointerButton::Primary, VOLANTE);
+        assert_eq!(
+            clic(p.copier.center()),
+            Gestes {
+                annoter: true,
+                ..Gestes::default()
+            }
+        );
+        assert_eq!(
+            clic(p.annoter.center()),
+            Gestes {
+                ranger: true,
+                ..Gestes::default()
+            }
+        );
+        assert_eq!(
+            clic(p.epingler.center()),
+            Gestes::default(),
+            "elle ne s'épingle pas"
+        );
+        assert_eq!(
+            clic(p.fermer.center()),
+            Gestes {
+                fermer: true,
+                ..Gestes::default()
+            }
+        );
+    }
+
+    /// Rien d'elle n'est sur le disque : la carte du presse-papiers ne se glisse pas.
+    #[test]
+    fn la_carte_du_presse_papiers_ne_se_glisse_pas() {
+        let carte = Rect::from_min_size(egui::Pos2::ZERO, dimensions(1440, 900).carte);
+        let image = pos2(30.0, carte.max.y - 30.0);
+        let vers = pos2(200.0, carte.max.y - 10.0);
+        assert!(geste(image, vers).glisser, "la carte rangée se glisse");
+        assert!(!geste_de(image, vers, true, PointerButton::Primary, VOLANTE).glisser);
+    }
+
+    /// Le fil de la minuterie dit ce qu'il reste du délai : la moitié de la largeur à mi-temps,
+    /// collé au bas de la carte ; sans délai, pas de fil.
+    #[test]
+    fn le_fil_dit_le_temps_qui_reste() {
+        let d = dimensions(1440, 900);
+        let fils = |sorte| {
+            let ctx = egui::Context::default();
+            let (_, _, pleins) = passe_de(&ctx, vec![], None, true, sorte);
+            let accent = apparence::jetons(&ctx).accent;
+            pleins
+                .into_iter()
+                .filter(|(r, couleur)| *couleur == accent && r.height() == FIL)
+                .map(|(r, _)| r)
+                .collect::<Vec<_>>()
+        };
+        let moitie = fils(Sorte::Volante { reste: Some(0.5) });
+        assert_eq!(moitie.len(), 1, "{moitie:?}");
+        assert_eq!(moitie[0].width(), d.carte.x / 2.0);
+        assert_eq!(moitie[0].max.y, d.carte.y);
+        assert!(fils(Sorte::Volante { reste: None }).is_empty());
+        assert!(fils(Sorte::Rangee).is_empty());
     }
 }

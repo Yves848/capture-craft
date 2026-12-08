@@ -38,7 +38,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0032](0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md) | Le cadre posé d'office s'écrit dans la configuration comme un style de l'éditeur, et se dessine à chaque capture | proposé | 2026-11-20 |
 | [0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) | Chaque vignette est une fenêtre fille, retrouvée par son titre ; la fenêtre principale tient la pile | proposé | 2026-11-20 |
 | [0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) | La flèche courbe passe par son milieu, le texte encadré a son fond : la version 3 du format | proposé | 2026-11-21 |
-| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé, complété par ADR 0043 | 2026-11-21 |
+| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé, complété par ADR 0043, amendé par ADR 0053 (la capture pour le presse-papiers) | 2026-11-21 |
 | [0036](0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) | Une capture accolée à une autre fait une nouvelle image d'origine ; le format ne change pas | proposé | 2026-11-21 |
 | [0037](0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) | Le projecteur, la loupe, la bulle et le fond dégradé : la version 4 du format | proposé | 2026-11-21 |
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
@@ -56,6 +56,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 | [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
+| [0053](0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md) | Ctrl tenue, la capture va au presse-papiers seulement ; sa vignette la garde en mémoire le temps d'un délai | proposé | 2026-12-08 |
 
-<!-- Dernier numéro attribué : 52 -->
+<!-- Dernier numéro attribué : 53 -->
 

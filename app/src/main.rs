@@ -61,6 +61,7 @@ mod selection;
 mod styles;
 mod tampons;
 mod textes;
+mod volante;
 mod vue;
 
 use std::path::PathBuf;

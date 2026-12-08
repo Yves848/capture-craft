@@ -12,6 +12,7 @@
 //! enregistré n'est jamais perdu sans qu'on l'ait dit.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
@@ -150,6 +151,7 @@ use crate::plateforme;
 use crate::rendu::Rendeur;
 use crate::tampons::{self, Demande, Issue};
 use crate::textes;
+use crate::volante::Volante;
 use crate::vue::{self, Commande, Geometrie, Vue};
 
 /// La texture de la capture : lissée quand l'image est réduite, pixel pour pixel quand elle
@@ -195,6 +197,18 @@ struct Capture {
     commandes: Vec<Commande>,
     /// Un glisser à Espace tenu est en cours : il déplace l'image, il ne trace rien.
     main: bool,
+    /// Une capture faite pour le presse-papiers seulement (issue #73), que rien n'a encore
+    /// écrite. `None` une fois enregistrée dans la bibliothèque.
+    volante: Option<EnMemoire>,
+}
+
+/// Une capture faite pour le presse-papiers seulement, ouverte dans l'éditeur (issue #73,
+/// ADR 0053) : l'instant qui la nommera si on l'enregistre, et le document dont l'image est
+/// au presse-papiers. En partant sans l'avoir enregistrée, l'éditeur copie l'image annotée
+/// — sauf si elle y est déjà.
+struct EnMemoire {
+    quand: ccraft_coeur::Horodatage,
+    copiee: Document,
 }
 
 impl Capture {
@@ -219,6 +233,16 @@ impl Capture {
             vue: Vue::default(),
             commandes: Vec::new(),
             main: false,
+            volante: None,
+        }
+    }
+
+    /// Ce qu'on perdrait à la quitter : des modifications non enregistrées — ou, pour une
+    /// capture faite pour le presse-papiers, une image annotée qui n'y est pas encore.
+    fn a_perdre(&self) -> bool {
+        match &self.volante {
+            Some(volante) => volante.copiee != *self.edition.document(),
+            None => self.edition.est_modifie(),
         }
     }
 
@@ -227,6 +251,29 @@ impl Capture {
     fn visible(&self) -> Option<&Path> {
         self.ouvert.visible.as_deref().or(self.depuis.as_deref())
     }
+}
+
+/// Copie l'image annotée : par le presse-papiers du système, qui dit s'il la refuse.
+#[cfg(not(test))]
+fn copier_l_image(ctx: &egui::Context, image: &ImageRvba, nom: &str) -> Result<(), String> {
+    plateforme::copier_image(ctx, image, None, nom)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// L'essai demande que la copie soit refusée, comme un presse-papiers occupé.
+    static COPIE_REFUSEE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Sous test, par celui d'egui, sur les trois systèmes : les essais lisent ce qu'il reçoit,
+/// et n'écrasent pas le presse-papiers de la machine — celui du Mac, où ils tournent aussi.
+#[cfg(test)]
+fn copier_l_image(ctx: &egui::Context, image: &ImageRvba, _nom: &str) -> Result<(), String> {
+    if COPIE_REFUSEE.get() {
+        return Err("presse-papiers occupé".into());
+    }
+    plateforme::copier_image_d_essai(ctx, image);
+    Ok(())
 }
 
 /// Le titre de l'éditeur sans capture. Il diffère de celui de la fenêtre principale,
@@ -244,6 +291,8 @@ fn id_du_tiroir() -> Id {
 enum Source {
     Fichier(PathBuf),
     Image(ImageRvba),
+    /// Une capture faite pour le presse-papiers seulement (issue #73) : en mémoire.
+    Volante(Arc<Volante>),
 }
 
 /// Ce qui attend une réponse à « enregistrer les modifications ? ».
@@ -288,6 +337,12 @@ pub struct Appli {
     visible_reecrite: Option<PathBuf>,
     /// Le tiroir de la bibliothèque, ou ce qui l'empêche : pas de dossier Images.
     tiroir: Result<Gestionnaire, String>,
+    /// La racine de la bibliothèque, où s'enregistre une capture faite pour le presse-papiers
+    /// (issue #73) — dans le projet en cours.
+    racine: Result<PathBuf, String>,
+    /// En partant d'une capture faite pour le presse-papiers, la copie de son image annotée a
+    /// échoué : la question d'enregistrer se pose, comme pour toute modification.
+    copie_refusee: bool,
     tiroir_ouvert: bool,
     /// Le tiroir a demandé la fenêtre de la bibliothèque : la chaîne l'ouvre.
     bibliotheque_demandee: bool,
@@ -334,9 +389,11 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
-            tiroir: racine.map(|racine| {
+            tiroir: racine.clone().map(|racine| {
                 Gestionnaire::en_tiroir(ctx, &racine, Appli::identifiant(), configuration.clone())
             }),
+            racine,
+            copie_refusee: false,
             tiroir_ouvert: ctx.data(|d| d.get_temp(id_du_tiroir())).unwrap_or(true),
             bibliotheque_demandee: false,
             configuration,
@@ -371,17 +428,28 @@ impl Appli {
         self.ouvrir(Source::Fichier(chemin.to_path_buf()));
     }
 
+    /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
+    pub fn ouvrir_la_volante(&mut self, volante: Arc<Volante>) {
+        self.ouvrir(Source::Volante(volante));
+    }
+
     /// Des modifications attendent d'être enregistrées.
+    #[cfg(test)]
     pub fn est_modifie(&self) -> bool {
         self.capture
             .as_ref()
             .is_some_and(|c| c.edition.est_modifie())
     }
 
+    /// Ce qu'on perdrait à quitter la capture ouverte ([`Capture::a_perdre`]).
+    fn a_perdre(&self) -> bool {
+        self.capture.as_ref().is_some_and(Capture::a_perdre)
+    }
+
     /// Demande la fermeture, comme le bouton de la fenêtre : la question d'enregistrer est
     /// posée s'il le faut.
     pub fn demander_la_fermeture(&mut self) {
-        if self.est_modifie() {
+        if self.a_perdre() {
             self.en_attente = Some(EnAttente::Fermer);
         } else {
             self.fermer = true;
@@ -446,11 +514,7 @@ impl Appli {
     // --- Ouvrir, enregistrer, exporter, copier -----------------------------------------
 
     fn ouvrir(&mut self, source: Source) {
-        if self
-            .capture
-            .as_ref()
-            .is_some_and(|c| c.edition.est_modifie())
-        {
+        if self.a_perdre() {
             self.en_attente = Some(EnAttente::Ouvrir(source));
         } else {
             self.charger(source);
@@ -458,13 +522,28 @@ impl Appli {
     }
 
     fn charger(&mut self, source: Source) {
+        let mut en_memoire = None;
         let (ouvert, depuis) = match source {
             Source::Fichier(chemin) => (fichiers::ouvrir(&chemin), Some(chemin)),
             Source::Image(image) => (fichiers::depuis_image(&image, &horodatage()), None),
+            Source::Volante(volante) => {
+                en_memoire = Some(EnMemoire {
+                    quand: volante.quand,
+                    copiee: volante.document.clone(),
+                });
+                (
+                    fichiers::depuis_document(&volante.document, &volante.png),
+                    None,
+                )
+            }
         };
         match ouvert {
             Ok(ouvert) => {
-                let mut texte = (tr().editeur.ouvert)(ouvert.nom());
+                let mut texte = if en_memoire.is_some() {
+                    tr().editeur.volante_ouverte.to_owned()
+                } else {
+                    (tr().editeur.ouvert)(ouvert.nom())
+                };
                 if !ouvert.avertissements.is_empty() {
                     texte = format!(
                         "{texte} — {}",
@@ -475,11 +554,10 @@ impl Appli {
                     let n = ouvert.document.annotations.len();
                     texte = format!("{texte} — {}", (tr().editeur.reprises)(n));
                 }
-                self.capture = Some(Capture::nouvelle(
-                    ouvert,
-                    depuis,
-                    self.rendeur.prochaine_generation(),
-                ));
+                let mut capture =
+                    Capture::nouvelle(ouvert, depuis, self.rendeur.prochaine_generation());
+                capture.volante = en_memoire;
+                self.capture = Some(capture);
                 self.dire(texte);
             }
             Err(erreur) => self.signaler((tr().editeur.impossible_d_ouvrir)(&erreur)),
@@ -498,14 +576,41 @@ impl Appli {
         }
     }
 
-    /// Enregistre le document. Rend vrai s'il l'est.
+    /// Enregistre le document. Rend vrai s'il l'est. Une capture faite pour le presse-papiers
+    /// entre dans la bibliothèque, dans le projet en cours, comme une capture rangée (issue
+    /// #73) ; une image collée demande où.
     fn enregistrer(&mut self) -> bool {
+        let projet = self.configuration.projet();
         let Some(capture) = &mut self.capture else {
             return false;
         };
         if let Err(raison) = capture.edition.valider_texte() {
             self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
             return false;
+        }
+        if capture.ouvert.chemin.is_none()
+            && let Some(volante) = &capture.volante
+        {
+            let application = capture
+                .edition
+                .document()
+                .provenance
+                .as_ref()
+                .and_then(|p| p.application.clone());
+            let place = self.racine.clone().and_then(|racine| {
+                crate::bibliotheque::Bibliotheque::a(racine)
+                    .dans_le_projet(projet.as_deref())
+                    .reserver(volante.quand, application.as_deref())
+            });
+            let ancien = capture.edition.document().origine.fichier.clone();
+            match place.and_then(|p| fichiers::placer_dans_la_bibliotheque(&mut capture.ouvert, &p))
+            {
+                Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
+                Err(erreur) => {
+                    self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
+                    return false;
+                }
+            }
         }
         if capture.ouvert.chemin.is_none() {
             let Some(image) = rfd::FileDialog::new()
@@ -529,6 +634,8 @@ impl Appli {
         match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document(), &tampon) {
             Ok(chemin) => {
                 capture.edition.marquer_enregistre();
+                // Enregistrée, elle est une capture de la bibliothèque comme une autre.
+                capture.volante = None;
                 if let Some(visible) = capture.ouvert.visible.clone() {
                     let nom = visible
                         .file_name()
@@ -616,17 +723,22 @@ impl Appli {
         }
     }
 
-    fn copier(&mut self, ctx: &egui::Context) {
+    /// Copie l'image annotée. Rend vrai si elle l'est ; un échec se dit.
+    fn copier(&mut self, ctx: &egui::Context) -> bool {
         let tampon = self.configuration.tampon(SortieDeLImage::Copie);
         let Some(image) = self.aplatie(&tampon) else {
-            return;
+            return false;
         };
-        let Some(capture) = &self.capture else {
-            return;
+        let Some(capture) = &mut self.capture else {
+            return false;
         };
         let nom = capture.ouvert.nom_d_export();
-        match plateforme::copier_image(ctx, &image, None, &nom) {
+        match copier_l_image(ctx, &image, &nom) {
             Ok(()) => {
+                // Le presse-papiers porte ce document : partir ne le recopie pas.
+                if let Some(volante) = &mut capture.volante {
+                    volante.copiee = capture.edition.document().clone();
+                }
                 composants::confirmer(ctx, composants::cle(COPIE));
                 let texte = configuration::avec_note(
                     tr().editeur.image_annotee_copiee,
@@ -638,8 +750,12 @@ impl Appli {
                 } else {
                     self.dire(texte);
                 }
+                true
             }
-            Err(erreur) => self.signaler((tr().commun.impossible_de_copier)(&erreur)),
+            Err(erreur) => {
+                self.signaler((tr().commun.impossible_de_copier)(&erreur));
+                false
+            }
         }
     }
 
@@ -1028,7 +1144,9 @@ impl Appli {
                 Event::Paste(_) if !saisie => {
                     self.signaler(tr().editeur.presse_papiers_sans_image);
                 }
-                Event::Copy if !saisie => self.copier(ctx),
+                Event::Copy if !saisie => {
+                    self.copier(ctx);
+                }
                 Event::Text(texte) if !saisie => {
                     if let Some(outil) = texte.chars().next().and_then(Outil::de_la_touche) {
                         self.choisir_outil(outil);
@@ -1184,7 +1302,7 @@ impl Appli {
         if !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
-        if !self.fermeture_permise && self.est_modifie() {
+        if !self.fermeture_permise && self.a_perdre() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.en_attente = Some(EnAttente::Fermer);
         } else {
@@ -1193,6 +1311,21 @@ impl Appli {
     }
 
     fn confirmation(&mut self, ctx: &egui::Context) {
+        if self.en_attente.is_none() {
+            return;
+        }
+        // Une capture faite pour le presse-papiers (issue #73) : en partir copie son image
+        // annotée, sans rien demander. Si la copie échoue, la question d'enregistrer se pose :
+        // l'annotation ne se perd pas sans qu'on l'ait choisi.
+        let volante = self.capture.as_ref().is_some_and(|c| c.volante.is_some());
+        if volante && !self.copie_refusee {
+            if self.copier(ctx) {
+                let en_attente = self.en_attente.take();
+                self.poursuivre(en_attente);
+                return;
+            }
+            self.copie_refusee = true;
+        }
         let Some(en_attente) = &self.en_attente else {
             return;
         };
@@ -1221,9 +1354,15 @@ impl Appli {
             Some(Reponse::Principale) => self.enregistrer(),
         };
         let en_attente = self.en_attente.take();
+        self.copie_refusee = false;
         if !poursuivre {
             return;
         }
+        self.poursuivre(en_attente);
+    }
+
+    /// Ce que la réponse permet : fermer, ou ouvrir l'autre capture.
+    fn poursuivre(&mut self, en_attente: Option<EnAttente>) {
         match en_attente {
             Some(EnAttente::Fermer) => {
                 self.fermeture_permise = true;
@@ -2254,7 +2393,9 @@ impl Appli {
                 cle: GESTES_DU_THEME,
                 ..
             } => self.ouvrir_le_nouveau_theme(),
-            Evenement::Clic { cle: COPIER, .. } => self.copier(ctx),
+            Evenement::Clic { cle: COPIER, .. } => {
+                self.copier(ctx);
+            }
             Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
             Evenement::Clic {
                 cle: MASQUAGE_ASSISTE,
@@ -2838,7 +2979,14 @@ impl Appli {
             {
                 d.regles = !d.regles;
             }
-            if c.edition.est_modifie() {
+            if c.volante.is_some() {
+                // Faite pour le presse-papiers (issue #73) : rien n'est enregistré, et c'est
+                // voulu — pas le point de ce qui attend de l'être.
+                ui.label(petit(
+                    tr().selection.presse_papiers_seulement.to_owned(),
+                    j.texte_second,
+                ));
+            } else if c.edition.est_modifie() {
                 ui.label(petit(
                     tr().editeur.non_enregistre.to_owned(),
                     j.texte_second,
@@ -4681,6 +4829,180 @@ mod tests {
 
     fn ouverte(appli: &Appli) -> Option<&Path> {
         appli.capture.as_ref().and_then(super::Capture::visible)
+    }
+
+    // --- La capture faite pour le presse-papiers (issue #73, ADR 0053) --------------------
+
+    /// Une capture de Notes, 40 × 30 pixels, faite pour le presse-papiers à 15 h 02.
+    fn volante() -> std::sync::Arc<crate::volante::Volante> {
+        let image = ImageRvba::new(40, 30, [200u8, 80, 40, 255].repeat(40 * 30)).unwrap();
+        let volante = crate::volante::Volante::nouvelle(
+            &image,
+            Horodatage::new(2026, 12, 8, 15, 2, 0).unwrap(),
+            Provenance {
+                date: "2026-12-08T15:02:00+01:00".into(),
+                application: Some("Notes".into()),
+                fenetre: None,
+            },
+            |_| None,
+        )
+        .unwrap();
+        std::sync::Arc::new(volante)
+    }
+
+    /// Les fichiers sous `racine`, s'il y en a.
+    fn fichiers_sous(racine: &Path) -> Vec<PathBuf> {
+        let mut trouves = Vec::new();
+        let mut a_voir = vec![racine.to_path_buf()];
+        while let Some(dossier) = a_voir.pop() {
+            for entree in std::fs::read_dir(&dossier).into_iter().flatten().flatten() {
+                let chemin = entree.path();
+                if chemin.is_dir() {
+                    a_voir.push(chemin);
+                } else {
+                    trouves.push(chemin);
+                }
+            }
+        }
+        trouves.sort();
+        trouves
+    }
+
+    /// Une passe où l'éditeur traite la question en attente ; rend les images copiées.
+    fn repondre(appli: &mut Appli, ctx: &egui::Context) -> usize {
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| appli.confirmation(ui.ctx()));
+        sortie.textures_delta.clear();
+        sortie
+            .platform_output
+            .commands
+            .iter()
+            .filter(|c| matches!(c, egui::OutputCommand::CopyImage(_)))
+            .count()
+    }
+
+    /// Enregistrer une capture faite pour le presse-papiers la range dans la bibliothèque,
+    /// sans dialogue, sous le nom d'une capture de Notes à 15 h 02 — un autre si celui-là est
+    /// pris —, annotations, provenance et filigrane compris ; d'ici là, rien n'est écrit.
+    #[test]
+    fn la_capture_du_presse_papiers_s_enregistre_dans_la_bibliotheque() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let racine = dossier("volante-enregistree");
+        let mut appli = Appli::new(&ctx, None, Ok(racine.clone()), sans_configuration());
+        appli.ouvrir_la_volante(volante());
+        annoter(&mut appli);
+        assert!(fichiers_sous(&racine).is_empty(), "rien n'est écrit");
+        assert!(appli.enregistrer());
+
+        let capture = appli.capture.as_ref().unwrap();
+        assert!(capture.volante.is_none(), "elle est rangée");
+        let visible = capture.ouvert.visible.clone().unwrap();
+        assert!(visible.starts_with(&racine), "{visible:?}");
+        let nom = visible.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(nom.contains("Notes"), "{nom}");
+        assert_eq!(appli.visible_reecrite(), Some(visible.clone()));
+        // Ses trois fichiers : l'image visible, le document, l'original.
+        assert_eq!(
+            fichiers_sous(&racine).len(),
+            3,
+            "{:?}",
+            fichiers_sous(&racine)
+        );
+        let ouvert = crate::fichiers::ouvrir(&visible).unwrap();
+        assert_eq!(ouvert.document.annotations.len(), 1);
+        assert_eq!(
+            ouvert.document.provenance.unwrap().application.as_deref(),
+            Some("Notes")
+        );
+
+        // La même capture, enregistrée une seconde fois : un autre nom, rien d'écrasé.
+        let mut autre = Appli::new(&ctx, None, Ok(racine.clone()), sans_configuration());
+        autre.ouvrir_la_volante(volante());
+        assert!(autre.enregistrer());
+        let seconde = autre
+            .capture
+            .as_ref()
+            .unwrap()
+            .ouvert
+            .visible
+            .clone()
+            .unwrap();
+        assert_ne!(seconde, visible);
+        assert_eq!(fichiers_sous(&racine).len(), 6);
+        assert!(crate::fichiers::ouvrir(&seconde).is_ok());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// En partir sans l'avoir enregistrée copie son image annotée, sans rien demander ni
+    /// rien écrire ; si elle est déjà copiée telle quelle, rien ne se recopie.
+    #[test]
+    fn partir_de_la_capture_du_presse_papiers_copie_l_image_annotee() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let racine = dossier("volante-copiee");
+        let mut appli = Appli::new(&ctx, None, Ok(racine.clone()), sans_configuration());
+
+        // Telle qu'elle a été copiée : on part sans rien faire.
+        appli.ouvrir_la_volante(volante());
+        appli.demander_la_fermeture();
+        assert!(appli.en_attente.is_none() && appli.fermer);
+
+        appli.fermer = false;
+        appli.ouvrir_la_volante(volante());
+        annoter(&mut appli);
+        appli.demander_la_fermeture();
+        assert!(matches!(appli.en_attente, Some(EnAttente::Fermer)));
+        assert_eq!(repondre(&mut appli, &ctx), 1, "l'image annotée est copiée");
+        assert!(appli.fermer && appli.en_attente.is_none());
+        // Sans configuration lisible, la copie part sans filigrane, et le dit.
+        let dit = &appli.message.as_ref().unwrap().texte;
+        assert!(dit.starts_with(tr().editeur.image_annotee_copiee), "{dit}");
+        assert!(fichiers_sous(&racine).is_empty(), "rien n'est écrit");
+
+        // Copiée à la main, elle ne se recopie pas en partant.
+        appli.fermer = false;
+        appli.ouvrir_la_volante(volante());
+        annoter(&mut appli);
+        let mut copiee = false;
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+            copiee = appli.copier(ui.ctx())
+        });
+        sortie.textures_delta.clear();
+        assert!(copiee);
+        appli.demander_la_fermeture();
+        assert!(appli.en_attente.is_none() && appli.fermer);
+    }
+
+    /// La garde : une copie refusée en partant ne laisse pas partir l'annotation en silence —
+    /// la question d'enregistrer se pose, et l'échec se dit.
+    #[test]
+    fn une_copie_refusee_pose_la_question_d_enregistrer() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut appli = Appli::new(
+            &ctx,
+            None,
+            Ok(dossier("volante-refusee")),
+            sans_configuration(),
+        );
+        appli.ouvrir_la_volante(volante());
+        annoter(&mut appli);
+        appli.demander_la_fermeture();
+        super::COPIE_REFUSEE.set(true);
+        let copiees = repondre(&mut appli, &ctx);
+        super::COPIE_REFUSEE.set(false);
+        assert_eq!(copiees, 0);
+        assert!(!appli.fermer, "elle reste ouverte");
+        assert!(appli.attend_une_reponse(), "la question se pose");
+        let dit = appli.message.as_ref().unwrap();
+        assert!(
+            dit.erreur && dit.texte.contains("presse-papiers occupé"),
+            "{}",
+            dit.texte
+        );
+        // La question reste posée aux passes suivantes, sans recopier.
+        assert_eq!(repondre(&mut appli, &ctx), 0);
+        assert!(appli.attend_une_reponse());
     }
 
     // --- Accoler une capture déposée (issue #37, ADR 0036) ---------------------------------
