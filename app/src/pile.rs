@@ -23,9 +23,19 @@
 //! - la pile garde de quoi rouvrir ses dernières cartes fermées, la plus récente d'abord —
 //!   jamais leur image : une capture se relit de la bibliothèque.
 //!
+//! L'issue #73 y ajoute la carte d'une capture faite pour le presse-papiers seulement (ADR
+//! 0053) : la même allure, *Annoter* et *Enregistrer* au survol, et une minuterie — un fil
+//! qui se vide au bas de la carte. Elle se ferme d'elle-même au bout du délai réglé, que le
+//! survol suspend ; elle ne prend pas le clavier, qui reste à l'application où l'on colle.
+//! Elle ne s'épingle ni ne se glisse, et ne se rouvre pas : rien d'elle n'est écrit. Rangée
+//! par *Enregistrer*, elle devient une carte comme les autres.
+//!
 //! La panne silencieuse gardée ici : **une carte rouverte hors de tout écran**. Rouverte
 //! longtemps après, une carte reviendrait sur un écran débranché depuis, sans que rien ne
-//! se voie. Son écran se vérifie ; parti, le système la pose où il veut.
+//! se voie. Son écran se vérifie ; parti, le système la pose où il veut. Et pour la carte du
+//! presse-papiers : **une capture perdue sans qu'on l'ait vue partir**. Sa minuterie ne
+//! court que si la copie a réussi ; un échec, ou un avertissement, garde la carte jusqu'à ce
+//! qu'on la ferme.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,6 +57,7 @@ use crate::langue::tr;
 use crate::lecture::Lu;
 use crate::plateforme::{self, ElementDeMenu};
 use crate::selection::verrou;
+use crate::volante::Volante;
 
 /// Le début du titre des fenêtres des cartes : c'est par lui que macOS et Windows les
 /// retrouvent.
@@ -114,6 +125,8 @@ pub struct Demandes {
     /// ⌘S ou Ctrl+S dans sa fenêtre, ou *Enregistrer sous…* de son menu : la fenêtre
     /// principale demande où écrire son image (issue #60).
     pub enregistrer: bool,
+    /// Ranger dans la bibliothèque la capture faite pour le presse-papiers (issue #73).
+    pub ranger: bool,
 }
 
 /// Ce qu'on fait d'une carte depuis le menu de son clic droit (issue #60).
@@ -123,6 +136,8 @@ pub enum Action {
     /// Copier le texte lu de l'autre façon.
     AutreVariante,
     EnregistrerSous,
+    /// Ranger dans la bibliothèque une capture faite pour le presse-papiers (issue #73).
+    Ranger,
     Annoter,
     Epingler,
     Fermer,
@@ -130,10 +145,11 @@ pub enum Action {
 }
 
 /// Chaque action et son code, dans l'identifiant d'un choix du menu.
-const ACTIONS: [(Action, &str); 7] = [
+const ACTIONS: [(Action, &str); 8] = [
     (Action::Copier, "copier"),
     (Action::AutreVariante, "variante"),
     (Action::EnregistrerSous, "enregistrer"),
+    (Action::Ranger, "ranger"),
     (Action::Annoter, "annoter"),
     (Action::Epingler, "epingler"),
     (Action::Fermer, "fermer"),
@@ -175,9 +191,17 @@ pub struct Vignette {
     arrivee: Option<Arrivee>,
     ombre_a_refaire: u8,
     focaliser: u8,
+    /// Sa fenêtre prend le clavier en paraissant. Celle d'une capture faite pour le
+    /// presse-papiers le laisse à l'application où l'on colle ; et ne change plus : egui
+    /// referait la fenêtre.
+    active: bool,
     pub message: Option<Message>,
     /// Le pointeur est sur sa fenêtre.
     survolee: bool,
+    /// La carte d'une capture faite pour le presse-papiers se ferme d'elle-même une fois le
+    /// délai réglé écoulé depuis cet instant, que le survol repousse (issue #73). `None` : elle
+    /// reste — une carte rangée, ou dont la copie n'a pas réussi.
+    minuterie: Option<Instant>,
     pub demandes: Demandes,
 }
 
@@ -187,10 +211,17 @@ enum Contenu {
     Lecture(Lecture),
 }
 
-/// Une capture rangée : son entrée dans la bibliothèque, l'image qui en sort, et ce qu'en
-/// montre la carte.
+/// D'où vient une capture.
+enum Origine {
+    /// Rangée : son entrée dans la bibliothèque.
+    Rangee(Entree),
+    /// Faite pour le presse-papiers seulement (issue #73) : en mémoire, rien n'en est écrit.
+    Volante(Arc<Volante>),
+}
+
+/// Une capture : d'où elle vient, l'image qui en sort, et ce qu'en montre la carte.
 struct Capture {
-    entree: Entree,
+    origine: Origine,
     sortie: Sortie,
     texture: egui::TextureHandle,
     /// L'image qui suit le pointeur pendant le glisser, en PNG.
@@ -200,6 +231,34 @@ struct Capture {
     generation: u64,
     /// Un glisser parti de cette carte a déposé la capture quelque part (issue #33).
     deposee: Arc<AtomicBool>,
+}
+
+impl Capture {
+    /// Son entrée dans la bibliothèque, si elle y est rangée.
+    fn entree(&self) -> Option<&Entree> {
+        match &self.origine {
+            Origine::Rangee(entree) => Some(entree),
+            Origine::Volante(_) => None,
+        }
+    }
+
+    /// Ce qui en sort, avec le filigrane `tampon` : relu de la bibliothèque, ou rendu en
+    /// mémoire.
+    fn sortir(&self, tampon: &Tampon) -> Result<Sortie, String> {
+        match &self.origine {
+            Origine::Rangee(entree) => bibliotheque::sortie(entree, tampon),
+            Origine::Volante(volante) => volante.sortie(tampon),
+        }
+    }
+}
+
+/// Ce que la pile demande d'annoter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AAnnoter {
+    /// Le document d'une capture rangée.
+    Document(PathBuf),
+    /// Une capture faite pour le presse-papiers, que l'éditeur ouvre en mémoire (issue #73).
+    Volante(Arc<Volante>),
 }
 
 /// La lecture d'une zone (issue #35). Rien n'en est rangé : la zone n'existe plus qu'en
@@ -286,6 +345,11 @@ pub fn message_de_la_copie(
     }
 }
 
+/// Le délai de la carte d'une capture faite pour le presse-papiers (issue #73).
+fn delai_du_presse_papiers(reglage: ReglageDeLaVignette) -> Duration {
+    Duration::from_secs(u64::from(reglage.secondes_du_presse_papiers()))
+}
+
 /// La carte se ferme-t-elle parce qu'un glisser a déposé sa capture ? Seulement si les
 /// réglages le demandent (issue #33). Le dépôt se lit une fois, que la carte se ferme ou non :
 /// régler la fermeture après coup ne ferme pas sur un dépôt d'avant.
@@ -309,7 +373,7 @@ impl Vignette {
         let (texture, apercu) = Vignette::images(ctx, &sortie)?;
         Ok(Vignette::avec(
             Contenu::Capture(Capture {
-                entree,
+                origine: Origine::Rangee(entree),
                 sortie,
                 texture,
                 apercu,
@@ -319,6 +383,74 @@ impl Vignette {
             ecran,
             voisins,
         ))
+    }
+
+    /// La carte d'une capture faite pour le presse-papiers seulement (issue #73) : son image
+    /// rendue en mémoire. Elle ne prend pas le clavier ; sa minuterie attend la copie
+    /// ([`Vignette::armer`]).
+    pub fn volante(
+        ctx: &egui::Context,
+        volante: Volante,
+        ecran: Ecran,
+        voisins: Vec<[f64; 4]>,
+        configuration: &configuration::Partage,
+    ) -> Result<Vignette, String> {
+        let generation = configuration.generation();
+        let sortie = volante.sortie(&configuration.tampon(SortieDeLImage::Enregistrement))?;
+        let (texture, apercu) = Vignette::images(ctx, &sortie)?;
+        let mut vignette = Vignette::avec(
+            Contenu::Capture(Capture {
+                origine: Origine::Volante(Arc::new(volante)),
+                sortie,
+                texture,
+                apercu,
+                generation,
+                deposee: Arc::default(),
+            }),
+            ecran,
+            voisins,
+        );
+        vignette.active = false;
+        vignette.focaliser = 0;
+        Ok(vignette)
+    }
+
+    /// La capture faite pour le presse-papiers qu'elle porte, si c'en est une.
+    pub fn la_volante(&self) -> Option<&Arc<Volante>> {
+        match &self.capture()?.origine {
+            Origine::Volante(volante) => Some(volante),
+            Origine::Rangee(_) => None,
+        }
+    }
+
+    /// Lance sa minuterie, si c'est la carte d'une capture faite pour le presse-papiers et
+    /// que son message — la copie, et ce que la capture avait à dire — n'est ni un échec ni
+    /// un avertissement : celui-là doit se lire, la carte reste.
+    pub fn armer(&mut self) {
+        let a_lire = self.message.as_ref().is_some_and(|m| m.erreur);
+        if self.la_volante().is_some() && !a_lire {
+            self.minuterie = Some(Instant::now());
+        }
+    }
+
+    /// Le temps qu'il lui reste, de `delai` : `None` si elle n'a pas de minuterie. Survolée,
+    /// elle a tout son temps.
+    fn reste(&self, delai: Duration, maintenant: Instant) -> Option<Duration> {
+        let depuis = self.minuterie?;
+        Some(if self.survolee {
+            delai
+        } else {
+            delai.saturating_sub(maintenant.saturating_duration_since(depuis))
+        })
+    }
+
+    /// La capture faite pour le presse-papiers qu'elle portait est rangée en `entree` : la
+    /// carte en devient une ordinaire — sans minuterie, et qui se rouvrira.
+    pub fn rangee(&mut self, entree: Entree) {
+        if let Contenu::Capture(capture) = &mut self.contenu {
+            capture.origine = Origine::Rangee(entree);
+        }
+        self.minuterie = None;
     }
 
     /// La carte d'une zone qu'on lit (issue #35) : elle paraît tout de suite, et attend ce que
@@ -350,8 +482,10 @@ impl Vignette {
             arrivee: None,
             ombre_a_refaire: PASSES_DE_L_OMBRE,
             focaliser: PASSES_DU_CLAVIER,
+            active: true,
             message: None,
             survolee: false,
+            minuterie: None,
             demandes: Demandes::default(),
         }
     }
@@ -393,10 +527,7 @@ impl Vignette {
             return Ok(());
         };
         let generation = configuration.generation();
-        capture.sortie = bibliotheque::sortie(
-            &capture.entree,
-            &configuration.tampon(SortieDeLImage::Enregistrement),
-        )?;
+        capture.sortie = capture.sortir(&configuration.tampon(SortieDeLImage::Enregistrement))?;
         (capture.texture, capture.apercu) = Vignette::images(ctx, &capture.sortie)?;
         capture.generation = generation;
         self.ombre_a_refaire = PASSES_DE_L_OMBRE;
@@ -445,6 +576,7 @@ impl Vignette {
             .with_resizable(false)
             .with_taskbar(false)
             .with_always_on_top()
+            .with_active(self.active)
             .with_inner_size(self.dimensions().carte);
         match self.position {
             Some(position) => {
@@ -465,21 +597,22 @@ impl Vignette {
     }
 
     /// Ce qu'il faut pour la rouvrir, une fois fermée : l'entrée d'une capture, ce qu'une
-    /// zone a lu — ou la lecture qu'elle attend encore, qui la suit.
-    fn pour_la_rouvrir(&mut self) -> Fermee {
+    /// zone a lu — ou la lecture qu'elle attend encore, qui la suit. `None` pour une capture
+    /// faite pour le presse-papiers : rien d'elle n'est écrit, elle ne se rouvre pas.
+    fn pour_la_rouvrir(&mut self) -> Option<Fermee> {
         let contenu = match &mut self.contenu {
-            Contenu::Capture(capture) => Rouvrable::Capture(capture.entree.clone()),
+            Contenu::Capture(capture) => Rouvrable::Capture(capture.entree()?.clone()),
             Contenu::Lecture(lecture) => Rouvrable::Lecture(Lecture {
                 etat: lecture.etat.clone(),
                 attente: lecture.attente.take(),
                 sur_une_ligne: lecture.sur_une_ligne,
             }),
         };
-        Fermee {
+        Some(Fermee {
             contenu,
             ecran: self.ecran.clone(),
             voisins: self.voisins.clone(),
-        }
+        })
     }
 
     /// Fait `action`, choisie dans son menu (issue #60). Copier se fait tout de suite, sur
@@ -495,6 +628,7 @@ impl Vignette {
             Action::Copier => self.copier(ctx, configuration),
             Action::AutreVariante => self.changer_de_variante(ctx, configuration),
             Action::EnregistrerSous => self.demandes.enregistrer = true,
+            Action::Ranger => self.demandes.ranger = true,
             Action::Annoter => self.demandes.annoter = true,
             Action::Epingler => self.demandes.epingler = true,
             Action::Fermer => self.demandes.fermer = true,
@@ -525,6 +659,17 @@ impl Vignette {
         };
         let mut elements = Vec::new();
         match &self.contenu {
+            // Faite pour le presse-papiers (issue #73) : elle s'annote et se range d'abord ;
+            // elle ne s'épingle pas — rien d'elle n'est sur le disque.
+            Contenu::Capture(_) if self.la_volante().is_some() => {
+                elements.push(choix(Action::Annoter, c.annoter.into()));
+                elements.push(choix(Action::Ranger, v.ranger_dans_la_bibliotheque.into()));
+                elements.push(choix(
+                    Action::EnregistrerSous,
+                    format!("{} ({})", v.enregistrer_sous, touche(egui::Key::S)),
+                ));
+                elements.push(copier());
+            }
             Contenu::Capture(_) => {
                 elements.push(copier());
                 elements.push(choix(
@@ -604,6 +749,10 @@ impl Vignette {
             return;
         }
         self.message = Some(self.copie(ctx, configuration));
+        // Copiée de nouveau, après un échec, la carte du presse-papiers repart.
+        if self.minuterie.is_none() {
+            self.armer();
+        }
     }
 
     /// Copie l'image, et rend ce qu'il faut en dire : une confirmation, ou un échec — une
@@ -615,10 +764,12 @@ impl Vignette {
         configuration: &configuration::Partage,
     ) -> Message {
         let tampon = configuration.tampon(SortieDeLImage::Copie);
-        let copie = self.a_jour(ctx, configuration).and_then(|()| match self.capture() {
-            Some(capture) => capture.sortie.copier(ctx, &tampon),
-            None => Ok(String::new()),
-        });
+        let copie = self
+            .a_jour(ctx, configuration)
+            .and_then(|()| match self.capture() {
+                Some(capture) => capture.sortie.copier(ctx, &tampon),
+                None => Ok(String::new()),
+            });
         message_de_la_copie(copie, &tampon)
     }
 
@@ -664,6 +815,9 @@ impl Vignette {
             return Some(Err(e));
         }
         let capture = self.capture()?;
+        // Rien d'une capture faite pour le presse-papiers n'est sur le disque : il n'y a pas
+        // de fichier à déposer.
+        capture.entree()?;
         // Le glisser-déposer exige un chemin absolu.
         let fichier = std::fs::canonicalize(&capture.sortie.fichier)
             .unwrap_or_else(|_| capture.sortie.fichier.clone());
@@ -731,12 +885,14 @@ pub type Carte = Arc<Mutex<Vignette>>;
 pub struct Suite {
     /// La carte à copier : ⌘C ou Ctrl+C a été tapé dans l'une d'elles.
     pub copier: Option<Carte>,
-    /// Le document à ouvrir dans l'éditeur.
-    pub annoter: Option<PathBuf>,
+    /// Ce qu'il faut ouvrir dans l'éditeur.
+    pub annoter: Option<AAnnoter>,
     /// Les captures à épingler, et l'écran de leur carte, où l'épingle se pose.
     pub epingler: Vec<(Entree, Ecran)>,
     /// La carte dont l'image est à enregistrer sous un nom choisi (issue #60).
     pub enregistrer: Option<Carte>,
+    /// La carte dont la capture faite pour le presse-papiers est à ranger (issue #73).
+    pub ranger: Option<Carte>,
     /// Des cartes se sont fermées : la pile est à redisposer, ou vide.
     pub changee: bool,
 }
@@ -793,7 +949,8 @@ impl Pile {
             .find(|carte| {
                 verrou(carte)
                     .capture()
-                    .is_some_and(|capture| capture.entree.visible == visible)
+                    .and_then(Capture::entree)
+                    .is_some_and(|entree| entree.visible == visible)
             })
             .cloned()
     }
@@ -807,8 +964,9 @@ impl Pile {
             .partition(|carte| numeros.contains(&verrou(carte).numero));
         self.cartes = gardees;
         for carte in &fermees {
-            let fermee = verrou(carte).pour_la_rouvrir();
-            self.fermees.push(fermee);
+            if let Some(fermee) = verrou(carte).pour_la_rouvrir() {
+                self.fermees.push(fermee);
+            }
         }
         let trop = self.fermees.len().saturating_sub(FERMEES);
         self.fermees.drain(..trop);
@@ -904,11 +1062,14 @@ impl Pile {
     /// Lit ce que les cartes ont demandé depuis la dernière passe, et ferme celles qui doivent
     /// l'être : celle qu'on ferme, celle dont un glisser a déposé la capture si `reglage` le
     /// demande — elle seule —, la plus récente sur Échap, toutes sur *Tout fermer*. Une carte
-    /// épinglée se retire sans se garder pour être rouverte : l'épingle la remplace.
+    /// épinglée se retire sans se garder pour être rouverte : l'épingle la remplace. La carte
+    /// d'une capture faite pour le presse-papiers se retire une fois son délai écoulé, ou
+    /// quand l'éditeur la prend (issue #73).
     pub fn suivre(&mut self, reglage: ReglageDeLaVignette) -> Suite {
         let mut suite = Suite::default();
         let (mut a_fermer, mut a_retirer) = (Vec::new(), Vec::new());
         let (mut tout, mut copier, mut echap) = (false, false, false);
+        let (delai, maintenant) = (delai_du_presse_papiers(reglage), Instant::now());
         for carte in &self.cartes {
             let mut vignette = verrou(carte);
             let demandes = std::mem::take(&mut vignette.demandes);
@@ -918,23 +1079,36 @@ impl Pile {
             if demandes.fermer || deposee {
                 a_fermer.push(vignette.numero);
             }
+            if vignette.reste(delai, maintenant) == Some(Duration::ZERO) {
+                a_retirer.push(vignette.numero);
+            }
             if demandes.annoter
                 && let Some(capture) = vignette.capture()
             {
-                suite.annoter = Some(capture.entree.document.clone());
+                suite.annoter = Some(match &capture.origine {
+                    Origine::Rangee(entree) => AAnnoter::Document(entree.document.clone()),
+                    // L'éditeur la prend : la carte se retire, son délai n'a plus de sens.
+                    Origine::Volante(volante) => {
+                        a_retirer.push(vignette.numero);
+                        AAnnoter::Volante(Arc::clone(volante))
+                    }
+                });
             }
             // Seule une capture s'enregistre, et s'épingle : la carte d'une lecture n'a pas
             // d'image.
             if demandes.enregistrer && vignette.capture().is_some() {
                 suite.enregistrer = Some(Arc::clone(carte));
             }
+            if demandes.ranger && vignette.la_volante().is_some() {
+                suite.ranger = Some(Arc::clone(carte));
+            }
             if demandes.epingler
-                && let Some(capture) = vignette.capture()
+                && let Some(entree) = vignette.capture().and_then(Capture::entree)
             {
                 a_retirer.push(vignette.numero);
                 suite
                     .epingler
-                    .push((capture.entree.clone(), vignette.ecran.clone()));
+                    .push((entree.clone(), vignette.ecran.clone()));
             }
             tout |= demandes.tout_fermer;
             copier |= demandes.copier;
@@ -954,6 +1128,16 @@ impl Pile {
         };
         suite.changee = retiree || fermee;
         suite
+    }
+
+    /// Dans combien de temps la carte du presse-papiers la plus pressée se ferme : la fenêtre
+    /// principale doit avoir une passe à ce moment-là. `None` : aucune n'attend.
+    pub fn echeance(&self, reglage: ReglageDeLaVignette) -> Option<Duration> {
+        let (delai, maintenant) = (delai_du_presse_papiers(reglage), Instant::now());
+        self.cartes
+            .iter()
+            .filter_map(|carte| verrou(carte).reste(delai, maintenant))
+            .min()
     }
 
     /// Donne à chaque carte sa place dans la pile de son écran, et ferme celles qui n'en ont
@@ -1143,6 +1327,21 @@ fn dessiner(
     });
     let fermee = ctx.input(|i| i.viewport().close_requested());
     let mut vignette = verrou(partagee);
+    // La carte d'une capture faite pour le presse-papiers (issue #73) : survolée, ou tout
+    // juste quittée, son délai repart de maintenant — le pointeur arrêté dessus ne donne plus
+    // de passe, celle qui le voit partir relance le délai.
+    let survolee = ctx.input(|i| i.pointer.has_pointer());
+    let etait_survolee = vignette.survolee;
+    if let Some(depuis) = &mut vignette.minuterie
+        && (survolee || etait_survolee)
+    {
+        *depuis = Instant::now();
+    }
+    vignette.survolee = survolee;
+    let delai = delai_du_presse_papiers(configuration.vignette());
+    let reste = vignette
+        .reste(delai, Instant::now())
+        .map(|r| r.as_secs_f32() / delai.as_secs_f32().max(f32::EPSILON));
     let restant = vignette.message.as_ref().and_then(Message::a_lire);
     let message = vignette
         .message
@@ -1159,6 +1358,10 @@ fn dessiner(
                 capture.sortie.image.largeur(),
                 capture.sortie.image.hauteur()
             );
+            let sorte = match capture.origine {
+                Origine::Rangee(_) => carte::Sorte::Rangee,
+                Origine::Volante(_) => carte::Sorte::Volante { reste },
+            };
             carte::carte(
                 ui,
                 vignette.numero,
@@ -1167,6 +1370,7 @@ fn dessiner(
                 message,
                 &legende,
                 empilee,
+                sorte,
             )
         }
         Contenu::Lecture(lecture) => {
@@ -1193,14 +1397,23 @@ fn dessiner(
                     (carte::Corps::Texte(&ecrit), legende, variante)
                 }
             };
-            carte::carte_de_lecture(ui, vignette.numero, corps, message, &legende, variante, empilee)
+            carte::carte_de_lecture(
+                ui,
+                vignette.numero,
+                corps,
+                message,
+                &legende,
+                variante,
+                empilee,
+            )
         }
     };
-    // La carte remplit sa fenêtre : le pointeur y est, ou n'y est plus — egui garderait sa
-    // dernière position jusqu'à une passe d'après qui peut ne pas venir.
-    vignette.survolee = ctx.input(|i| i.pointer.has_pointer());
     if let Some(restant) = restant {
         ctx.request_repaint_after(restant);
+    }
+    // Le fil de la minuterie se vide : une passe par image, le temps qu'il dure.
+    if reste.is_some() && !survolee {
+        ctx.request_repaint_after(Duration::from_millis(33));
     }
     if gestes.copier {
         vignette.copier(&ctx, configuration);
@@ -1215,6 +1428,7 @@ fn dessiner(
     demandes.fermer |= gestes.fermer || fermee;
     demandes.tout_fermer |= gestes.tout_fermer;
     demandes.epingler |= gestes.epingler;
+    demandes.ranger |= gestes.ranger;
     demandes.copier |= copier_au_clavier;
     demandes.echap |= echap;
     demandes.enregistrer |= enregistrer;
@@ -1443,11 +1657,15 @@ mod tests {
         let document = verrou(&carte(&pile, 1))
             .capture()
             .unwrap()
-            .entree
+            .entree()
+            .unwrap()
             .document
             .clone();
         verrou(&carte(&pile, 1)).demandes.annoter = true;
-        assert_eq!(pile.suivre(reste).annoter, Some(document));
+        assert_eq!(
+            pile.suivre(reste).annoter,
+            Some(AAnnoter::Document(document))
+        );
 
         let deposer = |pile: &Pile| {
             verrou(&carte(pile, 1))
@@ -1466,7 +1684,12 @@ mod tests {
             "seule la carte déposée se ferme"
         );
 
-        let entree = verrou(&carte(&pile, 2)).capture().unwrap().entree.clone();
+        let entree = verrou(&carte(&pile, 2))
+            .capture()
+            .unwrap()
+            .entree()
+            .unwrap()
+            .clone();
         verrou(&carte(&pile, 2)).demandes.epingler = true;
         let suite = pile.suivre(reste);
         assert!(suite.changee);
@@ -1482,7 +1705,12 @@ mod tests {
         pile.poser(
             Vignette::new(
                 &egui::Context::default(),
-                verrou(&carte(&pile, 0)).capture().unwrap().entree.clone(),
+                verrou(&carte(&pile, 0))
+                    .capture()
+                    .unwrap()
+                    .entree()
+                    .unwrap()
+                    .clone(),
                 ecran(0, 0.0),
                 Vec::new(),
                 &configuration::Partage::depuis(Err("pas de fichier".into())),
@@ -1497,6 +1725,238 @@ mod tests {
         verrou(&carte(&pile, 0)).demandes.fermer = true;
         assert!(pile.suivre(reste).changee);
         assert!(pile.est_vide());
+    }
+
+    // --- La carte du presse-papiers (issue #73, ADR 0053) --------------------------------
+
+    /// Une capture de 360 × 225 pixels faite pour le presse-papiers, prise à `seconde`.
+    fn volante(seconde: u8) -> Volante {
+        let image = ImageRvba::new(360, 225, vec![90; 360 * 225 * 4]).unwrap();
+        Volante::nouvelle(
+            &image,
+            Horodatage::new(2026, 12, 8, 10, 0, seconde).unwrap(),
+            Provenance {
+                date: format!("2026-12-08T10:00:{seconde:02}+01:00"),
+                application: Some("Notes".into()),
+                fenetre: None,
+            },
+            |_| None,
+        )
+        .unwrap()
+    }
+
+    /// Une pile d'une seule carte, celle d'une capture faite pour le presse-papiers, copiée :
+    /// sa minuterie court.
+    fn pile_volante(ctx: &egui::Context) -> (Pile, Carte) {
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let mut pile = Pile::default();
+        let carte = pile.poser(
+            Vignette::volante(ctx, volante(0), ecran(0, 0.0), Vec::new(), &configuration).unwrap(),
+        );
+        pile.disposer(CoteDeLaVignette::Droite, false);
+        let mut vignette = verrou(&carte);
+        vignette.message = Some(Message::dire("Copiée · pas enregistrée"));
+        vignette.armer();
+        assert!(vignette.minuterie.is_some(), "copiée, elle a un délai");
+        drop(vignette);
+        (pile, carte)
+    }
+
+    /// Recule le départ de sa minuterie de `secondes`.
+    fn vieillir(carte: &Carte, secondes: u64) {
+        let mut vignette = verrou(carte);
+        let depuis = vignette.minuterie.unwrap();
+        vignette.minuterie = depuis.checked_sub(Duration::from_secs(secondes));
+    }
+
+    /// Le délai écoulé, la carte se ferme d'elle-même — et ne se rouvre pas : rien d'elle n'est
+    /// écrit. Avant, elle reste, et la pile dit quand il faudra la fermer.
+    #[test]
+    fn la_carte_du_presse_papiers_se_ferme_a_son_echeance() {
+        let ctx = egui::Context::default();
+        let (mut pile, carte) = pile_volante(&ctx);
+        let reglage = ReglageDeLaVignette::default();
+        vieillir(&carte, 3);
+        let echeance = pile.echeance(reglage).unwrap();
+        assert!(
+            echeance <= Duration::from_secs(2) && echeance > Duration::from_secs(1),
+            "{echeance:?}"
+        );
+        assert!(!pile.suivre(reglage).changee);
+        assert!(!pile.est_vide());
+
+        vieillir(&carte, 3);
+        assert_eq!(pile.echeance(reglage), Some(Duration::ZERO));
+        assert!(pile.suivre(reglage).changee);
+        assert!(pile.est_vide());
+        assert!(pile.derniere_fermee().is_none(), "elle ne se rouvre pas");
+        assert!(pile.echeance(reglage).is_none());
+    }
+
+    /// Le délai est celui des réglages : à dix secondes, la carte de six secondes reste.
+    #[test]
+    fn le_delai_est_celui_des_reglages() {
+        let ctx = egui::Context::default();
+        let (mut pile, carte) = pile_volante(&ctx);
+        vieillir(&carte, 6);
+        let dix = ReglageDeLaVignette {
+            delai_du_presse_papiers: Some(10),
+            ..ReglageDeLaVignette::default()
+        };
+        assert!(!pile.suivre(dix).changee);
+        assert!(!pile.est_vide());
+        assert!(pile.suivre(ReglageDeLaVignette::default()).changee);
+    }
+
+    /// Survolée, elle a tout son temps : on ne la ferme pas sous le pointeur. Le pointeur
+    /// parti, son délai repart de là.
+    #[test]
+    fn le_survol_suspend_la_minuterie() {
+        let ctx = egui::Context::default();
+        let (mut pile, carte) = pile_volante(&ctx);
+        let reglage = ReglageDeLaVignette::default();
+        vieillir(&carte, 60);
+        verrou(&carte).survolee = true;
+        assert_eq!(pile.echeance(reglage), Some(Duration::from_secs(5)));
+        assert!(!pile.suivre(reglage).changee, "survolée, elle reste");
+
+        // La passe de sa fenêtre qui voit partir le pointeur relance le délai.
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let taille = verrou(&carte).dimensions().carte;
+        let entree = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, taille)),
+            events: vec![egui::Event::PointerGone],
+            ..Default::default()
+        };
+        let mut sortie = ctx.run_ui(entree, |ui| dessiner(ui, &carte, &configuration, false));
+        sortie.textures_delta.clear();
+        assert!(!verrou(&carte).survolee);
+        let reste = pile.echeance(reglage).unwrap();
+        assert!(reste > Duration::from_secs(4), "{reste:?}");
+        assert!(!pile.suivre(reglage).changee);
+    }
+
+    /// Une copie ratée — ou ce qui doit se lire, un avertissement — garde la carte : sans
+    /// délai, elle attend qu'on la ferme. La capture ne se perd pas sans qu'on l'ait vu.
+    #[test]
+    fn un_echec_garde_la_carte_du_presse_papiers() {
+        let ctx = egui::Context::default();
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let mut pile = Pile::default();
+        let carte = pile.poser(
+            Vignette::volante(&ctx, volante(0), ecran(0, 0.0), Vec::new(), &configuration).unwrap(),
+        );
+        let mut vignette = verrou(&carte);
+        vignette.message = Some(Message::signaler(
+            "Copie impossible : presse-papiers occupé",
+        ));
+        vignette.armer();
+        assert!(vignette.minuterie.is_none());
+        drop(vignette);
+        assert!(pile.echeance(ReglageDeLaVignette::default()).is_none());
+        assert!(!pile.suivre(ReglageDeLaVignette::default()).changee);
+    }
+
+    /// Fermée à la main, elle ne se rouvre pas non plus. *Annoter* la confie à l'éditeur, qui
+    /// la prend en mémoire : la carte se retire.
+    #[test]
+    fn la_carte_du_presse_papiers_s_annote_et_ne_se_rouvre_pas() {
+        let ctx = egui::Context::default();
+        let reglage = ReglageDeLaVignette::default();
+        let (mut pile, carte) = pile_volante(&ctx);
+        let attendue = Arc::clone(verrou(&carte).la_volante().unwrap());
+        verrou(&carte).demandes.annoter = true;
+        let suite = pile.suivre(reglage);
+        assert_eq!(suite.annoter, Some(AAnnoter::Volante(attendue)));
+        assert!(pile.est_vide(), "l'éditeur l'a prise");
+
+        let (mut pile, carte) = pile_volante(&ctx);
+        verrou(&carte).demandes.fermer = true;
+        assert!(pile.suivre(reglage).changee);
+        assert!(pile.derniere_fermee().is_none());
+        assert!(
+            pile.rouvrir(
+                &ctx,
+                &configuration::Partage::depuis(Err(String::new())),
+                None
+            )
+            .is_none()
+        );
+    }
+
+    /// Elle ne prend pas le clavier, qui reste à l'application où l'on colle ; son menu
+    /// l'annote, la range, l'enregistre sous un nom, la copie — il ne l'épingle pas.
+    #[test]
+    fn la_carte_du_presse_papiers_laisse_le_clavier() {
+        let ctx = egui::Context::default();
+        let (_pile, carte) = pile_volante(&ctx);
+        let vignette = verrou(&carte);
+        assert_eq!(vignette.focaliser, 0);
+        assert_eq!(vignette.constructeur().active, Some(false));
+        let actions: Vec<_> = vignette
+            .menu(&ctx, false)
+            .iter()
+            .filter_map(|e| match e {
+                ElementDeMenu::Choix { id, .. } => depuis_le_menu(id).map(|(_, a)| a),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                Action::Annoter,
+                Action::Ranger,
+                Action::EnregistrerSous,
+                Action::Copier,
+                Action::Fermer
+            ]
+        );
+        // Une carte rangée, elle, prend le clavier.
+        let (_ctx, pile) = empilees("clavier-pris", &[ecran(0, 0.0)]);
+        assert_eq!(verrou(&pile.cartes[0]).constructeur().active, Some(true));
+    }
+
+    /// *Enregistrer* : la pile confie la carte à la fenêtre principale, qui range la capture.
+    /// Rangée, la carte devient ordinaire — sans délai, et elle se glisse, de son fichier dans
+    /// la bibliothèque.
+    #[test]
+    fn la_carte_du_presse_papiers_rangee_devient_ordinaire() {
+        let ctx = egui::Context::default();
+        let reglage = ReglageDeLaVignette::default();
+        let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
+        let (mut pile, carte) = pile_volante(&ctx);
+        assert!(
+            verrou(&carte)
+                .pour_le_glisser(&ctx, &configuration)
+                .is_none()
+        );
+        verrou(&carte).demandes.ranger = true;
+        let suite = pile.suivre(reglage);
+        assert!(suite.ranger.is_some_and(|c| Arc::ptr_eq(&c, &carte)));
+
+        let bibliotheque = Bibliotheque::a(dossier("volante-rangee"));
+        let volante = Arc::clone(verrou(&carte).la_volante().unwrap());
+        let entree = volante.ranger(&bibliotheque, &Tampon::AUCUN).unwrap();
+        let mut vignette = verrou(&carte);
+        vignette.rangee(entree.clone());
+        vignette.relire(&ctx, &configuration).unwrap();
+        assert!(vignette.la_volante().is_none());
+        assert!(vignette.minuterie.is_none());
+        let glisse = vignette
+            .pour_le_glisser(&ctx, &configuration)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            glisse.1,
+            std::fs::canonicalize(&entree.visible).unwrap(),
+            "le glisser prend l'image de la bibliothèque"
+        );
+        drop(vignette);
+        assert!(pile.echeance(reglage).is_none());
+        // Fermée, elle se rouvre désormais.
+        verrou(&carte).demandes.fermer = true;
+        pile.suivre(reglage);
+        assert!(pile.derniere_fermee().is_some());
     }
 
     /// ⌘C ou Ctrl+C, que egui-winit donne en `Event::Copy`, et Échap, tapés dans la fenêtre
@@ -1591,7 +2051,12 @@ mod tests {
         let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
         let mut pile = Pile::default();
         let (vers, depuis) = std::sync::mpsc::channel();
-        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        pile.poser(Vignette::de_lecture(
+            ecran(0, 0.0),
+            Vec::new(),
+            depuis,
+            false,
+        ));
         assert!(!pile.recevoir(&ctx, &configuration), "rien n'est rendu");
         assert!(copie(&ctx).is_empty());
 
@@ -1616,7 +2081,8 @@ mod tests {
         assert!(pile.recevoir(&ctx, &configuration));
         assert_eq!(copie(&ctx), ["Adresse 192.168.50.10\nMasque"]);
         let carte = Arc::clone(&pile.cartes[0]);
-        let message = |carte: &Mutex<Vignette>| verrou(carte).message.as_ref().map(|m| m.texte.clone());
+        let message =
+            |carte: &Mutex<Vignette>| verrou(carte).message.as_ref().map(|m| m.texte.clone());
         assert_eq!(message(&carte), Some((tr().lecture.texte_copie)(2, true)));
         assert!(!pile.recevoir(&ctx, &configuration), "une seule fois");
 
@@ -1625,7 +2091,12 @@ mod tests {
         assert_eq!(message(&carte), Some((tr().lecture.texte_copie)(2, false)));
 
         let (vers, depuis) = std::sync::mpsc::channel();
-        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, true));
+        pile.poser(Vignette::de_lecture(
+            ecran(0, 0.0),
+            Vec::new(),
+            depuis,
+            true,
+        ));
         vers.send(Ok(Lu::Codes(vec!["WIFI:S:maison;;\nfin".into()])))
             .unwrap();
         assert!(pile.recevoir(&ctx, &configuration));
@@ -1640,7 +2111,12 @@ mod tests {
         let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
         let mut pile = Pile::default();
         let (vers, depuis) = std::sync::mpsc::channel();
-        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        pile.poser(Vignette::de_lecture(
+            ecran(0, 0.0),
+            Vec::new(),
+            depuis,
+            false,
+        ));
         vers.send(Err("langue absente".into())).unwrap();
         assert!(pile.recevoir(&ctx, &configuration));
         // La plus récente.
@@ -1648,12 +2124,20 @@ mod tests {
             Contenu::Lecture(lecture) => lecture.etat.clone(),
             Contenu::Capture(_) => unreachable!(),
         };
-        assert_eq!(etat(&pile), EtatDeLaLecture::Echouee("langue absente".into()));
+        assert_eq!(
+            etat(&pile),
+            EtatDeLaLecture::Echouee("langue absente".into())
+        );
         verrou(pile.cartes.last().unwrap()).copier(&ctx, &configuration);
         assert!(copie(&ctx).is_empty());
 
         let (vers, depuis) = std::sync::mpsc::channel::<Result<Lu, String>>();
-        pile.poser(Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false));
+        pile.poser(Vignette::de_lecture(
+            ecran(0, 0.0),
+            Vec::new(),
+            depuis,
+            false,
+        ));
         drop(vers);
         assert!(pile.recevoir(&ctx, &configuration));
         assert_eq!(
@@ -1941,11 +2425,15 @@ mod tests {
         let document = verrou(&pile.cartes[0])
             .capture()
             .unwrap()
-            .entree
+            .entree()
+            .unwrap()
             .document
             .clone();
         pile.agir(&ctx, &configuration, 0, Action::Annoter);
-        assert_eq!(pile.suivre(reste).annoter, Some(document));
+        assert_eq!(
+            pile.suivre(reste).annoter,
+            Some(AAnnoter::Document(document))
+        );
 
         pile.agir(&ctx, &configuration, 0, Action::Copier);
         let copiee = configuration::avec_note(
@@ -1978,7 +2466,7 @@ mod tests {
         let (ctx, mut pile) = empilees("rouvrir", &[a.clone(), a.clone(), a.clone()]);
         let configuration = configuration::Partage::depuis(Err("pas de fichier".into()));
         let reste = ReglageDeLaVignette::default();
-        let entree = |carte: &Carte| verrou(carte).capture().unwrap().entree.clone();
+        let entree = |carte: &Carte| verrou(carte).capture().unwrap().entree().unwrap().clone();
         let entrees: Vec<Entree> = pile.cartes.iter().map(entree).collect();
         let rouvrir = |pile: &mut Pile| match pile.rouvrir(&ctx, &configuration, None) {
             Some(Ok(())) => Some(entree(pile.cartes.last().unwrap())),
@@ -2057,7 +2545,13 @@ mod tests {
         while let Some(rouverte) = pile.rouvrir(&ctx, &configuration, None) {
             rouverte.unwrap();
             let vignette = verrou(pile.cartes.last().unwrap());
-            let nom = vignette.capture().unwrap().entree.visible.clone();
+            let nom = vignette
+                .capture()
+                .unwrap()
+                .entree()
+                .unwrap()
+                .visible
+                .clone();
             secondes.push(nom.file_stem().unwrap().to_string_lossy().into_owned());
         }
         let attendues: Vec<String> = (2..12)
@@ -2180,7 +2674,8 @@ mod tests {
         let visible = verrou(&pile.cartes[1])
             .capture()
             .unwrap()
-            .entree
+            .entree()
+            .unwrap()
             .visible
             .clone();
         let relue = pile.relue(&visible).map(|c| verrou(&c).numero);

@@ -254,6 +254,8 @@ pub static TEXTES: Textes = Textes {
         supprimer_les_annotations: "Supprimer les annotations choisies",
         supprimer_l_annotation: "Supprimer l'annotation",
         ouvert: |nom| format!("Ouvert : {nom}"),
+        volante_ouverte: "Capture pour le presse-papiers : rien n'est enregistré. Enregistrer la \
+                          range dans la bibliothèque ; en fermant, l'image annotée est copiée",
         reprises: |n| {
             let accord = if n > 1 { "s" } else { "" };
             format!(
@@ -342,12 +344,29 @@ pub static TEXTES: Textes = Textes {
         fenetre: "Fenêtre",
         ecran: "Écran",
         texte: "Texte",
-        consigne_zone: "Trace une zone · ⇧ : un carré · L : la dernière · Échap pour annuler",
-        consigne_fenetre: "Clique une fenêtre · Échap pour annuler",
-        consigne_ecran: "Clique un écran, ou Entrée · Échap pour annuler",
+        consigne_zone: |ctrl| {
+            format!(
+                "Trace une zone · ⇧ : un carré · {ctrl} : presse-papiers seul · L : la dernière · \
+                 Échap pour annuler"
+            )
+        },
+        consigne_fenetre: |ctrl| {
+            format!("Clique une fenêtre · {ctrl} : presse-papiers seul · Échap pour annuler")
+        },
+        consigne_ecran: |ctrl| {
+            format!(
+                "Clique un écran, ou Entrée · {ctrl} : presse-papiers seul · Échap pour annuler"
+            )
+        },
         consigne_texte: "Trace autour du texte · ⇧ en lâchant : sur une ligne · Échap pour annuler",
+        presse_papiers_seulement: "Presse-papiers seulement",
         copier_la_couleur: "C : copier",
-        consigne_taille: "Clique pour capturer cette taille · Échap pour annuler",
+        consigne_taille: |ctrl| {
+            format!(
+                "Clique pour capturer cette taille · {ctrl} : presse-papiers seul · Échap pour \
+                 annuler"
+            )
+        },
         consigne_posee: "Flèches : 1 px, ⇧ 10 · Entrée ou clic : capturer · Échap pour annuler",
         sans_derniere: "Pas encore de zone à reprendre · Échap pour annuler",
         libre: "Libre",
@@ -410,6 +429,7 @@ pub static TEXTES: Textes = Textes {
         rangee_seulement: "Capture rangée dans la bibliothèque.",
         couleur_copiee: |couleur| format!("Couleur copiée : {couleur}"),
         capture_non_rangee: |e| format!("La capture n'a pas pu être rangée — {e}"),
+        capture_non_copiee: |e| format!("La capture n'a pas pu être copiée — {e}"),
         vignette_ne_relit_pas: |e| format!("La vignette n'a pas pu relire l'image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("La bibliothèque ne s'ouvre pas — {e}"),
     },
@@ -425,6 +445,11 @@ pub static TEXTES: Textes = Textes {
         texte_lu: "texte lu",
         rouvrir: "Rouvrir",
         ne_se_rouvre_pas: |e| format!("La vignette ne se rouvre pas — {e}"),
+        enregistrer: "Enregistrer",
+        ranger_dans_la_bibliotheque: "Enregistrer dans la bibliothèque",
+        pas_enregistree: "pas enregistrée",
+        copiee_seulement: "Copiée, pas enregistrée",
+        rangee: "Enregistrée",
     },
     lecture: Lecture {
         en_cours: "Lecture du texte…",
@@ -749,6 +774,16 @@ pub static TEXTES: Textes = Textes {
         fermer_apres_glisser: "Fermer la vignette après un glisser-déposer",
         fermer_apres_glisser_detail: "Une fois la capture déposée ailleurs. Un glisser \
                                       abandonné la laisse ouverte.",
+        delai_du_presse_papiers: "Presse-papiers seul",
+        delai: "Délai",
+        suffixe_secondes: " s",
+        delai_du_presse_papiers_detail: |ctrl| {
+            format!(
+                "{ctrl} tenue en prenant la capture : elle va au presse-papiers, rien n'est \
+                 enregistré. Sa vignette propose de l'annoter ou de l'enregistrer, puis se ferme \
+                 d'elle-même après ce délai ; la survoler le suspend."
+            )
+        },
         filigrane: "Filigrane",
         filigrane_pose_sur: "posé sur l'image qui sort de Capture-Craft",
         refus: |refus| {

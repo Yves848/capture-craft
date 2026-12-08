@@ -40,6 +40,75 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La capture pour le presse-papiers seulement**
+([issue #73](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/73)). ⌃ sous macOS,
+Ctrl sous Windows, tenue au moment où la capture se prend : l'image est copiée, rien n'entre
+dans la bibliothèque. Sa vignette propose de l'annoter ou de l'enregistrer, puis se ferme d'elle-même.
+
+**Une configuration à part.** Changer le délai dans les réglages fait passer la configuration
+en version 8 : ton Capture-Craft habituel la refuserait en entier, filigrane compris.
+Quitte-le, puis lance celui-ci :
+
+- **sur le Mac**, dans le Terminal :
+
+  ```sh
+  mkdir -p ~/essai-presse-papiers
+  CAPTURE_CRAFT_CONFIGURATION=~/essai-presse-papiers/configuration.json \
+    ~/Downloads/capture-craft-*/Capture-Craft.app/Contents/MacOS/capture-craft
+  ```
+
+- **sur le PC**, dans PowerShell, depuis le dossier de cette version testable :
+
+  ```powershell
+  New-Item -ItemType Directory -Force $HOME\essai-presse-papiers
+  $env:CAPTURE_CRAFT_CONFIGURATION = "$HOME\essai-presse-papiers\configuration.json"
+  & .\windows\capture-craft.exe
+  ```
+
+Garde ouverte une application où coller une image, une note ou un message, et
+la fenêtre de la bibliothèque, pour voir que rien n'y entre. Puis :
+
+- **la consigne** : `⇧⌘4` ou `Impr. écran`. La barre du haut dit « ⌃ : presse-papiers seul »
+  sur le Mac, « Ctrl : presse-papiers seul » sur le PC ;
+- **une zone** : trace-la, et tiens ⌃ ou Ctrl avant de relâcher. L'étiquette de la taille
+  ajoute « Presse-papiers seulement ». Relâche : la vignette dit « Copiée, pas enregistrée »,
+  un fil se vide au bas de l'image, et elle se ferme au bout de 5 secondes. Sans
+  cliquer nulle part, colle (`⌘V`, `Ctrl+V`) dans ton application : l'image y est. La
+  bibliothèque n'a rien reçu ;
+- **le clavier reste où il était** : juste après la capture, la frappe va encore à ton
+  application, pas à Capture-Craft. Sur le PC surtout, dis-moi si ce n'est pas le cas ;
+- **le survol** : refais-en une, et pose le pointeur sur la vignette. *Annoter* et
+  *Enregistrer* paraissent, et le fil reste plein tant que tu y es. Retire le pointeur : les
+  5 secondes repartent. Sur le Mac surtout, dis-moi si les boutons ne paraissent pas au
+  survol ;
+- **annoter** : *Annoter* ouvre l'éditeur. La barre d'état dit « Presse-papiers seulement ».
+  Pose une flèche, puis ferme l'éditeur : aucune question. Colle : c'est l'image fléchée. La
+  bibliothèque n'a toujours rien ;
+- **enregistrer depuis l'éditeur** : une autre capture, *Annoter*, une flèche, puis `⌘S` ou
+  `Ctrl+S` : elle entre dans la bibliothèque, au nom de l'application capturée, sans dialogue.
+  La fermer ne demande plus rien ;
+- **enregistrer depuis la vignette** : une autre capture, survole, *Enregistrer*. La vignette
+  dit « Enregistrée », suivi du nom de l'image, perd son fil, et devient une vignette ordinaire :
+  elle se glisse et s'épingle, et ne se ferme plus seule ;
+- **une fenêtre, un écran** : `Espace` puis un clic sur une fenêtre, `F` puis un clic sur un
+  écran, chaque fois ⌃ ou Ctrl tenue : même vignette, rien dans la bibliothèque. Sans ⌃ ni Ctrl, une
+  capture entre dans la bibliothèque comme avant ;
+- **le délai** : *Paramètres… › Vignette › Presse-papiers seul*, mets 15 s : la vignette suivante
+  reste 15 secondes. Le fichier :
+
+  ```sh
+  cat ~/essai-presse-papiers/configuration.json
+  ```
+
+  ```powershell
+  Get-Content $HOME\essai-presse-papiers\configuration.json
+  ```
+
+  `"version": 8`, et `"delai_du_presse_papiers": 15` sous `"vignette"`. Remets 5 s : le
+  champ disparaît, et la version redescend ;
+- **après la fermeture** : une capture ⌃ ou Ctrl tenue, laisse la vignette se fermer, puis
+  quitte Capture-Craft depuis son icône. Colle : dis-moi si l'image est encore là.
+
 **La mise en ligne sur YouTube** ([issue #72](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/72))
 est dans `docs/presentation/youtube.md` : titre, description, tags, réglages, sous-titres,
 écran de fin, commentaire épinglé et post d'annonce, dans l'ordre de YouTube Studio. Sur le

@@ -70,9 +70,10 @@ pub use cadre::{
     MESURE_MAX_CADRE, Ombre, Relief, Sens,
 };
 pub use configuration::{
-    CadreDOffice, Configuration, CoteDeLaVignette, FORMAT_CONFIGURATION, ModeDeMiseAJour,
-    ReglageDeLaVignette, ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre,
-    TailleDuCadre, VERSION_CONFIGURATION, est_un_code_de_langue,
+    CadreDOffice, Configuration, CoteDeLaVignette, DELAI_DU_PRESSE_PAPIERS,
+    DELAIS_DU_PRESSE_PAPIERS, FORMAT_CONFIGURATION, ModeDeMiseAJour, ReglageDeLaVignette,
+    ReglageDuFiligrane, ReglageDuTexteReconnu, SortieDeLImage, StyleDuCadre, TailleDuCadre,
+    VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
 pub use detourage::{Detourage, TOLERANCE_PAR_DEFAUT, decouper, detourer};

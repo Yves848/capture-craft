@@ -251,6 +251,8 @@ pub static TEXTES: Textes = Textes {
         supprimer_les_annotations: "Delete the selected annotations",
         supprimer_l_annotation: "Delete the annotation",
         ouvert: |nom| format!("Opened: {nom}"),
+        volante_ouverte: "Clipboard-only capture: nothing is saved. Save puts it in the library; \
+                          on closing, the annotated image is copied",
         reprises: |n| match n {
             1 => "1 annotation restored".to_owned(),
             n => format!("{n} annotations restored"),
@@ -333,12 +335,22 @@ pub static TEXTES: Textes = Textes {
         fenetre: "Window",
         ecran: "Screen",
         texte: "Text",
-        consigne_zone: "Draw a region · ⇧: a square · L: the last one · Esc to cancel",
-        consigne_fenetre: "Click a window · Esc to cancel",
-        consigne_ecran: "Click a screen, or press Enter · Esc to cancel",
+        consigne_zone: |ctrl| {
+            format!(
+                "Draw a region · ⇧: a square · {ctrl}: clipboard only · L: the last one · Esc to \
+                 cancel"
+            )
+        },
+        consigne_fenetre: |ctrl| format!("Click a window · {ctrl}: clipboard only · Esc to cancel"),
+        consigne_ecran: |ctrl| {
+            format!("Click a screen, or press Enter · {ctrl}: clipboard only · Esc to cancel")
+        },
         consigne_texte: "Draw around the text · hold ⇧ on release: one line · Esc to cancel",
+        presse_papiers_seulement: "Clipboard only",
         copier_la_couleur: "C: copy",
-        consigne_taille: "Click to capture this size · Esc to cancel",
+        consigne_taille: |ctrl| {
+            format!("Click to capture this size · {ctrl}: clipboard only · Esc to cancel")
+        },
         consigne_posee: "Arrows: 1 px, ⇧ 10 · Enter or click: capture · Esc to cancel",
         sans_derniere: "No region to reuse yet · Esc to cancel",
         libre: "Free",
@@ -392,6 +404,7 @@ pub static TEXTES: Textes = Textes {
         rangee_seulement: "Capture filed in the library.",
         couleur_copiee: |couleur| format!("Color copied: {couleur}"),
         capture_non_rangee: |e| format!("The capture couldn't be filed — {e}"),
+        capture_non_copiee: |e| format!("The capture couldn't be copied — {e}"),
         vignette_ne_relit_pas: |e| format!("The thumbnail couldn't reload the image — {e}"),
         bibliotheque_ne_s_ouvre_pas: |e| format!("The library won't open — {e}"),
     },
@@ -407,6 +420,11 @@ pub static TEXTES: Textes = Textes {
         texte_lu: "text read",
         rouvrir: "Reopen",
         ne_se_rouvre_pas: |e| format!("The thumbnail can't be reopened — {e}"),
+        enregistrer: "Save",
+        ranger_dans_la_bibliotheque: "Save to Library",
+        pas_enregistree: "not saved",
+        copiee_seulement: "Copied, not saved",
+        rangee: "Saved",
     },
     lecture: Lecture {
         en_cours: "Reading text…",
@@ -709,6 +727,16 @@ pub static TEXTES: Textes = Textes {
         fermer_apres_glisser: "Close the thumbnail after drag and drop",
         fermer_apres_glisser_detail: "Once the capture is dropped somewhere. An abandoned drag \
                                       leaves it open.",
+        delai_du_presse_papiers: "Clipboard only",
+        delai: "Delay",
+        suffixe_secondes: " s",
+        delai_du_presse_papiers_detail: |ctrl| {
+            format!(
+                "Hold {ctrl} while taking the capture: it goes to the clipboard, nothing is \
+                 saved. Its thumbnail offers to annotate or save it, then closes by itself after \
+                 this delay; hovering it pauses the delay."
+            )
+        },
         filigrane: "Watermark",
         filigrane_pose_sur: "applied to the image that leaves Capture-Craft",
         refus: |refus| {

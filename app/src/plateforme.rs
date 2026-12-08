@@ -348,11 +348,14 @@ pub fn en_carte<T>(_fenetre: &T, _carte: Option<bool>) {}
 
 /// La forme de carte, comme [`en_carte`], pour la fenêtre fille titrée `titre` : une carte de
 /// la pile (issue #40). Rien tant que la fenêtre n'existe pas — eframe ne la crée qu'après la
-/// passe qui la montre.
+/// passe qui la montre. Sous macOS, la carte voit aussi le pointeur sans avoir le clavier :
+/// celle d'une capture faite pour le presse-papiers ne le prend pas (issue #73).
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn carte_par_titre(titre: &str, refaire_l_ombre: bool) {
     if let Ok(poignee) = Poignee::de_la_fenetre(titre) {
         en_carte(&poignee, Some(refaire_l_ombre));
+        #[cfg(target_os = "macos")]
+        suivre_le_pointeur_sans_le_clavier(&poignee._vue);
     }
 }
 
@@ -710,11 +713,9 @@ pub const LE_PREMIER_PLAN_SUIT_LE_POINTEUR: bool = cfg!(target_os = "macos");
 /// sélection se retrouvent par leur titre.
 #[cfg(target_os = "macos")]
 pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
-    use objc2::runtime::AnyObject;
-    use objc2::{AllocAnyThread, MainThreadMarker};
+    use objc2::MainThreadMarker;
     use objc2_app_kit::{
-        NSApplication, NSScreen, NSScreenSaverWindowLevel, NSTrackingArea, NSTrackingAreaOptions,
-        NSWindowCollectionBehavior,
+        NSApplication, NSScreen, NSScreenSaverWindowLevel, NSWindowCollectionBehavior,
     };
     use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 
@@ -729,26 +730,7 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
         return Pose::Attendue;
     };
     if let Some(vue) = fenetre.contentView() {
-        let suivi = NSTrackingAreaOptions::MouseMoved
-            | NSTrackingAreaOptions::MouseEnteredAndExited
-            | NSTrackingAreaOptions::ActiveAlways
-            | NSTrackingAreaOptions::InVisibleRect;
-        // Une seule fois : la pose se reprend à chaque passe tant qu'elle n'a pas réussi.
-        if !vue.trackingAreas().iter().any(|z| z.options() == suivi) {
-            let proprietaire: &AnyObject = &vue;
-            // `InVisibleRect` : la zone suit la partie visible de la vue, le rectangle donné
-            // ne compte pas.
-            let zone = unsafe {
-                NSTrackingArea::initWithRect_options_owner_userInfo(
-                    NSTrackingArea::alloc(),
-                    CGRect::ZERO,
-                    suivi,
-                    Some(proprietaire),
-                    None,
-                )
-            };
-            vue.addTrackingArea(&zone);
-        }
+        suivre_le_pointeur_sans_le_clavier(&vue);
     }
     fenetre.setLevel(NSScreenSaverWindowLevel);
     fenetre.setCollectionBehavior(
@@ -808,6 +790,43 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     } else {
         Pose::Refusee(ecarts.join(", "))
     }
+}
+
+/// Sous macOS, adresse à la vue d'egui `vue` les mouvements du pointeur, ses entrées et ses
+/// sorties, même quand sa fenêtre n'a pas le clavier : AppKit ne les envoie sinon qu'à la
+/// fenêtre au premier plan. Une zone de suivi toujours active, posée une seule fois — on peut
+/// l'appeler à chaque passe.
+///
+/// Les fenêtres de sélection en ont besoin sur plusieurs écrans (issue #23) ; la carte d'une
+/// capture faite pour le presse-papiers (issue #73), qui laisse le clavier à l'application où
+/// l'on colle, pour montrer ses boutons au survol et suspendre son délai.
+#[cfg(target_os = "macos")]
+fn suivre_le_pointeur_sans_le_clavier(vue: &objc2_app_kit::NSView) {
+    use objc2::AllocAnyThread;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::{NSTrackingArea, NSTrackingAreaOptions};
+    use objc2_core_foundation::CGRect;
+
+    let suivi = NSTrackingAreaOptions::MouseMoved
+        | NSTrackingAreaOptions::MouseEnteredAndExited
+        | NSTrackingAreaOptions::ActiveAlways
+        | NSTrackingAreaOptions::InVisibleRect;
+    if vue.trackingAreas().iter().any(|z| z.options() == suivi) {
+        return;
+    }
+    let proprietaire: &AnyObject = vue;
+    // `InVisibleRect` : la zone suit la partie visible de la vue, le rectangle donné ne
+    // compte pas.
+    let zone = unsafe {
+        NSTrackingArea::initWithRect_options_owner_userInfo(
+            NSTrackingArea::alloc(),
+            CGRect::ZERO,
+            suivi,
+            Some(proprietaire),
+            None,
+        )
+    };
+    vue.addTrackingArea(&zone);
 }
 
 /// Ailleurs que sous macOS, la boîte à outils pose la fenêtre en plein écran sur son
@@ -1081,6 +1100,17 @@ pub fn copier_image(
         image.octets(),
     ));
     Ok(())
+}
+
+/// Sous test, une copie d'image passe par egui, sur les trois systèmes : les essais lisent
+/// ce qu'il reçoit, et n'écrasent pas le presse-papiers de la machine — celui du Mac, où ils
+/// tournent aussi (issue #73).
+#[cfg(test)]
+pub fn copier_image_d_essai(interface: &eframe::egui::Context, image: &ccraft_coeur::ImageRvba) {
+    interface.copy_image(eframe::egui::ColorImage::from_rgba_unmultiplied(
+        [image.largeur() as usize, image.hauteur() as usize],
+        image.octets(),
+    ));
 }
 
 /// Copie du texte : le texte lu dans une zone (issue #35). Sous macOS et Windows, par le

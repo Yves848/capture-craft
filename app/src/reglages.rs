@@ -23,10 +23,11 @@
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    ANGLE, Accord, Actions, Ancre, Configuration, CoteDeLaVignette, Couleur, Disposition, ECART,
-    Filigrane, Graisse, Hauteur, ImageRvba, Logo, MARGE, ModeDeCapture, ModeDeMiseAJour,
-    Modificateur, NOM_MAX, NOM_MAX_DE_THEME, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT,
-    PREREGLAGES_MAX, Prereglage, THEME_PAR_DEFAUT, Touche,
+    ANGLE, Accord, Actions, Ancre, Configuration, CoteDeLaVignette, Couleur,
+    DELAI_DU_PRESSE_PAPIERS, DELAIS_DU_PRESSE_PAPIERS, Disposition, ECART, Filigrane, Graisse,
+    Hauteur, ImageRvba, Logo, MARGE, ModeDeCapture, ModeDeMiseAJour, Modificateur, NOM_MAX,
+    NOM_MAX_DE_THEME, OCTETS_MAX_LOGO, OPACITE, PIXELS, POURCENT, PREREGLAGES_MAX, Prereglage,
+    THEME_PAR_DEFAUT, Touche,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
@@ -1052,6 +1053,29 @@ impl FenetreDesReglages {
             r.fermer_apres_glisser,
         );
         note(ui, j, r.fermer_apres_glisser_detail);
+        // La carte d'une capture faite pour le presse-papiers seulement (issue #73) : le temps
+        // qu'elle reste. Au défaut, rien ne s'écrit — la 0.11.0 lit encore le fichier ; une
+        // valeur écrite à la main ne change que si on touche au curseur.
+        let mut secondes = self.brouillon.vignette.secondes_du_presse_papiers();
+        let (min, max) = DELAIS_DU_PRESSE_PAPIERS;
+        section(ui, j, r.delai_du_presse_papiers);
+        let touche = ui
+            .horizontal(|ui| {
+                etiquette(ui, j, r.delai);
+                ui.add(
+                    egui::Slider::new(&mut secondes, min..=max)
+                        .suffix(r.suffixe_secondes)
+                        .integer(),
+                )
+                .changed()
+            })
+            .inner;
+        if touche {
+            self.brouillon.vignette.delai_du_presse_papiers =
+                (secondes != DELAI_DU_PRESSE_PAPIERS).then_some(secondes);
+        }
+        let ctrl = ui.ctx().format_modifiers(egui::Modifiers::CTRL);
+        note(ui, j, &(r.delai_du_presse_papiers_detail)(&ctrl));
 
         self.texte_reconnu(ui, j);
 

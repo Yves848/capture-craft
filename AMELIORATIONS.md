@@ -88,6 +88,42 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-53 — La capture pour le presse-papiers seulement
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73
+
+⌃ sous macOS, Ctrl ailleurs, tenue au moment où la zone, la fenêtre ou l'écran se prend : la
+capture est copiée, reste en mémoire, et rien n'est écrit. Sa vignette ne prend pas le clavier,
+offre *Annoter* et *Enregistrer*, et se ferme après un délai — 5 s, de 1 à 60 dans les
+réglages, `vignette.delai_du_presse_papiers`, version 8 de la configuration —, suspendu au
+survol. *Enregistrer* la range dans la bibliothèque comme une autre ; l'éditeur l'ouvre sans
+la ranger, et en partir copie l'image annotée — une copie refusée pose la question
+d'enregistrer ([ADR 0053](docs/adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md),
+qui amende l'ADR 0035 : la bibliothèque ne prend plus *toujours* la capture).
+
+**Vu marcher** : sous Linux, les tests, et vingt gardes vues rouges dans une copie jetable —
+⌃ lue au relâché et à Entrée, effacée par la décision suivante, ignorée du texte ; la version 8
+et les bornes du délai ; l'échéance, le survol, la minuterie qu'un échec n'arme pas, la carte
+qui ne prend pas le clavier et ne se glisse pas ; dans l'éditeur, la copie au départ, la
+question si elle est refusée, l'enregistrement sous un nom libre ; la découpe partagée avec
+une capture rangée. `cargo check` pour macOS et Windows. Sur l'écran virtuel du P720 : la
+consigne, l'étiquette de la zone, la carte et son fil, sa fermeture à 5 s, le survol,
+*Enregistrer* (trois fichiers, la carte devient ordinaire), *Annoter* puis la fermeture de
+l'éditeur sans question, rien d'écrit, l'image fléchée lue dans le presse-papiers ; le curseur
+du délai, la version 8 écrite, puis retirée à 5 s. Cet essai a trouvé quatre défauts que les
+tests laissaient passer — deux messages coupés au bord de la carte, le fil invisible sur une
+capture bleue, l'étiquette du délai sous son curseur — : corrigés, sans garde, ce sont des
+questions de place à l'écran.
+
+**Jamais vu** : sur le Mac et sur le PC, rien. Le clavier laissé à l'application d'avant
+(une carte qui ne s'active pas), le survol sous macOS par une zone de suivi, la fenêtre qui
+reprend le clavier sous Windows, l'image encore collable après la fermeture de l'application.
+**Reste** : le câblage de la sélection à la carte, dans `Chaine`, n'a pas de test — une
+`Chaine` entière ne se construit pas sans toucher à la vraie bibliothèque — ; il est vu
+marcher sur l'écran virtuel.
+
+**En attente d'Yves** : l'essai sur le Mac et sur le PC (`essai/A-ESSAYER.md`).
+
 ### A-52 — Les thèmes et l'ombre des annotations
 
 **Type :** Tâche · **Priorité :** Moyenne · **Provenance :** issue #64, `docs/analyse/notice.md`

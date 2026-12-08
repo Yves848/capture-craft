@@ -50,6 +50,17 @@ pub struct Entree {
     pub document: PathBuf,
 }
 
+/// La place d'une capture qu'on va ranger : ses trois fichiers, qui n'existent pas encore,
+/// leurs dossiers créés, et le nom que son document donne à son image d'origine.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reservee {
+    pub visible: PathBuf,
+    pub document: PathBuf,
+    pub originale: PathBuf,
+    /// Le nom de l'image d'origine, tel que l'écrit le document : relatif à son dossier.
+    pub fichier_d_origine: String,
+}
+
 /// Ce qui sort d'une capture : d'où elle se rend, l'image visible — le document rendu avec
 /// le filigrane de l'enregistrement —, le fichier qui la porte, et les octets de ce fichier —
 /// le PNG que reçoit le presse-papiers (issue #19), sans encoder l'image une seconde fois.
@@ -196,11 +207,21 @@ impl Bibliotheque {
         tampon: &Tampon,
         cadre: impl FnOnce(&Document) -> Option<ccraft_coeur::Cadre>,
     ) -> Result<Entree, String> {
-        let png = encoder_png(image).map_err(|e| e.to_string())?;
-        let application = provenance.application.clone();
+        let (png, document) = document_de_capture(image, quand, provenance, cadre)?;
+        self.ranger_le_document(&png, document, quand, tampon)
+    }
+
+    /// Trouve la place d'une capture prise à `quand` dans `application` — un nom qu'aucun de
+    /// ses trois fichiers ne porte encore —, et crée ses dossiers. Le nom ne remplace jamais
+    /// un fichier existant.
+    pub fn reserver(
+        &self,
+        quand: Horodatage,
+        application: Option<&str>,
+    ) -> Result<Reservee, String> {
         let emplacement = (1..10_000)
             .map(|rang| {
-                Emplacement::nouveau(quand, application.as_deref(), rang)
+                Emplacement::nouveau(quand, application, rang)
                     .dans_le_projet(self.projet.as_deref())
             })
             .find(|e| {
@@ -213,32 +234,71 @@ impl Bibliotheque {
                 .any(|c| c.exists())
             })
             .ok_or(tr().bibliotheque.aucun_nom_libre)?;
-
-        let originale = sous(&self.racine, &emplacement.image_originale());
-        let document_ = sous(&self.racine, &emplacement.document());
-        let visible = sous(&self.racine, &emplacement.image_visible());
         // Le dossier du projet en cours a pu disparaître — supprimé, renommé dans le
         // Finder : il se recrée, la capture ne se perd pas (ADR 0045).
         self.preparer_les_dossiers(&emplacement)?;
+        Ok(Reservee {
+            visible: sous(&self.racine, &emplacement.image_visible()),
+            document: sous(&self.racine, &emplacement.document()),
+            originale: sous(&self.racine, &emplacement.image_originale()),
+            fichier_d_origine: emplacement.fichier_d_origine(),
+        })
+    }
 
-        let (mut document, _) =
-            Document::nouveau(&emplacement.fichier_d_origine(), &png).map_err(|e| e.to_string())?;
-        document.provenance = Some(provenance);
-        document.cadre = cadre(&document);
+    /// Range `document`, fait sur l'image `png`, sous le nom d'une capture prise à `quand` :
+    /// l'image d'origine et le document à l'écart, puis l'image aplatie à la vue — dans cet
+    /// ordre, pour qu'une image visible ait toujours son document. Le document prend le nom
+    /// que la place lui donne ; il garde sa provenance, son cadre et ses annotations. C'est
+    /// ainsi qu'une capture faite pour le presse-papiers entre dans la bibliothèque, quand on
+    /// le demande (issue #73).
+    pub fn ranger_le_document(
+        &self,
+        png: &[u8],
+        mut document: Document,
+        quand: Horodatage,
+        tampon: &Tampon,
+    ) -> Result<Entree, String> {
+        let application = document
+            .provenance
+            .as_ref()
+            .and_then(|p| p.application.clone());
+        let place = self.reserver(quand, application.as_deref())?;
+        document.origine.fichier = place.fichier_d_origine.clone();
         document.valider().map_err(|e| e.to_string())?;
-        ecrire(&originale, &png)?;
-        ecrire(&document_, document.ecrire().as_bytes())?;
-        let origine =
-            OrigineChargee::charger(&document.origine, &png).map_err(|e| e.to_string())?;
+        let origine = OrigineChargee::charger(&document.origine, png).map_err(|e| e.to_string())?;
+        ecrire(&place.originale, png)?;
+        ecrire(&place.document, document.ecrire().as_bytes())?;
         let montree = tampon
             .aplatir(&origine, &document)
             .map_err(|e| e.to_string())?;
-        ecrire(&visible, &encoder_png(&montree).map_err(|e| e.to_string())?)?;
+        ecrire(
+            &place.visible,
+            &encoder_png(&montree).map_err(|e| e.to_string())?,
+        )?;
         Ok(Entree {
-            visible,
-            document: document_,
+            visible: place.visible,
+            document: place.document,
         })
     }
+}
+
+/// Le document d'une capture qu'on vient de prendre à `quand`, et l'image `image` en PNG :
+/// sa provenance, et le cadre que `cadre` tire de lui. Son image d'origine porte le nom
+/// qu'elle aurait dans la bibliothèque si c'était la première capture de cet instant ; la
+/// bibliothèque le change s'il est pris.
+pub fn document_de_capture(
+    image: &ImageRvba,
+    quand: Horodatage,
+    provenance: Provenance,
+    cadre: impl FnOnce(&Document) -> Option<ccraft_coeur::Cadre>,
+) -> Result<(Vec<u8>, Document), String> {
+    let png = encoder_png(image).map_err(|e| e.to_string())?;
+    let nom = Emplacement::nouveau(quand, provenance.application.as_deref(), 1).fichier_d_origine();
+    let (mut document, _) = Document::nouveau(&nom, &png).map_err(|e| e.to_string())?;
+    document.provenance = Some(provenance);
+    document.cadre = cadre(&document);
+    document.valider().map_err(|e| e.to_string())?;
+    Ok((png, document))
 }
 
 /// Ce qui sort d'une capture rangée : le document rendu sur son image d'origine, avec le
@@ -251,6 +311,30 @@ pub fn sortie(entree: &Entree, tampon: &Tampon) -> Result<Sortie, String> {
         ecrire(&entree.visible, &sortie.png)?;
     }
     Ok(sortie)
+}
+
+/// Ce qui sort d'une capture que rien n'a écrite — faite pour le presse-papiers seulement
+/// (issue #73) : `document` rendu sur l'image `png`, avec le filigrane `tampon`, sans rien
+/// écrire. Comme pour une épingle, `fichier` ne fait que nommer une copie.
+pub fn sortie_en_memoire(
+    document: &Document,
+    png: &[u8],
+    tampon: &Tampon,
+    fichier: &Path,
+) -> Result<Sortie, String> {
+    document.valider().map_err(|e| e.to_string())?;
+    let origine = OrigineChargee::charger(&document.origine, png).map_err(|e| e.to_string())?;
+    let image = tampon
+        .aplatir(&origine, document)
+        .map_err(|e| e.to_string())?;
+    let png = encoder_png(&image).map_err(|e| e.to_string())?;
+    Ok(Sortie {
+        source: Source::Document(Box::new((origine, document.clone()))),
+        image,
+        tampon: tampon.clone(),
+        fichier: fichier.to_path_buf(),
+        png,
+    })
 }
 
 /// Le fichier d'origine que désigne `document`, lu dans `chemin`.

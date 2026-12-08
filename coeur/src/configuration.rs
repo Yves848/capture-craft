@@ -3,7 +3,8 @@
 //! (issue #33), les fenêtres détourées (issue #41), le cadre posé d'office (issue #42), ce qui
 //! suit chacune et les préréglages (issue #34), la langue du texte qu'on y reconnaît
 //! (issue #35), les thèmes de l'éditeur (issue #64), le projet où elles se rangent (issue
-//! #68) — ou pour toute l'application — sa langue (issue #27), la façon dont elle se met à
+//! #68), le temps que reste la carte d'une capture faite pour le presse-papiers (issue #73) —
+//! ou pour toute l'application — sa langue (issue #27), la façon dont elle se met à
 //! jour (issue #28).
 //!
 //! Elle s'écrit dans un seul fichier JSON, qui contient tout ce qu'il règle, logo compris, et
@@ -23,7 +24,7 @@ use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 7;
+pub const VERSION_CONFIGURATION: u32 = 8;
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
@@ -44,6 +45,16 @@ const VERSION_DU_TEXTE_RECONNU: u32 = 6;
 const VERSION_DES_THEMES: u32 = 7;
 /// La version qui a ajouté le projet des nouvelles captures (issue #68, ADR 0045).
 const VERSION_DU_PROJET: u32 = 7;
+/// La version qui a ajouté le délai de la carte d'une capture faite pour le presse-papiers
+/// (issue #73, ADR 0053).
+const VERSION_DU_PRESSE_PAPIERS: u32 = 8;
+
+/// Les secondes que reste, par défaut, la carte d'une capture faite pour le presse-papiers
+/// seulement (issue #73) : celles que demande l'issue.
+pub const DELAI_DU_PRESSE_PAPIERS: u8 = 5;
+/// Les bornes de ce délai, en secondes : assez pour viser *Annoter*, jamais une carte qui
+/// reste au point d'en devenir une vignette ordinaire.
+pub const DELAIS_DU_PRESSE_PAPIERS: (u8, u8) = (1, 60);
 
 /// Elle ne se lit que par [`Configuration::lire`], qui contrôle sa version.
 #[derive(Clone, Debug, PartialEq)]
@@ -181,11 +192,23 @@ pub struct ReglageDeLaVignette {
     /// glisser est abandonné : la capture serait perdue de vue sans être partie nulle part.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fermer_apres_glisser: bool,
+    /// Les secondes que reste la carte d'une capture faite pour le presse-papiers seulement
+    /// — ⌃ ou Ctrl tenue en la prenant (issue #73, ADR 0053) —, avant de se fermer d'elle-même.
+    /// Absent, [`DELAI_DU_PRESSE_PAPIERS`] : lu tel quel, sa seule présence demande la
+    /// version 8, même s'il vaut le défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delai_du_presse_papiers: Option<u8>,
 }
 
 impl ReglageDeLaVignette {
     fn est_par_defaut(&self) -> bool {
         *self == ReglageDeLaVignette::default()
+    }
+
+    /// Les secondes que reste la carte d'une capture faite pour le presse-papiers.
+    pub fn secondes_du_presse_papiers(&self) -> u8 {
+        self.delai_du_presse_papiers
+            .unwrap_or(DELAI_DU_PRESSE_PAPIERS)
     }
 }
 
@@ -419,7 +442,9 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if !self.themes.is_empty() || self.theme.is_some() {
+        if self.vignette.delai_du_presse_papiers.is_some() {
+            VERSION_DU_PRESSE_PAPIERS
+        } else if !self.themes.is_empty() || self.theme.is_some() {
             VERSION_DES_THEMES
         } else if self.projet.is_some() {
             VERSION_DU_PROJET
@@ -503,6 +528,24 @@ impl Configuration {
                  la configuration se déclare en version {}",
                 lue.version
             )));
+        }
+        // Et pour le délai de sa carte du presse-papiers : la 0.11.0, en version 7, refuserait
+        // le champ. Hors de ses bornes, il n'est pas ramené dedans en silence.
+        if let Some(delai) = lue.vignette.and_then(|v| v.delai_du_presse_papiers) {
+            if lue.version < VERSION_DU_PRESSE_PAPIERS {
+                return Err(illisible(format!(
+                    "le champ « vignette.delai_du_presse_papiers » est de la version \
+                     {VERSION_DU_PRESSE_PAPIERS} du format, et la configuration se déclare en \
+                     version {}",
+                    lue.version
+                )));
+            }
+            let (min, max) = DELAIS_DU_PRESSE_PAPIERS;
+            if !(min..=max).contains(&delai) {
+                return Err(illisible(format!(
+                    "« vignette.delai_du_presse_papiers » vaut {delai} : de {min} à {max} secondes"
+                )));
+            }
         }
         // De même pour les fenêtres détourées : la 0.5.0, en version 4, refuserait le champ.
         if lue.fenetres_detourees.is_some() && lue.version < VERSION_DES_FENETRES {
@@ -1130,6 +1173,78 @@ mod tests {
             ..client
         };
         assert_eq!(version_ecrite(&revenue), 1, "sans projet, elle redescend");
+    }
+
+    // --- La version 8 : la carte du presse-papiers (issue #73, ADR 0053) -----------------
+
+    fn delai(secondes: u8) -> Configuration {
+        Configuration {
+            vignette: ReglageDeLaVignette {
+                delai_du_presse_papiers: Some(secondes),
+                ..ReglageDeLaVignette::default()
+            },
+            ..Configuration::default()
+        }
+    }
+
+    /// Le délai de la carte du presse-papiers demande la version 8, et n'écrit que lui ; absent,
+    /// il vaut cinq secondes, et rien ne s'écrit : la 0.11.0 lit encore le fichier. Déclaré
+    /// plus ancien, il est refusé — la 0.11.0 refuserait le champ, et la configuration
+    /// entière avec lui.
+    #[test]
+    fn le_delai_du_presse_papiers_demande_la_version_8() {
+        let defaut = Configuration::default();
+        assert_eq!(defaut.vignette.secondes_du_presse_papiers(), 5);
+        assert!(
+            !defaut.ecrire().contains("delai_du_presse_papiers"),
+            "{}",
+            defaut.ecrire()
+        );
+
+        let dix = delai(10);
+        let json = dix.ecrire();
+        assert_eq!(version_ecrite(&dix), 8);
+        assert!(json.contains("\"delai_du_presse_papiers\": 10"), "{json}");
+        assert!(
+            !json.contains("cote") && !json.contains("fermer_apres_glisser"),
+            "{json}"
+        );
+        let relue = Configuration::lire(&json).unwrap();
+        assert_eq!(relue, dix);
+        assert_eq!(relue.vignette.secondes_du_presse_papiers(), 10);
+
+        for ancienne in 4..=7 {
+            let declare = json.replace("\"version\": 8", &format!("\"version\": {ancienne}"));
+            let erreur = Configuration::lire(&declare).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« vignette.delai_du_presse_papiers »")
+                    && erreur.contains("version 8"),
+                "{ancienne} : {erreur}"
+            );
+        }
+        // Écrit à la main à sa valeur par défaut, il se lit, et garde sa version.
+        let cinq = delai(5);
+        assert_eq!(version_ecrite(&cinq), 8);
+        assert_eq!(Configuration::lire(&cinq.ecrire()).unwrap(), cinq);
+    }
+
+    /// Hors de ses bornes, le délai rend la configuration illisible : un délai ramené en
+    /// silence ne ferait pas ce que dit le fichier.
+    #[test]
+    fn un_delai_hors_de_ses_bornes_est_refuse() {
+        let (min, max) = DELAIS_DU_PRESSE_PAPIERS;
+        for bon in [min, DELAI_DU_PRESSE_PAPIERS, max] {
+            assert!(Configuration::lire(&delai(bon).ecrire()).is_ok(), "{bon}");
+        }
+        for mauvais in [0, max + 1, 255] {
+            let erreur = Configuration::lire(&delai(mauvais).ecrire())
+                .unwrap_err()
+                .to_string();
+            assert!(
+                erreur.contains("delai_du_presse_papiers") && erreur.contains("secondes"),
+                "{mauvais} : {erreur}"
+            );
+        }
     }
 
     /// La garde : la configuration se copie d'une machine à l'autre. Un projet qu'un système

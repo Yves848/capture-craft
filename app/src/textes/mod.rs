@@ -307,6 +307,9 @@ pub struct Editeur {
     pub supprimer_les_annotations: S,
     pub supprimer_l_annotation: S,
     pub ouvert: fn(&str) -> String,
+    /// Une capture faite pour le presse-papiers seulement, ouverte (issue #73) : ce qu'il en
+    /// advient.
+    pub volante_ouverte: S,
     /// Ce qu'un document rouvert ramène : `3 annotations reprises`.
     pub reprises: fn(usize) -> String,
     pub impossible_d_ouvrir: fn(&str) -> String,
@@ -371,14 +374,18 @@ pub struct Selection {
     pub ecran: S,
     /// Le mode *Texte* : la zone devient du texte dans le presse-papiers (issue #35).
     pub texte: S,
-    pub consigne_zone: S,
-    pub consigne_fenetre: S,
-    pub consigne_ecran: S,
+    /// La consigne de chaque mode qui capture : elle nomme la touche du presse-papiers seul
+    /// (issue #73), ⌃ sous macOS, Ctrl ailleurs.
+    pub consigne_zone: fn(&str) -> String,
+    pub consigne_fenetre: fn(&str) -> String,
+    pub consigne_ecran: fn(&str) -> String,
     pub consigne_texte: S,
+    /// Ajouté à l'étiquette de ce qu'on vise quand ⌃ ou Ctrl est tenue (issue #73).
+    pub presse_papiers_seulement: S,
     /// Sous la couleur que montre la loupe : la touche qui la copie (issue #66).
     pub copier_la_couleur: S,
     /// Une taille imposée suit le pointeur ; un clic la prend.
-    pub consigne_taille: S,
+    pub consigne_taille: fn(&str) -> String,
     /// Une zone posée au clavier — la dernière, par `L` — attend `Entrée`.
     pub consigne_posee: S,
     /// `L` alors qu'aucune zone n'a encore été capturée.
@@ -422,6 +429,9 @@ pub struct Accueil {
     /// l'accueil (issue #66).
     pub couleur_copiee: fn(&str) -> String,
     pub capture_non_rangee: fn(&str) -> String,
+    /// Une capture faite pour le presse-papiers (issue #73) qui n'a pu être ni montrée, ni
+    /// copiée.
+    pub capture_non_copiee: fn(&str) -> String,
     pub vignette_ne_relit_pas: fn(&str) -> String,
     pub bibliotheque_ne_s_ouvre_pas: fn(&str) -> String,
 }
@@ -444,6 +454,14 @@ pub struct Vignette {
     pub texte_lu: S,
     pub rouvrir: S,
     pub ne_se_rouvre_pas: fn(&str) -> String,
+    /// La carte d'une capture faite pour le presse-papiers seulement (issue #73) : son bouton
+    /// qui la range, et son nom au long, dans le menu ; ce que dit la carte après la copie,
+    /// pour qui lit l'écran autrement, et une fois rangée.
+    pub enregistrer: S,
+    pub ranger_dans_la_bibliotheque: S,
+    pub pas_enregistree: S,
+    pub copiee_seulement: S,
+    pub rangee: S,
 }
 
 /// La lecture d'une zone : son texte, ses codes QR (issue #35, ADR 0039). Ce que dit sa
@@ -649,6 +667,12 @@ pub struct Reglages {
     pub cote_de_la_vignette_detail: S,
     pub fermer_apres_glisser: S,
     pub fermer_apres_glisser_detail: S,
+    /// Le temps que reste la carte d'une capture faite pour le presse-papiers (issue #73), et
+    /// ce qu'est cette capture : la note nomme la touche, ⌃ sous macOS, Ctrl ailleurs.
+    pub delai_du_presse_papiers: S,
+    pub delai: S,
+    pub suffixe_secondes: S,
+    pub delai_du_presse_papiers_detail: fn(&str) -> String,
     pub filigrane: S,
     pub filigrane_pose_sur: S,
     pub refus: fn(&str) -> String,

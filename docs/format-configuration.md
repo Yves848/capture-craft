@@ -51,6 +51,7 @@ langue qui manque, si.
 | 5 | Le refus de détourer les fenêtres capturées, `fenetres_detourees` ; le cadre de chaque capture, `cadre` | 0.6.0 |
 | 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
 | 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | 0.11.0 |
+| 8 | Le délai de la vignette d'une capture faite pour le presse-papiers, `vignette.delai_du_presse_papiers` ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)) | non publiée |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -60,7 +61,8 @@ réduites à 1× ou que la vignette change de côté ou se ferme après un gliss
 que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé sur chaque capture,
 en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
 langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré ou qu'un
-projet est en cours.
+projet est en cours, en version 8 dès que le délai de la vignette d'une capture faite pour le
+presse-papiers est écrit.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -92,7 +94,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `7` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `8` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
@@ -130,6 +132,7 @@ facultatif, et ne s'écrit que s'il change :
 |---|---|---|
 | `cote` | `gauche`, `droite` | Le coin bas de l'écran où elle paraît ; `droite` par défaut |
 | `fermer_apres_glisser` | `true`, `false` | Elle se ferme une fois la capture déposée ailleurs par un glisser ; un glisser abandonné — lâché hors de toute cible, annulé par Échap — la laisse ouverte. `false` par défaut |
+| `delai_du_presse_papiers` | un entier, de `1` à `60` | Version 8. Les secondes que reste la vignette d'une capture faite pour le presse-papiers seulement — ⌃ sous macOS, Ctrl ailleurs, tenue en la prenant —, avant de se fermer d'elle-même ; la survoler suspend le délai. `5` par défaut. Écrit, il demande la version 8, même à `5` ; hors de ses bornes, la configuration est refusée |
 
 **`fenetres_detourees`** — version 5, facultatif : une fenêtre prise en mode fenêtre reçoit
 d'office un cadre — ses coins arrondis au rayon des fenêtres du système, un fond transparent,
@@ -167,7 +170,10 @@ Une liste d'actions, chacune une fois, dans cet ordre :
 | `copier` | Copie l'image, comme le bouton *Copier* de la vignette — filigrane compris s'il est posé à la copie |
 | `annoter` | Ouvre la capture dans l'éditeur |
 
-La bibliothèque prend toujours la capture : ce n'est pas une action. Absent, `["vignette"]` —
+La bibliothèque prend toujours la capture : ce n'est pas une action — sauf ⌃ ou Ctrl tenue en
+la prenant, qui en fait une capture pour le presse-papiers seulement, rangée seulement si on le
+demande, et qui passe outre ces actions ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)).
+Absent, `["vignette"]` —
 le défaut, qui ne s'écrit pas. Une liste vide range la capture sans rien montrer. Sans vignette,
 ce que la capture a à dire — un écran qui n'a pas pu l'être, une copie refusée, un filigrane
 qu'on ne sait pas lire — se dit à l'accueil.
