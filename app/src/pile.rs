@@ -1893,8 +1893,15 @@ mod tests {
         let vignette = verrou(&carte);
         assert_eq!(vignette.focaliser, 0);
         assert_eq!(vignette.constructeur().active, Some(false));
-        let actions: Vec<_> = vignette
-            .menu(&ctx, false)
+        // Le menu se construit dans une passe : sous macOS, egui y lit les polices pour
+        // écrire ⌘C, et il n'en a aucune avant (vu échouer sur le Mac, issue #73).
+        let mut menu = Vec::new();
+        ctx.run_ui(egui::RawInput::default(), |_| {
+            menu = vignette.menu(&ctx, false);
+        })
+        .textures_delta
+        .clear();
+        let actions: Vec<_> = menu
             .iter()
             .filter_map(|e| match e {
                 ElementDeMenu::Choix { id, .. } => depuis_le_menu(id).map(|(_, a)| a),
