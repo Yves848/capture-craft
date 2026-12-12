@@ -75,6 +75,7 @@ pub struct Textes {
 /// Ce qui revient d'une fenêtre à l'autre.
 pub struct Commun {
     pub copier: S,
+    pub copier_et_fermer: S,
     /// La bulle du bouton Copier.
     pub copier_l_image: S,
     pub annoter: S,
@@ -321,7 +322,6 @@ pub struct Editeur {
     pub rendu_echoue: fn(&str) -> String,
     pub exporte: S,
     pub impossible_d_exporter: fn(&str) -> String,
-    pub copier_et_fermer: S,
     pub copier_et_fermer_detail: S,
     pub image_annotee_copiee: S,
     /// Ce qui suit « copiée » : où la coller. Commence par sa ponctuation.

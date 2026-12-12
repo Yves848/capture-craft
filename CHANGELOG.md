@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.13.1] — 2026-12-12
+
+### Ajouté
+
+- La vignette propose **Copier et fermer** au survol et dans son menu contextuel. L’action
+  copie son contenu et ferme cette seule vignette. **Copier** la garde ouverte. #74.
+
 ## [0.13.0] — 2026-12-12
 
 Les documents et les thèmes qui utilisent les nouveaux profils de flèche requièrent

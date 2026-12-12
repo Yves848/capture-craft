@@ -40,6 +40,11 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+Prends deux captures. Survole la première vignette, clique sur **Copier** et colle
+l’image dans une note. Les deux vignettes restent ouvertes. Sur la même vignette, clique
+sur **Copier et fermer** et colle à nouveau. La même image se colle et seule la seconde
+vignette reste visible. Son menu au clic droit propose aussi **Copier et fermer**.
+
 **Copier et fermer, et deux styles de flèche (#74)**
 
 1. Ouvre `essai/capture.json` dans l’éditeur. La flèche rouge qui pointe vers l’erreur

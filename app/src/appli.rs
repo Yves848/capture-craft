@@ -1479,7 +1479,7 @@ impl Appli {
                 Element::Principal {
                     cle: COPIER_ET_FERMER,
                     icone: Icone::CopierEtFermer,
-                    texte: e.copier_et_fermer.into(),
+                    texte: tr().commun.copier_et_fermer.into(),
                     detail: e.copier_et_fermer_detail.into(),
                     raccourci: None,
                     permis: ouverte,
