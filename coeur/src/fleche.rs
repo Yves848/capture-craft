@@ -8,7 +8,25 @@
 //! opérations et la racine carrée, que toutes les machines arrondissent au même bit : une
 //! flèche courbe donne les mêmes octets sous macOS, Windows et Linux.
 
+use serde::{Deserialize, Serialize};
+
 use crate::Point;
+
+/// Le dessin du fût et de ses pointes, indépendant de la courbure et du nombre de pointes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfilDeFleche {
+    #[default]
+    Classique,
+    Effile,
+    Ouvert,
+}
+
+impl ProfilDeFleche {
+    pub(crate) fn est_classique(&self) -> bool {
+        *self == Self::Classique
+    }
+}
 
 /// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
 pub(crate) const POINTE_LONGUEUR: f32 = 4.0;
@@ -126,6 +144,7 @@ pub(crate) fn forme(
     vers: Point,
     milieu: Option<Point>,
     double: bool,
+    profil: ProfilDeFleche,
     epaisseur: f32,
 ) -> Option<Forme> {
     let corde = distance(de, vers);
@@ -150,16 +169,22 @@ pub(crate) fn forme(
     if double {
         pointes.push(pointe(de, c.unwrap_or(vers), vers)?);
     }
-    // Pas de fût quand les pointes prennent toute la corde : leur longueur a été réduite.
-    let fut = if reduction < 1.0 || corde <= bouts * longueur {
+    // La pointe ouverte laisse voir le fût entre ses branches. Il se termine sous le
+    // chevron, à un cinquième de la longueur de la pointe.
+    let retrait = if profil == ProfilDeFleche::Ouvert {
+        longueur * 0.2
+    } else {
+        longueur
+    };
+    let fut = if corde <= bouts * retrait || (reduction < 1.0 && profil != ProfilDeFleche::Ouvert) {
         None
     } else {
         match c {
             None => {
                 let (ux, uy) = ((vers.x - de.x) / corde, (vers.y - de.y) / corde);
-                let fin = Point::new(vers.x - ux * longueur, vers.y - uy * longueur);
+                let fin = Point::new(vers.x - ux * retrait, vers.y - uy * retrait);
                 let debut = if double {
-                    Point::new(de.x + ux * longueur, de.y + uy * longueur)
+                    Point::new(de.x + ux * retrait, de.y + uy * retrait)
                 } else {
                     de
                 };
@@ -167,7 +192,7 @@ pub(crate) fn forme(
                 Some((debut, milieu_du_fut, fin))
             }
             Some(c) => {
-                let retrait = longueur / 2.0;
+                let retrait = retrait / 2.0;
                 let t1 = parametre_a_distance(de, c, vers, true, retrait);
                 let t0 = if double {
                     parametre_a_distance(de, c, vers, false, retrait)
@@ -186,6 +211,30 @@ pub(crate) fn forme(
         }
     };
     Some(Forme { pointes, fut })
+}
+
+/// Le contour du fût effilé. Ses bords suivent la normale à la tangente de la courbe.
+pub(crate) fn fut_effile(a: Point, c: Point, b: Point, double: bool, epaisseur: f32) -> Vec<Point> {
+    let mut gauche = Vec::new();
+    let mut droite = Vec::new();
+    for i in 0..=SEGMENTS {
+        let t = i as f32 / SEGMENTS as f32;
+        let centre = point(a, c, b, t);
+        let dx = (1.0 - t) * (c.x - a.x) + t * (b.x - c.x);
+        let dy = (1.0 - t) * (c.y - a.y) + t * (b.y - c.y);
+        let longueur = (dx * dx + dy * dy).sqrt();
+        let progression = if double { (2.0 * t - 1.0).abs() } else { t };
+        let demi = epaisseur * (0.1 + 0.8 * progression);
+        let (nx, ny) = if longueur > 0.0 {
+            (-dy / longueur * demi, dx / longueur * demi)
+        } else {
+            (0.0, 0.0)
+        };
+        gauche.push(Point::new(centre.x + nx, centre.y + ny));
+        droite.push(Point::new(centre.x - nx, centre.y - ny));
+    }
+    gauche.extend(droite.into_iter().rev());
+    gauche
 }
 
 /// Le paramètre le plus proche d'un bout — `vers` si `depuis_vers`, `de` sinon — où la
@@ -228,6 +277,7 @@ fn parametre_a_distance(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ProfilDeFleche::Classique;
 
     fn p(x: f32, y: f32) -> Point {
         Point::new(x, y)
@@ -272,7 +322,7 @@ mod tests {
         // La courbe arrive en (100, 0) depuis son contrôle (50, −60) : par le haut, en
         // biais — pas dans l'axe de la corde, horizontale.
         let (de, vers, milieu) = (p(0.0, 0.0), p(100.0, 0.0), p(50.0, -30.0));
-        let forme = forme(de, vers, Some(milieu), false, 2.0).unwrap();
+        let forme = forme(de, vers, Some(milieu), false, Classique, 2.0).unwrap();
         let [pointe] = forme.pointes.as_slice() else {
             panic!("une seule pointe");
         };
@@ -298,7 +348,7 @@ mod tests {
 
     #[test]
     fn une_double_pointe_en_porte_une_a_chaque_bout() {
-        let forme = forme(p(0.0, 0.0), p(100.0, 0.0), None, true, 2.0).unwrap();
+        let forme = forme(p(0.0, 0.0), p(100.0, 0.0), None, true, Classique, 2.0).unwrap();
         let sommets: Vec<Point> = forme.pointes.iter().map(|q| q.sommet).collect();
         assert_eq!(sommets, vec![p(100.0, 0.0), p(0.0, 0.0)]);
         // La pointe de `de` regarde vers la gauche : sa base est à droite de son sommet.
@@ -314,7 +364,7 @@ mod tests {
     #[test]
     fn le_fut_d_une_courbe_s_arrete_sous_ses_pointes() {
         let (de, vers, milieu) = (p(0.0, 0.0), p(100.0, 0.0), p(50.0, -30.0));
-        let forme = forme(de, vers, Some(milieu), true, 2.0).unwrap();
+        let forme = forme(de, vers, Some(milieu), true, Classique, 2.0).unwrap();
         let (debut, _, fin) = forme.fut.unwrap();
         let retrait = POINTE_LONGUEUR * 2.0 / 2.0;
         assert!((distance(fin, vers) - retrait).abs() < 1e-2, "{fin:?}");
@@ -324,12 +374,19 @@ mod tests {
     #[test]
     fn une_fleche_plus_courte_que_ses_pointes_n_a_pas_de_fut() {
         // Deux pointes de 8 pixels sur une corde de 10 : elles se réduisent, et se touchent.
-        let forme = forme(p(0.0, 0.0), p(10.0, 0.0), None, true, 2.0).unwrap();
+        let forme = forme(p(0.0, 0.0), p(10.0, 0.0), None, true, Classique, 2.0).unwrap();
         assert!(forme.fut.is_none());
         let base = forme.pointes[0].gauche.x;
         assert!((base - 5.0).abs() < 1e-3, "{base}");
-        let courbe =
-            super::forme(p(0.0, 0.0), p(10.0, 0.0), Some(p(5.0, -3.0)), false, 4.0).unwrap();
+        let courbe = super::forme(
+            p(0.0, 0.0),
+            p(10.0, 0.0),
+            Some(p(5.0, -3.0)),
+            false,
+            Classique,
+            4.0,
+        )
+        .unwrap();
         assert!(courbe.fut.is_none());
     }
 
@@ -339,7 +396,7 @@ mod tests {
         let (de, vers) = (p(0.0, 0.0), p(100.0, 0.0));
         let milieu = p(75.0, 0.0);
         assert_eq!(controle(de, vers, milieu), vers);
-        let forme = forme(de, vers, Some(milieu), false, 2.0).unwrap();
+        let forme = forme(de, vers, Some(milieu), false, Classique, 2.0).unwrap();
         assert!(forme.pointes[0].gauche.x < 100.0);
     }
 }

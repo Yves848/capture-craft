@@ -19,8 +19,8 @@ use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, FormeDeBulle, ImageRvba, Origine,
-    Point, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, ombre, projecteur, tampon,
-    texte,
+    Point, ProfilDeFleche, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, ombre,
+    projecteur, tampon, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -407,6 +407,7 @@ fn dessiner(
             trace,
             milieu: None,
             double: false,
+            profil: ProfilDeFleche::Classique,
             ..
         } => fleche(toile, *de, *vers, *trace),
         Annotation::Fleche {
@@ -415,8 +416,9 @@ fn dessiner(
             trace,
             milieu,
             double,
+            profil,
             ..
-        } => fleche_stylee(toile, *de, *vers, *trace, *milieu, *double),
+        } => fleche_stylee(toile, *de, *vers, *trace, *milieu, *double, *profil),
         Annotation::Rectangle {
             zone,
             trace,
@@ -811,8 +813,9 @@ fn fleche_stylee(
     trace: Trace,
     milieu: Option<Point>,
     double: bool,
+    profil: ProfilDeFleche,
 ) {
-    let Some(forme) = fleche::forme(de, vers, milieu, double, trace.epaisseur) else {
+    let Some(forme) = fleche::forme(de, vers, milieu, double, profil, trace.epaisseur) else {
         return;
     };
     // L'emprise du dessin, en pixels entiers, dans la toile : un morceau de courbe tient dans
@@ -858,25 +861,39 @@ fn fleche_stylee(
     };
     if let Some((a, c, b)) = forme.fut {
         let (a, c, b) = (ici(a), ici(c), ici(b));
-        let mut chemin = PathBuilder::new();
-        chemin.move_to(a.x, a.y);
-        if milieu.is_some() {
-            chemin.quad_to(c.x, c.y, b.x, b.y);
+        if profil == ProfilDeFleche::Effile {
+            let contour = fleche::fut_effile(a, c, b, double, trace.epaisseur);
+            if let Some(chemin) = ligne_brisee(&contour) {
+                remplir(&mut calque, &chemin, opaque.couleur);
+            }
         } else {
-            chemin.line_to(b.x, b.y);
-        }
-        if let Some(chemin) = chemin.finish() {
-            tracer(&mut calque, &chemin, opaque, LineCap::Butt, LineJoin::Round);
+            let mut chemin = PathBuilder::new();
+            chemin.move_to(a.x, a.y);
+            if milieu.is_some() {
+                chemin.quad_to(c.x, c.y, b.x, b.y);
+            } else {
+                chemin.line_to(b.x, b.y);
+            }
+            if let Some(chemin) = chemin.finish() {
+                tracer(&mut calque, &chemin, opaque, LineCap::Butt, LineJoin::Round);
+            }
         }
     }
     for pointe in &forme.pointes {
         let (s, g, d) = (ici(pointe.sommet), ici(pointe.gauche), ici(pointe.droite));
-        let mut triangle = PathBuilder::new();
-        triangle.move_to(s.x, s.y);
-        triangle.line_to(g.x, g.y);
-        triangle.line_to(d.x, d.y);
-        triangle.close();
-        if let Some(chemin) = triangle.finish() {
+        let mut tete = PathBuilder::new();
+        tete.move_to(s.x, s.y);
+        tete.line_to(g.x, g.y);
+        if profil == ProfilDeFleche::Ouvert {
+            // Les ailes se rejoignent près du sommet. Le fût passe sous cette jonction.
+            tete.line_to(
+                s.x + 0.2 * (g.x + d.x - 2.0 * s.x),
+                s.y + 0.2 * (g.y + d.y - 2.0 * s.y),
+            );
+        }
+        tete.line_to(d.x, d.y);
+        tete.close();
+        if let Some(chemin) = tete.finish() {
             remplir(&mut calque, &chemin, opaque.couleur);
         }
     }
@@ -1669,6 +1686,7 @@ mod tests {
                     trace: trace(ROUGE, 4.0),
                     milieu: None,
                     double: false,
+                    profil: Default::default(),
                     ombre: false,
                 }],
             )
@@ -1704,6 +1722,7 @@ mod tests {
                 trace: trace(ROUGE, 4.0),
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             }],
         );
@@ -1732,8 +1751,38 @@ mod tests {
             trace: trace(c, 4.0),
             milieu,
             double,
+            profil: Default::default(),
             ombre: false,
         }
+    }
+
+    #[test]
+    fn le_fut_effile_s_elargit_et_la_pointe_ouverte_laisse_voir_le_fond() {
+        let image = unie(100, 60, BLANC);
+        let dessiner = |profil| {
+            let mut fleche = fleche_de(
+                Point::new(10.0, 30.0),
+                Point::new(90.0, 30.0),
+                None,
+                false,
+                ROUGE,
+            );
+            if let Annotation::Fleche { profil: p, .. } = &mut fleche {
+                *p = profil;
+            }
+            rendu(&image, vec![fleche])
+        };
+        let classique = dessiner(ProfilDeFleche::Classique);
+        let effilee = dessiner(ProfilDeFleche::Effile);
+        assert_eq!(effilee.pixel(14, 28), BLANC);
+        assert_eq!(classique.pixel(14, 28), pixel_de(ROUGE));
+        assert_eq!(effilee.pixel(70, 27), pixel_de(ROUGE));
+        assert_eq!(classique.pixel(70, 27), BLANC);
+        let ouverte = dessiner(ProfilDeFleche::Ouvert);
+        assert_eq!(ouverte.pixel(75, 26), BLANC);
+        assert_eq!(classique.pixel(75, 26), pixel_de(ROUGE));
+        assert_eq!(ouverte.pixel(81, 26), pixel_de(ROUGE));
+        assert_eq!(ouverte.pixel(78, 30), pixel_de(ROUGE));
     }
 
     #[test]
@@ -2512,6 +2561,7 @@ mod tests {
                 trace: trace(BLEU, 3.0),
                 milieu: Some(Point::new(30.0, 15.0)),
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Rectangle {

@@ -68,7 +68,9 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    fond dégradé ; à `5` pour une rotation, une bulle d'une autre forme ou d'une autre queue,
    bordée ou ombrée, des lignes centrées ou à droite, ou une loupe reliée à son détail ; à
    `6` pour un tampon ; à `7` pour une ombre — `"ombre": true` — sous une ligne, une flèche,
-   un rectangle, une ellipse, un crayon, un texte sans fond, une étape ou un tampon. Un
+   un rectangle, une ellipse, un crayon, un texte sans fond, une étape ou un tampon. Passe à
+   `8` pour une flèche au fût effilé (`"profil": "effile"`) ou à pointe ouverte
+   (`"profil": "ouvert"`). Un
    document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un

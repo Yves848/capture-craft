@@ -361,11 +361,28 @@ const MARGE_AVANT_REPLI: f32 = 12.0;
 /// décision ne bat pas.
 pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> BarreDessinee {
     let id_du_repli = ui.scope_id().with("barre-repliee");
-    let repliee = ui
+    let (repliee, compact) = ui
         .ctx()
-        .data(|d| d.get_temp::<bool>(id_du_repli))
-        .unwrap_or(false);
-    let mut dessinee = dessiner_barre_ainsi(ui, barre, repliee);
+        .data(|d| d.get_temp(id_du_repli))
+        .unwrap_or_default();
+    let mut dessinee = dessiner_barre_ainsi(ui, barre, repliee, compact);
+    // Deux actions nommées côte à côte : garder leurs icônes avant de replier les outils.
+    let libelles: Vec<_> = barre
+        .fin
+        .iter()
+        .filter_map(|e| match e {
+            Element::Principal { texte, .. } => Some(texte),
+            _ => None,
+        })
+        .collect();
+    let gain_des_libelles = if libelles.len() > 1 {
+        libelles
+            .iter()
+            .map(|t| composants::gain_du_bouton_compact(ui, t))
+            .sum()
+    } else {
+        0.0
+    };
     let gain: f32 = [&barre.debut, &barre.centre, &barre.fin]
         .into_iter()
         .flatten()
@@ -376,23 +393,22 @@ pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> BarreDessinee {
             _ => None,
         })
         .sum();
-    if gain > 0.0 {
-        let libre_depliee = if repliee {
-            dessinee.libre - gain
-        } else {
-            dessinee.libre
-        };
-        let replier = libre_depliee < MARGE_AVANT_REPLI;
-        if replier != repliee {
-            ui.ctx().data_mut(|d| d.insert_temp(id_du_repli, replier));
-            ui.ctx().request_discard("chrome::repli");
-        }
+    let libre = dessinee.libre
+        - if repliee { gain } else { 0.0 }
+        - if compact { gain_des_libelles } else { 0.0 };
+    let replier = gain > 0.0 && libre + gain_des_libelles < MARGE_AVANT_REPLI;
+    let libre_avec_outils = libre + if replier { gain } else { 0.0 };
+    let compacter = gain_des_libelles > 0.0 && libre_avec_outils < MARGE_AVANT_REPLI;
+    if (replier, compacter) != (repliee, compact) {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(id_du_repli, (replier, compacter)));
+        ui.ctx().request_discard("chrome::repli");
     }
     dessinee.repliee = repliee;
     dessinee
 }
 
-fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool) -> BarreDessinee {
+fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool, compact: bool) -> BarreDessinee {
     let m = apparence::mesures();
     let rangee = ui.max_rect();
     // Sous macOS — dessiné —, la barre est aussi la barre de titre : ses vides déplacent la
@@ -423,7 +439,7 @@ fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool) -> BarreDessi
                     if let Some(p) = precedent {
                         entre_elements(ui, p, element);
                     }
-                    element_egui(ui, element, None, repliee, &mut evenements);
+                    element_egui(ui, element, None, repliee, compact, &mut evenements);
                     precedent = Some(element);
                 }
                 ui.min_rect().left()
@@ -443,7 +459,7 @@ fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool) -> BarreDessi
                         entre_elements(ui, p, element);
                     }
                     let place = (debut_droite - ui.cursor().left() - 16.0).clamp(140.0, 320.0);
-                    element_egui(ui, element, Some(place), repliee, &mut evenements);
+                    element_egui(ui, element, Some(place), repliee, false, &mut evenements);
                     precedent = Some(element);
                 }
                 ui.min_rect().right()
@@ -469,7 +485,7 @@ fn dessiner_barre_ainsi(ui: &mut Ui, barre: &Barre, repliee: bool) -> BarreDessi
             UiBuilder::new()
                 .max_rect(cadre)
                 .layout(Layout::left_to_right(Align::Center)),
-            |ui| element_egui(ui, element, None, repliee, &mut evenements),
+            |ui| element_egui(ui, element, None, repliee, false, &mut evenements),
         );
     }
     BarreDessinee {
@@ -496,6 +512,7 @@ fn element_egui(
     element: &Element,
     place: Option<f32>,
     repliee: bool,
+    compact: bool,
     evenements: &mut Vec<Evenement>,
 ) {
     match element {
@@ -512,17 +529,29 @@ fn element_egui(
             permis,
             confirmation,
         } => {
-            if composants::bouton_principal_de_barre(
-                ui,
-                Some(*icone),
-                texte,
-                *permis,
-                raccourci.as_deref(),
-                Some(detail),
-                confirmation.map(composants::cle),
-            )
-            .clicked()
-            {
+            let reponse = if compact {
+                composants::bouton_icone_complet(
+                    ui,
+                    *icone,
+                    false,
+                    *permis,
+                    detail,
+                    raccourci.as_deref(),
+                    None,
+                    confirmation.map(composants::cle),
+                )
+            } else {
+                composants::bouton_principal_de_barre(
+                    ui,
+                    Some(*icone),
+                    texte,
+                    *permis,
+                    raccourci.as_deref(),
+                    Some(detail),
+                    confirmation.map(composants::cle),
+                )
+            };
+            if reponse.clicked() {
                 evenements.push(Evenement::Clic { cle, index: 0 });
             }
         }

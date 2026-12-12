@@ -5,6 +5,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Dans l’éditeur, **Copier et fermer** copie la capture annotée puis ferme sa vue. **Copier**
+  la laisse ouverte. #74.
+- L’outil Flèche propose un fût **effilé** et une **pointe ouverte**, combinables avec la
+  courbure et la double pointe. Ces profils demandent la version 8 du document et, pour
+  les thèmes qui les enregistrent, la version 9 de la configuration. #74.
+
 ## [0.12.0] — 2026-12-08
 
 Une configuration qui écrit le délai de la vignette du presse-papiers est en version 8 : la

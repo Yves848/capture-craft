@@ -1062,7 +1062,7 @@ pub fn glisser_depuis(
 /// Sous Windows, arboard écrit son propre PNG, qui perd la densité (ADR 0028) : le
 /// presse-papiers reçoit ici celui de Capture-Craft, sous le format « PNG », puis `CF_DIBV5`
 /// pour les applications qui ne lisent pas le PNG, puis le fichier, en `CF_HDROP`. Sous
-/// Linux, la copie reste celle d'egui, en `image/png`, sans fichier.
+/// Linux, arboard pose l'image en `image/png`, sans fichier.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn copier_image(
     _interface: &eframe::egui::Context,
@@ -1088,17 +1088,38 @@ pub fn copier_image(
     Ok(())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", test)))]
+pub fn copier_image(
+    _interface: &eframe::egui::Context,
+    image: &ccraft_coeur::ImageRvba,
+    _png: Option<&[u8]>,
+    _nom: &str,
+) -> Result<(), String> {
+    // X11 demande l'image à son propriétaire au moment du collage, même si la fenêtre
+    // de l'éditeur est déjà fermée. La chaîne garde donc le presse-papiers en vie.
+    thread_local! {
+        static PROPRIETAIRE: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) };
+    }
+    let mut presse = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    presse
+        .set_image(arboard::ImageData {
+            width: image.largeur() as usize,
+            height: image.hauteur() as usize,
+            bytes: image.octets().into(),
+        })
+        .map_err(|e| e.to_string())?;
+    PROPRIETAIRE.with(|p| p.replace(Some(presse)));
+    Ok(())
+}
+
+#[cfg(all(test, not(any(target_os = "macos", target_os = "windows"))))]
 pub fn copier_image(
     interface: &eframe::egui::Context,
     image: &ccraft_coeur::ImageRvba,
     _png: Option<&[u8]>,
     _nom: &str,
 ) -> Result<(), String> {
-    interface.copy_image(eframe::egui::ColorImage::from_rgba_unmultiplied(
-        [image.largeur() as usize, image.hauteur() as usize],
-        image.octets(),
-    ));
+    copier_image_d_essai(interface, image);
     Ok(())
 }
 

@@ -35,17 +35,24 @@ impl Annotation {
                 trace,
                 milieu: Some(milieu),
                 double,
+                profil,
                 ..
             } => {
                 let mut points = fleche::bornes(*de, *vers, *milieu);
-                let forme = fleche::forme(*de, *vers, Some(*milieu), *double, trace.epaisseur)?;
+                let forme =
+                    fleche::forme(*de, *vers, Some(*milieu), *double, *profil, trace.epaisseur)?;
                 points.extend(
                     forme
                         .pointes
                         .iter()
                         .flat_map(|p| [p.sommet, p.gauche, p.droite]),
                 );
-                englobant(&points)?.agrandi(trace.epaisseur / 2.0)
+                let marge = if *profil == crate::ProfilDeFleche::Effile {
+                    trace.epaisseur
+                } else {
+                    trace.epaisseur / 2.0
+                };
+                englobant(&points)?.agrandi(marge)
             }
             Annotation::Rectangle {
                 zone,
@@ -421,6 +428,7 @@ mod tests {
                 trace: trace(6.0),
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Fleche {
@@ -429,6 +437,7 @@ mod tests {
                 trace: trace(5.0),
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Rectangle {
@@ -508,6 +517,7 @@ mod tests {
                 trace: trace(6.0),
                 milieu: Some(Point::new(120.0, 20.0)),
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Fleche {
@@ -516,6 +526,7 @@ mod tests {
                 trace: trace(5.0),
                 milieu: Some(Point::new(40.0, 90.0)),
                 double: true,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Fleche {
@@ -524,6 +535,7 @@ mod tests {
                 trace: trace(7.0),
                 milieu: None,
                 double: true,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Texte {

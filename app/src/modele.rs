@@ -5,7 +5,8 @@
 use ccraft_coeur::{
     Alignement, Annotation, Cadre, Couleur, Dessin, Document, FormeDeBulle, FormeEtape,
     GRAIN_MIN_PIXELISATION, GenreMasque, Graisse, Lien, OPACITE_PLEINE, Origine, Point, PointPx,
-    Queue, Rect, RectPx, Reperes, Silhouette, Trace, ZoneMasque, lentille, trace_de_fleche,
+    ProfilDeFleche, Queue, Rect, RectPx, Reperes, Silhouette, Trace, ZoneMasque, lentille,
+    trace_de_fleche,
 };
 
 use crate::langue::tr;
@@ -431,8 +432,10 @@ fn donner_le_style(a: &mut Annotation, reglages: &Reglages) {
             vers,
             milieu,
             double,
+            profil,
             ..
         } => {
+            *profil = reglages.profil;
             *milieu = match (reglages.courbe, *milieu) {
                 (false, _) => None,
                 (true, Some(m)) => Some(m),
@@ -592,6 +595,7 @@ pub struct Reglages {
     /// Les styles de la flèche et du texte (issue #43).
     pub courbe: bool,
     pub double: bool,
+    pub profil: ProfilDeFleche,
     pub style_de_texte: StyleTexte,
     /// La forme d'un projecteur, et celle d'une loupe (issue #44).
     pub forme_du_projecteur: Silhouette,
@@ -626,6 +630,7 @@ impl Default for Reglages {
             zone_de_selection: FormeDeZone::Rectangle,
             courbe: false,
             double: false,
+            profil: ProfilDeFleche::Classique,
             style_de_texte: StyleTexte::Contour,
             forme_du_projecteur: Silhouette::Rectangle,
             // Rectangulaire : le détail d'une notice est une ligne, un bouton, un champ —
@@ -1936,6 +1941,7 @@ impl Edition {
                                 trace,
                                 milieu: reglages.courbe.then(|| milieu_par_defaut(de, vers)),
                                 double: reglages.double,
+                                profil: reglages.profil,
                                 ombre: reglages.ombre,
                             }
                         } else {
@@ -2246,6 +2252,14 @@ impl Edition {
                     (true, Some(m)) => Some(m),
                     (true, None) => Some(milieu_par_defaut(*de, *vers)),
                 };
+            }
+        })
+    }
+
+    pub fn profiler_les_fleches(&mut self, choix: ProfilDeFleche) -> bool {
+        self.retoucher_selection(|a| {
+            if let Annotation::Fleche { profil, .. } = a {
+                *profil = choix;
             }
         })
     }
@@ -3751,6 +3765,7 @@ mod tests {
             },
             milieu: Some(p(110.0, 100.0)),
             double: false,
+            profil: Default::default(),
             ombre: false,
         });
         // Touchée sur sa courbe, pas sur sa corde.
@@ -3898,6 +3913,7 @@ mod tests {
                 trace: Reglages::default().trait_(),
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             }
         );
@@ -4330,6 +4346,7 @@ mod tests {
             trace: Reglages::default().trait_(),
             milieu: None,
             double: false,
+            profil: Default::default(),
             ombre: false,
         }
     }

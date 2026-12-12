@@ -39,6 +39,7 @@ pub enum Icone {
     Annuler,
     Retablir,
     Copier,
+    CopierEtFermer,
     Exporter,
     Supprimer,
     /// Une épaisseur de trait : 0, 1 ou 2, de la plus fine à la plus épaisse.
@@ -108,6 +109,8 @@ pub enum Icone {
     Reglages,
     /// Les bascules de la flèche (issue #43) : courbe, à double pointe. Ce sont des choix,
     /// elles ne font pas de geste.
+    FlechePleine,
+    FlecheEffilee,
     FlecheCourbe,
     DoublePointe,
     /// Les styles du texte : à liseré, simple, encadré, en bulle.
@@ -192,6 +195,11 @@ pub fn dessiner(
         Icone::Exporter => bac(&p, t, true),
         Icone::Annuler => demi_tour(&p, t, false),
         Icone::Retablir => demi_tour(&p, t, true),
+        Icone::CopierEtFermer => {
+            copier(&p, 0.0, fond);
+            p.trait_(&[(10.2, 10.2), (14.2, 14.2)], 1.4);
+            p.trait_(&[(10.2, 14.2), (14.2, 10.2)], 1.4);
+        }
         Icone::Copier => copier(&p, t, fond),
         Icone::Supprimer => supprimer(&p, t),
         Icone::Epaisseur(n) => epaisseur(&p, n),
@@ -237,6 +245,14 @@ pub fn dessiner(
         Icone::Cote(n) => cote(&p, n),
         Icone::Tiroir => tiroir(&p, t),
         Icone::Reglages => reglages(&p, t, fond),
+        Icone::FlechePleine | Icone::FlecheEffilee => {
+            if icone == Icone::FlecheEffilee {
+                p.polygone(&[(2.0, 10.0), (12.0, 7.7), (12.0, 12.3)], p.couleur);
+            } else {
+                p.trait_(&[(2.0, 10.0), (12.0, 10.0)], TRAIT);
+            }
+            p.polygone(&[(11.0, 5.2), (18.5, 10.0), (11.0, 14.8)], p.couleur);
+        }
         Icone::FlecheCourbe => fleche_courbe(&p),
         Icone::DoublePointe => double_pointe(&p),
         Icone::TexteContour => lettre_t(&p, Some(fond), false),
@@ -1767,7 +1783,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 122] = [
+    pub(crate) const TOUTES: [Icone; 125] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1793,6 +1809,7 @@ pub(crate) mod tests {
         Icone::Annuler,
         Icone::Retablir,
         Icone::Copier,
+        Icone::CopierEtFermer,
         Icone::Exporter,
         Icone::Supprimer,
         Icone::Epaisseur(0),
@@ -1836,6 +1853,8 @@ pub(crate) mod tests {
         Icone::Cote(3),
         Icone::Tiroir,
         Icone::Reglages,
+        Icone::FlechePleine,
+        Icone::FlecheEffilee,
         Icone::FlecheCourbe,
         Icone::DoublePointe,
         Icone::TexteContour,

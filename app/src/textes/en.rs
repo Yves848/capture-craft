@@ -99,6 +99,7 @@ pub static TEXTES: Textes = Textes {
         tailles_de_texte: ["Small text", "Medium text", "Large text"],
         fleche_courbe: "Curved arrow — drag its middle to bend it",
         double_pointe: "Double-headed",
+        profils_de_fleche: ["Standard", "Tapered", "Open head"],
         styles_de_texte: [
             "Outlined text",
             "Plain text",
@@ -267,6 +268,8 @@ pub static TEXTES: Textes = Textes {
         rendu_echoue: |e| format!("Rendering failed — {e}"),
         exporte: "Exported",
         impossible_d_exporter: |e| format!("Couldn't export — {e}"),
+        copier_et_fermer: "Copy & Close",
+        copier_et_fermer_detail: "Copy the annotated image and close the editor without saving the document",
         image_annotee_copiee: "Annotated image copied",
         colle_la: ": paste it wherever you like",
         texte_abandonne: |raison| format!("Text discarded: {raison}"),
