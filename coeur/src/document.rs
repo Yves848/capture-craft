@@ -40,7 +40,7 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042) ;
 /// - version 7 — figée par la 0.11.0 : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
-/// - version 8 : les profils de flèche effilé et ouvert (issue #74).
+/// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74).
 pub const VERSION: u32 = 8;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;

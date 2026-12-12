@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.13.0] — 2026-12-12
+
+Les documents et les thèmes qui utilisent les nouveaux profils de flèche requièrent
+Capture-Craft 0.13.0. Les exécutables Windows de cette version sont non signés.
+
 ### Ajouté
 
 - Dans l’éditeur, **Copier et fermer** copie la capture annotée puis ferme sa vue. **Copier**
