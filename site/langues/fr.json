@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d’une zone ou d’une fenêtre, sur l’écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèche courbe, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone ou d’une fenêtre, sur l’écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches droites ou courbes à profil classique, effilé ou ouvert, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l’essai",
@@ -333,7 +333,7 @@
     },
     "annoter": {
       "titre": "Annoter",
-      "texte": "L’éditeur s’ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. Enregistrer met à jour l’image de la bibliothèque, aplatie.",
+      "texte": "L’éditeur s’ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. <em>Copier</em> place la capture annotée dans le presse-papiers et garde l’éditeur ouvert. <em>Copier et fermer</em> ferme la vue une fois la capture copiée. Enregistrer met à jour l’image de la bibliothèque, aplatie.",
       "masque": "<strong>La mosaïque et l’aplat détruisent l’information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l’image qui sort de l’outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l’original reste chez vous, à part. La pixelisation, elle, garde l’allure de la zone, et un texte court s’y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l’aplat.",
       "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l’icône : un texte, un logo, ou les deux, posés à la copie, à l’enregistrement, ou aux deux. L’original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l’éditeur",
@@ -354,7 +354,7 @@
       "selection": "Sélection",
       "selection-texte": "Choisir, déplacer, modifier une annotation ; ou plusieurs, en les entourant ou avec <kbd>⇧</kbd>. Ses poignées l’étirent et la tournent ; le menu <em>Disposition</em> de la barre aligne et répartit ce qui est choisi.",
       "fleche": "Flèche",
-      "fleche-texte": "Désigner un point précis ; droite ou courbe, à une ou deux pointes.",
+      "fleche-texte": "Dans <em>Style</em>, choisissez <em>Classique</em>, <em>Effilée</em> ou <em>Pointe ouverte</em>. Chaque profil se trace en ligne droite ou en courbe, avec une ou deux pointes.",
       "ligne": "Ligne",
       "ligne-texte": "Relier, souligner.",
       "rectangle": "Rectangle",
