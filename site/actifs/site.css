@@ -313,8 +313,9 @@ html:not(.js) .mode-bouton { display: none; }
 .vignette { position: absolute; right: 2.5%; bottom: 4%; width: 31%; aspect-ratio: 750 / 565; border-radius: 1cqi; overflow: hidden; box-shadow: var(--app-carte); transform: translateY(6%); transition: transform var(--dur-long) var(--ease-out); }
 [data-temps="3"] .vignette { transform: none; }
 .vignette > svg { width: 100%; height: 100%; }
-.vignette__voile { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em; background: var(--app-voile-clair); font-size: 1.25cqi; font-weight: 500; }
+.vignette__voile { position: absolute; inset: 0; display: grid; grid-template-columns: auto auto; place-content: center; justify-items: center; gap: 0.5em; background: var(--app-voile-clair); font-size: 1.25cqi; font-weight: 500; }
 .vignette__voile span { min-width: 7em; padding: 0.4em 1em; border-radius: 0.5em; background: var(--app-bouton); color: var(--app-encre); text-align: center; }
+.vignette__voile span:last-child { grid-column: 1 / -1; }
 .vignette__coin { position: absolute; top: 5%; display: grid; place-items: center; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: var(--app-bouton); color: var(--app-encre); box-shadow: 0 0 0 1px var(--app-survol); }
 .vignette__coin .icone { width: 1.6cqi; height: 1.6cqi; }
 .vignette__coin--fermer { left: 4%; }

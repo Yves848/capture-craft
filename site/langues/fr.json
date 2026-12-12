@@ -322,6 +322,8 @@
       "texte": "Après chaque capture, une carte paraît en bas de l’écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l’image seule, ses actions au survol. Les captures suivantes s’empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite. Sauf si <kbd>Ctrl</kbd>, <kbd>⌃</kbd> sous macOS, est tenue au moment de la prendre : l’image va alors au presse-papiers seulement, rien n’est rangé, et sa carte propose de l’annoter ou de l’enregistrer avant de se fermer d’elle-même, après cinq secondes par défaut.",
       "copier": "Copier",
       "copier-texte": "L’image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copie la vignette sous le pointeur, sinon la plus récente.",
+      "copier-et-fermer": "Copier et fermer",
+      "copier-et-fermer-texte": "Copie le contenu de la vignette et ferme celle-ci une fois la copie réussie. Les autres vignettes restent ouvertes. Cette action est aussi disponible au clic droit.",
       "glisser": "Glisser",
       "glisser-texte": "Glissez la vignette vers une autre application : c’est l’image qui arrive, pas un lien. Les réglages peuvent fermer la vignette une fois l’image déposée.",
       "annoter": "Annoter",
