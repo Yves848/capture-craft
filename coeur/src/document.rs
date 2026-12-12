@@ -15,8 +15,8 @@ use crate::etape::{self, FormeEtape, TAILLE_MAX_ETAPE};
 use crate::tampon::{self, Dessin, OPACITE_PLEINE};
 use crate::texte::{self, Graisse};
 use crate::{
-    Avertissement, Cadre, Couleur, Emprise, Erreur, Point, PointPx, Rect, RectPx, decoder_png,
-    masque,
+    Avertissement, Cadre, Couleur, Emprise, Erreur, Point, PointPx, ProfilDeFleche, Rect, RectPx,
+    decoder_png, masque,
 };
 
 /// Ce que porte le champ `format` de tout document.
@@ -40,7 +40,10 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042) ;
 /// - version 7 — figée par la 0.11.0 : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
-pub const VERSION: u32 = 7;
+/// - version 8 : les profils de flèche effilé et ouvert (issue #74).
+pub const VERSION: u32 = 8;
+
+const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -237,6 +240,8 @@ pub enum Annotation {
         milieu: Option<Point>,
         #[serde(default, skip_serializing_if = "est_faux")]
         double: bool,
+        #[serde(default, skip_serializing_if = "ProfilDeFleche::est_classique")]
+        profil: ProfilDeFleche,
         #[serde(default, skip_serializing_if = "est_faux")]
         ombre: bool,
     },
@@ -762,6 +767,11 @@ impl Annotation {
     /// Pas de cas par défaut : un type, une zone ou un motif ajouté ne compile pas tant que
     /// sa version n'est pas dite ici. Un champ ajouté, lui, se dit à la main.
     pub fn version_requise(&self) -> u32 {
+        if let Annotation::Fleche { profil, .. } = self
+            && !profil.est_classique()
+        {
+            return VERSION_DES_PROFILS_DE_FLECHE;
+        }
         // L'ombre est de la version 7, sauf sous le fond d'une bulle, où elle est de la 5.
         let bulle_ombree = matches!(
             self,
@@ -993,6 +1003,9 @@ impl Document {
                 // un style peut ne pas l'être.
                 let quoi = match annotation {
                     _ if requise == VERSION_DE_L_OMBRE && annotation.ombre() => "cette ombre",
+                    Annotation::Fleche { .. } if requise == VERSION_DES_PROFILS_DE_FLECHE => {
+                        "ce profil de flèche"
+                    }
                     Annotation::Masque { .. } => "cette zone ou ce motif de masque",
                     Annotation::Fleche { .. } => "cette courbe ou cette double pointe",
                     Annotation::Rectangle { .. } | Annotation::Ellipse { .. } => "cette rotation",
@@ -1733,6 +1746,7 @@ mod tests {
                 },
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             }
         );
@@ -1830,16 +1844,22 @@ mod tests {
 
     #[test]
     fn refuse_une_autre_version_en_le_disant() {
-        for version in [0, 8, 17] {
+        for version in [0, VERSION + 1, 17] {
             let json = remplacer(r#""version": 1"#, &format!(r#""version": {version}"#));
             assert_eq!(refus(&json), Erreur::VersionInconnue(version));
         }
         // Même quand le reste ne se lirait pas : la version se lit d'abord, pour que le refus
         // dise « trop récent » et non « champ inconnu ».
-        let json = remplacer(r#""version": 1,"#, r#""version": 8, "calques": [],"#);
-        assert_eq!(refus(&json), Erreur::VersionInconnue(8));
+        let json = remplacer(
+            r#""version": 1,"#,
+            &format!(r#""version": {}, "calques": [],"#, VERSION + 1),
+        );
+        assert_eq!(refus(&json), Erreur::VersionInconnue(VERSION + 1));
         let message = refus(&json).to_string();
-        assert!(message.contains("versions 1 à 7"), "{message}");
+        assert!(
+            message.contains(&format!("versions 1 à {VERSION}")),
+            "{message}"
+        );
     }
 
     // --- La version 2 et l'étape numérotée (ADR 0017) ----------------------------------
@@ -1902,8 +1922,17 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let document = Document::lire(&exemple_v7()).unwrap();
+        let exemple = exemple_v7()
+            .replace(r#""version": 7"#, r#""version": 8"#)
+            .replace(
+                r#""type": "fleche","#,
+                r#""type": "fleche", "profil": "effile","#,
+            );
+        let document = Document::lire(&exemple).unwrap();
         assert_eq!(version_ecrite(&document), u64::from(VERSION));
+        assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+        let trop_ancien = exemple.replace(r#""version": 8"#, r#""version": 7"#);
+        assert!(refus(&trop_ancien).to_string().contains("profil de flèche"));
     }
 
     // --- La version 6 et le tampon (ADR 0042) ---------------------------------------------
@@ -2671,6 +2700,7 @@ mod tests {
             },
             milieu,
             double,
+            profil: Default::default(),
             ombre: false,
         };
         let texte = |fond| Annotation::Texte {

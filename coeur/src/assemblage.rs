@@ -422,6 +422,7 @@ mod tests {
                 },
                 milieu: Some(Point::new(l / 2.0 + 3.5, h / 2.0 - 6.25)),
                 double: true,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Ellipse {
@@ -596,6 +597,7 @@ mod tests {
                 },
                 milieu: None,
                 double: false,
+                profil: Default::default(),
                 ombre: false,
             },
             Annotation::Projecteur {

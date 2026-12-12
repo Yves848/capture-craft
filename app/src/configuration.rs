@@ -508,27 +508,27 @@ mod tests {
     fn un_fichier_illisible_se_dit_et_se_garde() {
         let d = dossier("illisible");
         let fichier = d.join(FICHIER);
-        fs::write(
-            &fichier,
-            "{ \"format\": \"capture-craft/configuration\", \"version\": 9 }",
-        )
-        .unwrap();
+        let version = ccraft_coeur::VERSION_CONFIGURATION + 1;
+        let contenu =
+            format!(r#"{{ "format": "capture-craft/configuration", "version": {version} }}"#);
+        fs::write(&fichier, &contenu).unwrap();
         let partage = Partage::depuis(Ok(fichier.clone()));
         let raison = partage.illisible().expect("illisible");
-        assert!(raison.contains("version 9"), "{raison}");
+        assert!(raison.contains(&format!("version {version}")), "{raison}");
         let copie = partage.tampon(SortieDeLImage::Copie);
         assert!(copie.alerte());
-        assert!(copie.note().unwrap().contains("version 9"));
+        assert!(
+            copie
+                .note()
+                .unwrap()
+                .contains(&format!("version {version}"))
+        );
 
         partage.appliquer(avec_filigrane(false, true)).unwrap();
         assert!(partage.illisible().is_none());
         let cote = partage.enregistrer().unwrap().expect("mis de côté");
         assert_eq!(cote, d.join("configuration illisible.json"));
-        assert!(
-            fs::read_to_string(&cote)
-                .unwrap()
-                .contains("\"version\": 9")
-        );
+        assert_eq!(fs::read_to_string(&cote).unwrap(), contenu);
         assert_eq!(
             Configuration::lire(&fs::read_to_string(&fichier).unwrap()).unwrap(),
             avec_filigrane(false, true)

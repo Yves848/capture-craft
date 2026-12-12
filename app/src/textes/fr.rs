@@ -98,6 +98,7 @@ pub static TEXTES: Textes = Textes {
         tailles_de_texte: ["Petit texte", "Texte moyen", "Grand texte"],
         fleche_courbe: "Flèche courbe — tirer son milieu la plie",
         double_pointe: "Double pointe",
+        profils_de_fleche: ["Classique", "Effilée", "Pointe ouverte"],
         styles_de_texte: [
             "Texte à liseré",
             "Texte simple",
@@ -273,6 +274,8 @@ pub static TEXTES: Textes = Textes {
         rendu_echoue: |e| format!("Le rendu a échoué — {e}"),
         exporte: "Exporté",
         impossible_d_exporter: |e| format!("Impossible d'exporter — {e}"),
+        copier_et_fermer: "Copier et fermer",
+        copier_et_fermer_detail: "Copier l’image annotée et fermer l’éditeur sans enregistrer le document",
         image_annotee_copiee: "Image annotée copiée",
         colle_la: " : colle-la où tu veux",
         texte_abandonne: |raison| format!("Texte abandonné : {raison}"),

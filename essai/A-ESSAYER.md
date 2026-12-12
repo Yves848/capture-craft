@@ -40,6 +40,22 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Copier et fermer, et deux styles de flèche (#74)**
+
+1. Ouvre `essai/capture.json` dans l’éditeur. La flèche rouge qui pointe vers l’erreur
+   a un fût effilé. La flèche bleue qui désigne « Relancer la commande » a une pointe ouverte.
+2. Choisis l’outil Flèche et ouvre son menu de style. Trace une flèche de chaque profil.
+   Sur une flèche sélectionnée, change de profil, active « Flèche courbe » et « Double pointe »,
+   puis annule. Regarde le fût et les deux extrémités à chaque changement.
+3. Clique sur **Copier**, puis colle dans une note. L’image porte tes flèches et l’éditeur
+   reste ouvert. Modifie une flèche, clique sur **Copier et fermer**, puis colle à nouveau.
+   La vue se ferme et la seconde image contient ta dernière modification. Pour conserver
+   aussi le document modifiable, enregistre-le avant de copier et fermer.
+4. Si tu enregistres un **thème** avec l’un des nouveaux profils, utilise la configuration
+   d’essai séparée décrite ci-dessous. Ce thème demande la version 9 de la configuration.
+
+## Améliorations précédentes
+
 **La capture pour le presse-papiers seulement**
 ([issue #73](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/73)). ⌃ sous macOS,
 Ctrl sous Windows, tenue au moment où la capture se prend : l'image est copiée, rien n'entre

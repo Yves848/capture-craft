@@ -103,6 +103,7 @@ macro_rules! champs_de_style {
         $faire!(forme);
         $faire!(courbe);
         $faire!(double);
+        $faire!(profil);
         $faire!(style_de_texte);
         $faire!(forme_du_projecteur);
         $faire!(forme_de_la_loupe);
@@ -241,6 +242,7 @@ fn lire(theme: &Theme, outil: Outil, r: &mut Reglages) {
             r.taille = taille(s.taille);
             r.courbe = s.courbe;
             r.double = s.double;
+            r.profil = s.profil;
             r.ombre = s.ombre;
         }
         Outil::Ligne => trait_(&theme.ligne, r),
@@ -326,6 +328,7 @@ fn ecrire(r: &Reglages, outil: Outil, theme: &mut Theme) {
                 taille: taille_du_theme(r.taille),
                 courbe: r.courbe,
                 double: r.double,
+                profil: r.profil,
                 ombre: r.ombre,
             }
         }
@@ -448,6 +451,7 @@ mod tests {
             taille: TailleDuTheme::Grande,
             courbe: true,
             double: true,
+            profil: ccraft_coeur::ProfilDeFleche::Effile,
             ombre: true,
         };
         theme.ligne.ombre = true;
@@ -553,6 +557,7 @@ mod tests {
         tout.forme = FormeEtape::Carre;
         tout.courbe = true;
         tout.double = true;
+        tout.profil = ccraft_coeur::ProfilDeFleche::Effile;
         tout.style_de_texte = StyleTexte::Encadre;
         tout.forme_du_projecteur = Silhouette::Ellipse;
         tout.forme_de_la_loupe = Silhouette::Ellipse;

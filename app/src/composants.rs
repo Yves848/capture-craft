@@ -188,7 +188,7 @@ pub fn bouton_icone_sur(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn bouton_icone_complet(
+pub fn bouton_icone_complet(
     ui: &mut Ui,
     icone: Icone,
     actif: bool,
@@ -664,6 +664,29 @@ fn bord_fluent(ui: &Ui, cadre: Rect, arrondi: CornerRadius, j: &Jetons, genre: G
     );
 }
 
+fn mesures_du_bouton(ui: &Ui, forme: Forme, avec_icone: bool, texte: &str) -> (f32, f32, f32) {
+    let m = apparence::mesures();
+    let police = FontId::proportional(m.texte);
+    let galee = ui
+        .painter()
+        .layout_no_wrap(texte.to_owned(), police.clone(), Color32::WHITE);
+    let cote_icone = (m.texte + 3.0).round();
+    let largeur_icone = if avec_icone { cote_icone + 6.0 } else { 0.0 };
+    let retrait = if forme.rayon == apparence::CAPSULE {
+        16.0
+    } else {
+        (forme.hauteur * 0.5).clamp(11.0, 14.0)
+    };
+    let largeur = forme
+        .largeur
+        .unwrap_or(retrait + largeur_icone + galee.size().x + retrait);
+    (largeur, largeur_icone + galee.size().x, largeur_icone)
+}
+
+pub fn gain_du_bouton_compact(ui: &Ui, texte: &str) -> f32 {
+    mesures_du_bouton(ui, Forme::de_barre(), true, texte).0 - apparence::mesures().bouton.x
+}
+
 #[allow(clippy::too_many_arguments)]
 fn bouton_texte(
     ui: &mut Ui,
@@ -675,24 +698,8 @@ fn bouton_texte(
 ) -> Response {
     let j = apparence::jetons(ui.ctx());
     let m = apparence::mesures();
-    let police = FontId::proportional(m.texte);
-    let galee = ui
-        .painter()
-        .layout_no_wrap(texte.to_owned(), police.clone(), Color32::WHITE);
+    let (largeur, contenu, largeur_icone) = mesures_du_bouton(ui, forme, icone.is_some(), texte);
     let cote_icone = (m.texte + 3.0).round();
-    let largeur_icone = if icone.is_some() {
-        cote_icone + 6.0
-    } else {
-        0.0
-    };
-    let retrait = if forme.rayon == apparence::CAPSULE {
-        16.0
-    } else {
-        (forme.hauteur * 0.5).clamp(11.0, 14.0)
-    };
-    let largeur = forme
-        .largeur
-        .unwrap_or(retrait + largeur_icone + galee.size().x + retrait);
     let sens = if permis {
         Sense::click()
     } else {
@@ -730,7 +737,6 @@ fn bouton_texte(
         bord_fluent(ui, cadre, arrondi, &j, genre);
     }
     // Le contenu, centré : icône facultative, puis le mot.
-    let contenu = largeur_icone + galee.size().x;
     let mut x = cadre.center().x - contenu / 2.0;
     if let Some(icone) = icone {
         let carre = Rect::from_min_size(
@@ -746,7 +752,7 @@ fn bouton_texte(
         egui::pos2(x, cadre.center().y),
         Align2::LEFT_CENTER,
         texte,
-        police,
+        FontId::proportional(m.texte),
         encre,
     );
     reponse

@@ -24,7 +24,10 @@ use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 8;
+pub const VERSION_CONFIGURATION: u32 = 9;
+/// Un thème emploie un profil de flèche effilé ou ouvert (issue #74).
+const VERSION_DES_PROFILS_DE_FLECHE: u32 = 9;
+
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
 /// La version qui a ajouté le mode des mises à jour (issue #28, ADR 0026).
@@ -438,11 +441,17 @@ pub fn est_un_code_de_langue(code: &str) -> bool {
     (2..=3).contains(&code.len()) && code.bytes().all(|o| o.is_ascii_lowercase())
 }
 
+fn profil_de_fleche_personnalise(themes: &[Theme]) -> bool {
+    themes.iter().any(|t| !t.fleche.profil.est_classique())
+}
+
 impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if self.vignette.delai_du_presse_papiers.is_some() {
+        if profil_de_fleche_personnalise(&self.themes) {
+            VERSION_DES_PROFILS_DE_FLECHE
+        } else if self.vignette.delai_du_presse_papiers.is_some() {
             VERSION_DU_PRESSE_PAPIERS
         } else if !self.themes.is_empty() || self.theme.is_some() {
             VERSION_DES_THEMES
@@ -611,6 +620,12 @@ impl Configuration {
             }
         }
         let themes = lue.themes.unwrap_or_default();
+        if lue.version < VERSION_DES_PROFILS_DE_FLECHE && profil_de_fleche_personnalise(&themes) {
+            return Err(illisible(format!(
+                "le profil de flèche du thème demande la version {VERSION_DES_PROFILS_DE_FLECHE}, et la configuration se déclare en version {}",
+                lue.version
+            )));
+        }
         theme::verifier(&themes, lue.theme.as_deref()).map_err(illisible)?;
         // Et pour le projet : la 0.10.0, en version 6, refuserait le champ.
         if let Some(projet) = &lue.projet {
@@ -1447,6 +1462,25 @@ mod tests {
             theme: Some("Notice".into()),
             ..avec_texte("Confidentiel")
         }
+    }
+
+    #[test]
+    fn un_theme_avec_un_profil_de_fleche_demande_la_version_9() {
+        let mut avec = avec_themes();
+        avec.themes[0].fleche.profil = crate::ProfilDeFleche::Ouvert;
+        assert_eq!(avec.version(), 9);
+        let ecrit = avec.ecrire();
+        assert_eq!(Configuration::lire(&ecrit).unwrap(), avec);
+        let ancien = ecrit.replacen(r#""version": 9"#, r#""version": 8"#, 1);
+        assert!(
+            Configuration::lire(&ancien)
+                .unwrap_err()
+                .to_string()
+                .contains("profil de flèche")
+        );
+        avec.themes[0].fleche.profil = crate::ProfilDeFleche::Classique;
+        assert_eq!(avec.version(), 7);
+        assert!(!avec.ecrire().contains(r#""profil""#));
     }
 
     /// Les thèmes et le thème en cours demandent la version 7, chacun seul ; ils se relisent

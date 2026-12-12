@@ -17,8 +17,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
     Alignement, Annotation, Configuration, Cote, Document, Emprise, FormeDeBulle, FormeEtape,
-    ImageRvba, Lien, NOM_MAX_DE_THEME, OPACITE_PLEINE, Point, Queue, Silhouette, SortieDeLImage,
-    THEME_PAR_DEFAUT, THEMES_MAX, Theme, meme_nom,
+    ImageRvba, Lien, NOM_MAX_DE_THEME, OPACITE_PLEINE, Point, ProfilDeFleche, Queue, Silhouette,
+    SortieDeLImage, THEME_PAR_DEFAUT, THEMES_MAX, Theme, meme_nom,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
@@ -44,6 +44,7 @@ const HISTORIQUE: &str = "historique";
 const OUTILS: &str = "outils";
 const EXPORTER: &str = "exporter";
 const COPIER: &str = "copier";
+const COPIER_ET_FERMER: &str = "copier-et-fermer";
 const SUPPRIMER: &str = "supprimer";
 const ZONE: &str = "zone";
 const COULEUR: &str = "couleur";
@@ -57,6 +58,12 @@ const TAILLE_DU_CADRE: &str = "taille-du-cadre";
 const BASCULES_DU_CADRE: &str = "bascules-du-cadre";
 const COTES: &str = "cotes";
 const FLECHE: &str = "fleche";
+const PROFIL_DE_FLECHE: &str = "profil-de-fleche";
+const PROFILS_DE_FLECHE: [(ProfilDeFleche, Icone); 3] = [
+    (ProfilDeFleche::Classique, Icone::FlechePleine),
+    (ProfilDeFleche::Effile, Icone::FlecheEffilee),
+    (ProfilDeFleche::Ouvert, Icone::Fleche),
+];
 const STYLE_DE_TEXTE: &str = "style-de-texte";
 const SILHOUETTE: &str = "silhouette";
 const DEGRADE_DU_CADRE: &str = "degrade-du-cadre";
@@ -81,12 +88,13 @@ const GESTES_DU_THEME: &str = "gestes-du-theme";
 /// Les réglages de la barre qui font le style d'un outil : ce qu'on y choisit va au style des
 /// outils réglés (ADR 0046). La forme d'une zone, le numéro d'une étape n'en sont pas ; ni le
 /// choix d'un outil ou d'un thème, qui changent les réglages sans rien choisir.
-const CLES_DU_STYLE: [&str; 14] = [
+const CLES_DU_STYLE: [&str; 15] = [
     COULEUR,
     TAILLE,
     FORME_ETAPE,
     MOTIF,
     FLECHE,
+    PROFIL_DE_FLECHE,
     STYLE_DE_TEXTE,
     SILHOUETTE,
     FORME_DE_BULLE,
@@ -1468,6 +1476,15 @@ impl Appli {
                     permis: ouverte,
                     confirmation: Some(COPIE),
                 },
+                Element::Principal {
+                    cle: COPIER_ET_FERMER,
+                    icone: Icone::CopierEtFermer,
+                    texte: e.copier_et_fermer.into(),
+                    detail: e.copier_et_fermer_detail.into(),
+                    raccourci: None,
+                    permis: ouverte,
+                    confirmation: None,
+                },
             ],
         }
     }
@@ -1870,6 +1887,21 @@ impl Appli {
         if let Some((courbe, double)) = self.bascules_de_fleche(choisies) {
             style.push(Section::new(
                 o.fleche,
+                Reglage::Groupe(Groupe::new(
+                    PROFIL_DE_FLECHE,
+                    Genre::Exclusif,
+                    PROFILS_DE_FLECHE.iter().zip(o.profils_de_fleche).map(|(&(profil, icone), nom)| {
+                        let actif = if choisies.is_empty() {
+                            self.reglages.profil == profil
+                        } else {
+                            choisies.iter().all(|a| matches!(a, Annotation::Fleche { profil: p, .. } if *p == profil))
+                        };
+                        chrome::Article::new(icone, nom).actif(actif)
+                    }).collect(),
+                )),
+            ));
+            style.push(Section::new(
+                b.options,
                 Reglage::Groupe(Groupe::new(
                     FLECHE,
                     Genre::Bascules,
@@ -2396,6 +2428,14 @@ impl Appli {
             Evenement::Clic { cle: COPIER, .. } => {
                 self.copier(ctx);
             }
+            Evenement::Clic {
+                cle: COPIER_ET_FERMER,
+                ..
+            } => {
+                if self.copier(ctx) {
+                    self.fermer = true;
+                }
+            }
             Evenement::Clic { cle: SUPPRIMER, .. } => self.supprimer(),
             Evenement::Clic {
                 cle: MASQUAGE_ASSISTE,
@@ -2436,6 +2476,17 @@ impl Appli {
                     self.reglages.forme = forme;
                     if let Some(c) = &mut self.capture {
                         c.edition.changer_forme_selection(&self.reglages);
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: PROFIL_DE_FLECHE,
+                index,
+            } => {
+                if let Some(&(profil, _)) = PROFILS_DE_FLECHE.get(index) {
+                    self.reglages.profil = profil;
+                    if let Some(c) = &mut self.capture {
+                        c.edition.profiler_les_fleches(profil);
                     }
                 }
             }
@@ -4460,8 +4511,7 @@ impl Reglable {
 
 /// Ce que montre le bouton d'un menu : le choix en vigueur de sa première section à choix
 /// unique — le style d'un texte, la forme d'une étape, l'effet d'un masque, une taille. Sans
-/// choix unique, la première bascule mise ; sans bascule mise, la flèche droite : seules les
-/// bascules de la flèche font un menu sans choix unique.
+/// choix unique, la première bascule mise.
 fn apercu_du_style(sections: &[Section]) -> Apercu {
     // L'ombre ne dit pas le style : une flèche ombrée reste montrée par sa flèche.
     let premier_actif = |genre: Genre| {
@@ -4714,6 +4764,7 @@ mod tests {
             },
             milieu: None,
             double: false,
+            profil: Default::default(),
             ombre: false,
         };
         let etape = Annotation::Etape {
@@ -4930,6 +4981,44 @@ mod tests {
         assert_ne!(seconde, visible);
         assert_eq!(fichiers_sous(&racine).len(), 6);
         assert!(crate::fichiers::ouvrir(&seconde).is_ok());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn copier_et_fermer_ne_ferme_qu_apres_la_copie_de_l_image_annotee() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let racine = dossier("copier-et-fermer");
+        let fichier = ranger(&racine, 5, "Safari");
+        let mut appli = Appli::new(
+            &ctx,
+            Some(fichier),
+            Ok(racine.clone()),
+            sans_configuration(),
+        );
+        annoter(&mut appli);
+        let copie = |appli: &mut Appli, cle| {
+            let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+                appli.appliquer(ui.ctx(), vec![Evenement::Clic { cle, index: 0 }]);
+            });
+            sortie.textures_delta.clear();
+            sortie
+                .platform_output
+                .commands
+                .into_iter()
+                .find_map(|c| match c {
+                    egui::OutputCommand::CopyImage(image) => Some(image),
+                    _ => None,
+                })
+        };
+        let image = copie(&mut appli, super::COPIER).expect("l'image annotée");
+        assert!(!appli.fermer);
+        super::COPIE_REFUSEE.set(true);
+        let refusee = copie(&mut appli, super::COPIER_ET_FERMER);
+        super::COPIE_REFUSEE.set(false);
+        assert!(refusee.is_none() && !appli.fermer);
+        assert_eq!(copie(&mut appli, super::COPIER_ET_FERMER), Some(image));
+        assert!(appli.fermer && appli.en_attente.is_none());
         let _ = std::fs::remove_dir_all(&racine);
     }
 
@@ -5321,6 +5410,18 @@ mod tests {
         assert_eq!(articles(&appli, FLECHE), Some(vec![true, true]));
         tracer(&mut appli, 70.0);
         assert_eq!(fleche(&appli, nombre(&appli) - 1), (true, true));
+        // Chaque profil se choisit sur l'outil, puis sur une flèche déjà tracée.
+        for (index, (profil, _)) in super::PROFILS_DE_FLECHE.into_iter().enumerate() {
+            clic(&mut appli, super::PROFIL_DE_FLECHE, index);
+            tracer(&mut appli, 80.0);
+            assert!(
+                matches!(derniere(&appli), Annotation::Fleche { profil: p, double: true, milieu: Some(_), .. } if p == profil)
+            );
+            choisir(&mut appli, Some(droite));
+            clic(&mut appli, super::PROFIL_DE_FLECHE, index);
+            assert!(articles(&appli, super::PROFIL_DE_FLECHE).unwrap()[index]);
+            choisir(&mut appli, None);
+        }
         // Une autre sorte d'outil n'a pas ces bascules.
         appli.outil = Outil::Ligne;
         assert_eq!(articles(&appli, FLECHE), None);

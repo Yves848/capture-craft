@@ -52,6 +52,7 @@ langue qui manque, si.
 | 6 | Ce qui suit chaque capture, `apres_capture` ; les préréglages, `prereglages` ; la langue du texte reconnu, `texte_reconnu` | 0.7.0 |
 | 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | 0.11.0 |
 | 8 | Le délai de la vignette d'une capture faite pour le presse-papiers, `vignette.delai_du_presse_papiers` ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)) | 0.12.0 |
+| 9 | Le `profil` de flèche effilé ou ouvert dans un thème | En développement |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -62,7 +63,7 @@ que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé s
 en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
 langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré ou qu'un
 projet est en cours, en version 8 dès que le délai de la vignette d'une capture faite pour le
-presse-papiers est écrit.
+presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -94,7 +95,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `8` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `9` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
@@ -251,12 +252,11 @@ L'éditeur part du thème en cours et n'y écrit que sur demande : *Enregistrer 
 
 Un thème porte un `nom` — exigé —, et un objet par outil, chacun facultatif, comme chacun de
 ses champs : **un champ absent prend la valeur du thème par défaut**, *Capture-Craft*, que
-l'outil fournit et qui ne s'écrit pas. L'éditeur écrit tous les champs d'un thème qu'il
-enregistre.
+l'outil fournit et qui ne s'écrit pas. L’éditeur omet le profil de flèche classique lors de l’écriture du thème.
 
 | Outil | Champs | Par défaut |
 |---|---|---|
-| `fleche` | `couleur`, `taille`, `courbe`, `double`, `ombre` | rouge, moyenne, droite, une pointe, sans ombre |
+| `fleche` | `couleur`, `taille`, `courbe`, `double`, `profil`, `ombre` | rouge, moyenne, droite, une pointe, classique, sans ombre |
 | `ligne`, `rectangle`, `ellipse`, `crayon` | `couleur`, `taille`, `ombre` | rouge, moyenne, sans ombre |
 | `surligneur` | `couleur`, `taille` | jaune, moyenne |
 | `texte` | `couleur`, `taille`, `style`, `forme`, `queue`, `bord`, `alignement`, `ombre` | rouge, moyenne, `contour`, `arrondie`, `pointe`, sans bord, `gauche`, sans ombre |
@@ -272,6 +272,7 @@ en tire l'épaisseur d'un trait à la densité de chaque capture.
 
 - `couleur` : `#rrggbb` ou `#rrggbbaa` ;
 - `taille` : `fine`, `moyenne` ou `grande` ;
+- `profil` d’une flèche reprend les valeurs du [document](format-document.md#la-flèche). Le profil classique est omis à l’écriture.
 - `style` d'un texte : `contour` — un liseré autour des lettres —, `simple`, `encadre` — sur un
   fond — ou `bulle` — l'outil texte pose alors des bulles ;
 - `forme` d'une bulle et `queue` : celles du

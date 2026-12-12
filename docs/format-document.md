@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 7
+# Le format du document — versions 1 à 8
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel de la capture — seul un [tampon](#le-tampon--version-6) bitmap porte les
@@ -12,11 +12,12 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 |---|---|---|
 | 1 | Ligne, flèche, rectangle, ellipse, crayon, surligneur, masque, texte ; la provenance | **figée** par la 0.1.0, la première version publiée de l'outil ([ADR 0007](adr/0007-la-version-1-du-format-reste-ouverte.md)) |
 | 2 | L'étape numérotée, `etape` ; le [cadre](#le-cadre--version-2), `cadre` ([ADR 0018](adr/0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md)) ; le [masque](#le-masque) en ellipse ou en contour, et la pixelisation ([ADR 0022](adr/0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md), [ADR 0023](adr/0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md)) | **figée** par la 0.2.0 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) |
-| 3 | La [flèche](#la-flèche--version-3-pour-ses-styles) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **figée** par la 0.6.0 |
+| 3 | La [flèche](#la-flèche) courbe, `milieu`, et à double pointe, `double` ; le [texte](#le-texte) sur un fond, `fond` ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md)) | **figée** par la 0.6.0 |
 | 4 | Le [projecteur](#le-projecteur--version-4), `projecteur` ; la [loupe](#la-loupe--version-4), `loupe` ; la [bulle](#la-bulle--version-4), `pointe` d'un texte ; le [fond dégradé](#le-fond-dégradé--version-4) du cadre, `degrade` ([ADR 0037](adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md)) | **figée** par la 0.7.0 |
 | 5 | La [rotation](#la-rotation--version-5) du rectangle, de l'ellipse et du texte, `rotation` ; le [phylactère](#le-phylactère--version-5) — `forme`, `queue`, `bord` et `ombre` d'une bulle — et l'`alignement` des lignes d'un texte ; le [lien](#le-lien-de-la-loupe--version-5) d'une loupe à son détail, `lien` ; les [repères](#les-repères--version-5) du document, `reperes` ([ADR 0040](adr/0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md)) | **figée** par la 0.8.0 |
 | 6 | Le [tampon](#le-tampon--version-6), `tampon` : un dessin vectoriel ou une image, contenu dans le document ([ADR 0042](adr/0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md)) | **figée** par la 0.10.0 |
 | 7 | L'[ombre](#lombre--version-7), `ombre`, de la ligne, de la flèche, du rectangle, de l'ellipse, du crayon, du texte sans fond, de l'étape et du tampon ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | **figée** par la 0.11.0 |
+| 8 | Les profils de flèche effilé et ouvert | **ouverte** |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
@@ -25,7 +26,8 @@ s'écrit en version 2 ; une flèche courbe ou à double pointe, ou un texte sur 
 passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, en version 4 ;
 une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
-en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Ceux-ci retirés, il
+en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Un profil de flèche
+effilé ou ouvert demande la version 8. Ceux-ci retirés, il
 revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
 connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
 que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
@@ -101,7 +103,7 @@ le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
 | `type` | Champs | Ce qu'elle dessine |
 |---|---|---|
 | `ligne` | `de`, `vers`, `trace`, `ombre` | Un trait aux bouts arrondis |
-| `fleche` | `de`, `vers`, `trace`, `milieu`, `double`, `ombre` | Un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
+| `fleche` | `de`, `vers`, `trace`, `milieu`, `double`, `profil`, `ombre` | Par défaut, un trait et une pointe pleine en `vers`, longue de 4 épaisseurs, réduite si la flèche est plus courte ; courbe ou à double pointe en version 3 — voir plus bas |
 | `rectangle` | `zone`, `trace`, `fond`, `rotation`, `ombre` | Un contour, à cheval sur le bord de la zone, et un fond ; l'un des deux au moins. Tourné en version 5 — voir plus bas |
 | `ellipse` | `zone`, `trace`, `fond`, `rotation`, `ombre` | Inscrite dans la zone ; mêmes règles que le rectangle |
 | `crayon` | `points`, `trace`, `ombre` | Un trait à main levée, deux points au moins |
@@ -135,7 +137,9 @@ du centre de son corps :
 masque, une loupe ou un projecteur ne tournent pas : un masque en `contour` couvre déjà
 n'importe quel quadrilatère, et une lentille tournée ne grossirait plus au pixel près.
 
-## La flèche — version 3 pour ses styles
+<a id="la-flèche--version-3-pour-ses-styles"></a>
+
+## La flèche
 
 | Champ | Ce qu'il dit |
 |---|---|
@@ -143,6 +147,10 @@ n'importe quel quadrilatère, et une lentille tournée ne grossirait plus au pix
 | `trace` | Sa couleur et l'épaisseur de son fût |
 | `milieu` | Facultatif, version 3 : la flèche est **courbe**, et passe par ce point à mi-chemin. Absent, elle est droite |
 | `double` | Facultatif, version 3 : `true` pose une pointe en `de` aussi |
+| `profil` | `classique` par défaut, omis à l’écriture. En version 8, `effile` élargit progressivement le fût vers la pointe et `ouvert` dessine une pointe en chevron. Les deux se combinent avec `milieu` et `double` |
+
+Le fût effilé passe de 0,2 à 1,8 fois l’épaisseur du trait. Avec deux pointes, il est le
+plus fin au milieu et s’élargit vers chaque extrémité.
 
 Une flèche courbe est une courbe de Bézier quadratique de `de` à `vers` : son point de
 contrôle vaut `2 × milieu − (de + vers) / 2`. **Chaque pointe suit la tangente de la courbe

@@ -158,6 +158,14 @@
       });
     },
     /* Les styles de la flèche et du texte (issue #43) : immobiles, comme dans l'application. */
+    flechepleine: function (p) {
+      p.trait([[2, 10], [12, 10]]);
+      p.polygone([[11, 5.2], [18.5, 10], [11, 14.8]]);
+    },
+    flecheeffilee: function (p) {
+      p.polygone([[2, 10], [12, 7.7], [12, 12.3]]);
+      p.polygone([[11, 5.2], [18.5, 10], [11, 14.8]]);
+    },
     flechecourbe: function (p) {
       var de = [4, 15.5], c = [5, 5], vers = [15.8, 6], pts = [];
       for (var i = 0; i <= 16; i++) {
@@ -270,6 +278,11 @@
       var a = -0.6 * t, b = 0.8 * t;
       p.rect([3.4 + a, 3.4 + a], [12.2 + a, 12.2 + a], 2);
       p.rect([7.6 + b, 7.6 + b], [16.6 + b, 16.6 + b], 2, true);
+    },
+    copieretfermer: function (p) {
+      dessins.copier(p, 0);
+      p.trait([[10.2, 10.2], [14.2, 14.2]], 1.4);
+      p.trait([[10.2, 14.2], [14.2, 10.2]], 1.4);
     },
     supprimer: function (p, t) {
       var ang = -0.22 * t, ch = [3.6, 6];

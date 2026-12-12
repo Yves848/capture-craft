@@ -8,12 +8,13 @@
 //! trait, en points, à la densité de chaque capture.
 //!
 //! Un champ absent prend la valeur du thème par défaut, [`Theme::capture_craft`], que l'outil
-//! fournit et qui ne s'écrit pas ; seul `nom` est exigé. L'éditeur écrit tous les champs d'un
-//! thème qu'il enregistre.
+//! fournit et qui ne s'écrit pas ; seul `nom` est exigé. À l’écriture, le profil de flèche classique reste implicite.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Alignement, Couleur, FormeDeBulle, FormeEtape, Lien, Queue, Silhouette};
+use crate::{
+    Alignement, Couleur, FormeDeBulle, FormeEtape, Lien, ProfilDeFleche, Queue, Silhouette,
+};
 
 /// Le nombre de thèmes qu'une configuration admet.
 pub const THEMES_MAX: usize = 20;
@@ -86,6 +87,8 @@ pub struct StyleDeFleche {
     pub taille: Taille,
     pub courbe: bool,
     pub double: bool,
+    #[serde(skip_serializing_if = "ProfilDeFleche::est_classique")]
+    pub profil: ProfilDeFleche,
     pub ombre: bool,
 }
 
@@ -96,6 +99,7 @@ impl Default for StyleDeFleche {
             taille: Taille::Moyenne,
             courbe: false,
             double: false,
+            profil: Default::default(),
             ombre: false,
         }
     }

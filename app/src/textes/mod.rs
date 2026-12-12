@@ -164,6 +164,7 @@ pub struct Outils {
     /// Les bascules de la flèche : courbe, double pointe (issue #43).
     pub fleche_courbe: S,
     pub double_pointe: S,
+    pub profils_de_fleche: [S; 3],
     /// Les styles du texte, dans l'ordre de `StyleTexte::TOUS` : liseré, simple, encadré,
     /// bulle.
     pub styles_de_texte: [S; 4],
@@ -320,6 +321,8 @@ pub struct Editeur {
     pub rendu_echoue: fn(&str) -> String,
     pub exporte: S,
     pub impossible_d_exporter: fn(&str) -> String,
+    pub copier_et_fermer: S,
+    pub copier_et_fermer_detail: S,
     pub image_annotee_copiee: S,
     /// Ce qui suit « copiée » : où la coller. Commence par sa ponctuation.
     pub colle_la: S,
