@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; curved arrows, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; straight or curved arrows with a choice of profiles, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -333,7 +333,7 @@
     },
     "annoter": {
       "titre": "Annotate",
-      "texte": "The editor opens on the capture. Each tool has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. Saving updates the library image, flattened.",
+      "texte": "The editor opens on the capture. Each tool has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. <em>Copy</em> puts the annotated capture on the clipboard and keeps the editor open. <em>Copy &amp; Close</em> closes the view once the capture has been copied. Saving updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
       "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon’s menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
@@ -354,7 +354,7 @@
       "selection": "Select",
       "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar’s <em>Arrange</em> menu aligns and distributes the selection.",
       "fleche": "Arrow",
-      "fleche-texte": "Point at one precise spot; straight or curved, with one or two heads.",
+      "fleche-texte": "In <em>Style</em>, choose <em>Standard</em>, <em>Tapered</em> or <em>Open head</em>. Each profile works with straight or curved arrows and with one or two heads.",
       "ligne": "Line",
       "ligne-texte": "Connect, underline.",
       "rectangle": "Rectangle",
