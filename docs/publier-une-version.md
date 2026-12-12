@@ -184,13 +184,14 @@ du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, l
 version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la
 configuration, la 0.7.0 la version 4 du document et la version 6 de la configuration,
 la 0.8.0 la version 5 du document, la 0.10.0 sa version 6, la 0.11.0 la version 7 du
-document et la version 7 de la configuration, la 0.12.0 la version 8 de la configuration
+document et la version 7 de la configuration, la 0.12.0 la version 8 de la configuration,
+la 0.13.0 la version 8 du document et la version 9 de la configuration
 (ADR 0007, ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035,
 ADR 0037, ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053). Les fichiers ne
 changent pas : chacun s'écrit toujours dans la plus ancienne version qui le contient. Ce qui
-change, c'est la règle pour la suite — un ajout au document ouvre sa version 8, et `VERSION`
-passe à 8 dans `coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 9, et
-`VERSION_CONFIGURATION` passe à 9 dans `coeur/src/configuration.rs`.
+change, c'est la règle pour la suite — un ajout au document ouvre sa version 9, et `VERSION`
+passe à 9 dans `coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 10, et
+`VERSION_CONFIGURATION` passe à 10 dans `coeur/src/configuration.rs`.
 
 ## Une version publiée part chez chacun
 
