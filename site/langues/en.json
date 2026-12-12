@@ -322,6 +322,8 @@
       "texte": "After each capture, a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next. Unless <kbd>Ctrl</kbd>, <kbd>⌃</kbd> on macOS, is held while taking it: the image then goes to the clipboard only, nothing is filed, and its card offers to annotate or save it before closing by itself, after five seconds by default.",
       "copier": "Copy",
       "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the thumbnail under the pointer, otherwise the latest.",
+      "copier-et-fermer": "Copy &amp; Close",
+      "copier-et-fermer-texte": "Copies the contents of this thumbnail and closes it once the copy succeeds. Other thumbnails stay open. You can also choose this action from the right-click menu.",
       "glisser": "Drag",
       "glisser-texte": "Drag the thumbnail into another app: the image arrives, not a link. The settings can close the thumbnail once the image is dropped.",
       "annoter": "Annotate",
