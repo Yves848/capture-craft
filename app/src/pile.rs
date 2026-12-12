@@ -133,6 +133,7 @@ pub struct Demandes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Copier,
+    CopierEtFermer,
     /// Copier le texte lu de l'autre façon.
     AutreVariante,
     EnregistrerSous,
@@ -145,8 +146,9 @@ pub enum Action {
 }
 
 /// Chaque action et son code, dans l'identifiant d'un choix du menu.
-const ACTIONS: [(Action, &str); 8] = [
+const ACTIONS: [(Action, &str); 9] = [
     (Action::Copier, "copier"),
+    (Action::CopierEtFermer, "copier-et-fermer"),
     (Action::AutreVariante, "variante"),
     (Action::EnregistrerSous, "enregistrer"),
     (Action::Ranger, "ranger"),
@@ -625,7 +627,10 @@ impl Vignette {
         action: Action,
     ) {
         match action {
-            Action::Copier => self.copier(ctx, configuration),
+            Action::Copier | Action::CopierEtFermer => {
+                let copiee = self.copier(ctx, configuration);
+                self.demandes.fermer |= copiee && action == Action::CopierEtFermer;
+            }
             Action::AutreVariante => self.changer_de_variante(ctx, configuration),
             Action::EnregistrerSous => self.demandes.enregistrer = true,
             Action::Ranger => self.demandes.ranger = true,
@@ -651,11 +656,14 @@ impl Vignette {
             actif: true,
             raccourci: None,
         };
-        let copier = || {
-            choix(
-                Action::Copier,
-                format!("{} ({})", c.copier, touche(egui::Key::C)),
-            )
+        let copies = || {
+            [
+                choix(
+                    Action::Copier,
+                    format!("{} ({})", c.copier, touche(egui::Key::C)),
+                ),
+                choix(Action::CopierEtFermer, c.copier_et_fermer.into()),
+            ]
         };
         let mut elements = Vec::new();
         match &self.contenu {
@@ -668,10 +676,10 @@ impl Vignette {
                     Action::EnregistrerSous,
                     format!("{} ({})", v.enregistrer_sous, touche(egui::Key::S)),
                 ));
-                elements.push(copier());
+                elements.extend(copies());
             }
             Contenu::Capture(_) => {
-                elements.push(copier());
+                elements.extend(copies());
                 elements.push(choix(
                     Action::EnregistrerSous,
                     format!("{} ({})", v.enregistrer_sous, touche(egui::Key::S)),
@@ -681,7 +689,7 @@ impl Vignette {
             }
             Contenu::Lecture(lecture) => {
                 if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
-                    elements.push(copier());
+                    elements.extend(copies());
                     if let Lu::Texte(_) = lu {
                         let l = &tr().lecture;
                         let variante = if lecture.sur_une_ligne {
@@ -731,11 +739,14 @@ impl Vignette {
 
     /// Copie l'image, ou le texte lu ; ce qui en sort se lit sur cette carte. Une lecture
     /// en cours ou en échec n'a rien à copier.
-    pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
-        if let Contenu::Lecture(lecture) = &self.contenu {
-            if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
-                let copie = copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne));
-                self.message = Some(match (copie, lu) {
+    pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) -> bool {
+        let message = match &self.contenu {
+            Contenu::Capture(_) => self.copie(ctx, configuration),
+            Contenu::Lecture(lecture) => {
+                let EtatDeLaLecture::Lue(lu) = &lecture.etat else {
+                    return false;
+                };
+                match (copier_texte(ctx, &lu.ecrire(lecture.sur_une_ligne)), lu) {
                     (Err(e), _) => Message::signaler((tr().commun.impossible_de_copier)(&e)),
                     (Ok(()), Lu::Codes(codes)) => {
                         Message::dire((tr().lecture.codes_copies)(codes.len()))
@@ -744,15 +755,17 @@ impl Vignette {
                         texte.rangees(),
                         !lecture.sur_une_ligne,
                     )),
-                });
+                }
             }
-            return;
-        }
-        self.message = Some(self.copie(ctx, configuration));
-        // Copiée de nouveau, après un échec, la carte du presse-papiers repart.
-        if self.minuterie.is_none() {
+        };
+        let reussie = !message.erreur;
+        self.message = Some(message);
+        if !reussie {
+            self.minuterie = None;
+        } else if self.minuterie.is_none() {
             self.armer();
         }
+        reussie
     }
 
     /// Copie l'image, et rend ce qu'il faut en dire : une confirmation, ou un échec — une
@@ -1415,8 +1428,13 @@ fn dessiner(
     if reste.is_some() && !survolee {
         ctx.request_repaint_after(Duration::from_millis(33));
     }
-    if gestes.copier {
-        vignette.copier(&ctx, configuration);
+    if gestes.copier || gestes.copier_et_fermer {
+        let action = if gestes.copier_et_fermer {
+            Action::CopierEtFermer
+        } else {
+            Action::Copier
+        };
+        vignette.agir(&ctx, configuration, action);
         ctx.request_repaint();
     }
     if gestes.autre_variante {
@@ -1915,6 +1933,7 @@ mod tests {
                 Action::Ranger,
                 Action::EnregistrerSous,
                 Action::Copier,
+                Action::CopierEtFermer,
                 Action::Fermer
             ]
         );
@@ -2185,31 +2204,30 @@ mod tests {
         // ⌘C remonte à la pile, comme pour une capture : la chaîne copie.
         passe(vec![egui::Event::Copy]);
         assert!(std::mem::take(&mut verrou(&carte).demandes).copier);
-        // La pilule *Copier* copie elle-même.
-        let copier = carte::places(egui::Rect::from_min_size(egui::Pos2::ZERO, taille)).copier;
-        passe(vec![egui::Event::PointerMoved(copier.center())]);
-        passe(vec![egui::Event::PointerButton {
-            pos: copier.center(),
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::NONE,
-        }]);
-        let sortie = passe(vec![egui::Event::PointerButton {
-            pos: copier.center(),
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
-        let copies: Vec<_> = sortie
-            .platform_output
-            .commands
-            .iter()
-            .filter_map(|c| match c {
-                egui::OutputCommand::CopyText(texte) => Some(texte.as_str()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(copies, ["https://exemple.org"]);
+        let places = carte::places(egui::Rect::from_min_size(egui::Pos2::ZERO, taille));
+        for (bouton, fermer) in [(places.copier, false), (places.copier_et_fermer, true)] {
+            let pos = bouton.center();
+            passe(vec![egui::Event::PointerMoved(pos)]);
+            let clic = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            passe(vec![clic(true)]);
+            let sortie = passe(vec![clic(false)]);
+            let copies: Vec<_> = sortie
+                .platform_output
+                .commands
+                .iter()
+                .filter_map(|c| match c {
+                    egui::OutputCommand::CopyText(texte) => Some(texte.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(copies, ["https://exemple.org"]);
+            assert_eq!(verrou(&carte).demandes.fermer, fermer);
+        }
     }
 
     // --- Enregistrer sous, le menu, rouvrir (issue #60) ------------------------------------
@@ -2357,6 +2375,7 @@ mod tests {
             actions_du_menu(&menu(&carte, true)),
             [
                 Copier,
+                CopierEtFermer,
                 EnregistrerSous,
                 Annoter,
                 Epingler,
@@ -2367,7 +2386,15 @@ mod tests {
         );
         assert_eq!(
             actions_du_menu(&menu(&carte, false)),
-            [Copier, EnregistrerSous, Annoter, Epingler, Fermer].map(|a| (1, a)),
+            [
+                Copier,
+                CopierEtFermer,
+                EnregistrerSous,
+                Annoter,
+                Epingler,
+                Fermer
+            ]
+            .map(|a| (1, a)),
             "seule, la carte n'a pas de « Tout fermer »"
         );
         for element in menu(&carte, true) {
@@ -2409,7 +2436,12 @@ mod tests {
         assert!(lecture.recevoir(&ctx, &configuration));
         assert_eq!(
             actions_du_menu(&menu(&lecture, false)),
-            [(0, Copier), (0, AutreVariante), (0, Fermer)]
+            [
+                (0, Copier),
+                (0, CopierEtFermer),
+                (0, AutreVariante),
+                (0, Fermer)
+            ]
         );
     }
 
@@ -2461,6 +2493,45 @@ mod tests {
         assert!(pile.suivre(reste).changee);
         assert_eq!(numeros(&pile), vec![0, 2]);
         assert!(!pile.agir(&ctx, &configuration, 1, Action::Fermer));
+    }
+
+    #[test]
+    fn copier_et_fermer_ne_retire_que_la_carte_copiee() {
+        let ecran = ecran(0, 0.0);
+        let (ctx, mut pile) = empilees("copier-et-fermer", &[ecran.clone(), ecran.clone(), ecran]);
+        let configuration = sans_filigrane(&dossier("copier-et-fermer-configuration"));
+        let reglage = ReglageDeLaVignette::default();
+        let cible = Arc::clone(&pile.cartes[0]);
+        let document = verrou(&cible)
+            .capture()
+            .unwrap()
+            .entree()
+            .unwrap()
+            .document
+            .clone();
+
+        pile.agir(&ctx, &configuration, 0, Action::Copier);
+        assert!(!pile.suivre(reglage).changee);
+        pile.agir(&ctx, &configuration, 0, Action::CopierEtFermer);
+        assert!(pile.suivre(reglage).changee);
+        assert_eq!(numeros(&pile), [1, 2]);
+        assert!(document.is_file());
+        assert!(!verrou(&cible).message.as_ref().unwrap().erreur);
+
+        // Cette carte doit relire son document pour appliquer la configuration de la copie.
+        let cible = Arc::clone(&pile.cartes[0]);
+        let document = verrou(&cible)
+            .capture()
+            .unwrap()
+            .entree()
+            .unwrap()
+            .document
+            .clone();
+        std::fs::remove_file(document).unwrap();
+        pile.agir(&ctx, &configuration, 1, Action::CopierEtFermer);
+        assert!(verrou(&cible).message.as_ref().unwrap().erreur);
+        assert!(!pile.suivre(reglage).changee);
+        assert_eq!(numeros(&pile), [1, 2]);
     }
 
     /// La garde : une carte fermée — son bouton, Échap, un glisser déposé, *Tout fermer*, la

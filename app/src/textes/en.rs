@@ -7,6 +7,7 @@ use crate::langue::Langue;
 pub static TEXTES: Textes = Textes {
     commun: Commun {
         copier: "Copy",
+        copier_et_fermer: "Copy & Close",
         copier_l_image: "Copy the annotated image, to paste elsewhere",
         annoter: "Annotate",
         fermer: "Close",
@@ -268,7 +269,6 @@ pub static TEXTES: Textes = Textes {
         rendu_echoue: |e| format!("Rendering failed — {e}"),
         exporte: "Exported",
         impossible_d_exporter: |e| format!("Couldn't export — {e}"),
-        copier_et_fermer: "Copy & Close",
         copier_et_fermer_detail: "Copy the annotated image and close the editor without saving the document",
         image_annotee_copiee: "Annotated image copied",
         colle_la: ": paste it wherever you like",

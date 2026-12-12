@@ -31,7 +31,7 @@ use crate::langue::tr;
 /// L'image tient dans cette boîte, en points, sans être agrandie.
 pub const BOITE: [f32; 2] = [280.0, 172.0];
 
-/// La plus petite carte : de quoi poser ses deux boutons et celui qui la ferme. Une image plus
+/// La plus petite carte : de quoi poser ses boutons au survol. Une image plus
 /// petite s'y centre, sur le fond de la fenêtre.
 pub const MINIMUM: [f32; 2] = [208.0, 132.0];
 
@@ -45,7 +45,7 @@ const LECTURE: [f32; 2] = [BOITE[0], 148.0];
 /// La durée de l'entrée de la carte, en secondes.
 pub const ENTREE: f32 = 0.24;
 
-/// Les deux boutons du voile, l'un sous l'autre.
+/// Une pilule du voile et l’écart entre les deux rangées.
 const BOUTON: [f32; 2] = [116.0, 28.0];
 const ENTRE_BOUTONS: f32 = 8.0;
 /// Le bouton qui ferme, rond, dans le coin haut gauche ; celui qui épingle, de même taille,
@@ -103,6 +103,7 @@ pub fn dimensions_de_la_lecture() -> Dimensions {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Gestes {
     pub copier: bool,
+    pub copier_et_fermer: bool,
     pub annoter: bool,
     pub fermer: bool,
     pub glisser: bool,
@@ -148,6 +149,7 @@ pub struct Message<'a> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Places {
     pub copier: Rect,
+    pub copier_et_fermer: Rect,
     pub annoter: Rect,
     pub fermer: Rect,
     pub epingler: Rect,
@@ -158,15 +160,27 @@ pub struct Places {
 
 pub fn places(carte: Rect) -> Places {
     let haut = carte.center().y - BOUTON[1] - ENTRE_BOUTONS / 2.0;
-    let gauche = carte.center().x - BOUTON[0] / 2.0;
-    let copier = Rect::from_min_size(pos2(gauche, haut), Vec2::from(BOUTON));
+    let largeur_copier = 66.0;
+    let gauche = carte.center().x - (largeur_copier + ENTRE_BOUTONS + BOUTON[0]) / 2.0;
+    let copier = Rect::from_min_size(pos2(gauche, haut), vec2(largeur_copier, BOUTON[1]));
+    let copier_et_fermer = Rect::from_min_size(
+        pos2(copier.right() + ENTRE_BOUTONS, haut),
+        Vec2::from(BOUTON),
+    );
     let epingler = Rect::from_min_size(
         pos2(carte.max.x - RETRAIT - ROND, carte.min.y + RETRAIT),
         Vec2::splat(ROND),
     );
     Places {
         copier,
-        annoter: copier.translate(vec2(0.0, BOUTON[1] + ENTRE_BOUTONS)),
+        copier_et_fermer,
+        annoter: Rect::from_min_size(
+            pos2(
+                carte.center().x - BOUTON[0] / 2.0,
+                haut + BOUTON[1] + ENTRE_BOUTONS,
+            ),
+            Vec2::from(BOUTON),
+        ),
         fermer: Rect::from_min_size(carte.min + vec2(RETRAIT, RETRAIT), Vec2::splat(ROND)),
         epingler,
         tout_fermer: Rect::from_min_size(
@@ -239,7 +253,7 @@ pub fn carte(
     }
     let places = places(zone);
     if survolee && volante {
-        // Déjà copiée : ce qui reste à faire d'elle, l'annoter, ou la garder.
+        // Déjà copiée : Annoter prend la place du bouton de copie simple.
         gestes.annoter |= pilule(
             ui,
             id.with("annoter"),
@@ -284,6 +298,7 @@ pub fn carte(
         .clicked();
     }
     if survolee {
+        gestes.copier_et_fermer = bouton_copier_et_fermer(ui, id, places.copier_et_fermer, t);
         let fermer = format!("{} ({})", tr().commun.fermer, tr().commun.touche_echap);
         gestes.fermer = rond(
             ui,
@@ -455,6 +470,7 @@ pub fn carte_de_lecture(
                 t,
             )
             .clicked();
+            gestes.copier_et_fermer = bouton_copier_et_fermer(ui, id, places.copier_et_fermer, t);
             if let Some(variante) = variante {
                 gestes.autre_variante = pilule(
                     ui,
@@ -502,6 +518,11 @@ pub fn carte_de_lecture(
         None => {}
     }
     gestes
+}
+
+fn bouton_copier_et_fermer(ui: &mut Ui, id: Id, place: Rect, t: f32) -> bool {
+    let libelle = tr().commun.copier_et_fermer;
+    pilule(ui, id.with("copier-et-fermer"), place, libelle, libelle, t).clicked()
 }
 
 /// Un bouton du voile : une pilule claire, son texte en blanc. `etiquette` : ce qu'il dit à
@@ -634,30 +655,26 @@ mod tests {
             assert!(d.carte.x >= d.image.x && d.carte.y >= d.image.y);
             let carte = Rect::from_min_size(egui::Pos2::ZERO, d.carte);
             let p = places(carte);
-            for bouton in [p.copier, p.annoter, p.fermer, p.epingler, p.tout_fermer] {
+            let zones = [
+                p.copier,
+                p.copier_et_fermer,
+                p.annoter,
+                p.fermer,
+                p.epingler,
+                p.tout_fermer,
+                p.bande,
+            ];
+            for (i, zone) in zones.iter().enumerate() {
                 assert!(
-                    carte.contains_rect(bouton),
-                    "{l}×{h} : {bouton:?} hors de {carte:?}"
+                    carte.contains_rect(*zone),
+                    "{l}×{h} : {zone:?} hors de {carte:?}"
                 );
-            }
-            assert!(!p.copier.intersects(p.annoter) && !p.copier.intersects(p.fermer));
-            for bouton in [p.copier, p.annoter, p.fermer] {
-                assert!(
-                    !p.epingler.intersects(bouton),
-                    "{l}×{h} : « Épingler » couvre {bouton:?}"
-                );
-            }
-            for bouton in [p.copier, p.annoter, p.fermer, p.epingler] {
-                assert!(
-                    !p.tout_fermer.intersects(bouton),
-                    "{l}×{h} : « Tout fermer » couvre {bouton:?}"
-                );
-            }
-            for bouton in [p.copier, p.annoter] {
-                assert!(
-                    !bouton.intersects(p.bande),
-                    "{l}×{h} : la bande couvre {bouton:?}"
-                );
+                for autre in &zones[..i] {
+                    assert!(
+                        !zone.intersects(*autre),
+                        "{l}×{h} : {zone:?} couvre {autre:?}"
+                    );
+                }
             }
         }
         // Une capture d'écran ordinaire remplit sa carte : pas de bande autour.
@@ -833,6 +850,7 @@ mod tests {
         let mut tout = Gestes::default();
         let mut cumuler = |g: Gestes| {
             tout.copier |= g.copier;
+            tout.copier_et_fermer |= g.copier_et_fermer;
             tout.annoter |= g.annoter;
             tout.fermer |= g.fermer;
             tout.glisser |= g.glisser;
@@ -868,6 +886,13 @@ mod tests {
             copier,
             Gestes {
                 copier: true,
+                ..Gestes::default()
+            }
+        );
+        assert_eq!(
+            geste(p.copier_et_fermer.center(), p.copier_et_fermer.center()),
+            Gestes {
+                copier_et_fermer: true,
                 ..Gestes::default()
             }
         );
@@ -925,6 +950,7 @@ mod tests {
 
         for depart in [
             p.copier.center(),
+            p.copier_et_fermer.center(),
             p.annoter.center(),
             p.fermer.center(),
             p.epingler.center(),
@@ -954,6 +980,7 @@ mod tests {
         for ici in [
             image,
             p.copier.center(),
+            p.copier_et_fermer.center(),
             p.annoter.center(),
             p.fermer.center(),
         ] {
@@ -999,6 +1026,13 @@ mod tests {
             clic(p.annoter.center()),
             Gestes {
                 ranger: true,
+                ..Gestes::default()
+            }
+        );
+        assert_eq!(
+            clic(p.copier_et_fermer.center()),
+            Gestes {
+                copier_et_fermer: true,
                 ..Gestes::default()
             }
         );
