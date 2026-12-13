@@ -5,8 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Les documents qui emploient une flèche élégante ou en chevron requièrent la version suivante
-de Capture-Craft, comme les thèmes qui les enregistrent : la 0.13 les refuse et le dit.
+## [0.14.0] — 2026-12-13
+
+Les documents qui emploient une flèche élégante ou en chevron requièrent Capture-Craft 0.14.0,
+comme les thèmes qui les enregistrent : la 0.13 les refuse et le dit. Les exécutables Windows
+de cette version sont non signés.
 
 ### Ajouté
 
