@@ -18,15 +18,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::prereglage::{self, Actions, Prereglage};
 use crate::theme::{self, Theme};
-use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret};
+use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret, ProfilDeFleche};
 
 /// Ce que porte le champ `format` de toute configuration.
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 9;
+pub const VERSION_CONFIGURATION: u32 = 10;
 /// Un thème emploie un profil de flèche effilé ou ouvert (issue #74).
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 9;
+/// Un thème emploie un profil de flèche élégant ou chevron (issue #75, ADR 0055).
+const VERSION_DES_STYLES_DE_CLEANSHOT: u32 = 10;
 
 /// La version qui a ajouté la langue (issue #27, ADR 0025).
 const VERSION_DE_LA_LANGUE: u32 = 2;
@@ -441,16 +443,27 @@ pub fn est_un_code_de_langue(code: &str) -> bool {
     (2..=3).contains(&code.len()) && code.bytes().all(|o| o.is_ascii_lowercase())
 }
 
-fn profil_de_fleche_personnalise(themes: &[Theme]) -> bool {
-    themes.iter().any(|t| !t.fleche.profil.est_classique())
+/// La version qu'exige le plus récent des profils de flèche des thèmes ; `None` s'ils sont
+/// tous classiques.
+fn version_des_profils_de_fleche(themes: &[Theme]) -> Option<u32> {
+    themes
+        .iter()
+        .filter_map(|t| match t.fleche.profil {
+            ProfilDeFleche::Classique => None,
+            ProfilDeFleche::Effile | ProfilDeFleche::Ouvert => Some(VERSION_DES_PROFILS_DE_FLECHE),
+            ProfilDeFleche::Elegant | ProfilDeFleche::Chevron => {
+                Some(VERSION_DES_STYLES_DE_CLEANSHOT)
+            }
+        })
+        .max()
 }
 
 impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if profil_de_fleche_personnalise(&self.themes) {
-            VERSION_DES_PROFILS_DE_FLECHE
+        if let Some(version) = version_des_profils_de_fleche(&self.themes) {
+            version
         } else if self.vignette.delai_du_presse_papiers.is_some() {
             VERSION_DU_PRESSE_PAPIERS
         } else if !self.themes.is_empty() || self.theme.is_some() {
@@ -620,9 +633,11 @@ impl Configuration {
             }
         }
         let themes = lue.themes.unwrap_or_default();
-        if lue.version < VERSION_DES_PROFILS_DE_FLECHE && profil_de_fleche_personnalise(&themes) {
+        if let Some(requise) = version_des_profils_de_fleche(&themes)
+            && lue.version < requise
+        {
             return Err(illisible(format!(
-                "le profil de flèche du thème demande la version {VERSION_DES_PROFILS_DE_FLECHE}, et la configuration se déclare en version {}",
+                "le profil de flèche du thème demande la version {requise}, et la configuration se déclare en version {}",
                 lue.version
             )));
         }
@@ -1464,10 +1479,31 @@ mod tests {
         }
     }
 
+    /// L'élégante et le chevron, de la version 10 : un seul thème qui les emploie la demande,
+    /// à côté d'un autre en version 9 (ADR 0055).
+    #[test]
+    fn un_theme_avec_un_style_de_cleanshot_demande_la_version_10() {
+        for profil in [ProfilDeFleche::Elegant, ProfilDeFleche::Chevron] {
+            let mut avec = avec_themes();
+            avec.themes[0].fleche.profil = ProfilDeFleche::Effile;
+            assert_eq!(avec.version(), 9);
+            avec.themes[1].fleche.profil = profil;
+            assert_eq!(avec.version(), 10);
+            let ecrit = avec.ecrire();
+            assert_eq!(Configuration::lire(&ecrit).unwrap(), avec);
+            let ancien = ecrit.replacen(r#""version": 10"#, r#""version": 9"#, 1);
+            let message = Configuration::lire(&ancien).unwrap_err().to_string();
+            assert!(
+                message.contains("profil de flèche du thème demande la version 10"),
+                "{message}"
+            );
+        }
+    }
+
     #[test]
     fn un_theme_avec_un_profil_de_fleche_demande_la_version_9() {
         let mut avec = avec_themes();
-        avec.themes[0].fleche.profil = crate::ProfilDeFleche::Ouvert;
+        avec.themes[0].fleche.profil = ProfilDeFleche::Ouvert;
         assert_eq!(avec.version(), 9);
         let ecrit = avec.ecrire();
         assert_eq!(Configuration::lire(&ecrit).unwrap(), avec);
@@ -1478,7 +1514,7 @@ mod tests {
                 .to_string()
                 .contains("profil de flèche")
         );
-        avec.themes[0].fleche.profil = crate::ProfilDeFleche::Classique;
+        avec.themes[0].fleche.profil = ProfilDeFleche::Classique;
         assert_eq!(avec.version(), 7);
         assert!(!avec.ecrire().contains(r#""profil""#));
     }

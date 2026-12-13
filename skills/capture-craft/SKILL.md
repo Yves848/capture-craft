@@ -70,7 +70,8 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    `6` pour un tampon ; à `7` pour une ombre — `"ombre": true` — sous une ligne, une flèche,
    un rectangle, une ellipse, un crayon, un texte sans fond, une étape ou un tampon. Passe à
    `8` pour une flèche au fût effilé (`"profil": "effile"`) ou à pointe ouverte
-   (`"profil": "ouvert"`). Un
+   (`"profil": "ouvert"`) ; à `9` pour une flèche élégante (`"profil": "elegant"`) ou en
+   chevron (`"profil": "chevron"`), les styles de CleanShot. Un
    document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un

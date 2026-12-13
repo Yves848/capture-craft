@@ -88,6 +88,33 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-54 — Les styles de flèche de CleanShot
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #75
+
+Le menu de style de la flèche propose Classique, puis les quatre styles de CleanShot :
+Standard, Élégante (Fancy), Courbe (Curved) et Double. Chacun pose d'un clic un profil, une
+courbure et une double pointe, et une seule annulation le défait. Les bascules *Flèche courbe*
+et *Double pointe* restent dessous. Deux profils nouveaux, `elegant` et `chevron`, ouvrent la
+version 9 du document et la version 10 de la configuration. Le dessin des profils de la
+version 8 reste le même, à l'octet. La *Pointe ouverte* se lit toujours, mais n'est plus
+proposée ([ADR 0055](docs/adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)).
+
+**Vu marcher** : sous Linux, les tests, et onze gardes vues rouges dans une copie jetable :
+le dessin figé des profils de la version 8 (pointe ouverte, fût effilé), la boîte du chevron
+droit, l'encoche de l'élégante, le chevron ouvert, le fût de l'élégante, les retraits sur une
+courbe, l'épaisseur des branches, les versions 9 et 10. `ccraft rendre` dessine les quatre
+styles à côté de ceux de CleanShot. Sur l'écran virtuel du P720 : le menu, ses cinq icônes,
+l'info-bulle, une flèche Double tracée.
+
+**Jamais vu** : sur le Mac et sur le PC, rien, ni le menu natif de macOS et ses icônes, ni la
+comparaison avec CleanShot à l'œil d'Yves. **Reste** : aucune garde ne voit la marge de la
+boîte d'une élégante courbe. Elle reprend celle du fût effilé, une épaisseur, plus large que
+ce que demande le fût élégant.
+
+**En attente d'Yves** : l'essai sur le Mac et sur le PC (`essai/A-ESSAYER.md`), et le numéro
+de version (0.14.0 proposée).
+
 ### A-53 — La capture pour le presse-papiers seulement
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73

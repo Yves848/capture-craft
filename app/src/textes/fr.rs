@@ -99,7 +99,7 @@ pub static TEXTES: Textes = Textes {
         tailles_de_texte: ["Petit texte", "Texte moyen", "Grand texte"],
         fleche_courbe: "Flèche courbe — tirer son milieu la plie",
         double_pointe: "Double pointe",
-        profils_de_fleche: ["Classique", "Effilée", "Pointe ouverte"],
+        styles_de_fleche: ["Classique", "Standard", "Élégante", "Courbe", "Double"],
         styles_de_texte: [
             "Texte à liseré",
             "Texte simple",

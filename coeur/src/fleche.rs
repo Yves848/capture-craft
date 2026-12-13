@@ -13,6 +13,11 @@ use serde::{Deserialize, Serialize};
 use crate::Point;
 
 /// Le dessin du fût et de ses pointes, indépendant de la courbure et du nombre de pointes.
+///
+/// `Effile` et `Ouvert` sont de la version 8 du document, `Elegant` et `Chevron` de la
+/// version 9 (issue #75, ADR 0055) : la pointe aux ailes recourbées du style « Fancy » de
+/// CleanShot, et la pointe ouverte en deux branches de l'épaisseur du trait de ses styles
+/// « Curved » et « Double ». Une version figée fige le dessin des profils qu'elle a apportés.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProfilDeFleche {
@@ -20,6 +25,8 @@ pub enum ProfilDeFleche {
     Classique,
     Effile,
     Ouvert,
+    Elegant,
+    Chevron,
 }
 
 impl ProfilDeFleche {
@@ -31,6 +38,28 @@ impl ProfilDeFleche {
 /// La longueur de la pointe d'une flèche, et sa demi-largeur, en épaisseurs de trait.
 pub(crate) const POINTE_LONGUEUR: f32 = 4.0;
 pub(crate) const POINTE_DEMI_LARGEUR: f32 = 2.0;
+
+/// La pointe élégante : l'encoche de sa base, sur l'axe, est aux trois quarts de sa longueur
+/// depuis le sommet, et son fût s'y arrête un peu avant, sous elle, à 0,7.
+pub(crate) const ENCOCHE_ELEGANTE: f32 = 0.75;
+const RETRAIT_ELEGANT: f32 = 0.7;
+
+/// Le chevron : le bord extérieur de chaque branche part du sommet à 45° de l'axe et court
+/// sur 2,8 épaisseurs de trait, en profondeur comme en largeur. Ses branches ont l'épaisseur
+/// du trait ; avec elle, il tient sur 3,5 épaisseurs, dans la longueur d'une pointe pleine.
+pub(crate) const CHEVRON_ECART: f32 = 2.8;
+
+/// La demi-largeur de la pointe d'un profil, en épaisseurs de trait : ce dont elle déborde de
+/// part et d'autre de l'axe.
+pub(crate) fn demi_largeur_de_pointe(profil: ProfilDeFleche) -> f32 {
+    match profil {
+        ProfilDeFleche::Chevron => CHEVRON_ECART,
+        ProfilDeFleche::Classique
+        | ProfilDeFleche::Effile
+        | ProfilDeFleche::Ouvert
+        | ProfilDeFleche::Elegant => POINTE_DEMI_LARGEUR,
+    }
+}
 
 /// Le nombre de segments qui suivent une courbe, pour la toucher et l'entourer d'une zone.
 const SEGMENTS: u32 = 32;
@@ -98,12 +127,40 @@ pub(crate) fn bornes(de: Point, vers: Point, milieu: Point) -> Vec<Point> {
     bornes
 }
 
-/// Une pointe : son sommet, au bout de la flèche, et les deux coins de sa base.
+/// Une pointe : son sommet, au bout de la flèche, et les deux coins de sa base — pour un
+/// chevron, le bout extérieur de chaque branche.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Pointe {
     pub sommet: Point,
     pub gauche: Point,
     pub droite: Point,
+}
+
+/// Le contour d'une pointe en chevron : le sommet, le bout extérieur de la branche gauche, son
+/// bout intérieur, la jonction des deux bords intérieurs sur l'axe, puis la branche droite.
+/// Les branches s'écartent de 45° de l'axe : leur épaisseur, mesurée de travers, vaut la
+/// profondeur de la pointe divisée par [`CHEVRON_ECART`] — celle du trait, ou réduite avec
+/// la pointe. Le bout d'une branche est coupé d'équerre. Le rendu et la boîte le partagent.
+pub(crate) fn contour_du_chevron(pointe: &Pointe) -> [Point; 6] {
+    let Pointe {
+        sommet: s,
+        gauche: g,
+        droite: d,
+    } = *pointe;
+    let base = Point::new((g.x + d.x) / 2.0, (g.y + d.y) / 2.0);
+    // Vers le sommet, de la longueur de la profondeur a : un bord intérieur est décalé du bord
+    // extérieur de e/√2 en arrière et autant vers l'axe, e = a / CHEVRON_ECART.
+    let (ax, ay) = (s.x - base.x, s.y - base.y);
+    let k = 1.0 / (CHEVRON_ECART * std::f32::consts::SQRT_2);
+    let interieur = |bout: Point| {
+        Point::new(
+            bout.x - k * (ax + bout.x - base.x),
+            bout.y - k * (ay + bout.y - base.y),
+        )
+    };
+    // Les bords intérieurs se croisent sur l'axe, à e·√2 du sommet.
+    let jonction = Point::new(s.x - 2.0 * k * ax, s.y - 2.0 * k * ay);
+    [s, g, interieur(g), jonction, interieur(d), d]
 }
 
 /// La direction, unitaire, dans laquelle la flèche arrive en `bout`, venue de `avant` — le
@@ -155,14 +212,21 @@ pub(crate) fn forme(
     let reduction = (corde / (bouts * POINTE_LONGUEUR * epaisseur)).min(1.0);
     let longueur = POINTE_LONGUEUR * epaisseur * reduction;
     let demi = POINTE_DEMI_LARGEUR * epaisseur * reduction;
+    // Les coins d'un chevron sont les bouts extérieurs de ses branches, à 45° de l'axe.
+    let (profondeur, ecart) = if profil == ProfilDeFleche::Chevron {
+        let ecart = CHEVRON_ECART * epaisseur * reduction;
+        (ecart, ecart)
+    } else {
+        (longueur, demi)
+    };
     let c = milieu.map(|m| controle(de, vers, m));
     let pointe = |sommet: Point, avant: Point, secours: Point| {
         let (ux, uy) = direction(sommet, avant, secours)?;
-        let base = Point::new(sommet.x - ux * longueur, sommet.y - uy * longueur);
+        let base = Point::new(sommet.x - ux * profondeur, sommet.y - uy * profondeur);
         Some(Pointe {
             sommet,
-            gauche: Point::new(base.x - uy * demi, base.y + ux * demi),
-            droite: Point::new(base.x + uy * demi, base.y - ux * demi),
+            gauche: Point::new(base.x - uy * ecart, base.y + ux * ecart),
+            droite: Point::new(base.x + uy * ecart, base.y - ux * ecart),
         })
     };
     let mut pointes = vec![pointe(vers, c.unwrap_or(de), de)?];
@@ -170,11 +234,14 @@ pub(crate) fn forme(
         pointes.push(pointe(de, c.unwrap_or(vers), vers)?);
     }
     // La pointe ouverte laisse voir le fût entre ses branches. Il se termine sous le
-    // chevron, à un cinquième de la longueur de la pointe.
-    let retrait = if profil == ProfilDeFleche::Ouvert {
-        longueur * 0.2
-    } else {
-        longueur
+    // chevron, à un cinquième de la longueur de la pointe. Celui d'une pointe élégante, sous
+    // elle, avant son encoche ; celui d'un chevron, sous la jonction de ses branches, à une
+    // épaisseur du sommet : leurs bords intérieurs se croisent à √2 épaisseurs.
+    let retrait = match profil {
+        ProfilDeFleche::Ouvert => longueur * 0.2,
+        ProfilDeFleche::Elegant => longueur * RETRAIT_ELEGANT,
+        ProfilDeFleche::Chevron => epaisseur * reduction,
+        ProfilDeFleche::Classique | ProfilDeFleche::Effile => longueur,
     };
     let fut = if corde <= bouts * retrait || (reduction < 1.0 && profil != ProfilDeFleche::Ouvert) {
         None
@@ -192,7 +259,14 @@ pub(crate) fn forme(
                 Some((debut, milieu_du_fut, fin))
             }
             Some(c) => {
-                let retrait = retrait / 2.0;
+                // Sous une pointe élégante ou un chevron, le fût s'arrête déjà loin de leurs
+                // bords : sa fin, qui suit la courbe, n'en déborde pas.
+                let retrait = match profil {
+                    ProfilDeFleche::Elegant | ProfilDeFleche::Chevron => retrait,
+                    ProfilDeFleche::Classique | ProfilDeFleche::Effile | ProfilDeFleche::Ouvert => {
+                        retrait / 2.0
+                    }
+                };
                 let t1 = parametre_a_distance(de, c, vers, true, retrait);
                 let t0 = if double {
                     parametre_a_distance(de, c, vers, false, retrait)
@@ -213,8 +287,22 @@ pub(crate) fn forme(
     Some(Forme { pointes, fut })
 }
 
-/// Le contour du fût effilé. Ses bords suivent la normale à la tangente de la courbe.
-pub(crate) fn fut_effile(a: Point, c: Point, b: Point, double: bool, epaisseur: f32) -> Vec<Point> {
+/// Le contour du fût effilé. Ses bords suivent la normale à la tangente de la courbe. Celui
+/// d'une flèche effilée passe de 0,2 à 1,8 épaisseur, celui d'une élégante, plus fin, de 0,1
+/// à 1,2.
+pub(crate) fn fut_effile(
+    a: Point,
+    c: Point,
+    b: Point,
+    double: bool,
+    profil: ProfilDeFleche,
+    epaisseur: f32,
+) -> Vec<Point> {
+    let (queue, elargissement) = if profil == ProfilDeFleche::Elegant {
+        (0.05, 0.55)
+    } else {
+        (0.1, 0.8)
+    };
     let mut gauche = Vec::new();
     let mut droite = Vec::new();
     for i in 0..=SEGMENTS {
@@ -224,7 +312,7 @@ pub(crate) fn fut_effile(a: Point, c: Point, b: Point, double: bool, epaisseur: 
         let dy = (1.0 - t) * (c.y - a.y) + t * (b.y - c.y);
         let longueur = (dx * dx + dy * dy).sqrt();
         let progression = if double { (2.0 * t - 1.0).abs() } else { t };
-        let demi = epaisseur * (0.1 + 0.8 * progression);
+        let demi = epaisseur * (queue + elargissement * progression);
         let (nx, ny) = if longueur > 0.0 {
             (-dy / longueur * demi, dx / longueur * demi)
         } else {
@@ -388,6 +476,81 @@ mod tests {
         )
         .unwrap();
         assert!(courbe.fut.is_none());
+    }
+
+    /// La distance de `p` à la droite qui passe par `a` et `b`.
+    fn ecart_a_la_droite(p: Point, a: Point, b: Point) -> f32 {
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        ((p.x - a.x) * dy - (p.y - a.y) * dx).abs() / (dx * dx + dy * dy).sqrt()
+    }
+
+    #[test]
+    fn le_chevron_pointe_au_bout_et_ses_branches_ont_l_epaisseur_du_trait() {
+        let (de, vers, e) = (p(0.0, 0.0), p(100.0, 0.0), 2.0);
+        let forme = forme(de, vers, None, false, ProfilDeFleche::Chevron, e).unwrap();
+        let [pointe] = forme.pointes.as_slice() else {
+            panic!("une seule pointe");
+        };
+        // Le sommet est au bout ; les branches s'écartent de 45° sur 2,8 épaisseurs.
+        assert_eq!(pointe.sommet, vers);
+        assert!(proche(pointe.gauche, p(100.0 - 5.6, 5.6)), "{pointe:?}");
+        assert!(proche(pointe.droite, p(100.0 - 5.6, -5.6)), "{pointe:?}");
+        let [s, g, gi, jonction, di, d] = contour_du_chevron(pointe);
+        assert_eq!((s, g, d), (pointe.sommet, pointe.gauche, pointe.droite));
+        // Chaque branche a l'épaisseur du trait, de son bout à la jonction.
+        for (interieur, exterieur) in [(gi, g), (di, d), (jonction, g), (jonction, d)] {
+            let ecart = ecart_a_la_droite(interieur, s, exterieur);
+            assert!((ecart - e).abs() < 1e-3, "{interieur:?} : {ecart}");
+        }
+        assert!(proche(
+            jonction,
+            p(100.0 - e * std::f32::consts::SQRT_2, 0.0)
+        ));
+        // Le fût s'arrête sous la jonction, à une épaisseur du sommet, droit comme courbe.
+        let (_, _, fin) = forme.fut.unwrap();
+        assert!(proche(fin, p(98.0, 0.0)), "{fin:?}");
+        let courbe = super::forme(
+            de,
+            vers,
+            Some(p(50.0, -30.0)),
+            false,
+            ProfilDeFleche::Chevron,
+            e,
+        )
+        .unwrap();
+        let (_, _, fin) = courbe.fut.unwrap();
+        assert!((distance(fin, vers) - e).abs() < 1e-2, "{fin:?}");
+    }
+
+    #[test]
+    fn le_fut_d_une_elegante_s_arrete_avant_son_encoche() {
+        let (de, vers, e) = (p(0.0, 0.0), p(100.0, 0.0), 2.0);
+        let longueur = POINTE_LONGUEUR * e;
+        for milieu in [None, Some(p(50.0, -30.0))] {
+            let forme = forme(de, vers, milieu, true, ProfilDeFleche::Elegant, e).unwrap();
+            // Ses coins sont ceux d'une pointe pleine.
+            let pleine = super::forme(de, vers, milieu, true, Classique, e).unwrap();
+            assert_eq!(forme.pointes, pleine.pointes);
+            let (debut, _, fin) = forme.fut.unwrap();
+            let retrait = longueur * RETRAIT_ELEGANT;
+            assert!(retrait < longueur * ENCOCHE_ELEGANTE);
+            assert!((distance(fin, vers) - retrait).abs() < 1e-2, "{fin:?}");
+            assert!((distance(debut, de) - retrait).abs() < 1e-2, "{debut:?}");
+        }
+        // Son fût, plus fin que l'effilé, en a la forme : nul ou presque à la queue.
+        let (a, c, b) = (p(0.0, 0.0), p(50.0, 0.0), p(100.0, 0.0));
+        let largeur = |profil| {
+            let contour = fut_effile(a, c, b, false, profil, e);
+            let n = contour.len();
+            (
+                contour[0].y - contour[n - 1].y,
+                contour[n / 2 - 1].y - contour[n / 2].y,
+            )
+        };
+        let (queue, tete) = largeur(ProfilDeFleche::Elegant);
+        assert!((queue - 0.1 * e).abs() < 1e-4 && (tete - 1.2 * e).abs() < 1e-4);
+        let (queue, tete) = largeur(ProfilDeFleche::Effile);
+        assert!((queue - 0.2 * e).abs() < 1e-4 && (tete - 1.8 * e).abs() < 1e-4);
     }
 
     #[test]

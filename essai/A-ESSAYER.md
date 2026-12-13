@@ -40,26 +40,43 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-Prends deux captures. Survole la première vignette, clique sur **Copier** et colle
-l’image dans une note. Les deux vignettes restent ouvertes. Sur la même vignette, clique
-sur **Copier et fermer** et colle à nouveau. La même image se colle et seule la seconde
-vignette reste visible. Son menu au clic droit propose aussi **Copier et fermer**.
+**Les styles de flèche de CleanShot**
+([issue #75](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/75))
 
-**Copier et fermer, et deux styles de flèche (#74)**
+1. Ouvre `essai/capture.json` dans l’éditeur. La flèche rouge qui part de « Commande
+   perdue » est du style **Courbe** : un arc, et une pointe ouverte en chevron. La bleue qui
+   désigne « Relancer la commande » est **Élégante** : un fût qui s’affine jusqu’à presque
+   rien, et une pointe aux ailes recourbées.
+2. Choisis l’outil Flèche et ouvre son menu de style. La section *Style* propose
+   **Classique**, puis les quatre styles de CleanShot : **Standard**, **Élégante** (Fancy),
+   **Courbe** (Curved) et **Double**. Trace une flèche de chacun. Si tu as CleanShot sous la
+   main, compare : le fût de Standard et d’Élégante, les ailes d’Élégante, le chevron de
+   Courbe et de Double, à une taille fine comme à une grande.
+3. Choisis une flèche déjà tracée, puis un autre style. Elle le prend en entier (profil,
+   courbure, double pointe) et le menu le coche. `⌘Z` sur le Mac, `Ctrl+Z` sur le PC, le
+   défait d’un seul coup.
+4. Sous les styles, les bascules *Flèche courbe* et *Double pointe* restent : elles font une
+   Standard courbe, ou une Élégante à deux pointes. Le menu ne coche alors aucun style, c’est
+   voulu.
+5. Copie ou exporte : l’image porte les flèches telles que l’éditeur les montre.
+6. La *Pointe ouverte* de la 0.13 n’est plus proposée, le chevron la remplace. Un document
+   qui l’emploie s’ouvre et se dessine comme avant.
 
-1. Ouvre `essai/capture.json` dans l’éditeur. La flèche rouge qui pointe vers l’erreur
-   a un fût effilé. La flèche bleue qui désigne « Relancer la commande » a une pointe ouverte.
-2. Choisis l’outil Flèche et ouvre son menu de style. Trace une flèche de chaque profil.
-   Sur une flèche sélectionnée, change de profil, active « Flèche courbe » et « Double pointe »,
-   puis annule. Regarde le fût et les deux extrémités à chaque changement.
-3. Clique sur **Copier**, puis colle dans une note. L’image porte tes flèches et l’éditeur
-   reste ouvert. Modifie une flèche, clique sur **Copier et fermer**, puis colle à nouveau.
-   La vue se ferme et la seconde image contient ta dernière modification. Pour conserver
-   aussi le document modifiable, enregistre-le avant de copier et fermer.
-4. Si tu enregistres un **thème** avec l’un des nouveaux profils, utilise la configuration
-   d’essai séparée décrite ci-dessous. Ce thème demande la version 9 de la configuration.
+Sur le Mac, le menu de style est celui du système : dis-moi si l’icône d’un style manque ou
+se lit mal.
+
+**Un thème avec ces styles** fait passer la configuration en version 10 : ton Capture-Craft
+habituel la refuserait en entier, filigrane compris. Pour en enregistrer un, quitte-le et
+lance celui-ci sur une configuration à part, comme pour le presse-papiers plus bas, avec un
+autre dossier : `~/essai-styles-de-fleche` sur le Mac, `$HOME\essai-styles-de-fleche` sur
+le PC.
 
 ## Améliorations précédentes
+
+**Copier et fermer** ([issue #74](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/74)).
+Sur la vignette, au survol et dans son menu au clic droit, et dans l’éditeur : l’image est
+copiée, puis la vignette ou la vue se ferme. **Copier** les laisse ouvertes. Dans l’éditeur,
+enregistre avant de copier et fermer si tu veux garder le document modifiable.
 
 **La capture pour le presse-papiers seulement**
 ([issue #73](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/73)). ⌃ sous macOS,

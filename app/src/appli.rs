@@ -58,11 +58,60 @@ const TAILLE_DU_CADRE: &str = "taille-du-cadre";
 const BASCULES_DU_CADRE: &str = "bascules-du-cadre";
 const COTES: &str = "cotes";
 const FLECHE: &str = "fleche";
-const PROFIL_DE_FLECHE: &str = "profil-de-fleche";
-const PROFILS_DE_FLECHE: [(ProfilDeFleche, Icone); 3] = [
-    (ProfilDeFleche::Classique, Icone::FlechePleine),
-    (ProfilDeFleche::Effile, Icone::FlecheEffilee),
-    (ProfilDeFleche::Ouvert, Icone::Fleche),
+const STYLE_DE_FLECHE: &str = "style-de-fleche";
+
+/// Un style de flèche du menu : un profil, une courbure et une double pointe, donnés d'un
+/// seul geste (issue #75, ADR 0055). Les bascules les changent ensuite un à un.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct AllureDeFleche {
+    profil: ProfilDeFleche,
+    courbe: bool,
+    double: bool,
+    icone: Icone,
+}
+
+impl AllureDeFleche {
+    /// Ce style est-il celui de cette flèche ?
+    fn est_celui_de(&self, annotation: &Annotation) -> bool {
+        matches!(annotation, Annotation::Fleche { profil, milieu, double, .. }
+            if *profil == self.profil && milieu.is_some() == self.courbe && *double == self.double)
+    }
+}
+
+/// La flèche classique de Capture-Craft, puis les quatre styles de CleanShot : Standard,
+/// Fancy, Curved, Double. Le profil ouvert de la 0.13 n'y est plus : il se lit et se dessine
+/// encore, mais le chevron le remplace.
+const STYLES_DE_FLECHE: [AllureDeFleche; 5] = [
+    AllureDeFleche {
+        profil: ProfilDeFleche::Classique,
+        courbe: false,
+        double: false,
+        icone: Icone::FlechePleine,
+    },
+    AllureDeFleche {
+        profil: ProfilDeFleche::Effile,
+        courbe: false,
+        double: false,
+        icone: Icone::FlecheEffilee,
+    },
+    AllureDeFleche {
+        profil: ProfilDeFleche::Elegant,
+        courbe: false,
+        double: false,
+        icone: Icone::FlecheElegante,
+    },
+    AllureDeFleche {
+        profil: ProfilDeFleche::Chevron,
+        courbe: true,
+        double: false,
+        icone: Icone::FlecheEnArc,
+    },
+    AllureDeFleche {
+        profil: ProfilDeFleche::Chevron,
+        courbe: true,
+        double: true,
+        icone: Icone::FlecheEnArcDouble,
+    },
 ];
 const STYLE_DE_TEXTE: &str = "style-de-texte";
 const SILHOUETTE: &str = "silhouette";
@@ -94,7 +143,7 @@ const CLES_DU_STYLE: [&str; 15] = [
     FORME_ETAPE,
     MOTIF,
     FLECHE,
-    PROFIL_DE_FLECHE,
+    STYLE_DE_FLECHE,
     STYLE_DE_TEXTE,
     SILHOUETTE,
     FORME_DE_BULLE,
@@ -1885,19 +1934,27 @@ impl Appli {
             ));
         }
         if let Some((courbe, double)) = self.bascules_de_fleche(choisies) {
+            // Le style des flèches choisies, s'il est le même pour toutes, sinon aucun ; celui
+            // des réglages pour l'outil. Une flèche que les bascules ont changée n'en a pas.
             style.push(Section::new(
-                o.fleche,
+                b.style,
                 Reglage::Groupe(Groupe::new(
-                    PROFIL_DE_FLECHE,
+                    STYLE_DE_FLECHE,
                     Genre::Exclusif,
-                    PROFILS_DE_FLECHE.iter().zip(o.profils_de_fleche).map(|(&(profil, icone), nom)| {
-                        let actif = if choisies.is_empty() {
-                            self.reglages.profil == profil
-                        } else {
-                            choisies.iter().all(|a| matches!(a, Annotation::Fleche { profil: p, .. } if *p == profil))
-                        };
-                        chrome::Article::new(icone, nom).actif(actif)
-                    }).collect(),
+                    STYLES_DE_FLECHE
+                        .iter()
+                        .zip(o.styles_de_fleche)
+                        .map(|(style, nom)| {
+                            let actif = if choisies.is_empty() {
+                                self.reglages.profil == style.profil
+                                    && self.reglages.courbe == style.courbe
+                                    && self.reglages.double == style.double
+                            } else {
+                                choisies.iter().all(|a| style.est_celui_de(a))
+                            };
+                            chrome::Article::new(style.icone, nom).actif(actif)
+                        })
+                        .collect(),
                 )),
             ));
             style.push(Section::new(
@@ -2480,13 +2537,16 @@ impl Appli {
                 }
             }
             Evenement::Clic {
-                cle: PROFIL_DE_FLECHE,
+                cle: STYLE_DE_FLECHE,
                 index,
             } => {
-                if let Some(&(profil, _)) = PROFILS_DE_FLECHE.get(index) {
-                    self.reglages.profil = profil;
+                if let Some(style) = STYLES_DE_FLECHE.get(index) {
+                    self.reglages.profil = style.profil;
+                    self.reglages.courbe = style.courbe;
+                    self.reglages.double = style.double;
                     if let Some(c) = &mut self.capture {
-                        c.edition.profiler_les_fleches(profil);
+                        c.edition
+                            .styler_les_fleches(style.profil, style.courbe, style.double);
                     }
                 }
             }
@@ -5370,6 +5430,16 @@ mod tests {
         let choisir = |appli: &mut Appli, i: Option<usize>| {
             appli.capture.as_mut().unwrap().edition.selectionner(i);
         };
+        let annotation = |appli: &Appli, i: usize| {
+            appli
+                .capture
+                .as_ref()
+                .unwrap()
+                .edition
+                .document()
+                .annotations[i]
+                .clone()
+        };
         let fleche = |appli: &Appli, i: usize| match &appli
             .capture
             .as_ref()
@@ -5410,18 +5480,38 @@ mod tests {
         assert_eq!(articles(&appli, FLECHE), Some(vec![true, true]));
         tracer(&mut appli, 70.0);
         assert_eq!(fleche(&appli, nombre(&appli) - 1), (true, true));
-        // Chaque profil se choisit sur l'outil, puis sur une flèche déjà tracée.
-        for (index, (profil, _)) in super::PROFILS_DE_FLECHE.into_iter().enumerate() {
-            clic(&mut appli, super::PROFIL_DE_FLECHE, index);
-            tracer(&mut appli, 80.0);
-            assert!(
-                matches!(derniere(&appli), Annotation::Fleche { profil: p, double: true, milieu: Some(_), .. } if p == profil)
+        // Courbe à double pointe classique : aucun style du menu n'est celui-là.
+        assert_eq!(
+            articles(&appli, super::STYLE_DE_FLECHE),
+            Some(vec![false; 5])
+        );
+        // Chaque style (issue #75) donne d'un geste profil, courbure et double pointe, sur
+        // l'outil, puis sur une flèche déjà tracée, et s'y montre seul choisi.
+        let seul = |index: usize| (0..5).map(|i| i == index).collect::<Vec<_>>();
+        for (index, style) in super::STYLES_DE_FLECHE.into_iter().enumerate() {
+            clic(&mut appli, super::STYLE_DE_FLECHE, index);
+            assert_eq!(articles(&appli, super::STYLE_DE_FLECHE), Some(seul(index)));
+            assert_eq!(
+                articles(&appli, FLECHE),
+                Some(vec![style.courbe, style.double])
             );
+            tracer(&mut appli, 80.0);
+            assert!(style.est_celui_de(&derniere(&appli)), "{style:?}");
             choisir(&mut appli, Some(droite));
-            clic(&mut appli, super::PROFIL_DE_FLECHE, index);
-            assert!(articles(&appli, super::PROFIL_DE_FLECHE).unwrap()[index]);
+            clic(&mut appli, super::STYLE_DE_FLECHE, index);
+            assert!(style.est_celui_de(&annotation(&appli, droite)), "{style:?}");
+            assert_eq!(articles(&appli, super::STYLE_DE_FLECHE), Some(seul(index)));
             choisir(&mut appli, None);
         }
+        // Un style posé sur une flèche s'annule d'un seul geste : son profil, sa courbure et
+        // sa double pointe reviennent ensemble.
+        choisir(&mut appli, Some(droite));
+        let avant = annotation(&appli, droite);
+        clic(&mut appli, super::STYLE_DE_FLECHE, 1);
+        assert_ne!(annotation(&appli, droite), avant);
+        assert!(appli.capture.as_mut().unwrap().edition.annuler());
+        assert_eq!(annotation(&appli, droite), avant);
+        choisir(&mut appli, None);
         // Une autre sorte d'outil n'a pas ces bascules.
         appli.outil = Outil::Ligne;
         assert_eq!(articles(&appli, FLECHE), None);
