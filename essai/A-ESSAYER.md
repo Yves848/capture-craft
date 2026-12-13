@@ -40,6 +40,15 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**L'article LinkedIn se colle d'un bouton**
+([issue #76](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/76)). Télécharge
+`docs/article-linkedin/a-copier.html` depuis GitLab et ouvre-le dans le navigateur. Sur
+LinkedIn, *Écrire un article*, puis suis les étapes de la page. Après chaque *Copier le
+passage*, colle : les intertitres doivent arriver en titres, les listes en listes, le gras
+en gras et les liens cliquables, sans `##` ni `**`, et sans retour à la ligne au milieu
+d'une phrase. Essaie aussi *Copier l'image* puis un collage dans l'article : si LinkedIn ne
+la prend pas, *Télécharger l'image* et son bouton image restent.
+
 **Les styles de flèche de CleanShot**
 ([issue #75](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/75))
 
