@@ -1,6 +1,7 @@
 # Article LinkedIn — présenter Capture-Craft
 
-[L'article, prêt à coller](article.md) · [Les images](images/)
+[La page à coller](a-copier.html) · [L'article, sa source](article.md) ·
+[La publication qui le partage](publication.md) · [Les images](images/)
 
 L'article dit pourquoi Capture-Craft existe, ce qu'il fait à la souris et en ligne de
 commande, comment il sert aux agents et à Lineside, où le télécharger, et qu'il se met à jour
@@ -8,13 +9,31 @@ seul une fois installé (issue #71).
 
 ## Publier
 
-1. Sur LinkedIn, *Écrire un article*.
-2. **Image de couverture** : [`00-couverture.jpg`](images/00-couverture.jpg), 1920 × 1080.
-3. **Titre** : la première ligne de [`article.md`](article.md), sans le `#`.
-4. Le corps, section par section : les titres `##` en *Titre*, les listes en listes. Chaque
-   image se dépose à sa place, et son texte alternatif est celui entre crochets dans
-   `article.md`.
-5. Publier, puis partager l'article avec la publication plus bas.
+LinkedIn ne lit pas le Markdown : `article.md` collé tel quel y laisse des `##`, des `**` et
+un retour à la ligne toutes les quatre-vingt-dix colonnes. On publie donc depuis
+[`a-copier.html`](a-copier.html), une page autonome, images comprises.
+
+1. Télécharger `a-copier.html` depuis GitLab (bouton *Télécharger* du fichier), puis l'ouvrir
+   dans le navigateur, sur le Mac ou le PC.
+2. Sur LinkedIn, *Écrire un article*.
+3. Suivre les étapes de la page, dans l'ordre. Le titre se copie à part. Chaque passage se
+   copie d'un bouton et se colle tel quel : titres, gras, listes et liens suivent. Chaque
+   image se dépose après le passage qui la précède, téléchargée depuis la page puis déposée
+   par le bouton image de LinkedIn, ou copiée puis collée. Son texte alternatif se copie à
+   part.
+4. Publier, puis partager l'article avec la publication, dernière étape de la page.
+
+La page se construit depuis `article.md`, `publication.md` et les images. Après toute
+modification de l'un d'eux :
+
+```sh
+node /home/yves/git/capture-craft/docs/article-linkedin/construire.mjs
+```
+
+`scripts/verifier.sh` refuse une page en retard sur sa source, et un reste de Markdown
+dans un passage. La page ne rend que ce que l'article emploie : titres `#` et `##`,
+paragraphes, listes, gras, liens, code en ligne (rendu en texte simple, LinkedIn n'ayant pas
+de code en ligne) et images seules sur leur ligne. Toute autre forme arrête la construction.
 
 | Image | Où | Ce qu'elle montre |
 |---|---|---|
@@ -45,20 +64,5 @@ courriel et le jeton sont fictifs, et les scènes du site sont dessinées.
 
 ## La publication qui partage l'article
 
-> J'alterne entre un Mac et un PC, et j'en avais assez de capturer l'écran de deux façons
-> différentes : deux outils, deux dossiers, des annotations qu'on ne reprend pas d'un côté
-> à l'autre.
->
-> Alors j'ai écrit Capture-Craft : le même outil de capture d'écran sous macOS et sous
-> Windows. On fige l'écran, on trace une zone, on annote, et la capture est rangée dans un
-> dossier chez soi. Pas de compte, pas de nuage, pas d'abonnement.
->
-> Il a aussi une ligne de commande, `ccraft`, et un skill qui apprend à Claude Code à
-> annoter une capture et à en masquer les secrets. Mes agents s'en servent dans Lineside pour
-> illustrer leurs tickets.
->
-> Une fois installé, il se met à jour tout seul.
->
-> L'article raconte pourquoi et comment, captures à l'appui 👇
->
-> #CaptureDEcran #OpenSource #Rust #AgentsIA #ClaudeCode
+Son texte est dans [`publication.md`](publication.md). La dernière étape de la page la copie
+en texte brut, sans les accents graves du code.

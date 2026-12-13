@@ -169,6 +169,8 @@ site_saute=""
 if [ -d site/test ]; then
   if command -v node >/dev/null 2>&1; then
     node --test site/test/ > "$journal" 2>&1 || en_echec "site : tests en échec"
+    # La page d'où l'article LinkedIn se colle : elle doit suivre article.md.
+    node --test docs/article-linkedin/ > "$journal" 2>&1 || en_echec "article LinkedIn : tests en échec"
   else
     site_saute="le site (node introuvable)"
   fi
