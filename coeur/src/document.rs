@@ -40,10 +40,15 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 6 — figée par la 0.10.0 : le tampon (ADR 0042) ;
 /// - version 7 — figée par la 0.11.0 : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
-/// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74).
-pub const VERSION: u32 = 8;
+/// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74) ;
+/// - version 9 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
+///   (issue #75, ADR 0055).
+pub const VERSION: u32 = 9;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;
+
+/// La version du format qui a introduit les profils élégant et chevron (ADR 0055).
+const VERSION_DES_STYLES_DE_CLEANSHOT: u32 = 9;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -767,10 +772,16 @@ impl Annotation {
     /// Pas de cas par défaut : un type, une zone ou un motif ajouté ne compile pas tant que
     /// sa version n'est pas dite ici. Un champ ajouté, lui, se dit à la main.
     pub fn version_requise(&self) -> u32 {
-        if let Annotation::Fleche { profil, .. } = self
-            && !profil.est_classique()
-        {
-            return VERSION_DES_PROFILS_DE_FLECHE;
+        if let Annotation::Fleche { profil, .. } = self {
+            match profil {
+                ProfilDeFleche::Classique => {}
+                ProfilDeFleche::Effile | ProfilDeFleche::Ouvert => {
+                    return VERSION_DES_PROFILS_DE_FLECHE;
+                }
+                ProfilDeFleche::Elegant | ProfilDeFleche::Chevron => {
+                    return VERSION_DES_STYLES_DE_CLEANSHOT;
+                }
+            }
         }
         // L'ombre est de la version 7, sauf sous le fond d'une bulle, où elle est de la 5.
         let bulle_ombree = matches!(
@@ -1003,7 +1014,9 @@ impl Document {
                 // un style peut ne pas l'être.
                 let quoi = match annotation {
                     _ if requise == VERSION_DE_L_OMBRE && annotation.ombre() => "cette ombre",
-                    Annotation::Fleche { .. } if requise == VERSION_DES_PROFILS_DE_FLECHE => {
+                    Annotation::Fleche { profil, .. }
+                        if !profil.est_classique() && requise >= VERSION_DES_PROFILS_DE_FLECHE =>
+                    {
                         "ce profil de flèche"
                     }
                     Annotation::Masque { .. } => "cette zone ou ce motif de masque",
@@ -1922,17 +1935,35 @@ mod tests {
     /// ce test.
     #[test]
     fn un_document_qui_emploie_tous_les_types_s_ecrit_dans_la_derniere_version() {
-        let exemple = exemple_v7()
+        // Les flèches effilées sont de la version 8.
+        let v8 = exemple_v7()
             .replace(r#""version": 7"#, r#""version": 8"#)
             .replace(
                 r#""type": "fleche","#,
                 r#""type": "fleche", "profil": "effile","#,
             );
-        let document = Document::lire(&exemple).unwrap();
-        assert_eq!(version_ecrite(&document), u64::from(VERSION));
+        let document = Document::lire(&v8).unwrap();
+        assert_eq!(version_ecrite(&document), 8);
         assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
-        let trop_ancien = exemple.replace(r#""version": 8"#, r#""version": 7"#);
+        let trop_ancien = v8.replace(r#""version": 8"#, r#""version": 7"#);
         assert!(refus(&trop_ancien).to_string().contains("profil de flèche"));
+        // Une seule élégante, ou un seul chevron, le fait passer en version 9 (ADR 0055).
+        for profil in ["elegant", "chevron"] {
+            let exemple = v8.replace(r#""version": 8"#, r#""version": 9"#).replacen(
+                r#""profil": "effile""#,
+                &format!(r#""profil": "{profil}""#),
+                1,
+            );
+            let document = Document::lire(&exemple).unwrap();
+            assert_eq!(version_ecrite(&document), u64::from(VERSION));
+            assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+            let trop_ancien = exemple.replace(r#""version": 9"#, r#""version": 8"#);
+            let message = refus(&trop_ancien).to_string();
+            assert!(
+                message.contains("ce profil de flèche est de la version 9"),
+                "{message}"
+            );
+        }
     }
 
     // --- La version 6 et le tampon (ADR 0042) ---------------------------------------------
@@ -2105,14 +2136,26 @@ mod tests {
     fn refuse_l_ombre_de_ce_qui_n_en_porte_pas() {
         let v7 = exemple_v7();
         for (de, par) in [
-            (r#""type": "surligneur","#, r#""type": "surligneur", "ombre": true,"#),
-            (r#""type": "masque","#, r#""type": "masque", "ombre": true,"#),
-            (r#""type": "projecteur","#, r#""type": "projecteur", "ombre": true,"#),
+            (
+                r#""type": "surligneur","#,
+                r#""type": "surligneur", "ombre": true,"#,
+            ),
+            (
+                r#""type": "masque","#,
+                r#""type": "masque", "ombre": true,"#,
+            ),
+            (
+                r#""type": "projecteur","#,
+                r#""type": "projecteur", "ombre": true,"#,
+            ),
             (r#""type": "loupe","#, r#""type": "loupe", "ombre": true,"#),
         ] {
             assert!(v7.contains(de), "« {de} » absent de l'exemple");
             let message = refus(&v7.replacen(de, par, 1)).to_string();
-            assert!(message.contains("unknown field `ombre`"), "{par} : {message}");
+            assert!(
+                message.contains("unknown field `ombre`"),
+                "{par} : {message}"
+            );
         }
         let mut surligneur = Document::lire(&exemple()).unwrap().annotations;
         surligneur.retain(|a| matches!(a, Annotation::Surligneur { .. }));
@@ -2532,7 +2575,11 @@ mod tests {
                 "bord sans fond",
             ),
             // Sans fond, l'ombre tombe sous les lettres : c'est la version 7.
-            (phylactere, r#""ombre": true"#, "cette ombre est de la version 7"),
+            (
+                phylactere,
+                r#""ombre": true"#,
+                "cette ombre est de la version 7",
+            ),
             (
                 phylactere,
                 r##""fond": "#ffffff", "queue": "trait""##,

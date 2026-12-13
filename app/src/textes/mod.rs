@@ -165,7 +165,9 @@ pub struct Outils {
     /// Les bascules de la flèche : courbe, double pointe (issue #43).
     pub fleche_courbe: S,
     pub double_pointe: S,
-    pub profils_de_fleche: [S; 3],
+    /// Les styles de flèche, dans l'ordre du menu : classique, puis ceux de CleanShot —
+    /// Standard, Fancy, Curved, Double (issue #75).
+    pub styles_de_fleche: [S; 5],
     /// Les styles du texte, dans l'ordre de `StyleTexte::TOUS` : liseré, simple, encadré,
     /// bulle.
     pub styles_de_texte: [S; 4],

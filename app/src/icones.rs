@@ -107,10 +107,14 @@ pub enum Icone {
     Tiroir,
     /// Trois curseurs : les réglages. Au survol, ils glissent.
     Reglages,
-    /// Les bascules de la flèche (issue #43) : courbe, à double pointe. Ce sont des choix,
-    /// elles ne font pas de geste.
+    /// Les styles de la flèche (issues #43 et #75) — classique, Standard, Fancy, Curved,
+    /// Double —, et ses bascules : courbe, à double pointe. Ce sont des choix, ils ne font
+    /// pas de geste.
     FlechePleine,
     FlecheEffilee,
+    FlecheElegante,
+    FlecheEnArc,
+    FlecheEnArcDouble,
     FlecheCourbe,
     DoublePointe,
     /// Les styles du texte : à liseré, simple, encadré, en bulle.
@@ -253,6 +257,9 @@ pub fn dessiner(
             }
             p.polygone(&[(11.0, 5.2), (18.5, 10.0), (11.0, 14.8)], p.couleur);
         }
+        Icone::FlecheElegante => fleche_elegante(&p),
+        Icone::FlecheEnArc => fleche_en_arc(&p, false),
+        Icone::FlecheEnArcDouble => fleche_en_arc(&p, true),
         Icone::FlecheCourbe => fleche_courbe(&p),
         Icone::DoublePointe => double_pointe(&p),
         Icone::TexteContour => lettre_t(&p, Some(fond), false),
@@ -1029,6 +1036,51 @@ fn fleche_courbe(p: &Pinceau) {
     );
 }
 
+/// La flèche élégante, le style « Fancy » de CleanShot : un fût effilé jusqu'à presque rien,
+/// une pointe aux ailes recourbées, creusée jusqu'à son encoche — en deux triangles, qu'un
+/// polygone convexe ne dessinerait pas.
+fn fleche_elegante(p: &Pinceau) {
+    p.polygone(&[(2.0, 10.0), (13.0, 8.9), (13.0, 11.1)], p.couleur);
+    let (sommet, encoche) = ((18.5, 10.0), (12.6, 10.0));
+    p.polygone(&[sommet, (10.6, 5.0), encoche], p.couleur);
+    p.polygone(&[sommet, encoche, (10.6, 15.0)], p.couleur);
+}
+
+/// Les styles « Curved » et « Double » de CleanShot : un arc, et à son bout — aux deux si
+/// `double` — une pointe ouverte en chevron, à angle droit, qui suit la tangente.
+fn fleche_en_arc(p: &Pinceau, double: bool) {
+    let (de, c, vers) = ((2.5, 12.5), (10.0, 0.5), (17.5, 12.5));
+    let point = |t: f32| {
+        let (u, v) = (1.0 - t, t);
+        (
+            u * u * de.0 + 2.0 * u * v * c.0 + v * v * vers.0,
+            u * u * de.1 + 2.0 * u * v * c.1 + v * v * vers.1,
+        )
+    };
+    let points: Vec<P> = (0..=16).map(|i| point(i as f32 / 16.0)).collect();
+    p.courbe(&points, TRAIT, p.couleur);
+    // La tangente en un bout va du contrôle à ce bout.
+    let chevron = |bout: P| {
+        let (dx, dy) = (bout.0 - c.0, bout.1 - c.1);
+        let longueur = dx.hypot(dy);
+        let (ux, uy) = (dx / longueur, dy / longueur);
+        let bras = 3.4;
+        let base = (bout.0 - ux * bras, bout.1 - uy * bras);
+        p.trait_(
+            &[
+                (base.0 - uy * bras, base.1 + ux * bras),
+                bout,
+                (base.0 + uy * bras, base.1 - ux * bras),
+            ],
+            TRAIT,
+        );
+    };
+    chevron(vers);
+    if double {
+        chevron(de);
+    }
+}
+
 /// La flèche à double pointe : une pointe à chaque bout.
 fn double_pointe(p: &Pinceau) {
     let (a, b) = ((4.5, 15.5), (15.5, 4.5));
@@ -1783,7 +1835,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 125] = [
+    pub(crate) const TOUTES: [Icone; 128] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1855,6 +1907,9 @@ pub(crate) mod tests {
         Icone::Reglages,
         Icone::FlechePleine,
         Icone::FlecheEffilee,
+        Icone::FlecheElegante,
+        Icone::FlecheEnArc,
+        Icone::FlecheEnArcDouble,
         Icone::FlecheCourbe,
         Icone::DoublePointe,
         Icone::TexteContour,

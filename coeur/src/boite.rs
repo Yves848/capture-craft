@@ -2,8 +2,10 @@
 //! dessine. L'éditeur s'en sert pour désigner une annotation et l'encadrer ; elle vit ici
 //! parce que celle d'un texte dépend de sa mise en page, qui est celle du rendu.
 
-use crate::fleche::{self, POINTE_DEMI_LARGEUR};
-use crate::{Annotation, FormeDeBulle, Point, Queue, Rect, bulle, etape, lien, loupe, texte};
+use crate::fleche;
+use crate::{
+    Annotation, FormeDeBulle, Point, ProfilDeFleche, Queue, Rect, bulle, etape, lien, loupe, texte,
+};
 
 impl Annotation {
     /// Le plus petit rectangle qui contient ce que l'annotation dessine, trait et liseré
@@ -25,8 +27,10 @@ impl Annotation {
                 vers,
                 trace,
                 milieu: None,
+                profil,
                 ..
-            } => englobant(&[*de, *vers])?.agrandi(trace.epaisseur * POINTE_DEMI_LARGEUR),
+            } => englobant(&[*de, *vers])?
+                .agrandi(trace.epaisseur * fleche::demi_largeur_de_pointe(*profil)),
             // Courbe, sa pointe suit la tangente, et sa base peut sortir de l'englobant de la
             // courbe : les coins des pointes y entrent, et le fût déborde de sa demi-épaisseur.
             Annotation::Fleche {
@@ -41,13 +45,16 @@ impl Annotation {
                 let mut points = fleche::bornes(*de, *vers, *milieu);
                 let forme =
                     fleche::forme(*de, *vers, Some(*milieu), *double, *profil, trace.epaisseur)?;
-                points.extend(
-                    forme
-                        .pointes
-                        .iter()
-                        .flat_map(|p| [p.sommet, p.gauche, p.droite]),
-                );
-                let marge = if *profil == crate::ProfilDeFleche::Effile {
+                for pointe in &forme.pointes {
+                    if *profil == ProfilDeFleche::Chevron {
+                        // Le bout intérieur d'une branche sort du triangle de ses coins.
+                        points.extend(fleche::contour_du_chevron(pointe));
+                    } else {
+                        points.extend([pointe.sommet, pointe.gauche, pointe.droite]);
+                    }
+                }
+                // Un fût effilé est plus large que le trait près de sa pointe.
+                let marge = if matches!(profil, ProfilDeFleche::Effile | ProfilDeFleche::Elegant) {
                     trace.epaisseur
                 } else {
                     trace.epaisseur / 2.0
@@ -368,8 +375,8 @@ impl Rect {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Annotation, Couleur, Document, FormeEtape, GenreMasque, Graisse, ImageRvba, Point, Rect,
-        RectPx, Trace, ZoneMasque, encoder_png,
+        Annotation, Couleur, Document, FormeEtape, GenreMasque, Graisse, ImageRvba, Point,
+        ProfilDeFleche, Rect, RectPx, Trace, ZoneMasque, encoder_png,
     };
 
     const ROUGE: Couleur = Couleur::opaque(255, 0, 0);
@@ -676,6 +683,45 @@ mod tests {
                 annotation.boite(),
                 &dehors[..dehors.len().min(5)]
             );
+        }
+    }
+
+    /// Chaque profil de flèche, droite ou courbe, à une ou deux pointes : le chevron déborde
+    /// de l'axe plus qu'une pointe pleine, le fût effilé plus que le trait (ADR 0055).
+    #[test]
+    fn chaque_profil_de_fleche_tient_dans_sa_boite() {
+        for profil in [
+            ProfilDeFleche::Classique,
+            ProfilDeFleche::Effile,
+            ProfilDeFleche::Ouvert,
+            ProfilDeFleche::Elegant,
+            ProfilDeFleche::Chevron,
+        ] {
+            for (milieu, double) in [
+                (None, false),
+                (None, true),
+                (Some(Point::new(110.0, 25.0)), false),
+                (Some(Point::new(60.0, 100.0)), true),
+            ] {
+                let fleche = Annotation::Fleche {
+                    de: Point::new(30.0, 85.0),
+                    vers: Point::new(165.0, 60.0),
+                    trace: trace(7.0),
+                    milieu,
+                    double,
+                    profil,
+                    ombre: false,
+                };
+                let dehors = deborde(&fleche);
+                assert!(
+                    dehors.is_empty(),
+                    "{profil:?}, courbe {}, double {double} : {} pixel(s) hors de {:?}, dont {:?}",
+                    milieu.is_some(),
+                    dehors.len(),
+                    fleche.boite(),
+                    &dehors[..dehors.len().min(5)]
+                );
+            }
         }
     }
 

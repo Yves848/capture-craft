@@ -100,7 +100,7 @@ pub static TEXTES: Textes = Textes {
         tailles_de_texte: ["Small text", "Medium text", "Large text"],
         fleche_courbe: "Curved arrow — drag its middle to bend it",
         double_pointe: "Double-headed",
-        profils_de_fleche: ["Standard", "Tapered", "Open head"],
+        styles_de_fleche: ["Classic", "Standard", "Fancy", "Curved", "Double"],
         styles_de_texte: [
             "Outlined text",
             "Plain text",

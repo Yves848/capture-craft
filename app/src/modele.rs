@@ -436,11 +436,7 @@ fn donner_le_style(a: &mut Annotation, reglages: &Reglages) {
             ..
         } => {
             *profil = reglages.profil;
-            *milieu = match (reglages.courbe, *milieu) {
-                (false, _) => None,
-                (true, Some(m)) => Some(m),
-                (true, None) => Some(milieu_par_defaut(*de, *vers)),
-            };
+            *milieu = courbure(reglages.courbe, *milieu, *de, *vers);
             *double = reglages.double;
         }
         Annotation::Etape { forme, .. } => *forme = reglages.forme,
@@ -480,6 +476,16 @@ fn position_de_bulle(pointe: Point, taille: f32, (largeur, hauteur): (u32, u32))
         pointe.y - dy
     };
     au_dixieme(Point::new(x.max(0.0), y.min(hauteur as f32)))
+}
+
+/// Le milieu d'une flèche qu'on courbe ou qu'on redresse : aucun, droite ; courbe, celui
+/// qu'elle a déjà, ou à défaut celui d'une flèche courbe tracée de `de` à `vers`.
+fn courbure(courbe: bool, milieu: Option<Point>, de: Point, vers: Point) -> Option<Point> {
+    match (courbe, milieu) {
+        (false, _) => None,
+        (true, Some(m)) => Some(m),
+        (true, None) => Some(milieu_par_defaut(de, vers)),
+    }
 }
 
 /// Le milieu que prend une flèche courbe tracée de `de` à `vers` : la corde, poussée sur sa
@@ -2247,19 +2253,33 @@ impl Edition {
                 de, vers, milieu, ..
             } = a
             {
-                *milieu = match (courbe, *milieu) {
-                    (false, _) => None,
-                    (true, Some(m)) => Some(m),
-                    (true, None) => Some(milieu_par_defaut(*de, *vers)),
-                };
+                *milieu = courbure(courbe, *milieu, *de, *vers);
             }
         })
     }
 
-    pub fn profiler_les_fleches(&mut self, choix: ProfilDeFleche) -> bool {
+    /// Donne aux flèches choisies un style du menu (issue #75) : son profil, sa courbure —
+    /// une flèche déjà courbe garde la sienne — et sa double pointe, en une seule
+    /// modification, qu'une seule annulation défait.
+    pub fn styler_les_fleches(
+        &mut self,
+        profil: ProfilDeFleche,
+        courbe: bool,
+        double: bool,
+    ) -> bool {
         self.retoucher_selection(|a| {
-            if let Annotation::Fleche { profil, .. } = a {
-                *profil = choix;
+            if let Annotation::Fleche {
+                de,
+                vers,
+                milieu,
+                double: d,
+                profil: p,
+                ..
+            } = a
+            {
+                *p = profil;
+                *milieu = courbure(courbe, *milieu, *de, *vers);
+                *d = double;
             }
         })
     }

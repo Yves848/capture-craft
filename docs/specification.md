@@ -143,6 +143,10 @@ mémoire. L'outil doit les deux.
   à une ou deux pointes ; le texte à liseré, simple, ou encadré sur un fond de la couleur
   choisie ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) ;
   issue #43).
+- Les styles de flèche de CleanShot, chacun d'un clic : Standard, Élégante, Courbe et
+  Double, à côté de la flèche classique
+  ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) ;
+  issue #75).
 - Pour une notice : le **projecteur**, qui voile l'image hors d'une zone ; la **loupe**, qui
   agrandit un détail dans une lentille, sans jamais montrer ce qu'un masque cache ; la
   **bulle**, un texte encadré qui pointe vers ce qu'il désigne

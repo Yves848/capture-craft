@@ -1,6 +1,6 @@
 {
   "format": "capture-craft/document",
-  "version": 8,
+  "version": 9,
   "origine": {
     "fichier": "capture.png",
     "sha256": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
@@ -276,7 +276,7 @@
         891,
         267
       ],
-      "profil": "effile"
+      "profil": "chevron"
     },
     {
       "type": "fleche",
@@ -288,7 +288,7 @@
         1052,
         414
       ],
-      "profil": "ouvert",
+      "profil": "elegant",
       "trace": {
         "couleur": "#4db5ff",
         "epaisseur": 5

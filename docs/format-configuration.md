@@ -53,6 +53,7 @@ langue qui manque, si.
 | 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | 0.11.0 |
 | 8 | Le délai de la vignette d'une capture faite pour le presse-papiers, `vignette.delai_du_presse_papiers` ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)) | 0.12.0 |
 | 9 | Le `profil` de flèche effilé ou ouvert dans un thème | 0.13.0 |
+| 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | En développement |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -63,7 +64,8 @@ que les fenêtres capturées ne sont plus détourées ou qu'un cadre est posé s
 en version 6 dès que ce qui suit chaque capture change, qu'un préréglage existe ou qu'une
 langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré ou qu'un
 projet est en cours, en version 8 dès que le délai de la vignette d'une capture faite pour le
-presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert.
+presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert,
+en version 10 s'il emploie un profil élégant ou chevron.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -95,7 +97,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `9` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `10` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou

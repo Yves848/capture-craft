@@ -5,6 +5,26 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Les documents qui emploient une flèche élégante ou en chevron requièrent la version suivante
+de Capture-Craft, comme les thèmes qui les enregistrent : la 0.13 les refuse et le dit.
+
+### Ajouté
+
+- Le menu de style de l’outil Flèche propose les quatre styles de CleanShot : **Standard**
+  (fût effilé, pointe pleine), **Élégante** (Fancy : fût plus fin, pointe aux ailes
+  recourbées), **Courbe** (Curved : un arc, une pointe ouverte en chevron) et **Double** (le
+  même arc, une pointe ouverte à chaque bout). La flèche **Classique** reste en tête. Un clic
+  donne le profil, la courbure et la double pointe, à l’outil comme aux flèches choisies, et
+  une seule annulation le défait. Les bascules *Flèche courbe* et *Double pointe* restent
+  pour combiner autrement. Les profils `elegant` et `chevron` demandent la version 9 du
+  document et, pour un thème, la version 10 de la configuration. ADR 0055 — #75.
+
+### Modifié
+
+- Le choix de profil de la 0.13 (Classique, Effilée, Pointe ouverte) laisse la place aux
+  styles. La pointe ouverte n’est plus proposée, le chevron la remplace. Les documents qui
+  l’emploient s’ouvrent et se dessinent comme avant. #75.
+
 ## [0.13.1] — 2026-12-12
 
 ### Ajouté

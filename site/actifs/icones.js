@@ -166,6 +166,15 @@
       p.polygone([[2, 10], [12, 7.7], [12, 12.3]]);
       p.polygone([[11, 5.2], [18.5, 10], [11, 14.8]]);
     },
+    /* Les styles de flèche de CleanShot (issue #75) : Fancy, l'élégante, creusée en deux
+       triangles ; Curved et Double, un arc et une pointe ouverte à un bout ou aux deux. */
+    flecheelegante: function (p) {
+      p.polygone([[2, 10], [13, 8.9], [13, 11.1]]);
+      p.polygone([[18.5, 10], [10.6, 5], [12.6, 10]]);
+      p.polygone([[18.5, 10], [12.6, 10], [10.6, 15]]);
+    },
+    flecheenarc: function (p) { flecheEnArc(p, false); },
+    flecheenarcdouble: function (p) { flecheEnArc(p, true); },
     flechecourbe: function (p) {
       var de = [4, 15.5], c = [5, 5], vers = [15.8, 6], pts = [];
       for (var i = 0; i <= 16; i++) {
@@ -470,6 +479,24 @@
       p.trait([[10, 3.2 + d], [10, 11.6 + d]]);
       p.trait([[6.6, 8.2 + d], [10, 11.6 + d], [13.4, 8.2 + d]]);
     }
+  }
+
+  /* Un arc, et à son bout — aux deux si `double` — un chevron à angle droit qui suit la
+     tangente, du contrôle vers le bout. */
+  function flecheEnArc(p, double) {
+    var de = [2.5, 12.5], c = [10, 0.5], vers = [17.5, 12.5], pts = [];
+    for (var i = 0; i <= 16; i++) {
+      var v = i / 16, u = 1 - v;
+      pts.push([u * u * de[0] + 2 * u * v * c[0] + v * v * vers[0], u * u * de[1] + 2 * u * v * c[1] + v * v * vers[1]]);
+    }
+    p.trait(pts);
+    var chevron = function (bout) {
+      var dx = bout[0] - c[0], dy = bout[1] - c[1], l = Math.sqrt(dx * dx + dy * dy), ux = dx / l, uy = dy / l;
+      var bras = 3.4, base = [bout[0] - ux * bras, bout[1] - uy * bras];
+      p.trait([[base[0] - uy * bras, base[1] + ux * bras], bout, [base[0] + uy * bras, base[1] - ux * bras]]);
+    };
+    chevron(vers);
+    if (double) chevron(de);
   }
 
   /* Le T des styles de texte : simple ; à liseré, un trait épais évidé de la couleur du

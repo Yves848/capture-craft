@@ -803,9 +803,10 @@ fn fleche(toile: &mut Pixmap, de: Point, vers: Point, trace: Trace) {
     }
 }
 
-/// Une flèche courbe ou à double pointe (ADR 0034). Son fût et ses pointes se dessinent
-/// opaques sur un calque à part, puis s'y posent avec l'opacité de leur couleur : là où le
-/// fût d'une courbe passe sous sa pointe, une couleur translucide ne fonce pas.
+/// Une flèche courbe, à double pointe (ADR 0034) ou d'un autre profil que le classique
+/// (issues #74 et #75, ADR 0055). Son fût et ses pointes se dessinent opaques sur un calque à
+/// part, puis s'y posent avec l'opacité de leur couleur : là où le fût passe sous sa pointe,
+/// une couleur translucide ne fonce pas.
 fn fleche_stylee(
     toile: &mut Pixmap,
     de: Point,
@@ -861,8 +862,8 @@ fn fleche_stylee(
     };
     if let Some((a, c, b)) = forme.fut {
         let (a, c, b) = (ici(a), ici(c), ici(b));
-        if profil == ProfilDeFleche::Effile {
-            let contour = fleche::fut_effile(a, c, b, double, trace.epaisseur);
+        if matches!(profil, ProfilDeFleche::Effile | ProfilDeFleche::Elegant) {
+            let contour = fleche::fut_effile(a, c, b, double, profil, trace.epaisseur);
             if let Some(chemin) = ligne_brisee(&contour) {
                 remplir(&mut calque, &chemin, opaque.couleur);
             }
@@ -881,6 +882,23 @@ fn fleche_stylee(
     }
     for pointe in &forme.pointes {
         let (s, g, d) = (ici(pointe.sommet), ici(pointe.gauche), ici(pointe.droite));
+        if profil == ProfilDeFleche::Chevron {
+            let contour = fleche::contour_du_chevron(&fleche::Pointe {
+                sommet: s,
+                gauche: g,
+                droite: d,
+            });
+            let mut tete = PathBuilder::new();
+            tete.move_to(contour[0].x, contour[0].y);
+            for p in &contour[1..] {
+                tete.line_to(p.x, p.y);
+            }
+            tete.close();
+            if let Some(chemin) = tete.finish() {
+                remplir(&mut calque, &chemin, opaque.couleur);
+            }
+            continue;
+        }
         let mut tete = PathBuilder::new();
         tete.move_to(s.x, s.y);
         tete.line_to(g.x, g.y);
@@ -889,6 +907,15 @@ fn fleche_stylee(
             tete.line_to(
                 s.x + 0.2 * (g.x + d.x - 2.0 * s.x),
                 s.y + 0.2 * (g.y + d.y - 2.0 * s.y),
+            );
+        }
+        if profil == ProfilDeFleche::Elegant {
+            // Les ailes se recourbent en arrière : la base se creuse jusqu'à l'encoche, sur
+            // l'axe, où le fût la rejoint.
+            let k = fleche::ENCOCHE_ELEGANTE / 2.0;
+            tete.line_to(
+                s.x + k * (g.x + d.x - 2.0 * s.x),
+                s.y + k * (g.y + d.y - 2.0 * s.y),
             );
         }
         tete.line_to(d.x, d.y);
@@ -1783,6 +1810,88 @@ mod tests {
         assert_eq!(classique.pixel(75, 26), pixel_de(ROUGE));
         assert_eq!(ouverte.pixel(81, 26), pixel_de(ROUGE));
         assert_eq!(ouverte.pixel(78, 30), pixel_de(ROUGE));
+    }
+
+    #[test]
+    fn la_pointe_elegante_se_creuse_et_le_chevron_reste_ouvert() {
+        let image = unie(100, 60, BLANC);
+        let dessiner = |profil| {
+            let mut fleche = fleche_de(
+                Point::new(10.0, 30.0),
+                Point::new(90.0, 30.0),
+                None,
+                false,
+                ROUGE,
+            );
+            if let Annotation::Fleche { profil: p, .. } = &mut fleche {
+                *p = profil;
+            }
+            rendu(&image, vec![fleche])
+        };
+        let classique = dessiner(ProfilDeFleche::Classique);
+        // L'élégante : sa base se creuse jusqu'à l'encoche, ses ailes restent pleines, et son
+        // fût s'amincit jusqu'à presque rien.
+        let elegante = dessiner(ProfilDeFleche::Elegant);
+        assert_eq!(elegante.pixel(75, 33), BLANC);
+        assert_eq!(classique.pixel(75, 33), pixel_de(ROUGE));
+        assert_eq!(elegante.pixel(77, 34), pixel_de(ROUGE));
+        assert_eq!(elegante.pixel(14, 28), BLANC);
+        assert_eq!(elegante.pixel(70, 30), pixel_de(ROUGE));
+        // Le chevron : le fond paraît entre ses branches, pleines, et rien ne dépasse son
+        // sommet ; son fût garde l'épaisseur du trait.
+        let chevron = dessiner(ProfilDeFleche::Chevron);
+        assert_eq!(chevron.pixel(79, 33), BLANC);
+        assert_eq!(classique.pixel(79, 33), pixel_de(ROUGE));
+        assert_eq!(chevron.pixel(82, 34), pixel_de(ROUGE));
+        assert_eq!(chevron.pixel(87, 30), pixel_de(ROUGE));
+        assert_eq!(chevron.pixel(90, 30), BLANC);
+        assert_eq!(chevron.pixel(60, 30), pixel_de(ROUGE));
+        assert_eq!(chevron.pixel(60, 33), BLANC);
+    }
+
+    /// Une version figée fige le dessin de ce qu'elle a introduit (ADR 0046, ADR 0055) : les
+    /// profils de la version 8, droits, courbes et à double pointe, opaques et translucides,
+    /// gardent leurs octets quand d'autres profils s'ajoutent.
+    #[test]
+    fn les_profils_de_la_version_8_gardent_leurs_octets() {
+        let image = unie(330, 200, BLANC);
+        let translucide = Couleur {
+            a: 160,
+            ..Couleur::opaque(0, 90, 255)
+        };
+        let mut annotations = Vec::new();
+        for (ligne, profil) in [
+            ProfilDeFleche::Classique,
+            ProfilDeFleche::Effile,
+            ProfilDeFleche::Ouvert,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 40.0 + 60.0 * ligne as f32;
+            for (colonne, (milieu, double)) in [(false, false), (true, false), (true, true)]
+                .into_iter()
+                .enumerate()
+            {
+                let x = 10.0 + 108.0 * colonne as f32;
+                let couleur = if colonne == 1 { translucide } else { ROUGE };
+                annotations.push(Annotation::Fleche {
+                    de: Point::new(x + 96.0, y),
+                    vers: Point::new(x, y),
+                    trace: trace(couleur, 5.0),
+                    milieu: milieu.then(|| Point::new(x + 48.0, y - 25.0)),
+                    double,
+                    profil,
+                    ombre: false,
+                });
+            }
+        }
+        let sortie = rendu(&image, annotations);
+        assert_eq!(
+            empreinte_sha256(sortie.octets()),
+            "abbff655dac2d76e5facfe60d1d9ee08a9532f398cfc67916474e20bba57c61b",
+            "le dessin d'un profil de flèche de la version 8 a changé"
+        );
     }
 
     #[test]
