@@ -58,6 +58,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
 | [0053](0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md) | Ctrl tenue, la capture va au presse-papiers seulement ; sa vignette la garde en mémoire le temps d'un délai | proposé | 2026-12-08 |
 | [0054](0054-sans-certificat-payant-chaque-version-declare-ses-executable.md) | Sans certificat payant, chaque version déclare ses exécutables Windows non signés | proposé | 2026-12-08 |
+| [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 
-<!-- Dernier numéro attribué : 54 -->
+<!-- Dernier numéro attribué : 55 -->
 
