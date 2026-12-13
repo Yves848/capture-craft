@@ -41,7 +41,7 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 7 — figée par la 0.11.0 : l'ombre de la ligne, de la flèche, du rectangle, de l'ellipse, du
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
 /// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74) ;
-/// - version 9 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
+/// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
 ///   (issue #75, ADR 0055).
 pub const VERSION: u32 = 9;
 

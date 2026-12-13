@@ -53,7 +53,7 @@ langue qui manque, si.
 | 7 | Les thèmes de l'éditeur, `themes`, et celui où il s'ouvre, `theme` ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) ; le projet où se rangent les nouvelles captures, `projet` ([ADR 0045](adr/0045-un-projet-est-un-dossier-de-la-bibliotheque-ses-originaux-re.md)) | 0.11.0 |
 | 8 | Le délai de la vignette d'une capture faite pour le presse-papiers, `vignette.delai_du_presse_papiers` ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)) | 0.12.0 |
 | 9 | Le `profil` de flèche effilé ou ouvert dans un thème | 0.13.0 |
-| 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | En développement |
+| 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | 0.14.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
