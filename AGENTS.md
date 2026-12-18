@@ -8,6 +8,8 @@ Les consignes des agents qui travaillent sur Capture-Craft. Profil Architecture 
 - Version testable : `sh scripts/version-testable.sh` — demande `cargo-zigbuild` et `zig`
 - Version testable macOS de l'éditeur : `sh scripts/construire-sur-mac.sh HOTE` — sur un Mac, par SSH
 - Publier une version : un tag `vX.Y.Z` sur `main` — [docs/publier-une-version.md](docs/publier-une-version.md)
+- Captures d'écran de l'application, pour le site et les articles :
+  `node scripts/captures/capturer.mjs` — voir [scripts/captures/README.md](scripts/captures/README.md)
 - Site : `node site/construire.mjs`, aperçu `node site/servir.mjs`, contrôles `node --test site/test/`,
   mise en ligne `bash site/deploy/mise-en-ligne.sh` — voir [site/README.md](site/README.md)
 
