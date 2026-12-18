@@ -604,14 +604,21 @@ Xvfb, l'application elle-même — la version trouvée et installée, l'accueil 
 qui le disent, *Relancer* qui ferme l'ancienne et ouvre la nouvelle, l'échec d'un dossier
 fermé en écriture ; sur le Mac, l'installation de la vraie 0.3.0 téléchargée, sa signature
 vérifiée, et le refus d'un paquet retouché, d'une autre version que l'annoncée, d'une autre
-équipe. **Jamais vus** : Windows — `curl.exe` et `tar.exe` du système, l'exécutable qui
-tourne remplacé — ; sur le Mac, la relance et l'interface à l'écran ; le menu de l'icône ;
-renoncer à la relance à l'alerte d'enregistrement. Publiée dans la 0.4.0 ; sous Linux, la
-0.4.0 publiée, se faisant passer pour une 0.3.0, s'est remplacée par la release réelle, et
-sur le Mac le test réseau l'a installée. Reste : la version simulée se dit « d'essai » même
-dans une version publiée. **En attente d'Yves** : l'essai sur le Mac et le PC
-(`essai/A-ESSAYER.md`). La première vraie mise à jour sera celle de la version qui suit la
-0.4.0.
+équipe. Publiée dans la 0.4.0 ; sous Linux, la 0.4.0 publiée, se faisant passer pour une
+0.3.0, s'est remplacée par la release réelle.
+
+**Vu marcher, le 2026-12-18, de la 0.14.0 publiée à la 0.15.0 publiée** : sur le Mac d'Yves,
+l'application installée s'est remplacée et relancée, relevé dans le journal du système et dans
+l'environnement du processus ; sous Wine, l'exécutable Windows s'est remplacé pendant qu'il
+tournait, `ccraft.exe` avec lui, dans un dossier à espace et accent, puis *Relancer* a ouvert
+la nouvelle version et effacé le chantier. Wine y emploie un `curl` sous Schannel et un
+`bsdtar` de MSYS2, pas ceux de Microsoft.
+
+**Corrigé ensuite, pas encore publié** : une installation automatique qui échoue se retente au
+bout d'une heure, et non le lendemain, garde vue rouge ; la version simulée ne se dit plus
+« d'essai ». **Jamais vus** : un vrai Windows, dont le réseau d'entreprise de l'issue #51 ; le
+menu de l'icône ; renoncer à la relance à l'alerte d'enregistrement. **En attente d'Yves** :
+l'essai sur un PC, ou sa décision de fermer l'issue sans lui.
 
 ### A-27 — L'interface en anglais et en français
 

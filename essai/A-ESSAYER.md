@@ -40,6 +40,12 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Une mise à jour coupée se retente dans l'heure**
+([issue #28](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/28)). Avant, un
+téléchargement coupé en route attendait le lendemain. Rien à faire pour l'essayer au
+quotidien : si l'accueil dit un jour que la mise à jour a échoué, laisse l'application ouverte,
+elle doit réessayer seule au bout d'une heure.
+
 **Capturer Capture-Craft avec Capture-Craft**
 ([issue #78](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/78)). Sur le Mac et
 sur le PC :
@@ -1274,9 +1280,8 @@ compris.
 
 À essayer :
 
-- **les réglages** : *Mises à jour* dit « Version 0.4.0, d'essai, qui se fait passer pour la
-  0.3.0 publiée », en *Automatiques* — « d'essai » est de trop pour une version publiée, à
-  corriger dans la suivante ;
+- **les réglages** : *Mises à jour* dit « Version 0.4.0, qui se fait passer pour la 0.3.0
+  publiée », en *Automatiques* ;
 - **une quinzaine de secondes après le lancement**, rien à faire : l'accueil dit qu'il
   télécharge et installe la 0.4.0, puis qu'elle est installée, avec **Relancer** ; le menu de
   l'icône porte en tête *Relancer pour passer à la version 0.4.0*. Rien ne se ferme de

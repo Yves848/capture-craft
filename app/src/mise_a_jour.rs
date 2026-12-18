@@ -51,7 +51,8 @@ const PUBLICATION: Option<&str> = option_env!("CAPTURE_CRAFT_PUBLICATION");
 const PREMIERE_RECHERCHE: Duration = Duration::from_secs(15);
 /// Puis chaque jour.
 const INTERVALLE: Duration = Duration::from_secs(24 * 3600);
-/// Après une recherche qui n'a pas abouti — un ordinateur hors ligne au lancement.
+/// Après une recherche, ou l'installation qui la suit, qui n'a pas abouti — un ordinateur hors
+/// ligne au lancement, un téléchargement coupé.
 const APRES_UN_ECHEC: Duration = Duration::from_secs(3600);
 /// Le veilleur relit l'heure et le mode au moins aussi souvent : une mise en veille ne
 /// retarde pas la recherche du jour, et un mode changé dans les réglages prend vite.
@@ -494,7 +495,8 @@ fn travailler(
     tache: Tache,
     poser: &dyn Fn(Etat, Option<SystemTime>),
 ) {
-    let installer = |publication: Publication| {
+    // `retenter` : quand rechercher de nouveau si l'installation échoue.
+    let installer = |publication: Publication, retenter: Option<Duration>| {
         poser(Etat::Telechargement(publication.version), None);
         match systeme.installer(&publication) {
             Ok(()) => poser(Etat::Installee(publication.version), None),
@@ -504,12 +506,12 @@ fn travailler(
                     quand: SystemTime::now(),
                     publication: Some(publication),
                 },
-                None,
+                retenter.map(|delai| SystemTime::now() + delai),
             ),
         }
     };
     match tache {
-        Tache::Installer(publication) => installer(publication),
+        Tache::Installer(publication) => installer(publication, None),
         Tache::Rechercher { installer: auto } => {
             poser(Etat::Recherche, None);
             let lue = ARCHIVE
@@ -534,7 +536,7 @@ fn travailler(
                 ),
                 Ok(publication) if auto => {
                     poser(Etat::Recherche, Some(maintenant + INTERVALLE));
-                    installer(publication)
+                    installer(publication, Some(APRES_UN_ECHEC))
                 }
                 Ok(publication) => {
                     poser(Etat::Disponible(publication), Some(maintenant + INTERVALLE))
@@ -900,5 +902,36 @@ mod tests {
             }
             autre => panic!("{autre:?}"),
         }
+    }
+    /// Un téléchargement coupé se retente dans l'heure, comme une recherche : la date du
+    /// lendemain, posée avant l'installation, laisserait l'ancienne version un jour de plus.
+    #[test]
+    fn une_installation_automatique_qui_echoue_se_retente_dans_l_heure() {
+        if ARCHIVE.is_none() {
+            return;
+        }
+        let prochaine = |echec: Option<&str>| {
+            let faux = Faux {
+                release: Ok(release("v0.5.0", "gitlab.yg-devworks.com")),
+                installe: Arc::new(AtomicUsize::new(0)),
+                echec: echec.map(str::to_owned),
+            };
+            let derniere = Mutex::new(None);
+            travailler(
+                &commun(Version(0, 4, 0)),
+                &faux,
+                Tache::Rechercher { installer: true },
+                &|_, quand| {
+                    if quand.is_some() {
+                        *derniere.lock().unwrap() = quand;
+                    }
+                },
+            );
+            let quand = derniere.into_inner().unwrap().unwrap();
+            quand.duration_since(SystemTime::now()).unwrap()
+        };
+        assert!(prochaine(Some("connexion coupée")) <= APRES_UN_ECHEC);
+        // Installée, rien ne presse.
+        assert!(prochaine(None) > APRES_UN_ECHEC);
     }
 }
