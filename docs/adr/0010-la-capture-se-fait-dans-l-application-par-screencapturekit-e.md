@@ -1,7 +1,7 @@
 # ADR 0010 — La capture se fait dans l'application, par ScreenCaptureKit et Windows Graphics Capture
 
 - **Date** : 2026-11-19
-- **Statut** : accepté
+- **Statut** : accepté, complété par ADR 0056 (nos propres fenêtres)
 - **Portée** : la capture d'écran, sur les trois systèmes — `app/src/capture/` et ce qui
   l'appelle ; tranche le point 4 de l'[ADR 0002](0002-architecture.md).
 

@@ -35,6 +35,7 @@ use objc2_screen_capture_kit::{
 };
 
 use super::geometrie::{Ordre, en_rvba};
+use super::nos_fenetres::{est_ephemere, se_choisit};
 use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
 use crate::langue::tr;
 
@@ -118,19 +119,21 @@ impl Capteur for ScreenCaptureKit {
     fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
         let contenu = contenu_partageable()?;
         let ecrans = unsafe { contenu.displays() };
-        // Nos propres fenêtres — la vignette d'une capture précédente — ne doivent pas
-        // entrer dans l'image.
+        // Ce qui nous sert à capturer — la vignette d'une capture précédente, l'icône de la
+        // barre des menus — ne doit pas entrer dans l'image : l'application est exclue, et ses
+        // fenêtres de travail exceptées (issue #78, ADR 0056).
         let pid = std::process::id() as i32;
         let nous: Vec<Retained<SCRunningApplication>> = unsafe { contenu.applications() }
             .iter()
             .filter(|a| unsafe { a.processID() } == pid)
             .collect();
         let nous = NSArray::from_retained_slice(&nous);
+        let de_travail = NSArray::from_retained_slice(&nos_fenetres_de_travail(&contenu, pid));
         let mut prises = Vec::new();
         for (rang, ecran) in ecrans.iter().enumerate() {
             let cadre = unsafe { ecran.frame() };
             let identifiant = unsafe { ecran.displayID() };
-            let (image, avertissements) = capturer(&ecran, &nous);
+            let (image, avertissements) = capturer(&ecran, &nous, &de_travail);
             let rect = [
                 cadre.origin.x,
                 cadre.origin.y,
@@ -162,6 +165,20 @@ impl Capteur for ScreenCaptureKit {
         }
         Ok(prises)
     }
+}
+
+/// Nos fenêtres qui entrent dans l'image : l'éditeur, la bibliothèque, les réglages, et la
+/// feuille d'une alerte, qui n'a pas de titre. Au niveau ordinaire seulement : les vignettes,
+/// les épingles et l'icône de la barre des menus sont au-dessus.
+fn nos_fenetres_de_travail(contenu: &SCShareableContent, pid: i32) -> Vec<Retained<SCWindow>> {
+    unsafe { contenu.windows() }
+        .iter()
+        .filter(|f| unsafe {
+            f.windowLayer() == 0
+                && f.owningApplication().is_some_and(|a| a.processID() == pid)
+                && !f.title().is_some_and(|t| est_ephemere(&t.to_string()))
+        })
+        .collect()
 }
 
 fn contenu_partageable() -> Result<Retained<SCShareableContent>, String> {
@@ -233,14 +250,14 @@ fn pixels(image: &CGImage) -> Result<ImageRvba, String> {
 fn capturer(
     ecran: &SCDisplay,
     exclues: &NSArray<SCRunningApplication>,
+    sauf: &NSArray<SCWindow>,
 ) -> (Result<ImageRvba, String>, Vec<String>) {
-    let aucune_fenetre = NSArray::<SCWindow>::new();
     let filtre = unsafe {
         SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
             SCContentFilter::alloc(),
             ecran,
             exclues,
-            &aucune_fenetre,
+            sauf,
         )
     };
 
@@ -294,7 +311,8 @@ fn capturer(
 }
 
 /// Les fenêtres ordinaires à l'écran, de la plus en avant à la plus en arrière — l'ordre
-/// que `CGWindowListCopyWindowInfo` garantit —, les nôtres exceptées.
+/// que `CGWindowListCopyWindowInfo` garantit —, celles des nôtres qui servent à capturer
+/// exceptées.
 ///
 /// Le titre d'une fenêtre n'est donné qu'avec l'autorisation d'enregistrer l'écran : sans
 /// elle, il manque, et la provenance n'a que le nom de l'application.
@@ -330,9 +348,12 @@ fn fenetres_a_l_ecran() -> Vec<Fenetre> {
         };
         // Les fenêtres des applications sont au niveau 0 ; la barre des menus, le Dock et
         // les menus déroulants au-dessus.
-        if nombre(unsafe { kCGWindowLayer }) != Some(0)
-            || nombre(unsafe { kCGWindowOwnerPID }) == Some(pid)
-        {
+        if nombre(unsafe { kCGWindowLayer }) != Some(0) {
+            continue;
+        }
+        let titre = texte(unsafe { kCGWindowName });
+        let a_nous = nombre(unsafe { kCGWindowOwnerPID }) == Some(pid);
+        if !se_choisit(a_nous, titre.as_deref()) {
             continue;
         }
         let mut cadre = CGRect::default();
@@ -346,7 +367,7 @@ fn fenetres_a_l_ecran() -> Vec<Fenetre> {
         }
         fenetres.push(Fenetre {
             application: texte(unsafe { kCGWindowOwnerName }),
-            titre: texte(unsafe { kCGWindowName }),
+            titre,
             cadre: [
                 cadre.origin.x,
                 cadre.origin.y,

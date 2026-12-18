@@ -49,6 +49,7 @@ use windows_capture::settings::{
 };
 
 use super::hdr;
+use super::nos_fenetres::se_choisit;
 use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
 use crate::langue::tr;
 
@@ -339,7 +340,7 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
 }
 
 /// Les fenêtres visibles, de la plus en avant à la plus en arrière — l'ordre
-/// d'`EnumWindows` —, les nôtres exceptées.
+/// d'`EnumWindows` —, celles des nôtres qui servent à capturer exceptées.
 fn fenetres_a_l_ecran() -> Vec<Fenetre> {
     unsafe extern "system" fn une(hwnd: HWND, donnees: LPARAM) -> BOOL {
         let liste = unsafe { &mut *(donnees.0 as *mut Vec<HWND>) };
@@ -380,9 +381,6 @@ fn fenetre(hwnd: HWND, nous: u32) -> Option<Fenetre> {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == nous {
-            return None;
-        }
         let mut cadre = RECT::default();
         DwmGetWindowAttribute(
             hwnd,
@@ -399,6 +397,9 @@ fn fenetre(hwnd: HWND, nous: u32) -> Option<Fenetre> {
                 String::from_utf16_lossy(&tampon[..lus.max(0) as usize])
             })
             .filter(|t| !t.trim().is_empty());
+        if !se_choisit(pid == nous, titre.as_deref()) {
+            return None;
+        }
         Some(Fenetre {
             application: nom_d_application(pid),
             titre,
@@ -478,5 +479,52 @@ fn description_du_fichier(chemin: &str) -> Option<String> {
             .trim()
             .to_owned();
         (!texte.is_empty()).then_some(texte)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::capture::nos_fenetres::{ACCUEIL, Ephemere};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP, WS_VISIBLE,
+    };
+    use windows::core::w;
+
+    /// De vraies fenêtres de ce processus, lues par la vraie énumération (issue #78).
+    #[test]
+    fn nos_fenetres_de_travail_sont_parmi_celles_de_l_ecran() {
+        let editeur = crate::textes::titre_de_fenetre("Essai de l'énumération");
+        let vignette = Ephemere::Vignette.titre(1);
+        let ouvertes: Vec<HWND> = [editeur.as_str(), ACCUEIL, &vignette]
+            .iter()
+            .map(|titre| unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    &HSTRING::from(*titre),
+                    WS_POPUP | WS_VISIBLE,
+                    10,
+                    10,
+                    300,
+                    200,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .expect("une fenêtre s'ouvre")
+            })
+            .collect();
+        let titres: Vec<_> = fenetres_a_l_ecran()
+            .into_iter()
+            .filter_map(|f| f.titre)
+            .collect();
+        for fenetre in ouvertes {
+            let _ = unsafe { DestroyWindow(fenetre) };
+        }
+        assert!(titres.contains(&editeur), "l'éditeur manque : {titres:?}");
+        assert!(!titres.iter().any(|t| t == ACCUEIL), "{titres:?}");
+        assert!(!titres.contains(&vignette), "{titres:?}");
     }
 }

@@ -5,6 +5,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- Capture-Craft se capture lui-même : l’éditeur, la bibliothèque et les réglages se prennent
+  comme n’importe quelle fenêtre, dans une zone, en mode fenêtre ou dans l’écran entier.
+  L’accueil, les vignettes et les épingles restent hors de l’image. ADR 0056 — #78.
+
+### Modifié
+
+- Sous macOS, une fenêtre de Capture-Craft restée ouverte devant ce qu’on capture est
+  maintenant dans l’image ; elle en était effacée. Sous Windows, elle y était déjà. #78.
+
 ## [0.14.0] — 2026-12-13
 
 Les documents qui emploient une flèche élégante ou en chevron requièrent Capture-Craft 0.14.0,

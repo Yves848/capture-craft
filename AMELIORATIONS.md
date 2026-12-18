@@ -88,6 +88,20 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-56 — Capturer Capture-Craft avec Capture-Craft
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #78
+
+L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre, dans tous les
+modes, et font la provenance. L'accueil, les vignettes et les épingles restent hors de l'image
+([ADR 0056](docs/adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)).
+Avant, macOS les effaçait de la capture, et Windows ne laissait pas les choisir. A-55, un
+script pour les images du dépôt, n'était pas la fonction demandée.
+
+**Vu marcher** : la règle des titres, vue rouge puis verte ; sous Wine, l'énumération de vraies
+fenêtres, rouge puis verte. **Jamais vu** : la capture elle-même, sur le Mac et sur le PC —
+surtout le filtre de ScreenCaptureKit, qu'aucun test ne lance.
+
 ### A-53 — La capture pour le presse-papiers seulement
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73
@@ -793,9 +807,8 @@ masquée.
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #78
 
-Capture-Craft écarte ses propres fenêtres de ce qu'il capture, et sa capture est factice sous
-Linux : il ne peut pas se capturer lui-même. `node scripts/captures/capturer.mjs` le lance donc
-sur un écran virtuel et capture l'éditeur, la bibliothèque et les réglages, en français et en
+La capture est factice sous Linux, où tourne le dépôt. `node scripts/captures/capturer.mjs`
+lance donc l'application sur un écran virtuel et capture l'éditeur, la bibliothèque et les réglages, en français et en
 anglais, dans `site/actifs/images/captures/`. Ce qu'on y voit est inventé, et l'application
 tourne dans un bac à sable, sans quoi elle afficherait le chemin de la machine
 ([mode d'emploi](scripts/captures/README.md)).

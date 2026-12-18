@@ -71,14 +71,11 @@ use crate::capture::geometrie::{
     densite_de_la_capture, deplacer, fenetre_sous, reduire, selection_en_pixels, zone_au_rapport,
     zone_dans_l_image, zone_de_taille,
 };
+use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
 use crate::plateforme;
-
-/// Le début du titre des fenêtres de sélection : c'est par lui que macOS les retrouve pour
-/// les passer au-dessus de la barre des menus.
-const TITRE: &str = "capture-craft-selection";
 
 /// Une fenêtre à l'écran au moment du raccourci, vue depuis un écran figé.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,9 +160,10 @@ impl EcranFige {
         identifiant(self.ecran.rang)
     }
 
-    /// Le titre de la fenêtre : c'est par lui que macOS la retrouve.
+    /// Le titre de la fenêtre : c'est par lui que macOS la retrouve, pour la passer au-dessus
+    /// de la barre des menus.
     pub fn titre(&self) -> String {
-        format!("{TITRE}-{}", self.ecran.rang)
+        Ephemere::Selection.titre(self.ecran.rang)
     }
 
     pub fn constructeur(&self) -> ViewportBuilder {

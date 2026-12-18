@@ -50,6 +50,7 @@ use crate::apparence;
 use crate::bibliotheque::{self, Entree, Sortie};
 use crate::capture::Ecran;
 use crate::capture::geometrie::{depart_de_la_vignette, empiler, reduire};
+use crate::capture::nos_fenetres::Ephemere;
 use crate::carte;
 use crate::configuration::{self, Tampon};
 use crate::epingle;
@@ -61,7 +62,7 @@ use crate::volante::Volante;
 
 /// Le début du titre des fenêtres des cartes : c'est par lui que macOS et Windows les
 /// retrouvent.
-const TITRE: &str = "capture-craft-vignette";
+const TITRE: &str = Ephemere::Vignette.prefixe();
 /// La marge entre la pile et les bords de la zone utile de l'écran, en points.
 const MARGE: [f32; 2] = [16.0, 16.0];
 /// L'écart entre deux cartes de la pile, en points.
@@ -562,7 +563,7 @@ impl Vignette {
     }
 
     pub fn titre(&self) -> String {
-        format!("{TITRE}-{}", self.numero)
+        Ephemere::Vignette.titre(self.numero)
     }
 
     pub fn identifiant(&self) -> ViewportId {

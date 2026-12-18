@@ -38,13 +38,12 @@ garantit qu'une fenêtre est dessinée, pas qu'elle est belle.
 
 ## Pourquoi de l'extérieur
 
-Capture-Craft ne peut pas se capturer lui-même : sous macOS et Windows, il écarte ses propres
-fenêtres de ce qu'il capture, pour que la vignette d'une capture n'entre pas dans la
-suivante ; sous Linux, sa capture est factice. Le script passe donc par un écran virtuel,
-Xvfb, où il lit la fenêtre de l'application.
+Sous Linux, où tourne le dépôt, la capture de Capture-Craft est factice. Le script passe donc
+par un écran virtuel, Xvfb, où il lit la fenêtre de l'application.
 
 Ces images montrent donc **l'application sous Linux** : son allure, sans barre de titre. Celles
-de macOS et de Windows se font sur ces systèmes, avec leur propre outil de capture ; rien ne
+de macOS et de Windows se font sur ces systèmes, avec Capture-Craft lui-même
+([ADR 0056](../../docs/adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)) ; rien ne
 les automatise.
 
 ## Ce qu'on y voit

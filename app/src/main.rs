@@ -106,7 +106,7 @@ fn main() -> eframe::Result {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Capture-Craft")
+            .with_title(capture::nos_fenetres::ACCUEIL)
             .with_app_id("capture-craft")
             .with_inner_size(chaine::taille_de_l_accueil())
             .with_resizable(false)
