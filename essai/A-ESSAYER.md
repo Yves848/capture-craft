@@ -46,7 +46,7 @@ sur le PC :
 
 1. Ouvre une capture dans l'éditeur, puis lance le raccourci : `⇧⌘4` sur le Mac, `Impr. écran`
    sur le PC. L'éditeur doit être dans l'image figée.
-2. Appuie sur **F** et survole l'éditeur : il s'éclaire, avec le nom « Capture-Craft ». Clique :
+2. Appuie sur **W**, ou Espace, et survole l'éditeur : il s'éclaire, avec le nom « Capture-Craft ». Clique :
    la capture est la fenêtre seule, coins et ombre compris.
 3. Refais-le avec la bibliothèque, puis avec les réglages.
 4. Laisse une vignette à l'écran et épingle une image, puis capture tout l'écran depuis le menu
