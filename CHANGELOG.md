@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.15.1] — 2026-12-18
+
+Les exécutables Windows de cette version sont non signés. Les documents et les réglages de la
+0.15.0 se lisent sans changement.
+
 ### Corrigé
 
 - Une mise à jour automatique dont le téléchargement ou l’installation échoue se retente au
