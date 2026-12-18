@@ -5,6 +5,6 @@
   "depot": "https://gitlab.yg-devworks.com/yves/capture-craft",
   "flux": "https://gitlab.yg-devworks.com/yves/capture-craft/-/tags?format=atom",
   "issues": "https://gitlab.yg-devworks.com/yves/capture-craft/-/issues",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "pages": ["accueil", "guide", "telecharger"]
 }
