@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Corrigé
+
+- Une mise à jour automatique dont le téléchargement ou l’installation échoue se retente au
+  bout d’une heure, et non le lendemain. #28.
+- Une version publiée qui se fait passer pour une autre, pour éprouver la mise à jour, ne se dit
+  plus « d’essai » dans les réglages. #28.
+
 ## [0.15.0] — 2026-12-18
 
 Les exécutables Windows de cette version sont non signés. Les documents et les réglages de la

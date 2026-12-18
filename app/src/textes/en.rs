@@ -1135,7 +1135,7 @@ pub static TEXTES: Textes = Textes {
             )
         },
         version_simulee: |v, reelle| {
-            format!("Version {reelle}, a test build posing as published version {v}.")
+            format!("Version {reelle}, posing as published version {v}.")
         },
         sans_version_publiee: |v| {
             format!("Version {v}: no version is published for this system, so it doesn't update.")

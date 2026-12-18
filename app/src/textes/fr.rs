@@ -1201,7 +1201,7 @@ pub static TEXTES: Textes = Textes {
             )
         },
         version_simulee: |v, reelle| {
-            format!("Version {reelle}, d'essai, qui se fait passer pour la {v} publiée.")
+            format!("Version {reelle}, qui se fait passer pour la {v} publiée.")
         },
         sans_version_publiee: |v| {
             format!(
