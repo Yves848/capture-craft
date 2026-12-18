@@ -9,7 +9,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -27,6 +26,7 @@ use crate::apparence;
 use crate::bibliotheque::{Corbeille, CorbeilleDuSysteme};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration;
+use crate::fichiers;
 use crate::langue::tr;
 use crate::textes;
 
@@ -168,17 +168,7 @@ pub fn ranger(dossier: &Path, nom: &str, image: &ImageRvba) -> Result<Modele, St
         chemin = dossier.join(format!("{base}-{n}.png"));
         n += 1;
     }
-    let provisoire = dossier.join(format!(".{base}.{}.png", std::process::id()));
-    let ecrit = (|| {
-        let mut fichier = fs::File::create(&provisoire)?;
-        fichier.write_all(dessin.png())?;
-        fichier.sync_all()?;
-        fs::rename(&provisoire, &chemin)
-    })();
-    if let Err(e) = ecrit {
-        let _ = fs::remove_file(&provisoire);
-        return Err(textes::deux_points(chemin.display(), e));
-    }
+    fichiers::ecrire(&chemin, dessin.png())?;
     Ok(Modele {
         nom: nom_de(&chemin),
         dessin: Dessin::Image(dessin),

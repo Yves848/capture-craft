@@ -27,6 +27,7 @@ use ccraft_coeur::{
 };
 
 use crate::configuration::{self, Tampon};
+use crate::disque;
 use crate::fichiers::ecrire;
 use crate::langue::{Langue, tr};
 use crate::plateforme;
@@ -936,7 +937,7 @@ impl Bibliotheque {
     /// ce qui a déjà bougé ; un nom déjà pris à l'arrivée refuse tout, avant de rien
     /// déplacer : le document désigne son original par son seul nom.
     pub fn deplacer(&self, fiche: &Fiche, vers: Option<&str>) -> Result<Entree, String> {
-        self.deplacer_par(fiche, vers, &|de, a| fs::rename(de, a))
+        self.deplacer_par(fiche, vers, &disque::renommer)
     }
 
     fn deplacer_par(

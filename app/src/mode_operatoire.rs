@@ -27,6 +27,7 @@ use crate::apparence;
 use crate::bibliotheque::{self, Entree, Fiche};
 use crate::composants::{self, Reponse};
 use crate::configuration::Tampon;
+use crate::disque;
 use crate::icones::Icone;
 use crate::langue::tr;
 use crate::textes;
@@ -396,12 +397,12 @@ pub fn exporter(
     let brouillon = parent.join(format!(".{nom}.{}.provisoire", std::process::id()));
     let ecrit = (|| {
         fs::create_dir(&brouillon)?;
-        fs::write(
-            brouillon.join(TEXTE_DU_MODE_OPERATOIRE),
+        disque::ecrire(
+            &brouillon.join(TEXTE_DU_MODE_OPERATOIRE),
             texte.texte.as_bytes(),
         )?;
         for (nom, png) in texte.images.iter().zip(&images) {
-            fs::write(brouillon.join(nom), png)?;
+            disque::ecrire(&brouillon.join(nom), png)?;
         }
         Ok::<(), std::io::Error>(())
     })();
@@ -418,7 +419,7 @@ pub fn exporter(
         if dossier.exists() {
             continue;
         }
-        match fs::rename(&brouillon, &dossier) {
+        match disque::renommer(&brouillon, &dossier) {
             Ok(()) => return Ok(dossier),
             // Pris entre-temps : le suivant.
             Err(_) if dossier.exists() => continue,

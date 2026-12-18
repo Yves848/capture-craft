@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use ccraft_coeur::empreinte_sha256;
 
 use super::{Publication, Systeme, Version, empreinte_attendue};
+use crate::disque;
 use crate::langue::tr;
 use crate::textes;
 
@@ -327,15 +328,15 @@ fn remplacer(paires: &[(PathBuf, PathBuf)], cote: &Path) -> Result<(), String> {
     let mut faites: Vec<(&Path, PathBuf)> = Vec::new();
     for (rang, (cible, nouvelle)) in paires.iter().enumerate() {
         let ancienne = cote.join(format!("ancienne-{rang}"));
-        let resultat = fs::rename(cible, &ancienne).and_then(|()| {
-            fs::rename(nouvelle, cible).inspect_err(|_| {
-                let _ = fs::rename(&ancienne, cible);
+        let resultat = disque::renommer(cible, &ancienne).and_then(|()| {
+            disque::renommer(nouvelle, cible).inspect_err(|_| {
+                let _ = disque::renommer(&ancienne, cible);
             })
         });
         if let Err(e) = resultat {
             for (rang, (cible, ancienne)) in faites.iter().enumerate().rev() {
-                let _ = fs::rename(cible, cote.join(format!("refusee-{rang}")));
-                let _ = fs::rename(ancienne, cible);
+                let _ = disque::renommer(cible, &cote.join(format!("refusee-{rang}")));
+                let _ = disque::renommer(ancienne, cible);
             }
             return Err((m.pas_remplacee)(
                 &cible.display().to_string(),

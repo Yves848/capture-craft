@@ -23,6 +23,7 @@ use ccraft_coeur::{
 
 use crate::bibliotheque;
 use crate::configuration::Tampon;
+use crate::disque;
 use crate::langue::tr;
 use crate::textes;
 
@@ -513,20 +514,16 @@ pub fn exporter(chemin: &Path, image: &ImageRvba) -> Result<(), String> {
     ecrire(chemin, &png)
 }
 
-/// Écrit d'un coup : dans un fichier voisin, renommé ensuite. Une écriture interrompue ne
-/// laisse pas un document à moitié écrit à la place du bon.
+/// Écrit d'un coup : dans un fichier voisin, forcé jusqu'au disque, renommé ensuite. Une
+/// écriture interrompue, même par une coupure de courant, ne laisse pas un document vide ou à
+/// moitié écrit à la place du bon.
 pub(crate) fn ecrire(chemin: &Path, octets: &[u8]) -> Result<(), String> {
     let nom = chemin
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| (tr().fichiers.nom_illisible)(&chemin.display().to_string()))?;
     let provisoire = chemin.with_file_name(format!(".{nom}.{}.provisoire", std::process::id()));
-    fs::write(&provisoire, octets)
-        .and_then(|()| fs::rename(&provisoire, chemin))
-        .map_err(|e| {
-            let _ = fs::remove_file(&provisoire);
-            textes::deux_points(chemin.display(), e)
-        })
+    disque::poser(&provisoire, chemin, octets).map_err(|e| textes::deux_points(chemin.display(), e))
 }
 
 #[cfg(test)]

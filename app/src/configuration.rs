@@ -28,6 +28,7 @@ use ccraft_coeur::{
     ReglageDeLaVignette, SortieDeLImage, ramener_a_1x,
 };
 
+use crate::disque;
 use crate::fichiers::ecrire;
 use crate::langue::tr;
 use crate::textes;
@@ -420,7 +421,7 @@ impl Partage {
                     })
                     .find(|c| !c.exists())
                     .expect("un nom libre finit par se trouver");
-                fs::rename(&fichier, &cote).map_err(|e| {
+                disque::renommer(&fichier, &cote).map_err(|e| {
                     (tr().configuration.pas_mise_de_cote)(
                         &fichier.display().to_string(),
                         &e.to_string(),
