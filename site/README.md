@@ -37,6 +37,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site. Le site ne copie aucun code tiers |
 | `actifs/icones.js` | Les icônes de l'application, transcrites d'`app/src/icones.rs` |
 | `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
+| `actifs/images/captures/` | Les captures de l'application, en français et en anglais, refaites par [`scripts/captures/capturer.mjs`](../scripts/captures/README.md). Aucune page ne les emploie encore ; la mise en ligne les publie avec le reste |
 | `actifs/polices/` | Familjen Grotesk (titres), IBM Plex Sans (texte) et JetBrains Mono (noms de fichiers, code), toutes trois sous OFL 1.1, chacune avec sa licence ; `licences.txt` les relie |
 | `test/site.test.mjs` | Les contrôles |
 | `deploy/` | La mise en ligne |

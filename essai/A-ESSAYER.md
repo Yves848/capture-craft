@@ -40,6 +40,13 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les captures d'écran de Capture-Craft lui-même**
+([issue #78](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/78)). L'application n'a
+pas changé. Six images — l'éditeur, la bibliothèque et les réglages, en français et en
+anglais — sont dans `site/actifs/images/captures/`, à regarder depuis GitLab. Dis si ce
+qu'elles montrent te convient pour le site et les articles : elles montrent l'allure de Linux,
+et des captures inventées. `scripts/captures/README.md` dit comment les refaire.
+
 **L'article LinkedIn se colle d'un bouton**
 ([issue #76](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/76)). Télécharge
 `docs/article-linkedin/a-copier.html` depuis GitLab et ouvre-le dans le navigateur. Sur

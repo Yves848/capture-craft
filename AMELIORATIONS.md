@@ -789,6 +789,22 @@ masquée.
 
 ## Fait
 
+### A-55 — Les captures d'écran de Capture-Craft lui-même
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #78
+
+Capture-Craft écarte ses propres fenêtres de ce qu'il capture, et sa capture est factice sous
+Linux : il ne peut pas se capturer lui-même. `node scripts/captures/capturer.mjs` le lance donc
+sur un écran virtuel et capture l'éditeur, la bibliothèque et les réglages, en français et en
+anglais, dans `site/actifs/images/captures/`. Ce qu'on y voit est inventé, et l'application
+tourne dans un bac à sable, sans quoi elle afficherait le chemin de la machine
+([mode d'emploi](scripts/captures/README.md)).
+
+**Vu marcher** : les six images, regardées une à une ; deux passes de suite, identiques à
+l'octet. Gardes vues rouges dans des copies jetables : une fenêtre jamais dessinée, un clic à
+côté, une taille inattendue. **Reste** : aucune page du site n'emploie ces images, et elles
+montrent l'allure de Linux, pas celle de macOS ou de Windows.
+
 ### A-54 — Les styles de flèche de CleanShot
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #75
