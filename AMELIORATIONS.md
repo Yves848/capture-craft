@@ -88,20 +88,6 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
-### A-56 — Capturer Capture-Craft avec Capture-Craft
-
-**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #78
-
-L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre, dans tous les
-modes, et font la provenance. L'accueil, les vignettes et les épingles restent hors de l'image
-([ADR 0056](docs/adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)).
-Avant, macOS les effaçait de la capture, et Windows ne laissait pas les choisir. A-55, un
-script pour les images du dépôt, n'était pas la fonction demandée.
-
-**Vu marcher** : la règle des titres, vue rouge puis verte ; sous Wine, l'énumération de vraies
-fenêtres, rouge puis verte. **Jamais vu** : la capture elle-même, sur le Mac et sur le PC —
-surtout le filtre de ScreenCaptureKit, qu'aucun test ne lance.
-
 ### A-53 — La capture pour le presse-papiers seulement
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73
@@ -802,6 +788,22 @@ trancher avant le code — proposé dans l'issue : en dernier, sur l'image déj�
 masquée.
 
 ## Fait
+
+### A-56 — Capturer Capture-Craft avec Capture-Craft
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #78
+
+L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre, dans tous les
+modes, et font la provenance. L'accueil, les vignettes et les épingles restent hors de l'image
+([ADR 0056](docs/adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)).
+Avant, macOS les effaçait de la capture, et Windows ne laissait pas les choisir. A-55, un
+script pour les images du dépôt, n'était pas la fonction demandée. Publiée dans la 0.15.0.
+
+**Vu marcher** : sur le Mac, par Yves, le 2026-12-18, avec la 0.15.0 : l'éditeur, la
+bibliothèque et les réglages. La règle des titres, vue rouge puis verte ; sous Wine,
+l'énumération de vraies fenêtres, rouge puis verte. **Jamais vu** : la capture sur un vrai PC ;
+Yves ne peut pas l'essayer, et a demandé de fermer l'issue sur l'essai du Mac. Aucun test ne
+lance le filtre de ScreenCaptureKit : y toucher demande un nouvel essai sur le Mac.
 
 ### A-55 — Les captures d'écran de Capture-Craft lui-même
 
