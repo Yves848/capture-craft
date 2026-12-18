@@ -40,18 +40,15 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**Les dialogues de fichiers ne figent plus l'application** (A-23). Sur le Mac :
+**Les dialogues de fichiers ne figent plus l'application** (A-23). Essayé sur le Mac le
+2026-12-18. Reste Windows, sur un PC :
 
-1. ouvre une capture dans l'éditeur, pose une annotation, puis `⌘E` : le dialogue descend de la
-   barre de titre de l'éditeur, au lieu de flotter à part. Enregistre : l'export s'écrit ;
-2. `⌘O`, et sans répondre, lance une capture par ton raccourci : elle doit se faire. Reviens au
-   dialogue, choisis une image : l'éditeur demande d'enregistrer, puis l'ouvre ;
-3. `⌘O` encore, et glisse une image du Finder au-dessus de l'éditeur : l'application reste
-   ouverte. Lâchée là, l'image attend que tu aies répondu au dialogue ;
-4. sur une vignette, *Enregistrer sous…* (`⌘S`) : le dialogue paraît devant elle, et la vignette
-   ne se ferme pas pendant que tu choisis.
-
-Sous Windows, les mêmes gestes avec `Ctrl` : le dialogue reste devant la fenêtre qui l'a demandé.
+1. ouvre une capture dans l'éditeur, pose une annotation, puis `Ctrl+E` : le dialogue reste devant
+   l'éditeur. Enregistre : l'export s'écrit ;
+2. `Ctrl+O`, et sans répondre, lance une capture par ton raccourci : elle doit se faire. Reviens
+   au dialogue, choisis une image : l'éditeur demande d'enregistrer, puis l'ouvre ;
+3. sur une vignette, *Enregistrer sous…* (`Ctrl+S`) : le dialogue paraît devant elle, et la
+   vignette ne se ferme pas pendant que tu choisis.
 
 **Les fichiers s'écrivent jusqu'au disque** (A-24). Une coupure de courant juste après un
 enregistrement ne laisse plus un fichier vide. Rien ne doit se voir : capture, annote,
@@ -1873,7 +1870,7 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
 - pour le skill, à chaque essai : s'il s'est chargé de lui-même, l'image rendue, ce qui
   clochait — et si c'est ce que tu attendais de l'issue, ou s'il te faut aussi un serveur
   MCP, pour Claude Desktop par exemple ;
-- tes réponses aux quatre essais des dialogues, aux six essais des deux écrans, aux six
+- tes réponses aux trois essais des dialogues sous Windows, aux six essais des deux écrans, aux six
   essais du masque, aux douze points et aux cinq essais du cadre ;
 - tes réponses aux essais de la notice — projecteur, loupe, bulle, fond ;
 - l'essai du mode opératoire : le choix, le dialogue, le dossier écrit, et `README.md` tel

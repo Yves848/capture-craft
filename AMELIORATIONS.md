@@ -754,8 +754,8 @@ panique ([analyse](docs/analyse/artcraft-librairies.md#les-dialogues-de-fichiers
 
 **Vu marcher** : les gardes, rouges puis vertes ; sur le Mac, les panneaux réels, en feuille et
 seuls, l'application continuant de tourner ; sous Wine, le dialogue de Windows, validé et annulé ;
-sous Linux, l'éditeur qui ouvre le fichier choisi sans autre geste. **Jamais vus** : un vrai
-Windows, un vrai glisser depuis le Finder, et l'allure des feuilles à l'écran.
+sous Linux, l'éditeur qui ouvre le fichier choisi sans autre geste. Essayé par Yves sur le Mac le
+2026-12-18 : « tout va bien ». **Jamais vu** : un vrai Windows.
 
 ### A-28 — Les mises à jour de l'application
 
