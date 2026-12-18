@@ -7,7 +7,8 @@
         "rule": "design-system-font",
         "value": "familjen grotesk",
         "files": [
-          "site/actifs/site.css"
+          "site/actifs/site.css",
+          "docs/article-linkedin/couverture/couverture.html"
         ],
         "createdAt": "2026-11-27T21:21:51.406Z",
         "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
@@ -16,7 +17,8 @@
         "rule": "design-system-font",
         "value": "ibm plex sans",
         "files": [
-          "site/actifs/site.css"
+          "site/actifs/site.css",
+          "docs/article-linkedin/couverture/couverture.html"
         ],
         "createdAt": "2026-11-27T21:21:51.416Z",
         "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
@@ -25,7 +27,8 @@
         "rule": "design-system-font",
         "value": "jetbrains mono",
         "files": [
-          "site/actifs/site.css"
+          "site/actifs/site.css",
+          "docs/article-linkedin/couverture/couverture.html"
         ],
         "createdAt": "2026-11-27T21:21:51.425Z",
         "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"

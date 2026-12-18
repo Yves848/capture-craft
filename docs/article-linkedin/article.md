@@ -1,6 +1,6 @@
 # Capture-Craft : le même outil de capture d'écran sur Mac et sur PC, que mes agents savent aussi utiliser
 
-![Capture-Craft, la page d'accueil du site : « Un geste, deux systèmes. »](images/00-couverture.jpg)
+![Capture-Craft : « Un geste, deux systèmes. » L'éditeur, avec un journal annoté et sa bibliothèque, et ccraft qui rend la même image dans un terminal.](images/00-couverture.jpg)
 
 Je travaille en alternance sur un MacBook et sur des PC sous Windows. Une bonne partie de
 mon travail d'analyste, de développeur et d'architecte passe par des captures d'écran : la
