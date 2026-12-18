@@ -124,7 +124,7 @@
       },
       "e2": {
         "titre": "Draw the region.",
-        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>F</kbd> takes a window, <kbd>T</kbd> reads the text."
+        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>W</kbd> takes a window, <kbd>T</kbd> reads the text."
       },
       "e3": {
         "titre": "The thumbnail appears.",
@@ -141,7 +141,7 @@
       "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, the thumbnail appears in the corner, the editor annotates the capture, then it joins the library.",
       "consigne": {
         "zone": "Draw a region",
-        "fenetre": "<kbd>F</kbd> a window",
+        "fenetre": "<kbd>W</kbd> a window",
         "texte": "<kbd>T</kbd> text",
         "annuler": "<kbd>Esc</kbd> to cancel"
       },
@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region or a window, on the frozen screen; the window cut out, with its shadow</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -278,7 +278,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Full-screen capture</li><li>Assisted masking</li><li>Crop</li><li>Annotation styles and themes</li>"
+        "liste": "<li>Crop</li><li>Screen capture on Linux</li>"
       }
     },
     "plaque": {
@@ -312,10 +312,10 @@
     },
     "fenetre": {
       "titre": "Capture a window",
-      "a": "After the shortcut, press <kbd>F</kbd> or <kbd>Space</kbd>. A bar at the bottom of the screen shows the mode; you can click it too.",
+      "a": "After the shortcut, press <kbd>W</kbd> or <kbd>Space</kbd>. A bar at the bottom of the screen shows the mode; you can click it too.",
       "b": "Hover over windows: the one under the pointer lights up, with its app’s name.",
       "c": "Click: the window is taken, and the capture carries its app’s name.",
-      "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is."
+      "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is. Capture-Craft’s own editor, library and settings are captured the same way."
     },
     "vignette": {
       "titre": "The thumbnail",

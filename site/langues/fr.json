@@ -124,7 +124,7 @@
       },
       "e2": {
         "titre": "Tracez la zone.",
-        "texte": "La cote donne la taille en pixels réels, la loupe montre les pixels un à un. <kbd>F</kbd> prend une fenêtre, <kbd>T</kbd> lit le texte."
+        "texte": "La cote donne la taille en pixels réels, la loupe montre les pixels un à un. <kbd>W</kbd> prend une fenêtre, <kbd>T</kbd> lit le texte."
       },
       "e3": {
         "titre": "La vignette paraît.",
@@ -141,7 +141,7 @@
       "ecran-alt": "Démonstration dessinée sur la page d’un ticket : l’écran se fige, une zone se trace avec sa cote et sa loupe, la vignette paraît dans le coin, l’éditeur annote la capture, puis elle rejoint la bibliothèque.",
       "consigne": {
         "zone": "Trace une zone",
-        "fenetre": "<kbd>F</kbd> une fenêtre",
+        "fenetre": "<kbd>W</kbd> une fenêtre",
         "texte": "<kbd>T</kbd> du texte",
         "annuler": "<kbd>Échap</kbd> pour annuler"
       },
@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d’une zone ou d’une fenêtre, sur l’écran figé ; la fenêtre détourée, avec son ombre</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l’essai",
@@ -278,7 +278,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Capture de l’écran entier</li><li>Masquage assisté</li><li>Rognage</li><li>Styles et thèmes d’annotation</li>"
+        "liste": "<li>Rognage</li><li>Capture de l’écran sous Linux</li>"
       }
     },
     "plaque": {
@@ -312,10 +312,10 @@
     },
     "fenetre": {
       "titre": "Capturer une fenêtre",
-      "a": "Après le raccourci, appuyez sur <kbd>F</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l’écran, montre le mode ; elle se clique aussi.",
+      "a": "Après le raccourci, appuyez sur <kbd>W</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l’écran, montre le mode ; elle se clique aussi.",
       "b": "Survolez les fenêtres : celle qui est sous le pointeur s’éclaire, avec le nom de son application.",
       "c": "Cliquez : la fenêtre est prise, et la capture porte le nom de son application.",
-      "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l’image. Une fenêtre coupée par le bord de l’écran, ou qui le couvre, n’est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles."
+      "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l’image. Une fenêtre coupée par le bord de l’écran, ou qui le couvre, n’est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles. L’éditeur, la bibliothèque et les réglages de Capture-Craft se capturent de même."
     },
     "vignette": {
       "titre": "La vignette",
