@@ -1294,11 +1294,11 @@ impl raw_window_handle::HasWindowHandle for Poignee {
 }
 
 #[cfg(target_os = "windows")]
-struct Poignee(std::num::NonZeroIsize);
+pub struct Poignee(std::num::NonZeroIsize);
 
 #[cfg(target_os = "windows")]
 impl Poignee {
-    fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
+    pub fn de_la_fenetre(titre: &str) -> Result<Poignee, String> {
         use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
         use windows::core::{HSTRING, PCWSTR};
         let fenetre =
@@ -1321,6 +1321,16 @@ impl raw_window_handle::HasWindowHandle for Poignee {
         );
         // La fenêtre appartient à ce processus, et vit tant que la bibliothèque est ouverte.
         Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(brute) })
+    }
+}
+
+/// Un dialogue de fichiers demande les deux à la fenêtre qui le porte (A-23).
+#[cfg(target_os = "windows")]
+impl raw_window_handle::HasDisplayHandle for Poignee {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        Ok(raw_window_handle::DisplayHandle::windows())
     }
 }
 

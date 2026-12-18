@@ -38,6 +38,7 @@ mod chrome;
 mod composants;
 mod configuration;
 mod copie;
+mod dialogues;
 mod disque;
 mod epingle;
 mod fichiers;

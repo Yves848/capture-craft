@@ -56,6 +56,7 @@ use crate::bibliotheque::{
 use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
 use crate::configuration::{self, Partage};
+use crate::dialogues::{self, Demande, Dialogue, Place};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
 use crate::mode_operatoire::{self, Etape, Issue};
@@ -220,6 +221,8 @@ pub struct Gestionnaire {
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
     dossier_d_export: Option<PathBuf>,
+    /// Le dialogue qui choisit où exporter le mode opératoire, ouvert.
+    choix_du_dossier: Option<Dialogue<()>>,
     apercus: Apercus,
     preparee: Option<Preparee>,
     message: Option<Message>,
@@ -290,6 +293,7 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             dossier_d_export: None,
+            choix_du_dossier: None,
             apercus: Apercus::lancer(ctx, hote),
             preparee: None,
             message: None,
@@ -905,25 +909,31 @@ impl Gestionnaire {
             // L'échec est dans le dialogue, qui reste ouvert avec ce qu'on y a tapé.
             Some(Err(_)) | None => {}
         }
-        match dialogue.afficher(ctx, &mut self.apercus) {
+        let issue = dialogue.afficher(ctx, &mut self.apercus);
+        self.repondre_au_mode_operatoire(issue);
+        let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
+        if let Some(((), Some(parent))) = choisi {
+            let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+            if let Some(dialogue) = &mut self.mode_operatoire {
+                dialogue.lancer(parent.clone(), tampon, ctx, self.hote);
+            }
+            self.dossier_d_export = Some(parent);
+        }
+    }
+
+    /// Ce que demande le dialogue de l'export : renoncer, ou choisir où écrire.
+    fn repondre_au_mode_operatoire(&mut self, issue: Option<Issue>) {
+        // On choisit déjà où : l'export attend la réponse, et reste celui qu'elle concerne.
+        if self.choix_du_dossier.is_some() {
+            return;
+        }
+        match issue {
             Some(Issue::Annuler) => self.mode_operatoire = None,
             Some(Issue::Exporter) => {
-                // Sous macOS, une application sans icône dans le Dock montrerait son
-                // dialogue derrière celle qui a la main.
-                plateforme::au_premier_plan();
                 let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
-                let mut choix =
-                    rfd::FileDialog::new().set_title(tr().mode_operatoire.choisir_le_dossier);
-                if let Some(depart) = depart {
-                    choix = choix.set_directory(depart);
-                }
-                if let Some(parent) = choix.pick_folder() {
-                    let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-                    if let Some(dialogue) = &mut self.mode_operatoire {
-                        dialogue.lancer(parent.clone(), tampon, ctx, self.hote);
-                    }
-                    self.dossier_d_export = Some(parent);
-                }
+                let demande = Demande::dossier(tr().mode_operatoire.choisir_le_dossier)
+                    .depuis(depart.as_deref());
+                self.choix_du_dossier = Some(Dialogue::nouveau(demande, ()));
             }
             None => {}
         }
@@ -2656,6 +2666,38 @@ mod tests {
         fenetre.recherche = "safari".into();
         fenetre.filtrer();
         assert_eq!(choisies(&fenetre), [safari.clone()]);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Pendant qu'on choisit le dossier (A-23), l'export ne se referme pas et n'en demande pas
+    /// un second : la réponse irait sinon à un autre export, ou se perdrait.
+    #[test]
+    fn l_export_attend_le_choix_du_dossier() {
+        let racine = dossier("dialogue-export");
+        let safari = ranger(&Bibliotheque::a(racine.clone()), 9, "Safari");
+        let ctx = egui::Context::default();
+        let mut fenetre = Gestionnaire::new(
+            &ctx,
+            &racine,
+            Partage::depuis(Err("pas de configuration".into())),
+        );
+        lire(&mut fenetre);
+        fenetre.faire(Geste::Choisir(safari));
+        fenetre.faire(Geste::ModeOperatoire);
+        fenetre.repondre_au_mode_operatoire(Some(Issue::Exporter));
+        let choix =
+            |f: &mut Gestionnaire| dialogues::suivre(&mut f.choix_du_dossier, &ctx, Place::Fenetre);
+        assert!(choix(&mut fenetre).is_none());
+        for issue in [Issue::Exporter, Issue::Annuler] {
+            fenetre.repondre_au_mode_operatoire(Some(issue));
+            assert!(fenetre.mode_operatoire.is_some());
+            assert!(choix(&mut fenetre).is_none());
+            assert_eq!(dialogues::essai::ouverts().len(), 1);
+        }
+        dialogues::essai::repondre(None);
+        assert_eq!(choix(&mut fenetre), Some(((), None)));
+        fenetre.repondre_au_mode_operatoire(Some(Issue::Annuler));
+        assert!(fenetre.mode_operatoire.is_none());
         let _ = std::fs::remove_dir_all(&racine);
     }
 

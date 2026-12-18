@@ -26,6 +26,7 @@ use crate::apparence;
 use crate::bibliotheque::{Corbeille, CorbeilleDuSysteme};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration;
+use crate::dialogues::{self, Dialogue, Place};
 use crate::fichiers;
 use crate::langue::tr;
 use crate::textes;
@@ -234,6 +235,8 @@ pub struct Tiroir {
     vignettes: HashMap<(Cle, u32), egui::TextureHandle>,
     choisi: Option<Cle>,
     demandes: Vec<Demande>,
+    /// Le dialogue qui choisit l'image à importer, ouvert.
+    import: Option<Dialogue<()>>,
 }
 
 impl Default for Tiroir {
@@ -252,6 +255,20 @@ impl Tiroir {
             vignettes: HashMap::new(),
             choisi: None,
             demandes: Vec::new(),
+            import: None,
+        }
+    }
+
+    /// Le dialogue de l'import est ouvert.
+    pub fn importe(&self) -> bool {
+        self.import.is_some()
+    }
+
+    /// Ouvre le dialogue de l'import s'il est demandé, et importe l'image qu'on y choisit.
+    pub fn recevoir_l_import(&mut self, ctx: &egui::Context) {
+        if let Some(((), Some(fichier))) = dialogues::suivre(&mut self.import, ctx, Place::Fenetre)
+        {
+            self.importer(&fichier);
         }
     }
 
@@ -314,16 +331,16 @@ impl Tiroir {
         }
     }
 
-    fn importer(&mut self) {
+    fn demander_l_import(&mut self) {
         let t = &tr().tampons;
-        let Some(fichier) = rfd::FileDialog::new()
-            .set_title(t.choisir_une_image)
-            .add_filter(t.image_png, &["png"])
-            .pick_file()
-        else {
-            return;
-        };
-        match self.dossier.clone().and_then(|d| importer(&d, &fichier)) {
+        let demande = dialogues::Demande::ouvrir(t.choisir_une_image, t.image_png, &["png"]);
+        self.import
+            .get_or_insert_with(|| Dialogue::nouveau(demande, ()));
+    }
+
+    fn importer(&mut self, fichier: &Path) {
+        let t = &tr().tampons;
+        match self.dossier.clone().and_then(|d| importer(&d, fichier)) {
             Ok(modele) => {
                 self.choisir(Some(&modele));
                 self.miens.insert(0, modele);
@@ -507,7 +524,7 @@ impl Tiroir {
                                 self.demandes.push(Demande::Detourer(!detourage));
                             }
                             if composants::bouton_secondaire(ui, t.importer).clicked() {
-                                self.importer();
+                                self.demander_l_import();
                             }
                         });
                         if detourage {

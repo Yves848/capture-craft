@@ -143,12 +143,19 @@ s'arrête net. La garde qui panique est bien dans le winit 0.30.13 de Capture-Cr
 (`src/platform_impl/macos/event_handler.rs:135`) — et aussi dans le fork d'ArtCraft : c'est la
 façon d'ouvrir le dialogue qui évite la panne, pas winit.
 
-- **Pas établi :** je ne l'ai pas reproduit ; il faut l'écran du Mac.
-- **Ce qu'on perdrait :** les annotations non enregistrées.
+- **Mesuré depuis, le 2026-12-18 : la panne ne se produit pas** avec le winit 0.30.13 de
+  Capture-Craft, sous macOS 27. Un banc a ouvert le vrai `NSOpenPanel` au milieu d'un événement
+  de winit, puis a envoyé à la fenêtre le survol d'un fichier. winit l'a mis en file, pour le
+  seul mode par défaut de la boucle, que le panneau modal ne sert pas ; il l'a livré une fois le
+  dialogue fermé, sans paniquer. Le survol était envoyé par programme : un vrai glisser depuis
+  le Finder n'a pas été essayé.
+- **Ce qui restait vrai :** l'application se figeait tant que le dialogue était ouvert, et il
+  n'était attaché à aucune fenêtre. C'est ce qu'A-23 corrige.
+- **Ce qu'on aurait perdu :** les annotations non enregistrées.
 - **Le geste qui la déclencherait** n'a rien d'exotique : l'éditeur accepte les images qu'on
   y glisse (`app/src/appli.rs:600`).
 
-Le remède : ne jamais ouvrir de dialogue au milieu du traitement d'un événement. On le
+Le remède proposé alors : ne jamais ouvrir de dialogue au milieu du traitement d'un événement. On le
 demande, il s'ouvre sans boucle modale, la réponse se lit à une image suivante. C'est ce que
 fait `craft-dialogs`. Le `rfd` que l'application a déjà le permet aussi : ses dialogues
 asynchrones s'ouvrent sous macOS en feuille, par `beginSheetModalForWindow`, sans boucle
@@ -158,6 +165,10 @@ bonne —, et retombe sur la boucle modale s'il n'en trouve aucune. Ma recommand
 confirmer la panne sur le Mac, puis passer les quatre dialogues à ce modèle, avec le `rfd` de
 l'application. `craft-dialogs` reste la référence de la
 file d'attente et des réponses différées, et un recours si la version maison accroche.
+
+**Fait, autrement sur un point** (`app/src/dialogues.rs`) : huit dialogues, et non quatre. Sous
+macOS, AppKit est appelé directement, sans `rfd` : un dialogue demandé par le menu de l'icône ou
+une carte n'a pas de fenêtre où s'attacher, et `rfd` en aurait pris une au hasard.
 
 ### L'écriture sur le disque (A-24)
 
@@ -212,8 +223,8 @@ Toutes reviennent à Yves. Ma recommandation suit chacune.
 
 - **Rien n'a été lancé à l'écran** : les compilations et les tests vont jusqu'au code, pas
   jusqu'au comportement. Les forks n'ont pas été essayés sur la saisie des accents.
-- **La panne des dialogues n'est pas reproduite.** Elle est décrite par ArtCraft, et la garde
-  de winit qui la produit est bien dans l'application ; l'essai est à faire sur le Mac.
+- **La panne des dialogues n'est pas reproduite.** Elle est décrite par ArtCraft ; un banc sur
+  le Mac, le 2026-12-18, ne l'a pas produite ([A-23](#les-dialogues-de-fichiers-a-23)).
 - **Le code de `craft-ui` n'a pas été jugé** au-delà de ses README, de ses documents et de sa
   compilation.
 - **Aucun contact avec ArtCraft**, ni au sujet du tag absent, ni à celui de l'API du fork qui

@@ -32,6 +32,7 @@ use crate::cadres::{self, ReglagesCadre, Style, palette_du_cadre};
 use crate::chrome::{self, Apercu, Element, Evenement, Genre, Groupe, Menu, Reglage, Section};
 use crate::composants::{self, Message, Reponse};
 use crate::configuration::{self, Partage, Tampon};
+use crate::dialogues::{self, Dialogue, Place};
 use crate::styles::{self, Styles, refus_du_nom};
 
 /// La clé du bouton Copier de l'éditeur, qui confirme la copie d'une coche.
@@ -358,6 +359,15 @@ enum EnAttente {
     Ouvrir(Source),
 }
 
+/// Ce que fera la réponse au dialogue de fichiers (A-23).
+enum SuiteDuDialogue {
+    Ouvrir,
+    /// Placer l'image collée, l'enregistrer, puis faire ce qui attendait qu'elle le soit.
+    Enregistrer(Option<EnAttente>),
+    /// Écrire cette image, aplatie quand on l'a demandée, au filigrane de ce tampon.
+    Exporter(ImageRvba, Tampon),
+}
+
 pub struct Appli {
     rendeur: Rendeur,
     capture: Option<Capture>,
@@ -382,6 +392,12 @@ pub struct Appli {
     damier: Option<egui::TextureHandle>,
     message: Option<Message>,
     en_attente: Option<EnAttente>,
+    /// Le dialogue de fichiers ouvert.
+    dialogue: Option<Dialogue<SuiteDuDialogue>>,
+    /// Ce qu'on a demandé pendant qu'un dialogue était ouvert : fait une fois qu'on y a
+    /// répondu. Sa réponse vaut pour la capture qui l'a demandé, qui ne change donc pas d'ici
+    /// là.
+    apres_le_dialogue: Option<EnAttente>,
     fermeture_permise: bool,
     titre: String,
     donner_le_focus_au_texte: bool,
@@ -440,6 +456,8 @@ impl Appli {
             damier: None,
             message: None,
             en_attente: None,
+            dialogue: None,
+            apres_le_dialogue: None,
             fermeture_permise: false,
             titre: String::new(),
             donner_le_focus_au_texte: false,
@@ -506,16 +524,28 @@ impl Appli {
     /// Demande la fermeture, comme le bouton de la fenêtre : la question d'enregistrer est
     /// posée s'il le faut.
     pub fn demander_la_fermeture(&mut self) {
-        if self.a_perdre() {
+        if self.dialogue_ouvert() {
+            self.apres_le_dialogue = Some(EnAttente::Fermer);
+        } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Fermer);
         } else {
             self.fermer = true;
         }
     }
 
-    /// La question d'enregistrer avant de fermer est posée, sans réponse encore.
+    /// La fermeture demandée attend une réponse : à la question d'enregistrer, ou à un
+    /// dialogue de fichiers.
     pub fn attend_une_reponse(&self) -> bool {
-        matches!(self.en_attente, Some(EnAttente::Fermer))
+        let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
+            SuiteDuDialogue::Enregistrer(ensuite) => ensuite.as_ref(),
+            SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Exporter(..) => None,
+        });
+        // Ce qu'on a demandé en dernier l'emporte.
+        let attendu = self.apres_le_dialogue.as_ref().or(au_dialogue);
+        matches!(
+            attendu.or(self.en_attente.as_ref()),
+            Some(EnAttente::Fermer)
+        )
     }
 
     /// L'image visible de la bibliothèque ouverte ici : la fenêtre de la bibliothèque ne la
@@ -571,7 +601,9 @@ impl Appli {
     // --- Ouvrir, enregistrer, exporter, copier -----------------------------------------
 
     fn ouvrir(&mut self, source: Source) {
-        if self.a_perdre() {
+        if self.dialogue_ouvert() {
+            self.apres_le_dialogue = Some(EnAttente::Ouvrir(source));
+        } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Ouvrir(source));
         } else {
             self.charger(source);
@@ -622,21 +654,84 @@ impl Appli {
     }
 
     fn dialogue_ouvrir(&mut self) {
-        let mut dialogue = rfd::FileDialog::new()
-            .set_title(tr().editeur.ouvrir_une_capture)
-            .add_filter(tr().editeur.capture_ou_document, &["png", "json"]);
-        if let Some(dossier) = self.capture.as_ref().and_then(|c| c.ouvert.dossier()) {
-            dialogue = dialogue.set_directory(dossier);
-        }
-        if let Some(chemin) = dialogue.pick_file() {
-            self.ouvrir(Source::Fichier(chemin));
+        let demande = dialogues::Demande::ouvrir(
+            tr().editeur.ouvrir_une_capture,
+            tr().editeur.capture_ou_document,
+            &["png", "json"],
+        )
+        .depuis(self.capture.as_ref().and_then(|c| c.ouvert.dossier()));
+        self.demander(demande, SuiteDuDialogue::Ouvrir);
+    }
+
+    /// Un dialogue de fichiers est ouvert : le sien, ou celui du tiroir des tampons.
+    fn dialogue_ouvert(&self) -> bool {
+        self.dialogue.is_some() || self.tampons.importe()
+    }
+
+    /// Demande un dialogue de fichiers : il s'ouvre à la fin de la passe. Un seul à la fois,
+    /// et pas sur la question d'enregistrer.
+    fn demander(&mut self, demande: dialogues::Demande, suite: SuiteDuDialogue) {
+        if !self.dialogue_ouvert() && self.en_attente.is_none() {
+            self.dialogue = Some(Dialogue::nouveau(demande, suite));
         }
     }
 
-    /// Enregistre le document. Rend vrai s'il l'est. Une capture faite pour le presse-papiers
-    /// entre dans la bibliothèque, dans le projet en cours, comme une capture rangée (issue
-    /// #73) ; une image collée demande où.
+    /// Ouvre le dialogue demandé, et fait ce que sa réponse permet ; puis ce qu'on a demandé
+    /// pendant qu'il était ouvert.
+    fn suivre_le_dialogue(&mut self, ctx: &egui::Context) {
+        if let Some((suite, choisi)) = dialogues::suivre(&mut self.dialogue, ctx, Place::Fenetre) {
+            ctx.request_repaint();
+            if let Some(chemin) = choisi {
+                match suite {
+                    SuiteDuDialogue::Ouvrir => self.ouvrir(Source::Fichier(chemin)),
+                    SuiteDuDialogue::Enregistrer(ensuite) => {
+                        // Une capture demandée entre-temps s'ouvre : on ne ferme plus.
+                        let ensuite = ensuite.filter(|_| self.apres_le_dialogue.is_none());
+                        self.placer_et_enregistrer(&chemin, ensuite)
+                    }
+                    SuiteDuDialogue::Exporter(image, tampon) => {
+                        self.ecrire_l_export(&chemin, &image, &tampon)
+                    }
+                }
+            }
+        }
+        if self.dialogue_ouvert() {
+            return;
+        }
+        match self.apres_le_dialogue.take() {
+            Some(EnAttente::Fermer) => self.demander_la_fermeture(),
+            Some(EnAttente::Ouvrir(source)) => self.ouvrir(source),
+            None => return,
+        }
+        ctx.request_repaint();
+    }
+
+    /// Enregistre l'image collée en `image`, le fichier choisi, puis fait `ensuite`.
+    fn placer_et_enregistrer(&mut self, image: &Path, ensuite: Option<EnAttente>) {
+        let Some(capture) = &mut self.capture else {
+            return;
+        };
+        let ancien = capture.edition.document().origine.fichier.clone();
+        match fichiers::placer(&mut capture.ouvert, image) {
+            Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
+            Err(erreur) => {
+                self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
+                return;
+            }
+        }
+        self.enregistrer_puis(ensuite);
+    }
+
+    /// Enregistre le document. Rend vrai s'il l'est déjà, faux s'il ne l'est pas, ou pas
+    /// encore. Une capture faite pour le presse-papiers entre dans la bibliothèque, dans le
+    /// projet en cours, comme une capture rangée (issue #73) ; une image collée demande où.
     fn enregistrer(&mut self) -> bool {
+        self.enregistrer_puis(None)
+    }
+
+    /// Enregistre, puis fait `ensuite` — tout de suite, ou une fois qu'on a dit où. Un échec,
+    /// ou un dialogue annulé, y renonce.
+    fn enregistrer_puis(&mut self, ensuite: Option<EnAttente>) -> bool {
         let projet = self.configuration.projet();
         let Some(capture) = &mut self.capture else {
             return false;
@@ -670,23 +765,26 @@ impl Appli {
             }
         }
         if capture.ouvert.chemin.is_none() {
-            let Some(image) = rfd::FileDialog::new()
-                .set_title(tr().editeur.enregistrer_la_capture)
-                .set_file_name(capture.ouvert.nom())
-                .add_filter(tr().commun.image_png, &["png"])
-                .save_file()
-            else {
-                return false;
-            };
-            let ancien = capture.edition.document().origine.fichier.clone();
-            match fichiers::placer(&mut capture.ouvert, &image) {
-                Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
-                Err(erreur) => {
-                    self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
-                    return false;
-                }
-            }
+            let demande = dialogues::Demande::enregistrer(
+                tr().editeur.enregistrer_la_capture,
+                capture.ouvert.nom(),
+                tr().commun.image_png,
+            );
+            self.demander(demande, SuiteDuDialogue::Enregistrer(ensuite));
+            return false;
         }
+        let enregistree = self.ecrire_le_document();
+        if enregistree {
+            self.poursuivre(ensuite);
+        }
+        enregistree
+    }
+
+    /// Écrit le document à sa place, et dit ce qu'il en est. Rend vrai s'il est écrit.
+    fn ecrire_le_document(&mut self) -> bool {
+        let Some(capture) = &mut self.capture else {
+            return false;
+        };
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document(), &tampon) {
             Ok(chemin) => {
@@ -745,6 +843,9 @@ impl Appli {
     }
 
     fn exporter(&mut self) {
+        if self.dialogue_ouvert() {
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let Some(image) = self.aplatie(&tampon) else {
             return;
@@ -752,22 +853,22 @@ impl Appli {
         let Some(capture) = &self.capture else {
             return;
         };
-        let mut dialogue = rfd::FileDialog::new()
-            .set_title(tr().editeur.exporter_l_image_annotee)
-            .set_file_name(capture.ouvert.nom_d_export())
-            .add_filter(tr().commun.image_png, &["png"]);
-        if let Some(dossier) = capture.ouvert.dossier() {
-            dialogue = dialogue.set_directory(dossier);
-        }
-        let Some(chemin) = dialogue.save_file() else {
-            return;
-        };
-        match fichiers::exporter(&chemin, &image) {
+        let demande = dialogues::Demande::enregistrer(
+            tr().editeur.exporter_l_image_annotee,
+            &capture.ouvert.nom_d_export(),
+            tr().commun.image_png,
+        )
+        .depuis(capture.ouvert.dossier());
+        self.demander(demande, SuiteDuDialogue::Exporter(image, tampon));
+    }
+
+    fn ecrire_l_export(&mut self, chemin: &Path, image: &ImageRvba, tampon: &Tampon) {
+        match fichiers::exporter(chemin, image) {
             Ok(()) => {
                 let nom = chemin.file_name().unwrap_or_default().to_string_lossy();
                 let texte = configuration::avec_note(
                     tr().editeur.exporte,
-                    &tampon,
+                    tampon,
                     &(tr().commun.deux_points)("", &nom),
                 );
                 if tampon.alerte() {
@@ -1359,16 +1460,17 @@ impl Appli {
         if !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
-        if !self.fermeture_permise && self.a_perdre() {
+        if !self.fermeture_permise && (self.a_perdre() || self.dialogue_ouvert()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.en_attente = Some(EnAttente::Fermer);
+            self.demander_la_fermeture();
         } else {
             self.fermer = true;
         }
     }
 
     fn confirmation(&mut self, ctx: &egui::Context) {
-        if self.en_attente.is_none() {
+        // L'import d'un tampon peut être ouvert : la question attend qu'on y ait répondu.
+        if self.en_attente.is_none() || self.dialogue_ouvert() {
             return;
         }
         // Une capture faite pour le presse-papiers (issue #73) : en partir copie son image
@@ -1404,18 +1506,18 @@ impl Appli {
             &(e.annotations_non_enregistrees)(&nom),
             [c.enregistrer, c.ne_pas_enregistrer, c.annuler],
         );
-        let poursuivre = match choix {
-            None => return,
-            Some(Reponse::Annuler) => false,
-            Some(Reponse::Autre) => true,
-            Some(Reponse::Principale) => self.enregistrer(),
+        let Some(choix) = choix else {
+            return;
         };
         let en_attente = self.en_attente.take();
         self.copie_refusee = false;
-        if !poursuivre {
-            return;
+        match choix {
+            Reponse::Annuler => {}
+            Reponse::Autre => self.poursuivre(en_attente),
+            Reponse::Principale => {
+                self.enregistrer_puis(en_attente);
+            }
         }
-        self.poursuivre(en_attente);
     }
 
     /// Ce que la réponse permet : fermer, ou ouvrir l'autre capture.
@@ -2930,6 +3032,7 @@ impl Appli {
     /// Ce que le tiroir des tampons demande, la zone à détourer que la toile a tracée, et le
     /// dialogue du détourage.
     fn suivre_les_tampons(&mut self, ctx: &egui::Context) {
+        self.tampons.recevoir_l_import(ctx);
         if let Some(c) = &mut self.capture
             && let Some(zone) = c.edition.prendre_la_zone_a_detourer()
         {
@@ -4275,6 +4378,7 @@ impl Appli {
         self.bandeau(&ctx);
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
+        self.suivre_le_dialogue(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
@@ -5152,6 +5256,105 @@ mod tests {
         // La question reste posée aux passes suivantes, sans recopier.
         assert_eq!(repondre(&mut appli, &ctx), 0);
         assert!(appli.attend_une_reponse());
+    }
+
+    // --- Les dialogues de fichiers (A-23) ---------------------------------------------------
+
+    use super::{Place, Source, dialogues};
+
+    /// Une passe du dialogue de fichiers.
+    fn passe_du_dialogue(appli: &mut Appli, ctx: &egui::Context) {
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+            appli.suivre_le_dialogue(ui.ctx())
+        });
+        sortie.textures_delta.clear();
+    }
+
+    /// L'éditeur, sur une image collée et annotée : l'enregistrer demande où.
+    fn collee(ctx: &egui::Context, nom: &str) -> (Appli, PathBuf) {
+        apparence::installer(ctx);
+        let racine = dossier(nom);
+        std::fs::create_dir_all(&racine).unwrap();
+        let mut appli = Appli::new(ctx, None, Ok(racine.clone()), sans_configuration());
+        let image = ImageRvba::new(8, 6, vec![200; 8 * 6 * 4]).unwrap();
+        appli.ouvrir(Source::Image(image));
+        annoter(&mut appli);
+        (appli, racine)
+    }
+
+    /// La garde : pendant que le dialogue est ouvert, la bibliothèque ou une carte peut
+    /// demander une autre capture. La réponse vaut pour celle qui l'a demandé ; l'autre
+    /// s'ouvre ensuite, et n'est ni perdue, ni écrite à la place de la première.
+    #[test]
+    fn la_reponse_au_dialogue_vaut_pour_la_capture_qui_l_a_demande() {
+        let ctx = egui::Context::default();
+        let (mut appli, racine) = collee(&ctx, "dialogue-autre-capture");
+        let safari = ranger(&racine, 7, "Safari");
+        let avant = std::fs::read(&safari).unwrap();
+        assert!(!appli.enregistrer());
+        passe_du_dialogue(&mut appli, &ctx);
+        assert_eq!(
+            dialogues::essai::ouverts(),
+            [(dialogues::Genre::Enregistrer, Place::Fenetre)]
+        );
+
+        appli.ouvrir_fichier(&safari);
+        assert!(appli.en_attente.is_none() && ouverte(&appli).is_none());
+
+        dialogues::essai::repondre(Some(&racine.join("collee.png")));
+        passe_du_dialogue(&mut appli, &ctx);
+        let ecrit = crate::fichiers::ouvrir(&racine.join("collee.json")).unwrap();
+        assert_eq!(ecrit.document.annotations.len(), 1);
+        assert_eq!(ecrit.origine.image().largeur(), 8, "l'image collée");
+        assert_eq!(std::fs::read(&safari).unwrap(), avant);
+        assert_eq!(
+            ouverte(&appli),
+            Some(safari.as_path()),
+            "elle s'ouvre après"
+        );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// « Enregistrer » avant de fermer, sur une image collée : l'éditeur ne se ferme qu'une
+    /// fois l'image écrite, et *Quitter* l'attend. Annuler le dialogue annule la fermeture,
+    /// sans rien perdre.
+    #[test]
+    fn fermer_attend_que_l_image_soit_enregistree() {
+        let ctx = egui::Context::default();
+        let (mut appli, racine) = collee(&ctx, "dialogue-fermer");
+        for choisi in [None, Some(racine.join("collee.png"))] {
+            appli.demander_la_fermeture();
+            let en_attente = appli.en_attente.take();
+            assert!(!appli.enregistrer_puis(en_attente));
+            passe_du_dialogue(&mut appli, &ctx);
+            assert!(!appli.fermer);
+            assert!(appli.attend_une_reponse(), "« Quitter » attend la réponse");
+            dialogues::essai::repondre(choisi.as_deref());
+            passe_du_dialogue(&mut appli, &ctx);
+            assert_eq!(appli.fermer, choisi.is_some());
+            assert_eq!(appli.est_modifie(), choisi.is_none());
+            assert!(!appli.attend_une_reponse());
+        }
+        assert!(racine.join("collee.json").exists());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// *Quitter*, depuis l'icône, pendant qu'un export choisit où s'écrire : l'export
+    /// s'écrit, puis la fermeture reprend — et demande d'enregistrer.
+    #[test]
+    fn quitter_attend_la_fin_du_dialogue() {
+        let ctx = egui::Context::default();
+        let (mut appli, racine) = collee(&ctx, "dialogue-quitter");
+        appli.exporter();
+        passe_du_dialogue(&mut appli, &ctx);
+        appli.demander_la_fermeture();
+        assert!(appli.en_attente.is_none() && !appli.fermer);
+        assert!(appli.attend_une_reponse());
+        dialogues::essai::repondre(Some(&racine.join("export.png")));
+        passe_du_dialogue(&mut appli, &ctx);
+        assert!(racine.join("export.png").exists());
+        assert!(matches!(appli.en_attente, Some(EnAttente::Fermer)));
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     // --- Accoler une capture déposée (issue #37, ADR 0036) ---------------------------------

@@ -53,17 +53,6 @@ recommandation : ne pas construire l'interface sur `craft-ui` (D1) ; corriger le
 et l'écriture dans l'application, sur le principe de `craft-dialogs` et de `craft-atomic`,
 sans en dépendre (D2 : A-23, A-24) ; garder les forks en réserve pour les accents (D3 : A-16).
 
-### A-23 — Les dialogues de fichiers ne bloquent plus la boucle d'événements
-
-**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
-
-Ouvrir, Enregistrer, Exporter et le logo du filigrane passent par `rfd::FileDialog`, qui
-bloque, sans fenêtre parente. Sous macOS, d'après ArtCraft, un fichier glissé au-dessus de la
-fenêtre pendant que le dialogue est ouvert fait paniquer winit, et l'application s'arrête net,
-avec les annotations non enregistrées. Pas reproduit : **à confirmer sur le Mac** — l'essai
-est dans `essai/A-ESSAYER.md`. Puis : les dialogues asynchrones de `rfd`, attachés à leur
-fenêtre, la réponse lue à une image suivante — voir l'[analyse](docs/analyse/artcraft-librairies.md#les-dialogues-de-fichiers-a-23).
-
 ### A-26 — Publier aussi sur GitHub, au format du lanceur d'ArtCraft
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #25, issue #13
@@ -575,40 +564,6 @@ le PC ; `ccraft.exe` appelé par un agent ; un mode opératoire ou une recherche
 bibliothèque menés par un agent. **En attente d'Yves** : l'essai sur le Mac et le PC
 (`essai/A-ESSAYER.md`) — et s'il faut aussi un serveur MCP pour un client sans terminal.
 
-### A-28 — Les mises à jour de l'application
-
-**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-20 · **Provenance :** issue #28
-
-Une version publiée cherche la suivante dans les releases du projet, au lancement puis chaque
-jour, la télécharge par le `curl` du système, la vérifie — l'empreinte de `SHA256SUMS`, et
-sous macOS la signature de l'équipe Developer ID et Gatekeeper —, et remplace l'application,
-et `ccraft` posé à côté d'elle, par renommage ; elle prend au relancement, que l'utilisateur
-déclenche. Trois modes dans les réglages : *automatiques*, par défaut, *proposées*, *à la
-demande*
-([ADR 0026](docs/adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
-Seule une version construite pour un tag porte la marque de publication qui la fait se
-mettre à jour ; les scripts de publication la vérifient. **Vu marcher** : sous Linux, le
-parcours entier contre un serveur d'essai, avec le refus d'une archive substituée ; sous
-Xvfb, l'application elle-même — la version trouvée et installée, l'accueil et les réglages
-qui le disent, *Relancer* qui ferme l'ancienne et ouvre la nouvelle, l'échec d'un dossier
-fermé en écriture ; sur le Mac, l'installation de la vraie 0.3.0 téléchargée, sa signature
-vérifiée, et le refus d'un paquet retouché, d'une autre version que l'annoncée, d'une autre
-équipe. Publiée dans la 0.4.0 ; sous Linux, la 0.4.0 publiée, se faisant passer pour une
-0.3.0, s'est remplacée par la release réelle.
-
-**Vu marcher, le 2026-12-18, de la 0.14.0 publiée à la 0.15.0 publiée** : sur le Mac d'Yves,
-l'application installée s'est remplacée et relancée, relevé dans le journal du système et dans
-l'environnement du processus ; sous Wine, l'exécutable Windows s'est remplacé pendant qu'il
-tournait, `ccraft.exe` avec lui, dans un dossier à espace et accent, puis *Relancer* a ouvert
-la nouvelle version et effacé le chantier. Wine y emploie un `curl` sous Schannel et un
-`bsdtar` de MSYS2, pas ceux de Microsoft.
-
-**Corrigé ensuite, pas encore publié** : une installation automatique qui échoue se retente au
-bout d'une heure, et non le lendemain, garde vue rouge ; la version simulée ne se dit plus
-« d'essai ». **Jamais vus** : un vrai Windows, dont le réseau d'entreprise de l'issue #51 ; le
-menu de l'icône ; renoncer à la relance à l'alerte d'enregistrement. **En attente d'Yves** :
-l'essai sur un PC, ou sa décision de fermer l'issue sans lui.
-
 ### A-27 — L'interface en anglais et en français
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #26, issue #27, issue #13
@@ -638,10 +593,9 @@ La voie : une « community app » du lanceur d'ArtCraft, comme SolidCraft et Mai
 seul un mainteneur peut accepter — voir l'[analyse](docs/analyse/artcraft.md). Décisions
 d'Yves du 2026-11-20 : le nom est gardé, et chaque message signale l'homonyme ; un miroir
 GitHub aux *releases* lisibles par le lanceur (A-26) ; l'anglais avant la demande au lanceur
-(A-27) ; la signature macOS est déjà faite (A-7). **En attente d'Yves** : poster, de son
-compte GitHub, le commentaire prêt sur artcraft#2148 — le premier contact ; aucun message
-n'est parti. Puis, A-26 et A-27 faites, la demande sur le lanceur, dont le brouillon est
-dans l'analyse.
+(A-27) ; la signature macOS est déjà faite (A-7). Le premier message est parti le 2026-11-20
+([plan de diffusion](docs/plan-de-diffusion.md)). Reste, A-26 et A-27 faites, la demande sur
+le lanceur, dont le brouillon est dans l'analyse.
 
 ### A-21 — Le cadre d'une capture
 
@@ -784,6 +738,58 @@ trancher avant le code — proposé dans l'issue : en dernier, sur l'image déj�
 masquée.
 
 ## Fait
+
+### A-23 — Les dialogues de fichiers ne bloquent plus la boucle d'événements
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
+
+Les huit dialogues de fichiers s'ouvrent attachés à leur fenêtre, ou seuls pour le menu de
+l'icône et les cartes, sans figer l'application ; leur réponse se lit à une passe suivante
+(`app/src/dialogues.rs`). Elle vaut pour la capture qui l'a demandée : une autre capture, une
+fermeture ou *Quitter* demandés entre-temps attendent qu'on ait répondu.
+
+**La panne qu'ArtCraft décrit ne se produit pas ici** : sur le Mac, avec le winit de
+l'application, le survol d'un fichier pendant un dialogue bloquant attend la fermeture, sans
+panique ([analyse](docs/analyse/artcraft-librairies.md#les-dialogues-de-fichiers-a-23)).
+
+**Vu marcher** : les gardes, rouges puis vertes ; sur le Mac, les panneaux réels, en feuille et
+seuls, l'application continuant de tourner ; sous Wine, le dialogue de Windows, validé et annulé ;
+sous Linux, l'éditeur qui ouvre le fichier choisi sans autre geste. **Jamais vus** : un vrai
+Windows, un vrai glisser depuis le Finder, et l'allure des feuilles à l'écran.
+
+### A-28 — Les mises à jour de l'application
+
+**Type :** Tâche · **Priorité :** Critique · **Échéance :** 2026-11-20 · **Provenance :** issue #28
+
+Une version publiée cherche la suivante dans les releases du projet, au lancement puis chaque
+jour, la télécharge par le `curl` du système, la vérifie — l'empreinte de `SHA256SUMS`, et
+sous macOS la signature de l'équipe Developer ID et Gatekeeper —, et remplace l'application,
+et `ccraft` posé à côté d'elle, par renommage ; elle prend au relancement, que l'utilisateur
+déclenche. Trois modes dans les réglages : *automatiques*, par défaut, *proposées*, *à la
+demande*
+([ADR 0026](docs/adr/0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md)).
+Seule une version construite pour un tag porte la marque de publication qui la fait se
+mettre à jour ; les scripts de publication la vérifient. **Vu marcher** : sous Linux, le
+parcours entier contre un serveur d'essai, avec le refus d'une archive substituée ; sous
+Xvfb, l'application elle-même — la version trouvée et installée, l'accueil et les réglages
+qui le disent, *Relancer* qui ferme l'ancienne et ouvre la nouvelle, l'échec d'un dossier
+fermé en écriture ; sur le Mac, l'installation de la vraie 0.3.0 téléchargée, sa signature
+vérifiée, et le refus d'un paquet retouché, d'une autre version que l'annoncée, d'une autre
+équipe. Publiée dans la 0.4.0 ; sous Linux, la 0.4.0 publiée, se faisant passer pour une
+0.3.0, s'est remplacée par la release réelle.
+
+**Vu marcher, le 2026-12-18, de la 0.14.0 publiée à la 0.15.0 publiée** : sur le Mac d'Yves,
+l'application installée s'est remplacée et relancée, relevé dans le journal du système et dans
+l'environnement du processus ; sous Wine, l'exécutable Windows s'est remplacé pendant qu'il
+tournait, `ccraft.exe` avec lui, dans un dossier à espace et accent, puis *Relancer* a ouvert
+la nouvelle version et effacé le chantier. Wine y emploie un `curl` sous Schannel et un
+`bsdtar` de MSYS2, pas ceux de Microsoft.
+
+**Corrigé ensuite** : une installation automatique qui échoue se retente au bout d'une heure, et
+non le lendemain, garde vue rouge ; la version simulée ne se dit plus « d'essai ». Issue fermée
+par Yves le 2026-12-18, sans essai sur un PC. **Jamais vus** : un vrai Windows, dont le réseau
+d'entreprise de l'issue #51, restée ouverte ; le menu de l'icône ; renoncer à la relance à
+l'alerte d'enregistrement.
 
 ### A-24 — Écrire jusqu'au disque
 

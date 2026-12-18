@@ -53,6 +53,7 @@ use crate::capture::geometrie::{depart_de_la_vignette, empiler, reduire};
 use crate::capture::nos_fenetres::Ephemere;
 use crate::carte;
 use crate::configuration::{self, Tampon};
+use crate::dialogues::{Demande, Dialogue};
 use crate::epingle;
 use crate::langue::tr;
 use crate::lecture::Lu;
@@ -205,6 +206,8 @@ pub struct Vignette {
     /// délai réglé écoulé depuis cet instant, que le survol repousse (issue #73). `None` : elle
     /// reste — une carte rangée, ou dont la copie n'a pas réussi.
     minuterie: Option<Instant>,
+    /// Le dialogue de *Enregistrer sous…* est ouvert sur elle.
+    dialogue_ouvert: bool,
     pub demandes: Demandes,
 }
 
@@ -437,10 +440,10 @@ impl Vignette {
     }
 
     /// Le temps qu'il lui reste, de `delai` : `None` si elle n'a pas de minuterie. Survolée,
-    /// elle a tout son temps.
+    /// ou pendant qu'on choisit où l'enregistrer, elle a tout son temps.
     fn reste(&self, delai: Duration, maintenant: Instant) -> Option<Duration> {
         let depuis = self.minuterie?;
-        Some(if self.survolee {
+        Some(if self.survolee || self.dialogue_ouvert {
             delai
         } else {
             delai.saturating_sub(maintenant.saturating_duration_since(depuis))
@@ -489,6 +492,7 @@ impl Vignette {
             message: None,
             survolee: false,
             minuterie: None,
+            dialogue_ouvert: false,
             demandes: Demandes::default(),
         }
     }
@@ -1256,37 +1260,72 @@ impl Pile {
     }
 }
 
-/// *Enregistrer sous…* (issue #60) : demande où, puis y écrit l'image de la carte — l'image
-/// aplatie, celle de la bibliothèque, filigrane de l'enregistrement compris. Ce qui en sort
-/// se lit sur la carte ; une carte de lecture n'a rien à enregistrer. Le dialogue se tient
-/// sans le verrou de la carte : il ne rend la main qu'une fois fermé.
+/// L'image d'une carte à enregistrer sous le nom qu'on choisit (issue #60), prise quand on
+/// l'a demandée : la carte peut se fermer avant la réponse.
+pub struct EnregistrerSous {
+    carte: Carte,
+    png: Vec<u8>,
+    tampon: Tampon,
+}
+
+/// *Enregistrer sous…* (issue #60) : le dialogue qui demande où écrire l'image de la carte —
+/// l'image aplatie, celle de la bibliothèque, filigrane de l'enregistrement compris. Une
+/// carte de lecture n'a rien à enregistrer ; un échec se lit sur la carte.
 pub fn enregistrer_sous(
-    carte: &Mutex<Vignette>,
+    carte: &Carte,
     ctx: &egui::Context,
     configuration: &configuration::Partage,
-) {
-    let preparee = verrou(carte).a_enregistrer(ctx, configuration);
-    let message = match preparee {
-        None => return,
-        Some(Err(e)) => Message::signaler((tr().vignette.impossible_d_enregistrer)(&e)),
-        Some(Ok((nom, png, tampon))) => {
-            // Sous macOS, une application sans icône dans le Dock montrerait son dialogue
-            // derrière celle qui a la main.
-            plateforme::au_premier_plan();
-            let choisi = rfd::FileDialog::new()
-                .set_title(tr().vignette.enregistrer_l_image)
-                .set_file_name(&nom)
-                .add_filter(tr().commun.image_png, &["png"])
-                .save_file();
-            let Some(chemin) = choisi else {
-                return;
-            };
-            ecrire_l_image(&chemin, &png, &tampon)
-        }
-    };
+) -> Option<Dialogue<EnregistrerSous>> {
     let mut vignette = verrou(carte);
-    vignette.message = Some(message);
-    ctx.request_repaint_of(vignette.identifiant());
+    if vignette.dialogue_ouvert {
+        return None;
+    }
+    match vignette.a_enregistrer(ctx, configuration)? {
+        Err(e) => {
+            vignette.message = Some(Message::signaler((tr().vignette.impossible_d_enregistrer)(
+                &e,
+            )));
+            ctx.request_repaint_of(vignette.identifiant());
+            None
+        }
+        Ok((nom, png, tampon)) => {
+            vignette.dialogue_ouvert = true;
+            let demande = Demande::enregistrer(
+                tr().vignette.enregistrer_l_image,
+                &nom,
+                tr().commun.image_png,
+            );
+            let suite = EnregistrerSous {
+                carte: Arc::clone(carte),
+                png,
+                tampon,
+            };
+            Some(Dialogue::nouveau(demande, suite))
+        }
+    }
+}
+
+impl Pile {
+    /// Écrit l'image d'une carte en `choisi` — `None` : on y a renoncé —, et le dit sur la
+    /// carte. Rend l'échec que la carte, fermée depuis, ne peut plus dire.
+    pub fn enregistrer_en(
+        &self,
+        ctx: &egui::Context,
+        suite: EnregistrerSous,
+        choisi: Option<PathBuf>,
+    ) -> Option<String> {
+        let message = choisi.map(|chemin| ecrire_l_image(&chemin, &suite.png, &suite.tampon));
+        let mut vignette = verrou(&suite.carte);
+        vignette.dialogue_ouvert = false;
+        vignette.minuterie = vignette.minuterie.map(|_| Instant::now());
+        let message = message?;
+        if message.erreur && !self.cartes.iter().any(|c| Arc::ptr_eq(c, &suite.carte)) {
+            return Some(message.texte);
+        }
+        vignette.message = Some(message);
+        ctx.request_repaint_of(vignette.identifiant());
+        None
+    }
 }
 
 /// Écrit `png` en `chemin` — d'un coup, sans laisser d'image à moitié écrite —, `.png` ajouté
@@ -1512,6 +1551,7 @@ mod tests {
     use crate::bibliotheque::Bibliotheque;
     use crate::capture::Placement;
     use crate::configuration::Tampon;
+    use crate::dialogues::{Genre, Place, essai, suivre};
     use ccraft_coeur::{Horodatage, ImageRvba, Provenance};
 
     fn dossier(nom: &str) -> PathBuf {
@@ -2336,6 +2376,54 @@ mod tests {
         let (_vers, depuis) = std::sync::mpsc::channel();
         let mut lecture = Vignette::de_lecture(ecran(0, 0.0), Vec::new(), depuis, false);
         assert!(lecture.a_enregistrer(&ctx, &configuration).is_none());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Pendant qu'on choisit où l'enregistrer (A-23), la carte du presse-papiers ne se ferme
+    /// pas d'elle-même, et ne demande pas deux fois. Une fois qu'on a répondu, son délai
+    /// repart : elle ne disparaît pas aussitôt, avant qu'on ait lu ce qu'elle dit.
+    #[test]
+    fn la_carte_attend_la_reponse_du_dialogue() {
+        let ctx = egui::Context::default();
+        let racine = dossier("attend-le-dialogue");
+        let configuration = sans_filigrane(&racine);
+        let (mut pile, carte) = pile_volante(&ctx);
+        let reglage = ReglageDeLaVignette::default();
+        let mut dialogue = enregistrer_sous(&carte, &ctx, &configuration);
+        assert!(suivre(&mut dialogue, &ctx, Place::Seul).is_none());
+        assert_eq!(essai::ouverts(), [(Genre::Enregistrer, Place::Seul)]);
+        assert!(enregistrer_sous(&carte, &ctx, &configuration).is_none());
+        vieillir(&carte, 60);
+        assert!(!pile.suivre(reglage).changee, "elle attend la réponse");
+
+        essai::repondre(None);
+        let (suite, choisi) = suivre(&mut dialogue, &ctx, Place::Seul).unwrap();
+        assert!(pile.enregistrer_en(&ctx, suite, choisi).is_none());
+        assert!(!pile.suivre(reglage).changee, "son délai repart");
+        vieillir(&carte, 60);
+        assert!(pile.suivre(reglage).changee);
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// La carte fermée pendant que le dialogue était ouvert : l'image s'écrit quand même, et
+    /// un échec, que la carte ne peut plus dire, ne se perd pas.
+    #[test]
+    fn une_carte_fermee_avant_la_reponse_ne_tait_pas_son_echec() {
+        let ctx = egui::Context::default();
+        let racine = dossier("fermee-avant-la-reponse");
+        std::fs::create_dir_all(&racine).unwrap();
+        let configuration = sans_filigrane(&racine);
+        for (ou, reussit) in [("ici.png", true), ("absent/ici.png", false)] {
+            let (mut pile, carte) = pile_volante(&ctx);
+            let mut dialogue = enregistrer_sous(&carte, &ctx, &configuration);
+            assert!(suivre(&mut dialogue, &ctx, Place::Seul).is_none());
+            pile.vider();
+            essai::repondre(Some(&racine.join(ou)));
+            let (suite, choisi) = suivre(&mut dialogue, &ctx, Place::Seul).unwrap();
+            let echec = pile.enregistrer_en(&ctx, suite, choisi);
+            assert_eq!(echec.is_none(), reussit, "{echec:?}");
+            assert_eq!(racine.join(ou).exists(), reussit);
+        }
         let _ = std::fs::remove_dir_all(&racine);
     }
 
