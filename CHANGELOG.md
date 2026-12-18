@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.15.0] — 2026-12-18
+
+Les exécutables Windows de cette version sont non signés. Les documents et les réglages de la
+0.14.0 se lisent sans changement.
+
 ### Ajouté
 
 - Capture-Craft se capture lui-même : l’éditeur, la bibliothèque et les réglages se prennent

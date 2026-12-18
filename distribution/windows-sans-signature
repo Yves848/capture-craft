@@ -4,4 +4,4 @@
 # scripts/preparer-version.sh refuse ce fichier s'il nomme une autre version que celle de
 # Cargo.toml. Le retirer fait signer le tag (ADR 0047), qui échoue sans certificat. Le
 # LISEZMOI et la release disent que les exécutables ne sont pas signés.
-0.14.0
+0.15.0
