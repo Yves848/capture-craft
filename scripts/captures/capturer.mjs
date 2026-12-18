@@ -5,9 +5,8 @@
 //   node scripts/captures/capturer.mjs [--langue fr|en] [--theme clair|sombre]
 //                                      [--vue editeur|bibliotheque|reglages] [--sortie DOSSIER]
 //
-// L'application ne peut pas se capturer elle-même : sous macOS et Windows elle écarte ses
-// propres fenêtres de ce qu'elle capture, et sous Linux sa capture est factice. On la lance
-// donc, sous Linux, sur un écran virtuel (Xvfb) où xwd lit sa fenêtre.
+// Sous Linux, la capture de l'application est factice : on la lance donc sur un écran virtuel
+// (Xvfb) où xwd lit sa fenêtre.
 //
 // Rien ne vient de la machine, rien n'y va. La bibliothèque et les réglages écrivent le chemin
 // de leurs fichiers dans leur fenêtre : l'application tourne donc dans un bac à sable

@@ -62,6 +62,9 @@ mémoire. L'outil doit les deux.
 **Capturer**
 
 - Zone, fenêtre, écran entier ; plusieurs écrans, de densités différentes.
+- Les fenêtres de Capture-Craft comme les autres : l'éditeur, la bibliothèque et les réglages
+  se capturent ; l'accueil, les vignettes et les épingles s'effacent avant chaque capture
+  (issue #78, [ADR 0056](adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)).
 - Écrans figés pendant la sélection ; réticule, loupe, dimensions affichées, taille imposée,
   rapport d'aspect verrouillé — un carré si ⇧ est tenue —, reprise de la dernière zone, que
   les flèches déplacent au pixel ; l'écran entier se prend aussi depuis la sélection (issue

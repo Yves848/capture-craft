@@ -33,6 +33,7 @@ use eframe::egui::{
 use crate::apparence;
 use crate::bibliotheque::Sortie;
 use crate::capture::geometrie::reduire;
+use crate::capture::nos_fenetres::Ephemere;
 use crate::carte;
 use crate::configuration;
 use crate::icones::Icone;
@@ -43,7 +44,7 @@ use crate::selection::verrou;
 
 /// Le début du titre des fenêtres des épingles : c'est par lui que macOS et Windows les
 /// retrouvent, et le début des identifiants de leurs menus.
-const TITRE: &str = "capture-craft-epingle";
+const TITRE: &str = Ephemere::Epingle.prefixe();
 /// Les passes pendant lesquelles on redonne sa forme à une épingle — coins, bordure, ombre,
 /// opacité : sa fenêtre n'existe qu'après la passe qui la montre, et Windows réécrit son
 /// style quand elle paraît ou disparaît.
@@ -428,7 +429,7 @@ impl Epingle {
     }
 
     pub fn titre(&self) -> String {
-        format!("{TITRE}-{}", self.numero)
+        Ephemere::Epingle.titre(self.numero)
     }
 
     pub fn identifiant(&self) -> ViewportId {

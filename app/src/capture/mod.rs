@@ -13,6 +13,7 @@ pub mod geometrie;
 pub mod hdr;
 #[cfg(target_os = "macos")]
 mod macos;
+pub mod nos_fenetres;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -90,7 +91,7 @@ pub trait Capteur {
     fn autorisation(&self) -> Autorisation;
 
     /// Les fenêtres à l'écran, de la plus en avant à la plus en arrière, celles de
-    /// Capture-Craft exceptées.
+    /// Capture-Craft qui servent à capturer exceptées ([`nos_fenetres`]).
     fn fenetres(&self) -> Vec<Fenetre>;
 
     /// Où est le pointeur, dans le repère de [`Ecran::cadre`] : l'écran où la capture

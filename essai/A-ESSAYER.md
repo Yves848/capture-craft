@@ -40,6 +40,21 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Capturer Capture-Craft avec Capture-Craft**
+([issue #78](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/78)). Sur le Mac et
+sur le PC :
+
+1. Ouvre une capture dans l'éditeur, puis lance le raccourci : `⇧⌘4` sur le Mac, `Impr. écran`
+   sur le PC. L'éditeur doit être dans l'image figée.
+2. Appuie sur **F** et survole l'éditeur : il s'éclaire, avec le nom « Capture-Craft ». Clique :
+   la capture est la fenêtre seule, coins et ombre compris.
+3. Refais-le avec la bibliothèque, puis avec les réglages.
+4. Laisse une vignette à l'écran et épingle une image, puis capture tout l'écran depuis le menu
+   de l'icône. La vignette et l'épingle ne doivent pas y être ; l'éditeur, si.
+
+Sur le Mac, c'est un changement : un éditeur resté ouvert devant ce que tu captures n'est plus
+effacé de l'image. Dis si cela te gêne.
+
 **L'image d'en-tête de l'article LinkedIn**
 ([issue #80](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/80)). La page
 `docs/article-linkedin/a-copier.html` porte la nouvelle couverture : le titre, les deux
@@ -52,7 +67,7 @@ puis la carte dans le fil : rien ne doit y être coupé.
 anglais. Écoute surtout la voix de synthèse, et dis si elle te convient. Pour la publier,
 `docs/presentation/youtube.en.md` donne les textes à coller.
 
-**Les captures d'écran de Capture-Craft lui-même**
+**Les captures de l'application pour le site**
 ([issue #78](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/78)). L'application n'a
 pas changé. Six images — l'éditeur, la bibliothèque et les réglages, en français et en
 anglais — sont dans `site/actifs/images/captures/`, à regarder depuis GitLab. Dis si ce
