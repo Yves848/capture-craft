@@ -16,6 +16,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   prendre leur nom. A-24.
 - Sous Windows, un fichier qu’un antivirus, l’indexeur ou OneDrive tient un instant ne fait plus
   échouer un enregistrement, un export ou une mise à jour : le renommage se retente. A-24.
+- Un dialogue de fichiers ouvert ne fige plus l’application : ses fenêtres se redessinent, et le
+  raccourci de capture répond. Le dialogue tient à la fenêtre qui le demande, au lieu de pouvoir
+  se perdre derrière elle. A-23.
 
 ## [0.15.0] — 2026-12-18
 

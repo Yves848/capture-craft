@@ -49,6 +49,7 @@ use crate::capture::{self, Capteur, Fenetre};
 use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
+use crate::dialogues::{self, Demande, Dialogue, Place};
 use crate::epingle::{self, Epingle, Epingles};
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
@@ -552,6 +553,14 @@ fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
     }
 }
 
+/// Ce que fera la réponse à un dialogue de fichiers sans fenêtre (A-23).
+enum SuiteDuDialogue {
+    /// *Épingler un fichier…*
+    Epingler,
+    /// *Enregistrer sous…*, sur une carte de la pile.
+    EnregistrerSous(Box<pile::EnregistrerSous>),
+}
+
 pub struct Chaine {
     capteur: Box<dyn Capteur>,
     bibliotheque: Result<Bibliotheque, String>,
@@ -577,6 +586,8 @@ pub struct Chaine {
     pile_montree: bool,
     /// Les images épinglées (issue #36).
     epingles: Epingles,
+    /// Les dialogues de fichiers ouverts sans fenêtre.
+    dialogues: Vec<Dialogue<SuiteDuDialogue>>,
     /// Ce que le menu de l'icône et l'accueil en disent.
     etat_des_epingles: epingle::Etat,
     editeur: Option<Arc<Mutex<Editeur>>>,
@@ -670,6 +681,7 @@ impl Chaine {
             pile: Pile::default(),
             pile_montree: false,
             epingles: Epingles::default(),
+            dialogues: Vec::new(),
             etat_des_epingles: epingle::Etat::default(),
             editeur: None,
             rayons: None,
@@ -771,7 +783,7 @@ impl Chaine {
 
     /// Ce que les cartes ont demandé depuis la dernière passe : copier au clavier, annoter,
     /// fermer — l'une, la plus récente, toutes —, ce qu'un glisser a déposé, et enregistrer
-    /// sous un nom choisi, en dernier : son dialogue ne rend la main qu'une fois fermé.
+    /// sous un nom choisi.
     fn suivre_la_pile(&mut self, ctx: &egui::Context) {
         self.pile.recevoir(ctx, &self.configuration);
         let mut suite = self.pile.suivre(self.configuration.vignette());
@@ -810,8 +822,41 @@ impl Chaine {
         if let Some(echeance) = self.pile.echeance(self.configuration.vignette()) {
             ctx.request_repaint_after(echeance);
         }
-        if let Some(carte) = enregistrer {
-            pile::enregistrer_sous(&carte, ctx, &self.configuration);
+        if let Some(carte) = enregistrer
+            && let Some(dialogue) = pile::enregistrer_sous(&carte, ctx, &self.configuration)
+        {
+            self.demander(
+                ctx,
+                dialogue.avec(|suite| SuiteDuDialogue::EnregistrerSous(Box::new(suite))),
+            );
+        }
+    }
+
+    // --- Les dialogues sans fenêtre (A-23) --------------------------------------------------
+
+    /// Ouvre un dialogue de fichiers qui n'appartient à aucune fenêtre.
+    fn demander(&mut self, ctx: &egui::Context, dialogue: Dialogue<SuiteDuDialogue>) {
+        self.dialogues.push(dialogue);
+        self.suivre_les_dialogues(ctx);
+    }
+
+    /// Fait ce que permettent les réponses arrivées.
+    fn suivre_les_dialogues(&mut self, ctx: &egui::Context) {
+        for dialogue in std::mem::take(&mut self.dialogues) {
+            let mut dialogue = Some(dialogue);
+            match dialogues::suivre(&mut dialogue, ctx, Place::Seul) {
+                None => self.dialogues.extend(dialogue),
+                Some((SuiteDuDialogue::Epingler, None)) => {}
+                Some((SuiteDuDialogue::Epingler, Some(chemin))) => {
+                    self.epingler(ctx, plateforme::DuPressePapiers::Fichier(chemin));
+                }
+                Some((SuiteDuDialogue::EnregistrerSous(suite), choisi)) => {
+                    if let Some(echec) = self.pile.enregistrer_en(ctx, *suite, choisi) {
+                        self.signaler(echec);
+                        self.montrer_l_accueil(ctx);
+                    }
+                }
+            }
         }
     }
 
@@ -917,14 +962,12 @@ impl Chaine {
 
     /// *Épingler un fichier…* : une image PNG, ou un document.
     fn epingler_un_fichier(&mut self, ctx: &egui::Context) {
-        let Some(chemin) = rfd::FileDialog::new()
-            .set_title(tr().epingle.epingler_un_fichier)
-            .add_filter(tr().epingle.image_ou_document, &["png", "json"])
-            .pick_file()
-        else {
-            return;
-        };
-        self.epingler(ctx, plateforme::DuPressePapiers::Fichier(chemin));
+        let demande = Demande::ouvrir(
+            tr().epingle.epingler_un_fichier,
+            tr().epingle.image_ou_document,
+            &["png", "json"],
+        );
+        self.demander(ctx, Dialogue::nouveau(demande, SuiteDuDialogue::Epingler));
     }
 
     fn epingler_le_presse_papiers(&mut self, ctx: &egui::Context) {
@@ -2470,6 +2513,7 @@ impl eframe::App for Chaine {
             self.action_du_menu(ctx, action);
         }
         self.suivre_les_menus_contextuels(ctx);
+        self.suivre_les_dialogues(ctx);
         if let Some((quand, depuis_l_accueil, suite)) = self.capture_differee {
             let maintenant = Instant::now();
             if maintenant >= quand {

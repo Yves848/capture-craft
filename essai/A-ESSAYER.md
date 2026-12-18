@@ -40,6 +40,19 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les dialogues de fichiers ne figent plus l'application** (A-23). Sur le Mac :
+
+1. ouvre une capture dans l'éditeur, pose une annotation, puis `⌘E` : le dialogue descend de la
+   barre de titre de l'éditeur, au lieu de flotter à part. Enregistre : l'export s'écrit ;
+2. `⌘O`, et sans répondre, lance une capture par ton raccourci : elle doit se faire. Reviens au
+   dialogue, choisis une image : l'éditeur demande d'enregistrer, puis l'ouvre ;
+3. `⌘O` encore, et glisse une image du Finder au-dessus de l'éditeur : l'application reste
+   ouverte. Lâchée là, l'image attend que tu aies répondu au dialogue ;
+4. sur une vignette, *Enregistrer sous…* (`⌘S`) : le dialogue paraît devant elle, et la vignette
+   ne se ferme pas pendant que tu choisis.
+
+Sous Windows, les mêmes gestes avec `Ctrl` : le dialogue reste devant la fenêtre qui l'a demandé.
+
 **Les fichiers s'écrivent jusqu'au disque** (A-24). Une coupure de courant juste après un
 enregistrement ne laisse plus un fichier vide. Rien ne doit se voir : capture, annote,
 enregistre comme d'habitude, et dis si la vignette ou l'enregistrement te paraît plus lent. Si
@@ -1402,22 +1415,6 @@ jamais montrées. À essayer :
 Encore dessinés par egui, à juger aussi : la fenêtre des réglages, la vignette, le bandeau
 de la sélection, le tiroir et son champ de recherche. Pas encore faite : la barre des menus.
 
-**Un essai sur le Mac, sans rien de nouveau dans l'application** (issue #24). L'analyse des
-librairies d'ArtCraft soupçonne une panne : un fichier glissé au-dessus de l'éditeur pendant
-qu'un dialogue de fichiers est ouvert ferait s'arrêter net l'application sous macOS, avec les
-annotations non enregistrées. Personne ne l'a encore vue. Pour l'éprouver, sur le Mac :
-
-1. ouvre une capture dans l'éditeur et pose une annotation, sans enregistrer ;
-2. *Ouvrir une capture…* (`⌘O`) : le dialogue paraît ;
-3. dans le Finder, prends une image et glisse-la au-dessus de la fenêtre de l'éditeur, derrière
-   le dialogue ; tiens-la là quelques secondes, bouge-la un peu, puis lâche-la ;
-4. même essai avec *Exporter l'image annotée en PNG…* (`⌘E`), puis en redimensionnant le
-   dialogue au lieu de glisser.
-
-L'application reste-t-elle ouverte, avec l'annotation ? Si elle se ferme d'un coup, dis à quelle
-étape — c'est ce qui décidera la correction (A-23). Sous Windows, le même essai ne devrait rien
-donner : dis-le aussi.
-
 **Plusieurs écrans : la capture commence sous le pointeur** (issue #23). Le raccourci fige
 toujours chaque écran, mais c'est celui où est le pointeur qui prend la main : la barre des
 modes y paraît tout de suite, et `Échap`, `Espace` et `W` vont à lui. Passe sur un autre
@@ -1876,7 +1873,7 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
 - pour le skill, à chaque essai : s'il s'est chargé de lui-même, l'image rendue, ce qui
   clochait — et si c'est ce que tu attendais de l'issue, ou s'il te faut aussi un serveur
   MCP, pour Claude Desktop par exemple ;
-- l'essai du dialogue et du glisser, tes réponses aux six essais des deux écrans, aux six
+- tes réponses aux quatre essais des dialogues, aux six essais des deux écrans, aux six
   essais du masque, aux douze points et aux cinq essais du cadre ;
 - tes réponses aux essais de la notice — projecteur, loupe, bulle, fond ;
 - l'essai du mode opératoire : le choix, le dialogue, le dossier écrit, et `README.md` tel

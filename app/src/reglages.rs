@@ -38,6 +38,7 @@ use crate::apparence::{self, Jetons};
 use crate::cadres::{self, ReglagesCadre, Style};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
+use crate::dialogues::{self, Demande, Dialogue, Place};
 use crate::icones::{self, Icone};
 use crate::langue::{self, Langue, Origine, tr};
 use crate::mise_a_jour::{self, Inactive, MiseAJour};
@@ -113,6 +114,8 @@ pub struct FenetreDesReglages {
     apercu_de: Option<Filigrane>,
     logo: Option<(Logo, egui::TextureHandle, (u32, u32))>,
     message: Option<Message>,
+    /// Le dialogue qui choisit le logo du filigrane, ouvert.
+    choix_du_logo: Option<Dialogue<()>>,
     zone_apercu: Option<egui::Rect>,
     fermer: bool,
 }
@@ -163,6 +166,7 @@ impl FenetreDesReglages {
             apercu_de: None,
             logo: None,
             message: None,
+            choix_du_logo: None,
             zone_apercu: None,
             fermer: false,
             configuration,
@@ -317,11 +321,19 @@ impl FenetreDesReglages {
     }
 
     fn choisir_un_logo(&mut self) {
-        let Some(chemin) = rfd::FileDialog::new()
-            .set_title(tr().reglages.choisir_le_logo)
-            .add_filter(tr().commun.image_png, &["png"])
-            .pick_file()
-        else {
+        let demande = Demande::ouvrir(
+            tr().reglages.choisir_le_logo,
+            tr().commun.image_png,
+            &["png"],
+        );
+        self.choix_du_logo
+            .get_or_insert_with(|| Dialogue::nouveau(demande, ()));
+    }
+
+    /// Ouvre le dialogue du logo s'il est demandé, et prend l'image qu'on y choisit.
+    fn recevoir_le_logo(&mut self, ctx: &egui::Context) {
+        let choisi = dialogues::suivre(&mut self.choix_du_logo, ctx, Place::Fenetre);
+        let Some(((), Some(chemin))) = choisi else {
             return;
         };
         let lu = std::fs::metadata(&chemin)
@@ -408,6 +420,7 @@ impl FenetreDesReglages {
             .frame(Frame::new().fill(j.toile).inner_margin(Margin::same(22)))
             .show(ui, |ui| self.apercu(ui, &j));
 
+        self.recevoir_le_logo(&ctx);
         self.appliquer();
         self.rafraichir_l_apercu();
         if let Some(zone) = self.zone_apercu {
