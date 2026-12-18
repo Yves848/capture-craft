@@ -33,7 +33,7 @@
 | Les tags de version | Retenu | Le seul canal qui pousse l'outil chez ceux qui l'ont installé | Jusqu'à la v0.14.0 ; installations cherchent chaque jour |
 | [ArtCraft](https://github.com/storytold/artcraft) | Retenu | Le lanceur de l'écosystème Craft et sa communauté | Premier message posté le 2026-11-20 ; lanceur en attente (A-26, A-27) |
 | [L'article LinkedIn](article-linkedin/) | Retenu | Le public des profils et des pairs | Prêt, page à copier ; en attente d'Yves |
-| [La vidéo YouTube](presentation/youtube.md) | Retenu | Le geste en 49 secondes, le canal visuel | Kit champ par champ ; en attente d'Yves |
+| [La vidéo YouTube](presentation/youtube.md) | Retenu | Le geste en 49 secondes, le canal visuel | Kit champ par champ, en français et [en anglais](presentation/youtube.en.md) ; en attente d'Yves |
 | Serveur MCP | Écarté | — | [ADR 0027](adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) : `ccraft` suffit |
 | Plugin Claude | Écarté | — | Le skill atteint déjà les agents ; pas de place de marché avant le miroir |
 | Le miroir GitHub | En attente | Les *releases* du lanceur, la place d'un plugin | A-26 : dépôt GitHub et jeton du pipeline, chez Yves |

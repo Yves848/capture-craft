@@ -40,6 +40,12 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**La vidéo de présentation en anglais**
+([issue #79](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/79)). Ouvre
+`docs/presentation/presentation.en.mp4` : la voix, la fiche d’atelier et l’éditeur sont en
+anglais. Écoute surtout la voix de synthèse, et dis si elle te convient. Pour la publier,
+`docs/presentation/youtube.en.md` donne les textes à coller.
+
 **Les captures d'écran de Capture-Craft lui-même**
 ([issue #78](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/78)). L'application n'a
 pas changé. Six images — l'éditeur, la bibliothèque et les réglages, en français et en

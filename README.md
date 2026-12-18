@@ -11,6 +11,8 @@ premiers essais ; sous Linux, tout tourne sauf la capture, que remplacent deux �
 
 [Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
 [Sous-titres français](docs/presentation/presentation.fr.srt) ·
+[Watch the demo in English (49 s)](docs/presentation/presentation.en.mp4) ·
+[English captions](docs/presentation/presentation.en.srt) ·
 [L'article de présentation pour LinkedIn](docs/article-linkedin/article.md)
 
 ## Par où commencer

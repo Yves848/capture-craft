@@ -1,0 +1,60 @@
+1
+00:00:00,650 --> 00:00:02,461
+Where do I book my spot?
+
+2
+00:00:02,711 --> 00:00:06,194
+With Capture-Craft, I can show you
+in one screenshot.
+
+3
+00:00:07,700 --> 00:00:11,880
+On Mac or Windows, a keyboard shortcut
+freezes the screen.
+
+4
+00:00:12,130 --> 00:00:15,438
+I select the workshop listing
+and open it in the editor.
+
+5
+00:00:16,617 --> 00:00:19,960
+Before I share it,
+I'll hide the email address.
+
+6
+00:00:20,210 --> 00:00:23,426
+I drag the mosaic mask
+across the whole address.
+
+7
+00:00:24,417 --> 00:00:26,379
+Now I'll show you where to click.
+
+8
+00:00:26,629 --> 00:00:29,241
+I draw an arrow
+pointing to the booking button.
+
+9
+00:00:31,467 --> 00:00:32,604
+I click Copy.
+
+10
+00:00:32,854 --> 00:00:36,349
+Now I can paste the screenshot
+into my message.
+
+11
+00:00:37,117 --> 00:00:40,019
+You can see the arrow and the mask
+in the copy.
+
+12
+00:00:40,269 --> 00:00:42,626
+The original stays on my computer.
+
+13
+00:00:43,967 --> 00:00:48,007
+Visit the Capture-Craft website
+to download the app and try it out.
