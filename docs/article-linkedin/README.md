@@ -37,15 +37,17 @@ de code en ligne) et images seules sur leur ligne. Toute autre forme arrête la 
 
 | Image | Où | Ce qu'elle montre |
 |---|---|---|
-| [`00-couverture.jpg`](images/00-couverture.jpg) | couverture | l'accueil du site |
+| [`00-couverture.jpg`](images/00-couverture.jpg) | couverture | le titre du site, l'éditeur et `ccraft` |
 | [`02-editeur.png`](images/02-editeur.png) | « À la souris » | l'éditeur réel, sur un document annoté |
 | [`03-bibliotheque.png`](images/03-bibliotheque.png) | « À la souris » | la fenêtre de la bibliothèque |
 | [`04-ligne-de-commande.png`](images/04-ligne-de-commande.png) | « En ligne de commande » | `ccraft` et l'image qu'il rend |
 | [`05-verification-des-masques.png`](images/05-verification-des-masques.png) | « Avec des agents » | la vue agrandie où l'agent vérifie ses masques |
 | [`06-mises-a-jour.png`](images/06-mises-a-jour.png) | « L'installer » | le réglage des mises à jour |
 
-[`01-site.png`](images/01-site.png) est la même vue d'accueil, entière et en 16:10, si
-LinkedIn recadre mal la couverture.
+LinkedIn montre la couverture en 16:9 dans l'article, et la recoupe d'environ 40 pixels en
+haut et en bas (1,91:1) dans le fil : rien d'utile n'y est à moins de 75 pixels du bord.
+[`01-site.png`](images/01-site.png), l'accueil du site en 16:10, sert de couverture de
+rechange.
 
 ## Comment les images ont été faites
 
@@ -60,7 +62,11 @@ courriel et le jeton sont fictifs, et les scènes du site sont dessinées.
   ce document ; seul le cadre du terminal est dessiné.
 - **La vérification des masques** : `ccraft reperer journal.json --zone 470,130,320,210`,
   agrandi deux fois au pixel près.
-- **La couverture** : la page d'accueil du site, servie par `node site/servir.mjs`.
+- **La couverture** : une page HTML, [`couverture/couverture.html`](couverture/couverture.html),
+  aux polices et aux couleurs du site, qui pose l'image de l'éditeur ci-dessus et les vraies
+  commande et sortie de `ccraft`. `node docs/article-linkedin/couverture/rendre.mjs` la rend
+  en `images/00-couverture.jpg` ; il demande `puppeteer-core` installé en global et Chromium.
+- **L'accueil du site** (`01-site.png`) : la page servie par `node site/servir.mjs`.
 
 ## La publication qui partage l'article
 

@@ -40,6 +40,12 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**L'image d'en-tête de l'article LinkedIn**
+([issue #80](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/80)). La page
+`docs/article-linkedin/a-copier.html` porte la nouvelle couverture : le titre, les deux
+raccourcis, l'éditeur et `ccraft`. Dépose-la dans un article LinkedIn et regarde l'aperçu,
+puis la carte dans le fil : rien ne doit y être coupé.
+
 **La vidéo de présentation en anglais**
 ([issue #79](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/79)). Ouvre
 `docs/presentation/presentation.en.mp4` : la voix, la fiche d’atelier et l’éditeur sont en
