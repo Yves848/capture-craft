@@ -11,6 +11,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   bout d’une heure, et non le lendemain. #28.
 - Une version publiée qui se fait passer pour une autre, pour éprouver la mise à jour, ne se dit
   plus « d’essai » dans les réglages. #28.
+- Une coupure de courant juste après un enregistrement ne peut plus laisser un fichier vide à la
+  place du bon : captures, documents, réglages et exports sont écrits jusqu’au disque avant de
+  prendre leur nom. A-24.
+- Sous Windows, un fichier qu’un antivirus, l’indexeur ou OneDrive tient un instant ne fait plus
+  échouer un enregistrement, un export ou une mise à jour : le renommage se retente. A-24.
 
 ## [0.15.0] — 2026-12-18
 

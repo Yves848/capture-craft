@@ -64,17 +64,6 @@ avec les annotations non enregistrées. Pas reproduit : **à confirmer sur le Ma
 est dans `essai/A-ESSAYER.md`. Puis : les dialogues asynchrones de `rfd`, attachés à leur
 fenêtre, la réponse lue à une image suivante — voir l'[analyse](docs/analyse/artcraft-librairies.md#les-dialogues-de-fichiers-a-23).
 
-### A-24 — Écrire jusqu'au disque
-
-**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
-
-`fichiers::ecrire`, par où passent toutes les écritures de l'application, renomme un fichier
-voisin sans l'avoir forcé jusqu'au disque : une coupure juste après un enregistrement peut
-laisser un fichier vide sous le bon nom, sans rien dire. `ccraft` le fait déjà
-(`File::sync_all`). Y ajouter, sous Windows, quelques nouvelles tentatives quand un
-antivirus, l'indexeur ou OneDrive tient le fichier — voir
-l'[analyse](docs/analyse/artcraft-librairies.md#lécriture-sur-le-disque-a-24).
-
 ### A-26 — Publier aussi sur GitHub, au format du lanceur d'ArtCraft
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #25, issue #13
@@ -795,6 +784,23 @@ trancher avant le code — proposé dans l'issue : en dernier, sur l'image déj�
 masquée.
 
 ## Fait
+
+### A-24 — Écrire jusqu'au disque
+
+**Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
+
+Captures, documents, réglages, tampons, exports et modes opératoires sont forcés jusqu'au
+disque avant de prendre leur nom (`app/src/disque.rs`) : une coupure de courant ne laisse plus
+un fichier vide sous le bon nom. Un volume qui ne sait pas le faire, réseau le plus souvent,
+n'empêche pas d'enregistrer. Sous Windows, un renommage refusé parce qu'un antivirus,
+l'indexeur ou OneDrive tient le fichier se retente pendant moins d'une seconde ; la mise à
+jour, le rangement d'une capture dans un projet et l'export en profitent aussi
+([analyse](docs/analyse/artcraft-librairies.md#lécriture-sur-le-disque-a-24)).
+
+**Vu marcher** : les gardes, rouges puis vertes, sous Linux et sous Wine, dont un vrai fichier
+tenu puis lâché ; sous Linux, les appels système d'un enregistrement. Sur le Mac d'Yves, forcer
+une image de 6 Mo prend 7 ms. **Jamais vus** : un vrai antivirus ; un volume réseau sous macOS,
+dont le refus n'est que simulé.
 
 ### A-56 — Capturer Capture-Craft avec Capture-Craft
 

@@ -40,6 +40,11 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les fichiers s'écrivent jusqu'au disque** (A-24). Une coupure de courant juste après un
+enregistrement ne laisse plus un fichier vide. Rien ne doit se voir : capture, annote,
+enregistre comme d'habitude, et dis si la vignette ou l'enregistrement te paraît plus lent. Si
+tu as un partage réseau, exporte une image dedans : elle doit s'y écrire.
+
 **Une mise à jour coupée se retente dans l'heure**
 ([issue #28](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/28)). Avant, un
 téléchargement coupé en route attendait le lendemain. Rien à faire pour l'essayer au
