@@ -54,6 +54,7 @@ langue qui manque, si.
 | 8 | Le délai de la vignette d'une capture faite pour le presse-papiers, `vignette.delai_du_presse_papiers` ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)) | 0.12.0 |
 | 9 | Le `profil` de flèche effilé ou ouvert dans un thème | 0.13.0 |
 | 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | 0.14.0 |
+| 11 | L'annotation sur l'écran figé parmi ce qui suit une capture, l'action `sur_l_ecran` ([ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)) | 0.17.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -65,7 +66,8 @@ en version 6 dès que ce qui suit chaque capture change, qu'un préréglage exis
 langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enregistré ou qu'un
 projet est en cours, en version 8 dès que le délai de la vignette d'une capture faite pour le
 presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert,
-en version 10 s'il emploie un profil élégant ou chevron.
+en version 10 s'il emploie un profil élégant ou chevron, en version 11 si une liste d'actions
+nomme `sur_l_ecran`.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -97,7 +99,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `10` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `11` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
@@ -169,6 +171,7 @@ Une liste d'actions, chacune une fois, dans cet ordre :
 
 | Action | Ce qu'elle fait |
 |---|---|
+| `sur_l_ecran` | Version 11. Laisse la zone où elle est, sur l'écran figé, et l'annote là avant de la ranger ([ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)). L'écran entier, pris depuis le menu de l'icône, se range sans s'y arrêter |
 | `vignette` | Montre la vignette de la capture |
 | `copier` | Copie l'image, comme le bouton *Copier* de la vignette — filigrane compris s'il est posé à la copie |
 | `annoter` | Ouvre la capture dans l'éditeur |
@@ -176,8 +179,9 @@ Une liste d'actions, chacune une fois, dans cet ordre :
 La bibliothèque prend toujours la capture : ce n'est pas une action — sauf ⌃ ou Ctrl tenue en
 la prenant, qui en fait une capture pour le presse-papiers seulement, rangée seulement si on le
 demande, et qui passe outre ces actions ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)).
-Absent, `["vignette"]` —
-le défaut, qui ne s'écrit pas. Une liste vide range la capture sans rien montrer. Sans vignette,
+Absent, `["sur_l_ecran"]` depuis la 0.17.0, `["vignette"]` avant elle : le défaut ne s'écrit pas,
+et un fichier qui ne dit rien suit celui de l'outil qui le lit. Une liste écrite garde ses
+actions. Une liste vide range la capture sans rien montrer. Sans vignette,
 ce que la capture a à dire — un écran qui n'a pas pu l'être, une copie refusée, un filigrane
 qu'on ne sait pas lire — se dit à l'accueil.
 

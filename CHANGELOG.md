@@ -5,6 +5,29 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Après le tracé, la capture s’annote désormais sur l’écran lui-même ; la vignette ne paraît plus
+d’elle-même. Pour la retrouver : réglages, « Après la capture », cocher « Montrer la vignette » à la
+place d’« Annoter sur l’écran ».
+Des réglages enregistrés avec l’annotation sur l’écran écrite en toutes lettres — dans un
+préréglage, par exemple — ne se lisent plus dans les versions précédentes, qui le disent.
+
+### Ajouté
+
+- L’annotation sur l’écran figé. La zone tracée reste à sa place et à sa taille ; le reste de
+  l’écran se voile, et les outils de l’éditeur flottent par-dessus, translucides. Les huit poignées
+  retaillent la zone avec n’importe quel outil, et **Espace** tenu efface les contrôles le temps de
+  voir dessous. **Entrée** copie l’image annotée, la range et ferme ; **Ctrl+S** — ⌘S sur le Mac —
+  la range seulement ; **Ctrl+P** — ⌘P — l’épingle là où elle était ; **Échap** renonce, après une
+  question si l’on avait annoté. Seule la zone est enregistrée, jamais le reste de l’écran.
+  ADR 0060 — #83.
+- « Annoter sur l’écran » parmi ce qui suit une capture, dans les réglages et pour chaque
+  préréglage. Les réglages qui nommaient déjà leurs actions les gardent. #83.
+
+### Corrigé
+
+- La page de chaque version disait que l’application Linux ne capture pas l’écran ; elle le fait
+  depuis la 0.16.0, sous Hyprland. #82.
+
 ## [0.16.0] — 2026-12-19
 
 Un document recadré requiert Capture-Craft 0.16.0 ; les versions précédentes le refusent et le

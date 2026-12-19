@@ -192,7 +192,9 @@ ADR 0037, ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053, ADR 0055, 
 changent pas : chacun s'écrit toujours dans la plus ancienne version qui le contient. Ce qui
 change, c'est la règle pour la suite — un ajout au document ouvre sa version 11, et `VERSION`
 passe à 11 dans `coeur/src/document.rs` ; un ajout à la configuration ouvre sa version 11, et
-`VERSION_CONFIGURATION` passe à 11 dans `coeur/src/configuration.rs`.
+`VERSION_CONFIGURATION` passe à 11 dans `coeur/src/configuration.rs`. La configuration l'a
+ouverte, pour l'action `sur_l_ecran` (ADR 0060) : elle reste modifiable jusqu'au prochain tag, qui
+la figera.
 
 ## Une version publiée part chez chacun
 

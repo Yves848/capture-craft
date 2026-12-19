@@ -36,14 +36,16 @@ demandent un chemin court ; les deux suivants, de la tenue et de la mémoire.
 
 ## Positioning
 
-Le chemin court de CleanShot X — une vignette après la capture, et on décide — posé sur la
+Le chemin court — la zone s'annote à sa place sur l'écran figé, et Entrée la copie — posé sur la
 mémoire et la cohérence de Snagit : une bibliothèque qui dure, des styles tenus. Le même
 outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 
 ## Operating Context
 
-- L'éditeur s'ouvre sur demande, depuis la vignette ou sur un fichier ; il annote, il ne
-  retouche pas l'image.
+- Une capture s'annote d'abord sur l'écran figé, là où elle a été prise (issue #83) ; la vignette
+  qui paraissait à la place reste un réglage.
+- L'éditeur s'ouvre sur demande, depuis la bibliothèque, la vignette ou sur un fichier ; il
+  annote, il ne retouche pas l'image.
 - Ce qui sort de l'outil — presse-papiers, fichier exporté — part dans une issue GitLab ou
   GitHub, un courriel, une conversation, un document Markdown.
 - Une capture annotée se rouvre, et ses annotations se modifient.
@@ -89,9 +91,10 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
   d'AppKit, SF Symbols compris (choix d'Yves du 2026-11-20, après l'essai de la 0.2.0 :
   « vrais contrôles natifs »).
 - L'éditeur et la sélection vont vers la présentation de l'outil de capture d'Omarchy, la même
-  sous les trois systèmes (issue #83, à valider par Yves ;
+  sous les trois systèmes (issue #83, validée par Yves sur le Mac le 2026-12-19 ;
   [ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)) : des boutons séparés sur la toile, un seul plein, un pointillé autour
-  de ce qui sera copié. L'accent reste celui du système.
+  de ce qui sera copié. L'accent reste celui du système. Sur l'écran figé, ces contrôles sont
+  translucides ([ADR 0060](docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)).
 
 ## Evidence on Hand
 

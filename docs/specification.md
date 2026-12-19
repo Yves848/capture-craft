@@ -48,11 +48,13 @@ mémoire. L'outil doit les deux.
 2. La sélection est une zone par défaut ; une lettre bascule vers un autre mode. Un réticule,
    une loupe et les dimensions accompagnent le pointeur ; la loupe écrit la couleur du pixel
    visé, que **C** copie sans rien capturer.
-3. **Une vignette apparaît** dans un coin de l'écran. La capture est déjà dans la
-   bibliothèque, avec sa provenance — sauf Ctrl tenue en la prenant : elle va alors au
-   presse-papiers seulement, et n'entre dans la bibliothèque que si on le demande (issue #73).
-4. De la vignette : copier, glisser-déposer vers une autre application, épingler, annoter,
-   envoyer vers une destination, fermer.
+3. **La zone s'annote où elle est**, sur l'écran figé, à sa taille : le reste se voile, les
+   outils flottent par-dessus (issue #83, [ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)).
+   Entrée copie l'image, la range dans la bibliothèque avec sa provenance, et ferme ; on peut
+   aussi la ranger seulement, l'épingler à sa place, ou renoncer. Ctrl tenue en prenant la zone
+   passe outre : elle va au presse-papiers seulement (issue #73).
+4. Au choix, une vignette paraît à la place, dans un coin de l'écran, la capture déjà rangée :
+   copier, glisser-déposer vers une autre application, épingler, annoter, fermer.
 5. **L'éditeur ne s'ouvre que sur demande**, ou si le préréglage utilisé le prévoit.
 
 ## 4. Périmètre
@@ -81,7 +83,7 @@ mémoire. L'outil doit les deux.
   langue choisie (issue #35, [ADR 0039](adr/0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md)).
 - Préréglages de capture nommés — mode, traitement, destination —, chacun avec son raccourci.
   Pour commencer, un préréglage a un nom, un raccourci, le mode où s'ouvre la sélection — zone
-  ou fenêtre — et ses actions — vignette, copie, éditeur —, qui remplacent celles de chaque
+  ou fenêtre — et ses actions — annotation sur l'écran, vignette, copie, éditeur —, qui remplacent celles de chaque
   capture ; ce qui suit chaque capture se règle aussi. Le traitement et les destinations
   viendront avec le § 4.2 (issue #34,
   [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
@@ -93,6 +95,12 @@ mémoire. L'outil doit les deux.
 
 **Après la capture**
 
+- Annotation sur l'écran figé, par défaut : la zone garde sa place et sa taille, huit poignées la
+  retaillent avec tous les outils, et Espace efface les contrôles le temps de voir dessous. Les
+  outils sont ceux de l'éditeur, moins le recadrage, que font les poignées. Seule la zone est
+  écrite, jamais le reste de l'écran. Un échec laisse la session ouverte, avec ce qu'on y a
+  annoté ; Échap demande avant de perdre une annotation. L'écran entier pris depuis le menu de
+  l'icône se range aussitôt (issue #83, [ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)).
 - Vignette : copier, enregistrer, glisser-déposer, épingler, annoter, fermer ; rouvrir une
   vignette fermée par erreur. Elle paraît en bas à droite ou à gauche de l'écran, et se ferme
   au choix une fois la capture déposée ailleurs (issue #33). C'est l'image seule, en carte aux
@@ -371,6 +379,11 @@ comme ce rapport durent le temps de l'application (issue #59,
 lettre de la sélection n'est sur la rangée des chiffres ni sous AltGr. **C** copie la couleur
 sous le pointeur, là où la loupe la montre (issue #66). Les autres lettres ne sont pas
 arrêtées ; la proposition avance **D** défilement, **P** épingler.
+
+Pendant l'annotation sur l'écran, **Entrée** copie, range et ferme ; **⌘S** — Ctrl+S ailleurs —
+range et ferme ; **⌘P** — Ctrl+P — range et épingle l'image à sa place ; **Échap** renonce au geste
+ou au choix en cours, puis ferme ; **Espace** tenu montre ce que cachent les contrôles. Les outils
+gardent leurs lettres de l'éditeur (issue #83).
 
 La fenêtre prise reçoit d'office un cadre : ses coins arrondis, un fond transparent, une
 ombre — sauf si elle est coupée par le bord de son écran ou le couvre ; un réglage le

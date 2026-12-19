@@ -40,6 +40,25 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Annoter sur l'écran figé**
+([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). Sur le Mac, sur un PC
+et sous Linux. Si tu avais changé « Après la capture » dans les réglages, coche « Annoter sur
+l'écran » ; sinon, c'est le défaut :
+
+1. lance une capture et trace une zone : au relâché, elle reste où elle est, à sa taille, le reste
+   de l'écran se voile, et les outils paraissent en haut, translucides ;
+2. prends une flèche (`F`), un rectangle (`R`), un texte (`T`), et pose-les dans la zone. Tire un
+   coin de la zone sans changer d'outil : elle s'agrandit, tes annotations ne bougent pas ;
+3. tiens `Espace` : les contrôles s'effacent, et reviennent quand tu lâches ;
+4. `Entrée` : l'image est copiée, rangée, et l'écran est rendu. Colle-la ailleurs : elle n'a que la
+   zone ;
+5. recommence, annote, puis `Échap` : il te demande avant de perdre ce que tu as fait ;
+6. recommence, puis l'épingle de la barre, ou `Ctrl+P` (`⌘P` sur le Mac) : l'image s'épingle
+   exactement où elle était ;
+7. trace une zone tout en haut de l'écran : les outils passent en bas.
+
+**Jamais vu** : un vrai Hyprland, et un vrai Windows.
+
 **La capture sous Linux** ([issue #82](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/82)).
 Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à son propre outil :
 l'accueil le dit. Pour la donner à Capture-Craft, ajoute à `~/.config/hypr/bindings.lua` la ligne

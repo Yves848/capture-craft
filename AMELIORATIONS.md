@@ -81,11 +81,23 @@ dans une copie jetable. Sur l'écran virtuel du P720, l'éditeur et la sélectio
 allures, l'éditeur plié à 840 points et large de 1400, un menu ouvert, une annotation choisie,
 une zone étirée par son coin. La bibliothèque et les réglages y sont identiques au pixel près.
 
-**Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ;
-l'annotation en plein écran ; la bibliothèque, les réglages et l'accueil.
+**Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ; la
+bibliothèque, les réglages et l'accueil.
 
 **Validé par Yves** le 2026-12-19 : la liste des éléments retenus, et l'allure sur le Mac.
-Demandé en plus : recadrer dans l'éditeur, par des poignées.
+Demandé en plus : recadrer dans l'éditeur, par des poignées ; puis annoter sur l'écran figé,
+écarté à tort au départ.
+
+**L'annotation sur l'écran figé** : la zone tracée reste à sa place, à sa taille, et s'annote
+là ; le reste de l'écran se voile, les outils flottent, translucides. Ce qu'on garde est la
+zone, jamais l'écran. C'est le défaut ; la vignette d'abord reste un réglage — version 11 de la
+configuration
+([ADR 0060](docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)).
+Vu marcher : les tests sous Linux, sur le Mac et sous Wine ; vingt gardes vues rouges dans une
+copie jetable ; sur l'écran virtuel, dans les trois allures, en clair et en sombre : tracer,
+annoter, retailler, voir dessous, copier, épingler à sa place, renoncer. **Jamais vu** : sous un
+vrai Hyprland, où l'écran annoté garde seul son espace — cinq vérifications l'attendent dans
+`scripts/banc-linux/verifier.py` — ni sur un vrai Windows.
 
 **Le recadrage** : l'outil « Recadrer » (`X`) montre l'image entière, la part ôtée sous un
 voile, et huit poignées. Le document garde l'original et dit la zone qu'on en montre, posée
@@ -94,8 +106,10 @@ après les masques : version 10 du format
 Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quatre dans une
 copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
 
-**Reste** : publier la 0.16.0, une fois la capture sous Linux (issue #82) fusionnée, puis l'essai
-d'Yves sous Linux et Windows.
+La 0.16.0, publiée le 2026-12-19, porte les contrôles flottants et le recadrage, sans
+l'annotation sur l'écran.
+
+**Reste** : le banc Linux, publier la version suivante, puis l'essai d'Yves sous chaque système.
 
 ### A-53 — La capture pour le presse-papiers seulement
 
