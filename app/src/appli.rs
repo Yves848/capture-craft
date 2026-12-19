@@ -6687,6 +6687,10 @@ mod tests {
         formes: Vec<egui::Shape>,
     }
 
+    /// Un rendu de débogage prend des secondes, et plus encore sur une machine occupée : ce
+    /// délai n'est là que pour un rendu qui n'arrivera pas.
+    const ATTENTE_DU_RENDU: std::time::Duration = std::time::Duration::from_secs(120);
+
     impl Banc {
         fn ouvrir(nom: &str) -> Banc {
             let racine = dossier(nom);
@@ -6702,7 +6706,8 @@ mod tests {
                 formes: Vec::new(),
             };
             // Le rendu arrive d'un autre fil.
-            for _ in 0..500 {
+            let depart = std::time::Instant::now();
+            while depart.elapsed() < ATTENTE_DU_RENDU {
                 banc.passe(vec![]);
                 if banc.capture().cadre.is_some() {
                     return banc;
@@ -7099,7 +7104,8 @@ mod tests {
     impl Banc {
         /// Passe après passe, jusqu'au rendu de ce qui a été demandé en dernier.
         fn rendre(&mut self) {
-            for _ in 0..500 {
+            let depart = std::time::Instant::now();
+            while depart.elapsed() < ATTENTE_DU_RENDU {
                 self.passe(vec![]);
                 if self.capture().affichee + 1 == self.appli.rendeur.prochaine_generation() {
                     self.passe(vec![]);
