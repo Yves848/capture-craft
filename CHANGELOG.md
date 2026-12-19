@@ -5,6 +5,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Corrigé
+
+- L’annotation sur l’écran restait cachée à qui avait coché « Copier l’image » avant la 0.17.0 : la
+  vignette, qui était alors le défaut, s’était écrite avec. Ce réglage passe à « Annoter sur
+  l’écran » et « Copier l’image ». Les autres réglages, et les préréglages, se gardent. Pour revenir
+  à la vignette : réglages, « Après la capture ». Ce choix-là, vignette et copie, requiert désormais
+  Capture-Craft 0.17.0. ADR 0061 — #86, #83.
+
 ## [0.17.0] — 2026-12-19
 
 Après le tracé, la capture s’annote désormais sur l’écran lui-même ; la vignette ne paraît plus

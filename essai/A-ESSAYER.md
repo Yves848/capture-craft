@@ -43,8 +43,8 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 **Annoter sur l'écran figé**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). Sur le Mac, sur un PC
-et sous Linux. Si tu avais changé « Après la capture » dans les réglages, coche « Annoter sur
-l'écran » ; sinon, c'est le défaut :
+et sous Linux. C'est ce qui suit chaque capture, même si tu avais coché « Copier l'image » avant la
+0.17.0. Si la vignette paraît quand même : réglages, « Après la capture », « Annoter sur l'écran » :
 
 1. lance une capture et trace une zone : au relâché, elle reste où elle est, à sa taille, le reste
    de l'écran se voile, et les outils paraissent en haut, translucides ;
