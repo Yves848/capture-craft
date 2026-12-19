@@ -41,6 +41,9 @@ fn echec(e: &std::io::Error) -> String {
 fn executer(arguments: &[&str], entree: &[u8]) -> Result<Vec<u8>, String> {
     let mut fils = Command::new("tesseract")
         .args(arguments)
+        // Ses fils s'attendent en tournant à vide : sur une machine occupée, la même image
+        // prend de 5 à 13 s avec tous, de 2 à 3 s avec un seul.
+        .env("OMP_THREAD_LIMIT", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

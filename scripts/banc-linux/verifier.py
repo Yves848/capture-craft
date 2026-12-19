@@ -636,7 +636,8 @@ def lire_a_l_ecran(b, largeur, hauteur, x, y):
     image = b.image("lue.png")
     subprocess.run(["magick", image, "-crop", f"{largeur}x{hauteur}+{x}+{y}", "+repage", "-scale", "200%",
                     image], check=True)
-    return subprocess.run(["tesseract", image, "-", "-l", "eng", "--psm", "6"], capture_output=True, text=True).stdout
+    return subprocess.run(["tesseract", image, "-", "-l", "eng", "--psm", "6"], capture_output=True, text=True,
+                          env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
 
 
 def ouvrir_un_fichier_a_lire(b):
