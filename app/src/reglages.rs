@@ -424,7 +424,8 @@ impl FenetreDesReglages {
         self.appliquer();
         self.rafraichir_l_apercu();
         if let Some(zone) = self.zone_apercu {
-            composants::bandeau(&ctx, zone, &mut self.message, "reglages");
+            let forme = composants::FormeDuBandeau::Systeme;
+            composants::bandeau(&ctx, zone, &mut self.message, "reglages", forme);
         }
         if self.fermer && self.a_enregistrer.is_some() {
             self.enregistrer();

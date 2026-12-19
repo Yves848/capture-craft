@@ -358,6 +358,25 @@ def derniere_zone(b):
 
 
 @verifie
+def zone_etiree(b):
+    """La zone reprise par `L` s'étire par une poignée, et reste posée."""
+    b.lancer()
+    b.capturer()
+    b.selection()
+    b.touche("l")
+    time.sleep(0.2)
+    # La poignée du coin est 7 points hors de la zone.
+    b.glisser((607, 457), (707, 507))
+    time.sleep(0.3)
+    b.image("etiree.png")
+    assert len(b.captures()) == 1, "étirer a pris la zone"
+    b.touche("entree")
+    attendre("la zone étirée", lambda: len(b.captures()) == 2)
+    (l, h), (l2, h2) = map(taille, b.captures())
+    assert abs(l2 - l - 133) <= 3 and abs(h2 - h - 67) <= 3, (l, h, l2, h2)
+
+
+@verifie
 def couleur(b):
     b.lancer()
     b.selection()
@@ -617,7 +636,7 @@ def lire_a_l_ecran(b, largeur, hauteur, x, y):
     image = b.image("lue.png")
     subprocess.run(["magick", image, "-crop", f"{largeur}x{hauteur}+{x}+{y}", "+repage", "-scale", "200%",
                     image], check=True)
-    return subprocess.run(["tesseract", image, "-", "-l", "eng"], capture_output=True, text=True).stdout
+    return subprocess.run(["tesseract", image, "-", "-l", "eng", "--psm", "6"], capture_output=True, text=True).stdout
 
 
 def ouvrir_un_fichier_a_lire(b):
@@ -649,14 +668,14 @@ def masquage_assiste(b):
     b.va(800, 700)
     b.touche("m")
     time.sleep(0.5)
-    b.clic(991, 35)
+    b.clic(1094, 40)
     attendre("une proposition", lambda: "propos" in lire_a_l_ecran(b, 400, 960, 1510, 80), 30)
-    toile = (1130, 800, 350, 180)
+    toile = (420, 130, 490, 480)
     avant = lire_a_l_ecran(b, *toile)
     assert "alice" in avant and "Capture-Craft" in avant, avant
-    b.clic(1148, 167)
+    b.clic(1148, 176)
     time.sleep(0.3)
-    b.clic(1197, 304)
+    b.clic(1197, 314)
     attendre("le courriel masqué", lambda: "alice" not in (lu := lire_a_l_ecran(b, *toile)) and "Capture-Craft" in lu)
     b.image("masque.png")
 

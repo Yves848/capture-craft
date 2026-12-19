@@ -42,6 +42,7 @@ mod dialogues;
 mod disque;
 mod epingle;
 mod fichiers;
+mod flottant;
 mod gestionnaire;
 mod icone_application;
 mod icones;

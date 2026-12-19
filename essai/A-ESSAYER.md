@@ -59,6 +59,23 @@ Vu sur un Hyprland à part, avec les réglages d'Omarchy et deux écrans, par
 `scripts/banc-linux/verifier.py`. **Jamais vu** : la barre d'Omarchy elle-même, une vraie souris,
 et deux vrais écrans de densités différentes.
 
+**L'éditeur et la sélection, à la manière de l'outil de capture d'Omarchy**
+([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). À comparer avec
+l'image de l'issue, sur le Mac, sur un PC et sous Linux :
+
+1. ouvre `essai/capture.json` dans l'éditeur : les boutons sont séparés, sans bande derrière ;
+   « Copier » est le seul plein, à la couleur d'accent de ton système ; un pointillé cerne
+   l'image ; le nom et les dimensions sont dans une pastille, en bas ;
+2. rétrécis la fenêtre jusqu'au bout : les outils se rangent dans un menu, rien ne se
+   chevauche. Sur le Mac, regarde aussi la barre de titre, au-dessus des boutons ;
+3. lance une capture : les modes sont en haut de l'écran, la consigne en bas. Trace une zone :
+   la consigne s'efface, et la capture part quand tu lâches, comme avant ;
+4. relance une capture et appuie sur **L** : la dernière zone revient avec huit poignées.
+   Tire un coin, puis un bord ; `Entrée` la prend.
+
+La bibliothèque, les réglages et l'accueil n'ont pas changé. Sous Linux, la sélection se voit
+sous Hyprland ; ailleurs, par `--factice`, sur deux écrans inventés.
+
 **Les dialogues de fichiers ne figent plus l'application** (A-23). Essayé sur le Mac le
 2026-12-18. Reste Windows, sur un PC :
 

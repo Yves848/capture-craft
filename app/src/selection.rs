@@ -22,11 +22,14 @@
 //! imposée se prennent au relâché, comme sous ⇧⌘4. `L` pose la dernière zone capturée, sur
 //! l'écran où elle l'a été : elle reste, les flèches la déplacent d'un pixel — de dix avec
 //! ⇧ —, et `Entrée` la prend ; un clic dedans aussi, et un glisser dedans la déplace avant de
-//! la prendre au relâché. La chaîne garde cette zone, et la contrainte de la barre, le temps
-//! que vit l'application.
+//! la prendre au relâché. Ses huit poignées l'étirent et la laissent posée (issue #83) : un
+//! rapport imposé n'en garde que les coins, une taille imposée aucune. La chaîne garde cette
+//! zone, et la contrainte de la barre, le temps que vit l'application.
 //!
-//! Une **barre des modes**, en bas de l'écran du pointeur, les montre et se clique — ce que
-//! fait la barre de ⇧⌘5 sous macOS. En mode zone, elle porte aussi le menu des proportions.
+//! Une **barre des modes**, en haut de l'écran du pointeur, les montre et se clique ; en mode
+//! zone, elle porte aussi le menu des proportions. La **consigne** du mode est une pastille
+//! en bas, qui s'efface devant le geste. Les deux ont la forme de l'éditeur, sous les trois
+//! systèmes (`flottant.rs`, ADR 0058).
 //!
 //! **La couleur sous le pointeur** (issue #66) : en zone et en texte, une loupe suit le
 //! pointeur, et écrit dessous la couleur du pixel qu'elle cerne, `#rrvvbb` — l'écriture des
@@ -63,17 +66,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ccraft_coeur::{Couleur, ImageRvba, RectPx};
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Key, Pos2, Rect, Stroke, StrokeKind,
-    TextureOptions, Vec2, ViewportBuilder, ViewportId,
+    self, Align2, Color32, CursorIcon, FontId, Key, Pos2, Rect, Stroke, StrokeKind, TextureOptions,
+    Vec2, ViewportBuilder, ViewportId,
 };
 
 use crate::apparence;
 use crate::capture::geometrie::{
-    densite_de_la_capture, deplacer, fenetre_sous, reduire, selection_en_pixels, zone_au_rapport,
-    zone_dans_l_image, zone_de_taille,
+    densite_de_la_capture, deplacer, etirer, fenetre_sous, reduire, selection_en_pixels,
+    zone_au_rapport, zone_dans_l_image, zone_de_taille,
 };
 use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
+use crate::flottant;
 use crate::icones::{self, Icone};
 use crate::langue::tr;
 use crate::plateforme;
@@ -111,6 +115,8 @@ enum Appui {
     Zone(Pos2),
     /// Dans la zone posée, qu'on déplace : d'où, et où elle était.
     Deplacer(Pos2, RectPx),
+    /// Sur une poignée de la zone posée, qu'on étire : d'où, où elle était, et par où.
+    Etirer(Pos2, RectPx, Prise),
     /// Une taille imposée, qui suit le pointeur jusqu'au relâché.
     Taille,
     /// Sur une fenêtre, par son indice dans [`EcranFige::fenetres`] ; `None` sur le bureau.
@@ -534,19 +540,26 @@ enum Element {
     Imposer,
 }
 
-/// La barre des modes, telle qu'elle se pose sur un écran, et ce qu'elle dit.
+/// La barre des modes, telle qu'elle se pose en haut d'un écran ; et en bas, la pastille de
+/// la consigne (issue #83, ADR 0058).
 struct Barre {
     cadre: Rect,
     modes: [(Mode, Rect); 4],
     /// Le bouton des proportions et son libellé : en mode zone seulement.
     proportions: Option<(Rect, String)>,
+    /// La pastille de la consigne. Elle ne se clique pas : on capture aussi ce qu'elle
+    /// couvre, et elle s'efface quand le pointeur s'en approche.
+    pastille: Rect,
     consigne: Pos2,
-    texte: String,
+    texte: Arc<egui::Galley>,
 }
 
-const HAUTEUR_BARRE: f32 = 40.0;
-const ESPACE_BARRE: f32 = 96.0;
-/// Ce que la barre laisse au moins entre elle et chaque bord de l'écran.
+/// Le haut de la barre. L'encoche d'un MacBook descend à 38 points au plus, au milieu de
+/// l'écran : plus haut, elle cacherait des boutons.
+const HAUT_DE_LA_BARRE: f32 = 48.0;
+/// Ce que la pastille de la consigne laisse sous elle.
+const BAS_DE_LA_CONSIGNE: f32 = 42.0;
+/// Ce que la barre et la consigne laissent au moins entre elles et chaque bord de l'écran.
 const MARGE_BARRE: f32 = 12.0;
 /// Le côté de la touche dessinée sur le bouton d'un mode.
 const TOUCHE: f32 = 16.0;
@@ -580,8 +593,8 @@ fn largeur_texte(ctx: &egui::Context, texte: &str, taille: f32) -> f32 {
     })
 }
 
-/// Où se pose la barre des modes : centrée, en bas de l'écran comme celle de ⇧⌘5 et de
-/// GNOME, ou en haut comme celle de l'Outil Capture de Windows.
+/// Où se posent la barre des modes, en haut de l'écran, et la consigne, en bas : toutes deux
+/// centrées, sous les trois systèmes.
 fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
     let m = apparence::mesures();
     let bouton = |mode: Mode| {
@@ -599,49 +612,66 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
             libelle,
         )
     });
-    let boutons: f32 = Mode::TOUS.iter().map(|m| bouton(*m) + 2.0).sum();
-    let sans_consigne =
-        4.0 + boutons + proportions.as_ref().map_or(0.0, |(l, _)| 12.0 + l + 2.0) + 4.0;
-    // Sur un écran trop étroit pour elle, la barre se passe de sa consigne plutôt que d'être
-    // rognée par son bord : ses boutons restent tous là, et leurs lettres avec.
-    let mut texte = c.consigne(&touche_du_presse_papiers(ctx));
-    let mut largeur = sans_consigne + 8.0 + largeur_texte(ctx, &texte, m.petit) + 16.0;
-    if largeur > cadre.width() - 2.0 * MARGE_BARRE {
-        texte.clear();
-        largeur = sans_consigne;
-    }
-    let centre_y = if m.barre_des_modes_en_haut {
-        cadre.top() + 24.0 + HAUTEUR_BARRE / 2.0
-    } else {
-        (cadre.bottom() - ESPACE_BARRE).max(cadre.top() + HAUTEUR_BARRE + 8.0) - HAUTEUR_BARRE / 2.0
-    };
-    let cadre_barre = Rect::from_center_size(
-        egui::pos2(cadre.center().x, centre_y),
-        Vec2::new(largeur, HAUTEUR_BARRE),
+    let modes: f32 = Mode::TOUS.iter().map(|m| bouton(*m)).sum::<f32>()
+        + flottant::ECART * (Mode::TOUS.len() - 1) as f32;
+    let largeur = modes
+        + proportions
+            .as_ref()
+            .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l);
+    let cadre_barre = Rect::from_min_size(
+        egui::pos2(
+            cadre.center().x - largeur / 2.0,
+            cadre.top() + HAUT_DE_LA_BARRE,
+        ),
+        Vec2::new(largeur, flottant::COTE),
     );
-    let mut x = cadre_barre.left() + 4.0;
+    let mut x = cadre_barre.left();
     let mut modes = Mode::TOUS.map(|m| (m, Rect::NOTHING));
     for (mode, r) in &mut modes {
         let l = bouton(*mode);
         *r = Rect::from_min_size(
-            egui::pos2(x, cadre_barre.top() + 4.0),
-            Vec2::new(l, HAUTEUR_BARRE - 8.0),
+            egui::pos2(x, cadre_barre.top()),
+            Vec2::new(l, flottant::COTE),
         );
-        x += l + 2.0;
+        x += l + flottant::ECART;
     }
     let proportions = proportions.map(|(l, libelle)| {
-        let r = Rect::from_min_size(
-            egui::pos2(x + 12.0, cadre_barre.top() + 4.0),
-            Vec2::new(l, HAUTEUR_BARRE - 8.0),
-        );
-        x = r.right() + 2.0;
-        (r, libelle)
+        let coin = egui::pos2(cadre_barre.right() - l, cadre_barre.top());
+        (
+            Rect::from_min_size(coin, Vec2::new(l, flottant::COTE)),
+            libelle,
+        )
     });
+    // Trop longue pour l'écran, la consigne passe à la ligne : elle ne se perd pas.
+    const RETRAIT: f32 = 14.0;
+    let mut tache = egui::text::LayoutJob::simple(
+        c.consigne(&touche_du_presse_papiers(ctx)),
+        FontId::proportional(m.texte),
+        apparence::jetons(ctx).texte,
+        (cadre.width() - 2.0 * (MARGE_BARRE + RETRAIT)).max(0.0),
+    );
+    tache.halign = egui::Align::Center;
+    let texte = ctx.fonts_mut(|f| f.layout_job(tache));
+    let taille = Vec2::new(
+        texte.size().x + 2.0 * RETRAIT,
+        (texte.size().y + 14.0).max(flottant::HAUTEUR_PASTILLE),
+    );
+    let pastille = Rect::from_min_size(
+        egui::pos2(
+            cadre.center().x - taille.x / 2.0,
+            cadre.bottom() - BAS_DE_LA_CONSIGNE - taille.y,
+        ),
+        taille,
+    );
     Barre {
         cadre: cadre_barre,
         modes,
         proportions,
-        consigne: egui::pos2(x + 14.0, cadre_barre.center().y),
+        consigne: egui::pos2(
+            pastille.center().x,
+            pastille.center().y - texte.size().y / 2.0,
+        ),
+        pastille,
         texte,
     }
 }
@@ -656,21 +686,15 @@ struct Menu {
     imposer: Rect,
 }
 
-/// Où se pose le menu : au-dessus de la barre quand elle est en bas, dessous quand elle est
-/// en haut, aligné sur son bouton.
+/// Où se pose le menu : sous la barre, aligné sur son bouton.
 fn menu(ctx: &egui::Context, barre: &Barre, bouton: Rect) -> Menu {
     let m = apparence::mesures();
     let champ = 64.0;
     let imposer = 10.0 + largeur_texte(ctx, tr().selection.imposer, m.texte) + 10.0;
     let largeur = (8.0 + champ + 18.0 + champ + 8.0 + imposer + 8.0).max(bouton.width() + 8.0);
     let hauteur = 4.0 + 6.0 * LIGNE_MENU + 9.0 + 26.0 + 8.0;
-    let haut = if m.barre_des_modes_en_haut {
-        barre.cadre.bottom() + 8.0
-    } else {
-        barre.cadre.top() - 8.0 - hauteur
-    };
     let cadre = Rect::from_min_size(
-        egui::pos2(bouton.left() - 4.0, haut),
+        egui::pos2(bouton.left() - 4.0, barre.cadre.bottom() + 8.0),
         Vec2::new(largeur, hauteur),
     );
     let choix = std::array::from_fn(|i| {
@@ -877,11 +901,12 @@ pub fn vue(
             Vec2::new(z.largeur as f32 / ex, z.hauteur as f32 / ey),
         )
     };
-    let deplacee = |depart: Pos2, zone: RectPx, p: Pos2| {
+    let chemin = |depart: Pos2, p: Pos2| {
         let (a, b) = (vers_image(depart), vers_image(p));
-        let de = [(b[0] - a[0]).round() as i64, (b[1] - a[1]).round() as i64];
-        deplacer(zone, de, taille_image)
+        [(b[0] - a[0]).round() as i64, (b[1] - a[1]).round() as i64]
     };
+    let deplacee =
+        |depart: Pos2, zone: RectPx, p: Pos2| deplacer(zone, chemin(depart, p), taille_image);
 
     // L'état commun, tenu toute la passe : les fenêtres de sélection se dessinent l'une
     // après l'autre, jamais en même temps.
@@ -933,6 +958,26 @@ pub fn vue(
     let zone_tracee = |debut: Pos2, fin: Pos2| match rapport {
         Some(r) => zone_au_rapport(vers_image(debut), vers_image(fin), r, taille_image),
         None => en_pixels(debut, fin),
+    };
+    // La zone posée, étirée par une poignée : un rapport imposé tient, depuis le coin d'en
+    // face.
+    let etiree = |depart: Pos2, zone: RectPx, prise: Prise, p: Pos2| {
+        let de = chemin(depart, p);
+        let Some(r) = rapport else {
+            return etirer(zone, prise, de, taille_image);
+        };
+        let (gauche, haut) = (zone.x as f32, zone.y as f32);
+        let (droite, bas) = (gauche + zone.largeur as f32, haut + zone.hauteur as f32);
+        let axe = |sens: i8, a: f32, b: f32, d: i64| {
+            if sens < 0 {
+                (b, a + d as f32)
+            } else {
+                (a, b + d as f32)
+            }
+        };
+        let (x, vers_x) = axe(prise[0], gauche, droite, de[0]);
+        let (y, vers_y) = axe(prise[1], haut, bas, de[1]);
+        zone_au_rapport([x, y], [vers_x, vers_y], r, taille_image).unwrap_or(zone)
     };
     let fantome = |p: Pos2| taille.and_then(|t| zone_de_taille(vers_image(p), t, taille_image));
 
@@ -1003,6 +1048,13 @@ pub fn vue(
                     None
                 }
                 Some(p) if c.mode.trace() => match c.posee {
+                    Some((ecran, zone))
+                        if ecran == indice
+                            && let Some(prise) =
+                                prise_sous(p, vers_vue(zone), cadre, c.mode, c.contrainte) =>
+                    {
+                        Some(Appui::Etirer(p, zone, prise))
+                    }
                     Some((ecran, zone)) if ecran == indice && vers_vue(zone).contains(p) => {
                         Some(Appui::Deplacer(p, zone))
                     }
@@ -1064,6 +1116,11 @@ pub fn vue(
                         prendre(c.mode, deplacee(depart, zone, p), entree.maj),
                     );
                 }
+                // Étirée, elle reste posée : `Entrée`, ou un clic dedans, la prend.
+                (Some(Appui::Etirer(depart, zone, prise)), Some(p)) => {
+                    c.posee = Some((indice, etiree(depart, zone, prise, p)));
+                    c.repeindre_tout(&ctx);
+                }
                 (Some(Appui::Taille), Some(p)) => {
                     if let Some(zone) = fantome(p) {
                         decision = (indice, Action::Choisie(zone));
@@ -1117,7 +1174,7 @@ pub fn vue(
     };
     let peintre = ui.painter().clone();
     let voile_leger = Color32::from_black_alpha(36);
-    let voile = Color32::from_black_alpha(110);
+    let voile = Color32::from_black_alpha(143);
     let trait_clair = Stroke::new(1.0, Color32::WHITE);
     let hors_de = |zone: Rect, couleur: Color32| {
         for bande in [
@@ -1154,6 +1211,9 @@ pub fn vue(
                     (Some(Appui::Deplacer(depart, zone)), Some(p), true) => {
                         (Some(deplacee(depart, zone, p)), true)
                     }
+                    (Some(Appui::Etirer(depart, zone, prise)), Some(p), true) => {
+                        (Some(etiree(depart, zone, prise, p)), true)
+                    }
                     _ => match ici {
                         Some(zone) => (Some(zone), true),
                         None => (pointeur_libre.and_then(fantome), false),
@@ -1163,15 +1223,11 @@ pub fn vue(
                     Some(z) => {
                         let zone = vers_vue(z).intersect(cadre);
                         hors_de(zone, voile);
+                        flottant::cerner(&peintre, zone, j.accent, true);
                         if posee {
-                            peintre.rect_stroke(
-                                zone,
-                                0.0,
-                                Stroke::new(2.0, j.accent),
-                                StrokeKind::Outside,
-                            );
-                        } else {
-                            peintre.rect_stroke(zone, 0.0, trait_clair, StrokeKind::Outside);
+                            for (centre, _) in poignees(zone, cadre, c.mode, c.contrainte) {
+                                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+                            }
                         }
                         let mut texte = format!("{} × {}", z.largeur, z.hauteur);
                         // Une taille imposée que l'écran ne contient pas : on le dit, plutôt
@@ -1235,14 +1291,17 @@ pub fn vue(
         }
     }
     if let Some(b) = &la_barre {
-        dessiner_la_barre(
-            ui,
-            b,
-            c.mode,
-            c.menu_ouvert,
-            entree.pointeur,
-            matches!(fige.appui, Some(Appui::Barre(_))),
-        );
+        dessiner_la_barre(ui, b, c.mode, c.menu_ouvert, entree.pointeur);
+        // La consigne se lit avant le geste : pendant, et sous le pointeur, elle laisse voir
+        // l'écran qu'elle couvre.
+        let au_travail = entree.enfoncee
+            || entree
+                .pointeur
+                .is_some_and(|p| b.pastille.expand(24.0).contains(p));
+        if !au_travail {
+            flottant::poser_la_pastille(&peintre, b.pastille, &j);
+            peintre.galley(b.consigne, Arc::clone(&b.texte), j.texte);
+        }
     }
     // Par-dessus la barre : sa couleur ne s'y cache pas quand le pointeur est juste au-dessus
     // d'elle (issue #66). Sous le menu des proportions, qu'elle ne doit pas masquer. Sur la
@@ -1262,10 +1321,18 @@ pub fn vue(
         .pointeur
         .is_some_and(|p| le_menu.as_ref().is_some_and(|m| m.cadre.contains(p)));
     if !sur_le_menu {
+        let prise_visee = |p: Pos2| match fige.appui {
+            Some(Appui::Etirer(_, _, prise)) => Some(prise),
+            Some(_) => None,
+            None => ici
+                .filter(|_| c.mode.trace())
+                .and_then(|z| prise_sous(p, vers_vue(z), cadre, c.mode, c.contrainte)),
+        };
         let sur_la_posee = |p: Pos2| ici.is_some_and(|z| vers_vue(z).contains(p));
         ctx.set_cursor_icon(match (c.mode, pointeur_libre) {
             (_, None) => CursorIcon::Default,
             (_, Some(_)) if matches!(fige.appui, Some(Appui::Deplacer(..))) => CursorIcon::Grabbing,
+            (_, Some(p)) if let Some(prise) = prise_visee(p) => curseur_de_la_prise(prise),
             (Mode::Zone | Mode::Texte, Some(p)) if sur_la_posee(p) => CursorIcon::Grab,
             (Mode::Zone, Some(_)) => CursorIcon::Crosshair,
             (Mode::Texte, Some(_)) => CursorIcon::Text,
@@ -1275,10 +1342,69 @@ pub fn vue(
     decision
 }
 
+/// Le bord ou le coin qu'une poignée tire, sur chaque axe : -1 le gauche ou le haut, 1 le
+/// droit ou le bas, 0 aucun.
+type Prise = [i8; 2];
+
+/// Les poignées de la zone posée, hors d'elle pour ne pas couvrir ce qu'elle montre, et
+/// ramenées dans l'écran quand elle en touche le bord. Un rapport imposé ne laisse que les
+/// coins ; une taille imposée, aucune.
+fn poignees(zone: Rect, cadre: Rect, mode: Mode, contrainte: Contrainte) -> Vec<(Pos2, Prise)> {
+    let coins_seuls = match (mode, contrainte) {
+        (Mode::Zone, Contrainte::Taille(..)) => return Vec::new(),
+        (Mode::Zone, Contrainte::Rapport(..)) => true,
+        _ => false,
+    };
+    let dehors = zone.expand(flottant::RETRAIT_DE_LA_POIGNEE);
+    let dans_l_ecran = cadre.shrink(flottant::POIGNEE / 2.0 + 1.0);
+    let mut toutes = Vec::with_capacity(8);
+    for v in [-1i8, 0, 1] {
+        for h in [-1i8, 0, 1] {
+            if (h, v) == (0, 0) || (coins_seuls && (h == 0 || v == 0)) {
+                continue;
+            }
+            // Sur un petit côté, celle du milieu couvrirait celles des coins.
+            let trop_court = |cote: f32| cote < 2.0 * flottant::POIGNEE;
+            if (h == 0 && trop_court(zone.width())) || (v == 0 && trop_court(zone.height())) {
+                continue;
+            }
+            let p = dehors.center() + Vec2::new(f32::from(h), f32::from(v)) * dehors.size() / 2.0;
+            toutes.push((dans_l_ecran.clamp(p), [h, v]));
+        }
+    }
+    toutes
+}
+
+/// La poignée sous `p`, une marge autour d'elle : elle se vise sans précision.
+fn prise_sous(
+    p: Pos2,
+    zone: Rect,
+    cadre: Rect,
+    mode: Mode,
+    contrainte: Contrainte,
+) -> Option<Prise> {
+    let portee = flottant::POIGNEE / 2.0 + 3.0;
+    poignees(zone, cadre, mode, contrainte)
+        .into_iter()
+        .filter(|(c, _)| (p.x - c.x).abs() <= portee && (p.y - c.y).abs() <= portee)
+        .min_by(|a, b| a.0.distance_sq(p).total_cmp(&b.0.distance_sq(p)))
+        .map(|(_, prise)| prise)
+}
+
+fn curseur_de_la_prise(prise: Prise) -> CursorIcon {
+    match prise {
+        [0, _] => CursorIcon::ResizeVertical,
+        [_, 0] => CursorIcon::ResizeHorizontal,
+        [h, v] if h == v => CursorIcon::ResizeNwSe,
+        _ => CursorIcon::ResizeNeSw,
+    }
+}
+
 /// Une étiquette posée au-dessus du coin haut-gauche de `zone`, ou dedans s'il n'y a pas la
 /// place.
 fn etiquette_au_dessus(peintre: &egui::Painter, cadre: Rect, zone: Rect, texte: &str) {
-    let au_dessus = zone.left_top() + Vec2::new(0.0, -28.0);
+    // Au-dessus des poignées de la zone posée.
+    let au_dessus = zone.left_top() + Vec2::new(0.0, -38.0);
     let position = if au_dessus.y < cadre.top() + 4.0 {
         zone.left_top() + Vec2::new(6.0, 6.0)
     } else {
@@ -1295,103 +1421,19 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
-/// L'allure de la barre des modes et de son menu. Sous macOS et GNOME, sombre dans les deux
-/// thèmes, comme celle de ⇧⌘5 et de la capture d'écran de GNOME ; sous Windows, une carte de
-/// Fluent qui suit le thème, comme celle de l'Outil Capture.
-struct Allure {
-    carte: bool,
-    fond: Color32,
-    encre: Color32,
-    consigne: Color32,
-    bord: Color32,
-    choisi: Color32,
-    survol: Color32,
-    filet: Color32,
-    rayon: u8,
-    pastille: u8,
-}
-
-fn allure(ctx: &egui::Context, appuyee: bool) -> Allure {
-    let j = apparence::jetons(ctx);
-    let m = apparence::mesures();
-    let carte = m.dialogue == apparence::Dialogue::Contenu;
-    let rayon = match m.dialogue {
-        apparence::Dialogue::Alerte => 14,
-        apparence::Dialogue::Contenu => m.arrondi_fenetre,
-        apparence::Dialogue::Adwaita => (HAUTEUR_BARRE / 2.0) as u8,
-    };
-    let pastille = match m.dialogue {
-        apparence::Dialogue::Adwaita => ((HAUTEUR_BARRE - 8.0) / 2.0) as u8,
-        _ => rayon.saturating_sub(4),
-    };
-    if carte {
-        Allure {
-            carte,
-            fond: j.fenetre,
-            encre: j.texte,
-            consigne: j.texte_second,
-            bord: j.filet,
-            choisi: apparence::pose_sur(j.fenetre, j.presse.gamma_multiply(2.5)),
-            survol: j.survol,
-            filet: j.filet,
-            rayon,
-            pastille,
-        }
-    } else {
-        Allure {
-            carte,
-            fond: Color32::from_rgba_unmultiplied(30, 30, 32, 236),
-            encre: Color32::from_rgb(0xf5, 0xf5, 0xf7),
-            consigne: Color32::from_white_alpha(170),
-            bord: Color32::from_white_alpha(34),
-            choisi: Color32::from_white_alpha(if appuyee { 70 } else { 52 }),
-            survol: Color32::from_white_alpha(22),
-            filet: Color32::from_white_alpha(40),
-            rayon,
-            pastille,
-        }
-    }
-}
-
-/// Le fond d'une barre ou d'un menu : son ombre, sa couleur, son bord.
-fn dessiner_le_fond(peintre: &egui::Painter, cadre: Rect, a: &Allure) {
-    peintre.add(
-        egui::Shadow {
-            offset: [0, if a.carte { 8 } else { 6 }],
-            blur: 16,
-            spread: 0,
-            color: Color32::from_black_alpha(if a.carte { 46 } else { 60 }),
-        }
-        .as_shape(cadre, CornerRadius::same(a.rayon)),
-    );
-    peintre.rect_filled(cadre, a.rayon, a.fond);
-    peintre.rect_stroke(cadre, a.rayon, Stroke::new(1.0, a.bord), StrokeKind::Inside);
-}
-
-/// Un trait vertical entre deux groupes de la barre.
-fn filet(peintre: &egui::Painter, x: f32, b: &Barre, a: &Allure) {
-    peintre.vline(
-        x,
-        (b.cadre.top() + 10.0)..=(b.cadre.bottom() - 10.0),
-        Stroke::new(1.0, a.filet),
-    );
-}
-
-/// La barre des modes : le mode en cours sur une pastille, la lettre de chacun sur son
-/// bouton, le bouton des proportions en mode zone, et la consigne.
+/// La barre des modes : un bouton flottant par mode, sa lettre dessus, celui du mode en cours
+/// au bord plein ; puis le bouton des proportions, en mode zone.
 fn dessiner_la_barre(
     ui: &egui::Ui,
     b: &Barre,
     mode: Mode,
     menu_ouvert: bool,
     pointeur: Option<Pos2>,
-    appuyee: bool,
 ) {
     let ctx = ui.ctx();
     let peintre = ui.painter();
     let m = apparence::mesures();
-    let a = allure(ctx, appuyee);
-    dessiner_le_fond(peintre, b.cadre, &a);
+    let j = apparence::jetons(ctx);
     let survol_anime = |cle: &str, r: Rect| {
         let survole = pointeur.is_some_and(|p| r.contains(p));
         let t = ctx.animate_bool_with_time(
@@ -1402,14 +1444,21 @@ fn dessiner_la_barre(
         crate::composants::relancer(ctx, survole, t);
         t
     };
+    let fond = |r: Rect, choisi: bool, survol: f32| {
+        let t = flottant::teinte(
+            &j,
+            flottant::Etat {
+                choisi,
+                survol,
+                ..Default::default()
+            },
+        );
+        flottant::poser(peintre, r, flottant::ARRONDI, &t);
+        t
+    };
     for &(mode_ici, r) in &b.modes {
-        let t = survol_anime(libelle(mode_ici), r);
-        let pastille = if mode_ici == mode {
-            a.choisi
-        } else {
-            a.survol.gamma_multiply(t)
-        };
-        peintre.rect_filled(r, CornerRadius::same(a.pastille), pastille);
+        let survol = survol_anime(libelle(mode_ici), r);
+        let t = fond(r, mode_ici == mode, survol);
         let icone = match mode_ici {
             Mode::Zone => Icone::Viseur,
             Mode::Fenetre => Icone::Fenetre,
@@ -1420,13 +1469,13 @@ fn dessiner_la_barre(
             egui::pos2(r.left() + 10.0, r.center().y - 9.0),
             Vec2::splat(18.0),
         );
-        icones::dessiner(peintre, carre, icone, a.encre, a.fond, t);
+        icones::dessiner(peintre, carre, icone, t.encre, t.fond, survol);
         let texte = peintre.text(
             egui::pos2(carre.right() + 6.0, r.center().y),
             Align2::LEFT_CENTER,
             libelle(mode_ici),
             FontId::proportional(m.texte),
-            a.encre,
+            t.encre,
         );
         // La lettre qui y mène, sur une touche.
         if let Some(touche) = mode_ici.touche() {
@@ -1437,7 +1486,7 @@ fn dessiner_la_barre(
             peintre.rect_stroke(
                 capuchon,
                 4.0,
-                Stroke::new(1.0, a.encre.gamma_multiply(0.4)),
+                Stroke::new(1.0, t.encre.gamma_multiply(0.4)),
                 StrokeKind::Inside,
             );
             peintre.text(
@@ -1445,52 +1494,25 @@ fn dessiner_la_barre(
                 Align2::CENTER_CENTER,
                 touche.symbol_or_name(),
                 FontId::proportional(m.petit - 1.0),
-                a.consigne,
+                j.texte_second,
             );
         }
     }
-    // Un filet entre deux groupes, jamais après le dernier.
-    let consigne = !b.texte.is_empty();
-    if b.proportions.is_some() || consigne {
-        filet(peintre, b.modes[b.modes.len() - 1].1.right() + 7.0, b, &a);
-    }
     if let Some((r, libelle)) = &b.proportions {
-        let t = survol_anime("proportions", *r);
-        let pastille = if menu_ouvert {
-            a.choisi
-        } else {
-            a.survol.gamma_multiply(t)
-        };
-        peintre.rect_filled(*r, CornerRadius::same(a.pastille), pastille);
+        let t = fond(*r, menu_ouvert, survol_anime("proportions", *r));
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
             libelle,
             FontId::proportional(m.texte),
-            a.encre,
+            t.encre,
         );
-        // Un chevron, tourné vers là où le menu s'ouvre.
-        let (cx, cy) = (r.right() - 14.0, r.center().y);
-        let sens = if m.barre_des_modes_en_haut { 1.0 } else { -1.0 };
-        peintre.line(
-            vec![
-                egui::pos2(cx - 4.0, cy - sens * 2.0),
-                egui::pos2(cx, cy + sens * 2.0),
-                egui::pos2(cx + 4.0, cy - sens * 2.0),
-            ],
-            Stroke::new(1.4, a.encre),
+        flottant::chevron(
+            peintre,
+            egui::pos2(r.right() - 14.0, r.center().y + 0.5),
+            j.texte_second,
         );
-        if consigne {
-            filet(peintre, r.right() + 7.0, b, &a);
-        }
     }
-    peintre.text(
-        b.consigne,
-        Align2::LEFT_CENTER,
-        &b.texte,
-        FontId::proportional(m.petit),
-        a.consigne,
-    );
 }
 
 /// Le menu des proportions : les rapports, la contrainte en cours sur une pastille, puis les
@@ -1503,40 +1525,49 @@ fn dessiner_le_menu(
     saisie: &mut [String; 2],
     pointeur: Option<Pos2>,
 ) -> bool {
-    let a = allure(ui.ctx(), false);
+    let j = apparence::jetons(ui.ctx());
     let m = apparence::mesures();
     let peintre = ui.painter().clone();
-    dessiner_le_fond(&peintre, menu.cadre, &a);
+    let fond = flottant::Teinte {
+        fond: j.fenetre,
+        bord: flottant::teinte(&j, flottant::Etat::default()).bord,
+        encre: j.texte,
+    };
+    flottant::poser(&peintre, menu.cadre, flottant::ARRONDI_PASTILLE, &fond);
     let survole = |r: Rect| pointeur.is_some_and(|p| r.contains(p));
-    let pastille = CornerRadius::same(a.pastille.min(8));
+    // Une ligne du menu : nue au repos, le bouton flottant dès qu'on la vise ou qu'elle vaut.
+    let ligne = |r: Rect, choisi: bool, toujours: bool| {
+        let survol = if survole(r) { 1.0 } else { 0.0 };
+        if choisi || toujours || survol > 0.0 {
+            let t = flottant::teinte(
+                &j,
+                flottant::Etat {
+                    choisi,
+                    survol,
+                    ..Default::default()
+                },
+            );
+            flottant::poser(&peintre, r, 6, &t);
+        }
+    };
     for &(k, r) in &menu.choix {
-        let fond = if k == contrainte {
-            a.choisi
-        } else if survole(r) {
-            a.survol
-        } else {
-            Color32::TRANSPARENT
-        };
-        peintre.rect_filled(r, pastille, fond);
+        ligne(r, k == contrainte, false);
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
             k.libelle(),
             FontId::proportional(m.texte),
-            a.encre,
+            j.texte,
         );
     }
     let separation = menu.choix[menu.choix.len() - 1].1.bottom() + 5.0;
     peintre.hline(
         (menu.cadre.left() + 8.0)..=(menu.cadre.right() - 8.0),
         separation,
-        Stroke::new(1.0, a.filet),
+        Stroke::new(1.0, j.filet),
     );
     let mut valide = false;
     ui.scope(|ui| {
-        if !a.carte {
-            *ui.visuals_mut() = egui::Visuals::dark();
-        }
         let indices = [tr().selection.largeur, tr().selection.hauteur];
         for (i, (r, indice)) in menu.champs.iter().zip(indices).enumerate() {
             let reponse = ui.put(
@@ -1560,22 +1591,19 @@ fn dessiner_le_menu(
         Align2::CENTER_CENTER,
         "×",
         FontId::proportional(m.texte),
-        a.consigne,
+        j.texte_second,
     );
-    let fond = if matches!(contrainte, Contrainte::Taille(..)) {
-        a.choisi
-    } else if survole(menu.imposer) {
-        a.survol.gamma_multiply(2.0)
-    } else {
-        a.survol
-    };
-    peintre.rect_filled(menu.imposer, pastille, fond);
+    ligne(
+        menu.imposer,
+        matches!(contrainte, Contrainte::Taille(..)),
+        true,
+    );
     peintre.text(
         menu.imposer.center(),
         Align2::CENTER_CENTER,
         tr().selection.imposer,
         FontId::proportional(m.texte),
-        a.encre,
+        j.texte,
     );
     valide
 }
@@ -1754,7 +1782,7 @@ mod tests {
             Fenetre {
                 application: Some("Mire".into()),
                 titre: None,
-                cadre: [100.0, 100.0, 1000.0, 580.0],
+                cadre: [100.0, 40.0, 1000.0, 640.0],
             },
             // Ailleurs : sur un autre écran.
             Fenetre {
@@ -1773,6 +1801,11 @@ mod tests {
         b.ecran.nom = "B".into();
         b.ecran.cadre = Some([1280.0, 0.0, 1280.0, 720.0]);
         b
+    }
+
+    /// Un point de la barre qui n'est sur aucun bouton : entre les deux premiers.
+    fn entre_deux_boutons(b: &Barre) -> Pos2 {
+        (b.modes[0].1.right_center() + b.modes[1].1.left_center().to_vec2()) / 2.0
     }
 
     /// Une fenêtre de sélection et son état commun, qu'on fait vivre passe après passe.
@@ -2084,7 +2117,6 @@ mod tests {
             assert!(b.modes[i].1.left() > b.modes[i - 1].1.right());
             assert!(b.cadre.contains_rect(b.modes[i].1));
         }
-        assert!(b.consigne.x > b.modes[3].1.right());
         assert_eq!(banc.clic(b.modes[2].1.center()), Action::Rien);
         assert_eq!(banc.mode(), Mode::Ecran);
         // La barre a changé : le bouton des proportions n'est qu'en mode zone.
@@ -2108,21 +2140,21 @@ mod tests {
         }
     }
 
-    /// Sur un écran trop étroit pour elle, la barre se passe de sa consigne plutôt que d'être
-    /// rognée par son bord : ses quatre modes et le bouton des proportions restent dedans.
+    /// Sur un écran étroit, la consigne passe à la ligne plutôt que d'être rognée ou tue ; la
+    /// barre, qui ne la porte plus, garde ses quatre modes et le bouton des proportions.
     #[test]
-    fn sur_un_ecran_etroit_la_barre_se_passe_de_sa_consigne() {
+    fn sur_un_ecran_etroit_la_consigne_passe_a_la_ligne() {
         let mut banc = Banc::new();
         let large = banc.barre();
-        assert!(!large.texte.is_empty());
-        let etroit = Rect::from_min_size(Pos2::ZERO, Vec2::new(large.cadre.width() - 40.0, 720.0));
+        assert_eq!(large.texte.rows.len(), 1);
+        let etroit =
+            Rect::from_min_size(Pos2::ZERO, Vec2::new(large.pastille.width() - 60.0, 720.0));
         let b = barre(&banc.ctx, etroit, &verrou(&banc.commun));
-        assert_eq!(b.texte, "");
-        assert!(
-            etroit.contains_rect(b.cadre),
-            "{:?} hors de {etroit:?}",
-            b.cadre
-        );
+        assert_eq!(b.texte.text(), large.texte.text());
+        assert!(b.texte.rows.len() > 1);
+        for r in [b.cadre, b.pastille] {
+            assert!(etroit.contains_rect(r), "{r:?} hors de {etroit:?}");
+        }
         for (_, r) in b.modes {
             assert!(b.cadre.contains_rect(r));
         }
@@ -2139,7 +2171,7 @@ mod tests {
         assert_eq!(
             action,
             Action::Fenetre {
-                zone: rect(100, 100, 1000, 580),
+                zone: rect(100, 40, 1000, 640),
                 rang: 1
             }
         );
@@ -2162,7 +2194,9 @@ mod tests {
         assert_eq!(banc.clic(Pos2::new(450.0, 250.0)), Action::Ecran);
         assert_eq!(banc.clic(Pos2::new(1200.0, 20.0)), Action::Ecran);
         let b = banc.barre();
-        assert_eq!(banc.clic(b.consigne + Vec2::new(4.0, 0.0)), Action::Rien);
+        assert_eq!(banc.clic(entre_deux_boutons(&b)), Action::Rien);
+        // La consigne, elle, ne se clique pas : on prend l'écran à travers.
+        assert_eq!(banc.clic(b.pastille.center()), Action::Ecran);
     }
 
     /// `Entrée`, en mode écran, prend l'écran du pointeur, même reçue par la fenêtre d'un
@@ -2315,7 +2349,12 @@ mod tests {
                 banc.touche(touche);
             }
             let b = banc.barre();
-            assert!(b.texte.contains(&ctrl), "{:?} : {}", banc.mode(), b.texte);
+            assert!(
+                b.texte.text().contains(&ctrl),
+                "{:?} : {}",
+                banc.mode(),
+                b.texte.text()
+            );
         }
     }
 
@@ -2528,6 +2567,99 @@ mod tests {
         assert_eq!(banc.posee(), None);
     }
 
+    /// Les poignées de la zone posée l'étirent, et elle reste posée : rien ne part avant
+    /// `Entrée` (issue #83). Le coin bas droit tire les deux bords, le côté gauche le sien
+    /// seul, et un bord ne dépasse ni l'écran ni le bord d'en face.
+    #[test]
+    fn les_poignees_etirent_la_zone_posee_sans_la_prendre() {
+        let posee = rect(300, 200, 200, 100);
+        let mut banc = Banc::new();
+        verrou(&banc.commun).derniere = Some((0, posee));
+        banc.touche(Key::L);
+        let hors = 7.0;
+        let coin = Pos2::new(500.0 + hors, 300.0 + hors);
+        assert_eq!(
+            banc.glisser(coin, coin + Vec2::new(40.0, 25.0), Modifiers::NONE),
+            Action::Rien
+        );
+        assert_eq!(banc.posee(), Some((0, rect(300, 200, 240, 125))));
+        let gauche = Pos2::new(300.0 - hors, 262.5);
+        assert_eq!(
+            banc.glisser(gauche, gauche + Vec2::new(-50.0, 30.0), Modifiers::NONE),
+            Action::Rien
+        );
+        assert_eq!(banc.posee(), Some((0, rect(250, 200, 290, 125))));
+        // Au-delà du bord d'en face, il reste un pixel ; au-delà de l'écran, son bord.
+        let droite = Pos2::new(540.0 + hors, 262.5);
+        banc.glisser(droite, Pos2::new(20.0, 262.5), Modifiers::NONE);
+        assert_eq!(banc.posee(), Some((0, rect(250, 200, 1, 125))));
+        let droite = Pos2::new(251.0 + hors, 262.5);
+        banc.glisser(droite, Pos2::new(1279.0, 262.5), Modifiers::NONE);
+        banc.glisser(
+            Pos2::new(1272.0 + hors, 262.5),
+            Pos2::new(1400.0, 262.5),
+            Modifiers::NONE,
+        );
+        assert_eq!(banc.posee(), Some((0, rect(250, 200, 1030, 125))));
+        assert_eq!(
+            banc.touche(Key::Enter),
+            Action::Choisie(rect(250, 200, 1030, 125))
+        );
+    }
+
+    /// La consigne laisse voir l'écran qu'elle couvre : elle s'efface quand le pointeur s'en
+    /// approche et pendant un tracé, et une zone se trace à travers elle.
+    #[test]
+    fn la_consigne_s_efface_devant_le_geste() {
+        let mut banc = Banc::new();
+        let b = banc.barre();
+        banc.passe(vec![Event::PointerMoved(Pos2::new(300.0, 300.0))]);
+        assert!(banc.montre_la_barre(), "{:?}", banc.textes);
+        let dessus = b.pastille.center();
+        banc.passe(vec![Event::PointerMoved(dessus)]);
+        assert!(!banc.montre_la_barre(), "{:?}", banc.textes);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(300.0, 300.0))]);
+        banc.passe(vec![Banc::bouton(Pos2::new(300.0, 300.0), true)]);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(350.0, 350.0))]);
+        assert!(!banc.montre_la_barre(), "{:?}", banc.textes);
+        banc.passe(vec![Banc::bouton(Pos2::new(350.0, 350.0), false)]);
+        assert!(matches!(
+            banc.glisser(dessus, dessus + Vec2::new(30.0, 20.0), Modifiers::NONE),
+            Action::Choisie(_)
+        ));
+    }
+
+    /// Un rapport imposé tient quand un coin s'étire : le coin d'en face ne bouge pas.
+    #[test]
+    fn un_coin_etire_garde_le_rapport_impose() {
+        let mut banc = Banc::new();
+        {
+            let mut c = verrou(&banc.commun);
+            c.derniere = Some((0, rect(300, 200, 160, 90)));
+            c.contrainte = Contrainte::Rapport(16, 9);
+        }
+        banc.touche(Key::L);
+        let coin = Pos2::new(460.0 + 7.0, 290.0 + 7.0);
+        banc.glisser(coin, coin + Vec2::new(160.0, 20.0), Modifiers::NONE);
+        let (_, z) = banc.posee().expect("la zone reste posée");
+        assert_eq!((z.x, z.y), (300, 200));
+        assert!(z.largeur > 160, "{z:?}");
+        let rapport = z.largeur as f32 / z.hauteur as f32;
+        assert!((rapport - 16.0 / 9.0).abs() < 0.02, "{z:?}");
+    }
+
+    /// Les modes se tiennent en haut de l'écran sous les trois systèmes, sous l'encoche d'un
+    /// MacBook ; la consigne, en bas, dans sa pastille (issue #83).
+    #[test]
+    fn les_modes_sont_en_haut_et_la_consigne_en_bas() {
+        let mut banc = Banc::new();
+        let b = banc.barre();
+        assert!(b.cadre.top() >= 40.0, "sous l'encoche : {:?}", b.cadre);
+        assert!(b.cadre.bottom() < 100.0, "{:?}", b.cadre);
+        assert!((b.cadre.center().x - 640.0).abs() < 1.0, "{:?}", b.cadre);
+        assert!(b.consigne.y > 600.0, "{:?}", b.consigne);
+    }
+
     /// `L` sans zone à reprendre ne pose rien, et le dit dans la barre.
     #[test]
     fn l_sans_derniere_zone_le_dit() {
@@ -2735,9 +2867,9 @@ mod tests {
         let zone = b.modes[0].1.center();
         assert_eq!(banc.clic(zone), Action::Rien);
         assert_eq!(banc.mode(), Mode::Zone);
-        // Hors de ses boutons, sur la consigne : rien ne change.
+        // Entre deux de ses boutons : rien ne change, et rien ne se capture.
         let b = banc.barre();
-        assert_eq!(banc.clic(b.consigne + Vec2::new(4.0, 0.0)), Action::Rien);
+        assert_eq!(banc.clic(entre_deux_boutons(&b)), Action::Rien);
         assert_eq!(banc.mode(), Mode::Zone);
     }
 
@@ -2842,13 +2974,13 @@ mod tests {
         );
     }
 
-    /// La couleur se peint par-dessus la barre des modes : le pointeur juste au-dessus d'elle,
-    /// la loupe descend sur la barre, et c'est sa bande qu'on doit lire.
+    /// La loupe et sa couleur se peignent par-dessus la barre des modes : le pointeur juste
+    /// au-dessus d'elle, la loupe descend sur la barre, et c'est elle qu'on doit lire.
     #[test]
     fn la_couleur_se_peint_par_dessus_la_barre() {
         let mut banc = Banc::sur(ecran_code(1));
         let b = banc.barre();
-        let ici = Pos2::new(b.cadre.center().x, b.cadre.top() - 120.0);
+        let ici = Pos2::new(b.cadre.center().x, b.cadre.top() - 20.0);
         banc.passe(vec![Event::PointerMoved(ici)]);
         let couleur = couleur_du_pixel(&banc.fige, ici.x as u32, ici.y as u32).to_string();
         let rang = |texte: &str| {
@@ -2858,10 +2990,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("« {texte} » absent de {:?}", banc.textes))
         };
         assert!(
-            rang(&couleur)
-                > rang(&(tr().selection.consigne_zone)(&touche_du_presse_papiers(
-                    &banc.ctx
-                ))),
+            rang(&couleur) > rang(libelle(Mode::Texte)),
             "{:?}",
             banc.textes
         );
@@ -2905,7 +3034,7 @@ mod tests {
         assert_eq!(banc.mode(), Mode::Ecran);
         banc.touche(Key::F);
         let b = banc.barre();
-        banc.passe(vec![Event::PointerMoved(b.consigne + Vec2::new(4.0, 0.0))]);
+        banc.passe(vec![Event::PointerMoved(entre_deux_boutons(&b))]);
         assert_eq!(banc.touche(Key::C), Action::Rien);
 
         banc.passe(vec![Event::PointerGone]);

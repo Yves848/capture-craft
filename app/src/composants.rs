@@ -46,7 +46,7 @@ pub fn relancer(ctx: &egui::Context, cible: bool, t: f32) {
 }
 
 /// Un carré d'icône centré dans `cadre`, calé sur les pixels de l'écran.
-fn cadre_d_icone(ui: &Ui, cadre: Rect, cote: f32, presse: f32) -> Rect {
+pub fn cadre_d_icone(ui: &Ui, cadre: Rect, cote: f32, presse: f32) -> Rect {
     let ppp = ui.ctx().pixels_per_point();
     let cote = cote * (1.0 - 0.08 * presse);
     let coin = cadre.center() - Vec2::splat(cote / 2.0);
@@ -54,7 +54,7 @@ fn cadre_d_icone(ui: &Ui, cadre: Rect, cote: f32, presse: f32) -> Rect {
     Rect::from_min_size(coin, Vec2::splat(cote))
 }
 
-fn enfoncement(ui: &Ui, reponse: &Response, permis: bool) -> f32 {
+pub fn enfoncement(ui: &Ui, reponse: &Response, permis: bool) -> f32 {
     let appuye = permis && reponse.is_pointer_button_down_on();
     ui.ctx()
         .animate_bool_with_time(reponse.id.with("presse"), appuye, apparence::duree(0.07))
@@ -123,7 +123,7 @@ fn icone_confirmee(ctx: &egui::Context, cle: Option<Id>, icone: Icone) -> (Icone
 
 /// Dessine une icône, ou la coche qui la remplace un instant.
 #[allow(clippy::too_many_arguments)]
-fn dessiner_icone(
+pub fn dessiner_icone(
     ui: &Ui,
     cle: Option<Id>,
     cadre: Rect,
@@ -413,111 +413,7 @@ pub fn entre_groupes(ui: &mut Ui) {
     }
 }
 
-// --- Menus de la barre (ADR 0041) -----------------------------------------------------------
-
-/// Ce que montre le bouton d'un menu de la barre.
-pub enum Apercu<'a> {
-    Icone(Icone),
-    Couleurs(&'a [Color32]),
-}
-
-/// La place du chevron d'un bouton de menu : le V et son air. Elle était de 12 ; à 10, la
-/// barre la plus chargée tient encore à 1280 points sous l'allure de Windows, son menu Thème
-/// compris (issue #64).
-const CHEVRON: f32 = 10.0;
-
-/// Ce qu'occupe le bouton d'un menu de la barre, capsule comprise.
-pub fn taille_de_menu() -> Vec2 {
-    taille_de_groupe(1) + Vec2::new(CHEVRON, 0.0)
-}
-
-/// Le bouton d'un menu de la barre d'outils : ce qui est en vigueur — une icône, une
-/// pastille —, et un chevron qui dit qu'il déroule. Sous macOS 26, dans sa capsule de verre ;
-/// ailleurs, nu sur la barre. Menu ouvert, il reste comme survolé.
-pub fn menu_de_barre(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
-    let j = apparence::jetons(ui.ctx());
-    let m = apparence::mesures();
-    let (cadre, reponse) = ui.allocate_exact_size(taille_de_menu(), Sense::click());
-    reponse.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, nom));
-    if !ui.is_rect_visible(cadre) {
-        return reponse;
-    }
-    let ouvert = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&reponse));
-    let fond = plateau(ui, cadre);
-    let bouton = cadre.shrink(marge_de_plateau());
-    let t = survol(ui, &reponse, true).max(if ouvert { 1.0 } else { 0.0 });
-    let presse = enfoncement(ui, &reponse, true);
-    let arrondi = arrondi_de(bouton, m.arrondi_actif);
-    let dessous = if t > 0.0 || presse > 0.0 {
-        let voile = j
-            .survol
-            .lerp_to_gamma(j.presse, presse)
-            .gamma_multiply(t.max(presse));
-        ui.painter().rect_filled(bouton, arrondi, voile);
-        pose_sur(fond, voile)
-    } else {
-        fond
-    };
-    let place = Rect::from_min_size(
-        bouton.min + Vec2::new(2.0, 0.0),
-        Vec2::new(bouton.width() - CHEVRON - 2.0, bouton.height()),
-    );
-    match apercu {
-        Apercu::Icone(icone) => icones::dessiner(
-            ui.painter(),
-            cadre_d_icone(ui, place, m.icone, presse),
-            icone,
-            j.texte,
-            dessous,
-            t,
-        ),
-        Apercu::Couleurs(couleurs) => {
-            let centre = place.center();
-            let rayon = 7.5 - presse;
-            let peintre = ui.painter();
-            match couleurs {
-                [] => {}
-                [seule] => {
-                    peintre.circle_filled(centre, rayon, *seule);
-                }
-                _ => {
-                    let pixel = 1.0 / ui.ctx().pixels_per_point();
-                    peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
-                }
-            }
-            // Un filet la cerne : une pastille de la couleur de la barre s'y perdrait.
-            peintre.circle_stroke(
-                centre,
-                rayon,
-                Stroke::new(1.0, j.texte_eteint.gamma_multiply(0.6)),
-            );
-        }
-    }
-    // Le chevron : un V ouvert, discret.
-    let c = egui::pos2(
-        bouton.right() - CHEVRON / 2.0 - 2.0,
-        bouton.center().y + 0.5,
-    );
-    ui.painter().line(
-        vec![
-            c + Vec2::new(-3.0, -1.5),
-            c + Vec2::new(0.0, 1.5),
-            c + Vec2::new(3.0, -1.5),
-        ],
-        Stroke::new(1.4, j.texte_second),
-    );
-    infobulle(reponse, nom, None)
-}
-
-/// L'écart entre deux menus de la barre : chacun dans sa capsule sous macOS, côte à côte
-/// ailleurs — un filet entre eux couperait ce qui va ensemble.
-pub fn entre_menus(ui: &mut Ui) {
-    ui.add_space(if apparence::mesures().plateaux {
-        8.0
-    } else {
-        2.0
-    });
-}
+// --- Dans un menu de la barre (ADR 0041) ----------------------------------------------------
 
 /// Le titre d'une section de menu, en petit.
 pub fn titre_de_section(ui: &mut Ui, titre: &str) {
@@ -681,10 +577,6 @@ fn mesures_du_bouton(ui: &Ui, forme: Forme, avec_icone: bool, texte: &str) -> (f
         .largeur
         .unwrap_or(retrait + largeur_icone + galee.size().x + retrait);
     (largeur, largeur_icone + galee.size().x, largeur_icone)
-}
-
-pub fn gain_du_bouton_compact(ui: &Ui, texte: &str) -> f32 {
-    mesures_du_bouton(ui, Forme::de_barre(), true, texte).0 - apparence::mesures().bouton.x
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1187,6 +1079,24 @@ pub fn pastille_de(ui: &mut Ui, couleurs: &[Color32], choisie: bool, nom: &str) 
     infobulle(reponse, nom, None)
 }
 
+/// Un disque d'une couleur, ou d'un dégradé de plusieurs, cerné d'un filet : de la couleur de
+/// ce qui le porte, il s'y perdrait.
+pub fn disque(ui: &Ui, centre: egui::Pos2, rayon: f32, couleurs: &[Color32]) {
+    let peintre = ui.painter();
+    match couleurs {
+        [] => {}
+        [seule] => {
+            peintre.circle_filled(centre, rayon, *seule);
+        }
+        _ => {
+            let pixel = 1.0 / ui.ctx().pixels_per_point();
+            peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
+        }
+    }
+    let eteint = apparence::jetons(ui.ctx()).texte_eteint;
+    peintre.circle_stroke(centre, rayon, Stroke::new(1.0, eteint.gamma_multiply(0.6)));
+}
+
 /// Un disque peint d'un dégradé, en éventail : le centre et 32 points du tour, chacun de la
 /// couleur de sa place sur la diagonale ; la carte graphique mêle entre eux. Son bord s'adoucit
 /// sur un `pixel` d'écran, comme celui des disques unis d'egui : un maillage nu se découpe en
@@ -1558,12 +1468,28 @@ impl Message {
     }
 }
 
+/// La forme du bandeau des messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormeDuBandeau {
+    /// Une gélule sombre sous macOS et GNOME — le toast d'Adwaita —, une carte de Fluent qui
+    /// suit le thème sous Windows.
+    Systeme,
+    /// La pastille de l'état, sous les trois systèmes (issue #83, ADR 0058) ; le bord d'un
+    /// échec est de sa couleur.
+    Pastille,
+}
+
 /// Le bandeau des messages, en bas de `zone` : il paraît, reste le temps d'être lu, et
 /// s'efface ; un clic le ferme. `nom` distingue les bandeaux de deux fenêtres.
 ///
-/// Sa forme est celle du système : une gélule sombre sous macOS et GNOME — le toast
-/// d'Adwaita —, une carte de Fluent qui suit le thème sous Windows.
-pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, nom: &str) {
+/// `forme` est celle du système, ou la pastille de l'éditeur.
+pub fn bandeau(
+    ctx: &egui::Context,
+    zone: Rect,
+    message: &mut Option<Message>,
+    nom: &str,
+    forme: FormeDuBandeau,
+) {
     let visible = message.as_ref().is_some_and(Message::visible);
     let t = ctx.animate_bool_with_time_and_easing(
         id_d_animation(&format!("bandeau-{nom}")),
@@ -1583,10 +1509,12 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
     }
     let j = apparence::jetons(ctx);
     let mesures = apparence::mesures();
-    let carte = mesures.dialogue == Dialogue::Contenu;
+    let pastille = forme == FormeDuBandeau::Pastille;
+    let carte = !pastille && mesures.dialogue == Dialogue::Contenu;
+    let encre = if pastille { j.texte } else { j.sur_bandeau };
     let police = FontId::proportional(mesures.texte);
     let largeur_max = (zone.width() - 96.0).clamp(120.0, 620.0);
-    let galee = ctx.fonts_mut(|f| f.layout(m.texte.clone(), police, j.sur_bandeau, largeur_max));
+    let galee = ctx.fonts_mut(|f| f.layout(m.texte.clone(), police, encre, largeur_max));
     let (retrait, hauteur_min) = if carte { (14.0, 48.0) } else { (16.0, 36.0) };
     let taille = Vec2::new(
         retrait + 18.0 + 10.0 + galee.size().x + retrait + 2.0,
@@ -1597,7 +1525,8 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
     } else {
         8.0
     };
-    let haut = zone.bottom() - 20.0 - taille.y + glissement * (1.0 - t);
+    let haut =
+        zone.bottom() - if pastille { 8.0 } else { 20.0 } - taille.y + glissement * (1.0 - t);
     let cadre = Rect::from_min_size(egui::pos2(zone.center().x - taille.x / 2.0, haut), taille);
     let erreur = m.erreur;
     let mut fermer = false;
@@ -1608,7 +1537,9 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
         .show(ctx, |ui| {
             let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
             let peintre = ui.painter();
-            let arrondi = if carte {
+            let arrondi = if pastille {
+                CornerRadius::same(crate::flottant::ARRONDI_PASTILLE)
+            } else if carte {
                 CornerRadius::same(mesures.arrondi_fenetre)
             } else {
                 arrondi_de(cadre, apparence::CAPSULE)
@@ -1622,12 +1553,18 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
                 }
                 .as_shape(cadre, arrondi),
             );
-            peintre.rect_filled(cadre, arrondi, j.bandeau.gamma_multiply(t));
-            if carte {
+            let fond = if pastille { j.chrome } else { j.bandeau };
+            peintre.rect_filled(cadre, arrondi, fond.gamma_multiply(t));
+            let bord = match (pastille, erreur) {
+                (true, true) => Some(j.erreur),
+                (true, false) => Some(j.accent),
+                (false, _) => carte.then_some(j.filet),
+            };
+            if let Some(bord) = bord {
                 peintre.rect_stroke(
                     cadre,
                     arrondi,
-                    Stroke::new(1.0, j.filet.gamma_multiply(t)),
+                    Stroke::new(1.0, bord.gamma_multiply(t)),
                     StrokeKind::Inside,
                 );
             }
@@ -1635,7 +1572,10 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
                 egui::pos2(cadre.left() + retrait, cadre.center().y - 9.0),
                 Vec2::splat(18.0),
             );
-            let (forme, couleur) = if erreur {
+            let (montree, couleur) = if pastille {
+                let echec = erreur.then_some((Icone::Alerte, j.erreur));
+                echec.unwrap_or((Icone::Coche, j.texte))
+            } else if erreur {
                 (Icone::Alerte, j.erreur_sur_bandeau)
             } else if carte {
                 // Fluent : l'icône d'un succès en vert, celle d'un échec en rouge.
@@ -1653,9 +1593,9 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
             icones::dessiner(
                 peintre,
                 icone,
-                forme,
+                montree,
                 couleur.gamma_multiply(t),
-                j.bandeau,
+                fond,
                 0.0,
             );
             peintre.galley_with_override_text_color(
@@ -1664,7 +1604,7 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
                     cadre.center().y - galee.size().y / 2.0,
                 ),
                 galee,
-                j.sur_bandeau.gamma_multiply(t),
+                encre.gamma_multiply(t),
             );
             fermer = reponse.on_hover_text(tr().commun.fermer).clicked();
         });

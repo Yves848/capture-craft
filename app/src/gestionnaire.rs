@@ -1670,9 +1670,7 @@ impl Gestionnaire {
             egui::Panel::top("barre-de-la-bibliotheque")
                 .exact_size(m.hauteur_outils)
                 .frame(fond)
-                .show(ui, |ui| {
-                    evenements = chrome::dessiner_barre(ui, &barre).evenements
-                });
+                .show(ui, |ui| evenements = chrome::dessiner_barre(ui, &barre));
             evenements
         });
         let mut gestes = self.gestes_de_la_barre(evenements);
@@ -1693,7 +1691,8 @@ impl Gestionnaire {
         }
         self.suivre_le_mode_operatoire(&ctx);
         if let Some(zone) = self.zone_toile {
-            composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
+            let forme = composants::FormeDuBandeau::Systeme;
+            composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque", forme);
         }
         !self.fermer
     }

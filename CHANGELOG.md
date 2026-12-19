@@ -13,9 +13,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   `tesseract` pour lire le texte. Sur un autre bureau, l’application le dit, et le reste marche
   comme avant. ADR 0057 — #82.
 - L’archive Linux contient un fichier `.desktop` et l’icône. #82.
+- Une zone reprise par **L** s’étire par ses huit poignées, et reste posée : flèches pour la
+  déplacer, Entrée ou un clic pour la prendre. #83.
 
 ### Modifié
 
+- L’éditeur et la sélection changent de présentation, la même sous Linux, Windows et macOS : des
+  boutons séparés posés sur la toile, sans bande, et « Copier » seul à la couleur d’accent. Un
+  pointillé cerne l’image qui sera copiée ; le nom, les dimensions et les messages sont dans des
+  pastilles, en bas. Sous macOS, la barre de l’éditeur n’est plus celle du système. #83.
+- Dans la sélection, les modes sont en haut de l’écran, et la consigne en bas ; elle s’efface dès
+  qu’on trace. #83.
 - Sous Linux, l’application ne montre plus d’elle-même deux écrans inventés : il faut le demander,
   par `--factice`. #82.
 

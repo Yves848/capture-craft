@@ -66,6 +66,27 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
+### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #83
+
+Des contrôles flottants, les mêmes sous les trois systèmes, aux teintes et à l'accent du
+système : boutons séparés sans bande, « Copier » seul plein de l'accent, pointillé autour de
+l'image, état et messages en pastilles ; dans la sélection, les modes en haut, la consigne en
+bas, huit poignées sur la zone posée
+([ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)).
+
+**Vu marcher** : sous Linux, les tests ; sept gardes vues rouges sur le code d'avant, trois
+dans une copie jetable. Sur l'écran virtuel du P720, l'éditeur et la sélection dans les trois
+allures, l'éditeur plié à 840 points et large de 1400, un menu ouvert, une annotation choisie,
+une zone étirée par son coin. La bibliothèque et les réglages y sont identiques au pixel près.
+
+**Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ;
+l'annotation en plein écran ; la bibliothèque, les réglages et l'accueil. Des poignées autour de
+l'image ouverte viendront avec le rognage (A-11) : elles n'ont rien à tirer avant lui.
+
+**En attente d'Yves** : la liste des éléments retenus, puis l'essai sur les trois systèmes.
+
 ### A-53 — La capture pour le presse-papiers seulement
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73

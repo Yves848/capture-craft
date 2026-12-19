@@ -30,6 +30,7 @@ Ce sont des images à l'échelle 2 : sur une page, les afficher à la moitié de
 | `--langue fr` ou `en` | Une seule langue |
 | `--vue editeur`, `bibliotheque` ou `reglages` | Une seule fenêtre |
 | `--theme sombre` | Le thème sombre ; les fichiers finissent alors par `-sombre.png` |
+| `--allure macos` ou `windows` | Les couleurs, la police et les mesures d'un autre système, dessinées ici ; les fichiers portent alors son nom |
 | `--sortie DOSSIER` | Un autre dossier que celui du site |
 
 Sans changement de l'application, les images refaites sont identiques à l'octet : `git status`
@@ -38,8 +39,9 @@ garantit qu'une fenêtre est dessinée, pas qu'elle est belle.
 
 ## Pourquoi de l'extérieur
 
-Sous Linux, où tourne le dépôt, la capture de Capture-Craft est factice. Le script passe donc
-par un écran virtuel, Xvfb, où il lit la fenêtre de l'application.
+Sous Linux, Capture-Craft ne se capture que dans une session Hyprland, et le script doit tourner
+partout, sans écran. Il passe donc par un écran virtuel, Xvfb, où il lit la fenêtre de
+l'application, lancée avec `--factice`.
 
 Ces images montrent donc **l'application sous Linux** : son allure, sans barre de titre. Celles
 de macOS et de Windows se font sur ces systèmes, avec Capture-Craft lui-même

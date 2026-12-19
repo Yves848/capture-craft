@@ -354,7 +354,7 @@ pub static TEXTES: Textes = Textes {
         consigne_taille: |ctrl| {
             format!("Click to capture this size · {ctrl}: clipboard only · Esc to cancel")
         },
-        consigne_posee: "Arrows: 1 px, ⇧ 10 · Enter or click: capture · Esc to cancel",
+        consigne_posee: "Handles: resize · Arrows: 1 px, ⇧ 10 · Enter or click: capture · Esc to cancel",
         sans_derniere: "No region to reuse yet · Esc to cancel",
         libre: "Free",
         largeur: "width",

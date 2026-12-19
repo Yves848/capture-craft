@@ -194,6 +194,7 @@ const EPAISSEUR_DES_REGLES: f32 = 18.0;
 const COULEUR_DES_REPERES: Color32 = Color32::from_rgb(0x1f, 0xb6, 0xd6);
 const COULEUR_DES_RAPPELS: Color32 = Color32::from_rgb(0xff, 0x3d, 0x9a);
 use crate::fichiers::{self, Ouvert};
+use crate::flottant;
 use crate::gestionnaire::{
     Gestionnaire, LARGEUR_DU_TIROIR, LARGEUR_DU_TIROIR_MAX, LARGEUR_DU_TIROIR_MIN, Requete,
 };
@@ -1535,9 +1536,9 @@ impl Appli {
 
     // --- Les barres (ADR 0024) ----------------------------------------------------------
 
-    /// La barre d'outils, d'une seule rangée comme celle de CleanShot X (ADR 0041) : le
-    /// tiroir, le fichier et l'historique, les outils, puis les menus de ce que règle l'outil
-    /// — ou de ce qui est choisi ; la sortie de l'image au bout.
+    /// La barre d'outils, d'une seule rangée (ADR 0041), flottante (ADR 0058) : le tiroir, le
+    /// fichier et l'historique, les outils, puis les menus de ce que règle l'outil — ou de ce
+    /// qui est choisi ; la sortie de l'image au bout.
     fn barre(&self, ctx: &egui::Context) -> chrome::Barre {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
@@ -1628,15 +1629,15 @@ impl Appli {
                     permis: ouverte,
                     confirmation: Some(COPIE),
                 },
-                Element::Principal {
-                    cle: COPIER_ET_FERMER,
-                    icone: Icone::CopierEtFermer,
-                    texte: tr().commun.copier_et_fermer.into(),
-                    detail: e.copier_et_fermer_detail.into(),
-                    raccourci: None,
-                    permis: ouverte,
-                    confirmation: None,
-                },
+                // Pas un second bouton plein : deux actions principales n'en désignent aucune.
+                Element::Groupe(Groupe::new(
+                    COPIER_ET_FERMER,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::CopierEtFermer, e.copier_et_fermer_detail)
+                            .permis(ouverte),
+                    ],
+                )),
             ],
         }
     }
@@ -3098,24 +3099,23 @@ impl Appli {
         }
     }
 
-    /// La barre d'état : la capture ouverte, son état d'enregistrement, son échelle.
+    /// L'état, en bas de la toile : dans une pastille au milieu, la capture ouverte et ce qui
+    /// attend d'être enregistré ; à droite, les réglages de la toile et son échelle.
     fn etat(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons(ui.ctx());
         let Some(c) = &self.capture else {
             return;
         };
-        let rangee = ui.max_rect().shrink2(Vec2::new(14.0, 0.0));
+        let j = apparence::jetons(ui.ctx());
+        let rangee = ui.max_rect().shrink2(Vec2::new(flottant::MARGE, 0.0));
         let corps = apparence::mesures().etat;
-        let petit = |texte: String, couleur| RichText::new(texte).size(corps).color(couleur);
-        const ECART: f32 = 14.0;
         // Ce que le menu du pourcentage demande à la vue.
         let mut demandee = None;
-        // La droite d'abord : la gauche prend ce qui reste, et ne passe jamais dessous.
+        // La droite d'abord : la pastille prend ce qui reste, et ne passe jamais dessous.
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
         let droite = ui.scope_builder(a_droite, |ui| {
-            ui.spacing_mut().item_spacing.x = 14.0;
+            ui.spacing_mut().item_spacing.x = flottant::ECART;
             let contexte = ui.ctx().clone();
             let commande = |touche| {
                 contexte.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche))
@@ -3130,12 +3130,9 @@ impl Appli {
                     e.taille_d_affichage,
                     (e.aide_du_zoom)(&contexte.format_modifiers(Modifiers::COMMAND))
                 );
-                let pourcentage = ui
-                    .add(
-                        egui::Button::new(petit((tr().commun.pourcent)(echelle), j.texte_second))
-                            .frame(false),
-                    )
-                    .on_hover_text(aide);
+                let pourcentage =
+                    flottant::bouton_texte(ui, &(tr().commun.pourcent)(echelle), false)
+                        .on_hover_text(aide);
                 egui::Popup::menu(&pourcentage).show(|ui| {
                     let choix = [
                         (e.ajuster.to_owned(), None, Commande::Ajuster),
@@ -3161,10 +3158,7 @@ impl Appli {
             // la grille et son pas, les règles.
             let mep = &tr().mise_en_page;
             let d = &mut self.disposition;
-            if ui
-                .selectable_label(d.aimant, petit(mep.aimant.to_owned(), j.texte_second))
-                .clicked()
-            {
+            if flottant::bouton_texte(ui, mep.aimant, d.aimant).clicked() {
                 d.aimant = !d.aimant;
             }
             if d.grille {
@@ -3172,104 +3166,131 @@ impl Appli {
                 ui.add(egui::DragValue::new(&mut pas).range(2..=1000).speed(0.2))
                     .on_hover_text(mep.aide_du_pas);
                 d.pas = pas;
-                ui.label(petit(mep.pas.to_owned(), j.texte_second));
+                ui.label(RichText::new(mep.pas).size(corps).color(j.texte_second));
             }
-            if ui
-                .selectable_label(d.grille, petit(mep.grille.to_owned(), j.texte_second))
+            if flottant::bouton_texte(ui, mep.grille, d.grille)
                 .on_hover_text(commande(Key::G))
                 .clicked()
             {
                 d.grille = !d.grille;
             }
-            if ui
-                .selectable_label(d.regles, petit(mep.regles.to_owned(), j.texte_second))
+            if flottant::bouton_texte(ui, mep.regles, d.regles)
                 .on_hover_text(commande(Key::R))
                 .clicked()
             {
                 d.regles = !d.regles;
             }
-            if c.volante.is_some() {
-                // Faite pour le presse-papiers (issue #73) : rien n'est enregistré, et c'est
-                // voulu — pas le point de ce qui attend de l'être.
-                ui.label(petit(
-                    tr().selection.presse_papiers_seulement.to_owned(),
-                    j.texte_second,
-                ));
-            } else if c.edition.est_modifie() {
-                ui.label(petit(
-                    tr().editeur.non_enregistre.to_owned(),
-                    j.texte_second,
-                ));
-                let (point, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
-                ui.painter().circle_filled(point.center(), 3.5, j.accent);
-            }
         });
-        let fin = if droite.response.rect.width() > 1.0 {
-            droite.response.rect.min.x - ECART
-        } else {
-            rangee.max.x
-        };
-        let gauche = Rect::from_min_max(rangee.min, Pos2::new(fin.max(rangee.min.x), rangee.max.y));
+        let fin = droite.response.rect.min.x - flottant::MARGE;
+        self.pastille_d_etat(ui, rangee, fin);
+        if let Some(commande) = demandee
+            && let Some(c) = &mut self.capture
+        {
+            c.commandes.push(commande);
+        }
+    }
 
-        // Les tailles et le nombre d'annotations gardent leur largeur ; le nom se tronque.
-        // La taille encadrée ne s'affiche que si elle tient, et reste au survol de la taille.
+    /// La pastille de l'état, au milieu de `rangee`, ou plus à gauche s'il le faut pour finir
+    /// avant `fin`. Les tailles, le nombre d'annotations et ce qui attend d'être enregistré
+    /// gardent leur largeur ; le nom se tronque. La taille encadrée ne s'écrit que si elle
+    /// tient, et reste au survol.
+    fn pastille_d_etat(&self, ui: &mut egui::Ui, rangee: Rect, fin: f32) {
+        let Some(c) = &self.capture else {
+            return;
+        };
+        const RETRAIT: f32 = 14.0;
+        const NOM_MIN: f32 = 72.0;
+        const POINT: f32 = 14.0;
+        let j = apparence::jetons(ui.ctx());
+        let police = egui::FontId::proportional(apparence::mesures().etat);
+        let ecrire =
+            |texte: String, couleur| ui.painter().layout_no_wrap(texte, police.clone(), couleur);
+        let place = (fin - rangee.left() - 2.0 * RETRAIT).max(0.0);
         let o = &c.ouvert.document.origine;
-        let taille = format!("{} × {} px", o.largeur, o.hauteur);
         let encadree = c.edition.cadre().and_then(|cadre| {
             let e = cadre.emprise(o.largeur, o.hauteur);
             ((e.largeur, e.hauteur) != (o.largeur, o.hauteur))
                 .then(|| (tr().editeur.encadree)(e.largeur, e.hauteur))
         });
-        let nombre = nombre_d_annotations(c.edition.document().annotations.len());
-        let largeur = |texte: &str| {
-            ui.painter()
-                .layout_no_wrap(
-                    texte.to_owned(),
-                    egui::FontId::proportional(corps),
-                    j.texte_second,
-                )
-                .size()
-                .x
+        let suite = |encadree: Option<&str>| {
+            let mut texte = format!("  ·  {} × {} px", o.largeur, o.hauteur);
+            for morceau in encadree
+                .into_iter()
+                .map(str::to_owned)
+                .chain([nombre_d_annotations(c.edition.document().annotations.len())])
+            {
+                texte.push_str("  ·  ");
+                texte.push_str(&morceau);
+            }
+            ecrire(texte, j.texte_second)
         };
-        let fixe = largeur(&taille) + largeur(&nombre) + 2.0 * ECART;
-        const NOM_MIN: f32 = 72.0;
-        let encadree_tient = encadree
-            .as_deref()
-            .is_some_and(|e| fixe + largeur(e) + ECART + NOM_MIN <= gauche.width());
-        let pour_le_nom = gauche.width()
-            - fixe
-            - encadree
-                .as_deref()
-                .filter(|_| encadree_tient)
-                .map_or(0.0, |e| largeur(e) + ECART);
-        let a_gauche = UiBuilder::new()
-            .max_rect(gauche)
-            .layout(Layout::left_to_right(Align::Center));
-        ui.scope_builder(a_gauche, |ui| {
-            ui.set_clip_rect(gauche.intersect(ui.clip_rect()));
-            ui.spacing_mut().item_spacing.x = ECART;
-            if pour_le_nom > 0.0 {
-                let nom = petit(c.ouvert.nom().to_owned(), j.texte);
-                ui.allocate_ui(Vec2::new(pour_le_nom, gauche.height()), |ui| {
-                    ui.add(egui::Label::new(nom).truncate());
-                });
-            }
-            let survol = ui.label(petit(taille, j.texte_second));
-            match encadree {
-                Some(e) if encadree_tient => {
-                    ui.label(petit(e, j.texte_second));
-                }
-                Some(e) => {
-                    survol.on_hover_text(e);
-                }
-                None => {}
-            }
-            ui.label(petit(nombre, j.texte_second));
+        // Faite pour le presse-papiers (issue #73) : rien n'est enregistré, et c'est voulu —
+        // pas le point de ce qui attend de l'être.
+        let (attend, mot) = if c.volante.is_some() {
+            (false, Some(tr().selection.presse_papiers_seulement))
+        } else if c.edition.est_modifie() {
+            (true, Some(tr().editeur.non_enregistre))
+        } else {
+            (false, None)
+        };
+        let mot = mot.map(|m| {
+            (
+                ecrire("  ·  ".to_owned(), j.texte_second),
+                ecrire(m.to_owned(), j.texte),
+            )
         });
-        if let Some(commande) = demandee
-            && let Some(c) = &mut self.capture
-        {
-            c.commandes.push(commande);
+        let pour_le_mot = mot.as_ref().map_or(0.0, |(avant, m)| {
+            avant.size().x + m.size().x + if attend { POINT } else { 0.0 }
+        });
+        let mut details = suite(encadree.as_deref());
+        let mut tue = None;
+        if NOM_MIN + details.size().x + pour_le_mot > place && encadree.is_some() {
+            details = suite(None);
+            tue = encadree;
+        }
+        let pour_le_nom = (place - details.size().x - pour_le_mot).max(0.0);
+        let nom = {
+            let mut tache = egui::text::LayoutJob::single_section(
+                c.ouvert.nom().to_owned(),
+                egui::TextFormat::simple(police.clone(), j.texte),
+            );
+            tache.wrap = egui::text::TextWrapping::truncate_at_width(pour_le_nom);
+            ui.painter().layout_job(tache)
+        };
+        let largeur = nom.size().x + details.size().x + pour_le_mot + 2.0 * RETRAIT;
+        let gauche = (rangee.center().x - largeur / 2.0)
+            .min(fin - largeur)
+            .max(rangee.left());
+        let cadre = Rect::from_min_size(
+            Pos2::new(gauche, rangee.center().y - flottant::HAUTEUR_PASTILLE / 2.0),
+            Vec2::new(largeur, flottant::HAUTEUR_PASTILLE),
+        );
+        let reponse = ui.interact(cadre, ui.scope_id().with("pastille-d-etat"), Sense::hover());
+        if let Some(encadree) = tue {
+            reponse.on_hover_text(encadree);
+        }
+        let peintre = ui.painter();
+        flottant::poser_la_pastille(peintre, cadre, &j);
+        let mut x = cadre.left() + RETRAIT;
+        let mut poser = |galee: Arc<egui::Galley>| {
+            let y = cadre.center().y - galee.size().y / 2.0;
+            let suivant = x + galee.size().x;
+            peintre.galley(Pos2::new(x, y), galee, j.texte);
+            x = suivant;
+            suivant
+        };
+        poser(nom);
+        poser(details);
+        if let Some((avant, mot)) = mot {
+            let x = poser(avant);
+            if attend {
+                let centre = Pos2::new(x + 3.5, cadre.center().y);
+                peintre.circle_filled(centre, 3.5, j.accent);
+                let y = cadre.center().y - mot.size().y / 2.0;
+                peintre.galley(Pos2::new(x + POINT, y), mot, j.texte);
+            } else {
+                poser(mot);
+            }
         }
     }
 
@@ -3495,21 +3516,8 @@ impl Appli {
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
             Color32::WHITE,
         );
-        if !capture.encadree {
-            peintre.rect_stroke(
-                affichee,
-                0.0,
-                Stroke::new(
-                    1.0,
-                    if j.sombre {
-                        Color32::from_white_alpha(18)
-                    } else {
-                        Color32::from_black_alpha(26)
-                    },
-                ),
-                StrokeKind::Outside,
-            );
-        }
+        // Ce qui sera copié, cerné de l'accent (issue #83).
+        flottant::cerner(&peintre, affichee, j.accent, false);
 
         let vers_image = |pos: Pos2| {
             let p = placement.vers_image(&geometrie, pos);
@@ -3801,7 +3809,7 @@ impl Appli {
             let poignees = poignees_de(d, selection, tolerance * ECART_DE_LA_ROTATION);
             // Sur un petit gabarit, les poignées des côtés gêneraient celles des coins.
             let petit = gabarit_de(d, selection)
-                .is_some_and(|g| g.rect.largeur.min(g.rect.hauteur) * s < 28.0);
+                .is_some_and(|g| g.rect.largeur.min(g.rect.hauteur) * s < 34.0);
             let rotation = poignees.iter().find(|p| p.prise == Prise::Tourner);
             if let (Some(r), Some(g)) = (rotation, gabarit_de(d, selection)) {
                 let haut = vers_ecran(g.point(0.0, -1.0));
@@ -3812,14 +3820,7 @@ impl Appli {
                 match p.prise {
                     Prise::Etirer(hx, hy) if petit && (hx == 0 || hy == 0) => {}
                     Prise::Etirer(..) => {
-                        let carre = Rect::from_center_size(centre, Vec2::splat(8.0));
-                        peintre.rect_filled(carre, 1.5, Color32::WHITE);
-                        peintre.rect_stroke(
-                            carre,
-                            1.5,
-                            Stroke::new(1.5, j.accent),
-                            StrokeKind::Middle,
-                        );
+                        flottant::poignee(&peintre, centre, 10.0, j.accent);
                     }
                     Prise::Tourner | Prise::Bout(_) => {
                         peintre.circle(centre, 5.0, Color32::WHITE, Stroke::new(1.5, j.accent));
@@ -4229,7 +4230,8 @@ impl Appli {
     /// Le bandeau des messages, en bas de la toile.
     fn bandeau(&mut self, ctx: &egui::Context) {
         if let Some(zone) = self.zone_toile {
-            composants::bandeau(ctx, zone, &mut self.message, "editeur");
+            let forme = composants::FormeDuBandeau::Pastille;
+            composants::bandeau(ctx, zone, &mut self.message, "editeur", forme);
         }
     }
 
@@ -4330,29 +4332,19 @@ impl Appli {
         }
         plateforme::fondre_les_barres_de_titre();
         let j = apparence::jetons(&ctx);
-        let m = apparence::mesures();
-        let fond = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        // La barre et l'état flottent sur la toile, sans bande ni filet, sous les trois
+        // systèmes (issue #83, ADR 0058). Sous macOS aussi, egui les dessine : AppKit garde la
+        // barre de titre de la fenêtre et son document.
+        let fond = Frame::new().fill(j.toile).inner_margin(Margin::ZERO);
         let barre = self.barre(&ctx);
         let mut evenements = Vec::new();
-        // Une seule rangée (ADR 0041). Sous macOS, AppKit : la barre d'outils de la fenêtre
-        // (ADR 0024). Fenêtre introuvable, egui la dessine.
-        let natifs = if chrome::natif() {
-            appkit::barre(&ctx, &barre)
-        } else {
-            None
-        };
-        if let Some(natifs) = natifs {
-            evenements.extend(natifs);
-        } else {
-            // Un filet la borde, comme macOS et Windows bordent leur barre de titre.
-            egui::Panel::top("outils")
-                .exact_size(m.hauteur_outils)
-                .show_separator_line(true)
-                .frame(fond)
-                .show(ui, |ui| {
-                    evenements.extend(chrome::dessiner_barre(ui, &barre).evenements)
-                });
-        }
+        egui::Panel::top("outils")
+            .exact_size(flottant::HAUTEUR_OUTILS)
+            .show_separator_line(false)
+            .frame(fond)
+            .show(ui, |ui| {
+                evenements = chrome::dessiner_barre_flottante(ui, &barre).evenements;
+            });
         self.appliquer(&ctx, evenements);
         self.suivre_le_masquage();
         self.tiroir(ui);
@@ -4361,7 +4353,8 @@ impl Appli {
         // Sans capture, la barre d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
-                .exact_size(m.hauteur_etat)
+                .exact_size(flottant::HAUTEUR_ETAT)
+                .show_separator_line(false)
                 .frame(fond)
                 .show(ui, |ui| self.etat(ui));
         }
@@ -5822,7 +5815,7 @@ mod tests {
                     .iter()
                     .filter(|e| matches!(e, Element::Menu(_)))
                     .count();
-                dessinee = Some(chrome::dessiner_barre(ui, &barre));
+                dessinee = Some(chrome::dessiner_barre_flottante(ui, &barre));
             });
             sortie.textures_delta.clear();
         }
@@ -6362,6 +6355,9 @@ mod tests {
         ctx: egui::Context,
         appli: Appli,
         racine: PathBuf,
+        fenetre: Vec2,
+        /// Ce qui a été peint à la dernière passe, formes composées défaites.
+        formes: Vec<egui::Shape>,
     }
 
     impl Banc {
@@ -6371,7 +6367,13 @@ mod tests {
             let ctx = egui::Context::default();
             apparence::installer(&ctx);
             let appli = Appli::new(&ctx, Some(grande), Ok(racine.clone()), sans_configuration());
-            let mut banc = Banc { ctx, appli, racine };
+            let mut banc = Banc {
+                ctx,
+                appli,
+                racine,
+                fenetre: vec2(1000.0, 700.0),
+                formes: Vec::new(),
+            };
             // Le rendu arrive d'un autre fil.
             for _ in 0..500 {
                 banc.passe(vec![]);
@@ -6385,7 +6387,7 @@ mod tests {
 
         fn passe(&mut self, events: Vec<Event>) {
             let entree = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, self.fenetre)),
                 events,
                 ..Default::default()
             };
@@ -6394,6 +6396,42 @@ mod tests {
                 appli.afficher(ui);
             });
             sortie.textures_delta.clear();
+            fn defaire(forme: egui::Shape, vers: &mut Vec<egui::Shape>) {
+                match forme {
+                    egui::Shape::Vec(formes) => formes.into_iter().for_each(|f| defaire(f, vers)),
+                    forme => vers.push(forme),
+                }
+            }
+            self.formes.clear();
+            for c in sortie.shapes {
+                defaire(c.shape, &mut self.formes);
+            }
+        }
+
+        /// L'éditeur dans une fenêtre de `largeur` points, posé : la barre a trouvé sa forme.
+        fn elargir(&mut self, largeur: f32) {
+            self.fenetre.x = largeur;
+            for _ in 0..4 {
+                self.passe(vec![]);
+            }
+        }
+
+        /// Les rectangles peints à la dernière passe.
+        fn rectangles(&self) -> impl Iterator<Item = &egui::epaint::RectShape> {
+            self.formes.iter().filter_map(|f| match f {
+                egui::Shape::Rect(r) => Some(r),
+                _ => None,
+            })
+        }
+
+        /// Où est peint le texte qui contient `morceau`.
+        fn texte(&self, morceau: &str) -> Option<egui::Rect> {
+            self.formes.iter().find_map(|f| match f {
+                egui::Shape::Text(t) if t.galley.text().contains(morceau) => {
+                    Some(t.visual_bounding_rect())
+                }
+                _ => None,
+            })
         }
 
         fn capture(&self) -> &super::Capture {
@@ -6622,5 +6660,108 @@ mod tests {
         banc.glisser(milieu, vec2(-90.0, -60.0));
         assert_eq!(banc.coin(), depart);
         assert_eq!(banc.annotations(), 1, "le glisser n'a pas tracé de flèche");
+    }
+
+    // --- L'interface flottante (issue #83) -------------------------------------------------
+
+    /// « Copier » est le seul bouton plein de l'accent, et le reste à toute largeur : c'est la
+    /// sortie du chemin court, celle que l'œil doit trouver d'abord.
+    #[test]
+    fn copier_est_le_seul_bouton_plein_de_l_accent_a_toute_largeur() {
+        let mut banc = Banc::ouvrir("copier-accent");
+        let accent = apparence::jetons(&banc.ctx).accent;
+        for largeur in [
+            apparence::mesures().largeur_min_editeur,
+            1000.0,
+            1280.0,
+            2200.0,
+        ] {
+            banc.elargir(largeur);
+            let pleins: Vec<_> = banc
+                .rectangles()
+                .filter(|r| r.fill == accent && r.rect.height() >= 24.0)
+                .map(|r| r.rect)
+                .collect();
+            assert_eq!(pleins.len(), 1, "à {largeur} : {pleins:?}");
+            assert!(pleins[0].top() < 60.0, "à {largeur} : {pleins:?}");
+        }
+    }
+
+    /// Les boutons flottent sur la toile : ni la barre ni l'état n'y posent de bande d'un bord
+    /// à l'autre.
+    #[test]
+    fn aucune_bande_ne_borde_la_toile() {
+        let mut banc = Banc::ouvrir("sans-bande");
+        let j = apparence::jetons(&banc.ctx);
+        assert_ne!(j.chrome, j.toile);
+        banc.elargir(1280.0);
+        let bandes: Vec<_> = banc
+            .rectangles()
+            .filter(|r| r.rect.width() >= 1279.0 && r.fill.a() > 0 && r.fill != j.toile)
+            .map(|r| (r.rect, r.fill))
+            .collect();
+        assert!(bandes.is_empty(), "{bandes:?}");
+    }
+
+    /// Ce que l'on regarde — le nom, les dimensions — tient dans une pastille bordée de
+    /// l'accent, au milieu du bas de la toile. Dans la plus étroite, elle cède la place aux
+    /// réglages de la toile plutôt que de passer dessous.
+    #[test]
+    fn l_etat_tient_dans_une_pastille_au_bas_de_la_toile() {
+        let mut banc = Banc::ouvrir("pastille");
+        let accent = apparence::jetons(&banc.ctx).accent;
+        for largeur in [apparence::mesures().largeur_min_editeur, 1280.0] {
+            banc.elargir(largeur);
+            let dimensions = banc.texte("1600 × 1200").expect("les dimensions");
+            let pastille = banc
+                .rectangles()
+                .find(|r| r.stroke.color == accent && r.rect.contains_rect(dimensions))
+                .unwrap_or_else(|| panic!("à {largeur}, pas de pastille autour de {dimensions:?}"))
+                .rect;
+            assert!(
+                pastille.bottom() <= 700.0 && pastille.top() > 640.0,
+                "{pastille:?}"
+            );
+            let regles = banc.texte(tr().mise_en_page.regles).expect("les règles");
+            assert!(
+                pastille.right() < regles.left() - 8.0,
+                "à {largeur}, {pastille:?} passe sous {regles:?}"
+            );
+            if largeur == 1280.0 {
+                let milieu = banc.appli.zone_toile.unwrap().center().x;
+                assert!((pastille.center().x - milieu).abs() < 1.0, "{pastille:?}");
+            }
+        }
+    }
+
+    /// Un pointillé de l'accent cerne l'image ouverte : il dit ce qui sera copié, et se tient
+    /// au-dehors, sans couvrir un pixel de la capture.
+    #[test]
+    fn un_pointille_de_l_accent_cerne_l_image() {
+        let mut banc = Banc::ouvrir("pointille");
+        banc.passe(vec![]);
+        let accent = apparence::jetons(&banc.ctx).accent;
+        let image = banc.capture().image_a_l_ecran.unwrap();
+        let traits: Vec<egui::Rect> = banc
+            .formes
+            .iter()
+            .filter_map(|f| match f {
+                egui::Shape::LineSegment { points, stroke } if stroke.color == accent => {
+                    Some(egui::Rect::from_two_pos(points[0], points[1]))
+                }
+                _ => None,
+            })
+            .collect();
+        for (cote, voisin) in [("gauche", image.left()), ("droite", image.right())] {
+            let sur_ce_cote = traits
+                .iter()
+                .filter(|t| t.width() < 0.5 && (t.center().x - voisin).abs() <= 2.0)
+                .count();
+            assert!(sur_ce_cote > 20, "à {cote} : {sur_ce_cote} traits");
+        }
+        assert!(
+            traits.iter().all(|t| !image.shrink(0.1).intersects(*t)),
+            "le pointillé couvre l'image"
+        );
     }
 }
