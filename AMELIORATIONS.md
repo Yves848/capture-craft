@@ -110,9 +110,13 @@ La 0.16.0, publiée le 2026-12-19, porte les contrôles flottants et le recadrag
 l'annotation sur l'écran. La 0.17.0, publiée le même jour à la demande d'Yves, la porte : une zone
 tracée, annotée et gardée depuis les paquets Linux, sur écran virtuel, et Windows, sous Wine.
 
-**Reste** : l'essai de l'annotation par Yves sous les trois systèmes — le Mac n'a lancé aucune
-version qui la porte —, et une capture depuis le paquet macOS. Vu en chemin, plus ancien : sous
-Windows, l'écran figé descend d'un pixel (#84) ; un arrêt à l'ouverture de la sélection (#85).
+Essayée par Yves sur le Mac le soir même, la 0.17.0 lui a montré la vignette et l'éditeur, pas
+l'annotation : son réglage « vignette, copier », d'avant, la cachait. Corrigé, à publier (#86,
+[ADR 0061](docs/adr/0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md)).
+
+**Reste** : publier cette correction, l'essai de l'annotation par Yves sous les trois systèmes, et
+une capture depuis le paquet macOS. Vu en chemin, plus ancien : sous Windows, l'écran figé descend
+d'un pixel (#84) ; un arrêt à l'ouverture de la sélection (#85).
 
 ### A-53 — La capture pour le presse-papiers seulement
 

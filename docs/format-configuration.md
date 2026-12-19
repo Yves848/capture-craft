@@ -67,7 +67,7 @@ langue est choisie pour le texte reconnu, en version 7 dès qu'un thème est enr
 projet est en cours, en version 8 dès que le délai de la vignette d'une capture faite pour le
 presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert,
 en version 10 s'il emploie un profil élégant ou chevron, en version 11 si une liste d'actions
-nomme `sur_l_ecran`.
+nomme `sur_l_ecran`, ou si chaque capture montre la vignette et copie, sans rien d'autre.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -181,7 +181,10 @@ la prenant, qui en fait une capture pour le presse-papiers seulement, rangée se
 demande, et qui passe outre ces actions ([ADR 0053](adr/0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md)).
 Absent, `["sur_l_ecran"]` depuis la 0.17.0, `["vignette"]` avant elle : le défaut ne s'écrit pas,
 et un fichier qui ne dit rien suit celui de l'outil qui le lit. Une liste écrite garde ses
-actions. Une liste vide range la capture sans rien montrer. Sans vignette,
+actions, sauf une : `["vignette", "copier"]`, dans un fichier d'avant la version 11, se lit
+`["sur_l_ecran", "copier"]`. Elle ne refusait pas l'annotation sur l'écran, qui n'existait pas
+([ADR 0061](adr/0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md)). Choisie
+depuis, elle s'écrit en version 11, et se garde. Une liste vide range la capture sans rien montrer. Sans vignette,
 ce que la capture a à dire — un écran qui n'a pas pu l'être, une copie refusée, un filigrane
 qu'on ne sait pas lire — se dit à l'accueil.
 

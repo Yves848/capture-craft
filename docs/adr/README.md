@@ -63,7 +63,8 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
 | [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé) | 2026-12-19 |
 | [0059](0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) | Le rognage est une zone gardée du document, posée après les masques | accepté | 2026-12-19 |
-| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté | 2026-12-19 |
+| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle) | 2026-12-19 |
+| [0061](0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md) | Un réglage écrit avant l'annotation sur l'écran ne la refuse pas | accepté | 2026-12-19 |
 
-<!-- Dernier numéro attribué : 60 -->
+<!-- Dernier numéro attribué : 61 -->
 

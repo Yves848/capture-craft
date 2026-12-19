@@ -465,6 +465,26 @@ fn nomme_l_annotation<'a>(listes: impl IntoIterator<Item = &'a Actions>) -> bool
     listes.into_iter().any(|a| a.sur_l_ecran)
 }
 
+/// La vignette et la copie, sans rien d'autre : ce qu'écrivait, avant l'annotation sur l'écran,
+/// qui avait seulement ajouté la copie au défaut d'alors (ADR 0061).
+const LA_VIGNETTE_ET_LA_COPIE: Actions = Actions {
+    vignette: true,
+    copier: true,
+    ..Actions::AUCUNE
+};
+
+/// Ce qui suit chaque capture, tel qu'une configuration de cette version l'entendait.
+fn apres_capture_lue(ecrite: Option<Actions>, version: u32) -> Actions {
+    match ecrite {
+        Some(LA_VIGNETTE_ET_LA_COPIE) if version < VERSION_DE_L_ANNOTATION_SUR_L_ECRAN => Actions {
+            copier: true,
+            ..Actions::default()
+        },
+        Some(actions) => actions,
+        None => Actions::default(),
+    }
+}
+
 impl Configuration {
     /// Ce qui s'écrit nomme-t-il l'annotation sur l'écran figé ? Pas le défaut de chaque
     /// capture : il ne s'écrit pas.
@@ -480,7 +500,7 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if self.nomme_l_annotation_sur_l_ecran() {
+        if self.nomme_l_annotation_sur_l_ecran() || self.apres_capture == LA_VIGNETTE_ET_LA_COPIE {
             VERSION_DE_L_ANNOTATION_SUR_L_ECRAN
         } else if let Some(version) = version_des_profils_de_fleche(&self.themes) {
             version
@@ -700,7 +720,7 @@ impl Configuration {
             vignette: lue.vignette.unwrap_or_default(),
             fenetres_detourees: lue.fenetres_detourees.unwrap_or(true),
             cadre: lue.cadre,
-            apres_capture: lue.apres_capture.unwrap_or_default(),
+            apres_capture: apres_capture_lue(lue.apres_capture, lue.version),
             prereglages,
             texte_reconnu: lue.texte_reconnu.unwrap_or_default(),
             themes,
@@ -1368,9 +1388,9 @@ mod tests {
         Configuration {
             apres_capture: Actions {
                 sur_l_ecran: false,
-                vignette: true,
+                vignette: false,
                 copier: true,
-                annoter: false,
+                annoter: true,
             },
             prereglages: vec![
                 Prereglage {
@@ -1415,7 +1435,7 @@ mod tests {
         assert_eq!(version_ecrite(&avec), 6);
         assert_eq!(Configuration::lire(&json).unwrap(), avec);
         assert!(
-            json.contains("\"apres_capture\": [\n    \"vignette\",\n    \"copier\"\n  ]")
+            json.contains("\"apres_capture\": [\n    \"copier\",\n    \"annoter\"\n  ]")
                 && json.contains("\"raccourci\": \"option+maj+F5\"")
                 && json.contains("\"mode\": \"fenetre\"")
                 && json.contains("\"actions\": []"),
@@ -1558,6 +1578,57 @@ mod tests {
                 "{erreur}"
             );
         }
+    }
+
+    /// La vignette et la copie, réglées avant l'annotation sur l'écran, ne la refusaient pas :
+    /// la vignette était le défaut, et seule la copie avait été cochée (issue #86, ADR 0061).
+    /// La même liste, choisie depuis, se garde : elle s'écrit en version 11. Les autres listes
+    /// disent toutes un choix.
+    #[test]
+    fn la_vignette_puis_la_copie_d_avant_passent_a_l_annotation_sur_l_ecran() {
+        let lire = |version: u32, actions: &str| {
+            let mut json: serde_json::Value =
+                serde_json::from_str(&Configuration::default().ecrire()).unwrap();
+            json["version"] = version.into();
+            json["apres_capture"] = serde_json::from_str(actions).unwrap();
+            Configuration::lire(&json.to_string())
+                .unwrap()
+                .apres_capture
+        };
+        let actions = |sur_l_ecran, vignette, copier, annoter| Actions {
+            sur_l_ecran,
+            vignette,
+            copier,
+            annoter,
+        };
+        for version in [6, 7, 10] {
+            for ecrite in [r#"["vignette","copier"]"#, r#"["copier","vignette"]"#] {
+                assert_eq!(
+                    lire(version, ecrite),
+                    actions(true, false, true, false),
+                    "version {version}, {ecrite}"
+                );
+            }
+        }
+        for (ecrite, gardee) in [
+            (r#"["vignette"]"#, actions(false, true, false, false)),
+            (r#"["copier"]"#, actions(false, false, true, false)),
+            (r#"["annoter"]"#, actions(false, false, false, true)),
+            (
+                r#"["vignette","copier","annoter"]"#,
+                actions(false, true, true, true),
+            ),
+            ("[]", Actions::AUCUNE),
+        ] {
+            assert_eq!(lire(7, ecrite), gardee, "{ecrite}");
+        }
+
+        let choisie = Configuration {
+            apres_capture: actions(false, true, true, false),
+            ..Configuration::default()
+        };
+        assert_eq!(version_ecrite(&choisie), 11);
+        assert_eq!(Configuration::lire(&choisie.ecrire()).unwrap(), choisie);
     }
 
     // --- La version 7 et les thèmes (issue #64, ADR 0046) ---------------------------------
