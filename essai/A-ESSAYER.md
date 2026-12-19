@@ -56,8 +56,8 @@ l'accueil le dit. Pour la donner à Capture-Craft, ajoute à `~/.config/hypr/bin
 6. ouvre l'éditeur et lâche une image dessus.
 
 Vu sur un Hyprland à part, avec les réglages d'Omarchy et deux écrans, par
-`scripts/banc-linux/verifier.py`. **Jamais vu** : la barre d'Omarchy elle-même, une vraie souris,
-et deux vrais écrans de densités différentes.
+`scripts/banc-linux/verifier.py`. Essayé par Yves sur t470 le 2026-12-19 : la capture d'une zone, la
+vignette et l'icône de la barre marchent. **Jamais vu** : deux vrais écrans de densités différentes.
 
 **L'éditeur et la sélection, à la manière de l'outil de capture d'Omarchy**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). À comparer avec
