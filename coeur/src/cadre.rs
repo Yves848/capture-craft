@@ -1208,6 +1208,7 @@ mod tests {
             provenance: None,
             annotations,
             cadre: Some(cadre),
+            rognage: None,
             reperes: None,
         }
     }

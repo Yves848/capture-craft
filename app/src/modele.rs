@@ -9,6 +9,7 @@ use ccraft_coeur::{
     trace_de_fleche,
 };
 
+use crate::capture::geometrie;
 use crate::langue::tr;
 use crate::mise_en_page::{self, Aimant, Axe, Bord, Gabarit, Poignee, Prise, Rappel, Reference};
 use crate::styles::{Styles, outil_de, porte_une_ombre};
@@ -38,10 +39,13 @@ pub enum Outil {
     Tampon,
     /// Ne dessine rien sur l'image : il règle ce qui l'entoure (issue #18).
     Cadre,
+    /// Ne dessine rien non plus : ses poignées disent ce qu'on garde de l'image (issue #83,
+    /// ADR 0059).
+    Rogner,
 }
 
 impl Outil {
-    pub const TOUS: [Outil; 15] = [
+    pub const TOUS: [Outil; 16] = [
         Outil::Selection,
         Outil::Fleche,
         Outil::Ligne,
@@ -57,6 +61,7 @@ impl Outil {
         Outil::Loupe,
         Outil::Tampon,
         Outil::Cadre,
+        Outil::Rogner,
     ];
 
     pub fn nom(self) -> &'static str {
@@ -77,6 +82,7 @@ impl Outil {
             Outil::Loupe => o.loupe,
             Outil::Tampon => o.tampon,
             Outil::Cadre => o.cadre,
+            Outil::Rogner => o.rogner,
         }
     }
 
@@ -105,6 +111,8 @@ impl Outil {
             Outil::Tampon => 'i',
             // B comme bordure — et la lettre de l'outil « fond » de CleanShot X.
             Outil::Cadre => 'b',
+            // X comme couper : C et R sont au crayon et au rectangle.
+            Outil::Rogner => 'x',
         }
     }
 
@@ -463,19 +471,20 @@ fn pointe_sous(fond: Rect, taille: f32) -> Point {
 /// La position d'un texte de bulle qui pointe en `pointe` : en haut à droite d'elle, pour que
 /// la bulle n'en couvre pas la cible. Elle passe de l'autre côté quand elle sortirait de
 /// l'image.
-fn position_de_bulle(pointe: Point, taille: f32, (largeur, hauteur): (u32, u32)) -> Point {
+fn position_de_bulle(pointe: Point, taille: f32, gardee: RectPx) -> Point {
+    let g = rect_de(&gardee);
     let (dx, dy) = (taille * 1.4, taille * 2.6);
-    let x = if pointe.x + dx + taille * 6.0 > largeur as f32 {
+    let x = if pointe.x + dx + taille * 6.0 > g.x + g.largeur {
         pointe.x - dx - taille * 6.0
     } else {
         pointe.x + dx
     };
-    let y = if pointe.y - dy < 0.0 {
+    let y = if pointe.y - dy < g.y {
         pointe.y + taille * 1.6
     } else {
         pointe.y - dy
     };
-    au_dixieme(Point::new(x.max(0.0), y.min(hauteur as f32)))
+    au_dixieme(Point::new(x.max(g.x), y.min(g.y + g.hauteur)))
 }
 
 /// Le milieu d'une flèche qu'on courbe ou qu'on redresse : aucun, droite ; courbe, celui
@@ -582,6 +591,9 @@ const COTE_DU_TAMPON: f32 = 96.0;
 const PART_MAX_DU_TAMPON: f32 = 0.6;
 /// En deçà de ce glissé, en pixels de l'image, l'outil tampon a fait un clic.
 const GLISSE_MIN_DU_TAMPON: f32 = 4.0;
+/// En deçà, sur l'un ou l'autre côté, un glissé ne trace pas une zone à garder : un clic qui a
+/// tremblé ôterait presque toute l'image. Les poignées vont plus petit.
+const ROGNAGE_MIN_TRACE: f32 = 8.0;
 
 /// Ce que l'utilisateur a choisi dans la barre d'outils.
 ///
@@ -754,11 +766,7 @@ impl Reglages {
     /// « CONFIDENTIEL » s'allonge sans grossir. Une image se pose à sa taille d'écran : celle
     /// que dit sa densité, 1× sans densité. Ni l'un ni l'autre ne dépassent
     /// [`PART_MAX_DU_TAMPON`] de l'image, de chaque côté.
-    fn taille_du_tampon(
-        &self,
-        dessin: &Dessin,
-        (largeur, hauteur): (u32, u32),
-    ) -> Option<(f32, f32)> {
+    fn taille_du_tampon(&self, dessin: &Dessin, gardee: RectPx) -> Option<(f32, f32)> {
         let (l, h) = dessin.dimensions().ok()?;
         let echelle = self.echelle.max(0.25);
         let (tl, th) = match dessin {
@@ -775,8 +783,8 @@ impl Reglages {
                 (cote * r, cote / r)
             }
         };
-        let k = (largeur as f32 * PART_MAX_DU_TAMPON / tl)
-            .min(hauteur as f32 * PART_MAX_DU_TAMPON / th)
+        let k = (gardee.largeur as f32 * PART_MAX_DU_TAMPON / tl)
+            .min(gardee.hauteur as f32 * PART_MAX_DU_TAMPON / th)
             .min(1.0);
         Some((dixieme(tl * k).max(1.0), dixieme(th * k).max(1.0)))
     }
@@ -873,6 +881,25 @@ enum Geste {
         indice: Option<usize>,
         valeur: f32,
     },
+    /// Ce qu'on garde de l'image (ADR 0059), tiré, déplacé ou retracé de `depart` à
+    /// `actuel` : `avant`, la zone gardée au début du geste.
+    Rognage {
+        saisie: SaisieDuRognage,
+        depart: Point,
+        actuel: Point,
+        avant: RectPx,
+    },
+}
+
+/// Par quoi l'on tient la zone gardée.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SaisieDuRognage {
+    /// Une poignée : le côté qu'elle tire sur chaque axe, comme [`geometrie::etirer`].
+    Poignee([i8; 2]),
+    /// Le dedans : la zone se déplace.
+    Dedans,
+    /// Ailleurs : une autre zone se trace.
+    Trace,
 }
 
 /// Un texte en cours de saisie. Il n'entre dans le document qu'une fois validé.
@@ -984,6 +1011,8 @@ struct Etat {
     origine: Origine,
     /// Les repères (issue #47) : ils s'enregistrent avec le document, et s'annulent.
     reperes: Option<Reperes>,
+    /// Ce qu'on garde de l'image (ADR 0059).
+    rognage: Option<RectPx>,
 }
 
 /// L'historique : chaque modification y dépose l'état d'avant.
@@ -1031,6 +1060,7 @@ impl Edition {
                 suivant_choisi: None,
                 origine: document.origine.clone(),
                 reperes: document.reperes.clone(),
+                rognage: document.rognage,
             },
             document,
             historique: Historique::default(),
@@ -1061,16 +1091,18 @@ impl Edition {
             || self.document.cadre != self.enregistre.cadre
             || self.document.origine != self.enregistre.origine
             || self.document.reperes != self.enregistre.reperes
+            || self.document.rognage != self.enregistre.rognage
     }
 
     /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son
-    /// image d'origine et ses annotations. Il s'annule comme une annotation. Ce qui était en
+    /// image d'origine, ses annotations et son rognage, déjà appliqué (ADR 0059). Il s'annule comme une annotation. Ce qui était en
     /// cours — un geste, une sélection — est abandonné : ses indices ne désignent plus rien.
     /// Le texte en saisie doit avoir été validé avant. Rend vrai si le document a changé.
     pub fn assembler(&mut self, assemble: Document) -> bool {
         let avant = self.etat();
         self.document.origine = assemble.origine;
         self.document.annotations = assemble.annotations;
+        self.document.rognage = assemble.rognage;
         self.oublier_le_geste();
         self.consigner(avant)
     }
@@ -1111,6 +1143,109 @@ impl Edition {
         let avant = self.etat();
         self.document.cadre = cadre;
         self.consigner(avant)
+    }
+
+    /// Ne garde de l'image que `zone`, ramenée dans ses bords ; `None`, l'image entière
+    /// (ADR 0059). S'annule comme une annotation. Rend vrai si le document a changé.
+    pub fn rogner(&mut self, zone: Option<RectPx>) -> bool {
+        let (largeur, hauteur) = self.dimensions();
+        let entiere = RectPx {
+            x: 0,
+            y: 0,
+            largeur,
+            hauteur,
+        };
+        let gardee = match zone {
+            None => None,
+            Some(z) => match commune(z, entiere) {
+                Some(z) => (z != entiere).then_some(z),
+                None => return false,
+            },
+        };
+        let avant = self.etat();
+        self.document.rognage = gardee;
+        self.consigner(avant)
+    }
+
+    /// Ce que saisirait un appui en `point`, sur la poignée `prise` s'il y en a une dessous :
+    /// dedans, la zone se déplace ; ailleurs, une autre se trace. Une image entière n'a rien à
+    /// déplacer.
+    pub fn saisie_du_rognage(&self, prise: Option<[i8; 2]>, point: Point) -> SaisieDuRognage {
+        match prise {
+            Some(prise) => SaisieDuRognage::Poignee(prise),
+            None if self.document.rognage.is_some()
+                && est_dans(point, rect_de(&self.document.zone_gardee())) =>
+            {
+                SaisieDuRognage::Dedans
+            }
+            None => SaisieDuRognage::Trace,
+        }
+    }
+
+    /// Saisit la zone gardée en `point`, comme le dit [`Edition::saisie_du_rognage`].
+    pub fn saisir_le_rognage(&mut self, prise: Option<[i8; 2]>, point: Point) {
+        let point = au_dixieme(point);
+        self.rappels.clear();
+        self.selection.clear();
+        self.geste = Some(Geste::Rognage {
+            saisie: self.saisie_du_rognage(prise, point),
+            depart: point,
+            actuel: point,
+            avant: self.document.zone_gardee(),
+        });
+    }
+
+    /// Par quoi le geste en cours tient la zone gardée, si c'en est un.
+    pub fn rognage_saisi(&self) -> Option<SaisieDuRognage> {
+        match &self.geste {
+            Some(Geste::Rognage { saisie, .. }) => Some(*saisie),
+            _ => None,
+        }
+    }
+
+    /// Pousse la zone gardée de (`dx`, `dy`) pixels, sans sortir de l'image : les flèches du
+    /// clavier, quand l'outil « Recadrer » est en main.
+    pub fn pousser_le_rognage(&mut self, dx: f32, dy: f32) -> bool {
+        let (Some(zone), None) = (self.document.rognage, &self.geste) else {
+            return false;
+        };
+        let (largeur, hauteur) = self.dimensions();
+        let de = [dx.round() as i64, dy.round() as i64];
+        self.rogner(Some(geometrie::deplacer(zone, de, [largeur, hauteur])))
+    }
+
+    /// Ce qu'on garde de l'image, le geste en cours compris.
+    pub fn rognage_affiche(&self) -> RectPx {
+        self.rognage_du_geste()
+            .unwrap_or_else(|| self.document.zone_gardee())
+    }
+
+    /// La zone que donne le geste en cours, si c'en est un de rognage : `None` aussi pour un
+    /// tracé trop petit pour en être un.
+    fn rognage_du_geste(&self) -> Option<RectPx> {
+        let Some(Geste::Rognage {
+            saisie,
+            depart,
+            actuel,
+            avant,
+        }) = &self.geste
+        else {
+            return None;
+        };
+        let (largeur, hauteur) = self.dimensions();
+        let image = [largeur, hauteur];
+        let (dx, dy) = (actuel.x - depart.x, actuel.y - depart.y);
+        let de = [dx.round() as i64, dy.round() as i64];
+        match saisie {
+            SaisieDuRognage::Poignee(prise) => Some(geometrie::etirer(*avant, *prise, de, image)),
+            SaisieDuRognage::Dedans => Some(geometrie::deplacer(*avant, de, image)),
+            SaisieDuRognage::Trace if dx.abs().min(dy.abs()) < ROGNAGE_MIN_TRACE => None,
+            SaisieDuRognage::Trace => geometrie::selection_en_pixels(
+                [depart.x, depart.y, actuel.x, actuel.y],
+                [largeur as f32, hauteur as f32],
+                image,
+            ),
+        }
     }
 
     /// Les annotations choisies, par indice croissant.
@@ -1172,6 +1307,7 @@ impl Edition {
                 }
             }
             Some(Geste::Repere { .. }) => {}
+            Some(Geste::Rognage { .. }) => apercu.rognage = self.rognage_du_geste(),
             Some(geste) => {
                 if let Some(a) = self.annotation_du_geste(geste, reglages) {
                     inserer(&mut apercu.annotations, a);
@@ -1292,6 +1428,10 @@ impl Edition {
                 points: vec![point],
             }),
             Outil::Texte | Outil::Cadre => None,
+            Outil::Rogner => {
+                self.saisir_le_rognage(None, point);
+                return;
+            }
             // Le tampon trace la zone d'un détourage, ou s'appose ; sans tampon en main, il
             // n'a rien à faire.
             Outil::Tampon if reglages.detourer => {
@@ -1416,7 +1556,8 @@ impl Edition {
             Some(
                 Geste::Deplacement { actuel, .. }
                 | Geste::Courbure { actuel, .. }
-                | Geste::Rotation { actuel, .. },
+                | Geste::Rotation { actuel, .. }
+                | Geste::Rognage { actuel, .. },
             ) => *actuel = point,
             Some(Geste::Etirement { .. }) => {}
             Some(Geste::Pose { centre }) => *centre = point,
@@ -1428,6 +1569,11 @@ impl Edition {
     /// relâché, au bout d'un glissé, y pose un sommet.
     pub fn relacher(&mut self, reglages: &Reglages) -> bool {
         self.rappels.clear();
+        if matches!(self.geste, Some(Geste::Rognage { .. })) {
+            let zone = self.rognage_du_geste();
+            self.geste = None;
+            return zone.is_some() && self.rogner(zone);
+        }
         let Some(geste) = self.geste.take() else {
             return false;
         };
@@ -1533,7 +1679,8 @@ impl Edition {
             if let Some(ZoneMasque::Rectangle(zone)) =
                 self.zone_de_masque(FormeDeZone::Rectangle, points)
             {
-                self.a_detourer = Some(zone);
+                // Dans ce qu'on voit de l'image : un tampon ne reprend pas ce qu'on a ôté.
+                self.a_detourer = commune(zone, self.document.zone_gardee());
             }
             return false;
         }
@@ -1730,14 +1877,14 @@ impl Edition {
     }
 
     /// L'étape que poserait un clic en `centre` : le numéro suivant, les réglages. Son centre
-    /// reste dans l'image, pour qu'elle ne disparaisse pas au-delà du bord.
+    /// reste dans ce qu'on garde de l'image, pour qu'elle ne disparaisse pas au-delà du bord.
     fn etape_en(&self, centre: Point, reglages: &Reglages) -> Annotation {
-        let (largeur, hauteur) = self.dimensions();
+        let g = rect_de(&self.document.zone_gardee());
         Annotation::Etape {
             numero: self.numero_suivant(),
             centre: Point::new(
-                centre.x.clamp(0.0, largeur as f32),
-                centre.y.clamp(0.0, hauteur as f32),
+                centre.x.clamp(g.x, g.x + g.largeur),
+                centre.y.clamp(g.y, g.y + g.hauteur),
             ),
             taille: reglages.taille_d_etape(),
             forme: reglages.forme,
@@ -1910,7 +2057,7 @@ impl Edition {
     ) -> Option<Rect> {
         let (dx, dy) = (vers.x - de.x, vers.y - de.y);
         if dx.hypot(dy) < GLISSE_MIN_DU_TAMPON {
-            let (l, h) = reglages.taille_du_tampon(dessin, self.dimensions())?;
+            let (l, h) = reglages.taille_du_tampon(dessin, self.document.zone_gardee())?;
             return Some(Rect {
                 x: dixieme(de.x - l / 2.0),
                 y: dixieme(de.y - h / 2.0),
@@ -2005,18 +2152,17 @@ impl Edition {
                         })
                     }
                     Outil::Loupe => {
-                        let zone = zone_de_loupe(de, vers, self.dimensions())?;
+                        let gardee = self.document.zone_gardee();
+                        let zone = zone_de_loupe(de, vers, gardee)?;
                         let grossissement = reglages.grossissement();
                         let lien = reglages.lien_de_loupe;
                         // Reliée à son détail, la lentille naît à côté de lui : posée dessus,
                         // elle cacherait ce qui la relie.
                         let centre = match lien {
-                            Some(_) => centre_a_l_ecart(zone, grossissement, self.dimensions()),
+                            Some(_) => centre_a_l_ecart(zone, grossissement, gardee),
                             None => None,
                         }
-                        .unwrap_or_else(|| {
-                            centre_de_naissance(zone, grossissement, self.dimensions())
-                        });
+                        .unwrap_or_else(|| centre_de_naissance(zone, grossissement, gardee));
                         Some(Annotation::Loupe {
                             zone,
                             centre,
@@ -2059,7 +2205,10 @@ impl Edition {
                 })
             }
             Geste::Pose { centre } => Some(self.etape_en(*centre, reglages)),
-            Geste::Etirement { .. } | Geste::Rotation { .. } | Geste::Repere { .. } => None,
+            Geste::Etirement { .. }
+            | Geste::Rotation { .. }
+            | Geste::Repere { .. }
+            | Geste::Rognage { .. } => None,
             Geste::Zone {
                 outil: Outil::Masque,
                 forme,
@@ -2489,7 +2638,7 @@ impl Edition {
             &self.document.annotations,
             exclues,
             self.document.reperes.as_ref(),
-            self.dimensions(),
+            rect_de(&self.document.zone_gardee()),
             aimant,
         )
     }
@@ -2577,7 +2726,10 @@ impl Edition {
             &self.selection,
             bord,
             reference,
-            self.dimensions(),
+            mise_en_page::Image {
+                dimensions: self.dimensions(),
+                gardee: rect_de(&self.document.zone_gardee()),
+            },
             self.document.reperes.as_ref(),
         );
         self.remplacer(alignees)
@@ -2591,7 +2743,10 @@ impl Edition {
             axe,
             ecart,
             reference,
-            self.dimensions(),
+            mise_en_page::Image {
+                dimensions: self.dimensions(),
+                gardee: rect_de(&self.document.zone_gardee()),
+            },
             self.document.reperes.as_ref(),
         );
         self.remplacer(reparties)
@@ -2620,14 +2775,12 @@ impl Edition {
             valeur,
         }) = &self.geste
         {
-            let (largeur, hauteur) = self.dimensions();
-            let limite = if *horizontal { hauteur } else { largeur } as f32;
+            let dedans = self.repere_dedans(*horizontal, *valeur);
             let liste = if *horizontal {
                 &mut r.horizontaux
             } else {
                 &mut r.verticaux
             };
-            let dedans = (0.0..=limite).contains(valeur);
             match (indice, dedans) {
                 (Some(i), true) => {
                     if let Some(v) = liste.get_mut(*i) {
@@ -2644,6 +2797,18 @@ impl Edition {
             }
         }
         (!r.est_vide()).then_some(r)
+    }
+
+    /// Un repère posé là serait-il dans ce qu'on garde de l'image ? Hors d'elle, il retourne à
+    /// sa règle.
+    fn repere_dedans(&self, horizontal: bool, valeur: f32) -> bool {
+        let g = rect_de(&self.document.zone_gardee());
+        let (bord, cote) = if horizontal {
+            (g.y, g.hauteur)
+        } else {
+            (g.x, g.largeur)
+        };
+        (bord..=bord + cote).contains(&valeur)
     }
 
     /// Commence un repère qu'on tire d'une règle : horizontal depuis celle du haut.
@@ -2679,9 +2844,7 @@ impl Edition {
     /// Pose le repère tiré : dans l'image, il entre ou se déplace ; hors d'elle — rendu à sa
     /// règle —, il s'en va.
     fn poser_le_repere(&mut self, horizontal: bool, indice: Option<usize>, valeur: f32) -> bool {
-        let (largeur, hauteur) = self.dimensions();
-        let limite = if horizontal { hauteur } else { largeur } as f32;
-        let dedans = (0.0..=limite).contains(&valeur);
+        let dedans = self.repere_dedans(horizontal, valeur);
         let avant = self.etat();
         let mut r = self.document.reperes.clone().unwrap_or_default();
         let liste = if horizontal {
@@ -2783,7 +2946,7 @@ impl Edition {
         // Une bulle pointe là où l'on a cliqué, et s'écrit en haut à droite de ce point.
         let (position, pointe) = if reglages.style_de_texte == StyleTexte::Bulle {
             (
-                position_de_bulle(position, taille, self.dimensions()),
+                position_de_bulle(position, taille, self.document.zone_gardee()),
                 Some(position),
             )
         } else {
@@ -2813,7 +2976,7 @@ impl Edition {
         let taille = reglages.taille_de_texte();
         let position = match ou {
             Some(p) => au_dixieme(p),
-            None => position_de_bulle(cible, taille, self.dimensions()),
+            None => position_de_bulle(cible, taille, self.document.zone_gardee()),
         };
         self.texte = Some(TexteEnCours::nouveau(
             position,
@@ -2918,6 +3081,7 @@ impl Edition {
             && self.document.cadre == avant.cadre
             && self.document.origine == avant.origine
             && self.document.reperes == avant.reperes
+            && self.document.rognage == avant.rognage
         {
             return false;
         }
@@ -2964,6 +3128,7 @@ impl Edition {
             suivant_choisi: self.suivant_choisi,
             origine: self.document.origine.clone(),
             reperes: self.document.reperes.clone(),
+            rognage: self.document.rognage,
         }
     }
 
@@ -2975,6 +3140,7 @@ impl Edition {
             suivant_choisi: std::mem::replace(&mut self.suivant_choisi, etat.suivant_choisi),
             origine: std::mem::replace(&mut self.document.origine, etat.origine),
             reperes: std::mem::replace(&mut self.document.reperes, etat.reperes),
+            rognage: std::mem::replace(&mut self.document.rognage, etat.rognage),
         }
     }
 
@@ -3385,56 +3551,55 @@ fn inserer(annotations: &mut Vec<Annotation>, annotation: Annotation) {
 /// Le centre d'une lentille qui naît : sur le détail qu'elle agrandit — on la tire ensuite
 /// où elle ne cache rien —, mais ramenée dans l'image quand elle y tient : ce qui en
 /// déborderait serait coupé.
-fn centre_de_naissance(zone: RectPx, grossissement: u32, (largeur, hauteur): (u32, u32)) -> Point {
+fn centre_de_naissance(zone: RectPx, grossissement: u32, gardee: RectPx) -> Point {
     let centre = Point::new(
         zone.x as f32 + zone.largeur as f32 / 2.0,
         zone.y as f32 + zone.hauteur as f32 / 2.0,
     );
     let l = lentille(zone, centre, grossissement);
-    let rentrer = |debut: f32, cote: f32, limite: f32| {
+    let g = rect_de(&gardee);
+    let rentrer = |debut: f32, cote: f32, bord: f32, limite: f32| {
         if cote > limite {
             0.0
-        } else if debut < 0.0 {
-            -debut
+        } else if debut < bord {
+            bord - debut
         } else {
-            (limite - debut - cote).min(0.0)
+            (bord + limite - debut - cote).min(0.0)
         }
     };
     Point::new(
-        centre.x + rentrer(l.x, l.largeur, largeur as f32),
-        centre.y + rentrer(l.y, l.hauteur, hauteur as f32),
+        centre.x + rentrer(l.x, l.largeur, g.x, g.largeur),
+        centre.y + rentrer(l.y, l.hauteur, g.y, g.hauteur),
     )
 }
 
 /// Le centre d'une lentille qui naît reliée à son détail : à côté de lui — à droite, à
 /// gauche, dessous, dessus, le premier côté où elle tient dans l'image —, séparée de lui
 /// d'un quart de son petit côté. `None` si elle ne tient d'aucun côté.
-fn centre_a_l_ecart(
-    zone: RectPx,
-    grossissement: u32,
-    (largeur, hauteur): (u32, u32),
-) -> Option<Point> {
+fn centre_a_l_ecart(zone: RectPx, grossissement: u32, gardee: RectPx) -> Option<Point> {
     let z = rect_de(&zone);
     let c = z.centre();
     let l = lentille(zone, c, grossissement);
     let ecart = (l.largeur.min(l.hauteur) * 0.25).max(12.0);
-    let rentre = |v: f32, demi: f32, max: f32| v.clamp(demi, (max - demi).max(demi));
-    let (w, h) = (largeur as f32, hauteur as f32);
+    let g = rect_de(&gardee);
+    let rentre = |v: f32, demi: f32, bord: f32, cote: f32| {
+        v.clamp(bord + demi, (bord + cote - demi).max(bord + demi))
+    };
     [
         Point::new(
             z.x + z.largeur + ecart + l.largeur / 2.0,
-            rentre(c.y, l.hauteur / 2.0, h),
+            rentre(c.y, l.hauteur / 2.0, g.y, g.hauteur),
         ),
         Point::new(
             z.x - ecart - l.largeur / 2.0,
-            rentre(c.y, l.hauteur / 2.0, h),
+            rentre(c.y, l.hauteur / 2.0, g.y, g.hauteur),
         ),
         Point::new(
-            rentre(c.x, l.largeur / 2.0, w),
+            rentre(c.x, l.largeur / 2.0, g.x, g.largeur),
             z.y + z.hauteur + ecart + l.hauteur / 2.0,
         ),
         Point::new(
-            rentre(c.x, l.largeur / 2.0, w),
+            rentre(c.x, l.largeur / 2.0, g.x, g.largeur),
             z.y - ecart - l.hauteur / 2.0,
         ),
     ]
@@ -3442,27 +3607,49 @@ fn centre_a_l_ecart(
     .map(au_dixieme)
     .find(|&p| {
         let r = lentille(zone, p, grossissement);
-        r.x >= 0.0 && r.y >= 0.0 && r.x + r.largeur <= w && r.y + r.hauteur <= h
+        r.x >= g.x
+            && r.y >= g.y
+            && r.x + r.largeur <= g.x + g.largeur
+            && r.y + r.hauteur <= g.y + g.hauteur
     })
 }
 
 /// La zone d'une loupe tracée de `de` à `vers` : les pixels entiers qu'elle couvre, rognée à
-/// l'image. Rien sous deux pixels de côté : une lentille n'agrandit pas un point.
-fn zone_de_loupe(de: Point, vers: Point, (largeur, hauteur): (u32, u32)) -> Option<RectPx> {
-    let borne = |v: f32, max: u32| (v.max(0.0) as u32).min(max);
+/// ce qu'on garde de l'image. Rien sous deux pixels de côté : une lentille n'agrandit pas un
+/// point.
+fn zone_de_loupe(de: Point, vers: Point, gardee: RectPx) -> Option<RectPx> {
+    let borne = |v: f32, bord: u32, cote: u32| (v.max(0.0) as u32).clamp(bord, bord + cote);
     let (x0, x1) = (
-        borne(de.x.min(vers.x).floor(), largeur),
-        borne(de.x.max(vers.x).ceil(), largeur),
+        borne(de.x.min(vers.x).floor(), gardee.x, gardee.largeur),
+        borne(de.x.max(vers.x).ceil(), gardee.x, gardee.largeur),
     );
     let (y0, y1) = (
-        borne(de.y.min(vers.y).floor(), hauteur),
-        borne(de.y.max(vers.y).ceil(), hauteur),
+        borne(de.y.min(vers.y).floor(), gardee.y, gardee.hauteur),
+        borne(de.y.max(vers.y).ceil(), gardee.y, gardee.hauteur),
     );
     (x1 - x0 >= 2 && y1 - y0 >= 2).then_some(RectPx {
         x: x0,
         y: y0,
         largeur: x1 - x0,
         hauteur: y1 - y0,
+    })
+}
+
+fn est_dans(p: Point, r: Rect) -> bool {
+    (r.x..=r.x + r.largeur).contains(&p.x) && (r.y..=r.y + r.hauteur).contains(&p.y)
+}
+
+/// Ce que `a` et `b` ont en commun, s'ils se recouvrent.
+fn commune(a: RectPx, b: RectPx) -> Option<RectPx> {
+    let (x, y) = (a.x.max(b.x), a.y.max(b.y));
+    let fin = |debut: u32, cote: u32| debut.saturating_add(cote);
+    let droite = fin(a.x, a.largeur).min(fin(b.x, b.largeur));
+    let bas = fin(a.y, a.hauteur).min(fin(b.y, b.hauteur));
+    (droite > x && bas > y).then(|| RectPx {
+        x,
+        y,
+        largeur: droite - x,
+        hauteur: bas - y,
     })
 }
 
@@ -3560,6 +3747,225 @@ mod tests {
         edition.appuyer(outil, de, 4.0, &reglages);
         edition.glisser(vers);
         edition.relacher(&reglages)
+    }
+
+    // --- Le rognage (issue #83, ADR 0059) --------------------------------------------------
+
+    /// Un document de 400 × 300, dont on garde 200 × 100 en (100, 50).
+    fn rogne(annotations: Vec<Annotation>) -> Edition {
+        let mut d = document(400, 300);
+        d.annotations = annotations;
+        d.rognage = Some(zone(100, 50, 200, 100));
+        Edition::nouvelle(d)
+    }
+
+    /// Rogner s'annule comme une annotation, et rend le document modifié. Garder l'image
+    /// entière n'est pas un rognage : le document n'en porte pas.
+    #[test]
+    fn rogner_s_annule_et_garder_tout_n_est_pas_rogner() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(!e.rogner(Some(zone(0, 0, 400, 300))), "l'image entière");
+        assert!(!e.est_modifie());
+        assert!(e.rogner(Some(zone(10, 20, 100, 80))));
+        assert!(!e.rogner(Some(zone(10, 20, 100, 80))), "déjà fait");
+        assert!(e.est_modifie());
+        e.document().valider().unwrap();
+        assert!(e.annuler());
+        assert_eq!(e.document().rognage, None);
+        assert!(!e.est_modifie());
+        assert!(e.retablir());
+        assert_eq!(e.document().rognage, Some(zone(10, 20, 100, 80)));
+        assert!(e.rogner(Some(zone(0, 0, 400, 300))));
+        assert_eq!(e.document().rognage, None);
+        // Une zone qui déborde de l'image y est ramenée : le document reste lisible.
+        assert!(e.rogner(Some(zone(350, 250, 100, 100))));
+        assert_eq!(e.document().rognage, Some(zone(350, 250, 50, 50)));
+        assert!(!e.rogner(Some(zone(500, 10, 10, 10))), "hors de l'image");
+    }
+
+    /// Les gestes de l'outil : une poignée tire son bord, un glissé dans la zone la déplace,
+    /// un glissé ailleurs — ou sur une image entière — en trace une autre. La zone se voit
+    /// pendant le geste, et le document n'en change qu'au relâché.
+    #[test]
+    fn le_rognage_se_tire_se_deplace_et_se_retrace() {
+        let r = Reglages::default();
+        let mut e = Edition::nouvelle(document(400, 300));
+        // Le bord gauche de l'image entière, tiré de 100 pixels.
+        e.saisir_le_rognage(Some([-1, 0]), p(-5.0, 150.0));
+        e.glisser(p(95.0, 170.0));
+        assert_eq!(e.rognage_affiche(), zone(100, 0, 300, 300));
+        assert_eq!(e.document().rognage, None);
+        assert!(e.relacher(&r));
+        assert_eq!(e.document().rognage, Some(zone(100, 0, 300, 300)));
+        // Le coin bas droit.
+        e.saisir_le_rognage(Some([1, 1]), p(400.0, 300.0));
+        e.glisser(p(300.0, 100.0));
+        assert!(e.relacher(&r));
+        assert_eq!(e.document().rognage, Some(zone(100, 0, 200, 100)));
+        // Dedans : la zone suit, et s'arrête au bord de l'image.
+        assert!(tracer(
+            &mut e,
+            Outil::Rogner,
+            p(150.0, 50.0),
+            p(160.0, 90.0)
+        ));
+        assert_eq!(e.document().rognage, Some(zone(110, 40, 200, 100)));
+        assert!(tracer(
+            &mut e,
+            Outil::Rogner,
+            p(150.0, 50.0),
+            p(-900.0, 50.0)
+        ));
+        assert_eq!(e.document().rognage, Some(zone(0, 40, 200, 100)));
+        // Dehors : une autre zone, où qu'on la tire.
+        assert!(tracer(
+            &mut e,
+            Outil::Rogner,
+            p(390.0, 290.0),
+            p(250.0, 200.0)
+        ));
+        assert_eq!(e.document().rognage, Some(zone(250, 200, 140, 90)));
+        // Un clic, un tremblement : rien ne change.
+        assert!(!tracer(&mut e, Outil::Rogner, p(10.0, 10.0), p(11.0, 10.0)));
+        assert_eq!(e.document().rognage, Some(zone(250, 200, 140, 90)));
+        // Sur une image entière, un glissé trace : il n'y a rien à déplacer.
+        assert!(e.rogner(None));
+        assert!(tracer(
+            &mut e,
+            Outil::Rogner,
+            p(50.0, 60.0),
+            p(150.0, 100.0)
+        ));
+        assert_eq!(e.document().rognage, Some(zone(50, 60, 100, 40)));
+        // Un geste abandonné ne laisse rien.
+        e.saisir_le_rognage(Some([1, 0]), p(150.0, 80.0));
+        e.glisser(p(250.0, 80.0));
+        e.abandonner_geste();
+        assert_eq!(e.rognage_affiche(), zone(50, 60, 100, 40));
+        assert!(e.document().annotations.is_empty());
+    }
+
+    /// Les bords de l'image, pour aligner, répartir et aimanter, sont ceux de ce qu'on garde.
+    #[test]
+    fn les_bords_de_l_image_sont_ceux_de_ce_qu_on_garde() {
+        let mut e = rogne(vec![rectangle_plein(150.0, 60.0, 20.0, 20.0)]);
+        e.tout_choisir();
+        assert!(e.aligner(Bord::Gauche, Reference::Image));
+        assert_eq!(zone_de(&e, 0).0.x, 100.0);
+        assert!(e.aligner(Bord::Droite, Reference::Selection));
+        assert_eq!(zone_de(&e, 0).0.x, 280.0);
+        assert!(e.aligner(Bord::CentreV, Reference::Image));
+        assert_eq!(zone_de(&e, 0).0.y, 90.0);
+        assert!(e.repartir(Axe::Horizontal, None, Reference::Image));
+        assert_eq!(zone_de(&e, 0).0.x, 190.0);
+        // L'aimant : le bord gauche de ce qu'on garde prend, celui de l'image non.
+        let mut e = rogne(vec![rectangle_plein(150.0, 60.0, 20.0, 20.0)]);
+        e.regler_l_aimant(Some(aimant(None)));
+        assert!(tracer(
+            &mut e,
+            Outil::Selection,
+            p(160.0, 70.0),
+            p(112.0, 70.0)
+        ));
+        assert_eq!(zone_de(&e, 0).0.x, 100.0);
+    }
+
+    /// La grille part du coin de ce qu'on garde, comme on la voit : pas de celui de l'image
+    /// d'origine, qui n'est plus à l'écran.
+    #[test]
+    fn la_grille_part_du_coin_de_ce_qu_on_garde() {
+        let mut d = document(400, 300);
+        d.annotations = vec![rectangle_plein(150.0, 60.0, 20.0, 20.0)];
+        d.rognage = Some(zone(103, 51, 200, 100));
+        let mut e = Edition::nouvelle(d);
+        e.regler_l_aimant(Some(Aimant {
+            reperes: false,
+            image: false,
+            objets: false,
+            ..aimant(Some(40.0))
+        }));
+        assert!(tracer(
+            &mut e,
+            Outil::Selection,
+            p(160.0, 70.0),
+            p(155.0, 98.0)
+        ));
+        // 103 + 40, 51 + 40 : le coin du rectangle tombe sur la grille qu'on voit.
+        let z = zone_de(&e, 0).0;
+        assert_eq!((z.x, z.y), (143.0, 91.0));
+    }
+
+    /// Ce qu'on pose naît dans ce qu'on voit de l'image : une étape, une bulle et une
+    /// lentille hors de la zone gardée ne se verraient pas, et une loupe y montrerait ce
+    /// qu'on vient d'ôter.
+    #[test]
+    fn ce_qui_nait_reste_dans_ce_qu_on_garde() {
+        let r = Reglages::default();
+        let mut e = rogne(Vec::new());
+        e.appuyer(Outil::Numero, p(150.0, 80.0), 4.0, &r);
+        e.glisser(p(10.0, 290.0));
+        assert!(e.relacher(&r));
+        assert!(matches!(
+            e.document().annotations[0],
+            Annotation::Etape { centre, .. } if centre == p(100.0, 150.0)
+        ));
+        // Une bulle pointée près du bord droit s'écrit à gauche de sa cible, et dessous quand
+        // le haut manque.
+        let mut e = rogne(Vec::new());
+        e.commencer_bulle(p(290.0, 55.0), None, &r);
+        let position = e.texte_en_cours().unwrap().position;
+        assert!(
+            position.x < 290.0 && position.x >= 100.0 && position.y > 55.0,
+            "{position:?}"
+        );
+        // Une loupe tracée au-delà du bord s'y arrête, et sa lentille tient dans ce qu'on garde.
+        let mut e = rogne(Vec::new());
+        assert!(tracer(
+            &mut e,
+            Outil::Loupe,
+            p(280.0, 130.0),
+            p(330.0, 170.0)
+        ));
+        let Annotation::Loupe {
+            zone: detail,
+            centre,
+            grossissement,
+            ..
+        } = &e.document().annotations[0]
+        else {
+            panic!("pas de loupe");
+        };
+        assert_eq!(*detail, zone(280, 130, 20, 20));
+        let l = lentille(*detail, *centre, *grossissement);
+        assert!(
+            l.x >= 100.0 && l.y >= 50.0 && l.x + l.largeur <= 300.0 && l.y + l.hauteur <= 150.0,
+            "{l:?}"
+        );
+        // Un masque, lui, court jusqu'au bord de l'image d'origine : il couvre aussi ce que
+        // le document garde sans le montrer.
+        let mut e = rogne(Vec::new());
+        assert!(tracer(
+            &mut e,
+            Outil::Masque,
+            p(280.0, 130.0),
+            p(330.0, 170.0)
+        ));
+        assert!(matches!(
+            &e.document().annotations[0],
+            Annotation::Masque { zone: ZoneMasque::Rectangle(z), .. } if *z == zone(280, 130, 50, 40)
+        ));
+    }
+
+    /// Accoler rend une image neuve, où le rognage est déjà appliqué (ADR 0059) ; l'annuler
+    /// le rend.
+    #[test]
+    fn un_assemblage_consomme_le_rognage() {
+        let mut e = rogne(Vec::new());
+        assert!(e.assembler(document(200, 160)));
+        assert_eq!(e.document().rognage, None);
+        e.document().valider().unwrap();
+        assert!(e.annuler());
+        assert_eq!(e.document().rognage, Some(zone(100, 50, 200, 100)));
     }
 
     // --- L'assemblage de captures (issue #37, ADR 0036) ------------------------------------

@@ -310,7 +310,7 @@ fn lire(theme: &Theme, outil: Outil, r: &mut Reglages) {
             r.opacite_du_tampon = theme.tampon.opacite;
             r.ombre = theme.tampon.ombre;
         }
-        Outil::Selection | Outil::Cadre => {}
+        Outil::Selection | Outil::Cadre | Outil::Rogner => {}
     }
 }
 
@@ -408,7 +408,7 @@ fn ecrire(r: &Reglages, outil: Outil, theme: &mut Theme) {
                 ombre: r.ombre,
             }
         }
-        Outil::Selection | Outil::Cadre => {}
+        Outil::Selection | Outil::Cadre | Outil::Rogner => {}
     }
 }
 

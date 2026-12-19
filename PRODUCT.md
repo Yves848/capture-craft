@@ -51,9 +51,11 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 ## Capabilities and Constraints
 
 - Annotations prévues : flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée,
-  surligneur, crayon, projecteur, masquage, rognage, découpe de bande. L'éditeur actuel en
+  surligneur, crayon, projecteur, masquage, découpe de bande. L'éditeur actuel en
   pose douze : flèche, ligne, rectangle, ellipse, crayon, surligneur, texte, bulle, masque,
   étape numérotée, projecteur, et la loupe, qui agrandit un détail (issue #44).
+- Le rognage, par des poignées dans l'éditeur (issue #83) : le document garde l'image entière
+  et dit ce qu'on en montre ; il se pose après les masques.
 - Un cadre autour de la capture, enregistré avec elle : sept styles — sans cadre, filet,
   ombre, déchiré, relief, passe-partout (issue #18), et le fond dégradé (issue #44). Il se pose après les masques et ne lit
   pas l'image.

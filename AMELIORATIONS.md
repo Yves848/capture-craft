@@ -82,10 +82,20 @@ allures, l'éditeur plié à 840 points et large de 1400, un menu ouvert, une an
 une zone étirée par son coin. La bibliothèque et les réglages y sont identiques au pixel près.
 
 **Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ;
-l'annotation en plein écran ; la bibliothèque, les réglages et l'accueil. Des poignées autour de
-l'image ouverte viendront avec le rognage (A-11) : elles n'ont rien à tirer avant lui.
+l'annotation en plein écran ; la bibliothèque, les réglages et l'accueil.
 
-**En attente d'Yves** : la liste des éléments retenus, puis l'essai sur les trois systèmes.
+**Validé par Yves** le 2026-12-19 : la liste des éléments retenus, et l'allure sur le Mac.
+Demandé en plus : recadrer dans l'éditeur, par des poignées.
+
+**Le recadrage** : l'outil « Recadrer » (`X`) montre l'image entière, la part ôtée sous un
+voile, et huit poignées. Le document garde l'original et dit la zone qu'on en montre, posée
+après les masques : version 10 du format
+([ADR 0059](docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
+Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quatre dans une
+copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
+
+**Reste** : publier la 0.16.0, une fois la capture sous Linux (issue #82) fusionnée, puis l'essai
+d'Yves sous Linux et Windows.
 
 ### A-53 — La capture pour le presse-papiers seulement
 
@@ -754,9 +764,10 @@ déclare sa version dans `Annotation::version_requise` —
 [ADR 0017](docs/adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md).
 **La bulle et le projecteur aussi** (issue #44, A-39) : la version 4 du format —
 [ADR 0037](docs/adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md).
-Restent le rognage et la découpe de bande, dont la place par rapport aux masques est à
-trancher avant le code — proposé dans l'issue : en dernier, sur l'image déjà annotée et
-masquée.
+**Le rognage aussi** (issue #83, A-57) : la version 10 du format, une zone gardée posée après
+les masques — [ADR 0059](docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md).
+Reste la découpe de bande, qui retire le milieu de l'image : sa place est à trancher avant le
+code, et le rognage la suggère — en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
 

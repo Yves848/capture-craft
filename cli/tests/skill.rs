@@ -172,7 +172,7 @@ fn capture(dossier: &Path) -> PathBuf {
 }
 
 /// Pose un exemple du skill sur le document : une annotation, une liste d'annotations, ou
-/// des champs du document — `version`, `annotations`, `cadre`. Ce qui n'est rien de cela est
+/// des champs du document — `version`, `annotations`, `cadre`, `rognage`. Ce qui n'est rien de cela est
 /// refusé : un exemple JSON que ce test ne sait pas rendre ne serait gardé par rien.
 fn poser(document: &mut Value, exemple: &Value, ou: &str) {
     document["version"] = 2.into();
@@ -184,7 +184,7 @@ fn poser(document: &mut Value, exemple: &Value, ou: &str) {
         Value::Object(champs) => {
             for (cle, valeur) in champs {
                 assert!(
-                    ["version", "annotations", "cadre"].contains(&cle.as_str()),
+                    ["version", "annotations", "cadre", "rognage"].contains(&cle.as_str()),
                     "{ou} : « {cle} » n'est pas un champ que ce test sait poser"
                 );
                 document[cle] = valeur.clone();

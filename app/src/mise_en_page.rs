@@ -587,6 +587,14 @@ impl Reference {
     pub const TOUTES: [Reference; 3] = [Reference::Selection, Reference::Image, Reference::Reperes];
 }
 
+/// L'image sur laquelle on dispose : sa taille d'origine, qui borne les masques, et ce qu'on
+/// en garde (ADR 0059), dont les bords sont ceux qu'on voit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Image {
+    pub dimensions: (u32, u32),
+    pub gardee: Rect,
+}
+
 /// Le sens d'une répartition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axe {
@@ -633,7 +641,7 @@ pub fn aligner(
     selection: &[usize],
     bord: Bord,
     reference: Reference,
-    dimensions: (u32, u32),
+    image: Image,
     reperes: Option<&Reperes>,
 ) -> Vec<(usize, Annotation)> {
     let boites = boites(annotations, selection);
@@ -641,19 +649,13 @@ pub fn aligner(
         return Vec::new();
     };
     let h = bord.horizontal();
-    let image = Rect {
-        x: 0.0,
-        y: 0.0,
-        largeur: dimensions.0 as f32,
-        hauteur: dimensions.1 as f32,
-    };
     let cible = match reference {
         Reference::Selection if boites.len() > 1 => {
             let (debut, long) = sur(ensemble, h);
             debut + long * bord.part()
         }
         Reference::Selection | Reference::Image => {
-            let (debut, long) = sur(image, h);
+            let (debut, long) = sur(image.gardee, h);
             debut + long * bord.part()
         }
         Reference::Reperes => {
@@ -677,7 +679,7 @@ pub fn aligner(
                 let (dx, dy) = if h { (d, 0.0) } else { (0.0, d) };
                 (
                     i,
-                    crate::modele::deplacee(&annotations[i], dx, dy, dimensions),
+                    crate::modele::deplacee(&annotations[i], dx, dy, image.dimensions),
                 )
             })
         })
@@ -694,7 +696,7 @@ pub fn repartir(
     axe: Axe,
     ecart: Option<f32>,
     reference: Reference,
-    dimensions: (u32, u32),
+    image: Image,
     reperes: Option<&Reperes>,
 ) -> Vec<(usize, Annotation)> {
     let h = axe == Axe::Horizontal;
@@ -721,7 +723,8 @@ pub fn repartir(
         }
         (None, Reference::Image | Reference::Reperes) => {
             let (debut, fin) = if reference == Reference::Image {
-                (0.0, if h { dimensions.0 } else { dimensions.1 } as f32)
+                let (debut, long) = sur(image.gardee, h);
+                (debut, debut + long)
             } else {
                 let r = reperes_du_sens(reperes, h);
                 match (r.first(), r.last()) {
@@ -745,7 +748,7 @@ pub fn repartir(
             let (dx, dy) = if h { (d, 0.0) } else { (0.0, d) };
             rendues.push((
                 i,
-                crate::modele::deplacee(&annotations[i], dx, dy, dimensions),
+                crate::modele::deplacee(&annotations[i], dx, dy, image.dimensions),
             ));
         }
         ici += long + vide;
@@ -782,19 +785,22 @@ pub struct Cibles {
     pub xs: Vec<f32>,
     pub ys: Vec<f32>,
     pub pas: Option<f32>,
+    /// D'où part la grille : le coin de l'image.
+    pub coin: (f32, f32),
 }
 
-/// Les cibles d'un document : ses repères, les bords et le milieu de l'image, les bords et
-/// le milieu des annotations qui ne sont pas dans `exclues`.
+/// Les cibles d'un document : ses repères, les bords et le milieu de `image` — ce qu'on garde
+/// de l'origine —, les bords et le milieu des annotations qui ne sont pas dans `exclues`.
 pub fn cibles(
     annotations: &[Annotation],
     exclues: &[usize],
     reperes: Option<&Reperes>,
-    (largeur, hauteur): (u32, u32),
+    image: Rect,
     aimant: &Aimant,
 ) -> Cibles {
     let mut c = Cibles {
         pas: aimant.grille.filter(|p| *p >= 1.0),
+        coin: (image.x, image.y),
         ..Cibles::default()
     };
     if aimant.reperes
@@ -804,9 +810,9 @@ pub fn cibles(
         c.ys.extend(&r.horizontaux);
     }
     if aimant.image {
-        let (l, h) = (largeur as f32, hauteur as f32);
-        c.xs.extend([0.0, l / 2.0, l]);
-        c.ys.extend([0.0, h / 2.0, h]);
+        let (x, y, l, h) = (image.x, image.y, image.largeur, image.hauteur);
+        c.xs.extend([x, x + l / 2.0, x + l]);
+        c.ys.extend([y, y + h / 2.0, y + h]);
     }
     if aimant.objets {
         for (i, a) in annotations.iter().enumerate() {
@@ -822,9 +828,14 @@ pub fn cibles(
     c
 }
 
-/// La meilleure correction d'un axe : celle qui mène l'un des `bords` sur une cible, la plus
-/// courte sous le seuil. Une cible nommée prime sur la grille à égalité.
-fn corriger(bords: &[f32], cibles: &[f32], pas: Option<f32>, seuil: f32) -> (f32, Option<f32>) {
+/// La meilleure correction d'un axe : celle qui mène l'un des `bords` sur une cible, ou sur une
+/// ligne de la grille — son départ et son pas —, la plus courte sous le seuil. Une cible nommée prime sur la grille à égalité.
+fn corriger(
+    bords: &[f32],
+    cibles: &[f32],
+    grille: Option<(f32, f32)>,
+    seuil: f32,
+) -> (f32, Option<f32>) {
     let mut meilleure: Option<(f32, Option<f32>)> = None;
     let mut garder = |d: f32, cible: Option<f32>| {
         if d.abs() <= seuil && meilleure.is_none_or(|(m, _)| d.abs() < m.abs() - 1e-4) {
@@ -836,9 +847,9 @@ fn corriger(bords: &[f32], cibles: &[f32], pas: Option<f32>, seuil: f32) -> (f32
             garder(c - b, Some(c));
         }
     }
-    if let Some(pas) = pas {
+    if let Some((coin, pas)) = grille {
         for &b in bords {
-            garder((b / pas).round() * pas - b, None);
+            garder(coin + ((b - coin) / pas).round() * pas - b, None);
         }
     }
     meilleure.unwrap_or((0.0, None))
@@ -853,7 +864,7 @@ pub fn aimanter_la_boite(boite: Rect, cibles: &Cibles, seuil: f32) -> (f32, f32,
             boite.x + boite.largeur,
         ],
         &cibles.xs,
-        cibles.pas,
+        cibles.pas.map(|p| (cibles.coin.0, p)),
         seuil,
     );
     let (dy, cy) = corriger(
@@ -863,7 +874,7 @@ pub fn aimanter_la_boite(boite: Rect, cibles: &Cibles, seuil: f32) -> (f32, f32,
             boite.y + boite.hauteur,
         ],
         &cibles.ys,
-        cibles.pas,
+        cibles.pas.map(|p| (cibles.coin.1, p)),
         seuil,
     );
     let mut rappels = Vec::new();
@@ -884,8 +895,18 @@ pub fn aimanter_la_boite(boite: Rect, cibles: &Cibles, seuil: f32) -> (f32, f32,
 
 /// Un point aimanté : un bout de trait, un coin tiré.
 pub fn aimanter_le_point(p: Point, cibles: &Cibles, seuil: f32) -> (Point, Vec<Rappel>) {
-    let (dx, cx) = corriger(&[p.x], &cibles.xs, cibles.pas, seuil);
-    let (dy, cy) = corriger(&[p.y], &cibles.ys, cibles.pas, seuil);
+    let (dx, cx) = corriger(
+        &[p.x],
+        &cibles.xs,
+        cibles.pas.map(|pas| (cibles.coin.0, pas)),
+        seuil,
+    );
+    let (dy, cy) = corriger(
+        &[p.y],
+        &cibles.ys,
+        cibles.pas.map(|pas| (cibles.coin.1, pas)),
+        seuil,
+    );
     let mut rappels = Vec::new();
     if let Some(x) = cx {
         rappels.push(Rappel {

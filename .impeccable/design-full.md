@@ -359,7 +359,7 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 |---|---|
 | Rangée de la barre | 56 |
 | Rangée de l'état | 46, sa pastille 30 |
-| Bouton d'icône | 36 × 36, icône 18, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
+| Bouton d'icône | 34 × 34, icône 18, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
 | Entre deux groupes | 13, un filet au milieu |
 | Marge | 12 |
 | Largeur utile de la barre | 1240, centrée dans une fenêtre plus large |
@@ -375,8 +375,12 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 - **État** : une pastille au milieu de la toile — nom, dimensions, annotations, ce qui n'est
   pas enregistré —, qui s'écarte vers la gauche quand la place manque ; à droite, les règles,
   la grille, l'aimant et le zoom, en boutons de texte.
-- **Image** : cernée d'un pointillé de l'accent, au-dehors : c'est ce qui sera copié. Sans
-  poignées : elles recadreraient, et l'éditeur ne recadre pas.
+- **Image** : cernée d'un pointillé de l'accent, au-dehors : c'est ce qui sera copié. Ses
+  poignées ne viennent qu'avec l'outil « Recadrer » : tirées, elles ôtent.
+- **Recadrer** (`X`, ADR 0059) : l'outil montre l'image d'origine entière, sans son cadre. Ce
+  qu'on ôte est sous le voile de la sélection, ce qu'on garde est cerné, huit poignées de 12 en
+  dehors. La pastille dit la taille gardée, et suit la poignée. Deux boutons à la place des
+  menus : « Garder toute l'image » et la coche, qui rend la capture recadrée.
 - **Menus des réglages** — Thème, Couleur, Style, Taille ou Texte, Disposition —, le bouton de
   chacun montrant sa valeur :
   - pour le masque et la sélection, la forme de la zone : rectangle, ellipse, lasso, main

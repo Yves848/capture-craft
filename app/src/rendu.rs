@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use ccraft_coeur::{Document, Emprise, OrigineChargee};
+use ccraft_coeur::{Document, Emprise, OrigineChargee, RectPx};
 use eframe::egui;
 
 struct Demande {
@@ -22,13 +22,16 @@ struct Demande {
 pub struct Rendue {
     pub generation: u64,
     pub image: Result<egui::ColorImage, String>,
-    /// Où l'image d'origine se pose dans l'image rendue : un cadre l'agrandit (issue #18).
+    /// Où ce qu'on garde de l'origine se pose dans l'image rendue : un cadre l'agrandit (issue
+    /// #18).
     /// Il vient du document rendu, pas du dernier demandé — la toile qui montre ce rendu
     /// doit placer le pointeur d'après lui.
     pub emprise: Emprise,
     pub encadree: bool,
     /// La taille de l'image d'origine du document rendu : un assemblage la change (ADR 0036).
     pub origine: (u32, u32),
+    /// Ce que le document rendu garde de l'origine (ADR 0059).
+    pub gardee: RectPx,
 }
 
 pub struct Rendeur {
@@ -71,6 +74,7 @@ impl Rendeur {
                             demande.document.origine.largeur,
                             demande.document.origine.hauteur,
                         ),
+                        gardee: demande.document.zone_gardee(),
                     });
                     if fini.is_err() {
                         break;

@@ -42,13 +42,17 @@ pub const FORMAT: &str = "capture-craft/document";
 ///   crayon, de l'étape, du tampon et du texte sans fond (ADR 0046).
 /// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74) ;
 /// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
-///   (issue #75, ADR 0055).
-pub const VERSION: u32 = 9;
+///   (issue #75, ADR 0055) ;
+/// - version 10 — le rognage, la part de la capture qui reste (issue #83, ADR 0059).
+pub const VERSION: u32 = 10;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;
 
 /// La version du format qui a introduit les profils élégant et chevron (ADR 0055).
 const VERSION_DES_STYLES_DE_CLEANSHOT: u32 = 9;
+
+/// La version du format qui a introduit le rognage (ADR 0059, issue #83).
+const VERSION_DU_ROGNAGE: u32 = 10;
 
 /// La version du format qui a introduit les styles de la flèche et du texte (ADR 0034).
 const VERSION_DES_STYLES: u32 = 3;
@@ -85,6 +89,10 @@ pub struct Document {
     /// Ce qui entoure la capture dans l'image aplatie, posé après les annotations — depuis la
     /// version 2 du format.
     pub cadre: Option<Cadre>,
+    /// La part de la capture qui reste dans l'image aplatie, en pixels de l'image d'origine —
+    /// depuis la version 10 du format. Elle se découpe après les annotations et les masques,
+    /// avant le filigrane et le cadre (ADR 0059) ; `None`, la capture entière.
+    pub rognage: Option<RectPx>,
     /// Les repères tirés des règles de l'éditeur, pour y aligner les annotations — depuis la
     /// version 5 du format. Ils ne se dessinent pas.
     pub reperes: Option<Reperes>,
@@ -149,6 +157,8 @@ struct Ecrit<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     cadre: &'a Option<Cadre>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    rognage: &'a Option<RectPx>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     reperes: &'a Option<Reperes>,
 }
 
@@ -165,6 +175,8 @@ struct Lu {
     #[serde(default)]
     cadre: Option<Cadre>,
     #[serde(default)]
+    rognage: Option<RectPx>,
+    #[serde(default)]
     reperes: Option<Reperes>,
 }
 
@@ -177,6 +189,7 @@ impl Serialize for Document {
             provenance: &self.provenance,
             annotations: &self.annotations,
             cadre: &self.cadre,
+            rognage: &self.rognage,
             reperes: &self.reperes,
         }
         .serialize(s)
@@ -862,17 +875,18 @@ impl Annotation {
         matches!(self, Annotation::Masque { .. })
     }
 
-    /// L'annotation décalée de (`dx`, `dy`) pixels entiers, vers la droite et le bas : celle
-    /// d'une capture qu'on accole à une autre (ADR 0036). Un masque reste sur la grille et
+    /// L'annotation décalée de (`dx`, `dy`) pixels entiers : celle d'une capture qu'on accole
+    /// à une autre (ADR 0036), ou qu'on ramène au coin de ce qu'il en reste (ADR 0059). Un masque reste sur la grille et
     /// couvre, décalés, exactement les mêmes pixels. `None` si une zone de masque sortirait
     /// des entiers de la grille : la ramener au bord en changerait les pixels couverts.
-    pub fn decalee(&self, dx: u32, dy: u32) -> Option<Annotation> {
+    pub fn decalee(&self, dx: i64, dy: i64) -> Option<Annotation> {
+        let sur_la_grille = |v: u32, d: i64| u32::try_from(i64::from(v) + d).ok();
         let (fx, fy) = (dx as f32, dy as f32);
         let decale = |p: Point| Point::new(p.x + fx, p.y + fy);
         let rect = |r: RectPx| {
             Some(RectPx {
-                x: r.x.checked_add(dx)?,
-                y: r.y.checked_add(dy)?,
+                x: sur_la_grille(r.x, dx)?,
+                y: sur_la_grille(r.y, dy)?,
                 ..r
             })
         };
@@ -914,7 +928,12 @@ impl Annotation {
                     ZoneMasque::Contour(sommets) => ZoneMasque::Contour(
                         sommets
                             .iter()
-                            .map(|s| Some(PointPx::new(s.x.checked_add(dx)?, s.y.checked_add(dy)?)))
+                            .map(|s| {
+                                Some(PointPx::new(
+                                    sur_la_grille(s.x, dx)?,
+                                    sur_la_grille(s.y, dy)?,
+                                ))
+                            })
                             .collect::<Option<_>>()?,
                     ),
                 };
@@ -968,6 +987,7 @@ impl Document {
             provenance: None,
             annotations: Vec::new(),
             cadre: None,
+            rognage: None,
             reperes: None,
         };
         document.valider()?;
@@ -979,11 +999,13 @@ impl Document {
     pub fn version(&self) -> u32 {
         let cadre = self.cadre.as_ref().map(Cadre::version_requise);
         let reperes = self.reperes.as_ref().map(|_| VERSION_DE_LA_MISE_EN_PAGE);
+        let rognage = self.rognage.map(|_| VERSION_DU_ROGNAGE);
         self.annotations
             .iter()
             .map(Annotation::version_requise)
             .chain(cadre)
             .chain(reperes)
+            .chain(rognage)
             .max()
             .unwrap_or(1)
     }
@@ -1066,12 +1088,20 @@ impl Document {
                 lu.version
             )));
         }
+        if lu.rognage.is_some() && lu.version < VERSION_DU_ROGNAGE {
+            return Err(Erreur::DocumentInvalide(format!(
+                "le rognage est de la version {VERSION_DU_ROGNAGE} du format, et le document se \
+                 déclare en version {}",
+                lu.version
+            )));
+        }
         let document = Document {
             format: lu.format,
             origine: lu.origine,
             provenance: lu.provenance,
             annotations: lu.annotations,
             cadre: lu.cadre,
+            rognage: lu.rognage,
             reperes: lu.reperes,
         };
         document.valider()?;
@@ -1085,10 +1115,23 @@ impl Document {
         json
     }
 
-    /// Où l'image d'origine se pose dans l'image aplatie, et la taille de celle-ci : ce
-    /// qu'il faut à l'éditeur pour passer d'un point de l'une à un point de l'autre.
+    /// La part de l'image d'origine que montre l'image aplatie : la zone du rognage, ou
+    /// l'image entière.
+    pub fn zone_gardee(&self) -> RectPx {
+        self.rognage.unwrap_or(RectPx {
+            x: 0,
+            y: 0,
+            largeur: self.origine.largeur,
+            hauteur: self.origine.hauteur,
+        })
+    }
+
+    /// Où la [zone gardée](Self::zone_gardee) de l'image d'origine se pose dans l'image
+    /// aplatie, et la taille de celle-ci : ce qu'il faut à l'éditeur pour passer d'un point de l'une à un point de l'autre.
     pub fn emprise(&self) -> Emprise {
-        let (largeur, hauteur) = (self.origine.largeur, self.origine.hauteur);
+        let RectPx {
+            largeur, hauteur, ..
+        } = self.zone_gardee();
         match &self.cadre {
             Some(cadre) => cadre.emprise(largeur, hauteur),
             None => Emprise::sans_cadre(largeur, hauteur),
@@ -1149,9 +1192,28 @@ impl Document {
                 .valider(o.largeur, o.hauteur)
                 .map_err(|raison| Erreur::DocumentInvalide(format!("repères : {raison}")))?;
         }
+        if let Some(z) = self.rognage {
+            // Une zone qui sort de l'image n'est pas ramenée à elle : on montrerait moins, ou
+            // autre chose, que ce que le document dit garder.
+            let dedans = z.dans(o.largeur, o.hauteur)
+                == Some((
+                    z.x,
+                    z.y,
+                    z.x.saturating_add(z.largeur),
+                    z.y.saturating_add(z.hauteur),
+                ));
+            if !dedans {
+                return invalide(format!(
+                    "rognage : la zone {} × {} en ({}, {}) doit être dans l'image, qui fait \
+                     {} × {}, et d'un pixel au moins",
+                    z.largeur, z.hauteur, z.x, z.y, o.largeur, o.hauteur
+                ));
+            }
+        }
         if let Some(cadre) = &self.cadre {
+            let gardee = self.zone_gardee();
             cadre
-                .valider(o.largeur, o.hauteur)
+                .valider(gardee.largeur, gardee.hauteur)
                 .map_err(|raison| Erreur::DocumentInvalide(format!("cadre : {raison}")))?;
         }
         Ok(())
@@ -1954,7 +2016,11 @@ mod tests {
                 &format!(r#""profil": "{profil}""#),
                 1,
             );
-            let document = Document::lire(&exemple).unwrap();
+            let mut document = Document::lire(&exemple).unwrap();
+            assert_eq!(version_ecrite(&document), 9);
+            assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
+            // Recadrée, en version 10 (ADR 0059).
+            document.rognage = Some(document.zone_gardee());
             assert_eq!(version_ecrite(&document), u64::from(VERSION));
             assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
             let trop_ancien = exemple.replace(r#""version": 9"#, r#""version": 8"#);
@@ -3158,6 +3224,99 @@ mod tests {
             matches!(refus(&json), Erreur::DocumentInvalide(m) if m.contains("version 2")),
             "accepté : un cadre en version 1"
         );
+    }
+
+    /// Un document dont la capture est recadrée : l'image d'origine des exemples fait 20 × 10.
+    fn avec_rognage(version: u32, zone: [u32; 4]) -> String {
+        let [x, y, l, h] = zone;
+        remplacer(r#""version": 1"#, &format!(r#""version": {version}"#)).replacen(
+            "\n  ]\n}",
+            &format!(
+                "\n  ],\n  \"rognage\": {{ \"x\": {x}, \"y\": {y}, \"largeur\": {l}, \"hauteur\": {h} }}\n}}"
+            ),
+            1,
+        )
+    }
+
+    #[test]
+    fn un_rognage_s_ecrit_en_version_10_et_se_relit_a_l_identique() {
+        let document = Document::lire(&avec_rognage(10, [3, 2, 12, 7])).unwrap();
+        let zone = RectPx {
+            x: 3,
+            y: 2,
+            largeur: 12,
+            hauteur: 7,
+        };
+        assert_eq!(document.rognage, Some(zone));
+        assert_eq!(document.zone_gardee(), zone);
+        let ecrit = document.ecrire();
+        assert!(ecrit.contains(r#""version": 10"#), "{ecrit}");
+        assert_eq!(Document::lire(&ecrit).unwrap(), document);
+
+        // Retiré, le document revient à la version de ce qu'il emploie encore.
+        let entiere = Document {
+            rognage: None,
+            ..document
+        };
+        assert_eq!(entiere.version(), 1);
+        assert!(!entiere.ecrire().contains("rognage"));
+        assert_eq!(
+            entiere.zone_gardee(),
+            RectPx {
+                x: 0,
+                y: 0,
+                largeur: 20,
+                hauteur: 10
+            }
+        );
+    }
+
+    /// Une version qui n'a pas le rognage rendrait la capture entière : ce qu'on a coupé y
+    /// reparaîtrait sans un mot.
+    #[test]
+    fn un_rognage_en_version_9_est_refuse() {
+        assert!(
+            matches!(
+                refus(&avec_rognage(9, [3, 2, 12, 7])),
+                Erreur::DocumentInvalide(m) if m.contains("version 10")
+            ),
+            "accepté : un rognage en version 9"
+        );
+    }
+
+    #[test]
+    fn un_rognage_vide_ou_hors_de_l_image_est_refuse() {
+        for zone in [
+            [3, 2, 0, 7],
+            [3, 2, 12, 0],
+            [9, 2, 12, 7],
+            [3, 4, 12, 7],
+            [u32::MAX, 0, u32::MAX, 1],
+        ] {
+            assert!(
+                matches!(
+                    refus(&avec_rognage(10, zone)),
+                    Erreur::DocumentInvalide(m) if m.contains("rognage")
+                ),
+                "accepté : {zone:?}"
+            );
+        }
+        // L'image entière est une zone comme une autre.
+        Document::lire(&avec_rognage(10, [0, 0, 20, 10])).unwrap();
+    }
+
+    /// Le cadre entoure ce qui reste, pas la capture entière.
+    #[test]
+    fn l_emprise_est_celle_de_la_zone_gardee() {
+        let mut document = Document::lire(&avec_rognage(10, [3, 2, 12, 7])).unwrap();
+        assert_eq!(document.emprise(), Emprise::sans_cadre(12, 7));
+        let cadre = Cadre {
+            marge: 4,
+            ..Cadre::default()
+        };
+        document.cadre = Some(cadre.clone());
+        assert_eq!(document.emprise(), cadre.emprise(12, 7));
+        assert_eq!(document.emprise().largeur, 20);
     }
 
     /// La garde de l'ADR 0017, pour le cadre : un document encadré s'écrit en version 2 ;

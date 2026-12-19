@@ -59,7 +59,7 @@ Les crates qui touchent à une application comme Capture-Craft :
 | `craft-atomic` | Écriture atomique et durable, nouvelles tentatives quand Windows tient le fichier | Fichier voisin puis renommage, sans passage par le disque | **le principe** (A-24) |
 | `craft-i18n` | Traductions sur catalogues, pluriels, nombres de chaque région | Interface en français, textes écrits dans le code | seulement si l'anglais est décidé — D4 de l'[analyse de #13](artcraft.md#ce-quil-reste-à-décider) |
 | `craft-platform` | Sous Linux, suit le thème du bureau par le portail XDG | Lit GNOME par `gsettings` au lancement (`app/src/natif.rs`) | non : Linux n'a pas encore la capture |
-| `craft-geom` | Géométrie du rognage : redressement, proportions, poignées | Le rognage n'est pas écrit (A-11) | à regarder le jour du rognage |
+| `craft-geom` | Géométrie du rognage : redressement, proportions, poignées | Écrit sans elle (issue #83) : une zone droite en pixels entiers, sans redressement | à regarder si le redressement est demandé |
 | `craft-keymap`, `craft-menu`, `craft-quit`, `craft-settings`, `craft-ipc` | Raccourcis de l'application, barre des menus de macOS, fermeture, réglages en TOML, dialogue entre applications de la suite | Un raccourci global, une icône de notification, une configuration en un seul JSON ([ADR 0019](../adr/0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md)) | non |
 
 Les quelque 180 autres crates lisent et écrivent des formats : PSD, PDF, DOCX, DWG, EXR, images

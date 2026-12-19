@@ -143,6 +143,9 @@ mémoire. L'outil doit les deux.
 
 - Flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée, surligneur, crayon,
   projecteur, masquage, rognage, découpe de bande.
+- Le rognage : on garde une zone de la capture, tirée par ses poignées, et le document garde
+  l'image entière ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) ;
+  issue #83).
 - La flèche droite ou courbe — une poignée en son milieu la plie, sa pointe suit la courbe —,
   à une ou deux pointes ; le texte à liseré, simple, ou encadré sur un fond de la couleur
   choisie ([ADR 0034](adr/0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) ;

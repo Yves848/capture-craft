@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 9
+# Le format du document — versions 1 à 10
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel de la capture — seul un [tampon](#le-tampon--version-6) bitmap porte les
@@ -19,6 +19,7 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 7 | L'[ombre](#lombre--version-7), `ombre`, de la ligne, de la flèche, du rectangle, de l'ellipse, du crayon, du texte sans fond, de l'étape et du tampon ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | **figée** par la 0.11.0 |
 | 8 | Les profils de [flèche](#la-flèche) effilé et ouvert, `profil` | **figée** par la 0.13.0 |
 | 9 | Les profils de [flèche](#la-flèche) élégant et chevron, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | **figée** par la 0.14.0 |
+| 10 | Le [rognage](#le-rognage--version-10), `rognage` : la part de la capture qui reste ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)) | ouverte |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
@@ -28,7 +29,8 @@ passer en version 3 ; un projecteur, une loupe, une bulle ou un fond dégradé, 
 une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombrée, des lignes
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
 en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Un profil de flèche
-effilé ou ouvert demande la version 8 ; élégant ou chevron, la version 9. Ceux-ci retirés, il
+effilé ou ouvert demande la version 8 ; élégant ou chevron, la version 9. Un rognage demande la
+version 10. Ceux-ci retirés, il
 revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
 connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
 que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
@@ -68,8 +70,8 @@ les annotations à la main, en attendant l'éditeur.
 
 ## Les règles
 
-- **Coordonnées** : des pixels de l'image d'origine, l'origine en haut à gauche. Aucune
-  densité d'écran n'y entre.
+- **Coordonnées** : des pixels de l'image d'origine, l'origine en haut à gauche, que la
+  capture soit recadrée ou non. Aucune densité d'écran n'y entre.
 - **Couleurs** : `#rrvvbb`, ou `#rrvvbbaa` avec une opacité.
 - **Ordre** : les annotations se dessinent dans l'ordre de la liste ; la dernière est
   au-dessus.
@@ -529,6 +531,29 @@ l'image : la vitrine d'une page de présentation.
   ordonnée de Bayer, 8 × 8 : un dégradé lent ne fait pas de bandes, et donne les mêmes octets
   sur toutes les machines.
 - **Les refus.** Sont refusés un `degrade` avec un `fond`, et moins de 2 ou plus de 4 couleurs.
+
+## Le rognage — version 10
+
+Facultatif, au niveau du document, à côté d'`annotations` : la part de la capture qui reste
+dans l'image aplatie. Absent, elle y est entière
+([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
+
+```json
+"rognage": { "x": 240, "y": 96, "largeur": 1280, "hauteur": 720 }
+```
+
+Un rectangle de pixels entiers de l'image d'origine, tout entier dans elle, d'un pixel au
+moins ; une zone qui en sort est refusée.
+
+- **Il se découpe après les annotations et les masques**, dont les coordonnées ne bougent
+  pas : une loupe montre encore un détail coupé, et une pixelisation à cheval sur le bord garde
+  ses pavés. Une annotation tout entière hors de la zone ne se voit pas.
+- **Le [filigrane](format-configuration.md) et le [cadre](#le-cadre--version-2) viennent après
+  lui**, sur ce qui reste.
+- **Il n'efface rien** : l'image d'origine garde ce qui est coupé, comme ce que couvrent les
+  masques. C'est l'image aplatie qui se partage.
+- **Accolée à une autre**, une capture recadrée y entre telle qu'on la voit. Ses annotations
+  restent modifiables si elles tiennent toutes dans la zone ; sinon elles entrent dans l'image.
 
 ## Les repères — version 5
 
