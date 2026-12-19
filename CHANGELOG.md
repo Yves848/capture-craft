@@ -5,20 +5,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Un document recadré requiert cette version ; les précédentes le refusent et le disent. Les autres
-documents s’écrivent comme avant.
+## [0.16.0] — 2026-12-19
 
-### Modifié
-
-- L’éditeur et la sélection changent de présentation, la même sous Linux, Windows et macOS : des
-  boutons séparés posés sur la toile, sans bande, et « Copier » seul à la couleur d’accent. Un
-  pointillé cerne l’image qui sera copiée ; le nom, les dimensions et les messages sont dans des
-  pastilles, en bas. Sous macOS, la barre de l’éditeur n’est plus celle du système. #83.
-- Dans la sélection, les modes sont en haut de l’écran, et la consigne en bas ; elle s’efface dès
-  qu’on trace. #83.
+Un document recadré requiert Capture-Craft 0.16.0 ; les versions précédentes le refusent et le
+disent. Les autres documents s’écrivent comme avant. Les exécutables Windows de cette version sont
+non signés.
 
 ### Ajouté
 
+- La capture sous Linux, sous Hyprland — celui d’Omarchy, par exemple : zone, fenêtre, écran
+  entier, texte et couleur, sur plusieurs écrans, avec la vignette, les épingles, l’icône dans la
+  barre, le glisser-déposer dans les deux sens et les préréglages. Elle demande `grim`, et
+  `tesseract` pour lire le texte. Sur un autre bureau, l’application le dit, et le reste marche
+  comme avant. ADR 0057 — #82.
+- L’archive Linux contient un fichier `.desktop` et l’icône. #82.
 - L’éditeur recadre une capture. L’outil **Recadrer** — touche **X** — montre l’image entière et
   huit poignées : tirer un bord ou un coin, glisser la zone, ou en tracer une autre. La part
   ôtée se voile, et la taille gardée se lit en bas. **Entrée** montre la capture recadrée,
@@ -29,6 +29,17 @@ documents s’écrivent comme avant.
   entière. #83.
 - Une zone reprise par **L** s’étire par ses huit poignées, et reste posée : flèches pour la
   déplacer, Entrée ou un clic pour la prendre. #83.
+
+### Modifié
+
+- L’éditeur et la sélection changent de présentation, la même sous Linux, Windows et macOS : des
+  boutons séparés posés sur la toile, sans bande, et « Copier » seul à la couleur d’accent. Un
+  pointillé cerne l’image qui sera copiée ; le nom, les dimensions et les messages sont dans des
+  pastilles, en bas. Sous macOS, la barre de l’éditeur n’est plus celle du système. #83.
+- Dans la sélection, les modes sont en haut de l’écran, et la consigne en bas ; elle s’efface dès
+  qu’on trace. #83.
+- Sous Linux, l’application ne montre plus d’elle-même deux écrans inventés : il faut le demander,
+  par `--factice`. #82.
 
 ## [0.15.1] — 2026-12-18
 

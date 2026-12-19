@@ -13,6 +13,7 @@
 //! refusé, ou gardé par macOS, il se dit à l'accueil et sous son préréglage.
 
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
@@ -152,9 +153,14 @@ pub fn juger(
             raison: (r.outil_capture)(r.reglage_windows),
         },
         (Systeme::Windows | Systeme::Linux, Ok(())) => Verdict::Pret,
+        // Hyprland donne la touche à autre chose — Omarchy, à sa propre capture.
+        (Systeme::Linux, Err(raison)) if le_systeme_la_garde => Verdict::Refuse {
+            raison,
+            conseil: Some(r.reglage_hyprland),
+        },
         (Systeme::Linux, Err(raison)) => Verdict::Refuse {
             raison,
-            conseil: Some(r.wayland),
+            conseil: (*reglage == EtatSysteme::SansObjet).then_some(r.wayland),
         },
     }
 }
@@ -290,6 +296,117 @@ impl Etats {
     }
 }
 
+/// Pourquoi un raccourci n'a pas été enregistré.
+struct Rejet {
+    raison: String,
+    /// Le système donne cette touche à autre chose : un réglage peut la rendre.
+    tenue: bool,
+}
+
+impl From<global_hotkey::Error> for Rejet {
+    fn from(erreur: global_hotkey::Error) -> Rejet {
+        Rejet {
+            raison: raison(&erreur),
+            tenue: false,
+        }
+    }
+}
+
+/// Qui enregistre les raccourcis : le système, par `global-hotkey` ; sous Linux, Hyprland, que
+/// Wayland laisse seul juge des touches (ADR 0057).
+enum Gestionnaire {
+    Systeme(GlobalHotKeyManager),
+    #[cfg(target_os = "linux")]
+    Hyprland,
+}
+
+impl Gestionnaire {
+    fn nouveau() -> Result<Gestionnaire, Rejet> {
+        #[cfg(target_os = "linux")]
+        if crate::linux::hyprland::present() {
+            return Ok(Gestionnaire::Hyprland);
+        }
+        Ok(Gestionnaire::Systeme(GlobalHotKeyManager::new()?))
+    }
+
+    fn enregistrer(&self, touche: HotKey) -> Result<(), Rejet> {
+        match self {
+            Gestionnaire::Systeme(g) => Ok(g.register(touche)?),
+            #[cfg(target_os = "linux")]
+            Gestionnaire::Hyprland => {
+                use crate::linux::hyprland::{Refus, lier};
+                lier(&touche_de_hyprland(touche), &touche.id().to_string()).map_err(|refus| {
+                    match refus {
+                        Refus::Tenue(par) => Rejet {
+                            raison: (tr().raccourci.hyprland_la_donne)(&par),
+                            tenue: true,
+                        },
+                        Refus::Echec(raison) => Rejet {
+                            raison,
+                            tenue: false,
+                        },
+                    }
+                })
+            }
+        }
+    }
+
+    fn retirer(&self, touche: HotKey) {
+        match self {
+            Gestionnaire::Systeme(g) => {
+                let _ = g.unregister(touche);
+            }
+            #[cfg(target_os = "linux")]
+            Gestionnaire::Hyprland => {
+                crate::linux::hyprland::delier(&touche_de_hyprland(touche));
+            }
+        }
+    }
+}
+
+/// Une touche comme Hyprland la désigne : par sa place sur le clavier, ce que nomme `Code`.
+#[cfg(target_os = "linux")]
+fn touche_de_hyprland(touche: HotKey) -> crate::linux::hyprland::Touche {
+    use crate::linux::hyprland::{ALT, CTRL, MAJ, Touche};
+    let nom = touche.key.to_string();
+    // Les codes d'evdev : les rangées du clavier, de gauche à droite, nommées en QWERTY.
+    let dans = |rangee: &str, debut: u32, c: char| rangee.find(c).map(|i| debut + i as u32);
+    let (code, etiquette) = if let Some(c) = nom.strip_prefix("Key").and_then(|n| n.chars().next())
+    {
+        let code = dans("QWERTYUIOP", 16, c)
+            .or_else(|| dans("ASDFGHJKL", 30, c))
+            .or_else(|| dans("ZXCVBNM", 44, c));
+        (code, c.to_string())
+    } else if let Some(c) = nom.strip_prefix("Digit").and_then(|n| n.chars().next()) {
+        (dans("1234567890", 2, c), c.to_string())
+    } else if let Some(n) = nom.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()) {
+        let code = match n {
+            1..=10 => Some(58 + n),
+            11 | 12 => Some(76 + n),
+            _ => None,
+        };
+        (code, nom.clone())
+    } else {
+        ((nom == "PrintScreen").then_some(99), "PRINT".to_owned())
+    };
+    let mut masque = 0;
+    for (modificateur, bit) in [
+        (Modifiers::SHIFT, MAJ),
+        (Modifiers::CONTROL, CTRL),
+        (Modifiers::ALT, ALT),
+    ] {
+        if touche.mods.contains(modificateur) {
+            masque |= bit;
+        }
+    }
+    Touche {
+        masque,
+        // xkb compte huit de plus qu'evdev.
+        code: code.map_or(0, |c| c + 8),
+        noms: vec![etiquette],
+    }
+}
+
 /// Le raccourci d'un préréglage, et ce qu'on en sait.
 pub struct Inscription {
     pub accord: Accord,
@@ -300,10 +417,12 @@ pub struct Inscription {
 
 /// Les raccourcis enregistrés, et ce qu'on en sait.
 pub struct Raccourcis {
-    gestionnaire: Option<GlobalHotKeyManager>,
+    gestionnaire: Option<Gestionnaire>,
     touche: HotKey,
     enregistre: bool,
     presses: Receiver<GlobalHotKeyEvent>,
+    /// Le système vient d'oublier nos raccourcis : Hyprland a relu sa configuration.
+    oublies: Arc<AtomicBool>,
     /// Le verdict du raccourci principal.
     pub verdict: Verdict,
     prereglages: Vec<Inscription>,
@@ -315,6 +434,9 @@ impl Raccourcis {
     pub fn installer(ctx: &egui::Context) -> Raccourcis {
         let (vers, presses) = mpsc::channel();
         let reveil = ctx.clone();
+        let oublies = Arc::new(AtomicBool::new(false));
+        #[cfg(target_os = "linux")]
+        suivre_hyprland(ctx, &vers, &oublies);
         GlobalHotKeyEvent::set_event_handler(Some(move |evenement| {
             let _ = vers.send(evenement);
             reveil.request_repaint();
@@ -324,6 +446,7 @@ impl Raccourcis {
             touche: touche(),
             enregistre: false,
             presses,
+            oublies,
             verdict: Verdict::Pret,
             prereglages: Vec::new(),
             etats: Etats::default(),
@@ -342,9 +465,9 @@ impl Raccourcis {
     }
 
     /// Le gestionnaire, créé s'il ne l'est pas encore ; sa création ratée, la raison.
-    fn gestionnaire(&mut self) -> Result<&GlobalHotKeyManager, String> {
+    fn gestionnaire(&mut self) -> Result<&Gestionnaire, Rejet> {
         if self.gestionnaire.is_none() {
-            self.gestionnaire = Some(GlobalHotKeyManager::new().map_err(|e| raison(&e))?);
+            self.gestionnaire = Some(Gestionnaire::nouveau()?);
         }
         Ok(self.gestionnaire.as_ref().expect("créé juste avant"))
     }
@@ -354,17 +477,36 @@ impl Raccourcis {
     pub fn reessayer(&mut self) {
         self.verdict = match self.enregistrer_le_principal() {
             Ok(()) => juger(Systeme::ICI, Ok(()), &reglage_du_systeme()),
-            Err(e) => juger(Systeme::ICI, Err(e), &reglage_du_systeme()),
+            Err(Rejet { raison, tenue }) => {
+                let reglage = if tenue {
+                    EtatSysteme::Actif
+                } else {
+                    reglage_du_systeme()
+                };
+                juger(Systeme::ICI, Err(raison), &reglage)
+            }
         };
         self.inscrire_les_prereglages();
     }
 
-    fn enregistrer_le_principal(&mut self) -> Result<(), String> {
+    /// Pose à nouveau ce que le système a oublié. Rend vrai s'il l'avait fait : les verdicts
+    /// ont pu changer — la touche rendue dans la configuration de Hyprland est prise aussitôt.
+    pub fn suivre_le_systeme(&mut self) -> bool {
+        if !self.oublies.swap(false, Ordering::AcqRel) {
+            return false;
+        }
+        self.enregistre = false;
+        for inscription in &mut self.prereglages {
+            inscription.enregistre = false;
+        }
+        self.reessayer();
+        true
+    }
+
+    fn enregistrer_le_principal(&mut self) -> Result<(), Rejet> {
         if !self.enregistre {
             let touche = self.touche;
-            self.gestionnaire()?
-                .register(touche)
-                .map_err(|e| e.to_string())?;
+            self.gestionnaire()?.enregistrer(touche)?;
             self.enregistre = true;
         }
         Ok(())
@@ -379,7 +521,7 @@ impl Raccourcis {
                 && !accords.contains(&ancienne.accord)
                 && let Some(gestionnaire) = &self.gestionnaire
             {
-                let _ = gestionnaire.unregister(ancienne.touche);
+                gestionnaire.retirer(ancienne.touche);
             }
         }
         let mut anciens: Vec<Option<Inscription>> = anciens.into_iter().map(Some).collect();
@@ -405,10 +547,9 @@ impl Raccourcis {
             let enregistrement = if inscription.enregistre {
                 Ok(())
             } else {
-                match self.gestionnaire() {
-                    Ok(g) => g.register(inscription.touche).map_err(|e| raison(&e)),
-                    Err(e) => Err(e),
-                }
+                self.gestionnaire()
+                    .and_then(|g| g.enregistrer(inscription.touche))
+                    .map_err(|rejet| rejet.raison)
             };
             inscription.enregistre = enregistrement.is_ok();
             inscription.verdict =
@@ -441,6 +582,56 @@ impl Raccourcis {
         }
         presse
     }
+}
+
+/// Sous Linux, Hyprland garde un raccourci après la fin de l'application : la touche ne ferait
+/// plus rien jusqu'à ce qu'il relise sa configuration.
+#[cfg(target_os = "linux")]
+impl Drop for Raccourcis {
+    fn drop(&mut self) {
+        let Some(gestionnaire @ Gestionnaire::Hyprland) = &self.gestionnaire else {
+            return;
+        };
+        // Quitter pendant une sélection laisserait le bureau sans ses animations.
+        #[cfg(target_os = "linux")]
+        crate::linux::hyprland::fermer_la_selection();
+        if self.enregistre {
+            gestionnaire.retirer(self.touche);
+        }
+        for inscription in self.prereglages.iter().filter(|i| i.enregistre) {
+            gestionnaire.retirer(inscription.touche);
+        }
+    }
+}
+
+/// Fait suivre ce que dit Hyprland : nos raccourcis pressés, et sa configuration relue, qui
+/// efface nos règles de fenêtres et nos raccourcis.
+#[cfg(target_os = "linux")]
+fn suivre_hyprland(
+    ctx: &egui::Context,
+    vers: &mpsc::Sender<GlobalHotKeyEvent>,
+    oublies: &Arc<AtomicBool>,
+) {
+    use crate::linux::hyprland::{self, Evenement};
+    let (reveil, vers, oublies) = (ctx.clone(), vers.clone(), Arc::clone(oublies));
+    // Sans ce fil, les raccourcis se posent et ne rendent rien ; sans Hyprland, c'est
+    // `global-hotkey` qui parle.
+    let _ = hyprland::ecouter(move |evenement| {
+        match evenement {
+            Evenement::Rechargee => {
+                hyprland::redire_les_regles();
+                oublies.store(true, Ordering::Release);
+            }
+            Evenement::Raccourci(id) => {
+                let Ok(id) = id.parse() else { return };
+                let _ = vers.send(GlobalHotKeyEvent {
+                    id,
+                    state: HotKeyState::Pressed,
+                });
+            }
+        }
+        reveil.request_repaint_of(egui::ViewportId::ROOT);
+    });
 }
 
 /// Le réglage de macOS qui garde la touche de ce préréglage, s'il la garde.
@@ -806,6 +997,50 @@ mod tests {
             juger(Systeme::Windows, Ok(()), &EtatSysteme::Desactive),
             Verdict::Pret
         );
+    }
+
+    /// Omarchy donne Impr. écran à sa propre capture : le verdict dit la ligne qui la rend. Hors
+    /// de Hyprland, il dit pourquoi X11 n'y peut rien.
+    #[test]
+    fn sous_linux_un_refus_dit_comment_rendre_la_touche() {
+        let refus = || Err("déjà donnée".to_string());
+        let phrase = juger(Systeme::Linux, refus(), &EtatSysteme::Actif).phrase("Impr. écran");
+        assert!(phrase.contains("hl.unbind(\"PRINT\")"), "{phrase}");
+        let phrase = juger(Systeme::Linux, refus(), &EtatSysteme::SansObjet).phrase("Impr. écran");
+        assert!(
+            phrase.contains("X11") && !phrase.contains("hl.unbind"),
+            "{phrase}"
+        );
+    }
+
+    /// Chaque touche qu'admet un préréglage a son code pour Hyprland : un code nul poserait un
+    /// raccourci que rien ne déclenche.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn chaque_touche_a_sa_place_pour_hyprland() {
+        use crate::linux::hyprland::{CTRL, MAJ};
+        let mut codes = Vec::new();
+        for touche in Touche::toutes() {
+            // `commande+maj+4` est refusé : le raccourci principal de macOS.
+            let Ok(accord) = Accord::nouveau(Modificateur::Commande, touche) else {
+                continue;
+            };
+            let t = touche_de_hyprland(touche_de(accord, Systeme::Linux));
+            assert_eq!(t.masque, CTRL | MAJ, "{touche:?}");
+            assert!(t.code > 8, "{touche:?}");
+            codes.push(t.code);
+        }
+        let nombre = codes.len();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), nombre, "deux touches au même code");
+        // Relevés au banc : C, 1, F5 et Impr. écran.
+        let code = |texte: &str| touche_de_hyprland(touche_de(accord(texte), Systeme::Linux)).code;
+        assert_eq!(code("commande+maj+C"), 54);
+        assert_eq!(code("commande+maj+1"), 10);
+        assert_eq!(code("option+maj+F5"), 71);
+        let impr = touche_de_hyprland(HotKey::new(None, Code::PrintScreen));
+        assert_eq!((impr.masque, impr.code), (0, 107));
     }
 
     #[test]

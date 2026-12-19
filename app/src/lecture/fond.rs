@@ -30,8 +30,8 @@ use crate::langue::tr;
 use crate::textes;
 
 /// Les échecs à la suite au-delà desquels une passe s'arrête : ce n'est plus une capture qui
-/// ne se lit pas, c'est le moteur — une langue que le système ne lit pas, Linux qui n'en a
-/// pas. Une capture abîmée, seule, ne l'arrête pas.
+/// ne se lit pas, c'est le moteur — une langue que le système ne lit pas, Tesseract absent.
+/// Une capture abîmée, seule, ne l'arrête pas.
 pub const ECHECS_A_LA_SUITE: usize = 3;
 
 /// Ce qui lit le texte d'une image : le moteur du système, en vrai ; un autre, dans les tests.
@@ -362,7 +362,7 @@ mod tests {
         let _ = fs::remove_dir_all(&racine);
     }
 
-    /// Un moteur qui ne lit rien — une langue absente, Linux — ne s'essaie pas sur toute la
+    /// Un moteur qui ne lit rien — une langue absente, Tesseract pas installé — ne s'essaie pas sur toute la
     /// bibliothèque : la passe s'arrête, et l'échec reste dit.
     #[test]
     fn un_moteur_qui_ne_lit_rien_arrete_la_passe_et_se_dit() {

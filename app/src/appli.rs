@@ -506,6 +506,7 @@ impl Appli {
     pub fn fenetre() -> egui::ViewportBuilder {
         let fenetre = egui::ViewportBuilder::default()
             .with_title(titre_sans_capture())
+            .with_app_id(crate::plateforme::APPLICATION)
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
             .with_drag_and_drop(true);
@@ -2028,21 +2029,15 @@ impl Appli {
         if !matches!(reglable, Reglable::Selection | Reglable::Tampon) {
             elements.extend(self.menu_des_tailles(reglable).map(Element::Menu));
         }
-        // Le masquage assisté, avec l'outil masque, rien de choisi (issue #62). Sous Linux, sa
-        // bulle dit déjà qu'il n'y a pas de moteur ; un clic ouvre le panneau qui le redit.
+        // Le masquage assisté, avec l'outil masque, rien de choisi (issue #62).
         if self.outil == Outil::Masque && choisies.is_empty() {
             let t = &tr().masquage_assiste;
-            let nom = if cfg!(any(target_os = "macos", target_os = "windows")) {
-                t.bouton
-            } else {
-                t.bouton_sans_moteur
-            };
             let en_lecture = self.masquage.as_ref().is_some_and(Masquage::en_lecture);
             elements.push(Element::Groupe(Groupe::new(
                 MASQUAGE_ASSISTE,
                 Genre::Actions,
                 vec![
-                    chrome::Article::new(Icone::MasquageAssiste, nom)
+                    chrome::Article::new(Icone::MasquageAssiste, t.bouton)
                         .permis(self.capture.is_some() && !en_lecture)
                         .actif(self.masquage.is_some()),
                 ],

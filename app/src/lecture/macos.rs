@@ -41,7 +41,9 @@ pub fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneL
             Some(code) => {
                 // SAFETY : une méthode de Vision sans argument, qui rend une liste ou une erreur.
                 let offertes = unsafe { requete.supportedRecognitionLanguagesAndReturnError() }
-                    .map_err(|e| (tr().lecture.moteur_en_echec)(&e.localizedDescription().to_string()))?;
+                    .map_err(|e| {
+                        (tr().lecture.moteur_en_echec)(&e.localizedDescription().to_string())
+                    })?;
                 let etiquettes: Vec<String> = offertes.iter().map(|l| l.to_string()).collect();
                 let Some(choisie) = etiquettes.iter().find(|e| langue_de(e) == code) else {
                     return Err((tr().lecture.langue_absente_macos)(
@@ -138,8 +140,12 @@ mod tests {
         textes: &[(&str, f32, f32)],
         taille: f32,
     ) -> ImageRvba {
-        let fond = ImageRvba::new(largeur, hauteur, [255; 4].repeat((largeur * hauteur) as usize))
-            .unwrap();
+        let fond = ImageRvba::new(
+            largeur,
+            hauteur,
+            [255; 4].repeat((largeur * hauteur) as usize),
+        )
+        .unwrap();
         let png = encoder_png(&fond).unwrap();
         let (mut document, _) = Document::nouveau("fond.png", &png).unwrap();
         for (texte, x, y) in textes {
@@ -317,6 +323,9 @@ mod tests {
     fn une_langue_absente_se_dit() {
         let image = texte_dessine(200, 60, &[("x", 10.0, 10.0)], 20.0);
         let erreur = reconnaitre(&image, Some("kl")).unwrap_err();
-        assert!(erreur.contains("kl") && erreur.contains("en-US"), "{erreur}");
+        assert!(
+            erreur.contains("kl") && erreur.contains("en-US"),
+            "{erreur}"
+        );
     }
 }

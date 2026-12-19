@@ -3,8 +3,9 @@
 //!
 //! Les codes QR d'abord, que lit le cœur sur les trois systèmes : une zone qui en montre un
 //! donne son contenu. Faute de code, le texte, que reconnaît le moteur du système — Vision
-//! sous macOS, `Windows.Media.Ocr` sous Windows — et que le cœur range en rangées. Linux n'a
-//! pas de moteur : la lecture le dit, plutôt que de rendre un texte vide.
+//! sous macOS, `Windows.Media.Ocr` sous Windows, Tesseract sous Linux (ADR 0057) — et que le
+//! cœur range en rangées. Tesseract peut manquer : la lecture le dit, plutôt que de rendre un
+//! texte vide.
 //!
 //! Le même moteur lit, en tâche de fond, le texte de chaque capture de la bibliothèque, que
 //! la recherche y trouve ([`fond`] ; issue #63, ADR 0048).
@@ -14,6 +15,8 @@
 //! le système ne lit pas, surtout (spécification, § 5.5) —, jamais un texte vide.
 
 pub mod fond;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "windows")]
@@ -66,7 +69,7 @@ pub fn lire(image: &ImageRvba, langue: Option<&str>) -> Result<Lu, String> {
 
 /// Le texte de `image`, rangé, sans ses codes QR : ce que la bibliothèque garde de chaque
 /// capture (issue #63, ADR 0048). Une image sans texte n'est pas un échec : elle rend un texte
-/// vide. Seul le moteur échoue — une langue que le système ne lit pas, Linux qui n'en a pas.
+/// vide. Seul le moteur échoue — une langue que le système ne lit pas, Tesseract absent.
 ///
 /// Le moteur ne voit que le contenu, le fond uni autour rogné : Vision perd un texte court au
 /// milieu d'une grande zone vide (`cadre_du_texte`).
@@ -86,10 +89,6 @@ pub fn lire_le_texte(image: &ImageRvba, langue: Option<&str>) -> Result<TexteRec
 /// le masquage assisté (issue #62). Le moteur ne voit que le contenu, le fond uni autour
 /// rogné, comme pour [`lire`] ; les cadres reviennent ensuite à l'image entière. Une image sans
 /// texte rend une liste vide : ce n'est pas un échec, il n'y a rien à proposer.
-///
-/// Sous Linux, sans moteur, le masquage assisté ne l'appelle pas : il dit d'emblée qu'il ne
-/// peut rien proposer.
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneLue>, String> {
     let cadre = cadre_du_texte(image);
     let rognee;
@@ -113,7 +112,6 @@ pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<Lign
     Ok(lignes)
 }
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn decaler(cadre: &mut [f32; 4], dx: f32, dy: f32) {
     cadre[0] += dx;
     cadre[1] += dy;
@@ -131,7 +129,6 @@ pub fn lancer(
 }
 
 /// Comme [`lancer`], pour [`lire_les_mots`].
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub fn lancer_les_mots(
     image: ImageRvba,
     langue: Option<String>,
@@ -161,7 +158,6 @@ fn dans_un_fil<T: Send + 'static>(
 
 /// La sous-étiquette de langue d'une étiquette BCP 47 : `fr` pour `fr-FR`, `zh` pour
 /// `zh-Hans`. C'est ce qu'on compare au code ISO 639 de la configuration.
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn langue_de(etiquette: &str) -> String {
     etiquette
         .split(['-', '_'])
@@ -180,9 +176,9 @@ fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneLue>,
     windows::reconnaitre(image, langue)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn reconnaitre(_image: &ImageRvba, _langue: Option<&str>) -> Result<Vec<LigneLue>, String> {
-    Err(tr().lecture.pas_de_moteur.into())
+#[cfg(target_os = "linux")]
+fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneLue>, String> {
+    linux::reconnaitre(image, langue)
 }
 
 #[cfg(test)]
@@ -205,27 +201,13 @@ mod tests {
         assert_eq!(codes.ecrire(false), codes.ecrire(true));
     }
 
-    /// Une zone unie n'a rien à lire : sous Linux, faute de moteur, la lecture le dit ; elle
+    /// Une zone unie n'a rien à lire : la lecture le dit, ou dit que Tesseract manque ; elle
     /// ne rend jamais un texte vide.
     #[test]
     fn une_zone_sans_code_ne_rend_pas_un_texte_vide() {
         let image = ImageRvba::new(64, 32, [250; 64 * 32 * 4].to_vec()).unwrap();
         let erreur = lire(&image, None).unwrap_err();
         assert!(!erreur.is_empty());
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        assert_eq!(erreur, tr().lecture.pas_de_moteur);
-    }
-
-    /// Sous Linux, pas de moteur : la lecture des mots le dit, elle ne rend pas une liste
-    /// vide qui passerait pour « rien à masquer ».
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    #[test]
-    fn sans_moteur_la_lecture_des_mots_le_dit() {
-        let image = ImageRvba::new(64, 32, [250; 64 * 32 * 4].to_vec()).unwrap();
-        assert_eq!(
-            lire_les_mots(&image, None),
-            Err(tr().lecture.pas_de_moteur.to_owned())
-        );
     }
 
     /// Le délai est large : sous macOS, Vision charge son modèle à la première lecture du
