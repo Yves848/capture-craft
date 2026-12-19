@@ -66,59 +66,6 @@ qu'il dépose lui-même au coffre.
 
 ## En cours
 
-### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
-
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #83
-
-Des contrôles flottants, les mêmes sous les trois systèmes, aux teintes et à l'accent du
-système : boutons séparés sans bande, « Copier » seul plein de l'accent, pointillé autour de
-l'image, état et messages en pastilles ; dans la sélection, les modes en haut, la consigne en
-bas, huit poignées sur la zone posée
-([ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)).
-
-**Vu marcher** : sous Linux, les tests ; sept gardes vues rouges sur le code d'avant, trois
-dans une copie jetable. Sur l'écran virtuel du P720, l'éditeur et la sélection dans les trois
-allures, l'éditeur plié à 840 points et large de 1400, un menu ouvert, une annotation choisie,
-une zone étirée par son coin. La bibliothèque et les réglages y sont identiques au pixel près.
-
-**Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ; la
-bibliothèque, les réglages et l'accueil.
-
-**Validé par Yves** le 2026-12-19 : la liste des éléments retenus, et l'allure sur le Mac.
-Demandé en plus : recadrer dans l'éditeur, par des poignées ; puis annoter sur l'écran figé,
-écarté à tort au départ.
-
-**L'annotation sur l'écran figé** : la zone tracée reste à sa place, à sa taille, et s'annote
-là ; le reste de l'écran se voile, les outils flottent, translucides. Ce qu'on garde est la
-zone, jamais l'écran. C'est le défaut ; la vignette d'abord reste un réglage — version 11 de la
-configuration
-([ADR 0060](docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)).
-Vu marcher : les tests sous Linux, sur le Mac et sous Wine ; vingt gardes vues rouges dans une
-copie jetable ; sur l'écran virtuel, dans les trois allures, en clair et en sombre : tracer,
-annoter, retailler, voir dessous, copier, épingler à sa place, renoncer. **Jamais vu** : sous un
-vrai Hyprland, où l'écran annoté garde seul son espace — cinq vérifications l'attendent dans
-`scripts/banc-linux/verifier.py` — ni sur un vrai Windows.
-
-**Le recadrage** : l'outil « Recadrer » (`X`) montre l'image entière, la part ôtée sous un
-voile, et huit poignées. Le document garde l'original et dit la zone qu'on en montre, posée
-après les masques : version 10 du format
-([ADR 0059](docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
-Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quatre dans une
-copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
-
-La 0.16.0, publiée le 2026-12-19, porte les contrôles flottants et le recadrage, sans
-l'annotation sur l'écran. La 0.17.0, publiée le même jour à la demande d'Yves, la porte : une zone
-tracée, annotée et gardée depuis les paquets Linux, sur écran virtuel, et Windows, sous Wine.
-
-Essayée par Yves sur le Mac le soir même, la 0.17.0 lui a montré la vignette et l'éditeur, pas
-l'annotation : son réglage « vignette, copier », d'avant, la cachait. Corrigé dans la 0.17.1 (#86,
-[ADR 0061](docs/adr/0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md)), dont il a
-essayé la version d'essai sur le Mac : c'est ce qu'il voulait.
-
-**Reste** : l'essai de l'annotation par Yves sous Linux et Windows, et une capture depuis le paquet
-macOS. Vu en chemin, plus ancien : sous Windows, l'écran figé descend d'un pixel (#84) ; un arrêt à
-l'ouverture de la sélection (#85).
-
 ### A-53 — La capture pour le presse-papiers seulement
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #73
@@ -792,6 +739,46 @@ Reste la découpe de bande, qui retire le milieu de l'image : sa place est à tr
 code, et le rognage la suggère — en dernier, sur l'image déjà annotée et masquée.
 
 ## Fait
+
+### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #83
+
+Des contrôles flottants, les mêmes sous les trois systèmes, aux teintes et à l'accent du
+système : boutons séparés sans bande, « Copier » seul plein de l'accent, pointillé autour de
+l'image, état et messages en pastilles ; dans la sélection, les modes en haut, la consigne en
+bas, huit poignées sur la zone posée
+([ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)).
+**Non retenu** : l'orange de l'image de référence, qui est l'accent du thème d'Omarchy ; la
+bibliothèque, les réglages et l'accueil.
+
+**L'annotation sur l'écran figé** : la zone tracée reste à sa place, à sa taille, et s'annote
+là ; le reste de l'écran se voile, les outils flottent, translucides. Ce qu'on garde est la
+zone, jamais l'écran. C'est le défaut ; la vignette d'abord reste un réglage — version 11 de la
+configuration
+([ADR 0060](docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)). Un
+réglage « vignette, copier » d'avant ne la refuse pas (#86,
+[ADR 0061](docs/adr/0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md)).
+
+**Le recadrage** : l'outil « Recadrer » (`X`) montre l'image entière, la part ôtée sous un
+voile, et huit poignées. Le document garde l'original et dit la zone qu'on en montre, posée
+après les masques : version 10 du format
+([ADR 0059](docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
+
+Publiés le 2026-12-19 : les contrôles flottants et le recadrage dans la 0.16.0, l'annotation sur
+l'écran dans la 0.17.0, les réglages d'avant dans la 0.17.1.
+
+**Vu marcher** : les gardes, rouges puis vertes ; sur l'écran virtuel du P720, l'éditeur, la
+sélection et l'annotation dans les trois allures ; depuis les paquets publiés de la 0.17.1, une
+zone tracée, annotée et gardée, sous Linux sur écran virtuel et sous Windows par Wine. Sur le Mac,
+Yves a validé l'allure, puis l'annotation sur l'écran avec la version d'essai `4bc47c4`, au code
+de la 0.17.1 : « c'est ce que je voulais ».
+
+Issue fermée par Yves le 2026-12-19, sur son essai du Mac. **Jamais vus** : un vrai Hyprland, où
+l'écran annoté garde seul son espace — cinq vérifications l'attendent dans
+`scripts/banc-linux/verifier.py` ; un vrai Windows ; une capture depuis le paquet macOS publié.
+Restent ouvertes, plus anciennes : sous Windows, l'écran figé descend d'un pixel (#84) ; un arrêt
+à l'ouverture de la sélection (#85).
 
 ### A-23 — Les dialogues de fichiers ne bloquent plus la boucle d'événements
 
