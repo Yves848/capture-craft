@@ -35,7 +35,7 @@ cours en parallèle : ce qu'elles apportent n'est pas encore sur `main`.
 | Rendre lisible | — | **loupe** | **fait** : loupe ×2 à ×4, rectangle ou ronde | #44 |
 | Retirer un secret | pixeliser, noircir | flou, expurgation assistée | fait : aplat, mosaïque, pixelisation | #20 |
 | Retirer une bande | — | **Cut Out** | absent | A-11 |
-| Rogner dans l'éditeur | avec aimantation | oui | dans la sélection seulement | A-11 |
+| Rogner dans l'éditeur | avec aimantation | oui | **fait** : par huit poignées, l'image entière gardée | #83 |
 | Même allure, cadre | fond préréglé, posé d'office | gabarits | fait : sept styles de cadre, dont le **fond dégradé** | #18, #42, #44 |
 | Même allure, objets | couleurs favorites, ombre des objets | **styles enregistrés, thèmes** | absent | spécification § 4.1 |
 | Assembler | dépôt sur un bord | gabarits | en cours | voie #37 |
@@ -74,10 +74,10 @@ Le projecteur, la loupe, la bulle et le fond dégradé ont été pris ensemble, 
    le même voile partout. C'est le troisième point fort de Snagit, et ce qui manque à
    CleanShot X pour tenir une charte. L'ombre portée des annotations y trouve sa place. Ils
    demandent une version 6 de la configuration : à trancher par un ADR avant le code.
-2. **La découpe de bande et le rognage dans l'éditeur.** Les captures d'une notice sont
-   souvent trop hautes. A-11 en pose la question encore ouverte : leur place par rapport aux
-   masques. Une loupe y ajoute une contrainte : rognée après coup, sa zone source doit rester
-   dans l'image.
+2. **La découpe de bande.** Les captures d'une notice sont souvent trop hautes. Le rognage est
+   fait (issue #83) : il se pose après les masques, sur l'image d'origine gardée entière
+   ([ADR 0059](../adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
+   Reste la découpe (A-11).
 3. **Exporter un mode opératoire en Markdown** : les captures assemblées (voie #37), leurs
    étapes, le texte qui les accompagne. Ni CleanShot X ni Snagit sous Windows ne le font, et
    la destination Markdown est déjà dans la spécification (§ 4.2).

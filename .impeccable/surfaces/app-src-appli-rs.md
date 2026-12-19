@@ -23,12 +23,13 @@ qui en reprend les codes exacts ; l'accent est celui du système ; les icônes d
 restent. Le contrat ci-dessous en tient compte : la forme de la catégorie reste, son
 habillage devient celui du système.
 
-**Issue #83 (2026-12-19), à valider par Yves :** la référence devient l'outil de capture
+**Issue #83 (2026-12-19), validée par Yves sur le Mac :** la référence devient l'outil de capture
 d'Omarchy. L'éditeur a la même forme sous les trois systèmes : boutons séparés sur une toile
 sans bande, « Copier » seul plein de l'accent, pointillé autour de l'image, état et messages en
 pastilles ([ADR 0058](../../docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)).
 Elle remplace ci-dessous l'habillage par système et les mesures de FIRST VIEWPORT ; la forme de
-la catégorie, les icônes et leur geste restent.
+la catégorie, les icônes et leur geste restent. À sa demande, l'éditeur recadre aussi, par des
+poignées ([ADR 0059](../../docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
 
 ## Direction contract
 
