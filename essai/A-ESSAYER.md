@@ -11,9 +11,10 @@ pas signés pour être distribués.
 **Capture-Craft** — `Capture-Craft.app` sous macOS, `capture-craft.exe` sous Windows : il vit
 en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de notification
 (Windows, Linux). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` ailleurs — fige les écrans ;
-tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
-`Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
-annoter dans l'éditeur, épingler au-dessus de tout, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
+tu traces une zone, ou tu choisis une fenêtre, et tu l'annotes là où elle est ; `Entrée` la copie et
+la range dans la bibliothèque, `Images/Capture-Craft`. Un réglage remet à la place la vignette, dans
+un coin : copier, glisser vers une autre application, annoter dans l'éditeur, épingler au-dessus de
+tout, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
 glisse, annote et jette ses captures ; l'éditeur la porte aussi en tiroir, à gauche. On le
 quitte depuis le menu de son icône.
 
@@ -57,7 +58,9 @@ l'écran » ; sinon, c'est le défaut :
    exactement où elle était ;
 7. trace une zone tout en haut de l'écran : les outils passent en bas.
 
-Essayé par Yves sur le Mac le 2026-12-19. **Jamais vu** : un vrai Hyprland, et un vrai Windows.
+**Jamais vu** : l'écran du Mac, un vrai Hyprland, et un vrai Windows. Sur le Mac, quitte d'abord la
+version d'essai qui tourne, par le menu de son icône : elles ont toutes le même identifiant, et macOS
+peut ramener l'ancienne au lieu d'ouvrir la nouvelle.
 
 **La capture sous Linux** ([issue #82](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/82)).
 Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à son propre outil :
