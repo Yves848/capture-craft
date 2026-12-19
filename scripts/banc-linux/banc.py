@@ -172,11 +172,27 @@ class Banc:
     def demarrer_l_application(self, binaire, *arguments, **env):
         self.journal = open(self.travail / "application.log", "a")
         self.application = subprocess.Popen(
-            [binaire, *arguments], cwd=RACINE, stdout=self.journal, stderr=subprocess.STDOUT,
+            [Path(binaire).resolve(), *arguments], cwd=self.travail, stdout=self.journal, stderr=subprocess.STDOUT,
             env={**self.env, "CAPTURE_CRAFT_BIBLIOTHEQUE": str(self.travail / "bibliotheque"),
                  "CAPTURE_CRAFT_CONFIGURATION": str(self.travail / "configuration.json"),
                  "CAPTURE_CRAFT_COPIES": str(self.travail / "copies"), **env})
         return self.application
+
+    def bureau(self):
+        """Ouvre le bus du banc aux programmes du bureau : le sélecteur et le gestionnaire de
+        fichiers, ceux de la machine, dans un dossier personnel à eux, qui est rendu."""
+        maison = self.travail / "maison"
+        (maison / ".config").mkdir(parents=True)
+        # Le sélecteur que la machine a choisi : celui d'Omarchy n'est pas celui de GTK.
+        choix = Path.home() / ".config/xdg-desktop-portal"
+        if choix.is_dir():
+            shutil.copytree(choix, maison / ".config/xdg-desktop-portal")
+        env = {**{n: self.env[n] for n in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")},
+               "HOME": maison, "XDG_CURRENT_DESKTOP": "Hyprland", "XDG_SESSION_TYPE": "wayland",
+               "GSETTINGS_BACKEND": "memory"}
+        subprocess.run(["dbus-update-activation-environment", *[f"{n}={v}" for n, v in env.items()]],
+                       env=self.env, check=True, timeout=10)
+        return maison
 
     # --- Hyprland -----------------------------------------------------------------------
 

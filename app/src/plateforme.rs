@@ -415,9 +415,10 @@ pub fn montrer_l_accueil(oui: bool) -> bool {
         use crate::capture::nos_fenetres::ACCUEIL;
         use crate::linux::hyprland;
         if oui {
+            hyprland::ne_plus_ouvrir_l_accueil_cache();
             hyprland::montrer(ACCUEIL, false)
         } else {
-            hyprland::cacher(ACCUEIL)
+            hyprland::cacher(ACCUEIL) || hyprland::ouvrir_l_accueil_cache()
         }
     }
     #[cfg(not(target_os = "linux"))]

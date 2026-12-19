@@ -41,6 +41,8 @@ const PERMISES: &[&str] = &[
     "float=true, pin=true, rounding={RAYON_DES_CARTES}, {NUE}",
     "hl.window_rule({{name={}, enabled=false}})",
     "workspace={}, monitor={}, fullscreen=true, no_initial_focus={}, rounding=0, no_shadow=true, {NUE}",
+    "workspace={}, no_initial_focus=true",
+    "name:{COULISSES} silent",
     "window.move({{x={}, y={}, window={fenetre}}})",
     "monitor={}, move={{{}, {}}}, no_initial_focus={}",
     "float=true, pin=true, rounding=0, no_shadow=true, monitor={}, move={{{}, {}}}, size={{{l}, {h}}}, {NUE}",

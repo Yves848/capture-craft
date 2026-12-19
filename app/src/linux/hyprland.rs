@@ -889,6 +889,29 @@ fn focaliser(titre: &str) -> bool {
         .is_some_and(|c| faire(&[format!("focus({{window={}}})", fenetre_lua(&c))]).is_ok())
 }
 
+/// L'accueil n'est pas encore ouvert : il s'ouvrira caché. Au lancement sur un fichier, on le
+/// cache avant que sa fenêtre existe : sans cette règle, il s'ouvrirait vide par-dessus
+/// l'éditeur, et prendrait ses clics.
+pub fn ouvrir_l_accueil_cache() -> bool {
+    present() && poser_la_regle("accueil-cache", regle_de_l_accueil_cache()).is_ok()
+}
+
+fn regle_de_l_accueil_cache() -> String {
+    regle(
+        "accueil-cache",
+        ACCUEIL,
+        &format!(
+            "workspace={}, no_initial_focus=true",
+            texte_lua(&format!("name:{COULISSES} silent"))
+        ),
+    )
+}
+
+/// L'accueil se montre : s'il n'est pas encore ouvert, il ne s'ouvrira plus caché.
+pub fn ne_plus_ouvrir_l_accueil_cache() {
+    retirer_la_regle("accueil-cache");
+}
+
 /// Cache notre fenêtre titrée `titre` : elle attend dans les [`COULISSES`].
 pub fn cacher(titre: &str) -> bool {
     let Some(client) = la_notre(titre) else {
@@ -1293,6 +1316,18 @@ mod tests {
         assert!(selection.contains(r#"title="^capture-craft-selection-1$""#));
         assert!(selection.contains(r#"monitor="DP-2", fullscreen=true"#));
         assert!(selection.contains("no_initial_focus=false"), "{selection}");
+    }
+
+    /// Caché avant d'être ouvert, l'accueil s'ouvre là où [`cacher`] l'aurait mis : c'est là que
+    /// [`montrer`] le retrouve.
+    #[test]
+    fn l_accueil_s_ouvre_cache_dans_les_coulisses() {
+        let regle = regle_de_l_accueil_cache();
+        assert!(regle.contains(r#"title="^Capture-Craft$""#), "{regle}");
+        assert!(
+            regle.contains(&format!(r#"workspace="name:{COULISSES} silent""#)),
+            "{regle}"
+        );
     }
 
     /// La sélection d'un autre écran que celui du pointeur s'ouvre sans l'activer : il

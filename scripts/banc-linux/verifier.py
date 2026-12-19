@@ -608,6 +608,93 @@ def texte_en_arriere_plan(b):
     assert "alice@example.test" in attendre("le texte lu", textes, 40)[0]
 
 
+def lire_a_l_ecran(b, largeur, hauteur, x, y):
+    """Le texte que Tesseract lit dans ce rectangle de l'écran, en pixels."""
+    image = b.image("lue.png")
+    subprocess.run(["magick", image, "-crop", f"{largeur}x{hauteur}+{x}+{y}", "+repage", "-scale", "200%",
+                    image], check=True)
+    return subprocess.run(["tesseract", image, "-", "-l", "eng"], capture_output=True, text=True).stdout
+
+
+def ouvrir_un_fichier_a_lire(b):
+    """Lance l'application sur une image, comme le gestionnaire de fichiers ; rend l'éditeur."""
+    v = b.voisine()
+    time.sleep(0.5)
+    image = b.image("a-masquer.png")
+    b.fermer(v)
+    b.demarrer_l_application(BINAIRE, str(image))
+    return attendre("l'éditeur", lambda: next(iter(b.montrees("a-masquer.png")), None), 20)
+
+
+@verifie
+def ouvrir_un_fichier(b):
+    """L'accueil ne reste pas, vide, par-dessus l'éditeur ; il revient quand on le ferme."""
+    editeur = ouvrir_un_fichier_a_lire(b)
+    time.sleep(1.5)
+    b.image("editeur.png")
+    assert not b.montrees("Capture-Craft"), "l'accueil est resté devant l'éditeur"
+    b.fermer(editeur)
+    attendre("l'accueil revenu", lambda: b.montrees("Capture-Craft"))
+
+
+@verifie
+def masquage_assiste(b):
+    """Ce que la lecture propose se coche, et se masque."""
+    ouvrir_un_fichier_a_lire(b)
+    time.sleep(1)
+    b.va(800, 700)
+    b.touche("m")
+    time.sleep(0.5)
+    b.clic(991, 35)
+    attendre("une proposition", lambda: "propos" in lire_a_l_ecran(b, 400, 960, 1510, 80), 30)
+    toile = (1130, 800, 350, 180)
+    avant = lire_a_l_ecran(b, *toile)
+    assert "alice" in avant and "Capture-Craft" in avant, avant
+    b.clic(1148, 167)
+    time.sleep(0.3)
+    b.clic(1197, 304)
+    attendre("le courriel masqué", lambda: "alice" not in (lu := lire_a_l_ecran(b, *toile)) and "Capture-Craft" in lu)
+    b.image("masque.png")
+
+
+@verifie
+def enregistrer_sous(b):
+    maison = b.bureau()
+    b.voisine()
+    b.lancer()
+    b.va(*b.milieu(b.capturer()))
+    time.sleep(0.4)
+    b.touche("s", "ctrl")
+    b.fenetre("Enregistrer l'image", 20)
+    time.sleep(1)
+    b.image("selecteur.png")
+    b.touche("entree")
+    # Le sélecteur d'Omarchy s'ouvre au dossier personnel, celui de GTK au dossier courant.
+    ecrite = attendre("l'image écrite", lambda: next(
+        (p for d in (maison, b.travail) for p in d.glob("2*.png")), None))
+    attendre("le sélecteur fermé", lambda: not b.fenetres("Enregistrer l'image"))
+    assert taille(ecrite) == taille(b.captures()[0])
+
+
+@verifie
+def montrer_dans_le_dossier(b):
+    b.bureau()
+    v = b.voisine()
+    b.barre()
+    b.lancer()
+    b.fermer(b.capturer())
+    b.fermer(v)
+    b.choisir_dans_l_icone("Ouvrir la bibliothèque")
+    attendre("la bibliothèque", lambda: b.montrees("Bibliothèque"))
+    time.sleep(1.5)
+    b.clic(326, 203)
+    time.sleep(0.4)
+    b.clic(1133, 64)
+    b.fenetre(b.captures()[0].parent.name, 20)
+    time.sleep(1)
+    b.image("dossier.png")
+
+
 @verifie
 def icone(b):
     b.barre()
