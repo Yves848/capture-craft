@@ -16,3 +16,6 @@
 /site/deploy/deploy.env
 # Le travail de Hallmark (#52) : captures d'avant, socle, scripts jetables. Refait à chaque passe.
 /.hallmark/
+
+# Ce que Python compile des bancs.
+__pycache__/
