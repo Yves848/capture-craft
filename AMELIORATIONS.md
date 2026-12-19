@@ -94,8 +94,8 @@ après les masques : version 10 du format
 Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quatre dans une
 copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
 
-**Reste** : publier la 0.16.0, une fois la capture sous Linux (issue #82) fusionnée, puis l'essai
-d'Yves sous Linux et Windows.
+**Publié** dans la 0.16.0, le 2026-12-19, avec la capture sous Linux (issue #82). **Reste** :
+l'annotation sur l'écran figé, sans ouvrir l'éditeur, et l'essai d'Yves sous Linux et Windows.
 
 ### A-53 — La capture pour le presse-papiers seulement
 

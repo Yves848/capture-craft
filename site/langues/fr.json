@@ -90,7 +90,7 @@
     "ouverture": {
       "titre": "Un geste, deux systèmes.",
       "phrase": "Figez l’écran, prenez une zone, annotez-la, sur Mac comme sur PC.",
-      "linux": "Sous Linux : l’éditeur, sans la capture",
+      "linux": "Sous Linux : la capture aussi, avec Hyprland",
       "note": "Version {{config version}}, au code ouvert, sans compte.",
       "ecran": "L’éditeur de Capture-Craft, dessiné. Sur la capture d’un ticket : un projecteur sur le bouton Enregistrer, deux étapes numérotées, une loupe reliée à la roue d’attente, une bulle « Rien ne se passe » et une mosaïque sur l’adresse électronique."
     },
@@ -153,7 +153,7 @@
     },
     "outils": {
       "titre": "Que fait chaque lettre ?",
-      "chapeau": "Quatorze outils sur une rangée, chacun sous sa lettre. Cinq, sur la même capture :",
+      "chapeau": "Quinze outils sur une rangée, chacun sous sa lettre. Cinq, sur la même capture :",
       "choix": "Outil montré",
       "projecteur": "Le projecteur assombrit tout, sauf ce qui compte.",
       "loupe": "La loupe grossit un détail et le relie à sa lentille : d’un trait, d’un faisceau, d’une bulle.",
@@ -229,7 +229,7 @@
       "titre": "Les autres questions",
       "systemes": {
         "q": "Sur quels systèmes ?",
-        "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Sous Linux, tout sauf la capture."
+        "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Linux, sur processeur Intel ou AMD : la capture demande Hyprland, celui d’Omarchy par exemple ; le reste marche sur tous les bureaux."
       },
       "masque": {
         "q": "Le masque cache-t-il vraiment ?",
@@ -237,7 +237,7 @@
       },
       "texte": {
         "q": "Peut-on copier le texte d’une capture ?",
-        "r": "Oui. Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, et un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent."
+        "r": "Oui. Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, et un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer."
       },
       "epingle": {
         "q": "Peut-on garder une capture sous les yeux ?",
@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quatorze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quinze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Recadrage par huit poignées, sans rien ôter à l’original</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Capture sous Linux, avec Hyprland</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l’essai",
@@ -278,12 +278,12 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Rognage</li><li>Capture de l’écran sous Linux</li>"
+        "liste": "<li>Annotation sur l’écran figé, sans ouvrir l’éditeur</li>"
       }
     },
     "plaque": {
       "titre": "La version {{config version}} est publiée.",
-      "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l’écran, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
+      "chapeau": "Pour macOS, Windows et Linux, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
       "note": "Le flux s’ouvre dans n’importe quel lecteur de flux Atom."
     }
   },
@@ -307,7 +307,7 @@
       "b": "Tracez la zone. La cote, sur son bord, donne la taille de l’image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
       "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l’écran.",
       "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
-      "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, seuls les codes QR se lisent.",
+      "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer.",
       "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
@@ -422,10 +422,10 @@
   },
   "telecharger": {
     "titre": "Capture-Craft {{config version}}",
-    "chapeau": "Pour macOS et Windows, et pour Linux sans la capture de l’écran. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
+    "chapeau": "Pour macOS, Windows et Linux. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
     "mac": "macOS 14 ou plus récent, sur processeur Apple. L’application est signée et notarisée : glissez-la dans le dossier Applications, puis ouvrez-la d’un double-clic.",
     "win": "Windows 11, sur processeur Intel ou AMD. L’application n’est pas signée : au premier lancement, Windows avertit. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
-    "linux": "L’éditeur, la bibliothèque et la ligne de commande, sur processeur Intel ou AMD. La capture d’écran sous Linux viendra plus tard.",
+    "linux": "Sur processeur Intel ou AMD. La capture demande Hyprland, celui d’Omarchy par exemple, avec <code>grim</code>, et <code>tesseract</code> pour lire le texte. Sur un autre bureau : l’éditeur, la bibliothèque et la ligne de commande.",
     "bouton-mac": "Télécharger pour macOS",
     "bouton-win": "Télécharger pour Windows",
     "bouton-linux": "Télécharger pour Linux",

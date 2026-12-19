@@ -90,7 +90,7 @@
     "ouverture": {
       "titre": "One gesture, two systems.",
       "phrase": "Freeze the screen, take a region, annotate it, on Mac or PC.",
-      "linux": "On Linux: the editor, without capture",
+      "linux": "On Linux: capture too, with Hyprland",
       "note": "Version {{config version}}, open source, no account.",
       "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
     },
@@ -153,7 +153,7 @@
     },
     "outils": {
       "titre": "What does each letter do?",
-      "chapeau": "Fourteen tools on one row, each under its letter. Five of them, on the same capture:",
+      "chapeau": "Fifteen tools on one row, each under its letter. Five of them, on the same capture:",
       "choix": "Tool shown",
       "projecteur": "The spotlight dims everything but what matters.",
       "loupe": "The magnifier enlarges a detail and links it to its lens: with a line, a beam, a bubble.",
@@ -229,7 +229,7 @@
       "titre": "Other questions",
       "systemes": {
         "q": "Which systems?",
-        "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. On Linux, everything but capture."
+        "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. Linux, on Intel or AMD processors: capture needs Hyprland, such as the one in Omarchy; everything else works on any desktop."
       },
       "masque": {
         "q": "Does the mask really hide?",
@@ -237,7 +237,7 @@
       },
       "texte": {
         "q": "Can I copy the text in a capture?",
-        "r": "Yes. While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, and a QR code gives its content. Recognition is the system’s own; on Linux, only QR codes are read."
+        "r": "Yes. While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, and a QR code gives its content. Recognition is the system’s own; on Linux, it is Tesseract’s, to be installed."
       },
       "epingle": {
         "q": "Can I keep a capture in sight?",
@@ -270,7 +270,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fourteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fifteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Crop by eight handles, taking nothing away from the original</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Capture on Linux, with Hyprland</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -278,12 +278,12 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Crop</li><li>Screen capture on Linux</li>"
+        "liste": "<li>Annotating on the frozen screen, without opening the editor</li>"
       }
     },
     "plaque": {
       "titre": "Version {{config version}} is out.",
-      "chapeau": "For macOS and Windows, and for Linux without screen capture, downloaded without an account. After that, Capture-Craft installs the next versions itself; the release feed announces them too, no email needed.",
+      "chapeau": "For macOS, Windows and Linux, downloaded without an account. After that, Capture-Craft installs the next versions itself; the release feed announces them too, no email needed.",
       "note": "The feed opens in any Atom feed reader."
     }
   },
@@ -307,7 +307,7 @@
       "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
       "c": "Release: the capture is filed in the library, and the thumbnail appears in the corner of the screen.",
       "note": "<kbd>Esc</kbd> cancels everything, filing nothing. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
-      "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, only QR codes are read.",
+      "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, to be installed.",
       "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
@@ -422,10 +422,10 @@
   },
   "telecharger": {
     "titre": "Capture-Craft {{config version}}",
-    "chapeau": "For macOS and Windows, and for Linux without screen capture. The archives download without an account; the code is open, and also builds from source.",
+    "chapeau": "For macOS, Windows and Linux. The archives download without an account; the code is open, and also builds from source.",
     "mac": "macOS 14 or later, on Apple silicon. The app is signed and notarized: drag it into the Applications folder, then open it with a double-click.",
     "win": "Windows 11, on Intel or AMD processors. The app isn’t signed: on first launch, Windows shows a warning. Click “More info”, then “Run anyway”.",
-    "linux": "The editor, the library and the command line, on Intel or AMD processors. Screen capture on Linux will come later.",
+    "linux": "On Intel or AMD processors. Capture needs Hyprland, such as the one in Omarchy, with <code>grim</code>, and <code>tesseract</code> to read text. On any other desktop: the editor, the library and the command line.",
     "bouton-mac": "Download for macOS",
     "bouton-win": "Download for Windows",
     "bouton-linux": "Download for Linux",
