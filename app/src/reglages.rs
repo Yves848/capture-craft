@@ -184,7 +184,7 @@ impl FenetreDesReglages {
     pub fn fenetre() -> egui::ViewportBuilder {
         egui::ViewportBuilder::default()
             .with_title(textes::titre_de_fenetre(nom()))
-            .with_app_id("capture-craft")
+            .with_app_id(crate::plateforme::APPLICATION)
             .with_inner_size([1060.0, 700.0])
             .with_min_inner_size([820.0, 560.0])
     }

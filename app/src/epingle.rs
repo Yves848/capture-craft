@@ -116,15 +116,16 @@ pub struct Capacites {
 }
 
 impl Capacites {
-    /// macOS et Windows savent tout ; sous Linux, la fenêtre reste opaque, à angles droits,
-    /// sans ombre — comme la vignette —, et le menu est celui d'egui.
-    pub const fn du_systeme() -> Capacites {
-        let tout = cfg!(any(target_os = "macos", target_os = "windows"));
+    /// macOS et Windows savent tout. Sous Linux, Hyprland aussi, sauf la bordure : la sienne a
+    /// la couleur de son thème, egui la dessine. Ailleurs, la fenêtre reste opaque, à angles
+    /// droits, sans ombre — comme la vignette —, et le menu est celui d'egui.
+    pub fn du_systeme() -> Capacites {
+        let tout = plateforme::fenetres_du_systeme();
         Capacites {
             opacite: tout,
             coins: tout,
             ombre: tout,
-            bordure_du_systeme: tout,
+            bordure_du_systeme: tout && !cfg!(target_os = "linux"),
             menu_du_systeme: tout,
         }
     }
@@ -355,6 +356,10 @@ pub struct Epingle {
     position: Option<[f32; 2]>,
     forme_a_refaire: u8,
     focaliser: u8,
+    /// Sa place auprès de Hyprland, tenue jusqu'à ce que sa fenêtre s'y ouvre.
+    suivi: plateforme::Suivi,
+    /// Sa fenêtre est montrée, ou cachée : ce que le système en a fait en dernier.
+    montree: bool,
     message: Option<Message>,
     /// Ce que la molette vient de régler, et quand.
     indication: Option<(String, Instant)>,
@@ -401,6 +406,8 @@ impl Epingle {
             position,
             forme_a_refaire: PASSES_DE_LA_FORME,
             focaliser: PASSES_DU_CLAVIER,
+            suivi: plateforme::Suivi::default(),
+            montree: true,
             message: None,
             indication: None,
             demandes: Demandes::default(),
@@ -447,6 +454,7 @@ impl Epingle {
     fn constructeur(&self, visible: bool) -> ViewportBuilder {
         let base = ViewportBuilder::default()
             .with_title(self.titre())
+            .with_app_id(plateforme::APPLICATION)
             .with_decorations(false)
             .with_resizable(false)
             .with_taskbar(false)
@@ -454,6 +462,13 @@ impl Epingle {
             .with_inner_size(self.taille())
             .with_visible(visible)
             .with_mouse_passthrough(self.allure.verrouillee);
+        // Sous Wayland, « pas redimensionnable » fige pour de bon la taille de l'ouverture.
+        let base = if cfg!(target_os = "linux") {
+            base.with_min_inner_size(self.taille())
+                .with_max_inner_size(self.taille())
+        } else {
+            base
+        };
         match self.position {
             Some([x, y]) => base.with_position(egui::pos2(x, y)),
             None => base,
@@ -679,10 +694,24 @@ impl Epingles {
                     e.focaliser = e.focaliser.saturating_sub(1);
                 }
                 encore |= refaire || focaliser;
+                let titre = e.titre();
+                let taille = [f64::from(e.taille().x), f64::from(e.taille().y)];
+                encore |= plateforme::tenir_la_taille(&titre, taille, &mut e.suivi);
+                if let Some([x, y]) = e.position {
+                    let place = [f64::from(x), f64::from(y)];
+                    encore |= plateforme::tenir_a(&titre, place, true, &mut e.suivi);
+                }
+                if e.montree != visibles {
+                    if plateforme::montrer_une_epingle(&titre, visibles) {
+                        e.montree = visibles;
+                    } else {
+                        encore = true;
+                    }
+                }
                 (
                     e.identifiant(),
                     e.constructeur(visibles),
-                    e.titre(),
+                    titre,
                     e.allure,
                     refaire,
                     focaliser,
@@ -762,9 +791,15 @@ fn dessiner(
     ))
     .paint_at(ui, zone);
     if epingle.allure.bordure && !capacites.bordure_du_systeme {
+        // Ses coins, si le système les arrondit : la bordure en suit le bord.
+        let rayon = if epingle.allure.coins && capacites.coins {
+            plateforme::RAYON_DES_CARTES
+        } else {
+            0
+        };
         peintre.rect_stroke(
             zone,
-            CornerRadius::ZERO,
+            CornerRadius::same(rayon),
             Stroke::new(1.0, Color32::from_gray(140)),
             StrokeKind::Inside,
         );
@@ -797,6 +832,7 @@ fn dessiner(
         }
     }
     if entree.deplacement != Vec2::ZERO
+        && !plateforme::decaler(&epingle.titre(), entree.deplacement.into())
         && let Some(cadre) = ctx.input(|i| i.viewport().outer_rect)
     {
         ctx.send_viewport_cmd(ViewportCommand::OuterPosition(

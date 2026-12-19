@@ -13,7 +13,8 @@
 //! - **rien ne dit « tout est masqué »** : une liste vide dit qu'aucune zone n'est proposée, et
 //!   le panneau rappelle toujours que la lecture ne voit pas tout.
 //!
-//! Sous Linux, le système n'a pas de moteur de lecture : le panneau le dit, sans rien lancer.
+//! Sous Linux, le moteur est Tesseract, qui peut manquer : la lecture échoue, et le panneau le
+//! dit.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -54,11 +55,6 @@ pub struct Masquage {
 }
 
 enum Etat {
-    /// Sous Linux, rien ne se lit : le panneau s'ouvre sur l'échec.
-    #[cfg_attr(
-        not(any(target_os = "macos", target_os = "windows", test)),
-        allow(dead_code)
-    )]
     Lecture(Receiver<Result<Vec<LigneLue>, String>>),
     /// Toutes les propositions de la lecture, même celles qu'un masque couvre : un Annuler
     /// qui retire ce masque doit les faire revenir.
@@ -88,7 +84,6 @@ impl Masquage {
     /// Lit `chargee`, l'image d'origine désignée par `origine`, dans un fil à part ; `reveil`
     /// redessine l'éditeur quand la lecture est rendue. `motif` : celui des réglages, dont la
     /// pixelisation devient une mosaïque.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn lancer(
         origine: &Origine,
         chargee: Arc<OrigineChargee>,
@@ -98,19 +93,6 @@ impl Masquage {
     ) -> Masquage {
         let attente = crate::lecture::lancer_les_mots(chargee.image().clone(), langue, reveil);
         Masquage::nouveau(origine, chargee, Etat::Lecture(attente), motif)
-    }
-
-    /// Sous Linux, pas de moteur : le panneau le dit, et rien n'est lancé.
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn lancer(
-        origine: &Origine,
-        chargee: Arc<OrigineChargee>,
-        _langue: Option<String>,
-        motif: Motif,
-        _reveil: impl Fn() + Send + 'static,
-    ) -> Masquage {
-        let raison = tr().masquage_assiste.pas_de_moteur.to_owned();
-        Masquage::nouveau(origine, chargee, Etat::Echec(raison), motif)
     }
 
     fn nouveau(
@@ -753,16 +735,6 @@ mod tests {
         drop(vers);
         assert!(m.recevoir());
         assert!(matches!(&m.etat, Etat::Echec(r) if r == tr().masquage_assiste.fil_arrete));
-    }
-
-    /// Sous Linux, le bouton ne lance rien : le panneau dit qu'il n'y a pas de moteur.
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    #[test]
-    fn sous_linux_le_panneau_dit_qu_il_n_y_a_pas_de_moteur() {
-        let (origine, chargee) = capture();
-        let m = Masquage::lancer(&origine, chargee, None, Motif::Mosaique, || {});
-        assert!(!m.en_lecture());
-        assert!(matches!(&m.etat, Etat::Echec(r) if r == tr().masquage_assiste.pas_de_moteur));
     }
 
     /// Le motif vient des réglages, sauf la pixelisation, qui ne détruit pas.

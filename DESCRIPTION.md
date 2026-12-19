@@ -43,8 +43,9 @@ Reste le moteur de reconnaissance de texte — [ADR 0002](docs/adr/0002-architec
 
 ## Technologie
 
-Rust. Cibles : macOS, et Windows 11 sur processeur Intel ou AMD ; sous Linux, tout sauf la
-capture d'écran. Logiciel libre sous `MIT OR Apache-2.0`, sans dépendance à copyleft fort —
+Rust. Cibles : macOS, et Windows 11 sur processeur Intel ou AMD ; sous Linux, la capture
+d'écran demande Hyprland ([ADR 0057](docs/adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)).
+Logiciel libre sous `MIT OR Apache-2.0`, sans dépendance à copyleft fort —
 [ADR 0003](docs/adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
 Le moteur de reconnaissance de texte est recommandé dans la proposition, pas décidé.
 

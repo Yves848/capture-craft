@@ -10,7 +10,7 @@ pas signés pour être distribués.
 
 **Capture-Craft** — `Capture-Craft.app` sous macOS, `capture-craft.exe` sous Windows : il vit
 en tâche de fond, son icône dans la barre des menus (macOS) ou la zone de notification
-(Windows). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` sous Windows — fige les écrans ;
+(Windows, Linux). Le raccourci — `⇧⌘4` sous macOS, `Impr. écran` ailleurs — fige les écrans ;
 tu traces une zone, ou tu choisis une fenêtre ; la capture entre dans la bibliothèque,
 `Images/Capture-Craft`, et une vignette paraît dans un coin. De la vignette : copier, glisser vers une autre application,
 annoter dans l'éditeur, épingler au-dessus de tout, fermer. La bibliothèque a sa fenêtre : on y retrouve, cherche, copie,
@@ -25,7 +25,7 @@ la version — et c'est elle qu'appelle **le skill** des agents, `skills/capture
 |---|---|
 | `Capture-Craft.app` | Capture-Craft pour macOS 14 ou plus récent, processeur Apple — seulement dans la version déposée sur le Mac, voir plus bas |
 | `windows/capture-craft.exe` | Capture-Craft pour Windows 11, processeur Intel ou AMD |
-| `linux/capture-craft` | Pour Linux : tout sauf la capture, remplacée par deux écrans inventés |
+| `linux/capture-craft` | Pour Linux x86_64 ; la capture demande Hyprland, `grim`, et `tesseract` pour le texte |
 | `macos/ccraft`, `windows/ccraft.exe`, `linux/ccraft` | La ligne de commande |
 | `skills/capture-craft` | Le skill qui apprend à Claude Code à annoter et masquer une capture avec `ccraft` |
 | `essai/capture.png`, `essai/capture.json` | Une capture factice — rien de réel — et son document annoté |
@@ -39,6 +39,25 @@ bibliothèques d'Apple, qui ne s'emploient que sur un Mac. Il se construit donc 
 y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
+
+**La capture sous Linux** ([issue #82](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/82)).
+Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à son propre outil :
+l'accueil le dit. Pour la donner à Capture-Craft, ajoute à `~/.config/hypr/bindings.lua` la ligne
+`hl.unbind("PRINT")` : l'application la prend seule, sans être relancée. Puis :
+
+1. `Impr. écran`, trace une zone : la vignette paraît dans un coin, le bureau reste clair, et la
+   flèche du pointeur n'est pas dans l'image ;
+2. recommence, avec `W` pour une fenêtre, `F` pour l'écran, `T` pour lire le texte, `C` pour la
+   couleur sous le pointeur ;
+3. colle l'image dans une application, et glisse la vignette dans un dossier ou un navigateur ;
+4. épingle une capture : la molette change sa taille, `Alt` et la molette son opacité, les flèches
+   la déplacent ;
+5. clique sur l'icône, dans la barre : chaque capture s'y lance aussi ;
+6. ouvre l'éditeur et lâche une image dessus.
+
+Vu sur un Hyprland à part, avec les réglages d'Omarchy et deux écrans, par
+`scripts/banc-linux/verifier.py`. **Jamais vu** : la barre d'Omarchy elle-même, une vraie souris,
+et deux vrais écrans de densités différentes.
 
 **L'éditeur et la sélection, à la manière de l'outil de capture d'Omarchy**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). À comparer avec
@@ -55,7 +74,7 @@ l'image de l'issue, sur le Mac, sur un PC et sous Linux :
    Tire un coin, puis un bord ; `Entrée` la prend.
 
 La bibliothèque, les réglages et l'accueil n'ont pas changé. Sous Linux, la sélection se voit
-par `--factice`, sur deux écrans inventés.
+sous Hyprland ; ailleurs, par `--factice`, sur deux écrans inventés.
 
 **Recadrer une capture dans l'éditeur** (même issue) :
 

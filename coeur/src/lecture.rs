@@ -95,7 +95,11 @@ pub(crate) fn en_ordre_de_lecture<T>(
     let mut rangees: Vec<([f32; 2], Vec<([f32; 4], T)>)> = Vec::new();
     for (cadre, element) in elements {
         let bande = [cadre[1], cadre[1] + cadre[3].max(0.0)];
-        match rangees.iter_mut().rev().find(|(b, _)| meme_rangee(*b, bande)) {
+        match rangees
+            .iter_mut()
+            .rev()
+            .find(|(b, _)| meme_rangee(*b, bande))
+        {
             Some((_, membres)) => membres.push((cadre, element)),
             None => rangees.push((bande, vec![(cadre, element)])),
         }
@@ -226,7 +230,10 @@ pub fn cadre_du_texte(image: &ImageRvba) -> Option<RectPx> {
     if x0 > x1 {
         return None;
     }
-    let (x0, y0) = (x0.saturating_sub(MARGE_DU_TEXTE), y0.saturating_sub(MARGE_DU_TEXTE));
+    let (x0, y0) = (
+        x0.saturating_sub(MARGE_DU_TEXTE),
+        y0.saturating_sub(MARGE_DU_TEXTE),
+    );
     let x1 = (x1 + 1 + MARGE_DU_TEXTE).min(largeur);
     let y1 = (y1 + 1 + MARGE_DU_TEXTE).min(hauteur);
     if (x0, y0, x1, y1) == (0, 0, largeur, hauteur) {
@@ -329,7 +336,13 @@ mod tests {
     #[test]
     fn le_fond_est_la_couleur_du_bord() {
         let sombre = [30, 30, 46, 255];
-        let image = peinte(800, 500, sombre, [205, 214, 244, 255], &[[300, 200, 60, 14]]);
+        let image = peinte(
+            800,
+            500,
+            sombre,
+            [205, 214, 244, 255],
+            &[[300, 200, 60, 14]],
+        );
         assert_eq!(
             cadre_du_texte(&image),
             Some(RectPx {
@@ -345,7 +358,13 @@ mod tests {
     /// reste, et le texte avec elle.
     #[test]
     fn une_bande_sur_le_bord_reste() {
-        let mut image = peinte(800, 500, FOND_BLANC, [200, 200, 210, 255], &[[0, 0, 800, 40]]);
+        let mut image = peinte(
+            800,
+            500,
+            FOND_BLANC,
+            [200, 200, 210, 255],
+            &[[0, 0, 800, 40]],
+        );
         let encre = peinte(800, 500, FOND_BLANC, ENCRE_NOIRE, &[[300, 300, 60, 14]]);
         let mut pixels = image.octets().to_vec();
         for (i, p) in encre.octets().chunks_exact(4).enumerate() {
@@ -363,12 +382,27 @@ mod tests {
     /// Rien à rogner : une image unie, un contenu qui touche les bords, un fond presque uni.
     #[test]
     fn rien_a_rogner() {
-        assert_eq!(cadre_du_texte(&peinte(300, 200, FOND_BLANC, ENCRE_NOIRE, &[])), None);
         assert_eq!(
-            cadre_du_texte(&peinte(300, 200, FOND_BLANC, ENCRE_NOIRE, &[[2, 2, 296, 196]])),
+            cadre_du_texte(&peinte(300, 200, FOND_BLANC, ENCRE_NOIRE, &[])),
             None
         );
-        let ombre = peinte(300, 200, FOND_BLANC, [240, 240, 240, 255], &[[100, 50, 80, 40]]);
+        assert_eq!(
+            cadre_du_texte(&peinte(
+                300,
+                200,
+                FOND_BLANC,
+                ENCRE_NOIRE,
+                &[[2, 2, 296, 196]]
+            )),
+            None
+        );
+        let ombre = peinte(
+            300,
+            200,
+            FOND_BLANC,
+            [240, 240, 240, 255],
+            &[[100, 50, 80, 40]],
+        );
         assert_eq!(cadre_du_texte(&ombre), None);
     }
 
@@ -492,9 +526,8 @@ mod tests {
                         let y = coin[1] + my * module + dy;
                         if x < taille[0] && y < taille[1] {
                             let i = ((y * taille[0] + x) * 4) as usize;
-                            pixels[i..i + 4].copy_from_slice(&[
-                                couleur[0], couleur[1], couleur[2], 255,
-                            ]);
+                            pixels[i..i + 4]
+                                .copy_from_slice(&[couleur[0], couleur[1], couleur[2], 255]);
                         }
                     }
                 }
@@ -536,7 +569,15 @@ mod tests {
             let cote = code.width() as u32 * module;
             let taille = [cote, cote];
             let mut pixels = image_unie(taille, clair);
-            poser_un_code(&mut pixels, taille, b"au ras", module, 0, [0, 0], (fonce, clair));
+            poser_un_code(
+                &mut pixels,
+                taille,
+                b"au ras",
+                module,
+                0,
+                [0, 0],
+                (fonce, clair),
+            );
             let image = ImageRvba::new(taille[0], taille[1], pixels).unwrap();
             assert_eq!(
                 lire_les_codes_qr(&image),
@@ -569,8 +610,24 @@ mod tests {
         let taille = [520, 420];
         let mut pixels = image_unie(taille, BLANC);
         poser_un_code(&mut pixels, taille, b"bas", 3, 4, [20, 260], (NOIR, BLANC));
-        poser_un_code(&mut pixels, taille, b"haut droite", 3, 4, [300, 10], (NOIR, BLANC));
-        poser_un_code(&mut pixels, taille, b"haut gauche", 3, 4, [20, 20], (NOIR, BLANC));
+        poser_un_code(
+            &mut pixels,
+            taille,
+            b"haut droite",
+            3,
+            4,
+            [300, 10],
+            (NOIR, BLANC),
+        );
+        poser_un_code(
+            &mut pixels,
+            taille,
+            b"haut gauche",
+            3,
+            4,
+            [20, 20],
+            (NOIR, BLANC),
+        );
         let image = ImageRvba::new(taille[0], taille[1], pixels).unwrap();
         assert_eq!(
             lire_les_codes_qr(&image),

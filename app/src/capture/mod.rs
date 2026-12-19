@@ -1,8 +1,8 @@
 //! La capture d'écran — ADR 0010 : un contrat, et une réalisation par système.
 //!
-//! ScreenCaptureKit sous macOS, Windows Graphics Capture sous Windows, et une réalisation
-//! factice, seule disponible sous Linux, qui fabrique deux écrans de densités différentes :
-//! elle sert aux tests et à l'essai sur un affichage virtuel.
+//! ScreenCaptureKit sous macOS, Windows Graphics Capture sous Windows, `grim` sous Linux, dans
+//! une session menée par Hyprland (ADR 0057), et une réalisation factice, qui fabrique deux
+//! écrans de densités différentes : elle sert aux tests et à l'essai sur un affichage virtuel.
 //!
 //! Les réalisations de macOS et de Windows ne se contrôlent ici qu'en types : elles ne
 //! tournent que sur les machines d'Yves. Chacune rend donc la raison de ce qui échoue,
@@ -11,6 +11,8 @@
 pub mod factice;
 pub mod geometrie;
 pub mod hdr;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod nos_fenetres;
@@ -102,6 +104,11 @@ pub trait Capteur {
     /// Capture tous les écrans.
     fn capturer_tout(&self) -> Result<Vec<Prise>, String>;
 
+    /// Ce système peut-il refuser la capture sans le dire, par des images d'une seule couleur ?
+    fn refuse_parfois_sans_le_dire(&self) -> bool {
+        true
+    }
+
     /// Les cadres des écrans branchés, dans le repère de [`Ecran::cadre`], sans rien capturer
     /// ni demander d'autorisation (issue #60) : une vignette rouverte longtemps après sa
     /// fermeture vérifie que son écran est encore là. `None` : le système ne le dit pas, et
@@ -111,7 +118,7 @@ pub trait Capteur {
     }
 }
 
-/// La capture du système, ou la factice là où le système n'en a pas encore.
+/// La capture du système, ou la factice quand on la demande.
 pub fn du_systeme(factice: bool) -> Box<dyn Capteur> {
     if factice {
         return Box::new(factice::Factice::accordee());
@@ -120,7 +127,9 @@ pub fn du_systeme(factice: bool) -> Box<dyn Capteur> {
     return Box::new(macos::ScreenCaptureKit);
     #[cfg(target_os = "windows")]
     return Box::new(windows::GraphicsCapture);
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_os = "linux")]
+    return Box::new(linux::Hyprland);
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     return Box::new(factice::Factice::accordee());
 }
 

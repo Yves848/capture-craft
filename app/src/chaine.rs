@@ -336,7 +336,7 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
             &echecs.join(tr().commun.separateur),
         ));
     }
-    if ecrans.iter().all(|e| est_unie(&e.image)) {
+    if capteur.refuse_parfois_sans_le_dire() && ecrans.iter().all(|e| est_unie(&e.image)) {
         return Err((tr().accueil.images_unies)(
             &capteur.nom(),
             &autorisation.detail,
@@ -439,7 +439,8 @@ fn decouper_la_zone<'a>(
         _ => false,
     };
     let echelle = cadres::echelle_de_la_capture(image.densite());
-    let detouree = a_detourer.then(|| cadres::de_fenetre(cadres::RAYON_DES_FENETRES, echelle));
+    let detouree =
+        a_detourer.then(|| cadres::de_fenetre(plateforme::rayon_des_fenetres(), echelle));
     let d_office = habillage.cadre.as_ref();
     let cadre = move |document: &ccraft_coeur::Document| {
         let d_office = d_office.and_then(|r| r.cadre(echelle, cadres::graine(document)));
@@ -616,6 +617,8 @@ pub struct Chaine {
     relancer: bool,
     /// La hauteur ajoutée à l'accueil dessiné par egui pour ses lignes de plus.
     hauteur_en_plus: f32,
+    /// Là où le système ne suit pas egui, la taille donnée à la fenêtre de l'accueil.
+    suivi_de_l_accueil: plateforme::Suivi,
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
@@ -654,6 +657,7 @@ impl Chaine {
         sans_raccourci_pour_quitter(ctx);
         plateforme::dans_le_dock(false);
         plateforme::au_premier_plan();
+        let regles = plateforme::preparer_les_fenetres();
         let raccourcis = Raccourcis::installer(ctx);
         // Le menu se refait d'après l'état à la première passe.
         let barre = BarreDesMenus::installer(
@@ -697,6 +701,7 @@ impl Chaine {
             menu_de_mise_a_jour: None,
             relancer: false,
             hauteur_en_plus: 0.0,
+            suivi_de_l_accueil: plateforme::Suivi::default(),
             derniere_zone: None,
             contrainte: Contrainte::Libre,
             lecture_du_texte: None,
@@ -710,6 +715,9 @@ impl Chaine {
         if let Err(e) = densite {
             chaine.signaler((tr().accueil.densite_refusee)(&e));
         }
+        if let Err(e) = regles {
+            chaine.signaler(e);
+        }
 
         if let Some(chemin) = a_ouvrir {
             chaine.ouvrir_l_editeur(ctx, Some(&chemin));
@@ -721,8 +729,9 @@ impl Chaine {
         self.message = Some(Message::signaler(texte));
     }
 
-    /// Sans icône dans la barre des menus — sous Linux —, rien ne se cache : l'accueil
-    /// reste, et c'est en le fermant qu'on quitte.
+    /// Sans icône dans la barre des menus — sous Linux, quand la barre du bureau n'a pas de zone
+    /// de notification —, rien ne se cache : l'accueil reste, et c'est en le fermant qu'on
+    /// quitte.
     fn en_tache_de_fond(&self) -> bool {
         self.barre.is_ok()
     }
@@ -733,24 +742,64 @@ impl Chaine {
         ctx.send_viewport_cmd_to(ViewportId::ROOT, commande);
     }
 
+    /// Montre la fenêtre principale, ou la cache. Wayland ne cache pas une fenêtre : c'est
+    /// Hyprland qui le fait (ADR 0057).
+    fn montrer_la_racine(ctx: &egui::Context, oui: bool) {
+        if !plateforme::montrer_l_accueil(oui) {
+            Chaine::racine(ctx, ViewportCommand::Visible(oui));
+        }
+        Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
+        ctx.request_repaint();
+    }
+
+    fn redimensionner_l_accueil(&self, ctx: &egui::Context) {
+        let taille = self.taille_de_l_accueil();
+        // Sous Wayland, « pas redimensionnable » fige pour de bon la taille de l'ouverture.
+        if cfg!(target_os = "linux") {
+            Chaine::racine(ctx, ViewportCommand::MinInnerSize(taille));
+            Chaine::racine(ctx, ViewportCommand::MaxInnerSize(taille));
+        }
+        Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
+    }
+
     fn montrer_l_accueil(&mut self, ctx: &egui::Context) {
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
-        Chaine::racine(ctx, ViewportCommand::InnerSize(self.taille_de_l_accueil()));
-        Chaine::racine(ctx, ViewportCommand::Visible(true));
+        self.redimensionner_l_accueil(ctx);
+        Chaine::montrer_la_racine(ctx, true);
         Chaine::racine(ctx, ViewportCommand::Focus);
         plateforme::au_premier_plan();
         ctx.request_repaint();
     }
 
     fn au_repos(&mut self, ctx: &egui::Context) {
-        if !self.en_tache_de_fond() {
+        let efface = plateforme::fenetres_en_mosaique() && self.fenetre_ouverte();
+        if !self.en_tache_de_fond() && !efface {
             self.montrer_l_accueil(ctx);
             return;
         }
         self.etat = Etat::Repos;
-        Chaine::racine(ctx, ViewportCommand::Visible(false));
+        Chaine::montrer_la_racine(ctx, false);
+    }
+
+    /// Une grande fenêtre s'ouvre : l'accueil s'efface là où il la couvrirait toujours.
+    fn laisser_la_place(&mut self, ctx: &egui::Context) {
+        if plateforme::fenetres_en_mosaique() && matches!(self.etat, Etat::Accueil) {
+            self.au_repos(ctx);
+        }
+    }
+
+    /// Une grande fenêtre s'est fermée. Sans icône dans la barre des menus, l'accueil revient,
+    /// comme après la dernière carte — sinon plus rien ne se voit de l'application.
+    fn revenir_a_l_accueil(&mut self, ctx: &egui::Context) {
+        if !self.quitter
+            && self.pile.est_vide()
+            && !self.fenetre_ouverte()
+            && matches!(self.etat, Etat::Repos)
+        {
+            self.au_repos(ctx);
+        }
     }
 
     // --- La pile des vignettes (issue #40) ------------------------------------------------
@@ -1051,7 +1100,7 @@ impl Chaine {
         let a_cacher = self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran();
         let attente = attente_avant_de_figer(a_cacher, depuis_le_menu);
         if a_cacher {
-            Chaine::racine(ctx, ViewportCommand::Visible(false));
+            Chaine::montrer_la_racine(ctx, false);
         }
         if attente.is_zero() {
             self.capturer(ctx, depuis_l_accueil, suite);
@@ -1089,7 +1138,12 @@ impl Chaine {
             }
         };
         match preparer(self.capteur.as_ref(), Local::now()) {
-            Ok(preparation) => {
+            Ok(mut preparation) => {
+                let ecrans = preparation.ecrans.iter().map(|fige| &fige.ecran);
+                let du_pointeur = preparation.ecran_du_pointeur;
+                if let Err(e) = plateforme::preparer_la_selection(ecrans, du_pointeur) {
+                    preparation.avertissements.push(e);
+                }
                 let fenetres: Vec<_> = preparation
                     .ecrans
                     .iter()
@@ -1206,6 +1260,9 @@ impl Chaine {
         let ecran = decision
             .and_then(|(indice, _)| preparation.ecrans.get(indice))
             .map(toute_l_image);
+        if !matches!(decision, None | Some((_, Action::Rien))) {
+            plateforme::fermer_la_selection();
+        }
         match decision {
             Some((indice, Action::Choisie(zone))) => {
                 self.choisir(ctx, indice, zone, None, presse_papiers)
@@ -1636,6 +1693,7 @@ impl Chaine {
         plateforme::dans_le_dock(true);
         plateforme::au_premier_plan();
         self.focaliser_l_editeur = 3;
+        self.laisser_la_place(ctx);
         ctx.request_repaint_of(Appli::identifiant());
         Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
         ctx.request_repaint();
@@ -1684,16 +1742,8 @@ impl Chaine {
             plateforme::dans_le_dock(self.fenetre_ouverte());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
-            // Une capture qui n'ouvrait que l'éditeur ne laisse pas de carte (issue #34) :
-            // sans icône dans la barre des menus, l'accueil revient, comme après la
-            // dernière carte — sinon plus rien ne se voit de l'application.
-            if !self.quitter
-                && self.pile.est_vide()
-                && !self.fenetre_ouverte()
-                && matches!(self.etat, Etat::Repos)
-            {
-                self.au_repos(ctx);
-            }
+            // Une capture qui n'ouvrait que l'éditeur ne laisse pas de carte (issue #34).
+            self.revenir_a_l_accueil(ctx);
         }
         if renonce {
             // Une relance à laquelle on renonce ne reste pas en attente : le « Quitter »
@@ -1992,6 +2042,7 @@ impl Chaine {
         plateforme::dans_le_dock(true);
         plateforme::au_premier_plan();
         self.focaliser_la_bibliotheque = 3;
+        self.laisser_la_place(ctx);
         ctx.request_repaint_of(Gestionnaire::identifiant());
         Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
         ctx.request_repaint();
@@ -2092,6 +2143,7 @@ impl Chaine {
             self.relire_les_recentes(true);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
+            self.revenir_a_l_accueil(ctx);
         }
         for requete in requetes {
             match requete {
@@ -2129,6 +2181,7 @@ impl Chaine {
         plateforme::dans_le_dock(true);
         plateforme::au_premier_plan();
         self.focaliser_les_reglages = 3;
+        self.laisser_la_place(ctx);
         ctx.request_repaint_of(FenetreDesReglages::identifiant());
         Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
         ctx.request_repaint();
@@ -2163,6 +2216,7 @@ impl Chaine {
             plateforme::dans_le_dock(self.fenetre_ouverte());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
+            self.revenir_a_l_accueil(ctx);
         }
     }
 
@@ -2231,9 +2285,7 @@ impl Chaine {
                 (tr().accueil.filigrane_pose)(copie, enregistrement),
             );
         }
-        if let Err(e) = &self.barre
-            && cfg!(any(target_os = "macos", target_os = "windows"))
-        {
+        if let Err(e) = &self.barre {
             ligne(Icone::Alerte, true, (tr().accueil.icone_indisponible)(e));
         }
         if let Some(message) = &self.message {
@@ -2247,8 +2299,8 @@ impl Chaine {
                 message.texte.clone(),
             );
         }
-        // Les épingles, quand il y en a : sous Linux, sans icône, c'est ici seulement qu'elles
-        // se remontrent et se déverrouillent.
+        // Les épingles, quand il y en a : sans icône, c'est ici seulement qu'elles se
+        // remontrent et se déverrouillent.
         let epingles = self.etat_des_epingles;
         if epingles.nombre > 0 {
             let e = &tr().epingle;
@@ -2266,8 +2318,8 @@ impl Chaine {
                 bouton,
             });
         }
-        // La dernière vignette fermée, qu'un bouton rouvre (issue #60) : sous Linux, sans
-        // icône, c'est le seul endroit d'où elle revient.
+        // La dernière vignette fermée, qu'un bouton rouvre (issue #60) : sans icône, c'est le
+        // seul endroit d'où elle revient.
         if let Some(fermee) = self.pile.derniere_fermee() {
             lignes.push(chrome::Ligne {
                 icone: Icone::Annuler,
@@ -2418,7 +2470,7 @@ impl Chaine {
                     .ceil();
                 if (en_plus - self.hauteur_en_plus).abs() > 1.0 {
                     self.hauteur_en_plus = en_plus;
-                    Chaine::racine(&ctx, ViewportCommand::InnerSize(self.taille_de_l_accueil()));
+                    self.redimensionner_l_accueil(&ctx);
                 }
                 evenements
             }
@@ -2501,10 +2553,26 @@ fn filigrane_en_vigueur(configuration: &configuration::Partage) -> Option<(bool,
 }
 
 impl eframe::App for Chaine {
+    /// Pour chaque fenêtre, avant sa passe.
+    fn raw_input_hook(&mut self, ctx: &egui::Context, entree: &mut egui::RawInput) {
+        plateforme::completer_l_entree(ctx, entree);
+    }
+
+    /// Le fond d'une fenêtre transparente : celle du menu, sous Wayland, couvre l'écran, et
+    /// rien ne doit s'en voir. eframe y met sinon un voile sombre.
+    #[cfg(target_os = "linux")]
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0; 4]
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let j = apparence::jetons(ctx);
         plateforme::accorder_les_barres_de_titre(j.chrome, j.texte);
         self.accorder_les_raccourcis(ctx);
+        if self.raccourcis.suivre_le_systeme() {
+            ctx.request_repaint();
+            ctx.request_repaint_of(FenetreDesReglages::identifiant());
+        }
         if let Some(declencheur) = self.raccourcis.presse() {
             let suite = suite_de(declencheur, &self.configuration.configuration());
             self.demander_la_capture(ctx, suite, false);
@@ -2555,6 +2623,13 @@ impl eframe::App for Chaine {
             Etat::Accueil => {
                 plateforme::en_carte(frame, None);
                 self.accueil(ui);
+                let taille = self.taille_de_l_accueil();
+                let taille = [f64::from(taille.x), f64::from(taille.y)];
+                let suivi = &mut self.suivi_de_l_accueil;
+                if plateforme::tenir_la_taille(crate::capture::nos_fenetres::ACCUEIL, taille, suivi)
+                {
+                    ctx.request_repaint();
+                }
             }
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::Repos => {}
@@ -2566,6 +2641,7 @@ impl eframe::App for Chaine {
         self.montrer_la_bibliotheque(&ctx);
         self.montrer_l_editeur(&ctx);
         self.montrer_les_reglages(&ctx);
+        plateforme::montrer_le_menu(&ctx);
         // Les épingles ont pu changer, ou une capture entrer.
         self.accorder_le_menu();
     }
@@ -3082,6 +3158,34 @@ mod tests {
             .err()
             .expect("images unies acceptées");
         assert!(erreur.contains("unies"), "{erreur}");
+    }
+
+    /// Sous Linux, `grim` capture ou échoue : un bureau d'une seule couleur est un bureau.
+    #[test]
+    fn un_bureau_uni_se_capture_la_ou_un_refus_se_dit() {
+        struct Uni;
+        impl Capteur for Uni {
+            fn nom(&self) -> &'static str {
+                Gris.nom()
+            }
+            fn autorisation(&self) -> Autorisation {
+                Gris.autorisation()
+            }
+            fn fenetres(&self) -> Vec<Fenetre> {
+                Gris.fenetres()
+            }
+            fn pointeur(&self) -> Option<[f64; 2]> {
+                Gris.pointeur()
+            }
+            fn refuse_parfois_sans_le_dire(&self) -> bool {
+                false
+            }
+            fn capturer_tout(&self) -> Result<Vec<Prise>, String> {
+                Gris.capturer_tout()
+            }
+        }
+        let preparation = preparer(&Uni, maintenant());
+        assert!(preparation.is_ok(), "{:?}", preparation.err());
     }
 
     /// La garde des densités, de bout en bout : une zone tracée sur l'écran de densité 2

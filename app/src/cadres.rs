@@ -282,6 +282,7 @@ const OMBRE: [(f32, f32, u8); 3] = [(12.0, 3.0, 0x40), (24.0, 8.0, 0x59), (40.0,
 /// Le rayon des coins des fenêtres du système, en points : 16 sous macOS — relevé sur
 /// macOS 27, `_cornerRadius` des fenêtres titrées, avec ou sans barre d'outils —, 8 sous
 /// Windows 11 — celui de `DWMWCP_ROUND` —, 12 ailleurs, comme les fenêtres de libadwaita.
+/// Hyprland dit le sien : `plateforme::rayon_des_fenetres`.
 pub const RAYON_DES_FENETRES: f32 = if cfg!(target_os = "macos") {
     16.0
 } else if cfg!(target_os = "windows") {

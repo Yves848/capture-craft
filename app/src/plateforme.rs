@@ -346,6 +346,173 @@ pub fn en_carte(fenetre: &impl raw_window_handle::HasWindowHandle, carte: Option
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn en_carte<T>(_fenetre: &T, _carte: Option<bool>) {}
 
+// --- Les fenêtres que Wayland ne laisse pas mener (issue #82, ADR 0057) ------------------
+
+/// L'identifiant de nos fenêtres : celui du fichier `.desktop`, d'où le bureau tire leur nom
+/// et leur icône, et ce que reconnaissent les règles posées à Hyprland.
+pub const APPLICATION: &str = "capture-craft";
+
+/// Le rayon des coins que le système donne à une carte, là où egui doit les suivre.
+pub const RAYON_DES_CARTES: u8 = 12;
+
+/// Le système sait-il faire d'une petite fenêtre ce qu'on lui demande : sa forme, son opacité,
+/// son menu ? Sous Linux, Hyprland le sait.
+pub fn fenetres_du_systeme() -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::linux::hyprland::present();
+    #[cfg(not(target_os = "linux"))]
+    cfg!(any(target_os = "macos", target_os = "windows"))
+}
+
+/// Le système range-t-il les grandes fenêtres côte à côte, sous celles qui flottent ? L'accueil,
+/// qui flotte, couvrirait alors toujours l'éditeur.
+pub fn fenetres_en_mosaique() -> bool {
+    cfg!(target_os = "linux") && fenetres_du_systeme()
+}
+
+/// Prépare le système à recevoir nos fenêtres, avant d'ouvrir la première.
+pub fn preparer_les_fenetres() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        return crate::linux::hyprland::installer_les_regles();
+    }
+    Ok(())
+}
+
+/// Prépare le système à ouvrir chaque fenêtre de sélection sur son écran, et à donner le
+/// clavier à celle de l'écran du pointeur, `du_pointeur`-ième de la liste.
+pub fn preparer_la_selection<'a>(
+    ecrans: impl Iterator<Item = &'a crate::capture::Ecran>,
+    du_pointeur: usize,
+) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        use crate::linux::hyprland;
+        // La capture factice invente les siens.
+        let connus = hyprland::moniteurs()?;
+        return hyprland::preparer_la_selection(
+            ecrans
+                .enumerate()
+                .filter(|(_, e)| connus.iter().any(|m| m.nom == e.nom))
+                .map(|(i, e)| (e.rang, e.nom.as_str(), i == du_pointeur)),
+        );
+    }
+    let _ = (ecrans, du_pointeur);
+    Ok(())
+}
+
+/// La sélection est finie : rend le bureau comme il était, avant qu'une autre fenêtre s'ouvre.
+pub fn fermer_la_selection() {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::fermer_la_selection();
+}
+
+/// Montre l'accueil ou le cache, là où egui n'y peut rien. Rend faux si c'est à egui de le
+/// faire.
+pub fn montrer_l_accueil(oui: bool) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use crate::capture::nos_fenetres::ACCUEIL;
+        use crate::linux::hyprland;
+        if oui {
+            hyprland::ne_plus_ouvrir_l_accueil_cache();
+            hyprland::montrer(ACCUEIL, false)
+        } else {
+            hyprland::cacher(ACCUEIL) || hyprland::ouvrir_l_accueil_cache()
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = oui;
+        false
+    }
+}
+
+/// Montre ou cache la fenêtre d'une épingle, là où egui n'y peut rien. Rend faux s'il faut y
+/// revenir : sa fenêtre n'est pas encore là.
+pub fn montrer_une_epingle(titre: &str, oui: bool) -> bool {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        use crate::linux::hyprland;
+        return if oui {
+            hyprland::montrer(titre, true)
+        } else {
+            hyprland::cacher(titre)
+        };
+    }
+    let _ = (titre, oui);
+    true
+}
+
+/// Déplace de `de` points la fenêtre titrée `titre`, là où le système ne dit pas à egui où elle
+/// est. Rend faux si c'est à egui de le faire.
+pub fn decaler(titre: &str, de: [f32; 2]) -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::linux::hyprland::decaler(titre, de.map(f64::from));
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (titre, de);
+        false
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub use crate::linux::hyprland::Suivi;
+
+/// Ailleurs, egui place la fenêtre lui-même : il n'y a rien à suivre.
+#[cfg(not(target_os = "linux"))]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Suivi;
+
+/// Tient la fenêtre titrée `titre` à `place`, dans le repère des écrans, là où egui ne le peut
+/// pas. `clavier` : elle le prend en s'ouvrant. À appeler à chaque passe, avant de la montrer ;
+/// rend vrai s'il faut y revenir.
+pub fn tenir_a(titre: &str, place: [f64; 2], clavier: bool, suivi: &mut Suivi) -> bool {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        return crate::linux::hyprland::tenir_a(titre, place, clavier, suivi);
+    }
+    let _ = (titre, place, clavier, suivi);
+    false
+}
+
+/// Tient la fenêtre titrée `titre` à `taille`, en points, là où le système ne suit pas egui. À
+/// appeler à chaque passe, avant [`tenir_a`] ; rend vrai s'il faut y revenir.
+pub fn tenir_la_taille(titre: &str, taille: [f64; 2], suivi: &mut Suivi) -> bool {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        return crate::linux::hyprland::tenir_la_taille(titre, taille, suivi);
+    }
+    let _ = (titre, taille, suivi);
+    false
+}
+
+/// Montre le menu ouvert par [`menu_contextuel`], là où c'est une fenêtre à nous.
+pub fn montrer_le_menu(ctx: &eframe::egui::Context) {
+    #[cfg(target_os = "linux")]
+    crate::linux::menu::montrer(ctx);
+    #[cfg(not(target_os = "linux"))]
+    let _ = ctx;
+}
+
+/// Ajoute à l'entrée d'une fenêtre ce que winit ne dit pas : sous Wayland, les fichiers qui
+/// glissent au-dessus d'elle, et ceux qu'on y lâche.
+pub fn completer_l_entree(ctx: &eframe::egui::Context, entree: &mut eframe::egui::RawInput) {
+    #[cfg(target_os = "linux")]
+    crate::linux::glisser::completer_l_entree(ctx, entree);
+    #[cfg(not(target_os = "linux"))]
+    let _ = (ctx, entree);
+}
+
+/// Le rayon des coins des fenêtres qu'on capture, en points.
+pub fn rayon_des_fenetres() -> f32 {
+    #[cfg(target_os = "linux")]
+    if let Some(rayon) = crate::linux::hyprland::rayon_des_fenetres() {
+        return rayon;
+    }
+    crate::cadres::RAYON_DES_FENETRES
+}
+
 /// La forme de carte, comme [`en_carte`], pour la fenêtre fille titrée `titre` : une carte de
 /// la pile (issue #40). Rien tant que la fenêtre n'existe pas — eframe ne la crée qu'après la
 /// passe qui la montre. Sous macOS, la carte voit aussi le pointeur sans avoir le clavier :
@@ -468,10 +635,25 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
     }
 }
 
-/// Sous Linux, l'épingle reste opaque et à angles droits, sans ombre ; egui en dessine la
-/// bordure.
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub fn epingle_par_titre(_titre: &str, _allure: &crate::epingle::Allure) {}
+/// Sous Linux, Hyprland arrondit les coins, pose l'ombre et l'opacité ; egui dessine la
+/// bordure. Hors de Hyprland, l'épingle reste opaque et à angles droits, sans ombre.
+#[cfg(target_os = "linux")]
+pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
+    use crate::linux::hyprland::{Parure, parer};
+    parer(
+        titre,
+        &Parure {
+            rayon: if allure.coins {
+                RAYON_DES_CARTES.into()
+            } else {
+                0
+            },
+            ombre: allure.ombre,
+            opacite: allure.opacite.clamp(0.0, 1.0),
+            traversable: allure.verrouillee,
+        },
+    );
+}
 
 /// Un élément de menu : un choix, coché ou non s'il se coche, un sous-menu, un séparateur.
 #[derive(Clone, Debug, PartialEq)]
@@ -512,9 +694,11 @@ pub fn menu_contextuel(titre: &str, elements: &[ElementDeMenu]) -> Result<(), St
     Ok(())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub fn menu_contextuel(_titre: &str, _elements: &[ElementDeMenu]) -> Result<(), String> {
-    Err(crate::langue::tr().menu.pas_d_icone_sous_linux.into())
+/// Sous Linux, une fenêtre à nous : la main est rendue aussitôt, et la fenêtre principale
+/// montre le menu ([`montrer_le_menu`]).
+#[cfg(target_os = "linux")]
+pub fn menu_contextuel(_titre: &str, elements: &[ElementDeMenu]) -> Result<(), String> {
+    crate::linux::menu::ouvrir(elements)
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -635,9 +819,9 @@ pub fn choix_des_menus() -> Vec<String> {
     choix
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(target_os = "linux")]
 pub fn choix_des_menus() -> Vec<String> {
-    Vec::new()
+    crate::linux::menu::choix()
 }
 
 /// Ce que le presse-papiers porte à épingler : un fichier, ou une image.
@@ -675,7 +859,7 @@ pub enum Pose {
     Attendue,
     Posee,
     /// Le système l'a laissée ailleurs, ou plus bas, que demandé : le détail dit où.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     Refusee(String),
 }
 
@@ -829,9 +1013,37 @@ fn suivre_le_pointeur_sans_le_clavier(vue: &objc2_app_kit::NSView) {
     vue.addTrackingArea(&zone);
 }
 
-/// Ailleurs que sous macOS, la boîte à outils pose la fenêtre en plein écran sur son
-/// moniteur, au premier plan : il n'y a rien à reprendre.
-#[cfg(not(target_os = "macos"))]
+/// Sous Hyprland, une règle pose la fenêtre de sélection en plein écran sur le sien, au-dessus
+/// de la barre ; on relit ce qu'il en a fait. Une règle perdue — sa configuration relue entre
+/// deux — la laisserait au milieu des autres, sans rien dire.
+#[cfg(target_os = "linux")]
+pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
+    use crate::capture::nos_fenetres::Ephemere;
+    use crate::linux::hyprland;
+    let preparee = titre
+        .strip_prefix(Ephemere::Selection.prefixe())
+        .and_then(|reste| reste.strip_prefix('-'))
+        .and_then(|rang| rang.parse().ok())
+        .is_some_and(hyprland::selection_preparee);
+    let Some(voulu) = cadre.filter(|_| preparee) else {
+        return Pose::Posee;
+    };
+    let Some(obtenu) = hyprland::cadre_de(titre) else {
+        return Pose::Attendue;
+    };
+    if obtenu.iter().zip(voulu).all(|(a, b)| (a - b).abs() < 2.0) {
+        return Pose::Posee;
+    }
+    let dire = |[x, y, l, h]: [f64; 4]| format!("({x:.0}, {y:.0}) {l:.0} × {h:.0}");
+    Pose::Refusee((crate::langue::tr().systeme.posee_au_lieu_de)(
+        &dire(obtenu),
+        &dire(voulu),
+    ))
+}
+
+/// Sous Windows, la boîte à outils pose la fenêtre en plein écran sur son moniteur, au premier
+/// plan : il n'y a rien à reprendre.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
     Pose::Posee
 }
@@ -842,9 +1054,14 @@ pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
 /// vignette —, la fenêtre ne reçoit pas les mouvements du pointeur, et winit ne dit pas où
 /// le fichier se dépose. L'éditeur, qui accole une image au bord où on la lâche (ADR 0036),
 /// le demande donc au système, et le rapporte à la place de la fenêtre que connaît egui.
-/// `None` quand l'un des deux manque — sous Wayland, la place des fenêtres ne se dit pas — :
-/// le dépôt ouvre alors le fichier, comme avant. Jamais une position devinée.
+/// Sous Wayland, la place des fenêtres ne se dit pas, mais le glisser dit la sienne dans la
+/// fenêtre. `None` quand rien ne la dit : le dépôt ouvre alors le fichier, comme avant. Jamais
+/// une position devinée.
 pub fn pointeur_dans_la_fenetre(ctx: &eframe::egui::Context) -> Option<eframe::egui::Pos2> {
+    #[cfg(target_os = "linux")]
+    if let Some(place) = crate::linux::glisser::place(ctx) {
+        return Some(place);
+    }
     let fenetre = ctx.input(|i| i.viewport().inner_rect)?;
     let ecran = pointeur_a_l_ecran(ctx)?;
     Some(ecran - fenetre.min.to_vec2())
@@ -941,9 +1158,14 @@ pub fn ouvrir_dossier(dossier: &Path) -> Result<(), String> {
         .map_err(|e| crate::textes::deux_points(programme, e))
 }
 
-/// Montre un fichier dans le Finder ou l'Explorateur, choisi dans son dossier. Sous Linux,
-/// où rien ne le permet de façon commune, ouvre seulement son dossier.
+/// Montre un fichier dans le Finder ou l'Explorateur, choisi dans son dossier. Sous Linux, le
+/// gestionnaire de fichiers le fait, par D-Bus ; celui qui ne connaît pas cette demande ouvre
+/// seulement le dossier.
 pub fn montrer_dans_le_dossier(fichier: &Path) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::montrer_le_fichier(fichier) {
+        return Ok(());
+    }
     #[cfg(target_os = "macos")]
     let commande = {
         let mut c = std::process::Command::new("open");
@@ -1034,19 +1256,20 @@ pub fn glisser_depuis(
     .map_err(|e| e.to_string())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// Sous Wayland, le glisser part de la fenêtre où le bouton est tenu : celle-ci.
+#[cfg(target_os = "linux")]
 pub fn glisser_depuis(
     _titre: &str,
-    _fichier: std::path::PathBuf,
-    _apercu: Vec<u8>,
+    fichier: std::path::PathBuf,
+    apercu: Vec<u8>,
     _interface: eframe::egui::Context,
-    _deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 ) -> Result<(), String> {
-    Err(crate::langue::tr().systeme.glisser_sous_linux.into())
+    crate::linux::glisser::lancer(fichier, &apercu, deposee)
 }
 
 /// Copie une image aplatie : son PNG — le format de l'export ; il n'en existe pas d'autre —,
-/// et, sous macOS et Windows, un fichier qui porte ces mêmes octets, sous `nom`, pour les
+/// et un fichier qui porte ces mêmes octets, sous `nom`, pour les
 /// destinations qui ne prennent qu'un fichier (issue #32, ADR 0029). `png` : la même image
 /// déjà encodée, quand on l'a — le fichier visible d'une capture rangée —, pour ne pas
 /// l'encoder deux fois.
@@ -1062,8 +1285,8 @@ pub fn glisser_depuis(
 /// Sous Windows, arboard écrit son propre PNG, qui perd la densité (ADR 0028) : le
 /// presse-papiers reçoit ici celui de Capture-Craft, sous le format « PNG », puis `CF_DIBV5`
 /// pour les applications qui ne lisent pas le PNG, puis le fichier, en `CF_HDROP`. Sous
-/// Linux, arboard pose l'image en `image/png`, sans fichier.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+/// Wayland, `image/png` puis `text/uri-list` (ADR 0057).
+#[cfg(any(target_os = "macos", target_os = "windows", not(test)))]
 pub fn copier_image(
     _interface: &eframe::egui::Context,
     image: &ccraft_coeur::ImageRvba,
@@ -1085,30 +1308,6 @@ pub fn copier_image(
     // Après la pose seulement : une copie refusée laisse au presse-papiers la précédente,
     // qui doit pouvoir se coller encore.
     crate::copie::elaguer(&dossier, &fichier, maintenant);
-    Ok(())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows", test)))]
-pub fn copier_image(
-    _interface: &eframe::egui::Context,
-    image: &ccraft_coeur::ImageRvba,
-    _png: Option<&[u8]>,
-    _nom: &str,
-) -> Result<(), String> {
-    // X11 demande l'image à son propriétaire au moment du collage, même si la fenêtre
-    // de l'éditeur est déjà fermée. La chaîne garde donc le presse-papiers en vie.
-    thread_local! {
-        static PROPRIETAIRE: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) };
-    }
-    let mut presse = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-    presse
-        .set_image(arboard::ImageData {
-            width: image.largeur() as usize,
-            height: image.hauteur() as usize,
-            bytes: image.octets().into(),
-        })
-        .map_err(|e| e.to_string())?;
-    PROPRIETAIRE.with(|p| p.replace(Some(presse)));
     Ok(())
 }
 
@@ -1135,7 +1334,8 @@ pub fn copier_image_d_essai(interface: &eframe::egui::Context, image: &ccraft_co
 }
 
 /// Copie du texte : le texte lu dans une zone (issue #35). Sous macOS et Windows, par le
-/// presse-papiers du système, qui dit s'il le refuse ; sous Linux, par celui d'egui.
+/// presse-papiers du système, qui dit s'il le refuse ; sous Linux, par celui de Wayland, ou
+/// celui d'egui hors de Wayland.
 #[cfg(target_os = "macos")]
 // Sous test, la pile copie le texte par egui : `pile::copier_texte`.
 #[cfg_attr(test, allow(dead_code))]
@@ -1172,7 +1372,45 @@ pub fn copier_texte(_interface: &eframe::egui::Context, texte: &str) -> Result<(
 // Sous test, la pile copie le texte par egui : `pile::copier_texte`.
 #[cfg_attr(test, allow(dead_code))]
 pub fn copier_texte(interface: &eframe::egui::Context, texte: &str) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if sous_wayland() {
+        return crate::linux::presse_papiers::copier_le_texte(texte);
+    }
     interface.copy_text(texte.to_owned());
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[cfg_attr(test, allow(dead_code))]
+fn sous_wayland() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+}
+
+/// Sous Wayland, l'image et son fichier ; sous X11, l'image seule : le presse-papiers y demande
+/// son contenu à son propriétaire au moment du collage, même la fenêtre qui l'a copié fermée.
+/// Il reste donc en vie.
+#[cfg(all(target_os = "linux", not(test)))]
+fn poser_la_copie(
+    image: &ccraft_coeur::ImageRvba,
+    png: &[u8],
+    fichier: &Path,
+) -> Result<(), String> {
+    if sous_wayland() {
+        return crate::linux::presse_papiers::copier_l_image(png, fichier);
+    }
+    thread_local! {
+        static PROPRIETAIRE: std::cell::RefCell<Option<arboard::Clipboard>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let mut presse = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    presse
+        .set_image(arboard::ImageData {
+            width: image.largeur() as usize,
+            height: image.hauteur() as usize,
+            bytes: image.octets().into(),
+        })
+        .map_err(|e| e.to_string())?;
+    PROPRIETAIRE.with(|p| p.replace(Some(presse)));
     Ok(())
 }
 
@@ -1336,7 +1574,8 @@ impl raw_window_handle::HasDisplayHandle for Poignee {
 
 /// L'icône de la barre des menus (macOS) ou de la zone de notification (Windows), et son
 /// menu, fait de ce que décrit [`crate::menu_de_l_icone::elements`] et refait quand la
-/// description change (issue #61). Absente sous Linux.
+/// description change (issue #61). Sous Linux, par D-Bus, et absente si la barre du bureau
+/// n'a pas de zone de notification (ADR 0057).
 ///
 /// Le menu remplacé reste en vie jusqu'au remplacement suivant : relâché aussitôt, il se
 /// fermerait sous le pointeur s'il était ouvert — macOS en arrête le suivi —, ou serait
@@ -1352,6 +1591,10 @@ pub struct BarreDesMenus {
         tray_icon::menu::Menu,
         Option<tray_icon::menu::Menu>,
     )>,
+    #[cfg(target_os = "linux")]
+    icone: ksni::blocking::Handle<crate::linux::icone::Icone>,
+    #[cfg(target_os = "linux")]
+    montre: std::cell::RefCell<Vec<ElementDeMenu>>,
     /// L'identifiant de chaque choix fait, dans l'ordre.
     actions: std::sync::mpsc::Receiver<String>,
 }
@@ -1401,11 +1644,18 @@ impl BarreDesMenus {
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub fn installer(
-        _ctx: &eframe::egui::Context,
-        _raccourci: &str,
-        _elements: Vec<ElementDeMenu>,
+        ctx: &eframe::egui::Context,
+        raccourci: &str,
+        elements: Vec<ElementDeMenu>,
     ) -> Result<Self, String> {
-        Err(crate::langue::tr().menu.pas_d_icone_sous_linux.into())
+        let (vers, actions) = std::sync::mpsc::channel();
+        let bulle = format!("Capture-Craft — {raccourci}");
+        let icone = crate::linux::icone::poser(ctx, bulle, elements.clone(), vers)?;
+        Ok(BarreDesMenus {
+            icone,
+            montre: std::cell::RefCell::new(elements),
+            actions,
+        })
     }
 
     /// Refait le menu, s'il ne montre pas déjà `elements`. Un menu qui ne se construit pas
@@ -1426,7 +1676,12 @@ impl BarreDesMenus {
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn accorder(&self, _elements: Vec<ElementDeMenu>) -> Result<(), String> {
+    pub fn accorder(&self, elements: Vec<ElementDeMenu>) -> Result<(), String> {
+        let mut montre = self.montre.borrow_mut();
+        if *montre != elements {
+            crate::linux::icone::accorder(&self.icone, elements.clone());
+            *montre = elements;
+        }
         Ok(())
     }
 
@@ -1439,7 +1694,9 @@ impl BarreDesMenus {
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn refaire(&self) {}
+    pub fn refaire(&self) {
+        self.montre.borrow_mut().clear();
+    }
 
     /// Le prochain choix fait dans le menu, s'il y en a un.
     pub fn action(&self) -> Option<crate::menu_de_l_icone::ActionDuMenu> {
@@ -1459,12 +1716,8 @@ fn construire_le_menu(elements: &[ElementDeMenu]) -> Result<tray_icon::menu::Men
 /// L'icône de la barre des menus : les quatre coins d'un viseur autour d'une zone.
 ///
 /// Sous macOS, une icône « modèle » : noire, son opacité seule compte, et le système la
-/// teinte selon le thème de la barre. Sous Windows, la zone de notification ne teinte rien :
+/// teinte selon le thème de la barre. Sous Windows et Linux, rien ne teinte l'icône :
 /// un carré de l'accent, les coins en blanc, se voit sur une barre claire comme sombre.
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows", test)),
-    allow(dead_code)
-)]
 pub fn pictogramme(cote: u32, modele: bool) -> Vec<u8> {
     let c = cote as f32;
     let s = c / 20.0; // la grille de 20 des icônes de l'interface (ADR 0009)

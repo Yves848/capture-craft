@@ -506,6 +506,7 @@ impl Appli {
     pub fn fenetre() -> egui::ViewportBuilder {
         let fenetre = egui::ViewportBuilder::default()
             .with_title(titre_sans_capture())
+            .with_app_id(crate::plateforme::APPLICATION)
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
             .with_drag_and_drop(true);
@@ -2028,21 +2029,15 @@ impl Appli {
         if !matches!(reglable, Reglable::Selection | Reglable::Tampon) {
             elements.extend(self.menu_des_tailles(reglable).map(Element::Menu));
         }
-        // Le masquage assisté, avec l'outil masque, rien de choisi (issue #62). Sous Linux, sa
-        // bulle dit déjà qu'il n'y a pas de moteur ; un clic ouvre le panneau qui le redit.
+        // Le masquage assisté, avec l'outil masque, rien de choisi (issue #62).
         if self.outil == Outil::Masque && choisies.is_empty() {
             let t = &tr().masquage_assiste;
-            let nom = if cfg!(any(target_os = "macos", target_os = "windows")) {
-                t.bouton
-            } else {
-                t.bouton_sans_moteur
-            };
             let en_lecture = self.masquage.as_ref().is_some_and(Masquage::en_lecture);
             elements.push(Element::Groupe(Groupe::new(
                 MASQUAGE_ASSISTE,
                 Genre::Actions,
                 vec![
-                    chrome::Article::new(Icone::MasquageAssiste, nom)
+                    chrome::Article::new(Icone::MasquageAssiste, t.bouton)
                         .permis(self.capture.is_some() && !en_lecture)
                         .actif(self.masquage.is_some()),
                 ],
@@ -6546,6 +6541,10 @@ mod tests {
         formes: Vec<egui::Shape>,
     }
 
+    /// Un rendu de débogage prend des secondes, et plus encore sur une machine occupée : ce
+    /// délai n'est là que pour un rendu qui n'arrivera pas.
+    const ATTENTE_DU_RENDU: std::time::Duration = std::time::Duration::from_secs(120);
+
     impl Banc {
         fn ouvrir(nom: &str) -> Banc {
             let racine = dossier(nom);
@@ -6561,7 +6560,8 @@ mod tests {
                 formes: Vec::new(),
             };
             // Le rendu arrive d'un autre fil.
-            for _ in 0..500 {
+            let depart = std::time::Instant::now();
+            while depart.elapsed() < ATTENTE_DU_RENDU {
                 banc.passe(vec![]);
                 if banc.capture().cadre.is_some() {
                     return banc;
@@ -6958,7 +6958,8 @@ mod tests {
     impl Banc {
         /// Passe après passe, jusqu'au rendu de ce qui a été demandé en dernier.
         fn rendre(&mut self) {
-            for _ in 0..500 {
+            let depart = std::time::Instant::now();
+            while depart.elapsed() < ATTENTE_DU_RENDU {
                 self.passe(vec![]);
                 if self.capture().affichee + 1 == self.appli.rendeur.prochaine_generation() {
                     self.passe(vec![]);

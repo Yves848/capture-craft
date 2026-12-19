@@ -61,6 +61,7 @@
 //! sait pas y créer de fenêtre fille — il s'arrête net (« the user callback was never
 //! called »). Une fenêtre différée est créée ailleurs, là où il a la boucle d'événements.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ccraft_coeur::{Couleur, ImageRvba, RectPx};
@@ -91,6 +92,8 @@ pub struct FenetreVue {
     pub application: Option<String>,
 }
 
+static OUVERTURES: AtomicU64 = AtomicU64::new(0);
+
 /// Un écran figé : l'écran, son image, les fenêtres qu'il montrait, et ce qu'on y fait.
 #[derive(Clone)]
 pub struct EcranFige {
@@ -99,6 +102,8 @@ pub struct EcranFige {
     pub image: Arc<ImageRvba>,
     /// De la plus en avant à la plus en arrière, comme le système les liste.
     pub fenetres: Vec<FenetreVue>,
+    /// Ce qui distingue ses fenêtres de celles des autres sélections.
+    ouverture: u64,
     texture: Option<egui::TextureHandle>,
     /// Où le bouton a été enfoncé, et sur quoi.
     appui: Option<Appui>,
@@ -157,13 +162,18 @@ impl EcranFige {
             ecran,
             image: Arc::new(image),
             fenetres: vues,
+            ouverture: OUVERTURES.fetch_add(1, Ordering::Relaxed),
             texture: None,
             appui: None,
         }
     }
 
+    /// Le sien, jamais celui de la sélection d'avant : eframe garde une fenêtre montrée deux
+    /// passes de suite, et le raccourci peut revenir à la passe qui suit la fermeture. Sous
+    /// Hyprland, la fenêtre gardée est dans un espace déjà fermé : elle ne paraîtrait plus, et
+    /// plus aucune capture ne partirait.
     pub fn identifiant(&self) -> ViewportId {
-        identifiant(self.ecran.rang)
+        ViewportId::from_hash_of(("selection", self.ouverture))
     }
 
     /// Le titre de la fenêtre : c'est par lui que macOS la retrouve, pour la passer au-dessus
@@ -175,6 +185,7 @@ impl EcranFige {
     pub fn constructeur(&self) -> ViewportBuilder {
         let base = ViewportBuilder::default()
             .with_title(self.titre())
+            .with_app_id(plateforme::APPLICATION)
             .with_decorations(false)
             .with_resizable(false)
             .with_taskbar(false)
@@ -192,10 +203,6 @@ impl EcranFige {
     fn taille(&self) -> [u32; 2] {
         [self.image.largeur(), self.image.hauteur()]
     }
-}
-
-fn identifiant(rang: usize) -> ViewportId {
-    ViewportId::from_hash_of(("selection", rang))
 }
 
 /// Ce qu'on capture.
@@ -1700,6 +1707,16 @@ mod tests {
             largeur,
             hauteur,
         }
+    }
+
+    /// eframe garde une fenêtre montrée deux passes de suite : une sélection demandée dès la
+    /// précédente fermée reprendrait les siennes, que Hyprland a laissées dans un espace fermé
+    /// (issue #82).
+    #[test]
+    fn chaque_selection_a_ses_propres_fenetres() {
+        let (avant, apres) = (ecran(), ecran());
+        assert_ne!(avant.identifiant(), apres.identifiant());
+        assert_eq!(avant.identifiant(), avant.clone().identifiant());
     }
 
     /// L'écran A de la capture factice, 1280 × 720 points à la densité 1, et deux fenêtres :

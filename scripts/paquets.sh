@@ -10,7 +10,8 @@
 #
 # Écrit dans DOSSIER capture-craft-X.Y.Z-windows-x86_64.zip et
 # capture-craft-X.Y.Z-linux-x86_64.tar.gz : un dossier du même nom, les exécutables, le
-# LISEZMOI, les licences. La version macOS se fait sur un Mac : scripts/paquet-macos.sh.
+# LISEZMOI, les licences ; pour Linux, le fichier .desktop et l'icône aussi. La version macOS
+# se fait sur un Mac : scripts/paquet-macos.sh.
 # Demande : python3, et ce que demande scripts/signer-windows.sh.
 set -eu
 
@@ -78,6 +79,9 @@ linux=capture-craft-$version-linux-x86_64
 mkdir "$travail/$linux"
 cp "$vt/linux/capture-craft" "$vt/linux/ccraft" "$travail/$linux/"
 chmod 755 "$travail/$linux/capture-craft" "$travail/$linux/ccraft"
+# De quoi l'ajouter au lanceur du bureau (ADR 0057) : le LISEZMOI dit où les copier.
+cp distribution/capture-craft.desktop app/icone/capture-craft.png "$travail/$linux/"
+chmod 644 "$travail/$linux/capture-craft.desktop" "$travail/$linux/capture-craft.png"
 sh scripts/joindre-documents.sh "$prep" "$travail/$linux"
 tar -C "$travail" --owner=0 --group=0 --numeric-owner -czf "$sortie/$linux.tar.gz" "$linux"
 

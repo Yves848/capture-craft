@@ -6,7 +6,7 @@
 //                                      [--vue editeur|bibliotheque|reglages] [--sortie DOSSIER]
 //                                      [--allure macos|windows|linux]
 //
-// Sous Linux, la capture de l'application est factice : on la lance donc sur un écran virtuel
+// L'application y tourne avec sa capture factice (`--factice`), sur un écran virtuel
 // (Xvfb) où xwd lit sa fenêtre.
 //
 // Rien ne vient de la machine, rien n'y va. La bibliothèque et les réglages écrivent le chemin
@@ -139,8 +139,8 @@ function garnir(bibliotheque, langue, ccraft, travail) {
     ecrire(join(brouillon, 'fond.json'), unie, { annotations: scene.fond });
     const originale = join(originaux, `${nom}.png`);
     lancer(ccraft, ['rendre', join(brouillon, 'fond.json'), '--sortie', originale]);
-    // Le texte que macOS et Windows lisent dans l'image (ADR 0048). Linux n'a pas de
-    // reconnaissance de texte : sans ce fichier, l'application s'en plaindrait dans l'image.
+    // Le texte que macOS et Windows lisent dans l'image (ADR 0048). Sans ce
+    // fichier, l'application s'en plaindrait dans l'image.
     const lignes = scene.fond.filter((a) => a.type === 'texte').map((a) => a.texte);
     const empreinte = createHash('sha256').update(readFileSync(originale)).digest('hex');
     writeFileSync(
@@ -301,7 +301,7 @@ async function capturer(vue, { langue, theme, allure, sortie, application, trava
     '--tmpfs', '/home', '--bind', maison, chez,
     '--tmpfs', '/opt', '--ro-bind', application, '/opt/capture-craft',
     '--chdir', chez,
-    '/opt/capture-craft', ...(document ? [join(chez, premiere)] : []),
+    '/opt/capture-craft', '--factice', ...(document ? [join(chez, premiere)] : []),
   ], { stdio: ['ignore', 'ignore', 'inherit'] });
   const arret = new Promise((oui) => processus.once('exit', oui));
   const provisoire = join(travail, `${vue}.png`);

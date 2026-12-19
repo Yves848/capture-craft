@@ -43,7 +43,7 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 8 — figée par la 0.13.0 : les profils de flèche effilé et ouvert (issue #74) ;
 /// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
 ///   (issue #75, ADR 0055) ;
-/// - version 10 — le rognage, la part de la capture qui reste (issue #83, ADR 0059).
+/// - version 10 — figée par la 0.16.0 : le rognage, la part de la capture qui reste (issue #83, ADR 0059).
 pub const VERSION: u32 = 10;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;

@@ -1,6 +1,6 @@
 CAPTURE-CRAFT {{VERSION}}
 
-Un outil de capture d'écran pour macOS et Windows : un raccourci fige les écrans, on trace
+Un outil de capture d'écran pour macOS, Windows et Linux : un raccourci fige les écrans, on trace
 une zone ou on choisit une fenêtre, la capture entre dans la bibliothèque — le dossier
 Images/Capture-Craft —, et une vignette paraît, d'où on la copie, la glisse vers une autre
 application ou l'annote dans l'éditeur.
@@ -13,6 +13,8 @@ CE QUE CONTIENT L'ARCHIVE
   Capture-Craft.app        l'application, sous macOS
   capture-craft.exe        l'application, sous Windows
   capture-craft            l'application, sous Linux
+  capture-craft.desktop, capture-craft.png
+                           de quoi l'ajouter au lanceur, sous Linux
   ccraft, ccraft.exe       la ligne de commande : rend un document annoté en image
   skills/capture-craft     le skill qui apprend à un agent — Claude Code — à annoter et
                            masquer une capture avec ccraft
@@ -62,12 +64,27 @@ administrateur d'autoriser Capture-Craft.
 
 LINUX — X86_64
 
-La capture de l'écran n'existe pas encore sous Linux : l'application la remplace par deux
-écrans inventés. L'éditeur, la bibliothèque et la ligne de commande sont complets.
+La capture demande une session menée par Hyprland, le bureau d'Omarchy. Ailleurs — GNOME, KDE
+—, Capture-Craft le dit et ne capture rien ; l'éditeur, la bibliothèque et la ligne de
+commande y sont complets.
+
+  - Il lui faut « grim », qu'Omarchy installe déjà. La lecture du texte demande « tesseract »,
+    et les données de ta langue : tesseract-data-fra pour le français.
+  - Omarchy garde la touche Impr. écran pour sa propre capture. Pour la donner à
+    Capture-Craft, ajoute cette ligne à la fin de ~/.config/hypr/bindings.lua :
+
+        hl.unbind("PRINT")
+
+    Hyprland relit ce fichier aussitôt, et Capture-Craft prend la touche de lui-même.
+  - Pour le trouver dans le lanceur, depuis le dossier décompressé :
+
+        install -Dm755 -t ~/.local/bin capture-craft ccraft
+        install -Dm644 -t ~/.local/share/applications capture-craft.desktop
+        install -Dm644 -t ~/.local/share/icons capture-craft.png
 
 
 Capture-Craft vit en tâche de fond : son icône est dans la barre des menus (macOS) ou la
-zone de notification (Windows). On le quitte depuis le menu de cette icône.
+zone de notification (Windows, Linux). On le quitte depuis le menu de cette icône.
 
 
 MISES À JOUR
