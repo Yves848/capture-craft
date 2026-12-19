@@ -229,32 +229,35 @@ html:not(.js) .mode-bouton { display: none; }
    les menus Couleur et Style, Exporter, Copier ; la capture ; la barre d'état. Tout se mesure en
    em, et l'em suit la largeur du conteneur. */
 .editeur { display: flex; flex-direction: column; overflow: hidden; font: 400 clamp(8px, 1.5cqi, 14px)/1.2 var(--font-body); color: var(--app-encre); background: var(--app-barre); border: 1px solid var(--color-rule-2); box-shadow: var(--shadow-card); }
-.editeur__barre { display: flex; align-items: center; gap: 0.55em; padding: 0.55em 0.7em; background: var(--app-barre); border-bottom: 1px solid var(--app-filet); }
-.editeur__groupe { display: flex; gap: 0.1em; padding: 0.2em; border-radius: 0.6em; background: var(--app-groupe); }
-.editeur .icone { width: 1.4em; height: 1.4em; }
-.editeur__groupe > .icone, .editeur__groupe > span { box-sizing: content-box; padding: 0.28em; border-radius: 0.42em; }
+.editeur__barre { display: flex; align-items: center; gap: 0.3em; padding: 0.7em 0.8em 0.5em; }
+.editeur.decoupe .editeur__barre { padding-left: max(0.8em, var(--cut-l)); }
+.editeur__groupe { display: flex; gap: 0.22em; }
+.editeur__groupe + .editeur__groupe::before, .editeur__groupe + .editeur__menu::before { content: ""; align-self: center; width: 1px; height: 1.3em; margin: 0 0.3em 0 0.1em; background: var(--app-filet); }
+.editeur .icone { width: 1.25em; height: 1.25em; }
+/* Chaque bouton est séparé, posé sur la toile sans bande : celui de l'application depuis la 0.16.0. */
+.editeur__groupe > .icone, .editeur__groupe > span { box-sizing: content-box; flex: none; padding: 0.33em; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
 .editeur__groupe > span { display: inline-flex; }
 .editeur__groupe > span .icone { padding: 0; }
-.editeur .est-actif { background: var(--app-accent); color: var(--app-blanc); }
-.editeur__menu { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.3em 0.45em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-bouton); }
-.editeur__menu::after { content: ""; width: 0.38em; height: 0.38em; margin: -0.2em 0.1em 0 0; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
-.editeur__pastille { width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--app-rouge); box-shadow: inset 0 0 0 1px var(--app-survol); }
-.editeur__fin { display: flex; gap: 0.4em; margin-left: auto; }
-.editeur__bouton { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.38em 0.7em; border: 1px solid var(--app-filet); border-radius: 0.45em; background: var(--app-bouton); white-space: nowrap; font-size: 1.05em; }
-.editeur__bouton .icone { width: 1.25em; height: 1.25em; }
-.editeur__bouton--copier { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-blanc); }
-.editeur__toile { padding: 1.8em; background: var(--app-toile); }
-.editeur__toile svg { width: 100%; height: auto; box-shadow: 0 0.2em 1.2em var(--app-ombre); }
-.editeur__etat { display: flex; justify-content: space-between; gap: 1em; padding: 0.5em calc(var(--cut-l) + 0.4em) 0.5em 0.8em; border-top: 1px solid var(--app-filet); color: var(--app-gris); font-size: 0.95em; }
-.editeur__etat .mono { font-size: 0.95em; }
-.editeur__bascules { display: flex; gap: 1em; }
-.editeur__bascules .est-actif { background: none; color: var(--app-accent); }
-@container (max-width: 620px) { .editeur__fichier { display: none; } }
+.editeur .est-actif { border-color: var(--app-encre); background: var(--app-filet); }
+.editeur__menu { display: inline-flex; align-items: center; }
+.editeur__menu > span { display: inline-flex; align-items: center; gap: 0.35em; height: 1.25em; padding: 0.33em 0.4em; box-sizing: content-box; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
+.editeur__menu > span::after { content: ""; width: 0.34em; height: 0.34em; margin: -0.2em 0.1em 0 0; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
+.editeur__pastille { width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--app-rouge); box-shadow: inset 0 0 0 1px var(--app-survol); }
+.editeur__fin { margin-left: auto; }
+.editeur__fin > .editeur__copier { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-blanc); }
+.editeur__toile { padding: 0.9em 1.8em; }
+.editeur__toile svg { width: 100%; height: auto; outline: 1px dashed var(--app-accent); box-shadow: 0 0.2em 1.2em var(--app-ombre); }
+.editeur__etat { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.8em; padding: 0.3em calc(var(--cut-l) + 0.2em) 0.8em 0.8em; color: var(--app-encre); font-size: 0.95em; }
+.editeur__etat .mono { grid-column: 2; padding: 0.4em 0.9em; border: 1px solid var(--app-accent); border-radius: 0.6em; background: var(--app-bouton); font-size: 0.95em; }
+.editeur__bascules { grid-column: 3; justify-self: end; display: flex; gap: 0.3em; }
+.editeur__bascules > span { padding: 0.35em 0.6em; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
+.editeur__bascules > .est-actif { border-color: var(--app-encre); background: var(--app-filet); }
+@container (max-width: 620px) { .editeur__fichier, .editeur__fichier + .editeur__groupe::before { display: none; } }
 /* Trop étroit, l'éditeur replie ses outils en un menu, comme l'application : seul l'outil en cours reste. */
 @container (max-width: 520px) {
   .editeur__outils > .icone { display: none; }
   .editeur__outils::after { content: ""; align-self: center; width: 0.38em; height: 0.38em; margin: -0.2em 0.35em 0 0.25em; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
-  .editeur__bouton:not(.editeur__bouton--copier) { display: none; }
+  .editeur__fin > :not(.editeur__copier) { display: none; }
   .editeur__etat .mono { display: none; }
 }
 
@@ -302,13 +305,16 @@ html:not(.js) .mode-bouton { display: none; }
 .cote-etiquette rect { fill: var(--app-hud); }
 .cote-etiquette text { fill: var(--app-blanc); font: 500 21px var(--font-outlier); }
 
-.consigne { position: absolute; top: 3.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; padding: 0.55em 1em; border-radius: 0.7em; background: var(--app-hud); color: var(--app-blanc); font-size: 1.3cqi; white-space: nowrap; }
+.modes { position: absolute; top: 3.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 0.3em; font-size: 1.3cqi; color: var(--app-encre); }
+.modes .icone { box-sizing: content-box; width: 1.4em; height: 1.4em; padding: 0.4em; border: 1px solid var(--app-filet); border-radius: 0.5em; background: var(--app-bouton); }
+.modes .icone:first-child { border-color: var(--app-encre); background: var(--app-filet); }
+.consigne { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; padding: 0.55em 1em; border-radius: 0.7em; background: var(--app-hud); color: var(--app-blanc); font-size: 1.3cqi; white-space: nowrap; }
 .consigne kbd { font-size: 0.85em; background: none; color: var(--app-blanc); border-color: var(--app-gris); }
 .viseur { position: absolute; left: 69.375%; top: 79%; width: 3cqi; height: 3cqi; transform: translate(-50%, -50%); }
 .viseur::before, .viseur::after { content: ""; position: absolute; background: var(--app-encre); box-shadow: 0 0 0 1px var(--app-blanc); }
 .viseur::before { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
 .viseur::after { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
-[data-temps="2"] .viseur { display: none; }
+[data-temps="2"] .viseur, [data-temps="2"] .consigne { display: none; }
 
 .vignette { position: absolute; right: 2.5%; bottom: 4%; width: 31%; aspect-ratio: 750 / 565; border-radius: 1cqi; overflow: hidden; box-shadow: var(--app-carte); transform: translateY(6%); transition: transform var(--dur-long) var(--ease-out); }
 [data-temps="3"] .vignette { transform: none; }
