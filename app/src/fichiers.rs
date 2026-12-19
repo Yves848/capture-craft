@@ -78,6 +78,8 @@ pub struct Accole {
     pub densites_differentes: bool,
     /// Le projecteur de la pièce a pris le voile de la capture (ADR 0037).
     pub voile_change: bool,
+    /// Des annotations qu'un rognage coupait sont passées dans les pixels (ADR 0059).
+    pub annotations_aplaties: bool,
     pub avertissements: Vec<String>,
 }
 
@@ -169,6 +171,7 @@ impl Ouvert {
             cadre_ecarte: assemblage.cadre_ecarte,
             densites_differentes: assemblage.densites_differentes,
             voile_change: assemblage.voile_change,
+            annotations_aplaties: assemblage.annotations_aplaties,
             avertissements: piece.avertissements,
         })
     }

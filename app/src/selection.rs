@@ -76,7 +76,7 @@ use crate::capture::geometrie::{
 };
 use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
-use crate::flottant;
+use crate::flottant::{self, Prise, curseur_de_la_prise, prise_sous};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
 use crate::plateforme;
@@ -1043,8 +1043,10 @@ pub fn vue(
                 Some(p) if c.mode.trace() => match c.posee {
                     Some((ecran, zone))
                         if ecran == indice
-                            && let Some(prise) =
-                                prise_sous(p, vers_vue(zone), cadre, c.mode, c.contrainte) =>
+                            && let Some(prise) = prise_sous(
+                                p,
+                                &poignees(vers_vue(zone), cadre, c.mode, c.contrainte),
+                            ) =>
                     {
                         Some(Appui::Etirer(p, zone, prise))
                     }
@@ -1319,7 +1321,7 @@ pub fn vue(
             Some(_) => None,
             None => ici
                 .filter(|_| c.mode.trace())
-                .and_then(|z| prise_sous(p, vers_vue(z), cadre, c.mode, c.contrainte)),
+                .and_then(|z| prise_sous(p, &poignees(vers_vue(z), cadre, c.mode, c.contrainte))),
         };
         let sur_la_posee = |p: Pos2| ici.is_some_and(|z| vers_vue(z).contains(p));
         ctx.set_cursor_icon(match (c.mode, pointeur_libre) {
@@ -1335,62 +1337,20 @@ pub fn vue(
     decision
 }
 
-/// Le bord ou le coin qu'une poignée tire, sur chaque axe : -1 le gauche ou le haut, 1 le
-/// droit ou le bas, 0 aucun.
-type Prise = [i8; 2];
-
-/// Les poignées de la zone posée, hors d'elle pour ne pas couvrir ce qu'elle montre, et
-/// ramenées dans l'écran quand elle en touche le bord. Un rapport imposé ne laisse que les
-/// coins ; une taille imposée, aucune.
+/// Les poignées de la zone posée, ramenées dans l'écran quand elle en touche le bord. Un
+/// rapport imposé ne laisse que les coins ; une taille imposée, aucune.
 fn poignees(zone: Rect, cadre: Rect, mode: Mode, contrainte: Contrainte) -> Vec<(Pos2, Prise)> {
     let coins_seuls = match (mode, contrainte) {
         (Mode::Zone, Contrainte::Taille(..)) => return Vec::new(),
         (Mode::Zone, Contrainte::Rapport(..)) => true,
         _ => false,
     };
-    let dehors = zone.expand(flottant::RETRAIT_DE_LA_POIGNEE);
     let dans_l_ecran = cadre.shrink(flottant::POIGNEE / 2.0 + 1.0);
-    let mut toutes = Vec::with_capacity(8);
-    for v in [-1i8, 0, 1] {
-        for h in [-1i8, 0, 1] {
-            if (h, v) == (0, 0) || (coins_seuls && (h == 0 || v == 0)) {
-                continue;
-            }
-            // Sur un petit côté, celle du milieu couvrirait celles des coins.
-            let trop_court = |cote: f32| cote < 2.0 * flottant::POIGNEE;
-            if (h == 0 && trop_court(zone.width())) || (v == 0 && trop_court(zone.height())) {
-                continue;
-            }
-            let p = dehors.center() + Vec2::new(f32::from(h), f32::from(v)) * dehors.size() / 2.0;
-            toutes.push((dans_l_ecran.clamp(p), [h, v]));
-        }
+    let mut toutes = flottant::poignees(zone, coins_seuls);
+    for (centre, _) in &mut toutes {
+        *centre = dans_l_ecran.clamp(*centre);
     }
     toutes
-}
-
-/// La poignée sous `p`, une marge autour d'elle : elle se vise sans précision.
-fn prise_sous(
-    p: Pos2,
-    zone: Rect,
-    cadre: Rect,
-    mode: Mode,
-    contrainte: Contrainte,
-) -> Option<Prise> {
-    let portee = flottant::POIGNEE / 2.0 + 3.0;
-    poignees(zone, cadre, mode, contrainte)
-        .into_iter()
-        .filter(|(c, _)| (p.x - c.x).abs() <= portee && (p.y - c.y).abs() <= portee)
-        .min_by(|a, b| a.0.distance_sq(p).total_cmp(&b.0.distance_sq(p)))
-        .map(|(_, prise)| prise)
-}
-
-fn curseur_de_la_prise(prise: Prise) -> CursorIcon {
-    match prise {
-        [0, _] => CursorIcon::ResizeVertical,
-        [_, 0] => CursorIcon::ResizeHorizontal,
-        [h, v] if h == v => CursorIcon::ResizeNwSe,
-        _ => CursorIcon::ResizeNeSw,
-    }
 }
 
 /// Une étiquette posée au-dessus du coin haut-gauche de `zone`, ou dedans s'il n'y a pas la

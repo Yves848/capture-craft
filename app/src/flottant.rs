@@ -8,8 +8,8 @@
 //! nomme une couleur à lui.
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Id, Painter, Pos2, Rect, Response, Role, Sense,
-    Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
+    Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 
 use crate::apparence::{self, Jetons, melange};
@@ -17,7 +17,7 @@ use crate::composants;
 use crate::icones::{self, Icone};
 
 /// Le côté d'un bouton d'icône.
-pub const COTE: f32 = 36.0;
+pub const COTE: f32 = 34.0;
 /// Le côté de son icône.
 const ICONE: f32 = 18.0;
 pub const ARRONDI: u8 = 8;
@@ -159,6 +159,52 @@ pub fn poignee(peintre: &Painter, centre: Pos2, cote: f32, accent: Color32) {
         Stroke::new(2.0, accent),
         StrokeKind::Inside,
     );
+}
+
+/// Une poignée d'une zone : le côté qu'elle tire sur chaque axe, -1 le gauche ou le haut, 1
+/// le droit ou le bas, 0 aucun — ce qu'attend [`crate::capture::geometrie::etirer`].
+pub type Prise = [i8; 2];
+
+/// Les huit poignées d'une zone, hors d'elle pour ne pas couvrir ce qu'elle montre ; les
+/// coins seuls si son rapport est imposé. Sur un petit côté, celle du milieu couvrirait
+/// celles des coins : elle n'y est pas.
+pub fn poignees(zone: Rect, coins_seuls: bool) -> Vec<(Pos2, Prise)> {
+    let dehors = zone.expand(RETRAIT_DE_LA_POIGNEE);
+    let mut toutes = Vec::with_capacity(8);
+    for v in [-1i8, 0, 1] {
+        for h in [-1i8, 0, 1] {
+            if (h, v) == (0, 0) || (coins_seuls && (h == 0 || v == 0)) {
+                continue;
+            }
+            let trop_court = |cote: f32| cote < 2.0 * POIGNEE;
+            if (h == 0 && trop_court(zone.width())) || (v == 0 && trop_court(zone.height())) {
+                continue;
+            }
+            let p = dehors.center() + Vec2::new(f32::from(h), f32::from(v)) * dehors.size() / 2.0;
+            toutes.push((p, [h, v]));
+        }
+    }
+    toutes
+}
+
+/// Celle de `poignees` qui est sous `p`, une marge autour d'elle : elle se vise sans
+/// précision.
+pub fn prise_sous(p: Pos2, poignees: &[(Pos2, Prise)]) -> Option<Prise> {
+    let portee = POIGNEE / 2.0 + 3.0;
+    poignees
+        .iter()
+        .filter(|(c, _)| (p.x - c.x).abs() <= portee && (p.y - c.y).abs() <= portee)
+        .min_by(|a, b| a.0.distance_sq(p).total_cmp(&b.0.distance_sq(p)))
+        .map(|&(_, prise)| prise)
+}
+
+pub fn curseur_de_la_prise(prise: Prise) -> CursorIcon {
+    match prise {
+        [0, _] => CursorIcon::ResizeVertical,
+        [_, 0] => CursorIcon::ResizeHorizontal,
+        [h, v] if h == v => CursorIcon::ResizeNwSe,
+        _ => CursorIcon::ResizeNeSw,
+    }
 }
 
 /// Le filet entre deux groupes, à l'abscisse `x`, plus court que les boutons qu'il sépare.
