@@ -107,9 +107,11 @@ Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quat
 copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
 
 La 0.16.0, publiée le 2026-12-19, porte les contrôles flottants et le recadrage, sans
-l'annotation sur l'écran.
+l'annotation sur l'écran. Essayée sur le Mac le même jour, celle-ci est ce qu'Yves voulait ; il a
+demandé de la publier dans la 0.17.0.
 
-**Reste** : le banc Linux, publier la version suivante, puis l'essai d'Yves sous chaque système.
+**Reste** : une capture de l'interface depuis chaque paquet de la 0.17.0, et l'essai d'Yves sous
+Linux et Windows.
 
 ### A-53 — La capture pour le presse-papiers seulement
 

@@ -5,11 +5,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.17.0] — 2026-12-19
+
 Après le tracé, la capture s’annote désormais sur l’écran lui-même ; la vignette ne paraît plus
 d’elle-même. Pour la retrouver : réglages, « Après la capture », cocher « Montrer la vignette » à la
-place d’« Annoter sur l’écran ».
-Des réglages enregistrés avec l’annotation sur l’écran écrite en toutes lettres — dans un
-préréglage, par exemple — ne se lisent plus dans les versions précédentes, qui le disent.
+place d’« Annoter sur l’écran ». Les documents s’écrivent comme avant. Des réglages où cette action
+est choisie à côté d’une autre, ou dans un préréglage, requièrent Capture-Craft 0.17.0 ; les
+versions précédentes les refusent et le disent. Les exécutables Windows de cette version sont non
+signés.
 
 ### Ajouté
 

@@ -67,9 +67,10 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   0.8.0 la version 5 du document, la 0.10.0 sa version 6, la 0.11.0 la version 7 du document
   et la version 7 de la configuration, la 0.12.0 la version 8 de la configuration, la 0.13.0 la version 8
   du document et la version 9 de la configuration, la 0.14.0 la version 9 du document et la
-  version 10 de la configuration, la 0.16.0 la version 10 du document (ADR 0007,
+  version 10 de la configuration, la 0.16.0 la version 10 du document, la 0.17.0 la version 11
+  de la configuration (ADR 0007,
   ADR 0017, ADR 0025, ADR 0026, ADR 0028, ADR 0031, ADR 0032, ADR 0034, ADR 0035, ADR 0037,
-  ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053, ADR 0055, ADR 0059). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
+  ADR 0039, ADR 0040, ADR 0042, ADR 0045, ADR 0046, ADR 0053, ADR 0055, ADR 0059, ADR 0060). Un ajout à un format, ensuite, ouvre sa version suivante et la déclare dans le
   cœur ;
 - le tag signe les exécutables Windows au nom d'Yves, dans `scripts/paquets.sh`, avant le
   zip et donc avant `SHA256SUMS` (ADR 0047). Sans les variables `SIGNATURE_WINDOWS_*` et la

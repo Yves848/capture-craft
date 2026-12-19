@@ -57,7 +57,7 @@ l'écran » ; sinon, c'est le défaut :
    exactement où elle était ;
 7. trace une zone tout en haut de l'écran : les outils passent en bas.
 
-**Jamais vu** : un vrai Hyprland, et un vrai Windows.
+Essayé par Yves sur le Mac le 2026-12-19. **Jamais vu** : un vrai Hyprland, et un vrai Windows.
 
 **La capture sous Linux** ([issue #82](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/82)).
 Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à son propre outil :
