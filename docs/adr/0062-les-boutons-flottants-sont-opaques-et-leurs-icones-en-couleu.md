@@ -1,7 +1,7 @@
 # ADR 0062 — Les boutons flottants sont opaques, et leurs icônes en couleurs
 
 - **Date** : 2026-12-19
-- **Statut** : accepté
+- **Statut** : remplacé par [ADR 0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md)
 - **Portée** : les boutons de l'éditeur, de la sélection et de l'annotation sur l'écran
   (`app/src/flottant.rs`, `app/src/selection.rs`) et leurs icônes (`app/src/icones/vives.rs`).
   Amende l'[ADR 0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) (le

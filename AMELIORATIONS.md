@@ -744,15 +744,16 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87
 
-Les boutons de la sélection, de l'annotation sur l'écran et de l'éditeur sont opaques, teintés et
-bordés de la couleur de leur icône ; les icônes sont de petits objets pleins, en plusieurs
-couleurs, dans `app/src/icones/vives.rs`. L'outil en main a un bord d'encre deux fois plus épais
-([ADR 0062](docs/adr/0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md)).
-**Non retenu** : des boutons pleins de leur couleur, qui masqueraient l'outil en main et
-« Copier » ; la bibliothèque, les réglages, l'accueil et la vignette, dont l'issue ne parle pas.
+Un premier jeu, dessiné dans le code sur des boutons teintés, a été refusé à l'essai : « cheap ».
+Yves a choisi, sur trois maquettes, des objets en volume. Les 32 icônes sont des images générées,
+claires et sombres, dans `app/icones/` ; les boutons, opaques, sont neutres, et l'outil en main est
+cerné de l'accent
+([ADR 0063](docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md)).
+**Non retenu** : des boutons teintés, qui font une guirlande ; la bibliothèque, les réglages,
+l'accueil et la vignette, dont l'issue ne parle pas.
 
 **Vu marcher** : les gardes, rouges puis vertes ; sur l'écran virtuel du P720, l'éditeur, la
-sélection et l'annotation dans les trois allures et les deux thèmes.
+sélection et l'annotation, dans les deux thèmes. **Attend** le jugement d'Yves sur un vrai écran.
 
 ### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
 

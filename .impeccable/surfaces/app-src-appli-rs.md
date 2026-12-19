@@ -38,8 +38,9 @@ l'écran figé, juste après le tracé, et la fenêtre, pour une capture rouvert
 que ce qui sert à finir : épingler, copier, enregistrer, fermer.
 
 **Issue #87 (2026-12-19) :** la superposition est très bien, les boutons sont ternes. Ils sont
-désormais opaques, de la couleur de leur icône, elle-même un petit objet plein
-([ADR 0062](../../docs/adr/0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md)).
+désormais opaques. Une première version, teintée et dessinée dans le code, a été refusée : « cheap ».
+Yves a choisi, sur trois maquettes, des images d'objets en volume sur des boutons neutres
+([ADR 0063](../../docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md)).
 
 ## Direction contract
 
