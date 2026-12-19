@@ -609,7 +609,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
         } else {
             0.0
         };
-        8.0 + flottant::ICONE + 6.0 + largeur_texte(ctx, libelle(mode), m.texte) + touche + 12.0
+        6.0 + flottant::ICONE + 5.0 + largeur_texte(ctx, libelle(mode), m.texte) + touche + 11.0
     };
     let proportions = (c.mode == Mode::Zone).then(|| {
         let libelle = c.contrainte.libelle();
@@ -1437,12 +1437,12 @@ fn dessiner_la_barre(
         };
         let t = fond(r, Vive::de(icone), mode_ici == mode, survol);
         let carre = Rect::from_min_size(
-            egui::pos2(r.left() + 8.0, r.center().y - flottant::ICONE / 2.0),
+            egui::pos2(r.left() + 6.0, r.center().y - flottant::ICONE / 2.0),
             Vec2::splat(flottant::ICONE),
         );
         vives::dessiner(peintre, carre, icone, Boite::vive(&j), t.fond, survol);
         let texte = peintre.text(
-            egui::pos2(carre.right() + 6.0, r.center().y),
+            egui::pos2(carre.right() + 5.0, r.center().y),
             Align2::LEFT_CENTER,
             libelle(mode_ici),
             FontId::proportional(m.texte),
