@@ -4,8 +4,8 @@
 //! fond et son bord, et se lit seul.
 //!
 //! La forme est la même sous les trois systèmes. Le fond et l'encre viennent toujours du
-//! système : son chrome, son encre, son accent. Chaque bouton y ajoute la couleur de son icône
-//! ([`Vive`], issue #87, ADR 0062) : son fond en est teinté, son bord en est fait.
+//! système : son chrome, son encre, son accent. Les boutons sont opaques et neutres ; la couleur
+//! vient de leur icône, une image ([`images`], issue #87, ADR 0063).
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
@@ -14,13 +14,14 @@ use eframe::egui::{
 
 use crate::apparence::{self, Jetons, melange};
 use crate::composants;
-use crate::icones::Icone;
-use crate::icones::vives::{self, Boite, Vive};
+use crate::icones::{self, Icone, images};
 
 /// Le côté d'un bouton d'icône.
 pub const COTE: f32 = 34.0;
 /// Le côté de son icône : elle remplit le bouton, à la marge de son bord près.
-pub const ICONE: f32 = 23.0;
+pub const ICONE: f32 = 24.0;
+/// Le côté du dessin d'un réglage, au trait.
+const REGLAGE: f32 = 20.0;
 pub const ARRONDI: u8 = 8;
 /// Entre deux boutons d'un même groupe.
 pub const ECART: f32 = 3.0;
@@ -62,41 +63,41 @@ pub struct Teinte {
     pub epaisseur: f32,
 }
 
-/// Un bouton de la couleur `c` : le chrome du système, teinté d'elle — un peu au repos,
-/// davantage survolé, franchement choisi —, et un bord de son trait. L'outil en main se
-/// reconnaît à son bord d'encre, deux fois plus épais, autant qu'à son fond : il se voit aussi
-/// sans distinguer les couleurs. Éteint, un bouton n'en a plus.
-pub fn teinte(j: &Jetons, c: Vive, e: Etat) -> Teinte {
+/// Un bouton : le chrome du système, opaque, et un bord de son encre. L'outil en main se
+/// reconnaît à son bord d'accent, deux fois plus épais, autant qu'à son fond teinté : il se voit
+/// aussi sans distinguer les couleurs.
+pub fn teinte(j: &Jetons, e: Etat) -> Teinte {
+    let encre_a = |t: f32| melange(j.chrome, j.texte, t);
+    let bord = if j.sombre { 0.34 } else { 0.26 };
     if e.eteint {
         return Teinte {
-            fond: melange(j.chrome, j.texte, 0.02),
-            bord: melange(j.chrome, j.texte, 0.16),
+            fond: encre_a(0.02),
+            bord: encre_a(bord / 2.0),
             encre: j.texte_eteint,
             epaisseur: 1.0,
         };
     }
-    let part = if e.choisi {
-        0.28 + 0.03 * e.survol + 0.03 * e.presse
-    } else {
-        0.13 + 0.06 * e.survol + 0.06 * e.presse
-    };
-    let (bord, epaisseur) = if e.choisi {
-        (j.texte, 2.0)
-    } else {
-        (c.trait_(j.sombre), 1.0)
-    };
+    if e.choisi {
+        let part = if j.sombre { 0.18 } else { 0.12 };
+        return Teinte {
+            fond: melange(j.chrome, j.accent, part + 0.04 * e.survol + 0.04 * e.presse),
+            bord: j.accent,
+            encre: j.texte,
+            epaisseur: 2.0,
+        };
+    }
     Teinte {
-        fond: melange(j.chrome, c.plein(), part),
-        bord,
+        fond: encre_a(0.05 * e.survol + 0.06 * e.presse),
+        bord: encre_a(bord + 0.24 * e.survol),
         encre: j.texte,
-        epaisseur,
+        epaisseur: 1.0,
     }
 }
 
 /// L'action principale, pleine de l'accent : une seule par barre.
 pub fn teinte_principale(j: &Jetons, e: Etat) -> Teinte {
     if e.eteint {
-        return teinte(j, Vive::Bleu, e);
+        return teinte(j, e);
     }
     let fond = j
         .accent
@@ -137,13 +138,8 @@ pub fn sur_l_ecran<R>(ui: &mut Ui, contenu: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
-/// L'anneau de chrome autour du bord d'encre d'un bouton choisi : moins que l'écart entre deux
-/// boutons.
-const ANNEAU: f32 = 2.0;
-
-/// L'ombre qui détache un bouton de l'écran figé. Choisi, il porte aussi un anneau de chrome :
-/// sous un thème clair, son bord d'encre se perdrait dans le voile et dans l'ombre.
-pub fn detacher(peintre: &Painter, cadre: Rect, j: &Jetons, choisi: bool) {
+/// L'ombre qui détache un bouton de l'écran figé.
+pub fn detacher(peintre: &Painter, cadre: Rect) {
     let ombre = Shadow {
         offset: [0, 2],
         blur: 8,
@@ -151,33 +147,27 @@ pub fn detacher(peintre: &Painter, cadre: Rect, j: &Jetons, choisi: bool) {
         color: Color32::from_black_alpha(130),
     };
     peintre.add(ombre.as_shape(cadre, CornerRadius::same(ARRONDI)));
-    if choisi {
-        let anneau = CornerRadius::same(ARRONDI + ANNEAU as u8);
-        peintre.rect_filled(cadre.expand(ANNEAU), anneau, j.chrome);
-    }
 }
 
 /// Pose un bouton de `ui` : sur l'écran figé, avec son ombre.
-fn poser_le_bouton(ui: &Ui, cadre: Rect, j: &Jetons, t: &Teinte, choisi: bool) {
+fn poser_le_bouton(ui: &Ui, cadre: Rect, t: &Teinte) {
     if ui.stack().iter().any(|n| n.tags().contains(SUR_L_ECRAN)) {
-        detacher(ui.painter(), cadre, j, choisi);
+        detacher(ui.painter(), cadre);
     }
     poser(ui.painter(), cadre, ARRONDI, t);
 }
 
-/// Avec quoi se peint l'icône d'un bouton : en couleurs, sauf sur l'accent et éteinte.
-fn boite(j: &Jetons, t: &Teinte, principal: bool, eteint: bool) -> Boite {
-    if principal || eteint {
-        Boite::Encre {
-            encre: t.encre,
-            fond: t.fond,
-        }
+/// Peint l'icône d'un bouton : son image ou, pour un réglage, son dessin au trait, de l'encre
+/// du bouton.
+fn peindre(peintre: &Painter, carre: Rect, icone: Icone, j: &Jetons, t: &Teinte, e: Etat) {
+    if images::existe(icone) {
+        images::dessiner(peintre, carre, icone, j.sombre, e.eteint, e.survol);
     } else {
-        Boite::vive(j)
+        let cote = carre.width() * REGLAGE / ICONE;
+        let carre = Rect::from_center_size(carre.center(), Vec2::splat(cote));
+        icones::dessiner(peintre, carre, icone, t.encre, t.fond, e.survol);
     }
 }
-
-// --- Les formes ----------------------------------------------------------------------------
 
 /// Le fond et le bord d'un contrôle.
 pub fn poser(peintre: &Painter, cadre: Rect, rayon: u8, t: &Teinte) {
@@ -374,10 +364,9 @@ impl<'a> Bouton<'a> {
         let t = if self.principal {
             teinte_principale(&j, etat)
         } else {
-            teinte(&j, Vive::de(self.icone), etat)
+            teinte(&j, etat)
         };
-        poser_le_bouton(ui, cadre, &j, &t, self.choisi);
-        let boite = boite(&j, &t, self.principal, etat.eteint);
+        poser_le_bouton(ui, cadre, &t);
         composants::dessiner_ou_confirmer(
             ui,
             self.cle,
@@ -387,7 +376,7 @@ impl<'a> Bouton<'a> {
             self.icone,
             t.encre,
             t.fond,
-            |carre| vives::dessiner(ui.painter(), carre, self.icone, boite, t.fond, etat.survol),
+            |carre| peindre(ui.painter(), carre, self.icone, &j, &t, etat),
         );
         composants::infobulle(reponse, self.detail.unwrap_or(self.nom), self.raccourci)
     }
@@ -417,25 +406,20 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
         presse: composants::enfoncement(ui, &reponse, true),
         ..Etat::default()
     };
-    let couleur = match &apercu {
-        Apercu::Icone(icone) => Vive::de(*icone),
-        // Le menu des couleurs est de celle de la palette.
-        Apercu::Couleurs(_) => Vive::de(Icone::Theme),
-    };
-    let t = teinte(&j, couleur, etat);
-    poser_le_bouton(ui, cadre, &j, &t, false);
+    let t = teinte(&j, etat);
+    poser_le_bouton(ui, cadre, &t);
     let place = Rect::from_min_size(
         cadre.min + Vec2::new(3.0, 0.0),
         Vec2::new(cadre.width() - CHEVRON - 3.0, cadre.height()),
     );
     match apercu {
-        Apercu::Icone(icone) => vives::dessiner(
+        Apercu::Icone(icone) => peindre(
             ui.painter(),
             composants::cadre_d_icone(ui, place, ICONE, etat.presse),
             icone,
-            Boite::vive(&j),
-            t.fond,
-            etat.survol,
+            &j,
+            &t,
+            etat,
         ),
         Apercu::Couleurs(couleurs) => {
             composants::disque(ui, place.center(), 9.0 - etat.presse, couleurs);
@@ -446,8 +430,7 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
     composants::infobulle(reponse, nom, None)
 }
 
-/// Un bouton de texte de la hauteur d'une pastille : une bascule de la toile, l'échelle. Tous
-/// de la couleur de ce qui aligne : ce sont les aides de la toile.
+/// Un bouton de texte de la hauteur d'une pastille : une bascule de la toile, l'échelle.
 pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
     let j = apparence::jetons(ui.ctx());
     let police = FontId::proportional(apparence::mesures().etat);
@@ -464,8 +447,8 @@ pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
             survol: composants::survol(ui, &reponse, true),
             presse: composants::enfoncement(ui, &reponse, true),
         };
-        let t = teinte(&j, Vive::de(Icone::Aligner(0)), etat);
-        poser_le_bouton(ui, cadre, &j, &t, choisi);
+        let t = teinte(&j, etat);
+        poser_le_bouton(ui, cadre, &t);
         ui.painter().text(
             cadre.center(),
             Align2::CENTER_CENTER,
@@ -504,10 +487,9 @@ mod tests {
         })
     }
 
-    /// Sous chaque allure, dans chaque thème et dans chaque couleur, un texte se lit sur son
-    /// bouton à 4,5:1, et le trait d'une icône s'y distingue à 3:1 : au repos, survolé, pressé
-    /// et choisi. L'outil en main se distingue de la toile par son bord, et de ses voisins par
-    /// l'épaisseur de ce bord — sans compter sur l'écart de deux couleurs.
+    /// Sous chaque allure et dans chaque thème, un texte et un réglage se lisent sur leur bouton à
+    /// 4,5:1 : au repos, survolé, pressé et choisi. L'outil en main se distingue de la toile par
+    /// son bord, à 3:1, et de ses voisins par l'épaisseur de ce bord.
     #[test]
     fn les_teintes_se_lisent_et_le_choix_se_voit() {
         let mut echecs = Vec::new();
@@ -518,61 +500,43 @@ mod tests {
                     echecs.push(format!("{jeu} {nom} : {c:.2}:1"));
                 }
             };
-            for couleur in Vive::TOUTES {
-                for etat in etats() {
-                    let t = teinte(&j, couleur, etat);
-                    let nom = format!("{couleur:?} {etat:?}");
-                    exiger(&format!("texte, {nom}"), t.encre, t.fond, 4.5);
-                    exiger(
-                        &format!("icône, {nom}"),
-                        couleur.trait_(j.sombre),
-                        t.fond,
-                        3.0,
-                    );
-                }
-                let repos = teinte(&j, couleur, Etat::default());
-                let choisi = Etat {
-                    choisi: true,
-                    ..Etat::default()
-                };
-                let choisi = teinte(&j, couleur, choisi);
-                exiger("bord du choix sur la toile", choisi.bord, j.toile, 3.0);
-                exiger("bord du choix sur son anneau", choisi.bord, j.chrome, 3.0);
-                assert!(choisi.epaisseur >= 2.0 * repos.epaisseur);
+            for etat in etats() {
+                let t = teinte(&j, etat);
+                exiger(&format!("texte, {etat:?}"), t.encre, t.fond, 4.5);
             }
+            let choisi = Etat {
+                choisi: true,
+                ..Etat::default()
+            };
+            let (repos, choisi) = (teinte(&j, Etat::default()), teinte(&j, choisi));
+            exiger("bord du choix sur la toile", choisi.bord, j.toile, 3.0);
+            assert!(choisi.epaisseur >= 2.0 * repos.epaisseur);
             exiger("pointillé sur la toile", j.accent, j.toile, 3.0);
             exiger("icône sur l'accent", j.sur_accent, j.accent, 3.0);
         }
         assert!(echecs.is_empty(), "{}", echecs.join("\n"));
     }
 
-    /// L'issue #87 : un bouton est coloré, et se détache de l'écran figé quoi qu'il couvre — le
-    /// fond ou le bord s'écarte de tout gris d'au moins 2:1. À demi transparent, il suivrait ce
-    /// gris ; sans couleur, il serait l'un d'eux.
+    /// L'issue #87 : un bouton se détache de l'écran figé quoi qu'il couvre. Opaque, son fond ou
+    /// son bord s'écarte d'au moins 1,5:1 de tout gris, que son ombre assombrit. À demi
+    /// transparent, il suivrait ce gris.
     #[test]
-    fn un_bouton_est_colore_et_se_detache_de_tout_ecran() {
-        let vivacite = |c: Color32| c.r().max(c.g()).max(c.b()) - c.r().min(c.g()).min(c.b());
+    fn un_bouton_se_detache_de_tout_ecran() {
         let mut echecs = Vec::new();
         for (jeu, j) in jeux() {
-            for couleur in Vive::TOUTES {
-                for etat in etats() {
-                    let t = teinte(&j, couleur, etat);
-                    assert_eq!(t.fond.a(), 255, "{jeu} {couleur:?} laisse voir l'écran");
-                    if vivacite(t.fond) < 15 || (!etat.choisi && vivacite(t.bord) < 60) {
-                        echecs.push(format!("{jeu} {couleur:?} {etat:?} est terne : {t:?}"));
-                    }
-                    let (gris, pire) = (0..=255u8)
-                        .map(|v| {
-                            let ecran = Color32::from_gray(v);
-                            (v, contraste(t.fond, ecran).max(contraste(t.bord, ecran)))
-                        })
-                        .min_by(|a, b| a.1.total_cmp(&b.1))
-                        .unwrap();
-                    if pire < 2.0 {
-                        echecs.push(format!(
-                            "{jeu} {couleur:?} {etat:?} sur {gris} : {pire:.2}:1"
-                        ));
-                    }
+            for etat in etats() {
+                let t = teinte(&j, etat);
+                assert_eq!(t.fond.a(), 255, "{jeu} laisse voir l'écran");
+                let (gris, pire) = (0..=255u8)
+                    .map(|v| {
+                        // L'ombre, au bord du bouton : à peu près la moitié de son noir.
+                        let ecran = Color32::from_gray(v).blend(Color32::from_black_alpha(65));
+                        (v, contraste(t.fond, ecran).max(contraste(t.bord, ecran)))
+                    })
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .unwrap();
+                if pire < 1.5 {
+                    echecs.push(format!("{jeu} {etat:?} sur {gris} : {pire:.2}:1"));
                 }
             }
         }
@@ -637,34 +601,6 @@ mod tests {
                 .map(|r| r.fill.a())
                 .collect();
             assert_eq!(fonds, [255, 255, 255, 255]);
-        }
-    }
-
-    /// Sur l'écran figé, l'outil en main a son anneau de chrome, et lui seul : sans lui, le
-    /// bord d'encre d'un thème clair se perd dans le voile.
-    #[test]
-    fn sur_l_ecran_un_anneau_entoure_l_outil_en_main() {
-        const { assert!(ANNEAU < ECART) };
-        let ctx = egui::Context::default();
-        apparence::installer(&ctx);
-        for choisi in [false, true] {
-            let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
-                super::sur_l_ecran(ui, |ui| {
-                    Bouton {
-                        choisi,
-                        ..Bouton::new(Icone::Fleche, "a")
-                    }
-                    .montrer(ui);
-                });
-            });
-            sortie.textures_delta.clear();
-            let chrome = apparence::jetons(&ctx).chrome;
-            let anneaux = sortie.shapes.iter().filter(|c| {
-                matches!(&c.shape, Shape::Rect(r) if r.blur_width == 0.0
-                    && r.rect.height() == COTE + 2.0 * ANNEAU
-                    && r.fill == chrome)
-            });
-            assert_eq!(anneaux.count(), usize::from(choisi));
         }
     }
 }

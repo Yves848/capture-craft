@@ -182,7 +182,7 @@ Radius: macos-controle 7px, macos-capsule 50%, macos-menu 10px, macos-fenetre 22
 North Star: « Chez soi »
 Rules:
 - The System Accent Rule. L'accent est celui du système, et c'est la seule couleur
-- The Colour Helps Rule. Sur un bouton flottant, la couleur aide à viser ; elle ne dit rien à
+- The Colour Helps Rule. Sur un bouton flottant, la couleur est celle de l'icône, jamais celle
 - The Contrast Floor Rule. Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
 - The Named Role Rule. Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il
 - The One Family Rule. La police du système, deux graisses, ses tailles.
@@ -190,7 +190,7 @@ Rules:
 - The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande : chaque bouton a
 - The One Filled Button Rule. Un seul contrôle est plein de l'accent par fenêtre : Copier.
 - The Drawn Icon Rule. Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
-- The Gesture Not Decoration Rule. Au survol, une icône fait le geste de son outil ; elle
+- The Gesture Not Decoration Rule. Au survol, une icône au trait fait le geste de son outil ; elle
 Elevation:
 - Dialogue :
 - Bandeau :
@@ -207,11 +207,12 @@ Map: app/src/natif.rs
 Map: app/src/composants.rs
 Map: app/src/flottant.rs
 Map: app/src/icones.rs
-Map: app/src/icones/vives.rs
+Map: app/src/icones/images.rs
+Map: app/icones/README.md
 Map: app/src/plateforme.rs
 Map: app/src/appli.rs
 Map: docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md
 Map: docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md
 Map: docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md
-Map: docs/adr/0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md
+Map: docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md
 Full: .impeccable/design-full.md (read a section when you need its detail)

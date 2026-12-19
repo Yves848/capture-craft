@@ -1189,17 +1189,17 @@
       "Le thème du système, clair ou sombre ; `CAPTURE_CRAFT_THEME=clair|sombre` l'impose.",
       "L'accent du système, lu au lancement, avec une encre posée dessus qui reste lisible.",
       "Le contraste augmenté de macOS et la réduction des animations des trois systèmes, suivis.",
-      "Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS."
+      "Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS et sur les boutons flottants, qui ont des images."
     ],
     "rules": [
       {
         "name": "The System Accent Rule",
-        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome, hors des boutons flottants, qui ont celle de leur icône (ADR 0062). Il dit « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.",
+        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome ; les icônes des boutons flottants, des images, ont les leurs (ADR 0063). Il dit « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.",
         "section": "colors"
       },
       {
         "name": "The Colour Helps Rule",
-        "body": "Sur un bouton flottant, la couleur aide à viser ; elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord d'encre de 2, un bouton éteint à son absence de couleur. Deux outils voisins n'ont jamais la même.",
+        "body": "Sur un bouton flottant, la couleur est celle de l'icône, jamais celle du bouton : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord de 2, un bouton éteint à son icône grise et en retrait.",
         "section": "colors"
       },
       {
@@ -1224,12 +1224,12 @@
       },
       {
         "name": "The Drawn Icon Rule",
-        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son dessin en couleurs dans `app/src/icones/vives.rs`. Elle n'est jamais une icône du système.",
+        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son image, claire et sombre, dans `app/icones/` (ADR 0063). Elle n'est jamais une icône du système.",
         "section": "components"
       },
       {
         "name": "The Gesture Not Decoration Rule",
-        "body": "Au survol, une icône fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.",
+        "body": "Au survol, une icône au trait fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'un bouton flottant n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.",
         "section": "components"
       }
     ],

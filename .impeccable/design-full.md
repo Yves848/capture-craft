@@ -199,9 +199,9 @@ chacune fait le geste de son outil : la flèche s'allonge, le rectangle s'étire
 se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son
 icône devient une coche.
 
-Dans l'éditeur et la sélection, les boutons sont en couleurs : chacun est teinté de celle de son
-icône, un petit objet plein (`icones/vives.rs`, ADR 0062, issue #87). On vise un outil par sa
-couleur. Partout ailleurs, l'image de l'utilisateur reste la seule chose vive de l'écran.
+Dans l'éditeur et la sélection, l'icône d'un bouton est l'image d'un petit objet en volume
+(`app/icones/`, ADR 0063, issue #87), sur un bouton neutre. On vise un outil par son objet. Partout
+ailleurs, l'image de l'utilisateur reste la seule chose vive de l'écran.
 
 **Key Characteristics:**
 - L'allure du système qui fait tourner l'application ; `CAPTURE_CRAFT_SYSTEME=macos|windows|linux`
@@ -210,7 +210,8 @@ couleur. Partout ailleurs, l'image de l'utilisateur reste la seule chose vive de
 - Le thème du système, clair ou sombre ; `CAPTURE_CRAFT_THEME=clair|sombre` l'impose.
 - L'accent du système, lu au lancement, avec une encre posée dessus qui reste lisible.
 - Le contraste augmenté de macOS et la réduction des animations des trois systèmes, suivis.
-- Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS.
+- Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS et sur les boutons
+  flottants, qui ont des images.
 
 ## Sur le Mac : les contrôles du système
 
@@ -318,12 +319,12 @@ chrome.
 
 ### Named Rules
 **The System Accent Rule.** L'accent est celui du système, et c'est la seule couleur
-saturée du chrome, hors des boutons flottants, qui ont celle de leur icône (ADR 0062). Il dit
+saturée du chrome ; les icônes des boutons flottants, des images, ont les leurs (ADR 0063). Il dit
 « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.
 
-**The Colour Helps Rule.** Sur un bouton flottant, la couleur aide à viser ; elle ne dit rien à
-elle seule. L'outil en main se reconnaît à son bord d'encre de 2, un bouton éteint à son absence
-de couleur. Deux outils voisins n'ont jamais la même.
+**The Colour Helps Rule.** Sur un bouton flottant, la couleur est celle de l'icône, jamais celle
+du bouton : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son
+bord de 2, un bouton éteint à son icône grise et en retrait.
 
 **The Contrast Floor Rule.** Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
 `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`. Les exceptions sont
@@ -365,7 +366,7 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 |---|---|
 | Rangée de la barre | 56 |
 | Rangée de l'état | 46, sa pastille 30 |
-| Bouton d'icône | 34 × 34, icône 18, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
+| Bouton d'icône | 34 × 34, icône 24, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
 | Entre deux groupes | 13, un filet au milieu |
 | Marge | 12 |
 | Largeur utile de la barre | 1240, centrée dans une fenêtre plus large |
@@ -459,19 +460,17 @@ garde ses angles droits : c'est l'image de l'utilisateur.
 
 ### Contrôles flottants
 L'éditeur et la sélection, sous les trois systèmes (`flottant.rs`). Le fond est le chrome du
-système, teinté de la couleur de l'icône (`flottant::teinte`) ; il est opaque partout :
+système, sans autre couleur (`flottant::teinte`) ; il est opaque partout, et une ombre le détache
+de l'écran figé :
 
 | | Fond | Bord |
 |---|---|---|
-| Au repos | 13 % de la couleur | le trait de l'icône, 1 |
-| Survolé | 19 % | le même |
-| Pressé | 25 % | le même |
-| Choisi | 28 %, jusqu'à 34 % pressé | l'encre, 2 |
-| Éteint | 2 % d'encre | 16 % d'encre, 1 |
+| Au repos | le chrome | 26 % d'encre, 34 % en sombre, 1 |
+| Survolé | 5 % d'encre | 24 points de plus |
+| Pressé | 11 % d'encre | le même |
+| Choisi | 12 % d'accent, 18 % en sombre, 8 points de plus pressé | l'accent, 2 |
+| Éteint | 2 % d'encre | la moitié du repos, 1 |
 | Principal | l'accent | l'accent |
-
-- **Huit couleurs** (`vives::Vive`) : rouge, orange, jaune, vert, turquoise, bleu, violet, rose.
-  Chacune a un plein, et un trait par thème. Les bascules de la toile sont turquoise.
 
 - **Pastille** : le chrome, bordée de l'accent, coins de 10. Un message d'échec la borde de
   `erreur`, avec l'icône d'alerte.
@@ -479,9 +478,9 @@ système, teinté de la couleur de l'icône (`flottant::teinte`) ; il est opaque
   sur une image.
 - **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent, à 7 du bord.
 
-Des tests tiennent ces teintes dans les six jeux, pour les huit couleurs et dans chaque état : le
-texte à 4,5:1 et le trait de l'icône à 3:1 sur leur bouton, le bord du choix à 3:1 sur la toile,
-le pointillé à 3:1 sur la toile.
+Des tests tiennent ces teintes dans les six jeux et dans chaque état : le texte à 4,5:1 sur son
+bouton, le bord du choix et le pointillé à 3:1 sur la toile, le bouton à 1,5:1 de tout gris de
+l'écran figé.
 
 ### Barre de la sélection
 - **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, et
@@ -658,12 +657,12 @@ jeu :
 - chaque icône reste dans son carré ;
 - chaque icône animée change entre le repos et le survol.
 
-**Sur un bouton flottant, en couleurs** (`icones/vives.rs`, ADR 0062) : les outils, les modes, le
-fichier, l'historique et les sorties y sont de petits objets pleins, sur la même grille, à 23 dans
-un bouton de 34 — un crayon orange à gomme rose, un dossier jaune, un tampon. Dégradé du haut vers
-le bas, contour de 1 à 2 de la couleur de l'icône, même geste au survol. Un réglage — épaisseur,
-style, forme — garde son dessin au trait, dans la couleur de son outil. Sur l'accent, et éteinte,
-une icône n'a que l'encre de son bouton. `planche`, un essai à la demande, en écrit l'image.
+**Sur un bouton flottant, une image** (`icones/images.rs`, ADR 0063) : les outils, les modes, le
+fichier, l'historique et les sorties y sont de petits objets en volume, à 24 dans un bouton de
+34 — un crayon, un dossier jaune, un tampon de bois. Chacun a deux images de 128 × 128, pour le
+thème clair et pour le sombre, réduites à la taille exacte de l'écran. Éteinte, l'image est grise, à
+38 %. Un réglage — épaisseur, style, forme — garde son dessin au trait, à 20, dans l'encre. Pour en
+ajouter une : `app/icones/README.md`.
 
 ### Icône de l'application
 Elle est tracée dans le code (`app/src/icone_application.rs`) :
@@ -676,11 +675,12 @@ Sous macOS, elle tient dans la grille d'Apple. L'alerte de macOS la montre à 56
 ### Named Rules
 **The Drawn Icon Rule.** Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
 grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton
-flottant la montre, elle a aussi son dessin en couleurs dans `app/src/icones/vives.rs`. Elle
+flottant la montre, elle a aussi son image, claire et sombre, dans `app/icones/` (ADR 0063). Elle
 n'est jamais une icône du système.
 
-**The Gesture Not Decoration Rule.** Au survol, une icône fait le geste de son outil ; elle
-ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
+**The Gesture Not Decoration Rule.** Au survol, une icône au trait fait le geste de son outil ; elle
+ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'un bouton
+flottant n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.
 
 ## Do's and Don'ts
 
@@ -704,7 +704,7 @@ ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
 - **Don't** chercher la police d'un autre système.
 - **Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un
   glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024) ; l'éditeur,
-  sous macOS aussi, montre les icônes dessinées.
+  sous macOS aussi, montre les siennes.
 - **Don't** arrondir la capture ni la recadrer pour l'interface.
 
 ## Écarts connus

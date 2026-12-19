@@ -5203,14 +5203,12 @@ mod tests {
         Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace, ZoneMasque,
     };
 
-    /// Dans la barre, deux outils voisins n'ont pas la même couleur (issue #87) : on vise
-    /// celui qu'on veut sans lire son icône.
+    /// Chaque outil de la barre montre une image (issue #87) : un outil ajouté sans la sienne y
+    /// paraîtrait au trait, terne parmi les autres.
     #[test]
-    fn deux_outils_voisins_n_ont_pas_la_meme_couleur() {
-        use crate::icones::vives::Vive;
-        for paire in Outil::TOUS.windows(2) {
-            let [a, b] = [paire[0], paire[1]].map(|o| Vive::de(super::icone_de(o)));
-            assert_ne!(a, b, "{paire:?}");
+    fn chaque_outil_a_son_image() {
+        for outil in Outil::TOUS {
+            assert!(crate::icones::images::existe(super::icone_de(outil)), "{outil:?}");
         }
     }
 

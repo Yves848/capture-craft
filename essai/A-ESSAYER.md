@@ -41,18 +41,18 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**Des boutons en couleurs, avec de nouvelles icônes**
-([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur le Mac, sur un PC
-et sous Linux :
+**De nouvelles icônes, en volume, sur les boutons**
+([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Elles remplacent le
+premier jeu, refusé. Sur le Mac, sur un PC et sous Linux :
 
-1. lance une capture : en haut, les quatre modes ont chacun leur couleur, et celui en cours un bord
-   plus épais ;
+1. lance une capture : en haut, les quatre modes ont leur icône, et celui en cours est cerné de bleu
+   — ta couleur d'accentuation ;
 2. trace une zone : la barre d'outils se voit d'un coup d'œil, sur un écran clair comme sur un
-   sombre. Passe la souris sur les outils : chaque icône fait toujours son geste ;
+   sombre. Passe la souris sur les outils : l'icône se soulève un peu ;
 3. prends un outil, puis un autre : celui en main est cerné ;
-4. ouvre une capture dans l'éditeur : mêmes boutons, mêmes couleurs. Change le thème du système,
-   clair puis sombre, et regarde si tout se lit ;
-5. dis si une icône ne se comprend pas, ou si la barre distrait de l'image.
+4. ouvre une capture dans l'éditeur : mêmes boutons. Change le thème du système, clair puis sombre :
+   les icônes suivent ;
+5. dis si une icône ne se comprend pas, ou si elles distraient de l'image.
 
 **Jamais vu** : un vrai écran Windows, un vrai Hyprland.
 
