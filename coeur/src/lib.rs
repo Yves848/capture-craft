@@ -37,6 +37,7 @@ mod cadre;
 mod chemin;
 mod configuration;
 mod couleur;
+mod detachement;
 mod detourage;
 mod document;
 mod erreur;
@@ -76,6 +77,7 @@ pub use configuration::{
     VERSION_CONFIGURATION, est_un_code_de_langue,
 };
 pub use couleur::Couleur;
+pub use detachement::Detachee;
 pub use detourage::{Detourage, TOLERANCE_PAR_DEFAUT, decouper, detourer};
 pub use document::{
     Alignement, Annotation, Document, FORMAT, FormeDeBulle, GRAIN_MIN_PIXELISATION,

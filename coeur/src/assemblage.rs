@@ -433,7 +433,7 @@ impl Document {
     /// Les repères de la base, une fois ce qui reste de sa capture posé en `coin` : ceux qui
     /// tombent dans ce qui est coupé ne désignent plus rien. Ceux de la pièce n'y sont pas,
     /// comme son cadre.
-    fn reperes_ramenes(&self, coin: PointPx) -> Option<Reperes> {
+    pub(crate) fn reperes_ramenes(&self, coin: PointPx) -> Option<Reperes> {
         let zone = self.zone_gardee();
         let ramener = |valeurs: &[f32], debut: u32, cote: u32, coin: u32| {
             valeurs
