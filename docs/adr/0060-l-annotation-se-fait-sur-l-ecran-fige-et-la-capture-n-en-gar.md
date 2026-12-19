@@ -1,7 +1,7 @@
 # ADR 0060 — L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone
 
 - **Date** : 2026-12-19
-- **Statut** : accepté
+- **Statut** : accepté, amendé par ADR 0061 (un réglage écrit avant elle)
 - **Portée** : ce qui suit un tracé (`app/src/chaine.rs`), l'éditeur (`app/src/appli.rs`), le
   détachement de la zone gardée (`coeur/src/detachement.rs`), l'action `sur_l_ecran` de la
   configuration (version 11). Revient sur une option écartée de
