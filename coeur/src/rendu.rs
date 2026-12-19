@@ -63,7 +63,8 @@ pub fn aplatir_avec(
 #[derive(Clone, Debug)]
 pub struct OrigineChargee {
     sha256: String,
-    image: ImageRvba,
+    /// Partagée : un écran figé pèse des dizaines de mégaoctets.
+    image: Arc<ImageRvba>,
     avertissements: Vec<Avertissement>,
     entour: Memoire,
 }
@@ -111,7 +112,7 @@ impl OrigineChargee {
         let lue = decoder_png(octets_png)?;
         Ok(OrigineChargee {
             sha256: origine.sha256.clone(),
-            image: lue.image,
+            image: Arc::new(lue.image),
             avertissements: lue.avertissements,
             entour: Memoire::default(),
         })
@@ -119,7 +120,7 @@ impl OrigineChargee {
 
     /// L'image d'un assemblage, que le cœur vient d'encoder lui-même : ses octets ont
     /// l'empreinte `sha256` par construction, il n'y a rien à relire.
-    pub(crate) fn assemblee(sha256: String, image: ImageRvba) -> Self {
+    pub(crate) fn assemblee(sha256: String, image: Arc<ImageRvba>) -> Self {
         OrigineChargee {
             sha256,
             image,

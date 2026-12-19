@@ -416,7 +416,8 @@ impl Document {
             reperes: self.reperes_ramenes(accolement.base),
         };
         document.valider()?;
-        let origine = OrigineChargee::assemblee(document.origine.sha256.clone(), accolement.image);
+        let origine =
+            OrigineChargee::assemblee(document.origine.sha256.clone(), accolement.image.into());
         Ok(Assemblage {
             document,
             png,

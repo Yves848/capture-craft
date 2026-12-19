@@ -13,6 +13,7 @@
 //! haut ou la gauche, une loupe dont le détail est dehors — fait entrer toutes les
 //! annotations dans l'image : elles se dessinent les unes sur les autres, dans leur ordre.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::rendu::OrigineChargee;
@@ -43,7 +44,7 @@ impl OrigineChargee {
     ///
     /// Un document qui porte cette origine ne s'écrit pas : aucun fichier ne lui répond. Ce
     /// qui se range s'encode, et prend l'empreinte de ses octets.
-    pub fn en_memoire(fichier: &str, image: ImageRvba) -> (Origine, OrigineChargee) {
+    pub fn en_memoire(fichier: &str, image: Arc<ImageRvba>) -> (Origine, OrigineChargee) {
         let rang = EN_MEMOIRE.fetch_add(1, Ordering::Relaxed);
         let sha256 = empreinte_sha256(format!("capture-craft, image en mémoire {rang}").as_bytes());
         let origine = Origine {
@@ -69,7 +70,7 @@ impl OrigineChargee {
             .collect::<Option<Vec<_>>>();
         if let Some(annotations) = modifiables {
             let (origine, chargee) =
-                OrigineChargee::en_memoire(nom, decouper(self.image(), Some(zone))?);
+                OrigineChargee::en_memoire(nom, decouper(self.image(), Some(zone))?.into());
             let detache = Document {
                 origine,
                 annotations,
@@ -92,7 +93,7 @@ impl OrigineChargee {
             cadre: None,
             ..document.clone()
         })?;
-        let (origine, chargee) = OrigineChargee::en_memoire(nom, image);
+        let (origine, chargee) = OrigineChargee::en_memoire(nom, image.into());
         Ok(Detachee {
             document: Document {
                 origine,
@@ -188,7 +189,7 @@ mod tests {
 
     /// L'écran figé, annoté, la zone pour rognage : ce que tient la session.
     fn session(annotations: Vec<Annotation>) -> (Document, OrigineChargee) {
-        let (origine, chargee) = OrigineChargee::en_memoire("ecran.png", ecran());
+        let (origine, chargee) = OrigineChargee::en_memoire("ecran.png", ecran().into());
         let (mut document, _) =
             Document::nouveau("ecran.png", &encoder_png(&ecran()).unwrap()).unwrap();
         document.origine = origine;
@@ -448,7 +449,7 @@ mod tests {
     #[test]
     fn chaque_image_en_memoire_a_son_identite() {
         let (document, _) = session(Vec::new());
-        let (_, autre) = OrigineChargee::en_memoire("ecran.png", ecran());
+        let (_, autre) = OrigineChargee::en_memoire("ecran.png", ecran().into());
         assert!(matches!(
             autre.aplatir(&document),
             Err(Erreur::OrigineDifferente(_))
