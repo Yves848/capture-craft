@@ -38,7 +38,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0032](0032-le-cadre-pose-d-office-s-ecrit-dans-la-configuration-comme-un.md) | Le cadre posé d'office s'écrit dans la configuration comme un style de l'éditeur, et se dessine à chaque capture | proposé | 2026-11-20 |
 | [0033](0033-chaque-vignette-est-une-fenetre-fille-retrouvee-par-son-titre.md) | Chaque vignette est une fenêtre fille, retrouvée par son titre ; la fenêtre principale tient la pile | proposé | 2026-11-20 |
 | [0034](0034-la-fleche-courbe-passe-par-son-milieu-le-texte-encadre-a-son-fond-version-3.md) | La flèche courbe passe par son milieu, le texte encadré a son fond : la version 3 du format | proposé | 2026-11-21 |
-| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé, complété par ADR 0043, amendé par ADR 0053 (la capture pour le presse-papiers) | 2026-11-21 |
+| [0035](0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md) | Un préréglage est un raccourci, un mode et des actions, qui remplacent celles de chaque capture | proposé, complété par ADR 0043, amendé par ADR 0053 (la capture pour le presse-papiers), amendé par ADR 0060 (l'action `sur_l_ecran`) | 2026-11-21 |
 | [0036](0036-une-capture-accolee-a-une-autre-fait-une-nouvelle-image-d-origine.md) | Une capture accolée à une autre fait une nouvelle image d'origine ; le format ne change pas | proposé | 2026-11-21 |
 | [0037](0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md) | Le projecteur, la loupe, la bulle et le fond dégradé : la version 4 du format | proposé | 2026-11-21 |
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
@@ -53,7 +53,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé, amendé par l'ADR 0052 et l'ADR 0054 | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |
-| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé, complété par ADR 0058 (les poignées d'une zone posée) | 2026-12-01 |
+| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé, complété par ADR 0058 (les poignées d'une zone posée), amendé par ADR 0060 (la zone prise s'annote sur place) | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 | [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
 | [0053](0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md) | Ctrl tenue, la capture va au presse-papiers seulement ; sa vignette la garde en mémoire le temps d'un délai | proposé | 2026-12-08 |
@@ -61,8 +61,9 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
 | [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
-| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | proposé | 2026-12-19 |
+| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | proposé, amendé par ADR 0060 (l'annotation sur l'écran figé) | 2026-12-19 |
 | [0059](0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) | Le rognage est une zone gardée du document, posée après les masques | accepté | 2026-12-19 |
+| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | proposé | 2026-12-19 |
 
-<!-- Dernier numéro attribué : 59 -->
+<!-- Dernier numéro attribué : 60 -->
 
