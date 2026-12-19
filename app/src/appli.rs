@@ -5203,6 +5203,17 @@ mod tests {
         Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace, ZoneMasque,
     };
 
+    /// Dans la barre, deux outils voisins n'ont pas la même couleur (issue #87) : on vise
+    /// celui qu'on veut sans lire son icône.
+    #[test]
+    fn deux_outils_voisins_n_ont_pas_la_meme_couleur() {
+        use crate::icones::vives::Vive;
+        for paire in Outil::TOUS.windows(2) {
+            let [a, b] = [paire[0], paire[1]].map(|o| Vive::de(super::icone_de(o)));
+            assert_ne!(a, b, "{paire:?}");
+        }
+    }
+
     /// La barre de réglages ne montre que ce qui agit : la couleur d'un masque n'en a aucune,
     /// et la taille d'un texte est la hauteur de ses lettres. Une annotation choisie l'emporte
     /// sur l'outil en main.

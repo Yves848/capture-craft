@@ -1,6 +1,6 @@
 //! L'annotation sur l'écran figé (issue #83, ADR 0060) : l'éditeur, sans sa fenêtre. La zone
 //! qu'on vient de prendre reste où elle est, à sa taille ; le reste de l'écran est voilé
-//! autour d'elle, et les contrôles flottent par-dessus, translucides.
+//! autour d'elle, et les contrôles flottent par-dessus.
 //!
 //! C'est le même [`Appli`], avec les mêmes outils et le même historique : son image d'origine
 //! est l'écran entier, et la zone en est le rognage. Ce qui n'a de sens que pour un fichier

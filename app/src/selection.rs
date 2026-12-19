@@ -78,7 +78,8 @@ use crate::capture::geometrie::{
 use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::flottant::{self, Prise, curseur_de_la_prise, prise_sous};
-use crate::icones::{self, Icone};
+use crate::icones::Icone;
+use crate::icones::vives::{self, Boite, Vive};
 use crate::langue::tr;
 use crate::plateforme;
 
@@ -608,7 +609,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
         } else {
             0.0
         };
-        10.0 + 18.0 + 6.0 + largeur_texte(ctx, libelle(mode), m.texte) + touche + 12.0
+        6.0 + flottant::ICONE + 5.0 + largeur_texte(ctx, libelle(mode), m.texte) + touche + 11.0
     };
     let proportions = (c.mode == Mode::Zone).then(|| {
         let libelle = c.contrainte.libelle();
@@ -1386,6 +1387,9 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
+/// Les proportions règlent la zone : elles en ont la couleur.
+const PROPORTIONS: Vive = Vive::de(Icone::Viseur);
+
 /// La barre des modes : un bouton flottant par mode, sa lettre dessus, celui du mode en cours
 /// au bord plein ; puis le bouton des proportions, en mode zone.
 fn dessiner_la_barre(
@@ -1409,35 +1413,36 @@ fn dessiner_la_barre(
         crate::composants::relancer(ctx, survole, t);
         t
     };
-    let fond = |r: Rect, choisi: bool, survol: f32| {
+    let fond = |r: Rect, couleur: Vive, choisi: bool, survol: f32| {
         let t = flottant::teinte(
             &j,
+            couleur,
             flottant::Etat {
                 choisi,
                 survol,
                 ..Default::default()
             },
-        )
-        .sur_l_ecran();
+        );
+        flottant::detacher(peintre, r, &j, choisi);
         flottant::poser(peintre, r, flottant::ARRONDI, &t);
         t
     };
     for &(mode_ici, r) in &b.modes {
         let survol = survol_anime(libelle(mode_ici), r);
-        let t = fond(r, mode_ici == mode, survol);
         let icone = match mode_ici {
             Mode::Zone => Icone::Viseur,
             Mode::Fenetre => Icone::Fenetre,
             Mode::Ecran => Icone::Ecran,
             Mode::Texte => Icone::Texte,
         };
+        let t = fond(r, Vive::de(icone), mode_ici == mode, survol);
         let carre = Rect::from_min_size(
-            egui::pos2(r.left() + 10.0, r.center().y - 9.0),
-            Vec2::splat(18.0),
+            egui::pos2(r.left() + 6.0, r.center().y - flottant::ICONE / 2.0),
+            Vec2::splat(flottant::ICONE),
         );
-        icones::dessiner(peintre, carre, icone, t.encre, t.fond, survol);
+        vives::dessiner(peintre, carre, icone, Boite::vive(&j), t.fond, survol);
         let texte = peintre.text(
-            egui::pos2(carre.right() + 6.0, r.center().y),
+            egui::pos2(carre.right() + 5.0, r.center().y),
             Align2::LEFT_CENTER,
             libelle(mode_ici),
             FontId::proportional(m.texte),
@@ -1465,7 +1470,12 @@ fn dessiner_la_barre(
         }
     }
     if let Some((r, libelle)) = &b.proportions {
-        let t = fond(*r, menu_ouvert, survol_anime("proportions", *r));
+        let t = fond(
+            *r,
+            PROPORTIONS,
+            menu_ouvert,
+            survol_anime("proportions", *r),
+        );
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
@@ -1496,8 +1506,9 @@ fn dessiner_le_menu(
     let peintre = ui.painter().clone();
     let fond = flottant::Teinte {
         fond: j.fenetre,
-        bord: flottant::teinte(&j, flottant::Etat::default()).bord,
+        bord: flottant::teinte(&j, PROPORTIONS, flottant::Etat::default()).bord,
         encre: j.texte,
+        epaisseur: 1.0,
     };
     flottant::poser(&peintre, menu.cadre, flottant::ARRONDI_PASTILLE, &fond);
     let survole = |r: Rect| pointeur.is_some_and(|p| r.contains(p));
@@ -1507,6 +1518,7 @@ fn dessiner_le_menu(
         if choisi || toujours || survol > 0.0 {
             let t = flottant::teinte(
                 &j,
+                PROPORTIONS,
                 flottant::Etat {
                     choisi,
                     survol,
