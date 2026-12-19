@@ -16,29 +16,29 @@
 //! sur elle seule — voir [`eclairer`]. Un document n'a qu'un voile : celui de la pièce, s'il
 //! diffère, prend celui de la base, comme son cadre.
 
+use std::borrow::Cow;
+
 use crate::cadre::PIXELS_MAX;
 use crate::rendu::OrigineChargee;
 use crate::{
-    Annotation, Cote, Couleur, Document, Erreur, ImageRvba, Origine, PointPx, Rect, Reperes,
-    Silhouette, empreinte_sha256, encoder_png,
+    Annotation, Cote, Couleur, Document, Erreur, ImageRvba, Origine, PointPx, Rect, RectPx,
+    Reperes, Silhouette, decouper, empreinte_sha256, encoder_png,
 };
 
-/// Ce qu'on accole : une image, et les annotations qui la désignent s'il y en a.
+/// Ce qu'on accole : une image, et le document qui l'annote s'il y en a un.
 #[derive(Clone, Copy, Debug)]
-pub struct Piece<'a> {
-    image: &'a ImageRvba,
-    annotations: &'a [Annotation],
-    cadre: bool,
+pub struct Piece<'a>(Source<'a>);
+
+#[derive(Clone, Copy, Debug)]
+enum Source<'a> {
+    Image(&'a ImageRvba),
+    Document(&'a Document, &'a OrigineChargee),
 }
 
 impl<'a> Piece<'a> {
     /// Une image quelconque, sans document : ses pixels, tels quels.
     pub fn image(image: &'a ImageRvba) -> Piece<'a> {
-        Piece {
-            image,
-            annotations: &[],
-            cadre: false,
-        }
+        Piece(Source::Image(image))
     }
 
     /// Une capture et son document : son image d'origine et ses annotations. Refusée si
@@ -49,12 +49,78 @@ impl<'a> Piece<'a> {
         // Lu d'un fichier, il l'est déjà ; construit en mémoire, peut-être pas. Un masque qui
         // ne couvre rien dans sa pièce couvrirait, décalé, une autre capture.
         document.valider()?;
-        Ok(Piece {
-            image: origine.image(),
-            annotations: &document.annotations,
-            cadre: document.cadre.is_some(),
-        })
+        Ok(Piece(Source::Document(document, origine)))
     }
+}
+
+/// Ce qu'une capture apporte à un assemblage : les pixels de ce qui en reste, et ses
+/// annotations, mesurées depuis le coin de ces pixels.
+struct Apport<'a> {
+    image: Cow<'a, ImageRvba>,
+    annotations: Cow<'a, [Annotation]>,
+    /// Les annotations sont entrées dans les pixels.
+    aplaties: bool,
+}
+
+/// Ce que `document` apporte. Recadrée, sa capture s'accole telle qu'on la voit (ADR 0059) :
+/// rien de ce qui est coupé ne passe dans l'assemblage.
+///
+/// Les annotations qui tiennent toutes dans ce qui reste s'y ramènent, et restent
+/// modifiables. Qu'une seule en dépasse, et elles entrent dans les pixels : un masque à cheval
+/// n'a pas d'écriture une fois son coin hors de l'image, une loupe perdrait le détail qu'elle
+/// lisait, une flèche coupée reparaîtrait entière sur l'autre capture. Toutes, et pas elle
+/// seule : elles se dessinent les unes sur les autres, dans leur ordre.
+fn apport<'a>(document: &'a Document, origine: &'a OrigineChargee) -> Result<Apport<'a>, Erreur> {
+    let Some(zone) = document.rognage else {
+        return Ok(Apport {
+            image: Cow::Borrowed(origine.image()),
+            annotations: Cow::Borrowed(&document.annotations),
+            aplaties: false,
+        });
+    };
+    let ramenees: Option<Vec<Annotation>> = document
+        .annotations
+        .iter()
+        .map(|a| ramenee(a, zone))
+        .collect();
+    Ok(match ramenees {
+        Some(annotations) => Apport {
+            image: Cow::Owned(decouper(origine.image(), Some(zone))?),
+            annotations: Cow::Owned(annotations),
+            aplaties: false,
+        },
+        None => Apport {
+            image: Cow::Owned(origine.aplatir(&Document {
+                cadre: None,
+                ..document.clone()
+            })?),
+            annotations: Cow::Borrowed(&[]),
+            aplaties: true,
+        },
+    })
+}
+
+/// `annotation` mesurée depuis le coin de `zone`, si elle y tient tout entière, avec ce
+/// qu'elle lit.
+fn ramenee(annotation: &Annotation, zone: RectPx) -> Option<Annotation> {
+    let tient = |r: Rect| {
+        let (x0, y0) = (zone.x as f32, zone.y as f32);
+        r.x >= x0
+            && r.y >= y0
+            && r.x + r.largeur <= x0 + zone.largeur as f32
+            && r.y + r.hauteur <= y0 + zone.hauteur as f32
+    };
+    let lue = match annotation {
+        Annotation::Loupe { zone: lue, .. } => tient(Rect {
+            x: lue.x as f32,
+            y: lue.y as f32,
+            largeur: lue.largeur as f32,
+            hauteur: lue.hauteur as f32,
+        }),
+        _ => true,
+    };
+    (lue && tient(annotation.boite()?))
+        .then(|| annotation.decalee(-i64::from(zone.x), -i64::from(zone.y)))?
 }
 
 /// Deux images côte à côte, et où chacune est tombée.
@@ -171,6 +237,9 @@ pub struct Assemblage {
     /// La pièce avait un projecteur d'un autre voile que celui de la capture : il prend le
     /// sien, plus léger ou plus dense qu'avant.
     pub voile_change: bool,
+    /// Les annotations d'une capture recadrée sont entrées dans l'image : l'une au moins
+    /// dépassait de ce qui en reste (ADR 0059). Elles ne se modifient plus.
+    pub annotations_aplaties: bool,
 }
 
 /// Le voile du premier projecteur de `annotations`, s'il y en a un.
@@ -277,12 +346,23 @@ impl Document {
         cote: Cote,
     ) -> Result<Assemblage, Erreur> {
         origine.verifier_pour(self)?;
-        let base = origine.image();
-        let place = placement(
-            (base.largeur(), base.hauteur()),
-            (piece.image.largeur(), piece.image.hauteur()),
-            cote,
-        )?;
+        let base = apport(self, origine)?;
+        let (venue, cadre_ecarte) = match piece.0 {
+            Source::Image(image) => (
+                Apport {
+                    image: Cow::Borrowed(image),
+                    annotations: Cow::Borrowed(&[]),
+                    aplaties: false,
+                },
+                false,
+            ),
+            Source::Document(document, origine) => {
+                (apport(document, origine)?, document.cadre.is_some())
+            }
+        };
+        let taille = |a: &Apport| (a.image.largeur(), a.image.hauteur());
+        let (taille_base, taille_piece) = (taille(&base), taille(&venue));
+        let place = placement(taille_base, taille_piece, cote)?;
         // Le cadre de la base entoure l'assemblage : s'il dépasse alors ce que l'outil rend,
         // le refus vient avant d'allouer et d'encoder une image qui ne servirait pas.
         if let Some(cadre) = &self.cadre {
@@ -291,7 +371,7 @@ impl Document {
                 .map_err(|raison| Erreur::DocumentInvalide(format!("cadre : {raison}")))?;
         }
         let accolement = Accolement {
-            image: poser(base, piece.image, &place)?,
+            image: poser(&base.image, &venue.image, &place)?,
             base: place.base,
             piece: place.piece,
         };
@@ -300,7 +380,7 @@ impl Document {
                 .iter()
                 .enumerate()
                 .map(|(i, a)| {
-                    a.decalee(en.x, en.y).ok_or_else(|| {
+                    a.decalee(en.x.into(), en.y.into()).ok_or_else(|| {
                         Erreur::DocumentInvalide(format!(
                             "annotation n° {} ({}) de {quoi} : décalée de ({}, {}), elle \
                              sortirait de la grille des pixels",
@@ -314,13 +394,10 @@ impl Document {
                 .collect::<Result<Vec<_>, _>>()
         };
         let (annotations, voile_change) = eclairer(
-            decaler(&self.annotations, accolement.base, "la capture")?,
-            decaler(piece.annotations, accolement.piece, "la pièce")?,
+            decaler(&base.annotations, accolement.base, "la capture")?,
+            decaler(&venue.annotations, accolement.piece, "la pièce")?,
             &place,
-            [
-                (base.largeur(), base.hauteur()),
-                (piece.image.largeur(), piece.image.hauteur()),
-            ],
+            [taille_base, taille_piece],
             cote,
         );
         let png = encoder_png(&accolement.image)?;
@@ -335,20 +412,8 @@ impl Document {
             provenance: self.provenance.clone(),
             annotations,
             cadre: self.cadre.clone(),
-            // Les repères de la base suivent sa capture ; ceux de la pièce n'y sont pas, comme
-            // son cadre.
-            reperes: self.reperes.as_ref().map(|r| Reperes {
-                verticaux: r
-                    .verticaux
-                    .iter()
-                    .map(|x| x + accolement.base.x as f32)
-                    .collect(),
-                horizontaux: r
-                    .horizontaux
-                    .iter()
-                    .map(|y| y + accolement.base.y as f32)
-                    .collect(),
-            }),
+            rognage: None,
+            reperes: self.reperes_ramenes(accolement.base),
         };
         document.valider()?;
         let origine = OrigineChargee::assemblee(document.origine.sha256.clone(), accolement.image);
@@ -358,10 +423,32 @@ impl Document {
             origine,
             base: accolement.base,
             piece: accolement.piece,
-            cadre_ecarte: piece.cadre,
-            densites_differentes: base.densite() != piece.image.densite(),
+            cadre_ecarte,
+            densites_differentes: base.image.densite() != venue.image.densite(),
             voile_change,
+            annotations_aplaties: base.aplaties || venue.aplaties,
         })
+    }
+
+    /// Les repères de la base, une fois ce qui reste de sa capture posé en `coin` : ceux qui
+    /// tombent dans ce qui est coupé ne désignent plus rien. Ceux de la pièce n'y sont pas,
+    /// comme son cadre.
+    fn reperes_ramenes(&self, coin: PointPx) -> Option<Reperes> {
+        let zone = self.zone_gardee();
+        let ramener = |valeurs: &[f32], debut: u32, cote: u32, coin: u32| {
+            valeurs
+                .iter()
+                .map(|v| v - debut as f32)
+                .filter(|v| (0.0..=cote as f32).contains(v))
+                .map(|v| v + coin as f32)
+                .collect()
+        };
+        let reperes = self.reperes.as_ref().map(|r| Reperes {
+            verticaux: ramener(&r.verticaux, zone.x, zone.largeur, coin.x),
+            horizontaux: ramener(&r.horizontaux, zone.y, zone.hauteur, coin.y),
+        });
+        // Des repères vides ne s'écrivent pas.
+        reperes.filter(|r| !r.est_vide())
     }
 }
 
@@ -916,6 +1003,151 @@ mod tests {
             })
         );
         assert_eq!(Document::lire(&a.document.ecrire()).unwrap(), a.document);
+    }
+
+    /// Une capture plus grande que ce qu'on en garde : `annotations`, décalées de (`x`, `y`),
+    /// et la zone de `largeur` × `hauteur` qui les contient.
+    fn recadree(
+        image: &ImageRvba,
+        annotations: &[Annotation],
+        zone: RectPx,
+    ) -> (Document, OrigineChargee) {
+        let decalees = annotations
+            .iter()
+            .map(|a| a.decalee(zone.x.into(), zone.y.into()).unwrap())
+            .collect();
+        let (mut doc, origine) = capture(image, decalees);
+        doc.rognage = Some(zone);
+        doc.valider().unwrap();
+        (doc, origine)
+    }
+
+    const ZONE_DE_LA_BASE: RectPx = RectPx {
+        x: 16,
+        y: 12,
+        largeur: 60,
+        hauteur: 40,
+    };
+    const ZONE_DE_LA_PIECE: RectPx = RectPx {
+        x: 8,
+        y: 20,
+        largeur: 44,
+        hauteur: 52,
+    };
+
+    /// L'ADR 0059 : une capture recadrée s'accole telle qu'on la voit — rien de ce qui est
+    /// coupé ne reparaît —, et ses annotations restent modifiables quand elles tiennent
+    /// toutes dans ce qui reste.
+    #[test]
+    fn une_capture_recadree_s_accole_telle_qu_on_la_voit() {
+        let base = recadree(&bruit(90, 70, 1), &de_tout(60, 40, 7), ZONE_DE_LA_BASE);
+        let piece = recadree(&bruit(70, 80, 2), &de_tout(44, 52, 8), ZONE_DE_LA_PIECE);
+        for cote in Cote::TOUS {
+            let (assemblage, rendu, attendu) = rendus(&base, &piece, cote);
+            assert!(rendu == attendu, "{cote:?}");
+            assert_eq!(assemblage.document.rognage, None);
+            assert_eq!(assemblage.document.annotations.len(), 14);
+            assert!(!assemblage.annotations_aplaties);
+        }
+        // Le voile d'un projecteur s'arrête à ce qui reste de sa capture.
+        let base = recadree(
+            &bruit(90, 70, 1),
+            &de_la_notice(60, 40, VOILE),
+            ZONE_DE_LA_BASE,
+        );
+        for cote in Cote::TOUS {
+            let (assemblage, rendu, attendu) = rendus(&base, &piece, cote);
+            assert!(rendu == attendu, "projecteur, {cote:?}");
+            assert!(!assemblage.annotations_aplaties);
+        }
+    }
+
+    /// Une annotation qui dépasse de ce qui reste ne se décale pas : un masque à cheval
+    /// n'aurait pas d'écriture, une loupe perdrait son détail, et une flèche coupée
+    /// reparaîtrait entière sur l'autre capture. Elles entrent alors dans l'image, et
+    /// l'assemblage le dit.
+    #[test]
+    fn des_annotations_qui_depassent_du_rognage_entrent_dans_l_image() {
+        let a_cheval = masque(
+            10,
+            6,
+            20,
+            20,
+            GenreMasque::Aplat {
+                couleur: Couleur::opaque(0, 0, 0),
+            },
+        );
+        let detail_coupe = Annotation::Loupe {
+            zone: RectPx {
+                x: 1,
+                y: 1,
+                largeur: 8,
+                hauteur: 6,
+            },
+            centre: Point::new(50.0, 34.0),
+            grossissement: 2,
+            forme: Silhouette::Rectangle,
+            trace: Trace {
+                couleur: ROUGE,
+                epaisseur: 1.0,
+            },
+            lien: None,
+        };
+        let coupee = Annotation::Ligne {
+            de: Point::new(30.0, 30.0),
+            vers: Point::new(88.0, 30.0),
+            trace: Trace {
+                couleur: ROUGE,
+                epaisseur: 3.0,
+            },
+            ombre: false,
+        };
+        let piece = recadree(&bruit(70, 80, 2), &de_tout(44, 52, 8), ZONE_DE_LA_PIECE);
+        for (quoi, qui_depasse) in [
+            ("masque", a_cheval),
+            ("loupe", detail_coupe),
+            ("ligne", coupee),
+        ] {
+            let mut base = capture(&bruit(90, 70, 1), vec![qui_depasse]);
+            base.0.rognage = Some(ZONE_DE_LA_BASE);
+            for cote in Cote::TOUS {
+                let (a, rendu, attendu) = rendus(&base, &piece, cote);
+                assert!(rendu == attendu, "{quoi}, {cote:?}");
+                assert!(a.annotations_aplaties, "{quoi}");
+                assert_eq!(a.document.annotations.len(), 7, "celles de la pièce");
+                let (a, rendu, attendu) = rendus(&piece, &base, cote);
+                assert!(rendu == attendu, "{quoi} à la pièce, {cote:?}");
+                assert!(a.annotations_aplaties, "{quoi} à la pièce");
+            }
+        }
+    }
+
+    /// Les repères de la base suivent ce qui en reste ; ceux qui tombent dans ce qui est coupé
+    /// ne désignent plus rien.
+    #[test]
+    fn les_reperes_d_une_base_recadree_suivent_ce_qui_reste() {
+        let (mut doc, origine) = capture(&bruit(40, 30, 1), vec![]);
+        doc.rognage = Some(RectPx {
+            x: 10,
+            y: 5,
+            largeur: 20,
+            hauteur: 20,
+        });
+        doc.reperes = Some(Reperes {
+            verticaux: vec![4.0, 10.0, 22.5, 36.0],
+            horizontaux: vec![2.0],
+        });
+        let piece = bruit(8, 20, 2);
+        let a = doc
+            .accoler(&origine, Piece::image(&piece), Cote::Gauche)
+            .unwrap();
+        assert_eq!(
+            a.document.reperes,
+            Some(Reperes {
+                verticaux: vec![8.0, 20.5],
+                horizontaux: vec![],
+            })
+        );
     }
 
     #[test]

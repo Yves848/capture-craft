@@ -44,7 +44,8 @@ USAGE
                    [--zone X,Y,LARGEUR,HAUTEUR] [--ecraser]
         Écrit une image de travail quadrillée : chaque ligne porte sa coordonnée, en
         pixels de l'image. De quoi placer une annotation sans deviner où elle tombe.
-        Un document s'y voit rendu — annotations et masques, sans son cadre.
+        Un document s'y voit rendu — annotations et masques, sans son cadre. Recadré,
+        il montre ce qui en reste, gradué en pixels de son image d'origine.
         --zone n'en garde que ce rectangle, agrandi s'il est petit : de quoi vérifier
         de près qu'un masque couvre ce qu'il doit couvrir.
         Ce n'est pas une image à partager : celle d'un IMAGE.png montre tout ce
@@ -57,6 +58,8 @@ USAGE
         sa nouvelle image d'origine, ASSEMBLAGE.png. Les annotations des deux suivent
         leur image, masques compris ; le cadre et la provenance sont ceux de la
         capture. Un document s'y donne avec ses annotations ; une image, telle quelle.
+        Recadré, il s'accole tel qu'on le voit : si l'une de ses annotations dépasse
+        de ce qui reste, toutes entrent dans l'image et ne se modifient plus.
         Rien des fichiers donnés n'est remplacé, même avec --ecraser.
 
     ccraft tampons
@@ -96,7 +99,7 @@ USAGE
 
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
-        masques, cadre — tel que cette version de ccraft le lit. « configuration » :
+        masques, rognage, cadre — tel que cette version de ccraft le lit. « configuration » :
         celui du fichier de configuration, filigrane compris.
 
     ccraft --version
@@ -719,8 +722,11 @@ fn reperer(arguments: Arguments) -> Result<Value, Echec> {
 
     // Un document se voit rendu : ses annotations, et ses masques, posés. Sans son cadre :
     // ses coordonnées sont alors celles de l'image aplatie, et le cadre ne recouvre rien de
-    // ce qu'on y vérifie — il se pose après les masques, sans lire l'image (ADR 0018).
-    let (image, avertissements) = if est_un_document {
+    // ce qu'on y vérifie — il se pose après les masques, sans lire l'image (ADR 0018). Sans
+    // son rognage non plus, qui décalerait toutes les coordonnées sans le dire : ce qui reste
+    // d'une capture recadrée est la zone montrée, si l'on n'en demande pas une autre
+    // (ADR 0059).
+    let (image, reste, avertissements) = if est_un_document {
         let texte = fs::read_to_string(&source)
             .map_err(|e| Echec::Refus(format!("{} : {e}", source.display())))?;
         let mut document = Document::lire(&texte)
@@ -734,8 +740,9 @@ fn reperer(arguments: Arguments) -> Result<Value, Echec> {
             )));
         }
         document.cadre = None;
+        let reste = document.rognage.take();
         let aplatie = aplatir(&document, &lire(&origine)?)?;
-        (aplatie.image, aplatie.avertissements)
+        (aplatie.image, reste, aplatie.avertissements)
     } else {
         if meme_fichier(&sortie, &source) {
             return Err(Echec::Refus(format!(
@@ -744,7 +751,7 @@ fn reperer(arguments: Arguments) -> Result<Value, Echec> {
             )));
         }
         let lue = decoder_png(&lire(&source)?)?;
-        (lue.image, lue.avertissements)
+        (lue.image, None, lue.avertissements)
     };
     let mut avertissements = avertissements
         .iter()
@@ -753,11 +760,19 @@ fn reperer(arguments: Arguments) -> Result<Value, Echec> {
 
     let (largeur, hauteur) = (image.largeur(), image.hauteur());
     let zone = match demandee {
-        None => Zone {
-            x: 0,
-            y: 0,
-            largeur,
-            hauteur,
+        None => match reste {
+            Some(r) => Zone {
+                x: r.x,
+                y: r.y,
+                largeur: r.largeur,
+                hauteur: r.hauteur,
+            },
+            None => Zone {
+                x: 0,
+                y: 0,
+                largeur,
+                hauteur,
+            },
         },
         Some(z) => {
             if z.x >= largeur || z.y >= hauteur {
@@ -954,6 +969,13 @@ fn accoler(arguments: Arguments) -> Result<Value, Echec> {
                 .into(),
         );
     }
+    if assemblage.annotations_aplaties {
+        avertissements.push(
+            "une capture recadrée avait une annotation qui dépasse de ce qui en reste : toutes \
+             les siennes sont entrées dans l'image, et ne se modifient plus"
+                .into(),
+        );
+    }
     let avertissements = signaler(&avertissements);
     Ok(json!({
         "commande": "accoler",
@@ -1121,21 +1143,27 @@ fn tamponner(arguments: Arguments) -> Result<Value, Echec> {
     };
     // Le format admet un tampon qui sort de l'image, comme un rectangle : seule sa partie
     // dans l'image se voit. Des coordonnées fausses ne se voient pas plus ; elles se disent.
-    let (l, h) = (
-        document.origine.largeur as f32,
-        document.origine.hauteur as f32,
-    );
+    // D'une capture recadrée, on ne voit que ce qui en reste.
+    let visible = document.zone_gardee();
+    let (l, h) = (visible.largeur, visible.hauteur);
+    let (gauche, haut) = (visible.x as f32, visible.y as f32);
+    let (droite_visible, bas_visible) = (gauche + l as f32, haut + h as f32);
+    let quoi = match document.rognage {
+        Some(_) => format!(
+            "de ce qui reste de l'image, {},{},{l},{h}",
+            visible.x, visible.y
+        ),
+        None => format!("de l'image, qui fait {l} × {h}"),
+    };
     let mut avertissements = Vec::new();
     if let Some(boite) = tampon.boite() {
         let (droite, bas) = (boite.x + boite.largeur, boite.y + boite.hauteur);
-        if droite <= 0.0 || bas <= 0.0 || boite.x >= l || boite.y >= h {
+        if droite <= gauche || bas <= haut || boite.x >= droite_visible || boite.y >= bas_visible {
+            avertissements.push(format!("le tampon tombe hors {quoi} : il ne se verra pas"));
+        } else if boite.x < gauche || boite.y < haut || droite > droite_visible || bas > bas_visible
+        {
             avertissements.push(format!(
-                "le tampon tombe hors de l'image, qui fait {l} × {h} : il ne se verra pas"
-            ));
-        } else if boite.x < 0.0 || boite.y < 0.0 || droite > l || bas > h {
-            avertissements.push(format!(
-                "le tampon dépasse de l'image, qui fait {l} × {h} : sa partie dehors ne se \
-                 verra pas"
+                "le tampon dépasse {quoi} : sa partie dehors ne se verra pas"
             ));
         }
     }
