@@ -37,6 +37,10 @@ l'écran figé, juste après le tracé, et la fenêtre, pour une capture rouvert
 ([ADR 0060](../../docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)). La première ne porte
 que ce qui sert à finir : épingler, copier, enregistrer, fermer.
 
+**Issue #87 (2026-12-19) :** la superposition est très bien, les boutons sont ternes. Ils sont
+désormais opaques, de la couleur de leur icône, elle-même un petit objet plein
+([ADR 0062](../../docs/adr/0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md)).
+
 ## Direction contract
 
 THESIS — Le standard des éditeurs d'annotation, joué franchement au niveau de CleanShot X :

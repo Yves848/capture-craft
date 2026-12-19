@@ -740,6 +740,20 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-58 — Des boutons en couleurs, avec de vraies icônes
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87
+
+Les boutons de la sélection, de l'annotation sur l'écran et de l'éditeur sont opaques, teintés et
+bordés de la couleur de leur icône ; les icônes sont de petits objets pleins, en plusieurs
+couleurs, dans `app/src/icones/vives.rs`. L'outil en main a un bord d'encre deux fois plus épais
+([ADR 0062](docs/adr/0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md)).
+**Non retenu** : des boutons pleins de leur couleur, qui masqueraient l'outil en main et
+« Copier » ; la bibliothèque, les réglages, l'accueil et la vignette, dont l'issue ne parle pas.
+
+**Vu marcher** : les gardes, rouges puis vertes ; sur l'écran virtuel du P720, l'éditeur, la
+sélection et l'annotation dans les trois allures et les deux thèmes.
+
 ### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #83

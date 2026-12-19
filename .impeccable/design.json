@@ -1194,7 +1194,12 @@
     "rules": [
       {
         "name": "The System Accent Rule",
-        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.",
+        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome, hors des boutons flottants, qui ont celle de leur icône (ADR 0062). Il dit « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Helps Rule",
+        "body": "Sur un bouton flottant, la couleur aide à viser ; elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord d'encre de 2, un bouton éteint à son absence de couleur. Deux outils voisins n'ont jamais la même.",
         "section": "colors"
       },
       {
@@ -1219,7 +1224,7 @@
       },
       {
         "name": "The Drawn Icon Rule",
-        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Elle n'est jamais une icône du système.",
+        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son dessin en couleurs dans `app/src/icones/vives.rs`. Elle n'est jamais une icône du système.",
         "section": "components"
       },
       {

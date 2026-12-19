@@ -199,7 +199,9 @@ chacune fait le geste de son outil : la flèche s'allonge, le rectangle s'étire
 se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son
 icône devient une coche.
 
-L'image de l'utilisateur reste la seule chose vive de l'écran.
+Dans l'éditeur et la sélection, les boutons sont en couleurs : chacun est teinté de celle de son
+icône, un petit objet plein (`icones/vives.rs`, ADR 0062, issue #87). On vise un outil par sa
+couleur. Partout ailleurs, l'image de l'utilisateur reste la seule chose vive de l'écran.
 
 **Key Characteristics:**
 - L'allure du système qui fait tourner l'application ; `CAPTURE_CRAFT_SYSTEME=macos|windows|linux`
@@ -316,8 +318,12 @@ chrome.
 
 ### Named Rules
 **The System Accent Rule.** L'accent est celui du système, et c'est la seule couleur
-saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Une seule action
-principale pleine par barre.
+saturée du chrome, hors des boutons flottants, qui ont celle de leur icône (ADR 0062). Il dit
+« principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.
+
+**The Colour Helps Rule.** Sur un bouton flottant, la couleur aide à viser ; elle ne dit rien à
+elle seule. L'outil en main se reconnaît à son bord d'encre de 2, un bouton éteint à son absence
+de couleur. Deux outils voisins n'ont jamais la même.
 
 **The Contrast Floor Rule.** Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
 `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`. Les exceptions sont
@@ -452,17 +458,20 @@ garde ses angles droits : c'est l'image de l'utilisateur.
 ## Components
 
 ### Contrôles flottants
-L'éditeur et la sélection, sous les trois systèmes (`flottant.rs`). Les teintes sont des
-mélanges du chrome et de l'encre du système (`flottant::teinte`) :
+L'éditeur et la sélection, sous les trois systèmes (`flottant.rs`). Le fond est le chrome du
+système, teinté de la couleur de l'icône (`flottant::teinte`) ; il est opaque partout :
 
 | | Fond | Bord |
 |---|---|---|
-| Au repos | 4 % d'encre | 36 % |
-| Survolé | 9 % | 60 % |
-| Pressé | 16 % | 60 % |
-| Choisi | 18 % | l'encre |
-| Éteint | 2 % | 16 % |
+| Au repos | 13 % de la couleur | le trait de l'icône, 1 |
+| Survolé | 19 % | le même |
+| Pressé | 25 % | le même |
+| Choisi | 28 %, jusqu'à 34 % pressé | l'encre, 2 |
+| Éteint | 2 % d'encre | 16 % d'encre, 1 |
 | Principal | l'accent | l'accent |
+
+- **Huit couleurs** (`vives::Vive`) : rouge, orange, jaune, vert, turquoise, bleu, violet, rose.
+  Chacune a un plein, et un trait par thème. Les bascules de la toile sont turquoise.
 
 - **Pastille** : le chrome, bordée de l'accent, coins de 10. Un message d'échec la borde de
   `erreur`, avec l'icône d'alerte.
@@ -470,8 +479,9 @@ mélanges du chrome et de l'encre du système (`flottant::teinte`) :
   sur une image.
 - **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent, à 7 du bord.
 
-Un test tient le contraste de ces teintes dans les six jeux : l'icône à 4,5:1 sur son bouton,
-le bord du choix à 3:1 sur la toile et sur le bord du repos, le pointillé à 3:1 sur la toile.
+Des tests tiennent ces teintes dans les six jeux, pour les huit couleurs et dans chaque état : le
+texte à 4,5:1 et le trait de l'icône à 3:1 sur leur bouton, le bord du choix à 3:1 sur la toile,
+le pointillé à 3:1 sur la toile.
 
 ### Barre de la sélection
 - **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, et
@@ -490,12 +500,15 @@ Après le tracé, dans la même fenêtre plein écran (`appli/sur_l_ecran.rs`, A
   Fermer.
 - **L'état** dans sa pastille à 42 du bas, ou en haut quand la barre est en bas : taille,
   annotations, et les trois touches qui finissent.
-- **Translucides** : le fond de ces contrôles est à 78 % ; leur bord, leur icône et « Copier »
-  restent opaques. Les menus et le tiroir des tampons aussi, qu'on lit.
+- **Opaques** : les boutons, comme ceux de la sélection, avec une ombre qui les détache de l'écran.
+  L'outil en main a en plus un anneau de chrome de 2, sans quoi son bord d'encre se perdrait dans
+  le voile.
+- **Translucide** : la pastille de l'état, à 78 %, comme la consigne de la sélection. Les menus et
+  le tiroir des tampons sont opaques : on y lit.
 - **Espace** tenu efface la barre et la pastille, pas la zone.
 
-Le contraste de l'icône est tenu par un test, sur le plus clair et le plus sombre de ce que
-l'écran peut montrer dessous.
+Deux tests tiennent cela : le fond ou le bord d'un bouton s'écarte d'au moins 2:1 de tout gris que
+l'écran peut montrer, et la pastille se lit sur le plus clair comme sur le plus sombre.
 
 ### Boutons de barre
 Ceux de la bibliothèque ; l'éditeur a ses contrôles flottants.
@@ -645,6 +658,13 @@ jeu :
 - chaque icône reste dans son carré ;
 - chaque icône animée change entre le repos et le survol.
 
+**Sur un bouton flottant, en couleurs** (`icones/vives.rs`, ADR 0062) : les outils, les modes, le
+fichier, l'historique et les sorties y sont de petits objets pleins, sur la même grille, à 23 dans
+un bouton de 34 — un crayon orange à gomme rose, un dossier jaune, un tampon. Dégradé du haut vers
+le bas, contour de 1 à 2 de la couleur de l'icône, même geste au survol. Un réglage — épaisseur,
+style, forme — garde son dessin au trait, dans la couleur de son outil. Sur l'accent, et éteinte,
+une icône n'a que l'encre de son bouton. `planche`, un essai à la demande, en écrit l'image.
+
 ### Icône de l'application
 Elle est tracée dans le code (`app/src/icone_application.rs`) :
 - un carreau au dégradé bleu ;
@@ -655,7 +675,8 @@ Sous macOS, elle tient dans la grille d'Apple. L'alerte de macOS la montre à 56
 
 ### Named Rules
 **The Drawn Icon Rule.** Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
-grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Elle
+grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton
+flottant la montre, elle a aussi son dessin en couleurs dans `app/src/icones/vives.rs`. Elle
 n'est jamais une icône du système.
 
 **The Gesture Not Decoration Rule.** Au survol, une icône fait le geste de son outil ; elle

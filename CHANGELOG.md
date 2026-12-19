@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- Les boutons de la sélection, de l'annotation sur l'écran et de l'éditeur sont en couleurs, avec
+  de nouvelles icônes : chaque outil a la sienne, et deux voisins n'ont jamais la même. Sur l'écran
+  figé, ils ne sont plus translucides, et une ombre les détache de ce qu'ils couvrent. L'outil en
+  main a un bord deux fois plus épais. ADR 0062 — #87.
+
 ## [0.17.1] — 2026-12-19
 
 La zone tracée s’annote sur l’écran, aussi chez qui avait coché « Copier l’image » avant la 0.17.0.

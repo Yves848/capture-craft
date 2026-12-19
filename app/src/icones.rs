@@ -9,6 +9,11 @@
 //! Pourquoi dans le code plutôt qu'une bibliothèque : ADR 0009. Une icône nouvelle s'écrit
 //! ici, sur la même grille ; les tests du bas vérifient qu'elle reste dans son carré tout au
 //! long de son geste, et qu'elle bouge si elle doit bouger.
+//!
+//! Les boutons flottants de l'éditeur et de la sélection ont les leurs, en couleurs, dans
+//! [`vives`] (issue #87, ADR 0062).
+
+pub mod vives;
 
 use std::f32::consts::{PI, TAU};
 
@@ -1785,7 +1790,7 @@ fn cote(p: &Pinceau, n: u8) {
 /// s'éteint) ; il suffit de les remplir, pixel par pixel, au centre de chacun.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
-    use eframe::egui::{self, LayerId, epaint::Primitive};
+    use eframe::egui::{self, LayerId};
     let ctx = egui::Context::default();
     ctx.set_pixels_per_point(densite);
     let cadre = Rect::from_min_size(Pos2::ZERO, Vec2::splat(points));
@@ -1802,7 +1807,32 @@ pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
     // couvre.
     let mut rouge = vec![0.0f32; cote * cote];
     let mut alpha = vec![0.0f32; cote * cote];
-    for primitive in ctx.tessellate(sortie.shapes, densite) {
+    remplir_les_triangles(&ctx, sortie.shapes, densite, (cote, cote), |i, [r, _, _, a]| {
+        rouge[i] = r + rouge[i] * (1.0 - a);
+        alpha[i] = a + alpha[i] * (1.0 - a);
+    });
+    let encre = alpha
+        .iter()
+        .zip(&rouge)
+        .map(|(a, r)| ((a - r).clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+    (cote, encre)
+}
+
+/// Découpe `formes` en triangles et rend, pixel par pixel d'une image de `largeur` sur
+/// `hauteur`, la couleur prémultipliée que chacun y pose, dans leur ordre.
+fn remplir_les_triangles(
+    ctx: &eframe::egui::Context,
+    formes: Vec<eframe::egui::epaint::ClippedShape>,
+    densite: f32,
+    (largeur, hauteur): (usize, usize),
+    mut poser: impl FnMut(usize, [f32; 4]),
+) {
+    use eframe::egui::epaint::Primitive;
+    // Les petits disques, egui les prend dans une texture, qu'on ne lit pas ici : sans cela,
+    // ils seraient des carrés.
+    ctx.tessellation_options_mut(|o| o.prerasterized_discs = false);
+    for primitive in ctx.tessellate(formes, densite) {
         let Primitive::Mesh(maillage) = primitive.primitive else {
             continue;
         };
@@ -1815,8 +1845,8 @@ pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
             }
             let x0 = pa.x.min(pb.x).min(pc.x).floor().max(0.0) as usize;
             let y0 = pa.y.min(pb.y).min(pc.y).floor().max(0.0) as usize;
-            let x1 = (pa.x.max(pb.x).max(pc.x).ceil() as usize).min(cote);
-            let y1 = (pa.y.max(pb.y).max(pc.y).ceil() as usize).min(cote);
+            let x1 = (pa.x.max(pb.x).max(pc.x).ceil() as usize).min(largeur);
+            let y1 = (pa.y.max(pb.y).max(pc.y).ceil() as usize).min(hauteur);
             for y in y0..y1 {
                 for x in x0..x1 {
                     let p = Pos2::new(x as f32 + 0.5, y as f32 + 0.5);
@@ -1830,20 +1860,17 @@ pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
                         (wa * f(a.color) as f32 + wb * f(b.color) as f32 + wc * f(c.color) as f32)
                             / 255.0
                     };
-                    let (r, al) = (canal(|c| c.r()), canal(|c| c.a()));
-                    let i = y * cote + x;
-                    rouge[i] = r + rouge[i] * (1.0 - al);
-                    alpha[i] = al + alpha[i] * (1.0 - al);
+                    let couleur = [
+                        canal(|c| c.r()),
+                        canal(|c| c.g()),
+                        canal(|c| c.b()),
+                        canal(|c| c.a()),
+                    ];
+                    poser(y * largeur + x, couleur);
                 }
             }
         }
     }
-    let encre = alpha
-        .iter()
-        .zip(&rouge)
-        .map(|(a, r)| ((a - r).clamp(0.0, 1.0) * 255.0).round() as u8)
-        .collect();
-    (cote, encre)
 }
 
 #[cfg(test)]
@@ -2124,6 +2151,17 @@ pub(crate) mod tests {
         // Le trait le plus épais porte plus d'encre que le plus fin.
         let (_, fin) = rasteriser(Icone::Epaisseur(0), 18.0, 2.0);
         assert!(encre(&masque) > encre(&fin) * 1.5);
+    }
+
+    /// egui peint ses petits disques depuis une texture, que le masque ne lit pas : ils y
+    /// seraient des carrés, et chaque bout de trait avec eux.
+    #[test]
+    fn un_disque_reste_rond_dans_son_masque() {
+        // Un disque de rayon 3,6 au milieu de 20 pixels : le pixel (6, 6) est à 4,9 du centre,
+        // dehors, mais dans le carré qui contient le disque.
+        let (cote, masque) = rasteriser(Icone::TailleEtape(0, false), 20.0, 1.0);
+        assert_eq!(masque[6 * cote + 6], 0, "le disque a des coins");
+        assert!(masque[cote / 2 * cote + cote / 2] > 240);
     }
 
     #[test]

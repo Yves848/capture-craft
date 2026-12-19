@@ -134,14 +134,42 @@ pub fn dessiner_icone(
     fond: Color32,
     t: f32,
 ) {
+    dessiner_ou_confirmer(
+        ui,
+        cle,
+        cadre,
+        cote,
+        presse,
+        icone,
+        couleur,
+        fond,
+        |carre| {
+            icones::dessiner(ui.painter(), carre, icone, couleur, fond, t);
+        },
+    );
+}
+
+/// Comme [`dessiner_icone`], l'icône dessinée par `dessin` dans le carré qu'on lui donne : la
+/// coche est de `couleur`.
+#[allow(clippy::too_many_arguments)]
+pub fn dessiner_ou_confirmer(
+    ui: &Ui,
+    cle: Option<Id>,
+    cadre: Rect,
+    cote: f32,
+    presse: f32,
+    icone: Icone,
+    couleur: Color32,
+    fond: Color32,
+    dessin: impl FnOnce(Rect),
+) {
     let (montree, coche) = icone_confirmee(ui.ctx(), cle, icone);
-    let peintre = ui.painter();
     // Un bouton dont l'icône est une coche la montre comme une autre.
     if montree != icone {
         let echelle = 0.7 + 0.3 * coche.clamp(0.0, 1.2);
         let carre = cadre_d_icone(ui, cadre, cote * echelle, 0.0);
         icones::dessiner(
-            peintre,
+            ui.painter(),
             carre,
             Icone::Coche,
             couleur.gamma_multiply(coche.clamp(0.0, 1.0)),
@@ -149,14 +177,7 @@ pub fn dessiner_icone(
             0.0,
         );
     } else {
-        icones::dessiner(
-            peintre,
-            cadre_d_icone(ui, cadre, cote, presse),
-            icone,
-            couleur,
-            fond,
-            t,
-        );
+        dessin(cadre_d_icone(ui, cadre, cote, presse));
     }
 }
 

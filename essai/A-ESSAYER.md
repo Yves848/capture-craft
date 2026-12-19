@@ -41,13 +41,28 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Des boutons en couleurs, avec de nouvelles icônes**
+([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur le Mac, sur un PC
+et sous Linux :
+
+1. lance une capture : en haut, les quatre modes ont chacun leur couleur, et celui en cours un bord
+   plus épais ;
+2. trace une zone : la barre d'outils se voit d'un coup d'œil, sur un écran clair comme sur un
+   sombre. Passe la souris sur les outils : chaque icône fait toujours son geste ;
+3. prends un outil, puis un autre : celui en main est cerné ;
+4. ouvre une capture dans l'éditeur : mêmes boutons, mêmes couleurs. Change le thème du système,
+   clair puis sombre, et regarde si tout se lit ;
+5. dis si une icône ne se comprend pas, ou si la barre distrait de l'image.
+
+**Jamais vu** : un vrai écran Windows, un vrai Hyprland.
+
 **Annoter sur l'écran figé**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). Sur le Mac, sur un PC
 et sous Linux. C'est ce qui suit chaque capture, même si tu avais coché « Copier l'image » avant la
 0.17.0. Si la vignette paraît quand même : réglages, « Après la capture », « Annoter sur l'écran » :
 
 1. lance une capture et trace une zone : au relâché, elle reste où elle est, à sa taille, le reste
-   de l'écran se voile, et les outils paraissent en haut, translucides ;
+   de l'écran se voile, et les outils paraissent en haut ;
 2. prends une flèche (`F`), un rectangle (`R`), un texte (`T`), et pose-les dans la zone. Tire un
    coin de la zone sans changer d'outil : elle s'agrandit, tes annotations ne bougent pas ;
 3. tiens `Espace` : les contrôles s'effacent, et reviennent quand tu lâches ;
