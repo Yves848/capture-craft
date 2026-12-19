@@ -126,18 +126,14 @@
         "texte": "La cote donne la taille en pixels réels, la loupe montre les pixels un à un. <kbd>W</kbd> prend une fenêtre, <kbd>T</kbd> lit le texte."
       },
       "e3": {
-        "titre": "La vignette paraît.",
-        "texte": "La capture est déjà rangée. Dans le coin de l’écran : copier, glisser, annoter, ou épingler l’image au-dessus de tout."
+        "titre": "Annotez sur place.",
+        "texte": "La zone reste où elle est, le reste de l’écran se voile, et les outils flottent par-dessus. Une lettre par outil ; les poignées retaillent la zone à tout moment. L’adresse se masque d’une mosaïque, jamais d’un flou."
       },
       "e4": {
-        "titre": "Annotez.",
-        "texte": "Une lettre par outil, leurs réglages en menus sur la même rangée. L’adresse se masque d’une mosaïque, jamais d’un flou."
-      },
-      "e5": {
         "titre": "Collez, retrouvez.",
-        "texte": "L’image part aplatie dans le ticket, et reste dans la bibliothèque avec son application, sa fenêtre et son heure."
+        "texte": "<kbd>Entrée</kbd> copie l’image aplatie, prête pour le ticket, et la range dans la bibliothèque avec son application, sa fenêtre et son heure. Seule la zone est gardée, jamais le reste de l’écran."
       },
-      "ecran-alt": "Démonstration dessinée sur la page d’un ticket : l’écran se fige, une zone se trace avec sa cote et sa loupe, la vignette paraît dans le coin, l’éditeur annote la capture, puis elle rejoint la bibliothèque.",
+      "ecran-alt": "Démonstration dessinée sur la page d’un ticket : l’écran se fige, une zone se trace avec sa cote et sa loupe, elle s’annote à sa place sous des outils translucides, puis elle rejoint la bibliothèque.",
       "consigne": {
         "zone": "Trace une zone",
         "fenetre": "<kbd>W</kbd> une fenêtre",
@@ -148,7 +144,8 @@
       "bibliotheque": "Bibliothèque",
       "chercher": "Chercher",
       "mois": "Novembre 2026",
-      "provenance": "Aujourd’hui, 14:02"
+      "provenance": "Aujourd’hui, 14:02",
+      "etat": "1500 × 1130 px · 5 annotations · Entrée : copier · Échap : fermer"
     },
     "outils": {
       "titre": "Que fait chaque lettre ?",
@@ -240,7 +237,7 @@
       },
       "epingle": {
         "q": "Peut-on garder une capture sous les yeux ?",
-        "r": "Épinglée depuis la vignette, elle reste au-dessus de tout pendant que vous travaillez ailleurs. La molette la grandit, un double-clic l’annote, <kbd>Échap</kbd> la ferme ; verrouillée, elle laisse passer les clics."
+        "r": "Épinglée depuis l’écran ou la vignette, elle reste au-dessus de tout pendant que vous travaillez ailleurs. La molette la grandit, un double-clic l’annote, <kbd>Échap</kbd> la ferme ; verrouillée, elle laisse passer les clics."
       },
       "prereglages": {
         "q": "Peut-on capturer et copier d’un seul geste ?",
@@ -269,7 +266,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Capture sous Linux, avec Hyprland</li><li>Éditeur à seize outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère, le tampon ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Recadrage par poignées, l’image entière gardée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’éditeur et la sélection pareils sur chaque système, à ses couleurs</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Annotation sur place, sur l’écran figé ; seule la zone est gardée</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Capture sous Linux, avec Hyprland</li><li>Éditeur à seize outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère, le tampon ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Recadrage par poignées, l’image entière gardée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’éditeur et la sélection pareils sur chaque système, à ses couleurs</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l’essai",
@@ -277,7 +274,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Annotation sur l’écran figé, sans ouvrir l’éditeur</li><li>Retirer une bande au milieu d’une capture</li>"
+        "liste": "<li>Retirer une bande au milieu d’une capture</li>"
       }
     },
     "plaque": {
@@ -305,10 +302,10 @@
       "titre": "Capturer une zone",
       "a": "Appuyez sur <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows et Linux. Tous les écrans se figent, barre des menus et barre des tâches comprises.",
       "b": "Tracez la zone. La cote, sur son bord, donne la taille de l’image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
-      "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l’écran.",
+      "c": "Relâchez : la zone reste à sa place, et s’annote là.",
       "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. <kbd>L</kbd> reprend la dernière zone : ses huit poignées l’étirent, <kbd>Entrée</kbd> la prend. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
       "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer.",
-      "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
+      "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : l’annotation sur l’écran, la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
       "titre": "Capturer une fenêtre",
@@ -317,9 +314,22 @@
       "c": "Cliquez : la fenêtre est prise, et la capture porte le nom de son application.",
       "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l’image. Une fenêtre coupée par le bord de l’écran, ou qui le couvre, n’est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles. L’éditeur, la bibliothèque et les réglages de Capture-Craft se capturent de même."
     },
+    "sur-place": {
+      "titre": "Annoter sur place",
+      "texte": "La zone que vous venez de tracer ne bouge pas : elle s’annote sur l’écran figé, à sa taille, et le reste de l’écran se voile. Les outils flottent en haut, ou en bas si la zone est dessous. Seule la zone est enregistrée, jamais le reste de l’écran.",
+      "copier": "<kbd>Entrée</kbd>",
+      "copier-texte": "Copie l’image annotée, la range dans la bibliothèque, et rend l’écran.",
+      "enregistrer": "<kbd>⌘</kbd> <kbd>S</kbd>, <kbd>Ctrl</kbd> <kbd>S</kbd>",
+      "enregistrer-texte": "Range dans la bibliothèque, sans copier.",
+      "epingler": "<kbd>⌘</kbd> <kbd>P</kbd>, <kbd>Ctrl</kbd> <kbd>P</kbd>",
+      "epingler-texte": "Range, et épingle l’image exactement où elle était.",
+      "fermer": "<kbd>Échap</kbd>",
+      "fermer-texte": "Ferme sans rien garder, après une question si vous aviez annoté.",
+      "zone": "<strong>Les huit poignées</strong> retaillent la zone avec n’importe quel outil. <kbd>Espace</kbd> tenu efface les contrôles, le temps de voir ce qu’ils cachent."
+    },
     "vignette": {
       "titre": "La vignette",
-      "texte": "Après chaque capture, une carte paraît en bas de l’écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l’image seule, ses actions au survol. Les captures suivantes s’empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite. Sauf si <kbd>Ctrl</kbd>, <kbd>⌃</kbd> sous macOS, est tenue au moment de la prendre : l’image va alors au presse-papiers seulement, rien n’est rangé, et sa carte propose de l’annoter ou de l’enregistrer avant de se fermer d’elle-même, après cinq secondes par défaut.",
+      "texte": "Au choix. Dans les réglages, groupe <em>Après la capture</em>, cochez <em>Montrer la vignette</em> à la place d’<em>Annoter sur l’écran</em> : la capture se range dès que vous relâchez, et une carte paraît en bas de l’écran où elle a été prise, à droite ou, si les réglages le disent, à gauche : l’image seule, ses actions au survol. Les captures suivantes s’empilent au-dessus ; <em>Tout fermer</em>, au survol, les ferme toutes. La capture est déjà rangée : la vignette sert à décider de la suite. Sauf si <kbd>Ctrl</kbd>, <kbd>⌃</kbd> sous macOS, est tenue au moment de la prendre : l’image va alors au presse-papiers seulement, rien n’est rangé, et sa carte propose de l’annoter ou de l’enregistrer avant de se fermer d’elle-même, après cinq secondes par défaut.",
       "copier": "Copier",
       "copier-texte": "L’image va au presse-papiers, avec un fichier qui la porte : prête à coller dans un ticket, un message, un document, ou un dossier. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copie la vignette sous le pointeur, sinon la plus récente.",
       "copier-et-fermer": "Copier et fermer",
@@ -334,8 +344,8 @@
       "epingler-texte": "L’image reste au-dessus de tout pendant que vous travaillez ailleurs. Glissez-la pour la déplacer ; la molette la grandit, <kbd>⌥</kbd> ou <kbd>Alt</kbd> et la molette règlent son opacité ; un double-clic l’annote, <kbd>Échap</kbd> la ferme. Son menu, au clic droit, règle ses coins, sa bordure et son ombre, et la verrouille : les clics passent alors au travers. Le menu de l’icône épingle aussi un fichier, ou le presse-papiers."
     },
     "annoter": {
-      "titre": "Annoter",
-      "texte": "L’éditeur s’ouvre sur la capture. Chaque outil a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. <em>Copier</em> place la capture annotée dans le presse-papiers et garde l’éditeur ouvert. <em>Copier et fermer</em> ferme la vue une fois la capture copiée. Enregistrer met à jour l’image de la bibliothèque, aplatie.",
+      "titre": "L’éditeur",
+      "texte": "L’éditeur rouvre une capture de la bibliothèque, une vignette ou un fichier. Ses outils sont ceux de l’annotation sur place. Chacun a sa lettre ; ses réglages sont des menus de la barre, <em>Couleur</em>, <em>Style</em>, qui montrent leurs choix en images. Sept couleurs, trois épaisseurs de trait. <em>Copier</em> place la capture annotée dans le presse-papiers et garde l’éditeur ouvert. <em>Copier et fermer</em> ferme la vue une fois la capture copiée. Enregistrer met à jour l’image de la bibliothèque, aplatie.",
       "masque": "<strong>La mosaïque et l’aplat détruisent l’information.</strong> Jamais un flou : un flou léger se déchiffre. Sous ces deux motifs, l’image qui sort de l’outil, copiée, glissée ou rangée, ne contient plus ce qui a été masqué ; l’original reste chez vous, à part. La pixelisation, elle, garde l’allure de la zone, et un texte court s’y reconstitue : pour un mot de passe, un jeton, une adresse, prenez la mosaïque ou l’aplat.",
       "filigrane": "<strong>Le filigrane</strong> se règle dans <em>Réglages…</em> sous macOS, <em>Paramètres…</em> sous Windows, depuis le menu de l’icône : un texte, un logo, ou les deux, posés à la copie, à l’enregistrement, ou aux deux. L’original et les annotations ne le portent jamais.",
       "raccourcis": "Les raccourcis de l’éditeur",

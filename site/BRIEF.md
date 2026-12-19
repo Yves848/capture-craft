@@ -48,11 +48,10 @@ l'éditeur ? », « Et à la main ? », « Où vont les captures ? », puis « L
 
 ## Le geste signature
 
-**La chaîne, de l'écran figé à la bibliothèque, épinglée à côté de ses cinq étapes.** La
+**La chaîne, de l'écran figé à la bibliothèque, épinglée à côté de ses quatre étapes.** La
 scène tient à l'écran pendant que les étapes défilent à sa gauche, et change d'état à chaque
 étape : l'écran se fige sous la consigne de l'application, la zone se trace avec sa cote en
-pixels réels et la loupe, la vignette paraît dans le coin avec Copier et Annoter, l'éditeur
-annote, la bibliothèque range la capture en tête du mois. L'essai, plus bas, rend le même
+pixels réels et la loupe, elle s'annote à sa place sous des outils translucides, la bibliothèque range la capture en tête du mois. L'essai, plus bas, rend le même
 écran figé au visiteur, qui trace sa zone et l'annote avec les lettres de l'application. Rien
 n'est capturé, rien n'est envoyé.
 
@@ -92,7 +91,7 @@ d'écran à 1440 × 900, et de 11,1 à 390 × 844. Il y a huit sections. En haut
 | Version | 0,8 | 1,4 | trois archives |
 
 Sous 60 rem, la scène de la chaîne ne s'épingle plus : elle montre l'éditeur annoté, et les
-cinq étapes se lisent à la suite. Sous `prefers-reduced-motion`, le champ de signes est une
+quatre étapes se lisent à la suite. Sous `prefers-reduced-motion`, le champ de signes est une
 seule image fixe, et les états de la chaîne changent sans fondu. Sans script, le champ est
 une trame de points en CSS, la chaîne montre l'éditeur annoté, les outils basculent toujours
 (en CSS), et l'essai dit qu'il demande JavaScript.

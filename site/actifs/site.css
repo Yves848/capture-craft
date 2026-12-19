@@ -295,9 +295,9 @@ html:not(.js) .mode-bouton { display: none; }
 .ecran { position: relative; aspect-ratio: 16 / 10; container-type: inline-size; overflow: hidden; border: 1px solid var(--color-rule-2); background: var(--app-blanc); box-shadow: var(--shadow-card); }
 .ecran__fond { position: absolute; inset: 0; width: 100%; height: 100%; }
 .couche { opacity: 0; visibility: hidden; transition: opacity var(--dur-long) var(--ease-out), visibility 0s linear var(--dur-long); }
-.couche--consigne, .couche--vignette, .couche--editeur, .couche--bibliotheque { position: absolute; inset: 0; }
-[data-temps="1"] .couche--consigne, [data-temps="2"] .couche--consigne, [data-temps="2"] .couche--zone,
-[data-temps="3"] .couche--vignette, [data-temps="4"] .couche--editeur, [data-temps="5"] .couche--bibliotheque { opacity: 1; visibility: visible; transition: opacity var(--dur-long) var(--ease-out), visibility 0s; }
+div.couche { position: absolute; inset: 0; }
+[data-temps="1"] .couche--consigne, [data-temps="2"] .couche--consigne, [data-temps="2"] .couche--zone, [data-temps="3"] .couche--zone,
+[data-temps="3"] .couche--place, [data-temps="4"] .couche--bibliotheque { opacity: 1; visibility: visible; transition: opacity var(--dur-long) var(--ease-out), visibility 0s; }
 
 .voile { fill: var(--app-voile); }
 .selection-cadre { fill: none; stroke: var(--app-blanc); stroke-width: 3; }
@@ -315,22 +315,17 @@ html:not(.js) .mode-bouton { display: none; }
 .viseur::before { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
 .viseur::after { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
 [data-temps="2"] .viseur, [data-temps="2"] .consigne { display: none; }
+[data-temps="3"] .loupe-du-trace, [data-temps="3"] .cote-etiquette { display: none; }
 
-.vignette { position: absolute; right: 2.5%; bottom: 4%; width: 31%; aspect-ratio: 750 / 565; border-radius: 1cqi; overflow: hidden; box-shadow: var(--app-carte); transform: translateY(6%); transition: transform var(--dur-long) var(--ease-out); }
-[data-temps="3"] .vignette { transform: none; }
-.vignette > svg { width: 100%; height: 100%; }
-.vignette__voile { position: absolute; inset: 0; display: grid; grid-template-columns: auto auto; place-content: center; justify-items: center; gap: 0.5em; background: var(--app-voile-clair); font-size: 1.25cqi; font-weight: 500; }
-.vignette__voile span { min-width: 7em; padding: 0.4em 1em; border-radius: 0.5em; background: var(--app-bouton); color: var(--app-encre); text-align: center; }
-.vignette__voile span:last-child { grid-column: 1 / -1; }
-.vignette__coin { position: absolute; top: 5%; display: grid; place-items: center; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: var(--app-bouton); color: var(--app-encre); box-shadow: 0 0 0 1px var(--app-survol); }
-.vignette__coin .icone { width: 1.6cqi; height: 1.6cqi; }
-.vignette__coin--fermer { left: 4%; }
-.vignette__coin--epingle { right: 4%; }
-
-.couche--editeur { display: grid; padding: 3.5%; background: var(--app-toile); }
-.editeur--plein { min-height: 0; font-size: 1.22cqi; box-shadow: var(--app-carte); }
-.editeur--plein .editeur__toile { flex: 1; min-height: 0; display: grid; place-items: center; padding: 1.4em; }
-.editeur--plein .editeur__toile svg { width: auto; height: 100%; max-width: 100%; }
+/* L'annotation sur l'écran figé : la barre de l'éditeur et son état, translucides, sans bande. */
+.poignees { fill: var(--app-blanc); stroke: var(--app-accent); stroke-width: 3; }
+[data-temps="3"] .selection-cadre { stroke: var(--app-accent); stroke-dasharray: 8 6; }
+.editeur--flottant { position: absolute; top: 3.5%; left: 50%; transform: translateX(-50%); overflow: visible; border: 0; background: none; box-shadow: none; font-size: max(1.3cqi, 8px); }
+.editeur--flottant .editeur__barre { padding: 0; }
+.editeur--flottant .editeur__fin { margin-left: 2.4em; }
+.editeur--flottant .editeur__groupe > .icone, .editeur--flottant .editeur__groupe > span:not(.est-actif, .editeur__copier), .editeur--flottant .editeur__menu > span { background: color-mix(in srgb, var(--app-bouton) 78%, transparent); }
+.editeur--flottant .est-actif { background: color-mix(in srgb, var(--app-bouton) 62%, var(--app-gris)); }
+.etat-flottant { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); padding: 0.5em 1em; border: 1px solid var(--app-accent); border-radius: 0.7em; background: color-mix(in srgb, var(--app-bouton) 78%, transparent); color: var(--app-encre); font-size: max(1.3cqi, 8px); white-space: nowrap; }
 
 .couche--bibliotheque { display: grid; padding: 3.5%; background: var(--app-toile); }
 .bibli { display: flex; flex-direction: column; gap: 1.2em; min-height: 0; padding: 1.6em; border-radius: 0.8em; background: var(--app-fenetre); color: var(--app-encre); box-shadow: var(--app-carte); font-size: 1.3cqi; }
@@ -592,5 +587,4 @@ html:not(.js) .surface__aide { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .touche:hover, .clavier label:hover { transform: none; }
-  .vignette { transform: none; }
 }

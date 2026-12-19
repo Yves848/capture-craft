@@ -76,17 +76,20 @@
         <li id="etape-2" data-temps="2"><h3>{{t accueil.chaine.e2.titre}}</h3><p>{{t accueil.chaine.e2.texte}}</p></li>
         <li id="etape-3" data-temps="3"><h3>{{t accueil.chaine.e3.titre}}</h3><p>{{t accueil.chaine.e3.texte}}</p></li>
         <li id="etape-4" data-temps="4"><h3>{{t accueil.chaine.e4.titre}}</h3><p>{{t accueil.chaine.e4.texte}}</p></li>
-        <li id="etape-5" data-temps="5"><h3>{{t accueil.chaine.e5.titre}}</h3><p>{{t accueil.chaine.e5.texte}}</p></li>
       </ol>
       <figure class="chaine__scene" data-slot="chaine" data-kind="product">
-        <div class="ecran decoupe" data-chaine-ecran data-temps="4" role="img" aria-label="{{t accueil.chaine.ecran-alt}}">
+        <div class="ecran decoupe" data-chaine-ecran data-temps="3" role="img" aria-label="{{t accueil.chaine.ecran-alt}}">
           <svg class="ecran__fond" viewBox="0 0 1600 1000">
             <use href="#scene-ticket"/>
             <g class="couche couche--zone">
               <path class="voile" fill-rule="evenodd" d="M0 0H1600V1000H0Z M360 225V790H1110V225Z"/>
               <rect class="selection-cadre" x="360" y="225" width="750" height="565"/>
               <g class="cote-etiquette" transform="translate(944 806)"><rect rx="8" width="166" height="38"/><text x="83" y="26" text-anchor="middle">1500 × 1130</text></g>
-              <use href="#loupe-pixels"/>
+              <use class="loupe-du-trace" href="#loupe-pixels"/>
+            </g>
+            <g class="couche couche--place">
+              <svg x="360" y="225" width="750" height="565" viewBox="360 225 750 565"><use href="#annotations-ticket"/></svg>
+              <path class="poignees" d="M341 206h18v18h-18zM726 206h18v18h-18zM1111 206h18v18h-18zM341 498h18v18h-18zM1111 498h18v18h-18zM341 791h18v18h-18zM726 791h18v18h-18zM1111 791h18v18h-18z"/>
             </g>
           </svg>
           <div class="couche couche--consigne">
@@ -94,28 +97,17 @@
             <p class="consigne"><span>{{t accueil.chaine.consigne.zone}}</span><span>{{t accueil.chaine.consigne.fenetre}}</span><span>{{t accueil.chaine.consigne.texte}}</span><span>{{t accueil.chaine.consigne.annuler}}</span></p>
             <span class="viseur"></span>
           </div>
-          <div class="couche couche--vignette">
-            <div class="vignette">
-              <svg viewBox="360 225 750 565"><use href="#scene-ticket"/></svg>
-              <span class="vignette__voile"><span>{{t commun.copier}}</span><span>{{t guide.vignette.copier-et-fermer}}</span><span>{{t guide.vignette.annoter}}</span></span>
-              <span class="vignette__coin vignette__coin--fermer">{{icone fermer}}</span>
-              <span class="vignette__coin vignette__coin--epingle">{{icone epingle}}</span>
-            </div>
-          </div>
-          <div class="couche couche--editeur">
-            <div class="editeur editeur--plein">
+          <div class="couche couche--place">
+            <div class="editeur editeur--flottant">
               <div class="editeur__barre">
-                <span class="editeur__groupe editeur__fichier">{{icone ouvrir}}{{icone enregistrer}}</span>
                 <span class="editeur__groupe editeur__fichier">{{icone annuler}}{{icone retablir}}</span>
-                <span class="editeur__groupe editeur__outils">{{icone selection}}<span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}{{icone projecteur}}{{icone loupe}}{{icone tampon}}{{icone cadre}}{{icone rogner}}</span>
+                <span class="editeur__groupe editeur__outils">{{icone selection}}<span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}{{icone projecteur}}{{icone loupe}}{{icone tampon}}{{icone cadre}}</span>
                 <span class="editeur__menu"><span><span class="editeur__pastille"></span></span></span>
                 <span class="editeur__menu"><span>{{icone filet}}</span></span>
-                <span class="editeur__groupe editeur__fin">{{icone exporter}}<span class="editeur__copier">{{icone copier}}</span>{{icone copieretfermer}}</span>
-              </div>
-              <div class="editeur__toile">
-                <svg viewBox="360 225 750 565"><use href="#scene-ticket"/><use href="#annotations-ticket"/></svg>
+                <span class="editeur__groupe editeur__fin">{{icone epingle}}<span class="editeur__copier">{{icone copieretfermer}}</span>{{icone enregistrer}}{{icone fermer}}</span>
               </div>
             </div>
+            <p class="etat-flottant">{{t accueil.chaine.etat}}</p>
           </div>
           <div class="couche couche--bibliotheque">
             <div class="bibli">
