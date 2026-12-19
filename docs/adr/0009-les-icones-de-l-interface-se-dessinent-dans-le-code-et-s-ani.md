@@ -1,7 +1,7 @@
 # ADR 0009 — Les icônes de l'interface se dessinent dans le code, et s'animent au survol
 
 - **Date** : 2026-11-19
-- **Statut** : accepté, amendé par ADR 0062 (les icônes des boutons flottants, en couleurs)
+- **Statut** : accepté, amendé par ADR 0063 (les icônes des boutons flottants, des images)
 - **Portée** : toutes les icônes de l'application — l'éditeur d'abord (`app/src/icones.rs`),
   puis la sélection, la vignette, les épingles et la bibliothèque, quand elles viendront.
 

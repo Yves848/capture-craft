@@ -12,7 +12,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0006](0006-le-texte-des-annotations.md) | Le texte des annotations : une police embarquée, façonnée par harfrust et dessinée par le cœur | accepté | 2026-11-18 |
 | [0007](0007-la-version-1-du-format-reste-ouverte.md) | La version 1 du format reste ouverte jusqu'au premier exécutable distribué | accepté | 2026-11-18 |
 | [0008](0008-l-interface-s-ecrit-avec-egui.md) | L'interface s'écrit avec egui, sans attendre les essais du prototype | accepté | 2026-11-18 |
-| [0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) | Les icônes de l'interface se dessinent dans le code, et s'animent au survol | accepté, amendé par ADR 0062 (les icônes des boutons flottants, en couleurs) | 2026-11-19 |
+| [0009](0009-les-icones-de-l-interface-se-dessinent-dans-le-code-et-s-ani.md) | Les icônes de l'interface se dessinent dans le code, et s'animent au survol | accepté, amendé par ADR 0063 (les icônes des boutons flottants, des images) | 2026-11-19 |
 | [0010](0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md) | La capture se fait dans l'application, par ScreenCaptureKit et Windows Graphics Capture | accepté, complété par ADR 0056 (nos propres fenêtres) | 2026-11-19 |
 | [0011](0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) | La bibliothèque sur disque : l'image aplatie à la vue, l'original et le document à l'écart | accepté, complété par ADR 0045 (les projets) et ADR 0048 (le texte lu) | 2026-11-19 |
 | [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé, revu en partie par ADR 0044 (l'identifiant de l'essai) | 2026-11-19 |
@@ -61,11 +61,12 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
 | [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
-| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé) et ADR 0062 (les boutons en couleurs) | 2026-12-19 |
+| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé) et ADR 0063 (des icônes en couleurs) | 2026-12-19 |
 | [0059](0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) | Le rognage est une zone gardée du document, posée après les masques | accepté | 2026-12-19 |
-| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle) et ADR 0062 (des boutons opaques) | 2026-12-19 |
+| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle) et ADR 0063 (des boutons opaques) | 2026-12-19 |
 | [0061](0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md) | Un réglage écrit avant l'annotation sur l'écran ne la refuse pas | accepté | 2026-12-19 |
-| [0062](0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md) | Les boutons flottants sont opaques, et leurs icônes en couleurs | accepté | 2026-12-19 |
+| [0062](0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md) | Les boutons flottants sont opaques, et leurs icônes en couleurs | remplacé par [ADR 0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | 2026-12-19 |
+| [0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | Les icônes des boutons flottants sont des images d'objets en volume | accepté | 2026-12-19 |
 
-<!-- Dernier numéro attribué : 62 -->
+<!-- Dernier numéro attribué : 63 -->
 
