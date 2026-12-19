@@ -79,9 +79,13 @@ class Essai(Banc):
 
     def capturer(self, de=(200, 200), a=(600, 450)):
         avant = len(self.captures())
+        connues = {c["title"] for c in self.fenetres("capture-craft-vignette-")}
         self.selection()
         self.glisser(de, a)
         attendre("la capture rangée", lambda: len(self.captures()) == avant + 1)
+        # Les cartes d'avant se rouvrent avec la nouvelle, et parfois avant elle.
+        attendre("la nouvelle vignette", lambda: {
+            c["title"] for c in self.fenetres("capture-craft-vignette-")} - connues)
         return self.carte()
 
     def actif(self):
