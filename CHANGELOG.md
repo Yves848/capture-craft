@@ -5,6 +5,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- La capture sous Linux, sous Hyprland — celui d’Omarchy, par exemple : zone, fenêtre, écran
+  entier, texte et couleur, sur plusieurs écrans, avec la vignette, les épingles, l’icône dans la
+  barre, le glisser-déposer dans les deux sens et les préréglages. Elle demande `grim`, et
+  `tesseract` pour lire le texte. Sur un autre bureau, l’application le dit, et le reste marche
+  comme avant. ADR 0057 — #82.
+- L’archive Linux contient un fichier `.desktop` et l’icône. #82.
+
+### Modifié
+
+- Sous Linux, l’application ne montre plus d’elle-même deux écrans inventés : il faut le demander,
+  par `--factice`. #82.
+
 ## [0.15.1] — 2026-12-18
 
 Les exécutables Windows de cette version sont non signés. Les documents et les réglages de la

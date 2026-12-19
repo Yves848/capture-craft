@@ -396,7 +396,7 @@ pub static TEXTES: Textes = Textes {
         },
         icone_indisponible: |e| {
             format!(
-                "Icône de la barre des menus indisponible ({e}) : fermer cette fenêtre quitte \
+                "Icône indisponible ({e}) : fermer cette fenêtre quitte \
                  Capture-Craft."
             )
         },
@@ -477,8 +477,9 @@ pub static TEXTES: Textes = Textes {
             n => format!("{n} codes QR"),
         },
         aucun_texte: "Aucun texte reconnu dans la zone.",
-        pas_de_moteur: "Pas de reconnaissance du texte sous Linux : le système n'en a pas. Les \
-                        codes QR, eux, se lisent.",
+        tesseract_introuvable: "Pas de reconnaissance du texte : Tesseract, qui lit le texte sous \
+                                Linux, est introuvable. Installe le paquet « tesseract ». Les \
+                                codes QR, eux, se lisent.",
         nom_de_langue: |code| match code {
             "fr" => "français".into(),
             "en" => "anglais".into(),
@@ -504,6 +505,15 @@ pub static TEXTES: Textes = Textes {
                 (crate::langue::tr().lecture.nom_de_langue)(langue)
             )
         },
+        langue_absente_linux: |langue, lues, donnees| {
+            format!(
+                "Tesseract n'a pas les données du texte en {}, la langue choisie dans les \
+                 réglages : installe le paquet « tesseract-data-{donnees} ». Il lit : {lues}.",
+                (crate::langue::tr().lecture.nom_de_langue)(langue)
+            )
+        },
+        aucune_langue_de_tesseract: "Tesseract n'a les données d'aucune langue : installe le \
+                                     paquet de la tienne, « tesseract-data-fra » pour le français.",
         aucune_langue_du_profil: |lues| {
             format!(
                 "Windows ne reconnaît le texte dans aucune de tes langues : ajoutes-en une dans \
@@ -752,8 +762,8 @@ pub static TEXTES: Textes = Textes {
         langue_du_texte_macos: "Automatique : macOS reconnaît la langue de chaque texte.",
         langue_du_texte_windows: "Automatique : Windows lit le texte dans la première de tes \
                                   langues dont il a la reconnaissance — il ne la devine pas.",
-        langue_du_texte_linux: "Sous Linux, seuls les codes QR se lisent : le système n'a pas \
-                                de reconnaissance du texte.",
+        langue_du_texte_linux: "Automatique : Tesseract lit le texte dans tes langues dont il a les \
+                                données, et en anglais — il ne la devine pas.",
         langue_du_texte_choisie: "Une langue que le système ne lit pas se dit à la lecture, et \
                                   rien n'est copié.",
 
@@ -939,7 +949,14 @@ pub static TEXTES: Textes = Textes {
         outil_capture: |reglage| {
             format!("Windows peut ouvrir aussi l'Outil Capture ; si c'est le cas : {reglage}")
         },
-        wayland: "Sous Wayland, les raccourcis globaux ne passent pas par X11",
+        wayland: "Hors de Hyprland, les raccourcis globaux passent par X11, que Wayland ne sert \
+                  pas",
+        hyprland_la_donne: |par| match par {
+            "" => "Hyprland la donne déjà à autre chose".into(),
+            par => format!("Hyprland la donne déjà à « {par} »"),
+        },
+        reglage_hyprland: "Pour la donner à Capture-Craft : ajouter la ligne hl.unbind(\"PRINT\") \
+                           à ~/.config/hypr/bindings.lua",
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys n'est pas un dictionnaire",
         entree_pas_un_dictionnaire: "l'entrée 30 n'est pas un dictionnaire",
         code: |code| format!("code {code}"),
@@ -967,7 +984,7 @@ pub static TEXTES: Textes = Textes {
     },
     menu: Menu {
         quitter: "Quitter Capture-Craft",
-        pas_d_icone_sous_linux: "pas d'icône dans la zone de notification sous Linux",
+        sans_zone_de_notification: "la barre du bureau n'a pas de zone de notification",
         capturer_une_fenetre: "Capturer une fenêtre",
         capturer_l_ecran: "Capturer l'écran entier",
         capturer_du_texte: "Capturer du texte",
@@ -1056,14 +1073,24 @@ pub static TEXTES: Textes = Textes {
         },
         blanc_sdr_illisible: |code| format!("niveau du blanc SDR illisible (code {code})"),
         absent_de_la_configuration: |p| format!("{p} absent de la configuration d'affichage"),
+        linux_autorise: "Hyprland ne demande pas d'autorisation pour capturer l'écran",
+        linux_sans_hyprland: "Sous Linux, Capture-Craft capture l'écran sous Hyprland, le bureau \
+                              d'Omarchy, et cette session n'en est pas une : rien n'a été capturé.",
+        grim_introuvable: "« grim », l'outil qui capture l'écran sous Wayland, est introuvable : \
+                           installe le paquet « grim »",
+        grim_en_echec: |e| format!("grim n'a pas capturé l'écran : {e}"),
+        image_de_grim_illisible: "l'image que grim a rendue est illisible",
     },
     systeme: Systeme {
         hors_du_fil_principal: "appelée hors du fil principal",
         macos_sans_ecran: "macOS ne liste aucun écran",
         niveau_au_lieu_de: |niveau, voulu| format!("niveau {niveau} au lieu de {voulu}"),
         posee_au_lieu_de: |obtenu, voulu| format!("posée en {obtenu} au lieu de {voulu}"),
-        glisser_sous_linux: "le glisser-déposer vers une autre application n'existe pas encore \
-                             sous Linux",
+        glisser_sans_wayland: "le glisser-déposer vers une autre application demande une session \
+                               Wayland",
+        glisser_sans_bouton: "le bouton de la souris n'est plus enfoncé",
+        sans_hyprland: "cette session n'est pas menée par Hyprland",
+        hyprland_muet: |e| format!("Hyprland n'a pas répondu comme attendu : {e}"),
         presse_papiers_refuse: "le presse-papiers a refusé l'image",
         dossier_des_copies_inconnu: "le système ne dit pas où écrire le fichier de la copie",
         fichier_de_la_copie: |e| format!("le fichier de la copie ne s'écrit pas — {e}"),
@@ -1138,12 +1165,8 @@ pub static TEXTES: Textes = Textes {
     },
     masquage_assiste: MasquageAssiste {
         bouton: "Masquage assisté : lire l'image et proposer les zones à masquer",
-        bouton_sans_moteur: "Masquage assisté : pas de lecture du texte sous Linux",
         titre: "Masquage assisté",
         lecture_en_cours: "Lecture de l'image…",
-        pas_de_moteur: "Pas de lecture du texte sous Linux : le système n'en a pas, et le \
-                        masquage assisté n'a rien à proposer. Masque à la main, avec l'outil \
-                        masque.",
         genres: [
             "Courriels",
             "Adresses IP",

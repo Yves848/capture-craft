@@ -42,6 +42,23 @@ rfd = "0.18"
 # — déjà dans l'arbre, par winit et le raccourci global.
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = "0.13"
+# La boucle d'événements, qu'on ouvre soi-même (ADR 0057) — celle d'eframe.
+winit = { version = "0.30", default-features = false }
+# Le glisser-déposer, sur la connexion même de winit (ADR 0057) — déjà dans l'arbre.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+raw-window-handle = "0.6"
+# L'image et son fichier au presse-papiers, sous plusieurs formats à la fois. arboard, qui le
+# lit, passe par la même bibliothèque.
+wl-clipboard-rs = "0.9"
+arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }
+# L'icône de la zone de notification, par D-Bus : sans GTK, que demande tray-icon.
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+
+# La souris et le clavier du banc Linux (scripts/banc-linux/).
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 # La barre des menus, la zone de notification, et le glisser-déposer : sous Linux, ces deux
 # bibliothèques demandent GTK, que rien d'autre ne lie — l'application s'y passe des deux.

@@ -11,7 +11,7 @@ Elle a été écrite le 2026-11-19, sur le choix d'Yves de la tirer de la spéci
 
 desktop
 
-Une application de bureau pour macOS et Windows 11, et Linux sauf la capture. Son interface
+Une application de bureau pour macOS, Windows 11, et Linux, où la capture demande Hyprland. Son interface
 est dessinée par egui ([ADR 0008](docs/adr/0008-l-interface-s-ecrit-avec-egui.md)), pas en
 page web. Sous Windows et GNOME, elle prend l'allure du système : ses mesures, sa police, son
 accent, ses dialogues ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).

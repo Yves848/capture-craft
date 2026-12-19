@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Capture-Craft
+GenericName=Screenshot and annotation
+GenericName[fr]=Capture d'écran et annotation
+Comment=Capture, annotate, keep and find your screenshots
+Comment[fr]=Capturer, annoter, conserver et retrouver ses captures d'écran
+Exec=capture-craft %f
+Icon=capture-craft
+Terminal=false
+Categories=Graphics;
+MimeType=image/png;
+StartupWMClass=capture-craft
+StartupNotify=false

@@ -4,8 +4,8 @@
 //! quelle application. L'accueil, les vignettes, les épingles et les fenêtres de sélection,
 //! non : ce sont les outils de la capture, et la chaîne les cache avant de figer les écrans.
 //!
-//! Les unes se distinguent des autres par leur titre, le seul signe que macOS et Windows
-//! donnent tous deux. On reconnaît celles qui n'entrent **pas** dans l'image, dont les titres
+//! Les unes se distinguent des autres par leur titre, le seul signe que les trois systèmes
+//! donnent. On reconnaît celles qui n'entrent **pas** dans l'image, dont les titres
 //! se composent ici, plutôt que les autres : sous macOS, l'éditeur porte le nom de son
 //! document, que rien ne distingue — il aurait disparu des captures sans rien dire.
 
@@ -21,14 +21,17 @@ pub enum Ephemere {
     Vignette,
     Epingle,
     Selection,
+    /// Le menu d'une vignette ou d'une épingle, sous Linux (ADR 0057).
+    Menu,
 }
 
 impl Ephemere {
-    #[cfg_attr(
-        not(any(target_os = "macos", target_os = "windows", test)),
-        allow(dead_code)
-    )]
-    const TOUTES: [Ephemere; 3] = [Ephemere::Vignette, Ephemere::Epingle, Ephemere::Selection];
+    const TOUTES: [Ephemere; 4] = [
+        Ephemere::Vignette,
+        Ephemere::Epingle,
+        Ephemere::Selection,
+        Ephemere::Menu,
+    ];
 
     /// Le début de son titre, et des identifiants de son menu.
     pub const fn prefixe(self) -> &'static str {
@@ -36,6 +39,7 @@ impl Ephemere {
             Ephemere::Vignette => "capture-craft-vignette",
             Ephemere::Epingle => "capture-craft-epingle",
             Ephemere::Selection => "capture-craft-selection",
+            Ephemere::Menu => "capture-craft-menu",
         }
     }
 
@@ -49,10 +53,6 @@ impl Ephemere {
 ///
 /// Le titre entier, numéro compris : un document nommé `capture-craft-vignette-3.png`, ouvert
 /// dans l'éditeur, n'en est pas une.
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows", test)),
-    allow(dead_code)
-)]
 pub fn est_ephemere(titre: &str) -> bool {
     titre == ACCUEIL
         || Ephemere::TOUTES.iter().any(|e| {
@@ -65,10 +65,6 @@ pub fn est_ephemere(titre: &str) -> bool {
 
 /// Cette fenêtre se choisit-elle, et dit-elle la provenance d'une capture ? Celles des autres
 /// applications, toujours ; les nôtres, si elles ont un titre et ne sont pas éphémères.
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows", test)),
-    allow(dead_code)
-)]
 pub fn se_choisit(a_nous: bool, titre: Option<&str>) -> bool {
     !a_nous || titre.is_some_and(|t| !est_ephemere(t))
 }

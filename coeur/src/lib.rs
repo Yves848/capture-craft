@@ -50,8 +50,8 @@ mod lien;
 mod loupe;
 mod masquage_assiste;
 mod masque;
-mod modeles;
 mod mode_operatoire;
+mod modeles;
 mod ombre;
 mod prereglage;
 mod projecteur;
@@ -113,7 +113,7 @@ pub use tampon::{
 pub use texte::{Graisse, INTER_BOLD, INTER_REGULAR};
 pub use theme::{
     MotifDeMasque, NOM_MAX_DE_THEME, StyleDEtape, StyleDeBulle, StyleDeFleche, StyleDeLaLoupe,
-    StyleDeSurligneur, StyleDeTexte, StyleDeTrait, StyleDuMasque, StyleDuProjecteur,
-    StyleDuTampon, StyleDuTexte, THEME_PAR_DEFAUT, THEMES_MAX, Taille, Theme, meme_nom,
-    nom_de_theme_refuse, verifier as verifier_les_themes,
+    StyleDeSurligneur, StyleDeTexte, StyleDeTrait, StyleDuMasque, StyleDuProjecteur, StyleDuTampon,
+    StyleDuTexte, THEME_PAR_DEFAUT, THEMES_MAX, Taille, Theme, meme_nom, nom_de_theme_refuse,
+    verifier as verifier_les_themes,
 };

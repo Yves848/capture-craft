@@ -9,9 +9,6 @@
 //! Une copie remplacée reste un jour, pour la destination qui lit son fichier en retard ; elle
 //! s'efface à la copie suivante. Jamais au lancement : la dernière copie peut encore attendre
 //! d'être collée, des jours plus tard.
-//!
-//! Sous Linux, la copie reste celle d'egui, sans fichier : ce module n'y sert qu'aux essais.
-#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -21,6 +18,7 @@ use ccraft_coeur::ImageRvba;
 use crate::langue::tr;
 
 /// La variable qui déplace le dossier des copies.
+#[cfg_attr(test, allow(dead_code))]
 pub const VARIABLE: &str = "CAPTURE_CRAFT_COPIES";
 
 /// Combien de temps une copie remplacée reste lisible.
@@ -31,6 +29,7 @@ const NOM_PAR_DEFAUT: &str = "Capture-Craft.png";
 
 /// Le dossier des copies : `Capture-Craft/copies` dans les caches du système, ou ce que dit
 /// la variable.
+#[cfg_attr(test, allow(dead_code))]
 pub fn dossier_du_systeme() -> Result<PathBuf, String> {
     if let Some(dossier) = std::env::var_os(VARIABLE).filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(dossier));

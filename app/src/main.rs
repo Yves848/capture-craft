@@ -6,7 +6,7 @@
 //!
 //! - `FICHIER`, une image PNG ou un document `.json`, s'ouvre dans l'éditeur au lancement.
 //! - `--factice` remplace la capture du système par deux écrans inventés, de densités
-//!   différentes — ce que fait toujours la version Linux, où la capture n'existe pas encore.
+//!   différentes. Sous Linux, la vraie demande une session menée par Hyprland (ADR 0057).
 //! - `--version` écrit la version, et `essai` derrière elle pour une version qui ne porte
 //!   pas la marque de publication et ne se met donc pas à jour (ADR 0026) : les scripts de
 //!   publication le vérifient.
@@ -47,6 +47,8 @@ mod icone_application;
 mod icones;
 mod langue;
 mod lecture;
+#[cfg(target_os = "linux")]
+mod linux;
 mod masquage_assiste;
 mod menu_de_l_icone;
 mod mise_a_jour;
@@ -109,14 +111,13 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(capture::nos_fenetres::ACCUEIL)
-            .with_app_id("capture-craft")
+            .with_app_id(plateforme::APPLICATION)
             .with_inner_size(chaine::taille_de_l_accueil())
             .with_resizable(false)
             .with_icon(std::sync::Arc::new(icone_application::de_la_fenetre())),
         ..Default::default()
     };
-    eframe::run_native(
-        "Capture-Craft",
+    lancer(
         options,
         Box::new(move |cc| {
             Ok(Box::new(chaine::Chaine::new(
@@ -128,4 +129,22 @@ fn main() -> eframe::Result {
             )))
         }),
     )
+}
+
+#[cfg(not(target_os = "linux"))]
+fn lancer(options: eframe::NativeOptions, creer: eframe::AppCreator<'_>) -> eframe::Result {
+    eframe::run_native("Capture-Craft", options, creer)
+}
+
+/// Sous Linux, la boucle d'événements est la nôtre : le glisser-déposer s'installe sur sa
+/// connexion à Wayland avant qu'egui n'y ouvre son presse-papiers (ADR 0057).
+#[cfg(target_os = "linux")]
+fn lancer(mut options: eframe::NativeOptions, creer: eframe::AppCreator<'_>) -> eframe::Result {
+    // Le fond du menu d'une vignette est transparent, et toutes les fenêtres se peignent de la
+    // même façon : c'est la première qui le décide.
+    options.viewport.transparent = Some(true);
+    let boucle = winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event().build()?;
+    linux::glisser::installer(&boucle);
+    let mut application = eframe::create_native("Capture-Craft", options, creer, &boucle);
+    Ok(boucle.run_app(&mut application)?)
 }

@@ -319,7 +319,7 @@ impl Gestionnaire {
         apparence::barre_de_titre(
             egui::ViewportBuilder::default()
                 .with_title(titre())
-                .with_app_id("capture-craft")
+                .with_app_id(crate::plateforme::APPLICATION)
                 .with_inner_size([1000.0, 700.0])
                 .with_min_inner_size([620.0, 400.0]),
         )

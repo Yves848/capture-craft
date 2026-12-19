@@ -195,6 +195,8 @@ pub struct Vignette {
     arrivee: Option<Arrivee>,
     ombre_a_refaire: u8,
     focaliser: u8,
+    /// Où en est sa place auprès de Hyprland, qui seul déplace une fenêtre sous Wayland.
+    suivi: plateforme::Suivi,
     /// Sa fenêtre prend le clavier en paraissant. Celle d'une capture faite pour le
     /// presse-papiers le laisse à l'application où l'on colle ; et ne change plus : egui
     /// referait la fenêtre.
@@ -488,6 +490,7 @@ impl Vignette {
             arrivee: None,
             ombre_a_refaire: PASSES_DE_L_OMBRE,
             focaliser: PASSES_DU_CLAVIER,
+            suivi: plateforme::Suivi::default(),
             active: true,
             message: None,
             survolee: false,
@@ -579,6 +582,7 @@ impl Vignette {
     fn constructeur(&self) -> ViewportBuilder {
         let base = ViewportBuilder::default()
             .with_title(self.titre())
+            .with_app_id(plateforme::APPLICATION)
             .with_decorations(false)
             .with_resizable(false)
             .with_taskbar(false)
@@ -1217,6 +1221,12 @@ impl Pile {
                 let focaliser = vignette.focaliser > 0;
                 vignette.focaliser = vignette.focaliser.saturating_sub(1);
                 encore |= refaire || focaliser;
+                if let Some(place) = vignette.position {
+                    // Après une capture, les fenêtres se rouvrent toutes, dans n'importe quel
+                    // ordre : seule la nouvelle carte demande le clavier.
+                    let titre = vignette.titre();
+                    encore |= plateforme::tenir_a(&titre, place, focaliser, &mut vignette.suivi);
+                }
                 (
                     vignette.identifiant(),
                     vignette.constructeur(),
@@ -1255,7 +1265,9 @@ impl Pile {
     /// neuves : leur forme et leur ombre sont à refaire.
     pub fn reparaitre(&self) {
         for carte in &self.cartes {
-            verrou(carte).ombre_a_refaire = PASSES_DE_L_OMBRE;
+            let mut vignette = verrou(carte);
+            vignette.ombre_a_refaire = PASSES_DE_L_OMBRE;
+            vignette.suivi = plateforme::Suivi::default();
         }
     }
 }

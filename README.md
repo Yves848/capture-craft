@@ -7,7 +7,8 @@ raccourci fige les écrans, on trace une zone, la capture entre dans la biblioth
 `Images/Capture-Craft` — et une vignette paraît, d'où on la copie, la glisse ou l'annote dans
 l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses captures, et
 l'éditeur la porte en tiroir, à gauche. Sous macOS et Windows, cette chaîne attend encore ses
-premiers essais ; sous Linux, tout tourne sauf la capture, que remplacent deux écrans inventés.
+premiers essais ; sous Linux, elle demande Hyprland, celui d'Omarchy par exemple
+([ADR 0057](docs/adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)).
 
 [Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
 [Sous-titres français](docs/presentation/presentation.fr.srt) ·
@@ -72,8 +73,8 @@ archive par système, chacune avec son `LISEZMOI.txt` :
   ([ADR 0047](docs/adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)) ;
   les précédentes ne le sont pas. Tant que Microsoft connaît peu l'éditeur,
   Windows peut encore avertir au premier lancement ;
-- **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande ; la capture de
-  l'écran n'y existe pas encore.
+- **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande partout ; la capture de
+  l'écran sous Hyprland, avec `grim`, et `tesseract` pour lire le texte.
 
 Une version se publie en posant un tag : voir [Publier une version](docs/publier-une-version.md).
 

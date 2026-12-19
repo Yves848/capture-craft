@@ -86,7 +86,7 @@ habillage, mesure, assemblage — à plus tard, la séance ne l'ayant pas placé
 - Collage en Markdown : l'image rangée au bon endroit, le lien dans le presse-papiers.
 - Assemblage de plusieurs captures ; habillage (fond, marges, ombre).
 - Outils de mesure — règle, distance entre deux éléments.
-- La capture sous Linux.
+- La capture sous Linux — ***faite***, sous Hyprland ([ADR 0057](adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)).
 
 ### Plus tard, ou jamais — à décider quand le reste sera en main
 
@@ -201,7 +201,7 @@ essayée.
 |---|---|---|
 | **macOS** | ScreenCaptureKit, par les liaisons brutes `objc2-screen-capture-kit`, derrière notre propre contrat | `xcap`, la bibliothèque multiplateforme la plus répandue, repose encore sur une interface qu'Apple a déclarée obsolète dans macOS 15, et qu'un fil du forum développeurs d'Apple dit rendre une image grise sur macOS 27. `screencapturekit` est plus confortable mais exige Xcode et Swift pour se compiler : il ne se contrôle plus depuis Linux |
 | **Windows** | Windows Graphics Capture, par `windows-capture` | La bordure jaune de capture ne se retire qu'à partir de Windows 11 ; sous Windows 10 il aurait fallu un second chemin, la duplication de bureau. ***Décidé :* Windows 11 seulement**, donc un seul chemin |
-| **Linux** | Portail de bureau et PipeWire, plus tard | Wayland ne donne ni coordonnées globales ni fenêtre au-dessus de tout : la sélection gelée ne s'y fait pas comme ailleurs |
+| **Linux** | Portail de bureau et PipeWire, plus tard. ***Décidé :* Hyprland et `grim`** ([ADR 0057](adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)) | Wayland ne donne ni coordonnées globales ni fenêtre au-dessus de tout : la sélection gelée ne s'y fait pas comme ailleurs |
 
 Aucune bibliothèque multiplateforme ne fait le travail : on écrit un contrat à nous, et une
 réalisation mince par système.
@@ -216,7 +216,7 @@ Le prix : la qualité de reconnaissance diffère d'un système à l'autre, et c'
 entorse à « le même outil partout ». Pour qu'elle ne se propage pas, **le texte est reconnu
 une fois, à la capture, et conservé avec elle** : la recherche dans la bibliothèque donne
 alors le même résultat sur toutes les machines. Sous Linux, il n'existe pas de moteur du
-système ; le candidat en Rust pur, `ocrs`, se dit lui-même en aperçu et ne lit que l'alphabet
+système — ***décidé :*** Tesseract, s'il est installé — ; le candidat en Rust pur, `ocrs`, se dit lui-même en aperçu et ne lit que l'alphabet
 latin.
 
 #### 4. Le format et la bibliothèque

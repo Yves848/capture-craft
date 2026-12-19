@@ -486,16 +486,21 @@ pub struct Lecture {
     pub legende_texte: fn(usize) -> String,
     pub legende_codes: fn(usize) -> String,
     pub aucun_texte: S,
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
-    pub pas_de_moteur: S,
+    /// Sous Linux, la reconnaissance passe par Tesseract, qui peut manquer.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub tesseract_introuvable: S,
     /// Le nom d'une langue, tel qu'il suit « en » : `français`, ou le code entre guillemets.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub nom_de_langue: fn(&str) -> String,
     /// La langue choisie, celles que le système lit.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub langue_absente_macos: fn(&str, &str) -> String,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub langue_absente_windows: fn(&str, &str) -> String,
+    /// La langue choisie, celles que Tesseract lit, et le code de ses données.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub langue_absente_linux: fn(&str, &str, &str) -> String,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub aucune_langue_de_tesseract: S,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub aucune_langue_du_profil: fn(&str) -> String,
     /// Aucune langue lue.
@@ -771,7 +776,13 @@ pub struct Raccourci {
     pub autre_application: S,
     /// Windows peut ouvrir aussi son outil : ce que dit le réglage qui l'en empêche.
     pub outil_capture: fn(&str) -> String,
+    /// Hors de Hyprland, les raccourcis passent par X11.
     pub wayland: S,
+    /// Ce que Hyprland lance déjà de cette touche, d'après la description de son raccourci.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub hyprland_la_donne: fn(&str) -> String,
+    /// La ligne de configuration qui rend la touche, sous Omarchy.
+    pub reglage_hyprland: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub reglage_pas_un_dictionnaire: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -801,8 +812,8 @@ pub struct Raccourci {
 /// Le menu de l'icône, dans la barre des menus ou la zone de notification.
 pub struct Menu {
     pub quitter: S,
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
-    pub pas_d_icone_sous_linux: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub sans_zone_de_notification: S,
     /// Les captures que lance le menu, à côté de *Capturer une zone* (issue #61).
     pub capturer_une_fenetre: S,
     pub capturer_l_ecran: S,
@@ -856,7 +867,6 @@ pub struct Capture {
     pub ecran_autorise: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub ecran_non_autorise: S,
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub aucun_ecran: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub liste_refusee: fn(&str) -> String,
@@ -901,6 +911,17 @@ pub struct Capture {
     pub blanc_sdr_illisible: fn(i32) -> String,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub absent_de_la_configuration: fn(&str) -> String,
+    // Linux
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub linux_autorise: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub linux_sans_hyprland: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub grim_introuvable: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub grim_en_echec: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub image_de_grim_illisible: S,
 }
 
 /// Ce que le système refuse : fenêtres, presse-papiers, glisser-déposer.
@@ -911,15 +932,19 @@ pub struct Systeme {
     pub macos_sans_ecran: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub niveau_au_lieu_de: fn(isize, isize) -> String,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub posee_au_lieu_de: fn(&str, &str) -> String,
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
-    pub glisser_sous_linux: S,
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    /// Le glisser n'a pas de session Wayland, ou aucun bouton n'est tenu.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub glisser_sans_wayland: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub glisser_sans_bouton: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub sans_hyprland: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub hyprland_muet: fn(&str) -> String,
     pub presse_papiers_refuse: S,
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub dossier_des_copies_inconnu: S,
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub fichier_de_la_copie: fn(&str) -> String,
     #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub fenetre_introuvable: fn(&str) -> String,
@@ -1027,15 +1052,9 @@ pub struct Tampons {
 pub struct MasquageAssiste {
     /// Le bouton de la barre, dans sa bulle.
     pub bouton: S,
-    /// Sa bulle là où le système n'a pas de moteur de lecture du texte : Linux.
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
-    pub bouton_sans_moteur: S,
     /// Le titre du panneau.
     pub titre: S,
     pub lecture_en_cours: S,
-    /// Ce que dit le panneau sous Linux.
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
-    pub pas_de_moteur: S,
     /// Les genres, dans l'ordre de `GenreDeSecret::TOUS` : courriels, adresses IP, jetons et
     /// mots de passe, numéros.
     pub genres: [S; 4],

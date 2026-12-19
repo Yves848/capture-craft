@@ -35,7 +35,7 @@ mémoire. L'outil doit les deux.
 | Langage | Rust |
 | Plateformes de la première version | macOS 14 ou plus récent ; Windows 11 sur processeur Intel ou AMD |
 | Windows 10 | non visé |
-| Linux | éditeur, bibliothèque, rendu et ligne de commande y tournent dès le début ; la capture d'écran y vient après |
+| Linux | éditeur, bibliothèque, rendu et ligne de commande y tournent dès le début ; la capture d'écran y demande Hyprland — [ADR 0057](adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) |
 | Licence | `MIT OR Apache-2.0` — [ADR 0003](adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md) |
 | Dépendances | aucune sous GPL, AGPL ou LGPL sans alternative permissive |
 | Service, compte, nuage propre | aucun |
@@ -176,7 +176,7 @@ mémoire. L'outil doit les deux.
   IP, courriels, jetons et numéros, par motifs. Chaque zone proposée se montre d'abord,
   décochée ; on coche ce qu'on masque, et chaque masque posé est un aplat ou une mosaïque
   ordinaire, qui s'annule. Rien ne dit que tout est masqué : un secret que la lecture ne voit
-  pas n'est pas proposé. Sous Linux, sans moteur de lecture, le bouton le dit
+  pas n'est pas proposé. Sans moteur de lecture — sous Linux, sans Tesseract —, le bouton le dit
   ([ADR 0049](adr/0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) ;
   issue #62).
 - Une capture annotée se rouvre et ses annotations se modifient.
@@ -274,7 +274,6 @@ mémoire. L'outil doit les deux.
 - Destinations : document Markdown — l'image rangée à côté du document, le lien dans le
   presse-papiers — ; issue GitLab ou GitHub — téléversement, lien en retour — ; commande au
   choix, lancée avec le chemin de l'image.
-- La capture d'écran sous Linux.
 
 ### 4.3 Plus tard — non décidé
 
@@ -340,7 +339,8 @@ Elles valent pour toute fonction, présente ou à venir.
   le clavier actif.
 - **Aucun raccourci ne ferme de fenêtre** sous Windows et Linux : Ctrl+Q n'est pas un geste
   de Windows, et Q touche A, Z et S en AZERTY. Une fenêtre se ferme par sa case ou Alt+F4 ;
-  l'application se quitte depuis le menu de son icône, ou en fermant l'accueil sous Linux
+  l'application se quitte depuis le menu de son icône, ou en fermant l'accueil
+  sous Linux quand la barre du bureau n'a pas de zone de notification
   (issue #65).
 - **⌘= et ⌘- zooment la toile de l'éditeur**, jamais l'interface entière ; ni `=` ni `-` ne
   demandent ⇧, en AZERTY comme en QWERTY. *Ajuster* n'a pas de raccourci : ⌘0 est sur la
