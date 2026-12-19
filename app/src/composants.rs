@@ -136,7 +136,8 @@ pub fn dessiner_icone(
 ) {
     let (montree, coche) = icone_confirmee(ui.ctx(), cle, icone);
     let peintre = ui.painter();
-    if montree == Icone::Coche {
+    // Un bouton dont l'icône est une coche la montre comme une autre.
+    if montree != icone {
         let echelle = 0.7 + 0.3 * coche.clamp(0.0, 1.2);
         let carre = cadre_d_icone(ui, cadre, cote * echelle, 0.0);
         icones::dessiner(

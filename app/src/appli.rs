@@ -17,8 +17,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use ccraft_coeur::{
     Alignement, Annotation, Configuration, Cote, Document, Emprise, FormeDeBulle, FormeEtape,
-    ImageRvba, Lien, NOM_MAX_DE_THEME, OPACITE_PLEINE, Point, ProfilDeFleche, Queue, Silhouette,
-    SortieDeLImage, THEME_PAR_DEFAUT, THEMES_MAX, Theme, meme_nom,
+    ImageRvba, Lien, NOM_MAX_DE_THEME, OPACITE_PLEINE, Point, ProfilDeFleche, Queue, RectPx,
+    Silhouette, SortieDeLImage, THEME_PAR_DEFAUT, THEMES_MAX, Theme, meme_nom,
 };
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Event, Frame, Id, Key, KeyboardShortcut,
@@ -156,6 +156,7 @@ const CLES_DU_STYLE: [&str; 15] = [
     OMBRE,
 ];
 const MASQUAGE_ASSISTE: &str = "masquage-assiste";
+const ROGNAGE: &str = "rognage";
 
 /// Les opacités d'un tampon que propose la barre, en pourcents, dans l'ordre de
 /// `Icone::Opacite`.
@@ -203,8 +204,8 @@ use crate::langue::tr;
 use crate::masquage_assiste::{self, Masquage};
 use crate::mise_en_page::{Aimant, Axe, Bord, Prise, Reference};
 use crate::modele::{
-    ECART_DE_LA_ROTATION, Edition, FormeDeZone, Habit, Motif, Outil, Reglages, StyleTexte, Taille,
-    gabarit_de, palette, poignee, poignees_de,
+    ECART_DE_LA_ROTATION, Edition, FormeDeZone, Habit, Motif, Outil, Reglages, SaisieDuRognage,
+    StyleTexte, Taille, gabarit_de, palette, poignee, poignees_de,
 };
 use crate::plateforme;
 use crate::rendu::Rendeur;
@@ -223,6 +224,10 @@ const TEXTURE_DE_LA_CAPTURE: TextureOptions = TextureOptions {
     mipmap_mode: None,
 };
 
+/// Ce que l'outil « Recadrer » pose sur la part de l'image qu'on ne garde pas : le voile de la
+/// sélection d'une zone.
+const VOILE_DU_ROGNAGE: Color32 = Color32::from_black_alpha(143);
+
 /// Une capture ouverte dans la fenêtre.
 struct Capture {
     ouvert: Ouvert,
@@ -240,10 +245,14 @@ struct Capture {
     /// l'image. Avec un cadre, l'image affichée est plus grande : ce rectangle n'en est que
     /// la part qui vient de l'origine, celle où pointent les annotations.
     cadre: Option<(Rect, f32)>,
-    /// Où l'origine se pose dans l'image affichée, et si celle-ci a un cadre — d'après le
-    /// rendu affiché, pas le dernier demandé.
+    /// Où ce qu'on garde de l'origine se pose dans l'image affichée, et si celle-ci a un
+    /// cadre — d'après le rendu affiché, pas le dernier demandé.
     emprise: Emprise,
     encadree: bool,
+    /// Ce que le rendu affiché garde de l'origine (ADR 0059) : toute, sans rognage.
+    gardee: RectPx,
+    /// Ce qu'on gardait en prenant l'outil « Recadrer » : Échap le rend.
+    rognage_d_avant: Option<RectPx>,
     /// La taille de l'image d'origine du rendu affiché : un assemblage la change avant que
     /// son rendu arrive, et le pointeur doit se rapporter à l'image qu'on voit.
     origine_affichee: (u32, u32),
@@ -273,7 +282,9 @@ struct EnMemoire {
 impl Capture {
     fn nouvelle(ouvert: Ouvert, depuis: Option<PathBuf>, premiere_generation: u64) -> Self {
         let origine = &ouvert.document.origine;
-        let emprise = Emprise::sans_cadre(origine.largeur, origine.hauteur);
+        let gardee = ouvert.document.zone_gardee();
+        let rognage_d_avant = ouvert.document.rognage;
+        let emprise = Emprise::sans_cadre(gardee.largeur, gardee.hauteur);
         let origine_affichee = (origine.largeur, origine.hauteur);
         Capture {
             edition: Edition::nouvelle(ouvert.document.clone()),
@@ -287,6 +298,8 @@ impl Capture {
             cadre: None,
             emprise,
             encadree: false,
+            gardee,
+            rognage_d_avant,
             origine_affichee,
             image_a_l_ecran: None,
             vue: Vue::default(),
@@ -920,6 +933,14 @@ impl Appli {
     }
 
     fn choisir_outil(&mut self, outil: Outil) {
+        if outil == Outil::Rogner
+            && self.outil != Outil::Rogner
+            && let Some(c) = &mut self.capture
+        {
+            c.rognage_d_avant = c.edition.document().rognage;
+            // Les huit poignées d'un coup d'œil, même si l'on regardait un détail.
+            c.commandes.push(Commande::Ajuster);
+        }
         self.outil = outil;
         // L'outil pris, son style : la sélection et le cadre n'en ont pas, et gardent celui
         // d'avant.
@@ -944,6 +965,20 @@ impl Appli {
                 self.signaler((tr().editeur.texte_abandonne)(&raison));
             }
         }
+    }
+
+    /// Échap avec l'outil « Recadrer » : abandonne le geste en cours ; sans geste, rend ce
+    /// qu'on gardait en prenant l'outil, et le quitte.
+    fn renoncer_au_rognage(&mut self) {
+        let Some(c) = &mut self.capture else {
+            return;
+        };
+        if c.edition.geste_en_cours() {
+            c.edition.abandonner_geste();
+            return;
+        }
+        c.edition.rogner(c.rognage_d_avant);
+        self.choisir_outil(Outil::Selection);
     }
 
     // --- Les thèmes (issue #64, ADR 0046) ------------------------------------------------
@@ -1225,14 +1260,22 @@ impl Appli {
         if accole.voile_change {
             texte.push_str(tr().editeur.voile_de_la_piece);
         }
+        if accole.annotations_aplaties {
+            texte.push_str(tr().editeur.annotations_fixees);
+        }
         for avertissement in &accole.avertissements {
             texte = format!("{texte}{}{avertissement}", tr().commun.separateur);
         }
-        let alerte = accole.cadre_ecarte || accole.densites_differentes || accole.voile_change;
+        let alerte = accole.cadre_ecarte
+            || accole.densites_differentes
+            || accole.voile_change
+            || accole.annotations_aplaties;
         texte.push_str(tr().editeur.annuler_la_retire);
         let document = accole.document.clone();
         capture.ouvert.adopter(accole);
         capture.edition.assembler(document);
+        // Ce qu'on gardait l'était d'une autre image.
+        capture.rognage_d_avant = None;
         // L'image a changé : on la montre entière.
         capture.commandes.push(Commande::Ajuster);
         if alerte {
@@ -1331,7 +1374,9 @@ impl Appli {
                     pressed: true,
                     ..
                 } if !saisie => {
-                    if let Some(c) = &mut self.capture {
+                    if self.outil == Outil::Rogner {
+                        self.choisir_outil(Outil::Selection);
+                    } else if let Some(c) = &mut self.capture {
                         c.edition.fermer_lasso(&self.reglages);
                     }
                 }
@@ -1341,7 +1386,9 @@ impl Appli {
                     ..
                 } if !saisie => {
                     self.reglages.detourer = false;
-                    if let Some(c) = &mut self.capture {
+                    if self.outil == Outil::Rogner {
+                        self.renoncer_au_rognage();
+                    } else if let Some(c) = &mut self.capture {
                         c.edition.abandonner_geste();
                         c.edition.selectionner(None);
                     }
@@ -1400,7 +1447,11 @@ impl Appli {
         if pousse != (0.0, 0.0)
             && let Some(c) = &mut self.capture
         {
-            c.edition.pousser(pousse.0, pousse.1);
+            if self.outil == Outil::Rogner {
+                c.edition.pousser_le_rognage(pousse.0, pousse.1);
+            } else {
+                c.edition.pousser(pousse.0, pousse.1);
+            }
         }
         let (retablir, annuler, enregistrer, ouvrir, exporter) = ctx.input_mut(|i| {
             let retablir = i.consume_shortcut(&KeyboardShortcut::new(
@@ -1876,6 +1927,23 @@ impl Appli {
         let choisies = self.choisies();
         if self.outil == Outil::Cadre && choisies.is_empty() {
             return self.menus_du_cadre();
+        }
+        if self.outil == Outil::Rogner {
+            let e = &tr().editeur;
+            let rogne = self
+                .capture
+                .as_ref()
+                .is_some_and(|c| c.edition.document().rognage.is_some());
+            return vec![Element::Groupe(Groupe::new(
+                ROGNAGE,
+                Genre::Actions,
+                vec![
+                    chrome::Article::new(Icone::Image, e.garder_toute_l_image).permis(rogne),
+                    chrome::Article::new(Icone::Coche, e.finir_de_recadrer)
+                        .permis(self.capture.is_some())
+                        .raccourci(Some(tr().commun.touche_entree.into())),
+                ],
+            ))];
         }
         let b = &tr().menus;
         let o = &tr().outils;
@@ -2596,6 +2664,15 @@ impl Appli {
                 cle: MASQUAGE_ASSISTE,
                 ..
             } => self.lancer_le_masquage(ctx),
+            Evenement::Clic {
+                cle: ROGNAGE,
+                index: 0,
+            } => {
+                if let Some(c) = &mut self.capture {
+                    c.edition.rogner(None);
+                }
+            }
+            Evenement::Clic { cle: ROGNAGE, .. } => self.choisir_outil(Outil::Selection),
             Evenement::Clic { cle: ZONE, index } => {
                 let Some(&forme) = FormeDeZone::TOUTES.get(index) else {
                     return;
@@ -2950,7 +3027,10 @@ impl Appli {
         match &self.capture {
             Some(c) if m.vaut_pour(&c.edition.document().origine) => {
                 m.recevoir();
-                m.accorder(&c.edition.document().annotations);
+                m.accorder(
+                    &c.edition.document().annotations,
+                    c.edition.document().zone_gardee(),
+                );
             }
             _ => self.masquage = None,
         }
@@ -3003,7 +3083,10 @@ impl Appli {
             return;
         }
         // Les zones masquées quittent la liste ; un Annuler les y ramènerait.
-        m.accorder(&c.edition.document().annotations);
+        m.accorder(
+            &c.edition.document().annotations,
+            c.edition.document().zone_gardee(),
+        );
         if !m.reste_a_proposer() {
             self.masquage = None;
         }
@@ -3206,7 +3289,8 @@ impl Appli {
         let ecrire =
             |texte: String, couleur| ui.painter().layout_no_wrap(texte, police.clone(), couleur);
         let place = (fin - rangee.left() - 2.0 * RETRAIT).max(0.0);
-        let o = &c.ouvert.document.origine;
+        // Ce qu'on garde de l'image : sa taille suit la poignée qu'on tire.
+        let o = c.edition.rognage_affiche();
         let encadree = c.edition.cadre().and_then(|cadre| {
             let e = cadre.emprise(o.largeur, o.hauteur);
             ((e.largeur, e.hauteur) != (o.largeur, o.hauteur))
@@ -3391,7 +3475,10 @@ impl Appli {
         };
         let ctx = ui.ctx().clone();
         let ppp = ctx.pixels_per_point();
-        // L'image affichée : l'origine annotée, et son cadre s'il en a un.
+        // L'image affichée : ce qu'on garde de l'origine annotée, et son cadre s'il en a un.
+        // Pour recadrer, l'origine entière et les poignées de ce qu'on garde (ADR 0059).
+        let recadre = self.outil == Outil::Rogner;
+        let gardee = capture.gardee;
         let emprise = capture.emprise;
         let (largeur, hauteur) = (emprise.largeur as f32, emprise.hauteur as f32);
         let toute = ui.available_rect_before_wrap();
@@ -3405,10 +3492,19 @@ impl Appli {
         // Une marge autour de la capture, pour qu'elle se détache de la toile — moindre
         // dans une petite fenêtre.
         let marge = (utile.width().min(utile.height()) * 0.04).clamp(8.0, 28.0);
+        // Les poignées d'une image entière tiennent dans la marge.
+        let marge = if recadre {
+            marge.max(flottant::RETRAIT_DE_LA_POIGNEE + flottant::POIGNEE)
+        } else {
+            marge
+        };
         let geometrie = Geometrie {
             zone: utile.shrink(marge),
             taille: Vec2::new(largeur, hauteur),
-            origine: Vec2::new(emprise.x as f32, emprise.y as f32),
+            origine: Vec2::new(
+                emprise.x as f32 - gardee.x as f32,
+                emprise.y as f32 - gardee.y as f32,
+            ),
             ppp,
         };
         // Le zoom et le défilement (issue #56) : ce que le clavier et la barre d'état ont
@@ -3454,8 +3550,8 @@ impl Appli {
         let placement = capture.vue.placer(&geometrie);
         let s = placement.s;
         let affichee = Rect::from_min_size(placement.coin, Vec2::new(largeur * s, hauteur * s));
-        // L'origine, dans l'image affichée : c'est d'elle que parlent les annotations, et
-        // le pointeur s'y rapporte.
+        // L'origine : c'est d'elle que parlent les annotations, et le pointeur s'y rapporte.
+        // Recadrée, elle déborde de l'image affichée, qui n'en montre que `vue`.
         let cadre = Rect::from_min_size(
             placement.origine(&geometrie),
             Vec2::new(
@@ -3464,11 +3560,18 @@ impl Appli {
             ),
         );
         capture.cadre = Some((cadre, s));
+        let vue = sur_l_origine(cadre, s, gardee);
         // Zoomée, l'image déborde de la toile : on s'accole aux bords de ce qu'on en voit.
         let visible = affichee.intersect(toute);
         capture.image_a_l_ecran = Some(visible);
         // Sans prendre de place : zoomée, l'image est plus grande que la toile.
-        let reponse = ui.interact(cadre, ui.scope_id().with("image"), Sense::click_and_drag());
+        // Les poignées sont hors de l'image, et une zone se trace aussi depuis le dehors.
+        let sensible = if recadre { utile } else { vue };
+        let reponse = ui.interact(
+            sensible,
+            ui.scope_id().with("image"),
+            Sense::click_and_drag(),
+        );
         let peintre = ui.painter_at(toute);
         if capture.encadree {
             // Le cadre est sa propre mise en valeur : une ombre de l'éditeur sous un bord
@@ -3516,8 +3619,10 @@ impl Appli {
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
             Color32::WHITE,
         );
-        // Ce qui sera copié, cerné de l'accent (issue #83).
-        flottant::cerner(&peintre, affichee, j.accent, false);
+        // Ce qui sera copié, cerné de l'accent (issue #83) ; pour recadrer, plus bas.
+        if !recadre {
+            flottant::cerner(&peintre, affichee, j.accent, false);
+        }
 
         let vers_image = |pos: Pos2| {
             let p = placement.vers_image(&geometrie, pos);
@@ -3574,13 +3679,18 @@ impl Appli {
             if reponse.drag_started()
                 && let Some(depart) = ctx.input(|i| i.pointer.press_origin())
             {
-                edition.appuyer_avec(
-                    self.outil,
-                    vers_image(depart),
-                    tolerance,
-                    &self.reglages,
-                    maj,
-                );
+                if recadre {
+                    let prise = prise_du_rognage(edition, cadre, s, depart);
+                    edition.saisir_le_rognage(prise, vers_image(depart));
+                } else {
+                    edition.appuyer_avec(
+                        self.outil,
+                        vers_image(depart),
+                        tolerance,
+                        &self.reglages,
+                        maj,
+                    );
+                }
             }
             if reponse.dragged()
                 && let Some(pos) = reponse.interact_pointer_pos()
@@ -3669,6 +3779,21 @@ impl Appli {
                 Outil::Texte | Outil::Bulle => CursorIcon::Text,
                 // Le cadre ne dessine rien sur l'image : sa barre le règle.
                 Outil::Cadre => CursorIcon::Default,
+                Outil::Rogner => {
+                    let saisi = edition.rognage_saisi();
+                    let sous = reponse.hover_pos().map(|pos| {
+                        let prise = prise_du_rognage(edition, cadre, s, pos);
+                        edition.saisie_du_rognage(prise, vers_image(pos))
+                    });
+                    match saisi.or(sous) {
+                        Some(SaisieDuRognage::Poignee(prise)) => {
+                            flottant::curseur_de_la_prise(prise)
+                        }
+                        Some(SaisieDuRognage::Dedans) if saisi.is_some() => CursorIcon::Grabbing,
+                        Some(SaisieDuRognage::Dedans) => CursorIcon::Grab,
+                        _ => CursorIcon::Crosshair,
+                    }
+                }
                 _ => CursorIcon::Crosshair,
             });
             if let Some(m) = &mut self.masquage
@@ -3686,10 +3811,23 @@ impl Appli {
             ctx.set_cursor_icon(CursorIcon::Grab);
         }
 
+        // Ce qu'on ôte, voilé, et ce qu'on garde, cerné, ses poignées autour : après le geste
+        // de cette passe, pour qu'elles ne traînent pas derrière le pointeur.
+        if recadre {
+            let zone = sur_l_origine(cadre, s, edition.rognage_affiche());
+            for bande in autour_de(affichee, zone) {
+                peintre.rect_filled(bande, 0.0, VOILE_DU_ROGNAGE);
+            }
+            flottant::cerner(&peintre, zone, j.accent, true);
+            for (centre, _) in flottant::poignees(zone, false) {
+                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+            }
+        }
+
         let vers_ecran = |p: Point| placement.vers_ecran(&geometrie, Pos2::new(p.x, p.y));
         // La grille et les repères, sous la sélection : ils servent à la poser.
         if self.disposition.grille {
-            grille(&peintre, cadre, s, self.disposition.pas, ppp);
+            grille(&peintre, vue, s, self.disposition.pas, ppp);
         }
         if let Some(r) = edition.reperes_affiches() {
             let trait_ = Stroke::new(1.0, COULEUR_DES_REPERES);
@@ -3728,7 +3866,12 @@ impl Appli {
 
         // Les zones que propose le masquage assisté, au-dessus de l'image et sous la sélection.
         if let Some(m) = &self.masquage {
-            m.peindre(&peintre, cadre, s, j.accent);
+            m.peindre(
+                &peintre.with_clip_rect(vue.intersect(toute)),
+                cadre,
+                s,
+                j.accent,
+            );
         }
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
         // déplacement. Une annotation tournée, choisie seule, montre son corps tourné.
@@ -3874,7 +4017,7 @@ impl Appli {
         }
 
         if regles {
-            self.regles(ui, toute, cadre, s);
+            self.regles(ui, toute, cadre, vue, s);
         }
 
         // Un fichier tenu au-dessus de la fenêtre : la toile dit ce qu'elle en fera — l'ouvrir,
@@ -4009,8 +4152,9 @@ impl Appli {
 
     /// Les règles, graduées en pixels de l'image, en haut et à gauche de la toile (issue #47).
     /// On en tire un repère sur l'image : horizontal de celle du haut, vertical de celle de
-    /// gauche. Chaque repère y a sa marque.
-    fn regles(&mut self, ui: &mut egui::Ui, toute: Rect, cadre: Rect, s: f32) {
+    /// gauche. Chaque repère y a sa marque. `cadre` : l'image d'origine à l'écran, à quoi les
+    /// repères se rapportent ; `vue` : ce qu'on en garde, d'où partent les graduations.
+    fn regles(&mut self, ui: &mut egui::Ui, toute: Rect, cadre: Rect, vue: Rect, s: f32) {
         let ctx = ui.ctx().clone();
         let j = apparence::jetons(&ctx);
         let e = EPAISSEUR_DES_REGLES;
@@ -4033,23 +4177,19 @@ impl Appli {
         let Some(c) = &self.capture else {
             return;
         };
-        let (largeur, hauteur) = (
-            c.edition.document().origine.largeur as f32,
-            c.edition.document().origine.hauteur as f32,
-        );
         let reperes = c.edition.reperes_affiches();
         for (bande, horizontale) in [(haut, true), (gauche, false)] {
             peintre.rect_filled(bande, 0.0, j.chrome);
             // L'étendue de l'image, teintée.
-            let (debut, fin, etendue) = if horizontale {
-                (cadre.min.x, bande.min.x, largeur)
+            let (debut, fin, origine) = if horizontale {
+                (vue.min.x, bande.min.x, cadre.min.x)
             } else {
-                (cadre.min.y, bande.min.y, hauteur)
+                (vue.min.y, bande.min.y, cadre.min.y)
             };
             let image = if horizontale {
-                Rect::from_x_y_ranges(debut..=debut + etendue * s, bande.y_range())
+                Rect::from_x_y_ranges(vue.x_range(), bande.y_range())
             } else {
-                Rect::from_x_y_ranges(bande.x_range(), debut..=debut + etendue * s)
+                Rect::from_x_y_ranges(bande.x_range(), vue.y_range())
             };
             peintre.rect_filled(image.intersect(bande), 0.0, j.accent.gamma_multiply(0.10));
             let (bas, haut_) = if horizontale {
@@ -4103,7 +4243,7 @@ impl Appli {
                 }
             });
             for &v in valeurs.into_iter().flatten() {
-                let v = debut + v * s;
+                let v = origine + v * s;
                 let trait_ = Stroke::new(2.0, COULEUR_DES_REPERES);
                 if horizontale {
                     peintre.line_segment(
@@ -4262,6 +4402,11 @@ impl Appli {
                 capture.affichee = rendue.generation;
                 capture.emprise = rendue.emprise;
                 capture.encadree = rendue.encadree;
+                // Ce qu'on garde a changé, l'image qu'on regarde aussi : la voici entière.
+                if rendue.gardee != capture.gardee {
+                    capture.commandes.push(Commande::Ajuster);
+                }
+                capture.gardee = rendue.gardee;
                 capture.origine_affichee = rendue.origine;
                 match &mut capture.texture {
                     Some(texture) => texture.set(image, TEXTURE_DE_LA_CAPTURE),
@@ -4280,7 +4425,13 @@ impl Appli {
         let Some(capture) = &mut self.capture else {
             return;
         };
-        let (apercu, erreur) = capture.edition.apercu(&self.reglages);
+        let (mut apercu, erreur) = capture.edition.apercu(&self.reglages);
+        // Pour recadrer, il faut voir ce qu'on ôte ; et le cadre se pose autour de ce qu'on
+        // garde, il n'a pas sa place autour du reste.
+        if self.outil == Outil::Rogner {
+            apercu.rognage = None;
+            apercu.cadre = None;
+        }
         capture.erreur_apercu = erreur;
         if capture.demande.as_ref() != Some(&apercu) {
             self.rendeur
@@ -4372,6 +4523,35 @@ impl Appli {
         self.titre(&ctx);
         !self.fermer
     }
+}
+
+/// Une zone de l'image d'origine, à l'écran : `cadre`, où est l'origine, et `s`, les points
+/// par pixel.
+fn sur_l_origine(cadre: Rect, s: f32, zone: RectPx) -> Rect {
+    Rect::from_min_size(
+        cadre.min + Vec2::new(zone.x as f32, zone.y as f32) * s,
+        Vec2::new(zone.largeur as f32, zone.hauteur as f32) * s,
+    )
+}
+
+/// La poignée de ce qu'on garde de l'image, sous `p`.
+fn prise_du_rognage(edition: &Edition, cadre: Rect, s: f32, p: Pos2) -> Option<flottant::Prise> {
+    let zone = sur_l_origine(cadre, s, edition.rognage_affiche());
+    flottant::prise_sous(p, &flottant::poignees(zone, false))
+}
+
+/// Ce que `tout` a hors de `zone` : quatre bandes au plus, qui ne se recouvrent pas — un voile
+/// posé deux fois y ferait une ombre.
+fn autour_de(tout: Rect, zone: Rect) -> impl Iterator<Item = Rect> {
+    let z = zone.intersect(tout);
+    [
+        Rect::from_min_max(tout.min, Pos2::new(tout.max.x, z.min.y)),
+        Rect::from_min_max(Pos2::new(tout.min.x, z.max.y), tout.max),
+        Rect::from_min_max(Pos2::new(tout.min.x, z.min.y), Pos2::new(z.min.x, z.max.y)),
+        Rect::from_min_max(Pos2::new(z.max.x, z.min.y), Pos2::new(tout.max.x, z.max.y)),
+    ]
+    .into_iter()
+    .filter(|r| r.is_positive())
 }
 
 /// Le côté de l'image affichée `image` où s'accolerait un fichier lâché en `p` (ADR 0036),
@@ -4477,6 +4657,7 @@ fn icone_de(outil: Outil) -> Icone {
         Outil::Loupe => Icone::Loupe,
         Outil::Tampon => Icone::Tampon,
         Outil::Cadre => Icone::Cadre,
+        Outil::Rogner => Icone::Rogner,
     }
 }
 
@@ -6763,5 +6944,293 @@ mod tests {
             traits.iter().all(|t| !image.shrink(0.1).intersects(*t)),
             "le pointillé couvre l'image"
         );
+    }
+
+    // --- Le rognage dans l'éditeur (issue #83, ADR 0059) -----------------------------------
+
+    use crate::flottant;
+
+    impl Banc {
+        /// Passe après passe, jusqu'au rendu de ce qui a été demandé en dernier.
+        fn rendre(&mut self) {
+            for _ in 0..500 {
+                self.passe(vec![]);
+                if self.capture().affichee + 1 == self.appli.rendeur.prochaine_generation() {
+                    self.passe(vec![]);
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panic!("le rendu n'est jamais arrivé");
+        }
+
+        fn touche(&mut self, key: Key) {
+            self.passe(vec![touche(key, true, Modifiers::NONE)]);
+            self.passe(vec![touche(key, false, Modifiers::NONE)]);
+        }
+
+        fn rognage(&self) -> Option<RectPx> {
+            self.capture().edition.document().rognage
+        }
+
+        /// Ce qu'on garde de l'image, à l'écran.
+        fn zone_a_l_ecran(&self) -> egui::Rect {
+            let (cadre, s) = self.capture().cadre.unwrap();
+            let z = self.capture().edition.rognage_affiche();
+            egui::Rect::from_min_size(
+                cadre.min + vec2(z.x as f32, z.y as f32) * s,
+                vec2(z.largeur as f32, z.hauteur as f32) * s,
+            )
+        }
+
+        /// Les poignées peintes à la dernière passe, par leur centre.
+        fn poignees(&self) -> Vec<Pos2> {
+            let accent = apparence::jetons(&self.ctx).accent;
+            self.rectangles()
+                .filter(|r| r.fill == egui::Color32::WHITE && r.stroke.color == accent)
+                .map(|r| r.rect.center())
+                .collect()
+        }
+    }
+
+    fn px(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+        RectPx {
+            x,
+            y,
+            largeur,
+            hauteur,
+        }
+    }
+
+    /// Les mesures d'une zone tirée à la souris tombent à un pixel d'écran près.
+    fn presque(a: RectPx, b: RectPx) -> bool {
+        [
+            (a.x, b.x),
+            (a.y, b.y),
+            (a.largeur, b.largeur),
+            (a.hauteur, b.hauteur),
+        ]
+        .iter()
+        .all(|(a, b)| a.abs_diff(*b) <= 4)
+    }
+
+    /// L'outil « Recadrer » montre l'image entière et huit poignées. En tirer une ôte ce
+    /// côté : la part ôtée se voile, l'état dit la taille gardée, et Entrée rend la capture
+    /// recadrée, où l'on annote sans décalage.
+    #[test]
+    fn recadrer_par_les_poignees_puis_annoter() {
+        let mut banc = Banc::ouvrir("recadrer");
+        assert!(banc.poignees().is_empty());
+        banc.passe(vec![Event::Text("x".into())]);
+        assert_eq!(banc.appli.outil, Outil::Rogner);
+        banc.rendre();
+        let zone = banc.zone_a_l_ecran();
+        let poignees = banc.poignees();
+        assert_eq!(poignees.len(), 8, "{poignees:?}");
+        // Le bouton qui rend la capture recadrée montre sa coche : ce n'est pas une
+        // confirmation qui passe.
+        let coche = banc.formes.iter().any(|f| match f {
+            egui::Shape::LineSegment { points, stroke } => {
+                points[0].y < flottant::HAUTEUR_OUTILS
+                    && points[0].x > banc.fenetre.x / 4.0
+                    && (points[1] - points[0]).x > 4.0
+                    && (points[1] - points[0]).y < -4.0
+                    && stroke.color.a() > 0
+                    && points[1].x - points[0].x < 8.0
+                    && points[0].y - points[1].y > 6.0
+            }
+            _ => false,
+        });
+        assert!(coche, "pas de coche dans la barre");
+        assert!(
+            poignees.iter().all(|p| !zone.contains(*p)),
+            "une poignée couvre l'image"
+        );
+
+        // Le milieu du bord gauche, tiré d'un quart de l'image ; puis le coin bas droit.
+        let gauche = zone.left_center() - vec2(flottant::RETRAIT_DE_LA_POIGNEE, 0.0);
+        banc.glisser(gauche, vec2(zone.width() / 4.0, 0.0));
+        let rognage = banc.rognage().expect("la poignée gauche n'a rien tiré");
+        assert!(presque(rognage, px(400, 0, 1200, 1200)), "{rognage:?}");
+        let coin =
+            banc.zone_a_l_ecran().right_bottom() + Vec2::splat(flottant::RETRAIT_DE_LA_POIGNEE);
+        banc.glisser(coin, -zone.size() / 4.0);
+        let rognage = banc.rognage().unwrap();
+        assert!(presque(rognage, px(400, 0, 800, 900)), "{rognage:?}");
+        assert_eq!(banc.annotations(), 0);
+
+        // L'image n'a pas bougé sous le pointeur, et ce qu'on ôte est voilé.
+        assert!((banc.zone_a_l_ecran().left() - (zone.left() + zone.width() / 4.0)).abs() < 2.0);
+        let ote = zone.left_center() + vec2(10.0, 0.0);
+        let garde = banc.zone_a_l_ecran().center();
+        let voile = |p: Pos2| {
+            banc.rectangles()
+                .any(|r| r.fill == super::VOILE_DU_ROGNAGE && r.rect.contains(p))
+        };
+        assert!(voile(ote) && !voile(garde));
+        let dit = format!("{} × {}", rognage.largeur, rognage.hauteur);
+        assert!(banc.texte(&dit).is_some(), "l'état ne dit pas {dit}");
+
+        banc.touche(Key::Enter);
+        assert_eq!(banc.appli.outil, Outil::Selection);
+        banc.rendre();
+        assert!(banc.poignees().is_empty());
+        let image = banc.capture().image_a_l_ecran.unwrap();
+        let rapport = rognage.largeur as f32 / rognage.hauteur as f32;
+        assert!(
+            (image.width() / image.height() - rapport).abs() < 0.01,
+            "la toile ne montre pas l'image recadrée : {image:?}"
+        );
+        // Les bords de ce qu'on voit sont ceux de la zone gardée, en pixels de l'origine.
+        let coin = banc.sous(image.min);
+        assert!(
+            (coin - vec2(rognage.x as f32, rognage.y as f32)).length() < 2.0,
+            "{coin:?}"
+        );
+        banc.passe(vec![Event::Text("f".into())]);
+        let depart = image.center();
+        let voulu = banc.sous(depart);
+        banc.glisser(depart, vec2(60.0, 40.0));
+        let Annotation::Fleche { de, .. } = &banc.capture().edition.document().annotations[0]
+        else {
+            panic!("pas de flèche");
+        };
+        assert!(
+            (vec2(de.x, de.y) - voulu).length() < 1.0,
+            "{de:?} contre {voulu:?}"
+        );
+    }
+
+    /// Échap rend ce qu'on gardait en prenant l'outil ; pendant un geste, il n'abandonne que
+    /// le geste. « Toute l'image » ôte le rognage, et les flèches du clavier le déplacent.
+    #[test]
+    fn echap_rend_le_rognage_d_avant() {
+        let mut banc = Banc::ouvrir("recadrer-echap");
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .edition
+            .rogner(Some(px(100, 100, 400, 300)));
+        banc.rendre();
+        banc.appli.choisir_outil(Outil::Rogner);
+        banc.rendre();
+        banc.passe(vec![
+            touche(Key::ArrowRight, true, Modifiers::NONE),
+            touche(Key::ArrowDown, true, Modifiers::SHIFT),
+        ]);
+        assert_eq!(banc.rognage(), Some(px(101, 110, 400, 300)));
+        cliquer(&mut banc.appli, super::ROGNAGE, 0);
+        assert_eq!(banc.rognage(), None);
+        assert_eq!(banc.appli.outil, Outil::Rogner);
+        banc.touche(Key::Escape);
+        assert_eq!(banc.rognage(), Some(px(100, 100, 400, 300)));
+        assert_eq!(banc.appli.outil, Outil::Selection);
+
+        // Pendant un geste, Échap l'abandonne, et l'outil reste.
+        banc.appli.choisir_outil(Outil::Rogner);
+        banc.rendre();
+        let prise =
+            banc.zone_a_l_ecran().right_center() + vec2(flottant::RETRAIT_DE_LA_POIGNEE, 0.0);
+        banc.passe(vec![Event::PointerMoved(prise)]);
+        banc.passe(vec![Event::PointerButton {
+            pos: prise,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }]);
+        for pas in 1..4 {
+            banc.passe(vec![Event::PointerMoved(
+                prise + vec2(30.0 * pas as f32, 0.0),
+            )]);
+        }
+        assert!(banc.capture().edition.rognage_affiche().largeur > 400);
+        banc.touche(Key::Escape);
+        assert_eq!(banc.appli.outil, Outil::Rogner);
+        assert_eq!(
+            banc.capture().edition.rognage_affiche(),
+            px(100, 100, 400, 300)
+        );
+    }
+
+    /// L'outil montre l'image telle qu'on la découpe : sans son cadre, qui se pose autour de
+    /// ce qu'on garde. Le quitter rend le cadre.
+    #[test]
+    fn l_outil_recadrer_ote_le_cadre_le_temps_du_geste() {
+        let mut banc = Banc::ouvrir("recadrer-encadree");
+        let cadre = ccraft_coeur::Cadre {
+            marge: 40,
+            ..Default::default()
+        };
+        let edition = &mut banc.appli.capture.as_mut().unwrap().edition;
+        assert!(edition.encadrer(Some(cadre)));
+        assert!(edition.rogner(Some(px(0, 0, 800, 600))));
+        banc.rendre();
+        assert!(banc.capture().encadree);
+        assert_eq!(banc.capture().emprise.largeur, 880);
+        assert!(banc.texte("800 × 600").is_some());
+        banc.appli.choisir_outil(Outil::Rogner);
+        banc.rendre();
+        assert!(!banc.capture().encadree);
+        assert_eq!(banc.capture().emprise.largeur, 1600);
+        banc.touche(Key::Enter);
+        banc.rendre();
+        assert!(banc.capture().encadree);
+        assert_eq!(banc.capture().emprise.largeur, 880);
+    }
+
+    /// Les règles mesurent ce qu'on voit, et un repère qu'on en tire se pose en pixels de
+    /// l'image d'origine, sous le pointeur.
+    #[test]
+    fn un_repere_tire_sur_une_capture_recadree_se_pose_sous_le_pointeur() {
+        let mut banc = Banc::ouvrir("recadrer-regles");
+        banc.appli.disposition.regles = true;
+        banc.appli.disposition.aimant = false;
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .edition
+            .rogner(Some(px(400, 300, 800, 600)));
+        banc.appli.choisir_outil(Outil::Selection);
+        banc.rendre();
+        let toile = banc.appli.zone_toile.unwrap();
+        let image = banc.capture().image_a_l_ecran.unwrap();
+        let regle = Pos2::new(toile.left() + 4.0, image.center().y);
+        banc.glisser(regle, vec2(image.center().x - regle.x, 0.0));
+        let x = banc.sous(image.center()).x;
+        let r = banc.capture().edition.reperes().expect("pas de repère");
+        // Le milieu de ce qu'on garde : 400 + 800 / 2.
+        assert!((r.verticaux[0] - 800.0).abs() <= 2.0, "{r:?}");
+        assert!((x - 800.0).abs() <= 2.0, "{x}");
+    }
+
+    /// Une annotation que la coupe traverse ne peut pas la suivre hors de la pièce : accoler la
+    /// fixe dans l'image, et le dit.
+    #[test]
+    fn accoler_une_capture_recadree_dit_les_annotations_fixees() {
+        let mut banc = Banc::ouvrir("recadrer-accoler");
+        let piece = ranger(&banc.racine, 6, "Teams");
+        let rang = tracer(
+            &mut banc.appli,
+            Outil::Rectangle,
+            (300.0, 200.0),
+            (700.0, 500.0),
+        );
+        assert_eq!(rang, 0);
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .edition
+            .rogner(Some(px(0, 0, 500, 400)));
+        assert!(banc.appli.accoler(&piece, ccraft_coeur::Cote::Bas, 8192));
+        let dit = &banc.appli.message.as_ref().unwrap().texte;
+        assert!(
+            dit.contains(tr().editeur.annotations_fixees),
+            "rien ne le dit : {dit}"
+        );
+        assert_eq!(banc.annotations(), 0);
+        assert_eq!(banc.rognage(), None);
     }
 }

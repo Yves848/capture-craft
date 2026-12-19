@@ -71,10 +71,11 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    un rectangle, une ellipse, un crayon, un texte sans fond, une étape ou un tampon. Passe à
    `8` pour une flèche au fût effilé (`"profil": "effile"`) ou à pointe ouverte
    (`"profil": "ouvert"`) ; à `9` pour une flèche élégante (`"profil": "elegant"`) ou en
-   chevron (`"profil": "chevron"`), les styles de CleanShot. Un
+   chevron (`"profil": "chevron"`), les styles de CleanShot ; à `10` pour un rognage. Un
    document qui emploie ce que sa version n'a pas est refusé.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
-   sans son cadre, la grille par-dessus. Les flèches désignent-elles la bonne chose ? Un
+   sans son cadre, la grille par-dessus ; recadré, il montre ce qui en reste, et les chiffres
+   de la grille restent ceux de l'image d'origine. Les flèches désignent-elles la bonne chose ? Un
    texte déborde-t-il de l'image ? `ccraft` ne le dit pas : il dessine ce qui tient, et
    coupe le reste. Corrige, recommence.
 5. **Vérifie chaque masque** de près — voir *Masquer*, plus bas.
@@ -264,6 +265,18 @@ niveau du document, à côté d'`annotations` :
              "marge": 48, "fond": "#ffffff" } }
 ```
 
+Une capture **recadrée** — on n'en garde qu'une part —, au niveau du document aussi : `rognage`,
+en pixels de l'image d'origine. Les coordonnées des annotations ne changent pas, et le cadre
+entoure ce qui reste :
+
+```json
+{ "version": 10,
+  "rognage": { "x": 240, "y": 96, "largeur": 1280, "hauteur": 720 } }
+```
+
+Recadrer n'est pas masquer : l'image d'origine et le document gardent ce qui est coupé. Seule
+l'image que rend `rendre` ne le contient pas, et c'est elle qui se partage.
+
 ## Tamponner
 
 Un **tampon** est un dessin qu'on pose tel quel : une icône — une coche, une croix, un
@@ -317,7 +330,7 @@ ou tracées dans une boîte de dessin que `zone` étire. `ccraft aide document` 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  monte `"version"` — de 2 à 7 selon ce que tu emploies ;
+  monte `"version"` — de 2 à 10 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

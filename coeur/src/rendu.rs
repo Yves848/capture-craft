@@ -19,8 +19,8 @@ use crate::filigrane::FiligranePret;
 use crate::fleche::{self, POINTE_DEMI_LARGEUR, POINTE_LONGUEUR};
 use crate::{
     Annotation, Avertissement, Cadre, Couleur, Document, Erreur, FormeDeBulle, ImageRvba, Origine,
-    Point, ProfilDeFleche, Queue, Rect, Trace, bulle, decoder_png, etape, loupe, masque, ombre,
-    projecteur, tampon, texte,
+    Point, ProfilDeFleche, Queue, Rect, Trace, bulle, decoder_png, decouper, etape, loupe, masque,
+    ombre, projecteur, tampon, texte,
 };
 
 /// Ce que rend [`aplatir`] : l'image, et ce que la lecture de l'origine a laissé de côté.
@@ -68,22 +68,25 @@ pub struct OrigineChargee {
     entour: Memoire,
 }
 
-/// Le dernier entour préparé pour cette image, et le cadre dont il vient. Il ne dépend que
-/// du cadre et de la taille de l'image — le cadre ne lit pas l'image —, et la taille est
-/// celle de l'image chargée : le cadre suffit à dire s'il vaut encore.
+/// Le dernier entour préparé pour cette image, le cadre dont il vient, et la taille de ce
+/// qu'il entoure. Il ne dépend que d'eux — le cadre ne lit pas l'image —, et la taille
+/// change avec le rognage.
 #[derive(Default)]
-struct Memoire(Mutex<Option<(Cadre, Arc<Entour>)>>);
+struct Memoire(Mutex<Option<EntourConnu>>);
+
+type EntourConnu = (Cadre, (u32, u32), Arc<Entour>);
 
 impl Memoire {
     fn obtenir(&self, cadre: &Cadre, largeur: u32, hauteur: u32) -> Result<Arc<Entour>, Erreur> {
         let mut garde = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((connu, entour)) = garde.as_ref()
+        if let Some((connu, taille, entour)) = garde.as_ref()
             && connu == cadre
+            && *taille == (largeur, hauteur)
         {
             return Ok(entour.clone());
         }
         let entour = Arc::new(Entour::preparer(cadre, largeur, hauteur)?);
-        *garde = Some((cadre.clone(), entour.clone()));
+        *garde = Some((cadre.clone(), (largeur, hauteur), entour.clone()));
         Ok(entour)
     }
 }
@@ -165,11 +168,10 @@ impl OrigineChargee {
                 self.sha256, document.origine.sha256
             )));
         }
-        let (largeur, hauteur) = (self.image.largeur(), self.image.hauteur());
         rendre_avec(
             document,
             &self.image,
-            |cadre| self.entour.obtenir(cadre, largeur, hauteur),
+            |cadre, largeur, hauteur| self.entour.obtenir(cadre, largeur, hauteur),
             filigrane,
         )
     }
@@ -180,7 +182,7 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
     rendre_avec(
         document,
         origine,
-        |cadre| Entour::preparer(cadre, origine.largeur(), origine.hauteur()).map(Arc::new),
+        |cadre, largeur, hauteur| Entour::preparer(cadre, largeur, hauteur).map(Arc::new),
         None,
     )
 }
@@ -190,7 +192,7 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
 fn rendre_avec(
     document: &Document,
     origine: &ImageRvba,
-    entour: impl FnOnce(&Cadre) -> Result<Arc<Entour>, Erreur>,
+    entour: impl FnOnce(&Cadre, u32, u32) -> Result<Arc<Entour>, Erreur>,
     filigrane: Option<&FiligranePret>,
 ) -> Result<ImageRvba, Erreur> {
     document.valider()?;
@@ -235,6 +237,14 @@ fn rendre_avec(
         }
     }
     let annotee = depuis_toile(&toile, origine)?;
+    // Le rognage découpe l'image annotée et masquée : ce qu'une loupe ou une pixelisation
+    // lisait hors de ce qui reste, elle l'a lu. Le filigrane et le cadre viennent après, sur
+    // ce qu'on partage : le premier ne part pas avec un coin coupé, le second se refait autour
+    // de ce qui reste (ADR 0059).
+    let annotee = match document.rognage {
+        Some(zone) => decouper(&annotee, Some(zone))?,
+        None => annotee,
+    };
     // Le filigrane marque la capture, pas son cadre : posé avant lui, il se mesure sur elle
     // et le bord le découpe avec elle — rien de lui ne flotte dans une marge transparente
     // ni au-delà d'une déchirure (ADR 0020).
@@ -245,7 +255,7 @@ fn rendre_avec(
     // Le cadre vient en dernier, sur l'image annotée et masquée : il ne voit jamais ce
     // qu'un masque couvre.
     let rendue = match &document.cadre {
-        Some(cadre) => entour(cadre)?.poser(&annotee)?,
+        Some(cadre) => entour(cadre, annotee.largeur(), annotee.hauteur())?.poser(&annotee)?,
         None => annotee,
     };
     // La densité de l'origine passe à l'image rendue, cadre compris : elle s'affiche à la
@@ -942,8 +952,8 @@ fn fleche_stylee(
 mod tests {
     use super::*;
     use crate::{
-        FORMAT, FormeEtape, GenreMasque, Graisse, Origine, RectPx, ZoneMasque, empreinte_sha256,
-        encoder_png, ombre,
+        Bord, FORMAT, Filigrane, FormeEtape, GenreMasque, Graisse, Origine, RectPx, Silhouette,
+        ZoneMasque, empreinte_sha256, encoder_png, ombre,
     };
 
     const BLANC: [u8; 4] = [255, 255, 255, 255];
@@ -976,6 +986,7 @@ mod tests {
             provenance: None,
             annotations,
             cadre: None,
+            rognage: None,
             reperes: None,
         }
     }
@@ -986,6 +997,139 @@ mod tests {
 
     fn trace(couleur: Couleur, epaisseur: f32) -> Trace {
         Trace { couleur, epaisseur }
+    }
+
+    const COUPEE: RectPx = RectPx {
+        x: 14,
+        y: 9,
+        largeur: 30,
+        hauteur: 22,
+    };
+
+    /// Ce qui lit l'image loin de ce qu'il dessine : une pixelisation à cheval sur le bord, un
+    /// projecteur, une loupe dont le détail est coupé.
+    fn qui_lisent_l_image() -> Vec<Annotation> {
+        vec![
+            Annotation::Masque {
+                zone: ZoneMasque::Rectangle(RectPx {
+                    x: 8,
+                    y: 4,
+                    largeur: 18,
+                    hauteur: 13,
+                }),
+                motif: GenreMasque::Pixelisation { grain: 5 },
+            },
+            Annotation::Projecteur {
+                zone: Rect {
+                    x: 20.0,
+                    y: 12.0,
+                    largeur: 30.0,
+                    hauteur: 12.0,
+                },
+                forme: Silhouette::Rectangle,
+                voile: Couleur {
+                    r: 11,
+                    v: 13,
+                    b: 18,
+                    a: 156,
+                },
+            },
+            Annotation::Loupe {
+                zone: RectPx {
+                    x: 1,
+                    y: 1,
+                    largeur: 7,
+                    hauteur: 6,
+                },
+                centre: Point::new(30.0, 22.0),
+                grossissement: 2,
+                forme: Silhouette::Rectangle,
+                trace: trace(ROUGE, 1.0),
+                lien: None,
+            },
+        ]
+    }
+
+    /// L'ADR 0059 : le rognage découpe l'image annotée et masquée. Recadrer ne change aucun
+    /// pixel de ce qui reste.
+    #[test]
+    fn rogner_garde_les_pixels_de_l_image_annotee() {
+        let image = bruit(60, 40, 3).avec_densite(crate::Densite::depuis_ppp(144.0));
+        let entier = document(&image, qui_lisent_l_image());
+        let rogne = Document {
+            rognage: Some(COUPEE),
+            ..entier.clone()
+        };
+        let attendu = crate::decouper(&rendre(&entier, &image).unwrap(), Some(COUPEE)).unwrap();
+        let sortie = rendre(&rogne, &image).unwrap();
+        assert_eq!((sortie.largeur(), sortie.hauteur()), (30, 22));
+        assert!(sortie == attendu, "des pixels ont changé");
+        assert_eq!(sortie.densite(), image.densite());
+    }
+
+    /// Le cadre se refait autour de ce qui reste : il n'est pas coupé avec la capture. Une
+    /// image gardée ouverte ne ressert pas l'entour d'une autre taille.
+    #[test]
+    fn le_cadre_entoure_ce_qui_reste_et_suit_le_rognage() {
+        let image = bruit(60, 40, 4);
+        let cadre = Cadre {
+            bord: Bord::Arrondi { rayon: 4 },
+            marge: 6,
+            fond: Some(Couleur::opaque(250, 250, 250)),
+            ..Cadre::default()
+        };
+        let png = crate::encoder_png(&image).unwrap();
+        let (mut doc, _) = Document::nouveau("origine.png", &png).unwrap();
+        doc.cadre = Some(cadre.clone());
+        let origine = OrigineChargee::charger(&doc.origine, &png).unwrap();
+        for zone in [
+            None,
+            Some(COUPEE),
+            Some(RectPx {
+                largeur: 12,
+                ..COUPEE
+            }),
+            None,
+        ] {
+            doc.rognage = zone;
+            let sortie = origine.aplatir(&doc).unwrap();
+            let reste = crate::decouper(&image, zone).unwrap();
+            let attendu = Entour::preparer(&cadre, reste.largeur(), reste.hauteur())
+                .unwrap()
+                .poser(&reste)
+                .unwrap();
+            assert!(sortie == attendu, "{zone:?}");
+        }
+    }
+
+    /// Le filigrane marque ce qu'on partage : posé avant le rognage, il partirait avec le coin
+    /// coupé.
+    #[test]
+    fn le_filigrane_se_pose_sur_ce_qui_reste() {
+        let image = unie(160, 120, [240, 240, 240, 255]);
+        let zone = RectPx {
+            x: 10,
+            y: 10,
+            largeur: 80,
+            hauteur: 60,
+        };
+        let filigrane = Filigrane {
+            texte: "Essai".into(),
+            ..Filigrane::default()
+        }
+        .preparer()
+        .unwrap();
+        let mut doc = document(&image, vec![]);
+        doc.rognage = Some(zone);
+        let sortie = rendre_avec(&doc, &image, |_, _, _| unreachable!(), Some(&filigrane)).unwrap();
+        let attendu = filigrane
+            .poser(&crate::decouper(&image, Some(zone)).unwrap())
+            .unwrap();
+        assert!(sortie == attendu);
+        assert!(
+            sortie != crate::decouper(&image, Some(zone)).unwrap(),
+            "le filigrane ne se voit pas"
+        );
     }
 
     fn pixel_de(c: Couleur) -> [u8; 4] {

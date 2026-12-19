@@ -76,6 +76,19 @@ l'image de l'issue, sur le Mac, sur un PC et sous Linux :
 La bibliothèque, les réglages et l'accueil n'ont pas changé. Sous Linux, la sélection se voit
 sous Hyprland ; ailleurs, par `--factice`, sur deux écrans inventés.
 
+**Recadrer une capture dans l'éditeur** (même issue) :
+
+1. ouvre une capture annotée et appuie sur **X**, ou clique les deux équerres, au bout des
+   outils : huit poignées entourent l'image ;
+2. tire un bord, puis un coin : la part ôtée s'assombrit, et la taille se lit en bas. Glisse la
+   zone par le milieu ; les flèches la déplacent d'un pixel ;
+3. `Entrée`, ou la coche : la capture est recadrée. Pose une flèche, copie, colle ailleurs :
+   l'image collée n'a que ce que tu as gardé ;
+4. reprends **X** : l'image entière est encore là. Change la zone, puis `Échap` : elle revient à
+   ce qu'elle était. « Garder toute l'image » ôte le recadrage ;
+5. enregistre, rouvre depuis la bibliothèque : le recadrage est resté, et se modifie encore ;
+6. avec un cadre : il entoure ce que tu as gardé, et disparaît pendant que tu recadres.
+
 **Les dialogues de fichiers ne figent plus l'application** (A-23). Essayé sur le Mac le
 2026-12-18. Reste Windows, sur un PC :
 

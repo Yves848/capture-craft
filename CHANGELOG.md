@@ -5,6 +5,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+Un document recadré requiert cette version ; les précédentes le refusent et le disent. Les autres
+documents s’écrivent comme avant.
+
 ### Ajouté
 
 - La capture sous Linux, sous Hyprland — celui d’Omarchy, par exemple : zone, fenêtre, écran
@@ -13,6 +16,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   `tesseract` pour lire le texte. Sur un autre bureau, l’application le dit, et le reste marche
   comme avant. ADR 0057 — #82.
 - L’archive Linux contient un fichier `.desktop` et l’icône. #82.
+- L’éditeur recadre une capture. L’outil **Recadrer** — touche **X** — montre l’image entière et
+  huit poignées : tirer un bord ou un coin, glisser la zone, ou en tracer une autre. La part
+  ôtée se voile, et la taille gardée se lit en bas. **Entrée** montre la capture recadrée,
+  **Échap** rend la précédente, et les flèches déplacent la zone d’un pixel, de dix avec Maj.
+  Rien n’est détruit : reprendre l’outil rend l’image entière. L’image copiée, exportée ou
+  partagée, elle, n’a que ce qu’on garde. ADR 0059 — #83.
+- `ccraft` lit et rend les documents recadrés ; `reperer` donne ses coordonnées sur l’image
+  entière. #83.
 - Une zone reprise par **L** s’étire par ses huit poignées, et reste posée : flèches pour la
   déplacer, Entrée ou un clic pour la prendre. #83.
 

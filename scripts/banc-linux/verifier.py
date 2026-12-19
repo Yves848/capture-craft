@@ -640,6 +640,21 @@ def lire_a_l_ecran(b, largeur, hauteur, x, y):
                           env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
 
 
+def dernier_avant_le_vide(b):
+    """Le milieu du dernier bouton de la barre de l'éditeur, avant le vide qui précède ceux de
+    droite : le masquage assisté, avec l'outil masque. La barre change ; lui reste le dernier."""
+    largeur, pixels = b.ecran()
+    echelle = largeur / 1440
+    rang = int(40 * echelle) * largeur * 3
+    ligne = [pixels[rang + i * 3:rang + i * 3 + 3] for i in range(largeur)]
+    fond = ligne[int(30 * echelle)]
+    # egui trame ses aplats : un vide varie d'une unité ou deux.
+    pleines = [i for i in range(int(30 * echelle), int(1410 * echelle))
+               if max(abs(x - y) for x, y in zip(ligne[i], fond)) > 6]
+    avant = max(zip(pleines, pleines[1:]), key=lambda p: p[1] - p[0])[0]
+    return avant / echelle - 18, 40
+
+
 def ouvrir_un_fichier_a_lire(b):
     """Lance l'application sur une image, comme le gestionnaire de fichiers ; rend l'éditeur."""
     v = b.voisine()
@@ -669,7 +684,7 @@ def masquage_assiste(b):
     b.va(800, 700)
     b.touche("m")
     time.sleep(0.5)
-    b.clic(1094, 40)
+    b.clic(*dernier_avant_le_vide(b))
     attendre("une proposition", lambda: "propos" in lire_a_l_ecran(b, 400, 960, 1510, 80), 30)
     toile = (420, 130, 490, 480)
     avant = lire_a_l_ecran(b, *toile)

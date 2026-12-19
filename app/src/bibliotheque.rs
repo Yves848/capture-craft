@@ -916,7 +916,9 @@ impl Bibliotheque {
         match lu {
             Ok(document) => {
                 fiche.annotations = document.annotations.len();
-                fiche.dimensions = Some((document.origine.largeur, document.origine.hauteur));
+                // Celles de ce qu'on voit : un rognage en ôte (ADR 0059).
+                let gardee = document.zone_gardee();
+                fiche.dimensions = Some((gardee.largeur, gardee.hauteur));
                 fiche.provenance = document.provenance;
                 if fiche.avec_texte {
                     fiche.texte_lu = texte_lu(&fiche.texte, &document.origine.sha256);
@@ -1984,6 +1986,19 @@ mod tests {
         assert_eq!(fiche_a.annotations, 0);
         assert_eq!(inventaire.captures[1].annotations, 1);
         assert!(fiche_a.signature.is_some());
+        // Recadrée, une capture a la taille de ce qu'on en voit (ADR 0059).
+        let mut document = Document::lire(&fs::read_to_string(&a.document).unwrap()).unwrap();
+        document.rognage = Some(ccraft_coeur::RectPx {
+            x: 4,
+            y: 5,
+            largeur: 12,
+            hauteur: 8,
+        });
+        fs::write(&a.document, document.ecrire()).unwrap();
+        assert_eq!(
+            bibliotheque.inventaire().captures[2].dimensions,
+            Some((12, 8))
+        );
         let _ = fs::remove_dir_all(&racine);
     }
 

@@ -87,6 +87,9 @@ pub enum Icone {
     Chercher,
     /// L'outil cadre (issue #18) : un tableau dans son cadre, qui s'élargit au survol.
     Cadre,
+    /// L'outil « recadrer » (issue #83) : les deux équerres d'un recadreur, qui se referment au
+    /// survol.
+    Rogner,
     /// Les styles de cadre, dans la barre de réglages. Ils ne font pas de geste : ce sont
     /// des choix, pas des actions.
     SansCadre,
@@ -237,6 +240,7 @@ pub fn dessiner(
         Icone::Fermer => fermer(&p, t),
         Icone::Chercher => chercher(&p),
         Icone::Cadre => cadre_(&p, t),
+        Icone::Rogner => rogner(&p, t),
         Icone::SansCadre => sans_cadre(&p),
         Icone::Filet => filet(&p),
         Icone::Ombre => ombre(&p, fond),
@@ -1628,6 +1632,19 @@ fn cadre_(p: &Pinceau, t: f32) {
     p.rect((6.9, 6.9), (13.1, 13.1), 0.6, None);
 }
 
+/// Deux équerres croisées, chacune débordant de l'autre : elles se rapprochent de `t`.
+fn rogner(p: &Pinceau, t: f32) {
+    let e = 1.1 * t;
+    p.trait_(
+        &[(5.8 + e, 2.4), (5.8 + e, 14.2 - e), (17.6, 14.2 - e)],
+        TRAIT,
+    );
+    p.trait_(
+        &[(2.4, 5.8 + e), (14.2 - e, 5.8 + e), (14.2 - e, 17.6)],
+        TRAIT,
+    );
+}
+
 /// Une image sans cadre : barrée.
 fn sans_cadre(p: &Pinceau) {
     p.rect((4.6, 4.6), (15.4, 15.4), 1.4, None);
@@ -1835,7 +1852,7 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput};
 
     /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 128] = [
+    pub(crate) const TOUTES: [Icone; 129] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1890,6 +1907,7 @@ pub(crate) mod tests {
         Icone::Fermer,
         Icone::Chercher,
         Icone::Cadre,
+        Icone::Rogner,
         Icone::SansCadre,
         Icone::Filet,
         Icone::Ombre,
@@ -1967,7 +1985,7 @@ pub(crate) mod tests {
     ];
 
     /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 34] = [
+    const ANIMEES: [Icone; 35] = [
         Icone::MasquageAssiste,
         Icone::Phylactere,
         Icone::Tampon,
@@ -2000,6 +2018,7 @@ pub(crate) mod tests {
         Icone::Epingle,
         Icone::Fermer,
         Icone::Cadre,
+        Icone::Rogner,
         Icone::Tiroir,
         Icone::Reglages,
     ];

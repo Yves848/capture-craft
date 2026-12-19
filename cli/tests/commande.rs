@@ -835,6 +835,59 @@ fn reperer_un_document_montre_ses_masques_sans_son_cadre() {
     }
 }
 
+/// Garde de `document` la zone `[x, y, largeur, hauteur]` : un rognage (ADR 0059).
+fn recadrer(document: &Path, [x, y, largeur, hauteur]: [u32; 4]) {
+    let mut contenu: Value = serde_json::from_slice(&fs::read(document).unwrap()).unwrap();
+    contenu["version"] = 10.into();
+    contenu["rognage"] =
+        serde_json::json!({ "x": x, "y": y, "largeur": largeur, "hauteur": hauteur });
+    fs::write(document, serde_json::to_vec_pretty(&contenu).unwrap()).unwrap();
+}
+
+/// Un document recadré se repère dans ce qui en reste, gradué en pixels de l'image d'origine :
+/// lues sur l'image rognée, les coordonnées d'un masque le poseraient à côté de ce qu'il doit
+/// couvrir.
+#[test]
+fn reperer_un_document_recadre_garde_les_coordonnees_de_l_origine() {
+    let d = dossier("reperer-recadre");
+    let origine = image(60, 40, 6);
+    poser_image(&d.join("capture.png"), &origine);
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    let document = d.join("capture.json");
+    recadrer(&document, [20, 10, 24, 16]);
+    let reperer = |zone: &[&str]| {
+        let sortie = d.join("reperes.png");
+        let mut arguments = vec!["reperer", chemin(&document), "--sortie", chemin(&sortie)];
+        arguments.push("--ecraser");
+        arguments.extend(zone);
+        json(&ccraft(&arguments))
+    };
+    let sortie = reperer(&[]);
+    assert_eq!(
+        sortie["zone"],
+        serde_json::json!({ "x": 20, "y": 10, "largeur": 24, "hauteur": 16 })
+    );
+    assert_eq!(
+        sortie["image"],
+        serde_json::json!({ "largeur": 60, "hauteur": 40 })
+    );
+    let travail = lire_image(&d.join("reperes.png"));
+    for (x, y) in [(21, 11), (33, 17), (42, 24)] {
+        assert_eq!(
+            agrandi(&travail, &sortie, (20, 10), x, y),
+            origine.pixel(x, y),
+            "({x}, {y})"
+        );
+    }
+    // Ce qui est coupé se regarde encore, en le demandant.
+    let sortie = reperer(&["--zone", "0,0,10,10"]);
+    let travail = lire_image(&d.join("reperes.png"));
+    assert_eq!(
+        agrandi(&travail, &sortie, (0, 0), 3, 3),
+        origine.pixel(3, 3)
+    );
+}
+
 #[test]
 fn reperer_ramene_une_zone_qui_deborde_et_refuse_une_zone_dehors() {
     let d = dossier("reperer-limites");
@@ -1158,6 +1211,38 @@ fn accoler_dit_le_cadre_ecarte_et_une_autre_densite() {
     assert!(
         erreur(&resultat).contains("densité"),
         "dit aussi sur l'erreur standard"
+    );
+}
+
+/// Une annotation qui dépasse de ce qui reste d'une capture recadrée entre dans l'image : elle
+/// ne se modifiera plus, et il faut le dire.
+#[test]
+fn accoler_dit_les_annotations_entrees_dans_l_image() {
+    let d = dossier("accoler-recadree");
+    deux_captures(&d);
+    let accoler = |nom: &str| {
+        json(&ccraft(&[
+            "accoler",
+            chemin(&d.join("01.json")),
+            "--piece",
+            chemin(&d.join("02.json")),
+            "--cote",
+            "bas",
+            "--sortie",
+            chemin(&d.join(nom)),
+        ]))
+    };
+    let entiere = accoler("entiere.json");
+    assert!(!entiere["avertissements"].to_string().contains("recadrée"));
+    let document = Document::lire(&fs::read_to_string(d.join("02.json")).unwrap()).unwrap();
+    let o = &document.origine;
+    recadrer(&d.join("02.json"), [3, 4, o.largeur - 3, o.hauteur - 4]);
+    let sortie = accoler("recadree.json");
+    let avertissements = sortie["avertissements"].to_string();
+    assert!(avertissements.contains("recadrée"), "{avertissements}");
+    assert_eq!(
+        sortie["annotations"].as_u64().unwrap() + document.annotations.len() as u64,
+        entiere["annotations"].as_u64().unwrap()
     );
 }
 
@@ -1662,4 +1747,28 @@ fn mode_operatoire_pose_le_filigrane_sur_chaque_etape() {
             (28..40).any(|y| (60..120).any(|x| marquee.pixel(x, y) != origine.pixel(x, y)));
         assert!(touche, "{nom} : pas de filigrane");
     }
+}
+
+/// Posé dans ce qui est coupé, un tampon ne se verra pas plus que hors de l'image.
+#[test]
+fn tamponner_dit_un_tampon_pose_hors_de_ce_qui_reste() {
+    let d = dossier("tamponner-recadre");
+    poser_image(&d.join("capture.png"), &image(200, 120, 4));
+    json(&ccraft(&["nouveau", chemin(&d.join("capture.png"))]));
+    let document = d.join("capture.json");
+    recadrer(&document, [100, 0, 100, 120]);
+    let tamponner = |zone: &str| {
+        let sortie = json(&ccraft(&[
+            "tamponner",
+            chemin(&document),
+            "--tampon",
+            "coche",
+            "--zone",
+            zone,
+        ]));
+        sortie["avertissements"].to_string()
+    };
+    assert!(tamponner("20,20,32").contains("ne se verra pas"));
+    assert!(tamponner("90,20,32").contains("sa partie dehors"));
+    assert_eq!(tamponner("140,20,32"), "[]");
 }

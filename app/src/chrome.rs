@@ -290,6 +290,7 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
         Icone::Tampon => "seal",
         Icone::TexteBulle => "text.bubble",
         Icone::Cadre => "photo.artframe",
+        Icone::Rogner => "crop",
         Icone::Ouvrir => "folder",
         Icone::Enregistrer => "square.and.arrow.down",
         Icone::Annuler => "arrow.uturn.backward",

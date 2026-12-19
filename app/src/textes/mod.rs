@@ -93,6 +93,7 @@ pub struct Commun {
     pub touche_echap: S,
     /// La touche qui supprime, sous Windows et Linux.
     pub touche_suppr: S,
+    pub touche_entree: S,
     pub image_png: S,
     /// Entre deux éléments d'une liste de raisons.
     pub separateur: S,
@@ -156,6 +157,7 @@ pub struct Outils {
     pub loupe: S,
     pub tampon: S,
     pub cadre: S,
+    pub rogner: S,
     /// L'opacité d'un tampon : pleine, aux trois quarts, à moitié, au quart.
     pub opacites: [S; 4],
     /// Fin, moyen, épais.
@@ -367,6 +369,11 @@ pub struct Editeur {
     pub cadre_de_la_piece_ecarte: S,
     pub densite_de_la_piece: S,
     pub voile_de_la_piece: S,
+    /// L'outil « Recadrer » : ôter le rognage, et revenir à la capture recadrée.
+    pub garder_toute_l_image: S,
+    pub finir_de_recadrer: S,
+    /// Une annotation que le rognage coupait, dans une capture accolée (ADR 0059).
+    pub annotations_fixees: S,
     pub annuler_la_retire: S,
     pub impossible_d_accoler: fn(&str, &str) -> String,
 }

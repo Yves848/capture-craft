@@ -68,6 +68,8 @@ struct Proposee {
     /// Son encre est sous un aplat ou une mosaïque du document : la liste et la capture ne la
     /// montrent pas, elle est comptée à part ([`Masquage::accorder`]).
     deja: bool,
+    /// Un rognage l'a ôtée de l'image (ADR 0059) : il n'y a rien à y masquer.
+    otee: bool,
 }
 
 /// Ce que le panneau demande à l'éditeur.
@@ -141,6 +143,7 @@ impl Masquage {
                         proposition,
                         cochee: false,
                         deja: false,
+                        otee: false,
                     })
                     .collect(),
             ),
@@ -152,8 +155,10 @@ impl Masquage {
     /// Marque les propositions que les aplats et les mosaïques de `annotations` couvrent déjà
     /// — celles qu'on vient de masquer, celles qu'on avait masquées à la main —, et les
     /// décoche : la liste et la capture ne les montrent plus. Celles qu'un Annuler découvre
-    /// reviennent, décochées. À appeler à chaque image : le document change sous le panneau.
-    pub fn accorder(&mut self, annotations: &[Annotation]) {
+    /// reviennent, décochées. Celles qui sont hors de `gardee`, ce que le rognage laisse de
+    /// l'image, s'en vont de même. À appeler à chaque image : le document change sous le
+    /// panneau.
+    pub fn accorder(&mut self, annotations: &[Annotation], gardee: RectPx) {
         let image = self.chargee.image();
         let (largeur, hauteur) = (image.largeur(), image.hauteur());
         let Etat::Pret(propositions) = &mut self.etat else {
@@ -161,7 +166,8 @@ impl Masquage {
         };
         for p in propositions {
             p.deja = deja_masquee(p.proposition.encre, annotations, largeur, hauteur);
-            if p.deja {
+            p.otee = !se_touchent(p.proposition.zone, gardee);
+            if p.deja || p.otee {
                 p.cochee = false;
             }
         }
@@ -187,7 +193,7 @@ impl Masquage {
         self.propositions()
             .iter()
             .enumerate()
-            .filter(|(_, p)| !p.deja)
+            .filter(|(_, p)| p.se_montre())
     }
 
     /// Reste-t-il une proposition à montrer ?
@@ -198,7 +204,7 @@ impl Masquage {
     /// Coche la proposition `indice`, ou la décoche.
     pub fn basculer(&mut self, indice: usize) {
         if let Some(p) = self.propositions_mut().get_mut(indice)
-            && !p.deja
+            && p.se_montre()
         {
             p.cochee = !p.cochee;
         }
@@ -206,7 +212,7 @@ impl Masquage {
 
     fn cocher_le_genre(&mut self, genre: GenreDeSecret, cochee: bool) {
         for p in self.propositions_mut() {
-            if p.proposition.genre == genre && !p.deja {
+            if p.proposition.genre == genre && p.se_montre() {
                 p.cochee = cochee;
             }
         }
@@ -325,8 +331,8 @@ impl Masquage {
         let Etat::Pret(propositions) = &self.etat else {
             return None;
         };
-        let deja = propositions.iter().filter(|p| p.deja).count();
-        let n = propositions.len() - deja;
+        let deja = propositions.iter().filter(|p| p.deja && !p.otee).count();
+        let n = self.montrees().count();
         let mut resume = (t.proposees)(n);
         if deja > 0 {
             resume = format!(
@@ -449,6 +455,16 @@ impl Masquage {
     }
 }
 
+impl Proposee {
+    fn se_montre(&self) -> bool {
+        !self.deja && !self.otee
+    }
+}
+
+fn se_touchent(a: RectPx, b: RectPx) -> bool {
+    a.x < b.x + b.largeur && b.x < a.x + a.largeur && a.y < b.y + b.hauteur && b.y < a.y + a.hauteur
+}
+
 /// Le texte d'une proposition tel que la liste le montre : sur une ligne, coupé d'une
 /// ellipse au-delà de [`CARACTERES_MAX`] caractères.
 fn abrege(texte: &str) -> String {
@@ -515,6 +531,14 @@ mod tests {
         }
     }
 
+    /// Une image dont rien n'est ôté.
+    const TOUTE: RectPx = RectPx {
+        x: 0,
+        y: 0,
+        largeur: u32::MAX,
+        hauteur: u32::MAX,
+    };
+
     /// Les textes que montrent la liste et la capture.
     fn montrees(m: &Masquage) -> Vec<&str> {
         m.montrees()
@@ -535,7 +559,7 @@ mod tests {
         vers.send(Ok(lignes)).unwrap();
         assert!(m.recevoir());
         assert!(!m.en_lecture());
-        m.accorder(annotations);
+        m.accorder(annotations, TOUTE);
         m
     }
 
@@ -556,6 +580,36 @@ mod tests {
         assert_eq!(m.zones_cochees(), [m.propositions()[1].proposition.zone]);
         m.basculer(1);
         assert!(m.zones_cochees().is_empty());
+    }
+
+    /// Ce que le rognage ôte de l'image n'est plus à masquer (ADR 0059) : la liste et la
+    /// capture ne le montrent pas, une case déjà cochée n'y pose pas de masque, et il n'est
+    /// pas compté parmi ce qui est déjà masqué. Le rognage ôté, la proposition revient.
+    #[test]
+    fn ce_que_le_rognage_ote_n_est_pas_propose() {
+        let mut m = lu(
+            vec![
+                ligne("alerte envoyée à exploitation@exemple.test", 0.0, 10.0),
+                ligne("connexion à la base 10.20.30.40:5432", 0.0, 50.0),
+            ],
+            &[],
+        );
+        let basse = m.propositions()[1].proposition.zone;
+        m.basculer(0);
+        m.basculer(1);
+        let gardee = RectPx {
+            x: 0,
+            y: 0,
+            largeur: 1000,
+            hauteur: basse.y,
+        };
+        m.accorder(&[], gardee);
+        assert_eq!(m.montrees().count(), 1);
+        assert_eq!(m.zones_cochees(), [m.propositions()[0].proposition.zone]);
+        assert_eq!(deja(&m), 0);
+        m.accorder(&[], TOUTE);
+        assert_eq!(m.montrees().count(), 2);
+        assert_eq!(m.zones_cochees().len(), 1, "elle revient décochée");
     }
 
     #[test]
@@ -639,7 +693,7 @@ mod tests {
                 graine: 1,
             },
         };
-        m.accorder(std::slice::from_ref(&masque));
+        m.accorder(std::slice::from_ref(&masque), TOUTE);
         assert_eq!(montrees(&m), ["b@exemple.test"]);
         assert_eq!(deja(&m), 1);
         assert!(m.reste_a_proposer());
@@ -647,17 +701,17 @@ mod tests {
             m.zones_cochees().is_empty(),
             "la zone masquée ne se masque pas deux fois"
         );
-        m.accorder(&[]);
+        m.accorder(&[], TOUTE);
         assert_eq!(montrees(&m), ["a@exemple.test", "b@exemple.test"]);
         assert!(m.zones_cochees().is_empty(), "revenue, elle est décochée");
         // Une zone masquée ne se coche pas, ni par sa case, ni par celle de son genre : sans
         // quoi, un Annuler la ramènerait cochée, prête à se masquer deux fois.
-        m.accorder(std::slice::from_ref(&masque));
+        m.accorder(std::slice::from_ref(&masque), TOUTE);
         m.basculer(0);
         m.cocher_le_genre(GenreDeSecret::Courriel, true);
         assert_eq!(m.zones_cochees().len(), 1);
         assert_eq!(m.sous(Point::new(5.0, 15.0)), None);
-        m.accorder(&[]);
+        m.accorder(&[], TOUTE);
         assert_eq!(montrees(&m).len(), 2);
         assert_eq!(
             m.zones_cochees().len(),
