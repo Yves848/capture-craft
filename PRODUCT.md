@@ -17,6 +17,9 @@ page web. Sous Windows et GNOME, elle prend l'allure du système : ses mesures, 
 accent, ses dialogues ([ADR 0021](docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
 Sous macOS, où cette imitation sonnait faux, le chrome est fait des contrôles d'AppKit, et
 egui ne dessine que le contenu ([ADR 0024](docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)).
+L'éditeur et la sélection font exception : des contrôles flottants, les mêmes sous les trois
+systèmes, aux teintes et à l'accent du système
+([ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)).
 
 ## Users
 
@@ -83,6 +86,10 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
   dans les icônes et leur geste, pas dans le chrome. Sur le Mac, le chrome est celui
   d'AppKit, SF Symbols compris (choix d'Yves du 2026-11-20, après l'essai de la 0.2.0 :
   « vrais contrôles natifs »).
+- L'éditeur et la sélection vont vers la présentation de l'outil de capture d'Omarchy, la même
+  sous les trois systèmes (issue #83, à valider par Yves ;
+  [ADR 0058](docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md)) : des boutons séparés sur la toile, un seul plein, un pointillé autour
+  de ce qui sera copié. L'accent reste celui du système.
 
 ## Evidence on Hand
 
@@ -93,7 +100,7 @@ outil sur les deux systèmes, ce que Snagit, présent sur les deux, n'est pas.
 ## Product Principles
 
 1. Le même outil partout, chez lui partout : mêmes fonctions et mêmes gestes sous macOS et
-   sous Windows, dans l'allure de chacun.
+   sous Windows. L'éditeur et la sélection y ont la même forme ; le reste, l'allure de chacun.
 2. Le chemin court d'abord : sortir l'image annotée — la copier, l'exporter — se fait d'un
    geste.
 3. L'image de l'utilisateur prime : l'interface s'efface devant la capture.

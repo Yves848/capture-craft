@@ -5,6 +5,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Modifié
+
+- L’éditeur et la sélection changent de présentation, la même sous Linux, Windows et macOS : des
+  boutons séparés posés sur la toile, sans bande, et « Copier » seul à la couleur d’accent. Un
+  pointillé cerne l’image qui sera copiée ; le nom, les dimensions et les messages sont dans des
+  pastilles, en bas. Sous macOS, la barre de l’éditeur n’est plus celle du système. #83.
+- Dans la sélection, les modes sont en haut de l’écran, et la consigne en bas ; elle s’efface dès
+  qu’on trace. #83.
+
+### Ajouté
+
+- Une zone reprise par **L** s’étire par ses huit poignées, et reste posée : flèches pour la
+  déplacer, Entrée ou un clic pour la prendre. #83.
+
 ## [0.15.1] — 2026-12-18
 
 Les exécutables Windows de cette version sont non signés. Les documents et les réglages de la
