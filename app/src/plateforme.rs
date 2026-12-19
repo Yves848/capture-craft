@@ -407,6 +407,21 @@ pub fn fermer_la_selection() {
     crate::linux::hyprland::fermer_la_selection();
 }
 
+/// On annote sur l'écran `rang` la capture qu'on y a prise (ADR 0060) : la sélection se ferme
+/// sur les autres, et y rend le bureau.
+pub fn ne_garder_que(_rang: usize) {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::ne_garder_que(_rang);
+}
+
+/// Donne le clavier à `fenetre`, celle de l'écran figé. Sous Hyprland, [`ne_garder_que`] l'a
+/// fait : viser une fenêtre d'un espace spécial l'amènerait sur l'écran actif.
+pub fn donner_le_clavier(ctx: &eframe::egui::Context, fenetre: eframe::egui::ViewportId) {
+    if !cfg!(target_os = "linux") {
+        ctx.send_viewport_cmd_to(fenetre, eframe::egui::ViewportCommand::Focus);
+    }
+}
+
 /// Montre l'accueil ou le cache, là où egui n'y peut rien. Rend faux si c'est à egui de le
 /// faire.
 pub fn montrer_l_accueil(oui: bool) -> bool {

@@ -237,6 +237,8 @@ pub struct Tiroir {
     demandes: Vec<Demande>,
     /// Le dialogue qui choisit l'image à importer, ouvert.
     import: Option<Dialogue<()>>,
+    /// Pas d'import : le dialogue de fichiers passerait sous l'écran figé (ADR 0060).
+    sans_import: bool,
 }
 
 impl Default for Tiroir {
@@ -256,7 +258,13 @@ impl Tiroir {
             choisi: None,
             demandes: Vec::new(),
             import: None,
+            sans_import: false,
         }
+    }
+
+    /// Ne propose plus d'importer une image.
+    pub fn sans_import(&mut self) {
+        self.sans_import = true;
     }
 
     /// Le dialogue de l'import est ouvert.
@@ -496,12 +504,15 @@ impl Tiroir {
                         ui.add_space(4.0);
                         let miens = self.miens.clone();
                         if miens.is_empty() {
-                            ui.label(
-                                egui::RichText::new(t.aucun_des_miens)
-                                    .size(apparence::mesures().petit)
-                                    .color(j.texte_second),
-                            );
-                            ui.add_space(4.0);
+                            // Elle invite à importer : sans ce bouton, elle mentirait.
+                            if !self.sans_import {
+                                ui.label(
+                                    egui::RichText::new(t.aucun_des_miens)
+                                        .size(apparence::mesures().petit)
+                                        .color(j.texte_second),
+                                );
+                                ui.add_space(4.0);
+                            }
                         } else if let Some((modele, jeter)) = self.grille(ui, &miens) {
                             match (jeter, &modele.fichier) {
                                 (true, Some(fichier)) => self.jeter(fichier),
@@ -523,7 +534,9 @@ impl Tiroir {
                             if clic {
                                 self.demandes.push(Demande::Detourer(!detourage));
                             }
-                            if composants::bouton_secondaire(ui, t.importer).clicked() {
+                            if !self.sans_import
+                                && composants::bouton_secondaire(ui, t.importer).clicked()
+                            {
                                 self.demander_l_import();
                             }
                         });

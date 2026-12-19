@@ -199,6 +199,11 @@ impl EcranFige {
         }
     }
 
+    /// Sa texture, si sa fenêtre l'a déjà montrée.
+    pub fn texture(&self) -> Option<egui::TextureHandle> {
+        self.texture.clone()
+    }
+
     /// La taille de son image, en pixels.
     fn taille(&self) -> [u32; 2] {
         [self.image.largeur(), self.image.hauteur()]
@@ -556,9 +561,9 @@ struct Barre {
 
 /// Le haut de la barre. L'encoche d'un MacBook descend à 38 points au plus, au milieu de
 /// l'écran : plus haut, elle cacherait des boutons.
-const HAUT_DE_LA_BARRE: f32 = 48.0;
+pub(crate) const HAUT_DE_LA_BARRE: f32 = 48.0;
 /// Ce que la pastille de la consigne laisse sous elle.
-const BAS_DE_LA_CONSIGNE: f32 = 42.0;
+pub(crate) const BAS_DE_LA_CONSIGNE: f32 = 42.0;
 /// Ce que la barre et la consigne laissent au moins entre elles et chaque bord de l'écran.
 const MARGE_BARRE: f32 = 12.0;
 /// Le côté de la touche dessinée sur le bouton d'un mode.
@@ -845,6 +850,28 @@ impl Entree {
     }
 }
 
+/// La texture de l'image figée d'un écran. Une image plus grande que ce que la carte graphique
+/// accepte ferait échouer sa création : on montre une réduction. La découpe, elle, se fait
+/// toujours dans l'image entière.
+pub(crate) fn texture(ctx: &egui::Context, nom: &str, image: &ImageRvba) -> egui::TextureHandle {
+    let cote_maximal = ctx.input(|i| i.max_texture_side);
+    let reduite;
+    let source = if image.largeur().max(image.hauteur()) as usize > cote_maximal {
+        reduite = reduire(image, cote_maximal as u32);
+        &reduite
+    } else {
+        image
+    };
+    ctx.load_texture(
+        nom,
+        egui::ColorImage::from_rgba_unmultiplied(
+            [source.largeur() as usize, source.hauteur() as usize],
+            source.octets(),
+        ),
+        TextureOptions::NEAREST,
+    )
+}
+
 /// Une fenêtre de sélection : l'image figée de l'écran, plein cadre, la zone, la fenêtre ou
 /// l'écran qu'on vise, et la barre des modes. Rend ce qui a été décidé, et l'indice de
 /// l'écran que cela concerne : celui de cette fenêtre pour un geste de la souris, celui du
@@ -857,28 +884,10 @@ pub fn vue(
 ) -> (usize, Action) {
     let ctx = ui.ctx().clone();
     let cadre = ui.max_rect();
-    let cote_maximal = ctx.input(|i| i.max_texture_side);
 
     if fige.texture.is_none() {
-        // Une image plus grande que ce que la carte graphique accepte ferait échouer la
-        // création de la texture : on montre une réduction. La découpe, elle, se fait
-        // toujours dans l'image entière.
-        let reduite;
-        let source: &ImageRvba =
-            if fige.image.largeur().max(fige.image.hauteur()) as usize > cote_maximal {
-                reduite = reduire(&fige.image, cote_maximal as u32);
-                &reduite
-            } else {
-                &fige.image
-            };
-        fige.texture = Some(ctx.load_texture(
-            format!("ecran-{}", fige.ecran.rang),
-            egui::ColorImage::from_rgba_unmultiplied(
-                [source.largeur() as usize, source.hauteur() as usize],
-                source.octets(),
-            ),
-            TextureOptions::NEAREST,
-        ));
+        let nom = format!("ecran-{}", fige.ecran.rang);
+        fige.texture = Some(texture(&ctx, &nom, &fige.image));
     }
 
     let taille_image = fige.taille();
@@ -1301,7 +1310,8 @@ pub fn vue(
                 .pointeur
                 .is_some_and(|p| b.pastille.expand(24.0).contains(p));
         if !au_travail {
-            flottant::poser_la_pastille(&peintre, b.pastille, &j);
+            let t = flottant::pastille(&j).sur_l_ecran();
+            flottant::poser(&peintre, b.pastille, flottant::ARRONDI_PASTILLE, &t);
             peintre.galley(b.consigne, Arc::clone(&b.texte), j.texte);
         }
     }
@@ -1352,12 +1362,7 @@ fn poignees(zone: Rect, cadre: Rect, mode: Mode, contrainte: Contrainte) -> Vec<
         (Mode::Zone, Contrainte::Rapport(..)) => true,
         _ => false,
     };
-    let dans_l_ecran = cadre.shrink(flottant::POIGNEE / 2.0 + 1.0);
-    let mut toutes = flottant::poignees(zone, coins_seuls);
-    for (centre, _) in &mut toutes {
-        *centre = dans_l_ecran.clamp(*centre);
-    }
-    toutes
+    flottant::ramener(flottant::poignees(zone, coins_seuls), cadre)
 }
 
 /// Une étiquette posée au-dessus du coin haut-gauche de `zone`, ou dedans s'il n'y a pas la
@@ -1412,7 +1417,8 @@ fn dessiner_la_barre(
                 survol,
                 ..Default::default()
             },
-        );
+        )
+        .sur_l_ecran();
         flottant::poser(peintre, r, flottant::ARRONDI, &t);
         t
     };

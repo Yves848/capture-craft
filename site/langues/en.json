@@ -95,7 +95,6 @@
       "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
     },
     "editeur": {
-      "exporter": "Export",
       "regles": "Rulers",
       "grille": "Grid",
       "aimant": "Snap"
@@ -120,7 +119,7 @@
       "titre": "What does the shortcut do?",
       "e1": {
         "titre": "The screen freezes.",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows. Every screen stops exactly as it was: nothing moves while you choose."
+        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows and Linux. Every screen stops exactly as it was: nothing moves while you choose."
       },
       "e2": {
         "titre": "Draw the region.",
@@ -153,14 +152,14 @@
     },
     "outils": {
       "titre": "What does each letter do?",
-      "chapeau": "Fifteen tools on one row, each under its letter. Five of them, on the same capture:",
+      "chapeau": "Sixteen tools on one row, each under its letter. Five of them, on the same capture:",
       "choix": "Tool shown",
       "projecteur": "The spotlight dims everything but what matters.",
       "loupe": "The magnifier enlarges a detail and links it to its lens: with a line, a beam, a bubble.",
       "bulle": "The speech bubble points and speaks: rounded, oval, cloud or shout.",
       "numero": "Numbers lay out the steps, in the order you click.",
       "masque": "The mosaic erases for good: the image that leaves the tool no longer contains the address.",
-      "mise-en-page": "And for layout: handles and rotation, alignment, rulers and guides, a snapping grid.",
+      "mise-en-page": "And for layout: crop, handles and rotation, alignment, rulers and guides, a snapping grid.",
       "ecran": "The ticket capture, annotated with the chosen tool."
     },
     "essai": {
@@ -270,7 +269,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Fifteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Crop by eight handles, taking nothing away from the original</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>Each system’s own look: macOS, Windows 11, GNOME</li><li>Capture on Linux, with Hyprland</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>The same editor and selection on every system, in its own colours</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -278,7 +277,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Annotating on the frozen screen, without opening the editor</li>"
+        "liste": "<li>Annotating on the frozen screen, without opening the editor</li><li>Cutting a strip out of the middle of a capture</li>"
       }
     },
     "plaque": {
@@ -293,26 +292,27 @@
     "sommaire": "Steps",
     "preparer": {
       "titre": "Set up, once",
-      "texte": "Capture-Craft lives in the background: its icon sits in the menu bar on macOS, in the notification area on Windows. It takes over the system’s shortcut, so the system has to let it go.",
+      "texte": "Capture-Craft lives in the background: its icon sits in the menu bar on macOS, in the notification area on Windows and Linux. It takes over the system’s shortcut, so the system has to let it go.",
       "mac1": "<strong>The shortcut.</strong> In <em>System Settings › Keyboard › Keyboard Shortcuts… › Screenshots</em>, untick “Save picture of selected area as a file”.",
       "mac2": "<strong>Screen recording.</strong> macOS asks on the first capture. Grant it in <em>System Settings › Privacy &amp; Security › Screen &amp; System Audio Recording</em>, then restart Capture-Craft.",
       "win1": "<strong>The shortcut.</strong> Windows 11 keeps <kbd>Print Screen</kbd> for its Snipping Tool. In <em>Settings › Accessibility › Keyboard</em>, turn off “Use the Print screen key to open screen capture”.",
       "win2": "<strong>The rest.</strong> No permission to grant.",
+      "linux": "<strong>On Linux</strong>, capture needs Hyprland and <code>grim</code>, which Omarchy already installs. Omarchy keeps <kbd>Print Screen</kbd> for its own tool: add <code>hl.unbind(\"PRINT\")</code> at the end of <code>~/.config/hypr/bindings.lua</code>, and Capture-Craft takes the key at once.",
       "accueil": "Capture-Craft’s welcome window tells you whether the shortcut is free; <em>Try Again</em> reads the setting again.",
       "avis": "<strong>First, install it.</strong> The <a href=\"{{lien telecharger}}\">Download</a> page has the archive for each system, and what it asks on first launch."
     },
     "zone": {
       "titre": "Capture a region",
-      "a": "Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows. Every screen freezes, menu bar and taskbar included.",
+      "a": "Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows and Linux. Every screen freezes, menu bar and taskbar included.",
       "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
       "c": "Release: the capture is filed in the library, and the thumbnail appears in the corner of the screen.",
-      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
+      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. <kbd>L</kbd> brings back the last region: its eight handles stretch it, <kbd>Enter</kbd> takes it. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
       "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, to be installed.",
       "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
       "titre": "Capture a window",
-      "a": "After the shortcut, press <kbd>W</kbd> or <kbd>Space</kbd>. A bar at the bottom of the screen shows the mode; you can click it too.",
+      "a": "After the shortcut, press <kbd>W</kbd> or <kbd>Space</kbd>. A bar at the top of the screen shows the mode; you can click it too.",
       "b": "Hover over windows: the one under the pointer lights up, with its app’s name.",
       "c": "Click: the window is taken, and the capture carries its app’s name.",
       "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is. Capture-Craft’s own editor, library and settings are captured the same way."
@@ -377,10 +377,14 @@
       "numero-texte": "Place numbered steps, each one following the last.",
       "cadre": "Frame",
       "cadre-texte": "Surround the image: rule, shadow, torn edge, mat; or set it on a gradient backdrop. The settings can put a frame on every capture, except the backdrop.",
+      "rogner": "Crop",
+      "rogner-texte": "Keep part of the image: pull a handle, drag the area, or draw another. <kbd>Enter</kbd> shows the result. The whole image stays in the document: pick the tool again to get it back.",
       "projecteur": "Spotlight",
       "projecteur-texte": "Dim everything else to lead the eye to a region, rectangle or ellipse. What is dimmed can still be read: it is not a mask.",
       "loupe": "Magnifier",
-      "loupe-texte": "Enlarge a detail two, three or four times, in a lens you drag to where it hides nothing; linked to its detail, solid, dotted, as a beam, a bubble or lightning."
+      "loupe-texte": "Enlarge a detail two, three or four times, in a lens you drag to where it hides nothing; linked to its detail, solid, dotted, as a beam, a bubble or lightning.",
+      "tampon": "Stamp",
+      "tampon-texte": "Place an icon, an ink stamp such as “APPROVED”, or your own image, picked from a drawer."
     },
     "raccourcis": {
       "annuler": "Undo",

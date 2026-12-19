@@ -976,22 +976,27 @@ impl Document {
         octets_png: &[u8],
     ) -> Result<(Document, Vec<Avertissement>), Erreur> {
         let lue = decoder_png(octets_png)?;
-        let document = Document {
+        let document = Document::de_l_origine(Origine {
+            fichier: fichier.to_owned(),
+            sha256: empreinte_sha256(octets_png),
+            largeur: lue.image.largeur(),
+            hauteur: lue.image.hauteur(),
+        });
+        document.valider()?;
+        Ok((document, lue.avertissements))
+    }
+
+    /// Un document sans annotation pour cette image d'origine.
+    pub fn de_l_origine(origine: Origine) -> Document {
+        Document {
             format: FORMAT.to_owned(),
-            origine: Origine {
-                fichier: fichier.to_owned(),
-                sha256: empreinte_sha256(octets_png),
-                largeur: lue.image.largeur(),
-                hauteur: lue.image.hauteur(),
-            },
+            origine,
             provenance: None,
             annotations: Vec::new(),
             cadre: None,
             rognage: None,
             reperes: None,
-        };
-        document.valider()?;
-        Ok((document, lue.avertissements))
+        }
     }
 
     /// La version dans laquelle ce document s'écrit : la plus ancienne qui contient tout ce

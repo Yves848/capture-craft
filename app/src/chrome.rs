@@ -425,6 +425,17 @@ pub fn dessiner_barre_flottante(ui: &mut Ui, barre: &Barre) -> BarreDessinee {
     }
 }
 
+/// La largeur où la barre tient d'une pièce, marges comprises, quand ce qui change dans son
+/// début — après ses `fixes` premiers éléments — dispose de `reserve` : elle est la même d'un
+/// outil à l'autre, sauf à en montrer davantage.
+pub fn largeur_de_la_barre(barre: &Barre, fixes: usize, reserve: f32) -> f32 {
+    let fixes = largeur_flottante(&barre.debut[..fixes.min(barre.debut.len())], false);
+    largeur_flottante(&barre.debut, false).max(fixes + reserve)
+        + MARGE_AVANT_REPLI
+        + largeur_flottante(&barre.fin, false)
+        + 2.0 * flottant::MARGE
+}
+
 /// Ce qu'occupent ces éléments, côte à côte.
 fn largeur_flottante(elements: &[Element], repliee: bool) -> f32 {
     let un = |e: &Element| match e {

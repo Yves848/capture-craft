@@ -808,6 +808,18 @@ pub fn dialogue(
     {
         return reponse;
     }
+    dialogue_dessine(ctx, id, titre, texte, etiquettes)
+}
+
+/// La même question, toujours dessinée par egui : là où l'alerte du système passerait sous la
+/// fenêtre, au-dessus de tout, qui la pose.
+pub fn dialogue_dessine(
+    ctx: &egui::Context,
+    id: Id,
+    titre: &str,
+    texte: &str,
+    etiquettes: [&str; 3],
+) -> Option<Reponse> {
     let j = apparence::jetons(ctx);
     let m = apparence::mesures();
     let etiquette = |r: Reponse| match r {

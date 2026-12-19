@@ -53,6 +53,7 @@ pub struct Textes {
     pub cadres: Cadres,
     pub editeur: Editeur,
     pub selection: Selection,
+    pub sur_l_ecran: SurLEcran,
     pub accueil: Accueil,
     pub vignette: Vignette,
     pub lecture: Lecture,
@@ -413,6 +414,20 @@ pub struct Selection {
     pub taille_rognee: fn(u32, u32) -> String,
 }
 
+/// L'annotation sur l'écran figé (issue #83, ADR 0060).
+pub struct SurLEcran {
+    /// Les bulles des quatre sorties : chacune dit tout ce qu'elle fait.
+    pub copier: S,
+    pub enregistrer: S,
+    pub epingler: S,
+    pub fermer: S,
+    /// Les touches, dans la pastille du bas : `Entrée`, `Échap`, `Espace`.
+    pub consigne: S,
+    /// Dans la pastille, quand une annotation coupée par le bord ne s'écrit pas : ce qu'on
+    /// garde ne se modifiera plus.
+    pub aplaties: S,
+}
+
 /// La fenêtre d'accueil.
 pub struct Accueil {
     pub sous_titre: S,
@@ -747,6 +762,8 @@ pub struct Reglages {
     pub chaque_capture: fn(&str) -> String,
     pub chaque_capture_detail: S,
     pub ranger_dans_la_bibliotheque: S,
+    /// La zone prise s'annote sur l'écran figé, avant de se ranger (issue #83).
+    pub annoter_sur_l_ecran: S,
     pub montrer_la_vignette: S,
     pub copier_l_image: S,
     pub ouvrir_dans_l_editeur: S,

@@ -383,6 +383,14 @@ pub static TEXTES: Textes = Textes {
         imposer: "Imposer",
         taille_rognee: |l, h| format!("l'écran est plus petit que {l} × {h}"),
     },
+    sur_l_ecran: SurLEcran {
+        copier: "Copier l'image annotée, la ranger dans la bibliothèque, et fermer",
+        enregistrer: "Ranger dans la bibliothèque, et fermer",
+        epingler: "Ranger dans la bibliothèque, et épingler l'image à sa place",
+        fermer: "Fermer sans rien garder",
+        consigne: "Entrée : copier · Échap : fermer · Espace : voir dessous",
+        aplaties: "Le bord coupe une annotation : elles entreront toutes dans l'image",
+    },
     accueil: Accueil {
         sous_titre: "Capturer, annoter, conserver, retrouver.",
         reessayer: "Réessayer",
@@ -893,6 +901,7 @@ pub static TEXTES: Textes = Textes {
         chaque_capture_detail: "Une capture faite par ce raccourci, par le menu ou par \
                                 l'accueil. Un préréglage fait ce qu'il dit, à la place.",
         ranger_dans_la_bibliotheque: "Ranger dans la bibliothèque",
+        annoter_sur_l_ecran: "Annoter sur l'écran",
         montrer_la_vignette: "Montrer la vignette",
         copier_l_image: "Copier l'image",
         ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",

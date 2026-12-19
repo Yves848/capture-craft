@@ -18,13 +18,10 @@
         <div class="editeur__barre">
           <span class="editeur__groupe editeur__fichier">{{icone ouvrir}}{{icone enregistrer}}</span>
           <span class="editeur__groupe editeur__fichier">{{icone annuler}}{{icone retablir}}</span>
-          <span class="editeur__groupe editeur__outils">{{icone selection}}{{icone fleche}}{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}<span class="est-actif">{{icone projecteur}}</span>{{icone loupe}}{{icone cadre}}</span>
-          <span class="editeur__menu"><span class="editeur__pastille"></span></span>
-          <span class="editeur__menu">{{icone filet}}</span>
-          <span class="editeur__fin">
-            <span class="editeur__bouton">{{icone exporter}}<span>{{t accueil.editeur.exporter}}</span></span>
-            <span class="editeur__bouton editeur__bouton--copier">{{icone copier}}<span>{{t commun.copier}}</span></span>
-          </span>
+          <span class="editeur__groupe editeur__outils">{{icone selection}}{{icone fleche}}{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}<span class="est-actif">{{icone projecteur}}</span>{{icone loupe}}{{icone tampon}}{{icone cadre}}{{icone rogner}}</span>
+          <span class="editeur__menu"><span><span class="editeur__pastille"></span></span></span>
+          <span class="editeur__menu"><span>{{icone filet}}</span></span>
+          <span class="editeur__groupe editeur__fin">{{icone exporter}}<span class="editeur__copier">{{icone copier}}</span>{{icone copieretfermer}}</span>
         </div>
         <div class="editeur__toile">
           <svg viewBox="360 225 750 565">
@@ -93,6 +90,7 @@
             </g>
           </svg>
           <div class="couche couche--consigne">
+            <span class="modes">{{icone viseur}}{{icone fenetre}}{{icone ecran}}{{icone texte}}</span>
             <p class="consigne"><span>{{t accueil.chaine.consigne.zone}}</span><span>{{t accueil.chaine.consigne.fenetre}}</span><span>{{t accueil.chaine.consigne.texte}}</span><span>{{t accueil.chaine.consigne.annuler}}</span></p>
             <span class="viseur"></span>
           </div>
@@ -109,13 +107,10 @@
               <div class="editeur__barre">
                 <span class="editeur__groupe editeur__fichier">{{icone ouvrir}}{{icone enregistrer}}</span>
                 <span class="editeur__groupe editeur__fichier">{{icone annuler}}{{icone retablir}}</span>
-                <span class="editeur__groupe editeur__outils">{{icone selection}}<span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}{{icone projecteur}}{{icone loupe}}{{icone cadre}}</span>
-                <span class="editeur__menu"><span class="editeur__pastille"></span></span>
-                <span class="editeur__menu">{{icone filet}}</span>
-                <span class="editeur__fin">
-                  <span class="editeur__bouton">{{icone exporter}}<span>{{t accueil.editeur.exporter}}</span></span>
-                  <span class="editeur__bouton editeur__bouton--copier">{{icone copier}}<span>{{t commun.copier}}</span></span>
-                </span>
+                <span class="editeur__groupe editeur__outils">{{icone selection}}<span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}{{icone projecteur}}{{icone loupe}}{{icone tampon}}{{icone cadre}}{{icone rogner}}</span>
+                <span class="editeur__menu"><span><span class="editeur__pastille"></span></span></span>
+                <span class="editeur__menu"><span>{{icone filet}}</span></span>
+                <span class="editeur__groupe editeur__fin">{{icone exporter}}<span class="editeur__copier">{{icone copier}}</span>{{icone copieretfermer}}</span>
               </div>
               <div class="editeur__toile">
                 <svg viewBox="360 225 750 565"><use href="#scene-ticket"/><use href="#annotations-ticket"/></svg>

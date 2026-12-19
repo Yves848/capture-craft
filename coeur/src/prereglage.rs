@@ -226,6 +226,9 @@ impl<'de> Deserialize<'de> for Accord {
 /// Ce qui suit une capture, rangée dans la bibliothèque dans tous les cas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Actions {
+    /// La zone prise s'annote sur l'écran figé, avant de se ranger (issue #83, ADR 0060) ;
+    /// les autres actions suivent.
+    pub sur_l_ecran: bool,
     /// La vignette paraît dans le coin de l'écran.
     pub vignette: bool,
     /// L'image est copiée, comme par le bouton *Copier* de la vignette.
@@ -235,12 +238,12 @@ pub struct Actions {
 }
 
 impl Default for Actions {
-    /// La vignette seule : ce que faisait chaque capture avant les préréglages.
+    /// L'annotation sur l'écran figé, seule (ADR 0060). Jusqu'à la 0.15.1, c'était la
+    /// vignette seule.
     fn default() -> Actions {
         Actions {
-            vignette: true,
-            copier: false,
-            annoter: false,
+            sur_l_ecran: true,
+            ..Actions::AUCUNE
         }
     }
 }
@@ -248,6 +251,7 @@ impl Default for Actions {
 impl Actions {
     /// Aucune : la capture est rangée sans rien montrer.
     pub const AUCUNE: Actions = Actions {
+        sur_l_ecran: false,
         vignette: false,
         copier: false,
         annoter: false,
@@ -264,6 +268,7 @@ impl Actions {
     /// Les noms des actions choisies, dans l'ordre où elles s'écrivent.
     fn noms(&self) -> impl Iterator<Item = &'static str> {
         [
+            (self.sur_l_ecran, "sur_l_ecran"),
             (self.vignette, "vignette"),
             (self.copier, "copier"),
             (self.annoter, "annoter"),
@@ -291,19 +296,22 @@ impl<'de> Deserialize<'de> for Actions {
         impl<'de> Visitor<'de> for Liste {
             type Value = Actions;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("une liste d'actions : « vignette », « copier », « annoter »")
+                f.write_str(
+                    "une liste d'actions : « sur_l_ecran », « vignette », « copier », « annoter »",
+                )
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut liste: A) -> Result<Actions, A::Error> {
                 let mut actions = Actions::AUCUNE;
                 while let Some(nom) = liste.next_element::<String>()? {
                     let case = match nom.as_str() {
+                        "sur_l_ecran" => &mut actions.sur_l_ecran,
                         "vignette" => &mut actions.vignette,
                         "copier" => &mut actions.copier,
                         "annoter" => &mut actions.annoter,
                         autre => {
                             return Err(de::Error::custom(format!(
-                                "« {autre} » n'est pas une action — « vignette », « copier » ou \
-                                 « annoter »"
+                                "« {autre} » n'est pas une action — « sur_l_ecran », \
+                                 « vignette », « copier » ou « annoter »"
                             )));
                         }
                     };
@@ -476,15 +484,19 @@ mod tests {
     #[test]
     fn les_actions_s_ecrivent_en_liste() {
         let toutes = Actions {
+            sur_l_ecran: true,
             vignette: true,
             copier: true,
             annoter: true,
         };
         assert_eq!(
             serde_json::to_string(&toutes).unwrap(),
-            r#"["vignette","copier","annoter"]"#
+            r#"["sur_l_ecran","vignette","copier","annoter"]"#
         );
-        assert_eq!(actions(r#"["annoter","vignette","copier"]"#), Ok(toutes));
+        assert_eq!(
+            actions(r#"["annoter","vignette","sur_l_ecran","copier"]"#),
+            Ok(toutes)
+        );
         assert_eq!(actions("[]"), Ok(Actions::AUCUNE));
         assert_eq!(serde_json::to_string(&Actions::AUCUNE).unwrap(), "[]");
         assert!(actions(r#"["epingler"]"#).unwrap_err().contains("epingler"));

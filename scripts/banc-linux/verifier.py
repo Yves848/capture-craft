@@ -48,6 +48,13 @@ def reglages(b, version, **champs):
     (b.travail / "configuration.json").write_text(json.dumps({**configuration, **champs}))
 
 
+def vignette_d_abord(b, **champs):
+    """La capture se range au relâché, et sa vignette paraît : ce que suppose toute vérification
+    qui ne porte pas sur l'annotation à l'écran, le défaut."""
+    (b.travail / "configuration.json").write_text(json.dumps(
+        {"format": "capture-craft/configuration", "version": 6, "apres_capture": ["vignette"], **champs}))
+
+
 class Essai(Banc):
     """Un banc, l'application lancée, et ce que les vérifications ont en commun."""
 
@@ -259,6 +266,132 @@ def espace_special_rendu(b):
     assert b.speciaux() == ["special:scratchpad", ""], b.speciaux()
 
 
+def annoter(b, de=(200, 200), a=(600, 450), rang=0):
+    """Trace une zone, et rend la fenêtre où elle s'annote : celle de son écran, seule restée."""
+    b.selection()
+    b.glisser(de, a)
+    fenetre = f"capture-craft-selection-{rang}"
+    attendre("les autres écrans rendus", lambda: [
+        f["title"] for f in b.montrees("capture-craft-selection-")] == [fenetre])
+    attendre("le clavier à la session", lambda: b.actif() == fenetre)
+    time.sleep(0.5)
+    assert not b.captures(), "la zone s'est rangée avant qu'on l'annote"
+    return fenetre
+
+
+def sur_l_ecran(b):
+    """Le défaut : sans configuration, la zone s'annote sur l'écran figé (issue #83, ADR 0060)."""
+    (b.travail / "configuration.json").unlink()
+    b.lancer()
+
+
+def session_fermee(b):
+    attendre("la session fermée", lambda: not b.fenetres("capture-craft-selection-"))
+
+
+def document(b):
+    (d,) = (b.travail / "bibliotheque").rglob("*.json")
+    return json.loads(d.read_text())
+
+
+@verifie
+def annoter_puis_copier(b):
+    """La zone s'annote où elle est, se retaille, et Entrée la copie et la range : elle seule."""
+    b.voisine()
+    sur_l_ecran(b)
+    clair = b.pixel(100, 100)
+    annoter(b)
+    b.image("session.png")
+    assert b.pixel(100, 700) < clair, "le reste de l'écran n'est pas voilé"
+    avant = b.pixel(400, 300)
+    b.touche("r")
+    b.glisser((260, 260), (420, 360))
+    # La poignée du coin est 7 points hors de la zone.
+    b.glisser((607, 457), (707, 507))
+    b.va(400, 300)
+    time.sleep(0.3)
+    b.image("annotee.png")
+    b._geste("touche 57 1")
+    time.sleep(0.4)
+    b.image("sans-controles.png")
+    b._geste("touche 57 0")
+    b.touche("entree")
+    attendre("la capture rangée", b.captures)
+    session_fermee(b)
+    (l, h), origine = taille(b.captures()[0]), document(b)["origine"]
+    assert abs(l - 667) <= 3 and abs(h - 400) <= 3, (l, h)
+    assert (origine["largeur"], origine["hauteur"]) == (l, h), "l'original porte plus que la zone"
+    assert [a["type"] for a in document(b)["annotations"]] == ["rectangle"], document(b)
+    attendre("l'image copiée", lambda: "image/png" in b.presse_papiers())
+    attendre("le bureau rendu", lambda: b.pixel(100, 100) == clair)
+    assert b.speciaux() == ["", ""], b.speciaux()
+    assert not b.fenetres("capture-craft-vignette-"), "la vignette paraît aussi"
+    assert avant == b.pixel(400, 300), "la zone a changé de place ou de couleur"
+
+
+@verifie
+def annoter_puis_epingler(b):
+    """L'épingle se pose exactement où était la zone."""
+    b.voisine()
+    sur_l_ecran(b)
+    annoter(b)
+    b.touche("p", "ctrl")
+    e = b.fenetre("capture-craft-epingle-")
+    session_fermee(b)
+    time.sleep(0.5)
+    e = b.fenetre("capture-craft-epingle-")
+    b.image("epingle.png")
+    assert all(abs(x - y) <= 1 for x, y in zip(e["at"] + e["size"], (200, 200, 400, 250))), e
+    assert e["pinned"], e
+
+
+@verifie
+def annoter_sur_le_deuxieme_ecran(b):
+    sur_l_ecran(b)
+    b.va(2000, 500)
+    annoter(b, (1700, 300), (2000, 500), rang=1)
+    b.image("session.png", "HEADLESS-2")
+    b.touche("entree")
+    attendre("la capture rangée", b.captures)
+    l, h = taille(b.captures()[0])
+    assert abs(l - 300) <= 2 and abs(h - 200) <= 2, (l, h)
+
+
+@verifie
+def renoncer_a_annoter(b):
+    """Échap rend le bureau tel quel ; avec une annotation, il demande d'abord."""
+    (b.travail / "configuration.json").unlink()
+    devant_un_bloc_notes(b)
+    annoter(b)
+    b.touche("echap")
+    session_fermee(b)
+    attendre("le bloc-notes revenu", lambda: b.speciaux() == ["special:scratchpad", ""])
+    fenetre = annoter(b)
+    b.touche("f")
+    b.glisser((260, 260), (420, 360))
+    time.sleep(0.3)
+    b.touche("echap")
+    time.sleep(0.5)
+    b.image("question.png")
+    assert b.actif() == fenetre, "la session s'est fermée sur une annotation"
+    assert not b.captures()
+
+
+@verifie
+def raccourci_pendant_l_annotation(b):
+    """Le raccourci pressé pendant qu'on annote ne perd rien, et n'ouvre pas d'autre sélection."""
+    sur_l_ecran(b)
+    fenetre = annoter(b)
+    b.touche("impr")
+    time.sleep(0.8)
+    assert [f["title"] for f in b.fenetres("capture-craft-selection-")] == [fenetre]
+    b.touche("entree")
+    attendre("la capture rangée", b.captures)
+    session_fermee(b)
+    # Et la suivante s'ouvre.
+    b.selection()
+
+
 @verifie
 def sans_pointeur(b):
     """Le pointeur, que Hyprland dessine ici dans l'image, n'est pas dans la capture."""
@@ -437,7 +570,7 @@ def copie(b):
 
 @verifie
 def glisser_vers_une_application(b):
-    reglages(b, 4, vignette={"fermer_apres_glisser": True})
+    vignette_d_abord(b, vignette={"fermer_apres_glisser": True})
     b.lancer()
     v = b.voisine()
     b.lua(f'hl.dispatch(hl.dsp.window.float({{window="address:{v["address"]}"}}))')
@@ -813,6 +946,7 @@ def essayer(verification):
     debut, echec = time.monotonic(), None
     try:
         with Essai(dossier) as b:
+            vignette_d_abord(b)
             try:
                 verification(b)
                 assert b.application.poll() in (None, 0), f"arrêtée : {b.application.returncode}"

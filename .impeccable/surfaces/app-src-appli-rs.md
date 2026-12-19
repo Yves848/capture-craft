@@ -31,6 +31,12 @@ Elle remplace ci-dessous l'habillage par système et les mesures de FIRST VIEWPO
 la catégorie, les icônes et leur geste restent. À sa demande, l'éditeur recadre aussi, par des
 poignées ([ADR 0059](../../docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)).
 
+**Issue #83, après son essai (2026-12-19) :** l'annotation se fait « comme si » l'on était sur
+l'écran d'origine, les contrôles en surimpression translucide. L'éditeur a donc deux surfaces :
+l'écran figé, juste après le tracé, et la fenêtre, pour une capture rouverte
+([ADR 0060](../../docs/adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)). La première ne porte
+que ce qui sert à finir : épingler, copier, enregistrer, fermer.
+
 ## Direction contract
 
 THESIS — Le standard des éditeurs d'annotation, joué franchement au niveau de CleanShot X :

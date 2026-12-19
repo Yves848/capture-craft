@@ -95,7 +95,6 @@
       "ecran": "L’éditeur de Capture-Craft, dessiné. Sur la capture d’un ticket : un projecteur sur le bouton Enregistrer, deux étapes numérotées, une loupe reliée à la roue d’attente, une bulle « Rien ne se passe » et une mosaïque sur l’adresse électronique."
     },
     "editeur": {
-      "exporter": "Exporter",
       "regles": "Règles",
       "grille": "Grille",
       "aimant": "Aimant"
@@ -120,7 +119,7 @@
       "titre": "Que fait le raccourci ?",
       "e1": {
         "titre": "L’écran se fige.",
-        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Tous les écrans s’arrêtent tels quels : rien ne bouge pendant le choix."
+        "texte": "<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows et Linux. Tous les écrans s’arrêtent tels quels : rien ne bouge pendant le choix."
       },
       "e2": {
         "titre": "Tracez la zone.",
@@ -153,14 +152,14 @@
     },
     "outils": {
       "titre": "Que fait chaque lettre ?",
-      "chapeau": "Quinze outils sur une rangée, chacun sous sa lettre. Cinq, sur la même capture :",
+      "chapeau": "Seize outils sur une rangée, chacun sous sa lettre. Cinq, sur la même capture :",
       "choix": "Outil montré",
       "projecteur": "Le projecteur assombrit tout, sauf ce qui compte.",
       "loupe": "La loupe grossit un détail et le relie à sa lentille : d’un trait, d’un faisceau, d’une bulle.",
       "bulle": "La bulle désigne et parle : arrondie, ovale, nuage ou cri.",
       "numero": "Les numéros posent les étapes, dans l’ordre des clics.",
       "masque": "La mosaïque efface pour de bon : l’image qui sort ne contient plus l’adresse.",
-      "mise-en-page": "Et pour la mise en page : poignées et rotation, alignement, règles et repères, grille aimantée.",
+      "mise-en-page": "Et pour la mise en page : recadrage, poignées et rotation, alignement, règles et repères, grille aimantée.",
       "ecran": "La capture du ticket, annotée de l’outil choisi."
     },
     "essai": {
@@ -270,7 +269,7 @@
     "etat": {
       "fait": {
         "titre": "Fait",
-        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Éditeur à quinze outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Recadrage par huit poignées, sans rien ôter à l’original</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’allure de chaque système : macOS, Windows 11, GNOME</li><li>Capture sous Linux, avec Hyprland</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Capture sous Linux, avec Hyprland</li><li>Éditeur à seize outils sur une rangée, leurs réglages en menus : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère, le tampon ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Recadrage par poignées, l’image entière gardée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur</li><li>L’éditeur et la sélection pareils sur chaque système, à ses couleurs</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "À l’essai",
@@ -278,7 +277,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Annotation sur l’écran figé, sans ouvrir l’éditeur</li>"
+        "liste": "<li>Annotation sur l’écran figé, sans ouvrir l’éditeur</li><li>Retirer une bande au milieu d’une capture</li>"
       }
     },
     "plaque": {
@@ -293,26 +292,27 @@
     "sommaire": "Étapes",
     "preparer": {
       "titre": "Préparer, une fois",
-      "texte": "Capture-Craft vit en tâche de fond : son icône dans la barre des menus sous macOS, dans la zone de notification sous Windows. Il prend le raccourci du système à sa place ; il faut donc le lui laisser.",
+      "texte": "Capture-Craft vit en tâche de fond : son icône dans la barre des menus sous macOS, dans la zone de notification sous Windows et Linux. Il prend le raccourci du système à sa place ; il faut donc le lui laisser.",
       "mac1": "<strong>Le raccourci.</strong> Dans <em>Réglages Système › Clavier › Raccourcis clavier… › Captures d’écran</em>, décochez « Enregistrer une image de la zone sélectionnée dans un fichier ».",
       "mac2": "<strong>L’enregistrement de l’écran.</strong> À la première capture, macOS le demande. Accordez-le dans <em>Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran et de l’audio du système</em>, puis relancez Capture-Craft.",
       "win1": "<strong>Le raccourci.</strong> Windows 11 garde <kbd>Impr. écran</kbd> pour son outil Capture. Dans <em>Paramètres › Accessibilité › Clavier</em>, désactivez « Utiliser la touche Impr. écran pour ouvrir la capture d’écran ».",
       "win2": "<strong>Le reste.</strong> Aucune autorisation à accorder.",
+      "linux": "<strong>Sous Linux</strong>, la capture demande Hyprland et <code>grim</code>, qu’Omarchy installe déjà. Omarchy garde <kbd>Impr. écran</kbd> pour son propre outil : ajoutez <code>hl.unbind(\"PRINT\")</code> à la fin de <code>~/.config/hypr/bindings.lua</code>, et Capture-Craft prend la touche aussitôt.",
       "accueil": "La fenêtre d’accueil de Capture-Craft dit si le raccourci est libre ; <em>Réessayer</em> relit le réglage.",
       "avis": "<strong>D’abord, l’installer.</strong> La page <a href=\"{{lien telecharger}}\">Télécharger</a> donne l’archive de chaque système, et ce qu’il demande au premier lancement."
     },
     "zone": {
       "titre": "Capturer une zone",
-      "a": "Appuyez sur <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows. Tous les écrans se figent, barre des menus et barre des tâches comprises.",
+      "a": "Appuyez sur <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> sous macOS, <kbd>Impr. écran</kbd> sous Windows et Linux. Tous les écrans se figent, barre des menus et barre des tâches comprises.",
       "b": "Tracez la zone. La cote, sur son bord, donne la taille de l’image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
       "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l’écran.",
-      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
+      "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. <kbd>L</kbd> reprend la dernière zone : ses huit poignées l’étirent, <kbd>Entrée</kbd> la prend. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
       "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer.",
       "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
       "titre": "Capturer une fenêtre",
-      "a": "Après le raccourci, appuyez sur <kbd>W</kbd> ou <kbd>Espace</kbd>. Une barre, en bas de l’écran, montre le mode ; elle se clique aussi.",
+      "a": "Après le raccourci, appuyez sur <kbd>W</kbd> ou <kbd>Espace</kbd>. Une barre, en haut de l’écran, montre le mode ; elle se clique aussi.",
       "b": "Survolez les fenêtres : celle qui est sous le pointeur s’éclaire, avec le nom de son application.",
       "c": "Cliquez : la fenêtre est prise, et la capture porte le nom de son application.",
       "note": "La fenêtre sort détourée : ses coins arrondis, sur un fond transparent, avec son ombre. Ce qui la recouvrait à cet instant est dans l’image. Une fenêtre coupée par le bord de l’écran, ou qui le couvre, n’est pas détourée ; retirer le réglage <em>Détourer les fenêtres capturées</em> les laisse toutes telles quelles. L’éditeur, la bibliothèque et les réglages de Capture-Craft se capturent de même."
@@ -377,10 +377,14 @@
       "numero-texte": "Poser des étapes numérotées, chacune du numéro qui suit.",
       "cadre": "Cadre",
       "cadre-texte": "Entourer l’image : filet, ombre, bord déchiré, passe-partout ; ou la poser sur un fond dégradé. Les réglages peuvent poser un cadre sur chaque capture, sauf le fond.",
+      "rogner": "Recadrer",
+      "rogner-texte": "Garder une part de l’image : tirez une poignée, glissez la zone, ou tracez-en une autre. <kbd>Entrée</kbd> montre le résultat. L’image entière reste dans le document : reprenez l’outil pour la retrouver.",
       "projecteur": "Projecteur",
       "projecteur-texte": "Voiler tout le reste pour mener l’œil à une zone, rectangle ou ellipse. Ce qui est voilé se lit encore : ce n’est pas un masque.",
       "loupe": "Loupe",
-      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l’on tire où elle ne cache rien ; reliée à son détail, nette, en pointillé, en faisceau, en bulle ou en éclair."
+      "loupe-texte": "Agrandir un détail deux, trois ou quatre fois, dans une lentille que l’on tire où elle ne cache rien ; reliée à son détail, nette, en pointillé, en faisceau, en bulle ou en éclair.",
+      "tampon": "Tampon",
+      "tampon-texte": "Poser une icône, un encreur comme « APPROUVÉ », ou votre propre image, choisis dans un tiroir."
     },
     "raccourcis": {
       "annuler": "Annuler",

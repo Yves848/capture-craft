@@ -325,7 +325,7 @@ et un bleu.
 
 ### Palette de l'application
 Les écrans dessinés (éditeur, chaîne, sélecteur d'outils, surface d'essai) portent les jetons
-`--app-*`, relevés sur l'application : son bleu d'outil actif (`app-accent`), sa barre
+`--app-*`, relevés sur l'application : son bleu d'accent (`app-accent`), sa barre
 (`app-barre`), ses groupes (`app-groupe`), ses filets (`app-filet`), sa toile (`app-toile`), son
 HUD (`app-hud`), ses voiles, son projecteur (`app-projecteur`) et ses ombres, et ses trois
 couleurs d'annotation de l'essai (`app-rouge`, `app-jaune`, `app-bleu`). Le rouge n'existe sur
@@ -460,8 +460,10 @@ marge, filets de 1 px) et dans les mentions.
   liens du pied passent en une colonne. L'index des fichiers se réécrit en blocs : le nom de
   fichier en tête, puis l'application, la fenêtre, la date ; la ligne nouvelle garde son lavis.
 - **Éditeur dessiné** (requêtes de conteneur) : sous 620 px de large, il perd les groupes
-  Fichier et Historique ; sous 520 px, ses quatorze outils se replient en un menu qui ne garde
-  que l'outil en cours, comme l'application, et seul Copier reste.
+  Fichier et Historique ; sous 520 px, ses seize outils se replient en un menu qui ne garde
+  que l'outil en cours, comme l'application, et seul Copier reste. Ses boutons sont
+  séparés, posés sur la toile sans bande, et « Copier » est seul plein, comme dans
+  l'application depuis la 0.16.0 (ADR 0058 du dépôt).
 
 ## Elevation & Depth
 

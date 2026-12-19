@@ -1,0 +1,1189 @@
+//! L'annotation sur l'écran figé (issue #83, ADR 0060) : l'éditeur, sans sa fenêtre. La zone
+//! qu'on vient de prendre reste où elle est, à sa taille ; le reste de l'écran est voilé
+//! autour d'elle, et les contrôles flottent par-dessus, translucides.
+//!
+//! C'est le même [`Appli`], avec les mêmes outils et le même historique : son image d'origine
+//! est l'écran entier, et la zone en est le rognage. Ce qui n'a de sens que pour un fichier
+//! n'y est pas — ouvrir, exporter, le tiroir de la bibliothèque, les règles, le zoom —, ni
+//! ce qui ouvrirait une fenêtre du système : elle passerait sous celle-ci.
+//!
+//! Deux pannes silencieuses sont gardées ici. **Le reste de l'écran écrit avec la zone** :
+//! rien ne sort d'ici que par [`Appli::detacher`], qui ne rend que la zone. Et **une
+//! annotation perdue parce que la sortie a échoué** : la session ne se ferme pas d'elle-même,
+//! elle demande, et la chaîne ne la ferme qu'une fois la sortie faite.
+
+use std::sync::Arc;
+
+use ccraft_coeur::{Cadre, Detachee, Document, Emprise, ImageRvba, OrigineChargee, RectPx};
+use eframe::egui::{
+    self, Align, CornerRadius, Event, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, Order,
+    Pos2, Rect, Stroke, Vec2,
+};
+
+use super::{
+    Appli, COPIE, COPIER, Capture, HISTORIQUE, OUTILS, VOILE_DU_ROGNAGE, autour_de, icone_de,
+    nombre_d_annotations, sur_l_origine,
+};
+use crate::apparence;
+use crate::chrome::{self, Article, Element, Evenement, Genre, Groupe};
+use crate::composants;
+use crate::configuration::Partage;
+use crate::fichiers;
+use crate::flottant;
+use crate::icones::Icone;
+use crate::langue::tr;
+use crate::masquage_assiste;
+use crate::modele::Outil;
+use crate::selection::{BAS_DE_LA_CONSIGNE, HAUT_DE_LA_BARRE};
+use crate::tampons;
+
+const EPINGLER: &str = "epingler";
+const FINIR: &str = "finir";
+
+/// Ce que la barre laisse, après l'historique et les outils, quel que soit l'outil en main :
+/// cinq menus et la corbeille, le plus qu'un outil demande. La barre est au milieu de
+/// l'écran, et changer d'outil ne doit pas déplacer les outils.
+const RESERVE_DE_LA_BARRE: f32 = flottant::ENTRE_GROUPES
+    + 5.0 * flottant::LARGEUR_DE_MENU
+    + 4.0 * flottant::ECART
+    + flottant::ENTRE_GROUPES
+    + flottant::COTE;
+
+/// Ce qu'on demande en finissant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Issue {
+    /// Copier, ranger et fermer.
+    Copier,
+    /// Ranger et fermer.
+    Ranger,
+    /// Ranger, et épingler l'image à sa place.
+    Epingler,
+    /// Fermer sans rien garder.
+    Abandonner,
+}
+
+/// Le cadre que les réglages posent sur la capture. Une fenêtre prise se détoure : ce
+/// détourage épouse ses coins, et ne vaut plus pour une zone qu'on a changée.
+#[derive(Clone, Debug, Default)]
+pub struct Encadrement {
+    pub cadre: Option<Cadre>,
+    /// Le cadre sans le détourage, s'il y en a un.
+    pub sans_detourage: Option<Option<Cadre>>,
+}
+
+/// Ce qu'on annote, et où.
+pub struct Depart {
+    /// La fenêtre qui montre l'écran figé : celle de la sélection, qui reste.
+    pub fenetre: egui::ViewportId,
+    /// L'écran figé, entier.
+    pub image: Arc<ImageRvba>,
+    /// Sa texture, si la sélection l'a déjà montrée.
+    pub fond: Option<egui::TextureHandle>,
+    /// Le nom qu'aurait la capture : celui que donne la question d'enregistrer.
+    pub nom: String,
+    pub zone: RectPx,
+}
+
+/// Le dernier rendu de la capture.
+pub(super) struct Montree {
+    pub texture: Option<egui::TextureId>,
+    pub encadree: bool,
+    /// Ce que couvre la texture, cadre compris, et la zone gardée qu'elle montre.
+    pub emprise: Emprise,
+    pub gardee: RectPx,
+}
+
+/// Ce que l'éditeur sait de plus quand il est sur l'écran figé.
+pub(super) struct Session {
+    image: Arc<ImageRvba>,
+    fond: Option<egui::TextureHandle>,
+    /// Le document tel qu'au départ : y a-t-on ajouté quelque chose ?
+    depart: Document,
+    sans_detourage: Option<Option<Cadre>>,
+    /// D'après le dernier rendu : les annotations entreront dans l'image.
+    pub(super) aplaties: bool,
+    issue: Option<Issue>,
+    /// Un champ avait le clavier à la fin de la passe d'avant. egui le lui retire au début de
+    /// celle où l'on tape Échap : sans cela, la touche qui quitte un champ fermerait tout.
+    champ: bool,
+    /// Espace est tenu : les contrôles s'effacent, et l'on voit ce qu'ils couvrent.
+    dessous: bool,
+}
+
+impl Session {
+    /// Le cadre de ce qu'on garderait de `zone` : celui du document, sauf le détourage d'une
+    /// fenêtre dont on a changé la zone.
+    fn cadre(&self, document: &Document, zone: RectPx) -> Option<Cadre> {
+        match &self.sans_detourage {
+            Some(sans) if zone != self.depart.zone_gardee() => {
+                if document.cadre == self.depart.cadre {
+                    sans.clone()
+                } else {
+                    document.cadre.clone()
+                }
+            }
+            _ => document.cadre.clone(),
+        }
+    }
+
+    /// `document` tel qu'on le garderait en s'arrêtant sur `zone`.
+    pub(super) fn arrete(&self, mut document: Document, zone: RectPx) -> Document {
+        document.cadre = self.cadre(&document, zone);
+        let entiere =
+            (zone.largeur, zone.hauteur) == (document.origine.largeur, document.origine.hauteur);
+        document.rognage = (!entiere).then_some(zone);
+        document
+    }
+
+    /// Peint l'écran figé en `cadre`, à `s` points par pixel, et la capture à sa place : tout
+    /// ce qui n'est pas `zone`, ce qu'on garde, est voilé.
+    ///
+    /// Le rendu arrive d'un autre fil, un instant après le geste : `montree` peut en montrer
+    /// une zone d'avant. Ce qui manque alors est l'écran lui-même, au même endroit.
+    pub(super) fn peindre(
+        &mut self,
+        peintre: &egui::Painter,
+        (cadre, s): (Rect, f32),
+        zone: RectPx,
+        montree: &Montree,
+    ) {
+        let tout = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        let blanc = egui::Color32::WHITE;
+        let fond = self
+            .fond
+            .get_or_insert_with(|| crate::selection::texture(peintre.ctx(), "ecran", &self.image));
+        peintre.image(fond.id(), cadre, tout, blanc);
+        let a_l_ecran = sur_l_origine(cadre, s, zone);
+        let (emprise, gardee) = (montree.emprise, montree.gardee);
+        let rendue = Rect::from_min_size(
+            sur_l_origine(cadre, s, gardee).min - Vec2::new(emprise.x as f32, emprise.y as f32) * s,
+            Vec2::new(emprise.largeur as f32, emprise.hauteur as f32) * s,
+        );
+        let voiler = |autour: Rect| {
+            for bande in autour_de(cadre, autour) {
+                peintre.rect_filled(bande, 0.0, VOILE_DU_ROGNAGE);
+            }
+        };
+        match montree.texture {
+            // Un cadre déborde de la zone : sur l'écran voilé, il se voit entier.
+            Some(texture) if montree.encadree && gardee == zone => {
+                peintre.rect_filled(cadre, 0.0, VOILE_DU_ROGNAGE);
+                peintre.image(texture, rendue, tout, blanc);
+            }
+            Some(texture) => {
+                let commune = a_l_ecran.intersect(sur_l_origine(cadre, s, gardee));
+                peintre
+                    .with_clip_rect(commune)
+                    .image(texture, rendue, tout, blanc);
+                voiler(a_l_ecran);
+            }
+            None => voiler(a_l_ecran),
+        }
+    }
+}
+
+/// Où se tiennent les contrôles d'un écran, quand on y garde `zone` : la barre en haut, sous
+/// l'encoche ; en bas si la zone est sous elle et pas en bas. La pastille prend l'autre bord.
+/// Une zone qui tient les deux bords a forcément quelque chose dessous : Espace le montre.
+fn place_de_la_barre(ecran: Rect, zone: Rect, largeur: f32) -> (Rect, bool) {
+    let taille = Vec2::new(largeur.min(ecran.width()), flottant::COTE);
+    let gauche = ecran.center().x - taille.x / 2.0;
+    let en = |y: f32| Rect::from_min_size(Pos2::new(gauche, y), taille);
+    let haut = en(ecran.top() + HAUT_DE_LA_BARRE);
+    let bas = en(ecran.bottom() - BAS_DE_LA_CONSIGNE - taille.y);
+    // Les poignées et un peu d'air : la barre ne touche pas la zone.
+    let autour = zone.expand(flottant::RETRAIT_DE_LA_POIGNEE + flottant::POIGNEE);
+    if haut.intersects(autour) && !bas.intersects(autour) {
+        (bas, true)
+    } else {
+        (haut, false)
+    }
+}
+
+impl Appli {
+    /// L'éditeur, sur l'écran figé que décrit `depart`. `encadrement` donne le cadre de la
+    /// capture d'après son document.
+    pub fn sur_l_ecran(
+        ctx: &egui::Context,
+        depart: Depart,
+        encadrement: impl FnOnce(&Document) -> Encadrement,
+        configuration: Partage,
+    ) -> Result<Appli, String> {
+        let (origine, chargee) = OrigineChargee::en_memoire(&depart.nom, depart.image.clone());
+        let mut document = Document::de_l_origine(origine);
+        document.rognage = Some(depart.zone)
+            .filter(|z| (z.largeur, z.hauteur) != (depart.image.largeur(), depart.image.hauteur()));
+        let encadrement = encadrement(&document);
+        document.cadre = encadrement.cadre;
+        let ouvert = fichiers::sur_l_ecran(&document, Arc::new(chargee))?;
+        // Ni bibliothèque ni tiroir : la session n'ouvre rien, et n'écrit rien.
+        let mut appli = Appli::dans(ctx, depart.fenetre, Err(String::new()), None, configuration);
+        appli.tampons.sans_import();
+        appli.capture = Some(Capture::nouvelle(
+            ouvert,
+            None,
+            appli.rendeur.prochaine_generation(),
+        ));
+        appli.session = Some(Session {
+            image: depart.image,
+            fond: depart.fond,
+            depart: document,
+            sans_detourage: encadrement.sans_detourage,
+            aplaties: false,
+            issue: None,
+            champ: false,
+            dessous: false,
+        });
+        Ok(appli)
+    }
+
+    /// Ce qu'on garde, détaché de l'écran, et la zone qu'il en prend. Rien d'autre ne sort de
+    /// la session.
+    pub fn detacher(&self) -> Result<(Detachee, RectPx), String> {
+        let (Some(session), Some(capture)) = (&self.session, &self.capture) else {
+            return Err(String::new());
+        };
+        let document = capture.edition.document();
+        let zone = document.zone_gardee();
+        let arrete = session.arrete(document.clone(), zone);
+        let detachee = capture
+            .ouvert
+            .origine
+            .detacher(&arrete)
+            .map_err(|e| e.to_string())?;
+        Ok((detachee, zone))
+    }
+
+    /// Montre ce que l'application a à dire — une sortie qui a échoué, un message venu
+    /// d'ailleurs : rien d'autre ne se voit par-dessus l'écran figé.
+    pub fn relayer(&mut self, texte: impl Into<String>, erreur: bool) {
+        if erreur {
+            self.signaler(texte);
+        } else {
+            self.dire(texte);
+        }
+    }
+
+    /// Ce qu'on perdrait à fermer la session : des annotations, un cadre choisi, un texte en
+    /// cours. Une zone qu'on a seulement retaillée se retrace.
+    pub(super) fn a_perdre_sur_l_ecran(&self, session: &Session, capture: &Capture) -> bool {
+        let document = capture.edition.document();
+        !document.annotations.is_empty()
+            || document.cadre != session.depart.cadre
+            || capture
+                .edition
+                .texte_en_cours()
+                .is_some_and(|t| !t.contenu.trim().is_empty())
+    }
+
+    /// Finit la session par `issue`. Un texte en cours qui ne s'écrit pas la retient.
+    pub(super) fn finir(&mut self, issue: Issue) {
+        if issue != Issue::Abandonner
+            && let Some(c) = &mut self.capture
+        {
+            if let Err(raison) = c.edition.valider_texte() {
+                self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
+                return;
+            }
+            c.edition.abandonner_geste();
+        }
+        if let Some(session) = &mut self.session {
+            session.issue = Some(issue);
+        }
+    }
+
+    /// Dessine la session dans la fenêtre de l'écran figé. Rend ce qu'on demande en finissant ;
+    /// la session attend alors ce que la chaîne en fait.
+    pub fn afficher_sur_l_ecran(&mut self, ui: &mut egui::Ui) -> Option<Issue> {
+        let ctx = ui.ctx().clone();
+        let ecran = ui.max_rect();
+        self.reglages.echelle = ctx.pixels_per_point();
+        self.suivre_les_themes();
+        self.recevoir_le_rendu(&ctx);
+        self.fermeture(&ctx);
+        self.clavier_sur_l_ecran(&ctx);
+        self.suivre_le_masquage();
+        self.toile(ui);
+        let dessous = self.session.as_ref().is_some_and(|s| s.dessous);
+        let mut au_dessus_du_bandeau = ecran;
+        if !dessous {
+            au_dessus_du_bandeau = self.controles(ui, ecran);
+        }
+        self.suivre_les_tampons(&ctx);
+        let forme = composants::FormeDuBandeau::Pastille;
+        composants::bandeau(
+            &ctx,
+            au_dessus_du_bandeau,
+            &mut self.message,
+            "sur-l-ecran",
+            forme,
+        );
+        self.saisie_de_texte(&ctx);
+        self.confirmation(&ctx);
+        self.dialogue_du_nouveau_theme(&ctx);
+        self.demander_le_rendu(&ctx);
+        if std::mem::take(&mut self.fermer) {
+            self.finir(Issue::Abandonner);
+        }
+        let session = self.session.as_mut()?;
+        // Le champ qu'on vient de valider n'est plus là, mais egui ne l'oublie qu'à la passe
+        // suivante.
+        session.champ = ctx
+            .memory(|m| m.focused())
+            .is_some_and(|id| ctx.viewport(|v| v.this_pass.widgets.contains(id)));
+        session.issue.take()
+    }
+
+    /// Le clavier de la session : les lettres des outils et l'édition, comme dans la fenêtre ;
+    /// Entrée et Cmd+C copient et ferment, Cmd+S range, Cmd+P épingle, Échap renonce.
+    fn clavier_sur_l_ecran(&mut self, ctx: &egui::Context) {
+        let occupe = self.en_attente.is_some()
+            || self.nouveau_theme.is_some()
+            || self.detourage.is_some()
+            || egui::Popup::is_any_open(ctx);
+        let (Some(session), Some(capture)) = (&mut self.session, &self.capture) else {
+            return;
+        };
+        let saisie = occupe
+            || session.champ
+            || ctx.egui_wants_keyboard_input()
+            || capture.edition.texte_en_cours().is_some();
+        session.dessous = !saisie && ctx.input(|i| i.key_down(Key::Space));
+        if saisie {
+            return;
+        }
+        for evenement in ctx.input(|i| i.events.clone()) {
+            match evenement {
+                Event::Copy => self.finir(Issue::Copier),
+                Event::Text(texte) => {
+                    if let Some(outil) = texte
+                        .chars()
+                        .next()
+                        .and_then(Outil::de_la_touche)
+                        .filter(|o| *o != Outil::Rogner)
+                    {
+                        self.choisir_outil(outil);
+                    }
+                }
+                Event::Key {
+                    key, pressed: true, ..
+                } => match key {
+                    Key::Delete | Key::Backspace => self.effacer(),
+                    Key::Enter => self.entree(),
+                    Key::Escape => self.renoncer(),
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        self.pousser_et_choisir(ctx);
+        let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
+        let (ranger, epingler) = ctx.input_mut(|i| {
+            (
+                i.consume_shortcut(&commande(Key::S)),
+                i.consume_shortcut(&commande(Key::P)),
+            )
+        });
+        self.historique_au_clavier(ctx);
+        if ranger {
+            self.finir(Issue::Ranger);
+        }
+        if epingler {
+            self.finir(Issue::Epingler);
+        }
+    }
+
+    /// Entrée : ferme un lasso en cours ; sinon, copie, range et ferme.
+    fn entree(&mut self) {
+        match &mut self.capture {
+            Some(c) if c.edition.lasso_en_cours() => {
+                c.edition.fermer_lasso(&self.reglages);
+            }
+            _ => self.finir(Issue::Copier),
+        }
+    }
+
+    /// Échap, un pas à la fois : le détourage, le geste ou le lasso en cours, ce qui est
+    /// choisi ; puis la session, qui demande d'abord s'il y a quelque chose à perdre.
+    fn renoncer(&mut self) {
+        if std::mem::take(&mut self.reglages.detourer) {
+            return;
+        }
+        let Some(c) = &mut self.capture else {
+            return;
+        };
+        if c.edition.geste_en_cours() {
+            c.edition.abandonner_geste();
+        } else if !c.edition.selection().is_empty() {
+            c.edition.selectionner(None);
+        } else {
+            self.demander_la_fermeture();
+        }
+    }
+
+    // --- Les contrôles --------------------------------------------------------------------
+
+    /// La barre de la session : l'historique, les outils — sans « Recadrer », dont les
+    /// poignées sont toujours là —, le thème et les menus de l'outil ; puis les quatre
+    /// sorties, la copie seule pleine de l'accent.
+    fn barre_sur_l_ecran(&self, ctx: &egui::Context) -> chrome::Barre {
+        let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
+        let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
+            Modifiers::COMMAND | Modifiers::SHIFT,
+            Key::Z,
+        ));
+        let (annulable, retablissable) = self.capture.as_ref().map_or((false, false), |c| {
+            (c.edition.peut_annuler(), c.edition.peut_retablir())
+        });
+        let e = &tr().editeur;
+        let t = &tr().sur_l_ecran;
+        let outils = outils()
+            .map(|outil| {
+                Article::new(icone_de(outil), outil.nom())
+                    .actif(self.outil == outil)
+                    .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
+            })
+            .collect();
+        let mut debut = vec![
+            Element::Groupe(Groupe::new(
+                HISTORIQUE,
+                Genre::Actions,
+                vec![
+                    Article::new(Icone::Annuler, e.annuler)
+                        .permis(annulable)
+                        .raccourci(Some(cmd(Key::Z))),
+                    Article::new(Icone::Retablir, e.retablir)
+                        .permis(retablissable)
+                        .raccourci(Some(maj_cmd)),
+                ],
+            )),
+            Element::Groupe(
+                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
+            ),
+            Element::Menu(self.menu_des_themes()),
+        ];
+        debut.extend(self.reglages_de_la_barre());
+        chrome::Barre {
+            debut,
+            centre: Vec::new(),
+            fin: vec![
+                Element::Groupe(Groupe::new(
+                    EPINGLER,
+                    Genre::Actions,
+                    vec![Article::new(Icone::Epingle, t.epingler).raccourci(Some(cmd(Key::P)))],
+                )),
+                Element::Principal {
+                    cle: COPIER,
+                    icone: Icone::CopierEtFermer,
+                    texte: tr().commun.copier.into(),
+                    detail: t.copier.into(),
+                    raccourci: Some(cmd(Key::C)),
+                    permis: true,
+                    confirmation: Some(COPIE),
+                },
+                Element::Groupe(Groupe::new(
+                    FINIR,
+                    Genre::Actions,
+                    vec![
+                        Article::new(Icone::Enregistrer, t.enregistrer)
+                            .raccourci(Some(cmd(Key::S))),
+                        Article::new(Icone::Fermer, t.fermer),
+                    ],
+                )),
+            ],
+        }
+    }
+
+    /// Montre la barre, le panneau de l'outil s'il en a un, et la pastille de l'état. Rend ce
+    /// qui reste de l'écran au-dessus d'elle, où se lit un message.
+    fn controles(&mut self, ui: &mut egui::Ui, ecran: Rect) -> Rect {
+        let ctx = ui.ctx().clone();
+        let zone = self.capture.as_ref().and_then(|c| {
+            let (cadre, s) = c.cadre?;
+            Some(sur_l_origine(cadre, s, c.edition.document().zone_gardee()))
+        });
+        let zone = zone.unwrap_or(Rect::NOTHING);
+        let barre = self.barre_sur_l_ecran(&ctx);
+        let largeur = chrome::largeur_de_la_barre(&barre, 2, RESERVE_DE_LA_BARRE);
+        let (place, en_bas) = place_de_la_barre(ecran, zone, largeur);
+        let mut evenements = Vec::new();
+        // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
+        egui::Area::new(Id::unique("barre-sur-l-ecran"))
+            .order(Order::Middle)
+            .fixed_pos(place.min)
+            .constrain(false)
+            .show(&ctx, |ui| {
+                ui.set_min_size(place.size());
+                ui.set_max_size(place.size());
+                flottant::sur_l_ecran(ui, |ui| {
+                    evenements = chrome::dessiner_barre_flottante(ui, &barre).evenements;
+                });
+            });
+        self.appliquer_sur_l_ecran(&ctx, evenements);
+        self.panneaux(&ctx, ecran, zone, en_bas);
+        let pastille = self.pastille_sur_l_ecran(ui, ecran, en_bas);
+        if en_bas {
+            Rect::from_min_max(ecran.min, Pos2::new(ecran.max.x, place.min.y))
+        } else {
+            Rect::from_min_max(ecran.min, Pos2::new(ecran.max.x, pastille.min.y))
+        }
+    }
+
+    fn appliquer_sur_l_ecran(&mut self, ctx: &egui::Context, evenements: Vec<Evenement>) {
+        for evenement in evenements {
+            match &evenement {
+                Evenement::Clic { cle: COPIER, .. } => self.finir(Issue::Copier),
+                Evenement::Clic { cle: EPINGLER, .. } => self.finir(Issue::Epingler),
+                Evenement::Clic {
+                    cle: FINIR,
+                    index: 0,
+                } => self.finir(Issue::Ranger),
+                Evenement::Clic { cle: FINIR, .. } => self.demander_la_fermeture(),
+                Evenement::Clic { cle: OUTILS, index } => {
+                    if let Some(outil) = outils().nth(*index) {
+                        self.choisir_outil(outil);
+                    }
+                }
+                _ => self.appliquer(ctx, vec![evenement]),
+            }
+        }
+    }
+
+    /// Les tampons, quand leur outil est en main, et le masquage assisté : sur le côté que la
+    /// zone laisse le plus libre, pleins — on y lit des listes.
+    fn panneaux(&mut self, ctx: &egui::Context, ecran: Rect, zone: Rect, en_bas: bool) {
+        let tampons = self.outil == Outil::Tampon;
+        if !tampons && self.masquage.is_none() {
+            return;
+        }
+        let j = apparence::jetons(ctx);
+        let (haut, bas) = (
+            HAUT_DE_LA_BARRE
+                + if en_bas {
+                    0.0
+                } else {
+                    flottant::COTE + flottant::MARGE
+                },
+            BAS_DE_LA_CONSIGNE + flottant::COTE + flottant::MARGE,
+        );
+        let hauteur = (ecran.height() - haut - bas).clamp(160.0, 560.0);
+        let libre_a_droite = ecran.right() - zone.right() >= zone.left() - ecran.left();
+        let montrer =
+            |nom: &str, largeur: f32, a_droite: bool, contenu: &mut dyn FnMut(&mut egui::Ui)| {
+                let x = if a_droite {
+                    ecran.right() - flottant::MARGE - largeur
+                } else {
+                    ecran.left() + flottant::MARGE
+                };
+                egui::Area::new(Id::unique(("panneau-sur-l-ecran", nom)))
+                    .order(Order::Middle)
+                    .fixed_pos(Pos2::new(x, ecran.top() + haut))
+                    .constrain(false)
+                    .show(ctx, |ui| {
+                        Frame::new()
+                            .fill(j.chrome)
+                            .stroke(Stroke::new(1.0, j.filet))
+                            .corner_radius(CornerRadius::same(flottant::ARRONDI_PASTILLE))
+                            .inner_margin(Margin::same(1))
+                            .show(ui, |ui| {
+                                ui.set_min_size(Vec2::new(largeur, hauteur));
+                                ui.set_max_size(Vec2::new(largeur, hauteur));
+                                contenu(ui);
+                            });
+                    });
+            };
+        if tampons {
+            let detourage = self.reglages.detourer;
+            let tiroir = &mut self.tampons;
+            montrer(
+                "tampons",
+                tampons::LARGEUR_DU_TIROIR,
+                libre_a_droite,
+                &mut |ui| tiroir.afficher(ui, detourage, true),
+            );
+        }
+        let mut demande = None;
+        if let Some(m) = &mut self.masquage {
+            montrer(
+                "masquage",
+                masquage_assiste::LARGEUR,
+                // Les deux à la fois : chacun son côté.
+                libre_a_droite != tampons,
+                &mut |ui| demande = m.afficher(ui),
+            );
+        }
+        match demande {
+            Some(masquage_assiste::Demande::Fermer) => self.masquage = None,
+            Some(masquage_assiste::Demande::Masquer) => self.masquer_les_propositions(),
+            None => {}
+        }
+    }
+
+    /// La pastille : la taille de ce qu'on garde, le nombre d'annotations, et les touches.
+    /// Elle ne se clique pas, et s'efface sous le pointeur et pendant un geste : on annote
+    /// aussi ce qu'elle couvre. Rend sa place.
+    fn pastille_sur_l_ecran(&self, ui: &egui::Ui, ecran: Rect, barre_en_bas: bool) -> Rect {
+        let (Some(c), Some(session)) = (&self.capture, &self.session) else {
+            return ecran;
+        };
+        const RETRAIT: f32 = 14.0;
+        let t = &tr().sur_l_ecran;
+        let j = apparence::jetons(ui.ctx());
+        let zone = c.edition.rognage_affiche();
+        let texte = format!(
+            "{} × {} px  ·  {}  ·  {}",
+            zone.largeur,
+            zone.hauteur,
+            nombre_d_annotations(c.edition.document().annotations.len()),
+            if session.aplaties {
+                t.aplaties
+            } else {
+                t.consigne
+            }
+        );
+        let mut tache = egui::text::LayoutJob::simple(
+            texte,
+            egui::FontId::proportional(apparence::mesures().texte),
+            j.texte,
+            (ecran.width() - 2.0 * (flottant::MARGE + RETRAIT)).max(0.0),
+        );
+        tache.halign = Align::Center;
+        let galee = ui.painter().layout_job(tache);
+        let taille = Vec2::new(
+            galee.size().x + 2.0 * RETRAIT,
+            (galee.size().y + 14.0).max(flottant::HAUTEUR_PASTILLE),
+        );
+        let y = if barre_en_bas {
+            ecran.top() + HAUT_DE_LA_BARRE
+        } else {
+            ecran.bottom() - BAS_DE_LA_CONSIGNE - taille.y
+        };
+        let place = Rect::from_min_size(Pos2::new(ecran.center().x - taille.x / 2.0, y), taille);
+        let pointeur = ui.ctx().pointer_latest_pos();
+        let gene =
+            c.edition.geste_en_cours() || pointeur.is_some_and(|p| place.expand(24.0).contains(p));
+        if !gene {
+            let teinte = flottant::pastille(&j).sur_l_ecran();
+            let peintre = ui.painter();
+            flottant::poser(peintre, place, flottant::ARRONDI_PASTILLE, &teinte);
+            let haut = place.center().y - galee.size().y / 2.0;
+            peintre.galley(Pos2::new(place.center().x, haut), galee, j.texte);
+        }
+        place
+    }
+}
+
+/// Les outils de la session.
+fn outils() -> impl Iterator<Item = Outil> {
+    Outil::TOUS.into_iter().filter(|o| *o != Outil::Rogner)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use ccraft_coeur::Annotation;
+    use egui::{Modifiers, pos2, vec2};
+
+    use super::*;
+
+    /// Un écran de 1 200 × 700 points, à deux pixels par point.
+    const ECRAN: Vec2 = Vec2::new(1200.0, 700.0);
+    const ZONE: RectPx = RectPx {
+        x: 600,
+        y: 400,
+        largeur: 800,
+        hauteur: 500,
+    };
+    /// Ce qui est hors de la zone, et ne doit sortir d'ici sous aucune forme.
+    const SECRET: [u8; 4] = [255, 0, 255, 255];
+    const DEDANS: [u8; 4] = [240, 240, 240, 255];
+
+    fn ecran(zone: RectPx) -> Arc<ImageRvba> {
+        let (l, h) = (2 * ECRAN.x as u32, 2 * ECRAN.y as u32);
+        let mut octets = Vec::with_capacity((l * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..l {
+                let dedans = (zone.x..zone.x + zone.largeur).contains(&x)
+                    && (zone.y..zone.y + zone.hauteur).contains(&y);
+                octets.extend(if dedans { DEDANS } else { SECRET });
+            }
+        }
+        Arc::new(ImageRvba::new(l, h, octets).unwrap())
+    }
+
+    /// La session dans sa fenêtre, rendue.
+    struct Banc {
+        ctx: egui::Context,
+        appli: Appli,
+        formes: Vec<egui::Shape>,
+    }
+
+    impl Banc {
+        fn ouvrir(zone: RectPx) -> Banc {
+            Banc::habille(zone, |_| Encadrement::default())
+        }
+
+        fn habille(zone: RectPx, cadre: impl FnOnce(&Document) -> Encadrement) -> Banc {
+            let ctx = egui::Context::default();
+            apparence::installer(&ctx);
+            let depart = Depart {
+                fenetre: egui::ViewportId::ROOT,
+                image: ecran(zone),
+                fond: None,
+                nom: "14h05m07 — Safari.origine.png".into(),
+                zone,
+            };
+            let configuration = Partage::depuis(Err("pas de fichier".into()));
+            let appli = Appli::sur_l_ecran(&ctx, depart, cadre, configuration).unwrap();
+            let mut banc = Banc {
+                ctx,
+                appli,
+                formes: Vec::new(),
+            };
+            banc.attendre_le_rendu();
+            banc
+        }
+
+        /// Laisse le rendu arriver de son fil : celui de la dernière demande.
+        fn attendre_le_rendu(&mut self) {
+            for _ in 0..1000 {
+                self.passe(vec![]);
+                let c = self.appli.capture.as_ref().unwrap();
+                if c.texture.is_some() && c.gardee == self.zone() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            panic!("le rendu n'est jamais arrivé");
+        }
+
+        fn passe(&mut self, events: Vec<Event>) -> Option<Issue> {
+            let entree = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, ECRAN)),
+                max_texture_side: Some(8192),
+                events,
+                ..Default::default()
+            };
+            let appli = &mut self.appli;
+            let mut issue = None;
+            let mut sortie = self.ctx.run_ui(entree, |ui| {
+                issue = appli.afficher_sur_l_ecran(ui).or(issue)
+            });
+            sortie.textures_delta.clear();
+            fn defaire(forme: egui::Shape, vers: &mut Vec<egui::Shape>) {
+                match forme {
+                    egui::Shape::Vec(formes) => formes.into_iter().for_each(|f| defaire(f, vers)),
+                    forme => vers.push(forme),
+                }
+            }
+            self.formes.clear();
+            for c in sortie.shapes {
+                defaire(c.shape, &mut self.formes);
+            }
+            issue
+        }
+
+        fn touche(&mut self, key: Key, modifiers: Modifiers) -> Option<Issue> {
+            let evenement = |pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            let issue = self.passe(vec![evenement(true)]);
+            self.passe(vec![evenement(false)]).or(issue)
+        }
+
+        fn ecrire(&mut self, texte: &str) -> Option<Issue> {
+            self.passe(vec![Event::Text(texte.into())])
+        }
+
+        fn bouton(pos: Pos2, pressed: bool) -> Event {
+            Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }
+        }
+
+        fn glisser(&mut self, de: Pos2, vers: Pos2) {
+            self.passe(vec![Event::PointerMoved(de)]);
+            self.passe(vec![Banc::bouton(de, true)]);
+            for pas in 1..=4 {
+                self.passe(vec![Event::PointerMoved(de.lerp(vers, pas as f32 / 4.0))]);
+            }
+            self.passe(vec![Banc::bouton(vers, false)]);
+            self.passe(vec![]);
+        }
+
+        fn cliquer(&mut self, en: Pos2) -> Option<Issue> {
+            self.passe(vec![Event::PointerMoved(en)]);
+            self.passe(vec![Banc::bouton(en, true)]);
+            let issue = self.passe(vec![Banc::bouton(en, false)]);
+            self.passe(vec![]).or(issue)
+        }
+
+        fn edition(&self) -> &crate::modele::Edition {
+            &self.appli.capture.as_ref().unwrap().edition
+        }
+
+        fn zone(&self) -> RectPx {
+            self.edition().document().zone_gardee()
+        }
+
+        fn annotations(&self) -> &[Annotation] {
+            &self.edition().document().annotations
+        }
+
+        /// Où est peinte la barre.
+        fn barre(&self) -> Option<Rect> {
+            let id = Id::unique("barre-sur-l-ecran");
+            self.ctx
+                .memory(|m| {
+                    m.areas()
+                        .visible_last_frame(&egui::LayerId::new(Order::Middle, id))
+                })
+                .then(|| self.ctx.memory(|m| m.area_rect(id)))
+                .flatten()
+        }
+
+        fn texte(&self, texte: &str) -> Option<Rect> {
+            self.formes.iter().find_map(|f| match f {
+                egui::Shape::Text(t) if t.galley.text() == texte => Some(t.visual_bounding_rect()),
+                _ => None,
+            })
+        }
+    }
+
+    /// Un rectangle tracé dans la zone, en points de l'écran.
+    const TRACE: (Pos2, Pos2) = (pos2(380.0, 260.0), pos2(520.0, 340.0));
+
+    fn annote() -> Banc {
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.ecrire("r");
+        banc.glisser(TRACE.0, TRACE.1);
+        assert_eq!(banc.annotations().len(), 1);
+        banc
+    }
+
+    /// L'écran reste où il est : la zone n'a pas bougé d'un point, et l'annotation tombe sous
+    /// le pointeur.
+    #[test]
+    fn la_capture_reste_a_sa_place_sur_l_ecran() {
+        let banc = annote();
+        let (cadre, s) = banc.appli.capture.as_ref().unwrap().cadre.unwrap();
+        assert_eq!(cadre, Rect::from_min_size(Pos2::ZERO, ECRAN));
+        assert_eq!(s, 0.5);
+        let Annotation::Rectangle { zone, .. } = &banc.annotations()[0] else {
+            panic!("{:?}", banc.annotations()[0]);
+        };
+        let trace = Rect::from_min_size(
+            pos2(zone.x, zone.y) / 2.0,
+            vec2(zone.largeur, zone.hauteur) / 2.0,
+        );
+        assert!((trace.min - TRACE.0).length() < 1.0, "{trace:?}");
+        assert!((trace.max - TRACE.1).length() < 1.0, "{trace:?}");
+    }
+
+    /// Ce qui sort de la session est la zone, et elle seule : pas un pixel du reste.
+    #[test]
+    fn rien_du_reste_de_l_ecran_ne_sort_de_la_session() {
+        let banc = annote();
+        let (detachee, zone) = banc.appli.detacher().unwrap();
+        assert_eq!(zone, ZONE);
+        let origine = detachee.origine.image();
+        assert_eq!((origine.largeur(), origine.hauteur()), (800, 500));
+        let reste = |image: &ImageRvba| image.octets().chunks_exact(4).any(|p| p == SECRET);
+        assert!(!reste(origine));
+        assert!(!reste(
+            &detachee.origine.aplatir(&detachee.document).unwrap()
+        ));
+        assert_eq!(detachee.document.rognage, None);
+        assert_eq!(detachee.document.annotations.len(), 1);
+    }
+
+    /// Les poignées de la zone se tirent quel que soit l'outil, sans rien tracer.
+    #[test]
+    fn les_poignees_retaillent_avec_tous_les_outils() {
+        for outil in outils() {
+            let mut banc = Banc::ouvrir(ZONE);
+            banc.appli.choisir_outil(outil);
+            banc.glisser(pos2(700.0, 450.0), pos2(750.0, 500.0));
+            assert!(banc.annotations().is_empty(), "{outil:?}");
+            let attendue = RectPx {
+                largeur: 900,
+                hauteur: 600,
+                ..ZONE
+            };
+            assert_eq!(banc.zone(), attendue, "{outil:?}");
+        }
+    }
+
+    /// Un trait commencé hors de la zone ne s'y verrait pas, et serait perdu.
+    #[test]
+    fn rien_ne_se_trace_en_commencant_hors_de_la_zone() {
+        for outil in outils() {
+            let mut banc = Banc::ouvrir(ZONE);
+            banc.appli.choisir_outil(outil);
+            banc.glisser(pos2(120.0, 300.0), pos2(500.0, 320.0));
+            banc.cliquer(pos2(120.0, 300.0));
+            assert!(banc.annotations().is_empty(), "{outil:?}");
+            assert!(banc.edition().texte_en_cours().is_none(), "{outil:?}");
+            assert_eq!(banc.zone(), ZONE, "{outil:?}");
+        }
+    }
+
+    /// La zone tient l'écran entier, la barre est dessus : ce qu'on y fait n'atteint pas la
+    /// capture. Espace tenu, la barre s'efface, et l'on annote ce qu'elle couvrait.
+    #[test]
+    fn la_barre_ne_laisse_rien_passer_et_espace_l_efface() {
+        let tout = RectPx {
+            x: 0,
+            y: 0,
+            largeur: 2400,
+            hauteur: 1400,
+        };
+        let mut banc = Banc::ouvrir(tout);
+        banc.ecrire("r");
+        banc.passe(vec![]);
+        let barre = banc.barre().expect("la barre");
+        // Sur ses boutons, et entre eux.
+        let bords = barre.shrink(flottant::MARGE).x_range();
+        for pas in 0..=24 {
+            let x = egui::lerp(bords.min..=bords.max, pas as f32 / 24.0);
+            let de = pos2(x, barre.center().y);
+            banc.glisser(de, pos2(500.0, 400.0));
+            assert!(banc.annotations().is_empty(), "un trait depuis {de:?}");
+        }
+        banc.appli.choisir_outil(Outil::Rectangle);
+        let espace = |pressed| Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        banc.passe(vec![espace(true)]);
+        banc.passe(vec![]);
+        assert_eq!(banc.barre(), None);
+        banc.appli.choisir_outil(Outil::Rectangle);
+        banc.glisser(barre.left_center(), barre.center() + vec2(0.0, 60.0));
+        assert_eq!(banc.annotations().len(), 1);
+        banc.passe(vec![espace(false)]);
+        banc.passe(vec![]);
+        assert!(banc.barre().is_some());
+    }
+
+    /// Changer d'outil change ses menus, pas la place des outils.
+    #[test]
+    fn la_barre_ne_bouge_pas_d_un_outil_a_l_autre() {
+        let mut banc = Banc::ouvrir(ZONE);
+        let place = banc.barre().unwrap();
+        for outil in outils() {
+            banc.appli.choisir_outil(outil);
+            for _ in 0..3 {
+                banc.passe(vec![]);
+            }
+            let barre = banc.barre().unwrap();
+            assert_eq!(barre.left(), place.left(), "{outil:?}");
+            assert!(barre.right() <= ECRAN.x, "{outil:?} : {barre:?}");
+        }
+    }
+
+    /// La barre s'écarte de la zone tant qu'un bord de l'écran est libre.
+    #[test]
+    fn la_barre_laisse_la_zone_libre() {
+        let ecran = Rect::from_min_size(Pos2::ZERO, ECRAN);
+        let place = |zone| place_de_la_barre(ecran, zone, 600.0);
+        let libre = Rect::from_min_max(pos2(300.0, 200.0), pos2(700.0, 450.0));
+        assert!(!place(libre).1);
+        let en_haut = Rect::from_min_max(pos2(300.0, 20.0), pos2(700.0, 450.0));
+        let (barre, en_bas) = place(en_haut);
+        assert!(en_bas && !barre.intersects(en_haut), "{barre:?}");
+        let en_bas = Rect::from_min_max(pos2(300.0, 200.0), pos2(700.0, 690.0));
+        assert!(!place(en_bas).1);
+        assert!(!place(ecran).1, "elle ne peut s'écarter : en haut");
+    }
+
+    /// Les quatre sorties, au clavier.
+    #[test]
+    fn le_clavier_finit_la_session() {
+        let finir = |geste: &dyn Fn(&mut Banc) -> Option<Issue>| geste(&mut annote());
+        assert_eq!(
+            finir(&|b| b.touche(Key::Enter, Modifiers::NONE)),
+            Some(Issue::Copier)
+        );
+        assert_eq!(finir(&|b| b.passe(vec![Event::Copy])), Some(Issue::Copier));
+        assert_eq!(
+            finir(&|b| b.touche(Key::S, Modifiers::COMMAND)),
+            Some(Issue::Ranger)
+        );
+        assert_eq!(
+            finir(&|b| b.touche(Key::P, Modifiers::COMMAND)),
+            Some(Issue::Epingler)
+        );
+        // Rien à perdre : Échap ferme, même si la zone a été retaillée.
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.glisser(pos2(700.0, 450.0), pos2(750.0, 500.0));
+        assert_ne!(banc.zone(), ZONE);
+        assert_eq!(
+            banc.touche(Key::Escape, Modifiers::NONE),
+            Some(Issue::Abandonner)
+        );
+    }
+
+    /// Les mêmes, à la souris : les quatre boutons du bout de la barre.
+    #[test]
+    fn les_boutons_finissent_la_session() {
+        use flottant::{COTE, ECART, MARGE};
+        for (rang, issue) in [
+            (3, Some(Issue::Epingler)),
+            (2, Some(Issue::Copier)),
+            (1, Some(Issue::Ranger)),
+            // Fermer pose la question : il y a une annotation.
+            (0, None),
+        ] {
+            let mut banc = annote();
+            let barre = banc.barre().unwrap();
+            let x = barre.right() - MARGE - COTE / 2.0 - rang as f32 * (COTE + ECART);
+            assert_eq!(banc.cliquer(pos2(x, barre.center().y)), issue, "{rang}");
+            assert_eq!(banc.appli.attend_une_reponse(), issue.is_none(), "{rang}");
+        }
+    }
+
+    /// Échap défait un pas à la fois, et ne jette pas une annotation sans le demander.
+    #[test]
+    fn echap_ne_jette_rien_sans_le_demander() {
+        let mut banc = annote();
+        banc.appli.choisir_outil(Outil::Selection);
+        // Son bord : le rectangle n'est pas plein.
+        banc.cliquer(pos2(TRACE.0.x, 300.0));
+        assert_eq!(banc.edition().selection().len(), 1);
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(banc.edition().selection().is_empty());
+        assert!(!banc.appli.attend_une_reponse());
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(banc.appli.attend_une_reponse(), "la question est posée");
+        // La question tient le clavier : rien ne finit la session sans sa réponse.
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        for _ in 0..4 {
+            banc.passe(vec![]);
+        }
+        let non = banc
+            .texte(tr().commun.ne_pas_enregistrer)
+            .expect("la question est dessinée par egui");
+        assert_eq!(banc.cliquer(non.center()), Some(Issue::Abandonner));
+    }
+
+    /// Enregistrer, à la question, range la capture et finit la session.
+    #[test]
+    fn enregistrer_a_la_question_range_la_capture() {
+        let mut banc = annote();
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(banc.appli.attend_une_reponse());
+        for _ in 0..4 {
+            banc.passe(vec![]);
+        }
+        let oui = banc.texte(tr().commun.enregistrer).unwrap();
+        assert_eq!(banc.cliquer(oui.center()), Some(Issue::Ranger));
+    }
+
+    /// Pendant qu'on écrit, Entrée, la copie et les lettres vont au texte ; Échap le quitte,
+    /// sans fermer la session.
+    #[test]
+    fn le_texte_en_cours_garde_le_clavier() {
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.appli.choisir_outil(Outil::Texte);
+        banc.cliquer(pos2(450.0, 300.0));
+        banc.passe(vec![]);
+        assert!(banc.edition().texte_en_cours().is_some());
+        assert_eq!(banc.ecrire("rx"), None);
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        assert_eq!(banc.appli.outil, Outil::Texte);
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(!banc.appli.attend_une_reponse());
+        assert!(banc.edition().texte_en_cours().is_none());
+        assert!(banc.annotations().is_empty());
+        // Entrée pose le texte ; la suivante finit la session.
+        banc.cliquer(pos2(450.0, 300.0));
+        banc.passe(vec![]);
+        banc.ecrire("rx");
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        assert_eq!(banc.annotations().len(), 1);
+        assert_eq!(
+            banc.touche(Key::Enter, Modifiers::NONE),
+            Some(Issue::Copier)
+        );
+    }
+
+    /// « Recadrer » n'a pas sa place ici : les poignées sont toujours là.
+    #[test]
+    fn la_touche_de_l_outil_recadrer_ne_fait_rien() {
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.ecrire("r");
+        banc.ecrire("x");
+        assert_eq!(banc.appli.outil, Outil::Rectangle);
+    }
+
+    /// La fenêtre fermée par le système demande, elle aussi.
+    #[test]
+    fn fermer_la_fenetre_demande_s_il_y_a_a_perdre() {
+        let fermer = |banc: &mut Banc| {
+            let mut entree = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, ECRAN)),
+                ..Default::default()
+            };
+            let vue = entree.viewports.entry(egui::ViewportId::ROOT).or_default();
+            vue.events.push(egui::ViewportEvent::Close);
+            let appli = &mut banc.appli;
+            let mut issue = None;
+            let mut sortie = banc.ctx.run_ui(entree, |ui| {
+                issue = appli.afficher_sur_l_ecran(ui).or(issue)
+            });
+            sortie.textures_delta.clear();
+            issue
+        };
+        assert_eq!(
+            fermer(&mut Banc::ouvrir(ZONE)),
+            Some(Issue::Abandonner),
+            "rien à perdre"
+        );
+        let mut banc = annote();
+        assert_eq!(fermer(&mut banc), None);
+        assert!(banc.appli.attend_une_reponse());
+    }
+
+    /// Le détourage d'une fenêtre épouse ses coins : une zone retaillée ne le garde pas. Un
+    /// cadre qu'on a choisi soi-même reste.
+    #[test]
+    fn le_detourage_d_une_fenetre_ne_suit_pas_une_zone_retaillee() {
+        let detourage = crate::cadres::de_fenetre(10.0, 2.0);
+        let mut banc = Banc::habille(ZONE, |_| Encadrement {
+            cadre: Some(detourage.clone()),
+            sans_detourage: Some(None),
+        });
+        let detachee = banc.appli.detacher().unwrap().0;
+        assert_eq!(detachee.document.cadre, Some(detourage));
+        banc.glisser(pos2(700.0, 450.0), pos2(750.0, 500.0));
+        assert_ne!(banc.zone(), ZONE);
+        assert_eq!(banc.appli.detacher().unwrap().0.document.cadre, None);
+    }
+
+    /// Un échec de la sortie se lit, et l'annotation est toujours là.
+    #[test]
+    fn un_echec_garde_la_session() {
+        let mut banc = annote();
+        assert_eq!(
+            banc.touche(Key::Enter, Modifiers::NONE),
+            Some(Issue::Copier)
+        );
+        banc.appli.relayer("le disque est plein", true);
+        assert_eq!(banc.passe(vec![]), None, "elle ne se redemande pas seule");
+        banc.passe(vec![]);
+        assert!(banc.texte("le disque est plein").is_some());
+        assert_eq!(banc.annotations().len(), 1);
+    }
+}

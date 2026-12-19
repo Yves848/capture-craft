@@ -283,6 +283,12 @@ impl Bibliotheque {
     }
 }
 
+/// Le nom que porterait, dans la bibliothèque, une capture prise à `quand` si c'était la
+/// première de cet instant.
+pub fn nom_de_la_capture(quand: Horodatage, provenance: &Provenance) -> String {
+    Emplacement::nouveau(quand, provenance.application.as_deref(), 1).fichier_d_origine()
+}
+
 /// Le document d'une capture qu'on vient de prendre à `quand`, et l'image `image` en PNG :
 /// sa provenance, et le cadre que `cadre` tire de lui. Son image d'origine porte le nom
 /// qu'elle aurait dans la bibliothèque si c'était la première capture de cet instant ; la
@@ -294,7 +300,7 @@ pub fn document_de_capture(
     cadre: impl FnOnce(&Document) -> Option<ccraft_coeur::Cadre>,
 ) -> Result<(Vec<u8>, Document), String> {
     let png = encoder_png(image).map_err(|e| e.to_string())?;
-    let nom = Emplacement::nouveau(quand, provenance.application.as_deref(), 1).fichier_d_origine();
+    let nom = nom_de_la_capture(quand, &provenance);
     let (mut document, _) = Document::nouveau(&nom, &png).map_err(|e| e.to_string())?;
     document.provenance = Some(provenance);
     document.cadre = cadre(&document);

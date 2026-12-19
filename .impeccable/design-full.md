@@ -481,6 +481,22 @@ le bord du choix à 3:1 sur la toile et sur le bord du repos, le pointillé à 3
 - **La zone** : cernée d'un pointillé de l'accent, l'écran autour sous un voile. Posée, elle a
   huit poignées ; un rapport imposé n'en garde que les coins, une taille imposée aucune.
 
+### Annotation sur l'écran
+Après le tracé, dans la même fenêtre plein écran (`appli/sur_l_ecran.rs`, ADR 0060) :
+- **La zone** ne bouge pas, et garde sa taille. Le voile, le pointillé et les huit poignées sont
+  ceux de la sélection ; les poignées servent avec tous les outils.
+- **La barre de l'éditeur**, sans ce qui touche aux fichiers, à 48 du haut ; en bas de l'écran
+  quand la zone est dessous. À droite : Épingler, « Copier », plein de l'accent, Enregistrer,
+  Fermer.
+- **L'état** dans sa pastille à 42 du bas, ou en haut quand la barre est en bas : taille,
+  annotations, et les trois touches qui finissent.
+- **Translucides** : le fond de ces contrôles est à 78 % ; leur bord, leur icône et « Copier »
+  restent opaques. Les menus et le tiroir des tampons aussi, qu'on lit.
+- **Espace** tenu efface la barre et la pastille, pas la zone.
+
+Le contraste de l'icône est tenu par un test, sur le plus clair et le plus sombre de ce que
+l'écran peut montrer dessous.
+
 ### Boutons de barre
 Ceux de la bibliothèque ; l'éditeur a ses contrôles flottants.
 - **macOS 26** :
@@ -614,9 +630,7 @@ barre de titre du système.
   l'encre ordinaire, avec l'icône d'alerte.
 
 ### Barre des modes de la sélection
-- **Windows** : en haut de l'écran, une carte Fluent qui suit le thème.
-- **macOS** : en bas, un HUD sombre de rayon 14.
-- **GNOME** : en bas, une gélule sombre.
+Voir *Barre de la sélection*, la même sous les trois systèmes (ADR 0058).
 
 Une seule barre, sur l'écran du pointeur : au raccourci, celui où il était ; ensuite, celui
 où il passe.
