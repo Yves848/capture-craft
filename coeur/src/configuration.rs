@@ -24,7 +24,9 @@ use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret, ProfilDeFleche};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 10;
+pub const VERSION_CONFIGURATION: u32 = 11;
+/// Ce qui suit une capture nomme l'annotation sur l'écran figé (issue #83, ADR 0060).
+const VERSION_DE_L_ANNOTATION_SUR_L_ECRAN: u32 = 11;
 /// Un thème emploie un profil de flèche effilé ou ouvert (issue #74).
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 9;
 /// Un thème emploie un profil de flèche élégant ou chevron (issue #75, ADR 0055).
@@ -458,11 +460,29 @@ fn version_des_profils_de_fleche(themes: &[Theme]) -> Option<u32> {
         .max()
 }
 
+/// Une liste d'actions nomme-t-elle l'annotation sur l'écran figé ?
+fn nomme_l_annotation<'a>(listes: impl IntoIterator<Item = &'a Actions>) -> bool {
+    listes.into_iter().any(|a| a.sur_l_ecran)
+}
+
 impl Configuration {
+    /// Ce qui s'écrit nomme-t-il l'annotation sur l'écran figé ? Pas le défaut de chaque
+    /// capture : il ne s'écrit pas.
+    fn nomme_l_annotation_sur_l_ecran(&self) -> bool {
+        let chaque = (!self.apres_capture.est_par_defaut()).then_some(&self.apres_capture);
+        nomme_l_annotation(
+            chaque
+                .into_iter()
+                .chain(self.prereglages.iter().map(|p| &p.actions)),
+        )
+    }
+
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if let Some(version) = version_des_profils_de_fleche(&self.themes) {
+        if self.nomme_l_annotation_sur_l_ecran() {
+            VERSION_DE_L_ANNOTATION_SUR_L_ECRAN
+        } else if let Some(version) = version_des_profils_de_fleche(&self.themes) {
             version
         } else if self.vignette.delai_du_presse_papiers.is_some() {
             VERSION_DU_PRESSE_PAPIERS
@@ -600,6 +620,18 @@ impl Configuration {
             }
         }
         let prereglages = lue.prereglages.unwrap_or_default();
+        // Et pour l'annotation sur l'écran : la 0.15.1, en version 10, refuserait son nom.
+        let listes = lue.apres_capture.iter();
+        if lue.version < VERSION_DE_L_ANNOTATION_SUR_L_ECRAN
+            && nomme_l_annotation(listes.chain(prereglages.iter().map(|p| &p.actions)))
+        {
+            return Err(illisible(format!(
+                "l'action « sur_l_ecran » est de la version \
+                 {VERSION_DE_L_ANNOTATION_SUR_L_ECRAN} du format, et la configuration se déclare \
+                 en version {}",
+                lue.version
+            )));
+        }
         prereglage::verifier(&prereglages).map_err(illisible)?;
         // Et pour le texte reconnu : la 0.6.0, en version 5, refuserait le champ.
         if let Some(texte_reconnu) = &lue.texte_reconnu {
@@ -1335,6 +1367,7 @@ mod tests {
     fn avec_prereglages() -> Configuration {
         Configuration {
             apres_capture: Actions {
+                sur_l_ecran: false,
                 vignette: true,
                 copier: true,
                 annoter: false,
@@ -1345,6 +1378,7 @@ mod tests {
                     raccourci: Some(Accord::lire("commande+maj+C").unwrap()),
                     mode: ModeDeCapture::Zone,
                     actions: Actions {
+                        sur_l_ecran: false,
                         vignette: false,
                         copier: true,
                         annoter: false,
@@ -1355,6 +1389,7 @@ mod tests {
                     raccourci: Some(Accord::lire("option+maj+F5").unwrap()),
                     mode: ModeDeCapture::Fenetre,
                     actions: Actions {
+                        sur_l_ecran: false,
                         vignette: false,
                         copier: false,
                         annoter: true,
@@ -1463,6 +1498,65 @@ mod tests {
                 .unwrap_err()
                 .to_string();
             assert!(erreur.contains(raison), "{raison} : {erreur}");
+        }
+    }
+
+    /// Chaque capture s'annote sur l'écran figé, sans qu'on ait rien réglé : c'est le défaut,
+    /// et il ne s'écrit pas (issue #83, ADR 0060). Revenir à la vignette s'écrit, dans la
+    /// version que lisent les outils d'avant.
+    #[test]
+    fn chaque_capture_s_annote_sur_l_ecran_par_defaut() {
+        let rien = Configuration::lire(&Configuration::default().ecrire()).unwrap();
+        assert_eq!(
+            rien.apres_capture,
+            Actions {
+                sur_l_ecran: true,
+                ..Actions::AUCUNE
+            }
+        );
+        let vignette = Configuration {
+            apres_capture: Actions {
+                vignette: true,
+                ..Actions::AUCUNE
+            },
+            ..Configuration::default()
+        };
+        let json = vignette.ecrire();
+        assert_eq!(version_ecrite(&vignette), 6);
+        assert!(
+            json.contains("\"apres_capture\": [\n    \"vignette\"\n  ]"),
+            "{json}"
+        );
+        assert_eq!(Configuration::lire(&json).unwrap(), vignette);
+    }
+
+    /// Nommer l'action demande la version 11, pour chaque capture comme pour un préréglage,
+    /// et quoi que demande le reste : la 0.15.1 lit les versions 1 à 10 et refuserait le nom.
+    #[test]
+    fn l_annotation_sur_l_ecran_demande_la_version_11() {
+        let puis_copier = Actions {
+            sur_l_ecran: true,
+            copier: true,
+            ..Actions::AUCUNE
+        };
+        let chaque = Configuration {
+            apres_capture: puis_copier,
+            ..avec_themes()
+        };
+        let mut prereglage = avec_prereglages();
+        prereglage.prereglages[2].actions = puis_copier;
+        prereglage.themes = avec_themes().themes;
+        prereglage.themes[0].fleche.profil = ProfilDeFleche::Elegant;
+        for avec in [chaque, prereglage] {
+            let json = avec.ecrire();
+            assert_eq!(version_ecrite(&avec), 11, "{json}");
+            assert_eq!(Configuration::lire(&json).unwrap(), avec);
+            let declaree = json.replacen("\"version\": 11", "\"version\": 10", 1);
+            let erreur = Configuration::lire(&declaree).unwrap_err().to_string();
+            assert!(
+                erreur.contains("« sur_l_ecran »") && erreur.contains("version 11"),
+                "{erreur}"
+            );
         }
     }
 

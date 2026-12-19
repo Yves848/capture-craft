@@ -9,7 +9,7 @@
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
-    Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
+    Role, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, UiStackInfo, Vec2, WidgetInfo,
 };
 
 use crate::apparence::{self, Jetons, melange};
@@ -103,6 +103,43 @@ pub fn teinte_principale(j: &Jetons, e: Etat) -> Teinte {
     }
 }
 
+// --- La matière, sur l'écran figé (ADR 0060) ------------------------------------------------
+
+/// Ce qu'un contrôle posé sur l'écran figé cache de ce qu'il couvre.
+const OPACITE_SUR_L_ECRAN: f32 = 0.78;
+/// Ce que porte le contenu de [`sur_l_ecran`], et que cherchent les contrôles.
+const SUR_L_ECRAN: &str = "controles-sur-l-ecran";
+
+impl Teinte {
+    /// Posé sur l'écran figé, un contrôle laisse voir ce qu'il couvre. Son bord et son encre
+    /// restent pleins, et l'action principale aussi : elle ne passe pas par ici.
+    pub fn sur_l_ecran(self) -> Teinte {
+        Teinte {
+            fond: self.fond.gamma_multiply(OPACITE_SUR_L_ECRAN),
+            ..self
+        }
+    }
+}
+
+/// Montre `contenu`, dont les contrôles flottants sont posés sur l'écran figé : translucides.
+/// Les menus qu'ils ouvrent restent pleins — on y lit des listes.
+pub fn sur_l_ecran<R>(ui: &mut Ui, contenu: impl FnOnce(&mut Ui) -> R) -> R {
+    let marque = UiStackInfo::default().with_tag(SUR_L_ECRAN);
+    ui.scope_builder(UiBuilder::new().ui_stack_info(marque), contenu)
+        .inner
+}
+
+/// La teinte d'un contrôle de `ui` : pleine sur la toile de l'éditeur, translucide sur
+/// l'écran figé.
+fn teinte_dans(ui: &Ui, j: &Jetons, e: Etat) -> Teinte {
+    let t = teinte(j, e);
+    if ui.stack().iter().any(|n| n.tags().contains(SUR_L_ECRAN)) {
+        t.sur_l_ecran()
+    } else {
+        t
+    }
+}
+
 // --- Les formes ----------------------------------------------------------------------------
 
 /// Le fond et le bord d'un contrôle.
@@ -117,13 +154,16 @@ pub fn poser(peintre: &Painter, cadre: Rect, rayon: u8, t: &Teinte) {
 }
 
 /// Le fond d'une pastille de texte : le chrome, bordé de l'accent.
-pub fn poser_la_pastille(peintre: &Painter, cadre: Rect, j: &Jetons) {
-    let t = Teinte {
+pub fn pastille(j: &Jetons) -> Teinte {
+    Teinte {
         fond: j.chrome,
         bord: j.accent,
         encre: j.texte,
-    };
-    poser(peintre, cadre, ARRONDI_PASTILLE, &t);
+    }
+}
+
+pub fn poser_la_pastille(peintre: &Painter, cadre: Rect, j: &Jetons) {
+    poser(peintre, cadre, ARRONDI_PASTILLE, &pastille(j));
 }
 
 /// Un pointillé de l'accent au-dehors de `zone`, sans en couvrir un pixel : il cerne ce qui
@@ -185,6 +225,20 @@ pub fn poignees(zone: Rect, coins_seuls: bool) -> Vec<(Pos2, Prise)> {
         }
     }
     toutes
+}
+
+/// Les huit poignées d'une zone, ramenées dans `ecran` quand elle en touche le bord : hors de
+/// l'écran, on ne les attraperait pas.
+pub fn poignees_dans(zone: Rect, ecran: Rect) -> Vec<(Pos2, Prise)> {
+    ramener(poignees(zone, false), ecran)
+}
+
+pub fn ramener(mut poignees: Vec<(Pos2, Prise)>, ecran: Rect) -> Vec<(Pos2, Prise)> {
+    let dedans = ecran.shrink(POIGNEE / 2.0 + 1.0);
+    for (centre, _) in &mut poignees {
+        *centre = dedans.clamp(*centre);
+    }
+    poignees
 }
 
 /// Celle de `poignees` qui est sous `p`, une marge autour d'elle : elle se vise sans
@@ -282,7 +336,7 @@ impl<'a> Bouton<'a> {
         let t = if self.principal {
             teinte_principale(&j, etat)
         } else {
-            teinte(&j, etat)
+            teinte_dans(ui, &j, etat)
         };
         poser(ui.painter(), cadre, ARRONDI, &t);
         composants::dessiner_icone(
@@ -324,7 +378,7 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
         presse: composants::enfoncement(ui, &reponse, true),
         ..Etat::default()
     };
-    let t = teinte(&j, etat);
+    let t = teinte_dans(ui, &j, etat);
     poser(ui.painter(), cadre, ARRONDI, &t);
     let place = Rect::from_min_size(
         cadre.min + Vec2::new(3.0, 0.0),
@@ -359,15 +413,13 @@ pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
     let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
     reponse.widget_info(|| WidgetInfo::selected(Role::Button, true, choisi, texte));
     if ui.is_rect_visible(cadre) {
-        let t = teinte(
-            &j,
-            Etat {
-                choisi,
-                eteint: false,
-                survol: composants::survol(ui, &reponse, true),
-                presse: composants::enfoncement(ui, &reponse, true),
-            },
-        );
+        let etat = Etat {
+            choisi,
+            eteint: false,
+            survol: composants::survol(ui, &reponse, true),
+            presse: composants::enfoncement(ui, &reponse, true),
+        };
+        let t = teinte_dans(ui, &j, etat);
         poser(ui.painter(), cadre, ARRONDI, &t);
         ui.painter().text(
             cadre.center(),
@@ -429,5 +481,93 @@ mod tests {
             }
         }
         assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+    }
+
+    /// Sur l'écran figé, un contrôle laisse voir ce qu'il couvre, et se lit quoi qu'il couvre :
+    /// le pire est un écran noir sous un thème clair, ou blanc sous un thème sombre. À 4,5:1
+    /// au repos et survolé ; l'icône d'un outil choisi ou pressé, à 3:1, ce que demande une
+    /// icône.
+    #[test]
+    fn sur_l_ecran_les_controles_sont_translucides_et_se_lisent() {
+        let mut echecs = Vec::new();
+        for s in [Systeme::MacOs, Systeme::Windows, Systeme::Linux] {
+            for sombre in [false, true] {
+                let j = Jetons::releves(s, sombre);
+                let mut teintes = vec![("la pastille", pastille(&j), 4.5)];
+                for choisi in [false, true] {
+                    for (survol, presse) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)] {
+                        let etat = Etat {
+                            choisi,
+                            survol,
+                            presse,
+                            ..Etat::default()
+                        };
+                        let plancher = if choisi || presse > 0.0 { 3.0 } else { 4.5 };
+                        teintes.push(("un bouton", teinte(&j, etat), plancher));
+                    }
+                }
+                for (nom, pleine, plancher) in teintes {
+                    let t = pleine.sur_l_ecran();
+                    assert!(t.fond.a() < 230, "{nom} ne laisse rien voir : {:?}", t.fond);
+                    assert_eq!((t.bord, t.encre), (pleine.bord, pleine.encre));
+                    for ecran in [Color32::BLACK, Color32::WHITE] {
+                        let c = contraste(t.encre, ecran.blend(t.fond));
+                        if c < plancher {
+                            echecs.push(format!(
+                                "{s:?} sombre={sombre} {nom} sur {ecran:?} : {c:.2}:1"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+    }
+
+    /// Ce qui est posé sur l'écran figé se peint translucide, et la même chose sur la toile,
+    /// pleine — le bouton principal, plein dans les deux cas.
+    #[test]
+    fn la_matiere_suit_le_contenu_de_l_ecran() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut fonds = Vec::new();
+        for sur_ecran in [false, true] {
+            let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let contenu = |ui: &mut Ui| {
+                    ui.horizontal(|ui| {
+                        Bouton::new(Icone::Copier, "a").montrer(ui);
+                        menu(ui, Apercu::Icone(Icone::Theme), "b");
+                        bouton_texte(ui, "c", false);
+                        Bouton {
+                            principal: true,
+                            ..Bouton::new(Icone::Copier, "d")
+                        }
+                        .montrer(ui);
+                    });
+                };
+                if sur_ecran {
+                    super::sur_l_ecran(ui, contenu);
+                } else {
+                    contenu(ui);
+                }
+            });
+            sortie.textures_delta.clear();
+            let alphas: Vec<u8> = sortie
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    Shape::Rect(r)
+                        if r.rect.height() == COTE || r.rect.height() == HAUTEUR_PASTILLE =>
+                    {
+                        Some(r.fill.a())
+                    }
+                    _ => None,
+                })
+                .collect();
+            fonds.push(alphas);
+        }
+        assert_eq!(fonds[0], [255, 255, 255, 255]);
+        let a = (255.0 * OPACITE_SUR_L_ECRAN).round() as u8;
+        assert_eq!(fonds[1], [a, a, a, 255]);
     }
 }

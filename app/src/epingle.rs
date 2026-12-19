@@ -435,6 +435,23 @@ impl Epingle {
         )
     }
 
+    /// L'épingle d'une zone annotée sur l'écran figé (ADR 0060), là où elle était : à sa
+    /// taille, son coin en `coin`, en points d'egui. Elle recouvre exactement ce qu'elle
+    /// montre, aussi grande soit-elle.
+    pub fn a_sa_place(
+        ctx: &egui::Context,
+        sortie: Sortie,
+        document: PathBuf,
+        pixels_par_point: f32,
+        coin: egui::Pos2,
+    ) -> Epingle {
+        let document = Some(document);
+        let mut epingle =
+            Epingle::de_la_sortie(ctx, sortie, document, pixels_par_point, None, None);
+        epingle.position = Some([coin.x, coin.y]);
+        epingle
+    }
+
     pub fn titre(&self) -> String {
         Ephemere::Epingle.titre(self.numero)
     }

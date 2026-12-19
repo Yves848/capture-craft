@@ -777,6 +777,7 @@ impl FenetreDesReglages {
                     raccourci: None,
                     mode: ModeDeCapture::Zone,
                     actions: Actions {
+                        sur_l_ecran: false,
                         vignette: false,
                         copier: true,
                         annoter: false,
@@ -1578,13 +1579,14 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
 }
 
 /// Ce qui suit une capture : la bibliothèque, toujours — une case cochée qu'on ne décoche
-/// pas —, puis la vignette, la copie, l'éditeur.
+/// pas —, puis l'annotation sur l'écran figé, la vignette, la copie, l'éditeur.
 fn cases_des_actions(ui: &mut egui::Ui, j: &Jetons, actions: &mut Actions) {
     let r = &tr().reglages;
     ui.add_enabled(
         false,
         egui::Checkbox::new(&mut true, r.ranger_dans_la_bibliotheque),
     );
+    ui.checkbox(&mut actions.sur_l_ecran, r.annoter_sur_l_ecran);
     ui.checkbox(&mut actions.vignette, r.montrer_la_vignette);
     ui.checkbox(&mut actions.copier, r.copier_l_image);
     ui.checkbox(&mut actions.annoter, r.ouvrir_dans_l_editeur);

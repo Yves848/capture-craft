@@ -212,7 +212,9 @@ use crate::rendu::Rendeur;
 use crate::tampons::{self, Demande, Issue};
 use crate::textes;
 use crate::volante::Volante;
-use crate::vue::{self, Commande, Geometrie, Vue};
+use crate::vue::{self, Commande, Geometrie, Placement, Vue};
+
+pub mod sur_l_ecran;
 
 /// La texture de la capture : lissée quand l'image est réduite, pixel pour pixel quand elle
 /// est agrandie — comme `ccraft reperer --zone` : zoomé, on voit où s'arrête un masque
@@ -383,6 +385,10 @@ enum SuiteDuDialogue {
 }
 
 pub struct Appli {
+    /// La fenêtre où il se dessine : la sienne, ou celle de l'écran figé.
+    fenetre: egui::ViewportId,
+    /// Sur l'écran figé (ADR 0060) : sans fenêtre à lui, sans fichier et sans bibliothèque.
+    session: Option<sur_l_ecran::Session>,
     rendeur: Rendeur,
     capture: Option<Capture>,
     outil: Outil,
@@ -453,11 +459,33 @@ impl Appli {
         racine: Result<PathBuf, String>,
         configuration: Partage,
     ) -> Self {
+        let fenetre = Appli::identifiant();
+        let tiroir = racine
+            .as_ref()
+            .ok()
+            .map(|racine| Gestionnaire::en_tiroir(ctx, racine, fenetre, configuration.clone()));
+        let mut appli = Appli::dans(ctx, fenetre, racine, tiroir, configuration);
+        if let Some(chemin) = a_ouvrir {
+            appli.charger(Source::Fichier(chemin));
+        }
+        appli
+    }
+
+    /// L'éditeur vide, dessiné dans `fenetre` : c'est elle que réveillent ses autres fils.
+    fn dans(
+        ctx: &egui::Context,
+        fenetre: egui::ViewportId,
+        racine: Result<PathBuf, String>,
+        tiroir: Option<Gestionnaire>,
+        configuration: Partage,
+    ) -> Self {
         // L'éditeur s'ouvre sur le thème en cours.
         let (theme, themes, generation_des_themes) = lire_les_themes(&configuration);
         let styles = Styles::du_theme(&theme);
-        let mut appli = Appli {
-            rendeur: Rendeur::lancer(ctx.clone(), Appli::identifiant()),
+        Appli {
+            fenetre,
+            session: None,
+            rendeur: Rendeur::lancer(ctx.clone(), fenetre),
             capture: None,
             outil: Outil::Fleche,
             reglages: styles.reglages_de(Outil::Fleche, &Reglages::default()),
@@ -478,9 +506,10 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
-            tiroir: racine.clone().map(|racine| {
-                Gestionnaire::en_tiroir(ctx, &racine, Appli::identifiant(), configuration.clone())
-            }),
+            tiroir: match (tiroir, &racine) {
+                (Some(tiroir), _) => Ok(tiroir),
+                (None, racine) => Err(racine.clone().err().unwrap_or_default()),
+            },
             racine,
             copie_refusee: false,
             tiroir_ouvert: ctx.data(|d| d.get_temp(id_du_tiroir())).unwrap_or(true),
@@ -490,11 +519,7 @@ impl Appli {
             tampons: tampons::Tiroir::default(),
             detourage: None,
             masquage: None,
-        };
-        if let Some(chemin) = a_ouvrir {
-            appli.charger(Source::Fichier(chemin));
         }
-        appli
     }
 
     /// L'identifiant de la fenêtre de l'éditeur.
@@ -533,7 +558,11 @@ impl Appli {
 
     /// Ce qu'on perdrait à quitter la capture ouverte ([`Capture::a_perdre`]).
     fn a_perdre(&self) -> bool {
-        self.capture.as_ref().is_some_and(Capture::a_perdre)
+        match (&self.capture, &self.session) {
+            (Some(c), Some(session)) => self.a_perdre_sur_l_ecran(session, c),
+            (Some(c), None) => c.a_perdre(),
+            (None, _) => false,
+        }
     }
 
     /// Demande la fermeture, comme le bouton de la fenêtre : la question d'enregistrer est
@@ -747,6 +776,11 @@ impl Appli {
     /// Enregistre, puis fait `ensuite` — tout de suite, ou une fois qu'on a dit où. Un échec,
     /// ou un dialogue annulé, y renonce.
     fn enregistrer_puis(&mut self, ensuite: Option<EnAttente>) -> bool {
+        // Sur l'écran figé, ranger finit la session : c'est la chaîne qui écrit.
+        if self.session.is_some() {
+            self.finir(sur_l_ecran::Issue::Ranger);
+            return false;
+        }
         let projet = self.configuration.projet();
         let Some(capture) = &mut self.capture else {
             return false;
@@ -1355,20 +1389,11 @@ impl Appli {
                         self.choisir_outil(outil);
                     }
                 }
-                // Pendant un lasso, l'effacement retire le dernier sommet posé.
                 Event::Key {
                     key: Key::Delete | Key::Backspace,
                     pressed: true,
                     ..
-                } if !saisie => {
-                    let sommet = self
-                        .capture
-                        .as_mut()
-                        .is_some_and(|c| c.edition.retirer_dernier_sommet());
-                    if !sommet {
-                        self.supprimer();
-                    }
-                }
+                } if !saisie => self.effacer(),
                 Event::Key {
                     key: Key::Enter,
                     pressed: true,
@@ -1399,9 +1424,56 @@ impl Appli {
         if saisie {
             return;
         }
-        // La mise en page (issues #47 à #49) : tout choisir, les règles, la grille, et les
-        // flèches qui poussent ce qui est choisi — d'un pixel, de dix avec Maj.
-        let (tout, regles, grille, pousse) = ctx.input_mut(|i| {
+        // La mise en page de la toile (issue #47) : les règles, la grille.
+        let (regles, grille) = ctx.input_mut(|i| {
+            (
+                i.consume_shortcut(&commande(Key::R)),
+                i.consume_shortcut(&commande(Key::G)),
+            )
+        });
+        if regles {
+            self.disposition.regles = !self.disposition.regles;
+        }
+        if grille {
+            self.disposition.grille = !self.disposition.grille;
+        }
+        self.pousser_et_choisir(ctx);
+        self.historique_au_clavier(ctx);
+        let (enregistrer, ouvrir, exporter) = ctx.input_mut(|i| {
+            (
+                i.consume_shortcut(&commande(Key::S)),
+                i.consume_shortcut(&commande(Key::O)),
+                i.consume_shortcut(&commande(Key::E)),
+            )
+        });
+        if enregistrer {
+            self.enregistrer();
+        }
+        if ouvrir {
+            self.dialogue_ouvrir();
+        }
+        if exporter {
+            self.exporter();
+        }
+    }
+
+    /// Effacement : pendant un lasso, il retire le dernier sommet posé ; sinon, ce qui est
+    /// choisi.
+    fn effacer(&mut self) {
+        let sommet = self
+            .capture
+            .as_mut()
+            .is_some_and(|c| c.edition.retirer_dernier_sommet());
+        if !sommet {
+            self.supprimer();
+        }
+    }
+
+    /// Tout choisir, et les flèches qui poussent ce qui est choisi (issue #47) — d'un pixel,
+    /// de dix avec Maj.
+    fn pousser_et_choisir(&mut self, ctx: &egui::Context) {
+        let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
+        let (tout, pousse) = ctx.input_mut(|i| {
             let mut pousse = (0.0, 0.0);
             for e in &i.events {
                 if let Event::Key {
@@ -1424,19 +1496,8 @@ impl Appli {
                     }
                 }
             }
-            (
-                i.consume_shortcut(&commande(Key::A)),
-                i.consume_shortcut(&commande(Key::R)),
-                i.consume_shortcut(&commande(Key::G)),
-                pousse,
-            )
+            (i.consume_shortcut(&commande(Key::A)), pousse)
         });
-        if regles {
-            self.disposition.regles = !self.disposition.regles;
-        }
-        if grille {
-            self.disposition.grille = !self.disposition.grille;
-        }
         if tout {
             // Par `choisir_outil` : un lasso ouvert par un autre outil s'abandonne.
             self.choisir_outil(Outil::Selection);
@@ -1453,33 +1514,23 @@ impl Appli {
                 c.edition.pousser(pousse.0, pousse.1);
             }
         }
-        let (retablir, annuler, enregistrer, ouvrir, exporter) = ctx.input_mut(|i| {
+    }
+
+    /// Annuler et rétablir, au clavier.
+    fn historique_au_clavier(&mut self, ctx: &egui::Context) {
+        let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
+        let (retablir, annuler) = ctx.input_mut(|i| {
             let retablir = i.consume_shortcut(&KeyboardShortcut::new(
                 Modifiers::COMMAND | Modifiers::SHIFT,
                 Key::Z,
             )) || i.consume_shortcut(&commande(Key::Y));
-            (
-                retablir,
-                i.consume_shortcut(&commande(Key::Z)),
-                i.consume_shortcut(&commande(Key::S)),
-                i.consume_shortcut(&commande(Key::O)),
-                i.consume_shortcut(&commande(Key::E)),
-            )
+            (retablir, i.consume_shortcut(&commande(Key::Z)))
         });
         if retablir {
             self.retablir();
         }
         if annuler {
             self.annuler();
-        }
-        if enregistrer {
-            self.enregistrer();
-        }
-        if ouvrir {
-            self.dialogue_ouvrir();
-        }
-        if exporter {
-            self.exporter();
         }
     }
 
@@ -1552,7 +1603,13 @@ impl Appli {
             EnAttente::Ouvrir(_) => e.enregistrer_avant_d_ouvrir,
         };
         let c = &tr().commun;
-        let choix = composants::dialogue(
+        // Sur l'écran figé, l'alerte du système passerait sous la fenêtre : egui la dessine.
+        let poser = if self.session.is_some() {
+            composants::dialogue_dessine
+        } else {
+            composants::dialogue
+        };
+        let choix = poser(
             ctx,
             Id::unique("confirmation"),
             question,
@@ -3009,12 +3066,13 @@ impl Appli {
             return;
         }
         let reveil = ctx.clone();
+        let fenetre = self.fenetre;
         self.masquage = Some(Masquage::lancer(
             &origine,
             c.ouvert.origine.clone(),
             self.configuration.configuration().texte_reconnu.langue,
             self.reglages.motif,
-            move || reveil.request_repaint_of(Appli::identifiant()),
+            move || reveil.request_repaint_of(fenetre),
         ));
     }
 
@@ -3469,10 +3527,12 @@ impl Appli {
             self.accueil(ui);
             return;
         };
-        let Some(texture) = &capture.texture else {
+        let sur_l_ecran = self.session.is_some();
+        // L'écran figé, lui, se montre sans attendre le premier rendu.
+        if capture.texture.is_none() && !sur_l_ecran {
             ui.centered_and_justified(|ui| ui.spinner());
             return;
-        };
+        }
         let ctx = ui.ctx().clone();
         let ppp = ctx.pixels_per_point();
         // L'image affichée : ce qu'on garde de l'origine annotée, et son cadre s'il en a un.
@@ -3499,7 +3559,11 @@ impl Appli {
             marge
         };
         let geometrie = Geometrie {
-            zone: utile.shrink(marge),
+            zone: if sur_l_ecran {
+                toute
+            } else {
+                utile.shrink(marge)
+            },
             taille: Vec2::new(largeur, hauteur),
             origine: Vec2::new(
                 emprise.x as f32 - gardee.x as f32,
@@ -3510,10 +3574,11 @@ impl Appli {
         // Le zoom et le défilement (issue #56) : ce que le clavier et la barre d'état ont
         // demandé ; puis, le pointeur sur la toile, ⌘ ou Ctrl et la molette, ou le pincement,
         // autour de lui, et la molette seule pour défiler.
+        // Sur l'écran figé, rien de tout cela : l'image est l'écran, à sa place.
         for commande in std::mem::take(&mut capture.commandes) {
             capture.vue.commander(commande, &geometrie);
         }
-        let survolee = ui.rect_contains_pointer(utile);
+        let survolee = !sur_l_ecran && ui.rect_contains_pointer(utile);
         if survolee && let Some(pointeur) = ctx.pointer_hover_pos() {
             let (zoom, defilement) =
                 ctx.input_mut(|i| (i.zoom_delta(), std::mem::take(&mut i.smooth_scroll_delta)));
@@ -3547,7 +3612,13 @@ impl Appli {
         // Des points d'écran par pixel de l'image, et où la poser. Ajustée, l'image est
         // entière, et jamais plus grande qu'un pixel de l'écran par pixel — elle resterait
         // nette, mais serait plus grande que ce qu'elle montre.
-        let placement = capture.vue.placer(&geometrie);
+        let placement = if sur_l_ecran {
+            let s = toute.width() / capture.origine_affichee.0.max(1) as f32;
+            let coin = toute.min - geometrie.origine * s;
+            Placement { coin, s }
+        } else {
+            capture.vue.placer(&geometrie)
+        };
         let s = placement.s;
         let affichee = Rect::from_min_size(placement.coin, Vec2::new(largeur * s, hauteur * s));
         // L'origine : c'est d'elle que parlent les annotations, et le pointeur s'y rapporte.
@@ -3566,14 +3637,16 @@ impl Appli {
         capture.image_a_l_ecran = Some(visible);
         // Sans prendre de place : zoomée, l'image est plus grande que la toile.
         // Les poignées sont hors de l'image, et une zone se trace aussi depuis le dehors.
-        let sensible = if recadre { utile } else { vue };
+        let sensible = if recadre || sur_l_ecran { utile } else { vue };
         let reponse = ui.interact(
             sensible,
             ui.scope_id().with("image"),
             Sense::click_and_drag(),
         );
         let peintre = ui.painter_at(toute);
-        if capture.encadree {
+        if sur_l_ecran {
+            // Peint plus bas, après le geste de cette passe.
+        } else if capture.encadree {
             // Le cadre est sa propre mise en valeur : une ombre de l'éditeur sous un bord
             // déchiré ou une marge transparente le contredirait. Un damier dit où l'image
             // sera transparente — sans lui, l'ombre d'un cadre se perdrait sur une toile
@@ -3613,14 +3686,16 @@ impl Appli {
                 .as_shape(affichee, CornerRadius::ZERO),
             );
         }
-        peintre.image(
-            texture.id(),
-            affichee,
-            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-            Color32::WHITE,
-        );
+        if let Some(texture) = capture.texture.as_ref().filter(|_| !sur_l_ecran) {
+            peintre.image(
+                texture.id(),
+                affichee,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
         // Ce qui sera copié, cerné de l'accent (issue #83) ; pour recadrer, plus bas.
-        if !recadre {
+        if !recadre && !sur_l_ecran {
             flottant::cerner(&peintre, affichee, j.accent, false);
         }
 
@@ -3644,6 +3719,22 @@ impl Appli {
         // Un clic ailleurs valide le texte en saisie, et ne fait rien d'autre. Le geste de la
         // main ne fait rien du tout.
         let mut clic_consomme = a_la_main;
+        // Sur l'écran figé, les poignées de la zone se tirent avec tous les outils, et rien ne
+        // se trace en commençant hors d'elle : ce serait perdu. Ce qu'on a choisi s'attrape
+        // encore par ce qui en dépasse.
+        let depart = ctx.input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()));
+        let prise_de_la_zone = |edition: &Edition, p: Pos2| {
+            let zone = sur_l_origine(cadre, s, edition.rognage_affiche());
+            flottant::prise_sous(p, &flottant::poignees_dans(zone, toute))
+        };
+        let hors_de_la_zone = |edition: &Edition, p: Pos2| {
+            !sur_l_origine(cadre, s, edition.rognage_affiche()).contains(p)
+                && !edition.lasso_en_cours()
+                && edition.poignee_sous(vers_image(p), tolerance).is_none()
+        };
+        let sur_une_poignee = depart
+            .filter(|_| sur_l_ecran)
+            .and_then(|p| prise_de_la_zone(edition, p));
         if !a_la_main
             && (reponse.drag_started() || reponse.clicked())
             && edition.texte_en_cours().is_some()
@@ -3668,6 +3759,23 @@ impl Appli {
         {
             m.basculer(i);
             clic_consomme = true;
+        }
+        if sur_l_ecran
+            && !clic_consomme
+            && let Some(p) = depart
+        {
+            if reponse.drag_started() && sur_une_poignee.is_some() {
+                edition.abandonner_geste();
+                edition.saisir_le_rognage(sur_une_poignee, vers_image(p));
+                clic_consomme = true;
+            } else if reponse.clicked() && sur_une_poignee.is_some() {
+                clic_consomme = true;
+            } else if (reponse.drag_started() || reponse.clicked()) && hors_de_la_zone(edition, p) {
+                clic_consomme = true;
+                if self.outil == Outil::Selection {
+                    edition.selectionner(None);
+                }
+            }
         }
         if !clic_consomme {
             let sans_tampon = self.outil == Outil::Tampon
@@ -3764,7 +3872,18 @@ impl Appli {
                 .filter(|_| self.outil == Outil::Selection && survolee.is_none())
                 .and_then(|p| edition.repere_sous(p, tolerance));
             let angle = edition.gabarit_choisi().map_or(0.0, |g| g.angle);
+            let tenue = edition.rognage_saisi().and_then(|saisie| match saisie {
+                SaisieDuRognage::Poignee(prise) => Some(prise),
+                _ => None,
+            });
+            let sous = reponse.hover_pos().filter(|_| sur_l_ecran);
+            let prise = tenue.or(sous.and_then(|p| prise_de_la_zone(edition, p)));
+            let dehors = sous.is_some_and(|p| hors_de_la_zone(edition, p));
             ctx.set_cursor_icon(match self.outil {
+                _ if sur_l_ecran && prise.is_some() && !edition.lasso_en_cours() => {
+                    prise.map_or(CursorIcon::Default, flottant::curseur_de_la_prise)
+                }
+                _ if dehors && !edition.geste_en_cours() => CursorIcon::Default,
                 _ if edition.lasso_en_cours() => CursorIcon::Crosshair,
                 Outil::Selection if poignee_survolee.is_some() => {
                     curseur_de_poignee(poignee_survolee.map(|p| p.prise), angle)
@@ -3813,7 +3932,23 @@ impl Appli {
 
         // Ce qu'on ôte, voilé, et ce qu'on garde, cerné, ses poignées autour : après le geste
         // de cette passe, pour qu'elles ne traînent pas derrière le pointeur.
-        if recadre {
+        if sur_l_ecran {
+            let gardee = edition.rognage_affiche();
+            if let Some(session) = &mut self.session {
+                let montree = sur_l_ecran::Montree {
+                    texture: capture.texture.as_ref().map(egui::TextureHandle::id),
+                    encadree: capture.encadree,
+                    emprise: capture.emprise,
+                    gardee: capture.gardee,
+                };
+                session.peindre(&peintre, (cadre, s), gardee, &montree);
+            }
+            let zone = sur_l_origine(cadre, s, gardee);
+            flottant::cerner(&peintre, zone, j.accent, true);
+            for (centre, _) in flottant::poignees_dans(zone, toute) {
+                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+            }
+        } else if recadre {
             let zone = sur_l_origine(cadre, s, edition.rognage_affiche());
             for bande in autour_de(affichee, zone) {
                 peintre.rect_filled(bande, 0.0, VOILE_DU_ROGNAGE);
@@ -4023,7 +4158,7 @@ impl Appli {
         // Un fichier tenu au-dessus de la fenêtre : la toile dit ce qu'elle en fera — l'ouvrir,
         // ou, près d'un bord, l'y accoler (ADR 0036). Le pointeur se lit du système à chaque
         // image : la fenêtre ne reçoit pas ses mouvements pendant un glisser.
-        let depot = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        let depot = !sur_l_ecran && ctx.input(|i| !i.raw.hovered_files.is_empty());
         let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, 0.16);
         composants::relancer(&ctx, depot, t);
         if t > 0.0 {
@@ -4408,6 +4543,9 @@ impl Appli {
                 }
                 capture.gardee = rendue.gardee;
                 capture.origine_affichee = rendue.origine;
+                if let Some(session) = &mut self.session {
+                    session.aplaties = rendue.aplaties;
+                }
                 match &mut capture.texture {
                     Some(texture) => texture.set(image, TEXTURE_DE_LA_CAPTURE),
                     None => {
@@ -4432,10 +4570,18 @@ impl Appli {
             apercu.rognage = None;
             apercu.cadre = None;
         }
+        // Sur l'écran figé, ce qu'on garderait en s'arrêtant là, poignée tirée comprise.
+        if let Some(session) = &self.session {
+            apercu = session.arrete(apercu, capture.edition.rognage_affiche());
+        }
         capture.erreur_apercu = erreur;
         if capture.demande.as_ref() != Some(&apercu) {
-            self.rendeur
-                .demander(apercu.clone(), capture.ouvert.origine.clone());
+            let origine = capture.ouvert.origine.clone();
+            if self.session.is_some() {
+                self.rendeur.demander_detachee(apercu.clone(), origine);
+            } else {
+                self.rendeur.demander(apercu.clone(), origine);
+            }
             capture.demande = Some(apercu);
             ctx.request_repaint();
         }

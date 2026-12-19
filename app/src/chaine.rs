@@ -65,6 +65,8 @@ use crate::selection::{self, Action, Contrainte, DerniereZone, EcranFige, Mode, 
 use crate::textes;
 use crate::volante::Volante;
 
+mod sur_l_ecran;
+
 /// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
 /// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
 /// où il se pose.
@@ -396,6 +398,47 @@ pub fn prendre_la_zone(
     Volante::nouvelle(&image, preparation.quand, provenance, cadre)
 }
 
+/// La fenêtre dont vient `zone`, prise sur `fige` : celle qu'on a `choisie`, sinon celle que
+/// la zone montre le plus.
+fn fenetre_de_la_zone<'a>(
+    preparation: &'a Preparation,
+    fige: &EcranFige,
+    zone: RectPx,
+    choisie: Option<usize>,
+) -> Option<&'a Fenetre> {
+    match choisie {
+        Some(rang) => preparation.fenetres.get(rang),
+        None => fige.ecran.cadre.and_then(|cadre| {
+            let taille = [fige.image.largeur(), fige.image.hauteur()];
+            fenetre_montree(
+                zone_dans_le_repere(zone, taille, cadre),
+                &preparation.fenetres,
+            )
+        }),
+    }
+}
+
+fn provenance_de(preparation: &Preparation, fenetre: Option<&Fenetre>) -> Provenance {
+    Provenance {
+        date: preparation.date.clone(),
+        application: fenetre.and_then(|f| f.application.clone()),
+        fenetre: fenetre.and_then(|f| f.titre.clone()),
+    }
+}
+
+/// Le détourage de la fenêtre `prise`, si `habillage` le demande et qu'elle tient dans son
+/// écran (issue #41). `echelle` : les pixels de l'image par point.
+fn ce_qui_detoure(
+    fige: &EcranFige,
+    prise: Option<&Fenetre>,
+    habillage: &Habillage,
+    echelle: f32,
+) -> Option<ccraft_coeur::Cadre> {
+    let (fenetre, ecran) = (prise?, fige.ecran.cadre?);
+    (habillage.detourer && fenetre_a_detourer(fenetre.cadre, ecran))
+        .then(|| cadres::de_fenetre(plateforme::rayon_des_fenetres(), echelle))
+}
+
 /// La découpe de la zone choisie sur l'écran `indice`, sa provenance, et de quoi tirer de son
 /// document le cadre que `habillage` lui pose : ce qu'une capture rangée et une capture faite
 /// pour le presse-papiers ont en commun.
@@ -418,29 +461,10 @@ fn decouper_la_zone<'a>(
         .get(indice)
         .ok_or(tr().accueil.ecran_inconnu)?;
     let image = rogner(&fige.image, zone)?;
-    let fenetre = match choisie {
-        Some(rang) => preparation.fenetres.get(rang),
-        None => fige.ecran.cadre.and_then(|cadre| {
-            let taille = [fige.image.largeur(), fige.image.hauteur()];
-            fenetre_montree(
-                zone_dans_le_repere(zone, taille, cadre),
-                &preparation.fenetres,
-            )
-        }),
-    };
-    let provenance = Provenance {
-        date: preparation.date.clone(),
-        application: fenetre.and_then(|f| f.application.clone()),
-        fenetre: fenetre.and_then(|f| f.titre.clone()),
-    };
-    // Le cadre d'une fenêtre prise, si elle tient dans son écran (issue #41).
-    let a_detourer = match (choisie.and(fenetre), fige.ecran.cadre) {
-        (Some(f), Some(ecran)) => habillage.detourer && fenetre_a_detourer(f.cadre, ecran),
-        _ => false,
-    };
+    let fenetre = fenetre_de_la_zone(preparation, fige, zone, choisie);
+    let provenance = provenance_de(preparation, fenetre);
     let echelle = cadres::echelle_de_la_capture(image.densite());
-    let detouree =
-        a_detourer.then(|| cadres::de_fenetre(plateforme::rayon_des_fenetres(), echelle));
+    let detouree = ce_qui_detoure(fige, choisie.and(fenetre), habillage, echelle);
     let d_office = habillage.cadre.as_ref();
     let cadre = move |document: &ccraft_coeur::Document| {
         let d_office = d_office.and_then(|r| r.cadre(echelle, cadres::graine(document)));
@@ -467,6 +491,15 @@ enum Etat {
         /// Ce qui suivra la capture.
         suite: Suite,
     },
+    /// La capture s'annote sur l'écran figé, là où on l'a prise (ADR 0060).
+    SurLEcran(Box<sur_l_ecran::Annotation>),
+}
+
+impl Etat {
+    /// L'écran figé est montré : rien d'autre ne doit paraître, ni une autre capture partir.
+    fn ecran_fige(&self) -> bool {
+        matches!(self, Etat::Selection { .. } | Etat::SurLEcran(_))
+    }
 }
 
 /// L'éditeur, partagé avec sa fenêtre.
@@ -763,6 +796,10 @@ impl Chaine {
     }
 
     fn montrer_l_accueil(&mut self, ctx: &egui::Context) {
+        // Il passerait sous l'écran figé, et la session, avec ce qu'on y annote, se fermerait.
+        if self.dire_a_l_annotation(ctx) {
+            return;
+        }
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
@@ -774,6 +811,9 @@ impl Chaine {
     }
 
     fn au_repos(&mut self, ctx: &egui::Context) {
+        if matches!(self.etat, Etat::SurLEcran(_)) {
+            return;
+        }
         let efface = plateforme::fenetres_en_mosaique() && self.fenetre_ouverte();
         if !self.en_tache_de_fond() && !efface {
             self.montrer_l_accueil(ctx);
@@ -817,9 +857,8 @@ impl Chaine {
     /// Montre la pile pour cette passe, sauf le temps d'une capture : elle entrerait dans
     /// l'image (Windows ne l'en exclut pas), et sous les fenêtres de sélection.
     fn montrer_la_pile(&mut self, ctx: &egui::Context) {
-        let montree = !self.pile.est_vide()
-            && self.capture_differee.is_none()
-            && !matches!(self.etat, Etat::Selection { .. });
+        let montree =
+            !self.pile.est_vide() && self.capture_differee.is_none() && !self.etat.ecran_fige();
         if montree && !self.pile_montree {
             self.pile.reparaitre();
         }
@@ -1062,8 +1101,7 @@ impl Chaine {
 
     /// Montre les épingles pour cette passe — cachées le temps d'une capture, comme la pile.
     fn montrer_les_epingles(&mut self, ctx: &egui::Context) {
-        let visibles =
-            self.capture_differee.is_none() && !matches!(self.etat, Etat::Selection { .. });
+        let visibles = self.capture_differee.is_none() && !self.etat.ecran_fige();
         if self.epingles.montrer(ctx, &self.configuration, visibles) {
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
@@ -1081,7 +1119,7 @@ impl Chaine {
     /// `depuis_le_menu` : le choix vient du menu de l'icône, qui doit avoir disparu avant que
     /// les écrans soient figés.
     fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite, depuis_le_menu: bool) {
-        if matches!(self.etat, Etat::Selection { .. }) {
+        if self.etat.ecran_fige() {
             return;
         }
         // Une capture déjà demandée garde d'où elle l'a été ; le geste le plus récent dit ce
@@ -1189,6 +1227,7 @@ impl Chaine {
             commun,
             passes,
             poses,
+            suite,
             ..
         } = &mut self.etat
         else {
@@ -1260,7 +1299,16 @@ impl Chaine {
         let ecran = decision
             .and_then(|(indice, _)| preparation.ecrans.get(indice))
             .map(toute_l_image);
-        if !matches!(decision, None | Some((_, Action::Rien))) {
+        // Une capture qu'on annote là où elle est garde l'écran figé.
+        let choisie = matches!(
+            decision,
+            Some((
+                _,
+                Action::Choisie(_) | Action::Ecran | Action::Fenetre { .. }
+            ))
+        );
+        let sur_place = choisie && !presse_papiers && suite.actions.sur_l_ecran;
+        if !sur_place && !matches!(decision, None | Some((_, Action::Rien))) {
             plateforme::fermer_la_selection();
         }
         match decision {
@@ -1315,6 +1363,7 @@ impl Chaine {
     ) {
         let Etat::Selection {
             preparation,
+            fenetres,
             depuis_l_accueil,
             suite,
             ..
@@ -1326,6 +1375,22 @@ impl Chaine {
         // montrées ; les images des écrans partent avec elles.
         if presse_papiers {
             self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
+            return;
+        }
+        // Sur l'écran figé (ADR 0060) : la fenêtre de cet écran reste, et c'est elle qui montre
+        // la session.
+        if suite.actions.sur_l_ecran {
+            let fond = fenetres.get(indice).and_then(|f| verrou(f).texture());
+            self.annoter_sur_l_ecran(
+                ctx,
+                preparation,
+                fond,
+                indice,
+                zone,
+                fenetre,
+                suite,
+                depuis_l_accueil,
+            );
             return;
         }
         self.ranger(
@@ -2001,6 +2066,7 @@ impl Chaine {
 
     fn quitter(&mut self, ctx: &egui::Context) {
         self.quitter = true;
+        self.demander_a_l_annotation_de_fermer(ctx);
         if let Some(editeur) = &self.editeur {
             {
                 let mut editeur = verrou(editeur);
@@ -2227,7 +2293,7 @@ impl Chaine {
         if self.en_tache_de_fond() {
             Chaine::racine(ctx, ViewportCommand::CancelClose);
             self.au_repos(ctx);
-        } else if self.editeur.is_some() {
+        } else if self.editeur.is_some() || matches!(self.etat, Etat::SurLEcran(_)) {
             Chaine::racine(ctx, ViewportCommand::CancelClose);
             self.quitter(ctx);
         }
@@ -2600,6 +2666,7 @@ impl eframe::App for Chaine {
         self.accorder_le_menu();
         if self.quitter
             && self.editeur.is_none()
+            && !matches!(self.etat, Etat::SurLEcran(_))
             && !self.sortie_permise
             && self.lancer_la_nouvelle_version(ctx)
         {
@@ -2632,6 +2699,7 @@ impl eframe::App for Chaine {
                 }
             }
             Etat::Selection { .. } => self.selection(&ctx),
+            Etat::SurLEcran(_) => self.suivre_l_annotation(&ctx),
             Etat::Repos => {}
         }
         self.suivre_la_pile(&ctx);
@@ -2689,6 +2757,7 @@ mod tests {
         use ccraft_coeur::{Accord, Modificateur, Prereglage, Touche};
         Configuration {
             apres_capture: Actions {
+                sur_l_ecran: false,
                 vignette: true,
                 copier: true,
                 annoter: false,
@@ -2700,6 +2769,7 @@ mod tests {
                 ),
                 mode: ModeDeCapture::Fenetre,
                 actions: Actions {
+                    sur_l_ecran: false,
                     vignette: false,
                     copier: true,
                     annoter: false,
@@ -2721,6 +2791,7 @@ mod tests {
             Suite {
                 cible: Cible::Selection(Mode::Fenetre),
                 actions: Actions {
+                    sur_l_ecran: false,
                     vignette: false,
                     copier: true,
                     annoter: false,

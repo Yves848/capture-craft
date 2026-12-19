@@ -419,6 +419,23 @@ pub fn depuis_document(document: &Document, png: &Arc<Vec<u8>>) -> Result<Ouvert
     })
 }
 
+/// L'écran figé, ouvert pour y annoter une zone (ADR 0060) : aucun fichier ne répond à ce
+/// document, et il ne s'enregistre pas. Ce qu'on en garde s'en détache.
+pub fn sur_l_ecran(document: &Document, origine: Arc<OrigineChargee>) -> Result<Ouvert, String> {
+    document.valider().map_err(|e| e.to_string())?;
+    Ok(Ouvert {
+        document: document.clone(),
+        origine,
+        png: Arc::default(),
+        chemin: None,
+        visible: None,
+        avertissements: Vec::new(),
+        sur_le_disque: Vec::new(),
+        session: Vec::new(),
+        assemblee: None,
+    })
+}
+
 /// Fixe la place, dans la bibliothèque, d'une capture qui n'avait pas encore de fichier :
 /// `place`, que la bibliothèque vient de lui réserver — son document, son image d'origine,
 /// son image visible. Rend le nom de son image d'origine, que le document en cours d'édition

@@ -367,6 +367,14 @@ pub static TEXTES: Textes = Textes {
         imposer: "Set",
         taille_rognee: |l, h| format!("the screen is smaller than {l} × {h}"),
     },
+    sur_l_ecran: SurLEcran {
+        copier: "Copy the annotated image, file it in the library, and close",
+        enregistrer: "File in the library, and close",
+        epingler: "File in the library, and pin the image where it is",
+        fermer: "Close without keeping anything",
+        consigne: "Enter: copy · Esc: close · Space: see underneath",
+        aplaties: "The edge cuts an annotation: they will all be merged into the image",
+    },
     accueil: Accueil {
         sous_titre: "Capture, annotate, keep, find.",
         reessayer: "Try Again",
@@ -843,6 +851,7 @@ pub static TEXTES: Textes = Textes {
         chaque_capture_detail: "A capture made with this shortcut, from the menu or from the \
                                 welcome window. A preset does what it says instead.",
         ranger_dans_la_bibliotheque: "File in the library",
+        annoter_sur_l_ecran: "Annotate on the screen",
         montrer_la_vignette: "Show the thumbnail",
         copier_l_image: "Copy the image",
         ouvrir_dans_l_editeur: "Open in the editor",

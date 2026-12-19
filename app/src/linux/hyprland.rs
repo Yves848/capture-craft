@@ -619,6 +619,57 @@ fn gestes_pour_fermer(
     gestes
 }
 
+/// Activer un écran mène le pointeur en son milieu : il est remis où il était.
+fn faire_sans_le_pointeur(gestes: &[String]) {
+    let _ = evaluer(&format!(
+        "local p=hl.get_cursor_pos() {} hl.dispatch(hl.dsp.cursor.move({{x=p.x, y=p.y}}))",
+        en_lua(gestes)
+    ));
+}
+
+/// Sépare l'espace de sélection de l'écran `rang` de ceux des autres.
+fn autres_que(
+    ecrans: Vec<(String, Option<String>, String)>,
+    rang: usize,
+) -> (
+    Vec<(String, Option<String>, String)>,
+    Vec<(String, Option<String>, String)>,
+) {
+    let garde = espace_de_selection(rang);
+    ecrans
+        .into_iter()
+        .partition(|(.., le_notre)| *le_notre == garde)
+}
+
+/// Ferme la sélection sur les autres écrans que `rang`, où l'on annote la capture qu'on y a
+/// prise (ADR 0060) : leurs fenêtres s'en vont, et l'espace resté ouvert y cacherait le
+/// bureau. L'écran gardé devient l'actif, avec le clavier : on a pu le choisir au clavier,
+/// depuis un autre. Ce que la sélection a suspendu reste suspendu jusqu'à sa fermeture.
+pub fn ne_garder_que(rang: usize) {
+    let (garde, autres) = {
+        let mut remplace = verrou(&REMPLACE);
+        let Some(remplace) = remplace.as_mut() else {
+            return;
+        };
+        let (garde, autres) = autres_que(std::mem::take(&mut remplace.ecrans), rang);
+        remplace.ecrans = garde.clone();
+        (garde, autres)
+    };
+    let Ok(moniteurs) = moniteurs() else {
+        return;
+    };
+    let mut gestes = gestes_pour_fermer(&autres, &moniteurs);
+    let actif = moniteurs.iter().find(|m| m.actif).map(|m| &m.nom);
+    if let Some((ecran, ..)) = garde.first()
+        && (!gestes.is_empty() || actif != Some(ecran))
+    {
+        gestes.push(format!("focus({{monitor={}}})", texte_lua(ecran)));
+    }
+    if !gestes.is_empty() {
+        faire_sans_le_pointeur(&gestes);
+    }
+}
+
 /// Ferme les espaces de la sélection et rend ce qu'elle a suspendu, sans attendre que ses
 /// fenêtres se ferment : à appeler avant d'en ouvrir une autre. Ouverte dans un de ces
 /// espaces, elle le garderait : le bureau resterait assombri, et sans clavier.
@@ -629,11 +680,7 @@ pub fn fermer_la_selection() {
     let gestes = moniteurs()
         .map(|m| gestes_pour_fermer(&remplace.ecrans, &m))
         .unwrap_or_default();
-    // Activer un écran mène le pointeur en son milieu : il est remis où il était.
-    let _ = evaluer(&format!(
-        "local p=hl.get_cursor_pos() {} hl.dispatch(hl.dsp.cursor.move({{x=p.x, y=p.y}}))",
-        en_lua(&gestes)
-    ));
+    faire_sans_le_pointeur(&gestes);
     if !remplace.reglages.is_empty() {
         let _ = evaluer(&remplace.reglages);
     }
@@ -1370,6 +1417,32 @@ mod tests {
         moniteurs[1].special = None;
         moniteurs.remove(0);
         assert!(gestes_pour_fermer(&remplaces, &moniteurs).is_empty());
+    }
+
+    /// On annote sur un écran : les autres rendent leur bureau, et le sien garde la session.
+    #[test]
+    fn l_ecran_qu_on_annote_garde_seul_son_espace() {
+        let mut moniteurs = ecrans();
+        let noms: Vec<_> = moniteurs.iter().map(|m| m.nom.clone()).collect();
+        for (rang, m) in moniteurs.iter_mut().enumerate() {
+            m.special = Some(espace_de_selection(rang));
+            m.actif = rang == 0;
+        }
+        let remplaces: Vec<_> = noms
+            .iter()
+            .enumerate()
+            .map(|(rang, nom)| (nom.clone(), None, espace_de_selection(rang)))
+            .collect();
+        let (garde, autres) = autres_que(remplaces, 1);
+        assert_eq!(garde, [(noms[1].clone(), None, espace_de_selection(1))]);
+        let gestes = gestes_pour_fermer(&autres, &moniteurs);
+        assert_eq!(
+            gestes,
+            [
+                format!(r#"focus({{monitor="{}"}})"#, noms[0]),
+                r#"workspace.toggle_special("capture-craft-selection-0")"#.to_owned(),
+            ]
+        );
     }
 
     #[test]
