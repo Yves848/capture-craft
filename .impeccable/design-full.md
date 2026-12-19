@@ -176,6 +176,11 @@ système remplace une partie de ces valeurs (voir *Ce que le système dit*).
 
 **Creative North Star: « Chez soi »**
 
+Deux endroits ont la même forme partout, celle des **contrôles flottants** : l'éditeur et la
+sélection ([ADR 0058](../docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md), issue #83).
+Ils ne prennent au système que ses teintes, sa police et son accent. Le reste est chez lui
+sur chaque système :
+
 Sur un Mac, Capture-Craft est fait des contrôles de macOS eux-mêmes : barres, recherche,
 alertes et accueil sont ceux d'AppKit, egui ne dessine que le contenu (ADR 0024). Sur un PC,
 il a l'air d'une application de Windows 11 ; sous GNOME, d'une application libadwaita.
@@ -210,13 +215,10 @@ L'image de l'utilisateur reste la seule chose vive de l'écran.
 Sous macOS, `chrome.rs` décrit les barres, et `appkit.rs` les réalise en AppKit
 ([ADR 0024](../docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)) :
 
-- **barre d'outils** : une `NSToolbar` au style unifié, le titre du document à gauche. Le
-  début et le bout vont par capsules de boutons ; les outils, au centre, sont un
-  `NSToolbarItemGroup` segmenté ; « Copier » est l'action principale, teintée de l'accent
-  sous macOS 26 (`NSToolbarItemStyle.prominent`), un bouton ordinaire avant ;
-- **barre des réglages** : un accessoire de la barre de titre, sous la barre d'outils, de
-  40. Le nom de l'outil en semi-gras, puis des `NSSegmentedControl` — formes, motifs,
-  tailles, pastilles de couleur —, et un `NSStepper` pour le numéro de l'étape ;
+- **barre d'outils de la bibliothèque** : une `NSToolbar` au style unifié. Les boutons vont
+  par capsules ; l'action principale est teintée de l'accent sous macOS 26
+  (`NSToolbarItemStyle.prominent`), un bouton ordinaire avant. Celle de l'éditeur est faite
+  de contrôles flottants, dessinés par egui (ADR 0058) ;
 - **recherche** : le `NSSearchToolbarItem` de la bibliothèque ;
 - **alerte** : `NSAlert`, en feuille sur la fenêtre. *Enregistrer* par défaut, *Annuler* à
   Échap, *Ne pas enregistrer* à ⌘D ;
@@ -261,7 +263,12 @@ d'échec.
   - l'anneau de la pastille choisie, le cadre de sélection, le curseur ;
   - le point « non enregistré », la zone de dépôt.
 
-  Sous Windows, c'est aussi l'outil en main. Sous macOS, c'est le survol des menus.
+  - dans l'éditeur et la sélection : le bord des pastilles, et le pointillé qui cerne ce qui
+    sera copié.
+
+  Sous Windows, c'est aussi ce qui est coché. Sous macOS, c'est le survol des menus. Dans
+  l'éditeur, un seul contrôle en est plein : « Copier ». L'outil en main ne l'est pas, sous
+  Windows non plus.
 - **Accent survolé / pressé** (`accent_survol`, `accent_presse`) :
   - macOS ne change pas le bouton survolé, et l'assombrit pressé ;
   - Fluent l'éclaircit vers la palette au survol et à l'appui ;
@@ -344,31 +351,34 @@ sa place.
 
 ## Layout
 
-L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
+L'éditeur est une toile d'un bord à l'autre, sans bande : la barre flotte en haut, l'état en
+bas (`flottant.rs`, ADR 0058). Les mesures sont les mêmes sous les trois systèmes ; seule la
+largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 sous GNOME.
 
-| | macOS 26 | Windows 11 | GNOME |
-|---|---|---|---|
-| Barre d'outils | 52, fondue avec la barre de titre | 48, sous la barre de titre du système | 47 |
-| Barre de réglages | 36 | 40 | 40 |
-| Barre d'état | 26 | 28 | 30 |
-| Bouton d'icône | 36 × 28, icône 18, sans écart | 36 × 32, icône 20, 4 d'écart | 34 × 34, icône 16, 6 d'écart |
-| Marge de la barre | 8, et les boutons de la fenêtre à gauche | 10 | 6 |
-| Largeur minimale | 920 | 860 | 840 |
+| | |
+|---|---|
+| Rangée de la barre | 56 |
+| Rangée de l'état | 46, sa pastille 30 |
+| Bouton d'icône | 36 × 36, icône 18, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
+| Entre deux groupes | 13, un filet au milieu |
+| Marge | 12 |
+| Largeur utile de la barre | 1240, centrée dans une fenêtre plus large |
 
-- **Barre d'outils** :
+- **Barre** :
   - **à gauche** : le tiroir de la bibliothèque ; Ouvrir et Enregistrer ; Annuler et
-    Rétablir. Chaque groupe est dans sa capsule sous macOS 26, et les groupes sont séparés
-    par un filet ailleurs ;
-  - **au centre** : les treize outils, Projecteur, Loupe et Cadre compris, centrés tant que
-    les côtés le permettent ;
-  - **à droite** : Exporter, puis « Copier », l'action principale de la barre.
+    Rétablir ; les outils ; les menus des réglages de l'outil ; Supprimer quand une
+    annotation est choisie ;
+  - **à droite** : Exporter, « Copier », seul plein de l'accent, puis « Copier et fermer ».
 
-  Sous macOS, la barre commence après les boutons de la fenêtre (x = 79 + 13) ; ses vides
-  déplacent la fenêtre, et un double-clic y fait ce que le Dock demande
-  (`AppleActionOnDoubleClick`). La largeur minimale est vérifiée avec la barre entière, dans
-  les trois allures.
-- **Barre de réglages** : le nom de l'outil et sa touche, dans une colonne fixe — ou
-  « Annotation choisie », « 3 annotations choisies » —, puis :
+  Les outils se replient en un menu quand la fenêtre est trop étroite (ADR 0041). Les
+  largeurs sont connues d'avance : la barre ne se mesure pas d'une passe sur l'autre.
+- **État** : une pastille au milieu de la toile — nom, dimensions, annotations, ce qui n'est
+  pas enregistré —, qui s'écarte vers la gauche quand la place manque ; à droite, les règles,
+  la grille, l'aimant et le zoom, en boutons de texte.
+- **Image** : cernée d'un pointillé de l'accent, au-dehors : c'est ce qui sera copié. Sans
+  poignées : elles recadreraient, et l'éditeur ne recadre pas.
+- **Menus des réglages** — Thème, Couleur, Style, Taille ou Texte, Disposition —, le bouton de
+  chacun montrant sa valeur :
   - pour le masque et la sélection, la forme de la zone : rectangle, ellipse, lasso, main
     levée, en pointillé (issue #20) ;
   - les pastilles — pour le fond du cadre, des pastilles dégradées, au bord adouci comme
@@ -377,7 +387,7 @@ L'éditeur empile quatre zones, de hauteur fixe sauf la toile :
     ellipse, puis la densité du voile ou le grossissement ;
   - pour l'étape, son numéro dans un compteur.
 
-  Supprimer est à droite quand une annotation au moins est choisie. La sélection sans rien
+  La sélection sans rien
   de choisi ne montre que la forme de sa zone : une couleur ou une taille n'y agiraient sur
   rien.
 - **Loupe choisie** : sur la toile, le détail qu'elle agrandit, cerné d'un pointillé blanc
@@ -397,7 +407,14 @@ au-dessus du pied, et revient à sa taille quand elles partent ; AppKit mesure s
 
 ### Named Rules
 **The Canvas Owns The Window Rule.** Le chrome a une hauteur fixe ; tout le reste revient à
-la toile. La barre d'état disparaît quand elle n'a rien à dire.
+la toile.
+
+**The Floating Controls Rule.** L'éditeur et la sélection n'ont pas de bande : chaque bouton a
+son fond et son bord, et se lit seul sur la toile ou sur l'écran figé. Leur forme est la même
+sous les trois systèmes.
+
+**The One Filled Button Rule.** Un seul contrôle est plein de l'accent par fenêtre, l'action
+principale : Copier, dans l'éditeur.
 
 ## Elevation & Depth
 
@@ -411,7 +428,8 @@ peine visible.
   - libadwaita : `0 4px 24px`.
 - **Bandeau** :
   - gélule : `0 4px` ;
-  - carte Fluent : `0 8px`.
+  - carte Fluent : `0 8px` ;
+  - pastille de l'éditeur : l'ombre de son système.
 - **Capture** : `ombre_capture`, avec un filet extérieur d'un pixel.
 
 ## Shapes
@@ -429,7 +447,38 @@ garde ses angles droits : c'est l'image de l'utilisateur.
 
 ## Components
 
+### Contrôles flottants
+L'éditeur et la sélection, sous les trois systèmes (`flottant.rs`). Les teintes sont des
+mélanges du chrome et de l'encre du système (`flottant::teinte`) :
+
+| | Fond | Bord |
+|---|---|---|
+| Au repos | 4 % d'encre | 36 % |
+| Survolé | 9 % | 60 % |
+| Pressé | 16 % | 60 % |
+| Choisi | 18 % | l'encre |
+| Éteint | 2 % | 16 % |
+| Principal | l'accent | l'accent |
+
+- **Pastille** : le chrome, bordée de l'accent, coins de 10. Un message d'échec la borde de
+  `erreur`, avec l'icône d'alerte.
+- **Pointillé** : 1 px d'accent au-dehors de ce qu'il cerne, sur un filet sombre quand il passe
+  sur une image.
+- **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent, à 7 du bord.
+
+Un test tient le contraste de ces teintes dans les six jeux : l'icône à 4,5:1 sur son bouton,
+le bord du choix à 3:1 sur la toile et sur le bord du repos, le pointillé à 3:1 sur la toile.
+
+### Barre de la sélection
+- **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, et
+  le menu des proportions en mode zone.
+- **En bas**, à 42 : la consigne du mode dans sa pastille. Elle ne se clique pas, et s'efface
+  dès que le bouton est tenu ou que le pointeur est à moins de 24 points.
+- **La zone** : cernée d'un pointillé de l'accent, l'écran autour sous un voile. Posée, elle a
+  huit poignées ; un rapport imposé n'en garde que les coins, une taille imposée aucune.
+
 ### Boutons de barre
+Ceux de la bibliothèque ; l'éditeur a ses contrôles flottants.
 - **macOS 26** :
   - les boutons se groupent dans des capsules de verre (`plateau`, 36 de haut, liseré
     `bord_plateau`, ombre d'un point) ;
@@ -610,11 +659,13 @@ ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
 ### Don't:
 - **Don't** nommer un bleu : l'accent est celui du système.
 - **Don't** employer `erreur` pour du texte.
-- **Don't** poser l'allure d'un système sur un autre : pas de capsules sous Windows, pas de
-  soulignement Fluent sous macOS.
+- **Don't** poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas
+  de capsules sous Windows, pas de soulignement Fluent sous macOS.
+- **Don't** remettre une bande, ni un second bouton plein, dans l'éditeur ou la sélection.
 - **Don't** chercher la police d'un autre système.
 - **Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un
-  glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024).
+  glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024) ; l'éditeur,
+  sous macOS aussi, montre les icônes dessinées.
 - **Don't** arrondir la capture ni la recadrer pour l'interface.
 
 ## Écarts connus
@@ -627,8 +678,8 @@ Ce qui n'est pas encore à l'image du système, ou pas encore vu :
   - la barre de titre teintée par DWM sous Windows 11.
 
   Les tests et les sondes passent ; l'essai revient à Yves.
-- **macOS, encore dessiné** : la fenêtre des réglages, la barre des menus, le bandeau de la
-  sélection, la vignette et le tiroir, avec son champ de recherche.
+- **macOS, encore dessiné** : la fenêtre des réglages, la barre des menus, la vignette et le
+  tiroir, avec son champ de recherche. L'éditeur et la sélection le sont par choix (ADR 0058).
 - **Matériaux** :
   - sous macOS, hors du chrome d'AppKit, pas de verre réel ;
   - ni Mica ni Acrylic sous Windows : le chrome en prend la couleur unie

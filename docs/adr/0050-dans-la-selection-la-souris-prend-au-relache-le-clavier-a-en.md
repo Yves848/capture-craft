@@ -1,7 +1,7 @@
 # ADR 0050 — Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre
 
 - **Date** : 2026-12-01
-- **Statut** : proposé
+- **Statut** : proposé, complété par ADR 0058 (les poignées d'une zone posée)
 - **Portée** : la sélection (issue #59) — ses modes et ses lettres (`Mode`,
   `app/src/selection.rs`), le moment où une zone se prend (`vue`), la dernière zone et le
   rapport ou la taille fixés (`DerniereZone`, `Contrainte`, gardés par `Chaine`,

@@ -1,6 +1,6 @@
 ---
 name: Capture-Craft
-description: L'éditeur d'annotation de Capture-Craft — chez lui sur chaque système, fait des contrôles de macOS sur un Mac, avec l'allure de Windows 11 ou de GNOME ailleurs, l'accent du système, et des icônes dessinées qui font le geste de leur outil.
+description: L'éditeur d'annotation de Capture-Craft — des contrôles flottants, les mêmes sous les trois systèmes, pour l'éditeur et la sélection ; l'allure de chaque système pour le reste ; l'accent du système, et des icônes dessinées qui font le geste de leur outil.
 colors:
   macos-clair-chrome: "#ffffff"
   macos-clair-toile: "#f6f6f6"
@@ -153,6 +153,22 @@ components:
     backgroundColor: "{colors.linux-clair-actif}"
     textColor: "{colors.linux-clair-texte}"
     rounded: "{rounded.linux-controle}"
+  flottant-bouton:
+    textColor: "texte"
+    rounded: "8px"
+    width: "36px"
+    height: "36px"
+  flottant-bouton-principal:
+    backgroundColor: "accent"
+    textColor: "sur_accent"
+    rounded: "8px"
+    width: "36px"
+    height: "36px"
+  flottant-pastille:
+    backgroundColor: "chrome"
+    textColor: "texte"
+    rounded: "10px"
+    height: "30px"
 ---
 
 # Design System: Capture-Craft
@@ -170,6 +186,8 @@ Rules:
 - The Named Role Rule. Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il
 - The One Family Rule. La police du système, deux graisses, ses tailles.
 - The Canvas Owns The Window Rule. Le chrome a une hauteur fixe ; tout le reste revient à
+- The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande : chaque bouton a
+- The One Filled Button Rule. Un seul contrôle est plein de l'accent par fenêtre : Copier.
 - The Drawn Icon Rule. Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
 - The Gesture Not Decoration Rule. Au survol, une icône fait le geste de son outil ; elle
 Elevation:
@@ -179,16 +197,18 @@ Elevation:
 Don't:
 - Don't nommer un bleu : l'accent est celui du système.
 - Don't employer `erreur` pour du texte.
-- Don't poser l'allure d'un système sur un autre : pas de capsules sous Windows, pas de
+- Don't poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas de
 - Don't chercher la police d'un autre système.
 - Don't remplacer une icône dessinée par une icône du système, une police d'icônes ou un
 - Don't arrondir la capture ni la recadrer pour l'interface.
 Map: app/src/apparence.rs
 Map: app/src/natif.rs
 Map: app/src/composants.rs
+Map: app/src/flottant.rs
 Map: app/src/icones.rs
 Map: app/src/plateforme.rs
 Map: app/src/appli.rs
 Map: docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md
 Map: docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md
+Map: docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md
 Full: .impeccable/design-full.md (read a section when you need its detail)

@@ -24,10 +24,10 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
 | [0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md) | La configuration de l'outil est un seul fichier JSON, logo compris, dans le dossier de configuration du système | proposé | 2026-11-19 |
 | [0020](0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) | Le filigrane est un tampon de sortie, posé par le cœur sur la capture, sous le cadre, jamais dans le document | proposé | 2026-11-19 |
-| [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé | 2026-11-19 |
+| [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé, revu en partie par ADR 0058 (l'éditeur et la sélection) | 2026-11-19 |
 | [0022](0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md) | La pixelisation lit ce qu'elle couvre ; l'aplat et la mosaïque restent destructeurs | proposé | 2026-11-20 |
 | [0023](0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) | La zone d'un masque : rectangle, ellipse ou contour sur la grille des pixels, couverte par le centre des pixels | proposé | 2026-11-20 |
-| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé, revu en partie par ADR 0041 (la barre des réglages) | 2026-11-20 |
+| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé, revu en partie par ADR 0041 (la barre des réglages) et ADR 0058 (la barre de l'éditeur) | 2026-11-20 |
 | [0025](0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) | L'interface parle par des catalogues typés, et sa langue se décide au lancement | proposé | 2026-11-20 |
 | [0026](0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) | La mise à jour se fait dans l'application, par les outils du système, et prend au relancement | proposé | 2026-11-20 |
 | [0027](0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) | Les agents pilotent Capture-Craft par un skill qui appelle ccraft, pas par un serveur MCP | proposé | 2026-11-20 |
@@ -44,7 +44,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
 | [0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) | Le texte se reconnaît par le moteur du système, les codes QR et l'ordre des lignes par le cœur | proposé | 2026-11-21 |
 | [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
-| [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé | 2026-11-21 |
+| [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé, revu en partie par ADR 0058 (la forme de la barre, AppKit sous macOS) | 2026-11-21 |
 | [0042](0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) | Le tampon contient son dessin, vectoriel ou bitmap : la version 6 du format | proposé | 2026-11-29 |
 | [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
@@ -53,13 +53,14 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé, amendé par l'ADR 0052 et l'ADR 0054 | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |
-| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé | 2026-12-01 |
+| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé, complété par ADR 0058 (les poignées d'une zone posée) | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 | [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
 | [0053](0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md) | Ctrl tenue, la capture va au presse-papiers seulement ; sa vignette la garde en mémoire le temps d'un délai | proposé | 2026-12-08 |
 | [0054](0054-sans-certificat-payant-chaque-version-declare-ses-executable.md) | Sans certificat payant, chaque version déclare ses exécutables Windows non signés | proposé | 2026-12-08 |
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
+| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | proposé | 2026-12-19 |
 
-<!-- Dernier numéro attribué : 56 -->
+<!-- Dernier numéro attribué : 58 -->
 

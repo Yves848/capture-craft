@@ -116,6 +116,29 @@ pub fn deplacer(zone: RectPx, de: [i64; 2], image: [u32; 2]) -> RectPx {
     }
 }
 
+/// `zone` étirée de `de` pixels par un de ses bords ou de ses coins (issue #83). `prise` dit
+/// lequel, sur chaque axe : -1 le bord gauche ou haut, 1 le droit ou bas, 0 aucun. Le bord
+/// d'en face ne bouge pas : la zone garde un pixel au moins, et s'arrête au bord de l'image.
+pub fn etirer(zone: RectPx, prise: [i8; 2], de: [i64; 2], image: [u32; 2]) -> RectPx {
+    let axe = |debut: u32, cote: u32, sens: i8, d: i64, max: u32| {
+        let (a, b) = (i64::from(debut), i64::from(debut) + i64::from(cote));
+        let (a, b) = match sens {
+            -1 => ((a + d).min(b - 1).max(0), b),
+            1 => (a, (b + d).min(i64::from(max)).max(a + 1)),
+            _ => (a, b),
+        };
+        (a as u32, (b - a) as u32)
+    };
+    let (x, largeur) = axe(zone.x, zone.largeur, prise[0], de[0], image[0]);
+    let (y, hauteur) = axe(zone.y, zone.hauteur, prise[1], de[1], image[1]);
+    RectPx {
+        x,
+        y,
+        largeur,
+        hauteur,
+    }
+}
+
 /// Le rectangle `zone` de l'image, rapporté au repère où le système place ses fenêtres :
 /// ce qui permet de dire quelle fenêtre la zone montrait.
 pub fn zone_dans_le_repere(zone: RectPx, image: [u32; 2], ecran: [f64; 4]) -> [f64; 4] {
@@ -539,6 +562,26 @@ mod tests {
             largeur,
             hauteur,
         }
+    }
+
+    /// Le bord d'en face ne bouge jamais : ni en butée sur l'image, ni quand la prise le
+    /// dépasse — la zone garde alors un pixel.
+    #[test]
+    fn etirer_une_zone_laisse_le_bord_d_en_face() {
+        let zone = rect(10, 20, 100, 50);
+        let image = [200, 100];
+        assert_eq!(etirer(zone, [-1, 0], [5, 9], image), rect(15, 20, 95, 50));
+        assert_eq!(etirer(zone, [1, 1], [-5, 10], image), rect(10, 20, 95, 60));
+        assert_eq!(
+            etirer(zone, [-1, -1], [-99, -99], image),
+            rect(0, 0, 110, 70)
+        );
+        assert_eq!(
+            etirer(zone, [1, 1], [999, 999], image),
+            rect(10, 20, 190, 80)
+        );
+        assert_eq!(etirer(zone, [-1, 0], [999, 0], image), rect(109, 20, 1, 50));
+        assert_eq!(etirer(zone, [0, 1], [0, -999], image), rect(10, 20, 100, 1));
     }
 
     #[test]

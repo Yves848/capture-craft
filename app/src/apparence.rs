@@ -9,6 +9,9 @@
 //! système dit en plus sa couleur d'accentuation et, sous macOS, ses couleurs à lui
 //! (`natif`).
 //!
+//! Deux endroits ont la même forme partout, et n'empruntent au système que ses teintes, sa
+//! police et son accent : l'éditeur et la sélection (`flottant`, issue #83, ADR 0058).
+//!
 //! Le thème — clair ou sombre — suit celui du système ; `CAPTURE_CRAFT_THEME` (`clair`,
 //! `sombre`) l'impose. `CAPTURE_CRAFT_SYSTEME` (`macos`, `windows`, `linux`) impose l'allure
 //! d'un autre système : pour la voir sans lui, sans rien changer de ce que l'application
@@ -111,9 +114,6 @@ pub struct Mesures {
     /// L'action principale au bout de sa rangée, à droite (macOS, GNOME) ; ou en tête, à
     /// gauche (Windows).
     pub action_principale_au_bout: bool,
-    /// La barre des modes de la sélection en haut de l'écran, comme l'Outil Capture de
-    /// Windows ; sinon en bas, comme celle de ⇧⌘5.
-    pub barre_des_modes_en_haut: bool,
     pub dialogue: Dialogue,
     /// macOS : la barre de titre est la barre d'outils, les boutons de la fenêtre y sont.
     pub barre_fondue: bool,
@@ -150,7 +150,6 @@ impl Mesures {
         grand_titre: 17.0,
         marge_barre: 8.0,
         action_principale_au_bout: true,
-        barre_des_modes_en_haut: false,
         dialogue: Dialogue::Alerte,
         barre_fondue: true,
         largeur_min_editeur: 920.0,
@@ -196,7 +195,6 @@ impl Mesures {
         grand_titre: 20.0,
         marge_barre: 10.0,
         action_principale_au_bout: false,
-        barre_des_modes_en_haut: true,
         dialogue: Dialogue::Contenu,
         barre_fondue: false,
         largeur_min_editeur: 860.0,
@@ -227,7 +225,6 @@ impl Mesures {
         grand_titre: 20.0,
         marge_barre: 6.0,
         action_principale_au_bout: true,
-        barre_des_modes_en_haut: false,
         dialogue: Dialogue::Adwaita,
         barre_fondue: false,
         largeur_min_editeur: 840.0,

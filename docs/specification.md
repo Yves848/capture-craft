@@ -67,8 +67,9 @@ mémoire. L'outil doit les deux.
   (issue #78, [ADR 0056](adr/0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md)).
 - Écrans figés pendant la sélection ; réticule, loupe, dimensions affichées, taille imposée,
   rapport d'aspect verrouillé — un carré si ⇧ est tenue —, reprise de la dernière zone, que
-  les flèches déplacent au pixel ; l'écran entier se prend aussi depuis la sélection (issue
-  #59).
+  les flèches déplacent au pixel et que ses poignées étirent
+  ([ADR 0058](adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md), issue #83) ;
+  l'écran entier se prend aussi depuis la sélection (issue #59).
 - La couleur sous le pointeur : la loupe cerne un pixel et écrit sa couleur, `#rrvvbb` comme
   dans le document ; **C** la copie, la sélection se ferme sans rien ranger, et la main
   revient à l'application d'avant (issue #66).

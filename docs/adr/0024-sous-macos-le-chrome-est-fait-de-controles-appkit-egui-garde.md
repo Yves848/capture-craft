@@ -1,7 +1,7 @@
 # ADR 0024 — Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu
 
 - **Date** : 2026-11-20
-- **Statut** : proposé, revu en partie par ADR 0041 (la barre des réglages)
+- **Statut** : proposé, revu en partie par ADR 0041 (la barre des réglages) et ADR 0058 (la barre de l'éditeur)
 - **Portée** : l'application sous macOS — `app/src/chrome.rs` (la description du chrome,
   commune), `app/src/appkit.rs` (sa réalisation en AppKit), et chaque fenêtre qui y passe.
   Revient sur l'[ADR 0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)
