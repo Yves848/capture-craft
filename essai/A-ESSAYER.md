@@ -58,9 +58,9 @@ et sous Linux. C'est ce qui suit chaque capture, même si tu avais coché « Cop
    exactement où elle était ;
 7. trace une zone tout en haut de l'écran : les outils passent en bas.
 
-**Jamais vu** : l'écran du Mac, un vrai Hyprland, et un vrai Windows. Sur le Mac, quitte d'abord la
-version d'essai qui tourne, par le menu de son icône : elles ont toutes le même identifiant, et macOS
-peut ramener l'ancienne au lieu d'ouvrir la nouvelle.
+Essayé par Yves sur le Mac le 2026-12-19 (`4bc47c4`). **Jamais vu** : un vrai Hyprland, et un vrai
+Windows. Sur le Mac, quitte d'abord la version d'essai qui tourne, par le menu de son icône : elles
+ont toutes le même identifiant, et macOS peut ramener l'ancienne au lieu d'ouvrir la nouvelle.
 
 **La capture sous Linux** ([issue #82](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/82)).
 Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à son propre outil :

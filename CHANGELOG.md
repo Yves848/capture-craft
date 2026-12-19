@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.17.1] — 2026-12-19
+
+La zone tracée s’annote sur l’écran, aussi chez qui avait coché « Copier l’image » avant la 0.17.0.
+Les documents s’écrivent comme avant. Les exécutables Windows de cette version sont non signés.
+
 ### Corrigé
 
 - L’annotation sur l’écran restait cachée à qui avait coché « Copier l’image » avant la 0.17.0 : la
