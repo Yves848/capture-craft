@@ -60,6 +60,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0054](0054-sans-certificat-payant-chaque-version-declare-ses-executable.md) | Sans certificat payant, chaque version déclare ses exécutables Windows non signés | proposé | 2026-12-08 |
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
+| [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
 
-<!-- Dernier numéro attribué : 56 -->
+<!-- Dernier numéro attribué : 57 -->
 
