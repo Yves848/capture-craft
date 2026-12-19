@@ -19,7 +19,7 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 7 | L'[ombre](#lombre--version-7), `ombre`, de la ligne, de la flèche, du rectangle, de l'ellipse, du crayon, du texte sans fond, de l'étape et du tampon ([ADR 0046](adr/0046-un-theme-est-un-style-par-outil-dans-la-configuration-l-ombr.md)) | **figée** par la 0.11.0 |
 | 8 | Les profils de [flèche](#la-flèche) effilé et ouvert, `profil` | **figée** par la 0.13.0 |
 | 9 | Les profils de [flèche](#la-flèche) élégant et chevron, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | **figée** par la 0.14.0 |
-| 10 | Le [rognage](#le-rognage--version-10), `rognage` : la part de la capture qui reste ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)) | ouverte |
+| 10 | Le [rognage](#le-rognage--version-10), `rognage` : la part de la capture qui reste ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)) | **figée** par la 0.16.0 |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès

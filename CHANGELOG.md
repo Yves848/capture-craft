@@ -5,8 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
-Un document recadré requiert cette version ; les précédentes le refusent et le disent. Les autres
-documents s’écrivent comme avant.
+## [0.16.0] — 2026-12-19
+
+Un document recadré requiert Capture-Craft 0.16.0 ; les versions précédentes le refusent et le
+disent. Les autres documents s’écrivent comme avant. Les exécutables Windows de cette version sont
+non signés.
 
 ### Ajouté
 
