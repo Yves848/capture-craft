@@ -90,7 +90,7 @@
     "ouverture": {
       "titre": "Un geste, deux systèmes.",
       "phrase": "Figez l’écran, prenez une zone, annotez-la, sur Mac comme sur PC.",
-      "linux": "Sous Linux : la capture demande Hyprland",
+      "linux": "Sous Linux : la capture aussi, avec Hyprland",
       "note": "Version {{config version}}, au code ouvert, sans compte.",
       "ecran": "L’éditeur de Capture-Craft, dessiné. Sur la capture d’un ticket : un projecteur sur le bouton Enregistrer, deux étapes numérotées, une loupe reliée à la roue d’attente, une bulle « Rien ne se passe » et une mosaïque sur l’adresse électronique."
     },
@@ -228,7 +228,7 @@
       "titre": "Les autres questions",
       "systemes": {
         "q": "Sur quels systèmes ?",
-        "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Linux, sur processeur Intel ou AMD aussi ; la capture y demande Hyprland, le bureau d’Omarchy."
+        "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Linux, sur processeur Intel ou AMD : la capture demande Hyprland, celui d’Omarchy par exemple ; le reste marche sur tous les bureaux."
       },
       "masque": {
         "q": "Le masque cache-t-il vraiment ?",
@@ -236,7 +236,7 @@
       },
       "texte": {
         "q": "Peut-on copier le texte d’une capture ?",
-        "r": "Oui. Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, et un code QR donne son contenu. La lecture est celle du système ; sous Linux, c’est celle de Tesseract, à installer."
+        "r": "Oui. Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, et un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer."
       },
       "epingle": {
         "q": "Peut-on garder une capture sous les yeux ?",
@@ -277,7 +277,7 @@
       },
       "prevu": {
         "titre": "Prévu",
-        "liste": "<li>Retirer une bande au milieu d’une capture</li>"
+        "liste": "<li>Annotation sur l’écran figé, sans ouvrir l’éditeur</li><li>Retirer une bande au milieu d’une capture</li>"
       }
     },
     "plaque": {
@@ -307,7 +307,7 @@
       "b": "Tracez la zone. La cote, sur son bord, donne la taille de l’image en pixels réels ; la loupe montre les pixels un à un, pour tomber juste.",
       "c": "Relâchez : la capture est rangée dans la bibliothèque, et la vignette paraît dans le coin de l’écran.",
       "note": "<kbd>Échap</kbd> annule tout, sans rien ranger. <kbd>L</kbd> reprend la dernière zone : ses huit poignées l’étirent, <kbd>Entrée</kbd> la prend. Une zone s’arrête au bord de l’écran où elle commence : sur deux écrans de densités différentes, une image à cheval serait floue d’un côté.",
-      "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, c’est celle de Tesseract, à installer.",
+      "texte": "<strong>Le texte plutôt que l’image.</strong> Pendant la sélection, <kbd>T</kbd> passe en mode texte : la zone tracée devient du texte dans le presse-papiers, avec ses sauts de ligne, ou sur une seule ligne si <kbd>⇧</kbd> est tenue en lâchant. Une carte le montre, et recopie l’autre façon d’un clic. Un code QR donne son contenu. La lecture est celle du système ; sous Linux, celle de Tesseract, à installer.",
       "prereglages": "<strong>Les préréglages</strong> se règlent avec le reste, dans le groupe <em>Après la capture</em> : un nom, un raccourci, le mode où s’ouvre la sélection (zone ou fenêtre), et ce qui suit la capture : la vignette, la copie de l’image, l’éditeur. « Zone puis copier » se fait d’un geste ; sous macOS, la main revient ensuite à l’application d’avant, où coller. Le même groupe règle ce qui suit chaque capture faite au raccourci habituel."
     },
     "fenetre": {
@@ -429,7 +429,7 @@
     "chapeau": "Pour macOS, Windows et Linux. Les archives se téléchargent sans compte ; le code est ouvert, et se construit aussi depuis les sources.",
     "mac": "macOS 14 ou plus récent, sur processeur Apple. L’application est signée et notarisée : glissez-la dans le dossier Applications, puis ouvrez-la d’un double-clic.",
     "win": "Windows 11, sur processeur Intel ou AMD. L’application n’est pas signée : au premier lancement, Windows avertit. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
-    "linux": "Sur processeur Intel ou AMD. La capture demande Hyprland, le bureau d’Omarchy, et <code>grim</code> ; la lecture du texte, <code>tesseract</code>. Sur un autre bureau, vous avez l’éditeur, la bibliothèque et la ligne de commande.",
+    "linux": "Sur processeur Intel ou AMD. La capture demande Hyprland, celui d’Omarchy par exemple, avec <code>grim</code>, et <code>tesseract</code> pour lire le texte. Sur un autre bureau : l’éditeur, la bibliothèque et la ligne de commande.",
     "bouton-mac": "Télécharger pour macOS",
     "bouton-win": "Télécharger pour Windows",
     "bouton-linux": "Télécharger pour Linux",

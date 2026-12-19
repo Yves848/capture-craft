@@ -38,7 +38,7 @@ tag=v$version
 # version : /-/releases/permalink/latest/downloads/<chemin> mène toujours à la dernière.
 archives="capture-craft-$version-macos-arm64.zip|capture-craft-macos-arm64.zip|macOS 14 ou plus récent, Mac à puce Apple
 capture-craft-$version-windows-x86_64.zip|capture-craft-windows-x86_64.zip|Windows 11, processeur Intel ou AMD
-capture-craft-$version-linux-x86_64.tar.gz|capture-craft-linux-x86_64.tar.gz|Linux x86_64, la capture demande Hyprland"
+capture-craft-$version-linux-x86_64.tar.gz|capture-craft-linux-x86_64.tar.gz|Linux x86_64, la capture sous Hyprland"
 fichiers=$(printf '%s\n' "$archives" | cut -d'|' -f1)
 
 if [ "$essai" = 1 ]; then

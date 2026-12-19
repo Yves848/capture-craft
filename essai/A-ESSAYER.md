@@ -64,6 +64,8 @@ Sur la machine Omarchy, `linux/capture-craft`. Omarchy donne `Impr. écran` à s
 l'accueil le dit. Pour la donner à Capture-Craft, ajoute à `~/.config/hypr/bindings.lua` la ligne
 `hl.unbind("PRINT")` : l'application la prend seule, sans être relancée. Puis :
 
+0. dans les réglages, « Après la capture », coche « Montrer la vignette » à la place d'« Annoter
+   sur l'écran » : les gestes qui suivent partent d'elle ;
 1. `Impr. écran`, trace une zone : la vignette paraît dans un coin, le bureau reste clair, et la
    flèche du pointeur n'est pas dans l'image ;
 2. recommence, avec `W` pour une fenêtre, `F` pour l'écran, `T` pour lire le texte, `C` pour la
@@ -75,8 +77,8 @@ l'accueil le dit. Pour la donner à Capture-Craft, ajoute à `~/.config/hypr/bin
 6. ouvre l'éditeur et lâche une image dessus.
 
 Vu sur un Hyprland à part, avec les réglages d'Omarchy et deux écrans, par
-`scripts/banc-linux/verifier.py`. **Jamais vu** : la barre d'Omarchy elle-même, une vraie souris,
-et deux vrais écrans de densités différentes.
+`scripts/banc-linux/verifier.py`. Essayé par Yves sur t470 le 2026-12-19 : la capture d'une zone, la
+vignette et l'icône de la barre marchent. **Jamais vu** : deux vrais écrans de densités différentes.
 
 **L'éditeur et la sélection, à la manière de l'outil de capture d'Omarchy**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). À comparer avec
@@ -88,7 +90,7 @@ l'image de l'issue, sur le Mac, sur un PC et sous Linux :
 2. rétrécis la fenêtre jusqu'au bout : les outils se rangent dans un menu, rien ne se
    chevauche. Sur le Mac, regarde aussi la barre de titre, au-dessus des boutons ;
 3. lance une capture : les modes sont en haut de l'écran, la consigne en bas. Trace une zone :
-   la consigne s'efface, et la capture part quand tu lâches, comme avant ;
+   la consigne s'efface, et la zone s'annote sur place quand tu lâches ;
 4. relance une capture et appuie sur **L** : la dernière zone revient avec huit poignées.
    Tire un coin, puis un bord ; `Entrée` la prend.
 

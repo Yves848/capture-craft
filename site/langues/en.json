@@ -90,7 +90,7 @@
     "ouverture": {
       "titre": "One gesture, two systems.",
       "phrase": "Freeze the screen, take a region, annotate it, on Mac or PC.",
-      "linux": "On Linux: capture needs Hyprland",
+      "linux": "On Linux: capture too, with Hyprland",
       "note": "Version {{config version}}, open source, no account.",
       "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
     },
@@ -228,7 +228,7 @@
       "titre": "Other questions",
       "systemes": {
         "q": "Which systems?",
-        "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. Linux, on Intel or AMD processors too; capture there needs Hyprland, Omarchy’s desktop."
+        "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. Linux, on Intel or AMD processors: capture needs Hyprland, such as the one in Omarchy; everything else works on any desktop."
       },
       "masque": {
         "q": "Does the mask really hide?",
@@ -236,7 +236,7 @@
       },
       "texte": {
         "q": "Can I copy the text in a capture?",
-        "r": "Yes. While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, and a QR code gives its content. Recognition is the system’s own; on Linux, it is Tesseract’s, which you install."
+        "r": "Yes. While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, and a QR code gives its content. Recognition is the system’s own; on Linux, it is Tesseract’s, to be installed."
       },
       "epingle": {
         "q": "Can I keep a capture in sight?",
@@ -277,7 +277,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Cutting a strip out of the middle of a capture</li>"
+        "liste": "<li>Annotating on the frozen screen, without opening the editor</li><li>Cutting a strip out of the middle of a capture</li>"
       }
     },
     "plaque": {
@@ -307,7 +307,7 @@
       "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
       "c": "Release: the capture is filed in the library, and the thumbnail appears in the corner of the screen.",
       "note": "<kbd>Esc</kbd> cancels everything, filing nothing. <kbd>L</kbd> brings back the last region: its eight handles stretch it, <kbd>Enter</kbd> takes it. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
-      "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, which you install.",
+      "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, to be installed.",
       "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
@@ -429,7 +429,7 @@
     "chapeau": "For macOS, Windows and Linux. The archives download without an account; the code is open, and also builds from source.",
     "mac": "macOS 14 or later, on Apple silicon. The app is signed and notarized: drag it into the Applications folder, then open it with a double-click.",
     "win": "Windows 11, on Intel or AMD processors. The app isn’t signed: on first launch, Windows shows a warning. Click “More info”, then “Run anyway”.",
-    "linux": "On Intel or AMD processors. Capture needs Hyprland, Omarchy’s desktop, and <code>grim</code>; reading text needs <code>tesseract</code>. On any other desktop, you get the editor, the library and the command line.",
+    "linux": "On Intel or AMD processors. Capture needs Hyprland, such as the one in Omarchy, with <code>grim</code>, and <code>tesseract</code> to read text. On any other desktop: the editor, the library and the command line.",
     "bouton-mac": "Download for macOS",
     "bouton-win": "Download for Windows",
     "bouton-linux": "Download for Linux",
