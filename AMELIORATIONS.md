@@ -107,11 +107,12 @@ Vu marcher : les tests, vingt-trois gardes vues rouges sur le code d'avant, quat
 copie jetable ; sur l'écran virtuel, dans les trois allures, une zone tracée puis rendue.
 
 La 0.16.0, publiée le 2026-12-19, porte les contrôles flottants et le recadrage, sans
-l'annotation sur l'écran. Essayée sur le Mac le même jour, celle-ci est ce qu'Yves voulait ; il a
-demandé de la publier dans la 0.17.0.
+l'annotation sur l'écran. La 0.17.0, publiée le même jour à la demande d'Yves, la porte : une zone
+tracée, annotée et gardée depuis les paquets Linux, sur écran virtuel, et Windows, sous Wine.
 
-**Reste** : une capture de l'interface depuis chaque paquet de la 0.17.0, et l'essai d'Yves sous
-Linux et Windows.
+**Reste** : l'essai de l'annotation par Yves sous les trois systèmes — le Mac n'a lancé aucune
+version qui la porte —, et une capture depuis le paquet macOS. Vu en chemin, plus ancien : sous
+Windows, l'écran figé descend d'un pixel (#84) ; un arrêt à l'ouverture de la sélection (#85).
 
 ### A-53 — La capture pour le presse-papiers seulement
 
