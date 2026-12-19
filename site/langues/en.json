@@ -126,18 +126,14 @@
         "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>W</kbd> takes a window, <kbd>T</kbd> reads the text."
       },
       "e3": {
-        "titre": "The thumbnail appears.",
-        "texte": "The capture is already filed. In the corner of the screen: copy, drag, annotate, or pin the image above everything."
+        "titre": "Annotate in place.",
+        "texte": "The region stays where it is, the rest of the screen dims, and the tools float above. One letter per tool; the handles resize the region at any time. The address is masked with a mosaic, never a blur."
       },
       "e4": {
-        "titre": "Annotate.",
-        "texte": "One letter per tool, their settings in menus on the same row. The address is masked with a mosaic, never a blur."
-      },
-      "e5": {
         "titre": "Paste. Find it again.",
-        "texte": "The image goes into the ticket flattened, and stays in the library with its app, its window and its time."
+        "texte": "<kbd>Enter</kbd> copies the flattened image, ready for the ticket, and files it in the library with its app, its window and its time. Only the region is kept, never the rest of the screen."
       },
-      "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, the thumbnail appears in the corner, the editor annotates the capture, then it joins the library.",
+      "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, it is annotated in place under translucent tools, then it joins the library.",
       "consigne": {
         "zone": "Draw a region",
         "fenetre": "<kbd>W</kbd> a window",
@@ -148,7 +144,8 @@
       "bibliotheque": "Library",
       "chercher": "Search",
       "mois": "November 2026",
-      "provenance": "Today, 2:02 PM"
+      "provenance": "Today, 2:02 PM",
+      "etat": "1500 × 1130 px · 5 annotations · Enter: copy · Esc: close"
     },
     "outils": {
       "titre": "What does each letter do?",
@@ -240,7 +237,7 @@
       },
       "epingle": {
         "q": "Can I keep a capture in sight?",
-        "r": "Pinned from the thumbnail, it stays above everything while you work elsewhere. The scroll wheel enlarges it, a double-click annotates it, <kbd>Esc</kbd> closes it; locked, it lets clicks pass through."
+        "r": "Pinned from the screen or the thumbnail, it stays above everything while you work elsewhere. The scroll wheel enlarges it, a double-click annotates it, <kbd>Esc</kbd> closes it; locked, it lets clicks pass through."
       },
       "prereglages": {
         "q": "Can I capture and copy in one gesture?",
@@ -269,7 +266,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>The same editor and selection on every system, in its own colours</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Annotating in place, on the frozen screen; only the region is kept</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>The same editor and selection on every system, in its own colours</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -277,7 +274,7 @@
       },
       "prevu": {
         "titre": "Planned",
-        "liste": "<li>Annotating on the frozen screen, without opening the editor</li><li>Cutting a strip out of the middle of a capture</li>"
+        "liste": "<li>Cutting a strip out of the middle of a capture</li>"
       }
     },
     "plaque": {
@@ -305,10 +302,10 @@
       "titre": "Capture a region",
       "a": "Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows and Linux. Every screen freezes, menu bar and taskbar included.",
       "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
-      "c": "Release: the capture is filed in the library, and the thumbnail appears in the corner of the screen.",
+      "c": "Release: the region stays in place, and you annotate it there.",
       "note": "<kbd>Esc</kbd> cancels everything, filing nothing. <kbd>L</kbd> brings back the last region: its eight handles stretch it, <kbd>Enter</kbd> takes it. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
       "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, to be installed.",
-      "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
+      "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: annotating on the screen, the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
       "titre": "Capture a window",
@@ -317,9 +314,22 @@
       "c": "Click: the window is taken, and the capture carries its app’s name.",
       "note": "The window comes out cut out: its rounded corners, on a transparent background, with its shadow. Whatever covered it at that moment is in the image. A window cut by the edge of the screen, or covering it, is not cut out; turning off <em>Cut out captured windows</em> in the settings leaves every window as it is. Capture-Craft’s own editor, library and settings are captured the same way."
     },
+    "sur-place": {
+      "titre": "Annotate in place",
+      "texte": "The region you have just drawn does not move: you annotate it on the frozen screen, at its own size, and the rest of the screen dims. The tools float at the top, or at the bottom when the region is beneath them. Only the region is saved, never the rest of the screen.",
+      "copier": "<kbd>Enter</kbd>",
+      "copier-texte": "Copies the annotated image, files it in the library, and gives the screen back.",
+      "enregistrer": "<kbd>⌘</kbd> <kbd>S</kbd>, <kbd>Ctrl</kbd> <kbd>S</kbd>",
+      "enregistrer-texte": "Files it in the library, without copying.",
+      "epingler": "<kbd>⌘</kbd> <kbd>P</kbd>, <kbd>Ctrl</kbd> <kbd>P</kbd>",
+      "epingler-texte": "Files it, and pins the image exactly where it was.",
+      "fermer": "<kbd>Esc</kbd>",
+      "fermer-texte": "Closes without keeping anything, after asking if you had annotated.",
+      "zone": "<strong>The eight handles</strong> resize the region with any tool. Holding <kbd>Space</kbd> hides the controls, long enough to see what they cover."
+    },
     "vignette": {
       "titre": "The thumbnail",
-      "texte": "After each capture, a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next. Unless <kbd>Ctrl</kbd>, <kbd>⌃</kbd> on macOS, is held while taking it: the image then goes to the clipboard only, nothing is filed, and its card offers to annotate or save it before closing by itself, after five seconds by default.",
+      "texte": "Optional. In the settings, under <em>After capture</em>, tick <em>Show the thumbnail</em> instead of <em>Annotate on the screen</em>: the capture is filed as soon as you release, and a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next. Unless <kbd>Ctrl</kbd>, <kbd>⌃</kbd> on macOS, is held while taking it: the image then goes to the clipboard only, nothing is filed, and its card offers to annotate or save it before closing by itself, after five seconds by default.",
       "copier": "Copy",
       "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the thumbnail under the pointer, otherwise the latest.",
       "copier-et-fermer": "Copy &amp; Close",
@@ -334,8 +344,8 @@
       "epingler-texte": "The image stays above everything while you work elsewhere. Drag it to move it; the scroll wheel resizes it, <kbd>⌥</kbd> or <kbd>Alt</kbd> with the wheel sets its opacity; a double-click annotates it, <kbd>Esc</kbd> closes it. Its right-click menu sets its corners, border and shadow, and locks it: clicks then pass through. The icon’s menu can also pin a file, or the clipboard."
     },
     "annoter": {
-      "titre": "Annotate",
-      "texte": "The editor opens on the capture. Each tool has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. <em>Copy</em> puts the annotated capture on the clipboard and keeps the editor open. <em>Copy &amp; Close</em> closes the view once the capture has been copied. Saving updates the library image, flattened.",
+      "titre": "The editor",
+      "texte": "The editor reopens a capture from the library, a thumbnail or a file. Its tools are the ones you annotate in place with. Each has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. <em>Copy</em> puts the annotated capture on the clipboard and keeps the editor open. <em>Copy &amp; Close</em> closes the view once the capture has been copied. Saving updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
       "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon’s menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",

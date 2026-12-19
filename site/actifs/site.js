@@ -132,8 +132,8 @@
   }
 
   // ---------------------------------------------------------------- la chaîne --
-  // L'écran reste à côté des cinq temps ; celui qui passe au milieu de la fenêtre le règle.
-  // Sans script, sous 60rem, l'écran montre l'éditeur, et les cinq temps se lisent à la suite.
+  // L'écran reste à côté des quatre temps ; celui qui passe au milieu de la fenêtre le règle.
+  // Sans script, sous 60rem, l'écran montre la zone annotée, et les quatre temps se lisent à la suite.
   var chaine = doc.querySelector('[data-chaine]');
   if (chaine && 'IntersectionObserver' in window) {
     var ecran = chaine.querySelector('[data-chaine-ecran]');
@@ -141,7 +141,7 @@
     var large = matchMedia('(min-width: 60.0625rem)');
     var poser = function (li) {
       temps.forEach(function (x) { x.classList.toggle('est-courant', x === li); });
-      ecran.setAttribute('data-temps', li ? li.getAttribute('data-temps') : '4');
+      ecran.setAttribute('data-temps', li ? li.getAttribute('data-temps') : '3');
     };
     var ioChaine = new IntersectionObserver(function (entrees) {
       if (!large.matches) return;

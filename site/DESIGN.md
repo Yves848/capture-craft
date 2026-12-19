@@ -257,8 +257,8 @@ recopie (code, arborescence), et un seul bleu, celui de l'icône. Derrière l'ou
 tête de la page Télécharger, un champ de caractères ASCII figure l'écran figé, clairsemé sous
 le texte, dense vers l'éditeur.
 
-Le signe du site est **la chaîne** : un écran épinglé à côté de ses cinq temps (l'écran se
-fige, la zone, la vignette, l'éditeur annoté, la bibliothèque), réglé par le temps qui passe au
+Le signe du site est **la chaîne** : un écran épinglé à côté de ses quatre temps (l'écran se
+fige, la zone, l'annotation sur place, la bibliothèque), réglé par le temps qui passe au
 milieu de la fenêtre. Les écrans de l'application sont dessinés en HTML et SVG, dans la palette
 de l'application et non dans celle du site.
 
@@ -453,7 +453,7 @@ marge, filets de 1 px) et dans les mentions.
 - **Au-dessous de 75rem** : la chaîne passe à 5/7 ; « Ce qu'il n'y a pas » à deux colonnes.
 - **Au-dessous de 60rem** : toutes les grilles à deux colonnes s'empilent, les archives aussi.
   La masthead passe sur deux rangées (marque et langues, puis les liens). L'écran de la chaîne
-  n'est plus collant : il passe au-dessus des cinq temps, montre l'éditeur annoté, et les
+  n'est plus collant : il passe au-dessus des quatre temps, montre la zone annotée, et les
   temps se lisent à la suite, tous à pleine encre. Le sommaire du guide n'est plus collant.
 - **Au-dessous de 40rem** : « Ce qu'il n'y a pas » en une colonne ; le bloc à deux systèmes
   s'empile ; les boutons d'outils de l'essai ne gardent que leur icône et leur lettre ; les
@@ -482,7 +482,7 @@ un rebord et s'enfoncent. Les écrans dessinés gardent les ombres de l'applicat
 - **Touche enfoncée** (`--shadow-key-press` : ombre intérieure de 1/2 px) : appui, et outil
   choisi du sélecteur.
 - **Plateau** (`--shadow-tray` : ombre intérieure à 8 %) : le plateau du sélecteur d'outils.
-- **Écrans de l'application** (`--app-carte`, `app-ombre`) : la vignette, l'éditeur et la
+- **Écrans de l'application** (`--app-carte`, `app-ombre`) : l'éditeur et la
   bibliothèque posés dans l'écran de la chaîne, la capture dans l'éditeur dessiné et dans
   l'écran du sélecteur.
 
@@ -575,21 +575,20 @@ mono, Règles, Grille, Aimant). Tout est mesuré en `em`, et l'`em` suit la larg
 (`clamp(8px, 1.5cqi, 14px)`). Il est `aria-hidden` et décrit par une légende cachée.
 
 ### La chaîne
-Une liste de cinq temps numérotés par compteur CSS, et en face un écran 16/10 en panneau coupé,
+Une liste de quatre temps numérotés par compteur CSS, et en face un écran 16/10 en panneau coupé,
 collant (`position: sticky`). Un `IntersectionObserver` (marge de -48 % en haut et en bas)
 désigne le temps qui passe au milieu de la fenêtre : il devient courant (numéro bleu, texte à
-pleine encre, les autres en `muted`) et règle `data-temps` de l'écran, de 1 à 5 :
+pleine encre, les autres en `muted`) et règle `data-temps` de l'écran, de 1 à 4 :
 1. **L'écran se fige** : voile sur l'écran, HUD de consigne en haut (« Trace une zone »,
    F une fenêtre, T du texte, Échap pour annuler), viseur.
 2. **La zone** : la sélection découpée dans le voile, cadre blanc, étiquette de cote
    « 1500 × 1130 » en mono, loupe à pixels.
-3. **La vignette** : en bas à droite, avec Copier et Annoter, fermer et épingler ; elle monte
-   de 6 % en arrivant.
-4. **L'éditeur annoté** : l'éditeur plein écran, flèche active, annotations posées.
-5. **La bibliothèque** : six vignettes, la nouvelle cerclée de bleu d'application.
+3. **L'annotation sur place** : la zone, ses huit poignées et ses annotations ; la barre de
+   l'éditeur en haut et son état en bas, sans bande, à 78 % d'opacité, comme dans l'application.
+4. **La bibliothèque** : six vignettes, la nouvelle cerclée de bleu d'application.
 
 Les couches passent en fondu d'opacité de 420 ms. L'observateur n'agit qu'au-dessus de 60rem ;
-au-dessous et sans script, l'écran reste sur le temps 4.
+au-dessous et sans script, l'écran reste sur le temps 3.
 
 ### Sélecteur d'outils
 Cinq touches radio (Projecteur P, Loupe G, Bulle D, Numéro N, Masque M) sur un plateau
@@ -680,7 +679,7 @@ Trois durées (`--dur-micro` 120 ms pour un appui, `--dur-short` 220 ms pour un 
 (`cubic-bezier(0.16, 1, 0.3, 1)`). Les icônes font le geste de leur outil au survol ou au
 focus de leur hôte : 180 ms à l'aller, 140 ms au retour, en sortie cubique. Sous
 `prefers-reduced-motion`, toutes les transitions tombent à 0,01 ms, les touches ne montent
-plus au survol, la vignette ne monte plus, le champ de signes est une image fixe. La chaîne
+plus au survol, le champ de signes est une image fixe. La chaîne
 change encore de temps au défilement, sans fondu.
 
 ### Named Rules
