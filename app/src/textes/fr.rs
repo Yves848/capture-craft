@@ -370,7 +370,7 @@ pub static TEXTES: Textes = Textes {
                  annuler"
             )
         },
-        consigne_posee: "Flèches : 1 px, ⇧ 10 · Entrée ou clic : capturer · Échap pour annuler",
+        consigne_posee: "Poignées : étirer · Flèches : 1 px, ⇧ 10 · Entrée ou clic : capturer · Échap pour annuler",
         sans_derniere: "Pas encore de zone à reprendre · Échap pour annuler",
         libre: "Libre",
         largeur: "largeur",

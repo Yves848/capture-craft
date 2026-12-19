@@ -4,6 +4,7 @@
 //
 //   node scripts/captures/capturer.mjs [--langue fr|en] [--theme clair|sombre]
 //                                      [--vue editeur|bibliotheque|reglages] [--sortie DOSSIER]
+//                                      [--allure macos|windows|linux]
 //
 // Sous Linux, la capture de l'application est factice : on la lance donc sur un écran virtuel
 // (Xvfb) où xwd lit sa fenêtre.
@@ -52,7 +53,7 @@ const VUES = {
     taille: [1000, 700],
     document: true,
     depuis: EDITEUR,
-    clic: () => [198, 69], // la fenêtre de la bibliothèque, en haut du tiroir
+    clic: () => [198, 78], // la fenêtre de la bibliothèque, en haut du tiroir
     calme: 1000,
   },
   reglages: {
@@ -273,7 +274,7 @@ function emmenager(maison, langue, ccraft, travail) {
   return join(bibliotheque, garnir(join(maison, bibliotheque), langue, ccraft, travail));
 }
 
-async function capturer(vue, { langue, theme, sortie, application, travail, modele, premiere, display }) {
+async function capturer(vue, { langue, theme, allure, sortie, application, travail, modele, premiere, display }) {
   const { titre, taille, document, depuis, clic, molette, calme } = VUES[vue];
   // Une copie neuve par vue : ce qu'une fenêtre écrit ne change pas l'image de la suivante.
   const maison = join(travail, 'maison');
@@ -291,6 +292,7 @@ async function capturer(vue, { langue, theme, sortie, application, travail, mode
     TZ: 'Europe/Brussels',
     WINIT_X11_SCALE_FACTOR: String(ECHELLE),
     CAPTURE_CRAFT_THEME: theme,
+    CAPTURE_CRAFT_SYSTEME: allure,
   };
   const processus = spawn('bwrap', [
     '--die-with-parent', '--unshare-pid', '--clearenv',
@@ -328,7 +330,7 @@ async function capturer(vue, { langue, theme, sortie, application, travail, mode
     await arret;
   }
   mkdirSync(sortie, { recursive: true });
-  const fichier = join(sortie, `${vue}-${langue}${theme === 'sombre' ? '-sombre' : ''}.png`);
+  const fichier = join(sortie, `${vue}-${langue}${allure === 'linux' ? '' : `-${allure}`}${theme === 'sombre' ? '-sombre' : ''}.png`);
   renameSync(provisoire, fichier);
   console.log(fichier);
 }
@@ -345,11 +347,13 @@ async function main() {
       langue: { type: 'string' },
       theme: { type: 'string', default: 'clair' },
       vue: { type: 'string' },
+      allure: { type: 'string', default: 'linux' },
       sortie: { type: 'string', default: join(RACINE, 'site', 'actifs', 'images', 'captures') },
     },
   });
   const langues = choisir('langue', values.langue, LANGUES);
   const [theme] = choisir('theme', values.theme, ['clair', 'sombre']);
+  const [allure] = choisir('allure', values.allure, ['macos', 'windows', 'linux']);
   const vues = choisir('vue', values.vue, Object.keys(VUES));
   if (process.platform !== 'linux') throw new Error('à lancer sous Linux : Xvfb n\'est pas ailleurs');
   exiger(['cargo', 'bwrap', 'Xvfb', 'xdotool', 'xwd', 'magick']);
@@ -366,7 +370,7 @@ async function main() {
     const { display, fermer } = await ecran();
     try {
       for (const vue of vues) {
-        await capturer(vue, { langue, theme, sortie: resolve(values.sortie), application, travail, modele, premiere, display });
+        await capturer(vue, { langue, theme, allure, sortie: resolve(values.sortie), application, travail, modele, premiere, display });
       }
     } finally {
       fermer();
