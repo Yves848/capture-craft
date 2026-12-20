@@ -431,8 +431,12 @@ pub struct SurLEcran {
 /// La fenêtre d'accueil.
 pub struct Accueil {
     pub sous_titre: S,
+    /// Ce que font la première et la dernière action ; celle du milieu dit où est la bibliothèque.
+    pub capturer_detail: S,
+    pub editeur_detail: S,
+    /// En bas, quand le raccourci répond : « ⇧⌘4 prêt ».
+    pub pret: fn(&str) -> String,
     pub reessayer: S,
-    pub bibliotheque: fn(&str) -> String,
     pub bibliotheque_introuvable: fn(&str) -> String,
     pub configuration_illisible: fn(&str) -> String,
     /// Où le filigrane est posé : « à la copie », « à l'enregistrement », les deux.
@@ -602,6 +606,10 @@ pub struct Bibliotheque {
     pub ouvrir_dans_l_editeur: S,
     pub ouvrir_la_fenetre: S,
     pub chercher: S,
+    /// Ce que font les touches que le pied de la fenêtre montre : ⌘F, ⌘A, ⌘⌫.
+    pub chercher_court: S,
+    pub tout_choisir: S,
+    pub corbeille: S,
     pub lecture: S,
     pub sans_document_detail: S,
     pub nombre_de_captures: fn(usize) -> String,
@@ -752,7 +760,6 @@ pub struct Reglages {
     pub ecart_detail: S,
     pub encadree_detail: S,
     pub apercu: fn(u32, u32, bool, bool) -> String,
-    pub ne_s_applique_pas: fn(&str) -> String,
     /// Les neuf places d'un filigrane seul, dans l'ordre de `Ancre::TOUTES`.
     pub ancres: [S; 9],
     /// Ce qui suit chaque capture, et les préréglages (issue #34).

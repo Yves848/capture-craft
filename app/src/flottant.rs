@@ -1,11 +1,11 @@
 //! Les contrôles flottants (issue #83, ADR 0058) : ceux qu'on a sous la main pendant qu'on
 //! capture et qu'on annote — la barre de l'éditeur, son état, la barre de la sélection.
 //!
-//! Leur forme est la même sous les trois systèmes et dans les deux thèmes (issue #87, ADR
-//! 0065) : un panneau de nuit, celui de RelyoHub, se pose sur la toile ou sur l'écran figé, et
-//! porte des tuiles sans contour, chacune à peine teintée de la couleur de son outil. L'icône,
-//! une image d'objet en volume ([`images`], ADR 0063), fait le reste. Une seule action est
-//! pleine, en bleu, et s'écrit en toutes lettres.
+//! Leur forme est la même sous les trois systèmes (issue #87, ADR 0065) : un panneau de nuit,
+//! celui de RelyoHub, se pose sur la toile ou sur l'écran figé, et porte des tuiles sans contour,
+//! chacune à peine teintée de la couleur de son outil. L'icône, une image d'objet en volume
+//! ([`images`], ADR 0063), fait le reste. Une seule action est pleine, en bleu, et s'écrit en
+//! toutes lettres. La bibliothèque, l'accueil et les réglages prennent ces tuiles (ADR 0066).
 
 use eframe::egui::{
     self, Color32, ColorImage, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
@@ -100,7 +100,7 @@ pub fn place_de_la_pastille(utile: Rect, barre: Rect, zone: Rect, taille: Vec2) 
 /// Le panneau de RelyoHub : un dégradé de haut en bas. Son bord est plus clair que là-bas : il
 /// doit se voir aussi sur un écran noir.
 const PANNEAU: [Color32; 2] = [Jetons::NUIT.chrome, Jetons::NUIT.toile];
-const BORD: Color32 = Color32::from_rgb(0x50, 0x54, 0x66);
+const BORD: Color32 = Jetons::NUIT.bord;
 /// Les filets qui séparent des groupes.
 const FILET: Color32 = Jetons::NUIT.filet;
 /// Son seul bouton plein, en dégradé lui aussi.
@@ -109,8 +109,8 @@ const PRINCIPAL: [Color32; 2] = [
     Color32::from_rgb(0x08, 0x66, 0xed),
 ];
 /// Ce qui est choisi : un fond bleu, et un bord clair.
-const CHOISI: Color32 = Color32::from_rgb(0x1f, 0x75, 0xe0);
-const BORD_DU_CHOISI: Color32 = Color32::from_rgb(0x63, 0xbd, 0xff);
+const CHOISI: Color32 = Jetons::NUIT.choisi;
+const BORD_DU_CHOISI: Color32 = Jetons::NUIT.bord_du_choisi;
 
 /// Où en est un bouton.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -213,16 +213,21 @@ fn poser_le_principal(peintre: &Painter, cadre: Rect, e: Etat) {
         poser(peintre, cadre, ARRONDI, &teinte(None, e));
         return;
     }
-    let plein = degrade(peintre.ctx(), cadre, ARRONDI, PRINCIPAL);
-    peintre.add(plein);
+    poser_le_plein(peintre, cadre, ARRONDI, e.survol, e.presse);
+}
+
+/// Le bleu d'une action principale, dans `cadre` : celle d'un panneau, ou le bouton par défaut
+/// d'un dialogue.
+pub fn poser_le_plein(peintre: &Painter, cadre: Rect, rayon: u8, survol: f32, presse: f32) {
+    peintre.add(degrade(peintre.ctx(), cadre, rayon, PRINCIPAL));
     let voile = |couleur: Color32, t: f32| {
         if t > 0.0 {
-            let coins = CornerRadius::same(ARRONDI);
+            let coins = CornerRadius::same(rayon);
             peintre.rect_filled(cadre, coins, couleur.gamma_multiply(t));
         }
     };
-    voile(Color32::from_white_alpha(28), e.survol);
-    voile(Color32::from_black_alpha(60), e.presse);
+    voile(Color32::from_white_alpha(28), survol);
+    voile(Color32::from_black_alpha(60), presse);
 }
 
 /// Peint l'icône d'un bouton : son image ou, pour un réglage, son dessin au trait, de l'encre
@@ -235,6 +240,25 @@ fn peindre(peintre: &Painter, carre: Rect, icone: Icone, t: &Teinte, e: Etat) {
         let carre = Rect::from_center_size(carre.center(), Vec2::splat(cote));
         icones::dessiner(peintre, carre, icone, t.encre, t.fond, e.survol);
     }
+}
+
+/// La tuile d'une icône devant ce qu'elle nomme : une rubrique, un projet, une action. Ce n'est
+/// pas un bouton ; la rangée qui la porte l'est. `choisie` : posée sur le bleu de cette rangée.
+pub fn tuile(peintre: &Painter, cadre: Rect, icone: Icone, choisie: bool, survol: f32) {
+    let etat = Etat {
+        survol,
+        ..Etat::default()
+    };
+    let mut t = teinte(images::couleur(icone), etat);
+    if choisie {
+        let dessous = Jetons::NUIT.fond_choisi(Jetons::NUIT.chrome);
+        t.fond = melange(dessous, Color32::WHITE, 0.10);
+    }
+    let cote = cadre.width();
+    poser(peintre, cadre, (cote * 0.25).round() as u8 + 1, &t);
+    let cote = (cote * ICONE / COTE).round();
+    let carre = Rect::from_center_size(cadre.center(), Vec2::splat(cote));
+    peindre(peintre, carre, icone, &t, etat);
 }
 
 /// Le fond et le bord d'un contrôle.

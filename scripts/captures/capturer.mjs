@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Les captures d'écran de Capture-Craft lui-même : l'éditeur, la bibliothèque et les réglages,
-// en français et en anglais. Le mode d'emploi est dans README.md, à côté.
+// Les captures d'écran de Capture-Craft lui-même : l'éditeur, la bibliothèque, les réglages et, à
+// la demande, l'accueil, en français et en anglais. Le mode d'emploi est dans README.md, à côté.
 //
-//   node scripts/captures/capturer.mjs [--langue fr|en] [--theme clair|sombre]
-//                                      [--vue editeur|bibliotheque|reglages] [--sortie DOSSIER]
-//                                      [--allure macos|windows|linux]
+//   node scripts/captures/capturer.mjs [--langue fr|en] [--allure macos|windows|linux]
+//                                      [--vue editeur|bibliotheque|reglages|accueil]
+//                                      [--rubrique 1…10] [--sortie DOSSIER]
 //
 // L'application y tourne avec sa capture factice (`--factice`), sur un écran virtuel
 // (Xvfb) où xwd lit sa fenêtre.
@@ -44,13 +44,14 @@ const EDITEUR = /\.png — Capture-Craft$/;
 // disent d'où, et où cliquer, pour ouvrir les autres fenêtres : des boutons d'icône, dont la
 // place ne dépend pas de la langue. `taille` est celle que l'application donne à la fenêtre ;
 // tout est en points. `calme` : combien de temps, en millisecondes, l'image ne doit plus
-// changer. `molette` : où défiler jusqu'en bas, une fois la fenêtre ouverte. L'éditeur annonce pendant 4 s le fichier qu'il ouvre (DUREE_MESSAGE) : il faut
-// attendre davantage pour que le message ne soit pas dans l'image.
+// changer. `puis` : où cliquer encore, une fois la fenêtre ouverte. L'éditeur annonce pendant 4 s
+// le fichier qu'il ouvre (DUREE_MESSAGE) : il faut attendre davantage pour que le message ne soit
+// pas dans l'image. `horsDuSite` : la vue ne se fait que si on la demande.
 const VUES = {
   editeur: { titre: EDITEUR, taille: [1280, 820], document: true, calme: 5000 },
   bibliotheque: {
     titre: /^(Bibliothèque|Library) — Capture-Craft$/,
-    taille: [1000, 700],
+    taille: { macos: [1000, 700], windows: [1080, 720], linux: [1080, 720] },
     document: true,
     depuis: EDITEUR,
     clic: () => [198, 145], // la fenêtre de la bibliothèque, en haut du tiroir
@@ -60,11 +61,20 @@ const VUES = {
     titre: /^(Paramètres|Settings) — Capture-Craft$/,
     taille: [1060, 700],
     depuis: ACCUEIL,
-    clic: ([largeur]) => [largeur - 39, 39], // les réglages, en haut à droite
-    // Le filigrane, en bas, celui que montre l'aperçu. En haut, les mises à jour diraient que
-    // cette construction est un essai.
-    molette: [200, 400],
+    // Les réglages, en haut à droite : sous les boutons de la fenêtre, là où ils sont dans la tête.
+    clic: ([largeur], allure) => [largeur - 39, allure === 'macos' ? 70 : 40],
+    // Le filigrane d'office, la page qui montre son aperçu. Les mises à jour diraient que cette
+    // construction est un essai.
+    puis: (allure, rubrique = 9) => [120, (allure === 'macos' ? 104 : 76) + 42 * (rubrique - 1)],
     calme: 1000,
+  },
+  accueil: {
+    titre: ACCUEIL,
+    // Au moins : il grandit de ce qu'il a à signaler, et il y a toujours quelque chose ici.
+    grandit: true,
+    taille: { macos: [520, 384], windows: [560, 354], linux: [580, 354] },
+    calme: 1000,
+    horsDuSite: true,
   },
 };
 
@@ -274,8 +284,9 @@ function emmenager(maison, langue, ccraft, travail) {
   return join(bibliotheque, garnir(join(maison, bibliotheque), langue, ccraft, travail));
 }
 
-async function capturer(vue, { langue, theme, allure, sortie, application, travail, modele, premiere, display }) {
-  const { titre, taille, document, depuis, clic, molette, calme } = VUES[vue];
+async function capturer(vue, { langue, allure, rubrique, sortie, application, travail, modele, premiere, display }) {
+  const { titre, document, depuis, clic, puis, calme } = VUES[vue];
+  const taille = VUES[vue].taille[allure] ?? VUES[vue].taille;
   // Une copie neuve par vue : ce qu'une fenêtre écrit ne change pas l'image de la suivante.
   const maison = join(travail, 'maison');
   const chez = `/home/${personne(langue).nom}`;
@@ -291,7 +302,6 @@ async function capturer(vue, { langue, theme, allure, sortie, application, trava
     LC_ALL: { fr: 'fr_BE.UTF-8', en: 'en_GB.UTF-8' }[langue],
     TZ: 'Europe/Brussels',
     WINIT_X11_SCALE_FACTOR: String(ECHELLE),
-    CAPTURE_CRAFT_THEME: theme,
     CAPTURE_CRAFT_SYSTEME: allure,
   };
   const processus = spawn('bwrap', [
@@ -309,20 +319,21 @@ async function capturer(vue, { langue, theme, allure, sortie, application, trava
     const x = (...args) => lancer('xdotool', args, { env });
     if (clic) {
       const origine = await lire(env, depuis, processus, 500, join(travail, 'origine.png'));
-      const [cx, cy] = clic(origine.taille.map((t) => t / ECHELLE)).map((c) => Math.round(c * ECHELLE));
+      const [cx, cy] = clic(origine.taille.map((t) => t / ECHELLE), allure).map((c) => Math.round(c * ECHELLE));
       x('mousemove', String(origine.x + cx), String(origine.y + cy), 'sleep', '0.2', 'click', '1');
     }
     const voulue = await fenetre(env, titre, processus);
     x('windowraise', voulue.id);
-    if (molette) {
-      await lire(env, titre, processus, 500, provisoire);
-      const [mx, my] = molette.map((c) => String(c * ECHELLE));
-      x('mousemove', mx, my, 'sleep', '0.2', 'click', '--repeat', '80', '--delay', '20', '5');
+    if (puis) {
+      const ouverte = await lire(env, titre, processus, 500, provisoire);
+      const [px, py] = puis(allure, rubrique).map((c) => Math.round(c * ECHELLE));
+      x('mousemove', String(ouverte.x + px), String(ouverte.y + py), 'sleep', '0.2', 'click', '1');
     }
     x('mousemove', '2799', '1799');
     await lire(env, titre, processus, calme, provisoire);
     const lue = lancer('magick', ['identify', '-format', '%w %h', provisoire]).split(' ').map(Number);
-    if (lue.some((t, i) => t !== taille[i] * ECHELLE)) {
+    const juste = (t, i) => t === taille[i] * ECHELLE || (i === 1 && VUES[vue].grandit && t > taille[i] * ECHELLE);
+    if (!lue.every(juste)) {
       throw new Error(`${vue} : ${lue.join(' × ')} px au lieu de ${taille.map((t) => t * ECHELLE).join(' × ')}`);
     }
   } finally {
@@ -330,7 +341,7 @@ async function capturer(vue, { langue, theme, allure, sortie, application, trava
     await arret;
   }
   mkdirSync(sortie, { recursive: true });
-  const fichier = join(sortie, `${vue}-${langue}${allure === 'linux' ? '' : `-${allure}`}${theme === 'sombre' ? '-sombre' : ''}.png`);
+  const fichier = join(sortie, `${vue}${rubrique ? `-${rubrique}` : ''}-${langue}${allure === 'linux' ? '' : `-${allure}`}.png`);
   renameSync(provisoire, fichier);
   console.log(fichier);
 }
@@ -345,32 +356,39 @@ async function main() {
   const { values } = parseArgs({
     options: {
       langue: { type: 'string' },
-      theme: { type: 'string', default: 'clair' },
       vue: { type: 'string' },
+      rubrique: { type: 'string' },
       allure: { type: 'string', default: 'linux' },
       sortie: { type: 'string', default: join(RACINE, 'site', 'actifs', 'images', 'captures') },
     },
   });
   const langues = choisir('langue', values.langue, LANGUES);
-  const [theme] = choisir('theme', values.theme, ['clair', 'sombre']);
   const [allure] = choisir('allure', values.allure, ['macos', 'windows', 'linux']);
-  const vues = choisir('vue', values.vue, Object.keys(VUES));
+  const vues = values.vue === undefined
+    ? Object.keys(VUES).filter((v) => !VUES[v].horsDuSite)
+    : choisir('vue', values.vue, Object.keys(VUES));
+  const rubrique = values.rubrique === undefined ? undefined : Number(values.rubrique);
+  if (rubrique !== undefined && !(Number.isInteger(rubrique) && rubrique >= 1 && rubrique <= 10)) {
+    throw new Error(`--rubrique ${values.rubrique} : attendu un rang de 1 à 10`);
+  }
   if (process.platform !== 'linux') throw new Error('à lancer sous Linux : Xvfb n\'est pas ailleurs');
   exiger(['cargo', 'bwrap', 'Xvfb', 'xdotool', 'xwd', 'magick']);
 
   const { application, ccraft } = construire();
-  rmSync(TRAVAIL, { recursive: true, force: true });
-  mkdirSync(TRAVAIL, { recursive: true });
+  // Un dossier par allure : trois allures peuvent se capturer en même temps.
+  const chantier = join(TRAVAIL, allure);
+  rmSync(chantier, { recursive: true, force: true });
+  mkdirSync(chantier, { recursive: true });
   // Les langues de front, chacune sur son écran. Toutes finissent avant qu'un échec ne remonte :
   // sans quoi il laisserait un écran ou une application derrière lui.
   const faites = await Promise.allSettled(langues.map(async (langue) => {
-    const travail = join(TRAVAIL, langue);
+    const travail = join(chantier, langue);
     const modele = join(travail, 'modele');
     const premiere = emmenager(modele, langue, ccraft, travail);
     const { display, fermer } = await ecran();
     try {
       for (const vue of vues) {
-        await capturer(vue, { langue, theme, allure, sortie: resolve(values.sortie), application, travail, modele, premiere, display });
+        await capturer(vue, { langue, allure, rubrique, sortie: resolve(values.sortie), application, travail, modele, premiere, display });
       }
     } finally {
       fermer();

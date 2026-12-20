@@ -1,13 +1,11 @@
-//! Les contrôles de l'application, dessinés d'après l'allure du système (issue #7, puis
-//! issue #16) : bouton d'icône, capsule de la barre d'outils de macOS, boutons de texte,
-//! pastille de couleur, touche de clavier, filet, bandeau des messages.
+//! Les contrôles ordinaires de l'application, de nuit et de la même forme sous les trois systèmes
+//! (issue #89, ADR 0066) : petit bouton d'icône, boutons de texte, pastille de couleur, touche de
+//! clavier, champ de recherche, dialogues, bandeau des messages. Les tuiles d'outils, elles, sont
+//! dans `flottant`.
 //!
 //! Un bouton d'icône anime son icône au survol — l'avancement passe de 0 à 1 en 180 ms,
 //! revient en 140 ms — et l'enfonce d'un rien quand on appuie ; d'un coup si le système
 //! demande de réduire les animations.
-//!
-//! Formes, tailles et couleurs viennent de `apparence` : une capsule de 28 pt sous macOS
-//! 26, un bouton de 32 px aux coins de 4 sous Windows 11, de 34 aux coins de 6 sous GNOME.
 
 use std::time::{Duration, Instant};
 
@@ -16,7 +14,7 @@ use eframe::egui::{
     StrokeKind, Ui, Vec2, WidgetInfo, emath::easing,
 };
 
-use crate::apparence::{self, Dialogue, Jetons, arrondi_de, pose_sur};
+use crate::apparence::{self, Dialogue, arrondi_de, pose_sur};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
 
@@ -84,14 +82,6 @@ pub fn cle(nom: &str) -> Id {
 pub fn confirmer(ctx: &egui::Context, cle: Id) {
     ctx.data_mut(|d| d.insert_temp(cle, Instant::now()));
     ctx.request_repaint();
-}
-
-/// La réussite marquée par `cle` se montre encore : le chrome d'AppKit, qui ne dessine pas
-/// la coche lui-même, demande s'il doit la montrer (ADR 0024).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn confirmee(ctx: &egui::Context, cle: Id) -> bool {
-    ctx.data(|d| d.get_temp::<Instant>(cle))
-        .is_some_and(|depuis| depuis.elapsed().as_secs_f32() < DUREE_COCHE)
 }
 
 /// L'icône à montrer, et l'avancement de la coche : de 0 à 1 à son entrée, de 1 à 0 à sa
@@ -181,9 +171,9 @@ pub fn dessiner_ou_confirmer(
     }
 }
 
-// --- Boutons d'icône et capsules ----------------------------------------------------------
+// --- Boutons d'icône ----------------------------------------------------------------------
 
-/// Un bouton fait d'une icône. `actif` : l'outil en main, sur sa pastille.
+/// Un petit bouton fait d'une icône, posé sur le chrome. `actif` : ce qui est choisi.
 pub fn bouton_icone(
     ui: &mut Ui,
     icone: Icone,
@@ -192,35 +182,7 @@ pub fn bouton_icone(
     nom: &str,
     raccourci: Option<&str>,
 ) -> Response {
-    bouton_icone_sur(ui, icone, actif, permis, nom, raccourci, None)
-}
-
-/// Comme [`bouton_icone`], posé sur `fond` plutôt que sur le chrome — une capsule de la
-/// barre d'outils de macOS.
-pub fn bouton_icone_sur(
-    ui: &mut Ui,
-    icone: Icone,
-    actif: bool,
-    permis: bool,
-    nom: &str,
-    raccourci: Option<&str>,
-    fond: Option<Color32>,
-) -> Response {
-    bouton_icone_complet(ui, icone, actif, permis, nom, raccourci, fond, None)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn bouton_icone_complet(
-    ui: &mut Ui,
-    icone: Icone,
-    actif: bool,
-    permis: bool,
-    nom: &str,
-    raccourci: Option<&str>,
-    fond: Option<Color32>,
-    cle: Option<Id>,
-) -> Response {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let sens = if permis {
         Sense::click()
@@ -234,204 +196,84 @@ pub fn bouton_icone_complet(
     }
     let t = survol(ui, &reponse, permis);
     let presse = enfoncement(ui, &reponse, permis);
-    let dessous = fond.unwrap_or(j.chrome);
-    let arrondi = arrondi_de(cadre, m.arrondi_actif);
-    let peintre = ui.painter();
-    let fond_bouton = if actif {
-        let f = if t > 0.0 || presse > 0.0 {
-            pose_sur(j.actif, j.survol.gamma_multiply(t.max(presse)))
-        } else {
-            j.actif
-        };
-        let f = if apparence::systeme() == apparence::Systeme::Windows {
-            // Fluent : l'accent coché s'atténue au survol, comme un bouton d'accent.
-            j.actif
-                .lerp_to_gamma(j.accent_survol, t)
-                .lerp_to_gamma(j.accent_presse, presse)
-        } else {
-            f
-        };
-        peintre.rect_filled(cadre, arrondi, f);
-        f
-    } else if permis && (t > 0.0 || presse > 0.0) {
-        let voile = j
-            .survol
-            .lerp_to_gamma(j.presse, presse)
-            .gamma_multiply(t.max(presse));
-        peintre.rect_filled(cadre, arrondi, voile);
-        pose_sur(dessous, voile)
+    let voile = j
+        .survol
+        .lerp_to_gamma(j.presse, presse)
+        .gamma_multiply(t.max(presse));
+    let (dessous, bord) = if actif {
+        (j.fond_choisi(j.chrome), j.trait_du_choisi())
     } else {
-        dessous
+        (j.chrome, Stroke::NONE)
     };
-    let couleur = if actif {
-        j.sur_actif
-    } else if permis {
-        j.texte
-    } else {
-        j.texte_eteint
-    };
-    dessiner_icone(
-        ui,
-        cle,
-        cadre,
-        m.icone,
-        presse,
-        icone,
-        couleur,
-        fond_bouton,
-        t,
-    );
+    let fond = pose_sur(dessous, voile);
+    if actif || t > 0.0 || presse > 0.0 {
+        let arrondi = CornerRadius::same(m.arrondi);
+        ui.painter()
+            .rect(cadre, arrondi, fond, bord, StrokeKind::Inside);
+    }
+    let couleur = if permis { j.texte } else { j.texte_eteint };
+    dessiner_icone(ui, None, cadre, m.icone, presse, icone, couleur, fond, t);
     infobulle(reponse, nom, raccourci)
 }
 
-/// La capsule de verre de macOS 26 qui groupe des boutons de la barre d'outils : un fond
-/// presque uni, un liseret d'un pixel, une ombre à peine. Ailleurs, rien : les boutons sont
-/// posés nus sur la barre. Rend la couleur sur laquelle les boutons sont posés.
-pub fn plateau(ui: &Ui, cadre: Rect) -> Color32 {
-    let j = apparence::jetons(ui.ctx());
-    let m = apparence::mesures();
-    if !m.plateaux {
-        return j.chrome;
-    }
-    let arrondi = arrondi_de(cadre, apparence::CAPSULE);
-    let peintre = ui.painter();
-    peintre.add(
-        Shadow {
-            offset: [0, 1],
-            blur: 4,
-            spread: 0,
-            color: Color32::from_black_alpha(if j.sombre { 40 } else { 12 }),
-        }
-        .as_shape(cadre, arrondi),
-    );
-    peintre.rect_filled(cadre, arrondi, j.plateau);
-    peintre.rect_stroke(
-        cadre,
-        arrondi,
-        liseret(ui.ctx(), j.bord_plateau),
-        StrokeKind::Inside,
-    );
-    j.plateau
+/// Un filet horizontal d'un pixel, en haut de ce qu'il sépare.
+pub fn filet(peintre: &egui::Painter, x: egui::Rangef, y: f32) {
+    let pixel = 1.0 / peintre.ctx().pixels_per_point();
+    let y = (y / pixel).round() * pixel + pixel / 2.0;
+    peintre.hline(x, y, Stroke::new(pixel.max(1.0), apparence::jetons().filet));
 }
 
-/// Un bouton d'un groupe de la barre d'outils.
-pub struct Article<'a> {
-    pub icone: Icone,
-    pub actif: bool,
-    pub permis: bool,
-    pub nom: &'a str,
-    pub raccourci: Option<&'a str>,
+/// Une ligne de texte, coupée d'un « … » à `largeur`.
+pub fn ligne_coupee(
+    ctx: &egui::Context,
+    texte: &str,
+    police: FontId,
+    couleur: Color32,
+    largeur: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let format = egui::text::TextFormat::simple(police, couleur);
+    let mut job = egui::text::LayoutJob::single_section(texte.to_owned(), format);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(largeur.max(0.0));
+    ctx.fonts_mut(|f| f.layout_job(job))
 }
 
-impl<'a> Article<'a> {
-    pub fn new(icone: Icone, nom: &'a str) -> Article<'a> {
-        Article {
-            icone,
-            actif: false,
-            permis: true,
-            nom,
-            raccourci: None,
-        }
-    }
-
-    pub fn actif(mut self, actif: bool) -> Self {
-        self.actif = actif;
-        self
-    }
-
-    pub fn permis(mut self, permis: bool) -> Self {
-        self.permis = permis;
-        self
-    }
-
-    pub fn raccourci(mut self, raccourci: Option<&'a str>) -> Self {
-        self.raccourci = raccourci;
-        self
-    }
+/// Une rangée qu'on presse, large de ce qui est offert : une rubrique, un projet, une action.
+/// Choisie, elle a un fond et un bord bleus. Rend aussi l'avancement de son survol, pour ce
+/// qu'on y peint.
+pub fn rangee(
+    ui: &mut Ui,
+    hauteur: f32,
+    arrondi: u8,
+    choisie: bool,
+    nom: &str,
+) -> (Rect, Response, f32) {
+    let j = apparence::jetons();
+    let taille = Vec2::new(ui.available_width(), hauteur);
+    let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
+    reponse.widget_info(|| WidgetInfo::selected(Role::Button, true, choisie, nom));
+    let t = survol(ui, &reponse, true);
+    fond_de_rangee(ui.painter(), cadre, arrondi, choisie, t, j.chrome);
+    (cadre, reponse, t)
 }
 
-/// Ce qu'occupe un groupe de `n` boutons d'icône, capsule comprise.
-pub fn taille_de_groupe(n: usize) -> Vec2 {
-    let m = apparence::mesures();
-    let marge = marge_de_plateau();
-    Vec2::new(
-        n as f32 * (m.bouton.x + m.ecart) - m.ecart + 2.0 * marge,
-        m.bouton.y + 2.0 * marge,
-    )
-}
-
-fn marge_de_plateau() -> f32 {
-    let m = apparence::mesures();
-    if m.plateaux {
-        (m.hauteur_plateau - m.bouton.y) / 2.0
-    } else {
-        0.0
+/// Le fond de ce qui se choisit, posé sur `dessous` : bleu et bordé s'il l'est, un voile au
+/// survol sinon.
+pub fn fond_de_rangee(
+    peintre: &egui::Painter,
+    cadre: Rect,
+    arrondi: u8,
+    choisie: bool,
+    survol: f32,
+    dessous: Color32,
+) {
+    let j = apparence::jetons();
+    let coins = CornerRadius::same(arrondi);
+    if choisie {
+        let (fond, bord) = (j.fond_choisi(dessous), j.trait_du_choisi());
+        peintre.rect(cadre, coins, fond, bord, StrokeKind::Inside);
     }
-}
-
-/// Un groupe de boutons d'icône de la barre d'outils, dans le sens de `ui` : sous macOS 26
-/// dans une capsule de verre — et, s'il est `exclusif`, avec les filets d'un contrôle
-/// segmenté entre ses boutons, comme le groupe à choix unique de `NSToolbar` ; ailleurs, nus
-/// sur la barre. Rend la réponse de chaque bouton.
-pub fn groupe(ui: &mut Ui, articles: &[Article], exclusif: bool) -> Vec<Response> {
-    let m = apparence::mesures();
-    let (cadre, _) = ui.allocate_exact_size(taille_de_groupe(articles.len()), Sense::hover());
-    let fond = plateau(ui, cadre);
-    let interieur = cadre.shrink(marge_de_plateau());
-    let mut rangee = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(interieur)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-    );
-    rangee.spacing_mut().item_spacing.x = m.ecart;
-    let mut reponses = Vec::with_capacity(articles.len());
-    let mut marques = Vec::with_capacity(articles.len());
-    for a in articles {
-        let r = bouton_icone_sur(
-            &mut rangee,
-            a.icone,
-            a.actif,
-            a.permis,
-            a.nom,
-            a.raccourci,
-            Some(fond),
-        );
-        marques.push((r.rect, a.actif || (a.permis && r.hovered())));
-        reponses.push(r);
-    }
-    if m.plateaux && exclusif {
-        for paire in marques.windows(2) {
-            let [(gauche, g), (droite, d)] = paire else {
-                continue;
-            };
-            if !g && !d {
-                filet_de_plateau(ui, (gauche.right() + droite.left()) / 2.0, cadre.center().y);
-            }
-        }
-    }
-    reponses
-}
-
-/// Entre deux boutons d'une capsule de macOS, le filet d'un contrôle segmenté — à mi-chemin
-/// entre la capsule et l'encre, comme macOS le trace.
-fn filet_de_plateau(ui: &Ui, x: f32, centre_y: f32) {
-    let j = apparence::jetons(ui.ctx());
-    let ppp = ui.ctx().pixels_per_point();
-    let x = (x * ppp).round() / ppp;
-    ui.painter().vline(
-        x,
-        (centre_y - 9.0)..=(centre_y + 9.0),
-        Stroke::new(1.0, apparence::melange(j.plateau, j.texte, 0.5)),
-    );
-}
-
-/// L'écart entre deux groupes de la barre d'outils : une capsule de macOS se tient seule,
-/// ailleurs un filet les sépare.
-pub fn entre_groupes(ui: &mut Ui) {
-    if apparence::mesures().plateaux {
-        ui.add_space(8.0);
-    } else {
-        filet_vertical(ui, 20.0);
+    if survol > 0.0 {
+        peintre.rect_filled(cadre, coins, j.survol.gamma_multiply(survol * 0.7));
     }
 }
 
@@ -439,7 +281,7 @@ pub fn entre_groupes(ui: &mut Ui) {
 
 /// Le titre d'une section de menu, en petit.
 pub fn titre_de_section(ui: &mut Ui, titre: &str) {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     ui.add_space(2.0);
     ui.label(
         egui::RichText::new(titre)
@@ -449,7 +291,7 @@ pub fn titre_de_section(ui: &mut Ui, titre: &str) {
 }
 
 /// Une ligne de menu : une coche ou une icône, puis un nom — ce qu'une tuile ne dit pas, un
-/// nom qu'on a donné soi-même. Le survol la couvre de l'accent, comme un menu du système.
+/// nom qu'on a donné soi-même.
 pub fn ligne_de_menu(
     ui: &mut Ui,
     icone: Option<Icone>,
@@ -457,7 +299,7 @@ pub fn ligne_de_menu(
     permis: bool,
     nom: &str,
 ) -> Response {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let sens = if permis {
         Sense::click()
@@ -487,19 +329,12 @@ pub fn ligne_de_menu(
     }
     let survole = permis && reponse.hovered();
     let peintre = ui.painter();
+    let mut fond = ui.visuals().window_fill;
     if survole {
-        peintre.rect_filled(cadre, CornerRadius::same(m.arrondi), j.accent);
+        fond = pose_sur(fond, j.survol);
+        peintre.rect_filled(cadre, CornerRadius::same(m.arrondi), fond);
     }
-    let couleur = match (permis, survole) {
-        (false, _) => j.texte_eteint,
-        (true, true) => j.sur_accent,
-        (true, false) => j.texte,
-    };
-    let fond = if survole {
-        j.accent
-    } else {
-        ui.visuals().window_fill
-    };
+    let couleur = if permis { j.texte } else { j.texte_eteint };
     let case = Rect::from_center_size(
         egui::pos2(cadre.left() + 16.0, cadre.center().y),
         Vec2::splat(16.0),
@@ -531,8 +366,6 @@ struct Forme {
     rayon: u8,
     /// Une largeur imposée — les boutons d'un dialogue qui se partagent la rangée.
     largeur: Option<f32>,
-    /// La clé de [`confirmer`] que le bouton écoute.
-    cle: Option<Id>,
 }
 
 impl Forme {
@@ -542,44 +375,8 @@ impl Forme {
             hauteur: m.hauteur_bouton,
             rayon: m.arrondi,
             largeur: None,
-            cle: None,
         }
     }
-
-    fn de_barre() -> Forme {
-        let m = apparence::mesures();
-        Forme {
-            hauteur: m.hauteur_bouton_barre,
-            rayon: m.arrondi_bouton_barre,
-            largeur: None,
-            cle: None,
-        }
-    }
-}
-
-/// Le bord d'un bouton de Fluent : un filet, plus sombre en bas en thème clair, plus clair
-/// en haut en thème sombre — l'élévation du bouton. Rien ailleurs.
-fn bord_fluent(ui: &Ui, cadre: Rect, arrondi: CornerRadius, j: &Jetons, genre: Genre) {
-    if apparence::systeme() != apparence::Systeme::Windows {
-        return;
-    }
-    let peintre = ui.painter();
-    let (bord, bas) = match genre {
-        Genre::Secondaire => (j.bord_bouton, j.bord_bouton_bas),
-        Genre::Principal => (
-            Color32::from_white_alpha(20),
-            Color32::from_black_alpha(if j.sombre { 36 } else { 102 }),
-        ),
-    };
-    peintre.rect_stroke(cadre, arrondi, Stroke::new(1.0, bord), StrokeKind::Inside);
-    // Le bas : un trait d'un pixel, entre les arrondis.
-    let r = arrondi.sw as f32;
-    let y = cadre.bottom() - 0.5 / ui.ctx().pixels_per_point();
-    peintre.hline(
-        (cadre.left() + r)..=(cadre.right() - r),
-        y,
-        liseret(ui.ctx(), bas),
-    );
 }
 
 fn mesures_du_bouton(ui: &Ui, forme: Forme, avec_icone: bool, texte: &str) -> (f32, f32, f32) {
@@ -610,7 +407,7 @@ fn bouton_texte(
     texte: &str,
     permis: bool,
 ) -> Response {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let (largeur, contenu, largeur_icone) = mesures_du_bouton(ui, forme, icone.is_some(), texte);
     let cote_icone = (m.texte + 3.0).round();
@@ -627,28 +424,23 @@ fn bouton_texte(
     let t = survol(ui, &reponse, permis);
     let presse = enfoncement(ui, &reponse, permis);
     let arrondi = arrondi_de(cadre, forme.rayon);
-    let (fond, encre) = match (genre, permis) {
-        (Genre::Principal, true) => (
-            j.accent
-                .lerp_to_gamma(j.accent_survol, t)
-                .lerp_to_gamma(j.accent_presse, presse),
-            j.sur_accent,
-        ),
-        (Genre::Principal, false) => (j.groupe, j.texte_eteint),
-        (Genre::Secondaire, _) => {
-            let voile = j
-                .survol
-                .lerp_to_gamma(j.presse, presse)
-                .gamma_multiply(t.max(presse));
-            (
-                pose_sur(j.bouton, voile),
-                if permis { j.texte } else { j.texte_eteint },
-            )
-        }
+    let voile = j
+        .survol
+        .lerp_to_gamma(j.presse, presse)
+        .gamma_multiply(t.max(presse));
+    let fond = match genre {
+        Genre::Principal if permis => j.accent,
+        _ => pose_sur(j.groupe, voile),
     };
-    ui.painter().rect_filled(cadre, arrondi, fond);
-    if permis {
-        bord_fluent(ui, cadre, arrondi, &j, genre);
+    let encre = match genre {
+        _ if !permis => j.texte_eteint,
+        Genre::Principal => j.sur_accent,
+        Genre::Secondaire => j.texte,
+    };
+    if genre == Genre::Principal && permis {
+        crate::flottant::poser_le_plein(ui.painter(), cadre, arrondi.nw, t, presse);
+    } else {
+        ui.painter().rect_filled(cadre, arrondi, fond);
     }
     // Le contenu, centré : icône facultative, puis le mot.
     let mut x = cadre.center().x - contenu / 2.0;
@@ -657,9 +449,7 @@ fn bouton_texte(
             egui::pos2(x, cadre.center().y - cote_icone / 2.0),
             Vec2::splat(cote_icone),
         );
-        dessiner_icone(
-            ui, forme.cle, carre, cote_icone, presse, icone, encre, fond, t,
-        );
+        dessiner_icone(ui, None, carre, cote_icone, presse, icone, encre, fond, t);
         x += largeur_icone;
     }
     ui.painter().text(
@@ -672,7 +462,7 @@ fn bouton_texte(
     reponse
 }
 
-/// L'action principale : un bouton plein, de l'accent, une icône facultative et un mot.
+/// L'action principale : un bouton plein, bleu, une icône facultative et un mot.
 pub fn bouton_principal(
     ui: &mut Ui,
     icone: Option<Icone>,
@@ -681,42 +471,7 @@ pub fn bouton_principal(
     raccourci: Option<&str>,
     detail: Option<&str>,
 ) -> Response {
-    bouton_principal_confirme(ui, icone, texte, permis, raccourci, detail, None)
-}
-
-/// Comme [`bouton_principal`], qui montre la coche quand `cle` est confirmée.
-pub fn bouton_principal_confirme(
-    ui: &mut Ui,
-    icone: Option<Icone>,
-    texte: &str,
-    permis: bool,
-    raccourci: Option<&str>,
-    detail: Option<&str>,
-    cle: Option<Id>,
-) -> Response {
-    let forme = Forme {
-        cle,
-        ..Forme::ordinaire()
-    };
-    let reponse = bouton_texte(ui, Genre::Principal, forme, icone, texte, permis);
-    infobulle_de_bouton(reponse, texte, raccourci, detail)
-}
-
-/// L'action principale posée dans la barre d'outils : sous macOS 26, la capsule « mise en
-/// avant », teintée de l'accent, de la hauteur des autres capsules.
-pub fn bouton_principal_de_barre(
-    ui: &mut Ui,
-    icone: Option<Icone>,
-    texte: &str,
-    permis: bool,
-    raccourci: Option<&str>,
-    detail: Option<&str>,
-    cle: Option<Id>,
-) -> Response {
-    let forme = Forme {
-        cle,
-        ..Forme::de_barre()
-    };
+    let forme = Forme::ordinaire();
     let reponse = bouton_texte(ui, Genre::Principal, forme, icone, texte, permis);
     infobulle_de_bouton(reponse, texte, raccourci, detail)
 }
@@ -734,7 +489,26 @@ fn infobulle_de_bouton(
     }
 }
 
-/// Un bouton ordinaire : le fond d'un bouton du système, texte seul.
+/// Un geste écrit, sans fond : il se lit comme un lien, et se souligne au survol.
+pub fn lien(ui: &mut Ui, texte: &str) -> Response {
+    let j = apparence::jetons();
+    let police = apparence::gras(apparence::mesures().petit + 0.5);
+    let galee = ligne_coupee(ui.ctx(), texte, police, j.lien, f32::INFINITY);
+    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(galee.size().x, 28.0), Sense::click());
+    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, texte));
+    let t = survol(ui, &reponse, true);
+    let haut = cadre.center().y - galee.size().y / 2.0;
+    let bas = haut + galee.size().y;
+    ui.painter()
+        .galley(egui::pos2(cadre.left(), haut), galee, j.lien);
+    if t > 0.0 {
+        let trait_ = Stroke::new(1.0, j.lien.gamma_multiply(t));
+        ui.painter().hline(cadre.x_range(), bas, trait_);
+    }
+    reponse.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Un bouton ordinaire, texte seul.
 pub fn bouton_secondaire(ui: &mut Ui, texte: &str) -> Response {
     bouton_texte(ui, Genre::Secondaire, Forme::ordinaire(), None, texte, true)
 }
@@ -756,7 +530,6 @@ fn bouton_de_dialogue(
         hauteur,
         rayon,
         largeur: Some(largeur),
-        cle: None,
     };
     bouton_texte(ui, genre, forme, None, texte, true)
 }
@@ -817,7 +590,7 @@ pub fn dialogue(
     etiquettes: [&str; 3],
 ) -> Option<Reponse> {
     // Sous macOS, l'alerte du système, en feuille sur la fenêtre (ADR 0024).
-    if crate::chrome::natif()
+    if crate::appkit::natif()
         && let Some(reponse) = crate::appkit::alerte(
             ctx,
             id,
@@ -832,6 +605,9 @@ pub fn dialogue(
     dialogue_dessine(ctx, id, titre, texte, etiquettes)
 }
 
+/// Ce qui voile une fenêtre sous son dialogue, en opacité du noir.
+pub const VOILE_D_UN_DIALOGUE: u8 = 120;
+
 /// La même question, toujours dessinée par egui : là où l'alerte du système passerait sous la
 /// fenêtre, au-dessus de tout, qui la pose.
 pub fn dialogue_dessine(
@@ -841,7 +617,7 @@ pub fn dialogue_dessine(
     texte: &str,
     etiquettes: [&str; 3],
 ) -> Option<Reponse> {
-    let j = apparence::jetons(ctx);
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let etiquette = |r: Reponse| match r {
         Reponse::Principale => etiquettes[0],
@@ -854,11 +630,11 @@ pub fn dialogue_dessine(
         .fill(j.fenetre)
         .stroke(liseret(ctx, j.filet))
         .corner_radius(CornerRadius::same(m.arrondi_fenetre))
-        .shadow(apparence::ombre_de_fenetre(&j, m))
+        .shadow(apparence::ombre_de_fenetre(m))
         .inner_margin(egui::Margin::ZERO);
     let modal = egui::Modal::new(id)
         .frame(cadre)
-        .backdrop_color(Color32::from_black_alpha(if j.sombre { 90 } else { 40 }))
+        .backdrop_color(Color32::from_black_alpha(VOILE_D_UN_DIALOGUE))
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
             match m.dialogue {
@@ -930,8 +706,8 @@ pub fn dialogue_dessine(
                             ui.label(egui::RichText::new(texte).color(j.texte));
                             ui.add_space(4.0);
                         });
-                    // La bande des boutons, au fond un ton plus sombre, aux coins bas
-                    // arrondis comme le dialogue.
+                    // La bande des boutons, sous un filet, aux coins bas arrondis comme le
+                    // dialogue.
                     let reste = ui.available_rect_before_wrap();
                     let bande = Rect::from_min_size(reste.min, Vec2::new(largeur, 80.0));
                     let r = m.arrondi_fenetre;
@@ -943,7 +719,7 @@ pub fn dialogue_dessine(
                             sw: r,
                             se: r,
                         },
-                        j.pied_dialogue,
+                        j.chrome,
                     );
                     ui.painter()
                         .hline(bande.x_range(), bande.top(), Stroke::new(1.0, j.filet));
@@ -1076,7 +852,7 @@ pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Resp
 /// Une pastille d'une couleur, ou d'un dégradé de plusieurs, du haut gauche au bas droit :
 /// celui d'un fond de cadre (issue #44).
 pub fn pastille_de(ui: &mut Ui, couleurs: &[Color32], choisie: bool, nom: &str) -> Response {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let couleur = couleurs.first().copied().unwrap_or(Color32::TRANSPARENT);
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
     reponse.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, choisie, nom));
@@ -1127,7 +903,7 @@ pub fn disque(ui: &Ui, centre: egui::Pos2, rayon: f32, couleurs: &[Color32]) {
             peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
         }
     }
-    let eteint = apparence::jetons(ui.ctx()).texte_eteint;
+    let eteint = apparence::jetons().texte_eteint;
     peintre.circle_stroke(centre, rayon, Stroke::new(1.0, eteint.gamma_multiply(0.6)));
 }
 
@@ -1226,7 +1002,7 @@ pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
 
 /// Une touche de clavier, dessinée : un cadre arrondi et son étiquette.
 pub fn touche(ui: &mut Ui, etiquette: &str) -> Response {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let police = FontId::proportional(m.petit);
     let galee = ui
@@ -1248,15 +1024,6 @@ pub fn touche(ui: &mut Ui, etiquette: &str) -> Response {
     reponse
 }
 
-/// Un filet vertical entre deux groupes.
-pub fn filet_vertical(ui: &mut Ui, hauteur: f32) {
-    let j = apparence::jetons(ui.ctx());
-    let (cadre, _) = ui.allocate_exact_size(Vec2::new(9.0, hauteur), Sense::hover());
-    let x = (cadre.center().x * ui.ctx().pixels_per_point()).round() / ui.ctx().pixels_per_point();
-    ui.painter()
-        .vline(x, cadre.y_range(), Stroke::new(1.0, j.filet));
-}
-
 /// L'infobulle d'un contrôle : son nom, et sa touche s'il en a une.
 pub fn infobulle(reponse: Response, nom: &str, raccourci: Option<&str>) -> Response {
     let nom = nom.to_owned();
@@ -1272,9 +1039,19 @@ pub fn infobulle(reponse: Response, nom: &str, raccourci: Option<&str>) -> Respo
     })
 }
 
-/// Le champ de recherche d'une barre d'outils, dans `cadre` : la capsule de verre de macOS
-/// 26, la `TextBox` de Fluent au bas souligné, l'entrée grise de GNOME. Une loupe devant,
-/// une croix pour l'effacer quand il n'est pas vide. Rend la réponse de la saisie.
+/// Le fond et le bord d'un champ de saisie, à peindre avant lui ; bleu, le bord dit qu'il a le
+/// clavier.
+pub fn cadre_de_champ(focalise: bool) -> egui::Frame {
+    let j = apparence::jetons();
+    let bord = if focalise { j.accent } else { j.bord_champ };
+    egui::Frame::new()
+        .fill(j.champ)
+        .stroke(Stroke::new(1.0, bord))
+        .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
+}
+
+/// Un champ de recherche dans `cadre` : une loupe devant, une croix pour l'effacer quand il
+/// n'est pas vide. Rend la réponse de la saisie.
 pub fn champ_de_recherche(
     ui: &mut Ui,
     cadre: Rect,
@@ -1282,121 +1059,81 @@ pub fn champ_de_recherche(
     id: Id,
     invite: &str,
 ) -> Response {
-    let j = apparence::jetons(ui.ctx());
-    let m = apparence::mesures();
-    let systeme = apparence::systeme();
     let focalise = ui.ctx().memory(|mem| mem.has_focus(id));
-    let arrondi = match systeme {
-        apparence::Systeme::MacOs if m.plateaux => arrondi_de(cadre, apparence::CAPSULE),
-        _ => CornerRadius::same(m.arrondi),
+    let champ = cadre_de_champ(focalise);
+    let (fond, arrondi) = (champ.fill, champ.corner_radius);
+    ui.painter()
+        .rect(cadre, arrondi, fond, champ.stroke, StrokeKind::Inside);
+    let allure = Saisie {
+        loupe: 16.0,
+        police: egui::TextStyle::Body.resolve(ui.style()),
+        fond,
     };
-    let (fond, bord) = match systeme {
-        apparence::Systeme::MacOs if m.plateaux => (j.plateau, Some(j.bord_plateau)),
-        apparence::Systeme::MacOs => (j.champ, Some(j.bord_champ)),
-        apparence::Systeme::Windows => (
-            if focalise { j.fenetre } else { j.champ },
-            Some(j.bord_champ),
-        ),
-        apparence::Systeme::Linux => (j.champ, None),
-    };
-    let peintre = ui.painter();
-    if systeme == apparence::Systeme::MacOs && m.plateaux {
-        peintre.add(
-            Shadow {
-                offset: [0, 1],
-                blur: 4,
-                spread: 0,
-                color: Color32::from_black_alpha(if j.sombre { 40 } else { 12 }),
-            }
-            .as_shape(cadre, arrondi),
-        );
-    }
-    peintre.rect_filled(cadre, arrondi, fond);
-    if let Some(bord) = bord {
-        peintre.rect_stroke(cadre, arrondi, liseret(ui.ctx(), bord), StrokeKind::Inside);
-    }
-    // Ce qui dit que le champ a la main : l'anneau d'accent de macOS et de GNOME, le bas
-    // d'accent de Fluent — et, au repos, le bas plus sombre de Fluent.
-    match systeme {
-        apparence::Systeme::Windows => {
-            let (epaisseur, couleur) = if focalise {
-                (2.0, j.accent)
-            } else {
-                (1.0, j.texte_second)
-            };
-            let r = arrondi.sw as f32;
-            peintre.rect_filled(
-                Rect::from_min_max(
-                    egui::pos2(cadre.left() + r * 0.5, cadre.bottom() - epaisseur),
-                    egui::pos2(cadre.right() - r * 0.5, cadre.bottom()),
-                ),
-                CornerRadius {
-                    nw: 0,
-                    ne: 0,
-                    sw: arrondi.sw,
-                    se: arrondi.se,
-                },
-                couleur,
-            );
-        }
-        _ if focalise => {
-            let anneau = cadre.expand(if systeme == apparence::Systeme::Linux {
-                1.0
-            } else {
-                2.0
-            });
-            peintre.rect_stroke(
-                anneau,
-                arrondi_de(anneau, arrondi.nw.saturating_add(2)),
-                Stroke::new(
-                    if systeme == apparence::Systeme::Linux {
-                        2.0
-                    } else {
-                        3.0
-                    },
-                    j.accent.gamma_multiply(0.5),
-                ),
-                StrokeKind::Inside,
-            );
-        }
-        _ => {}
-    }
-    let cote = m.icone.min(16.0);
+    let dedans = cadre.shrink2(Vec2::new(9.0, 0.0));
+    saisie_de_recherche(ui, dedans, texte, id, invite, allure)
+}
+
+/// L'allure d'une saisie : le côté de sa loupe, sa police, et ce qui la porte.
+pub struct Saisie {
+    pub loupe: f32,
+    pub police: FontId,
+    pub fond: Color32,
+}
+
+/// La saisie d'une recherche, sans cadre : la loupe, le texte, et la croix au bout.
+pub fn saisie_de_recherche(
+    ui: &mut Ui,
+    cadre: Rect,
+    texte: &mut String,
+    id: Id,
+    invite: &str,
+    allure: Saisie,
+) -> Response {
+    let Saisie {
+        loupe: cote,
+        police,
+        fond,
+    } = allure;
+    let j = apparence::jetons();
     let loupe = Rect::from_min_size(
-        egui::pos2(
-            cadre.left()
-                + if arrondi.nw as f32 >= cadre.height() / 2.0 {
-                    12.0
-                } else {
-                    9.0
-                },
-            cadre.center().y - cote / 2.0,
-        ),
+        egui::pos2(cadre.left(), cadre.center().y - cote / 2.0),
         Vec2::splat(cote),
     );
-    icones::dessiner(peintre, loupe, Icone::Chercher, j.texte_second, fond, 0.0);
+    icones::dessiner(
+        ui.painter(),
+        loupe,
+        Icone::Chercher,
+        j.texte_second,
+        fond,
+        0.0,
+    );
     let effacer = !texte.is_empty();
     let saisie = Rect::from_min_max(
-        egui::pos2(loupe.right() + 6.0, cadre.top()),
+        egui::pos2(loupe.right() + cote * 0.45, cadre.top()),
         egui::pos2(
-            cadre.right() - if effacer { 30.0 } else { 10.0 },
+            cadre.right() - if effacer { 26.0 } else { 0.0 },
             cadre.bottom(),
         ),
     );
-    let hauteur = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
+    // egui donne à un champ la hauteur d'un bouton au moins, et y pose le texte en haut : à la
+    // hauteur de sa ligne, il se centre sur la loupe.
+    let hauteur = ui.ctx().fonts_mut(|f| f.row_height(&police));
     let saisie = Rect::from_center_size(saisie.center(), Vec2::new(saisie.width(), hauteur));
-    let reponse = ui.put(
-        saisie,
+    let mut place = ui.new_child(egui::UiBuilder::new().max_rect(saisie));
+    place.spacing_mut().interact_size.y = hauteur;
+    let reponse = place.add(
         egui::TextEdit::singleline(texte)
             .id(id)
             .frame(egui::Frame::NONE)
-            .margin(egui::Margin::symmetric(0, 2))
+            .margin(egui::Margin::ZERO)
+            .font(police)
+            .align(egui::Align2::LEFT_CENTER)
             .hint_text(egui::RichText::new(invite).color(j.texte_second))
             .desired_width(saisie.width()),
     );
     if effacer {
         let croix = Rect::from_center_size(
-            egui::pos2(cadre.right() - 16.0, cadre.center().y),
+            egui::pos2(cadre.right() - 10.0, cadre.center().y),
             Vec2::splat(22.0),
         );
         let effacer = ui.interact(croix, id.with("effacer"), Sense::click());
@@ -1426,7 +1163,7 @@ pub fn champ_de_recherche(
 /// Un échec dit dans une fenêtre : l'icône d'alerte, de la couleur des échecs, puis le
 /// texte dans l'encre ordinaire — le rouge du système ne se lit pas assez en texte.
 pub fn echec(ui: &mut Ui, texte: &str) {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let cote = (ui.text_style_height(&egui::TextStyle::Body)).round();
@@ -1441,9 +1178,9 @@ pub fn id_d_animation(nom: &str) -> Id {
     Id::unique(("animation", nom))
 }
 
-/// Une rangée vide de la barre d'outils, sous macOS, est la barre de titre : on y déplace
+/// La tête d'une fenêtre, sous macOS, est aussi sa barre de titre : on y déplace
 /// la fenêtre, et un double-clic l'agrandit, comme le veut le réglage du Dock. `rangee` est
-/// la barre entière ; les contrôles posés dessus gardent leurs clics.
+/// la tête entière ; les contrôles posés dessus gardent leurs clics.
 pub fn barre_de_titre(ui: &Ui, rangee: Rect) {
     if !apparence::mesures().barre_fondue {
         return;
@@ -1502,28 +1239,10 @@ impl Message {
     }
 }
 
-/// La forme du bandeau des messages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FormeDuBandeau {
-    /// Une gélule sombre sous macOS et GNOME — le toast d'Adwaita —, une carte de Fluent qui
-    /// suit le thème sous Windows.
-    Systeme,
-    /// La pastille de l'état, sous les trois systèmes (issue #83, ADR 0058) ; le bord d'un
-    /// échec est de sa couleur.
-    Pastille,
-}
-
 /// Le bandeau des messages, en bas de `zone` : il paraît, reste le temps d'être lu, et
-/// s'efface ; un clic le ferme. `nom` distingue les bandeaux de deux fenêtres.
-///
-/// `forme` est celle du système, ou la pastille de l'éditeur.
-pub fn bandeau(
-    ctx: &egui::Context,
-    zone: Rect,
-    message: &mut Option<Message>,
-    nom: &str,
-    forme: FormeDuBandeau,
-) {
+/// s'efface ; un clic le ferme. `nom` distingue les bandeaux de deux fenêtres. C'est une
+/// pastille, comme l'état de l'éditeur ; le bord d'un échec est de sa couleur.
+pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, nom: &str) {
     let visible = message.as_ref().is_some_and(Message::visible);
     let t = ctx.animate_bool_with_time_and_easing(
         id_d_animation(&format!("bandeau-{nom}")),
@@ -1541,26 +1260,22 @@ pub fn bandeau(
     if t <= 0.0 {
         return;
     }
-    let j = apparence::jetons(ctx);
+    let j = apparence::jetons();
     let mesures = apparence::mesures();
-    let pastille = forme == FormeDuBandeau::Pastille;
-    let carte = !pastille && mesures.dialogue == Dialogue::Contenu;
-    let encre = if pastille { j.texte } else { j.sur_bandeau };
     let police = FontId::proportional(mesures.texte);
     let largeur_max = (zone.width() - 96.0).clamp(120.0, 620.0);
-    let galee = ctx.fonts_mut(|f| f.layout(m.texte.clone(), police, encre, largeur_max));
-    let (retrait, hauteur_min) = if carte { (14.0, 48.0) } else { (16.0, 36.0) };
+    let galee = ctx.fonts_mut(|f| f.layout(m.texte.clone(), police, j.texte, largeur_max));
+    const RETRAIT: f32 = 16.0;
     let taille = Vec2::new(
-        retrait + 18.0 + 10.0 + galee.size().x + retrait + 2.0,
-        (galee.size().y + 18.0).max(hauteur_min),
+        RETRAIT + 18.0 + 10.0 + galee.size().x + RETRAIT + 2.0,
+        (galee.size().y + 18.0).max(36.0),
     );
     let glissement = if apparence::allure().mouvement_reduit {
         0.0
     } else {
         8.0
     };
-    let haut =
-        zone.bottom() - if pastille { 8.0 } else { 20.0 } - taille.y + glissement * (1.0 - t);
+    let haut = zone.bottom() - 8.0 - taille.y + glissement * (1.0 - t);
     let cadre = Rect::from_min_size(egui::pos2(zone.center().x - taille.x / 2.0, haut), taille);
     let erreur = m.erreur;
     let mut fermer = false;
@@ -1571,58 +1286,33 @@ pub fn bandeau(
         .show(ctx, |ui| {
             let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
             let peintre = ui.painter();
-            let arrondi = if pastille {
-                CornerRadius::same(crate::flottant::ARRONDI_PASTILLE)
-            } else if carte {
-                CornerRadius::same(mesures.arrondi_fenetre)
-            } else {
-                arrondi_de(cadre, apparence::CAPSULE)
-            };
+            let arrondi = CornerRadius::same(crate::flottant::ARRONDI_PASTILLE);
             peintre.add(
                 Shadow {
-                    offset: [0, if carte { 8 } else { 4 }],
+                    offset: [0, 4],
                     blur: 16,
                     spread: 0,
-                    color: Color32::from_black_alpha(((if carte { 46.0 } else { 70.0 }) * t) as u8),
+                    color: Color32::from_black_alpha((110.0 * t) as u8),
                 }
                 .as_shape(cadre, arrondi),
             );
-            let fond = if pastille { j.chrome } else { j.bandeau };
-            peintre.rect_filled(cadre, arrondi, fond.gamma_multiply(t));
-            let bord = match (pastille, erreur) {
-                (true, true) => Some(j.erreur),
-                (true, false) => Some(j.accent),
-                (false, _) => carte.then_some(j.filet),
-            };
-            if let Some(bord) = bord {
-                peintre.rect_stroke(
-                    cadre,
-                    arrondi,
-                    Stroke::new(1.0, bord.gamma_multiply(t)),
-                    StrokeKind::Inside,
-                );
-            }
+            let fond = j.chrome;
+            let bord = if erreur { j.erreur } else { j.accent };
+            peintre.rect(
+                cadre,
+                arrondi,
+                fond.gamma_multiply(t),
+                Stroke::new(1.0, bord.gamma_multiply(t)),
+                StrokeKind::Inside,
+            );
             let icone = Rect::from_min_size(
-                egui::pos2(cadre.left() + retrait, cadre.center().y - 9.0),
+                egui::pos2(cadre.left() + RETRAIT, cadre.center().y - 9.0),
                 Vec2::splat(18.0),
             );
-            let (montree, couleur) = if pastille {
-                let echec = erreur.then_some((Icone::Alerte, j.erreur));
-                echec.unwrap_or((Icone::Coche, j.texte))
-            } else if erreur {
-                (Icone::Alerte, j.erreur_sur_bandeau)
-            } else if carte {
-                // Fluent : l'icône d'un succès en vert, celle d'un échec en rouge.
-                (
-                    Icone::Coche,
-                    if j.sombre {
-                        Color32::from_rgb(0x6c, 0xcb, 0x5f)
-                    } else {
-                        Color32::from_rgb(0x0f, 0x7b, 0x0f)
-                    },
-                )
+            let (montree, couleur) = if erreur {
+                (Icone::Alerte, j.erreur)
             } else {
-                (Icone::Coche, j.sur_bandeau)
+                (Icone::Coche, j.reussite)
             };
             icones::dessiner(
                 peintre,
@@ -1638,7 +1328,7 @@ pub fn bandeau(
                     cadre.center().y - galee.size().y / 2.0,
                 ),
                 galee,
-                encre.gamma_multiply(t),
+                j.texte.gamma_multiply(t),
             );
             fermer = reponse.on_hover_text(tr().commun.fermer).clicked();
         });

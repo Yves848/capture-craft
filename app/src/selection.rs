@@ -1208,7 +1208,8 @@ pub fn vue(
         la_barre.as_ref().is_some_and(|b| b.cadre.contains(p))
             || le_menu.as_ref().is_some_and(|m| m.cadre.contains(p))
     };
-    let j = apparence::jetons(&ctx);
+    // Ce qui cerne la zone est de l'accent du système (ADR 0065).
+    let accent = apparence::accent();
     // Ce que dit l'étiquette de ce qu'on vise quand ⌃ est tenue : la capture n'ira qu'au
     // presse-papiers. Le mode texte va déjà au presse-papiers, sans capture : rien à dire.
     let pour_le_presse_papiers = |texte: String| {
@@ -1273,10 +1274,10 @@ pub fn vue(
                     Some(z) => {
                         let zone = vers_vue(z).intersect(cadre);
                         hors_de(zone, voile);
-                        flottant::cerner(&peintre, zone, j.accent, true);
+                        flottant::cerner(&peintre, zone, accent, true);
                         if posee {
                             for (centre, _) in poignees(zone, cadre, c.mode, c.contrainte) {
-                                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+                                flottant::poignee(&peintre, centre, flottant::POIGNEE, accent);
                             }
                         }
                         let mut texte = format!("{} × {}", z.largeur, z.hauteur);
@@ -1307,8 +1308,8 @@ pub fn vue(
                     let f = &fige.fenetres[i];
                     let zone = vers_vue(f.zone).intersect(cadre);
                     hors_de(zone, voile);
-                    peintre.rect_filled(zone, 0.0, j.accent.gamma_multiply(0.22));
-                    peintre.rect_stroke(zone, 0.0, Stroke::new(2.0, j.accent), StrokeKind::Inside);
+                    peintre.rect_filled(zone, 0.0, accent.gamma_multiply(0.22));
+                    peintre.rect_stroke(zone, 0.0, Stroke::new(2.0, accent), StrokeKind::Inside);
                     let dimensions = format!("{} × {}", f.zone.largeur, f.zone.hauteur);
                     let texte = match &f.application {
                         Some(a) => format!("{a} · {dimensions}"),
@@ -1323,8 +1324,8 @@ pub fn vue(
             // L'écran sous le pointeur s'éclaire tout entier, comme une fenêtre.
             Mode::Ecran => match pointeur_libre {
                 Some(_) => {
-                    peintre.rect_filled(cadre, 0.0, j.accent.gamma_multiply(0.18));
-                    peintre.rect_stroke(cadre, 0.0, Stroke::new(3.0, j.accent), StrokeKind::Inside);
+                    peintre.rect_filled(cadre, 0.0, accent.gamma_multiply(0.18));
+                    peintre.rect_stroke(cadre, 0.0, Stroke::new(3.0, accent), StrokeKind::Inside);
                     etiquette(
                         &peintre,
                         cadre.left_top() + Vec2::new(16.0, 16.0),
@@ -1363,10 +1364,7 @@ pub fn vue(
     }
     if let Some(m) = &le_menu {
         let contrainte = c.contrainte;
-        let valide = apparence::de_nuit(ui, |ui| {
-            dessiner_le_menu(ui, m, contrainte, &mut c.saisie, entree.pointeur)
-        });
-        if valide {
+        if dessiner_le_menu(ui, m, contrainte, &mut c.saisie, entree.pointeur) {
             c.imposer(&ctx);
         }
     }
@@ -1527,7 +1525,7 @@ fn dessiner_le_menu(
     saisie: &mut [String; 2],
     pointeur: Option<Pos2>,
 ) -> bool {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let peintre = ui.painter().clone();
     flottant::poser_le_panneau(&peintre, menu.cadre, flottant::ARRONDI_PASTILLE, true);

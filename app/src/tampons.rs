@@ -407,13 +407,11 @@ impl Tiroir {
     /// Une case : la vignette du tampon centrée, son fond quand on la survole ou qu'elle est
     /// choisie. Rend la réponse de la case.
     fn case(&mut self, ui: &mut egui::Ui, modele: &Modele, taille: Vec2) -> egui::Response {
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let (rect, reponse) = ui.allocate_exact_size(taille, Sense::click());
         let choisie = self.choisi.as_ref() == Some(&modele.cle());
-        // Le fond d'un outil en main, pas l'accent : sous un tampon rouge ou vert, il le
-        // laisserait mal lire. Le liseré, lui, est de l'accent.
         let fond = if choisie {
-            Some(j.actif)
+            Some(j.fond_choisi(j.chrome))
         } else if reponse.hovered() {
             Some(j.survol)
         } else {
@@ -426,7 +424,7 @@ impl Tiroir {
             ui.painter().rect_stroke(
                 rect,
                 CornerRadius::same(6),
-                Stroke::new(1.5, j.accent),
+                Stroke::new(1.5, j.bord_du_choisi),
                 StrokeKind::Inside,
             );
         }
@@ -484,7 +482,7 @@ impl Tiroir {
         if !self.lu {
             self.lire();
         }
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let t = &tr().tampons;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -658,7 +656,7 @@ impl Detourage {
         if !self.calcule {
             self.calculer(ctx);
         }
-        let j = apparence::jetons(ctx);
+        let j = apparence::jetons();
         let m = apparence::mesures();
         let t = &tr().tampons;
         let mut issue = None;
@@ -666,7 +664,7 @@ impl Detourage {
             .fill(j.fenetre)
             .stroke(Stroke::new(1.0, j.filet))
             .corner_radius(CornerRadius::same(m.arrondi_fenetre))
-            .shadow(apparence::ombre_de_fenetre(&j, m))
+            .shadow(apparence::ombre_de_fenetre(m))
             .inner_margin(egui::Margin::same(20));
         let modal = egui::Modal::new(Id::unique("dialogue-du-detourage"))
             .frame(cadre)

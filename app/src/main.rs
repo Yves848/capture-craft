@@ -43,6 +43,7 @@ mod disque;
 mod epingle;
 mod fichiers;
 mod flottant;
+mod formulaire;
 mod gestionnaire;
 mod icone_application;
 mod icones;
@@ -110,12 +111,14 @@ fn main() -> eframe::Result {
     let configuration = configuration::Partage::du_systeme();
 
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(capture::nos_fenetres::ACCUEIL)
-            .with_app_id(plateforme::APPLICATION)
-            .with_inner_size(chaine::taille_de_l_accueil())
-            .with_resizable(false)
-            .with_icon(std::sync::Arc::new(icone_application::de_la_fenetre())),
+        viewport: apparence::barre_de_titre(
+            egui::ViewportBuilder::default()
+                .with_title(capture::nos_fenetres::ACCUEIL)
+                .with_app_id(plateforme::APPLICATION)
+                .with_inner_size(chaine::taille_de_l_accueil())
+                .with_resizable(false)
+                .with_icon(std::sync::Arc::new(icone_application::de_la_fenetre())),
+        ),
         ..Default::default()
     };
     lancer(

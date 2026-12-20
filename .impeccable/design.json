@@ -1,12 +1,147 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-27T21:51:07.009Z",
+  "generatedAt": "2026-12-20T11:11:08.000Z",
   "title": "Design System: Capture-Craft",
   "extensions": {
     "colorMeta": {
-      "macos-clair-chrome": {
+      "nuit-chrome": {
         "role": "neutral",
-        "displayName": "Chrome — macOS clair",
+        "displayName": "Chrome",
+        "canonical": "#161a2a",
+        "tonalRamp": [
+          "#070a19",
+          "#202435",
+          "#3c4153",
+          "#5b6074",
+          "#7c8196",
+          "#9ea4ba",
+          "#c2c8df",
+          "#e9eeff"
+        ]
+      },
+      "nuit-toile": {
+        "role": "neutral",
+        "displayName": "Toile",
+        "canonical": "#101422",
+        "tonalRamp": [
+          "#070a17",
+          "#202433",
+          "#3c4152",
+          "#5b6172",
+          "#7c8294",
+          "#9ea4b8",
+          "#c2c9dd",
+          "#e9eeff"
+        ]
+      },
+      "nuit-bloc": {
+        "role": "neutral",
+        "displayName": "Bloc",
+        "canonical": "#1d2131",
+        "tonalRamp": [
+          "#070a18",
+          "#202434",
+          "#3c4153",
+          "#5b6073",
+          "#7c8195",
+          "#9ea4b9",
+          "#c2c8de",
+          "#e9eeff"
+        ]
+      },
+      "nuit-fenetre": {
+        "role": "neutral",
+        "displayName": "Fenêtre",
+        "canonical": "#1b2032",
+        "tonalRamp": [
+          "#060a1a",
+          "#1f2436",
+          "#3b4155",
+          "#5a6076",
+          "#7b8298",
+          "#9da4bc",
+          "#c1c8e1",
+          "#e9eeff"
+        ]
+      },
+      "nuit-champ": {
+        "role": "neutral",
+        "displayName": "Champ",
+        "canonical": "#262b3c",
+        "tonalRamp": [
+          "#070a19",
+          "#1f2435",
+          "#3c4153",
+          "#5a6174",
+          "#7b8296",
+          "#9ea4ba",
+          "#c1c8df",
+          "#e9eeff"
+        ]
+      },
+      "nuit-groupe": {
+        "role": "neutral",
+        "displayName": "Groupe",
+        "canonical": "#262b3c",
+        "tonalRamp": [
+          "#070a19",
+          "#1f2435",
+          "#3c4153",
+          "#5a6174",
+          "#7b8296",
+          "#9ea4ba",
+          "#c1c8df",
+          "#e9eeff"
+        ]
+      },
+      "nuit-filet": {
+        "role": "neutral",
+        "displayName": "Filet",
+        "canonical": "#373a48",
+        "tonalRamp": [
+          "#080a16",
+          "#222431",
+          "#3e414f",
+          "#5d6070",
+          "#7e8192",
+          "#a0a4b5",
+          "#c4c8da",
+          "#eaeeff"
+        ]
+      },
+      "nuit-bord_champ": {
+        "role": "neutral",
+        "displayName": "Bord de champ",
+        "canonical": "#3f4455",
+        "tonalRamp": [
+          "#070a18",
+          "#202434",
+          "#3c4152",
+          "#5b6173",
+          "#7c8295",
+          "#9ea4b8",
+          "#c2c8dd",
+          "#e9eeff"
+        ]
+      },
+      "nuit-bord": {
+        "role": "neutral",
+        "displayName": "Bord de ce qui flotte",
+        "canonical": "#505466",
+        "tonalRamp": [
+          "#080a18",
+          "#212434",
+          "#3d4152",
+          "#5c6073",
+          "#7d8195",
+          "#9fa4b8",
+          "#c3c8dd",
+          "#eaeeff"
+        ]
+      },
+      "nuit-texte": {
+        "role": "text",
+        "displayName": "Encre",
         "canonical": "#ffffff",
         "tonalRamp": [
           "#0b0b0b",
@@ -19,370 +154,85 @@
           "#eeeeee"
         ]
       },
-      "macos-clair-toile": {
-        "role": "neutral",
-        "displayName": "Toile — macOS clair",
-        "canonical": "#f6f6f6",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-filet": {
-        "role": "neutral",
-        "displayName": "Filet — macOS clair",
-        "canonical": "#e6e6e6",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-texte": {
+      "nuit-texte_second": {
         "role": "text",
-        "displayName": "Encre — macOS clair",
-        "canonical": "#272727",
+        "displayName": "Encre seconde",
+        "canonical": "#bfc7db",
         "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
+          "#060a18",
+          "#1f2534",
+          "#3b4252",
+          "#5a6172",
+          "#7b8295",
+          "#9da5b8",
+          "#c1c9dd",
+          "#e8eeff"
         ]
       },
-      "macos-clair-texte_second": {
+      "nuit-texte_eteint": {
         "role": "text",
-        "displayName": "Encre seconde — macOS clair",
-        "canonical": "#808080",
+        "displayName": "Encre éteinte",
+        "canonical": "#6b7288",
         "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
+          "#060a1a",
+          "#1f2436",
+          "#3b4155",
+          "#5a6076",
+          "#7a8298",
+          "#9da4bc",
+          "#c1c8e1",
+          "#e9eeff"
         ]
       },
-      "macos-clair-plateau": {
-        "role": "neutral",
-        "displayName": "Plateau — macOS clair",
-        "canonical": "#fbfbfb",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-bord_plateau": {
-        "role": "neutral",
-        "displayName": "Bord du plateau — macOS clair",
-        "canonical": "#d6d6d6",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-actif": {
-        "role": "neutral",
-        "displayName": "Outil en main — macOS clair",
-        "canonical": "#cccccc",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-accent": {
+      "nuit-accent": {
         "role": "primary",
-        "displayName": "Accent — macOS clair",
-        "canonical": "#007aff",
+        "displayName": "Bleu des contrôles",
+        "canonical": "#1679f6",
         "tonalRamp": [
-          "#000a22",
-          "#002352",
-          "#013e88",
-          "#005cc3",
-          "#0a7cff",
-          "#68a6fe",
-          "#a8cbfe",
+          "#000a21",
+          "#012352",
+          "#023e88",
+          "#045cc3",
+          "#1c7dfa",
+          "#69a6fe",
+          "#aacbfc",
+          "#e6effd"
+        ]
+      },
+      "nuit-accent_survol": {
+        "role": "primary",
+        "displayName": "Bleu des contrôles, survolé",
+        "canonical": "#2b86f8",
+        "tonalRamp": [
+          "#000a21",
+          "#002350",
+          "#023f84",
+          "#015dbf",
+          "#237ff1",
+          "#66a6fe",
+          "#a8ccfd",
           "#e5effe"
         ]
       },
-      "macos-clair-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — macOS clair",
-        "canonical": "#e8e8e8",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-clair-fenetre": {
-        "role": "neutral",
-        "displayName": "Fenêtre — macOS clair",
-        "canonical": "#fbfbfb",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-chrome": {
-        "role": "neutral",
-        "displayName": "Chrome — macOS sombre",
-        "canonical": "#1e1e1e",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-toile": {
-        "role": "neutral",
-        "displayName": "Toile — macOS sombre",
-        "canonical": "#282828",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-filet": {
-        "role": "neutral",
-        "displayName": "Filet — macOS sombre",
-        "canonical": "#343434",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-texte": {
-        "role": "text",
-        "displayName": "Encre — macOS sombre",
-        "canonical": "#dddddd",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-texte_second": {
-        "role": "text",
-        "displayName": "Encre seconde — macOS sombre",
-        "canonical": "#9a9a9a",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-plateau": {
-        "role": "neutral",
-        "displayName": "Plateau — macOS sombre",
-        "canonical": "#1c1c1c",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-bord_plateau": {
-        "role": "neutral",
-        "displayName": "Bord du plateau — macOS sombre",
-        "canonical": "#333333",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-actif": {
-        "role": "neutral",
-        "displayName": "Outil en main — macOS sombre",
-        "canonical": "#464646",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-accent": {
+      "nuit-accent_presse": {
         "role": "primary",
-        "displayName": "Accent — macOS sombre",
-        "canonical": "#007aff",
+        "displayName": "Bleu des contrôles, pressé",
+        "canonical": "#0866ed",
         "tonalRamp": [
-          "#000a22",
-          "#002352",
-          "#013e88",
-          "#005cc3",
-          "#0a7cff",
-          "#68a6fe",
-          "#a8cbfe",
-          "#e5effe"
+          "#000924",
+          "#012157",
+          "#013b91",
+          "#0057d0",
+          "#2a7afd",
+          "#6ea4fe",
+          "#accbfd",
+          "#e6effe"
         ]
       },
-      "macos-sombre-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — macOS sombre",
-        "canonical": "#2e2e2e",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "macos-sombre-fenetre": {
-        "role": "neutral",
-        "displayName": "Fenêtre — macOS sombre",
-        "canonical": "#1c1c1c",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-chrome": {
-        "role": "neutral",
-        "displayName": "Chrome — Windows 11 clair",
-        "canonical": "#f3f3f3",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-toile": {
-        "role": "neutral",
-        "displayName": "Toile — Windows 11 clair",
-        "canonical": "#eeeeee",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-filet": {
-        "role": "neutral",
-        "displayName": "Filet — Windows 11 clair",
-        "canonical": "#e5e5e5",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-texte": {
+      "nuit-sur_accent": {
         "role": "text",
-        "displayName": "Encre — Windows 11 clair",
-        "canonical": "#1a1a1a",
+        "displayName": "Encre sur le bleu",
+        "canonical": "#ffffff",
         "tonalRamp": [
           "#0b0b0b",
           "#252525",
@@ -394,564 +244,309 @@
           "#eeeeee"
         ]
       },
-      "windows-clair-texte_second": {
-        "role": "text",
-        "displayName": "Encre seconde — Windows 11 clair",
-        "canonical": "#5c5c5c",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-accent": {
+      "nuit-principal-haut": {
         "role": "primary",
-        "displayName": "Accent — Windows 11 clair",
-        "canonical": "#0067c0",
+        "displayName": "Action principale, haut du dégradé",
+        "canonical": "#248cff",
         "tonalRamp": [
-          "#000b1e",
-          "#01254b",
-          "#01427e",
-          "#0261b4",
-          "#3484db",
-          "#68a8f4",
-          "#a4cdfe",
+          "#000b20",
+          "#01244d",
+          "#014081",
+          "#065fb8",
+          "#1080f2",
+          "#61a7ff",
+          "#a6ccfe",
           "#e4f0fe"
         ]
       },
-      "windows-clair-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — Windows 11 clair",
-        "canonical": "#fbfbfb",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-bord_bouton_bas": {
-        "role": "neutral",
-        "displayName": "Bas du bord de bouton — Windows 11 clair",
-        "canonical": "#cccccc",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-fenetre": {
-        "role": "neutral",
-        "displayName": "Fenêtre — Windows 11 clair",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-clair-pied_dialogue": {
-        "role": "neutral",
-        "displayName": "Pied de dialogue — Windows 11 clair",
-        "canonical": "#f3f3f3",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-chrome": {
-        "role": "neutral",
-        "displayName": "Chrome — Windows 11 sombre",
-        "canonical": "#202020",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-toile": {
-        "role": "neutral",
-        "displayName": "Toile — Windows 11 sombre",
-        "canonical": "#1c1c1c",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-filet": {
-        "role": "neutral",
-        "displayName": "Filet — Windows 11 sombre",
-        "canonical": "#323232",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-texte": {
-        "role": "text",
-        "displayName": "Encre — Windows 11 sombre",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-texte_second": {
-        "role": "text",
-        "displayName": "Encre seconde — Windows 11 sombre",
-        "canonical": "#cccccc",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-accent": {
+      "nuit-principal-bas": {
         "role": "primary",
-        "displayName": "Accent — Windows 11 sombre",
-        "canonical": "#4cc2ff",
+        "displayName": "Action principale, bas du dégradé",
+        "canonical": "#0866ed",
         "tonalRamp": [
-          "#000d17",
-          "#00293c",
-          "#024866",
-          "#046993",
-          "#078dc3",
-          "#37b1ed",
-          "#8bd3fe",
-          "#def2fe"
+          "#000924",
+          "#012157",
+          "#013b91",
+          "#0057d0",
+          "#2a7afd",
+          "#6ea4fe",
+          "#accbfd",
+          "#e6effe"
         ]
       },
-      "windows-sombre-sur_accent": {
-        "role": "text",
-        "displayName": "Encre sur l'accent — Windows 11 sombre",
-        "canonical": "#000000",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — Windows 11 sombre",
-        "canonical": "#2d2d2d",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "windows-sombre-fenetre": {
-        "role": "neutral",
-        "displayName": "Fenêtre — Windows 11 sombre",
-        "canonical": "#2c2c2c",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-clair-chrome": {
-        "role": "neutral",
-        "displayName": "Chrome — GNOME clair",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-clair-toile": {
-        "role": "neutral",
-        "displayName": "Toile — GNOME clair",
-        "canonical": "#fafafb",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-clair-filet": {
-        "role": "neutral",
-        "displayName": "Filet — GNOME clair",
-        "canonical": "#e0e0e1",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-clair-texte": {
-        "role": "text",
-        "displayName": "Encre — GNOME clair",
-        "canonical": "#333338",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252529",
-          "#414147",
-          "#616166",
-          "#828287",
-          "#a4a4aa",
-          "#c9c9cd",
-          "#eeeef0"
-        ]
-      },
-      "linux-clair-texte_second": {
-        "role": "text",
-        "displayName": "Encre seconde — GNOME clair",
-        "canonical": "#75757a",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252528",
-          "#414146",
-          "#616165",
-          "#828287",
-          "#a4a4a9",
-          "#c9c9cc",
-          "#eeeeef"
-        ]
-      },
-      "linux-clair-actif": {
-        "role": "neutral",
-        "displayName": "Outil en main — GNOME clair",
-        "canonical": "#dbdbdc",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-clair-accent": {
+      "nuit-choisi": {
         "role": "primary",
-        "displayName": "Accent — GNOME clair",
-        "canonical": "#3584e4",
+        "displayName": "Choisi, mêlé au fond",
+        "canonical": "#1f75e0",
         "tonalRamp": [
-          "#000a20",
-          "#01244e",
-          "#014082",
-          "#005fbb",
-          "#3382e2",
-          "#66a7fa",
-          "#a6ccfe",
-          "#e5f0fe"
+          "#000a21",
+          "#012350",
+          "#023f85",
+          "#045dbf",
+          "#2c80ec",
+          "#66a6fe",
+          "#a8ccfd",
+          "#e5effd"
         ]
       },
-      "linux-clair-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — GNOME clair",
-        "canonical": "#ebebec",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-sombre-chrome": {
-        "role": "neutral",
-        "displayName": "Chrome — GNOME sombre",
-        "canonical": "#2e2e32",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252528",
-          "#414146",
-          "#616165",
-          "#828286",
-          "#a4a4a9",
-          "#c9c9cc",
-          "#eeeeef"
-        ]
-      },
-      "linux-sombre-toile": {
-        "role": "neutral",
-        "displayName": "Toile — GNOME sombre",
-        "canonical": "#222226",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252529",
-          "#414146",
-          "#616165",
-          "#828287",
-          "#a4a4aa",
-          "#c9c9cd",
-          "#eeeef0"
-        ]
-      },
-      "linux-sombre-filet": {
-        "role": "neutral",
-        "displayName": "Filet — GNOME sombre",
-        "canonical": "#1d1d21",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252529",
-          "#414146",
-          "#616165",
-          "#828287",
-          "#a4a4aa",
-          "#c9c9cd",
-          "#eeeef0"
-        ]
-      },
-      "linux-sombre-texte": {
-        "role": "text",
-        "displayName": "Encre — GNOME sombre",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-sombre-texte_second": {
-        "role": "text",
-        "displayName": "Encre seconde — GNOME sombre",
-        "canonical": "#a1a1a3",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252525",
-          "#424242",
-          "#616161",
-          "#828282",
-          "#a5a5a5",
-          "#c9c9c9",
-          "#eeeeee"
-        ]
-      },
-      "linux-sombre-actif": {
-        "role": "neutral",
-        "displayName": "Outil en main — GNOME sombre",
-        "canonical": "#4d4d51",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#252528",
-          "#424245",
-          "#616165",
-          "#828286",
-          "#a4a4a8",
-          "#c9c9cb",
-          "#eeeeef"
-        ]
-      },
-      "linux-sombre-accent": {
+      "nuit-bord_du_choisi": {
         "role": "primary",
-        "displayName": "Accent — GNOME sombre",
-        "canonical": "#3584e4",
+        "displayName": "Bord du choisi",
+        "canonical": "#63bdff",
         "tonalRamp": [
-          "#000a20",
-          "#01244e",
-          "#014082",
-          "#005fbb",
-          "#3382e2",
-          "#66a7fa",
-          "#a6ccfe",
-          "#e5f0fe"
+          "#000c19",
+          "#022840",
+          "#02466d",
+          "#01679e",
+          "#2a8ac8",
+          "#53adef",
+          "#97d0fe",
+          "#e0f1ff"
         ]
       },
-      "linux-sombre-bouton": {
-        "role": "neutral",
-        "displayName": "Bouton — GNOME sombre",
-        "canonical": "#434347",
+      "nuit-lien": {
+        "role": "text",
+        "displayName": "Lien",
+        "canonical": "#63bdff",
         "tonalRamp": [
-          "#0b0b0d",
-          "#252528",
-          "#414145",
-          "#616165",
-          "#828286",
-          "#a4a4a8",
-          "#c9c9cc",
-          "#eeeeef"
+          "#000c19",
+          "#022840",
+          "#02466d",
+          "#01679e",
+          "#2a8ac8",
+          "#53adef",
+          "#97d0fe",
+          "#e0f1ff"
         ]
       },
-      "linux-sombre-fenetre": {
-        "role": "neutral",
-        "displayName": "Fenêtre — GNOME sombre",
-        "canonical": "#36363a",
+      "nuit-reussite": {
+        "role": "signal",
+        "displayName": "Réussite",
+        "canonical": "#61e8b5",
         "tonalRamp": [
-          "#0b0b0d",
-          "#252528",
-          "#414146",
-          "#616165",
-          "#828286",
-          "#a4a4a9",
-          "#c9c9cc",
-          "#eeeeef"
+          "#000f08",
+          "#022d1f",
+          "#024f38",
+          "#0a7353",
+          "#089970",
+          "#2ec08f",
+          "#5ee6b3",
+          "#c1ffe3"
+        ]
+      },
+      "nuit-erreur": {
+        "role": "signal",
+        "displayName": "Échec",
+        "canonical": "#ff8a8a",
+        "tonalRamp": [
+          "#1e0002",
+          "#4c010c",
+          "#7c0d1e",
+          "#a2373d",
+          "#c95a5c",
+          "#f17d7e",
+          "#feb3b0",
+          "#fee9e8"
+        ]
+      },
+      "tuile-bleu": {
+        "role": "tertiary",
+        "displayName": "Tuile — bleu",
+        "canonical": "#63bdff",
+        "tonalRamp": [
+          "#000c19",
+          "#022840",
+          "#02466d",
+          "#01679e",
+          "#2a8ac8",
+          "#53adef",
+          "#97d0fe",
+          "#e0f1ff"
+        ]
+      },
+      "tuile-violet": {
+        "role": "tertiary",
+        "displayName": "Tuile — violet",
+        "canonical": "#c7a8ff",
+        "tonalRamp": [
+          "#110027",
+          "#300a57",
+          "#4d2d79",
+          "#6d4e9d",
+          "#8e6fc2",
+          "#b192e7",
+          "#d2bcfe",
+          "#f1ebff"
+        ]
+      },
+      "tuile-menthe": {
+        "role": "tertiary",
+        "displayName": "Tuile — menthe",
+        "canonical": "#61e8b5",
+        "tonalRamp": [
+          "#000f08",
+          "#022d1f",
+          "#024f38",
+          "#0a7353",
+          "#089970",
+          "#2ec08f",
+          "#5ee6b3",
+          "#c1ffe3"
+        ]
+      },
+      "tuile-sarcelle": {
+        "role": "tertiary",
+        "displayName": "Tuile — sarcelle",
+        "canonical": "#63e8de",
+        "tonalRamp": [
+          "#000f0d",
+          "#022c29",
+          "#004d49",
+          "#05706a",
+          "#0e968e",
+          "#29bcb3",
+          "#5ce2d8",
+          "#b6fff8"
+        ]
+      },
+      "tuile-gris": {
+        "role": "tertiary",
+        "displayName": "Tuile — gris",
+        "canonical": "#bfc7db",
+        "tonalRamp": [
+          "#060a18",
+          "#1f2534",
+          "#3b4252",
+          "#5a6172",
+          "#7b8295",
+          "#9da5b8",
+          "#c1c9dd",
+          "#e8eeff"
+        ]
+      },
+      "tuile-orange": {
+        "role": "tertiary",
+        "displayName": "Tuile — orange",
+        "canonical": "#ffb547",
+        "tonalRamp": [
+          "#130900",
+          "#352000",
+          "#5b3a00",
+          "#845602",
+          "#b07405",
+          "#dc9416",
+          "#ffba5a",
+          "#ffebd3"
+        ]
+      },
+      "tuile-rouge": {
+        "role": "tertiary",
+        "displayName": "Tuile — rouge",
+        "canonical": "#ff8a8a",
+        "tonalRamp": [
+          "#1e0002",
+          "#4c010c",
+          "#7c0d1e",
+          "#a2373d",
+          "#c95a5c",
+          "#f17d7e",
+          "#feb3b0",
+          "#fee9e8"
+        ]
+      },
+      "tuile-jaune": {
+        "role": "tertiary",
+        "displayName": "Tuile — jaune",
+        "canonical": "#ffe066",
+        "tonalRamp": [
+          "#0f0b00",
+          "#2d2402",
+          "#4f4100",
+          "#736001",
+          "#9a8104",
+          "#c1a315",
+          "#e6c84b",
+          "#feefb3"
         ]
       },
       "annotation-rouge": {
         "role": "annotation",
-        "displayName": "Annotation rouge",
+        "displayName": "Annotation — rouge",
         "canonical": "#e5484d",
         "tonalRamp": [
-          "#1f0002",
-          "#4d0009",
-          "#800216",
+          "#1f0001",
+          "#4c020a",
+          "#7f0317",
           "#b60d26",
           "#de4148",
-          "#fc7573",
+          "#fe7371",
           "#feb3ae",
           "#fee9e7"
         ]
       },
       "annotation-orange": {
         "role": "annotation",
-        "displayName": "Annotation orange",
+        "displayName": "Annotation — orange",
         "canonical": "#f76b15",
         "tonalRamp": [
           "#190500",
-          "#411600",
+          "#401702",
           "#6e2a01",
-          "#9f4000",
-          "#d25702",
-          "#fd7934",
-          "#ffb595",
+          "#9e4107",
+          "#d25705",
+          "#ff7830",
+          "#feb695",
           "#ffe9e0"
         ]
       },
       "annotation-jaune": {
         "role": "annotation",
-        "displayName": "Annotation jaune",
+        "displayName": "Annotation — jaune",
         "canonical": "#ffd60a",
         "tonalRamp": [
           "#0f0b00",
           "#2d2400",
-          "#4f4102",
-          "#736002",
-          "#9a8000",
-          "#c2a309",
-          "#ecc608",
-          "#ffefb3"
+          "#4f4103",
+          "#746000",
+          "#9a8008",
+          "#c3a300",
+          "#ecc60e",
+          "#feefb5"
         ]
       },
       "annotation-vert": {
         "role": "annotation",
-        "displayName": "Annotation vert",
+        "displayName": "Annotation — vert",
         "canonical": "#30a46c",
         "tonalRamp": [
           "#000f06",
-          "#002e19",
-          "#00502f",
-          "#037447",
+          "#012e19",
+          "#034f2f",
+          "#057447",
           "#209a62",
-          "#5fbb89",
-          "#9ed9b5",
-          "#e0f4e7"
+          "#4fbe84",
+          "#76e3a7",
+          "#c4ffdb"
         ]
       },
       "annotation-bleu": {
         "role": "annotation",
-        "displayName": "Annotation bleu",
+        "displayName": "Annotation — bleu",
         "canonical": "#0090ff",
         "tonalRamp": [
-          "#000b1e",
-          "#00254a",
-          "#02437a",
-          "#0362b0",
-          "#0583e9",
-          "#58a9ff",
-          "#a2cdfe",
-          "#e3f0ff"
+          "#000b1c",
+          "#012549",
+          "#01437b",
+          "#0862af",
+          "#0983e8",
+          "#59a9fe",
+          "#a3cdfd",
+          "#e4f0fe"
         ]
       },
       "annotation-noir": {
         "role": "annotation",
-        "displayName": "Annotation noir",
+        "displayName": "Annotation — noir",
         "canonical": "#111111",
         "tonalRamp": [
           "#0b0b0b",
@@ -966,7 +561,7 @@
       },
       "annotation-blanc": {
         "role": "annotation",
-        "displayName": "Annotation blanc",
+        "displayName": "Annotation — blanc",
         "canonical": "#ffffff",
         "tonalRamp": [
           "#0b0b0b",
@@ -1008,49 +603,49 @@
     },
     "shadows": [
       {
+        "name": "panneau",
+        "value": "0 2px 12px rgba(0,0,0,0.35)",
+        "purpose": "Le panneau flottant, sur la toile de l'éditeur."
+      },
+      {
+        "name": "panneau-sur-l-ecran",
+        "value": "0 14px 44px rgba(0,0,0,0.59), 0 2px 12px rgba(0,0,0,0.35)",
+        "purpose": "Le panneau flottant et le menu des proportions, sur l'écran figé."
+      },
+      {
         "name": "capture",
-        "value": "0 6px 26px rgba(0,0,0,0.24)",
-        "purpose": "Sous la capture (ombre_capture), avec un filet extérieur d'un pixel. Alpha par jeu : macOS 60/140, Windows 46/120, GNOME 56/130 sur 255 (clair/sombre)."
+        "value": "0 6px 26px rgba(0,0,0,0.51)",
+        "purpose": "Sous la capture, dans l'éditeur (ombre_capture)."
       },
       {
         "name": "dialogue-macos",
-        "value": "0 12px 40px rgba(0,0,0,0.24)",
-        "purpose": "Alerte de macOS ; rgba(0,0,0,0.55) en sombre."
+        "value": "0 12px 40px rgba(0,0,0,0.55)",
+        "purpose": "Alerte dessinée, à la forme de macOS."
       },
       {
         "name": "dialogue-windows",
-        "value": "0 32px 64px rgba(0,0,0,0.19)",
-        "purpose": "ContentDialog, élévation 128 de Fluent ; rgba(0,0,0,0.37) en sombre."
+        "value": "0 32px 64px rgba(0,0,0,0.37)",
+        "purpose": "Dialogue à la forme du ContentDialog, élévation 128 de Fluent."
       },
       {
         "name": "dialogue-gnome",
-        "value": "0 4px 24px rgba(0,0,0,0.20)",
-        "purpose": "AdwAlertDialog ; rgba(0,0,0,0.43) en sombre."
-      },
-      {
-        "name": "menu-windows",
-        "value": "0 8px 16px rgba(0,0,0,0.14)",
-        "purpose": "Menus et infobulles sous Windows ; rgba(0,0,0,0.26) en sombre."
+        "value": "0 4px 24px rgba(0,0,0,0.43)",
+        "purpose": "Dialogue à la forme de l'AdwAlertDialog."
       },
       {
         "name": "menu",
-        "value": "0 4px 16px rgba(0,0,0,0.16)",
-        "purpose": "Menus et infobulles sous macOS et GNOME ; rgba(0,0,0,0.43) en sombre."
+        "value": "0 4px 16px rgba(0,0,0,0.43)",
+        "purpose": "Menus et infobulles sous macOS et GNOME."
       },
       {
-        "name": "plateau",
-        "value": "0 1px 4px rgba(0,0,0,0.05)",
-        "purpose": "Capsules de la barre sous macOS 26, à peine visible ; rgba(0,0,0,0.16) en sombre."
+        "name": "menu-windows",
+        "value": "0 8px 16px rgba(0,0,0,0.26)",
+        "purpose": "Menus et infobulles sous Windows."
       },
       {
-        "name": "bandeau-gelule",
-        "value": "0 4px 16px rgba(0,0,0,0.27)",
-        "purpose": "Le bandeau des messages en gélule, macOS et GNOME ; fondu avec lui."
-      },
-      {
-        "name": "bandeau-carte",
-        "value": "0 8px 16px rgba(0,0,0,0.18)",
-        "purpose": "Le bandeau des messages en carte Fluent, sous Windows ; fondu avec lui."
+        "name": "bandeau",
+        "value": "0 4px 16px rgba(0,0,0,0.43)",
+        "purpose": "Le bandeau des messages, sous les trois systèmes ; fondu avec lui."
       }
     ],
     "motion": [
@@ -1067,7 +662,7 @@
       {
         "name": "appui",
         "value": "70ms",
-        "purpose": "L'appui d'un bouton de barre."
+        "purpose": "L'appui d'un bouton."
       },
       {
         "name": "egui-standard",
@@ -1081,13 +676,18 @@
       },
       {
         "name": "copier-coche",
-        "value": "220ms entrée (back_out), 1400ms tenue, 200ms sortie",
+        "value": "220ms entrée (back_out), 1400ms en tout, 200ms sortie",
         "purpose": "Copier répond : son icône devient une coche."
       },
       {
         "name": "bandeau",
         "value": "180ms entrée / 240ms sortie, cubic-out",
         "purpose": "Le bandeau des messages ; il reste 4 s, 10 s pour un échec."
+      },
+      {
+        "name": "interrupteur",
+        "value": "140ms",
+        "purpose": "Le bouton d'un interrupteur glisse, sa piste se remplit."
       },
       {
         "name": "vignette-voile",
@@ -1102,114 +702,129 @@
       {
         "name": "mouvement-reduit",
         "value": "0ms",
-        "purpose": "Toute durée passe par apparence::duree, qui rend 0 quand le système demande moins d'animations."
+        "purpose": "apparence::duree rend 0 quand le système demande moins d'animations ; les trois fondus du dépôt d'un fichier sur l'éditeur n'y passent pas encore."
       }
     ],
     "breakpoints": []
   },
   "components": [
     {
-      "name": "Bouton d'icône (Windows 11)",
-      "kind": "button",
-      "refersTo": "windows-bouton-icone",
-      "description": "Bouton nu de barre, 36 × 32, icône dessinée de 20, coins de 4 ; un voile au survol.",
-      "html": "<button class=\"ds-win-icone\" aria-label=\"Flèche\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L15 5\"/><path d=\"M8 5h7v7\"/></svg></button>",
-      "css": ".ds-win-icone { display:inline-flex; align-items:center; justify-content:center; width:36px; height:32px; padding:0; border:none; border-radius:4px; background:transparent; color:#1a1a1a; cursor:default; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-win-icone:hover { background:rgba(0,0,0,0.035); } .ds-win-icone:active { background:rgba(0,0,0,0.024); transition-duration:70ms; } .ds-win-icone:focus-visible { outline:2px solid #1a1a1a; outline-offset:1px; } .ds-win-icone svg { transition:transform 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-win-icone:hover svg { transform:translate(1px,-1px); }"
-    },
-    {
-      "name": "Outil en main (Windows 11)",
-      "kind": "button",
-      "refersTo": "windows-outil-actif",
-      "description": "L'outil en main, plein d'accent comme un ToggleButton coché ; encre blanche.",
-      "html": "<button class=\"ds-win-actif\" aria-pressed=\"true\" aria-label=\"Rectangle\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button>",
-      "css": ".ds-win-actif { display:inline-flex; align-items:center; justify-content:center; width:36px; height:32px; padding:0; border:none; border-radius:4px; background:#0067c0; color:#ffffff; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-win-actif:hover { background:#1975c5; } .ds-win-actif:active { background:#3183ca; transition-duration:70ms; } .ds-win-actif:focus-visible { outline:2px solid #1a1a1a; outline-offset:1px; }"
-    },
-    {
-      "name": "Groupe d'outils (macOS 26)",
+      "name": "Panneau flottant",
       "kind": "nav",
-      "refersTo": "macos-plateau",
-      "description": "Capsule de verre de 36 de haut, liseré bord_plateau, ombre d'un point ; l'outil en main sur une pastille actif en capsule de 36 × 28, filets de segment entre les boutons.",
-      "html": "<div class=\"ds-mac-plateau\" role=\"toolbar\" aria-label=\"Outils\"><button class=\"ds-mac-seg\" aria-label=\"Flèche\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L15 5\"/><path d=\"M8 5h7v7\"/></svg></button><span class=\"ds-mac-filet\"></span><button class=\"ds-mac-seg\" aria-pressed=\"true\" aria-label=\"Rectangle\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button><span class=\"ds-mac-filet\"></span><button class=\"ds-mac-seg\" aria-label=\"Texte\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5h10\"/><path d=\"M10 5v11\"/></svg></button></div>",
-      "css": ".ds-mac-plateau { display:inline-flex; align-items:center; height:36px; padding:0 4px; border-radius:18px; background:#fbfbfb; border:1px solid #d6d6d6; box-shadow:0 1px 4px rgba(0,0,0,0.05); } .ds-mac-seg { display:inline-flex; align-items:center; justify-content:center; width:36px; height:28px; padding:0; border:none; border-radius:14px; background:transparent; color:#272727; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-mac-seg:hover { background:rgba(0,0,0,0.047); } .ds-mac-seg:active { background:rgba(0,0,0,0.098); transition-duration:70ms; } .ds-mac-seg[aria-pressed=\"true\"] { background:#cccccc; color:#1d1d1d; } .ds-mac-seg:focus-visible { outline:2px solid #007aff; outline-offset:1px; } .ds-mac-filet { width:1px; height:16px; background:#e6e6e6; }"
+      "refersTo": "flottant-panneau",
+      "description": "Un panneau de nuit porte les tuiles des outils. L'outil en main a seul un bord. Dans l'application, l'icône d'un outil est une image d'objet en volume ; ici, un dessin au trait la remplace.",
+      "html": "<div class=\"ds-panneau\" role=\"toolbar\" aria-label=\"Outils\"><button class=\"ds-tuile\" style=\"--t:#ff8a8a\" aria-label=\"Flèche\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L15 5\"/><path d=\"M8 5h7v7\"/></svg></button><button class=\"ds-tuile\" style=\"--t:#63bdff\" aria-pressed=\"true\" aria-label=\"Rectangle\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button><span class=\"ds-tuile-filet\"></span><button class=\"ds-tuile ds-tuile-reglage\" aria-label=\"Épaisseur\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 10h12\"/></svg></button></div>",
+      "css": ".ds-panneau { display:inline-flex; align-items:center; gap:5px; padding:8px; border-radius:15px; border:1px solid #505466; background:linear-gradient(#161a2a, #101422); box-shadow:0 2px 12px rgba(0,0,0,0.35); } .ds-tuile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0; border:none; border-radius:10px; background:color-mix(in srgb, #161a2a, var(--t) 16%); color:#ffffff; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-tuile:hover { background:color-mix(in srgb, #161a2a, var(--t) 24%); } .ds-tuile:active { background:color-mix(in srgb, #161a2a, var(--t) 30%); transition-duration:70ms; } .ds-tuile-reglage { background:#262a39; } .ds-tuile-reglage:hover { background:#393c4a; } .ds-tuile-reglage:active { background:#474a57; } .ds-tuile[aria-pressed=\"true\"] { background:#1a437c; box-shadow:inset 0 0 0 1.5px #63bdff; } .ds-tuile-filet { width:1px; height:22px; margin:0 2px; background:#373a48; }"
     },
     {
-      "name": "Copier (macOS 26)",
+      "name": "Copier",
       "kind": "button",
-      "refersTo": "macos-bouton-principal-de-barre",
-      "description": "L'action principale de la barre : une capsule pleine d'accent, de la hauteur des plateaux. Une copie réussie change son icône en coche.",
-      "html": "<button class=\"ds-mac-copier\"><span class=\"ds-ico-copier\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/></svg></span><span class=\"ds-ico-coche\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg></span>Copier</button>",
-      "css": ".ds-mac-copier { position:relative; display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 16px 0 12px; border:none; border-radius:18px; background:#007aff; color:#ffffff; font:400 13px -apple-system, \"SF Pro Text\", Inter, sans-serif; } .ds-mac-copier:active { background:#0068d9; } .ds-mac-copier:focus-visible { outline:2px solid #007aff; outline-offset:2px; } .ds-mac-copier span { display:inline-flex; } .ds-ico-coche { display:none !important; } .ds-mac-copier:active .ds-ico-copier { display:none; } .ds-mac-copier:active .ds-ico-coche { display:inline-flex !important; animation:ds-coche 220ms cubic-bezier(0.34, 1.56, 0.64, 1); } @keyframes ds-coche { from { transform:scale(0.6); opacity:0; } to { transform:scale(1); opacity:1; } }"
+      "refersTo": "flottant-bouton-principal",
+      "description": "L'action principale : le seul bouton plein d'une fenêtre, en dégradé bleu, écrit en toutes lettres avec sa touche. Une copie réussie change son icône en coche.",
+      "html": "<button class=\"ds-copier\"><span class=\"ds-ico-copier\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/></svg></span><span class=\"ds-ico-coche\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg></span>Copier<kbd>Ctrl+C</kbd></button>",
+      "css": ".ds-copier { display:inline-flex; align-items:center; gap:7px; height:38px; padding:0 14px 0 7px; border:none; border-radius:10px; background:linear-gradient(#248cff, #0866ed); color:#ffffff; font:600 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#248cff, #0866ed); } .ds-copier kbd { height:18px; padding:0 5px; border-radius:4px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.19); background:rgba(255,255,255,0.09); font:400 12px/16px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier span { display:inline-flex; } .ds-copier .ds-ico-coche { display:none; } .ds-copier:active .ds-ico-copier { display:none; } .ds-copier:active .ds-ico-coche { display:inline-flex; animation:ds-coche 220ms cubic-bezier(0.34, 1.56, 0.64, 1); } @keyframes ds-coche { from { transform:scale(0.7); opacity:0; } to { transform:scale(1); opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-copier:active .ds-ico-coche { animation:none; } }"
     },
     {
-      "name": "Bouton (Windows 11)",
+      "name": "Boutons de texte",
       "kind": "button",
-      "refersTo": "windows-bouton",
-      "description": "Le bouton de texte ordinaire de Fluent : blanc, bord fin plus sombre en bas, 32 de haut, coins de 4.",
-      "html": "<button class=\"ds-win-bouton\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5a1.5 1.5 0 0 1 1.5-1.5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg>Ouvrir</button>",
-      "css": ".ds-win-bouton { display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 12px; border:1px solid #e5e5e5; border-bottom-color:#cccccc; border-radius:4px; background:#fbfbfb; color:#1a1a1a; font:400 14px \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-win-bouton:hover { background:#f6f6f6; } .ds-win-bouton:active { background:#f5f5f5; color:#5c5c5c; border-bottom-color:#e5e5e5; transition-duration:70ms; } .ds-win-bouton:focus-visible { outline:2px solid #1a1a1a; outline-offset:1px; }"
+      "refersTo": "bouton-secondaire",
+      "description": "Les boutons ordinaires, 30 de haut, coins de 8, sans bord : le principal en dégradé bleu, l'autre sur groupe.",
+      "html": "<div class=\"ds-boutons\"><button class=\"ds-bouton ds-bouton-plein\">Ajouter</button><button class=\"ds-bouton\">Annuler</button></div>",
+      "css": ".ds-boutons { display:inline-flex; gap:8px; } .ds-bouton { height:30px; padding:0 14px; border:none; border-radius:8px; background:#262b3c; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bouton:hover { background:#353a4a; } .ds-bouton:active { background:#454958; transition-duration:70ms; } .ds-bouton-plein { background:linear-gradient(#248cff, #0866ed); } .ds-bouton-plein:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#248cff, #0866ed); } .ds-bouton-plein:active { background:linear-gradient(rgba(0,0,0,0.24), rgba(0,0,0,0.24)), linear-gradient(#248cff, #0866ed); }"
     },
     {
-      "name": "Bouton d'icône (GNOME)",
-      "kind": "button",
-      "refersTo": "linux-outil-actif",
-      "description": "Bouton plat de 34, icône de 16, coins de 6, voile au survol ; l'outil en main sur un gris de bouton coché.",
-      "html": "<div class=\"ds-gn-groupe\"><button class=\"ds-gn-icone\" aria-label=\"Flèche\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L15 5\"/><path d=\"M8 5h7v7\"/></svg></button><button class=\"ds-gn-icone\" aria-pressed=\"true\" aria-label=\"Rectangle\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button></div>",
-      "css": ".ds-gn-groupe { display:inline-flex; gap:6px; } .ds-gn-icone { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; padding:0; border:none; border-radius:6px; background:transparent; color:#333338; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-gn-icone:hover { background:rgba(0,0,0,0.055); } .ds-gn-icone:active { background:rgba(0,0,0,0.13); transition-duration:70ms; } .ds-gn-icone[aria-pressed=\"true\"] { background:#dbdbdc; } .ds-gn-icone:focus-visible { outline:2px solid #3584e4; outline-offset:-2px; }"
+      "name": "Colonne de navigation",
+      "kind": "nav",
+      "refersTo": "rangee-choisie",
+      "description": "Les projets de la bibliothèque et les rubriques des réglages : des rangées de 40, une tuile de 28 devant chaque nom, celle qui est choisie en bleu et bordée.",
+      "html": "<nav class=\"ds-colonne\"><button class=\"ds-rangee\" aria-current=\"true\"><span class=\"ds-rangee-tuile\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg></span>Toutes les captures<small>4</small></button><button class=\"ds-rangee\"><span class=\"ds-rangee-tuile\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></span>Sans projet<small>4</small></button></nav>",
+      "css": ".ds-colonne { display:flex; flex-direction:column; gap:2px; width:204px; padding:12px 10px; background:#161a2a; } .ds-rangee { display:flex; align-items:center; gap:8px; height:40px; padding:0 9px 0 6px; border:none; border-radius:10px; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-rangee:hover { background:rgba(255,255,255,0.05); } .ds-rangee[aria-current=\"true\"] { background:#193968; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); font-weight:600; } .ds-rangee small { margin-left:auto; font-size:13px; font-weight:400; color:#bfc7db; } .ds-rangee-tuile { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#22344c; } .ds-rangee[aria-current=\"true\"] .ds-rangee-tuile { background:#304d77; }"
+    },
+    {
+      "name": "Action de l'accueil",
+      "kind": "card",
+      "refersTo": "rangee-choisie",
+      "description": "Une rangée de 66 : une tuile de 44, un nom en gras, ce que fait l'action, et sa touche au bout. La première paraît choisie.",
+      "html": "<button class=\"ds-action\"><span class=\"ds-action-tuile\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></span><span class=\"ds-action-texte\"><b>Capturer une zone</b><small>Fige les écrans, puis trace la zone</small></span><kbd>Impr. écran</kbd></button>",
+      "css": ".ds-action { display:flex; align-items:center; gap:14px; width:420px; height:66px; padding:0 14px 0 11px; border:none; border-radius:12px; background:#193968; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; } .ds-action:hover { background:#254371; } .ds-action-tuile { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#304d77; } .ds-action-texte { display:flex; flex-direction:column; gap:3px; flex:1; } .ds-action b { font-size:15.5px; font-weight:600; } .ds-action small { font-size:12.5px; color:#bfc7db; } .ds-action kbd { height:18px; box-sizing:border-box; padding:0 5px; border-radius:4px; border:1px solid rgba(255,255,255,0.19); background:rgba(255,255,255,0.09); font:400 12px/16px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; }"
+    },
+    {
+      "name": "Bloc de réglages",
+      "kind": "custom",
+      "refersTo": "bloc",
+      "description": "Un bloc de formulaire : des lignes séparées d'un filet, un interrupteur au bout, des segments après le nom du réglage.",
+      "html": "<div class=\"ds-bloc\"><label class=\"ds-inter\"><span>À la copie<small>L'image copiée depuis la vignette, la bibliothèque et l'éditeur.</small></span><input type=\"checkbox\" checked><i></i></label><hr><div class=\"ds-ligne\"><span>Graisse</span><div class=\"ds-segments\" role=\"radiogroup\" aria-label=\"Graisse\"><button role=\"radio\" aria-checked=\"false\">Normale</button><button role=\"radio\" aria-checked=\"true\">Grasse</button></div></div></div>",
+      "css": ".ds-bloc { width:350px; padding:9px 12px; border:1px solid #373a48; border-radius:12px; background:#1d2131; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-bloc hr { height:1px; margin:7px 0; border:none; background:#373a48; } .ds-inter { position:relative; display:flex; align-items:center; gap:14px; } .ds-inter span { flex:1; } .ds-inter small { display:block; margin-top:3px; font-size:12px; color:#bfc7db; } .ds-inter input { position:absolute; opacity:0; } .ds-inter i { position:relative; width:36px; height:21px; box-sizing:border-box; border:1px solid #505466; border-radius:11px; background:#262b3c; transition:background 140ms; } .ds-inter i::after { content:\"\"; position:absolute; left:2px; top:2px; width:15px; height:15px; border-radius:50%; background:#ffffff; transition:transform 140ms; } .ds-inter input:checked + i { background:#1679f6; border-color:#1679f6; } .ds-inter input:checked + i::after { transform:translateX(15px); } .ds-ligne { display:flex; align-items:center; height:30px; } .ds-ligne > span { width:78px; margin-right:8px; color:#bfc7db; } .ds-segments { display:inline-flex; padding:2px; border-radius:8px; background:#262b3c; } .ds-segments button { height:26px; padding:0 11px; border:none; border-radius:7px; background:transparent; color:#bfc7db; font:inherit; } .ds-segments button:hover { background:rgba(255,255,255,0.05); } .ds-segments button[aria-checked=\"true\"] { background:#244474; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); color:#ffffff; font-weight:600; }"
+    },
+    {
+      "name": "Champ de recherche",
+      "kind": "input",
+      "refersTo": "champ",
+      "description": "Le champ du tiroir : 30 de haut, coins de 8, une loupe de 16, le bord bleu quand il a le clavier. Dans la tête de la bibliothèque, la même saisie n'a pas de cadre.",
+      "html": "<label class=\"ds-recherche\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"5\"/><path d=\"M13 13l4 4\"/></svg><input type=\"search\" placeholder=\"Chercher\" aria-label=\"Chercher\"></label>",
+      "css": ".ds-recherche { display:inline-flex; align-items:center; gap:7px; width:180px; height:30px; box-sizing:border-box; padding:0 9px; border:1px solid #3f4455; border-radius:8px; background:#262b3c; color:#bfc7db; } .ds-recherche:focus-within { border-color:#1679f6; } .ds-recherche input { flex:1; min-width:0; border:none; outline:none; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-recherche input::placeholder { color:#bfc7db; }"
     },
     {
       "name": "Pastille de couleur",
       "kind": "chip",
       "refersTo": "annotation-rouge",
-      "description": "Un disque de 15 dans la barre de réglages ; choisie, un anneau d'accent de 2 ; cernée si elle est trop proche du chrome.",
-      "html": "<div class=\"ds-pastilles\" role=\"radiogroup\" aria-label=\"Couleur\"><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"true\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#f76b15\" aria-label=\"Orange\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffd60a\" aria-label=\"Jaune\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#30a46c\" aria-label=\"Vert\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#0090ff\" aria-label=\"Bleu\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#111111\" aria-label=\"Noir\"></button><button class=\"ds-pastille ds-cernee\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffffff\" aria-label=\"Blanc\"></button></div>",
-      "css": ".ds-pastilles { display:inline-flex; gap:8px; align-items:center; padding:6px; background:#ffffff; } .ds-pastille { width:15px; height:15px; padding:0; border:none; border-radius:50%; background:var(--c); box-shadow:0 0 0 0 transparent; transition:box-shadow 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-cernee { box-shadow:inset 0 0 0 1px #d6d6d6; } .ds-pastille:hover { box-shadow:0 0 0 2px #ffffff, 0 0 0 3px rgba(0,0,0,0.15); } .ds-pastille[aria-checked=\"true\"] { box-shadow:0 0 0 2px #ffffff, 0 0 0 4px #007aff; } .ds-pastille:focus-visible { outline:2px solid #007aff; outline-offset:4px; }"
+      "description": "Un disque de 15 dans un menu ou un formulaire ; choisie, un anneau bleu de 2 ; cernée si elle est trop proche du chrome.",
+      "html": "<div class=\"ds-pastilles\" role=\"radiogroup\" aria-label=\"Couleur\"><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"true\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#f76b15\" aria-label=\"Orange\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffd60a\" aria-label=\"Jaune\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#30a46c\" aria-label=\"Vert\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#0090ff\" aria-label=\"Bleu\"></button><button class=\"ds-pastille ds-cernee\" role=\"radio\" aria-checked=\"false\" style=\"--c:#111111\" aria-label=\"Noir\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffffff\" aria-label=\"Blanc\"></button></div>",
+      "css": ".ds-pastilles { display:inline-flex; gap:9px; align-items:center; padding:8px; background:#1b2032; border-radius:10px; } .ds-pastille { width:15px; height:15px; padding:0; border:none; border-radius:50%; background:var(--c); transition:box-shadow 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-cernee { box-shadow:0 0 0 1px #6b7288; } .ds-pastille:hover { box-shadow:0 0 0 2px #1b2032, 0 0 0 3px #bfc7db; } .ds-pastille[aria-checked=\"true\"] { box-shadow:0 0 0 2px #1b2032, 0 0 0 4px #1679f6; }"
     },
     {
-      "name": "Barre d'état (macOS)",
+      "name": "Pastille de l'état",
       "kind": "custom",
-      "refersTo": "macos-clair-chrome",
-      "description": "La barre d'état de l'éditeur, 26 de haut sous macOS, texte petit en encre seconde ; elle disparaît quand elle n'a rien à dire.",
-      "html": "<div class=\"ds-etat\" role=\"status\"><span>1 920 × 1 080</span><span class=\"ds-etat-sep\"></span><span>3 annotations</span></div>",
-      "css": ".ds-etat { display:flex; align-items:center; gap:10px; height:26px; padding:0 8px; background:#ffffff; border-top:1px solid #e6e6e6; color:#808080; font:400 11px -apple-system, \"SF Pro Text\", Inter, sans-serif; } .ds-etat-sep { width:1px; height:12px; background:#e6e6e6; }"
+      "refersTo": "flottant-pastille",
+      "description": "L'état de l'éditeur, au milieu du bas de la toile : 30 de haut, coins de 10, le nom puis ses détails en encre seconde.",
+      "html": "<div class=\"ds-etat\" role=\"status\">Terminal.png<span>·  1920 × 1060 px  ·  8 annotations</span></div>",
+      "css": ".ds-etat { display:inline-flex; align-items:center; gap:8px; height:30px; box-sizing:border-box; padding:0 14px; border:1px solid #505466; border-radius:10px; background:#161a2a; color:#ffffff; font:400 12px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; white-space:pre; } .ds-etat span { color:#bfc7db; }"
     },
     {
-      "name": "Bandeau des messages (macOS et GNOME)",
+      "name": "Bandeau des messages",
       "kind": "custom",
-      "refersTo": "macos-clair-texte",
-      "description": "Une gélule sombre flottant à 20 du bas de la toile, 620 de large au plus ; une icône de 18, coche ou alerte, puis le message. Elle se ferme d'un clic.",
-      "html": "<button class=\"ds-bandeau\" role=\"status\"><span class=\"ds-bandeau-ico\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg></span>Capture copiée dans le presse-papiers</button>",
-      "css": ".ds-bandeau { display:inline-flex; align-items:center; gap:8px; max-width:620px; height:36px; padding:0 16px 0 12px; border:none; border-radius:18px; background:rgba(38,38,40,0.95); color:#f5f5f5; font:400 13px -apple-system, \"SF Pro Text\", Inter, sans-serif; box-shadow:0 4px 16px rgba(0,0,0,0.27); animation:ds-bandeau 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bandeau:hover { background:rgba(52,52,54,0.95); } .ds-bandeau:active { transform:scale(0.98); } .ds-bandeau:focus-visible { outline:2px solid #007aff; outline-offset:2px; } .ds-bandeau-ico { display:inline-flex; } @keyframes ds-bandeau { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } } @media (prefers-reduced-motion: reduce) { .ds-bandeau { animation:none; } }"
+      "refersTo": "flottant-pastille",
+      "description": "Une pastille à 8 du bas de la toile, bordée de bleu, ou de la couleur des échecs ; une icône de 18, puis le message. Elle se ferme d'un clic.",
+      "html": "<button class=\"ds-bandeau\" role=\"status\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg><span>Image copiée</span></button>",
+      "css": ".ds-bandeau { display:inline-flex; align-items:center; gap:10px; max-width:620px; min-height:36px; padding:0 18px 0 16px; border:1px solid #1679f6; border-radius:10px; background:#161a2a; color:#61e8b5; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; box-shadow:0 4px 16px rgba(0,0,0,0.43); animation:ds-bandeau 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bandeau span { color:#ffffff; } @keyframes ds-bandeau { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } } @media (prefers-reduced-motion: reduce) { .ds-bandeau { animation:none; } }"
     }
   ],
   "narrative": {
-    "northStar": "« Chez soi »",
-    "overview": "Sur un Mac, Capture-Craft est fait des contrôles de macOS eux-mêmes : barres, recherche, alertes et accueil sont ceux d'AppKit, egui ne dessine que le contenu (ADR 0024). Sur un PC, il a l'air d'une application de Windows 11 ; sous GNOME, d'une application libadwaita. Chaque système garde :\n- ses mesures, sa police et ses coins ;\n- son accent et la façon de montrer l'outil en main ;\n- l'ordre de ses boutons de dialogue.\n\nL'outil se fond parmi ses voisins : on l'ouvre plusieurs fois par semaine pour quelques secondes, et rien ne doit y surprendre.\n\nL'originalité ne se met pas dans le chrome, mais dans les icônes. Sous Windows et GNOME, et dans le contenu sur le Mac, elles sont tracées dans le code au trait, sur une grille de 20 unités ; le chrome de macOS prend les SF Symbols, sauf là où aucun ne dit la chose. Au survol, chacune fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son icône devient une coche.\n\nL'image de l'utilisateur reste la seule chose vive de l'écran.",
+    "northStar": "« De nuit, partout »",
+    "overview": "Toutes les fenêtres sont de nuit : la bibliothèque, les réglages, l'accueil, l'éditeur avec sa toile et ses tiroirs, la vignette, les dialogues. Elles n'imitent aucun système. Un bleu nuit presque noir porte des blocs un ton plus clairs, et ce qui est choisi s'y lit en bleu.\n\nUne même matière sert partout : la **tuile**. Née dans le panneau flottant de l'éditeur et de la sélection (ADR 0058, ADR 0065), elle se tient aussi devant une rubrique des réglages, un projet de la bibliothèque, une action de l'accueil. Son icône est l'image d'un petit objet en volume (ADR 0063), sur un fond à peine teinté de sa couleur. On vise un outil par son objet.\n\nCe qui n'a pas d'image est tracé dans le code au trait, sur une grille de 20 unités. Au survol, l'icône fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son icône devient une coche.\n\nOn ouvre l'outil plusieurs fois par semaine, pour quelques secondes : le chrome reste sombre et calme, et l'image de l'utilisateur est ce qu'il y a de plus grand et de plus clair à l'écran.",
     "keyCharacteristics": [
-      "L'allure du système qui fait tourner l'application ; `CAPTURE_CRAFT_SYSTEME=macos|windows|linux` impose celle d'un autre, pour la voir sans lui. Hors du Mac, `macos` montre l'imitation dessinée de l'ADR 0021, qui n'est plus ce que voit le Mac.",
-      "Le thème du système, clair ou sombre ; `CAPTURE_CRAFT_THEME=clair|sombre` l'impose.",
-      "L'accent du système, lu au lancement, avec une encre posée dessus qui reste lisible.",
-      "Le contraste augmenté de macOS et la réduction des animations des trois systèmes, suivis.",
-      "Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS et sur les boutons flottants, qui ont des images."
+      "Une seule palette, `Jetons::NUIT`, sous macOS, Windows et Linux, en thème clair comme en sombre.",
+      "Une tuile teintée devant chaque outil, chaque rubrique, chaque projet, chaque action.",
+      "Un seul bouton plein par fenêtre, en dégradé bleu.",
+      "L'accent du système cerne ce qu'on capture ou annote, et rien d'autre.",
+      "La police du système, ses tailles de texte et la forme de ses dialogues.",
+      "La réduction des animations des trois systèmes, suivie.",
+      "`CAPTURE_CRAFT_SYSTEME=macos|windows|linux` impose l'allure d'un autre système, pour la voir sans lui : ses tailles de texte, ses dialogues, la place de sa barre de titre. Sa police, elle, n'est pas là : le texte est en Inter."
     ],
     "rules": [
       {
-        "name": "The System Accent Rule",
-        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Les contrôles flottants font exception : ils ont le bleu de la nuit, pour les mêmes trois sens (ADR 0065). Une seule action principale pleine par barre.",
+        "name": "The One Night Rule",
+        "body": "L'application n'a qu'une palette, `Jetons::NUIT`. Elle ne suit pas le thème du système, et aucune fenêtre n'a de version claire.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accent Marks The Capture Rule",
+        "body": "L'accent du système cerne ce qu'on capture ou annote, rien d'autre. Les contrôles ont le bleu de la nuit, qui dit « principal, choisi, en marche ».",
         "section": "colors"
       },
       {
         "name": "The Colour Helps Rule",
-        "body": "Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord, le seul du panneau, un bouton éteint à son icône grise et en retrait.",
+        "body": "La couleur d'une tuile est celle de son icône, dont elle ne prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. Ce qui est choisi se reconnaît aussi à son bord, un bouton éteint à son icône grise et en retrait.",
         "section": "colors"
       },
       {
         "name": "The Contrast Floor Rule",
-        "body": "Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux. `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`. Les exceptions sont nommées à 3:1, et seulement là où le système lui-même descend plus bas :\n- le texte second de macOS clair et de GNOME ;\n- le texte sur l'accent sous macOS et GNOME ;\n- l'accent pressé sous Windows.\n\nLe texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre dans ce test, ou n'entre pas.",
+        "body": "Tout texte vaut au moins 4,5:1 sur son fond. `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`, et les tests de `flottant.rs` le font pour les tuiles. Une exception à 3:1 : le blanc sur le bleu plein. Les icônes et les bords tiennent 3:1. Le texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre dans ce test, ou n'entre pas.",
         "section": "colors"
       },
       {
         "name": "The Named Role Rule",
-        "body": "Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il les demande à `apparence::jetons` et à `apparence::mesures`. Un jeton nouveau reçoit sa valeur dans les six jeux.",
+        "body": "Le code des fenêtres ne nomme aucune couleur : il les demande à `apparence::jetons`, et les mesures du système à `apparence::mesures`. Un jeton dit un rôle, pas une teinte.",
         "section": "colors"
       },
       {
@@ -1219,35 +834,49 @@
       },
       {
         "name": "The Canvas Owns The Window Rule",
-        "body": "Le chrome a une hauteur fixe ; tout le reste revient à la toile. La barre d'état disparaît quand elle n'a rien à dire.",
+        "body": "Le chrome a une hauteur fixe ; tout le reste revient à la toile.",
+        "section": "layout"
+      },
+      {
+        "name": "The Floating Controls Rule",
+        "body": "L'éditeur et la sélection n'ont pas de bande d'un bord à l'autre : un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour. La bibliothèque pose les mêmes tuiles dans sa tête, sans panneau.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Filled Button Rule",
+        "body": "Un seul contrôle est plein par fenêtre, l'action principale : Copier, dans l'éditeur et la bibliothèque. C'est aussi le seul bouton d'icône écrit en toutes lettres.",
         "section": "layout"
       },
       {
         "name": "The Drawn Icon Rule",
-        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle n'est jamais une icône du système.",
+        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si une tuile la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle n'est jamais une icône du système.",
         "section": "components"
       },
       {
         "name": "The Gesture Not Decoration Rule",
-        "body": "Au survol, une icône au trait fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'un bouton flottant n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.",
+        "body": "Au survol, une icône au trait fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'une tuile n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.",
         "section": "components"
       }
     ],
     "dos": [
-      "**Do** demander chaque couleur à `apparence::jetons`, et chaque mesure à `apparence::mesures`.",
-      "**Do** donner à un jeton nouveau sa valeur dans les six jeux, et à une mesure nouvelle sa valeur pour les trois systèmes et pour macOS 14-15.",
+      "**Do** demander chaque couleur à `apparence::jetons`, et les mesures du système à `apparence::mesures`.",
+      "**Do** reprendre une tuile, une rangée ou un bloc de formulaire avant de dessiner un contrôle nouveau.",
       "**Do** ajouter toute paire texte/fond nouvelle au test de contraste.",
-      "**Do** dessiner un contrôle nouveau dans la forme de chaque système, et le regarder dans les trois allures et les deux thèmes : `CAPTURE_CRAFT_SYSTEME` et `CAPTURE_CRAFT_THEME`.",
+      "**Do** regarder une fenêtre nouvelle dans les trois allures, avec `CAPTURE_CRAFT_SYSTEME` : le texte est plus grand sous Windows et GNOME, et la tête change sous macOS.",
       "**Do** passer toute durée d'animation par `apparence::duree`.",
       "**Do** écrire un échec dans l'encre ordinaire, avec l'icône d'alerte."
     ],
     "donts": [
-      "**Don't** nommer un bleu : l'accent est celui du système.",
+      "**Don't** nommer un bleu dans une fenêtre : celui des contrôles est dans `Jetons::NUIT`, celui du système dans `apparence::accent()`.",
+      "**Don't** donner l'accent du système à un contrôle.",
       "**Don't** employer `erreur` pour du texte.",
-      "**Don't** poser l'allure d'un système sur un autre : pas de capsules sous Windows, pas de soulignement Fluent sous macOS.",
+      "**Don't** faire une version claire d'une fenêtre, ni suivre le thème du système.",
+      "**Don't** imiter les contrôles d'un système : hors des dialogues, la forme est la même partout.",
+      "**Don't** mettre un second bouton plein dans une fenêtre, ni un contour autour de chaque tuile.",
+      "**Don't** remettre une bande d'un bord à l'autre dans l'éditeur ou la sélection.",
       "**Don't** chercher la police d'un autre système.",
-      "**Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024).",
-      "**Don't** arrondir la capture ni la recadrer pour l'interface."
+      "**Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un glyphe Unicode.",
+      "**Don't** arrondir la capture ni la recadrer pour l'interface, dans l'éditeur."
     ]
   }
 }

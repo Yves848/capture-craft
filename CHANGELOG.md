@@ -14,6 +14,18 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Modifié
 
+- Toute l’application est bleu nuit, quel que soit le thème du système : la bibliothèque, les
+  réglages, l’accueil, l’éditeur avec son fond et son tiroir, la vignette et les dialogues. Sous
+  macOS, la bibliothèque, les réglages et l’accueil ne sont plus faits de contrôles du système, et
+  les boutons de la fenêtre se tiennent dans leur en-tête. La police, l’ordre des boutons d’un
+  dialogue, l’alerte de macOS et le choix d’un fichier restent ceux du système. ADR 0066 — #89.
+- Les réglages se rangent en dix rubriques, une par page, au lieu d’une longue page à faire défiler.
+  Ce qui empêche un réglage de s’appliquer se lit en haut de chaque page. ADR 0066 — #89.
+- L’accueil présente ses trois actions en lignes, avec ce que chacune fait, et dit en bas si le
+  raccourci est prêt. ADR 0066 — #89.
+- La bibliothèque montre des aperçus de même forme, remplis depuis le coin haut gauche de la capture,
+  et rappelle ses touches en bas de la fenêtre. ADR 0066 — #89.
+- Un contour bleu montre le contrôle atteint avec Tab, dans toutes les fenêtres. ADR 0066 — #89.
 - La barre des outils se tient contre la zone qu’on annote, et la suit, au lieu de rester au bord de
   l’écran. Les tampons et le masquage assisté s’ouvrent aussi à côté d’elle. ADR 0064 — #87.
 - Les boutons de la sélection, de l’annotation sur l’écran et de l’éditeur ont une nouvelle forme :
@@ -22,6 +34,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   tiennent sur une première rangée, leurs réglages et les sorties sur une seconde ; « Copier » est
   écrit en toutes lettres, avec sa touche. Sur l’écran figé, les boutons ne sont plus translucides.
   Ces contrôles ne prennent plus la couleur d’accentuation du système. ADR 0063, ADR 0065 — #87.
+
+### Supprimé
+
+- La variable `CAPTURE_CRAFT_THEME` : il n’y a plus qu’un thème. ADR 0066 — #89.
 
 ## [0.17.1] — 2026-12-19
 

@@ -1,65 +1,38 @@
 ---
 name: Capture-Craft
-description: L'éditeur d'annotation de Capture-Craft — un panneau flottant bleu nuit à tuiles teintées, le même sous les trois systèmes et les deux thèmes, pour l'éditeur et la sélection ; l'allure et l'accent de chaque système pour le reste, avec des icônes dessinées qui font le geste de leur outil.
+description: L'application de bureau Capture-Craft — toute de nuit, la même sous macOS, Windows et Linux quel que soit leur thème, avec des tuiles à peine teintées, des icônes d'objets en volume, une seule action pleine par fenêtre, et l'accent du système gardé pour ce qu'on capture.
 colors:
-  macos-clair-chrome: "#ffffff"
-  macos-clair-toile: "#f6f6f6"
-  macos-clair-filet: "#e6e6e6"
-  macos-clair-texte: "#272727"
-  macos-clair-texte_second: "#808080"
-  macos-clair-plateau: "#fbfbfb"
-  macos-clair-bord_plateau: "#d6d6d6"
-  macos-clair-actif: "#cccccc"
-  macos-clair-accent: "#007aff"
-  macos-clair-bouton: "#e8e8e8"
-  macos-clair-fenetre: "#fbfbfb"
-  macos-sombre-chrome: "#1e1e1e"
-  macos-sombre-toile: "#282828"
-  macos-sombre-filet: "#343434"
-  macos-sombre-texte: "#dddddd"
-  macos-sombre-texte_second: "#9a9a9a"
-  macos-sombre-plateau: "#1c1c1c"
-  macos-sombre-bord_plateau: "#333333"
-  macos-sombre-actif: "#464646"
-  macos-sombre-accent: "#007aff"
-  macos-sombre-bouton: "#2e2e2e"
-  macos-sombre-fenetre: "#1c1c1c"
-  windows-clair-chrome: "#f3f3f3"
-  windows-clair-toile: "#eeeeee"
-  windows-clair-filet: "#e5e5e5"
-  windows-clair-texte: "#1a1a1a"
-  windows-clair-texte_second: "#5c5c5c"
-  windows-clair-accent: "#0067c0"
-  windows-clair-bouton: "#fbfbfb"
-  windows-clair-bord_bouton_bas: "#cccccc"
-  windows-clair-fenetre: "#ffffff"
-  windows-clair-pied_dialogue: "#f3f3f3"
-  windows-sombre-chrome: "#202020"
-  windows-sombre-toile: "#1c1c1c"
-  windows-sombre-filet: "#323232"
-  windows-sombre-texte: "#ffffff"
-  windows-sombre-texte_second: "#cccccc"
-  windows-sombre-accent: "#4cc2ff"
-  windows-sombre-sur_accent: "#000000"
-  windows-sombre-bouton: "#2d2d2d"
-  windows-sombre-fenetre: "#2c2c2c"
-  linux-clair-chrome: "#ffffff"
-  linux-clair-toile: "#fafafb"
-  linux-clair-filet: "#e0e0e1"
-  linux-clair-texte: "#333338"
-  linux-clair-texte_second: "#75757a"
-  linux-clair-actif: "#dbdbdc"
-  linux-clair-accent: "#3584e4"
-  linux-clair-bouton: "#ebebec"
-  linux-sombre-chrome: "#2e2e32"
-  linux-sombre-toile: "#222226"
-  linux-sombre-filet: "#1d1d21"
-  linux-sombre-texte: "#ffffff"
-  linux-sombre-texte_second: "#a1a1a3"
-  linux-sombre-actif: "#4d4d51"
-  linux-sombre-accent: "#3584e4"
-  linux-sombre-bouton: "#434347"
-  linux-sombre-fenetre: "#36363a"
+  nuit-chrome: "#161a2a"
+  nuit-toile: "#101422"
+  nuit-bloc: "#1d2131"
+  nuit-fenetre: "#1b2032"
+  nuit-champ: "#262b3c"
+  nuit-groupe: "#262b3c"
+  nuit-filet: "#373a48"
+  nuit-bord_champ: "#3f4455"
+  nuit-bord: "#505466"
+  nuit-texte: "#ffffff"
+  nuit-texte_second: "#bfc7db"
+  nuit-texte_eteint: "#6b7288"
+  nuit-accent: "#1679f6"
+  nuit-accent_survol: "#2b86f8"
+  nuit-accent_presse: "#0866ed"
+  nuit-sur_accent: "#ffffff"
+  nuit-principal-haut: "#248cff"
+  nuit-principal-bas: "#0866ed"
+  nuit-choisi: "#1f75e0"
+  nuit-bord_du_choisi: "#63bdff"
+  nuit-lien: "#63bdff"
+  nuit-reussite: "#61e8b5"
+  nuit-erreur: "#ff8a8a"
+  tuile-bleu: "#63bdff"
+  tuile-violet: "#c7a8ff"
+  tuile-menthe: "#61e8b5"
+  tuile-sarcelle: "#63e8de"
+  tuile-gris: "#bfc7db"
+  tuile-orange: "#ffb547"
+  tuile-rouge: "#ff8a8a"
+  tuile-jaune: "#ffe066"
   annotation-rouge: "#e5484d"
   annotation-orange: "#f76b15"
   annotation-jaune: "#ffd60a"
@@ -93,132 +66,146 @@ typography:
     fontSize: "20px"
     fontWeight: 700
 rounded:
-  macos-controle: "7px"
-  macos-capsule: "50%"
-  macos-menu: "10px"
-  macos-fenetre: "22px"
-  windows-controle: "4px"
-  windows-menu: "8px"
-  windows-fenetre: "8px"
-  linux-controle: "6px"
-  linux-menu: "12px"
-  linux-fenetre: "12px"
+  touche: "5px"
+  controle: "8px"
+  apercu: "8px"
+  tuile: "10px"
+  rangee: "10px"
+  pastille: "10px"
+  menu: "10px"
+  bloc: "12px"
+  fenetre: "14px"
+  panneau: "15px"
 spacing:
-  macos-barre-outils: "52px"
-  macos-marge-barre: "8px"
-  windows-barre-outils: "48px"
-  windows-marge-barre: "10px"
-  windows-ecart: "4px"
-  linux-barre-outils: "47px"
-  linux-marge-barre: "6px"
-  linux-ecart: "6px"
+  ecart-tuiles: "5px"
+  air-panneau: "8px"
+  marge-flottante: "12px"
+  entre-rangees: "13px"
+  marge-fenetre: "14px"
+  entre-groupes: "15px"
+  marge-page: "22px"
+  rangee: "40px"
+  pied: "44px"
+  tete-macos: "54px"
+  tete: "62px"
 components:
-  macos-plateau:
-    backgroundColor: "{colors.macos-clair-plateau}"
-    rounded: "{rounded.macos-capsule}"
-    height: "36px"
-  macos-outil-actif:
-    backgroundColor: "{colors.macos-clair-actif}"
-    textColor: "{colors.macos-clair-texte}"
-    rounded: "{rounded.macos-capsule}"
-    width: "36px"
-    height: "28px"
-  macos-bouton-principal-de-barre:
-    backgroundColor: "{colors.macos-clair-accent}"
-    textColor: "#ffffff"
-    rounded: "{rounded.macos-capsule}"
-    height: "36px"
-  windows-bouton-icone:
-    backgroundColor: "transparent"
-    textColor: "{colors.windows-clair-texte}"
-    rounded: "{rounded.windows-controle}"
-    width: "36px"
-    height: "32px"
-  windows-outil-actif:
-    backgroundColor: "{colors.windows-clair-accent}"
-    textColor: "#ffffff"
-    rounded: "{rounded.windows-controle}"
-  windows-bouton:
-    backgroundColor: "{colors.windows-clair-bouton}"
-    textColor: "{colors.windows-clair-texte}"
-    rounded: "{rounded.windows-controle}"
-    height: "32px"
-  linux-bouton-icone:
-    backgroundColor: "transparent"
-    textColor: "{colors.linux-clair-texte}"
-    rounded: "{rounded.linux-controle}"
-    width: "34px"
-    height: "34px"
-  linux-outil-actif:
-    backgroundColor: "{colors.linux-clair-actif}"
-    textColor: "{colors.linux-clair-texte}"
-    rounded: "{rounded.linux-controle}"
   flottant-panneau:
-    backgroundColor: "#161a2a"
-    textColor: "#ffffff"
-    rounded: "15px"
+    backgroundColor: "{colors.nuit-chrome}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.panneau}"
     padding: "8px"
   flottant-bouton:
-    backgroundColor: "#262b3c"
-    textColor: "#ffffff"
-    rounded: "10px"
+    backgroundColor: "#262a39"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.tuile}"
+    width: "38px"
+    height: "38px"
+  flottant-bouton-choisi:
+    backgroundColor: "#1a437c"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.tuile}"
     width: "38px"
     height: "38px"
   flottant-bouton-principal:
-    backgroundColor: "#1679f6"
-    textColor: "#ffffff"
-    rounded: "10px"
+    backgroundColor: "{colors.nuit-accent}"
+    textColor: "{colors.nuit-sur_accent}"
+    rounded: "{rounded.tuile}"
     height: "38px"
   flottant-pastille:
-    backgroundColor: "#161a2a"
-    textColor: "#ffffff"
-    rounded: "10px"
+    backgroundColor: "{colors.nuit-chrome}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.pastille}"
     height: "30px"
+  bouton-principal:
+    backgroundColor: "{colors.nuit-accent}"
+    textColor: "{colors.nuit-sur_accent}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  bouton-secondaire:
+    backgroundColor: "{colors.nuit-groupe}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  rangee:
+    backgroundColor: "transparent"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.rangee}"
+    height: "40px"
+  rangee-choisie:
+    backgroundColor: "#193968"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.rangee}"
+    height: "40px"
+  champ:
+    backgroundColor: "{colors.nuit-champ}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  bloc:
+    backgroundColor: "{colors.nuit-bloc}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.bloc}"
+    padding: "9px 12px"
 ---
 
 # Design System: Capture-Craft
 
 <!-- impeccable:design-map -->
 Name: Capture-Craft
-Colors: primary: macos-clair-accent #007aff; neutral: macos-clair-chrome #ffffff; text: macos-clair-texte #272727; annotation: annotation-rouge #e5484d; primary: macos-sombre-accent #007aff (+60 more in the sidecar)
-Fonts: SF Pro (SFNS (macos-body, macos-heading); Segoe UI Variable (taille optique 10 (windows-body); Segoe UI Variable (windows-heading); Inter (linux-body); Inter Bold (linux-heading)
-Spacing: macos-barre-outils 52px, macos-marge-barre 8px, windows-barre-outils 48px, windows-marge-barre 10px, windows-ecart 4px, linux-barre-outils 47px, linux-marge-barre 6px, linux-ecart 6px
-Radius: macos-controle 7px, macos-capsule 50%, macos-menu 10px, macos-fenetre 22px, windows-controle 4px, windows-menu 8px, windows-fenetre 8px, linux-controle 6px, linux-menu 12px, linux-fenetre 12px
-North Star: « Chez soi »
+Colors: primary: nuit-accent #1679f6; neutral: nuit-chrome #161a2a, nuit-toile #101422, nuit-bloc #1d2131; text: nuit-texte #ffffff, nuit-texte_second #bfc7db; annotation: annotation-rouge #e5484d (+31 more in the sidecar)
+Fonts: SF Pro (macos-body, macos-heading); Segoe UI Variable (windows-body, windows-heading); Inter (linux-body); Inter Bold (linux-heading)
+Spacing: ecart-tuiles 5px, air-panneau 8px, marge-flottante 12px, entre-rangees 13px, marge-fenetre 14px, entre-groupes 15px, marge-page 22px, rangee 40px, pied 44px, tete-macos 54px, tete 62px
+Radius: touche 5px, controle 8px, apercu 8px, tuile 10px, rangee 10px, pastille 10px, menu 10px, bloc 12px, fenetre 14px, panneau 15px
+North Star: « De nuit, partout »
 Rules:
-- The System Accent Rule. L'accent est celui du système, et c'est la seule couleur
-- The Colour Helps Rule. Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en
-- The Contrast Floor Rule. Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
-- The Named Role Rule. Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il
+- The One Night Rule. L'application n'a qu'une palette, `Jetons::NUIT`.
+- The Accent Marks The Capture Rule. L'accent du système cerne ce qu'on capture ou annote, rien d'autre.
+- The Colour Helps Rule. La couleur d'une tuile est celle de son icône, dont elle ne prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule.
+- The Contrast Floor Rule. Tout texte vaut au moins 4,5:1 sur son fond.
+- The Named Role Rule. Le code des fenêtres ne nomme aucune couleur : il les demande à `apparence::jetons`, et les mesures du système à `apparence::mesures`.
 - The One Family Rule. La police du système, deux graisses, ses tailles.
-- The Canvas Owns The Window Rule. Le chrome a une hauteur fixe ; tout le reste revient à
-- The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande : un panneau de nuit flotte, à tuiles sans contour.
-- The One Filled Button Rule. Un seul contrôle est plein par fenêtre : Copier, écrit en toutes lettres.
-- The Drawn Icon Rule. Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
-- The Gesture Not Decoration Rule. Au survol, une icône au trait fait le geste de son outil ; elle
+- The Canvas Owns The Window Rule. Le chrome a une hauteur fixe ; tout le reste revient à la toile.
+- The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande d'un bord à l'autre : un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour.
+- The One Filled Button Rule. Un seul contrôle est plein par fenêtre, l'action principale : Copier, dans l'éditeur et la bibliothèque.
+- The Drawn Icon Rule. Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009).
+- The Gesture Not Decoration Rule. Au survol, une icône au trait fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même.
 Elevation:
-- Dialogue :
-- Bandeau :
-- Capture : ombre_capture, avec un filet extérieur d'un pixel.
+- Panneau flottant : 0 2px 12px ; sur l'écran figé, 0 14px 44px en plus.
+- Dialogue : la forme et l'ombre du système, aux couleurs de la nuit.
+- Bandeau, menus : 0 4px 16px ; menus de Windows, 0 8px 16px.
+- Capture : 0 6px 26px, ombre_capture.
 Don't:
-- Don't nommer un bleu : l'accent est celui du système, et celui des contrôles flottants est dans `Jetons::NUIT`.
+- Don't nommer un bleu dans une fenêtre : celui des contrôles est dans `Jetons::NUIT`, celui du système dans `apparence::accent()`.
+- Don't donner l'accent du système à un contrôle.
 - Don't employer `erreur` pour du texte.
-- Don't poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas de
+- Don't faire une version claire d'une fenêtre, ni suivre le thème du système.
+- Don't imiter les contrôles d'un système : hors des dialogues, la forme est la même partout.
+- Don't mettre un second bouton plein dans une fenêtre, ni un contour autour de chaque tuile.
+- Don't remettre une bande d'un bord à l'autre dans l'éditeur ou la sélection.
 - Don't chercher la police d'un autre système.
-- Don't remplacer une icône dessinée par une icône du système, une police d'icônes ou un
-- Don't arrondir la capture ni la recadrer pour l'interface.
+- Don't remplacer une icône dessinée par une icône du système, une police d'icônes ou un glyphe Unicode.
+- Don't arrondir la capture ni la recadrer pour l'interface, dans l'éditeur.
 Map: app/src/apparence.rs
 Map: app/src/natif.rs
-Map: app/src/composants.rs
 Map: app/src/flottant.rs
+Map: app/src/composants.rs
+Map: app/src/formulaire.rs
+Map: app/src/chrome.rs
 Map: app/src/icones.rs
 Map: app/src/icones/images.rs
 Map: app/icones/README.md
 Map: app/src/plateforme.rs
+Map: app/src/appkit.rs
 Map: app/src/appli.rs
+Map: app/src/gestionnaire.rs
+Map: app/src/reglages.rs
+Map: app/src/carte.rs
+Map: app/src/chaine.rs
+Map: app/src/selection.rs
 Map: docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md
 Map: docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md
 Map: docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md
 Map: docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md
 Map: docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md
+Map: docs/adr/0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md
 Full: .impeccable/design-full.md (read a section when you need its detail)
