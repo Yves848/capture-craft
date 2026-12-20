@@ -65,7 +65,8 @@ d'un seul gris ; la couleur pour ce qui est choisi. Sur le Mac, sur un PC et sou
 À me dire : si l'impression de « bon marché » a disparu, et sinon quel écran la donne encore ; si une
 icône ne se comprend pas ; si la nuit te gêne sur un bureau clair.
 
-**Jamais vu** : l'écran d'un Mac, un vrai écran Windows, un vrai Hyprland.
+Essayé par Yves sur le Mac le 2026-12-20 (`913187b`). **Jamais vu** : un vrai écran Windows, un vrai
+Hyprland.
 
 **Les boutons près de la zone, et la zone qui se déplace**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur ton plus grand
