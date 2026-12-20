@@ -1,65 +1,38 @@
 ---
 name: Capture-Craft
-description: L'éditeur d'annotation de Capture-Craft — chez lui sur chaque système, fait des contrôles de macOS sur un Mac, avec l'allure de Windows 11 ou de GNOME ailleurs, l'accent du système, et des icônes dessinées qui font le geste de leur outil.
+description: L'application de bureau Capture-Craft — toute de nuit, la même sous macOS, Windows et Linux quel que soit leur thème, avec des tuiles à peine teintées, des icônes d'objets en volume, une seule action pleine par fenêtre, et l'accent du système gardé pour ce qu'on capture.
 colors:
-  macos-clair-chrome: "#ffffff"
-  macos-clair-toile: "#f6f6f6"
-  macos-clair-filet: "#e6e6e6"
-  macos-clair-texte: "#272727"
-  macos-clair-texte_second: "#808080"
-  macos-clair-plateau: "#fbfbfb"
-  macos-clair-bord_plateau: "#d6d6d6"
-  macos-clair-actif: "#cccccc"
-  macos-clair-accent: "#007aff"
-  macos-clair-bouton: "#e8e8e8"
-  macos-clair-fenetre: "#fbfbfb"
-  macos-sombre-chrome: "#1e1e1e"
-  macos-sombre-toile: "#282828"
-  macos-sombre-filet: "#343434"
-  macos-sombre-texte: "#dddddd"
-  macos-sombre-texte_second: "#9a9a9a"
-  macos-sombre-plateau: "#1c1c1c"
-  macos-sombre-bord_plateau: "#333333"
-  macos-sombre-actif: "#464646"
-  macos-sombre-accent: "#007aff"
-  macos-sombre-bouton: "#2e2e2e"
-  macos-sombre-fenetre: "#1c1c1c"
-  windows-clair-chrome: "#f3f3f3"
-  windows-clair-toile: "#eeeeee"
-  windows-clair-filet: "#e5e5e5"
-  windows-clair-texte: "#1a1a1a"
-  windows-clair-texte_second: "#5c5c5c"
-  windows-clair-accent: "#0067c0"
-  windows-clair-bouton: "#fbfbfb"
-  windows-clair-bord_bouton_bas: "#cccccc"
-  windows-clair-fenetre: "#ffffff"
-  windows-clair-pied_dialogue: "#f3f3f3"
-  windows-sombre-chrome: "#202020"
-  windows-sombre-toile: "#1c1c1c"
-  windows-sombre-filet: "#323232"
-  windows-sombre-texte: "#ffffff"
-  windows-sombre-texte_second: "#cccccc"
-  windows-sombre-accent: "#4cc2ff"
-  windows-sombre-sur_accent: "#000000"
-  windows-sombre-bouton: "#2d2d2d"
-  windows-sombre-fenetre: "#2c2c2c"
-  linux-clair-chrome: "#ffffff"
-  linux-clair-toile: "#fafafb"
-  linux-clair-filet: "#e0e0e1"
-  linux-clair-texte: "#333338"
-  linux-clair-texte_second: "#75757a"
-  linux-clair-actif: "#dbdbdc"
-  linux-clair-accent: "#3584e4"
-  linux-clair-bouton: "#ebebec"
-  linux-sombre-chrome: "#2e2e32"
-  linux-sombre-toile: "#222226"
-  linux-sombre-filet: "#1d1d21"
-  linux-sombre-texte: "#ffffff"
-  linux-sombre-texte_second: "#a1a1a3"
-  linux-sombre-actif: "#4d4d51"
-  linux-sombre-accent: "#3584e4"
-  linux-sombre-bouton: "#434347"
-  linux-sombre-fenetre: "#36363a"
+  nuit-chrome: "#161a2a"
+  nuit-toile: "#101422"
+  nuit-bloc: "#1d2131"
+  nuit-fenetre: "#1b2032"
+  nuit-champ: "#262b3c"
+  nuit-groupe: "#262b3c"
+  nuit-filet: "#373a48"
+  nuit-bord_champ: "#3f4455"
+  nuit-bord: "#505466"
+  nuit-texte: "#ffffff"
+  nuit-texte_second: "#bfc7db"
+  nuit-texte_eteint: "#6b7288"
+  nuit-accent: "#1679f6"
+  nuit-accent_survol: "#2b86f8"
+  nuit-accent_presse: "#0866ed"
+  nuit-sur_accent: "#ffffff"
+  nuit-principal-haut: "#248cff"
+  nuit-principal-bas: "#0866ed"
+  nuit-choisi: "#1f75e0"
+  nuit-bord_du_choisi: "#63bdff"
+  nuit-lien: "#63bdff"
+  nuit-reussite: "#61e8b5"
+  nuit-erreur: "#ff8a8a"
+  tuile-bleu: "#63bdff"
+  tuile-violet: "#c7a8ff"
+  tuile-menthe: "#61e8b5"
+  tuile-sarcelle: "#63e8de"
+  tuile-gris: "#bfc7db"
+  tuile-orange: "#ffb547"
+  tuile-rouge: "#ff8a8a"
+  tuile-jaune: "#ffe066"
   annotation-rouge: "#e5484d"
   annotation-orange: "#f76b15"
   annotation-jaune: "#ffd60a"
@@ -93,270 +66,271 @@ typography:
     fontSize: "20px"
     fontWeight: 700
 rounded:
-  macos-controle: "7px"
-  macos-capsule: "50%"
-  macos-menu: "10px"
-  macos-fenetre: "22px"
-  windows-controle: "4px"
-  windows-menu: "8px"
-  windows-fenetre: "8px"
-  linux-controle: "6px"
-  linux-menu: "12px"
-  linux-fenetre: "12px"
+  touche: "5px"
+  controle: "8px"
+  apercu: "8px"
+  tuile: "10px"
+  rangee: "10px"
+  pastille: "10px"
+  menu: "10px"
+  bloc: "12px"
+  fenetre: "14px"
+  panneau: "15px"
 spacing:
-  macos-barre-outils: "52px"
-  macos-marge-barre: "8px"
-  windows-barre-outils: "48px"
-  windows-marge-barre: "10px"
-  windows-ecart: "4px"
-  linux-barre-outils: "47px"
-  linux-marge-barre: "6px"
-  linux-ecart: "6px"
+  ecart-tuiles: "5px"
+  air-panneau: "8px"
+  marge-flottante: "12px"
+  entre-rangees: "13px"
+  marge-fenetre: "14px"
+  entre-groupes: "15px"
+  marge-page: "22px"
+  rangee: "40px"
+  pied: "44px"
+  tete-macos: "54px"
+  tete: "62px"
 components:
-  macos-plateau:
-    backgroundColor: "{colors.macos-clair-plateau}"
-    rounded: "{rounded.macos-capsule}"
-    height: "36px"
-  macos-outil-actif:
-    backgroundColor: "{colors.macos-clair-actif}"
-    textColor: "{colors.macos-clair-texte}"
-    rounded: "{rounded.macos-capsule}"
-    width: "36px"
-    height: "28px"
-  macos-bouton-principal-de-barre:
-    backgroundColor: "{colors.macos-clair-accent}"
-    textColor: "#ffffff"
-    rounded: "{rounded.macos-capsule}"
-    height: "36px"
-  windows-bouton-icone:
+  flottant-panneau:
+    backgroundColor: "{colors.nuit-chrome}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.panneau}"
+    padding: "8px"
+  flottant-bouton:
+    backgroundColor: "#262a39"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.tuile}"
+    width: "38px"
+    height: "38px"
+  flottant-bouton-choisi:
+    backgroundColor: "#1a437c"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.tuile}"
+    width: "38px"
+    height: "38px"
+  flottant-bouton-principal:
+    backgroundColor: "{colors.nuit-accent}"
+    textColor: "{colors.nuit-sur_accent}"
+    rounded: "{rounded.tuile}"
+    height: "38px"
+  flottant-pastille:
+    backgroundColor: "{colors.nuit-chrome}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.pastille}"
+    height: "30px"
+  bouton-principal:
+    backgroundColor: "{colors.nuit-accent}"
+    textColor: "{colors.nuit-sur_accent}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  bouton-secondaire:
+    backgroundColor: "{colors.nuit-groupe}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  rangee:
     backgroundColor: "transparent"
-    textColor: "{colors.windows-clair-texte}"
-    rounded: "{rounded.windows-controle}"
-    width: "36px"
-    height: "32px"
-  windows-outil-actif:
-    backgroundColor: "{colors.windows-clair-accent}"
-    textColor: "#ffffff"
-    rounded: "{rounded.windows-controle}"
-  windows-bouton:
-    backgroundColor: "{colors.windows-clair-bouton}"
-    textColor: "{colors.windows-clair-texte}"
-    rounded: "{rounded.windows-controle}"
-    height: "32px"
-  linux-bouton-icone:
-    backgroundColor: "transparent"
-    textColor: "{colors.linux-clair-texte}"
-    rounded: "{rounded.linux-controle}"
-    width: "34px"
-    height: "34px"
-  linux-outil-actif:
-    backgroundColor: "{colors.linux-clair-actif}"
-    textColor: "{colors.linux-clair-texte}"
-    rounded: "{rounded.linux-controle}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.rangee}"
+    height: "40px"
+  rangee-choisie:
+    backgroundColor: "#193968"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.rangee}"
+    height: "40px"
+  champ:
+    backgroundColor: "{colors.nuit-champ}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.controle}"
+    height: "30px"
+  bloc:
+    backgroundColor: "{colors.nuit-bloc}"
+    textColor: "{colors.nuit-texte}"
+    rounded: "{rounded.bloc}"
+    padding: "9px 12px"
 ---
 
 # Design System: Capture-Craft
 
-Ce document décrit l'interface telle qu'elle est construite depuis l'issue #16 :
-- `app/src/apparence.rs` porte les mesures et les jetons de chaque système ;
-- `app/src/natif.rs` porte ce que le système en dit au lancement ;
-- `app/src/composants.rs` porte les contrôles, `app/src/icones.rs` les icônes ;
-- `app/src/plateforme.rs` porte la barre de titre ;
-- `app/src/appli.rs`, `gestionnaire.rs`, `chaine.rs` et `selection.rs` portent les fenêtres.
+Ce document décrit l'interface telle qu'elle est construite depuis l'issue #89 :
+- `app/src/apparence.rs` porte la palette, les mesures et les polices ;
+- `app/src/natif.rs` porte ce que le système dit au lancement ;
+- `app/src/flottant.rs` porte le panneau et ses tuiles, `app/src/composants.rs` les contrôles
+  ordinaires, `app/src/formulaire.rs` ceux des réglages, `app/src/icones.rs` les icônes ;
+- `app/src/chrome.rs` porte la tête et le pied des fenêtres, l'accueil et les menus ;
+- `app/src/plateforme.rs` porte la barre de titre, `app/src/appkit.rs` ce qui reste à AppKit ;
+- `app/src/appli.rs`, `gestionnaire.rs`, `reglages.rs`, `carte.rs`, `chaine.rs` et `selection.rs`
+  portent les fenêtres.
 
 L'interface est dessinée par egui : il n'y a ni CSS ni page web. Les valeurs en `px` sont des
 points d'egui.
 
-Il y a **trois allures**, une par système, et chacune existe en thème clair et en thème
-sombre ([ADR 0021](../docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
-L'en-tête donne leurs valeurs relevées, préfixées du système et du thème. Au lancement, le
-système remplace une partie de ces valeurs (voir *Ce que le système dit*).
+Il y a **une seule allure**, de nuit, sous les trois systèmes et quel que soit leur thème
+([ADR 0066](../docs/adr/0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md)).
+Seuls le texte, les dialogues et la barre de titre changent d'un système à l'autre (voir *Ce qui
+reste au système*).
 
 ## Overview
 
-**Creative North Star: « Chez soi »**
+**Creative North Star: « De nuit, partout »**
 
-Deux endroits ont la même forme partout, celle des **contrôles flottants** : l'éditeur et la
-sélection ([ADR 0058](../docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md), issue #83).
-Ce sont des panneaux bleu nuit à tuiles teintées, dans les deux thèmes
-([ADR 0065](../docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md), issue #87) : ils ne prennent au système que sa police. Le reste est
-chez lui sur chaque système :
+Toutes les fenêtres sont de nuit : la bibliothèque, les réglages, l'accueil, l'éditeur avec sa toile
+et ses tiroirs, la vignette, les dialogues. Elles n'imitent aucun système. Un bleu nuit presque noir
+porte des blocs un ton plus clairs, et ce qui est choisi s'y lit en bleu.
 
-Sur un Mac, Capture-Craft est fait des contrôles de macOS eux-mêmes : barres, recherche,
-alertes et accueil sont ceux d'AppKit, egui ne dessine que le contenu (ADR 0024). Sur un PC,
-il a l'air d'une application de Windows 11 ; sous GNOME, d'une application libadwaita.
-Chaque système garde :
-- ses mesures, sa police et ses coins ;
-- son accent et la façon de montrer l'outil en main ;
-- l'ordre de ses boutons de dialogue.
+Une même matière sert partout : la **tuile**. Née dans le panneau flottant de l'éditeur et de la
+sélection
+([ADR 0058](../docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md),
+[ADR 0065](../docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)), elle
+se tient aussi devant une rubrique des réglages, un projet de la bibliothèque, une action de
+l'accueil. Son icône est l'image d'un petit objet en volume
+([ADR 0063](../docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md)), sur
+un fond à peine teinté de sa couleur. On vise un outil par son objet.
 
-L'outil se fond parmi ses voisins : on l'ouvre plusieurs fois par semaine pour quelques
-secondes, et rien ne doit y surprendre.
+Ce qui n'a pas d'image est tracé dans le code au trait, sur une grille de 20 unités. Au survol,
+l'icône fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque se
+pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son icône devient
+une coche.
 
-L'originalité ne se met pas dans le chrome, mais dans les icônes. Sous Windows et GNOME, et
-dans le contenu sur le Mac, elles sont tracées dans le code au trait, sur une grille de 20
-unités ; le chrome de macOS prend les SF Symbols, sauf là où aucun ne dit la chose. Au survol,
-chacune fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque
-se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son
-icône devient une coche.
-
-Dans l'éditeur et la sélection, l'icône d'un bouton est l'image d'un petit objet en volume
-(`app/icones/`, ADR 0063, issue #87), sur une tuile à peine teintée de sa couleur. On vise un outil
-par son objet. Partout
-ailleurs, l'image de l'utilisateur reste la seule chose vive de l'écran.
+On ouvre l'outil plusieurs fois par semaine, pour quelques secondes : le chrome reste sombre et
+calme, et l'image de l'utilisateur est ce qu'il y a de plus grand et de plus clair à l'écran.
 
 **Key Characteristics:**
-- L'allure du système qui fait tourner l'application ; `CAPTURE_CRAFT_SYSTEME=macos|windows|linux`
-  impose celle d'un autre, pour la voir sans lui. Hors du Mac, `macos` montre l'imitation
-  dessinée de l'ADR 0021, qui n'est plus ce que voit le Mac.
-- Le thème du système, clair ou sombre ; `CAPTURE_CRAFT_THEME=clair|sombre` l'impose.
-- L'accent du système, lu au lancement, avec une encre posée dessus qui reste lisible.
-- Le contraste augmenté de macOS et la réduction des animations des trois systèmes, suivis.
-- Des icônes dessinées, animées au survol, partout sauf dans le chrome de macOS et sur les boutons
-  flottants, qui ont des images.
+- Une seule palette, `Jetons::NUIT`, sous macOS, Windows et Linux, en thème clair comme en sombre.
+- Une tuile teintée devant chaque outil, chaque rubrique, chaque projet, chaque action.
+- Un seul bouton plein par fenêtre, en dégradé bleu.
+- L'accent du système cerne ce qu'on capture ou annote, et rien d'autre.
+- La police du système, ses tailles de texte et la forme de ses dialogues.
+- La réduction des animations des trois systèmes, suivie.
+- `CAPTURE_CRAFT_SYSTEME=macos|windows|linux` impose l'allure d'un autre système, pour la voir sans
+  lui : ses tailles de texte, ses dialogues, la place de sa barre de titre. Sa police, elle, n'est
+  pas là : le texte est en Inter.
 
-## Sur le Mac : les contrôles du système
+## Ce qui reste au système
 
-Sous macOS, `chrome.rs` décrit les barres, et `appkit.rs` les réalise en AppKit
-([ADR 0024](../docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)) :
-
-- **barre d'outils de la bibliothèque** : une `NSToolbar` au style unifié. Les boutons vont
-  par capsules ; l'action principale est teintée de l'accent sous macOS 26
-  (`NSToolbarItemStyle.prominent`), un bouton ordinaire avant. Celle de l'éditeur est faite
-  de contrôles flottants, dessinés par egui (ADR 0058) ;
-- **recherche** : le `NSSearchToolbarItem` de la bibliothèque ;
-- **alerte** : `NSAlert`, en feuille sur la fenêtre. *Enregistrer* par défaut, *Annuler* à
-  Échap, *Ne pas enregistrer* à ⌘D ;
-- **document** : le point du bouton de fermeture quand des annotations ne sont pas
-  enregistrées, et le fichier dans le titre ;
-- **accueil** : des vues AppKit posées sur la fenêtre, dont egui ne peint que le fond. La
-  fenêtre grandit quand ses lignes ne tiennent plus.
-
-Le glisser vers une autre application part de la grille de la bibliothèque : AppKit ne sait
-pas glisser depuis une barre d'outils. Le reste — toile, tiroir, barre d'état, vignette,
-sélection, réglages — est dessiné par egui, aux mesures de macOS ci-dessous.
-
-## Ce que le système dit
+- **Sa police et ses tailles de texte** (voir *Typography*).
+- **La forme de ses dialogues** et l'ordre de leurs boutons (voir *Dialogue à trois issues*).
+- **Le choix d'un fichier**, et les menus de l'icône, d'une épingle et d'une vignette. Sous Linux,
+  les menus d'une épingle et d'une vignette sont dessinés par egui.
+- **La réduction des animations.**
+- **Son accent**, pour ce qu'on capture ou annote.
+- **Sa barre de titre**, demandée sombre :
+  - sous Windows 11, elle prend la couleur du chrome (`#161a2a`) et son titre celle du texte ;
+  - sous macOS, la bibliothèque, les réglages et l'accueil passent dessous : il n'en reste que les
+    boutons de la fenêtre, posés dans la tête de nuit. L'éditeur garde la sienne ;
+  - ailleurs, elle reste entière.
 
 `natif::lire()` interroge le système une fois, au lancement :
 
-- **macOS** :
-  - ses couleurs dynamiques, lues dans les deux apparences, avec le réglage *Augmenter le
-    contraste* : `windowBackgroundColor`, `underPageBackgroundColor`, `separatorColor`,
-    `labelColor`, `secondaryLabelColor`, `tertiaryLabelColor`, `controlAccentColor`,
-    `selectedContentBackgroundColor`, `systemRedColor`… ;
-  - le réglage *Réduire les animations* ;
-  - sa version : avant macOS 26, les mesures de macOS 14-15, sans capsules.
-- **Windows** :
-  - la palette de la couleur d'accentuation (`AccentPalette`, au registre) : Dark1 en
-    clair, Light2 en sombre, comme Fluent ;
-  - le réglage des animations (`SPI_GETCLIENTAREAANIMATION`).
-- **GNOME** : `accent-color` et `enable-animations`, par `gsettings`.
+| | Accent | Réduire les animations |
+|---|---|---|
+| macOS | `controlAccentColor`, tel qu'il vaut en sombre | `accessibilityDisplayShouldReduceMotion` |
+| Windows | la couleur même de `AccentPalette`, au registre | `SPI_GETCLIENTAREAANIMATION` |
+| GNOME | `accent-color`, par `gsettings` | `enable-animations`, par `gsettings` |
 
-Ce qui est lu remplace le relevé (`Jetons::du_systeme`). L'accent survolé et l'accent pressé
-s'en dérivent. L'encre posée sur l'accent est recalculée : blanche ou noire, selon le
-contraste. Ce qui ne se lit pas garde la valeur relevée.
+Un accent qui ne se lit pas est celui d'origine du système : `#007aff` sous macOS, `#0078d4` sous
+Windows, `#3584e4` sous Linux. Le thème du système et « Augmenter le contraste » ne sont pas lus.
+
+### Ce que garde AppKit
+Sous macOS, `appkit.rs` ne pose plus que deux choses
+([ADR 0024](../docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md),
+amendé par l'ADR 0066) :
+
+- **l'alerte** : `NSAlert`, en feuille sur la fenêtre. *Enregistrer* par défaut, *Annuler* à Échap,
+  *Ne pas enregistrer* à ⌘D. Si la fenêtre de macOS reste introuvable, egui dessine l'alerte ;
+- **le document** de l'éditeur : le point du bouton de fermeture quand des annotations ne sont pas
+  enregistrées, et le fichier dans le titre.
+
+`plateforme.rs` pose aussi une `NSToolbar` vide, au style unifié, sur les fenêtres qui passent sous
+leur barre de titre. On ne la voit pas : elle ne sert qu'à donner leur place aux boutons de la
+fenêtre.
 
 ## Colors
 
-Un chrome neutre, celui du système. Un accent, celui du système. Un rouge réservé aux icônes
-d'échec.
+Des bleus nuit pour les fonds, un bleu vif pour ce qui agit et ce qui est choisi, et des teintes
+claires, très diluées, sous les icônes. Une seule palette : `Jetons::NUIT`, dans `apparence.rs`.
 
-### Accent
-- **Accent** (`accent`) :
-  - l'action principale hors des contrôles flottants (le bouton principal d'un dialogue) ;
-  - l'anneau de la pastille choisie, le cadre de sélection, le curseur ;
-  - le point « non enregistré », la zone de dépôt.
+### Primary
+- **Bleu des contrôles** (`accent`, `#1679f6`) : l'interrupteur, la glissière, le bord du champ qui a
+  le clavier, l'anneau de la pastille choisie, le bord du bandeau, le point « non enregistré », la
+  zone de dépôt, le fil de la vignette.
+- **Principal** : l'action principale, en dégradé de `#248cff` en haut à `#0866ed` en bas, encre
+  blanche. Un voile blanc l'éclaire au survol, un voile noir l'assombrit à l'appui.
+- **Choisi** (`choisi`, `#1f75e0`) : jamais posé pur, toujours mêlé au fond.
+  - Dans une liste, une grille ou des segments : 34 %, bordé de `bord_du_choisi` à un tiers.
+  - Sur une tuile d'outil : 45 %, bordée de `bord_du_choisi` (`#63bdff`), 1,5.
+- **Lien** (`lien`, `#63bdff`) : un geste écrit sans bouton, et le point du projet où vont les
+  nouvelles captures.
 
-  - dans l'éditeur et la sélection : le pointillé qui cerne ce qui sera copié, et les poignées.
-
-  Sous Windows, c'est aussi ce qui est coché. Sous macOS, c'est le survol des menus. Le panneau
-  flottant ne s'en sert pas : son bleu est fixe.
-- **Accent survolé / pressé** (`accent_survol`, `accent_presse`) :
-  - macOS ne change pas le bouton survolé, et l'assombrit pressé ;
-  - Fluent l'éclaircit vers la palette au survol et à l'appui ;
-  - libadwaita l'éclaircit au survol et l'assombrit à l'appui.
-- **Encre sur l'accent** (`sur_accent`) : blanche, sauf sur un accent clair. C'est le cas de
-  Windows sombre, dont l'encre est noire.
-- **Sélection** (`selection`) : une case choisie de la bibliothèque.
-  - macOS : `selectedContentBackgroundColor`, plus sombre que l'accent.
-  - Ailleurs : l'accent.
+### L'accent du système
+`apparence::accent()`, à ne pas confondre avec le jeton `accent` : c'est la couleur choisie dans le
+système. Elle ne sert qu'à ce qu'on capture ou annote :
+- le pointillé qui cerne la zone et l'image qui sera copiée, et leurs poignées ;
+- la fenêtre ou l'écran visés pendant la sélection ;
+- l'annotation choisie et ses poignées, et les zones que propose le masquage assisté.
 
 ### Neutral
-- **Chrome** (`chrome`) : le fond des barres.
-  - macOS : la fenêtre blanche, ou `#1e1e1e` en sombre.
-  - Windows : Mica sans transparence, `#f3f3f3` / `#202020`.
-  - GNOME : la barre d'en-tête.
-- **Toile** (`toile`) : le fond sous la capture. Elle reste en retrait du chrome.
-- **Plateau** (`plateau`, `bord_plateau`) : macOS 26 seulement, la capsule qui groupe des
-  boutons de la barre.
-- **Actif** (`actif`, `sur_actif`) : l'outil en main.
-  - macOS : une pastille grise, `#cccccc` / `#464646`.
-  - Windows : l'accent.
-  - GNOME : un gris de bouton coché.
-- **Filet** (`filet`) : les séparateurs d'un pixel.
-- **Encre** (`texte`), **seconde** (`texte_second`), **éteinte** (`texte_eteint`).
-- **Voiles** (`survol`, `presse`) : noirs en clair, blancs en sombre, d'une opacité propre à
-  chaque système.
-- **Bouton** (`bouton`, `bord_bouton`, `bord_bouton_bas`) : le bouton de texte ordinaire.
-  - macOS : un gris plein, sans bord.
-  - Windows : blanc à bord fin, plus sombre en bas, pour l'élévation de Fluent.
-  - GNOME : un gris plein.
-- **Fenêtre** (`fenetre`) : le fond des dialogues, des menus et des infobulles.
-- **Pied de dialogue** (`pied_dialogue`) : Windows, la bande des boutons du `ContentDialog`.
-- **Champ** (`champ`, `bord_champ`), **creux** (`groupe`), **bandeau** (`bandeau`,
-  `sur_bandeau`), **ombre de la capture** (`ombre_capture`).
+Du plus sombre au plus clair :
+- **Toile** (`toile`, `#101422`) : sous la capture, sous la grille de la bibliothèque, sous une page
+  de réglages, et le pied d'une fenêtre.
+- **Chrome** (`chrome`, `#161a2a`) : la tête, les colonnes, les tiroirs, l'accueil.
+- **Fenêtre** (`fenetre`, `#1b2032`) : les dialogues, les menus, les infobulles.
+- **Bloc** (`bloc`, `#1d2131`) : un bloc de réglages, un avis de la bibliothèque.
+- **Champ** et **groupe** (`champ`, `groupe`, `#262b3c`) : un champ, le creux des segments, un bouton
+  ordinaire, une touche dessinée.
+- **Traits** : le filet qui sépare (`filet`, `#373a48`), le bord d'un champ (`bord_champ`,
+  `#3f4455`), le bord de ce qui flotte (`bord`, `#505466`), plus clair pour se voir sur un écran
+  noir.
+- **Encres** : `texte` blanc, `texte_second` (`#bfc7db`), `texte_eteint` (`#6b7288`).
+- **Voiles** : `survol`, blanc à 7 % ; `presse`, blanc à 14 %.
+- **Ombre de la capture** (`ombre_capture`) : noir à 51 %.
 
-### Nuit
-`Jetons::NUIT` : le jeu des contrôles flottants, de leurs menus, de leurs infobulles et de leurs
-pastilles, sous les trois systèmes et les deux thèmes. On l'obtient en dessinant dans
-`apparence::de_nuit`.
-- **Panneau** : `#161a2a` en haut, `#101422` en bas, bord `#505466`. Les filets, `#373a48`.
-- **Principal** : `#248cff` en haut, `#0866ed` en bas, encre blanche.
-- **Choisi** : `#1f75e0` à 45 % sur le panneau, bord `#63bdff` de 1,5.
-- **Tuile** : 16 % de la couleur de l'icône (`images::couleur`), ou 7 % de blanc pour un réglage.
+Le panneau flottant va de `chrome` en haut à `toile` en bas.
 
 ### Signal
-- **Échec** (`erreur`) : une couleur de **graphisme**, pas de texte. L'icône d'alerte la
-  porte, et le message s'écrit dans l'encre ordinaire. `erreur_sur_bandeau` vaut sur le
-  bandeau.
+- **Réussite** (`reussite`, `#61e8b5`) : la coche du bandeau, et « prêt » sur l'accueil.
+- **Échec** (`erreur`, `#ff8a8a`) : une couleur de **graphisme**, pas de texte. L'icône d'alerte la
+  porte, et le message s'écrit dans l'encre ordinaire. Elle borde aussi le bandeau d'un échec.
+
+### Couleurs des tuiles
+Chaque icône en volume a la sienne, dans `icones/images.rs` : bleu, violet, menthe, sarcelle, gris,
+orange, rouge, jaune (`tuile-*`). La tuile n'en prend que 16 %. Un réglage, au trait, n'a pas de
+couleur : sa tuile prend 7 % de blanc.
 
 ### Couleurs d'annotation
-Les sept pastilles de la barre de réglages (`annotation-*`) sont la matière de l'image, pas
-celle de l'interface. Elles ne changent pas d'un système à l'autre et ne servent jamais au
-chrome.
+Les sept pastilles du menu Couleur (`annotation-*`) sont la matière de l'image, pas celle de
+l'interface. Elles ne servent jamais au chrome.
 
 ### Named Rules
-**The System Accent Rule.** L'accent est celui du système, et c'est la seule couleur
-saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Les contrôles flottants font
-exception : ils ont le bleu de la nuit, pour les mêmes trois sens (ADR 0065). Une seule action
-principale pleine par barre.
+**The One Night Rule.** L'application n'a qu'une palette, `Jetons::NUIT`. Elle ne suit pas le thème
+du système, et aucune fenêtre n'a de version claire.
 
-**The Colour Helps Rule.** Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en
-prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à
-son bord, le seul du panneau, un bouton éteint à son icône grise et en retrait.
+**The Accent Marks The Capture Rule.** L'accent du système cerne ce qu'on capture ou annote, rien
+d'autre. Les contrôles ont le bleu de la nuit, qui dit « principal, choisi, en marche ».
 
-**The Contrast Floor Rule.** Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
-`chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`. Les exceptions sont
-nommées à 3:1, et seulement là où le système lui-même descend plus bas :
-- le texte second de macOS clair et de GNOME ;
-- le texte sur l'accent sous macOS et GNOME ;
-- l'accent pressé sous Windows.
+**The Colour Helps Rule.** La couleur d'une tuile est celle de son icône, dont elle ne prend qu'un
+voile : elle aide à viser, elle ne dit rien à elle seule. Ce qui est choisi se reconnaît aussi à son
+bord, un bouton éteint à son icône grise et en retrait.
 
-Le texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre dans
-ce test, ou n'entre pas.
+**The Contrast Floor Rule.** Tout texte vaut au moins 4,5:1 sur son fond.
+`chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`, et les tests de `flottant.rs` le
+font pour les tuiles. Une exception à 3:1 : le blanc sur le bleu plein. Les icônes et les bords
+tiennent 3:1. Le texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre
+dans ce test, ou n'entre pas.
 
-**The Named Role Rule.** Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il
-les demande à `apparence::jetons` et à `apparence::mesures`. Un jeton nouveau reçoit sa
-valeur dans les six jeux.
+**The Named Role Rule.** Le code des fenêtres ne nomme aucune couleur : il les demande à
+`apparence::jetons`, et les mesures du système à `apparence::mesures`. Un jeton dit un rôle, pas une
+teinte.
 
 ## Typography
 
-| Système | Police | Texte | Petit, état | Titre | Grand titre |
+| Système | Police | Texte | Petit, état | Titre de dialogue | Grand titre |
 |---|---|---|---|---|---|
 | macOS | SF Pro, dessin « Text » (taille optique 17), 400 et 590 | 13 | 11 | 13 semi-gras | 17 semi-gras |
 | Windows | Segoe UI Variable (taille optique 10,5), 400 et 600 ; Segoe UI à défaut | 14 | 12 | 20 semi-gras | 20 semi-gras |
 | GNOME | Inter, Inter Bold | 14,67 (11 pt) | 12 | 20 gras | 20 gras |
+
+Le grand titre est celui d'un écran vide : l'éditeur sans capture, une bibliothèque sans image. Deux
+titres ont la même taille partout : 19 pour le nom de l'application sur l'accueil et celui de la
+fenêtre des réglages, 18 pour celui d'une page de réglages.
 
 Inter vient en dernier recours partout. C'est aussi la police du texte des annotations, qui
 doit être la même sur toutes les machines (ADR 0006). La police d'un autre système n'est
@@ -368,9 +342,30 @@ sa place.
 
 ## Layout
 
-L'éditeur est une toile d'un bord à l'autre, sans bande : la barre flotte en haut, l'état en
-bas (`flottant.rs`, ADR 0058). Les mesures sont les mêmes sous les trois systèmes ; seule la
-largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 sous GNOME.
+### Les fenêtres
+
+| Fenêtre | À l'ouverture | Au moins |
+|---|---|---|
+| Éditeur | 1280 × 820 | 920 × 420 sous macOS, 860 sous Windows, 840 sous Linux |
+| Bibliothèque | 1000 × 700 sous macOS, 1080 × 720 ailleurs | 620 × 400 |
+| Réglages | 1060 × 700 | 940 × 580 |
+| Accueil | 520 × 384 sous macOS, 560 × 354 sous Windows, 580 × 354 sous Linux | sa taille |
+
+### Tête, colonne et pied
+- **Tête** de la bibliothèque : 62 de haut, 54 sous macOS, où elle est aussi la barre de titre. On y
+  déplace la fenêtre, et un double-clic fait ce que le système demande. Marge de 14 à droite ; à
+  gauche, 18, ou la place des boutons de la fenêtre sous macOS.
+- **Colonne de navigation**, à gauche, sur le chrome : 236 sous macOS et 260 ailleurs pour les
+  projets ; 240 et 264 pour les rubriques des réglages. Air de 10 de part et d'autre, rangées de 40, à
+  2 l'une de l'autre.
+- **Clavier** : avec Tab, le contrôle atteint est cerné de `bord_du_choisi`, 2 px, coins de 8, dans
+  toutes les fenêtres ; un clic efface ce contour. `apparence.rs` le pose, un contrôle nouveau n'a
+  rien à faire pour l'avoir.
+- **Pied** de la bibliothèque et de l'accueil : 44, sur la toile, sous un filet.
+
+### Éditeur
+Une toile d'un bord à l'autre, sans bande : la barre flotte en haut, l'état en bas (`flottant.rs`,
+ADR 0058). Les mesures sont les mêmes sous les trois systèmes.
 
 | | |
 |---|---|
@@ -394,7 +389,7 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 - **État** : une pastille au milieu de la toile — nom, dimensions, annotations, ce qui n'est
   pas enregistré —, qui s'écarte vers la gauche quand la place manque ; à droite, les règles,
   la grille, l'aimant et le zoom, en boutons de texte sur leur propre panneau.
-- **Image** : cernée d'un pointillé de l'accent, au-dehors : c'est ce qui sera copié. Ses
+- **Image** : cernée d'un pointillé de l'accent du système, au-dehors : c'est ce qui sera copié. Ses
   poignées ne viennent qu'avec l'outil « Recadrer » : tirées, elles ôtent.
 - **Recadrer** (`X`, ADR 0059) : l'outil montre l'image d'origine entière, sans son cadre. Ce
   qu'on ôte est sous le voile de la sélection, ce qu'on garde est cerné, huit poignées de 12 en
@@ -418,64 +413,82 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 - **Zone en cours** : sur la toile, le bord de la zone qu'on trace, blanc cerné de sombre
   pour se voir sur toute image ; les sommets du lasso en pastilles, le premier plus gros —
   un clic dessus le referme.
-- **Tiroir de la bibliothèque** (issue #15) : à gauche, sous les barres. Il porte en tête le
-  champ de recherche du système.
+- **Tiroirs**, sous le panneau, sur le chrome : à gauche, la bibliothèque, 228 de large, de 200 à 680
+  (issue #15) ; à droite, les tampons, 248, et le masquage assisté, 300.
 - **Toile** : la capture, centrée, jamais agrandie au-delà d'un pixel d'image par pixel
   d'écran, son coin calé sur la grille des pixels.
 
-**Accueil** : 520 × 330 sous macOS, 580 × 350 sous Windows, 600 × 360 sous GNOME. Les
-textes y sont plus longs sous Windows et GNOME, à cause des polices plus grandes. Dessiné par
-egui, il grandit quand ses lignes — une mise à jour, un message — ne laissent plus 12 points
-au-dessus du pied, et revient à sa taille quand elles partent ; AppKit mesure ses vues.
+### Grille de la bibliothèque
+Les captures par mois, la plus récente en tête, sur la toile. Marge de 16, 12 dans le tiroir.
+- **Colonnes** : autant qu'il en tient de 176 de large, 190 là où le petit texte est à 12. Une case
+  ne dépasse pas 216. Écart de 4 entre les colonnes, de 6 entre les rangées.
+- **Case** : 8 d'air autour de l'image, qui a toujours la forme 16:10, puis deux lignes de texte.
+- **En-tête d'un mois** : 42 de haut, son nom en gras, le nombre de captures à côté, en encre seconde.
+
+### Accueil
+Une tête, trois actions l'une sous l'autre, ce qui a à se dire, un pied. Il grandit quand ses
+lignes — une mise à jour, un échec — ne laissent plus 12 points au-dessus du pied, et revient à sa
+taille quand elles partent.
+
+### Réglages
+Dix rubriques à gauche, une page à la fois à droite. Une page a 560 de large au plus et 22 de marge ;
+celle du filigrane a 374, et laisse la place de son aperçu.
 
 ### Named Rules
 **The Canvas Owns The Window Rule.** Le chrome a une hauteur fixe ; tout le reste revient à
 la toile.
 
 **The Floating Controls Rule.** L'éditeur et la sélection n'ont pas de bande d'un bord à l'autre :
-un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour. Sa
-forme est la même sous les trois systèmes et dans les deux thèmes.
+un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour. La
+bibliothèque pose les mêmes tuiles dans sa tête, sans panneau.
 
 **The One Filled Button Rule.** Un seul contrôle est plein par fenêtre, l'action principale :
-Copier, dans l'éditeur. C'est aussi le seul bouton d'icône écrit en toutes lettres.
+Copier, dans l'éditeur et la bibliothèque. C'est aussi le seul bouton d'icône écrit en toutes
+lettres.
 
 ## Elevation & Depth
 
-Le chrome est plat. Les ombres sont réservées à ce qui flotte au-dessus : la capture, les
-dialogues, les menus, le bandeau, et sous macOS 26 les capsules de la barre, d'une ombre à
-peine visible.
+La profondeur vient des tons : toile, chrome, bloc, champ, du plus sombre au plus clair, séparés
+d'un filet. Les ombres sont réservées à ce qui flotte au-dessus : le panneau, la capture, les
+dialogues, les menus, le bandeau.
 
+- **Panneau flottant** : `0 2px 12px`, noir à 35 %. Sur l'écran figé, une seconde le soulève :
+  `0 14px 44px`, noir à 59 %.
 - **Dialogue** :
-  - alerte de macOS : `0 12px 40px` ;
-  - `ContentDialog` (élévation 128 de Fluent) : `0 32px 64px` ;
-  - libadwaita : `0 4px 24px`.
-- **Bandeau** :
-  - gélule : `0 4px` ;
-  - carte Fluent : `0 8px` ;
-  - pastille de l'éditeur : l'ombre de son système.
-- **Capture** : `ombre_capture`, avec un filet extérieur d'un pixel.
+  - macOS : `0 12px 40px`, noir à 55 % ;
+  - Windows, élévation 128 de Fluent : `0 32px 64px`, noir à 37 % ;
+  - GNOME : `0 4px 24px`, noir à 43 %.
+- **Menu, infobulle** : `0 4px 16px`, noir à 43 % ; sous Windows, `0 8px 16px`, noir à 26 %.
+- **Bandeau** : `0 4px 16px`, noir à 43 %.
+- **Capture** : `0 6px 26px`, `ombre_capture`.
 
 ## Shapes
 
-| | macOS 26 | Windows 11 | GNOME |
-|---|---|---|---|
-| Contrôle | 7 ; outil en main et boutons de barre en capsule | 4 | 6 |
-| Menu, infobulle | 10 | 8 | 12 |
-| Dialogue | 22 | 8 | 12 |
-| Touche dessinée | 5 | 4 | 5 |
+Les mêmes coins sous les trois systèmes :
 
-Sous macOS 14-15, il n'y a pas de capsules : contrôles et outil en main à 6, fenêtres à 10.
-Une capsule est bornée à la demi-hauteur de ce qu'elle arrondit (`arrondi_de`). La capture
-garde ses angles droits : c'est l'image de l'utilisateur.
+| | Rayon |
+|---|---|
+| Touche dessinée | 5 ; 4 sur une tuile |
+| Bouton de texte, champ, segments | 8 |
+| Image d'une capture dans la grille | 8 |
+| Tuile d'outil, pastille de texte, rangée d'une colonne, menu | 10 |
+| Bloc, capture de la grille, action de l'accueil | 12 |
+| Dialogue | 14 |
+| Panneau flottant | 15 |
+
+Une tuile posée devant ce qu'elle nomme garde la même proportion : un quart de son côté, plus un.
+Les boutons des dialogues de macOS et de GNOME sont des capsules, bornées à la demi-hauteur de ce
+qu'elles arrondissent (`arrondi_de`). Dans l'éditeur, la capture garde ses angles droits : c'est
+l'image de l'utilisateur.
 
 ## Components
 
-### Contrôles flottants
-L'éditeur et la sélection, sous les trois systèmes et les deux thèmes (`flottant.rs`). Un panneau
-opaque porte les tuiles (`flottant::teinte`) ; sur l'écran figé, une grande ombre le soulève, sur la
-toile de l'éditeur une courte :
+### Tuiles et panneau flottant
+L'éditeur, la sélection et la tête de la bibliothèque (`flottant.rs`). Dans l'éditeur et la
+sélection, un panneau opaque porte les tuiles (`flottant::teinte`) ; sur l'écran figé, une grande
+ombre le soulève, sur la toile de l'éditeur une courte :
 
-| | Fond, sur le panneau | Bord |
+| | Fond, sur le chrome | Bord |
 |---|---|---|
 | Au repos | 16 % de la couleur de l'icône ; 7 % de blanc pour un réglage | aucun |
 | Survolé | 8 points de plus | aucun |
@@ -485,23 +498,108 @@ toile de l'éditeur une courte :
 | Principal | un dégradé de `#248cff` à `#0866ed` | aucun |
 
 - **Touche** : le raccourci d'un mode ou de « Copier », dans un petit cadre blanc à 9 %, de 18.
-- **Pastille** : le fond du panneau et son bord, coins de 10. Un message d'échec la borde de
-  `erreur`, avec l'icône d'alerte.
-- **Pointillé** : 1 px d'accent au-dehors de ce qu'il cerne, sur un filet sombre quand il passe
-  sur une image.
-- **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent, à 7 du bord.
+- **Pastille** : le fond du chrome et le bord de ce qui flotte, coins de 10.
+- **Pointillé** : 1 px de l'accent du système au-dehors de ce qu'il cerne, sur un filet sombre quand
+  il passe sur une image.
+- **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent du système, à 7 du bord.
 
 Des tests tiennent ces teintes dans chaque état : le texte à 4,5:1 sur sa tuile, le bord du choix à
-3:1, le pointillé à 3:1 sur la toile des six jeux, le panneau ou son bord à 1,5:1 de tout gris de
-l'écran figé.
+3:1, le panneau ou son bord à 1,5:1 de tout gris de l'écran figé.
+
+Survol en 180 ms (cubic-out), retour en 140 ms ; appui en 70 ms. `apparence::duree` rend 0 quand le
+système demande moins d'animations.
+
+### Tuile devant un nom
+`flottant::tuile` : la même tuile, qui n'est pas un bouton. La rangée qui la porte l'est. 28 de côté
+devant une rubrique ou un projet, 44 devant une action de l'accueil et en tête d'une page de
+réglages. Dans une rangée choisie, elle est d'un bleu un peu plus clair que la rangée.
+
+### Rangée
+`composants::rangee` : une rubrique, un projet, une action. Toute la largeur se clique.
+- **Au repos** : sans fond. **Survolée** : un voile. **Choisie** : un fond et un bord bleus.
+- **Dans une colonne** : 40 de haut, une tuile de 28, le nom, en gras si elle est choisie. Un projet
+  ajoute son nombre de captures, et un point bleu si les nouvelles captures y vont.
+
+### Boutons ordinaires
+- **Bouton de texte** (`bouton_principal`, `bouton_secondaire`) : 30 de haut, coins de 8, sans bord.
+  Le principal est en dégradé bleu, l'ordinaire sur `groupe`.
+- **Petit bouton d'icône** (`bouton_icone`) : 30 × 30, icône au trait de 18, sans fond au repos.
+- **Lien** (`lien`) : un geste écrit en gras, de la couleur du lien, souligné au survol.
+
+### Copier répond
+La copie réussie, qu'elle vienne du bouton ou du clavier, change l'icône de Copier en
+coche :
+- elle entre en 0,22 s, en `back_out` ;
+- elle reste 1,4 s en tout ;
+- elle repart en 0,2 s.
+
+Il en va de même dans l'éditeur et la bibliothèque. `composants::cle(nom)`
+désigne le bouton, et `composants::confirmer(ctx, cle)` le fait répondre. Avec moins
+d'animations, la coche paraît et disparaît sans mouvement.
+
+### Formulaire
+Les contrôles des réglages (`formulaire.rs`), les mêmes sous les trois systèmes :
+- **Tête de page** : une tuile de 44, le nom de la page en gras, une phrase dessous.
+- **Titre de bloc** : en gras, petit, en encre seconde, au-dessus du bloc.
+- **Bloc** : fond `bloc`, filet, coins de 12. Un filet sépare deux lignes.
+- **Ligne** : 30 de haut, le nom du réglage dans une colonne de 78, puis ses contrôles.
+- **Interrupteur** : une piste de 36 × 21 au bout de la ligne, bleue en marche, son bouton blanc.
+  Toute la ligne se clique, avec la phrase qui l'explique. Un oui qu'on ne change pas reste bleu, en
+  retrait.
+- **Segments** : des choix exclusifs côte à côte dans un creux `champ` ; celui en vigueur est bleu,
+  bordé et en gras. La place est comptée pour le gras : choisir n'élargit rien.
+- **Glissière** : une piste de 5, remplie de bleu jusqu'à un bouton blanc de 16. Sa valeur est au
+  bout, et peut se taper.
+- **Champ** : fond `champ`, coins de 8, bord bleu quand il a le clavier.
+- **Liste** : un champ qui se déroule.
+- **Note** : une phrase en petit, en encre seconde. **Avertissement** : l'icône d'alerte, et le texte
+  dans l'encre ordinaire.
+
+### Dialogue à trois issues
+`composants::dialogue` garde la forme du système, aux couleurs de la nuit. Sous macOS, c'est
+`NSAlert` ; l'alerte dessinée la remplace quand elle ne peut pas se poser.
+
+| | macOS (dessinée) | Windows | GNOME |
+|---|---|---|---|
+| Forme | alerte de 260 de large, icône de l'application de 56, titre puis texte, boutons empilés de 28, en capsule | 520 de large, titre de 20, boutons de 30 côte à côte dans une bande `chrome` de 80 | 440 de large, titre et texte centrés, boutons de 40 en capsule, côte à côte, ou empilés à l'envers s'ils ne tiennent pas |
+| Ordre | principale, Annuler, autre | principale, autre, Annuler | Annuler, autre, principale |
+
+Dans les trois formes :
+- ↩ choisit la principale ;
+- Échap, ou un clic hors du dialogue, annule ;
+- la fenêtre derrière est sous un voile noir à 47 %.
+
+### Recherche
+`composants::saisie_de_recherche` : une loupe, la saisie, et une croix quand il y a du texte. Échap
+l'efface aussi.
+- **Dans la tête de la bibliothèque** : sans cadre, une loupe de 20 et un texte plus grand de 3.
+- **Dans le tiroir** : dans un champ de 30, une loupe de 16.
+
+### Bandeau des messages
+Une pastille, la même partout : fond `chrome`, coins de 10, à 8 du bas de la toile. Elle est bordée de
+bleu, ou de `erreur` pour un échec. 620 de large au plus. Une icône de 18, coche ou alerte, puis le
+message. Il reste 4 s, 10 s pour un échec, et se ferme d'un clic.
+
+### Compteur
+Un bouton « un de moins », le nombre dans un champ de 48 × 24, et un bouton « un de plus ». Les deux
+boutons évitent de taper des chiffres, qui demandent ⇧ sur la rangée du haut d'un clavier AZERTY.
+
+### Pastille de couleur, touche dessinée
+- **Pastille** : un disque de 15. Choisie, elle porte un anneau bleu de 2. Elle est
+  cernée si elle est trop proche du chrome.
+- **Touche** : le raccourci, dans un creux `groupe` bordé d'un filet, coins de 5.
 
 ### Barre de la sélection
+Une seule barre, sous les trois systèmes, sur l'écran du pointeur : au raccourci, celui où il était ;
+ensuite, celui où il passe.
 - **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, leur
-  nom et leur touche, et le menu des proportions en mode zone, sur un panneau d'une rangée.
+  nom et leur touche, et le menu des proportions en mode zone, sur un panneau d'une rangée. Une zone
+  posée, la barre se tient contre elle.
 - **En bas**, à 42 : la consigne du mode dans sa pastille. Elle ne se clique pas, et s'efface
   dès que le bouton est tenu ou que le pointeur est à moins de 24 points.
-- **La zone** : cernée d'un pointillé de l'accent, l'écran autour sous un voile. Posée, elle a
-  huit poignées ; un rapport imposé n'en garde que les coins, une taille imposée aucune.
+- **La zone** : cernée d'un pointillé de l'accent du système, l'écran autour sous un voile. Posée,
+  elle a huit poignées ; un rapport imposé n'en garde que les coins, une taille imposée aucune.
+- **La fenêtre visée** s'éclaire de l'accent du système, et le reste de l'écran est voilé.
 
 ### Annotation sur l'écran
 Après le tracé, dans la même fenêtre plein écran (`appli/sur_l_ecran.rs`, ADR 0060) :
@@ -520,85 +618,43 @@ Après le tracé, dans la même fenêtre plein écran (`appli/sur_l_ecran.rs`, A
 Deux tests tiennent cela : le panneau se détache de tout gris que l'écran peut montrer, et la
 pastille se lit sur le plus clair comme sur le plus sombre.
 
-### Boutons de barre
-Ceux de la bibliothèque ; l'éditeur a ses contrôles flottants.
-- **macOS 26** :
-  - les boutons se groupent dans des capsules de verre (`plateau`, 36 de haut, liseré
-    `bord_plateau`, ombre d'un point) ;
-  - un groupe exclusif, celui des outils, est un contrôle segmenté : des filets de segment
-    entre les boutons et l'outil en main sur une pastille `actif` en capsule ;
-  - « Copier » est une capsule pleine d'accent, de la hauteur des plateaux.
-- **Windows 11** :
-  - des boutons nus de 36 × 32, voile de survol, coins de 4 ;
-  - l'outil en main est plein d'accent, comme un `ToggleButton` coché ;
-  - « Copier » est un bouton d'accent de 32.
-- **GNOME** :
-  - des boutons plats de 34, voile au survol ;
-  - l'outil en main est sur un gris de bouton coché ;
-  - « Copier » est un bouton `suggested-action`.
-
-Survol en 180 ms (cubic-out), retour en 140 ms ; appui en 70 ms. Tout passe par
-`apparence::duree`, qui rend 0 quand le système demande moins d'animations.
-
-### Copier répond
-La copie réussie, qu'elle vienne du bouton ou du clavier, change l'icône de Copier en
-coche :
-- elle entre en 0,22 s, en `back_out` ;
-- elle reste 1,4 s ;
-- elle repart en 0,2 s.
-
-Il en va de même dans l'éditeur, la bibliothèque et la vignette. `composants::cle(nom)`
-désigne le bouton, et `composants::confirmer(ctx, cle)` le fait répondre. Avec moins
-d'animations, la coche paraît et disparaît sans mouvement.
-
-### Dialogue à trois issues
-`composants::dialogue` prend la forme du système :
-
-| | macOS | Windows 11 | GNOME |
-|---|---|---|---|
-| Forme | alerte de 260 de large, icône de l'application de 56, titre et texte centrés, boutons empilés de 28 | `ContentDialog` de 520, titre de 20, boutons côte à côte dans une bande `pied_dialogue` | `AdwAlertDialog` de 440, titre et texte centrés, boutons côte à côte, ou empilés à l'envers s'ils ne tiennent pas |
-| Ordre | principale, Annuler, autre | principale, autre, Annuler | Annuler, autre, principale |
-
-Dans les trois formes :
-- ↩ choisit la principale ;
-- Échap, ou un clic hors du dialogue, annule ;
-- les guillemets d'un nom de fichier portent des espaces insécables.
-
-### Champ de recherche
-`composants::champ_de_recherche` dessine, selon le système :
-- macOS 26 : une capsule de plateau, loupe à gauche ;
-- macOS 14-15 : un champ arrondi bordé ;
-- Windows : un champ Fluent, souligné d'accent au focus ;
-- GNOME : une entrée grise, anneau d'accent au focus.
-
-Une croix efface la recherche, et Échap aussi.
-
-### Bandeau des messages
-- **macOS et GNOME** : une gélule `bandeau`, sombre, flottant à 20 du bas de la toile.
-- **Windows** : une carte Fluent, qui suit le thème.
-
-620 de large au plus. Une icône de 18, coche ou alerte, puis le message. Il reste 4 s, 10 s
-pour un échec, et se ferme d'un clic.
-
-### Compteur
-Un bouton « un de moins », le nombre dans un champ de 48 de large, à la hauteur des
-boutons du système moins 6, et un bouton « un de plus ». Les deux boutons évitent de taper
-des chiffres, qui demandent ⇧ sur la rangée du haut d'un clavier AZERTY.
-
-### Pastille de couleur, touche dessinée
-- **Pastille** : un disque de 15. Choisie, elle porte un anneau d'accent de 2. Elle est
-  cernée si elle est trop proche du chrome.
-- **Touche** : le raccourci, dans un creux `groupe`, au rayon de touche du système.
-
 ### Bibliothèque
-La fenêtre des captures, 620 de large au moins. Sa barre se comporte comme celle de
-l'éditeur : barre de titre fondue sous macOS, « Copier » en action principale, deux groupes
-[Annoter, Glisser] et [Afficher dans le dossier, Supprimer], le champ de recherche.
+La fenêtre des captures (`gestionnaire.rs`).
+- **Tête** : la recherche prend la gauche. À droite, des tuiles en trois groupes — le dossier et la
+  corbeille ; annoter et glisser ; exporter —, puis « Copier », seul plein. Quand il reste moins de
+  170 à la recherche, « Copier » perd son nom.
+- **Colonne des projets** : toutes les captures, celles sans projet, puis chaque projet. En bas, où
+  vont les nouvelles captures.
+- **Capture de la grille** : son image aux coins de 8, cernée d'un filet blanc à 10 %, puis son
+  application en gras, et sa date avec son nombre d'annotations. Choisie, sa case a un fond et un bord
+  bleus. Une petite image n'est pas agrandie : elle se centre sur un fond `bloc`.
+- **Plusieurs captures** se choisissent à la fois, pour exporter un mode opératoire : Copier,
+  Annoter, Glisser et la corbeille sont alors éteints.
+- **Pied** : à gauche, les touches de la bibliothèque, si elles tiennent ; à droite, la capture
+  choisie et un lien pour l'annoter, ou le nombre de captures et leur dossier.
+- **Avis** : un bloc en tête de la grille, avec l'icône d'alerte, pour ce qui ne se lit pas.
+- **Tiroir de l'éditeur** : la même grille sur le chrome, une recherche en tête et un pied de 28. Un
+  clic ouvre la capture. Celle de l'éditeur est choisie. Il ne jette rien.
 
-Une case choisie se marque selon le système :
-- **macOS** : comme dans le Finder, l'aperçu sur un voile, le nom sur une pastille
-  `selection` ;
-- **Windows et GNOME** : la case entière se teinte d'accent, bordée d'accent sous Windows.
+### Accueil
+- **Tête** : l'icône de l'application, de 48, son nom, une phrase, et la tuile des réglages à droite.
+- **Trois actions**, en rangées de 66 : capturer une zone, ouvrir la bibliothèque, ouvrir l'éditeur.
+  Chacune a sa tuile de 44, son nom en gras, ce qu'elle fait, et au bout sa touche ou un chevron. La
+  première, qu'on vient chercher, paraît choisie.
+- **Lignes** : une mise à jour, un échec, une épingle. Une icône de 18 et une phrase entière, avec un
+  bouton s'il y a quelque chose à faire. L'icône d'un échec est de la couleur `erreur`.
+- **Pied** : à gauche, un point vert et le raccourci, quand il répond ; à droite, ce que devient
+  l'application, la fenêtre fermée.
+
+### Réglages
+Dix rubriques (`reglages.rs`) : Langue, Mises à jour, Captures, Cadre de chaque capture, Après la
+capture, Préréglages, Thèmes, Vignette, Filigrane, Texte reconnu.
+- **À gauche**, la colonne des rubriques, chacune avec sa tuile. En bas, où les réglages sont
+  enregistrés.
+- **À droite**, la page de la rubrique : sa tête, puis ses blocs. Ce qui empêche un réglage de
+  s'appliquer ou de s'enregistrer se lit en tête, quelle que soit la page.
+- **Filigrane** : le seul à avoir un aperçu, à droite, rendu par le cœur sur une capture inventée.
+  « Aucun liseré » est une pastille barrée. Sa place se choisit dans une grille de neuf cases.
 
 ### Vignette
 La carte qui suit une capture (`app/src/carte.rs`, ADR 0030) : l'image seule, sans barre ni
@@ -607,14 +663,15 @@ légende permanente. Sa fenêtre a sa taille.
   calque de la vue, à 12 points, en courbe continue, avec un liseré gris d'un pixel ; angles
   droits sous Linux.
 - **Sa taille** : l'image réduite dans 280 × 172 points, jamais agrandie ; la carte jamais
-  plus petite que 208 × 132, une image plus petite centrée sur le fond de la fenêtre.
-- **Au survol**, un voile noir à 45 % couvre l'image, en 0,12 s. Il porte deux pilules
-  blanches à 20 %, *Copier* et *Annoter*, l'une sous l'autre au centre, 116 × 28, un rond
-  sombre de 22 qui ferme, dans le coin haut gauche, et le même rond à la punaise qui épingle,
-  dans le coin haut droit ; *Tout fermer* se pose à sa gauche. Les boutons prennent aussi les
-  glissers : aucun ne part d'eux.
+  plus petite que 208 × 132, une image plus petite centrée sur le chrome.
+- **Au survol**, un voile noir à 45 % couvre l'image, en 0,12 s. Il porte des pilules blanches à
+  20 %, de 28 de haut : *Copier* et *Copier et fermer* côte à côte, *Annoter* dessous. Un rond sombre
+  de 22 ferme, dans le coin haut gauche ; le même, à la punaise, épingle, dans le coin haut droit ;
+  *Tout fermer* se pose à sa gauche. Les boutons prennent aussi les glissers : aucun ne part d'eux.
 - **En bas**, une bande sombre arrondie porte le message — une confirmation, ou un échec avec
   l'icône d'alerte —, survolée ou non ; à défaut, au survol, les dimensions de l'image.
+- **Faite pour le presse-papiers seulement**, elle propose *Annoter* et *Enregistrer* à la place de
+  *Copier* et d'*Annoter*. Un fil bleu de 3, au ras du bas, dit le temps qu'il lui reste.
 - **Pas d'infobulle** : dans une fenêtre de sa taille, elle couvrirait la carte. Le raccourci
   de *Copier* est dans l'étiquette d'accessibilité.
 - **Elle entre** en glissant depuis le bord de son côté, 0,24 s, ralentie vers la fin ; pas
@@ -634,46 +691,20 @@ Une fenêtre à la taille de l'image, au-dessus de tout (`app/src/epingle.rs`, A
 - **Son menu** est celui du système sous macOS et Windows ; sous Linux, celui d'egui, où ce
   qui se coche est une case.
 
-### Réglages
-La fenêtre du filigrane (`app/src/reglages.rs`) : 1060 × 700, 820 × 560 au moins, sous la
-barre de titre du système.
-- **À gauche**, le formulaire, en sections titrées en gras. Le nom de chaque réglage tient
-  dans une colonne de 72, et les contrôles s'alignent derrière.
-- **Les choix exclusifs** — graisse, hauteur, disposition — sont un contrôle segmenté de
-  texte : un creux `groupe`, le choix en vigueur sur `actif`, écrit en `sur_actif`, tenu à
-  4,5:1 comme un texte.
-- **Le texte du filigrane** est dans un champ à l'allure du système, comme le champ de
-  recherche : bordé sous macOS, souligné sous Windows, gris sous GNOME.
-- **Les couleurs** sont des pastilles ; « aucun liseré » est une pastille barrée.
-- **Les mises à jour**, sous la langue : le mode en contrôle segmenté et ce qu'il fait, la
-  version installée, où en est la recherche — un échec avec l'icône d'alerte —, et ses
-  boutons secondaires : *Rechercher maintenant*, *Installer*, *Relancer*.
-- **À droite**, l'aperçu, rendu par le cœur sur une capture inventée.
-- **En bas**, une barre d'état dit où les réglages sont enregistrés. Un échec s'y écrit dans
-  l'encre ordinaire, avec l'icône d'alerte.
-
-### Barre des modes de la sélection
-Voir *Barre de la sélection*, la même sous les trois systèmes (ADR 0058).
-
-Une seule barre, sur l'écran du pointeur : au raccourci, celui où il était ; ensuite, celui
-où il passe.
-
-La fenêtre visée s'éclaire d'accent, et le reste de l'écran est voilé.
-
 ### Icônes (signature)
-Tracées par `icones::dessiner` sur une grille de 20 unités, au trait de 1,5, bouts et angles
-ronds, d'une seule couleur : l'encre de leur contrôle. Elles sont mises à la taille d'icône
-du système (18, 20 ou 16). `t`, de 0 à 1, est l'avancement du survol. Deux tests tiennent le
-jeu :
+**Au trait**, tracées par `icones::dessiner` sur une grille de 20 unités, au trait de 1,5, bouts et
+angles ronds, d'une seule couleur : l'encre de leur contrôle. `t`, de 0 à 1, est l'avancement du
+survol. Deux tests tiennent le jeu :
 - chaque icône reste dans son carré ;
 - chaque icône animée change entre le repos et le survol.
 
-**Sur un bouton flottant, une image** (`icones/images.rs`, ADR 0063) : les outils, les modes, le
+**Sur une tuile, une image** (`icones/images.rs`, ADR 0063) : les outils, les modes, le
 fichier, l'historique et les sorties y sont de petits objets en volume, à 26 dans une tuile de
-38 — un crayon, un dossier jaune, un tampon de bois. Chacun a une image de 128 × 128, réduite à la
-taille exacte de l'écran, et une couleur, celle de sa tuile. Éteinte, l'image est grise, à
-38 %. Un réglage — épaisseur, style, forme — garde son dessin au trait, à 21, dans l'encre. Pour en
-ajouter une : `app/icones/README.md`.
+38 — un crayon, un dossier jaune, un tampon de bois. Les rubriques, les projets et les actions de
+l'accueil prennent les mêmes. Chacune est une image de 128 × 128, réduite à la taille exacte de
+l'écran, et a une couleur, celle de sa tuile. Éteinte, l'image est grise, à 38 %. Un réglage —
+épaisseur, style, forme — garde son dessin au trait, à 21, dans l'encre. Pour en ajouter une :
+[`app/icones/README.md`](../app/icones/README.md).
 
 ### Icône de l'application
 Elle est tracée dans le code (`app/src/icone_application.rs`) :
@@ -681,67 +712,59 @@ Elle est tracée dans le code (`app/src/icone_application.rs`) :
 - le viseur blanc ;
 - la flèche jaune de l'annotation.
 
-Sous macOS, elle tient dans la grille d'Apple. L'alerte de macOS la montre à 56.
+Sous macOS, elle tient dans la grille d'Apple. L'accueil la montre à 48, l'alerte dessinée à 56.
 
 ### Named Rules
 **The Drawn Icon Rule.** Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
-grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton
-flottant la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle
+grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si une tuile
+la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle
 n'est jamais une icône du système.
 
 **The Gesture Not Decoration Rule.** Au survol, une icône au trait fait le geste de son outil ; elle
-ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'un bouton
-flottant n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.
+ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'une tuile
+n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** demander chaque couleur à `apparence::jetons`, et chaque mesure à
+- **Do** demander chaque couleur à `apparence::jetons`, et les mesures du système à
   `apparence::mesures`.
-- **Do** donner à un jeton nouveau sa valeur dans les six jeux, et à une mesure nouvelle sa
-  valeur pour les trois systèmes et pour macOS 14-15.
+- **Do** reprendre une tuile, une rangée ou un bloc de formulaire avant de dessiner un contrôle
+  nouveau.
 - **Do** ajouter toute paire texte/fond nouvelle au test de contraste.
-- **Do** dessiner un contrôle nouveau dans la forme de chaque système, et le regarder dans
-  les trois allures et les deux thèmes : `CAPTURE_CRAFT_SYSTEME` et `CAPTURE_CRAFT_THEME`.
+- **Do** regarder une fenêtre nouvelle dans les trois allures, avec `CAPTURE_CRAFT_SYSTEME` : le texte
+  est plus grand sous Windows et GNOME, et la tête change sous macOS.
 - **Do** passer toute durée d'animation par `apparence::duree`.
 - **Do** écrire un échec dans l'encre ordinaire, avec l'icône d'alerte.
 
 ### Don't:
-- **Don't** nommer un bleu : l'accent est celui du système, et celui des contrôles flottants est dans
-  `Jetons::NUIT`.
+- **Don't** nommer un bleu dans une fenêtre : celui des contrôles est dans `Jetons::NUIT`, celui du
+  système dans `apparence::accent()`.
+- **Don't** donner l'accent du système à un contrôle.
 - **Don't** employer `erreur` pour du texte.
-- **Don't** poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas
-  de capsules sous Windows, pas de soulignement Fluent sous macOS.
-- **Don't** remettre une bande, un second bouton plein ou un contour autour de chaque bouton, dans
-  l'éditeur ou la sélection.
+- **Don't** faire une version claire d'une fenêtre, ni suivre le thème du système.
+- **Don't** imiter les contrôles d'un système : hors des dialogues, la forme est la même partout.
+- **Don't** mettre un second bouton plein dans une fenêtre, ni un contour autour de chaque tuile.
+- **Don't** remettre une bande d'un bord à l'autre dans l'éditeur ou la sélection.
 - **Don't** chercher la police d'un autre système.
 - **Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un
-  glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024) ; l'éditeur,
-  sous macOS aussi, montre les siennes.
-- **Don't** arrondir la capture ni la recadrer pour l'interface.
+  glyphe Unicode.
+- **Don't** arrondir la capture ni la recadrer pour l'interface, dans l'éditeur.
 
 ## Écarts connus
 
-Ce qui n'est pas encore à l'image du système, ou pas encore vu :
-
-- **Jamais vu sur un vrai écran** :
-  - le chrome d'AppKit sur le Mac : ses essais passent sur des fenêtres jamais montrées,
-    l'allure reste à voir ;
-  - la barre de titre teintée par DWM sous Windows 11.
-
-  Les tests et les sondes passent ; l'essai revient à Yves.
-- **macOS, encore dessiné** : la fenêtre des réglages, la barre des menus, la vignette et le
-  tiroir, avec son champ de recherche. L'éditeur et la sélection le sont par choix (ADR 0058).
-- **Matériaux** :
-  - sous macOS, hors du chrome d'AppKit, pas de verre réel ;
-  - ni Mica ni Acrylic sous Windows : le chrome en prend la couleur unie
-    ([ADR 0021](../docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md)).
+- **Images de contrôle** : celles de l'issue #89 sont prises sous Linux, où le texte est en Inter. Ni
+  SF Pro, ni Segoe UI, ni les boutons de la fenêtre de macOS n'y paraissent.
+- **Animations** : les trois fondus du dépôt d'un fichier sur l'éditeur ne passent pas par
+  `apparence::duree`, et restent quand le système demande moins d'animations.
+- **Bouton plein** : le masquage assisté et le détourage en cours en posent un second dans leur
+  tiroir, à côté de « Copier ».
+- **Échec en couleur** : le refus du nom d'un thème et l'échec d'un mode opératoire, dans leurs
+  dialogues, s'écrivent encore en `erreur`.
+- **Détourage d'une image** : sa glissière et sa case sont celles d'egui, pas celles du formulaire.
+- **Matériaux** : pas de verre sous macOS, ni Mica ni Acrylic sous Windows ; les fonds sont unis.
 - **GNOME** :
   - pas de lecture de la police de l'interface : Inter, pas Adwaita Sans ;
   - la barre de titre reste celle du gestionnaire de fenêtres, pas une barre d'en-tête
     fondue.
-- **Bibliothèque** : une capture à la fois ; ni sélection multiple, ni anneau de focus pour
-  le clavier sur la case choisie.
-- **Réglages** : une seule page, sans la barre d'onglets d'une fenêtre de réglages de macOS
-  ni la navigation des Paramètres de Windows.
 - **Icônes à l'échelle 1** : seul le coin de leur carré est calé sur les pixels.
