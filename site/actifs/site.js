@@ -1,5 +1,5 @@
 /* Le site de Capture-Craft : ce que la page fait d'elle-même.
-   Aucune dépendance hors icones.js (les icônes de l'app). Tout ce qui est ici améliore une page
+   Aucune dépendance. Tout ce qui est ici améliore une page
    déjà complète : sans script, le texte, les liens, les étapes et les écrans dessinés sont là, et
    les outils de l'éditeur se choisissent quand même. Le mouvement réduit est respecté partout. */
 (function () {
@@ -48,34 +48,6 @@
     if (!la) return;
     tous('[data-archive]', groupe).forEach(function (a) { a.classList.toggle('touche--principale', a === la); });
     if (la.parentNode === groupe) groupe.insertBefore(la, groupe.firstElementChild);
-  });
-
-  // --------------------------------------------------------------- les icônes --
-  // Le geste de l'application : 180 ms à l'aller, 140 ms au retour, en sortie cubique.
-  var Icones = window.IconesCC;
-  function animer(svg, vers) {
-    if (!Icones) return;
-    var nom = svg.getAttribute('data-icone');
-    var de = svg._t || 0;
-    cancelAnimationFrame(svg._raf);
-    if (mouvementReduit.matches || de === vers) { svg._t = vers; svg.innerHTML = Icones.dessiner(nom, vers); return; }
-    var debut = performance.now();
-    var duree = vers > de ? 180 : 140;
-    var pas = function (maintenant) {
-      var k = borne((maintenant - debut) / duree, 0, 1);
-      svg._t = lerp(de, vers, sortie(k));
-      svg.innerHTML = Icones.dessiner(nom, svg._t);
-      if (k < 1) svg._raf = requestAnimationFrame(pas);
-    };
-    svg._raf = requestAnimationFrame(pas);
-  }
-  tous('.icone[data-icone]').forEach(function (svg) {
-    if (svg.closest('[aria-hidden="true"], .ecran')) return; // les écrans dessinés restent tels quels
-    var hote = svg.closest('button, a, label, tr, .avis') || svg;
-    hote.addEventListener('pointerenter', function () { if (!hote.disabled) animer(svg, 1); });
-    hote.addEventListener('pointerleave', function () { animer(svg, 0); });
-    hote.addEventListener('focusin', function () { animer(svg, 1); });
-    hote.addEventListener('focusout', function () { animer(svg, 0); });
   });
 
   // ------------------------------------------------- copier une commande --
@@ -364,7 +336,8 @@
       poser(ombre, r || vide); poser(cadreZone, r || vide); poser(clip, r || vide);
       coteZone.style.setProperty('display', r && r.w > 40 ? 'inline' : 'none');
       if (r) {
-        coteZone.setAttribute('transform', 'translate(' + Math.max(r.x, r.x + r.w - 166).toFixed(1) + ' ' + Math.min(r.y + r.h + 12, 954).toFixed(1) + ')');
+        // Au-dessus du coin haut gauche, comme dans l'application ; dans la zone si elle touche le haut.
+        coteZone.setAttribute('transform', 'translate(' + Math.max(r.x - 10, 4).toFixed(1) + ' ' + (r.y > 60 ? r.y - 54 : r.y + 12).toFixed(1) + ')');
         coteTexte.textContent = Math.round(r.w * 2) + ' × ' + Math.round(r.h * 2);
         dimensions.textContent = Math.round(r.w * 2) + ' × ' + Math.round(r.h * 2) + ' px';
       } else {
@@ -432,7 +405,7 @@
           var n = annotations.filter(function (x) { return x.type === 'numero'; }).length + 1;
           el = element('g', { 'font-weight': 700, 'font-size': 28, 'text-anchor': 'middle' });
           el.appendChild(element('circle', { r: 26, fill: couleur, stroke: app('blanc'), 'stroke-width': 4 }));
-          var chiffre = element('text', { y: 10, fill: nomCouleur === 'jaune' ? app('encre') : app('blanc') });
+          var chiffre = element('text', { y: 10, fill: nomCouleur === 'jaune' ? app('noir') : app('blanc') });
           chiffre.textContent = String(n);
           el.appendChild(chiffre);
         }
@@ -454,7 +427,7 @@
           filtre.appendChild(element('feMorphology', { operator: 'dilate', radius: 9 }));
           defs.appendChild(filtre);
           el = element('g', {});
-          el.appendChild(element('rect', { fill: app('toile') }));
+          el.appendChild(element('rect', { fill: app('sous-mosaique') }));
           var image = element('g', { filter: 'url(#' + id + ')' });
           image.appendChild(element('use', { href: '#scene-ticket' }));
           el.appendChild(image);

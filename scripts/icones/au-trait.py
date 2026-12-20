@@ -12,12 +12,17 @@ System Icons (Microsoft, MIT), dessiné taille par taille sur la grille des pixe
 part d'encre qui le couvre, huit fois plus fin que sa taille. L'application le réduit à la taille
 exacte où elle le montre, et lui donne sa couleur. Le trait est plein ; l'intérieur, de la variante
 pleine de l'icône, n'a qu'un cinquième de l'encre.
+
+Le site montre les mêmes icônes, en SVG : leur dessin de 20 points va dans `site/icones.json`, que
+lit sa construction, et les deux licences dans `site/actifs/icones/`, qu'il publie.
 """
 
 import base64
 import hashlib
 import io
+import json
 import re
+import shutil
 import tarfile
 import urllib.request
 from pathlib import Path
@@ -27,6 +32,8 @@ from PIL import Image, ImageChops
 
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "app" / "icones" / "trait"
+SITE = RACINE / "site"
+TAILLE_DU_SITE = 20
 JEUX = RACINE / "target" / "jeux"
 TAILLES = (16, 20, 24)
 FINESSE = 8
@@ -124,7 +131,8 @@ def corps(svg: str) -> str:
     return re.sub(r'\sfill="(?!none)[^"]*"', "", dedans)
 
 
-def masque(dedans: str, grille: float, taille: int) -> Image.Image:
+def masque(dedans: str, grille: float, taille: int) -> tuple[Image.Image, tuple[float, float]]:
+    """Le masque de `dedans`, et de combien de points son trait a été décalé."""
     cote = taille * FINESSE
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {grille} {grille}" '
@@ -134,7 +142,7 @@ def masque(dedans: str, grille: float, taille: int) -> Image.Image:
     return caler(image.convert("RGBA").getchannel("A"))
 
 
-def caler(encre: Image.Image) -> Image.Image:
+def caler(encre: Image.Image) -> tuple[Image.Image, tuple[float, float]]:
     """Décale l'icône d'un demi-pixel si son trait, centré entre deux rangées, y gagne à 1×.
 
     Fluent centre un trait d'un pixel sur le milieu d'une grille paire : il se partagerait entre
@@ -145,9 +153,22 @@ def caler(encre: Image.Image) -> Image.Image:
         return sum(n * v * v for v, n in enumerate(image.reduce(FINESSE).histogram()))
 
     pas = FINESSE // 2
-    decales = [ImageChops.offset(encre, x, y) for x, y in ((pas, 0), (0, pas), (pas, pas))]
-    meilleur = max(decales, key=nettete)
-    return meilleur if nettete(meilleur) > 1.08 * nettete(encre) else encre
+    decales = [
+        (ImageChops.offset(encre, x, y), (x / FINESSE, y / FINESSE))
+        for x, y in ((pas, 0), (0, pas), (pas, pas))
+    ]
+    meilleur = max(decales, key=lambda d: nettete(d[0]))
+    return meilleur if nettete(meilleur[0]) > 1.08 * nettete(encre) else (encre, (0.0, 0.0))
+
+
+def pour_le_site(dedans: str, grille: float, decalage: tuple[float, float]) -> str:
+    """Le même dessin pour une page : dans un carré de 20 unités, décalé comme son masque."""
+    gestes = []
+    if any(decalage):
+        gestes.append("translate({:g} {:g})".format(*decalage))
+    if grille != TAILLE_DU_SITE:
+        gestes.append(f"scale({TAILLE_DU_SITE / grille:g})")
+    return f'<g transform="{" ".join(gestes)}">{dedans}</g>' if gestes else dedans
 
 
 def main() -> None:
@@ -155,6 +176,14 @@ def main() -> None:
     SORTIE.mkdir(parents=True, exist_ok=True)
     for ancienne in SORTIE.glob("*.png"):
         ancienne.unlink()
+    du_site = {}
+
+    def ecrire(nom: str, dedans: str, grille: float, taille: int) -> None:
+        image, decalage = masque(dedans, grille, taille)
+        image.save(SORTIE / f"{nom}-{taille}.png", optimize=True)
+        if taille == TAILLE_DU_SITE:
+            du_site[nom] = pour_le_site(dedans, grille, decalage)
+
     for nom, origine in ICONES.items():
         for taille in TAILLES:
             # Deux icônes n'ont pas de variante de 16 : la suivante, réduite.
@@ -163,10 +192,17 @@ def main() -> None:
                 corps(fluent[f"icons/{origine}_{grille}_{v}.svg"]) for v in ("filled", "regular")
             )
             dedans = f'<g opacity="{APLAT}">{plein}</g>{trait}'
-            masque(dedans, grille, taille).save(SORTIE / f"{nom}-{taille}.png", optimize=True)
+            ecrire(nom, dedans, grille, taille)
     for taille in TAILLES:
         dedans = corps(phosphor["assets/duotone/stamp-duotone.svg"])
-        masque(dedans, 256, taille).save(SORTIE / f"tampon-{taille}.png", optimize=True)
+        ecrire("tampon", dedans, 256, taille)
+
+    texte = json.dumps(dict(sorted(du_site.items())), ensure_ascii=False, indent=1)
+    (SITE / "icones.json").write_text(texte + "\n", encoding="utf-8")
+    licences = SITE / "actifs" / "icones"
+    licences.mkdir(parents=True, exist_ok=True)
+    for licence in SORTIE.glob("LICENCE-*.txt"):
+        shutil.copyfile(licence, licences / licence.name)
 
 
 if __name__ == "__main__":

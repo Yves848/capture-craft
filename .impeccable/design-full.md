@@ -774,8 +774,8 @@ restent dessinés dans `icones.rs`, sur une grille de 20 unités, au trait de 1,
 ils montrent la valeur qu'ils règlent. Un style de flèche est plus large que haut, 34 sur 20.
 
 Les masques se refont par `scripts/icones/au-trait.py`, jamais à la main. Pour en ajouter une :
-[`app/icones/README.md`](../app/icones/README.md). Les objets en volume (`sombre/`, `clair/`,
-`planches/`) ne servent plus à l'application ; ils restent pour le site (issue #88).
+[`app/icones/README.md`](../app/icones/README.md). Le même script écrit celles du
+site (`site/icones.json`).
 
 ### Icône de l'application
 Elle est tracée dans le code (`app/src/icone_application.rs`) :

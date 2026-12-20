@@ -52,7 +52,7 @@
       "licence": "Capture-Craft: MIT or Apache 2.0 licence, your choice. © 2026 Yves Godart.",
       "traceurs": "No cookies, no analytics.",
       "scenes": "The screens shown are drawings; names, addresses and tickets are made up.",
-      "credits": "Familjen Grotesk, IBM Plex Sans and JetBrains Mono typefaces (SIL OFL 1.1)."
+      "credits": "Familjen Grotesk, IBM Plex Sans and JetBrains Mono typefaces (SIL OFL 1.1). <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a> icons, by Microsoft, and <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> icons (MIT)."
     },
     "etat": "Public release: {{config version}}.",
     "langue": "The app speaks English and French."
@@ -79,11 +79,11 @@
       "tableau": "LibreOffice Calc"
     },
     "dates": {
-      "schema": "18 Nov, 4:40 PM",
-      "agenda": "17 Nov, 11:30 AM",
-      "courriel": "17 Nov, 9:48 AM",
-      "tableau": "17 Nov, 10:05 AM",
-      "notes": "16 Nov, 9:12 AM"
+      "schema": "18 Nov · 16:40",
+      "agenda": "17 Nov · 11:30",
+      "courriel": "17 Nov · 09:48",
+      "tableau": "17 Nov · 10:05",
+      "notes": "16 Nov · 09:12"
     }
   },
   "accueil": {
@@ -95,9 +95,10 @@
       "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
     },
     "editeur": {
-      "regles": "Rulers",
-      "grille": "Grid",
-      "aimant": "Snap"
+      "copier": "Copy",
+      "suivant": "Next",
+      "etat": "1500 × 1130 px · 6 annotations",
+      "zoom": "100%"
     },
     "pourquoi": {
       "titre": "Why not the system’s own tool?",
@@ -123,29 +124,34 @@
       },
       "e2": {
         "titre": "Draw the region.",
-        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. <kbd>W</kbd> takes a window, <kbd>T</kbd> reads the text."
+        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. Holding <kbd>Space</kbd> moves it without resizing. <kbd>W</kbd> takes a window, <kbd>T</kbd> reads the text."
       },
       "e3": {
         "titre": "Annotate in place.",
-        "texte": "The region stays where it is, the rest of the screen dims, and the tools float above. One letter per tool; the handles resize the region at any time. The address is masked with a mosaic, never a blur."
+        "texte": "The region stays where it is, the rest of the screen dims, and the tools sit right next to it, their settings in plain sight. One letter per tool; the handles resize the region at any time. The address is masked with a mosaic, never a blur."
       },
       "e4": {
         "titre": "Paste. Find it again.",
         "texte": "<kbd>Enter</kbd> copies the flattened image, ready for the ticket, and files it in the library with its app, its window and its time. Only the region is kept, never the rest of the screen."
       },
-      "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, it is annotated in place under translucent tools, then it joins the library.",
-      "consigne": {
-        "zone": "Draw a region",
-        "fenetre": "<kbd>W</kbd> a window",
-        "texte": "<kbd>T</kbd> text",
-        "annuler": "<kbd>Esc</kbd> to cancel"
-      },
-      "etat-nom": "2026-11-19 14.02.11 Firefox.png",
-      "bibliotheque": "Library",
-      "chercher": "Search",
+      "ecran-alt": "Drawn demonstration on a ticket page: the screen freezes, a region is drawn with its dimensions and loupe, it is annotated in place, the tools next to it, then it joins the library.",
+      "consigne": "Draw a region · ⇧: a square · Space while drawing: move it · <span class=\"sur-mac\">⌃</span><span class=\"sur-pc\">Ctrl</span>: clipboard only · L: the last one · Esc to cancel",
+      "chercher": "Search: app, window, date, text",
       "mois": "November 2026",
-      "provenance": "Today, 2:02 PM",
-      "etat": "1500 × 1130 px · 5 annotations · Enter: copy · Esc: close"
+      "provenance": "19 Nov · 14:02 · 5 annotations",
+      "etat": "1500 × 1130 px · 5 annotations · Enter: copy · Esc: close · Space: move the region, see underneath",
+      "modes": {
+        "zone": "Region",
+        "fenetre": "Window",
+        "ecran": "Screen",
+        "texte": "Text",
+        "libre": "Free"
+      },
+      "copier-couleur": "C: copy",
+      "projets": "Projects",
+      "toutes": "All Captures",
+      "sans-projet": "No Project",
+      "captures": "6 captures"
     },
     "outils": {
       "titre": "What does each letter do?",
@@ -266,7 +272,7 @@
     "etat": {
       "fait": {
         "titre": "Done",
-        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Annotating in place, on the frozen screen; only the region is kept</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in menus: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor</li><li>The same editor and selection on every system, in its own colours</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Annotating in place, on the frozen screen; only the region is kept</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in plain sight: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor; search reads the text in images too</li><li>The same night-coloured app on every system</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
       },
       "essai": {
         "titre": "Being tried",
@@ -285,7 +291,7 @@
   },
   "guide": {
     "titre": "The guide",
-    "chapeau": "From setup to the command line, in eight steps. Each step has its own address: send the link to the one that helps.",
+    "chapeau": "From setup to the command line, in nine steps. Each step has its own address: send the link to the one that helps.",
     "sommaire": "Steps",
     "preparer": {
       "titre": "Set up, once",
@@ -301,11 +307,11 @@
     "zone": {
       "titre": "Capture a region",
       "a": "Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows and Linux. Every screen freezes, menu bar and taskbar included.",
-      "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly.",
+      "b": "Draw the region. The label on its edge gives the image size in real pixels; the loupe shows pixels one by one, so you land exactly. Holding <kbd>Space</kbd> while drawing moves the region without resizing it.",
       "c": "Release: the region stays in place, and you annotate it there.",
-      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. <kbd>L</kbd> brings back the last region: its eight handles stretch it, <kbd>Enter</kbd> takes it. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
+      "note": "<kbd>Esc</kbd> cancels everything, filing nothing. <kbd>L</kbd> brings back the last region: its eight handles stretch it, dragging with <kbd>Space</kbd> moves it, <kbd>Enter</kbd> takes it. A region stops at the edge of the screen it starts on: across two screens of different densities, a straddling image would be blurry on one side.",
       "texte": "<strong>Text rather than the image.</strong> While selecting, <kbd>T</kbd> switches to text mode: the region you draw becomes text on the clipboard, with its line breaks, or on a single line if <kbd>⇧</kbd> is held as you let go. A card shows it, and copies the other form in one click. A QR code gives its contents. Reading is done by the system; on Linux, by Tesseract, to be installed.",
-      "prereglages": "<strong>Presets</strong> are set with the rest, in the <em>After capture</em> group: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: annotating on the screen, the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The same group sets what follows every capture taken with the usual shortcut."
+      "prereglages": "<strong>Presets</strong> have their own page in the settings: a name, a shortcut, the mode the selection opens in (region or window), and what follows the capture: annotating on the screen, the thumbnail, copying the image, the editor. “Region then copy” takes one gesture; on macOS, focus then returns to the app you were in, ready to paste. The <em>After capture</em> page sets what follows every capture taken with the usual shortcut."
     },
     "fenetre": {
       "titre": "Capture a window",
@@ -316,7 +322,7 @@
     },
     "sur-place": {
       "titre": "Annotate in place",
-      "texte": "The region you have just drawn does not move: you annotate it on the frozen screen, at its own size, and the rest of the screen dims. The tools float at the top, or at the bottom when the region is beneath them. Only the region is saved, never the rest of the screen.",
+      "texte": "The region you have just drawn does not move: you annotate it on the frozen screen, at its own size, and the rest of the screen dims. The tools sit right next to it, below or above depending on the room, and follow it; the settings of the tool in hand are under the bar. Only the region is saved, never the rest of the screen.",
       "copier": "<kbd>Enter</kbd>",
       "copier-texte": "Copies the annotated image, files it in the library, and gives the screen back.",
       "enregistrer": "<kbd>⌘</kbd> <kbd>S</kbd>, <kbd>Ctrl</kbd> <kbd>S</kbd>",
@@ -325,11 +331,11 @@
       "epingler-texte": "Files it, and pins the image exactly where it was.",
       "fermer": "<kbd>Esc</kbd>",
       "fermer-texte": "Closes without keeping anything, after asking if you had annotated.",
-      "zone": "<strong>The eight handles</strong> resize the region with any tool. Holding <kbd>Space</kbd> hides the controls, long enough to see what they cover."
+      "zone": "<strong>The eight handles</strong> resize the region with any tool. Holding <kbd>Space</kbd> hides the controls, long enough to see what they cover; drag, and the region moves without changing size."
     },
     "vignette": {
       "titre": "The thumbnail",
-      "texte": "Optional. In the settings, under <em>After capture</em>, tick <em>Show the thumbnail</em> instead of <em>Annotate on the screen</em>: the capture is filed as soon as you release, and a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next. Unless <kbd>Ctrl</kbd>, <kbd>⌃</kbd> on macOS, is held while taking it: the image then goes to the clipboard only, nothing is filed, and its card offers to annotate or save it before closing by itself, after five seconds by default.",
+      "texte": "Optional. In the settings, on the <em>After capture</em> page, tick <em>Show the thumbnail</em> instead of <em>Annotate on the screen</em>: the capture is filed as soon as you release, and a card appears at the bottom of the screen it was taken on, on the right or, if the settings say so, on the left: the image alone, its actions on hover. Later captures stack above it; <em>Close all</em>, on hover, closes them all. The capture is already filed: the thumbnail is there to decide what comes next. Unless <kbd>Ctrl</kbd>, <kbd>⌃</kbd> on macOS, is held while taking it: the image then goes to the clipboard only, nothing is filed, and its card offers to annotate or save it before closing by itself, after five seconds by default.",
       "copier": "Copy",
       "copier-texte": "The image goes to the clipboard, with a file that carries it: ready to paste into a ticket, a message, a document, or a folder. <kbd>⌘</kbd> <kbd>C</kbd>, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the thumbnail under the pointer, otherwise the latest.",
       "copier-et-fermer": "Copy &amp; Close",
@@ -345,9 +351,9 @@
     },
     "annoter": {
       "titre": "The editor",
-      "texte": "The editor reopens a capture from the library, a thumbnail or a file. Its tools are the ones you annotate in place with. Each has its letter; its settings are menus in the bar, <em>Color</em>, <em>Style</em>, that show their choices as pictures. Seven colours, three stroke widths. <em>Copy</em> puts the annotated capture on the clipboard and keeps the editor open. <em>Copy &amp; Close</em> closes the view once the capture has been copied. Saving updates the library image, flattened.",
+      "texte": "The editor reopens a capture from the library, a thumbnail or a file. Its tools are the ones you annotate in place with. Each has its letter; its settings are one click away, in a panel on the canvas: styles, colours, widths. When room runs short, some move into a menu. <em>Copy</em> puts the annotated capture on the clipboard and keeps the editor open. The arrow on its right opens a menu: <em>Copy &amp; Close</em> closes the view once the capture has been copied, <em>Save</em> updates the library image, flattened.",
       "masque": "<strong>Mosaic and fill destroy information.</strong> Never a blur: a light blur can be read. Under these two patterns, the image that leaves the tool, copied, dragged or filed, no longer contains what was masked; the original stays on your machine, apart. Pixelation, on the other hand, keeps the look of the area, and short text can be recovered from it: for a password, a token, an address, use mosaic or fill.",
-      "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon’s menu: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
+      "filigrane": "<strong>The watermark</strong> is set in <em>Settings…</em>, from the icon’s menu, on the <em>Watermark</em> page: a text, a logo, or both, applied on copy, on save, or both. The original and the annotations never carry it.",
       "raccourcis": "Editor shortcuts",
       "clavier": "Text is typed on AZERTY as on QWERTY keyboards, dead-key accents included.",
       "assembler": "<strong>Joining two captures.</strong> Drop an image near an edge of the capture open in the editor, and it is joined there: a file, a library capture with its annotations, or a document. While hovering, the canvas shows the chosen edge; <em>Undo</em> removes the join.",
@@ -366,7 +372,7 @@
       "selection": "Select",
       "selection-texte": "Pick, move, edit an annotation; or several, by drawing around them or with <kbd>⇧</kbd>. Its handles stretch and rotate it; the bar’s <em>Arrange</em> menu aligns and distributes the selection.",
       "fleche": "Arrow",
-      "fleche-texte": "In <em>Style</em>, choose <em>Classic</em>, <em>Standard</em>, <em>Fancy</em>, <em>Curved</em> or <em>Double</em>: one click sets the head, the shaft and the curve. The <em>Curved arrow</em> and <em>Double-headed</em> options combine them differently.",
+      "fleche-texte": "Five styles, <em>Classic</em>, <em>Standard</em>, <em>Fancy</em>, <em>Curved</em> and <em>Double</em>: one click sets the head, the shaft and the curve. The <em>Curved arrow</em> and <em>Double-headed</em> options combine them differently.",
       "ligne": "Line",
       "ligne-texte": "Connect, underline.",
       "rectangle": "Rectangle",
@@ -416,9 +422,9 @@
       "titre": "The library",
       "texte": "Each capture is a file, kept on your machine:",
       "arbre": "Pictures/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  <span class=\"commentaire\"># hidden: originals and annotations</span>\n  .originaux/",
-      "p1": "<strong>The library window</strong> opens from the icon’s menu: captures by month, newest first. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
-      "p2": "<strong>Search</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>): by app, window title or date. Not yet the text inside images.",
-      "p3": "<strong>On a capture</strong>: copy, drag, annotate (double-click or <kbd>↩</kbd>), show in Finder or Explorer.",
+      "p1": "<strong>The library window</strong> opens from the icon’s menu: captures by month, newest first, with your projects on the left. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
+      "p2": "<strong>Search</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>): by app, window title or date, and in the text inside images, read on your machine.",
+      "p3": "<strong>On a capture</strong>: copy, drag it by its image, annotate (double-click or <kbd>↩</kbd>); right-click to show it in Finder or Explorer.",
       "p4": "<strong>To the bin</strong> (<kbd>⌘</kbd> <kbd>⌫</kbd>, <kbd>Delete</kbd>): the image, its original and its annotations go together.",
       "p5": "<strong>An image deleted elsewhere</strong>, in Finder for instance: the window says so, and offers to restore it from its original, masks included."
     },

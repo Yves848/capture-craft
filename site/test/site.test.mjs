@@ -233,14 +233,46 @@ test('aucun tiret cadratin dans le texte visible', () => {
   assert.deepEqual(fautes, []);
 });
 
-test('les icônes de l\'application sont toutes transcrites pour le site', () => {
-  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'icones.rs'), 'utf8');
-  const corps = rust.slice(rust.indexOf('pub enum Icone {'), rust.indexOf('}', rust.indexOf('pub enum Icone {')));
-  // Les variantes à paramètre (épaisseur, taille, grain) sont des réglages, absents du site.
-  const unitaires = [...corps.matchAll(/^\s{4}([A-Z]\w*),/gm)].map((m) => m[1].toLowerCase());
-  assert.ok(unitaires.length > 10, 'la liste des icônes de l\'app n\'a pas été lue');
-  const site = icones(RACINE).noms;
-  assert.deepEqual(unitaires.filter((n) => !site.includes(n)), []);
+test('les icônes du site sont celles de l\'application, sous les mêmes noms', () => {
+  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'icones', 'masques.rs'), 'utf8');
+  const app = [...rust.matchAll(/^\s{4}Icone::\w+(?:\(\d\))? => "([\w-]+)",$/gm)].map((m) => m[1]).sort();
+  assert.ok(app.length > 40, 'la liste des icônes de l\'application n\'a pas été lue');
+  assert.deepEqual(icones(RACINE).noms.sort(), app);
+});
+
+test('les barres dessinées et le guide ont les outils de l\'application, dans son ordre', () => {
+  // Le site dessine l'application au lieu de la photographier : un outil ajouté ou déplacé n'y
+  // change rien de lui-même, et la page montrerait l'ancienne barre sans que rien n'échoue.
+  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'modele.rs'), 'utf8');
+  const tous = rust.match(/pub const TOUS: \[Outil; (\d+)\] = \[([^\]]+)\]/);
+  assert.ok(tous, 'l\'ordre des outils de l\'application ne se lit plus');
+  const ordre = [...tous[2].matchAll(/Outil::(\w+)/g)].map((m) => m[1].toLowerCase());
+  assert.equal(ordre.length, Number(tous[1]));
+  const accueil = readFileSync(join(RACINE, 'gabarits', 'accueil.html'), 'utf8');
+  const barres = [...accueil.matchAll(/<span class="barre__outils">([\s\S]*?)<\/span><!-- outils -->/g)];
+  assert.equal(barres.length, 2, 'l\'éditeur et l\'annotation sur l\'écran ont chacun leur barre');
+  const iconesDe = (texte) => [...texte.matchAll(/\{\{icone ([\w-]+)\}\}/g)].map((m) => m[1]);
+  assert.deepEqual(iconesDe(barres[0][1]), ordre, 'la barre de l\'éditeur');
+  // Sur l'écran figé, rien à recadrer : on retaille la zone.
+  assert.deepEqual(iconesDe(barres[1][1]), ordre.filter((o) => o !== 'rogner'), 'la barre sur l\'écran');
+  const guide = readFileSync(join(RACINE, 'gabarits', 'guide.html'), 'utf8');
+  const table = guide.slice(guide.indexOf('id="annoter"'), guide.indexOf('avis--jamais'));
+  assert.deepEqual(iconesDe(table), ordre, 'la table du guide');
+});
+
+test('les écrans dessinés ont les couleurs de l\'application, sans version claire', () => {
+  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'apparence.rs'), 'utf8');
+  const nuit = rust.slice(rust.indexOf('pub const NUIT: Jetons'), rust.indexOf('};', rust.indexOf('pub const NUIT: Jetons')));
+  const jetons = Object.fromEntries([...nuit.matchAll(/(\w+): rvb\(0x([0-9a-f]{6})\)/g)].map((m) => [m[1].replaceAll('_', '-'), `#${m[2]}`]));
+  assert.ok(Object.keys(jetons).length > 15, 'les jetons de l\'application ne se lisent plus');
+  const css = readFileSync(join(RACINE, 'actifs', 'site.css'), 'utf8');
+  const duSite = declarations(css, ':root').filter((d) => d.startsWith('--app-')).map((d) => d.slice(6).split(': '));
+  const communs = duSite.filter(([nom]) => nom in jetons);
+  assert.ok(communs.length > 8, `trop peu de jetons repris de l'application : ${communs.length}`);
+  assert.deepEqual(communs.filter(([nom, valeur]) => valeur !== jetons[nom]), []);
+  // L'application n'a qu'un thème (ADR 0066) : le mode de la page ne la repeint pas.
+  const repeints = ['[data-mode="dark"]', ':root:not([data-mode])'].flatMap((b) => declarations(css, b)).filter((d) => d.startsWith('--app-'));
+  assert.deepEqual(repeints, []);
 });
 
 test('l\'aperçu local et la mise en ligne envoient la même politique de sécurité', () => {
@@ -254,7 +286,7 @@ test('l\'écriture produit un dossier complet, actifs compris', () => {
   const sortie = mkdtempSync(join(tmpdir(), 'site-cc-'));
   try {
     ecrire(sortie, RACINE);
-    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/icones.js', 'actifs/mode.js', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
+    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/mode.js', 'actifs/icones/LICENCE-FLUENT.txt', 'actifs/icones/LICENCE-PHOSPHOR.txt', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
       assert.ok(existsSync(join(sortie, f)), f);
     }
   } finally {

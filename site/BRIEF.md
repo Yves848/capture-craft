@@ -16,7 +16,7 @@ choisies. Le reste est écrit par l'agent et marqué comme tel.
 | Question | Réponse | Source |
 |---|---|---|
 | Direction | « Refonte complète Hallmark » : un nouveau monde remplace « La notice » ; le contenu, les liens et les contraintes restent | Yves (#52) |
-| Images | « Écrans dessinés » : l'éditeur 0.9 et ses outils, redessinés aux couleurs de l'application, sans vraie capture | Yves (#52) |
+| Images | « Écrans dessinés » : l'éditeur et ses outils, redessinés aux couleurs de l'application, sans vraie capture | Yves (#52) |
 | Langues | Français + anglais | Yves (#12) |
 | Téléchargement | Les trois archives de la version de `site.json`, et la construction depuis les sources (ADR 0015) | Yves (#12) |
 | Adresse | `capture-craft.yg-devworks.com` | Yves (#12) |
@@ -34,7 +34,7 @@ l'éditeur ? », « Et à la main ? », « Où vont les captures ? », puis « L
   Pas de barre de progression. Pendant la chaîne, l'étape en cours se lit dans la colonne de
   gauche, et les autres s'estompent.
 - **Ouverture.** Le titre, une phrase et deux touches de téléchargement, le système du
-  visiteur en premier. À côté, l'éditeur 0.9 dessiné en entier : sa rangée de quatorze
+  visiteur en premier. À côté, l'éditeur dessiné en entier : sa rangée de seize
   outils, et une capture de ticket annotée au projecteur, à la loupe, à la bulle, aux numéros
   et au masque. Derrière, un champ de signes qui s'écarte du texte et suit le pointeur d'une
   loupe.
@@ -51,7 +51,7 @@ l'éditeur ? », « Et à la main ? », « Où vont les captures ? », puis « L
 **La chaîne, de l'écran figé à la bibliothèque, épinglée à côté de ses quatre étapes.** La
 scène tient à l'écran pendant que les étapes défilent à sa gauche, et change d'état à chaque
 étape : l'écran se fige sous la consigne de l'application, la zone se trace avec sa cote en
-pixels réels et la loupe, elle s'annote à sa place sous des outils translucides, la bibliothèque range la capture en tête du mois. L'essai, plus bas, rend le même
+pixels réels et la loupe, elle s'annote à sa place les outils contre elle, la bibliothèque range la capture en tête du mois. L'essai, plus bas, rend le même
 écran figé au visiteur, qui trace sa zone et l'annote avec les lettres de l'application. Rien
 n'est capturé, rien n'est envoyé.
 
