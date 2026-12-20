@@ -53,7 +53,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0047](0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md) | Les exécutables Windows se signent dans le pipeline du tag, au nom d'Yves, par un service de signature | proposé, amendé par l'ADR 0052 et l'ADR 0054 | 2026-12-01 |
 | [0048](0048-le-texte-lu-dans-une-capture-se-garde-dans-un-fichier-a-cote.md) | Le texte lu dans une capture se garde dans un fichier à côté de son document ; le format ne change pas | proposé | 2026-12-01 |
 | [0049](0049-le-masquage-assiste-propose-des-mots-entiers-que-le-coeur-re.md) | Le masquage assisté propose des mots entiers que le cœur reconnaît à leurs motifs dans la lecture du système | proposé | 2026-12-01 |
-| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé, complété par ADR 0058 (les poignées d'une zone posée), amendé par ADR 0060 (la zone prise s'annote sur place) | 2026-12-01 |
+| [0050](0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md) | Dans la sélection, la souris prend au relâché, le clavier à Entrée ; F prend l'écran entier, W la fenêtre | proposé, complété par ADR 0058 (les poignées d'une zone posée), amendé par ADR 0060 (la zone prise s'annote sur place) et ADR 0064 (Espace déplace une zone) | 2026-12-01 |
 | [0051](0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md) | Un mode opératoire s'exporte en un dossier Markdown, ses légendes en texte, sans PDF ni DOCX | accepté | 2026-12-01 |
 | [0052](0052-une-version-peut-partir-sans-signature-windows-si-elle-le-de.md) | Une version peut partir sans signature Windows, si elle le déclare pour elle seule | proposé | 2026-12-01 |
 | [0053](0053-ctrl-tenue-la-capture-va-au-presse-papiers-seulement-sa-vign.md) | Ctrl tenue, la capture va au presse-papiers seulement ; sa vignette la garde en mémoire le temps d'un délai | proposé | 2026-12-08 |
@@ -61,12 +61,13 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
 | [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
-| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé) et ADR 0063 (des icônes en couleurs) | 2026-12-19 |
+| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé), ADR 0063 (des icônes en couleurs) et ADR 0064 (la barre contre la zone) | 2026-12-19 |
 | [0059](0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) | Le rognage est une zone gardée du document, posée après les masques | accepté | 2026-12-19 |
-| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle) et ADR 0063 (des boutons opaques) | 2026-12-19 |
+| [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle), ADR 0063 (des boutons opaques) et ADR 0064 (la barre contre la zone, Espace) | 2026-12-19 |
 | [0061](0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md) | Un réglage écrit avant l'annotation sur l'écran ne la refuse pas | accepté | 2026-12-19 |
 | [0062](0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md) | Les boutons flottants sont opaques, et leurs icônes en couleurs | remplacé par [ADR 0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | 2026-12-19 |
 | [0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | Les icônes des boutons flottants sont des images d'objets en volume | accepté | 2026-12-19 |
+| [0064](0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md) | La barre se tient contre la zone, et Espace tenu déplace la zone | accepté | 2026-12-20 |
 
-<!-- Dernier numéro attribué : 63 -->
+<!-- Dernier numéro attribué : 64 -->
 
