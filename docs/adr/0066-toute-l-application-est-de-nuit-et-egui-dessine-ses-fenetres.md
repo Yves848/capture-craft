@@ -1,7 +1,7 @@
 # ADR 0066 — Toute l'application est de nuit, et egui dessine ses fenêtres sous les trois systèmes
 
 - **Date** : 2026-12-20
-- **Statut** : accepté
+- **Statut** : accepté, amendé par ADR 0067 (la tête de l'éditeur, l'accueil)
 - **Portée** : toutes les fenêtres de l'application : la bibliothèque, les réglages, l'accueil,
   l'éditeur et ses tiroirs, la vignette, les dialogues (`app/src/apparence.rs`,
   `app/src/natif.rs`, `app/src/chrome.rs`, `app/src/appkit.rs`).
