@@ -639,6 +639,9 @@ impl FenetreDesReglages {
         let r = &tr().reglages;
         if let Some(refus) = &self.refus {
             Err((r.refus)(refus))
+        } else if let Err(e) = self.configuration.fichier() {
+            // Avant l'attente d'un enregistrement : il n'aboutira pas.
+            Err((r.nulle_part)(&e))
         } else if let Some(echec) = &self.echec_d_enregistrement {
             Err((r.pas_enregistre)(echec))
         } else if let Some(illisible) = self.configuration.illisible() {
@@ -1807,6 +1810,20 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Sans fichier où les enregistrer, la page le dit du début à la fin : un avertissement qui
+    /// s'efface le temps d'un enregistrement la ferait sauter sous la souris.
+    #[test]
+    fn sans_fichier_l_avertissement_reste() {
+        let mut f = fenetre();
+        let dit = f.etat();
+        assert!(dit.is_err(), "{dit:?}");
+        f.brouillon.filigrane.a_la_copie ^= true;
+        f.appliquer();
+        assert_eq!(f.etat(), dit, "en attendant d'enregistrer");
+        f.enregistrer();
+        assert_eq!(f.etat(), dit, "une fois l'enregistrement refusé");
     }
 
     /// À la plus petite largeur de la fenêtre, rien d'une page n'en dépasse le bord.

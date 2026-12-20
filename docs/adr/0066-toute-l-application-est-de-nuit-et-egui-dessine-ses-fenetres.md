@@ -32,7 +32,7 @@ Trois maquettes à taille réelle ont été posées dans l'issue avant tout code
 
 Sous macOS, restait à savoir **qui dessine** la bibliothèque et l'accueil. Teinter les contrôles
 d'AppKit était tentant : on gardait son champ de recherche et son menu de débordement. Mais une
-`NSToolbar` ne donne ni la tuile teintée, ni la hauteur de 62 points, ni une image en couleurs à la
+`NSToolbar` ne donne ni la tuile teintée, ni la hauteur de la tête (62 points, 54 sous macOS), ni une image en couleurs à la
 place d'un symbole : on aurait tenu deux réalisations pour obtenir deux allures. Le reproche de
 l'ADR 0024, une imitation de macOS qui sonne faux, ne s'applique plus : ces fenêtres n'imitent rien.
 
@@ -55,9 +55,10 @@ thème, et c'est egui qui les dessine.**
 Ce qui reste au système :
 
 - sa police, ses tailles de texte, la forme de ses dialogues et l'ordre de leurs boutons ;
-- l'alerte (`NSAlert`), le choix d'un fichier, le menu de l'icône et celui d'une épingle ;
+- l'alerte (`NSAlert`), le choix d'un fichier, les menus de l'icône, d'une épingle et de la vignette ;
 - la réduction des animations ;
-- l'accent, sur la zone seulement : son pointillé, ses poignées (ADR 0065).
+- l'accent, sur ce qu'on capture ou annote, jamais sur un contrôle : la zone et ses poignées, la
+  fenêtre visée, l'annotation choisie (ADR 0065).
 
 ## Conséquences
 
@@ -66,7 +67,10 @@ Ce qui reste au système :
   - Sous macOS, la bibliothèque perd le menu de débordement de `NSToolbar` et le champ de recherche
     du système : la largeur minimale de la fenêtre doit garantir que tout tient.
   - « Augmenter le contraste », que macOS appliquait à ses propres couleurs, ne change plus rien.
-    La nuit tient 4,5:1 sur tout texte, sauf le blanc sur le bleu plein, à 4:1 ; un test le garde.
+    La nuit tient 4,5:1 sur tout texte, sauf le blanc sur le bleu plein, en gras, qui descend à
+    3,3:1 en haut du dégradé ; un test garde 3:1.
+  - Les contrôles d'AppKit montraient lequel a le clavier. Les nôtres le montrent par un contour
+    bleu, posé d'un seul endroit sur toutes les fenêtres, quand on avance avec Tab.
   - Les images du site montrent l'ancienne allure jusqu'à la prochaine version publiée.
 - **Ce que ça ferme** : suivre le thème du système. Y revenir demanderait une seconde palette, et
   une seconde image pour chaque icône en volume.

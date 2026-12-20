@@ -22,6 +22,9 @@ const PERMISES: &[&str] = &[
     // Le nom des langues, chacune dans la sienne : c'est ainsi qu'on la cherche.
     "Français",
     "English",
+    // Les guillemets qu'un texte déjà traduit garde avec son mot, sans coupure de ligne.
+    "« ",
+    r"«\u{a0}",
     // Les noms des capteurs du système : des noms propres d'API.
     "ScreenCaptureKit",
     "Windows Graphics Capture",

@@ -417,6 +417,46 @@ pub fn installer(ctx: &egui::Context) {
     // egui agrandirait toute l'interface, dans toutes les fenêtres, à `Ctrl+=`, `Ctrl+-` et
     // `Ctrl+0` : les deux premiers sont au zoom de la toile de l'éditeur (issue #56).
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
+    ctx.on_end_pass(
+        "clavier",
+        Arc::new(|ui| cerner_ce_qui_a_le_clavier(ui.ctx())),
+    );
+}
+
+/// Un contour autour du contrôle qui a le clavier, dans toutes les fenêtres, dès qu'on y vient au
+/// clavier et jusqu'au prochain clic : nos contrôles se dessinent eux-mêmes, et egui ne montre le
+/// clavier que sur les siens. Un champ montre déjà qu'on y écrit.
+fn cerner_ce_qui_a_le_clavier(ctx: &egui::Context) {
+    let au_clavier = egui::Id::unique("au-clavier");
+    let vu = ctx.input(|i| {
+        if i.pointer.any_pressed() {
+            Some(false)
+        } else {
+            i.key_pressed(egui::Key::Tab).then_some(true)
+        }
+    });
+    if let Some(vu) = vu {
+        ctx.data_mut(|d| d.insert_temp(au_clavier, vu));
+    }
+    if !ctx.data(|d| d.get_temp(au_clavier).unwrap_or(false)) || ctx.text_edit_focused() {
+        return;
+    }
+    let Some(controle) = ctx
+        .memory(|m| m.focused())
+        .and_then(|id| ctx.read_response(id))
+    else {
+        return;
+    };
+    // Ce qui en est visible : une page qui défile peut en cacher une part.
+    let cadre = controle.interact_rect;
+    if cadre.is_positive() {
+        ctx.layer_painter(controle.layer_id).rect_stroke(
+            cadre.expand(2.0),
+            8.0,
+            egui::Stroke::new(2.0, jetons().bord_du_choisi),
+            egui::StrokeKind::Inside,
+        );
+    }
 }
 
 /// La police de l'interface du système, régulière et semi-grasse : SF Pro sous macOS,
@@ -784,5 +824,63 @@ mod tests {
         let cadre = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(80.0, 28.0));
         assert_eq!(arrondi_de(cadre, CAPSULE), CornerRadius::same(14));
         assert_eq!(arrondi_de(cadre, 4), CornerRadius::same(4));
+    }
+
+    /// Tab va d'un contrôle à l'autre, et un contour montre lequel a le clavier ; la souris
+    /// l'efface. Sans lui, on avancerait à l'aveugle : nos contrôles se dessinent eux-mêmes.
+    #[test]
+    fn le_controle_qui_a_le_clavier_se_voit() {
+        let ctx = egui::Context::default();
+        installer(&ctx);
+        let passe = |evenements: Vec<egui::Event>| {
+            let mut cadres = Vec::new();
+            let entree = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(300.0, 200.0),
+                )),
+                events: evenements,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                for nom in ["Une", "Deux"] {
+                    let (cadre, ..) = crate::composants::rangee(ui, 40.0, 8, false, nom);
+                    cadres.push(cadre);
+                }
+            });
+            sortie.textures_delta.clear();
+            let cernes: Vec<usize> = sortie
+                .shapes
+                .iter()
+                .filter_map(|forme| match &forme.shape {
+                    egui::Shape::Rect(r) if r.stroke.color == jetons().bord_du_choisi => {
+                        cadres.iter().position(|c| r.rect.contains(c.center()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            cernes
+        };
+        let tab = || {
+            vec![egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }]
+        };
+        assert!(passe(vec![]).is_empty(), "rien n'a le clavier au départ");
+        for attendu in [0, 1] {
+            passe(tab());
+            assert_eq!(passe(vec![]), [attendu]);
+        }
+        passe(vec![egui::Event::PointerButton {
+            pos: egui::pos2(10.0, 190.0),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Default::default(),
+        }]);
+        assert!(passe(vec![]).is_empty(), "la souris efface le contour");
     }
 }
