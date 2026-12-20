@@ -1,6 +1,6 @@
 ---
 name: Capture-Craft
-description: L'éditeur d'annotation de Capture-Craft — des contrôles flottants, les mêmes sous les trois systèmes, pour l'éditeur et la sélection ; l'allure de chaque système pour le reste ; l'accent du système, et des icônes dessinées qui font le geste de leur outil.
+description: L'éditeur d'annotation de Capture-Craft — un panneau flottant bleu nuit à tuiles teintées, le même sous les trois systèmes et les deux thèmes, pour l'éditeur et la sélection ; l'allure et l'accent de chaque système pour le reste, avec des icônes dessinées qui font le geste de leur outil.
 colors:
   macos-clair-chrome: "#ffffff"
   macos-clair-toile: "#f6f6f6"
@@ -153,20 +153,25 @@ components:
     backgroundColor: "{colors.linux-clair-actif}"
     textColor: "{colors.linux-clair-texte}"
     rounded: "{rounded.linux-controle}"
+  flottant-panneau:
+    backgroundColor: "#161a2a"
+    textColor: "#ffffff"
+    rounded: "15px"
+    padding: "8px"
   flottant-bouton:
-    textColor: "texte"
-    rounded: "8px"
-    width: "36px"
-    height: "36px"
+    backgroundColor: "#262b3c"
+    textColor: "#ffffff"
+    rounded: "10px"
+    width: "38px"
+    height: "38px"
   flottant-bouton-principal:
-    backgroundColor: "accent"
-    textColor: "sur_accent"
-    rounded: "8px"
-    width: "36px"
-    height: "36px"
+    backgroundColor: "#1679f6"
+    textColor: "#ffffff"
+    rounded: "10px"
+    height: "38px"
   flottant-pastille:
-    backgroundColor: "chrome"
-    textColor: "texte"
+    backgroundColor: "#161a2a"
+    textColor: "#ffffff"
     rounded: "10px"
     height: "30px"
 ---
@@ -182,13 +187,13 @@ Radius: macos-controle 7px, macos-capsule 50%, macos-menu 10px, macos-fenetre 22
 North Star: « Chez soi »
 Rules:
 - The System Accent Rule. L'accent est celui du système, et c'est la seule couleur
-- The Colour Helps Rule. Sur un bouton flottant, la couleur est celle de l'icône, jamais celle
+- The Colour Helps Rule. Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en
 - The Contrast Floor Rule. Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
 - The Named Role Rule. Le code des fenêtres ne nomme aucune couleur ni aucune mesure : il
 - The One Family Rule. La police du système, deux graisses, ses tailles.
 - The Canvas Owns The Window Rule. Le chrome a une hauteur fixe ; tout le reste revient à
-- The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande : chaque bouton a
-- The One Filled Button Rule. Un seul contrôle est plein de l'accent par fenêtre : Copier.
+- The Floating Controls Rule. L'éditeur et la sélection n'ont pas de bande : un panneau de nuit flotte, à tuiles sans contour.
+- The One Filled Button Rule. Un seul contrôle est plein par fenêtre : Copier, écrit en toutes lettres.
 - The Drawn Icon Rule. Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
 - The Gesture Not Decoration Rule. Au survol, une icône au trait fait le geste de son outil ; elle
 Elevation:
@@ -196,7 +201,7 @@ Elevation:
 - Bandeau :
 - Capture : ombre_capture, avec un filet extérieur d'un pixel.
 Don't:
-- Don't nommer un bleu : l'accent est celui du système.
+- Don't nommer un bleu : l'accent est celui du système, et celui des contrôles flottants est dans `Jetons::NUIT`.
 - Don't employer `erreur` pour du texte.
 - Don't poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas de
 - Don't chercher la police d'un autre système.
@@ -215,4 +220,5 @@ Map: docs/adr/0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md
 Map: docs/adr/0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md
 Map: docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md
 Map: docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md
+Map: docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md
 Full: .impeccable/design-full.md (read a section when you need its detail)

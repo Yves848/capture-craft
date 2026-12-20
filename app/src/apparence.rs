@@ -9,8 +9,9 @@
 //! système dit en plus sa couleur d'accentuation et, sous macOS, ses couleurs à lui
 //! (`natif`).
 //!
-//! Deux endroits ont la même forme partout, et n'empruntent au système que ses teintes, sa
-//! police et son accent : l'éditeur et la sélection (`flottant`, issue #83, ADR 0058).
+//! Deux endroits ont la même forme partout, et n'empruntent au système que sa police :
+//! l'éditeur et la sélection (`flottant`, issue #83, ADR 0058). Leurs contrôles flottants sont
+//! de nuit, dans les deux thèmes ([`de_nuit`], issue #87, ADR 0065).
 //!
 //! Le thème — clair ou sombre — suit celui du système ; `CAPTURE_CRAFT_THEME` (`clair`,
 //! `sombre`) l'impose. `CAPTURE_CRAFT_SYSTEME` (`macos`, `windows`, `linux`) impose l'allure
@@ -562,6 +563,44 @@ impl Jetons {
         pied_dialogue: rvb(0x36363a),
     };
 
+    /// La nuit des contrôles flottants (issue #87, ADR 0065) : le panneau de RelyoHub, le même
+    /// sous les trois systèmes et dans les deux thèmes. Il se pose sur une image quelconque : il
+    /// ne s'accorde à aucune fenêtre.
+    pub const NUIT: Jetons = Jetons {
+        sombre: true,
+        chrome: rvb(0x161a2a),
+        toile: rvb(0x101422),
+        filet: rvb(0x373a48),
+        texte: gris(0xff),
+        texte_second: rvb(0xbfc7db),
+        texte_eteint: rvb(0x6b7288),
+        survol: voile(true, 18),
+        presse: voile(true, 36),
+        plateau: Color32::TRANSPARENT,
+        bord_plateau: Color32::TRANSPARENT,
+        actif: rvb(0x1a437c),
+        sur_actif: gris(0xff),
+        accent: rvb(0x1679f6),
+        accent_survol: rvb(0x2b86f8),
+        accent_presse: rvb(0x0866ed),
+        sur_accent: Color32::WHITE,
+        selection: rvb(0x1679f6),
+        sur_selection: Color32::WHITE,
+        erreur: rvb(0xff8a8a),
+        bandeau: Color32::from_rgba_premultiplied(0x15, 0x19, 0x28, 0xf2),
+        sur_bandeau: gris(0xff),
+        erreur_sur_bandeau: rvb(0xff8a8a),
+        ombre_capture: Color32::from_black_alpha(130),
+        champ: rvb(0x262b3c),
+        bord_champ: rvb(0x3f4455),
+        bouton: rvb(0x262b3c),
+        bord_bouton: Color32::TRANSPARENT,
+        bord_bouton_bas: Color32::TRANSPARENT,
+        groupe: rvb(0x262b3c),
+        fenetre: rvb(0x1b2032),
+        pied_dialogue: rvb(0x1b2032),
+    };
+
     /// Les valeurs relevées d'un système, dans un thème.
     pub fn releves(systeme: Systeme, sombre: bool) -> Jetons {
         match (systeme, sombre) {
@@ -724,9 +763,44 @@ pub fn allure() -> &'static Allure {
     ALLURE.get_or_init(|| Allure::de(Systeme::choisi(), &Lecture::default()))
 }
 
-/// Les jetons du thème affiché.
+/// Les jetons du thème affiché, ou ceux de la nuit dans [`de_nuit`].
 pub fn jetons(ctx: &egui::Context) -> Jetons {
-    allure().du_theme(ctx.theme())
+    if ctx.data(|d| d.get_temp(marque_de_nuit())).unwrap_or(false) {
+        Jetons::NUIT
+    } else {
+        allure().du_theme(ctx.theme())
+    }
+}
+
+fn marque_de_nuit() -> egui::Id {
+    egui::Id::unique("de-nuit")
+}
+
+/// Montre `contenu` de nuit ([`Jetons::NUIT`]), quel que soit le thème : lui, et les menus et
+/// les infobulles qu'il ouvre. Ceux-là sont des zones à part, qui prennent le style du contexte
+/// et non celui de `ui` : sans lui, un menu clair porterait des encres de nuit.
+pub fn de_nuit<R>(ui: &mut egui::Ui, contenu: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let ctx = ui.ctx().clone();
+    let jour = ctx.global_style();
+    let nuit = Arc::new(egui::Style {
+        visuals: visuels(&Jetons::NUIT, mesures()),
+        ..(*jour).clone()
+    });
+    let avant = ctx.data_mut(|d| {
+        let avant: Option<bool> = d.get_temp(marque_de_nuit());
+        d.insert_temp(marque_de_nuit(), true);
+        avant.unwrap_or(false)
+    });
+    ctx.set_global_style(Arc::clone(&nuit));
+    let rendu = ui
+        .scope(|ui| {
+            ui.set_style(nuit);
+            contenu(ui)
+        })
+        .inner;
+    ctx.set_global_style(jour);
+    ctx.data_mut(|d| d.insert_temp(marque_de_nuit(), avant));
+    rendu
 }
 
 pub fn mesures() -> &'static Mesures {
@@ -1165,7 +1239,47 @@ mod tests {
                 }
             }
         }
+        // La nuit n'est d'aucun système : rien ne l'excuse de descendre sous le plancher.
+        for (nom, encre, fond, plancher) in paires(Systeme::Windows, &Jetons::NUIT) {
+            // Le bouton bleu de RelyoHub écrit en blanc, comme celui de macOS.
+            let plancher = match nom {
+                "texte sur l'accent" | "texte sur l'accent survolé" | "texte sur la sélection" => {
+                    3.0
+                }
+                _ => plancher,
+            };
+            let c = contraste(encre, fond);
+            if c < plancher {
+                echecs.push(format!("nuit — {nom} : {c:.2}:1, sous {plancher}:1"));
+            }
+        }
         assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+    }
+
+    /// La nuit vaut pour ce qu'on y montre, ses menus et ses infobulles compris, et pour rien de
+    /// ce qui suit : le thème de l'application revient.
+    #[test]
+    fn la_nuit_ne_deborde_pas_de_ce_qu_on_y_montre() {
+        let ctx = egui::Context::default();
+        installer(&ctx);
+        ctx.set_theme(Theme::Light);
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let jour = jetons(ui.ctx());
+            assert!(!jour.sombre);
+            let fond = ui.ctx().global_style().visuals.window_fill;
+            de_nuit(ui, |ui| {
+                assert_eq!(jetons(ui.ctx()), Jetons::NUIT);
+                assert_eq!(ui.visuals().window_fill, Jetons::NUIT.fenetre);
+                let global = ui.ctx().global_style().visuals.window_fill;
+                assert_eq!(global, Jetons::NUIT.fenetre, "un menu prendrait le jour");
+                de_nuit(ui, |_| ());
+                assert_eq!(jetons(ui.ctx()), Jetons::NUIT, "une nuit dans la nuit");
+            });
+            assert_eq!(jetons(ui.ctx()), jour);
+            assert_eq!(ui.visuals().window_fill, fond);
+            assert_eq!(ui.ctx().global_style().visuals.window_fill, fond);
+        });
+        sortie.textures_delta.clear();
     }
 
     /// Ce que le système dit remplace ce qui a été relevé : l'accent choisi dans ses

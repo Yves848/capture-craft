@@ -178,8 +178,9 @@ système remplace une partie de ces valeurs (voir *Ce que le système dit*).
 
 Deux endroits ont la même forme partout, celle des **contrôles flottants** : l'éditeur et la
 sélection ([ADR 0058](../docs/adr/0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md), issue #83).
-Ils ne prennent au système que ses teintes, sa police et son accent. Le reste est chez lui
-sur chaque système :
+Ce sont des panneaux bleu nuit à tuiles teintées, dans les deux thèmes
+([ADR 0065](../docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md), issue #87) : ils ne prennent au système que sa police. Le reste est
+chez lui sur chaque système :
 
 Sur un Mac, Capture-Craft est fait des contrôles de macOS eux-mêmes : barres, recherche,
 alertes et accueil sont ceux d'AppKit, egui ne dessine que le contenu (ADR 0024). Sur un PC,
@@ -200,7 +201,8 @@ se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lu
 icône devient une coche.
 
 Dans l'éditeur et la sélection, l'icône d'un bouton est l'image d'un petit objet en volume
-(`app/icones/`, ADR 0063, issue #87), sur un bouton neutre. On vise un outil par son objet. Partout
+(`app/icones/`, ADR 0063, issue #87), sur une tuile à peine teintée de sa couleur. On vise un outil
+par son objet. Partout
 ailleurs, l'image de l'utilisateur reste la seule chose vive de l'écran.
 
 **Key Characteristics:**
@@ -262,16 +264,14 @@ d'échec.
 
 ### Accent
 - **Accent** (`accent`) :
-  - l'action principale (« Copier », le bouton principal d'un dialogue) ;
+  - l'action principale hors des contrôles flottants (le bouton principal d'un dialogue) ;
   - l'anneau de la pastille choisie, le cadre de sélection, le curseur ;
   - le point « non enregistré », la zone de dépôt.
 
-  - dans l'éditeur et la sélection : le bord des pastilles, et le pointillé qui cerne ce qui
-    sera copié.
+  - dans l'éditeur et la sélection : le pointillé qui cerne ce qui sera copié, et les poignées.
 
-  Sous Windows, c'est aussi ce qui est coché. Sous macOS, c'est le survol des menus. Dans
-  l'éditeur, un seul contrôle en est plein : « Copier ». L'outil en main ne l'est pas, sous
-  Windows non plus.
+  Sous Windows, c'est aussi ce qui est coché. Sous macOS, c'est le survol des menus. Le panneau
+  flottant ne s'en sert pas : son bleu est fixe.
 - **Accent survolé / pressé** (`accent_survol`, `accent_presse`) :
   - macOS ne change pas le bouton survolé, et l'assombrit pressé ;
   - Fluent l'éclaircit vers la palette au survol et à l'appui ;
@@ -307,6 +307,15 @@ d'échec.
 - **Champ** (`champ`, `bord_champ`), **creux** (`groupe`), **bandeau** (`bandeau`,
   `sur_bandeau`), **ombre de la capture** (`ombre_capture`).
 
+### Nuit
+`Jetons::NUIT` : le jeu des contrôles flottants, de leurs menus, de leurs infobulles et de leurs
+pastilles, sous les trois systèmes et les deux thèmes. On l'obtient en dessinant dans
+`apparence::de_nuit`.
+- **Panneau** : `#161a2a` en haut, `#101422` en bas, bord `#505466`. Les filets, `#373a48`.
+- **Principal** : `#248cff` en haut, `#0866ed` en bas, encre blanche.
+- **Choisi** : `#1f75e0` à 45 % sur le panneau, bord `#63bdff` de 1,5.
+- **Tuile** : 16 % de la couleur de l'icône (`images::couleur`), ou 7 % de blanc pour un réglage.
+
 ### Signal
 - **Échec** (`erreur`) : une couleur de **graphisme**, pas de texte. L'icône d'alerte la
   porte, et le message s'écrit dans l'encre ordinaire. `erreur_sur_bandeau` vaut sur le
@@ -319,12 +328,13 @@ chrome.
 
 ### Named Rules
 **The System Accent Rule.** L'accent est celui du système, et c'est la seule couleur
-saturée du chrome ; les icônes des boutons flottants, des images, ont les leurs (ADR 0063). Il dit
-« principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.
+saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Les contrôles flottants font
+exception : ils ont le bleu de la nuit, pour les mêmes trois sens (ADR 0065). Une seule action
+principale pleine par barre.
 
-**The Colour Helps Rule.** Sur un bouton flottant, la couleur est celle de l'icône, jamais celle
-du bouton : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son
-bord de 2, un bouton éteint à son icône grise et en retrait.
+**The Colour Helps Rule.** Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en
+prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à
+son bord, le seul du panneau, un bouton éteint à son icône grise et en retrait.
 
 **The Contrast Floor Rule.** Toute paire texte/fond vaut au moins 4,5:1, dans les six jeux.
 `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`. Les exceptions sont
@@ -364,24 +374,26 @@ largeur minimale de la fenêtre change, 920 sous macOS, 860 sous Windows, 840 so
 
 | | |
 |---|---|
-| Rangée de la barre | 56 |
-| Rangée de l'état | 46, sa pastille 30 |
-| Bouton d'icône | 34 × 34, icône 24, coins de 8, 3 d'écart ; 10 de plus pour le chevron d'un menu |
-| Entre deux groupes | 13, un filet au milieu |
+| Haut de l'éditeur | 123 : le panneau, et 9 de part et d'autre |
+| Panneau | 105, coins de 15, 8 d'air ; deux rangées à 13 l'une de l'autre, un filet au milieu |
+| Rangée de l'état | 50, sa pastille 30 |
+| Tuile | 38 × 38, icône 26, coins de 10, 5 d'écart ; 10 de plus pour le chevron d'un menu |
+| Entre deux groupes | 15, un filet au milieu |
 | Marge | 12 |
-| Largeur utile de la barre | 1240, centrée dans une fenêtre plus large |
 
-- **Barre** :
-  - **à gauche** : le tiroir de la bibliothèque ; Ouvrir et Enregistrer ; Annuler et
-    Rétablir ; les outils ; les menus des réglages de l'outil ; Supprimer quand une
-    annotation est choisie ;
-  - **à droite** : Exporter, « Copier », seul plein de l'accent, puis « Copier et fermer ».
+- **Panneau**, au milieu du haut :
+  - **première rangée** : le tiroir de la bibliothèque, et les outils ;
+  - **seconde, à gauche** : Ouvrir et Enregistrer ; Annuler et Rétablir ; les menus des réglages de
+    l'outil ; Supprimer quand une annotation est choisie ;
+  - **seconde, à droite** : Exporter, « Copier et fermer », puis « Copier », seul plein, écrit en
+    toutes lettres avec sa touche.
 
-  Les outils se replient en un menu quand la fenêtre est trop étroite (ADR 0041). Les
-  largeurs sont connues d'avance : la barre ne se mesure pas d'une passe sur l'autre.
+  Sa largeur garde la place de l'outil le plus chargé : elle ne change pas d'un outil à l'autre. Dans
+  une fenêtre plus étroite que lui, les outils se replient en un menu (ADR 0041) et « Copier » perd
+  son nom. Les largeurs sont connues d'avance : rien ne se mesure d'une passe sur l'autre.
 - **État** : une pastille au milieu de la toile — nom, dimensions, annotations, ce qui n'est
   pas enregistré —, qui s'écarte vers la gauche quand la place manque ; à droite, les règles,
-  la grille, l'aimant et le zoom, en boutons de texte.
+  la grille, l'aimant et le zoom, en boutons de texte sur leur propre panneau.
 - **Image** : cernée d'un pointillé de l'accent, au-dehors : c'est ce qui sera copié. Ses
   poignées ne viennent qu'avec l'outil « Recadrer » : tirées, elles ôtent.
 - **Recadrer** (`X`, ADR 0059) : l'outil montre l'image d'origine entière, sans son cadre. Ce
@@ -420,12 +432,12 @@ au-dessus du pied, et revient à sa taille quand elles partent ; AppKit mesure s
 **The Canvas Owns The Window Rule.** Le chrome a une hauteur fixe ; tout le reste revient à
 la toile.
 
-**The Floating Controls Rule.** L'éditeur et la sélection n'ont pas de bande : chaque bouton a
-son fond et son bord, et se lit seul sur la toile ou sur l'écran figé. Leur forme est la même
-sous les trois systèmes.
+**The Floating Controls Rule.** L'éditeur et la sélection n'ont pas de bande d'un bord à l'autre :
+un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour. Sa
+forme est la même sous les trois systèmes et dans les deux thèmes.
 
-**The One Filled Button Rule.** Un seul contrôle est plein de l'accent par fenêtre, l'action
-principale : Copier, dans l'éditeur.
+**The One Filled Button Rule.** Un seul contrôle est plein par fenêtre, l'action principale :
+Copier, dans l'éditeur. C'est aussi le seul bouton d'icône écrit en toutes lettres.
 
 ## Elevation & Depth
 
@@ -459,32 +471,33 @@ garde ses angles droits : c'est l'image de l'utilisateur.
 ## Components
 
 ### Contrôles flottants
-L'éditeur et la sélection, sous les trois systèmes (`flottant.rs`). Le fond est le chrome du
-système, sans autre couleur (`flottant::teinte`) ; il est opaque partout, et une ombre le détache
-de l'écran figé :
+L'éditeur et la sélection, sous les trois systèmes et les deux thèmes (`flottant.rs`). Un panneau
+opaque porte les tuiles (`flottant::teinte`) ; sur l'écran figé, une grande ombre le soulève, sur la
+toile de l'éditeur une courte :
 
-| | Fond | Bord |
+| | Fond, sur le panneau | Bord |
 |---|---|---|
-| Au repos | le chrome | 26 % d'encre, 34 % en sombre, 1 |
-| Survolé | 5 % d'encre | 24 points de plus |
-| Pressé | 11 % d'encre | le même |
-| Choisi | 12 % d'accent, 18 % en sombre, 8 points de plus pressé | l'accent, 2 |
-| Éteint | 2 % d'encre | la moitié du repos, 1 |
-| Principal | l'accent | l'accent |
+| Au repos | 16 % de la couleur de l'icône ; 7 % de blanc pour un réglage | aucun |
+| Survolé | 8 points de plus | aucun |
+| Pressé | 6 de plus encore | aucun |
+| Choisi | `#1f75e0` à 45 % | `#63bdff`, 1,5 |
+| Éteint | deux fois et demie moins qu'au repos | aucun |
+| Principal | un dégradé de `#248cff` à `#0866ed` | aucun |
 
-- **Pastille** : le chrome, bordée de l'accent, coins de 10. Un message d'échec la borde de
+- **Touche** : le raccourci d'un mode ou de « Copier », dans un petit cadre blanc à 9 %, de 18.
+- **Pastille** : le fond du panneau et son bord, coins de 10. Un message d'échec la borde de
   `erreur`, avec l'icône d'alerte.
 - **Pointillé** : 1 px d'accent au-dehors de ce qu'il cerne, sur un filet sombre quand il passe
   sur une image.
 - **Poignée** : un carré blanc de 12 aux coins doux, bordé de l'accent, à 7 du bord.
 
-Des tests tiennent ces teintes dans les six jeux et dans chaque état : le texte à 4,5:1 sur son
-bouton, le bord du choix et le pointillé à 3:1 sur la toile, le bouton à 1,5:1 de tout gris de
+Des tests tiennent ces teintes dans chaque état : le texte à 4,5:1 sur sa tuile, le bord du choix à
+3:1, le pointillé à 3:1 sur la toile des six jeux, le panneau ou son bord à 1,5:1 de tout gris de
 l'écran figé.
 
 ### Barre de la sélection
-- **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, et
-  le menu des proportions en mode zone.
+- **En haut de l'écran**, à 48 du bord — sous l'encoche d'un MacBook — : les quatre modes, leur
+  nom et leur touche, et le menu des proportions en mode zone, sur un panneau d'une rangée.
 - **En bas**, à 42 : la consigne du mode dans sa pastille. Elle ne se clique pas, et s'efface
   dès que le bouton est tenu ou que le pointeur est à moins de 24 points.
 - **La zone** : cernée d'un pointillé de l'accent, l'écran autour sous un voile. Posée, elle a
@@ -494,20 +507,18 @@ l'écran figé.
 Après le tracé, dans la même fenêtre plein écran (`appli/sur_l_ecran.rs`, ADR 0060) :
 - **La zone** ne bouge pas, et garde sa taille. Le voile, le pointillé et les huit poignées sont
   ceux de la sélection ; les poignées servent avec tous les outils.
-- **La barre de l'éditeur**, sans ce qui touche aux fichiers, à 48 du haut ; en bas de l'écran
-  quand la zone est dessous. À droite : Épingler, « Copier », plein de l'accent, Enregistrer,
-  Fermer.
+- **Le panneau de l'éditeur**, sans ce qui touche aux fichiers, contre la zone : dessous, dessus si
+  le bas manque, en haut de l'écran si la zone en prend la hauteur (ADR 0064). À droite de la seconde
+  rangée : Épingler, Enregistrer, Fermer, puis « Copier », seul plein.
 - **L'état** dans sa pastille à 42 du bas, ou en haut quand la barre est en bas : taille,
   annotations, et les trois touches qui finissent.
-- **Opaques** : les boutons, comme ceux de la sélection, avec une ombre qui les détache de l'écran.
-  L'outil en main a en plus un anneau de chrome de 2, sans quoi son bord d'encre se perdrait dans
-  le voile.
-- **Translucide** : la pastille de l'état, à 78 %, comme la consigne de la sélection. Les menus et
+- **Opaques** : le panneau et ses tuiles, comme ceux de la sélection.
+- **Translucide** : la pastille de l'état, à 82 %, comme la consigne de la sélection. Les menus et
   le tiroir des tampons sont opaques : on y lit.
-- **Espace** tenu efface la barre et la pastille, pas la zone.
+- **Espace** tenu efface le panneau et la pastille, et le glisser déplace la zone.
 
-Deux tests tiennent cela : le fond ou le bord d'un bouton s'écarte d'au moins 2:1 de tout gris que
-l'écran peut montrer, et la pastille se lit sur le plus clair comme sur le plus sombre.
+Deux tests tiennent cela : le panneau se détache de tout gris que l'écran peut montrer, et la
+pastille se lit sur le plus clair comme sur le plus sombre.
 
 ### Boutons de barre
 Ceux de la bibliothèque ; l'éditeur a ses contrôles flottants.
@@ -658,10 +669,10 @@ jeu :
 - chaque icône animée change entre le repos et le survol.
 
 **Sur un bouton flottant, une image** (`icones/images.rs`, ADR 0063) : les outils, les modes, le
-fichier, l'historique et les sorties y sont de petits objets en volume, à 24 dans un bouton de
-34 — un crayon, un dossier jaune, un tampon de bois. Chacun a deux images de 128 × 128, pour le
-thème clair et pour le sombre, réduites à la taille exacte de l'écran. Éteinte, l'image est grise, à
-38 %. Un réglage — épaisseur, style, forme — garde son dessin au trait, à 20, dans l'encre. Pour en
+fichier, l'historique et les sorties y sont de petits objets en volume, à 26 dans une tuile de
+38 — un crayon, un dossier jaune, un tampon de bois. Chacun a une image de 128 × 128, réduite à la
+taille exacte de l'écran, et une couleur, celle de sa tuile. Éteinte, l'image est grise, à
+38 %. Un réglage — épaisseur, style, forme — garde son dessin au trait, à 21, dans l'encre. Pour en
 ajouter une : `app/icones/README.md`.
 
 ### Icône de l'application
@@ -675,7 +686,7 @@ Sous macOS, elle tient dans la grille d'Apple. L'alerte de macOS la montre à 56
 ### Named Rules
 **The Drawn Icon Rule.** Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la
 grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton
-flottant la montre, elle a aussi son image, claire et sombre, dans `app/icones/` (ADR 0063). Elle
+flottant la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle
 n'est jamais une icône du système.
 
 **The Gesture Not Decoration Rule.** Au survol, une icône au trait fait le geste de son outil ; elle
@@ -696,11 +707,13 @@ flottant n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.
 - **Do** écrire un échec dans l'encre ordinaire, avec l'icône d'alerte.
 
 ### Don't:
-- **Don't** nommer un bleu : l'accent est celui du système.
+- **Don't** nommer un bleu : l'accent est celui du système, et celui des contrôles flottants est dans
+  `Jetons::NUIT`.
 - **Don't** employer `erreur` pour du texte.
 - **Don't** poser l'allure d'un système sur un autre, hors de l'éditeur et de la sélection : pas
   de capsules sous Windows, pas de soulignement Fluent sous macOS.
-- **Don't** remettre une bande, ni un second bouton plein, dans l'éditeur ou la sélection.
+- **Don't** remettre une bande, un second bouton plein ou un contour autour de chaque bouton, dans
+  l'éditeur ou la sélection.
 - **Don't** chercher la police d'un autre système.
 - **Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un
   glyphe Unicode — hors du chrome de macOS, qui prend les SF Symbols (ADR 0024) ; l'éditeur,

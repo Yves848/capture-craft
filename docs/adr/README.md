@@ -44,7 +44,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0038](0038-chaque-image-epinglee-est-une-fenetre-fille-que-le-systeme-m.md) | Chaque image épinglée est une fenêtre fille que le système met en forme ; son menu est celui du système | proposé | 2026-11-21 |
 | [0039](0039-le-texte-se-reconnait-par-le-moteur-du-systeme-les-codes-qr.md) | Le texte se reconnaît par le moteur du système, les codes QR et l'ordre des lignes par le cœur | proposé | 2026-11-21 |
 | [0040](0040-la-rotation-le-phylactere-le-lien-de-la-loupe-et-les-reperes.md) | La rotation, le phylactère, le lien de la loupe et les repères : la version 5 du format | proposé | 2026-11-21 |
-| [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé, revu en partie par ADR 0058 (la forme de la barre, AppKit sous macOS) | 2026-11-21 |
+| [0041](0041-la-barre-de-l-editeur-tient-sur-une-rangee-les-reglages-de-l.md) | La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place | proposé, revu en partie par ADR 0058 (la forme de la barre, AppKit sous macOS) et ADR 0065 (deux rangées) | 2026-11-21 |
 | [0042](0042-le-tampon-contient-son-dessin-vectoriel-ou-bitmap-la-version.md) | Le tampon contient son dessin, vectoriel ou bitmap : la version 6 du format | proposé | 2026-11-29 |
 | [0043](0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md) | Le menu de l'icône lance chaque capture et chaque préréglage ; un clic sur une capture récente la copie | proposé | 2026-12-01 |
 | [0044](0044-la-version-d-essai-pour-macos-a-son-propre-identifiant-celui.md) | La version d'essai pour macOS a son propre identifiant, celui de la version publiée ne change pas | proposé | 2026-12-01 |
@@ -61,13 +61,14 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0055](0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md) | Les styles de flèche de CleanShot sont des réglages de l'éditeur ; l'élégante et le chevron, la version 9 du document | proposé | 2026-12-13 |
 | [0056](0056-l-editeur-la-bibliotheque-et-les-reglages-se-capturent-comme.md) | L'éditeur, la bibliothèque et les réglages se capturent comme toute fenêtre | proposé | 2026-12-18 |
 | [0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md) | La capture sous Linux se fait sous Hyprland, qui mène nos fenêtres | proposé | 2026-12-19 |
-| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé), ADR 0063 (des icônes en couleurs) et ADR 0064 (la barre contre la zone) | 2026-12-19 |
+| [0058](0058-l-editeur-et-la-selection-ont-la-meme-forme-sous-les-trois-s.md) | L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système | accepté, amendé par ADR 0060 (l'annotation sur l'écran figé), ADR 0063 (des icônes en couleurs), ADR 0064 (la barre contre la zone) et ADR 0065 (un panneau de nuit) | 2026-12-19 |
 | [0059](0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) | Le rognage est une zone gardée du document, posée après les masques | accepté | 2026-12-19 |
 | [0060](0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md) | L'annotation se fait sur l'écran figé, et la capture n'en garde que la zone | accepté, amendé par ADR 0061 (un réglage écrit avant elle), ADR 0063 (des boutons opaques) et ADR 0064 (la barre contre la zone, Espace) | 2026-12-19 |
 | [0061](0061-un-reglage-ecrit-avant-l-annotation-sur-l-ecran-ne-la-refuse.md) | Un réglage écrit avant l'annotation sur l'écran ne la refuse pas | accepté | 2026-12-19 |
 | [0062](0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md) | Les boutons flottants sont opaques, et leurs icônes en couleurs | remplacé par [ADR 0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | 2026-12-19 |
-| [0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | Les icônes des boutons flottants sont des images d'objets en volume | accepté | 2026-12-19 |
+| [0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | Les icônes des boutons flottants sont des images d'objets en volume | accepté, amendé par ADR 0065 (des tuiles teintées, une seule image par icône) | 2026-12-19 |
 | [0064](0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md) | La barre se tient contre la zone, et Espace tenu déplace la zone | accepté | 2026-12-20 |
+| [0065](0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md) | Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes | accepté | 2026-12-20 |
 
 <!-- Dernier numéro attribué : 64 -->
 

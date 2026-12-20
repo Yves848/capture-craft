@@ -1,7 +1,7 @@
 # ADR 0063 — Les icônes des boutons flottants sont des images d'objets en volume
 
 - **Date** : 2026-12-19
-- **Statut** : accepté
+- **Statut** : accepté, amendé par ADR 0065 (des tuiles teintées, une seule image par icône)
 - **Portée** : les boutons de l'éditeur, de la sélection et de l'annotation sur l'écran
   (`app/src/flottant.rs`, `app/src/selection.rs`), leurs icônes (`app/icones/`,
   `app/src/icones/images.rs`) et leur découpe (`scripts/icones/decouper.py`). Remplace

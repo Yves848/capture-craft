@@ -98,7 +98,9 @@ mémoire. L'outil doit les deux.
 - Annotation sur l'écran figé, par défaut : la zone garde sa place et sa taille, huit poignées la
   retaillent avec tous les outils, la barre se tient contre elle, et Espace tenu la déplace, les
   contrôles effacés (issue #87,
-  [ADR 0064](adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)). Les
+  [ADR 0064](adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)). La barre est
+  un panneau bleu nuit de deux rangées, le même que dans l'éditeur et sous les deux thèmes
+  ([ADR 0065](adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)). Les
   outils sont ceux de l'éditeur, moins le recadrage, que font les poignées. Seule la zone est
   écrite, jamais le reste de l'écran. Un échec laisse la session ouverte, avec ce qu'on y a
   annoté ; Échap demande avant de perdre une annotation. L'écran entier pris depuis le menu de

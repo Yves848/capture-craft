@@ -1,15 +1,16 @@
 //! Les contrôles flottants (issue #83, ADR 0058) : ceux qu'on a sous la main pendant qu'on
-//! capture et qu'on annote — la barre de l'éditeur, son état, la barre de la sélection. Ils
-//! se posent sur la toile ou sur l'écran figé, sans bande derrière : chaque bouton a son
-//! fond et son bord, et se lit seul.
+//! capture et qu'on annote — la barre de l'éditeur, son état, la barre de la sélection.
 //!
-//! La forme est la même sous les trois systèmes. Le fond et l'encre viennent toujours du
-//! système : son chrome, son encre, son accent. Les boutons sont opaques et neutres ; la couleur
-//! vient de leur icône, une image ([`images`], issue #87, ADR 0063).
+//! Leur forme est la même sous les trois systèmes et dans les deux thèmes (issue #87, ADR
+//! 0065) : un panneau de nuit, celui de RelyoHub, se pose sur la toile ou sur l'écran figé, et
+//! porte des tuiles sans contour, chacune à peine teintée de la couleur de son outil. L'icône,
+//! une image d'objet en volume ([`images`], ADR 0063), fait le reste. Une seule action est
+//! pleine, en bleu, et s'écrit en toutes lettres.
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
-    Role, Sense, Shadow, Shape, Stroke, StrokeKind, Ui, UiBuilder, UiStackInfo, Vec2, WidgetInfo,
+    self, Color32, ColorImage, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Response,
+    Role, Sense, Shadow, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2,
+    WidgetInfo, epaint::RectShape,
 };
 
 use crate::apparence::{self, Jetons, melange};
@@ -17,25 +18,33 @@ use crate::composants;
 use crate::icones::{self, Icone, images};
 
 /// Le côté d'un bouton d'icône.
-pub const COTE: f32 = 34.0;
-/// Le côté de son icône : elle remplit le bouton, à la marge de son bord près.
-pub const ICONE: f32 = 24.0;
+pub const COTE: f32 = 38.0;
+/// Le côté de son icône.
+pub const ICONE: f32 = 26.0;
 /// Le côté du dessin d'un réglage, au trait.
-const REGLAGE: f32 = 20.0;
-pub const ARRONDI: u8 = 8;
+const REGLAGE: f32 = 21.0;
+pub const ARRONDI: u8 = 10;
 /// Entre deux boutons d'un même groupe.
-pub const ECART: f32 = 3.0;
+pub const ECART: f32 = 5.0;
 /// Entre deux groupes, leur filet au milieu.
-pub const ENTRE_GROUPES: f32 = 13.0;
+pub const ENTRE_GROUPES: f32 = 15.0;
 /// Ce qu'un menu ajoute à un bouton : son chevron.
 const CHEVRON: f32 = 10.0;
-/// Ce que la barre et l'état laissent entre eux et les bords de la fenêtre.
+/// Ce que le panneau et l'état laissent entre eux et les bords de la fenêtre.
 pub const MARGE: f32 = 12.0;
-/// La rangée de la barre de l'éditeur, air compris.
-pub const HAUTEUR_OUTILS: f32 = 56.0;
+/// Le panneau : l'air autour de ses tuiles, ses coins, et l'écart de ses deux rangées, un filet
+/// au milieu.
+pub const AIR_DU_PANNEAU: f32 = 8.0;
+pub const ARRONDI_DU_PANNEAU: u8 = 15;
+pub const ENTRE_RANGEES: f32 = 13.0;
+/// Le panneau d'une rangée, et celui de deux.
+pub const HAUTEUR_D_UNE_RANGEE: f32 = COTE + 2.0 * AIR_DU_PANNEAU;
+pub const HAUTEUR_DU_PANNEAU: f32 = HAUTEUR_D_UNE_RANGEE + ENTRE_RANGEES + COTE;
+/// Le haut de l'éditeur, où se tient le panneau, son ombre comprise.
+pub const HAUTEUR_OUTILS: f32 = HAUTEUR_DU_PANNEAU + 2.0 * 9.0;
 /// La pastille de l'état, et la rangée où elle se tient.
 pub const HAUTEUR_PASTILLE: f32 = 30.0;
-pub const HAUTEUR_ETAT: f32 = 46.0;
+pub const HAUTEUR_ETAT: f32 = 50.0;
 pub const ARRONDI_PASTILLE: u8 = 10;
 /// Le côté d'une poignée, et l'écart entre son centre et le bord qu'elle tire.
 pub const POIGNEE: f32 = 12.0;
@@ -88,6 +97,21 @@ pub fn place_de_la_pastille(utile: Rect, barre: Rect, zone: Rect, taille: Vec2) 
 
 // --- Les teintes ---------------------------------------------------------------------------
 
+/// Le panneau de RelyoHub : un dégradé de haut en bas. Son bord est plus clair que là-bas : il
+/// doit se voir aussi sur un écran noir.
+const PANNEAU: [Color32; 2] = [Jetons::NUIT.chrome, Jetons::NUIT.toile];
+const BORD: Color32 = Color32::from_rgb(0x50, 0x54, 0x66);
+/// Les filets qui séparent des groupes.
+const FILET: Color32 = Jetons::NUIT.filet;
+/// Son seul bouton plein, en dégradé lui aussi.
+const PRINCIPAL: [Color32; 2] = [
+    Color32::from_rgb(0x24, 0x8c, 0xff),
+    Color32::from_rgb(0x08, 0x66, 0xed),
+];
+/// Ce qui est choisi : un fond bleu, et un bord clair.
+const CHOISI: Color32 = Color32::from_rgb(0x1f, 0x75, 0xe0);
+const BORD_DU_CHOISI: Color32 = Color32::from_rgb(0x63, 0xbd, 0xff);
+
 /// Où en est un bouton.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Etat {
@@ -99,114 +123,113 @@ pub struct Etat {
     pub presse: f32,
 }
 
-/// Les trois couleurs d'un bouton, et l'épaisseur de son bord.
+/// Le fond d'un contrôle, son bord s'il en a un, et son encre.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Teinte {
     pub fond: Color32,
-    pub bord: Color32,
+    pub bord: Stroke,
     pub encre: Color32,
-    pub epaisseur: f32,
 }
 
-/// Un bouton : le chrome du système, opaque, et un bord de son encre. L'outil en main se
-/// reconnaît à son bord d'accent, deux fois plus épais, autant qu'à son fond teinté : il se voit
-/// aussi sans distinguer les couleurs.
-pub fn teinte(j: &Jetons, e: Etat) -> Teinte {
-    let encre_a = |t: f32| melange(j.chrome, j.texte, t);
-    let bord = if j.sombre { 0.34 } else { 0.26 };
-    if e.eteint {
+/// Une tuile : le panneau, à peine teinté de `couleur` — de blanc pour un réglage, qui n'en a
+/// pas —, et sans contour. L'outil en main seul a un bord, sur un fond bleu : il se voit aussi
+/// sans distinguer les couleurs.
+pub fn teinte(couleur: Option<Color32>, e: Etat) -> Teinte {
+    let j = Jetons::NUIT;
+    let elan = 0.08 * e.survol + 0.06 * e.presse;
+    if e.choisi && !e.eteint {
         return Teinte {
-            fond: encre_a(0.02),
-            bord: encre_a(bord / 2.0),
-            encre: j.texte_eteint,
-            epaisseur: 1.0,
-        };
-    }
-    if e.choisi {
-        let part = if j.sombre { 0.18 } else { 0.12 };
-        return Teinte {
-            fond: melange(j.chrome, j.accent, part + 0.04 * e.survol + 0.04 * e.presse),
-            bord: j.accent,
+            fond: melange(j.chrome, CHOISI, 0.45 + elan),
+            bord: Stroke::new(1.5, BORD_DU_CHOISI),
             encre: j.texte,
-            epaisseur: 2.0,
         };
     }
-    Teinte {
-        fond: encre_a(0.05 * e.survol + 0.06 * e.presse),
-        bord: encre_a(bord + 0.24 * e.survol),
-        encre: j.texte,
-        epaisseur: 1.0,
-    }
-}
-
-/// L'action principale, pleine de l'accent : une seule par barre.
-pub fn teinte_principale(j: &Jetons, e: Etat) -> Teinte {
-    if e.eteint {
-        return teinte(j, e);
-    }
-    let fond = j
-        .accent
-        .lerp_to_gamma(j.accent_survol, e.survol)
-        .lerp_to_gamma(j.accent_presse, e.presse);
-    Teinte {
-        fond,
-        bord: fond,
-        encre: j.sur_accent,
-        epaisseur: 1.0,
-    }
-}
-
-// --- La matière, sur l'écran figé (ADR 0060, ADR 0062) ---------------------------------------
-
-/// Ce qu'une pastille de texte posée sur l'écran figé cache de ce qu'il couvre.
-const OPACITE_SUR_L_ECRAN: f32 = 0.78;
-/// Ce que porte le contenu de [`sur_l_ecran`], et que cherchent les contrôles.
-const SUR_L_ECRAN: &str = "controles-sur-l-ecran";
-
-impl Teinte {
-    /// Posée sur l'écran figé, une pastille de texte laisse voir ce qu'elle couvre ; son bord
-    /// et son encre restent pleins. Les boutons, eux, ne passent pas par ici : à demi
-    /// transparents, ils prenaient la teinte du voile et s'y perdaient (issue #87).
-    pub fn sur_l_ecran(self) -> Teinte {
-        Teinte {
-            fond: self.fond.gamma_multiply(OPACITE_SUR_L_ECRAN),
-            ..self
-        }
-    }
-}
-
-/// Montre `contenu`, dont les boutons flottants sont posés sur l'écran figé : une ombre les
-/// détache de ce qu'ils couvrent, quel qu'il soit. Les menus qu'ils ouvrent ont la leur.
-pub fn sur_l_ecran<R>(ui: &mut Ui, contenu: impl FnOnce(&mut Ui) -> R) -> R {
-    let marque = UiStackInfo::default().with_tag(SUR_L_ECRAN);
-    ui.scope_builder(UiBuilder::new().ui_stack_info(marque), contenu)
-        .inner
-}
-
-/// L'ombre qui détache un bouton de l'écran figé.
-pub fn detacher(peintre: &Painter, cadre: Rect) {
-    let ombre = Shadow {
-        offset: [0, 2],
-        blur: 8,
-        spread: 1,
-        color: Color32::from_black_alpha(130),
+    let (couleur, part) = couleur.map_or((Color32::WHITE, 0.07), |c| (c, 0.16));
+    let (part, encre) = if e.eteint {
+        (part / 2.5, j.texte_eteint)
+    } else {
+        (part + elan, j.texte)
     };
-    peintre.add(ombre.as_shape(cadre, CornerRadius::same(ARRONDI)));
+    Teinte {
+        fond: melange(j.chrome, couleur, part),
+        bord: Stroke::NONE,
+        encre,
+    }
 }
 
-/// Pose un bouton de `ui` : sur l'écran figé, avec son ombre.
-fn poser_le_bouton(ui: &Ui, cadre: Rect, t: &Teinte) {
-    if ui.stack().iter().any(|n| n.tags().contains(SUR_L_ECRAN)) {
-        detacher(ui.painter(), cadre);
+// --- La matière ------------------------------------------------------------------------------
+
+/// Un cadre peint d'un dégradé, du haut vers le bas. Une texture de deux pixels, l'un sur
+/// l'autre, que la carte graphique mêle : ainsi les coins s'arrondissent et s'adoucissent comme
+/// ceux d'un cadre uni, ce qu'un maillage ne ferait pas. Sans bord : le moteur ne trace pas un
+/// trait dans un cadre peint d'une texture, il panique.
+fn degrade(ctx: &egui::Context, cadre: Rect, rayon: u8, couleurs: [Color32; 2]) -> Shape {
+    let id = Id::unique(("degrade", couleurs));
+    let gardee: Option<TextureHandle> = ctx.data(|d| d.get_temp(id));
+    let texture = gardee.unwrap_or_else(|| {
+        let image = ColorImage::new([1, 2], couleurs.to_vec());
+        let texture = ctx.load_texture("degrade", image, TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+        texture
+    });
+    // Du milieu d'un pixel à celui de l'autre : au-delà, il n'y a plus de mélange.
+    let uv = Rect::from_min_max(egui::pos2(0.0, 0.25), egui::pos2(1.0, 0.75));
+    let coins = CornerRadius::same(rayon);
+    RectShape::filled(cadre, coins, Color32::WHITE)
+        .with_texture(texture.id(), uv)
+        .into()
+}
+
+/// Pose le panneau où se tiennent des tuiles. `sur_l_ecran` : sur l'écran figé, une grande ombre
+/// le soulève ; sur la toile de l'éditeur, où la rangée la couperait, une courte suffit.
+pub fn poser_le_panneau(peintre: &Painter, cadre: Rect, rayon: u8, sur_l_ecran: bool) {
+    peintre.add(forme_du_panneau(peintre.ctx(), cadre, rayon, sur_l_ecran));
+}
+
+pub fn forme_du_panneau(ctx: &egui::Context, cadre: Rect, rayon: u8, sur_l_ecran: bool) -> Shape {
+    let ombre = |offset, blur, noir| {
+        let ombre = Shadow {
+            offset,
+            blur,
+            spread: 0,
+            color: Color32::from_black_alpha(noir),
+        };
+        Shape::from(ombre.as_shape(cadre, CornerRadius::same(rayon)))
+    };
+    let mut formes = Vec::with_capacity(3);
+    if sur_l_ecran {
+        formes.push(ombre([0, 14], 44, 150));
     }
-    poser(ui.painter(), cadre, ARRONDI, t);
+    formes.push(ombre([0, 2], 12, 90));
+    formes.push(degrade(ctx, cadre, rayon, PANNEAU));
+    let (coins, bord) = (CornerRadius::same(rayon), Stroke::new(1.0, BORD));
+    formes.push(Shape::rect_stroke(cadre, coins, bord, StrokeKind::Inside));
+    Shape::Vec(formes)
+}
+
+/// Pose le fond de l'action principale : plein, en dégradé bleu.
+fn poser_le_principal(peintre: &Painter, cadre: Rect, e: Etat) {
+    if e.eteint {
+        poser(peintre, cadre, ARRONDI, &teinte(None, e));
+        return;
+    }
+    let plein = degrade(peintre.ctx(), cadre, ARRONDI, PRINCIPAL);
+    peintre.add(plein);
+    let voile = |couleur: Color32, t: f32| {
+        if t > 0.0 {
+            let coins = CornerRadius::same(ARRONDI);
+            peintre.rect_filled(cadre, coins, couleur.gamma_multiply(t));
+        }
+    };
+    voile(Color32::from_white_alpha(28), e.survol);
+    voile(Color32::from_black_alpha(60), e.presse);
 }
 
 /// Peint l'icône d'un bouton : son image ou, pour un réglage, son dessin au trait, de l'encre
 /// du bouton.
-fn peindre(peintre: &Painter, carre: Rect, icone: Icone, j: &Jetons, t: &Teinte, e: Etat) {
+fn peindre(peintre: &Painter, carre: Rect, icone: Icone, t: &Teinte, e: Etat) {
     if images::existe(icone) {
-        images::dessiner(peintre, carre, icone, j.sombre, e.eteint, e.survol);
+        images::dessiner(peintre, carre, icone, e.eteint, e.survol);
     } else {
         let cote = carre.width() * REGLAGE / ICONE;
         let carre = Rect::from_center_size(carre.center(), Vec2::splat(cote));
@@ -216,27 +239,66 @@ fn peindre(peintre: &Painter, carre: Rect, icone: Icone, j: &Jetons, t: &Teinte,
 
 /// Le fond et le bord d'un contrôle.
 pub fn poser(peintre: &Painter, cadre: Rect, rayon: u8, t: &Teinte) {
-    peintre.rect(
-        cadre,
-        CornerRadius::same(rayon),
-        t.fond,
-        Stroke::new(t.epaisseur, t.bord),
-        StrokeKind::Inside,
-    );
+    let coins = CornerRadius::same(rayon);
+    peintre.rect(cadre, coins, t.fond, t.bord, StrokeKind::Inside);
 }
 
-/// Le fond d'une pastille de texte : le chrome, bordé de l'accent.
-pub fn pastille(j: &Jetons) -> Teinte {
+/// Le fond d'une pastille de texte : celui du panneau, et son bord.
+pub fn pastille() -> Teinte {
     Teinte {
-        fond: j.chrome,
-        bord: j.accent,
-        encre: j.texte,
-        epaisseur: 1.0,
+        fond: Jetons::NUIT.chrome,
+        bord: Stroke::new(1.0, BORD),
+        encre: Jetons::NUIT.texte,
     }
 }
 
-pub fn poser_la_pastille(peintre: &Painter, cadre: Rect, j: &Jetons) {
-    poser(peintre, cadre, ARRONDI_PASTILLE, &pastille(j));
+/// La même, posée sur l'écran figé : elle laisse voir ce qu'elle couvre. Les tuiles et leur
+/// panneau, eux, sont opaques : à demi transparents, ils prenaient la teinte du voile et s'y
+/// perdaient (issue #87).
+pub fn pastille_sur_l_ecran() -> Teinte {
+    let pleine = pastille();
+    Teinte {
+        fond: pleine.fond.gamma_multiply(0.82),
+        ..pleine
+    }
+}
+
+// --- Les touches ------------------------------------------------------------------------------
+
+/// L'air de part et d'autre de ce qui est écrit sur une touche, et sa hauteur.
+const AIR_DE_LA_TOUCHE: f32 = 5.0;
+const HAUTEUR_DE_LA_TOUCHE: f32 = 18.0;
+
+fn ecrire(ctx: &egui::Context, texte: &str, police: FontId) -> std::sync::Arc<egui::Galley> {
+    ctx.fonts_mut(|f| f.layout_no_wrap(texte.to_owned(), police, Color32::PLACEHOLDER))
+}
+
+fn police_de_la_touche() -> FontId {
+    FontId::proportional(apparence::mesures().petit)
+}
+
+/// La largeur d'une touche dessinée sur un bouton : au moins carrée.
+pub fn largeur_de_la_touche(ctx: &egui::Context, texte: &str) -> f32 {
+    let l = ecrire(ctx, texte, police_de_la_touche()).size().x;
+    (l + 2.0 * AIR_DE_LA_TOUCHE).max(HAUTEUR_DE_LA_TOUCHE)
+}
+
+/// Dessine une touche sur un bouton, son bord gauche en `gauche`, à mi-hauteur.
+pub fn touche(peintre: &Painter, gauche: Pos2, texte: &str, encre: Color32) {
+    let largeur = largeur_de_la_touche(peintre.ctx(), texte);
+    let cadre = Rect::from_min_size(
+        gauche - Vec2::new(0.0, HAUTEUR_DE_LA_TOUCHE / 2.0),
+        Vec2::new(largeur, HAUTEUR_DE_LA_TOUCHE),
+    );
+    peintre.rect(
+        cadre,
+        CornerRadius::same(4),
+        Color32::from_white_alpha(22),
+        Stroke::new(1.0, Color32::from_white_alpha(48)),
+        StrokeKind::Inside,
+    );
+    let galee = ecrire(peintre.ctx(), texte, police_de_la_touche());
+    peintre.galley(cadre.center() - galee.size() / 2.0, galee, encre);
 }
 
 /// Un pointillé de l'accent au-dehors de `zone`, sans en couvrir un pixel : il cerne ce qui
@@ -335,12 +397,18 @@ pub fn curseur_de_la_prise(prise: Prise) -> CursorIcon {
 }
 
 /// Le filet entre deux groupes, à l'abscisse `x`, plus court que les boutons qu'il sépare.
-pub fn filet(peintre: &Painter, x: f32, y: egui::Rangef, j: &Jetons) {
+pub fn filet(peintre: &Painter, x: f32, y: egui::Rangef) {
     peintre.vline(
         x,
-        egui::Rangef::new(y.min + 6.0, y.max - 6.0),
-        Stroke::new(1.0, melange(j.toile, j.texte, 0.22)),
+        egui::Rangef::new(y.min + 8.0, y.max - 8.0),
+        Stroke::new(1.0, FILET),
     );
+}
+
+/// Le filet entre les deux rangées du panneau.
+pub fn filet_des_rangees(peintre: &Painter, x: egui::Rangef, y: f32) {
+    let pixel = 1.0 / peintre.ctx().pixels_per_point();
+    peintre.hline(x, (y / pixel).round() * pixel, Stroke::new(1.0, FILET));
 }
 
 /// Un chevron de menu, la pointe en bas.
@@ -357,7 +425,18 @@ pub fn chevron(peintre: &Painter, centre: Pos2, couleur: Color32) {
 
 // --- Les contrôles d'egui ----------------------------------------------------------------------
 
-/// Un bouton d'icône.
+/// Si un bouton est l'action principale, pleine : une seule par panneau.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Principal {
+    #[default]
+    Non,
+    /// Son nom et sa touche écrits à côté de son icône.
+    Ecrit,
+    /// Faute de place, son icône seule.
+    Icone,
+}
+
+/// Un bouton d'icône, sur le panneau.
 pub struct Bouton<'a> {
     pub icone: Icone,
     /// Son nom pour l'accessibilité.
@@ -367,10 +446,23 @@ pub struct Bouton<'a> {
     pub raccourci: Option<&'a str>,
     pub choisi: bool,
     pub permis: bool,
-    /// Plein de l'accent.
-    pub principal: bool,
+    pub principal: Principal,
     /// La clé de la confirmation qu'il montre ([`composants::cle`]).
     pub cle: Option<Id>,
+}
+
+/// Ce que l'action principale laisse à gauche de son icône, puis autour de son nom.
+const AIR_DU_PRINCIPAL: f32 = 7.0;
+
+fn police_du_principal() -> FontId {
+    apparence::gras(apparence::mesures().texte)
+}
+
+/// La largeur de l'action principale, son nom et sa touche écrits.
+pub fn largeur_du_principal(ctx: &egui::Context, nom: &str, raccourci: Option<&str>) -> f32 {
+    let nom = ecrire(ctx, nom, police_du_principal()).size().x;
+    let touche = raccourci.map_or(0.0, |t| AIR_DU_PRINCIPAL + largeur_de_la_touche(ctx, t));
+    (4.0 * AIR_DU_PRINCIPAL + ICONE + nom + touche).ceil()
 }
 
 impl<'a> Bouton<'a> {
@@ -382,19 +474,24 @@ impl<'a> Bouton<'a> {
             raccourci: None,
             choisi: false,
             permis: true,
-            principal: false,
+            principal: Principal::Non,
             cle: None,
         }
     }
 
     pub fn montrer(self, ui: &mut Ui) -> Response {
-        let j = apparence::jetons(ui.ctx());
         let sens = if self.permis {
             Sense::click()
         } else {
             Sense::hover()
         };
-        let (cadre, reponse) = ui.allocate_exact_size(Vec2::splat(COTE), sens);
+        let ecrit = self.principal == Principal::Ecrit;
+        let largeur = if ecrit {
+            largeur_du_principal(ui.ctx(), self.nom, self.raccourci)
+        } else {
+            COTE
+        };
+        let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(largeur, COTE), sens);
         reponse
             .widget_info(|| WidgetInfo::selected(Role::Button, self.permis, self.choisi, self.nom));
         if !ui.is_rect_visible(cadre) {
@@ -406,24 +503,42 @@ impl<'a> Bouton<'a> {
             survol: composants::survol(ui, &reponse, self.permis),
             presse: composants::enfoncement(ui, &reponse, self.permis),
         };
-        let t = if self.principal {
-            teinte_principale(&j, etat)
+        let t = teinte(images::couleur(self.icone), etat);
+        if self.principal == Principal::Non {
+            poser(ui.painter(), cadre, ARRONDI, &t);
         } else {
-            teinte(&j, etat)
-        };
-        poser_le_bouton(ui, cadre, &t);
+            poser_le_principal(ui.painter(), cadre, etat);
+        }
+        let mut place = cadre;
+        if ecrit {
+            place.min.x += AIR_DU_PRINCIPAL;
+            place.max.x = place.min.x + ICONE;
+            self.ecrire_le_nom(ui, place.right() + AIR_DU_PRINCIPAL, cadre, t.encre);
+        }
         composants::dessiner_ou_confirmer(
             ui,
             self.cle,
-            cadre,
+            place,
             ICONE,
             etat.presse,
             self.icone,
             t.encre,
             t.fond,
-            |carre| peindre(ui.painter(), carre, self.icone, &j, &t, etat),
+            |carre| peindre(ui.painter(), carre, self.icone, &t, etat),
         );
         composants::infobulle(reponse, self.detail.unwrap_or(self.nom), self.raccourci)
+    }
+
+    /// Le nom et la touche de l'action principale, à partir de `x`.
+    fn ecrire_le_nom(&self, ui: &Ui, x: f32, cadre: Rect, encre: Color32) {
+        let nom = ecrire(ui.ctx(), self.nom, police_du_principal());
+        let (largeur, y) = (nom.size().x, cadre.center().y);
+        let haut = egui::pos2(x, y - nom.size().y / 2.0);
+        ui.painter().galley(haut, nom, encre);
+        if let Some(raccourci) = self.raccourci {
+            let gauche = egui::pos2(x + largeur + AIR_DU_PRINCIPAL, y);
+            touche(ui.painter(), gauche, raccourci, encre);
+        }
     }
 }
 
@@ -439,7 +554,6 @@ pub const LARGEUR_DE_MENU: f32 = COTE + CHEVRON;
 /// Le bouton d'un menu : ce qui est en vigueur — une icône, une pastille — et un chevron.
 /// Menu ouvert, il reste comme survolé.
 pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
-    let j = apparence::jetons(ui.ctx());
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(LARGEUR_DE_MENU, COTE), Sense::click());
     reponse.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, nom));
     if !ui.is_rect_visible(cadre) {
@@ -451,8 +565,12 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
         presse: composants::enfoncement(ui, &reponse, true),
         ..Etat::default()
     };
-    let t = teinte(&j, etat);
-    poser_le_bouton(ui, cadre, &t);
+    let couleur = match &apercu {
+        Apercu::Icone(icone) => images::couleur(*icone),
+        Apercu::Couleurs(_) => None,
+    };
+    let t = teinte(couleur, etat);
+    poser(ui.painter(), cadre, ARRONDI, &t);
     let place = Rect::from_min_size(
         cadre.min + Vec2::new(3.0, 0.0),
         Vec2::new(cadre.width() - CHEVRON - 3.0, cadre.height()),
@@ -462,26 +580,27 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
             ui.painter(),
             composants::cadre_d_icone(ui, place, ICONE, etat.presse),
             icone,
-            &j,
             &t,
             etat,
         ),
         Apercu::Couleurs(couleurs) => {
-            composants::disque(ui, place.center(), 9.0 - etat.presse, couleurs);
+            let rayon = 9.0 - etat.presse;
+            composants::disque(ui, place.center(), rayon, couleurs);
+            // Un encadré noir se perdrait sur la nuit.
+            let anneau = Stroke::new(2.0, Color32::from_white_alpha(70));
+            ui.painter()
+                .circle_stroke(place.center(), rayon + 1.0, anneau);
         }
     }
-    let c = egui::pos2(cadre.right() - CHEVRON / 2.0 - 3.0, cadre.center().y + 0.5);
-    chevron(ui.painter(), c, j.texte);
+    let c = egui::pos2(cadre.right() - CHEVRON / 2.0 - 4.0, cadre.center().y + 0.5);
+    chevron(ui.painter(), c, Jetons::NUIT.texte_second);
     composants::infobulle(reponse, nom, None)
 }
 
 /// Un bouton de texte de la hauteur d'une pastille : une bascule de la toile, l'échelle.
 pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
-    let j = apparence::jetons(ui.ctx());
     let police = FontId::proportional(apparence::mesures().etat);
-    let galee = ui
-        .painter()
-        .layout_no_wrap(texte.to_owned(), police.clone(), j.texte);
+    let galee = ecrire(ui.ctx(), texte, police);
     let taille = Vec2::new(galee.size().x + 2.0 * 9.0, HAUTEUR_PASTILLE);
     let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
     reponse.widget_info(|| WidgetInfo::selected(Role::Button, true, choisi, texte));
@@ -492,15 +611,10 @@ pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
             survol: composants::survol(ui, &reponse, true),
             presse: composants::enfoncement(ui, &reponse, true),
         };
-        let t = teinte(&j, etat);
-        poser_le_bouton(ui, cadre, &t);
-        ui.painter().text(
-            cadre.center(),
-            Align2::CENTER_CENTER,
-            texte,
-            police,
-            t.encre,
-        );
+        let t = teinte(None, etat);
+        poser(ui.painter(), cadre, 7, &t);
+        ui.painter()
+            .galley(cadre.center() - galee.size() / 2.0, galee, t.encre);
     }
     reponse
 }
@@ -508,24 +622,14 @@ pub fn bouton_texte(ui: &mut Ui, texte: &str, choisi: bool) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apparence::{Systeme, contraste};
-
-    /// Les six jeux de teintes : trois systèmes, deux thèmes.
-    fn jeux() -> impl Iterator<Item = (String, Jetons)> {
-        [Systeme::MacOs, Systeme::Windows, Systeme::Linux]
-            .into_iter()
-            .flat_map(|s| {
-                [false, true]
-                    .map(|sombre| (format!("{s:?} sombre={sombre}"), Jetons::releves(s, sombre)))
-            })
-    }
+    use crate::apparence::contraste;
 
     /// L'issue #87 : sur un grand écran, la barre se tient contre la zone, dans l'écran, sans la
     /// toucher tant qu'un côté est libre ; la pastille ne passe jamais dessous.
     #[test]
     fn la_barre_se_tient_contre_la_zone() {
         let utile = Rect::from_min_max(egui::pos2(0.0, 48.0), egui::pos2(2560.0, 1428.0));
-        let taille = Vec2::new(1100.0, COTE);
+        let taille = Vec2::new(1100.0, HAUTEUR_DU_PANNEAU);
         let zone = |x, y, l, h| Rect::from_min_size(egui::pos2(x, y), Vec2::new(l, h));
         for (z, dessous) in [
             (zone(900.0, 500.0, 400.0, 300.0), true),
@@ -564,120 +668,123 @@ mod tests {
         })
     }
 
-    /// Sous chaque allure et dans chaque thème, un texte et un réglage se lisent sur leur bouton à
-    /// 4,5:1 : au repos, survolé, pressé et choisi. L'outil en main se distingue de la toile par
-    /// son bord, à 3:1, et de ses voisins par l'épaisseur de ce bord.
-    #[test]
-    fn les_teintes_se_lisent_et_le_choix_se_voit() {
-        let mut echecs = Vec::new();
-        for (jeu, j) in jeux() {
-            let mut exiger = |nom: &str, a: Color32, b: Color32, plancher: f32| {
-                let c = contraste(a, b);
-                if c < plancher {
-                    echecs.push(format!("{jeu} {nom} : {c:.2}:1"));
-                }
-            };
-            for etat in etats() {
-                let t = teinte(&j, etat);
-                exiger(&format!("texte, {etat:?}"), t.encre, t.fond, 4.5);
-            }
-            let choisi = Etat {
-                choisi: true,
-                ..Etat::default()
-            };
-            let (repos, choisi) = (teinte(&j, Etat::default()), teinte(&j, choisi));
-            exiger("bord du choix sur la toile", choisi.bord, j.toile, 3.0);
-            assert!(choisi.epaisseur >= 2.0 * repos.epaisseur);
-            exiger("pointillé sur la toile", j.accent, j.toile, 3.0);
-            exiger("icône sur l'accent", j.sur_accent, j.accent, 3.0);
-        }
-        assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+    /// Chaque couleur qu'une tuile prend, et l'absence de couleur.
+    fn couleurs() -> Vec<Option<Color32>> {
+        let mut c: Vec<_> = images::EN_IMAGE
+            .iter()
+            .map(|i| images::couleur(*i))
+            .collect();
+        assert!(c.iter().all(Option::is_some));
+        c.push(None);
+        c
     }
 
-    /// L'issue #87 : un bouton se détache de l'écran figé quoi qu'il couvre. Opaque, son fond ou
-    /// son bord s'écarte d'au moins 1,5:1 de tout gris, que son ombre assombrit. À demi
-    /// transparent, il suivrait ce gris.
+    /// Un texte et un réglage se lisent sur leur tuile à 4,5:1 : au repos, survolée, pressée et
+    /// choisie. La tuile n'a pas de contour ; l'outil en main seul en a un, qui se distingue du
+    /// panneau à 3:1 au moins, et de toute autre tuile.
     #[test]
-    fn un_bouton_se_detache_de_tout_ecran() {
-        let mut echecs = Vec::new();
-        for (jeu, j) in jeux() {
+    fn les_teintes_se_lisent_et_le_choix_se_voit() {
+        for couleur in couleurs() {
             for etat in etats() {
-                let t = teinte(&j, etat);
-                assert_eq!(t.fond.a(), 255, "{jeu} laisse voir l'écran");
-                let (gris, pire) = (0..=255u8)
-                    .map(|v| {
-                        // L'ombre, au bord du bouton : à peu près la moitié de son noir.
-                        let ecran = Color32::from_gray(v).blend(Color32::from_black_alpha(65));
-                        (v, contraste(t.fond, ecran).max(contraste(t.bord, ecran)))
-                    })
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .unwrap();
-                if pire < 1.5 {
-                    echecs.push(format!("{jeu} {etat:?} sur {gris} : {pire:.2}:1"));
+                let t = teinte(couleur, etat);
+                let c = contraste(t.encre, t.fond);
+                assert!(c >= 4.5, "{couleur:?} {etat:?} : {c:.2}:1");
+                assert_eq!(!t.bord.is_empty(), etat.choisi, "{couleur:?} {etat:?}");
+                if etat.choisi {
+                    for fond in PANNEAU
+                        .into_iter()
+                        .chain([teinte(couleur, Etat::default()).fond])
+                    {
+                        let c = contraste(t.bord.color, fond);
+                        assert!(c >= 3.0, "{couleur:?} : {c:.2}:1");
+                    }
                 }
             }
         }
-        assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+        // L'action principale écrit en blanc sur son bleu, comme un bouton par défaut de macOS.
+        for bleu in PRINCIPAL {
+            assert!(contraste(Jetons::NUIT.texte, bleu) >= 3.0);
+        }
+    }
+
+    /// L'issue #87 : un bouton a une forme. Au repos, sa tuile s'écarte du panneau, et celle d'un
+    /// outil se distingue de celle d'un réglage par sa couleur.
+    #[test]
+    fn une_tuile_se_distingue_du_panneau_et_porte_sa_couleur() {
+        let vivacite = |c: Color32| {
+            let [r, g, b, _] = c.to_array();
+            r.max(g).max(b) - r.min(g).min(b)
+        };
+        let ecart = |a: Color32, b: Color32| {
+            let d = |i: usize| a.to_array()[i].abs_diff(b.to_array()[i]);
+            d(0).max(d(1)).max(d(2))
+        };
+        let neutre = teinte(None, Etat::default()).fond;
+        for couleur in couleurs() {
+            let t = teinte(couleur, Etat::default());
+            for fond in PANNEAU {
+                assert!(ecart(t.fond, fond) >= 14, "{couleur:?} : {:?}", t.fond);
+            }
+            if let Some(c) = couleur.filter(|c| vivacite(*c) > 60) {
+                assert!(ecart(t.fond, neutre) >= 12, "{c:?} : {:?}", t.fond);
+            }
+        }
+    }
+
+    /// L'issue #87 : le panneau se détache de l'écran figé quoi qu'il couvre. Opaque, son fond ou
+    /// son bord s'écarte d'au moins 1,5:1 de tout gris, que son ombre assombrit.
+    #[test]
+    fn le_panneau_se_detache_de_tout_ecran() {
+        assert!(PANNEAU.iter().all(|c| c.a() == 255));
+        for v in 0..=255u8 {
+            // L'ombre, au bord du panneau : à peu près la moitié de son noir.
+            let ecran = Color32::from_gray(v).blend(Color32::from_black_alpha(75));
+            let c = contraste(PANNEAU[0], ecran).max(contraste(BORD, ecran));
+            assert!(c >= 1.5, "sur {v} : {c:.2}:1");
+        }
+    }
+
+    /// Le panneau et l'action principale se peignent jusqu'au bout : leur dégradé est une
+    /// texture, et le moteur refuse ce qui mêle une texture et un trait. Une passe seule ne le
+    /// dit pas ; il faut mailler ce qu'elle a peint.
+    #[test]
+    fn le_panneau_et_son_action_se_maillent() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for sur_l_ecran in [false, true] {
+                let cadre = Rect::from_min_size(egui::pos2(40.0, 40.0), Vec2::new(300.0, 100.0));
+                poser_le_panneau(ui.painter(), cadre, ARRONDI_DU_PANNEAU, sur_l_ecran);
+            }
+            for (principal, permis) in [
+                (Principal::Ecrit, true),
+                (Principal::Icone, true),
+                (Principal::Ecrit, false),
+            ] {
+                let bouton = Bouton {
+                    principal,
+                    permis,
+                    raccourci: Some("C"),
+                    ..Bouton::new(Icone::Copier, "Copier")
+                };
+                bouton.montrer(ui);
+            }
+        });
+        sortie.textures_delta.clear();
+        let mailles = ctx.tessellate(sortie.shapes, 2.0);
+        assert!(!mailles.is_empty());
     }
 
     /// Sur l'écran figé, la pastille de texte laisse voir ce qu'elle couvre, et se lit quoi
-    /// qu'elle couvre : le pire est un écran noir sous un thème clair, ou blanc sous un thème
-    /// sombre.
+    /// qu'elle couvre.
     #[test]
     fn sur_l_ecran_la_pastille_est_translucide_et_se_lit() {
-        for (jeu, j) in jeux() {
-            let pleine = pastille(&j);
-            let t = pleine.sur_l_ecran();
-            assert!(t.fond.a() < 230, "{jeu} ne laisse rien voir : {:?}", t.fond);
-            assert_eq!((t.bord, t.encre), (pleine.bord, pleine.encre));
-            for ecran in [Color32::BLACK, Color32::WHITE] {
-                let c = contraste(t.encre, ecran.blend(t.fond));
-                assert!(c >= 4.5, "{jeu} sur {ecran:?} : {c:.2}:1");
-            }
-        }
-    }
-
-    /// Posé sur l'écran figé, chaque bouton a son ombre ; sur la toile, aucun. Opaque dans les
-    /// deux cas.
-    #[test]
-    fn une_ombre_detache_chaque_bouton_de_l_ecran() {
-        let ctx = egui::Context::default();
-        apparence::installer(&ctx);
-        for (sur_ecran, ombres_attendues) in [(false, 0), (true, 4)] {
-            let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
-                let contenu = |ui: &mut Ui| {
-                    ui.horizontal(|ui| {
-                        Bouton::new(Icone::Copier, "a").montrer(ui);
-                        menu(ui, Apercu::Icone(Icone::Theme), "b");
-                        bouton_texte(ui, "c", false);
-                        Bouton {
-                            principal: true,
-                            ..Bouton::new(Icone::Copier, "d")
-                        }
-                        .montrer(ui);
-                    });
-                };
-                if sur_ecran {
-                    super::sur_l_ecran(ui, contenu);
-                } else {
-                    contenu(ui);
-                }
-            });
-            sortie.textures_delta.clear();
-            let rects = || {
-                sortie.shapes.iter().filter_map(|c| match &c.shape {
-                    Shape::Rect(r) => Some(r),
-                    _ => None,
-                })
-            };
-            let ombres = rects().filter(|r| r.blur_width > 0.0).count();
-            assert_eq!(ombres, ombres_attendues);
-            let fonds: Vec<u8> = rects()
-                .filter(|r| r.blur_width == 0.0)
-                .filter(|r| r.rect.height() == COTE || r.rect.height() == HAUTEUR_PASTILLE)
-                .map(|r| r.fill.a())
-                .collect();
-            assert_eq!(fonds, [255, 255, 255, 255]);
+        let t = pastille_sur_l_ecran();
+        assert!(t.fond.a() < 230, "elle ne laisse rien voir : {:?}", t.fond);
+        assert_eq!((t.bord, t.encre), (pastille().bord, pastille().encre));
+        for ecran in [Color32::BLACK, Color32::WHITE] {
+            let c = contraste(t.encre, ecran.blend(t.fond));
+            assert!(c >= 4.5, "sur {ecran:?} : {c:.2}:1");
         }
     }
 }
