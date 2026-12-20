@@ -41,42 +41,31 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
-**Toute l'application est de nuit**
-([issue #89](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/89)). C'est la maquette A que
-tu as choisie, éditeur compris, sur le Mac, sur un PC et sous Linux :
+**Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**
+([issue #89](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/89),
+[issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Des icônes au trait,
+d'un seul gris ; la couleur pour ce qui est choisi. Sur le Mac, sur un PC et sous Linux :
 
-1. ouvre Capture-Craft : l'accueil a trois lignes, et dit en bas que le raccourci est prêt. Clique une
-   ligne n'importe où ;
-2. ouvre la bibliothèque. Sur le Mac, les boutons rouge, jaune et vert sont dans l'en-tête, à côté de
-   la recherche ; déplace la fenêtre en tirant cet en-tête, et double-clique dessus. Cherche, choisis
-   plusieurs captures, copie, glisse une capture vers une autre application ;
-3. ouvre les réglages : dix rubriques à gauche. Passe-les toutes ; change un interrupteur, une
+1. ouvre Capture-Craft : « Capturer une zone » en grand, la bibliothèque et l'éditeur dessous, puis tes
+   quatre dernières captures. Clique l'une d'elles : elle s'ouvre dans l'éditeur ;
+2. dans l'éditeur, une seule barre en haut. Sur le Mac, les boutons rouge, jaune et vert sont dedans :
+   déplace la fenêtre en tirant un vide de la barre, et double-clique dessus ;
+3. prends la flèche, puis le texte, puis le masque : leurs styles, couleurs et épaisseurs sont sur un
+   panneau posé sur l'image. Un clic suffit. Rétrécis la fenêtre : une partie passe dans un menu ;
+4. ouvre la petite flèche à droite de « Copier » : « Enregistrer » et « Copier et fermer » y sont ;
+5. ouvre la bibliothèque. Cherche, choisis plusieurs captures, copie, glisse une capture vers une autre
+   application en tirant son image ; un clic droit la montre dans le Finder ;
+6. ouvre les réglages : dix rubriques à gauche. Passe-les toutes ; change un interrupteur, une
    glissière, et le filigrane, dont l'aperçu suit ;
-4. ouvre une capture dans l'éditeur : le fond et le tiroir sont de nuit aussi ;
-5. appuie plusieurs fois sur Tab : un contour bleu avance de contrôle en contrôle, Entrée déclenche
-   celui qu'il entoure, un clic l'efface ;
-6. passe le système en thème clair : rien ne change. Seule la zone d'une capture prend encore ta
-   couleur d'accentuation.
+7. lance une capture et trace une zone : la barre des modes en haut, puis les outils contre la zone et
+   leurs réglages dessous ;
+8. appuie plusieurs fois sur Tab : un contour bleu avance de contrôle en contrôle, Entrée déclenche
+   celui qu'il entoure.
 
-À me dire : si la nuit te gêne sur un bureau clair ou en plein jour, et si un réglage est devenu plus
-dur à trouver.
+À me dire : si l'impression de « bon marché » a disparu, et sinon quel écran la donne encore ; si une
+icône ne se comprend pas ; si la nuit te gêne sur un bureau clair.
 
-**Les boutons sur un panneau bleu nuit, à la manière de RelyoHub**
-([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). C'est la maquette A que
-tu as choisie, dans l'application :
-
-1. lance une capture : en haut, les quatre modes sont sur un panneau bleu nuit, avec leur touche —
-   `W`, `F`, `T` ;
-2. trace une zone : les outils sur une première rangée, leurs réglages et les sorties sur une
-   seconde. Plus aucun bouton n'est cerné, sauf l'outil en main ; « Copier » est le seul plein ;
-3. ouvre la couleur, le style, l'épaisseur, et laisse la souris sur un outil : menus et bulles ont la
-   même allure ;
-4. ouvre une capture dans l'éditeur : le même panneau, en haut. Change le thème du système : il ne
-   change pas, le reste de la fenêtre oui ;
-5. rétrécis la fenêtre : les outils tiennent jusqu'à la plus petite largeur.
-
-À me dire : si le panneau te gêne sur un bureau clair, et si l'image manque de hauteur dans
-l'éditeur, dont le haut est passé de 56 à 123 points.
+**Jamais vu** : l'écran d'un Mac, un vrai écran Windows, un vrai Hyprland.
 
 **Les boutons près de la zone, et la zone qui se déplace**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur ton plus grand
@@ -91,20 +80,6 @@ l'éditeur, dont le haut est passé de 56 à 123 points.
    le pointeur ; lâche `Espace` : tu reprends le tracé ;
 5. relance une capture, appuie sur `L`, puis tiens `Espace` et glisse : la dernière zone se déplace
    et attend `Entrée`.
-
-**De nouvelles icônes, en volume, sur les boutons**
-([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Elles remplacent le
-premier jeu, refusé. Sur le Mac, sur un PC et sous Linux :
-
-1. lance une capture : en haut, les quatre modes ont leur icône, et celui en cours est cerné de
-   bleu ;
-2. trace une zone : la barre d'outils se voit d'un coup d'œil, sur un écran clair comme sur un
-   sombre. Passe la souris sur les outils : l'icône se soulève un peu ;
-3. prends un outil, puis un autre : celui en main est cerné ;
-4. ouvre une capture dans l'éditeur : mêmes boutons ;
-5. dis si une icône ne se comprend pas, ou si elles distraient de l'image.
-
-**Jamais vu** : un vrai écran Windows, un vrai Hyprland.
 
 **Annoter sur l'écran figé**
 ([issue #83](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/83)). Sur le Mac, sur un PC
