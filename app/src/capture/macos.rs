@@ -432,7 +432,7 @@ pub(super) fn bouton() -> Option<([f64; 2], bool)> {
     ))
 }
 
-pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+fn filtre_cible(cible: &super::ciblee::Cible) -> Result<Retained<SCContentFilter>, String> {
     if !CGPreflightScreenCaptureAccess() {
         return Err(tr().capture.ecran_non_autorise.into());
     }
@@ -450,5 +450,22 @@ pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> 
     let filtre = unsafe {
         SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &fenetre)
     };
+    Ok(filtre)
+}
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+    let filtre = filtre_cible(cible)?;
     image_du_filtre(&filtre, true).0
+}
+pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
+    let filtre = filtre_cible(cible).ok()?;
+    let info = unsafe { SCShareableContent::infoForFilter(&filtre) };
+    let k = unsafe { info.pointPixelScale() } as f64;
+    let dimensions = unsafe { info.contentRect() }.size;
+    Some((
+        [
+            (dimensions.width * k).round() as u32,
+            (dimensions.height * k).round() as u32,
+        ],
+        k,
+    ))
 }

@@ -166,6 +166,14 @@ impl Comparaison {
         }
     }
 
+    pub(crate) fn zones_du_guide(&self) -> Option<&[Zone]> {
+        self.resultat().map(|_| self.regles.zones.as_slice())
+    }
+    pub(crate) fn regler_pour_le_guide(&mut self, r: Regles) {
+        self.proteger();
+        self.regles = r;
+        self.recalculer();
+    }
     pub fn proteger(&mut self) {
         self.prive = true;
         self.essais.memoriser = false;

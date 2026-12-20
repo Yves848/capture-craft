@@ -2,13 +2,14 @@
 //! vers les fichiers à exporter. Chaque nom de sortie vient du rang courant.
 //! Le lien à la source vivante est indépendant de l'instantané de la révision.
 pub mod fusion;
+pub mod parcours;
 use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 pub const FORMAT: &str = "capture-craft/guide";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// Une nouvelle prise approuvée ne dépend plus de la capture remplacée.
 pub const INTERNE: &str = "@revision";
 pub const MANIFESTE: &str = "guide.json";
@@ -45,6 +46,8 @@ pub struct Etape {
     pub conflit: bool,
     pub ajout: Option<String>,
     pub zone: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "parcours::Parcours::vide")]
+    pub parcours: parcours::Parcours,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,13 +122,18 @@ impl Capture {
 
 impl Etape {
     fn identite(&self) -> String {
-        marque(&(
+        let initiale = marque(&(
             &self.id,
             &self.legende,
             &self.capture,
             &self.ajout,
             &self.zone,
-        ))
+        ));
+        if self.parcours.vide() {
+            initiale
+        } else {
+            marque(&(&initiale, &self.parcours))
+        }
     }
     pub fn masque_a_controler(&self) -> bool {
         self.capture.masques > 0
@@ -187,7 +195,8 @@ impl Guide {
         let g: Self = serde_json::from_str(texte).map_err(|_| "guide illisible")?;
         let mut vus = BTreeSet::new();
         if g.format != FORMAT
-            || g.version != VERSION
+            || (g.version != VERSION
+                && !(g.version == 1 && g.etapes.iter().all(|e| e.parcours.vide())))
             || !identifiant_valide(&g.id)
             || !identifiant_valide(&g.revision)
             || g.parent.as_deref().is_some_and(|p| !identifiant_valide(p))
@@ -232,7 +241,8 @@ impl Guide {
     }
 
     pub fn approuver(&mut self) -> bool {
-        if !self.texte_verifie()
+        if self.verifier_parcours().is_err()
+            || !self.texte_verifie()
             || self.etapes.is_empty()
             || self.etapes.iter().any(|e| e.analyser(None).1.is_some())
         {
@@ -243,7 +253,8 @@ impl Guide {
     }
 
     pub fn valide(&self) -> bool {
-        self.texte_verifie()
+        self.verifier_parcours().is_ok()
+            && self.texte_verifie()
             && self.approbation.as_ref() == Some(&self.identite())
             && !self.etapes.is_empty()
             && self.etapes.iter().all(|e| e.analyser(None).1.is_none())
@@ -259,7 +270,7 @@ impl Guide {
         plan
     }
     pub fn plan_brut(&self) -> ModeOperatoire {
-        let legendes: Vec<_> = self.etapes.iter().map(|e| e.legende.as_str()).collect();
+        let legendes: Vec<_> = self.etapes.iter().map(|e| self.consigne(e)).collect();
         let mut p = mode_operatoire(&self.titre, &self.terme, &legendes);
         // Les blocs Markdown que l'auteur a acceptés suivent leur étape,
         // y compris si plusieurs légendes ou images sont identiques.
@@ -295,6 +306,7 @@ mod tests {
             approbation: None,
             masque_verifie: None,
             conflit: false,
+            parcours: Default::default(),
             ajout: None,
             zone: None,
         };

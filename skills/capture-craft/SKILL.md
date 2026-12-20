@@ -357,6 +357,12 @@ ccraft guide analyser guide.json --etape e1 candidat.png
 ccraft guide regenerer guide.json --sortie lecture
 ```
 
+Les guides linéaires de version 1 restent lisibles. En version 2, les
+alternatives suivent les identifiants des étapes et les images de résultat
+restent liées à leur empreinte. Un renvoi manquant, un parcours sans sortie ou
+une référence périmée impose une nouvelle révision dans l’application. Ne
+transfère jamais la progression du lecteur dans le dossier publié.
+
 Le code 3 appelle une révision humaine. Les codes 1 et 2 signalent un échec ou un
 appel incorrect. Seul le code 0 de `regenerer` autorise à retenir le dossier de
 lecture. Ne partage jamais le dossier privé contenant les originaux et les décisions.

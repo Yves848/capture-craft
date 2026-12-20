@@ -47,7 +47,10 @@ reconnu, ni légende, ni image.
 
 Le dossier `guides` est à côté du fichier de configuration. Chaque sous-dossier
 `revision-…` contient son propre `guide.json` au format `capture-craft/guide`,
-version 1. Le manifeste conserve les identifiants du guide, de la révision et du
+version 2. Les guides linéaires de version 1 restent lisibles. Le bloc facultatif
+`parcours` porte les résultats, les zones et les choix. Une illustration de
+résultat est liée à l’identifiant de son étape et à l’empreinte de son rendu.
+Le manifeste conserve les identifiants du guide, de la révision et du
 parent éventuel, la date, le titre, le terme utilisé pour numéroter les étapes,
 les étapes dans l’ordre et l’empreinte d’approbation éventuelle.
 
@@ -144,3 +147,53 @@ une copie pour déplacer la flèche, changer le numéro ou poser un masque opaqu
 Chaque correction enregistrée crée un brouillon à vérifier. Relis les masques et
 les légendes avant d’approuver le guide. En profil Confidentiel, l’écriture des
 guides et l’enregistreur sont indisponibles.
+
+## Documenter un résultat et ses alternatives
+
+Dans une révision, ouvre **Résultats et parcours**, puis sélectionne l’action.
+L’image du résultat est celle d’une autre étape du même guide. Ajoute-la au
+brouillon ou recapture-la et enregistre la révision avant de la choisir.
+Quand l’image change, sélectionne-la de nouveau et revois la conclusion.
+
+Dans **Comparer avant et après**, marque une zone stricte pour la commande
+concernée et les zones à ignorer pour les données dynamiques. Clique sur
+**Garder les zones strictes et ignorées** pour conserver ces règles. Le lecteur
+compare la fenêtre entière, au pixel près, en excluant les zones ignorées.
+La zone stricte ne peut pas chevaucher une exclusion.
+
+**Chercher un message dans le résultat** lit uniquement l’illustration protégée.
+Une ligne isolée comme « Fichier prêt » ou « Accès refusé » peut être proposée
+si la reconnaissance locale est disponible. La suggestion est à confirmer.
+Une attente et une réponse inconnue restent signalées comme non vérifiées.
+Le dépannage est un texte indépendant de la consigne.
+
+Sans choix, la lecture continue à l’étape suivante. Ajoute des choix pour
+indiquer plusieurs suites ou une fin. Par exemple, « Fichier prêt » termine la
+procédure et « Accès refusé » ouvre le dépannage. Ajoute au dépannage un choix
+de retour à la première action et un choix pour quitter. Un chemin sans sortie,
+un renvoi cassé, un choix sans nom ou une étape inaccessible bloque l’approbation.
+L’export Markdown reprend les alternatives et leurs numéros à jour.
+
+## Suivre un guide
+
+**Essayer le parcours** ouvre un aperçu sans enregistrer la progression.
+**Suivre le guide** ouvre la révision validée. La flèche droite confirme une
+étape linéaire et la flèche gauche revient sur la réponse précédente. Espace
+suspend ou reprend, Échap quitte. On peut déplacer, réduire ou redimensionner
+le panneau et désactiver son maintien au premier plan. Seules les étapes
+parcourues comptent. Une réponse inconnue interrompt la lecture sans valider
+l’action.
+
+La lecture manuelle ne demande aucune autorisation de capture. Pour comparer
+une image de résultat, ouvre **Vérifier une fenêtre**, choisis une fenêtre et
+vérifie sa position, ses dimensions et son échelle. **Vérifier une seule fois**
+donne accès à cette fenêtre entière pour cette comparaison. La vérification
+est indisponible pour une sélection partielle. En cas d’identité incertaine,
+de changement de taille, de refus ou d’absence de prise ciblée, réponds à la
+main. Même en cas de correspondance, toi seul choisis la suite.
+
+Le fichier privé `progression.json` ne garde que les identifiants du guide,
+de la révision, des étapes visitées et de l’étape courante, les indices de
+choix et les états de lecture. La progression d’une autre révision ne se
+transfère pas. Les images du lecteur ne sont jamais enregistrées. La CLI
+ignore la progression du lecteur.

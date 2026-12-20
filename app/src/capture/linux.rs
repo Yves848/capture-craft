@@ -326,3 +326,9 @@ pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> 
     }
     lire_le_ppm(&sortie.stdout).ok_or_else(|| tr().capture.image_de_grim_illisible.into())
 }
+
+pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
+    let k = hyprland::echelle_de_la_fenetre(cible.cadre)?;
+    let [_, _, w, h] = cible.cadre;
+    Some(([(w * k).round() as u32, (h * k).round() as u32], k))
+}

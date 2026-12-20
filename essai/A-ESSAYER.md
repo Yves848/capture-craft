@@ -133,6 +133,20 @@ prise doit être refusée. Vérifie que ni le presse-papiers ni la bibliothèque
 n’ont reçu d’image. Sur Hyprland, utilise la prise à la demande si elle est
 proposée. Dans les trois cas, essaie aussi le refus d’autorisation.
 
+### Résultats, parcours et lecteur — #111 à #114
+
+Associe au premier geste une image de résultat. Compare les deux rendus et
+ignore l’horloge. Essaie les choix **Fichier prêt** et **Accès refusé**, avec
+une étape de dépannage qui renvoie à la première et permet de quitter. Déplace
+l’étape de dépannage puis retire-la pour vérifier le diagnostic du renvoi.
+Vérifie aussi le Markdown et l’aperçu d’un guide linéaire.
+
+Lis une version validée sans permission de capture. Essaie les flèches, une
+étape facultative, la pause, la fermeture puis la reprise sur la même version.
+Refais une prise après déplacement de la fenêtre entre sélection et vérification.
+Une correspondance ne doit jamais provoquer une action dans la fenêtre. Compare
+le dossier privé avant et après la lecture. Seule la progression doit changer.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

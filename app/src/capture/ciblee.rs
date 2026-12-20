@@ -119,3 +119,36 @@ mod tests {
         assert!(prise(&a).is_err());
     }
 }
+
+/// L'accord est consommé par l'appel à contrôler. L'interface ne peut
+/// réutiliser cette valeur pour une autre observation.
+pub struct Perimetre {
+    pub cible: Cible,
+    pub pixels: [u32; 2],
+    pub echelle: f64,
+}
+impl Perimetre {
+    pub fn proposer(cible: Cible) -> Option<Self> {
+        if factice() {
+            return None;
+        }
+        let (pixels, echelle) = natif::dimensions_cible(&cible)?;
+        (pixels[0] > 0 && pixels[1] > 0 && echelle.is_finite() && echelle > 0.).then_some(Self {
+            cible,
+            pixels,
+            echelle,
+        })
+    }
+    pub fn controler(self) -> Option<ImageRvba> {
+        if factice() || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle) {
+            return None;
+        }
+        let image = prise(&self.cible).ok()?;
+        if [image.largeur(), image.hauteur()] != self.pixels
+            || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle)
+        {
+            return None;
+        }
+        Some(image)
+    }
+}

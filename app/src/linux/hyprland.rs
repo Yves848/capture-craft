@@ -1615,3 +1615,17 @@ pub fn superpositions() -> Option<Vec<[f64; 4]>> {
     }
     Some(cadres)
 }
+
+pub fn echelle_de_la_fenetre([x, y, w, h]: [f64; 4]) -> Option<f64> {
+    let moniteurs: Vec<MoniteurDit> = lire("monitors").ok()?;
+    let mut echelles = moniteurs
+        .into_iter()
+        .filter(|m| !m.disabled)
+        .filter_map(|m| {
+            let k = m.scale;
+            let [a, b, l, u] = Moniteur::from(m).cadre;
+            (x >= a && y >= b && x + w <= a + l && y + h <= b + u).then_some(k)
+        });
+    let k = echelles.next()?;
+    echelles.next().is_none().then_some(k)
+}

@@ -374,6 +374,7 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
             approbation: None,
             masque_verifie: None,
             conflit: false,
+            parcours: Default::default(),
             ajout: None,
             zone: None,
         }],

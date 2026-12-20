@@ -15,7 +15,7 @@ pub(super) fn intact(guide: &Guide) -> bool {
 }
 
 impl Dialogue {
-    fn proposition(&self) -> Option<Guide> {
+    pub(super) fn proposition(&self) -> Option<Guide> {
         let mut g = self.atelier.version.as_ref()?.guide.clone();
         g.titre = self.titre_ou_defaut();
         g.terme = tr().mode_operatoire.etape.into();
@@ -26,6 +26,7 @@ impl Dialogue {
             .map(|e| {
                 let mut info = e.suivi.as_ref()?.info.clone();
                 info.legende = e.legende.clone();
+                info.parcours = e.parcours.clone();
                 Some(info)
             })
             .collect::<Option<_>>()?;

@@ -590,3 +590,10 @@ pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> 
     let image = super::attendre(&depuis, fil, Duration::from_secs(10))?;
     ImageRvba::new(image.largeur, image.hauteur, image.octets).map_err(|e| e.to_string())
 }
+
+pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
+    let hwnd = HWND(cible.id.parse::<usize>().ok()? as *mut std::ffi::c_void);
+    let ppp = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+    let [_, _, l, h] = cible.cadre;
+    (ppp > 0).then_some(([l as u32, h as u32], ppp as f64 / 96.))
+}

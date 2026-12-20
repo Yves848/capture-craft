@@ -33,6 +33,7 @@ impl Etape {
     pub fn nouvelle(fiche: Fiche, nom: String) -> Self {
         Self {
             id: identifiant(),
+            parcours: Default::default(),
             fiche,
             nom,
             legende: String::new(),
@@ -65,6 +66,8 @@ pub(super) struct Version {
 
 #[derive(Default)]
 pub(super) struct Atelier {
+    pub lecteur: Option<super::lecture::Lecteur>,
+    pub parcours: Option<super::parcours::Auteur>,
     pub correction: Option<super::corriger::Correction>,
     pub procedure: Option<super::procedure::Session>,
     pub version: Option<Version>,
@@ -382,6 +385,7 @@ pub(super) fn sauver(
                     approbation: None,
                     masque_verifie: None,
                     conflit: false,
+                    parcours: etape.parcours.clone(),
                     ajout: None,
                     zone: etape
                         .variante
@@ -391,6 +395,7 @@ pub(super) fn sauver(
                 }
             };
             info.legende = etape.legende.clone();
+            info.parcours = etape.parcours.clone();
             if valider {
                 if info.analyser(None).1.is_some() || !source_intacte(&info) {
                     return Err(t.revision_requise.into());
@@ -438,6 +443,7 @@ impl Dialogue {
                 };
                 Etape {
                     id: info.id.clone(),
+                    parcours: info.parcours.clone(),
                     nom: info.nom.clone(),
                     legende: info.legende.clone(),
                     fiche: f,
@@ -541,6 +547,7 @@ impl Dialogue {
             && self.etapes.iter().zip(&v.guide.etapes).all(|(e, info)| {
                 e.id == info.id
                     && e.legende == info.legende
+                    && e.parcours == info.parcours
                     && e.suivi.as_ref().is_some_and(|s| {
                         s.incident.is_none()
                             && s.info.analyser(None).1.is_none()

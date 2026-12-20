@@ -17,7 +17,9 @@
 
 mod actualiser;
 mod corriger;
+mod lecture;
 mod markdown;
+mod parcours;
 mod procedure;
 mod revision;
 mod versions;
@@ -44,6 +46,7 @@ use crate::textes;
 #[derive(Clone, Debug)]
 pub struct Etape {
     id: String,
+    parcours: ccraft_coeur::guide::parcours::Parcours,
     suivi: Option<versions::Suivi>,
     variante: Option<crate::actualisation::Prise>,
     pub fiche: Fiche,
@@ -192,6 +195,12 @@ impl Dialogue {
         configuration: &Partage,
     ) -> Option<Issue> {
         self.suivre_version(inventaire, configuration);
+        if self.suivre_lecture(ctx, configuration) {
+            return None;
+        }
+        if self.suivre_parcours(ctx, configuration) {
+            return None;
+        }
         if self.suivre_correction(ctx, configuration) {
             return None;
         }
@@ -277,7 +286,15 @@ impl Dialogue {
                     self.previsualiser(ui, apercus);
                 } else {
                     egui::ScrollArea::vertical()
-                        .max_height((ctx.content_rect().height() - 410.).clamp(120., 480.))
+                        .max_height(
+                            (ctx.content_rect().height()
+                                - if self.atelier.version.is_some() {
+                                    484.
+                                } else {
+                                    382.
+                                })
+                            .clamp(98., 480.),
+                        )
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             let total = self.etapes.len();

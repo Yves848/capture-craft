@@ -162,16 +162,6 @@ impl Dialogue {
             {
                 self.sauvegarder(ui.ctx(), c, false);
             }
-            if self.atelier.version.is_some()
-                && ui
-                    .add_enabled(
-                        restant == 0 && !self.etapes.is_empty(),
-                        egui::Button::new(t.approuver),
-                    )
-                    .clicked()
-            {
-                self.sauvegarder(ui.ctx(), c, true);
-            }
         });
         if !self.etapes.is_empty() && ouvrir.is_some() {
             self.atelier.remplacement = ouvrir.take();
@@ -241,6 +231,37 @@ impl Dialogue {
                     .clicked()
                 {
                     self.atelier.apercu = !self.atelier.apercu;
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                let action = if self.version_prete() {
+                    tr().lecture_guide.lire
+                } else {
+                    tr().lecture_guide.apercu
+                };
+                if composants::bouton_secondaire(ui, action).clicked() {
+                    self.ouvrir_lecture();
+                }
+                if composants::bouton_principal(
+                    ui,
+                    None,
+                    t.approuver,
+                    restant == 0 && !self.etapes.is_empty() && !self.version_prete(),
+                    None,
+                    None,
+                )
+                .clicked()
+                {
+                    self.sauvegarder(ui.ctx(), c, true);
+                }
+                if ui
+                    .add_enabled(
+                        !self.etapes.is_empty(),
+                        egui::Button::new(tr().lecture_guide.titre),
+                    )
+                    .clicked()
+                {
+                    self.atelier.parcours = Some(Default::default());
                 }
             });
             self.commandes_texte(ui);
