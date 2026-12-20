@@ -1207,13 +1207,7 @@ fn action_principale(ui: &mut Ui, action: &Action) -> egui::Response {
     let ctx = ui.ctx().clone();
     let peintre = ui.painter();
     let blanc = egui::Color32::WHITE;
-    let halo = egui::Shadow {
-        offset: [0, 8],
-        blur: 24,
-        spread: 0,
-        color: egui::Color32::from_rgb(0x0b, 0x4b, 0xbd).gamma_multiply(0.4),
-    };
-    peintre.add(halo.as_shape(cadre, egui::CornerRadius::same(14)));
+    flottant::poser_le_halo(peintre, cadre, 14);
     flottant::poser_le_plein(peintre, cadre, 14, t, presse);
     let rond = Rect::from_center_size(
         egui::pos2(cadre.left() + 18.0 + 24.0, cadre.center().y),
@@ -1242,12 +1236,12 @@ fn action_principale(ui: &mut Ui, action: &Action) -> egui::Response {
     let gras = apparence::gras(m.texte + 3.0);
     let nom = composants::ligne_coupee(&ctx, &action.nom, gras, blanc, largeur);
     let police = egui::FontId::proportional(m.texte);
-    let second = egui::Color32::from_rgb(0xdb, 0xe9, 0xff);
-    let detail = composants::ligne_coupee(&ctx, &action.detail, police, second, largeur);
+    // Blanc, comme le nom : une encre plus douce ne se lirait plus sur le haut du dégradé.
+    let detail = composants::ligne_coupee(&ctx, &action.detail, police, blanc, largeur);
     let y = cadre.center().y - (nom.size().y + 3.0 + detail.size().y) / 2.0;
     let dessous = y + nom.size().y + 3.0;
     peintre.galley(egui::pos2(x, y), nom, blanc);
-    peintre.galley(egui::pos2(x, dessous), detail, second);
+    peintre.galley(egui::pos2(x, dessous), detail, blanc);
     reponse
 }
 

@@ -60,7 +60,7 @@ use crate::textes::{self, Textes};
 const DELAI_D_ENREGISTREMENT: Duration = Duration::from_millis(600);
 /// La capture inventée de l'aperçu.
 const EXEMPLE: (u32, u32) = (1280, 800);
-/// La hauteur d'une rubrique ; la place de sa tuile avant son nom, et l'air après lui.
+/// La hauteur d'une rubrique ; la place de son badge avant son nom, et l'air après lui.
 const RUBRIQUE: f32 = 38.0;
 const AVANT_LE_NOM: f32 = 45.0;
 const APRES_LE_NOM: f32 = 8.0;

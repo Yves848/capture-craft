@@ -1,11 +1,11 @@
 //! Les contrôles ordinaires de l'application, de nuit et de la même forme sous les trois systèmes
 //! (issue #89, ADR 0066) : petit bouton d'icône, boutons de texte, pastille de couleur, touche de
-//! clavier, champ de recherche, dialogues, bandeau des messages. Les tuiles d'outils, elles, sont
+//! clavier, champ de recherche, dialogues, bandeau des messages. Les boutons d'outils, eux, sont
 //! dans `flottant`.
 //!
-//! Un bouton d'icône anime son icône au survol — l'avancement passe de 0 à 1 en 180 ms,
-//! revient en 140 ms — et l'enfonce d'un rien quand on appuie ; d'un coup si le système
-//! demande de réduire les animations.
+//! Au survol, un fond paraît sous le bouton et son icône s'éclaircit, en 180 ms ; il s'en va en 140
+//! ms. D'un coup si le système demande de réduire les animations. L'icône, elle, ne bouge pas : elle
+//! ne se montre nette qu'aux tailles où elle est dessinée (ADR 0067).
 
 use std::time::{Duration, Instant};
 
@@ -44,9 +44,8 @@ pub fn relancer(ctx: &egui::Context, cible: bool, t: f32) {
 }
 
 /// Le cadre d'une icône de `taille`, au milieu de `cadre` et calé sur les pixels de l'écran.
-pub fn cadre_d_icone(ui: &Ui, cadre: Rect, taille: Vec2, presse: f32) -> Rect {
+pub fn cadre_d_icone(ui: &Ui, cadre: Rect, taille: Vec2) -> Rect {
     let ppp = ui.ctx().pixels_per_point();
-    let taille = taille * (1.0 - 0.08 * presse);
     let coin = cadre.center() - taille / 2.0;
     let coin = egui::pos2((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
     Rect::from_min_size(coin, taille)
@@ -102,7 +101,7 @@ fn icone_confirmee(ctx: &egui::Context, cle: Option<Id>, icone: Icone) -> (Icone
     let entree = apparence::duree(0.22);
     let sortie = apparence::duree(0.2);
     let t = if entree > 0.0 && ecoule < entree {
-        easing::back_out(ecoule / entree)
+        easing::cubic_out(ecoule / entree)
     } else if sortie > 0.0 && ecoule > DUREE_COCHE - sortie {
         (DUREE_COCHE - ecoule) / sortie
     } else {
@@ -118,20 +117,17 @@ pub fn dessiner_icone(
     cle: Option<Id>,
     cadre: Rect,
     taille: Vec2,
-    presse: f32,
     icone: Icone,
     couleur: Color32,
     fond: Color32,
 ) {
+    let carre = cadre_d_icone(ui, cadre, taille);
     let (montree, coche) = icone_confirmee(ui.ctx(), cle, icone);
     // Un bouton dont l'icône est une coche la montre comme une autre.
     if montree != icone {
-        let echelle = 0.7 + 0.3 * coche.clamp(0.0, 1.2);
-        let carre = cadre_d_icone(ui, cadre, taille * echelle, 0.0);
         let couleur = couleur.gamma_multiply(coche.clamp(0.0, 1.0));
         icones::dessiner(ui.painter(), carre, Icone::Coche, couleur, fond);
     } else {
-        let carre = cadre_d_icone(ui, cadre, taille, presse);
         icones::dessiner(ui.painter(), carre, icone, couleur, fond);
     }
 }
@@ -181,7 +177,7 @@ pub fn bouton_icone(
         (true, false) => apparence::melange(j.icone, j.texte, t),
     };
     let taille = Vec2::splat(m.icone);
-    dessiner_icone(ui, None, cadre, taille, presse, icone, couleur, fond);
+    dessiner_icone(ui, None, cadre, taille, icone, couleur, fond);
     infobulle(reponse, nom, raccourci)
 }
 
@@ -435,7 +431,7 @@ fn bouton_texte(
             Vec2::splat(cote_icone),
         );
         let taille = Vec2::splat(cote_icone);
-        dessiner_icone(ui, None, carre, taille, presse, icone, encre, fond);
+        dessiner_icone(ui, None, carre, taille, icone, encre, fond);
         x += largeur_icone;
     }
     ui.painter().text(

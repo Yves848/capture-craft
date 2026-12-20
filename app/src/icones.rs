@@ -24,11 +24,9 @@ pub enum Icone {
     Masque,
     /// L'outil des étapes numérotées : un cercle et son numéro, qui passe au suivant.
     Numero,
-    /// L'outil projecteur (issue #44) : une image voilée, percée d'une tache de lumière qui
-    /// glisse au survol.
+    /// L'outil projecteur (issue #44) : une image voilée, percée d'une tache de lumière.
     Projecteur,
-    /// L'outil loupe (issue #44) : un détail, et la lentille qui l'agrandit — elle grossit
-    /// au survol.
+    /// L'outil loupe (issue #44) : un détail, et la lentille qui l'agrandit.
     Loupe,
     Ouvrir,
     Enregistrer,
@@ -89,7 +87,7 @@ pub enum Icone {
     /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
     /// elle ne fait pas de geste.
     Chercher,
-    /// L'outil cadre (issue #18) : un tableau dans son cadre, qui s'élargit au survol.
+    /// L'outil cadre (issue #18) : un tableau dans son cadre.
     Cadre,
     /// L'outil « recadrer » (issue #83) : les deux équerres d'un recadreur, qui se referment au
     /// survol.
@@ -135,8 +133,7 @@ pub enum Icone {
     Grossissement(u8),
     /// Le style de cadre « fond » (issue #44) : la capture posée sur un dégradé.
     Fond,
-    /// L'outil bulle (issue #46) : une bulle de bande dessinée, où s'écrivent trois points
-    /// au survol.
+    /// L'outil bulle (issue #46) : une bulle de bande dessinée.
     Phylactere,
     /// Les réglages de la bulle : sa forme (0 arrondie, 1 rectangle, 2 ovale, 3 nuage,
     /// 4 cri), sa queue (0 pointe, 1 courbe, 2 pensée, 3 trait), son habillage (0 bord,

@@ -315,7 +315,7 @@ pub struct Allure {
     pub mesures: Mesures,
     /// La couleur d'accentuation du système.
     pub accent: Color32,
-    /// Le système demande de réduire les animations : les gestes des icônes, les fondus et
+    /// Le système demande de réduire les animations : les survols, les fondus et
     /// les glissements deviennent des changements d'un coup.
     pub mouvement_reduit: bool,
 }

@@ -24,12 +24,13 @@ use ccraft_coeur::{
     deja_masquee, proposer,
 };
 use eframe::egui::{
-    self, Align, Color32, Frame, Layout, Margin, Painter, Rect, RichText, Shape, Stroke,
+    self, Align, Color32, FontId, Frame, Layout, Margin, Painter, Rect, RichText, Shape, Stroke,
     StrokeKind, Vec2,
 };
 
 use crate::apparence;
 use crate::composants;
+use crate::formulaire;
 use crate::icones::Icone;
 use crate::langue::tr;
 use crate::modele::Motif;
@@ -38,6 +39,8 @@ use crate::modele::Motif;
 pub const LARGEUR: f32 = 300.0;
 /// Sa marge intérieure.
 const MARGE: i8 = 12;
+/// Le retrait des propositions sous la case de leur genre : sa case, et l'air après elle.
+const RETRAIT: i8 = 27;
 /// Le plus de caractères d'une proposition que montre une ligne de la liste.
 const CARACTERES_MAX: usize = 36;
 
@@ -356,25 +359,20 @@ impl Masquage {
             }
             let mut toutes = indices.iter().all(|&i| self.propositions()[i].cochee);
             let nom = (t.genre_et_nombre)(t.genres[rang], indices.len());
-            if ui
-                .checkbox(
-                    &mut toutes,
-                    RichText::new(nom).font(apparence::gras(m.texte)),
-                )
-                .changed()
-            {
+            if formulaire::case(ui, &mut toutes, &nom, apparence::gras(m.texte)).changed() {
                 genres.push((genre, toutes));
             }
-            ui.indent(("masquage-assiste", genre), |ui| {
+            let retrait = Margin {
+                left: RETRAIT,
+                ..Margin::ZERO
+            };
+            Frame::new().inner_margin(retrait).show(ui, |ui| {
                 for &i in &indices {
                     let p = &self.propositions()[i];
                     let mut cochee = p.cochee;
-                    let reponse = ui.checkbox(
-                        &mut cochee,
-                        RichText::new(abrege(&p.proposition.texte))
-                            .monospace()
-                            .color(j.texte),
-                    );
+                    let texte = abrege(&p.proposition.texte);
+                    let police = FontId::monospace(m.petit);
+                    let reponse = formulaire::case(ui, &mut cochee, &texte, police);
                     if reponse.changed() {
                         basculer.push(i);
                     }
@@ -397,8 +395,13 @@ impl Masquage {
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(t.masquer_par).color(j.texte));
-            ui.radio_value(&mut self.motif, Motif::Mosaique, t.mosaique);
-            ui.radio_value(&mut self.motif, Motif::Aplat, t.aplat);
+            const MOTIFS: [Motif; 2] = [Motif::Mosaique, Motif::Aplat];
+            let actif = MOTIFS.iter().position(|m| *m == self.motif);
+            let noms = [t.mosaique, t.aplat];
+            let choix = formulaire::segments(ui, "motif", &noms, actif.unwrap_or(MOTIFS.len()));
+            if let Some(rang) = choix {
+                self.motif = MOTIFS[rang];
+            }
         });
         ui.add_space(8.0);
         let cochees = self.zones_cochees().len();

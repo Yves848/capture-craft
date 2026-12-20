@@ -1176,7 +1176,7 @@ impl Appli {
                 }
                 if let Some(refus) = &refus {
                     ui.add_space(6.0);
-                    ui.label(RichText::new(refus).color(j.erreur));
+                    composants::echec(ui, refus);
                 }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
@@ -3158,14 +3158,13 @@ impl Appli {
         let Some(m) = &mut self.masquage else {
             return;
         };
-        let j = apparence::jetons();
         let mut ouvert = true;
         let mut demande = None;
         egui::Panel::right("masquage-assiste")
             .default_size(masquage_assiste::LARGEUR)
             .size_range(masquage_assiste::LARGEUR..=2.0 * masquage_assiste::LARGEUR)
             .drag_to_open(false)
-            .frame(Frame::new().fill(j.chrome))
+            .frame(Frame::new())
             .show_collapsible(ui, &mut ouvert, |ui| demande = m.afficher(ui));
         match demande {
             Some(masquage_assiste::Demande::Fermer) => self.masquage = None,
@@ -3211,7 +3210,6 @@ impl Appli {
     }
 
     fn tiroir_des_tampons(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons();
         let mut ouvert = self.outil == Outil::Tampon;
         let (detourage, capture) = (self.reglages.detourer, self.capture.is_some());
         let tiroir = &mut self.tampons;
@@ -3219,7 +3217,7 @@ impl Appli {
             .default_size(tampons::LARGEUR_DU_TIROIR)
             .size_range(tampons::LARGEUR_DU_TIROIR..=2.0 * tampons::LARGEUR_DU_TIROIR)
             .drag_to_open(false)
-            .frame(Frame::new().fill(j.chrome))
+            .frame(Frame::new())
             .show_collapsible(ui, &mut ouvert, |ui| {
                 tiroir.afficher(ui, detourage, capture);
             });
@@ -3512,7 +3510,7 @@ impl Appli {
         let t = ctx.animate_bool_with_time_and_easing(
             composants::id_d_animation("depot"),
             survol,
-            0.18,
+            apparence::duree(0.18),
             emath::easing::cubic_out,
         );
         composants::relancer(&ctx, survol, t);
@@ -4240,7 +4238,8 @@ impl Appli {
         // ou, près d'un bord, l'y accoler (ADR 0036). Le pointeur se lit du système à chaque
         // image : la fenêtre ne reçoit pas ses mouvements pendant un glisser.
         let depot = !sur_l_ecran && ctx.input(|i| !i.raw.hovered_files.is_empty());
-        let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, 0.16);
+        let duree = apparence::duree(0.16);
+        let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, duree);
         composants::relancer(&ctx, depot, t);
         if t > 0.0 {
             let pointeur = depot
@@ -4261,7 +4260,7 @@ impl Appli {
             let pres = ctx.animate_bool_with_time(
                 composants::id_d_animation("depot-bord"),
                 cote.is_some(),
-                0.12,
+                apparence::duree(0.12),
             );
             let style = apparence::gras(apparence::mesures().texte + 2.0);
             if let Some(montre) = memoire.filter(|_| pres > 0.0) {

@@ -117,6 +117,7 @@ const PRINCIPAL: [Color32; 2] = [
     Color32::from_rgb(0x3b, 0x93, 0xff),
     Color32::from_rgb(0x14, 0x68, 0xee),
 ];
+const HALO: Color32 = Color32::from_rgb(0x0b, 0x4b, 0xbd);
 
 /// Les teintes des listes — un projet, une rubrique, une action : le bleu de ce qu'on prend, le
 /// violet de ce qu'on écrit, la sarcelle et la menthe de ce qu'on range, le gris du reste.
@@ -278,6 +279,17 @@ fn poser_le_principal(peintre: &Painter, cadre: Rect, e: Etat) {
         return;
     }
     poser_le_plein(peintre, cadre, ARRONDI, e.survol, e.presse);
+}
+
+/// Le halo de ce qui est mis en avant dans une fenêtre : l'action principale de l'accueil.
+pub fn poser_le_halo(peintre: &Painter, cadre: Rect, rayon: u8) {
+    let halo = Shadow {
+        offset: [0, 8],
+        blur: 24,
+        spread: 0,
+        color: HALO.gamma_multiply(0.4),
+    };
+    peintre.add(halo.as_shape(cadre, CornerRadius::same(rayon)));
 }
 
 /// Le bleu d'une action principale, dans `cadre` : celle d'une barre, ou le bouton par défaut
@@ -592,16 +604,7 @@ impl<'a> Bouton<'a> {
             place.max.x = place.min.x + ICONE_DU_PRINCIPAL;
             self.ecrire_le_nom(ui, place.right() + AIR_DU_PRINCIPAL, cadre, t.encre);
         }
-        composants::dessiner_icone(
-            ui,
-            self.cle,
-            place,
-            cote,
-            etat.presse,
-            self.icone,
-            t.encre,
-            dessous(&t),
-        );
+        composants::dessiner_icone(ui, self.cle, place, cote, self.icone, t.encre, dessous(&t));
         composants::infobulle(reponse, self.detail.unwrap_or(self.nom), self.raccourci)
     }
 
@@ -664,7 +667,7 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
     poser(ui.painter(), cadre, ARRONDI, &t);
     let place = cadre.with_max_x(cadre.right() - CHEVRON);
     let icone = |icone, place, taille| {
-        let carre = composants::cadre_d_icone(ui, place, taille, etat.presse);
+        let carre = composants::cadre_d_icone(ui, place, taille);
         icones::dessiner(ui.painter(), carre, icone, t.encre, dessous(&t));
     };
     match apercu {
