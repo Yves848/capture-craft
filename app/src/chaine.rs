@@ -125,6 +125,27 @@ pub struct Suite {
 }
 
 impl Suite {
+    /// La capture garde les garanties demandées avant le délai de prise.
+    fn proteger(mut self, profils: &ccraft_coeur::Profils) -> Self {
+        let i = self.profil.unwrap_or(profils.actif);
+        if i == ccraft_coeur::CONFIDENTIEL {
+            self.profil = Some(i);
+            self.actions = Actions::default();
+        } else if profils
+            .liste
+            .get(i)
+            .is_some_and(|p| !p.partage.sur_demande())
+        {
+            self.profil = Some(i);
+            self.actions.sur_l_ecran = true;
+        }
+        self
+    }
+
+    fn confidentielle(self) -> bool {
+        self.profil == Some(ccraft_coeur::CONFIDENTIEL)
+    }
+
     /// Ce que fait chaque capture : la zone, et ce que disent les réglages.
     pub fn ordinaire(actions: Actions) -> Suite {
         Suite {
@@ -1131,6 +1152,7 @@ impl Chaine {
         if self.etat.ecran_fige() {
             return;
         }
+        let suite = suite.proteger(&self.configuration.profils());
         // Une capture déjà demandée garde d'où elle l'a été ; le geste le plus récent dit ce
         // qui la suivra.
         let depuis_l_accueil = match self.capture_differee {
@@ -1159,13 +1181,35 @@ impl Chaine {
     }
 
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool, suite: Suite) {
+        let suite = suite.proteger(&self.configuration.profils());
         let mode = match suite.cible {
             Cible::Selection(mode) => mode,
             Cible::EcranEntier => {
                 // Sans sélection : l'écran du pointeur, tout entier, se range aussitôt.
                 match preparer(self.capteur.as_ref(), Local::now()) {
-                    Ok(preparation) => {
+                    Ok(mut preparation) => {
                         let (indice, zone) = ecran_entier(&preparation);
+                        if suite.confidentielle() || self.configuration.profils().controle_requis()
+                        {
+                            if let Err(e) = plateforme::preparer_la_selection(
+                                preparation.ecrans.iter().map(|f| &f.ecran),
+                                indice,
+                            ) {
+                                preparation.avertissements.push(e);
+                            }
+                            plateforme::au_premier_plan();
+                            self.annoter_sur_l_ecran(
+                                ctx,
+                                preparation,
+                                None,
+                                indice,
+                                zone,
+                                None,
+                                suite,
+                                depuis_l_accueil,
+                            );
+                            return;
+                        }
                         self.ranger(
                             ctx,
                             preparation,
@@ -1316,7 +1360,11 @@ impl Chaine {
                 Action::Choisie(_) | Action::Ecran | Action::Fenetre { .. }
             ))
         );
-        let sur_place = choisie && !presse_papiers && suite.actions.sur_l_ecran;
+        let prive = suite.confidentielle()
+            || (suite.profil.is_none() && self.configuration.profils().confidentiel());
+        let texte_prive = prive && matches!(decision, Some((_, Action::Texte { .. })));
+        let sur_place =
+            texte_prive || (choisie && (prive || (!presse_papiers && suite.actions.sur_l_ecran)));
         if !sur_place && !matches!(decision, None | Some((_, Action::Rien))) {
             plateforme::fermer_la_selection();
         }
@@ -1338,7 +1386,13 @@ impl Chaine {
                     zone,
                     sur_une_ligne,
                 },
-            )) => self.lire(ctx, indice, zone, sur_une_ligne),
+            )) => {
+                if prive {
+                    self.choisir(ctx, indice, zone, None, false)
+                } else {
+                    self.lire(ctx, indice, zone, sur_une_ligne)
+                }
+            }
             Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
@@ -1382,17 +1436,21 @@ impl Chaine {
         };
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
-        if presse_papiers {
-            self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
-            return;
-        }
+        let suite = suite.proteger(&self.configuration.profils());
         // Seule une sélection validée active le profil du préréglage.
         if let Some(rang) = suite.profil {
             let mut profils = self.configuration.profils();
             profils.actif = rang;
             if let Err(raison) = self.configuration.enregistrer_les_profils(&profils) {
+                plateforme::fermer_la_selection();
                 self.signaler((tr().profils.echec)(&raison));
+                self.montrer_l_accueil(ctx);
+                return;
             }
+        }
+        if presse_papiers && !suite.confidentielle() {
+            self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
+            return;
         }
         // Sur l'écran figé (ADR 0060) : la fenêtre de cet écran reste, et c'est elle qui montre
         // la session.
@@ -1434,6 +1492,11 @@ impl Chaine {
         suite: Suite,
         depuis_l_accueil: bool,
     ) {
+        if suite.confidentielle() || self.configuration.profils().controle_requis() {
+            self.signaler(tr().partage.impossible);
+            self.montrer_l_accueil(ctx);
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
             // Dans le projet en cours (ADR 0045).
@@ -2666,7 +2729,7 @@ fn copier_l_entree(
         entree,
         &configuration.tampon(SortieDeLImage::Enregistrement),
     )
-    .and_then(|sortie| sortie.copier(ctx, &tampon));
+    .and_then(|sortie| sortie.copier_controlee(ctx, configuration));
     pile::message_de_la_copie(copie, &tampon)
 }
 
@@ -2782,6 +2845,32 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    #[test]
+    fn une_capture_confidentielle_garde_la_main_meme_prise_en_plein_ecran() {
+        let mut profils = ccraft_coeur::Profils::default();
+        let rapide = Suite {
+            profil: None,
+            cible: Cible::EcranEntier,
+            actions: Actions {
+                copier: true,
+                vignette: true,
+                annoter: true,
+                sur_l_ecran: false,
+            },
+        };
+        assert_eq!(rapide.proteger(&profils), rapide);
+        profils.actif = ccraft_coeur::CONFIDENTIEL;
+        let protegee = rapide.proteger(&profils);
+        profils.actif = 0;
+        assert!(protegee.proteger(&profils).confidentielle());
+        assert_eq!(protegee.actions, Actions::default());
+        let par_prereglage = Suite {
+            profil: Some(ccraft_coeur::CONFIDENTIEL),
+            ..rapide
+        };
+        assert_eq!(par_prereglage.proteger(&profils), protegee);
+    }
 
     // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
 

@@ -361,10 +361,10 @@ filigranes : au-delà, l'écart s'élargit.
 ## Les profils d’annotation
 
 Le champ facultatif `profils` contient `actif`, le rang à partir de zéro, et `liste`.
-Les trois premiers profils se nomment `Ticket`, `Documentation` et `Complet`, dans cet
+Les quatre premiers profils se nomment `Ticket`, `Documentation`, `Complet` et `Confidentiel`, dans cet
 ordre. Vingt profils personnels peuvent suivre. Le nom est unique sans égard à la
 casse, sans espace aux extrémités ni caractère de contrôle et comporte de 1 à 40
-caractères. Le nom anglais `Full` est réservé.
+caractères. Les noms anglais `Full` et `Confidential` sont réservés.
 
 Chaque entrée comporte `nom` et `outils`, une liste ordonnée sans doublon parmi
 `selection`, `fleche`, `ligne`, `rectangle`, `ellipse`, `crayon`, `surligneur`,
@@ -374,6 +374,24 @@ peut conserver ses `styles` sous la forme d’un thème complet. Sans ce champ, 
 prend le thème en cours. Les thèmes enregistrés restent indépendants.
 
 Le champ facultatif `profil` d’un préréglage désigne un rang de cette liste.
-Sans le champ `profils`, les rangs 0, 1 et 2 restent disponibles. Un rang inconnu,
+Sans le champ `profils`, les rangs 0 à 3 restent disponibles. Un rang inconnu,
 un outil inconnu ou un doublon fait refuser la configuration. Les réglages
 d’origine continuent de s’écrire dans leur ancienne version.
+
+### Règles de partage
+
+Le champ facultatif `partage` de chaque profil accepte `ouverture` (`sur_demande`,
+`sur_alerte` ou `toujours`) et cinq booléens. Chaque valeur vraie bloque la sortie
+si le risque correspondant est constaté. La valeur fausse prévient dans l’aperçu.
+
+| Champ | Risque |
+| --- | --- |
+| `secret` | Le rendu contient encore une information potentiellement sensible. |
+| `pixelisation` | Un masque visible conserve un échantillon de l’image. |
+| `filigrane` | Les destinations diffèrent ou le filigrane est illisible. |
+| `coupure` | Le cadrage coupe une annotation. |
+| `lecture` | Le texte n’a pas pu être vérifié. |
+
+En l’absence de règles, l’ouverture est à la demande sans blocage. Le profil fourni
+Confidentiel impose toujours l’aperçu. Il bloque par défaut les secrets détectés et la
+pixelisation. Un changement de profil conserve ses protections pour la capture en cours.

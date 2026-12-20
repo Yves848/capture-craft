@@ -214,6 +214,7 @@ use crate::textes;
 use crate::volante::Volante;
 use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 
+pub(crate) mod partage;
 mod profils;
 pub mod sur_l_ecran;
 pub(crate) use profils::nom_du_profil;
@@ -276,6 +277,8 @@ struct Capture {
     /// Une capture faite pour le presse-papiers seulement (issue #73), que rien n'a encore
     /// écrite. `None` une fois enregistrée dans la bibliothèque.
     volante: Option<EnMemoire>,
+    /// Ne peut que devenir plus restrictif au cours de cette capture.
+    confidentielle: bool,
 }
 
 /// Une capture faite pour le presse-papiers seulement, ouverte dans l'éditeur (issue #73,
@@ -314,6 +317,7 @@ impl Capture {
             commandes: Vec::new(),
             main: false,
             volante: None,
+            confidentielle: false,
         }
     }
 
@@ -387,10 +391,12 @@ enum SuiteDuDialogue {
     /// Placer l'image collée, l'enregistrer, puis faire ce qui attendait qu'elle le soit.
     Enregistrer(Option<EnAttente>),
     /// Écrire cette image, aplatie quand on l'a demandée, au filigrane de ce tampon.
-    Exporter(ImageRvba, Tampon),
+    Exporter(ImageRvba, Tampon, u64),
 }
 
 pub struct Appli {
+    contexte: egui::Context,
+    controle_en_cours: Arc<std::sync::Mutex<()>>,
     /// La fenêtre où il se dessine : la sienne, ou celle de l'écran figé.
     fenetre: egui::ViewportId,
     /// Sur l'écran figé (ADR 0060) : sans fenêtre à lui, sans fichier et sans bibliothèque.
@@ -405,6 +411,7 @@ pub struct Appli {
     styles: Styles,
     profils: ccraft_coeur::Profils,
     personnalisation: Option<profils::Personnalisation>,
+    apercu_partage: Option<partage::Verification>,
     /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
     /// « Enregistrer dans » remplace, et à quoi les styles se comparent.
     theme: Theme,
@@ -497,6 +504,8 @@ impl Appli {
                 .unwrap_or(&theme),
         );
         Appli {
+            contexte: ctx.clone(),
+            controle_en_cours: Arc::default(),
             fenetre,
             session: None,
             rendeur: Rendeur::lancer(ctx.clone(), fenetre),
@@ -506,6 +515,7 @@ impl Appli {
             styles,
             profils,
             personnalisation: None,
+            apercu_partage: None,
             theme,
             themes,
             generation_des_themes,
@@ -708,6 +718,7 @@ impl Appli {
                 capture.volante = en_memoire;
                 self.capture = Some(capture);
                 self.dire(texte);
+                self.proteger_la_capture();
             }
             Err(erreur) => self.signaler((tr().editeur.impossible_d_ouvrir)(&erreur)),
         }
@@ -749,8 +760,13 @@ impl Appli {
                         let ensuite = ensuite.filter(|_| self.apres_le_dialogue.is_none());
                         self.placer_et_enregistrer(&chemin, ensuite)
                     }
-                    SuiteDuDialogue::Exporter(image, tampon) => {
-                        self.ecrire_l_export(&chemin, &image, &tampon)
+                    SuiteDuDialogue::Exporter(image, tampon, generation) => {
+                        if self.configuration.generation() != generation {
+                            self.signaler(tr().partage.revoir);
+                            self.ouvrir_apercu(partage::But::Exporter);
+                        } else {
+                            self.ecrire_l_export(&chemin, &image, &tampon);
+                        }
                     }
                 }
             }
@@ -792,6 +808,10 @@ impl Appli {
     /// Enregistre, puis fait `ensuite` — tout de suite, ou une fois qu'on a dit où. Un échec,
     /// ou un dialogue annulé, y renonce.
     fn enregistrer_puis(&mut self, ensuite: Option<EnAttente>) -> bool {
+        if self.confidentielle() {
+            self.ouvrir_apercu(partage::But::Exporter);
+            return false;
+        }
         // Sur l'écran figé, ranger finit la session : c'est la chaîne qui écrit.
         if self.session.is_some() {
             self.finir(sur_l_ecran::Issue::Ranger);
@@ -911,20 +931,28 @@ impl Appli {
         if self.dialogue_ouvert() {
             return;
         }
+        if self.controler_la_sortie(partage::But::Exporter) {
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let Some(image) = self.aplatie(&tampon) else {
             return;
         };
-        let Some(capture) = &self.capture else {
-            return;
-        };
+        self.exporter_le_rendu(image, tampon);
+    }
+
+    fn exporter_le_rendu(&mut self, image: ImageRvba, tampon: Tampon) {
+        let Some(capture) = &self.capture else { return };
         let demande = dialogues::Demande::enregistrer(
             tr().editeur.exporter_l_image_annotee,
             &capture.ouvert.nom_d_export(),
             tr().commun.image_png,
         )
         .depuis(capture.ouvert.dossier());
-        self.demander(demande, SuiteDuDialogue::Exporter(image, tampon));
+        self.demander(
+            demande,
+            SuiteDuDialogue::Exporter(image, tampon, self.configuration.generation()),
+        );
     }
 
     fn ecrire_l_export(&mut self, chemin: &Path, image: &ImageRvba, tampon: &Tampon) {
@@ -948,15 +976,27 @@ impl Appli {
 
     /// Copie l'image annotée. Rend vrai si elle l'est ; un échec se dit.
     fn copier(&mut self, ctx: &egui::Context) -> bool {
+        if self.controler_la_sortie(partage::But::Copier) {
+            return false;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Copie);
         let Some(image) = self.aplatie(&tampon) else {
             return false;
         };
+        self.copier_le_rendu(ctx, &image, &tampon)
+    }
+
+    fn copier_le_rendu(&mut self, ctx: &egui::Context, image: &ImageRvba, tampon: &Tampon) -> bool {
         let Some(capture) = &mut self.capture else {
             return false;
         };
         let nom = capture.ouvert.nom_d_export();
-        match copier_l_image(ctx, &image, &nom) {
+        let copie = if capture.confidentielle {
+            plateforme::copier_image_en_memoire(ctx, image)
+        } else {
+            copier_l_image(ctx, image, &nom)
+        };
+        match copie {
             Ok(()) => {
                 // Le presse-papiers porte ce document : partir ne le recopie pas.
                 if let Some(volante) = &mut capture.volante {
@@ -965,7 +1005,7 @@ impl Appli {
                 composants::confirmer(ctx, composants::cle(COPIE));
                 let texte = configuration::avec_note(
                     tr().editeur.image_annotee_copiee,
-                    &tampon,
+                    tampon,
                     tr().editeur.colle_la,
                 );
                 if tampon.alerte() {
@@ -1352,6 +1392,9 @@ impl Appli {
         if egui::Popup::is_any_open(ctx) {
             return;
         }
+        if self.apercu_au_clavier(ctx) {
+            return;
+        }
         self.profil_au_clavier(ctx);
         // Le tiroir s'ouvre et se ferme même depuis un champ : `⌘B` n'y écrit rien.
         let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
@@ -1601,11 +1644,37 @@ impl Appli {
         if self.en_attente.is_none() || self.dialogue_ouvert() {
             return;
         }
+        if self.confidentielle() {
+            let t = &tr().partage;
+            let choix = composants::dialogue_dessine(
+                ctx,
+                Id::unique("fermer-confidentiel"),
+                t.fermeture,
+                if self.deja_enregistree() {
+                    t.existant
+                } else {
+                    t.memoire
+                },
+                [tr().editeur.exporter_en_png, t.ignorer, tr().commun.annuler],
+            );
+            if let Some(choix) = choix {
+                let suite = self.en_attente.take();
+                match choix {
+                    Reponse::Annuler => {}
+                    Reponse::Autre => self.poursuivre(suite),
+                    Reponse::Principale => self.ouvrir_apercu(partage::But::Exporter),
+                }
+            }
+            return;
+        }
         // Une capture faite pour le presse-papiers (issue #73) : en partir copie son image
         // annotée, sans rien demander. Si la copie échoue, la question d'enregistrer se pose :
         // l'annotation ne se perd pas sans qu'on l'ait choisi.
         let volante = self.capture.as_ref().is_some_and(|c| c.volante.is_some());
         if volante && !self.copie_refusee {
+            if self.controler_la_sortie(partage::But::Poursuivre) {
+                return;
+            }
             if self.copier(ctx) {
                 let en_attente = self.en_attente.take();
                 self.poursuivre(en_attente);
@@ -1736,6 +1805,7 @@ impl Appli {
                             )
                             .permis(ouverte)
                             .aide(e.copier_et_fermer_detail),
+                            partage::article(ctx).permis(ouverte),
                         ],
                     )))],
                 }),
@@ -2796,9 +2866,17 @@ impl Appli {
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
+                index: 2,
+            }
+            | Evenement::Clic {
+                cle: partage::APERCU,
+                ..
+            } => self.ouvrir_apercu(partage::But::Apercu),
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
                 ..
             } => {
-                if self.copier(ctx) {
+                if !self.controler_la_sortie(partage::But::CopierEtFermer) && self.copier(ctx) {
                     self.fermer = true;
                 }
             }
@@ -4766,6 +4844,9 @@ impl Appli {
         self.suivre_les_themes();
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
+        if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
         if self.nouveau_theme.is_none() && self.personnalisation.is_none() {

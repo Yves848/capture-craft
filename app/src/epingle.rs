@@ -554,7 +554,7 @@ impl Epingle {
             return;
         };
         let tampon = configuration.tampon(SortieDeLImage::Copie);
-        self.message = Some(match sortie.copier(ctx, &tampon) {
+        self.message = Some(match sortie.copier_controlee(ctx, configuration) {
             Ok(texte) if tampon.alerte() => Message::signaler(texte),
             Ok(texte) => Message::dire(texte),
             Err(e) => Message::signaler((tr().commun.impossible_de_copier)(&e)),

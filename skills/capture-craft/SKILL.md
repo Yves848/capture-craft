@@ -83,7 +83,9 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    son filigrane : `--filigrane` suivi de son fichier de configuration de Capture-Craft
    (`ccraft aide configuration` dit où il vit et ce qu'il contient). Depuis la version 12
    du format de configuration, ce fichier peut aussi décrire les profils d’annotation.
-   Garde-les intacts. Le profil de la barre règle les prochains gestes dans l’application.
+   Garde-les intacts, y compris les règles de partage et le profil Confidentiel.
+   Les contrôles d’avant partage se font dans l’application. La CLI ne les applique pas
+   à ta place. Ne transforme pas une capture confidentielle en document sur disque.
    Pour `ccraft rendre`, écris le style de chaque annotation dans le document.
 7. **Rends à l'utilisateur** le chemin de l'image aplatie, ce que tu as masqué, et ce qui
    reste incertain. Efface les images de travail : celles qui viennent d'un PNG montrent

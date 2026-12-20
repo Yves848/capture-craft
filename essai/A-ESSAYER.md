@@ -58,6 +58,21 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
    Pour l’essayer, utilise une copie dans un dossier de test avec la variable
    `CAPTURE_CRAFT_CONFIGURATION`. Garde tes réglages habituels séparés.
 
+### Vérifier avant partage — #93 à #96
+
+1. Dans la copie des réglages de test, désactive le filigrane à la copie. Ouvre l’aperçu
+   avec Ctrl + Maj + P ou ⌘ + Maj + P. Compare Presse-papiers et Fichier PNG. Vérifie que le
+   filigrane apparaît sur le fichier et que les repères jaunes restent hors du PNG.
+2. Compare Messagerie (320), Ticket (640), Document (960) et 100 %. Réduis la fenêtre.
+   Vérifie que le défilement donne accès à toute l’image et que son poids reste le même.
+3. Dans les profils, ouvre Vérifier avant partage. Bloque la pixelisation pour Ticket.
+   Essaie de copier puis de glisser une capture pixelisée. Remplace la pixelisation par
+   un aplat et revérifie. Si la reconnaissance de texte manque, son échec doit se lire.
+4. Avec le préréglage Vérifier en mémoire, capture une scène fictive. Change de profil,
+   puis reviens à Confidentiel. Essaie Échap, la copie et l’export séparément. Vérifie que
+   seul le PNG demandé apparaît, sans document, original, vignette ni fichier de copie.
+   L’historique du presse-papiers du système peut garder l’image.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

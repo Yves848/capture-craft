@@ -205,7 +205,10 @@ impl Chaine {
             self.configuration.clone(),
         );
         match appli {
-            Ok(appli) => {
+            Ok(mut appli) => {
+                if suite.confidentielle() {
+                    appli.imposer_la_confidentialite();
+                }
                 plateforme::ne_garder_que(fige.ecran.rang);
                 let fenetre = fige.identifiant();
                 self.etat = Etat::SurLEcran(Box::new(Annotation {
@@ -318,6 +321,13 @@ impl Chaine {
         let Etat::SurLEcran(annotation) = &self.etat else {
             return;
         };
+        if annotation.suite.confidentielle() || verrou(&annotation.partage).appli.confidentielle() {
+            verrou(&annotation.partage)
+                .appli
+                .relayer(tr().partage.memoire, true);
+            ctx.request_repaint_of(annotation.fenetre());
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let detachee = verrou(&annotation.partage).appli.detacher();
         let finie = detachee.and_then(|(detachee, zone)| {
@@ -362,7 +372,11 @@ impl Chaine {
             depuis_l_accueil,
             ..
         } = *annotation;
-        suite.actions.copier |= issue == Issue::Copier;
+        if issue == Issue::DejaCopiee || self.configuration.profils().controle_requis() {
+            suite.actions.copier = false;
+        } else {
+            suite.actions.copier |= issue == Issue::Copier;
+        }
         let fige = prise.fige();
         let (ecran, largeur) = (fige.ecran.clone(), fige.image.largeur());
         let rangee = Rangee {

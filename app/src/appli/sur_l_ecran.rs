@@ -47,6 +47,8 @@ const HAUTEUR_D_UN_MESSAGE: f32 = 72.0;
 pub enum Issue {
     /// Copier, ranger et fermer.
     Copier,
+    /// La copie du rendu vérifié a déjà réussi. Ne pas la remplacer.
+    DejaCopiee,
     /// Ranger et fermer.
     Ranger,
     /// Ranger, et épingler l'image à sa place.
@@ -263,6 +265,7 @@ impl Appli {
             dessous: false,
             inverse: false,
         });
+        appli.proteger_la_capture();
         Ok(appli)
     }
 
@@ -307,6 +310,22 @@ impl Appli {
 
     /// Finit la session par `issue`. Un texte en cours qui ne s'écrit pas la retient.
     pub(super) fn finir(&mut self, issue: Issue) {
+        if self.confidentielle() && issue != Issue::Abandonner {
+            match issue {
+                Issue::Epingler => self.signaler(tr().partage.memoire),
+                Issue::Ranger => self.ouvrir_apercu(super::partage::But::Exporter),
+                _ => self.ouvrir_apercu(super::partage::But::CopierEtFermer),
+            }
+            return;
+        }
+        if issue != Issue::Abandonner && self.controler_la_sortie(super::partage::But::Finir(issue))
+        {
+            return;
+        }
+        self.finir_apres_controle(issue);
+    }
+
+    pub(super) fn finir_apres_controle(&mut self, issue: Issue) {
         if issue != Issue::Abandonner
             && let Some(c) = &mut self.capture
         {
@@ -330,7 +349,12 @@ impl Appli {
         self.suivre_les_themes();
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
-        self.clavier_sur_l_ecran(&ctx);
+        if self.montrer_apercu(ui) {
+            return self.session.as_mut()?.issue.take();
+        }
+        if !self.dialogue_ouvert() {
+            self.clavier_sur_l_ecran(&ctx);
+        }
         self.suivre_le_masquage();
         self.toile(ui);
         // La barre se tient contre la zone : pendant qu'on déplace ou qu'on retaille celle-ci,
@@ -342,11 +366,28 @@ impl Appli {
             au_dessus_du_bandeau = self.controles(ui, ecran);
         }
         self.suivre_les_tampons(&ctx);
+        if self.confidentielle() {
+            let j = apparence::jetons();
+            egui::Area::new(Id::unique("en-memoire"))
+                .anchor(egui::Align2::CENTER_TOP, [0., 8.])
+                .order(Order::Foreground)
+                .show(&ctx, |ui| {
+                    Frame::new()
+                        .fill(j.fenetre)
+                        .inner_margin(Margin::symmetric(10, 5))
+                        .corner_radius(6)
+                        .show(ui, |ui| {
+                            ui.strong(tr().partage.sans_archive)
+                                .on_hover_text(tr().partage.memoire);
+                        });
+                });
+        }
         composants::bandeau(&ctx, au_dessus_du_bandeau, &mut self.message, "sur-l-ecran");
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
         self.dialogue_des_profils(&ctx);
+        self.suivre_le_dialogue(&ctx);
         self.demander_le_rendu(&ctx);
         if std::mem::take(&mut self.fermer) {
             self.finir(Issue::Abandonner);
@@ -377,6 +418,9 @@ impl Appli {
             || capture.edition.texte_en_cours().is_some();
         session.dessous = !saisie && ctx.input(|i| i.key_down(Key::Space));
         if saisie {
+            return;
+        }
+        if self.apercu_au_clavier(ctx) {
             return;
         }
         self.profil_au_clavier(ctx);
@@ -464,12 +508,26 @@ impl Appli {
             sorties: vec![
                 Element::Groupe(self.groupe_de_l_historique(ctx)),
                 Element::Groupe(Groupe::new(
+                    super::partage::APERCU,
+                    Genre::Actions,
+                    vec![super::partage::article(ctx)],
+                )),
+                Element::Groupe(Groupe::new(
                     FINIR,
                     Genre::Actions,
                     vec![
-                        Article::new(Icone::Epingle, t.epingler).raccourci(Some(cmd(Key::P))),
-                        Article::new(Icone::Enregistrer, t.enregistrer)
-                            .raccourci(Some(cmd(Key::S))),
+                        Article::new(Icone::Epingle, t.epingler)
+                            .permis(!self.confidentielle())
+                            .raccourci(Some(cmd(Key::P))),
+                        Article::new(
+                            Icone::Enregistrer,
+                            if self.confidentielle() {
+                                tr().editeur.exporter_en_png
+                            } else {
+                                t.enregistrer
+                            },
+                        )
+                        .raccourci(Some(cmd(Key::S))),
                         Article::new(Icone::Fermer, t.fermer),
                     ],
                 )),
@@ -477,7 +535,12 @@ impl Appli {
                     cle: COPIER,
                     icone: Icone::CopierEtFermer,
                     texte: tr().commun.copier.into(),
-                    detail: t.copier.into(),
+                    detail: if self.confidentielle() {
+                        tr().partage.limites
+                    } else {
+                        t.copier
+                    }
+                    .into(),
                     // La plus courte des deux touches : ⌘C copie aussi.
                     raccourci: Some("↵".into()),
                     permis: true,
@@ -519,7 +582,7 @@ impl Appli {
                 + 2.0 * flottant::AIR_DU_PANNEAU
         };
         // Réunir les actions secondaires avant de céder la place de Copier.
-        let objectif = zone.width().clamp(602.0, 1100.0).min(bornes.width());
+        let objectif = zone.width().clamp(656.0, 1100.0).min(bornes.width());
         let grouper = |c: &mut chrome::Controles| {
             let principal = c.sorties.pop().expect("copier");
             c.sorties = vec![
@@ -1460,6 +1523,81 @@ mod tests {
         assert_eq!(banc.cliquer(copier.center()), Some(Issue::Copier));
     }
 
+    fn attendre_la_verification(banc: &mut Banc) {
+        for _ in 0..800 {
+            assert_eq!(banc.passe(vec![]), None);
+            if banc.texte(tr().partage.conseils[4]).is_some() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        panic!("le contrôle devait signaler le moteur absent");
+    }
+
+    #[test]
+    fn confidentiel_attend_l_accord_et_n_autorise_qu_un_png_aplati() {
+        let mut banc = annote();
+        let d = std::env::temp_dir().join(format!("ccraft-confidentiel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        banc.appli.configuration = Partage::depuis(Ok(d.join("reglages.json")));
+        banc.appli.activer_le_profil(ccraft_coeur::CONFIDENTIEL);
+        assert!(banc.appli.confidentielle());
+        assert_eq!(banc.touche(Key::P, Modifiers::COMMAND), None);
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        attendre_la_verification(&mut banc);
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(banc.appli.apercu_partage.is_none());
+        assert_eq!(banc.annotations().len(), 1);
+        banc.appli.activer_le_profil(0);
+        assert!(banc.appli.confidentielle());
+        assert_eq!(banc.touche(Key::S, Modifiers::COMMAND), None);
+        attendre_la_verification(&mut banc);
+        let bouton = banc.texte(tr().partage.continuer).unwrap();
+        assert_eq!(banc.cliquer(bouton.center()), None);
+        assert_eq!(crate::dialogues::essai::ouverts().len(), 1);
+        let fichier = d.join("sortie.png");
+        crate::dialogues::essai::repondre(Some(&fichier));
+        banc.passe(vec![]);
+        let image = ccraft_coeur::decoder_png(&std::fs::read(&fichier).unwrap())
+            .unwrap()
+            .image;
+        assert_eq!(
+            (image.largeur(), image.hauteur()),
+            (ZONE.largeur, ZONE.hauteur)
+        );
+        assert!(!image.octets().chunks_exact(4).any(|p| p == SECRET));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2);
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        attendre_la_verification(&mut banc);
+        let bouton = banc.texte(tr().partage.continuer).unwrap();
+        assert_eq!(banc.cliquer(bouton.center()), Some(Issue::Abandonner));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn le_blocage_ocr_interdit_entree_et_copie_et_reagit_aux_reglages() {
+        let mut banc = annote();
+        let mut c = ccraft_coeur::Configuration::default();
+        c.profils.liste[2].partage.lecture = true;
+        banc.appli.configuration.appliquer(c.clone()).unwrap();
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        attendre_la_verification(&mut banc);
+        assert!(banc.texte(tr().partage.bloque).is_some());
+        assert!(banc.texte(tr().partage.continuer).is_none());
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        c.profils.liste[2].partage.lecture = false;
+        banc.appli.configuration.appliquer(c).unwrap();
+        attendre_la_verification(&mut banc);
+        assert!(banc.texte(tr().partage.bloque).is_none());
+        assert!(banc.texte(tr().partage.revoir).is_some());
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert_eq!(banc.annotations().len(), 1);
+    }
+
     #[test]
     fn le_menu_des_profils_garde_entree_et_echap_et_j_boucle() {
         let mut banc = annote();
@@ -1479,6 +1617,8 @@ mod tests {
             assert!(egui::Popup::is_any_open(&b.ctx));
         };
         assert_eq!(banc.touche(Key::J, Modifiers::NONE), None);
+        assert_eq!(banc.appli.profils.actif, ccraft_coeur::CONFIDENTIEL);
+        assert_eq!(banc.touche(Key::J, Modifiers::NONE), None);
         assert_eq!(banc.appli.profils.actif, 0);
         ouvrir(&mut banc);
         banc.touche(Key::ArrowDown, Modifiers::NONE);
@@ -1492,7 +1632,10 @@ mod tests {
         banc.touche(Key::J, Modifiers::SHIFT);
         assert_eq!(banc.appli.profils.actif, 0);
         banc.touche(Key::J, Modifiers::SHIFT);
+        assert_eq!(banc.appli.profils.actif, ccraft_coeur::CONFIDENTIEL);
+        banc.touche(Key::J, Modifiers::SHIFT);
         assert_eq!(banc.appli.profils.actif, 2);
+        assert!(banc.appli.confidentielle());
         assert_eq!(banc.annotations(), avant);
         assert!(banc.edition().peut_annuler());
         assert_eq!(banc.zone(), ZONE);

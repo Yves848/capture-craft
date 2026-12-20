@@ -88,6 +88,41 @@ enum Source {
 }
 
 impl Sortie {
+    fn document(&self) -> Option<&Document> {
+        match &self.source {
+            Source::Document(d) => Some(&d.1),
+            Source::Image(_) => None,
+        }
+    }
+
+    pub fn verifier_le_glisser(
+        &self,
+        configuration: &configuration::Partage,
+    ) -> Result<(), String> {
+        if configuration.profils().controle_requis() {
+            // Le fichier de la bibliothèque peut avoir changé depuis l'aperçu.
+            let octets = std::fs::read(&self.fichier).map_err(|e| e.to_string())?;
+            if self.png != octets {
+                return Err(tr().partage.verification_requise.into());
+            }
+            crate::appli::partage::verifier_sortie(configuration, self.document(), &self.image)?;
+        }
+        Ok(())
+    }
+
+    pub fn copier_controlee(
+        &self,
+        ctx: &eframe::egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Result<String, String> {
+        let copie = configuration.tampon(ccraft_coeur::SortieDeLImage::Copie);
+        if configuration.profils().controle_requis() {
+            let (image, _) = self.pour_la_copie(&copie)?;
+            crate::appli::partage::verifier_sortie(configuration, self.document(), &image)?;
+        }
+        self.copier(ctx, &copie)
+    }
+
     /// L'image à copier dans le presse-papiers, avec le filigrane `copie`, et ses octets PNG
     /// quand ce sont ceux du fichier visible.
     pub fn pour_la_copie(&self, copie: &Tampon) -> Result<(ImageRvba, Option<&[u8]>), String> {
@@ -1345,11 +1380,27 @@ pub fn sortie_de_l_entree(entree: &Entree, tampon: &Tampon) -> Result<Sortie, St
 /// sans document, l'image visible telle qu'elle est. Jamais l'image d'origine, et rien n'est
 /// réécrit dans la bibliothèque : l'export se fait hors du fil de l'interface, qui peut
 /// réécrire l'image visible au même moment.
-pub fn png_a_exporter(entree: &Entree, tampon: &Tampon) -> Result<Vec<u8>, String> {
+pub fn png_a_exporter(
+    entree: &Entree,
+    tampon: &Tampon,
+    configuration: Option<&configuration::Partage>,
+) -> Result<Vec<u8>, String> {
     if entree.document.is_file() {
-        return rendre(&entree.document, &entree.visible, tampon).map(|sortie| sortie.png);
+        let sortie = rendre(&entree.document, &entree.visible, tampon)?;
+        if let Some(c) = configuration {
+            crate::appli::partage::verifier_sortie(c, sortie.document(), &sortie.image)?;
+        }
+        return Ok(sortie.png);
     }
-    fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))
+    let png =
+        fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))?;
+    if let Some(c) = configuration
+        && c.profils().controle_requis()
+    {
+        let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
+        crate::appli::partage::verifier_sortie(c, None, &image)?;
+    }
+    Ok(png)
 }
 
 /// L'entrée d'une image visible de la bibliothèque : elle, et le document qui lui revient,
@@ -1466,6 +1517,35 @@ mod tests {
         assert!(b.visible.ends_with("2026-11-19 14.02.11 Safari 2.png"));
         assert!(a.visible.is_file() && b.visible.is_file());
         let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn un_controle_obligatoire_couvre_la_copie_le_glisser_et_le_guide() {
+        let racine = dossier("controle-obligatoire");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let sortie = sortie(&entree, &Tampon::AUCUN).unwrap();
+        let c = configuration::Partage::depuis(Ok(racine.join("reglages.json")));
+        let mut reglage = ccraft_coeur::Configuration::default();
+        reglage.profils.liste[2].partage.lecture = true;
+        c.appliquer(reglage.clone()).unwrap();
+        assert!(sortie.verifier_le_glisser(&c).is_err());
+        assert!(
+            sortie
+                .copier_controlee(&eframe::egui::Context::default(), &c)
+                .is_err()
+        );
+        assert!(png_a_exporter(&entree, &Tampon::AUCUN, Some(&c)).is_err());
+        reglage.profils.actif = 0;
+        c.appliquer(reglage).unwrap();
+        assert!(sortie.verifier_le_glisser(&c).is_ok());
+        assert_eq!(
+            png_a_exporter(&entree, &Tampon::AUCUN, Some(&c)).unwrap(),
+            sortie.png
+        );
+        std::fs::remove_dir_all(&racine).unwrap();
     }
 
     /// La garde de ce qui sort. Un masque enregistré dans le document doit se retrouver

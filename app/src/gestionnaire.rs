@@ -691,10 +691,11 @@ impl Gestionnaire {
     fn copier(&mut self) {
         let ctx = self.ctx.clone();
         let tampon = self.configuration.tampon(SortieDeLImage::Copie);
+        let configuration = self.configuration.clone();
         let Some(preparee) = self.preparer() else {
             return;
         };
-        match preparee.sortie.copier(&ctx, &tampon) {
+        match preparee.sortie.copier_controlee(&ctx, &configuration) {
             Ok(texte) => {
                 composants::confirmer(&ctx, composants::cle(COPIE));
                 if tampon.alerte() {
@@ -708,10 +709,15 @@ impl Gestionnaire {
     }
 
     fn glisser(&mut self) {
+        let configuration = self.configuration.clone();
         let ctx = self.ctx.clone();
         let Some(preparee) = self.preparer() else {
             return;
         };
+        if let Err(e) = preparee.sortie.verifier_le_glisser(&configuration) {
+            self.signaler(e);
+            return;
+        }
         // Le glisser-déposer exige un chemin absolu.
         let fichier = std::fs::canonicalize(&preparee.sortie.fichier)
             .unwrap_or_else(|_| preparee.sortie.fichier.clone());
@@ -955,9 +961,8 @@ impl Gestionnaire {
         self.repondre_au_mode_operatoire(issue);
         let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
         if let Some(((), Some(parent))) = choisi {
-            let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
             if let Some(dialogue) = &mut self.mode_operatoire {
-                dialogue.lancer(parent.clone(), tampon, ctx, self.hote);
+                dialogue.lancer(parent.clone(), self.configuration.clone(), ctx, self.hote);
             }
             self.dossier_d_export = Some(parent);
         }

@@ -5,6 +5,64 @@ use super::*;
 use crate::langue::Langue;
 
 pub static TEXTES: Textes = Textes {
+    partage: PartageImage {
+        confidentiel: "Confidential",
+        memoire: "In memory only. Once closed, only an exported PNG can be reopened, without editable annotations.",
+        existant: "The previously saved file stays on disk. The Confidential profile does not delete it.",
+        limites: "Image only. The system, clipboard history or receiving app may keep a copy. Export the PNG if you need a file.",
+        verification_requise: "This profile requires a check. Open the capture in the editor to review it before sharing.",
+        sans_archive: "In memory · No archive",
+        impossible: "Cannot start protected annotation. No capture was saved.",
+        fermeture: "Discard the in-memory capture?",
+        ignorer: "Discard",
+
+        titre: "Share preview",
+        retour: "Back to editing",
+        copie: "Clipboard",
+        png: "PNG file",
+        aucun: "No watermark",
+        ajuster: "Fit",
+        perso: "Custom width",
+        ticket: "Ticket",
+        message: "Chat",
+        document: "Document",
+        reperes: "Show mask outlines",
+        limite: "Outlines are not exported. Automatic checks can miss sensitive data.",
+        attente: "Checking the image locally…",
+        interrompu: "The check was interrupted. Return to editing to try again.",
+        controle: "Check before sharing",
+        sur_demande: "On demand",
+        alerte: "On alert",
+        toujours: "Always",
+        regles: "Select to block sharing. Otherwise, the preview shows a warning.",
+        risques: [
+            "Visible sensitive data",
+            "Pixelation",
+            "Different watermark",
+            "Clipped annotation",
+            "Text recognition unavailable",
+        ],
+        conseils: [
+            "Check the red outlines. Mask any sensitive data.",
+            "Replace pixelation with a solid fill or a mosaic.",
+            "Set the same watermark for both destinations in settings.",
+            "Expand the crop or move the clipped annotation.",
+            "Text unchecked. Check the recognition engine and its language.",
+        ],
+        bloque: "Sharing blocked",
+        continuer: "Confirm despite warnings",
+        ok: "No alerts detected",
+        corriger: "Mask red areas and check again",
+        ranger_copier: "Copy and save",
+        revoir: "The document or settings changed. Check the updated preview.",
+        infos: |l, h, n, m| {
+            format!(
+                "PNG   {l} × {h} px   ·   {n} bytes   ·   {m} mask{}",
+                if m != 1 { "s" } else { "" }
+            )
+        },
+        largeur: |l, p| format!("Displayed   {l} px   ·   {p:.0}%"),
+    },
     profils: Profils {
         titre: "Annotation profiles",
         complet: "Full",

@@ -63,7 +63,10 @@ pub fn fichiers(liste: &[u8]) -> Vec<std::path::PathBuf> {
 
 /// Ce que pose une copie : l'image d'abord, puis le fichier, sous les deux formes que lisent
 /// les gestionnaires de fichiers.
-fn formats(png: &[u8], fichier: &Path) -> Vec<(&'static str, Vec<u8>)> {
+fn formats(png: &[u8], fichier: Option<&Path>) -> Vec<(&'static str, Vec<u8>)> {
+    let Some(fichier) = fichier else {
+        return vec![("image/png", png.to_vec())];
+    };
     let adresse = adresse(fichier);
     vec![
         ("image/png", png.to_vec()),
@@ -85,7 +88,7 @@ fn refus(e: impl std::fmt::Display) -> String {
 /// Pose `png` et `fichier`, qui porte les mêmes octets.
 // Sous test, une copie d'image passe par egui.
 #[cfg_attr(test, allow(dead_code))]
-pub fn copier_l_image(png: &[u8], fichier: &Path) -> Result<(), String> {
+pub fn copier_l_image(png: &[u8], fichier: Option<&Path>) -> Result<(), String> {
     let mut options = Options::new();
     // Sans quoi l'adresse du fichier s'offrirait aussi en texte, et se collerait à la place de
     // l'image dans une messagerie.
@@ -131,7 +134,8 @@ mod tests {
 
     #[test]
     fn une_copie_porte_l_image_puis_son_fichier() {
-        let formats = formats(b"PNG", Path::new("/a b.png"));
+        assert_eq!(formats(b"PNG", None), vec![("image/png", b"PNG".to_vec())]);
+        let formats = formats(b"PNG", Some(Path::new("/a b.png")));
         let noms: Vec<_> = formats.iter().map(|(n, _)| *n).collect();
         assert_eq!(
             noms,

@@ -108,7 +108,7 @@ impl Dialogue {
     pub fn lancer(
         &mut self,
         parent: PathBuf,
-        tampon: Tampon,
+        configuration: crate::configuration::Partage,
         ctx: &egui::Context,
         hote: egui::ViewportId,
     ) {
@@ -126,7 +126,14 @@ impl Dialogue {
         let lance = std::thread::Builder::new()
             .name("export-du-mode-operatoire".into())
             .spawn(move || {
-                let _ = envoi.send(exporter(&parent, &titre, &etapes, &tampon));
+                let tampon = configuration.tampon(ccraft_coeur::SortieDeLImage::Enregistrement);
+                let _ = envoi.send(exporter_controle(
+                    &parent,
+                    &titre,
+                    &etapes,
+                    &tampon,
+                    Some(&configuration),
+                ));
                 ctx.request_repaint_of(hote);
             });
         match lance {
@@ -378,16 +385,21 @@ fn ligne(
 ///
 /// Toutes les images se rendent avant d'écrire quoi que ce soit ; le dossier s'écrit sous un
 /// nom provisoire, caché sous macOS et Linux, et ne prend le sien qu'une fois complet.
-pub fn exporter(
+fn exporter_controle(
     parent: &Path,
     titre: &str,
     etapes: &[(Entree, String)],
     tampon: &Tampon,
+    configuration: Option<&crate::configuration::Partage>,
 ) -> Result<PathBuf, String> {
+    let generation = configuration.map(|c| c.generation());
     let images = etapes
         .iter()
-        .map(|(entree, _)| bibliotheque::png_a_exporter(entree, tampon))
+        .map(|(entree, _)| bibliotheque::png_a_exporter(entree, tampon, configuration))
         .collect::<Result<Vec<_>, _>>()?;
+    if generation != configuration.map(|c| c.generation()) {
+        return Err(tr().partage.revoir.into());
+    }
     let legendes: Vec<&str> = etapes.iter().map(|(_, l)| l.as_str()).collect();
     let texte = mode_operatoire(titre, tr().mode_operatoire.etape, &legendes);
     let nom = nom_du_dossier(titre)
@@ -431,6 +443,16 @@ pub fn exporter(
     }
     let _ = fs::remove_dir_all(&brouillon);
     Err(tr().bibliotheque.aucun_nom_libre.to_owned())
+}
+
+#[cfg(test)]
+fn exporter(
+    parent: &Path,
+    titre: &str,
+    etapes: &[(Entree, String)],
+    tampon: &Tampon,
+) -> Result<PathBuf, String> {
+    exporter_controle(parent, titre, etapes, tampon, None)
 }
 
 #[cfg(test)]

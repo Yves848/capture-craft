@@ -10,7 +10,9 @@ pub(super) const PERSONNALISER: &str = "personnaliser-profils";
 pub(super) const AUTRES_OUTILS: &str = "autres-outils";
 
 pub(crate) fn nom_du_profil(profils: &Profils, i: usize) -> &str {
-    if i == 2 {
+    if i == ccraft_coeur::CONFIDENTIEL {
+        tr().partage.confidentiel
+    } else if i == 2 {
         tr().profils.complet
     } else {
         &profils.liste[i].nom
@@ -83,7 +85,7 @@ impl Personnalisation {
         let i = p.actif;
         let profil = &mut p.liste[i];
         ui.add_space(6.0);
-        if i < 3 {
+        if i < Profils::default().liste.len() {
             if ui.button(t.reinitialiser).clicked() {
                 *profil = Profils::default().liste.remove(i);
             }
@@ -105,6 +107,7 @@ impl Personnalisation {
             .max_height(hauteur)
             .auto_shrink([false, true])
             .show(ui, |ui| {
+                super::partage::regles(ui, &mut profil.partage, i == ccraft_coeur::CONFIDENTIEL);
                 composants::titre_de_section(ui, t.visible);
                 let mut mouvement = None;
                 let mut enlever = None;
@@ -280,6 +283,7 @@ impl Appli {
     }
 
     fn charger_le_profil(&mut self) {
+        self.proteger_la_capture();
         let profil = &self.profils.liste[self.profils.actif];
         self.styles = Styles::du_theme(profil.styles.as_ref().unwrap_or(&self.theme));
         self.styles.porter_sur(self.outil, &mut self.reglages);
@@ -423,13 +427,13 @@ mod tests {
             depart: depart.clone(),
         };
         d.ajouter(true);
-        assert_eq!(d.edition.actif, 3);
-        d.edition.liste[3].nom = "Recette".into();
-        d.edition.liste[3].outils.reverse();
+        assert_eq!(d.edition.actif, 4);
+        d.edition.liste[4].nom = "Recette".into();
+        d.edition.liste[4].outils.reverse();
         assert_eq!(d.edition.liste[2], depart.liste[2]);
         d.edition.liste[2].outils.clear();
         d.edition.liste[2] = Profils::default().liste.remove(2);
-        assert_eq!(d.edition.liste[3].outils[0], Outil::Rogner);
+        assert_eq!(d.edition.liste[4].outils[0], Outil::Rogner);
         assert!(d.edition.verifier(&[]).is_ok());
     }
 }

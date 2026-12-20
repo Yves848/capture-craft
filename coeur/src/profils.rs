@@ -101,14 +101,50 @@ impl Outil {
     }
 }
 
-/// Trois profils intégrés et vingt profils personnels.
-pub const PROFILS_MAX: usize = 23;
+/// Quand arrêter une sortie pour en montrer le rendu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OuvertureApercu {
+    #[default]
+    SurDemande,
+    SurAlerte,
+    Toujours,
+}
+
+/// Une règle bloquante prévaut sur l'ouverture à la demande. Les cinq
+/// booléens expriment un blocage. Sans blocage, le signal reste un avertissement.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReglesPartage {
+    pub ouverture: OuvertureApercu,
+    pub secret: bool,
+    pub pixelisation: bool,
+    pub filigrane: bool,
+    pub coupure: bool,
+    pub lecture: bool,
+}
+
+impl ReglesPartage {
+    pub fn sur_demande(&self) -> bool {
+        *self == Self::default()
+    }
+    pub fn controler_le_texte(&self) -> bool {
+        self.secret || self.lecture || self.ouverture != OuvertureApercu::SurDemande
+    }
+}
+
+/// Rang stable du profil qui exige une session sans archivage.
+pub const CONFIDENTIEL: usize = 3;
+/// Quatre profils intégrés et vingt profils personnels.
+pub const PROFILS_MAX: usize = 24;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profil {
     pub nom: String,
     pub outils: Vec<Outil>,
+    #[serde(default, skip_serializing_if = "ReglesPartage::sur_demande")]
+    pub partage: ReglesPartage,
     /// Instantané indépendant du catalogue des thèmes. En son absence, suivre le thème actif.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub styles: Option<Theme>,
@@ -128,6 +164,7 @@ impl Default for Profils {
             nom: nom.into(),
             outils,
             styles: None,
+            partage: ReglesPartage::default(),
         };
         Self {
             actif: 2,
@@ -138,12 +175,32 @@ impl Default for Profils {
                     vec![Numero, Bulle, Fleche, Surligneur, Projecteur, Loupe],
                 ),
                 profil("Complet", Outil::TOUS.to_vec()),
+                Profil {
+                    partage: ReglesPartage {
+                        ouverture: OuvertureApercu::Toujours,
+                        secret: true,
+                        pixelisation: true,
+                        ..Default::default()
+                    },
+                    ..profil(
+                        "Confidentiel",
+                        vec![Masque, Fleche, Rectangle, Texte, Loupe],
+                    )
+                },
             ],
         }
     }
 }
 
 impl Profils {
+    pub fn confidentiel(&self) -> bool {
+        self.actif == CONFIDENTIEL
+    }
+
+    pub fn controle_requis(&self) -> bool {
+        self.confidentiel() || !self.liste[self.actif].partage.sur_demande()
+    }
+
     pub fn par_defaut(&self) -> bool {
         *self == Self::default()
     }
@@ -152,7 +209,7 @@ impl Profils {
         let fournis = Self::default().liste;
         if !(fournis.len()..=PROFILS_MAX).contains(&self.liste.len()) {
             return Err(format!(
-                "une configuration contient de 3 à {PROFILS_MAX} profils"
+                "une configuration contient de 4 à {PROFILS_MAX} profils"
             ));
         }
         if self.actif >= self.liste.len()
@@ -177,6 +234,7 @@ impl Profils {
                 || p.nom.chars().count() > 40
                 || p.nom.chars().any(char::is_control)
                 || meme_nom(&p.nom, "Full")
+                || meme_nom(&p.nom, "Confidential")
                 || self.liste[..i]
                     .iter()
                     .any(|autre| meme_nom(&autre.nom, &p.nom))
@@ -226,7 +284,7 @@ mod tests {
         });
         assert_eq!(c.version(), 12);
         assert_eq!(Configuration::lire(&c.ecrire()).unwrap(), c);
-        c.prereglages[0].profil = Some(3);
+        c.prereglages[0].profil = Some(4);
         assert!(Configuration::lire(&c.ecrire()).is_err());
     }
     #[test]
@@ -236,11 +294,11 @@ mod tests {
         copie.nom = "ticket".into();
         p.liste.push(copie);
         assert!(p.verifier(&[]).is_err());
-        p.liste[3].nom = "Personnel".into();
-        p.liste[3].outils.reverse();
+        p.liste[4].nom = "Personnel".into();
+        p.liste[4].outils.reverse();
         assert!(p.verifier(&[]).is_ok());
-        assert_ne!(p.liste[0].outils, p.liste[3].outils);
-        p.liste[3].outils.push(Outil::Fleche);
+        assert_ne!(p.liste[0].outils, p.liste[4].outils);
+        p.liste[4].outils.push(Outil::Fleche);
         assert!(p.verifier(&[]).is_err());
     }
 }

@@ -4,6 +4,64 @@ use super::*;
 use crate::langue::Langue;
 
 pub static TEXTES: Textes = Textes {
+    partage: PartageImage {
+        confidentiel: "Confidentiel",
+        memoire: "En mémoire uniquement. Après fermeture, seul un PNG exporté pourra être rouvert, sans ses annotations modifiables.",
+        existant: "Le fichier déjà enregistré reste sur disque. Le profil Confidentiel ne l’efface pas.",
+        limites: "Copie image seule. Le système, son historique ou l’application destinataire peuvent en conserver une copie. Pour un fichier, exporte le PNG.",
+        verification_requise: "Ce profil exige une vérification. Ouvre la capture dans l’éditeur pour la vérifier avant partage.",
+        sans_archive: "En mémoire · Pas d’archivage",
+        impossible: "Impossible d’ouvrir l’annotation sécurisée. Aucune capture enregistrée.",
+        fermeture: "Abandonner la capture en mémoire ?",
+        ignorer: "Abandonner",
+
+        titre: "Aperçu avant partage",
+        retour: "Revenir à l’annotation",
+        copie: "Presse-papiers",
+        png: "Fichier PNG",
+        aucun: "Sans filigrane",
+        ajuster: "Ajuster",
+        perso: "Largeur libre",
+        ticket: "Ticket",
+        message: "Messagerie",
+        document: "Document",
+        reperes: "Repérer les masques",
+        limite: "Les repères ne sont pas exportés. La détection peut manquer un secret.",
+        attente: "Vérification locale de l’image…",
+        interrompu: "Le contrôle s’est interrompu. Reviens à l’annotation pour réessayer.",
+        controle: "Vérifier avant partage",
+        sur_demande: "À la demande",
+        alerte: "En cas d’alerte",
+        toujours: "Toujours",
+        regles: "Cocher pour bloquer la sortie. Sinon, l’aperçu affiche un avertissement.",
+        risques: [
+            "Information sensible visible",
+            "Pixelisation",
+            "Filigrane différent",
+            "Annotation coupée",
+            "Lecture indisponible",
+        ],
+        conseils: [
+            "Vérifie les zones en rouge. Masque les informations sensibles.",
+            "Remplace la pixelisation par un aplat ou une mosaïque.",
+            "Harmonise le filigrane des deux destinations dans les réglages.",
+            "Élargis le cadrage ou déplace l’annotation coupée.",
+            "Texte non vérifié. Vérifie le moteur de reconnaissance et sa langue.",
+        ],
+        bloque: "Sortie bloquée",
+        continuer: "Confirmer malgré les alertes",
+        ok: "Aucune alerte détectée",
+        corriger: "Masquer les zones en rouge et revérifier",
+        ranger_copier: "Copier et ranger",
+        revoir: "Le document ou les réglages ont changé. Vérifie le nouveau rendu.",
+        infos: |l, h, n, m| {
+            format!(
+                "PNG   {l} × {h} px   ·   {n} octets   ·   {m} masque{}",
+                if m > 1 { "s" } else { "" }
+            )
+        },
+        largeur: |l, p| format!("Affichage   {l} px   ·   {p:.0} %"),
+    },
     profils: Profils {
         titre: "Profils d’annotation",
         complet: "Complet",

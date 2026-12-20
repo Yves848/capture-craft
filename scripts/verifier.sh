@@ -23,7 +23,10 @@ done
 # renommé ou jamais écrit est la seule chose qui puisse y casser — et elle casse sans bruit.
 # Portée : l'existence du fichier visé. L'ancre (#titre) n'est pas vérifiée, les liens
 # externes non plus ; les blocs de code et le code en ligne sont ignorés.
-find . -name '*.md' ! -path './.git/*' ! -path './target/*' | while IFS= read -r doc; do
+# Le journal privé ignoré par Git contient les demandes brutes (liens GitLab
+# et chemins relatifs à la racine). Il ne fait pas partie de la documentation.
+find . \( -path ./.git -o -path ./target -o -path ./docs/historique \) -prune -o \
+  -type f -name '*.md' -print | while IFS= read -r doc; do
   dossier=$(dirname "$doc")
   awk '/^[[:space:]]*```/ { bloc = !bloc; next } !bloc' "$doc" \
     | sed 's/`[^`]*`//g' \

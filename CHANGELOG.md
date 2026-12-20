@@ -14,6 +14,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   parcourent les profils dans les deux sens (#91, #92). La configuration passe en
   version 12 uniquement quand les réglages l’exigent.
 
+- Avant de partager, compare le presse-papiers et le PNG. Vérifie le poids du fichier,
+  le filigrane, les masques et la lisibilité à largeur réduite (#93, #96).
+- Chaque profil peut signaler ou bloquer cinq risques. Le profil Confidentiel garde la
+  prise en mémoire et demande un accord avant la copie ou l’export du PNG (#94, #95).
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

@@ -20,6 +20,6 @@ enregistre une copie des styles personnalisés du profil, indépendante du catal
 des thèmes. Changer de profil ne rappelle jamais la commande qui applique un thème
 aux annotations sélectionnées. Un profil sans personnalisation suit le thème actif.
 
-Les trois premiers rangs sont fixes. Les profils personnels s’ajoutent à la fin,
+Les quatre premiers rangs sont fixes depuis [ADR 0069](0069-controle-du-partage.md). Les profils personnels s’ajoutent à la fin,
 sans renumérotation. Cette contrainte permet de renommer sans perdre les associations.
 Toute future suppression devra mettre à jour les références dans la même opération.

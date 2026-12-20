@@ -45,6 +45,7 @@ pub fn titre_de_fenetre(nom: &str) -> String {
 }
 
 pub struct Textes {
+    pub partage: PartageImage,
     pub profils: Profils,
     pub commun: Commun,
     pub couleurs: Couleurs,
@@ -1199,6 +1200,48 @@ pub struct ModeOperatoire {
     pub exporte: S,
     pub echec: fn(&str) -> String,
     pub interrompu: S,
+}
+
+pub struct PartageImage {
+    pub confidentiel: S,
+    pub memoire: S,
+    pub existant: S,
+    pub limites: S,
+    pub verification_requise: S,
+    pub sans_archive: S,
+    pub impossible: S,
+    pub fermeture: S,
+    pub ignorer: S,
+
+    pub titre: S,
+    pub retour: S,
+    pub copie: S,
+    pub png: S,
+    pub aucun: S,
+    pub ajuster: S,
+    pub perso: S,
+    pub ticket: S,
+    pub message: S,
+    pub document: S,
+    pub reperes: S,
+    pub limite: S,
+    pub attente: S,
+    pub interrompu: S,
+    pub controle: S,
+    pub sur_demande: S,
+    pub alerte: S,
+    pub toujours: S,
+    pub regles: S,
+    pub risques: [S; 5],
+    pub conseils: [S; 5],
+    pub bloque: S,
+    pub continuer: S,
+    pub ok: S,
+    pub corriger: S,
+    pub ranger_copier: S,
+    pub revoir: S,
+    pub infos: fn(u32, u32, usize, usize) -> String,
+    pub largeur: fn(u32, f32) -> String,
 }
 
 pub struct Profils {
