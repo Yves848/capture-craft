@@ -37,6 +37,7 @@ use ccraft_coeur::{
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Vec2, ViewportCommand, ViewportId, WindowLevel};
 
+use crate::apercus::{self, Apercu, Apercus};
 use crate::apparence;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Recente};
@@ -50,6 +51,7 @@ use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
 use crate::dialogues::{self, Demande, Dialogue, Place};
 use crate::epingle::{self, Epingle, Epingles};
+use crate::flottant;
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
 use crate::langue::tr;
@@ -66,13 +68,13 @@ use crate::volante::Volante;
 
 mod sur_l_ecran;
 
-/// La taille de l'accueil, en points : trois actions, et rien à signaler. Le texte de Windows et
-/// de GNOME est plus grand que celui de macOS, dont les boutons de la fenêtre sont dans la tête.
+/// La taille de l'accueil, en points, quand il n'a rien à signaler. Sous macOS, les boutons de la
+/// fenêtre sont dans sa tête.
 pub fn taille_de_l_accueil() -> [f32; 2] {
-    match apparence::Systeme::choisi() {
-        apparence::Systeme::MacOs => [520.0, 384.0],
-        apparence::Systeme::Windows => [560.0, 354.0],
-        apparence::Systeme::Linux => [580.0, 354.0],
+    if apparence::mesures().barre_fondue {
+        [520.0, 420.0]
+    } else {
+        [520.0, 388.0]
     }
 }
 // Les clés du panneau de l'accueil (ADR 0024).
@@ -80,6 +82,7 @@ const REESSAYER: &str = "reessayer";
 const BIBLIOTHEQUE: &str = "bibliotheque";
 const EDITEUR: &str = "editeur";
 const CAPTURER: &str = "capturer";
+const RECENTE: &str = "recente";
 const REGLAGES: &str = "reglages";
 const INSTALLER: &str = "installer";
 const RELANCER: &str = "relancer";
@@ -608,6 +611,9 @@ pub struct Chaine {
     /// Les projets de la bibliothèque, lus avec les dernières captures (issue #68).
     projets: Vec<String>,
     recentes_lues: Option<Instant>,
+    /// Combien la bibliothèque a de captures, et les aperçus des dernières : pour l'accueil.
+    nombre_de_captures: usize,
+    apercus: Option<Apercus>,
     etat: Etat,
     message: Option<Message>,
     /// Les vignettes posées (issue #40).
@@ -710,6 +716,8 @@ impl Chaine {
             recentes: Vec::new(),
             projets: Vec::new(),
             recentes_lues: None,
+            nombre_de_captures: 0,
+            apercus: None,
             etat: Etat::Accueil,
             message: None,
             pile: Pile::default(),
@@ -1913,14 +1921,18 @@ impl Chaine {
         self.relire_les_recentes(true);
     }
 
-    /// Relit les dernières captures, pour le menu de l'icône : au plus toutes les deux
-    /// secondes, sauf si `forcer` — une capture vient d'entrer, ou de manquer. Sans icône,
-    /// rien.
+    /// Relit les dernières captures, pour le menu de l'icône et l'accueil : au plus toutes les
+    /// deux secondes, sauf si `forcer` — une capture vient d'entrer, ou de manquer. Sans icône ni
+    /// accueil, rien.
     fn relire_les_recentes(&mut self, forcer: bool) {
         const ECART: Duration = Duration::from_secs(2);
-        let (Ok(_), Ok(bibliotheque)) = (&self.barre, &self.bibliotheque) else {
+        let a_l_accueil = matches!(self.etat, Etat::Accueil);
+        let Ok(bibliotheque) = &self.bibliotheque else {
             return;
         };
+        if self.barre.is_err() && !a_l_accueil {
+            return;
+        }
         let maintenant = Instant::now();
         if !forcer
             && self
@@ -1929,7 +1941,12 @@ impl Chaine {
         {
             return;
         }
-        self.recentes = bibliotheque.dernieres(menu_de_l_icone::RECENTES);
+        let recentes = bibliotheque.dernieres(menu_de_l_icone::RECENTES);
+        // Compter ouvre chaque dossier de la bibliothèque : seulement quand ses captures changent.
+        if self.recentes_lues.is_none() || recentes != self.recentes || forcer {
+            self.nombre_de_captures = bibliotheque.nombre();
+        }
+        self.recentes = recentes;
         self.projets = bibliotheque.projets();
         self.recentes_lues = Some(maintenant);
     }
@@ -2300,7 +2317,8 @@ impl Chaine {
 
     /// L'accueil : les trois portes — la capture, la bibliothèque, l'éditeur —, puis ce qui ne va
     /// pas ou attend un geste. Le raccourci prêt ne prend pas de ligne : il se lit en bas.
-    fn panneau(&self) -> chrome::Panneau {
+    fn panneau(&mut self, ctx: &egui::Context) -> chrome::Panneau {
+        let recentes = self.captures_recentes(ctx);
         let touche = raccourci::etiquette();
         let mut lignes = Vec::new();
         let verdict = &self.raccourcis.verdict;
@@ -2403,17 +2421,21 @@ impl Chaine {
             a.fermer_quitte
         };
         let c = &tr().commun;
-        let action = |cle, icone, nom: &str, detail: String| chrome::Action {
+        let action = |cle, icone, teinte, nom: &str, detail: String| chrome::Action {
             cle,
             icone,
+            teinte,
             nom: nom.into(),
             detail,
+            nombre: None,
             raccourci: None,
             principale: false,
         };
+        let pret = verdict.est_pret();
         chrome::Panneau {
             titre: "Capture-Craft".into(),
-            sous_titre: a.sous_titre.into(),
+            sous_titre: if pret { a.pret } else { a.sous_titre }.into(),
+            detail: pret.then(|| (a.capture_par)(&self.capteur.nom())),
             reglages: Some((REGLAGES, reglages::nom().to_owned())),
             actions: vec![
                 chrome::Action {
@@ -2422,29 +2444,63 @@ impl Chaine {
                     ..action(
                         CAPTURER,
                         Icone::Viseur,
+                        flottant::BLEU,
                         c.capturer_une_zone,
                         a.capturer_detail.into(),
                     )
                 },
-                action(
-                    BIBLIOTHEQUE,
-                    Icone::Ouvrir,
-                    c.ouvrir_la_bibliotheque,
-                    dossier,
-                ),
+                chrome::Action {
+                    nombre: self.bibliotheque.is_ok().then_some(self.nombre_de_captures),
+                    ..action(
+                        BIBLIOTHEQUE,
+                        Icone::Images,
+                        flottant::BLEU,
+                        tr().bibliotheque.nom,
+                        dossier,
+                    )
+                },
                 action(
                     EDITEUR,
                     Icone::Crayon,
-                    c.ouvrir_l_editeur,
+                    flottant::VIOLET,
+                    tr().editeur.nom,
                     a.editeur_detail.into(),
                 ),
             ],
+            recentes: chrome::Recentes {
+                cle: RECENTE,
+                titre: a.dernieres_captures.into(),
+                vide: tr().bibliotheque.aucune_capture.into(),
+                captures: recentes,
+            },
             lignes,
-            pret: verdict
-                .est_pret()
-                .then(|| ((a.pret)(touche), (a.capture_par)(&self.capteur.nom()))),
             note: note.into(),
         }
+    }
+
+    /// Les dernières captures, et leurs aperçus à mesure qu'ils se lisent, hors du fil de la
+    /// fenêtre.
+    fn captures_recentes(&mut self, ctx: &egui::Context) -> Vec<chrome::CaptureRecente> {
+        let apercus = self.apercus.get_or_insert_with(|| {
+            Apercus::lancer(ctx, egui::ViewportId::ROOT, apercus::PETIT_CADRE)
+        });
+        apercus.nouvelle_image();
+        self.recentes
+            .iter()
+            .take(chrome::RECENTES)
+            .map(|recente| {
+                let image = bibliotheque::signature(&recente.visible).and_then(|signature| {
+                    match apercus.apercu(&recente.visible, signature) {
+                        Apercu::Pret(t) | Apercu::Attente(Some(t)) => Some((t.id(), t.size_vec2())),
+                        _ => None,
+                    }
+                });
+                chrome::CaptureRecente {
+                    nom: recente.nom.clone(),
+                    image,
+                }
+            })
+            .collect()
     }
 
     /// Les lignes de l'accueil pour les raccourcis des préréglages : une par raccourci refusé
@@ -2512,7 +2568,7 @@ impl Chaine {
 
     fn accueil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let panneau = self.panneau();
+        let panneau = self.panneau(&ctx);
         let hauteur = ctx
             .input(|i| i.viewport().inner_rect)
             .map_or(ui.max_rect().height(), |r| r.height());
@@ -2535,6 +2591,15 @@ impl Chaine {
                     self.demander_une_capture(&ctx);
                 }
                 Evenement::Clic { cle: EDITEUR, .. } => self.ouvrir_l_editeur(&ctx, None),
+                Evenement::Clic {
+                    cle: RECENTE,
+                    index,
+                } => {
+                    if let Some(recente) = self.recentes.get(index) {
+                        let visible = recente.visible.clone();
+                        self.ouvrir_l_editeur(&ctx, Some(&visible));
+                    }
+                }
                 Evenement::Clic {
                     cle: BIBLIOTHEQUE, ..
                 } => self.ouvrir_la_bibliotheque(&ctx),

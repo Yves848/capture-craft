@@ -1,7 +1,7 @@
 # ADR 0041 — La barre de l'éditeur tient sur une rangée : les réglages de l'outil en menus, les outils repliés faute de place
 
 - **Date** : 2026-11-21
-- **Statut** : proposé, revu en partie par ADR 0058 (la forme de la barre, AppKit sous macOS) et ADR 0065 (deux rangées)
+- **Statut** : proposé, revu en partie par ADR 0058 (la forme de la barre, AppKit sous macOS), ADR 0065 (deux rangées) et ADR 0067 (les réglages à découvert)
 - **Portée** : la barre de l'éditeur, dans ses deux réalisations — la description
   (`app/src/chrome.rs`, `app/src/appli.rs`), le dessin d'egui (`app/src/composants.rs`), la
   réalisation en AppKit (`app/src/appkit/mac.rs`). Revient sur l'[ADR 0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md)

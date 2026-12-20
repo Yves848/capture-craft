@@ -1,19 +1,10 @@
-//! Les icônes de l'éditeur, dessinées au trait (issue #7) : pas de police d'icônes, pas de
-//! bibliothèque, pas de glyphe Unicode. Chacune est tracée sur une grille de 20 unités, au
-//! trait de 1,5 unité, bouts et angles ronds, dans la couleur qu'on lui donne.
-//!
-//! `t`, de 0 à 1, est l'avancement du survol : au repos l'icône est à 0, survolée à 1, et
-//! entre les deux elle fait le geste de son outil — la flèche s'allonge, le rectangle
-//! s'étire, le masque se pixellise. À 0, toutes sont immobiles.
-//!
-//! Pourquoi dans le code plutôt qu'une bibliothèque : ADR 0009. Une icône nouvelle s'écrit
-//! ici, sur la même grille ; les tests du bas vérifient qu'elle reste dans son carré tout au
-//! long de son geste, et qu'elle bouge si elle doit bouger.
-//!
-//! Les boutons flottants de l'éditeur et de la sélection ont les leurs, en images, dans
-//! [`images`] (issue #87, ADR 0063).
+//! Les icônes de l'application (issue #89, ADR 0067). Ce qui nomme une action, un outil ou une
+//! chose vient d'un jeu publié, au trait et calé sur les pixels ([`masques`]). Ce qui montre un
+//! style — une épaisseur, une pointe de flèche, une forme de bulle — est un échantillon de ce qu'on
+//! obtiendra : il se dessine ici, sur une grille de 20 unités, au trait de 1,5 unité, bouts et
+//! angles ronds.
 
-pub mod images;
+pub mod masques;
 
 use std::f32::consts::{PI, TAU};
 
@@ -33,11 +24,9 @@ pub enum Icone {
     Masque,
     /// L'outil des étapes numérotées : un cercle et son numéro, qui passe au suivant.
     Numero,
-    /// L'outil projecteur (issue #44) : une image voilée, percée d'une tache de lumière qui
-    /// glisse au survol.
+    /// L'outil projecteur (issue #44) : une image voilée, percée d'une tache de lumière.
     Projecteur,
-    /// L'outil loupe (issue #44) : un détail, et la lentille qui l'agrandit — elle grossit
-    /// au survol.
+    /// L'outil loupe (issue #44) : un détail, et la lentille qui l'agrandit.
     Loupe,
     Ouvrir,
     Enregistrer,
@@ -74,6 +63,16 @@ pub enum Icone {
     Moins,
     Plus,
     Image,
+    /// Plusieurs images l'une sur l'autre : toute la bibliothèque.
+    Images,
+    /// Un projet de la bibliothèque.
+    Dossier,
+    /// Ce qui n'est dans aucun projet.
+    Archive,
+    /// Les bascules de la toile : les règles, la grille, l'aimant.
+    Regles,
+    Grille,
+    Aimant,
     Coche,
     Alerte,
     /// Les quatre coins d'un viseur : capturer une zone.
@@ -82,15 +81,13 @@ pub enum Icone {
     Fenetre,
     /// Un écran sur son pied : capturer l'écran entier (issue #59).
     Ecran,
-    /// Une capture qu'on emporte : la glisser vers une autre application.
-    Glisser,
     /// Une punaise : épingler l'image au-dessus de tout (issue #36).
     Epingle,
     Fermer,
     /// Une loupe : le champ de recherche de la bibliothèque. Elle ne désigne pas une action,
     /// elle ne fait pas de geste.
     Chercher,
-    /// L'outil cadre (issue #18) : un tableau dans son cadre, qui s'élargit au survol.
+    /// L'outil cadre (issue #18) : un tableau dans son cadre.
     Cadre,
     /// L'outil « recadrer » (issue #83) : les deux équerres d'un recadreur, qui se referment au
     /// survol.
@@ -136,8 +133,7 @@ pub enum Icone {
     Grossissement(u8),
     /// Le style de cadre « fond » (issue #44) : la capture posée sur un dégradé.
     Fond,
-    /// L'outil bulle (issue #46) : une bulle de bande dessinée, où s'écrivent trois points
-    /// au survol.
+    /// L'outil bulle (issue #46) : une bulle de bande dessinée.
     Phylactere,
     /// Les réglages de la bulle : sa forme (0 arrondie, 1 rectangle, 2 ovale, 3 nuage,
     /// 4 cri), sa queue (0 pointe, 1 courbe, 2 pensée, 3 trait), son habillage (0 bord,
@@ -171,49 +167,50 @@ pub enum Icone {
 /// L'épaisseur du trait, en unités de la grille.
 const TRAIT: f32 = 1.5;
 
-/// Dessine `icone` dans `cadre`, un carré : la grille de 20 unités y est mise à l'échelle.
-/// `fond` est la couleur sur laquelle l'icône est posée — celles dont une partie en cache
-/// une autre la peignent avec.
-pub fn dessiner(
-    peintre: &Painter,
-    cadre: Rect,
-    icone: Icone,
-    couleur: Color32,
-    fond: Color32,
-    t: f32,
-) {
-    let t = t.clamp(0.0, 1.0);
+/// Ce que prend `icone` là où rien n'impose sa taille, en points : 24 pour une icône du jeu, 20 pour
+/// un échantillon ; celui d'une flèche est plus large que haut, comme elle.
+pub fn taille(icone: Icone) -> Vec2 {
+    if masques::existe(icone) {
+        Vec2::splat(24.0)
+    } else {
+        grille(icone)
+    }
+}
+
+/// La grille d'un échantillon, en unités.
+fn grille(icone: Icone) -> Vec2 {
+    match icone {
+        Icone::FlechePleine
+        | Icone::FlecheEffilee
+        | Icone::FlecheElegante
+        | Icone::FlecheEnArc
+        | Icone::FlecheEnArcDouble => Vec2::new(LARGE, 20.0),
+        _ => Vec2::splat(20.0),
+    }
+}
+
+/// La largeur de la grille d'un style de flèche.
+const LARGE: f32 = 34.0;
+
+/// Dessine `icone` au milieu de `cadre`, de `couleur`. `fond` est la couleur sur laquelle elle est
+/// posée : un échantillon dont une partie en cache une autre la peint avec.
+pub fn dessiner(peintre: &Painter, cadre: Rect, icone: Icone, couleur: Color32, fond: Color32) {
+    if masques::dessiner(peintre, cadre, icone, couleur) {
+        return;
+    }
+    let grille = grille(icone);
+    let k = (cadre.width() / grille.x).min(cadre.height() / grille.y);
+    // Sur un pixel entier : un trait droit y tient, sans baver sur ses voisins.
+    let ppp = peintre.ctx().pixels_per_point();
+    let coin = cadre.center() - grille * k / 2.0;
+    let origine = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
     let p = Pinceau {
         peintre,
-        origine: cadre.min,
-        k: cadre.width() / 20.0,
+        origine,
+        k,
         couleur,
     };
     match icone {
-        Icone::Selection => selection(&p, t),
-        Icone::Fleche => fleche(&p, t),
-        Icone::Ligne => ligne(&p, t),
-        Icone::Rectangle => rectangle(&p, t),
-        Icone::Ellipse => ellipse(&p, t),
-        Icone::Crayon => crayon(&p, t),
-        Icone::Surligneur => surligneur(&p, t),
-        Icone::Texte => texte(&p, t),
-        Icone::Masque => masque(&p, t),
-        Icone::Numero => numero(&p, t),
-        Icone::Projecteur => projecteur(&p, t, fond),
-        Icone::Loupe => loupe(&p, t, fond),
-        Icone::Ouvrir => ouvrir(&p, t),
-        Icone::Enregistrer => bac(&p, t, false),
-        Icone::Exporter => bac(&p, t, true),
-        Icone::Annuler => demi_tour(&p, t, false),
-        Icone::Retablir => demi_tour(&p, t, true),
-        Icone::CopierEtFermer => {
-            copier(&p, 0.0, fond);
-            p.trait_(&[(10.2, 10.2), (14.2, 14.2)], 1.4);
-            p.trait_(&[(10.2, 14.2), (14.2, 10.2)], 1.4);
-        }
-        Icone::Copier => copier(&p, t, fond),
-        Icone::Supprimer => supprimer(&p, t),
         Icone::Epaisseur(n) => epaisseur(&p, n),
         Icone::TailleTexte(n) => taille_de_texte(&p, n),
         Icone::Grain(n) => grain(&p, n),
@@ -228,24 +225,6 @@ pub fn dessiner(
         Icone::EtapeRonde => pastille(&p, false, fond),
         Icone::EtapeCarree => pastille(&p, true, fond),
         Icone::TailleEtape(n, carree) => taille_d_etape(&p, n, carree),
-        Icone::Moins => p.trait_(&[(5.0 + 0.8 * t, 10.0), (15.0 - 0.8 * t, 10.0)], TRAIT),
-        Icone::Plus => {
-            let bras = 5.0 + 0.8 * t;
-            p.trait_(&[(10.0 - bras, 10.0), (10.0 + bras, 10.0)], TRAIT);
-            p.trait_(&[(10.0, 10.0 - bras), (10.0, 10.0 + bras)], TRAIT);
-        }
-        Icone::Image => image(&p, t),
-        Icone::Coche => p.trait_(&[(4.5, 10.5), (8.3, 14.3), (15.5, 6.2)], TRAIT),
-        Icone::Alerte => alerte(&p),
-        Icone::Viseur => viseur(&p, t),
-        Icone::Fenetre => fenetre(&p, t),
-        Icone::Ecran => ecran(&p, t),
-        Icone::Glisser => glisser(&p, t, fond),
-        Icone::Epingle => epingle(&p, t),
-        Icone::Fermer => fermer(&p, t),
-        Icone::Chercher => chercher(&p),
-        Icone::Cadre => cadre_(&p, t),
-        Icone::Rogner => rogner(&p, t),
         Icone::SansCadre => sans_cadre(&p),
         Icone::Filet => filet(&p),
         Icone::Ombre => ombre(&p, fond),
@@ -256,16 +235,8 @@ pub fn dessiner(
         Icone::Coins => coins(&p),
         Icone::FondBlanc => fond_blanc(&p),
         Icone::Cote(n) => cote(&p, n),
-        Icone::Tiroir => tiroir(&p, t),
-        Icone::Reglages => reglages(&p, t, fond),
-        Icone::FlechePleine | Icone::FlecheEffilee => {
-            if icone == Icone::FlecheEffilee {
-                p.polygone(&[(2.0, 10.0), (12.0, 7.7), (12.0, 12.3)], p.couleur);
-            } else {
-                p.trait_(&[(2.0, 10.0), (12.0, 10.0)], TRAIT);
-            }
-            p.polygone(&[(11.0, 5.2), (18.5, 10.0), (11.0, 14.8)], p.couleur);
-        }
+        Icone::FlechePleine => fleche_pleine(&p),
+        Icone::FlecheEffilee => fleche_effilee(&p),
         Icone::FlecheElegante => fleche_elegante(&p),
         Icone::FlecheEnArc => fleche_en_arc(&p, false),
         Icone::FlecheEnArcDouble => fleche_en_arc(&p, true),
@@ -278,81 +249,15 @@ pub fn dessiner(
         Icone::Voile(n) => voile(&p, n, fond),
         Icone::Grossissement(n) => grossissement(&p, n),
         Icone::Fond => fond_degrade(&p, fond),
-        Icone::Phylactere => phylactere(&p, t),
         Icone::FormeDeBulle(n) => forme_de_bulle(&p, n),
         Icone::Queue(n) => queue(&p, n),
         Icone::Habillage(n) => habillage(&p, n, fond),
-        Icone::AlignementTexte(n) => alignement_texte(&p, n),
         Icone::Lien(n) => lien(&p, n, fond),
-        Icone::Aligner(n) => aligner(&p, n),
-        Icone::Repartir(n) => repartir(&p, n),
         Icone::Reference(n) => reference(&p, n),
-        Icone::Tampon => tampon(&p, t),
         Icone::Opacite(n) => opacite(&p, n),
-        Icone::Theme => theme(&p),
-        Icone::MasquageAssiste => masquage_assiste(&p, t),
+        // Celles-là ont leur masque.
+        _ => {}
     }
-}
-
-/// Le thème : une palette de peintre — son ovale, le trou du pouce, trois couleurs.
-fn theme(p: &Pinceau) {
-    p.courbe_fermee(&arc_ovale((10.0, 10.0), 7.6, 6.4), TRAIT);
-    p.cercle((12.6, 13.0), 1.5, p.couleur);
-    for c in [(6.2, 9.4), (8.4, 6.4), (12.2, 6.2)] {
-        p.disque(c, 1.3, p.couleur);
-    }
-}
-
-/// Le masquage assisté : deux lignes de texte, la seconde finie par un mot sous six
-/// carreaux de mosaïque, et une étincelle à quatre branches dans le coin. Au survol, les
-/// carreaux changent de teinte comme ceux du masque, et l'étincelle grandit.
-fn masquage_assiste(p: &Pinceau, t: f32) {
-    p.trait_(&[(3.0, 6.0), (11.0, 6.0)], TRAIT);
-    p.trait_(&[(3.0, 13.0), (5.6, 13.0)], TRAIT);
-    const REPOS: [f32; 6] = [0.85, 0.32, 0.66, 0.30, 0.80, 0.46];
-    const SURVOL: [f32; 6] = [0.34, 0.82, 0.30, 0.78, 0.38, 0.86];
-    let (x0, y0, l, h) = (7.5, 9.5, 10.0 / 3.0, 7.0 / 2.0);
-    for (i, (&a, &b)) in REPOS.iter().zip(SURVOL.iter()).enumerate() {
-        let (cx, cy) = ((i % 3) as f32, (i / 3) as f32);
-        let debut = (x0 + cx * l, y0 + cy * h);
-        p.rect_plein(
-            debut,
-            (debut.0 + l, debut.1 + h),
-            0.0,
-            p.estompee(lerp(a, b, t)),
-        );
-    }
-    etincelle(p, (15.6, 4.4), 2.6 + 0.8 * t);
-}
-
-/// Une étincelle à quatre branches de rayon `r`, centrée en `c` : deux losanges croisés,
-/// chacun convexe.
-fn etincelle(p: &Pinceau, (x, y): P, r: f32) {
-    let e = 0.3 * r;
-    p.polygone(&[(x, y - r), (x + e, y), (x, y + r), (x - e, y)], p.couleur);
-    p.polygone(&[(x - r, y), (x, y - e), (x + r, y), (x, y + e)], p.couleur);
-}
-
-/// Le tampon : sa poignée ronde, son col, son pied, et l'empreinte qu'il laisse. Au survol,
-/// il descend vers elle, et elle se marque.
-fn tampon(p: &Pinceau, t: f32) {
-    let d = 1.6 * t;
-    p.cercle((10.0, 4.2 + d), 2.2, p.couleur);
-    p.courbe_fermee(
-        &[
-            (8.6, 6.4 + d),
-            (11.4, 6.4 + d),
-            (12.4, 9.6 + d),
-            (7.6, 9.6 + d),
-        ],
-        TRAIT,
-    );
-    p.rect((4.2, 9.6 + d), (15.8, 12.6 + d), 1.0, None);
-    p.trait_de(
-        &[(4.6, 16.4), (15.4, 16.4)],
-        1.4,
-        p.estompee(0.35 + 0.65 * t),
-    );
 }
 
 /// Une opacité : un carré plein, d'autant plus pâle qu'il est transparent, dans son filet.
@@ -365,48 +270,6 @@ fn opacite(p: &Pinceau, n: u8) {
 type P = (f32, f32);
 
 // --- La bulle, la loupe liée, la mise en page (issues #45 à #49) ---------------------------
-
-/// Le contour d'une bulle ovale de centre `c`, et sa queue courbe vers `pointe`.
-fn ovale_et_queue(c: P, rx: f32, ry: f32, pointe: P) -> Vec<P> {
-    // L'ovale s'ouvre en bas à gauche, là où part la queue.
-    let (de, a) = (2.05, 2.05 + TAU - 0.62);
-    let mut points: Vec<P> = (0..=40)
-        .map(|i| {
-            let angle = lerp(de, a, i as f32 / 40.0);
-            (c.0 + rx * angle.cos(), c.1 + ry * angle.sin())
-        })
-        .collect();
-    let fin = *points.last().unwrap();
-    let debut = points[0];
-    // Deux côtés légèrement courbes jusqu'à la pointe.
-    for i in 1..=6 {
-        let t = i as f32 / 6.0;
-        points.push((
-            lerp(fin.0, pointe.0, t) + 0.6 * (t * (1.0 - t)),
-            lerp(fin.1, pointe.1, t),
-        ));
-    }
-    for i in 1..6 {
-        let t = i as f32 / 6.0;
-        points.push((
-            lerp(pointe.0, debut.0, t) + 0.6 * (t * (1.0 - t)),
-            lerp(pointe.1, debut.1, t),
-        ));
-    }
-    points
-}
-
-/// L'outil bulle : une bulle ovale à la queue courbe ; au survol, trois points s'y écrivent
-/// l'un après l'autre.
-fn phylactere(p: &Pinceau, t: f32) {
-    p.courbe_fermee(&ovale_et_queue((10.6, 8.6), 7.0, 5.2, (4.2, 17.4)), TRAIT);
-    for (n, x) in [7.4, 10.6, 13.8].into_iter().enumerate() {
-        let apparition = ((t * 3.0) - n as f32).clamp(0.0, 1.0);
-        if apparition > 0.0 {
-            p.disque((x, 8.6), 0.95 * apparition, p.couleur);
-        }
-    }
-}
 
 /// Les formes d'une bulle, au trait.
 fn forme_de_bulle(p: &Pinceau, n: u8) {
@@ -510,20 +373,6 @@ fn habillage(p: &Pinceau, n: u8, fond: Color32) {
     }
 }
 
-/// L'alignement de lignes de texte : quatre lignes, de longueurs inégales.
-fn alignement_texte(p: &Pinceau, n: u8) {
-    let longueurs = [13.0, 8.6, 11.4, 7.0];
-    for (i, l) in longueurs.into_iter().enumerate() {
-        let y = 4.6 + i as f32 * 3.6;
-        let x0 = match n {
-            0 => 3.5,
-            1 => 10.0 - l / 2.0,
-            _ => 16.5 - l,
-        };
-        p.trait_(&[(x0, y), (x0 + l, y)], TRAIT);
-    }
-}
-
 /// Ce qui relie une loupe à son détail : le détail en bas à gauche, la lentille en haut à
 /// droite, et entre eux le lien.
 fn lien(p: &Pinceau, n: u8, fond: Color32) {
@@ -580,53 +429,6 @@ fn lien(p: &Pinceau, n: u8, fond: Color32) {
     p.rect(d0, d1, 0.6, Some(fond));
     p.disque(centre, rayon, fond);
     p.cercle(centre, rayon, p.couleur);
-}
-
-/// Aligner : la ligne commune, et deux barres posées contre elle.
-fn aligner(p: &Pinceau, n: u8) {
-    let vertical = n < 3;
-    let part = [0.0, 0.5, 1.0][(n % 3) as usize];
-    let (long, court) = (12.0, 7.0);
-    let (debut, fin) = (4.0, 16.0);
-    let ligne = lerp(debut, fin, part);
-    let barre = |l: f32, travers: f32| {
-        let a = ligne - l * part;
-        if vertical {
-            p.rect_plein((a, travers - 1.6), (a + l, travers + 1.6), 0.6, p.couleur);
-        } else {
-            p.rect_plein((travers - 1.6, a), (travers + 1.6, a + l), 0.6, p.couleur);
-        }
-    };
-    barre(long, 7.0);
-    barre(court, 13.0);
-    let (a, b) = (2.4, 17.6);
-    if vertical {
-        p.trait_(&[(ligne, a), (ligne, b)], 1.1);
-    } else {
-        p.trait_(&[(a, ligne), (b, ligne)], 1.1);
-    }
-}
-
-/// Répartir : trois pavés également espacés entre deux bornes.
-fn repartir(p: &Pinceau, n: u8) {
-    let horizontal = n == 0;
-    let pave = |c: f32, l: f32| {
-        if horizontal {
-            p.rect_plein((c - l / 2.0, 5.4), (c + l / 2.0, 14.6), 0.6, p.couleur);
-        } else {
-            p.rect_plein((5.4, c - l / 2.0), (14.6, c + l / 2.0), 0.6, p.couleur);
-        }
-    };
-    pave(6.0, 2.6);
-    pave(10.0, 2.6);
-    pave(14.0, 2.6);
-    for borne in [2.6, 17.4] {
-        if horizontal {
-            p.trait_(&[(borne, 3.0), (borne, 17.0)], 1.1);
-        } else {
-            p.trait_(&[(3.0, borne), (17.0, borne)], 1.1);
-        }
-    }
 }
 
 /// Par rapport à quoi : la sélection (deux pavés dans un cadre pointillé), l'image, les
@@ -816,23 +618,6 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-fn decaler(points: &[P], (dx, dy): P) -> Vec<P> {
-    points.iter().map(|&(x, y)| (x + dx, y + dy)).collect()
-}
-
-/// Tourne les points d'`angle` radians autour de `centre` ; un angle positif tourne dans le
-/// sens des aiguilles d'une montre, à l'écran.
-fn tourner(points: &[P], centre: P, angle: f32) -> Vec<P> {
-    let (s, c) = angle.sin_cos();
-    points
-        .iter()
-        .map(|&(x, y)| {
-            let (dx, dy) = (x - centre.0, y - centre.1);
-            (centre.0 + dx * c - dy * s, centre.1 + dx * s + dy * c)
-        })
-        .collect()
-}
-
 fn arc(centre: P, rayon: f32, de: f32, a: f32, pas: usize) -> Vec<P> {
     (0..=pas)
         .map(|i| {
@@ -846,176 +631,6 @@ fn arc(centre: P, rayon: f32, de: f32, a: f32, pas: usize) -> Vec<P> {
 }
 
 // --- Les outils -----------------------------------------------------------------------------
-
-/// Le pointeur, qui clique : il s'enfonce d'un rien, et trois traits jaillissent de sa pointe.
-fn selection(p: &Pinceau, t: f32) {
-    let enfonce = -0.6 * t;
-    let pointeur = decaler(
-        &[
-            (7.0, 5.0),
-            (7.0, 16.6),
-            (9.9, 13.9),
-            (12.0, 18.2),
-            (14.1, 17.2),
-            (12.0, 12.9),
-            (15.8, 12.7),
-            (7.0, 5.0),
-        ],
-        (enfonce, enfonce),
-    );
-    p.trait_(&pointeur, TRAIT);
-    if t > 0.01 {
-        let pointe = (7.0 + enfonce, 5.0 + enfonce);
-        let couleur = p.estompee(t);
-        for angle in [PI, 1.25 * PI, 1.5 * PI] {
-            let (c, s) = (angle.cos(), angle.sin());
-            let depart = 1.6;
-            let bout = depart + 1.9 * t;
-            p.trait_de(
-                &[
-                    (pointe.0 + c * depart, pointe.1 + s * depart),
-                    (pointe.0 + c * bout, pointe.1 + s * bout),
-                ],
-                1.3,
-                couleur,
-            );
-        }
-    }
-}
-
-/// La flèche, qui s'allonge : sa queue reste, sa pointe avance.
-fn fleche(p: &Pinceau, t: f32) {
-    let queue = (4.5, 15.5);
-    let pointe = (lerp(14.2, 15.9, t), lerp(5.8, 4.1, t));
-    p.trait_(&[queue, pointe], TRAIT);
-    let bras = 5.6;
-    p.trait_(
-        &[
-            (pointe.0 - bras, pointe.1),
-            pointe,
-            (pointe.0, pointe.1 + bras),
-        ],
-        TRAIT,
-    );
-}
-
-/// La ligne, dont les deux poignées apparaissent.
-fn ligne(p: &Pinceau, t: f32) {
-    let (a, b) = ((4.5, 15.5), (15.5, 4.5));
-    let rayon = 2.1 * t;
-    let d = std::f32::consts::FRAC_1_SQRT_2;
-    let retrait = rayon;
-    p.trait_(
-        &[
-            (a.0 + d * retrait, a.1 - d * retrait),
-            (b.0 - d * retrait, b.1 + d * retrait),
-        ],
-        TRAIT,
-    );
-    if t > 0.01 {
-        let couleur = p.estompee(t);
-        p.cercle(a, rayon, couleur);
-        p.cercle(b, rayon, couleur);
-    }
-}
-
-/// Le rectangle, tiré par son coin : il s'étire, et la poignée paraît sous le pointeur.
-fn rectangle(p: &Pinceau, t: f32) {
-    let coin = (lerp(16.0, 17.2, t), lerp(14.5, 15.8, t));
-    p.rect((3.8, 5.2), coin, 2.0, None);
-    if t > 0.01 {
-        let cote = 1.5 * t;
-        p.rect_plein(
-            (coin.0 - cote, coin.1 - cote),
-            (coin.0 + cote, coin.1 + cote),
-            0.6,
-            p.estompee(t),
-        );
-    }
-}
-
-/// L'ellipse, qui pivote d'un cran sur elle-même.
-fn ellipse(p: &Pinceau, t: f32) {
-    let angle = -0.32 * t;
-    let (rx, ry) = (lerp(7.2, 7.4, t), lerp(5.0, 5.2, t));
-    let (s, c) = angle.sin_cos();
-    let points: Vec<P> = (0..48)
-        .map(|i| {
-            let a = TAU * i as f32 / 48.0;
-            let (x, y) = (rx * a.cos(), ry * a.sin());
-            (10.0 + x * c - y * s, 10.0 + x * s + y * c)
-        })
-        .collect();
-    p.courbe_fermee(&points, TRAIT);
-}
-
-/// Le crayon, qui écrit : il se soulève, et un trait ondule sous sa mine.
-fn crayon(p: &Pinceau, t: f32) {
-    let leve = (0.5 * t, -0.9 * t);
-    let corps = decaler(
-        &[
-            (4.0, 16.0),
-            (5.1, 12.1),
-            (13.2, 4.0),
-            (16.0, 6.8),
-            (7.9, 14.9),
-            (4.0, 16.0),
-        ],
-        leve,
-    );
-    p.trait_(&corps, TRAIT);
-    p.trait_(&decaler(&[(5.1, 12.1), (7.9, 14.9)], leve), TRAIT);
-    p.trait_(&decaler(&[(11.1, 6.1), (13.9, 8.9)], leve), TRAIT);
-    if t > 0.01 {
-        let longueur = 9.0 * t;
-        let pas = 24;
-        let onde: Vec<P> = (0..=pas)
-            .map(|i| {
-                let x = longueur * i as f32 / pas as f32;
-                (4.4 + x, 18.2 - 0.9 * (x * 1.6).sin())
-            })
-            .collect();
-        p.courbe(&onde, 1.3, p.couleur);
-    }
-}
-
-/// Le surligneur : sa bande colorée s'étend sous lui.
-fn surligneur(p: &Pinceau, t: f32) {
-    let etendue = lerp(0.42, 1.0, t);
-    p.rect_plein(
-        (3.0, 15.4),
-        (3.0 + 14.0 * etendue, 18.4),
-        0.8,
-        p.estompee(0.38),
-    );
-    let corps = [
-        (5.3, 8.8),
-        (11.7, 2.4),
-        (15.6, 6.3),
-        (9.2, 12.7),
-        (5.3, 8.8),
-    ];
-    p.trait_(&corps, TRAIT);
-    p.trait_(&[(5.3, 8.8), (4.4, 11.7), (6.4, 13.6), (9.2, 12.7)], TRAIT);
-    p.trait_(&[(10.2, 3.9), (14.1, 7.8)], 1.2);
-}
-
-/// Le texte : la lettre s'écarte, et le curseur de saisie paraît.
-fn texte(p: &Pinceau, t: f32) {
-    let dx = -1.6 * t;
-    p.trait_(
-        &decaler(
-            &[(4.6, 6.2), (4.6, 4.4), (15.4, 4.4), (15.4, 6.2)],
-            (dx, 0.0),
-        ),
-        TRAIT,
-    );
-    p.trait_(&decaler(&[(10.0, 4.4), (10.0, 15.8)], (dx, 0.0)), TRAIT);
-    p.trait_(&decaler(&[(7.8, 15.8), (12.2, 15.8)], (dx, 0.0)), TRAIT);
-    if t > 0.01 {
-        p.trait_de(&[(16.6, 9.0), (16.6, 16.4)], 1.3, p.estompee(t));
-    }
-}
 
 /// La flèche courbe : elle monte en arc, et sa pointe suit la courbe à son bout.
 fn fleche_courbe(p: &Pinceau) {
@@ -1045,20 +660,32 @@ fn fleche_courbe(p: &Pinceau) {
     );
 }
 
+/// Le style classique : un fût régulier, une pointe pleine.
+fn fleche_pleine(p: &Pinceau) {
+    p.trait_(&[(4.0, 10.0), (22.0, 10.0)], 2.0);
+    p.polygone(&[(21.0, 4.5), (31.0, 10.0), (21.0, 15.5)], p.couleur);
+}
+
+/// Le style « Standard » de CleanShot : un fût effilé, une pointe pleine et large.
+fn fleche_effilee(p: &Pinceau) {
+    p.polygone(&[(3.0, 10.0), (21.0, 7.2), (21.0, 12.8)], p.couleur);
+    p.polygone(&[(20.0, 3.5), (32.0, 10.0), (20.0, 16.5)], p.couleur);
+}
+
 /// La flèche élégante, le style « Fancy » de CleanShot : un fût effilé jusqu'à presque rien,
 /// une pointe aux ailes recourbées, creusée jusqu'à son encoche — en deux triangles, qu'un
 /// polygone convexe ne dessinerait pas.
 fn fleche_elegante(p: &Pinceau) {
-    p.polygone(&[(2.0, 10.0), (13.0, 8.9), (13.0, 11.1)], p.couleur);
-    let (sommet, encoche) = ((18.5, 10.0), (12.6, 10.0));
-    p.polygone(&[sommet, (10.6, 5.0), encoche], p.couleur);
-    p.polygone(&[sommet, encoche, (10.6, 15.0)], p.couleur);
+    p.polygone(&[(3.0, 10.0), (23.0, 8.7), (23.0, 11.3)], p.couleur);
+    let (sommet, encoche) = ((32.0, 10.0), (22.4, 10.0));
+    p.polygone(&[sommet, (19.4, 3.8), encoche], p.couleur);
+    p.polygone(&[sommet, encoche, (19.4, 16.2)], p.couleur);
 }
 
 /// Les styles « Curved » et « Double » de CleanShot : un arc, et à son bout — aux deux si
 /// `double` — une pointe ouverte en chevron, à angle droit, qui suit la tangente.
 fn fleche_en_arc(p: &Pinceau, double: bool) {
-    let (de, c, vers) = ((2.5, 12.5), (10.0, 0.5), (17.5, 12.5));
+    let (de, c, vers) = ((5.0, 13.5), (17.0, 1.0), (29.0, 13.5));
     let point = |t: f32| {
         let (u, v) = (1.0 - t, t);
         (
@@ -1132,40 +759,6 @@ fn bulle(p: &Pinceau, fond: Color32) {
     p.trait_de(&[(10.0, 5.8), (10.0, 10.6)], TRAIT, fond);
 }
 
-/// Le projecteur : une image voilée, percée d'une tache claire cernée. Au survol, la tache
-/// glisse vers la droite et s'élargit, comme un faisceau qu'on promène.
-fn projecteur(p: &Pinceau, t: f32, fond: Color32) {
-    p.rect_plein((2.6, 3.6), (17.4, 16.4), 2.0, p.estompee(0.55));
-    let centre = (8.2 + 3.4 * t, 10.0 - 0.6 * t);
-    let rayon = 3.6 + 0.5 * t;
-    p.disque(centre, rayon, fond);
-    p.cercle(centre, rayon, p.couleur);
-}
-
-/// La loupe : un petit détail en bas à gauche, relié à la lentille qui le montre en grand.
-/// Au survol, la lentille grossit — et le détail qu'elle montre avec elle.
-fn loupe(p: &Pinceau, t: f32, fond: Color32) {
-    p.rect((3.2, 12.6), (7.4, 16.8), 0.6, None);
-    let rayon = 4.9 + 0.7 * t;
-    let centre = (12.4, 7.6);
-    // Le fil, du coin du détail au bord de la lentille.
-    let d = std::f32::consts::FRAC_1_SQRT_2;
-    p.trait_de(
-        &[(7.4, 12.6), (centre.0 - rayon * d, centre.1 + rayon * d)],
-        1.1,
-        p.estompee(0.6),
-    );
-    p.disque(centre, rayon, fond);
-    p.cercle(centre, rayon, p.couleur);
-    let demi = 1.9 + 0.5 * t;
-    p.rect_plein(
-        (centre.0 - demi, centre.1 - demi),
-        (centre.0 + demi, centre.1 + demi),
-        0.6,
-        p.estompee(0.75),
-    );
-}
-
 /// La densité du voile : un carré de plus en plus sombre, percé d'une tache claire.
 fn voile(p: &Pinceau, n: u8, fond: Color32) {
     let densite = [0.3, 0.55, 0.85][n.min(2) as usize];
@@ -1187,25 +780,6 @@ fn grossissement(p: &Pinceau, n: u8) {
     );
 }
 
-/// Le masque : une mosaïque dont les carreaux changent de teinte, comme se pixellise une
-/// image.
-fn masque(p: &Pinceau, t: f32) {
-    const REPOS: [f32; 9] = [0.85, 0.30, 0.62, 0.22, 0.75, 0.40, 0.55, 0.26, 0.90];
-    const SURVOL: [f32; 9] = [0.30, 0.80, 0.36, 0.70, 0.24, 0.86, 0.32, 0.78, 0.46];
-    let (x0, y0, cote) = (4.3, 4.3, 11.4 / 3.0);
-    for (i, (&a, &b)) in REPOS.iter().zip(SURVOL.iter()).enumerate() {
-        let (cx, cy) = ((i % 3) as f32, (i / 3) as f32);
-        let debut = (x0 + cx * cote, y0 + cy * cote);
-        p.rect_plein(
-            debut,
-            (debut.0 + cote, debut.1 + cote),
-            0.0,
-            p.estompee(lerp(a, b, t)),
-        );
-    }
-    p.rect((3.6, 3.6), (16.4, 16.4), 1.6, None);
-}
-
 /// Le chiffre 1, haut de `h` unités, centré en `(x, y)`.
 fn un(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
     let (haut, bas) = (y - h / 2.0, y + h / 2.0);
@@ -1221,125 +795,7 @@ fn un(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
     );
 }
 
-/// Le chiffre 2, haut de `h` unités, centré en `(x, y)` : une boucle, une diagonale, un pied.
-fn deux(p: &Pinceau, (x, y): P, h: f32, couleur: Color32) {
-    let r = 0.3 * h;
-    let centre = (x, y - h / 2.0 + r);
-    let mut trace = arc(centre, r, PI * 1.08, PI * 2.18, 16);
-    trace.push((x - 0.36 * h, y + h / 2.0));
-    trace.push((x + 0.38 * h, y + h / 2.0));
-    p.courbe(&trace, TRAIT, couleur);
-}
-
-/// L'étape numérotée : son numéro monte et cède la place au suivant, comme un compteur.
-fn numero(p: &Pinceau, t: f32) {
-    p.cercle((10.0, 10.0), 7.4, p.couleur);
-    let h = 6.4;
-    let monte = 1.2 * t;
-    let (a, b) = (
-        (1.5 - 2.0 * t).clamp(0.0, 1.0),
-        (2.0 * t - 0.5).clamp(0.0, 1.0),
-    );
-    if a > 0.0 {
-        un(p, (10.0, 10.0 - monte), h, p.estompee(a));
-    }
-    if b > 0.0 {
-        deux(p, (10.0, 10.0 + 1.2 - monte), h, p.estompee(b));
-    }
-}
-
 // --- Le fichier et l'historique -------------------------------------------------------------
-
-/// Le dossier, dont le rabat s'ouvre.
-fn ouvrir(p: &Pinceau, t: f32) {
-    p.trait_(
-        &[
-            (2.6, 15.6),
-            (2.6, 4.9),
-            (7.3, 4.9),
-            (8.9, 6.6),
-            (15.4, 6.6),
-            (15.4, 8.8),
-        ],
-        TRAIT,
-    );
-    let ouvert = 1.7 * t;
-    p.trait_(
-        &[
-            (2.6, 15.6),
-            (4.7 + 0.6 * t, 9.0 + ouvert),
-            (17.6 + 0.5 * t, 9.0 + ouvert),
-            (15.4, 15.6),
-            (2.6, 15.6),
-        ],
-        TRAIT,
-    );
-}
-
-/// Le bac, et la flèche qui y entre (enregistrer) ou qui en sort (exporter).
-fn bac(p: &Pinceau, t: f32, sortir: bool) {
-    p.trait_(
-        &[(3.4, 11.8), (3.4, 15.8), (16.6, 15.8), (16.6, 11.8)],
-        TRAIT,
-    );
-    if sortir {
-        let d = -1.6 * t;
-        p.trait_(&[(10.0, 12.6 + d), (10.0, 3.4 + d)], TRAIT);
-        p.trait_(&[(6.6, 6.8 + d), (10.0, 3.4 + d), (13.4, 6.8 + d)], TRAIT);
-    } else {
-        let d = 1.4 * t;
-        p.trait_(&[(10.0, 3.2 + d), (10.0, 11.6 + d)], TRAIT);
-        p.trait_(&[(6.6, 8.2 + d), (10.0, 11.6 + d), (13.4, 8.2 + d)], TRAIT);
-    }
-}
-
-/// Le demi-tour d'annuler, ou celui de rétablir, qui tourne dans son sens.
-fn demi_tour(p: &Pinceau, t: f32, retablir: bool) {
-    let mut corps = vec![(4.4, 8.0), (11.6, 8.0)];
-    corps.extend(arc((11.6, 12.0), 4.0, -PI / 2.0, PI / 2.0, 20));
-    corps.push((8.0, 16.0));
-    let mut pointe = vec![(7.6, 4.8), (4.4, 8.0), (7.6, 11.2)];
-    if retablir {
-        corps = corps.iter().map(|&(x, y)| (20.0 - x, y)).collect();
-        pointe = pointe.iter().map(|&(x, y)| (20.0 - x, y)).collect();
-    }
-    let angle = 0.26 * t * if retablir { 1.0 } else { -1.0 };
-    let corps = tourner(&corps, (10.0, 10.5), angle);
-    let pointe = tourner(&pointe, (10.0, 10.5), angle);
-    p.courbe(&corps, TRAIT, p.couleur);
-    p.trait_(&pointe, TRAIT);
-}
-
-/// Deux feuilles : celle de devant glisse, celle de derrière recule — la copie se détache.
-fn copier(p: &Pinceau, t: f32, fond: Color32) {
-    let (a, b) = (-0.6 * t, 0.8 * t);
-    p.rect((3.4 + a, 3.4 + a), (12.2 + a, 12.2 + a), 2.0, None);
-    p.rect((7.6 + b, 7.6 + b), (16.6 + b, 16.6 + b), 2.0, Some(fond));
-}
-
-/// La corbeille, dont le couvercle se soulève.
-fn supprimer(p: &Pinceau, t: f32) {
-    let angle = -0.22 * t;
-    let charniere = (3.6, 6.0);
-    let couvercle = tourner(
-        &decaler(&[(3.6, 6.0), (16.4, 6.0)], (0.0, -0.6 * t)),
-        charniere,
-        angle,
-    );
-    let anse = tourner(
-        &decaler(
-            &[(7.6, 6.0), (7.6, 3.9), (12.4, 3.9), (12.4, 6.0)],
-            (0.0, -0.6 * t),
-        ),
-        charniere,
-        angle,
-    );
-    p.trait_(&couvercle, TRAIT);
-    p.trait_(&anse, TRAIT);
-    p.trait_(&[(5.1, 6.0), (6.0, 16.4), (14.0, 16.4), (14.9, 6.0)], TRAIT);
-    p.trait_(&[(8.5, 9.0), (8.7, 13.6)], 1.3);
-    p.trait_(&[(11.5, 9.0), (11.3, 13.6)], 1.3);
-}
 
 // --- Les réglages et les messages -----------------------------------------------------------
 
@@ -1479,176 +935,7 @@ fn aplat(p: &Pinceau) {
     p.rect((3.6, 3.6), (16.4, 16.4), 1.6, Some(Color32::BLACK));
 }
 
-/// Une image : un cadre, un soleil, deux reliefs ; le soleil se lève au survol.
-fn image(p: &Pinceau, t: f32) {
-    p.rect((2.6, 4.0), (17.4, 16.0), 2.2, None);
-    p.disque((13.3, 8.0 - 0.9 * t), 1.5, p.couleur);
-    p.trait_(
-        &[
-            (2.9, 14.6),
-            (7.4, 9.8),
-            (11.2, 13.6),
-            (12.8, 12.0),
-            (17.1, 15.8),
-        ],
-        TRAIT,
-    );
-}
-
-/// Les quatre coins d'un viseur, qui se resserrent sur la zone au survol — l'icône de la
-/// barre des menus, sur la même grille.
-fn viseur(p: &Pinceau, t: f32) {
-    let r = 1.0 * t;
-    let (a, b, bras) = (3.5 + r, 16.5 - r, 4.5);
-    for (x, sx) in [(a, 1.0), (b, -1.0)] {
-        for (y, sy) in [(a, 1.0), (b, -1.0)] {
-            p.trait_(&[(x + sx * bras, y), (x, y), (x, y + sy * bras)], TRAIT);
-        }
-    }
-    p.disque((10.0, 10.0), 1.0 * t, p.couleur);
-}
-
-/// Une fenêtre, sa barre de titre et ses trois pastilles ; au survol, le cadre de la
-/// sélection se pose autour d'elle, comme sur l'écran figé.
-fn fenetre(p: &Pinceau, t: f32) {
-    p.rect((3.5, 4.5), (16.5, 15.5), 2.2, None);
-    p.trait_(&[(3.5, 7.8), (16.5, 7.8)], 1.1);
-    for x in [5.6, 7.6, 9.6] {
-        p.disque((x, 6.15), 0.55, p.couleur);
-    }
-    if t > 0.0 {
-        let e = 1.6 * t;
-        p.rect_trait(
-            (3.5 - e, 4.5 - e),
-            (16.5 + e, 15.5 + e),
-            2.2 + e,
-            0.9,
-            p.estompee(t),
-        );
-    }
-}
-
-/// Un écran sur son pied ; au survol, il s'allume, comme sur l'écran figé celui qu'un clic
-/// prendra.
-fn ecran(p: &Pinceau, t: f32) {
-    if t > 0.0 {
-        p.rect_plein((4.3, 5.3), (15.7, 11.7), 0.8, p.estompee(0.45 * t));
-    }
-    p.rect((2.5, 3.5), (17.5, 13.5), 1.8, None);
-    p.trait_(&[(10.0, 13.5), (10.0, 16.5)], TRAIT);
-    p.trait_(&[(6.5, 16.5), (13.5, 16.5)], TRAIT);
-}
-
-/// Une capture et le pointeur qui l'emporte ; elle glisse en biais au survol.
-fn glisser(p: &Pinceau, t: f32, fond: Color32) {
-    let d = 1.0 * t;
-    p.rect((2.8 + d, 2.8 + d), (12.6 + d, 10.4 + d), 1.8, None);
-    let pointeur = decaler(
-        &[
-            (9.6, 8.6),
-            (9.6, 17.0),
-            (11.9, 14.9),
-            (13.5, 18.0),
-            (15.0, 17.3),
-            (13.5, 14.3),
-            (16.6, 14.0),
-            (9.6, 8.6),
-        ],
-        (d * 0.6, d * 0.6),
-    );
-    let ecran: Vec<Pos2> = pointeur.iter().map(|&q| p.pt(q)).collect();
-    p.peintre.add(Shape::convex_polygon(
-        ecran[..7].to_vec(),
-        fond,
-        Stroke::NONE,
-    ));
-    p.trait_(&pointeur, 1.3);
-}
-
-/// Une punaise, sa tête et son aiguille ; au survol, elle s'enfonce.
-fn epingle(p: &Pinceau, t: f32) {
-    let d = 1.5 * t;
-    p.trait_(
-        &[
-            (7.6, 3.6 + d),
-            (12.4, 3.6 + d),
-            (12.0, 8.0 + d),
-            (14.8, 11.0 + d),
-            (5.2, 11.0 + d),
-            (8.0, 8.0 + d),
-            (7.6, 3.6 + d),
-        ],
-        TRAIT,
-    );
-    p.trait_(&[(10.0, 11.0 + d), (10.0, 17.0)], TRAIT);
-}
-
-/// Une croix, qui tourne d'un huitième de tour au survol.
-fn fermer(p: &Pinceau, t: f32) {
-    let angle = PI / 4.0 * t;
-    p.trait_(
-        &tourner(&[(5.5, 5.5), (14.5, 14.5)], (10.0, 10.0), angle),
-        TRAIT,
-    );
-    p.trait_(
-        &tourner(&[(14.5, 5.5), (5.5, 14.5)], (10.0, 10.0), angle),
-        TRAIT,
-    );
-}
-
-/// Une fenêtre, le bord de son tiroir et deux captures rangées dedans ; au survol, le
-/// tiroir s'ouvre d'un cran.
-fn tiroir(p: &Pinceau, t: f32) {
-    p.rect((2.6, 4.0), (17.4, 16.0), 2.2, None);
-    let bord = 7.6 + 1.4 * t;
-    p.trait_(&[(bord, 4.0), (bord, 16.0)], TRAIT);
-    for y in [7.4, 10.2] {
-        p.trait_(&[(4.7, y), (bord - 2.1, y)], TRAIT);
-    }
-}
-
-fn chercher(p: &Pinceau) {
-    p.cercle((8.6, 8.6), 5.2, p.couleur);
-    p.trait_(&[(12.4, 12.4), (16.6, 16.6)], TRAIT + 0.3);
-}
-
-/// Trois glissières, chacune son bouton ; au survol, les boutons changent de place.
-fn reglages(p: &Pinceau, t: f32, fond: Color32) {
-    for (y, repos, survol) in [(5.0, 13.0, 7.0), (10.0, 7.0, 12.5), (15.0, 11.0, 8.0)] {
-        p.trait_(&[(3.5, y), (16.5, y)], TRAIT);
-        let x = repos + (survol - repos) * t;
-        p.disque((x, y), 2.4, fond);
-        p.cercle((x, y), 2.4, p.couleur);
-    }
-}
-
-fn alerte(p: &Pinceau) {
-    p.cercle((10.0, 10.0), 7.6, p.couleur);
-    p.trait_(&[(10.0, 6.2), (10.0, 10.8)], TRAIT);
-    p.disque((10.0, 13.9), 1.0, p.couleur);
-}
-
 // --- Le cadre ------------------------------------------------------------------------------
-
-/// Un tableau dans son cadre : le cadre s'élargit autour de lui au survol, l'image reste.
-fn cadre_(p: &Pinceau, t: f32) {
-    let e = 0.9 * t;
-    p.rect((3.6 - e, 3.6 - e), (16.4 + e, 16.4 + e), 1.6, None);
-    p.rect((6.9, 6.9), (13.1, 13.1), 0.6, None);
-}
-
-/// Deux équerres croisées, chacune débordant de l'autre : elles se rapprochent de `t`.
-fn rogner(p: &Pinceau, t: f32) {
-    let e = 1.1 * t;
-    p.trait_(
-        &[(5.8 + e, 2.4), (5.8 + e, 14.2 - e), (17.6, 14.2 - e)],
-        TRAIT,
-    );
-    p.trait_(
-        &[(2.4, 5.8 + e), (14.2 - e, 5.8 + e), (14.2 - e, 17.6)],
-        TRAIT,
-    );
-}
 
 /// Une image sans cadre : barrée.
 fn sans_cadre(p: &Pinceau) {
@@ -1797,7 +1084,7 @@ fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
         let peintre = ui.ctx().layer_painter(LayerId::background());
         // L'encre en noir, le fond en blanc : la luminance dira, à la fin, lequel des deux
         // couvre chaque pixel.
-        dessiner(&peintre, cadre, icone, Color32::BLACK, Color32::WHITE, 0.0);
+        dessiner(&peintre, cadre, icone, Color32::BLACK, Color32::WHITE);
     });
     // L'atlas des polices, qu'aucun écran ne recevra.
     sortie.textures_delta.clear();
@@ -1858,8 +1145,8 @@ pub(crate) mod tests {
     use super::*;
     use eframe::egui::{Context, RawInput};
 
-    /// Toutes les icônes, une par variante ; le chrome de macOS y cherche ses symboles.
-    pub(crate) const TOUTES: [Icone; 129] = [
+    /// Toutes les icônes, une par variante.
+    pub(crate) const TOUTES: [Icone; 134] = [
         Icone::Selection,
         Icone::Fleche,
         Icone::Ligne,
@@ -1904,12 +1191,17 @@ pub(crate) mod tests {
         Icone::ZoneLasso,
         Icone::ZoneLibre,
         Icone::Image,
+        Icone::Images,
+        Icone::Dossier,
+        Icone::Archive,
+        Icone::Regles,
+        Icone::Grille,
+        Icone::Aimant,
         Icone::Coche,
         Icone::Alerte,
         Icone::Viseur,
         Icone::Fenetre,
         Icone::Ecran,
-        Icone::Glisser,
         Icone::Epingle,
         Icone::Fermer,
         Icone::Chercher,
@@ -1991,97 +1283,32 @@ pub(crate) mod tests {
         Icone::MasquageAssiste,
     ];
 
-    /// Celles qui font un geste au survol : les outils, le fichier, l'historique.
-    const ANIMEES: [Icone; 35] = [
-        Icone::MasquageAssiste,
-        Icone::Phylactere,
-        Icone::Tampon,
-        Icone::Selection,
-        Icone::Fleche,
-        Icone::Ligne,
-        Icone::Rectangle,
-        Icone::Ellipse,
-        Icone::Crayon,
-        Icone::Surligneur,
-        Icone::Texte,
-        Icone::Masque,
-        Icone::Numero,
-        Icone::Projecteur,
-        Icone::Loupe,
-        Icone::Moins,
-        Icone::Plus,
-        Icone::Ouvrir,
-        Icone::Enregistrer,
-        Icone::Annuler,
-        Icone::Retablir,
-        Icone::Copier,
-        Icone::Exporter,
-        Icone::Supprimer,
-        Icone::Image,
-        Icone::Viseur,
-        Icone::Fenetre,
-        Icone::Ecran,
-        Icone::Glisser,
-        Icone::Epingle,
-        Icone::Fermer,
-        Icone::Cadre,
-        Icone::Rogner,
-        Icone::Tiroir,
-        Icone::Reglages,
-    ];
-
-    const CADRE: Rect = Rect {
-        min: Pos2::new(100.0, 100.0),
-        max: Pos2::new(120.0, 120.0),
-    };
-
-    /// Ce que l'icône dessine, à l'avancement `t` du survol, dans un carré de 20 points.
-    fn formes(icone: Icone, t: f32) -> Vec<Shape> {
+    /// Ce que l'icône dessine dans un carré de 20 points — un rectangle, pour une flèche.
+    fn formes(icone: Icone, cadre: Rect) -> Vec<Shape> {
         let ctx = Context::default();
         let mut sortie = ctx.run_ui(RawInput::default(), |ui| {
-            dessiner(
-                ui.painter(),
-                CADRE,
-                icone,
-                Color32::WHITE,
-                Color32::BLACK,
-                t,
-            );
+            dessiner(ui.painter(), cadre, icone, Color32::WHITE, Color32::BLACK);
         });
         // L'atlas des polices, qu'aucun écran ne recevra ici.
         sortie.textures_delta.clear();
         sortie.shapes.into_iter().map(|c| c.shape).collect()
     }
 
-    /// Une icône qui déborde de son carré mord sur sa voisine dans la barre : au repos
-    /// comme au bout de son geste, chacune y reste, son trait compris.
+    /// Une icône qui déborde de son cadre mord sur sa voisine dans la barre : chacune y reste,
+    /// son trait compris, et aucune n'est vide.
     #[test]
-    fn chaque_icone_reste_dans_son_carre_tout_au_long_de_son_geste() {
+    fn chaque_icone_se_dessine_dans_son_cadre() {
         for icone in TOUTES {
-            for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                let formes = formes(icone, t);
-                assert!(!formes.is_empty(), "{icone:?} ne dessine rien");
-                let etendue = formes
-                    .iter()
-                    .map(Shape::visual_bounding_rect)
-                    .fold(Rect::NOTHING, Rect::union);
-                assert!(
-                    CADRE.expand(0.01).contains_rect(etendue),
-                    "{icone:?} à t = {t} déborde de son carré : {etendue:?}"
-                );
-            }
-        }
-    }
-
-    /// L'issue #7 : les icônes s'animent au survol. Chacune de celles qui le doivent
-    /// dessine autre chose au bout de son geste qu'au repos.
-    #[test]
-    fn chaque_icone_animee_fait_un_geste_au_survol() {
-        for icone in ANIMEES {
-            assert_ne!(
-                formes(icone, 0.0),
-                formes(icone, 1.0),
-                "{icone:?} ne bouge pas au survol"
+            let cadre = Rect::from_min_size(Pos2::new(100.0, 100.0), taille(icone));
+            let formes = formes(icone, cadre);
+            assert!(!formes.is_empty(), "{icone:?} ne dessine rien");
+            let etendue = formes
+                .iter()
+                .map(Shape::visual_bounding_rect)
+                .fold(Rect::NOTHING, Rect::union);
+            assert!(
+                cadre.expand(0.01).contains_rect(etendue),
+                "{icone:?} déborde de son cadre : {etendue:?}"
             );
         }
     }

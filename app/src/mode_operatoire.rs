@@ -221,7 +221,7 @@ impl Dialogue {
                 }
                 if let Some(echec) = &self.echec {
                     ui.add_space(10.0);
-                    ui.add(egui::Label::new(RichText::new(echec).color(j.erreur)).wrap());
+                    composants::echec(ui, echec);
                 }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {

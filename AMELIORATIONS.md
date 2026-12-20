@@ -740,6 +740,21 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-62 — L'allure de RelyoHub à la lettre, jugée à un pixel par point
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #89
+
+À l'essai de A-61, Yves gardait « l'impression d'un visuel `bon marché` ». Ses écrans ont un pixel par
+point, et les rendus avaient été jugés à deux. Sur trois maquettes à la bonne densité, il a choisi des
+icônes au trait d'un seul gris, la couleur pour ce qui est choisi
+([ADR 0067](docs/adr/0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md)). Les réglages
+de l'outil se prennent d'un clic, et l'accueil montre les dernières captures.
+**Non retenu** : une icône par couleur de famille ; les objets en volume, gardés pour le site (#88).
+
+**Vu marcher** : les essais ; sur l'écran virtuel du P720, à un pixel par point, les quatre fenêtres,
+la sélection, l'annotation, la vignette et les menus, dans les trois allures. **Attend** le jugement
+d'Yves sur un vrai écran.
+
 ### A-61 — Toute l'application de nuit
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #89

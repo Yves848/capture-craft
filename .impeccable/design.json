@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T11:11:08.000Z",
+  "generatedAt": "2026-12-20T12:35:18.000Z",
   "title": "Design System: Capture-Craft",
   "extensions": {
     "colorMeta": {
@@ -22,7 +22,22 @@
       "nuit-toile": {
         "role": "neutral",
         "displayName": "Toile",
-        "canonical": "#101422",
+        "canonical": "#0b0e17",
+        "tonalRamp": [
+          "#080b14",
+          "#21252f",
+          "#3e424d",
+          "#5d616d",
+          "#7e828f",
+          "#a0a5b2",
+          "#c4c9d6",
+          "#e9eefc"
+        ]
+      },
+      "nuit-bloc": {
+        "role": "neutral",
+        "displayName": "Bloc",
+        "canonical": "#141826",
         "tonalRamp": [
           "#070a17",
           "#202433",
@@ -30,103 +45,88 @@
           "#5b6172",
           "#7c8294",
           "#9ea4b8",
-          "#c2c9dd",
-          "#e9eeff"
-        ]
-      },
-      "nuit-bloc": {
-        "role": "neutral",
-        "displayName": "Bloc",
-        "canonical": "#1d2131",
-        "tonalRamp": [
-          "#070a18",
-          "#202434",
-          "#3c4153",
-          "#5b6073",
-          "#7c8195",
-          "#9ea4b9",
-          "#c2c8de",
-          "#e9eeff"
+          "#c2c9dc",
+          "#e9eefe"
         ]
       },
       "nuit-fenetre": {
         "role": "neutral",
-        "displayName": "Fenêtre",
-        "canonical": "#1b2032",
+        "displayName": "Dialogue et menu",
+        "canonical": "#1e2438",
         "tonalRamp": [
-          "#060a1a",
-          "#1f2436",
-          "#3b4155",
-          "#5a6076",
-          "#7b8298",
-          "#9da4bc",
-          "#c1c8e1",
-          "#e9eeff"
+          "#060a1b",
+          "#1e2438",
+          "#3a4157",
+          "#596078",
+          "#79829a",
+          "#9ca4be",
+          "#bfc8e3",
+          "#e9eefe"
         ]
       },
       "nuit-champ": {
         "role": "neutral",
         "displayName": "Champ",
-        "canonical": "#262b3c",
+        "canonical": "#212536",
         "tonalRamp": [
           "#070a19",
-          "#1f2435",
+          "#202435",
           "#3c4153",
-          "#5a6174",
-          "#7b8296",
+          "#5b6074",
+          "#7c8196",
           "#9ea4ba",
-          "#c1c8df",
-          "#e9eeff"
+          "#c2c8df",
+          "#e9eefe"
         ]
       },
       "nuit-groupe": {
         "role": "neutral",
         "displayName": "Groupe",
-        "canonical": "#262b3c",
+        "canonical": "#272c3e",
         "tonalRamp": [
           "#070a19",
-          "#1f2435",
-          "#3c4153",
-          "#5a6174",
-          "#7b8296",
-          "#9ea4ba",
-          "#c1c8df",
+          "#1f2436",
+          "#3c4154",
+          "#5a6075",
+          "#7b8297",
+          "#9da4bb",
+          "#c1c8e0",
           "#e9eeff"
         ]
       },
       "nuit-filet": {
         "role": "neutral",
         "displayName": "Filet",
-        "canonical": "#373a48",
+        "canonical": "#282c3c",
         "tonalRamp": [
-          "#080a16",
-          "#222431",
-          "#3e414f",
-          "#5d6070",
-          "#7e8192",
-          "#a0a4b5",
-          "#c4c8da",
-          "#eaeeff"
+          "#070a18",
+          "#202434",
+          "#3d4152",
+          "#5c6073",
+          "#7c8195",
+          "#9fa4b8",
+          "#c3c8dd",
+          "#e9eeff"
         ]
       },
       "nuit-bord_champ": {
         "role": "neutral",
         "displayName": "Bord de champ",
-        "canonical": "#3f4455",
+        "canonical": "#343a4e",
         "tonalRamp": [
-          "#070a18",
-          "#202434",
-          "#3c4152",
-          "#5b6173",
-          "#7c8295",
-          "#9ea4b8",
-          "#c2c8dd",
-          "#e9eeff"
+          "#060a1a",
+          "#1f2437",
+          "#3b4155",
+          "#5a6076",
+          "#7a8299",
+          "#9da4bc",
+          "#c0c8e1",
+          "#e9eefe"
         ]
       },
       "nuit-bord": {
         "role": "neutral",
-        "displayName": "Bord de ce qui flotte",
+        "displayName": "Bord d'un interrupteur",
         "canonical": "#505466",
         "tonalRamp": [
           "#080a18",
@@ -157,31 +157,46 @@
       "nuit-texte_second": {
         "role": "text",
         "displayName": "Encre seconde",
-        "canonical": "#bfc7db",
+        "canonical": "#98a2bd",
         "tonalRamp": [
-          "#060a18",
-          "#1f2534",
-          "#3b4252",
-          "#5a6172",
-          "#7b8295",
-          "#9da5b8",
-          "#c1c9dd",
+          "#05091c",
+          "#1d2439",
+          "#394158",
+          "#586179",
+          "#78829c",
+          "#9aa4c0",
+          "#bec9e5",
           "#e8eeff"
         ]
       },
       "nuit-texte_eteint": {
         "role": "text",
         "displayName": "Encre éteinte",
-        "canonical": "#6b7288",
+        "canonical": "#59617a",
         "tonalRamp": [
-          "#060a1a",
-          "#1f2436",
-          "#3b4155",
-          "#5a6076",
-          "#7a8298",
-          "#9da4bc",
-          "#c1c8e1",
-          "#e9eeff"
+          "#06091c",
+          "#1e2439",
+          "#3a4158",
+          "#586079",
+          "#79819c",
+          "#9ba4c0",
+          "#bfc8e5",
+          "#e8eeff"
+        ]
+      },
+      "nuit-icone": {
+        "role": "text",
+        "displayName": "Icône au repos",
+        "canonical": "#c3cbdf",
+        "tonalRamp": [
+          "#060a17",
+          "#1f2534",
+          "#3b4252",
+          "#5a6172",
+          "#7b8294",
+          "#9da5b8",
+          "#c1c9dd",
+          "#e8eeff"
         ]
       },
       "nuit-accent": {
@@ -247,61 +262,61 @@
       "nuit-principal-haut": {
         "role": "primary",
         "displayName": "Action principale, haut du dégradé",
-        "canonical": "#248cff",
+        "canonical": "#3b93ff",
         "tonalRamp": [
-          "#000b20",
-          "#01244d",
-          "#014081",
-          "#065fb8",
-          "#1080f2",
-          "#61a7ff",
-          "#a6ccfe",
-          "#e4f0fe"
+          "#000a20",
+          "#00244f",
+          "#014083",
+          "#025ebb",
+          "#2681eb",
+          "#63a7ff",
+          "#a6ccff",
+          "#e5f0fe"
         ]
       },
       "nuit-principal-bas": {
         "role": "primary",
         "displayName": "Action principale, bas du dégradé",
-        "canonical": "#0866ed",
+        "canonical": "#1468ee",
         "tonalRamp": [
-          "#000924",
-          "#012157",
-          "#013b91",
-          "#0057d0",
-          "#2a7afd",
-          "#6ea4fe",
-          "#accbfd",
+          "#000825",
+          "#002059",
+          "#003994",
+          "#0256d2",
+          "#2b7afe",
+          "#6fa4fe",
+          "#abcafe",
           "#e6effe"
         ]
       },
       "nuit-choisi": {
         "role": "primary",
-        "displayName": "Choisi, mêlé au fond",
-        "canonical": "#1f75e0",
+        "displayName": "Choisi, plein",
+        "canonical": "#2d74dc",
         "tonalRamp": [
-          "#000a21",
-          "#012350",
-          "#023f85",
-          "#045dbf",
-          "#2c80ec",
-          "#66a6fe",
-          "#a8ccfd",
-          "#e5effd"
+          "#000923",
+          "#002254",
+          "#013d8b",
+          "#105cc1",
+          "#387fe8",
+          "#6ba5fe",
+          "#aacbfe",
+          "#e6effe"
         ]
       },
       "nuit-bord_du_choisi": {
         "role": "primary",
-        "displayName": "Bord du choisi",
-        "canonical": "#63bdff",
+        "displayName": "Anneau du choisi",
+        "canonical": "#3b93ff",
         "tonalRamp": [
-          "#000c19",
-          "#022840",
-          "#02466d",
-          "#01679e",
-          "#2a8ac8",
-          "#53adef",
-          "#97d0fe",
-          "#e0f1ff"
+          "#000a20",
+          "#00244f",
+          "#014083",
+          "#025ebb",
+          "#2681eb",
+          "#63a7ff",
+          "#a6ccff",
+          "#e5f0fe"
         ]
       },
       "nuit-lien": {
@@ -349,124 +364,169 @@
           "#fee9e8"
         ]
       },
-      "tuile-bleu": {
-        "role": "tertiary",
-        "displayName": "Tuile — bleu",
-        "canonical": "#63bdff",
+      "fond-haut": {
+        "role": "neutral",
+        "displayName": "Fond d'une fenêtre, haut gauche",
+        "canonical": "#1d2338",
         "tonalRamp": [
-          "#000c19",
-          "#022840",
-          "#02466d",
-          "#01679e",
-          "#2a8ac8",
-          "#53adef",
-          "#97d0fe",
-          "#e0f1ff"
+          "#06091c",
+          "#1e2439",
+          "#3a4158",
+          "#596079",
+          "#79819b",
+          "#9ba4bf",
+          "#bfc8e4",
+          "#e9eefe"
         ]
       },
-      "tuile-violet": {
+      "fond-milieu": {
+        "role": "neutral",
+        "displayName": "Fond d'une fenêtre, milieu",
+        "canonical": "#131726",
+        "tonalRamp": [
+          "#070a18",
+          "#202434",
+          "#3c4153",
+          "#5b6073",
+          "#7c8295",
+          "#9ea4b9",
+          "#c2c8de",
+          "#e9eefe"
+        ]
+      },
+      "fond-bas": {
+        "role": "neutral",
+        "displayName": "Fond d'une fenêtre, bas droit",
+        "canonical": "#10131f",
+        "tonalRamp": [
+          "#080a16",
+          "#212431",
+          "#3d4150",
+          "#5c6170",
+          "#7d8292",
+          "#a0a4b5",
+          "#c3c8da",
+          "#e9eefe"
+        ]
+      },
+      "panneau-haut": {
+        "role": "neutral",
+        "displayName": "Panneau, haut du dégradé",
+        "canonical": "#262d45",
+        "tonalRamp": [
+          "#05091e",
+          "#1d243b",
+          "#39415a",
+          "#58607b",
+          "#78819e",
+          "#9aa4c2",
+          "#bec8e7",
+          "#e9eefe"
+        ]
+      },
+      "panneau-bas": {
+        "role": "neutral",
+        "displayName": "Panneau, bas du dégradé",
+        "canonical": "#1e2438",
+        "tonalRamp": [
+          "#060a1b",
+          "#1e2438",
+          "#3a4157",
+          "#596078",
+          "#79829a",
+          "#9ca4be",
+          "#bfc8e3",
+          "#e9eefe"
+        ]
+      },
+      "panneau-bord": {
+        "role": "neutral",
+        "displayName": "Bord d'un panneau sur l'écran figé",
+        "canonical": "#646a84",
+        "tonalRamp": [
+          "#07091c",
+          "#1f2339",
+          "#3b4058",
+          "#5a6079",
+          "#7b819c",
+          "#9da4c0",
+          "#c1c8e5",
+          "#e9eeff"
+        ]
+      },
+      "badge-bleu": {
         "role": "tertiary",
-        "displayName": "Tuile — violet",
+        "displayName": "Badge — bleu",
+        "canonical": "#7cc4ff",
+        "tonalRamp": [
+          "#000c1a",
+          "#012742",
+          "#024670",
+          "#19669b",
+          "#4188c0",
+          "#65ace6",
+          "#99d0fe",
+          "#e1f1ff"
+        ]
+      },
+      "badge-violet": {
+        "role": "tertiary",
+        "displayName": "Badge — violet",
         "canonical": "#c7a8ff",
         "tonalRamp": [
-          "#110027",
+          "#120027",
           "#300a57",
           "#4d2d79",
           "#6d4e9d",
           "#8e6fc2",
           "#b192e7",
           "#d2bcfe",
-          "#f1ebff"
+          "#f1ebfe"
         ]
       },
-      "tuile-menthe": {
+      "badge-sarcelle": {
         "role": "tertiary",
-        "displayName": "Tuile — menthe",
-        "canonical": "#61e8b5",
-        "tonalRamp": [
-          "#000f08",
-          "#022d1f",
-          "#024f38",
-          "#0a7353",
-          "#089970",
-          "#2ec08f",
-          "#5ee6b3",
-          "#c1ffe3"
-        ]
-      },
-      "tuile-sarcelle": {
-        "role": "tertiary",
-        "displayName": "Tuile — sarcelle",
-        "canonical": "#63e8de",
+        "displayName": "Badge — sarcelle",
+        "canonical": "#6fe0d6",
         "tonalRamp": [
           "#000f0d",
           "#022c29",
-          "#004d49",
+          "#034d48",
           "#05706a",
-          "#0e968e",
-          "#29bcb3",
-          "#5ce2d8",
-          "#b6fff8"
+          "#07968e",
+          "#45bab1",
+          "#6edfd5",
+          "#b6fff7"
         ]
       },
-      "tuile-gris": {
+      "badge-menthe": {
         "role": "tertiary",
-        "displayName": "Tuile — gris",
-        "canonical": "#bfc7db",
+        "displayName": "Badge — menthe",
+        "canonical": "#7be3b4",
         "tonalRamp": [
-          "#060a18",
-          "#1f2534",
-          "#3b4252",
-          "#5a6172",
-          "#7b8295",
-          "#9da5b8",
-          "#c1c9dd",
-          "#e8eeff"
+          "#000f07",
+          "#002d1d",
+          "#024f35",
+          "#06734f",
+          "#27986d",
+          "#53bc8f",
+          "#7ae2b3",
+          "#c2ffe0"
         ]
       },
-      "tuile-orange": {
+      "badge-gris": {
         "role": "tertiary",
-        "displayName": "Tuile — orange",
-        "canonical": "#ffb547",
+        "displayName": "Badge — gris",
+        "canonical": "#b4bdd3",
         "tonalRamp": [
-          "#130900",
-          "#352000",
-          "#5b3a00",
-          "#845602",
-          "#b07405",
-          "#dc9416",
-          "#ffba5a",
-          "#ffebd3"
-        ]
-      },
-      "tuile-rouge": {
-        "role": "tertiary",
-        "displayName": "Tuile — rouge",
-        "canonical": "#ff8a8a",
-        "tonalRamp": [
-          "#1e0002",
-          "#4c010c",
-          "#7c0d1e",
-          "#a2373d",
-          "#c95a5c",
-          "#f17d7e",
-          "#feb3b0",
-          "#fee9e8"
-        ]
-      },
-      "tuile-jaune": {
-        "role": "tertiary",
-        "displayName": "Tuile — jaune",
-        "canonical": "#ffe066",
-        "tonalRamp": [
-          "#0f0b00",
-          "#2d2402",
-          "#4f4100",
-          "#736001",
-          "#9a8104",
-          "#c1a315",
-          "#e6c84b",
-          "#feefb3"
+          "#060a19",
+          "#1e2535",
+          "#3a4254",
+          "#596174",
+          "#7a8297",
+          "#9ca5ba",
+          "#c0c9df",
+          "#e8eefe"
         ]
       },
       "annotation-rouge": {
@@ -604,18 +664,28 @@
     "shadows": [
       {
         "name": "panneau",
-        "value": "0 2px 12px rgba(0,0,0,0.35)",
-        "purpose": "Le panneau flottant, sur la toile de l'éditeur."
+        "value": "0 8px 24px rgba(0,0,0,0.51)",
+        "purpose": "Les réglages de l'outil, sur la toile de l'éditeur."
       },
       {
         "name": "panneau-sur-l-ecran",
         "value": "0 14px 44px rgba(0,0,0,0.59), 0 2px 12px rgba(0,0,0,0.35)",
-        "purpose": "Le panneau flottant et le menu des proportions, sur l'écran figé."
+        "purpose": "Les panneaux et le menu des proportions, sur l'écran figé."
       },
       {
         "name": "capture",
-        "value": "0 6px 26px rgba(0,0,0,0.51)",
+        "value": "0 18px 48px rgba(0,0,0,0.51)",
         "purpose": "Sous la capture, dans l'éditeur (ombre_capture)."
+      },
+      {
+        "name": "capture-de-grille",
+        "value": "0 2px 8px rgba(0,0,0,0.47)",
+        "purpose": "Une capture dans la bibliothèque et son tiroir ; à 43 % sur l'accueil."
+      },
+      {
+        "name": "action-de-l-accueil",
+        "value": "0 8px 24px rgba(11,75,189,0.4)",
+        "purpose": "Le halo bleu de l'action principale de l'accueil."
       },
       {
         "name": "dialogue-macos",
@@ -652,7 +722,7 @@
       {
         "name": "survol-entree",
         "value": "180ms cubic-bezier(0.33, 1, 0.68, 1)",
-        "purpose": "Avancement du survol (cubic-out) : voile et geste de l'icône."
+        "purpose": "Avancement du survol (cubic-out) : le voile paraît, l'icône passe du gris au blanc."
       },
       {
         "name": "survol-sortie",
@@ -662,7 +732,7 @@
       {
         "name": "appui",
         "value": "70ms",
-        "purpose": "L'appui d'un bouton."
+        "purpose": "L'appui d'un bouton : son voile s'épaissit."
       },
       {
         "name": "egui-standard",
@@ -676,8 +746,8 @@
       },
       {
         "name": "copier-coche",
-        "value": "220ms entrée (back_out), 1400ms en tout, 200ms sortie",
-        "purpose": "Copier répond : son icône devient une coche."
+        "value": "220ms entrée (cubic_out), 1400ms en tout, 200ms sortie",
+        "purpose": "Copier répond : son icône devient une coche, en fondu, à sa taille."
       },
       {
         "name": "bandeau",
@@ -709,20 +779,28 @@
   },
   "components": [
     {
-      "name": "Panneau flottant",
+      "name": "Boutons d'une barre",
       "kind": "nav",
-      "refersTo": "flottant-panneau",
-      "description": "Un panneau de nuit porte les tuiles des outils. L'outil en main a seul un bord. Dans l'application, l'icône d'un outil est une image d'objet en volume ; ici, un dessin au trait la remplace.",
-      "html": "<div class=\"ds-panneau\" role=\"toolbar\" aria-label=\"Outils\"><button class=\"ds-tuile\" style=\"--t:#ff8a8a\" aria-label=\"Flèche\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L15 5\"/><path d=\"M8 5h7v7\"/></svg></button><button class=\"ds-tuile\" style=\"--t:#63bdff\" aria-pressed=\"true\" aria-label=\"Rectangle\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button><span class=\"ds-tuile-filet\"></span><button class=\"ds-tuile ds-tuile-reglage\" aria-label=\"Épaisseur\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 10h12\"/></svg></button></div>",
-      "css": ".ds-panneau { display:inline-flex; align-items:center; gap:5px; padding:8px; border-radius:15px; border:1px solid #505466; background:linear-gradient(#161a2a, #101422); box-shadow:0 2px 12px rgba(0,0,0,0.35); } .ds-tuile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0; border:none; border-radius:10px; background:color-mix(in srgb, #161a2a, var(--t) 16%); color:#ffffff; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-tuile:hover { background:color-mix(in srgb, #161a2a, var(--t) 24%); } .ds-tuile:active { background:color-mix(in srgb, #161a2a, var(--t) 30%); transition-duration:70ms; } .ds-tuile-reglage { background:#262a39; } .ds-tuile-reglage:hover { background:#393c4a; } .ds-tuile-reglage:active { background:#474a57; } .ds-tuile[aria-pressed=\"true\"] { background:#1a437c; box-shadow:inset 0 0 0 1.5px #63bdff; } .ds-tuile-filet { width:1px; height:22px; margin:0 2px; background:#373a48; }"
+      "refersTo": "bouton-d-outil",
+      "description": "Des icônes au trait, d'un seul gris, sans fond ni bord ; l'outil en main seul est plein, en bleu. Un filet sépare deux familles.",
+      "html": "<div class=\"ds-barre\" role=\"toolbar\" aria-label=\"Outils\"><button class=\"ds-outil\" aria-label=\"Flèche\" aria-pressed=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16L16 4\"/><path d=\"M8.5 4H16v7.5\"/></svg></button><button class=\"ds-outil\" aria-label=\"Rectangle\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></button><span class=\"ds-filet\"></span><button class=\"ds-outil\" aria-label=\"Texte\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 6V4h11v2M10 4v12M8 16h4\"/></svg></button><button class=\"ds-outil\" aria-label=\"Éteint\" disabled><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2M13 3h2a2 2 0 0 1 2 2v2M17 13v2a2 2 0 0 1-2 2h-2M7 17H5a2 2 0 0 1-2-2v-2\"/></svg></button></div>",
+      "css": ".ds-barre { display:inline-flex; align-items:center; gap:2px; padding:9px 10px; background:linear-gradient(135deg, #1d2338, #131726 60%, #10131f); } .ds-outil { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; padding:0; border:none; border-radius:9px; background:transparent; color:#c3cbdf; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1), color 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-outil:hover { background:rgba(255,255,255,0.08); color:#ffffff; } .ds-outil:active { background:rgba(255,255,255,0.14); transition-duration:70ms; } .ds-outil[aria-pressed=\"true\"] { background:#2d74dc; color:#ffffff; box-shadow:inset 0 1px 0 rgba(255,255,255,0.18); } .ds-outil[aria-pressed=\"true\"]:hover { background:linear-gradient(rgba(0,0,0,0.08), rgba(0,0,0,0.08)), #2d74dc; } .ds-outil:disabled { background:transparent; color:#59617a; } .ds-filet { width:1px; height:18px; margin:0 7px; background:rgba(255,255,255,0.12); } .ds-outil:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Copier",
       "kind": "button",
-      "refersTo": "flottant-bouton-principal",
-      "description": "L'action principale : le seul bouton plein d'une fenêtre, en dégradé bleu, écrit en toutes lettres avec sa touche. Une copie réussie change son icône en coche.",
-      "html": "<button class=\"ds-copier\"><span class=\"ds-ico-copier\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/></svg></span><span class=\"ds-ico-coche\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg></span>Copier<kbd>Ctrl+C</kbd></button>",
-      "css": ".ds-copier { display:inline-flex; align-items:center; gap:7px; height:38px; padding:0 14px 0 7px; border:none; border-radius:10px; background:linear-gradient(#248cff, #0866ed); color:#ffffff; font:600 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#248cff, #0866ed); } .ds-copier kbd { height:18px; padding:0 5px; border-radius:4px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.19); background:rgba(255,255,255,0.09); font:400 12px/16px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier span { display:inline-flex; } .ds-copier .ds-ico-coche { display:none; } .ds-copier:active .ds-ico-copier { display:none; } .ds-copier:active .ds-ico-coche { display:inline-flex; animation:ds-coche 220ms cubic-bezier(0.34, 1.56, 0.64, 1); } @keyframes ds-coche { from { transform:scale(0.7); opacity:0; } to { transform:scale(1); opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-copier:active .ds-ico-coche { animation:none; } }"
+      "refersTo": "bouton-d-outil-principal",
+      "description": "L'action principale : la seule pleine d'une fenêtre, en dégradé bleu, écrite en toutes lettres avec sa touche. Une copie réussie change son icône en coche.",
+      "html": "<button class=\"ds-copier\"><span class=\"ds-ico-copier\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/></svg></span><span class=\"ds-ico-coche\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg></span>Copier<kbd>Ctrl+C</kbd></button>",
+      "css": ".ds-copier { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 7px 0 8px; border:none; border-radius:9px; background:linear-gradient(#3b93ff, #1468ee); color:#ffffff; box-shadow:inset 0 1px 0 rgba(255,255,255,0.28); font:600 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#3b93ff, #1468ee); } .ds-copier kbd { height:18px; padding:0 5px; border-radius:5px; background:rgba(255,255,255,0.13); font:400 12px/18px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-copier span { display:inline-flex; } .ds-copier .ds-ico-coche { display:none; } .ds-copier:active .ds-ico-copier { display:none; } .ds-copier:active .ds-ico-coche { display:inline-flex; animation:ds-coche 220ms cubic-bezier(0.34, 1.56, 0.64, 1); } @keyframes ds-coche { from { transform:scale(0.7); opacity:0; } to { transform:scale(1); opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-copier:active .ds-ico-coche { animation:none; } } .ds-copier:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
+    },
+    {
+      "name": "Réglages à découvert",
+      "kind": "custom",
+      "refersTo": "panneau-flottant",
+      "description": "Ce que règle l'outil en main, sur un panneau qui flotte sur la toile : les styles et les couleurs se prennent d'un clic, sans ouvrir de menu.",
+      "html": "<div class=\"ds-panneau\"><button class=\"ds-outil\" aria-pressed=\"true\" aria-label=\"Moyen\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 10h10\"/></svg></button><button class=\"ds-outil\" aria-label=\"Épais\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 10h10\"/></svg></button><span class=\"ds-filet\"></span><span class=\"ds-pastilles\" role=\"radiogroup\" aria-label=\"Couleur\"><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"true\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffd60a\" aria-label=\"Jaune\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#111111\" aria-label=\"Noir\"></button></span></div>",
+      "css": ".ds-panneau { position:relative; display:inline-flex; align-items:center; gap:2px; padding:5px; border-radius:13px; background:linear-gradient(#262d45, #1e2438); box-shadow:inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px rgba(0,0,0,0.59), 0 8px 24px rgba(0,0,0,0.51); } .ds-outil { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; padding:0; border:none; border-radius:9px; background:transparent; color:#c3cbdf; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1), color 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-outil:hover { background:rgba(255,255,255,0.08); color:#ffffff; } .ds-outil:active { background:rgba(255,255,255,0.14); transition-duration:70ms; } .ds-outil[aria-pressed=\"true\"] { background:#2d74dc; color:#ffffff; box-shadow:inset 0 1px 0 rgba(255,255,255,0.18); } .ds-outil[aria-pressed=\"true\"]:hover { background:linear-gradient(rgba(0,0,0,0.08), rgba(0,0,0,0.08)), #2d74dc; } .ds-outil:disabled { background:transparent; color:#59617a; } .ds-filet { width:1px; height:18px; margin:0 7px; background:rgba(255,255,255,0.12); } .ds-outil:focus-visible { outline:2px solid #3b93ff; outline-offset:0; } .ds-pastilles { display:inline-flex; align-items:center; } .ds-pastille { position:relative; width:26px; height:28px; padding:0; border:none; background:transparent; } .ds-pastille::before { content:\"\"; position:absolute; left:4px; top:5px; width:18px; height:18px; border-radius:50%; background:var(--c); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.22); } .ds-pastille::after { content:\"\"; position:absolute; left:1px; top:2px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:0 solid #ffffff; } .ds-pastille:hover::after { border:1px solid rgba(255,255,255,0.43); } .ds-pastille[aria-checked=\"true\"]::after { border:2px solid #ffffff; } .ds-pastille:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Boutons de texte",
@@ -730,60 +808,52 @@
       "refersTo": "bouton-secondaire",
       "description": "Les boutons ordinaires, 30 de haut, coins de 8, sans bord : le principal en dégradé bleu, l'autre sur groupe.",
       "html": "<div class=\"ds-boutons\"><button class=\"ds-bouton ds-bouton-plein\">Ajouter</button><button class=\"ds-bouton\">Annuler</button></div>",
-      "css": ".ds-boutons { display:inline-flex; gap:8px; } .ds-bouton { height:30px; padding:0 14px; border:none; border-radius:8px; background:#262b3c; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bouton:hover { background:#353a4a; } .ds-bouton:active { background:#454958; transition-duration:70ms; } .ds-bouton-plein { background:linear-gradient(#248cff, #0866ed); } .ds-bouton-plein:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#248cff, #0866ed); } .ds-bouton-plein:active { background:linear-gradient(rgba(0,0,0,0.24), rgba(0,0,0,0.24)), linear-gradient(#248cff, #0866ed); }"
+      "css": ".ds-boutons { display:inline-flex; gap:8px; } .ds-bouton { height:30px; padding:0 14px; border:none; border-radius:8px; background:#272c3e; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bouton:hover { background:linear-gradient(rgba(255,255,255,0.07), rgba(255,255,255,0.07)), #272c3e; } .ds-bouton:active { background:linear-gradient(rgba(255,255,255,0.14), rgba(255,255,255,0.14)), #272c3e; transition-duration:70ms; } .ds-bouton-plein { background:linear-gradient(#3b93ff, #1468ee); } .ds-bouton-plein:hover { background:linear-gradient(rgba(255,255,255,0.11), rgba(255,255,255,0.11)), linear-gradient(#3b93ff, #1468ee); } .ds-bouton-plein:active { background:linear-gradient(rgba(0,0,0,0.24), rgba(0,0,0,0.24)), linear-gradient(#3b93ff, #1468ee); } .ds-bouton:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Colonne de navigation",
       "kind": "nav",
       "refersTo": "rangee-choisie",
-      "description": "Les projets de la bibliothèque et les rubriques des réglages : des rangées de 40, une tuile de 28 devant chaque nom, celle qui est choisie en bleu et bordée.",
-      "html": "<nav class=\"ds-colonne\"><button class=\"ds-rangee\" aria-current=\"true\"><span class=\"ds-rangee-tuile\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg></span>Toutes les captures<small>4</small></button><button class=\"ds-rangee\"><span class=\"ds-rangee-tuile\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></span>Sans projet<small>4</small></button></nav>",
-      "css": ".ds-colonne { display:flex; flex-direction:column; gap:2px; width:204px; padding:12px 10px; background:#161a2a; } .ds-rangee { display:flex; align-items:center; gap:8px; height:40px; padding:0 9px 0 6px; border:none; border-radius:10px; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-rangee:hover { background:rgba(255,255,255,0.05); } .ds-rangee[aria-current=\"true\"] { background:#193968; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); font-weight:600; } .ds-rangee small { margin-left:auto; font-size:13px; font-weight:400; color:#bfc7db; } .ds-rangee-tuile { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#22344c; } .ds-rangee[aria-current=\"true\"] .ds-rangee-tuile { background:#304d77; }"
+      "description": "Les projets de la bibliothèque et les rubriques des réglages : des rangées de 38, un badge teinté de 26 devant chaque nom ; celle qui est choisie est plus claire, son nom en gras.",
+      "html": "<nav class=\"ds-colonne\"><button class=\"ds-rangee\" aria-current=\"true\"><span class=\"ds-badge\" style=\"--t:#7cc4ff\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg></span>Toutes les captures<small>4</small></button><button class=\"ds-rangee\"><span class=\"ds-badge\" style=\"--t:#c7a8ff\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg></span>Recette<small>2</small></button></nav>",
+      "css": ".ds-colonne { display:flex; flex-direction:column; gap:2px; width:216px; padding:12px 10px; background:#161a2a; } .ds-rangee { display:flex; align-items:center; gap:9px; height:38px; padding:0 9px 0 7px; border:none; border-radius:9px; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-rangee:hover { background:rgba(255,255,255,0.05); } .ds-rangee[aria-current=\"true\"] { background:linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)), #161a2a; font-weight:600; } .ds-rangee small { margin-left:auto; font-size:13px; font-weight:400; color:#98a2bd; } .ds-badge { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:7px; background:color-mix(in srgb, transparent, var(--t) 17%); color:var(--t); } .ds-rangee:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Action de l'accueil",
       "kind": "card",
-      "refersTo": "rangee-choisie",
-      "description": "Une rangée de 66 : une tuile de 44, un nom en gras, ce que fait l'action, et sa touche au bout. La première paraît choisie.",
-      "html": "<button class=\"ds-action\"><span class=\"ds-action-tuile\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/></svg></span><span class=\"ds-action-texte\"><b>Capturer une zone</b><small>Fige les écrans, puis trace la zone</small></span><kbd>Impr. écran</kbd></button>",
-      "css": ".ds-action { display:flex; align-items:center; gap:14px; width:420px; height:66px; padding:0 14px 0 11px; border:none; border-radius:12px; background:#193968; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; } .ds-action:hover { background:#254371; } .ds-action-tuile { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#304d77; } .ds-action-texte { display:flex; flex-direction:column; gap:3px; flex:1; } .ds-action b { font-size:15.5px; font-weight:600; } .ds-action small { font-size:12.5px; color:#bfc7db; } .ds-action kbd { height:18px; box-sizing:border-box; padding:0 5px; border-radius:4px; border:1px solid rgba(255,255,255,0.19); background:rgba(255,255,255,0.09); font:400 12px/16px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; }"
+      "refersTo": "badge",
+      "description": "Une action à côté de la principale : 54 de haut, un voile blanc, un badge de 26, son nom en gras, et un nombre au bout s'il y en a un.",
+      "html": "<button class=\"ds-action\"><span class=\"ds-badge\" style=\"--t:#7cc4ff\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z\"/></svg></span><b>Bibliothèque</b><small>4</small></button>",
+      "css": ".ds-action { display:flex; align-items:center; gap:11px; width:235px; height:54px; padding:0 14px; border:none; border-radius:12px; background:linear-gradient(rgba(255,255,255,0.07), rgba(255,255,255,0.07)), #161a2a; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; text-align:left; transition:background 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-action:hover { background:linear-gradient(rgba(255,255,255,0.13), rgba(255,255,255,0.13)), #161a2a; } .ds-action b { flex:1; font-weight:600; } .ds-action small { font-size:14px; color:#98a2bd; } .ds-badge { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:7px; background:color-mix(in srgb, transparent, var(--t) 17%); color:var(--t); } .ds-action:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Bloc de réglages",
       "kind": "custom",
       "refersTo": "bloc",
-      "description": "Un bloc de formulaire : des lignes séparées d'un filet, un interrupteur au bout, des segments après le nom du réglage.",
+      "description": "Un bloc de formulaire : des lignes séparées d'un filet, un interrupteur au bout, des segments après le nom du réglage ; celui en vigueur est plus clair et en gras.",
       "html": "<div class=\"ds-bloc\"><label class=\"ds-inter\"><span>À la copie<small>L'image copiée depuis la vignette, la bibliothèque et l'éditeur.</small></span><input type=\"checkbox\" checked><i></i></label><hr><div class=\"ds-ligne\"><span>Graisse</span><div class=\"ds-segments\" role=\"radiogroup\" aria-label=\"Graisse\"><button role=\"radio\" aria-checked=\"false\">Normale</button><button role=\"radio\" aria-checked=\"true\">Grasse</button></div></div></div>",
-      "css": ".ds-bloc { width:350px; padding:9px 12px; border:1px solid #373a48; border-radius:12px; background:#1d2131; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-bloc hr { height:1px; margin:7px 0; border:none; background:#373a48; } .ds-inter { position:relative; display:flex; align-items:center; gap:14px; } .ds-inter span { flex:1; } .ds-inter small { display:block; margin-top:3px; font-size:12px; color:#bfc7db; } .ds-inter input { position:absolute; opacity:0; } .ds-inter i { position:relative; width:36px; height:21px; box-sizing:border-box; border:1px solid #505466; border-radius:11px; background:#262b3c; transition:background 140ms; } .ds-inter i::after { content:\"\"; position:absolute; left:2px; top:2px; width:15px; height:15px; border-radius:50%; background:#ffffff; transition:transform 140ms; } .ds-inter input:checked + i { background:#1679f6; border-color:#1679f6; } .ds-inter input:checked + i::after { transform:translateX(15px); } .ds-ligne { display:flex; align-items:center; height:30px; } .ds-ligne > span { width:78px; margin-right:8px; color:#bfc7db; } .ds-segments { display:inline-flex; padding:2px; border-radius:8px; background:#262b3c; } .ds-segments button { height:26px; padding:0 11px; border:none; border-radius:7px; background:transparent; color:#bfc7db; font:inherit; } .ds-segments button:hover { background:rgba(255,255,255,0.05); } .ds-segments button[aria-checked=\"true\"] { background:#244474; box-shadow:inset 0 0 0 1px rgba(99,189,255,0.33); color:#ffffff; font-weight:600; }"
+      "css": ".ds-bloc { width:350px; padding:9px 12px; border:1px solid #282c3c; border-radius:12px; background:#141826; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-bloc hr { height:1px; margin:7px 0; border:none; background:#282c3c; } .ds-inter { position:relative; display:flex; align-items:center; gap:14px; } .ds-inter span { flex:1; } .ds-inter small { display:block; margin-top:3px; font-size:12px; color:#98a2bd; } .ds-inter input { position:absolute; opacity:0; } .ds-inter i { position:relative; width:36px; height:21px; box-sizing:border-box; border:1px solid #505466; border-radius:11px; background:#212536; transition:background 140ms; } .ds-inter i::after { content:\"\"; position:absolute; left:2px; top:2px; width:15px; height:15px; border-radius:50%; background:#ffffff; transition:transform 140ms; } .ds-inter input:checked + i { background:#1679f6; border-color:#1679f6; } .ds-inter input:checked + i::after { transform:translateX(15px); } .ds-ligne { display:flex; align-items:center; height:30px; } .ds-ligne > span { width:78px; margin-right:8px; color:#98a2bd; } .ds-segments { display:inline-flex; padding:2px; border-radius:8px; background:#212536; } .ds-segments button { height:26px; padding:0 11px; border:none; border-radius:7px; background:transparent; color:#98a2bd; font:inherit; } .ds-segments button:hover { background:rgba(255,255,255,0.05); } .ds-segments button[aria-checked=\"true\"] { background:linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)), #212536; color:#ffffff; font-weight:600; } .ds-inter input:focus-visible + i { outline:2px solid #3b93ff; } .ds-segments button:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Champ de recherche",
       "kind": "input",
       "refersTo": "champ",
-      "description": "Le champ du tiroir : 30 de haut, coins de 8, une loupe de 16, le bord bleu quand il a le clavier. Dans la tête de la bibliothèque, la même saisie n'a pas de cadre.",
-      "html": "<label class=\"ds-recherche\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"5\"/><path d=\"M13 13l4 4\"/></svg><input type=\"search\" placeholder=\"Chercher\" aria-label=\"Chercher\"></label>",
-      "css": ".ds-recherche { display:inline-flex; align-items:center; gap:7px; width:180px; height:30px; box-sizing:border-box; padding:0 9px; border:1px solid #3f4455; border-radius:8px; background:#262b3c; color:#bfc7db; } .ds-recherche:focus-within { border-color:#1679f6; } .ds-recherche input { flex:1; min-width:0; border:none; outline:none; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-recherche input::placeholder { color:#bfc7db; }"
+      "description": "Le champ du tiroir : 32 de haut, coins de 8, une loupe de 20 ; son bord ne paraît qu'avec le clavier. Dans la tête de la bibliothèque, la même saisie n'a pas de cadre.",
+      "html": "<label class=\"ds-recherche\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"5\"/><path d=\"M13 13l4 4\"/></svg><input type=\"search\" placeholder=\"Chercher\" aria-label=\"Chercher\"></label>",
+      "css": ".ds-recherche { display:inline-flex; align-items:center; gap:8px; width:180px; height:32px; box-sizing:border-box; padding:0 9px; border:1px solid transparent; border-radius:8px; background:#212536; color:#98a2bd; } .ds-recherche:focus-within { border-color:#1679f6; } .ds-recherche input { flex:1; min-width:0; border:none; outline:none; background:transparent; color:#ffffff; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; } .ds-recherche input::placeholder { color:#98a2bd; }"
     },
     {
       "name": "Pastille de couleur",
       "kind": "chip",
       "refersTo": "annotation-rouge",
-      "description": "Un disque de 15 dans un menu ou un formulaire ; choisie, un anneau bleu de 2 ; cernée si elle est trop proche du chrome.",
-      "html": "<div class=\"ds-pastilles\" role=\"radiogroup\" aria-label=\"Couleur\"><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"true\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#f76b15\" aria-label=\"Orange\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffd60a\" aria-label=\"Jaune\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#30a46c\" aria-label=\"Vert\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#0090ff\" aria-label=\"Bleu\"></button><button class=\"ds-pastille ds-cernee\" role=\"radio\" aria-checked=\"false\" style=\"--c:#111111\" aria-label=\"Noir\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffffff\" aria-label=\"Blanc\"></button></div>",
-      "css": ".ds-pastilles { display:inline-flex; gap:9px; align-items:center; padding:8px; background:#1b2032; border-radius:10px; } .ds-pastille { width:15px; height:15px; padding:0; border:none; border-radius:50%; background:var(--c); transition:box-shadow 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-cernee { box-shadow:0 0 0 1px #6b7288; } .ds-pastille:hover { box-shadow:0 0 0 2px #1b2032, 0 0 0 3px #bfc7db; } .ds-pastille[aria-checked=\"true\"] { box-shadow:0 0 0 2px #1b2032, 0 0 0 4px #1679f6; }"
-    },
-    {
-      "name": "Pastille de l'état",
-      "kind": "custom",
-      "refersTo": "flottant-pastille",
-      "description": "L'état de l'éditeur, au milieu du bas de la toile : 30 de haut, coins de 10, le nom puis ses détails en encre seconde.",
-      "html": "<div class=\"ds-etat\" role=\"status\">Terminal.png<span>·  1920 × 1060 px  ·  8 annotations</span></div>",
-      "css": ".ds-etat { display:inline-flex; align-items:center; gap:8px; height:30px; box-sizing:border-box; padding:0 14px; border:1px solid #505466; border-radius:10px; background:#161a2a; color:#ffffff; font:400 12px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; white-space:pre; } .ds-etat span { color:#bfc7db; }"
+      "description": "Un disque de 18, cerné d'un filet clair ; choisie, un anneau blanc de 2 l'entoure, séparé d'elle par le fond.",
+      "html": "<div class=\"ds-pastilles ds-sur-panneau\" role=\"radiogroup\" aria-label=\"Couleur\"><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"true\" style=\"--c:#e5484d\" aria-label=\"Rouge\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#f76b15\" aria-label=\"Orange\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffd60a\" aria-label=\"Jaune\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#30a46c\" aria-label=\"Vert\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#0090ff\" aria-label=\"Bleu\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#111111\" aria-label=\"Noir\"></button><button class=\"ds-pastille\" role=\"radio\" aria-checked=\"false\" style=\"--c:#ffffff\" aria-label=\"Blanc\"></button></div>",
+      "css": ".ds-sur-panneau { padding:5px; background:#1e2438; border-radius:10px; } .ds-pastilles { display:inline-flex; align-items:center; } .ds-pastille { position:relative; width:26px; height:28px; padding:0; border:none; background:transparent; } .ds-pastille::before { content:\"\"; position:absolute; left:4px; top:5px; width:18px; height:18px; border-radius:50%; background:var(--c); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.22); } .ds-pastille::after { content:\"\"; position:absolute; left:1px; top:2px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:0 solid #ffffff; } .ds-pastille:hover::after { border:1px solid rgba(255,255,255,0.43); } .ds-pastille[aria-checked=\"true\"]::after { border:2px solid #ffffff; } .ds-pastille:focus-visible { outline:2px solid #3b93ff; outline-offset:0; }"
     },
     {
       "name": "Bandeau des messages",
       "kind": "custom",
-      "refersTo": "flottant-pastille",
+      "refersTo": "pastille-sur-l-ecran",
       "description": "Une pastille à 8 du bas de la toile, bordée de bleu, ou de la couleur des échecs ; une icône de 18, puis le message. Elle se ferme d'un clic.",
       "html": "<button class=\"ds-bandeau\" role=\"status\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 10.5L8 14l7.5-8\"/></svg><span>Image copiée</span></button>",
       "css": ".ds-bandeau { display:inline-flex; align-items:center; gap:10px; max-width:620px; min-height:36px; padding:0 18px 0 16px; border:1px solid #1679f6; border-radius:10px; background:#161a2a; color:#61e8b5; font:400 14px \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Inter, sans-serif; box-shadow:0 4px 16px rgba(0,0,0,0.43); animation:ds-bandeau 180ms cubic-bezier(0.33, 1, 0.68, 1); } .ds-bandeau span { color:#ffffff; } @keyframes ds-bandeau { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } } @media (prefers-reduced-motion: reduce) { .ds-bandeau { animation:none; } }"
@@ -791,11 +861,13 @@
   ],
   "narrative": {
     "northStar": "« De nuit, partout »",
-    "overview": "Toutes les fenêtres sont de nuit : la bibliothèque, les réglages, l'accueil, l'éditeur avec sa toile et ses tiroirs, la vignette, les dialogues. Elles n'imitent aucun système. Un bleu nuit presque noir porte des blocs un ton plus clairs, et ce qui est choisi s'y lit en bleu.\n\nUne même matière sert partout : la **tuile**. Née dans le panneau flottant de l'éditeur et de la sélection (ADR 0058, ADR 0065), elle se tient aussi devant une rubrique des réglages, un projet de la bibliothèque, une action de l'accueil. Son icône est l'image d'un petit objet en volume (ADR 0063), sur un fond à peine teinté de sa couleur. On vise un outil par son objet.\n\nCe qui n'a pas d'image est tracé dans le code au trait, sur une grille de 20 unités. Au survol, l'icône fait le geste de son outil : la flèche s'allonge, le rectangle s'étire, le masque se pixellise (ADR 0009). Un seul geste de plaisir s'y ajoute : Copier répond lui-même, son icône devient une coche.\n\nOn ouvre l'outil plusieurs fois par semaine, pour quelques secondes : le chrome reste sombre et calme, et l'image de l'utilisateur est ce qu'il y a de plus grand et de plus clair à l'écran.",
+    "overview": "Toutes les fenêtres sont de nuit : la bibliothèque, les réglages, l'accueil, l'éditeur avec sa toile et ses tiroirs, la vignette, les dialogues. Elles n'imitent aucun système. Le fond est un bleu nuit en dégradé, un peu plus clair en haut à gauche ; la toile et les grilles s'y creusent, plus sombres, un coin arrondi là où la tête rencontre la colonne.\n\nUn outil n'est qu'une icône au trait, d'un seul gris clair, sans fond ni bord (ADR 0067). La couleur est rare, et dit deux choses : un bleu plein dans les barres, « ceci est choisi » ; une teinte claire sur un **badge**, dans une liste, qui aide à retrouver une rubrique, un projet, une action. Le reste de la couleur est à l'image de l'utilisateur.\n\nLes icônes sont celles de Fluent, plus un tampon de Phosphor. Fluent les dessine une à une pour chaque taille : leur trait tombe sur un pixel entier, et reste net sur un écran ordinaire. Au survol, l'icône s'éclaircit, et ne bouge pas. Un seul geste de plaisir : Copier répond lui-même, son icône devient une coche.\n\nOn ouvre l'outil plusieurs fois par semaine, pour quelques secondes : le chrome reste sombre et calme, et l'image de l'utilisateur est ce qu'il y a de plus grand et de plus clair à l'écran.",
     "keyCharacteristics": [
       "Une seule palette, `Jetons::NUIT`, sous macOS, Windows et Linux, en thème clair comme en sombre.",
-      "Une tuile teintée devant chaque outil, chaque rubrique, chaque projet, chaque action.",
-      "Un seul bouton plein par fenêtre, en dégradé bleu.",
+      "Des icônes au trait, d'un seul gris, nues au repos.",
+      "Un bleu plein sous l'outil en main et le style en vigueur, et nulle part ailleurs dans une barre que sous l'action principale.",
+      "Un badge teinté devant chaque rubrique, chaque projet, chaque action de l'accueil.",
+      "Les réglages de l'outil en main à découvert, sur la toile : une couleur se prend d'un clic.",
       "L'accent du système cerne ce qu'on capture ou annote, et rien d'autre.",
       "La police du système, ses tailles de texte et la forme de ses dialogues.",
       "La réduction des animations des trois systèmes, suivie.",
@@ -814,12 +886,12 @@
       },
       {
         "name": "The Colour Helps Rule",
-        "body": "La couleur d'une tuile est celle de son icône, dont elle ne prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. Ce qui est choisi se reconnaît aussi à son bord, un bouton éteint à son icône grise et en retrait.",
+        "body": "Dans une barre, la couleur dit une chose, « ceci est choisi » ; ailleurs, un badge teinté aide à viser dans une liste. Elle ne dit rien à elle seule : le bleu du choisi s'écarte du fond à 3:1, une rangée choisie est en gras, un badge a son nom à côté.",
         "section": "colors"
       },
       {
         "name": "The Contrast Floor Rule",
-        "body": "Tout texte vaut au moins 4,5:1 sur son fond. `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`, et les tests de `flottant.rs` le font pour les tuiles. Une exception à 3:1 : le blanc sur le bleu plein. Les icônes et les bords tiennent 3:1. Le texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre dans ce test, ou n'entre pas.",
+        "body": "Tout texte vaut au moins 4,5:1 sur son fond. `chaque_texte_se_lit_sur_son_fond` le vérifie, dans `apparence.rs`, et les tests de `flottant.rs` le font pour les boutons et les badges, icônes comprises. Une exception à 3:1 : le blanc sur le bleu plein. Les bords et les icônes d'alerte tiennent 3:1. Le texte des contrôles désactivés est dispensé de contraste. Une couleur nouvelle entre dans ce test, ou n'entre pas.",
         "section": "colors"
       },
       {
@@ -839,30 +911,41 @@
       },
       {
         "name": "The Floating Controls Rule",
-        "body": "L'éditeur et la sélection n'ont pas de bande d'un bord à l'autre : un panneau de nuit flotte sur la toile ou sur l'écran figé, et porte des tuiles sans contour. La bibliothèque pose les mêmes tuiles dans sa tête, sans panneau.",
+        "body": "Une barre qui a une tête de fenêtre y vit, sans panneau. Ce qui se pose sur l'image — les réglages de l'éditeur, tout sur l'écran figé — flotte sur un panneau opaque, large de ce qu'il porte, jamais d'un bord à l'autre.",
+        "section": "layout"
+      },
+      {
+        "name": "The Open Settings Rule",
+        "body": "Ce que règle l'outil en main se voit et se prend d'un clic, à découvert. Un menu ne garde que ce qui ne tient pas, et les listes de noms.",
         "section": "layout"
       },
       {
         "name": "The One Filled Button Rule",
-        "body": "Un seul contrôle est plein par fenêtre, l'action principale : Copier, dans l'éditeur et la bibliothèque. C'est aussi le seul bouton d'icône écrit en toutes lettres.",
+        "body": "Une seule action est pleine par fenêtre : Copier, dans l'éditeur et la bibliothèque ; Capturer une zone, sur l'accueil. Un dialogue, et un tiroir qui mène une tâche à son terme — le masquage assisté —, ont la leur. C'est aussi la seule écrite en toutes lettres dans une barre. L'outil en main est plein lui aussi, mais d'un bleu uni et sans nom : il dit un état, pas une action.",
         "section": "layout"
       },
       {
         "name": "The Drawn Icon Rule",
-        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si une tuile la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle n'est jamais une icône du système.",
+        "body": "Une icône nouvelle vient de Fluent, en trois tailles, par `scripts/icones/au-trait.py`, et se pose sur un pixel entier (ADR 0067). Seul un échantillon de style se dessine dans `app/src/icones.rs`. Elle n'a qu'une couleur, celle qu'on lui donne, et n'est jamais une icône du système.",
         "section": "components"
       },
       {
         "name": "The Gesture Not Decoration Rule",
-        "body": "Au survol, une icône au trait fait le geste de son outil ; elle ne tourne pas, ne zoome pas, ne change pas de couleur pour elle-même. L'image d'une tuile n'a pas ce geste : elle se soulève d'un point et grandit de 8 %.",
+        "body": "Au survol, une icône s'éclaircit, du gris au blanc, et un voile paraît dessous. Elle ne bouge pas, ne grandit pas, ne change pas de teinte. Un seul mouvement veut dire quelque chose : la coche de Copier.",
+        "section": "components"
+      },
+      {
+        "name": "The True Pixel Rule",
+        "body": "Un rendu se juge à un pixel par point : `scripts/captures/capturer.mjs --echelle 1`. Une capture à deux pixels par point cache une icône floue et un trait pâle.",
         "section": "components"
       }
     ],
     "dos": [
       "**Do** demander chaque couleur à `apparence::jetons`, et les mesures du système à `apparence::mesures`.",
-      "**Do** reprendre une tuile, une rangée ou un bloc de formulaire avant de dessiner un contrôle nouveau.",
+      "**Do** reprendre un bouton, un badge, une rangée ou un bloc de formulaire avant de dessiner un contrôle nouveau.",
       "**Do** ajouter toute paire texte/fond nouvelle au test de contraste.",
       "**Do** regarder une fenêtre nouvelle dans les trois allures, avec `CAPTURE_CRAFT_SYSTEME` : le texte est plus grand sous Windows et GNOME, et la tête change sous macOS.",
+      "**Do** juger un rendu à un pixel par point.",
       "**Do** passer toute durée d'animation par `apparence::duree`.",
       "**Do** écrire un échec dans l'encre ordinaire, avec l'icône d'alerte."
     ],
@@ -872,10 +955,12 @@
       "**Don't** employer `erreur` pour du texte.",
       "**Don't** faire une version claire d'une fenêtre, ni suivre le thème du système.",
       "**Don't** imiter les contrôles d'un système : hors des dialogues, la forme est la même partout.",
-      "**Don't** mettre un second bouton plein dans une fenêtre, ni un contour autour de chaque tuile.",
-      "**Don't** remettre une bande d'un bord à l'autre dans l'éditeur ou la sélection.",
+      "**Don't** mettre une seconde action pleine dans une fenêtre, ni un fond ou un contour sous un bouton au repos.",
+      "**Don't** teinter l'icône d'un outil : les teintes des badges sont pour les listes.",
+      "**Don't** poser une bande d'un bord à l'autre sur l'image ou sur l'écran figé.",
       "**Don't** chercher la police d'un autre système.",
-      "**Don't** remplacer une icône dessinée par une icône du système, une police d'icônes ou un glyphe Unicode.",
+      "**Don't** mêler au jeu une icône du système, une police d'icônes ou un glyphe Unicode.",
+      "**Don't** montrer une icône entre deux tailles, ni retoucher un masque à la main.",
       "**Don't** arrondir la capture ni la recadrer pour l'interface, dans l'éditeur."
     ]
   }

@@ -1,7 +1,7 @@
 # ADR 0063 — Les icônes des boutons flottants sont des images d'objets en volume
 
 - **Date** : 2026-12-19
-- **Statut** : accepté, amendé par ADR 0065 (des tuiles teintées, une seule image par icône)
+- **Statut** : remplacé par [ADR 0067](0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md), amendé avant lui par ADR 0065
 - **Portée** : les boutons de l'éditeur, de la sélection et de l'annotation sur l'écran
   (`app/src/flottant.rs`, `app/src/selection.rs`), leurs icônes (`app/icones/`,
   `app/src/icones/images.rs`) et leur découpe (`scripts/icones/decouper.py`). Remplace

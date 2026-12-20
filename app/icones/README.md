@@ -1,41 +1,44 @@
-# Les icônes des boutons flottants
+# Les icônes de l'application
 
-Les icônes de l'éditeur, de la sélection et de l'annotation sur l'écran : 32 objets en volume, en
-deux versions (issue #87,
-[ADR 0063](../../docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md),
-[ADR 0065](../../docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)).
+Les icônes de toutes les fenêtres sont au trait, d'une seule couleur
+([ADR 0067](../../docs/adr/0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md),
+issue #89). Elles vivent dans `trait/` : 56 icônes, chacune en 16, 20 et 24 points.
 
-- `sombre/` : ce que l'application embarque, 128 × 128, fond transparent. La table qui relie chaque
-  icône à son fichier, et à la couleur de sa tuile, est dans `app/src/icones/images.rs`.
-- `clair/` : les mêmes pour un fond clair. L'application ne s'en sert plus depuis l'ADR 0065, ses
-  boutons étant de nuit dans les deux thèmes ; elles restent pour le site (issue #88).
-- `planches/` : les quatre planches d'origine, quatre icônes sur quatre, 2048 × 2048.
-
-Les fichiers de `clair/` et `sombre/` ne se retouchent pas à la main : ils se refont depuis les
-planches par
-
-```sh
-uv run scripts/icones/decouper.py
-```
+Un fichier de `trait/` n'est pas une image à montrer. C'est un masque, huit fois plus fin que sa
+taille : un gris par pixel, la part d'encre qui le couvre. L'application le réduit à la taille exacte
+où elle le montre, le pose sur un pixel entier et lui donne sa couleur (`app/src/icones/masques.rs`).
+Le trait est plein ; l'intérieur n'a qu'un cinquième de l'encre.
 
 ## D'où elles viennent
 
-Générées le 2026-12-19 par GPT-Image-2.5, à travers Kling, pour ce projet. Yves a choisi ce style
-parmi trois. Aucune ne reprend une icône existante.
+- **Fluent UI System Icons** 1.1.348, de Microsoft, sous licence MIT (`trait/LICENCE-FLUENT.txt`) :
+  toutes, sauf le tampon. Fluent les dessine une à une pour chaque taille.
+- **Phosphor** 2.1.1, sous licence MIT (`trait/LICENCE-PHOSPHOR.txt`) : le tampon, que Fluent n'a pas.
 
-Six icônes claires — le dossier, les deux copies, le panneau, la fenêtre, le projecteur — se
-découpent dans la planche sombre. Le papier blanc ne se distingue pas du gris clair de la planche
-claire, et le projecteur y est sans couleur. Le script cerne le papier d'un filet, pour qu'il se
-voie sur un bouton blanc.
+Les deux licences sont jointes à chaque archive publiée, par `scripts/preparer-version.sh`.
+
+Ces fichiers ne se retouchent pas à la main. Ils se refont par
+
+```sh
+uv run scripts/icones/au-trait.py
+```
+
+Le script lit les deux jeux à une version et à une empreinte données. Quand le trait d'une icône
+tombe entre deux rangées de pixels, il la décale d'un demi-pixel : sur un écran ordinaire, elle
+pâlirait.
 
 ## En ajouter une
 
-1. Générer une planche avec `planches/clair-1.webp` en image de référence, en demandant « exactement
-   le même style, les mêmes matières, la même lumière », une grille régulière, un fond uni `#E9EAEC`,
-   et une silhouette qui se lise à 24 pixels.
-2. En demander la version sombre : le même dessin sur un fond uni `#2B2D33`, les parties graphite en
-   argent.
-3. Les ranger dans `planches/`, nommer leurs icônes dans `PLANCHES`, en tête du script, et le lancer.
-4. Ajouter la ligne de l'icône, et la couleur de sa tuile, dans `app/src/icones/images.rs`. Les
-   tests vérifient qu'elle remplit son carré, qu'elle est en couleurs, et qu'elle se détache de sa
-   tuile.
+1. Chercher son nom dans <https://fluenticons.co>, et l'ajouter à `ICONES`, en tête du script.
+2. Lancer le script.
+3. Ajouter la variante dans `app/src/icones.rs` et sa ligne dans `app/src/icones/masques.rs`. Un
+   essai vérifie qu'elle est nette à une fois sa taille.
+4. La transcrire dans `site/actifs/icones.js`, sans quoi `scripts/verifier.sh` échoue.
+
+## Les objets en volume
+
+`sombre/`, `clair/` et `planches/` gardent les 32 objets en volume de l'issue #87 (ADR 0063).
+L'application ne s'en sert plus. Ils restent pour le site, que l'issue #88 refait avec eux.
+
+Générés le 2026-12-19 par GPT-Image-2.5, à travers Kling, pour ce projet : aucun ne reprend une icône
+existante. Ils se découpent des planches par `uv run scripts/icones/decouper.py`.

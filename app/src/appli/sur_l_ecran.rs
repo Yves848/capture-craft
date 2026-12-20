@@ -21,8 +21,8 @@ use eframe::egui::{
 };
 
 use super::{
-    Appli, COPIE, COPIER, Capture, HISTORIQUE, OUTILS, VOILE_DU_ROGNAGE, autour_de, icone_de,
-    nombre_d_annotations, sur_l_origine,
+    Appli, COPIE, COPIER, Capture, OUTILS, VOILE_DU_ROGNAGE, autour_de, nombre_d_annotations,
+    sur_l_origine,
 };
 use crate::apparence;
 use crate::chrome::{self, Article, Element, Evenement, Genre, Groupe};
@@ -452,48 +452,17 @@ impl Appli {
     // --- Les contrôles --------------------------------------------------------------------
 
     /// La barre de la session : les outils — sans « Recadrer », dont les poignées sont toujours
-    /// là — ; au-dessous, l'historique, le thème et les menus de l'outil, puis les quatre sorties,
-    /// la copie seule pleine.
+    /// là —, l'historique, les quatre sorties, la copie seule pleine ; au-dessous, les réglages de
+    /// l'outil.
     fn barre_sur_l_ecran(&self, ctx: &egui::Context) -> chrome::Controles {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
-        let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
-            Modifiers::COMMAND | Modifiers::SHIFT,
-            Key::Z,
-        ));
-        let (annulable, retablissable) = self.capture.as_ref().map_or((false, false), |c| {
-            (c.edition.peut_annuler(), c.edition.peut_retablir())
-        });
-        let e = &tr().editeur;
         let t = &tr().sur_l_ecran;
-        let outils = outils()
-            .map(|outil| {
-                Article::new(icone_de(outil), outil.nom())
-                    .actif(self.outil == outil)
-                    .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
-            })
-            .collect();
-        let mut reglages = vec![
-            Element::Groupe(Groupe::new(
-                HISTORIQUE,
-                Genre::Actions,
-                vec![
-                    Article::new(Icone::Annuler, e.annuler)
-                        .permis(annulable)
-                        .raccourci(Some(cmd(Key::Z))),
-                    Article::new(Icone::Retablir, e.retablir)
-                        .permis(retablissable)
-                        .raccourci(Some(maj_cmd)),
-                ],
-            )),
-            Element::Menu(self.menu_des_themes()),
-        ];
-        reglages.extend(self.reglages_de_la_barre());
         chrome::Controles {
-            outils: vec![Element::Groupe(
-                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
-            )],
-            reglages,
+            debut: Vec::new(),
+            outils: vec![Element::Groupe(self.groupe_des_outils(outils()))],
+            reglages: self.reglages_et_theme(),
             sorties: vec![
+                Element::Groupe(self.groupe_de_l_historique(ctx)),
                 Element::Groupe(Groupe::new(
                     FINIR,
                     Genre::Actions,
@@ -528,9 +497,21 @@ impl Appli {
         });
         let zone = zone.unwrap_or(Rect::NOTHING);
         let barre = self.barre_sur_l_ecran(&ctx);
-        let largeur = chrome::largeur_du_panneau(&ctx, &barre, false);
-        let taille = Vec2::new(largeur, flottant::HAUTEUR_DU_PANNEAU);
-        let place = flottant::contre_la_zone(utile(ecran), zone, taille);
+        let largeur = chrome::largeur_de_la_barre(&ctx, &barre, chrome::Forme::Pleine)
+            + 2.0 * flottant::AIR_DU_PANNEAU;
+        // La place des deux panneaux, l'un sous l'autre : la barre ne bouge pas quand les
+        // réglages changent avec l'outil.
+        let taille = Vec2::new(largeur, flottant::HAUTEUR_DES_DEUX);
+        let bornes = utile(ecran);
+        let place = flottant::contre_la_zone(bornes, zone, taille);
+        let place_des_reglages = chrome::place_des_reglages(
+            &ctx,
+            &barre.reglages,
+            bornes.x_range(),
+            place.center().x,
+            place.bottom() - flottant::HAUTEUR_DU_PANNEAU,
+        );
+        let reglages = place_des_reglages.cadre;
         let mut evenements = Vec::new();
         // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
         egui::Area::new(Id::unique("barre-sur-l-ecran"))
@@ -540,8 +521,20 @@ impl Appli {
             .show(&ctx, |ui| {
                 ui.set_min_size(place.size());
                 ui.set_max_size(place.size());
-                evenements = chrome::dessiner_controles(ui, &barre, true).evenements;
+                evenements = chrome::dessiner_sur_l_ecran(ui, &barre).evenements;
             });
+        egui::Area::new(Id::unique("reglages-sur-l-ecran"))
+            .order(Order::Middle)
+            .fixed_pos(reglages.min)
+            .constrain(false)
+            .show(&ctx, |ui| {
+                ui.set_min_size(reglages.size());
+                ui.set_max_size(reglages.size());
+                let place = &place_des_reglages;
+                let faits = chrome::dessiner_les_reglages(ui, &barre.reglages, place, true);
+                evenements.extend(faits);
+            });
+        let place = place.union(reglages);
         self.appliquer_sur_l_ecran(&ctx, evenements);
         self.panneaux(&ctx, ecran, zone, place);
         let pastille = self.pastille_sur_l_ecran(ui, ecran, zone, place);
@@ -1085,49 +1078,60 @@ mod tests {
         }
     }
 
-    /// Les rectangles peints dans la barre à la dernière passe, sans les ombres.
-    fn rectangles_de(banc: &Banc, barre: Rect) -> Vec<egui::epaint::RectShape> {
+    /// Les panneaux à la dernière passe : ce qui est peint d'un dégradé et en a la hauteur.
+    fn panneaux(banc: &Banc) -> Vec<Rect> {
         let rects = banc.formes.iter().filter_map(|f| match f {
-            egui::Shape::Rect(r) if r.blur_width == 0.0 => Some(r.clone()),
+            egui::Shape::Rect(r) if r.brush.is_some() => Some(r.rect),
             _ => None,
         });
-        rects.filter(|r| barre.contains_rect(r.rect)).collect()
+        rects
+            .filter(|r| r.height() == flottant::HAUTEUR_DU_PANNEAU)
+            .collect()
     }
 
-    /// L'issue #87, maquette A : un panneau de deux rangées, pas une bande d'un bord à l'autre de
-    /// l'écran ; l'action principale y est écrite en toutes lettres.
+    /// Deux panneaux l'un sous l'autre, pas une bande d'un bord à l'autre de l'écran (issue #89) :
+    /// les outils et les sorties, puis les réglages de l'outil en main, sur le même milieu.
+    /// L'action principale est écrite en toutes lettres.
     #[test]
-    fn la_barre_est_un_panneau_de_deux_rangees() {
+    fn la_barre_et_ses_reglages_sont_deux_panneaux() {
         let mut banc = Banc::ouvrir(ZONE);
         banc.passe(vec![]);
-        let barre = banc.barre().unwrap();
-        assert!(barre.width() < 720.0, "{barre:?}");
-        assert!(barre.height() > 2.0 * flottant::COTE, "{barre:?}");
+        let vus = panneaux(&banc);
+        let [barre, reglages] = vus[..] else {
+            panic!("{vus:?}");
+        };
+        assert!(barre.left() >= flottant::MARGE && barre.right() < ECRAN.x);
+        let ecart = reglages.top() - barre.bottom();
+        assert_eq!(ecart, flottant::ENTRE_PANNEAUX);
+        assert!((barre.center().x - reglages.center().x).abs() <= 1.0);
         let copier = banc.texte(tr().commun.copier).expect("« Copier » écrit");
         assert!(barre.contains_rect(copier), "{copier:?} hors de {barre:?}");
     }
 
-    /// L'issue #87 : un bouton n'est plus un contour. Seul l'outil en main en a un ; les autres
-    /// ont un fond plein, et les outils n'ont pas tous le même.
+    /// L'outil en main seul a un fond (issue #89), dans la barre ; les autres n'ont que leur icône.
     #[test]
-    fn un_bouton_est_une_tuile_de_couleur_pas_un_contour() {
+    fn l_outil_en_main_seul_a_un_fond() {
         let mut banc = Banc::ouvrir(ZONE);
         banc.appli.choisir_outil(Outil::Fleche);
         // La barre paraît en fondu : on la regarde une fois là.
         for _ in 0..30 {
             banc.passe(vec![]);
         }
-        let barre = banc.barre().unwrap();
-        let tuiles: Vec<_> = rectangles_de(&banc, barre)
-            .into_iter()
-            .filter(|r| r.rect.size() == Vec2::splat(flottant::COTE))
+        let barre = panneaux(&banc)[0];
+        let boutons: Vec<_> = banc
+            .formes
+            .iter()
+            .filter_map(|f| match f {
+                egui::Shape::Rect(r) if r.brush.is_none() && r.fill.a() > 0 => Some(r),
+                _ => None,
+            })
+            .filter(|r| r.rect.height() == flottant::COTE && barre.contains_rect(r.rect))
             .collect();
-        assert!(tuiles.len() >= outils().count(), "{}", tuiles.len());
-        let cernees = tuiles.iter().filter(|r| !r.stroke.is_empty()).count();
-        assert_eq!(cernees, 1, "l'outil en main seul est cerné");
-        assert!(tuiles.iter().all(|r| r.fill.a() == 255), "{tuiles:?}");
-        let fonds: std::collections::HashSet<_> = tuiles.iter().map(|r| r.fill).collect();
-        assert!(fonds.len() >= 6, "{fonds:?}");
+        let [seul] = boutons[..] else {
+            panic!("{boutons:?}");
+        };
+        assert_eq!(seul.fill, crate::apparence::Jetons::NUIT.choisi);
+        assert!(seul.stroke.is_empty());
     }
 
     /// Un panneau se tient contre la zone, dans l'écran, et jamais sous la barre.
@@ -1181,11 +1185,10 @@ mod tests {
         );
     }
 
-    /// Les mêmes, à la souris : « Copier » au bout de la seconde rangée, et les trois boutons
-    /// avant lui.
+    /// Les mêmes, à la souris : « Copier » au bout de la barre, et les trois boutons avant lui.
     #[test]
     fn les_boutons_finissent_la_session() {
-        use flottant::{AIR_DU_PANNEAU, COTE, ECART};
+        use flottant::{COTE, ECART};
         for (rang, issue) in [
             (3, Some(Issue::Epingler)),
             (2, Some(Issue::Ranger)),
@@ -1194,7 +1197,7 @@ mod tests {
             (0, Some(Issue::Copier)),
         ] {
             let mut banc = annote();
-            let y = banc.barre().unwrap().bottom() - AIR_DU_PANNEAU - COTE / 2.0;
+            let y = panneaux(&banc)[0].center().y;
             let copier = banc.texte(tr().commun.copier).expect("« Copier » écrit");
             let x = if rang == 0 {
                 copier.center().x

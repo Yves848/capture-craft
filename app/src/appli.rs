@@ -39,13 +39,13 @@ use crate::styles::{self, Styles, refus_du_nom};
 const COPIE: &str = "copier-editeur";
 
 // Les clés des groupes du chrome de l'éditeur (ADR 0024).
-const TIROIR: &str = "tiroir";
-const FICHIER: &str = "fichier";
+const DEBUT: &str = "debut";
 const HISTORIQUE: &str = "historique";
 const OUTILS: &str = "outils";
 const EXPORTER: &str = "exporter";
 const COPIER: &str = "copier";
-const COPIER_ET_FERMER: &str = "copier-et-fermer";
+const AUTRES_SORTIES: &str = "autres-sorties";
+const MENU_SORTIES: &str = "menu-sorties";
 const SUPPRIMER: &str = "supprimer";
 const ZONE: &str = "zone";
 const COULEUR: &str = "couleur";
@@ -225,6 +225,9 @@ const TEXTURE_DE_LA_CAPTURE: TextureOptions = TextureOptions {
     wrap_mode: TextureWrapMode::ClampToEdge,
     mipmap_mode: None,
 };
+
+/// L'air entre le haut de la toile et les réglages de l'outil.
+const HAUT_DES_REGLAGES: f32 = 14.0;
 
 /// Ce que l'outil « Recadrer » pose sur la part de l'image qu'on ne garde pas : le voile de la
 /// sélection d'une zone.
@@ -529,12 +532,13 @@ impl Appli {
 
     /// La fenêtre de l'éditeur, à sa création.
     pub fn fenetre() -> egui::ViewportBuilder {
-        egui::ViewportBuilder::default()
+        let fenetre = egui::ViewportBuilder::default()
             .with_title(titre_sans_capture())
             .with_app_id(crate::plateforme::APPLICATION)
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
-            .with_drag_and_drop(true)
+            .with_drag_and_drop(true);
+        apparence::barre_de_titre(fenetre)
     }
 
     /// Ouvre un fichier — en demandant d'abord d'enregistrer ce qui doit l'être.
@@ -1172,7 +1176,7 @@ impl Appli {
                 }
                 if let Some(refus) = &refus {
                     ui.add_space(6.0);
-                    ui.label(RichText::new(refus).color(j.erreur));
+                    composants::echec(ui, refus);
                 }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
@@ -1643,79 +1647,33 @@ impl Appli {
 
     // --- Les barres (ADR 0024) ----------------------------------------------------------
 
-    /// Le panneau flottant (ADR 0058, ADR 0065) : au-dessus, le tiroir et les outils ; au-dessous,
-    /// le fichier, l'historique et les menus de ce que règle l'outil — ou de ce qui est choisi
-    /// (ADR 0041) —, la sortie de l'image au bout.
+    /// La barre de l'éditeur (ADR 0067) : le tiroir et l'ouverture d'un fichier, les outils,
+    /// l'historique et la sortie de l'image ; et, sous elle, les réglages de l'outil — ou de ce
+    /// qui est choisi (ADR 0041).
     fn barre(&self, ctx: &egui::Context) -> chrome::Controles {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
-        let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
-            Modifiers::COMMAND | Modifiers::SHIFT,
-            Key::Z,
-        ));
-        let (annulable, retablissable, ouverte) = match &self.capture {
-            Some(c) => (c.edition.peut_annuler(), c.edition.peut_retablir(), true),
-            None => (false, false, false),
-        };
+        let ouverte = self.capture.is_some();
         let e = &tr().editeur;
         let nom_du_tiroir = if self.tiroir_ouvert {
             e.masquer_la_bibliotheque
         } else {
             e.afficher_la_bibliotheque
         };
-        let outils = Outil::TOUS
-            .iter()
-            .map(|&outil| {
-                chrome::Article::new(icone_de(outil), outil.nom())
-                    .actif(self.outil == outil)
-                    .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
-            })
-            .collect();
-        let outils = vec![
-            // Le tiroir de la bibliothèque, seul, au plus près du bord : la place du bouton
-            // de la barre latérale sous macOS et sous GNOME.
-            Element::Groupe(Groupe::new(
-                TIROIR,
+        chrome::Controles {
+            // Au plus près du bord : la place du bouton de la barre latérale sous macOS et GNOME.
+            debut: vec![Element::Groupe(Groupe::new(
+                DEBUT,
                 Genre::Actions,
                 vec![
                     chrome::Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(cmd(Key::B))),
-                ],
-            )),
-            Element::Groupe(
-                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
-            ),
-        ];
-        let mut reglages = vec![
-            Element::Groupe(Groupe::new(
-                FICHIER,
-                Genre::Actions,
-                vec![
                     chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
                         .raccourci(Some(cmd(Key::O))),
-                    chrome::Article::new(Icone::Enregistrer, e.enregistrer_le_document)
-                        .permis(ouverte)
-                        .raccourci(Some(cmd(Key::S))),
                 ],
-            )),
-            Element::Groupe(Groupe::new(
-                HISTORIQUE,
-                Genre::Actions,
-                vec![
-                    chrome::Article::new(Icone::Annuler, e.annuler)
-                        .permis(annulable)
-                        .raccourci(Some(cmd(Key::Z))),
-                    chrome::Article::new(Icone::Retablir, e.retablir)
-                        .permis(retablissable)
-                        .raccourci(Some(maj_cmd)),
-                ],
-            )),
-        ];
-        // Le thème avant les menus de l'outil : il en donne le style, qu'ils retouchent.
-        reglages.push(Element::Menu(self.menu_des_themes()));
-        reglages.extend(self.reglages_de_la_barre());
-        chrome::Controles {
-            outils,
-            reglages,
+            ))],
+            outils: vec![Element::Groupe(self.groupe_des_outils(Outil::TOUS))],
+            reglages: self.reglages_et_theme(),
             sorties: vec![
+                Element::Groupe(self.groupe_de_l_historique(ctx)),
                 Element::Groupe(Groupe::new(
                     EXPORTER,
                     Genre::Actions,
@@ -1723,15 +1681,6 @@ impl Appli {
                         chrome::Article::new(Icone::Exporter, e.exporter_en_png)
                             .permis(ouverte)
                             .raccourci(Some(cmd(Key::E))),
-                    ],
-                )),
-                // Pas un second bouton plein : deux actions principales n'en désignent aucune.
-                Element::Groupe(Groupe::new(
-                    COPIER_ET_FERMER,
-                    Genre::Actions,
-                    vec![
-                        chrome::Article::new(Icone::CopierEtFermer, e.copier_et_fermer_detail)
-                            .permis(ouverte),
                     ],
                 )),
                 Element::Principal {
@@ -1743,8 +1692,85 @@ impl Appli {
                     permis: ouverte,
                     confirmation: Some(COPIE),
                 },
+                // Ce qu'on fait d'autre de l'image, moins souvent : accolé à Copier.
+                Element::Menu(Menu {
+                    cle: MENU_SORTIES,
+                    nom: e.autres_sorties.into(),
+                    apercu: Apercu::Chevron,
+                    sections: vec![Section::sans_titre(Reglage::Liste(Groupe::new(
+                        AUTRES_SORTIES,
+                        Genre::Actions,
+                        vec![
+                            chrome::Article::new(Icone::Enregistrer, tr().commun.enregistrer)
+                                .permis(ouverte)
+                                .raccourci(Some(cmd(Key::S)))
+                                .aide(e.enregistrer_le_document),
+                            chrome::Article::new(
+                                Icone::CopierEtFermer,
+                                tr().commun.copier_et_fermer,
+                            )
+                            .permis(ouverte)
+                            .aide(e.copier_et_fermer_detail),
+                        ],
+                    )))],
+                }),
             ],
         }
+    }
+
+    /// Ces outils, celui en main choisi, un filet entre les familles.
+    fn groupe_des_outils(&self, outils: impl IntoIterator<Item = Outil>) -> Groupe {
+        let outils: Vec<Outil> = outils.into_iter().collect();
+        let articles = outils
+            .iter()
+            .map(|&outil| {
+                chrome::Article::new(icone_de(outil), outil.nom())
+                    .actif(self.outil == outil)
+                    .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
+            })
+            .collect();
+        let familles = outils
+            .iter()
+            .enumerate()
+            .filter(|(_, outil)| outil.ouvre_une_famille())
+            .map(|(rang, _)| rang)
+            .collect();
+        Groupe::new(OUTILS, Genre::Exclusif, articles)
+            .coupe_avant(familles)
+            .repliable(tr().menus.outil)
+    }
+
+    fn groupe_de_l_historique(&self, ctx: &egui::Context) -> Groupe {
+        let touche =
+            |avec, touche| Some(ctx.format_shortcut(&KeyboardShortcut::new(avec, touche)));
+        let (annulable, retablissable) = self.capture.as_ref().map_or((false, false), |c| {
+            (c.edition.peut_annuler(), c.edition.peut_retablir())
+        });
+        let e = &tr().editeur;
+        Groupe::new(
+            HISTORIQUE,
+            Genre::Actions,
+            vec![
+                chrome::Article::new(Icone::Annuler, e.annuler)
+                    .permis(annulable)
+                    .raccourci(touche(Modifiers::COMMAND, Key::Z)),
+                chrome::Article::new(Icone::Retablir, e.retablir)
+                    .permis(retablissable)
+                    .raccourci(touche(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)),
+            ],
+        )
+    }
+
+    /// Les réglages de l'outil, puis le thème, qui les donne tous à la fois ; ce qu'on fait de ce
+    /// qui est choisi — le disposer, le supprimer — vient après.
+    fn reglages_et_theme(&self) -> Vec<Element> {
+        let mut reglages = self.reglages_de_la_barre();
+        let rang = reglages
+            .iter()
+            .position(|e| matches!(e, Element::Menu(m) if m.cle == MENU_DISPOSITION))
+            .unwrap_or(reglages.len());
+        reglages.insert(rang, Element::Menu(self.menu_des_themes()));
+        reglages
     }
 
     /// Les annotations choisies, copiées : les menus de la barre les décrivent.
@@ -1853,7 +1879,7 @@ impl Appli {
         Menu {
             cle: MENU_THEME,
             nom: t.theme.into(),
-            apercu: Apercu::Icone(Icone::Theme),
+            apercu: Apercu::Nom(Icone::Theme, self.theme.nom.clone()),
             sections: vec![
                 Section::new(
                     t.themes,
@@ -2061,6 +2087,14 @@ impl Appli {
             style = self.sections_de_style(reglable, &choisies, zone);
         }
         let mut elements = Vec::new();
+        if !style.is_empty() {
+            elements.push(Element::Menu(Menu {
+                cle: MENU_STYLE,
+                nom: b.style.into(),
+                apercu: apercu_du_style(&style),
+                sections: style,
+            }));
+        }
         if let Some(section) = couleur {
             let c = self.reglages.couleur;
             elements.push(Element::Menu(Menu {
@@ -2068,14 +2102,6 @@ impl Appli {
                 nom: b.couleur.into(),
                 apercu: Apercu::Couleurs(vec![Color32::from_rgb(c.r, c.v, c.b)]),
                 sections: vec![section],
-            }));
-        }
-        if !style.is_empty() {
-            elements.push(Element::Menu(Menu {
-                cle: MENU_STYLE,
-                nom: b.style.into(),
-                apercu: apercu_du_style(&style),
-                sections: style,
             }));
         }
         // La sélection, rien de choisi, ne règle que la forme de sa zone ; un tampon n'a pas
@@ -2643,12 +2669,15 @@ impl Appli {
 
     fn appliquer_un(&mut self, ctx: &egui::Context, evenement: Evenement) {
         match evenement {
-            Evenement::Clic { cle: TIROIR, .. } => self.basculer_le_tiroir(ctx),
             Evenement::Clic {
-                cle: FICHIER,
+                cle: DEBUT,
                 index: 0,
-            } => self.dialogue_ouvrir(),
-            Evenement::Clic { cle: FICHIER, .. } => {
+            } => self.basculer_le_tiroir(ctx),
+            Evenement::Clic { cle: DEBUT, .. } => self.dialogue_ouvrir(),
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 0,
+            } => {
                 self.enregistrer();
             }
             Evenement::Clic {
@@ -2706,7 +2735,7 @@ impl Appli {
                 self.copier(ctx);
             }
             Evenement::Clic {
-                cle: COPIER_ET_FERMER,
+                cle: AUTRES_SORTIES,
                 ..
             } => {
                 if self.copier(ctx) {
@@ -3015,6 +3044,38 @@ impl Appli {
         }
     }
 
+    /// Les réglages de l'outil en main, sur leur panneau, en haut de la toile et en son milieu.
+    /// Le thème y est toujours : leur place ne se vide ni ne bouge d'un outil à l'autre.
+    fn reglages_sur_la_toile(&mut self, ctx: &egui::Context) {
+        let Some(toile) = self.zone_toile else {
+            return;
+        };
+        // Redécrits : un clic de cette passe a pu changer d'outil.
+        let reglages = self.reglages_et_theme();
+        let regles = if self.capture.is_some() && self.disposition.regles {
+            EPAISSEUR_DES_REGLES
+        } else {
+            0.0
+        };
+        let bornes = egui::Rangef::new(toile.left() + regles, toile.right());
+        let bornes = egui::Rangef::new(bornes.min + flottant::MARGE, bornes.max - flottant::MARGE);
+        let haut = toile.top() + regles + HAUT_DES_REGLAGES;
+        let place = chrome::place_des_reglages(ctx, &reglages, bornes, bornes.center(), haut);
+        let cadre = place.cadre;
+        let mut evenements = Vec::new();
+        // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
+        egui::Area::new(Id::unique("reglages-sur-la-toile"))
+            .order(egui::Order::Middle)
+            .fixed_pos(cadre.min)
+            .constrain(false)
+            .show(ctx, |ui| {
+                ui.set_min_size(cadre.size());
+                ui.set_max_size(cadre.size());
+                evenements = chrome::dessiner_les_reglages(ui, &reglages, &place, false);
+            });
+        self.appliquer(ctx, evenements);
+    }
+
     /// Le tiroir de la bibliothèque, à gauche sous les barres — issue #15. Il glisse en
     /// s'ouvrant et en se fermant ; on l'élargit, ou on le referme, en tirant son bord.
     fn tiroir(&mut self, ui: &mut egui::Ui) {
@@ -3032,7 +3093,8 @@ impl Appli {
             // Fermé, il ne laisse pas de poignée au bord de la fenêtre : un trait commencé
             // au bord gauche de la toile le rouvrirait.
             .drag_to_open(false)
-            .frame(Frame::new().fill(j.chrome))
+            .frame(Frame::new())
+            .show_separator_line(false)
             .show_collapsible(ui, &mut ouvert, |ui| match &mut self.tiroir {
                 Ok(tiroir) => {
                     tiroir.titre_de_la_fenetre(&self.titre);
@@ -3096,14 +3158,13 @@ impl Appli {
         let Some(m) = &mut self.masquage else {
             return;
         };
-        let j = apparence::jetons();
         let mut ouvert = true;
         let mut demande = None;
         egui::Panel::right("masquage-assiste")
             .default_size(masquage_assiste::LARGEUR)
             .size_range(masquage_assiste::LARGEUR..=2.0 * masquage_assiste::LARGEUR)
             .drag_to_open(false)
-            .frame(Frame::new().fill(j.chrome))
+            .frame(Frame::new())
             .show_collapsible(ui, &mut ouvert, |ui| demande = m.afficher(ui));
         match demande {
             Some(masquage_assiste::Demande::Fermer) => self.masquage = None,
@@ -3149,7 +3210,6 @@ impl Appli {
     }
 
     fn tiroir_des_tampons(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons();
         let mut ouvert = self.outil == Outil::Tampon;
         let (detourage, capture) = (self.reglages.detourer, self.capture.is_some());
         let tiroir = &mut self.tampons;
@@ -3157,7 +3217,7 @@ impl Appli {
             .default_size(tampons::LARGEUR_DU_TIROIR)
             .size_range(tampons::LARGEUR_DU_TIROIR..=2.0 * tampons::LARGEUR_DU_TIROIR)
             .drag_to_open(false)
-            .frame(Frame::new().fill(j.chrome))
+            .frame(Frame::new())
             .show_collapsible(ui, &mut ouvert, |ui| {
                 tiroir.afficher(ui, detourage, capture);
             });
@@ -3237,26 +3297,24 @@ impl Appli {
         }
     }
 
-    /// L'état, en bas de la toile : dans une pastille au milieu, la capture ouverte et ce qui
-    /// attend d'être enregistré ; à droite, les réglages de la toile et son échelle.
+    /// L'état, en bas de la toile : à gauche, la capture ouverte et ce qui attend d'être
+    /// enregistré ; à droite, les bascules de la toile et son échelle.
     fn etat(&mut self, ui: &mut egui::Ui) {
         let Some(c) = &self.capture else {
             return;
         };
-        let j = apparence::jetons();
-        const AIR_DE_L_ETAT: f32 = 4.0;
-        let rangee = ui.max_rect().shrink2(Vec2::new(flottant::MARGE, 0.0));
-        let corps = apparence::mesures().etat;
+        let rangee = ui.max_rect();
+        let rangee = Rect::from_min_max(
+            rangee.min + Vec2::new(20.0, 0.0),
+            rangee.max - Vec2::new(8.0, 0.0),
+        );
         // Ce que le menu du pourcentage demande à la vue.
         let mut demandee = None;
-        // La droite d'abord : la pastille prend ce qui reste, et ne passe jamais dessous.
+        // La droite d'abord : le nom prend ce qui reste, et ne passe jamais dessous.
         let a_droite = UiBuilder::new()
             .max_rect(rangee)
             .layout(Layout::right_to_left(Align::Center));
-        // Leur panneau se pose derrière eux une fois leur largeur connue.
-        let derriere = ui.painter().add(egui::Shape::Noop);
         let droite = ui.scope_builder(a_droite, |ui| {
-            ui.add_space(AIR_DE_L_ETAT);
             ui.spacing_mut().item_spacing.x = flottant::ECART;
             let contexte = ui.ctx().clone();
             let commande = |touche| {
@@ -3272,9 +3330,8 @@ impl Appli {
                     e.taille_d_affichage,
                     (e.aide_du_zoom)(&contexte.format_modifiers(Modifiers::COMMAND))
                 );
-                let pourcentage =
-                    flottant::bouton_texte(ui, &(tr().commun.pourcent)(echelle), false)
-                        .on_hover_text(aide);
+                let pourcentage = flottant::bouton_texte(ui, &(tr().commun.pourcent)(echelle))
+                    .on_hover_text(aide);
                 egui::Popup::menu(&pourcentage).show(|ui| {
                     let choix = [
                         (e.ajuster.to_owned(), None, Commande::Ajuster),
@@ -3286,12 +3343,12 @@ impl Appli {
                         if n == 2 {
                             ui.separator();
                         }
-                        let mut bouton = egui::Button::new(texte);
-                        if let Some(raccourci) = raccourci {
-                            bouton = bouton.shortcut_text(raccourci);
-                        }
-                        if ui.add(bouton).clicked() {
+                        let touche = raccourci.as_deref();
+                        let ligne =
+                            composants::ligne_de_menu(ui, None, false, true, &texte, touche);
+                        if ligne.clicked() {
                             demandee = Some(voulue);
+                            ui.close();
                         }
                     }
                 });
@@ -3300,44 +3357,32 @@ impl Appli {
             // la grille et son pas, les règles.
             let mep = &tr().mise_en_page;
             let d = &mut self.disposition;
-            if flottant::bouton_texte(ui, mep.aimant, d.aimant).clicked() {
+            if flottant::bascule(ui, Icone::Aimant, mep.aimant, None, d.aimant).clicked() {
                 d.aimant = !d.aimant;
             }
             if d.grille {
                 let mut pas = d.pas;
-                ui.add(egui::DragValue::new(&mut pas).range(2..=1000).speed(0.2))
-                    .on_hover_text(mep.aide_du_pas);
+                let suffixe = format!(" {}", mep.pas);
+                ui.add(
+                    egui::DragValue::new(&mut pas)
+                        .range(2..=1000)
+                        .speed(0.2)
+                        .suffix(suffixe),
+                )
+                .on_hover_text(mep.aide_du_pas);
                 d.pas = pas;
-                ui.label(RichText::new(mep.pas).size(corps).color(j.texte_second));
             }
-            if flottant::bouton_texte(ui, mep.grille, d.grille)
-                .on_hover_text(commande(Key::G))
-                .clicked()
-            {
+            let touche = commande(Key::G);
+            if flottant::bascule(ui, Icone::Grille, mep.grille, Some(&touche), d.grille).clicked() {
                 d.grille = !d.grille;
             }
-            if flottant::bouton_texte(ui, mep.regles, d.regles)
-                .on_hover_text(commande(Key::R))
-                .clicked()
-            {
+            let touche = commande(Key::R);
+            if flottant::bascule(ui, Icone::Regles, mep.regles, Some(&touche), d.regles).clicked() {
                 d.regles = !d.regles;
             }
         });
-        let boutons = droite.response.rect;
-        let cadre = Rect::from_min_max(
-            Pos2::new(
-                boutons.left() - AIR_DE_L_ETAT,
-                rangee.center().y - flottant::HAUTEUR_PASTILLE / 2.0 - AIR_DE_L_ETAT,
-            ),
-            Pos2::new(
-                rangee.right(),
-                rangee.center().y + flottant::HAUTEUR_PASTILLE / 2.0 + AIR_DE_L_ETAT,
-            ),
-        );
-        let forme = flottant::forme_du_panneau(ui.ctx(), cadre, flottant::ARRONDI_PASTILLE, false);
-        ui.painter().set(derriere, forme);
-        let fin = cadre.left() - flottant::MARGE;
-        self.pastille_d_etat(ui, rangee, fin);
+        let fin = droite.response.rect.left() - flottant::MARGE;
+        self.etat_de_la_capture(ui, rangee.with_max_x(fin));
         if let Some(commande) = demandee
             && let Some(c) = &mut self.capture
         {
@@ -3345,22 +3390,23 @@ impl Appli {
         }
     }
 
-    /// La pastille de l'état, au milieu de `rangee`, ou plus à gauche s'il le faut pour finir
-    /// avant `fin`. Les tailles, le nombre d'annotations et ce qui attend d'être enregistré
-    /// gardent leur largeur ; le nom se tronque. La taille encadrée ne s'écrit que si elle
-    /// tient, et reste au survol.
-    fn pastille_d_etat(&self, ui: &mut egui::Ui, rangee: Rect, fin: f32) {
+    /// Ce que l'état dit de la capture, à gauche de `rangee`. Les tailles, le nombre
+    /// d'annotations et ce qui attend d'être enregistré gardent leur largeur ; le nom se tronque.
+    /// La taille encadrée ne s'écrit que si elle tient, et reste au survol.
+    fn etat_de_la_capture(&self, ui: &mut egui::Ui, rangee: Rect) {
         let Some(c) = &self.capture else {
             return;
         };
-        const RETRAIT: f32 = 14.0;
         const NOM_MIN: f32 = 72.0;
         const POINT: f32 = 14.0;
+        const APRES_LE_NOM: f32 = 10.0;
         let j = apparence::jetons();
-        let police = egui::FontId::proportional(apparence::mesures().etat);
-        let ecrire =
-            |texte: String, couleur| ui.painter().layout_no_wrap(texte, police.clone(), couleur);
-        let place = (fin - rangee.left() - 2.0 * RETRAIT).max(0.0);
+        let taille = apparence::mesures().etat;
+        let ecrire = |texte: String, couleur| {
+            let police = egui::FontId::proportional(taille);
+            ui.painter().layout_no_wrap(texte, police, couleur)
+        };
+        let place = (rangee.width() - APRES_LE_NOM).max(0.0);
         // Ce qu'on garde de l'image : sa taille suit la poignée qu'on tire.
         let o = c.edition.rognage_affiche();
         let encadree = c.edition.cadre().and_then(|cadre| {
@@ -3369,13 +3415,13 @@ impl Appli {
                 .then(|| (tr().editeur.encadree)(e.largeur, e.hauteur))
         });
         let suite = |encadree: Option<&str>| {
-            let mut texte = format!("  ·  {} × {} px", o.largeur, o.hauteur);
+            let mut texte = format!("{} × {} px", o.largeur, o.hauteur);
             for morceau in encadree
                 .into_iter()
                 .map(str::to_owned)
                 .chain([nombre_d_annotations(c.edition.document().annotations.len())])
             {
-                texte.push_str("  ·  ");
+                texte.push_str(" · ");
                 texte.push_str(&morceau);
             }
             ecrire(texte, j.texte_second)
@@ -3391,7 +3437,7 @@ impl Appli {
         };
         let mot = mot.map(|m| {
             (
-                ecrire("  ·  ".to_owned(), j.texte_second),
+                ecrire(" · ".to_owned(), j.texte_second),
                 ecrire(m.to_owned(), j.texte),
             )
         });
@@ -3405,48 +3451,51 @@ impl Appli {
             tue = encadree;
         }
         let pour_le_nom = (place - details.size().x - pour_le_mot).max(0.0);
-        let nom = {
-            let mut tache = egui::text::LayoutJob::single_section(
-                c.ouvert.nom().to_owned(),
-                egui::TextFormat::simple(police.clone(), j.texte),
-            );
-            tache.wrap = egui::text::TextWrapping::truncate_at_width(pour_le_nom);
-            ui.painter().layout_job(tache)
-        };
-        let largeur = nom.size().x + details.size().x + pour_le_mot + 2.0 * RETRAIT;
-        let gauche = (rangee.center().x - largeur / 2.0)
-            .min(fin - largeur)
-            .max(rangee.left());
+        // L'application dit ce qu'on regarde mieux que le nom du fichier, qui passe en bulle.
+        let fichier = c.ouvert.nom();
+        let sans_extension = fichier.rsplit_once('.').map_or(fichier, |(nom, _)| nom);
+        let application = crate::bibliotheque::application_du_nom(sans_extension);
+        let nom = composants::ligne_coupee(
+            ui.ctx(),
+            application.as_deref().unwrap_or(fichier),
+            apparence::gras(taille),
+            j.texte,
+            pour_le_nom,
+        );
+        let largeur = nom.size().x + APRES_LE_NOM + details.size().x + pour_le_mot;
         let cadre = Rect::from_min_size(
-            Pos2::new(gauche, rangee.center().y - flottant::HAUTEUR_PASTILLE / 2.0),
+            Pos2::new(
+                rangee.left(),
+                rangee.center().y - flottant::HAUTEUR_PASTILLE / 2.0,
+            ),
             Vec2::new(largeur, flottant::HAUTEUR_PASTILLE),
         );
-        let reponse = ui.interact(cadre, ui.scope_id().with("pastille-d-etat"), Sense::hover());
-        if let Some(encadree) = tue {
-            reponse.on_hover_text(encadree);
+        let reponse = ui.interact(cadre, ui.scope_id().with("etat-de-la-capture"), Sense::hover());
+        let bulle = application.map(|_| fichier.to_owned());
+        let bulle: Vec<String> = bulle.into_iter().chain(tue).collect();
+        if !bulle.is_empty() {
+            reponse.on_hover_text(bulle.join("\n"));
         }
         let peintre = ui.painter();
-        let t = flottant::pastille();
-        flottant::poser(peintre, cadre, flottant::ARRONDI_PASTILLE, &t);
-        let mut x = cadre.left() + RETRAIT;
-        let mut poser = |galee: Arc<egui::Galley>| {
+        let mut x = cadre.left();
+        let mut poser = |galee: Arc<egui::Galley>, apres: f32| {
             let y = cadre.center().y - galee.size().y / 2.0;
-            let suivant = x + galee.size().x;
+            let suivant = x + galee.size().x + apres;
             peintre.galley(Pos2::new(x, y), galee, j.texte);
             x = suivant;
             suivant
         };
-        poser(nom);
-        poser(details);
+        poser(nom, APRES_LE_NOM);
+        poser(details, 0.0);
         if let Some((avant, mot)) = mot {
-            let x = poser(avant);
+            let x = poser(avant, 0.0);
             if attend {
-                let centre = Pos2::new(x + 3.5, cadre.center().y);
-                peintre.circle_filled(centre, 3.5, j.accent);
+                let centre = Pos2::new(x + 5.5, cadre.center().y);
+                peintre.circle_filled(centre, 3.5, j.bord_du_choisi);
                 let y = cadre.center().y - mot.size().y / 2.0;
                 peintre.galley(Pos2::new(x + POINT, y), mot, j.texte);
             } else {
-                poser(mot);
+                poser(mot, 0.0);
             }
         }
     }
@@ -3461,7 +3510,7 @@ impl Appli {
         let t = ctx.animate_bool_with_time_and_easing(
             composants::id_d_animation("depot"),
             survol,
-            0.18,
+            apparence::duree(0.18),
             emath::easing::cubic_out,
         );
         composants::relancer(&ctx, survol, t);
@@ -3494,9 +3543,7 @@ impl Appli {
                 carre,
                 Icone::Image,
                 j.texte_second.lerp_to_gamma(j.accent, t),
-                j.chrome,
-                t,
-            );
+                j.chrome);
             ui.add_space(10.0);
             let titre = if survol {
                 tr().editeur.depose_ta_capture
@@ -3575,12 +3622,12 @@ impl Appli {
         } else {
             marge
         };
+        // Ajustée, l'image laisse leur place aux réglages, au-dessus d'elle. La même marge en bas
+        // la garderait au milieu, mais la rapetisserait pour rien.
+        let mut place = utile.shrink(marge);
+        place.min.y = utile.top() + HAUT_DES_REGLAGES + flottant::HAUTEUR_DU_PANNEAU + marge;
         let geometrie = Geometrie {
-            zone: if sur_l_ecran {
-                toute
-            } else {
-                utile.shrink(marge)
-            },
+            zone: if sur_l_ecran { toute } else { place },
             taille: Vec2::new(largeur, hauteur),
             origine: Vec2::new(
                 emprise.x as f32 - gardee.x as f32,
@@ -3695,8 +3742,8 @@ impl Appli {
         } else {
             peintre.add(
                 Shadow {
-                    offset: [0, 6],
-                    blur: 26,
+                    offset: [0, 18],
+                    blur: 48,
                     spread: 0,
                     color: j.ombre_capture,
                 }
@@ -3711,9 +3758,10 @@ impl Appli {
                 Color32::WHITE,
             );
         }
-        // Ce qui sera copié, cerné de l'accent (issue #83) ; pour recadrer, plus bas.
+        // Un filet borde l'image : sombre, elle se perdrait dans la toile. Pour recadrer, plus bas.
         if !recadre && !sur_l_ecran {
-            flottant::cerner(&peintre, affichee, accent, false);
+            let filet = Stroke::new(1.0, Color32::from_white_alpha(20));
+            peintre.rect_stroke(affichee, 0.0, filet, StrokeKind::Outside);
         }
 
         let vers_image = |pos: Pos2| {
@@ -4190,7 +4238,8 @@ impl Appli {
         // ou, près d'un bord, l'y accoler (ADR 0036). Le pointeur se lit du système à chaque
         // image : la fenêtre ne reçoit pas ses mouvements pendant un glisser.
         let depot = !sur_l_ecran && ctx.input(|i| !i.raw.hovered_files.is_empty());
-        let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, 0.16);
+        let duree = apparence::duree(0.16);
+        let t = ctx.animate_bool_with_time(composants::id_d_animation("depot-toile"), depot, duree);
         composants::relancer(&ctx, depot, t);
         if t > 0.0 {
             let pointeur = depot
@@ -4211,7 +4260,7 @@ impl Appli {
             let pres = ctx.animate_bool_with_time(
                 composants::id_d_animation("depot-bord"),
                 cote.is_some(),
-                0.12,
+                apparence::duree(0.12),
             );
             let style = apparence::gras(apparence::mesures().texte + 2.0);
             if let Some(montre) = memoire.filter(|_| pres > 0.0) {
@@ -4658,36 +4707,37 @@ impl Appli {
             self.clavier(&ctx);
         }
         plateforme::fondre_les_barres_de_titre();
-        let j = apparence::jetons();
-        // Le panneau et l'état flottent sur la toile, sans bande ni filet, sous les trois
-        // systèmes (issue #83, ADR 0058). Sous macOS aussi, egui les dessine : AppKit garde la
-        // barre de titre de la fenêtre et son document.
-        let fond = Frame::new().fill(j.toile).inner_margin(Margin::ZERO);
+        // La barre et les colonnes se posent sur le fond de la fenêtre ; la toile, plus sombre,
+        // s'y creuse (ADR 0067). La barre est aussi la barre de titre, sous les trois systèmes.
+        flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
         let barre = self.barre(&ctx);
         let mut evenements = Vec::new();
         egui::Panel::top("outils")
-            .exact_size(flottant::HAUTEUR_OUTILS)
+            .exact_size(chrome::HAUTEUR_DE_TETE)
             .show_separator_line(false)
-            .frame(fond.inner_margin(Margin::symmetric(flottant::MARGE as i8, 0)))
+            .frame(Frame::new())
             .show(ui, |ui| {
-                evenements = chrome::dessiner_controles(ui, &barre, false).evenements;
+                evenements = chrome::dessiner_la_barre(ui, &barre).evenements;
             });
         self.appliquer(&ctx, evenements);
         self.suivre_le_masquage();
         self.tiroir(ui);
         self.tiroir_des_tampons(ui);
         self.panneau_du_masquage(ui);
-        // Sans capture, la barre d'état n'aurait rien à dire.
+        let toile = ui.available_rect_before_wrap();
+        flottant::poser_la_toile(ui.painter(), toile, toile.left() > ui.max_rect().left());
+        // Sans capture, la rangée d'état n'aurait rien à dire.
         if self.capture.is_some() {
             egui::Panel::bottom("etat")
                 .exact_size(flottant::HAUTEUR_ETAT)
                 .show_separator_line(false)
-                .frame(fond)
+                .frame(Frame::new())
                 .show(ui, |ui| self.etat(ui));
         }
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(j.toile))
+            .frame(Frame::new())
             .show(ui, |ui| self.toile(ui));
+        self.reglages_sur_la_toile(&ctx);
         self.suivre_le_tiroir();
         self.suivre_les_tampons(&ctx);
         self.bandeau(&ctx);
@@ -4808,7 +4858,7 @@ fn sans_bibliotheque(ui: &mut egui::Ui, j: &apparence::Jetons, erreur: &str) {
     ui.vertical_centered(|ui| {
         ui.set_max_width(ui.available_width() - 24.0);
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome);
         ui.add_space(8.0);
         ui.label(RichText::new(tr().editeur.bibliotheque_ne_s_ouvre_pas).color(j.texte));
         ui.add_space(2.0);
@@ -5233,12 +5283,13 @@ mod tests {
         Annotation, Couleur, FormeEtape, GenreMasque, Graisse, Point, RectPx, Trace, ZoneMasque,
     };
 
-    /// Chaque outil de la barre montre une image (issue #87) : un outil ajouté sans la sienne y
-    /// paraîtrait au trait, terne parmi les autres.
+    /// Chaque outil de la barre a son masque (issue #89) : un outil ajouté sans le sien y
+    /// paraîtrait d'une autre main que les autres.
     #[test]
-    fn chaque_outil_a_son_image() {
+    fn chaque_outil_a_son_masque() {
         for outil in Outil::TOUS {
-            assert!(crate::icones::images::existe(super::icone_de(outil)), "{outil:?}");
+            let icone = super::icone_de(outil);
+            assert!(crate::icones::masques::existe(icone), "{outil:?}");
         }
     }
 
@@ -5515,9 +5566,10 @@ mod tests {
             sans_configuration(),
         );
         annoter(&mut appli);
-        let copie = |appli: &mut Appli, cle| {
+        const COPIER_ET_FERMER: (&str, usize) = (super::AUTRES_SORTIES, 1);
+        let copie = |appli: &mut Appli, (cle, index)| {
             let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
-                appli.appliquer(ui.ctx(), vec![Evenement::Clic { cle, index: 0 }]);
+                appli.appliquer(ui.ctx(), vec![Evenement::Clic { cle, index }]);
             });
             sortie.textures_delta.clear();
             sortie
@@ -5529,13 +5581,13 @@ mod tests {
                     _ => None,
                 })
         };
-        let image = copie(&mut appli, super::COPIER).expect("l'image annotée");
+        let image = copie(&mut appli, (super::COPIER, 0)).expect("l'image annotée");
         assert!(!appli.fermer);
         super::COPIE_REFUSEE.set(true);
-        let refusee = copie(&mut appli, super::COPIER_ET_FERMER);
+        let refusee = copie(&mut appli, COPIER_ET_FERMER);
         super::COPIE_REFUSEE.set(false);
         assert!(refusee.is_none() && !appli.fermer);
-        assert_eq!(copie(&mut appli, super::COPIER_ET_FERMER), Some(image));
+        assert_eq!(copie(&mut appli, COPIER_ET_FERMER), Some(image));
         assert!(appli.fermer && appli.en_attente.is_none());
         let _ = std::fs::remove_dir_all(&racine);
     }
@@ -6107,7 +6159,7 @@ mod tests {
             let la_plus_etroite = apparence::mesures().largeur_min_editeur;
             let libre = barre_la_plus_chargee(la_plus_etroite);
             println!("place libre : {libre}");
-            assert!(libre >= 0.0, "le panneau déborde ou se replie ({libre})");
+            assert!(libre >= 0.0, "la barre déborde ou se replie ({libre})");
             return;
         }
         for systeme in ["macos", "windows", "linux"] {
@@ -6133,8 +6185,9 @@ mod tests {
         }
     }
 
-    /// Ce que le panneau de l'éditeur, une étape choisie, laisse libre dans une fenêtre de
-    /// `largeur`, sous l'allure en vigueur. Négatif : il s'est replié.
+    /// Ce que la barre de l'éditeur laisse libre dans une fenêtre de `largeur`, sous l'allure en
+    /// vigueur. Négatif : ses outils se sont repliés. Une étape est choisie, et le tiroir ouvert :
+    /// les réglages, les plus nombreux, tiennent dans la toile.
     fn barre_la_plus_chargee(largeur: f32) -> f32 {
         let racine = dossier("barre-la-plus-chargee");
         let safari = ranger(&racine, 5, "Safari");
@@ -6148,6 +6201,7 @@ mod tests {
         appli.outil = Outil::Selection;
         let mut dessinee = None;
         let mut menus = 0;
+        let mut sans_nom = 0.0;
         // Trois passes : la première découvre les textes, la deuxième la place, et la barre
         // se replie ou se déplie dans la même. La barre se décrit dans la passe, comme dans
         // l'application : sous macOS, écrire un raccourci demande aux polices si elles ont
@@ -6156,7 +6210,7 @@ mod tests {
             let entree = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(largeur, flottant::HAUTEUR_OUTILS),
+                    egui::vec2(largeur, chrome::HAUTEUR_DE_TETE),
                 )),
                 ..Default::default()
             };
@@ -6167,7 +6221,15 @@ mod tests {
                     .iter()
                     .filter(|e| matches!(e, Element::Menu(_)))
                     .count();
-                dessinee = Some(chrome::dessiner_controles(ui, &barre, false));
+                dessinee = Some(chrome::dessiner_la_barre(ui, &barre));
+                sans_nom = chrome::largeur_de_la_barre(ui.ctx(), &barre, chrome::Forme::SansNom);
+                let toile = largeur - super::LARGEUR_DU_TIROIR - 2.0 * flottant::MARGE;
+                let bornes = egui::Rangef::new(0.0, toile);
+                let centre = bornes.center();
+                let cadre =
+                    chrome::place_des_reglages(ui.ctx(), &barre.reglages, bornes, centre, 0.0)
+                        .cadre;
+                assert!(cadre.width() <= toile, "les réglages débordent : {cadre:?}");
             });
             sortie.textures_delta.clear();
         }
@@ -6178,10 +6240,11 @@ mod tests {
              taille, disposition"
         );
         let dessinee = dessinee.unwrap();
-        if dessinee.replie {
+        if dessinee.forme == chrome::Forme::Repliee {
+            println!("repliée : il lui faut {sans_nom} points");
             return -1.0;
         }
-        largeur - dessinee.cadre.width() - 2.0 * flottant::MARGE
+        largeur - dessinee.cadre.width()
     }
 
     /// Le bouton du tiroir demande la fenêtre de la bibliothèque à la chaîne, une fois.
@@ -7026,8 +7089,8 @@ mod tests {
 
     // --- L'interface flottante (issue #83) -------------------------------------------------
 
-    /// « Copier » est le seul bouton plein, écrit en toutes lettres, et le reste à toute
-    /// largeur : c'est la sortie du chemin court, celle que l'œil doit trouver d'abord.
+    /// « Copier » est le seul bouton plein, à toute largeur : c'est la sortie du chemin court,
+    /// celle que l'œil doit trouver d'abord. Il s'écrit dès que la place le permet.
     #[test]
     fn copier_est_le_seul_bouton_plein_a_toute_largeur() {
         let mut banc = Banc::ouvrir("copier-plein");
@@ -7042,95 +7105,95 @@ mod tests {
                 .rectangles()
                 .filter(|r| r.brush.is_some() && r.rect.height() == flottant::COTE)
                 .map(|r| r.rect)
-                // Le panneau des réglages de la toile, au bas de la fenêtre, est peint de même.
-                .filter(|r| r.top() < banc.fenetre.y / 2.0)
                 .collect();
             assert_eq!(pleins.len(), 1, "à {largeur} : {pleins:?}");
-            let ecrit = banc.texte(tr().commun.copier).expect("« Copier » écrit");
-            assert!(pleins[0].contains_rect(ecrit), "à {largeur} : {pleins:?}");
-            assert!(
-                pleins[0].bottom() < flottant::HAUTEUR_OUTILS,
-                "à {largeur} : {pleins:?}"
-            );
+            let plein = pleins[0];
+            assert!(plein.bottom() < chrome::HAUTEUR_DE_TETE, "{plein:?}");
+            let ecrit = banc.texte(tr().commun.copier);
+            assert!(ecrit.is_none_or(|e| plein.contains_rect(e)), "{ecrit:?}");
+            assert!(ecrit.is_some() || largeur < 1280.0, "à {largeur}");
         }
     }
 
-    /// Les boutons flottent sur la toile : ni la barre ni l'état n'y posent de bande d'un bord
-    /// à l'autre.
+    /// Les réglages flottent sur la toile (issue #89) : sous la barre, hors du tiroir, et ce
+    /// qu'on y fait n'atteint pas l'image dessous — un glisser n'y trace rien.
     #[test]
-    fn aucune_bande_ne_borde_la_toile() {
-        let mut banc = Banc::ouvrir("sans-bande");
-        let j = apparence::jetons();
-        assert_ne!(j.chrome, j.toile);
+    fn les_reglages_flottent_sur_la_toile_sans_laisser_passer_un_geste() {
+        let mut banc = Banc::ouvrir("reglages-sur-la-toile");
+        banc.appli.outil = Outil::Fleche;
         banc.elargir(1280.0);
-        let bandes: Vec<_> = banc
+        let panneau = banc
             .rectangles()
-            .filter(|r| r.rect.width() >= 1279.0 && r.fill.a() > 0 && r.fill != j.toile)
-            .map(|r| (r.rect, r.fill))
-            .collect();
-        assert!(bandes.is_empty(), "{bandes:?}");
-    }
-
-    /// Ce que l'on regarde — le nom, les dimensions — tient dans une pastille de nuit, au milieu
-    /// du bas de la toile. Dans la plus étroite, elle cède la place aux
-    /// réglages de la toile plutôt que de passer dessous.
-    #[test]
-    fn l_etat_tient_dans_une_pastille_au_bas_de_la_toile() {
-        let mut banc = Banc::ouvrir("pastille");
-        let nuit = apparence::Jetons::NUIT.chrome;
-        for largeur in [apparence::mesures().largeur_min_editeur, 1280.0] {
-            banc.elargir(largeur);
-            let dimensions = banc.texte("1600 × 1200").expect("les dimensions");
-            let pastille = banc
-                .rectangles()
-                .find(|r| r.fill == nuit && r.rect.contains_rect(dimensions))
-                .unwrap_or_else(|| panic!("à {largeur}, pas de pastille autour de {dimensions:?}"))
-                .rect;
-            assert!(
-                pastille.bottom() <= 700.0 && pastille.top() > 640.0,
-                "{pastille:?}"
-            );
-            let regles = banc.texte(tr().mise_en_page.regles).expect("les règles");
-            assert!(
-                pastille.right() < regles.left() - 8.0,
-                "à {largeur}, {pastille:?} passe sous {regles:?}"
-            );
-            if largeur == 1280.0 {
-                let milieu = banc.appli.zone_toile.unwrap().center().x;
-                assert!((pastille.center().x - milieu).abs() < 1.0, "{pastille:?}");
-            }
-        }
-    }
-
-    /// Un pointillé de l'accent cerne l'image ouverte : il dit ce qui sera copié, et se tient
-    /// au-dehors, sans couvrir un pixel de la capture.
-    #[test]
-    fn un_pointille_de_l_accent_cerne_l_image() {
-        let mut banc = Banc::ouvrir("pointille");
+            .find(|r| r.brush.is_some() && r.rect.height() == flottant::HAUTEUR_DU_PANNEAU)
+            .expect("pas de panneau de réglages")
+            .rect;
+        let toile = banc.appli.zone_toile.unwrap();
+        assert!(toile.contains_rect(panneau), "{panneau:?} sort de {toile:?}");
+        assert!((panneau.center().x - toile.center().x).abs() <= 1.0);
+        // Agrandie, l'image passe sous le panneau : un geste qui le traverserait y tracerait.
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .commandes
+            .push(super::Commande::CentPourCent);
         banc.passe(vec![]);
-        let accent = apparence::accent();
         let image = banc.capture().image_a_l_ecran.unwrap();
-        let traits: Vec<egui::Rect> = banc
+        assert!(image.contains_rect(panneau), "{image:?} n'est pas sous {panneau:?}");
+        // Du filet qui sépare deux groupes de réglages, loin de tout bouton qui prendrait le geste
+        // pour lui, jusqu'au milieu de l'image.
+        let depart = banc
             .formes
             .iter()
-            .filter_map(|f| match f {
-                egui::Shape::LineSegment { points, stroke } if stroke.color == accent => {
-                    Some(egui::Rect::from_two_pos(points[0], points[1]))
+            .find_map(|f| match f {
+                egui::Shape::LineSegment { points: [a, b], .. } if a.x == b.x => {
+                    Some(a.lerp(*b, 0.5)).filter(|p| panneau.contains(*p))
                 }
                 _ => None,
             })
-            .collect();
-        for (cote, voisin) in [("gauche", image.left()), ("droite", image.right())] {
-            let sur_ce_cote = traits
-                .iter()
-                .filter(|t| t.width() < 0.5 && (t.center().x - voisin).abs() <= 2.0)
-                .count();
-            assert!(sur_ce_cote > 20, "à {cote} : {sur_ce_cote} traits");
+            .expect("pas de filet entre deux groupes");
+        banc.glisser(depart, toile.center() - depart);
+        assert_eq!(banc.annotations(), 0, "le geste a traversé les réglages");
+        banc.glisser(toile.center(), vec2(60.0, 40.0));
+        assert_eq!(banc.annotations(), 1, "le glisser n'a pas tracé de flèche");
+    }
+
+    /// Ce que l'on regarde se lit au bas de la toile : l'application, puis les dimensions. Dans
+    /// la fenêtre la plus étroite, cela ne passe pas sous les bascules ni sous l'échelle.
+    #[test]
+    fn l_etat_se_lit_au_bas_de_la_toile() {
+        let mut banc = Banc::ouvrir("etat");
+        for largeur in [apparence::mesures().largeur_min_editeur, 1280.0] {
+            banc.elargir(largeur);
+            let dimensions = banc.texte("1600 × 1200").expect("les dimensions");
+            assert!(
+                dimensions.bottom() <= 700.0 && dimensions.top() > 640.0,
+                "{dimensions:?}"
+            );
+            let echelle = banc.texte("%").expect("l'échelle");
+            let bascules = 3.0 * flottant::HAUTEUR_PASTILLE;
+            assert!(
+                dimensions.right() < echelle.left() - bascules,
+                "à {largeur}, {dimensions:?} passe sous les bascules, avant {echelle:?}"
+            );
         }
-        assert!(
-            traits.iter().all(|t| !image.shrink(0.1).intersects(*t)),
-            "le pointillé couvre l'image"
-        );
+    }
+
+    /// Un filet borde l'image ouverte : sombre, elle se perdrait dans la toile. Il se tient
+    /// au-dehors, sans couvrir un pixel de la capture.
+    #[test]
+    fn un_filet_borde_l_image_au_dehors() {
+        let mut banc = Banc::ouvrir("filet");
+        banc.passe(vec![]);
+        let image = banc.capture().image_a_l_ecran.unwrap();
+        let filets: Vec<_> = banc
+            .rectangles()
+            .filter(|r| !r.stroke.is_empty() && (r.rect.min - image.min).length() < 1.0)
+            .filter(|r| (r.rect.max - image.max).length() < 1.0)
+            .collect();
+        assert_eq!(filets.len(), 1, "{filets:?}");
+        assert_eq!(filets[0].stroke_kind, egui::StrokeKind::Outside);
+        assert_eq!(filets[0].fill.a(), 0);
     }
 
     // --- Le rognage dans l'éditeur (issue #83, ADR 0059) -----------------------------------
@@ -7215,21 +7278,6 @@ mod tests {
         let zone = banc.zone_a_l_ecran();
         let poignees = banc.poignees();
         assert_eq!(poignees.len(), 8, "{poignees:?}");
-        // Le bouton qui rend la capture recadrée montre sa coche : ce n'est pas une
-        // confirmation qui passe.
-        let coche = banc.formes.iter().any(|f| match f {
-            egui::Shape::LineSegment { points, stroke } => {
-                points[0].y < flottant::HAUTEUR_OUTILS
-                    && points[0].x > banc.fenetre.x / 4.0
-                    && (points[1] - points[0]).x > 4.0
-                    && (points[1] - points[0]).y < -4.0
-                    && stroke.color.a() > 0
-                    && points[1].x - points[0].x < 8.0
-                    && points[0].y - points[1].y > 6.0
-            }
-            _ => false,
-        });
-        assert!(coche, "pas de coche dans la barre");
         assert!(
             poignees.iter().all(|p| !zone.contains(*p)),
             "une poignée couvre l'image"

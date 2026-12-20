@@ -497,7 +497,7 @@ pub fn document_de_l_image(image: &Path) -> Option<PathBuf> {
 /// visible se recharge quand elle change — après un enregistrement de l'éditeur.
 pub type Signature = (u64, Option<SystemTime>);
 
-fn signature(chemin: &Path) -> Option<Signature> {
+pub fn signature(chemin: &Path) -> Option<Signature> {
     let meta = fs::metadata(chemin).ok()?;
     Some((meta.len(), meta.modified().ok()))
 }
@@ -650,6 +650,25 @@ pub struct Recente {
     /// `2026-11-19 14.02.11 Safari`.
     pub nom: String,
     pub visible: PathBuf,
+}
+
+/// Un dossier de mois : `2026-11`, son projet, son chemin.
+type DossierDeMois = (String, Option<String>, PathBuf);
+
+/// Les images visibles d'un dossier de mois, sans ordre : le nom de chaque capture et son chemin.
+/// Ce qui ne se lit pas est passé.
+fn images_du_mois(
+    (mois, projet, dossier): &DossierDeMois,
+) -> impl Iterator<Item = (String, PathBuf)> {
+    let contenu = fs::read_dir(dossier).ok().into_iter().flatten().flatten();
+    contenu.filter_map(move |entree| {
+        let fichier = entree.file_name();
+        let mut parties: Vec<&str> = projet.iter().map(String::as_str).collect();
+        parties.extend([mois.as_str(), fichier.to_str()?]);
+        let image = Emplacement::de_l_image_visible(&parties)?;
+        let est_un_fichier = entree.file_type().is_ok_and(|t| t.is_file());
+        est_un_fichier.then(|| (image.nom().to_owned(), entree.path()))
+    })
 }
 
 /// Ce que la lecture de la bibliothèque a trouvé.
@@ -821,14 +840,43 @@ impl Bibliotheque {
     /// menu la relit souvent : ni les documents, ni les mois plus anciens qu'il ne faut ne
     /// se lisent. Ce qui ne se lit pas est passé, comme un mois vide.
     pub fn dernieres(&self, n: usize) -> Vec<Recente> {
+        let mois = self.dossiers_de_mois();
+        let mut recentes = Vec::new();
+        let mut i = 0;
+        while i < mois.len() && recentes.len() < n {
+            let ce_mois = mois[i].0.clone();
+            let mut du_mois: Vec<((String, String), PathBuf)> = Vec::new();
+            while i < mois.len() && mois[i].0 == ce_mois {
+                let images = images_du_mois(&mois[i]);
+                du_mois.extend(images.map(|(nom, chemin)| ((ce_mois.clone(), nom), chemin)));
+                i += 1;
+            }
+            du_mois.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
+            recentes.extend(
+                du_mois
+                    .into_iter()
+                    .map(|((_, nom), visible)| Recente { nom, visible }),
+            );
+        }
+        recentes.truncate(n);
+        recentes
+    }
+
+    /// Combien de captures ont leur image visible, sans en lire aucune.
+    pub fn nombre(&self) -> usize {
+        let mois = self.dossiers_de_mois();
+        mois.iter().map(|m| images_du_mois(m).count()).sum()
+    }
+
+    /// Les dossiers de mois de la racine et de chaque projet, du plus récent au plus ancien.
+    fn dossiers_de_mois(&self) -> Vec<DossierDeMois> {
         let mut lieux = vec![(None, self.racine.clone())];
         lieux.extend(
             self.projets()
                 .into_iter()
                 .map(|p| (Some(p.clone()), self.racine.join(&p))),
         );
-        // Les dossiers de mois de la racine et de chaque projet, du plus récent au plus ancien.
-        let mut mois: Vec<(String, Option<String>, PathBuf)> = Vec::new();
+        let mut mois: Vec<DossierDeMois> = Vec::new();
         for (projet, dossier) in lieux {
             let Ok(contenu) = fs::read_dir(&dossier) else {
                 continue;
@@ -843,40 +891,7 @@ impl Bibliotheque {
             }
         }
         mois.sort_by(|a, b| b.0.cmp(&a.0));
-        let mut recentes = Vec::new();
-        let mut i = 0;
-        while i < mois.len() && recentes.len() < n {
-            let ce_mois = mois[i].0.clone();
-            let mut du_mois: Vec<((String, String), PathBuf)> = Vec::new();
-            while i < mois.len() && mois[i].0 == ce_mois {
-                let (_, projet, dossier) = &mois[i];
-                i += 1;
-                let Ok(contenu) = fs::read_dir(dossier) else {
-                    continue;
-                };
-                for entree in contenu.flatten() {
-                    let mut parties: Vec<&str> = projet.iter().map(String::as_str).collect();
-                    let fichier = entree.file_name();
-                    let Some(fichier) = fichier.to_str() else {
-                        continue;
-                    };
-                    parties.extend([ce_mois.as_str(), fichier]);
-                    if entree.file_type().is_ok_and(|t| t.is_file())
-                        && let Some(e) = Emplacement::de_l_image_visible(&parties)
-                    {
-                        du_mois.push(((ce_mois.clone(), e.nom().to_owned()), entree.path()));
-                    }
-                }
-            }
-            du_mois.sort_by(|(a, _), (b, _)| du_plus_recent(a, b));
-            recentes.extend(
-                du_mois
-                    .into_iter()
-                    .map(|((_, nom), visible)| Recente { nom, visible }),
-            );
-        }
-        recentes.truncate(n);
-        recentes
+        mois
     }
 
     /// La fiche d'une capture, d'après son nom : ses trois chemins, et rien de lu.

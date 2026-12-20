@@ -31,6 +31,7 @@ Ce sont des images à l'échelle 2 : sur une page, les afficher à la moitié de
 | `--vue editeur`, `bibliotheque`, `reglages` ou `accueil` | Une seule fenêtre ; l'accueil ne se fait que demandé, le site ne le montre pas |
 | `--rubrique 1` à `10` | Une autre page des réglages que le filigrane, par son rang ; son rang entre dans le nom du fichier |
 | `--allure macos` ou `windows` | La police et les mesures d'un autre système, dessinées ici ; les fichiers portent alors son nom |
+| `--echelle 1` | Un pixel par point, comme sur un écran ordinaire : c'est là qu'une icône se juge ([ADR 0067](../../docs/adr/0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md)). Avec `--sortie`, pour ne pas remplacer les images du site |
 | `--sortie DOSSIER` | Un autre dossier que celui du site |
 
 Sans changement de l'application, les images refaites sont identiques à l'octet : `git status`

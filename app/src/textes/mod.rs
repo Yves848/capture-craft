@@ -85,8 +85,6 @@ pub struct Commun {
     pub annuler: S,
     pub enregistrer: S,
     pub ne_pas_enregistrer: S,
-    pub glisser_vers_une_application: S,
-    pub glisse_ce_bouton: S,
     pub ouvrir_la_bibliotheque: S,
     pub ouvrir_l_editeur: S,
     pub capturer_une_zone: S,
@@ -328,6 +326,8 @@ pub struct Editeur {
     pub exporte: S,
     pub impossible_d_exporter: fn(&str) -> String,
     pub copier_et_fermer_detail: S,
+    /// Le menu accolé à « Copier ».
+    pub autres_sorties: S,
     pub image_annotee_copiee: S,
     /// Ce qui suit « copiée » : où la coller. Commence par sa ponctuation.
     pub colle_la: S,
@@ -434,8 +434,9 @@ pub struct Accueil {
     /// Ce que font la première et la dernière action ; celle du milieu dit où est la bibliothèque.
     pub capturer_detail: S,
     pub editeur_detail: S,
-    /// En bas, quand le raccourci répond : « ⇧⌘4 prêt ».
-    pub pret: fn(&str) -> String,
+    /// Sous le nom de l'application, quand le raccourci répond.
+    pub pret: S,
+    pub dernieres_captures: S,
     pub reessayer: S,
     pub bibliotheque_introuvable: fn(&str) -> String,
     pub configuration_illisible: fn(&str) -> String,
@@ -607,9 +608,7 @@ pub struct Bibliotheque {
     pub ouvrir_la_fenetre: S,
     pub chercher: S,
     /// Ce que font les touches que le pied de la fenêtre montre : ⌘F, ⌘A, ⌘⌫.
-    pub chercher_court: S,
     pub tout_choisir: S,
-    pub corbeille: S,
     pub lecture: S,
     pub sans_document_detail: S,
     pub nombre_de_captures: fn(usize) -> String,

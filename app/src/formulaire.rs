@@ -98,7 +98,7 @@ pub fn avertir(ui: &mut Ui, texte: &str) {
     let j = apparence::jetons();
     ui.horizontal_top(|ui| {
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.bloc, 0.0);
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.bloc);
         let texte = RichText::new(insecable(texte)).size(apparence::mesures().petit);
         ui.add(egui::Label::new(texte.color(j.texte)).wrap());
     });
@@ -193,6 +193,47 @@ fn basculer(
         j.texte_second
     };
     peintre.circle_filled(egui::pos2(x, piste.center().y), 7.5, bouton);
+    reponse
+}
+
+/// Une case à cocher, son texte à sa droite : ce qu'on retient dans une liste. Un réglage, lui, est
+/// un [`interrupteur`]. Toute la ligne se clique.
+pub fn case(ui: &mut Ui, valeur: &mut bool, texte: &str, police: FontId) -> Response {
+    const COTE: f32 = 18.0;
+    const AIR: f32 = 9.0;
+    let j = apparence::jetons();
+    let largeur = ui.available_width();
+    let galee = ui
+        .painter()
+        .layout(texte.to_owned(), police, j.texte, largeur - COTE - AIR);
+    let taille = Vec2::new(largeur, galee.size().y.max(COTE) + 8.0);
+    let (cadre, mut reponse) = ui.allocate_exact_size(taille, Sense::click());
+    if reponse.clicked() {
+        *valeur = !*valeur;
+        reponse.mark_changed();
+    }
+    reponse.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, *valeur, texte));
+    if !ui.is_rect_visible(cadre) {
+        return reponse;
+    }
+    let survol = composants::survol(ui, &reponse, true);
+    let place = cadre.with_max_x(cadre.left() + COTE);
+    let carre = composants::cadre_d_icone(ui, place, Vec2::splat(COTE));
+    let peintre = ui.painter();
+    let coins = CornerRadius::same(5);
+    if *valeur {
+        let bleu = apparence::melange(j.accent, j.accent_survol, survol);
+        peintre.rect_filled(carre, coins, bleu);
+        let coche = carre.shrink(1.0);
+        icones::dessiner(peintre, coche, Icone::Coche, j.sur_accent, bleu);
+    } else {
+        let fond = apparence::pose_sur(j.champ, j.survol.gamma_multiply(survol));
+        let bord = Stroke::new(1.0, j.texte_second);
+        peintre.rect(carre, coins, fond, bord, StrokeKind::Inside);
+    }
+    let x = cadre.left() + COTE + AIR;
+    let y = cadre.center().y - galee.size().y / 2.0;
+    peintre.galley(egui::pos2(x, y), galee, j.texte);
     reponse
 }
 
@@ -424,14 +465,14 @@ pub fn liste(
     });
 }
 
-/// La tête d'une page : la tuile de sa rubrique, son nom, et ce qu'elle règle.
-pub fn tete(ui: &mut Ui, icone: Icone, nom: &str, detail: Option<&str>) {
+/// La tête d'une page : le badge de sa rubrique, son nom, et ce qu'elle règle.
+pub fn tete(ui: &mut Ui, (icone, teinte): (Icone, Color32), nom: &str, detail: Option<&str>) {
     let j = apparence::jetons();
     let m = apparence::mesures();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 13.0;
-        let (tuile, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
-        flottant::tuile(ui.painter(), tuile, icone, false, 0.0);
+        let (badge, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+        flottant::badge(ui.painter(), badge, icone, teinte);
         let largeur = ui.available_width();
         let nom = ui
             .painter()
@@ -453,4 +494,44 @@ pub fn tete(ui: &mut Ui, icone: Icone, nom: &str, detail: Option<&str>) {
                 .galley(egui::pos2(cadre.left(), dessous), detail, j.texte_second);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une case se coche d'un clic au bout de son texte, pas seulement sur son carré.
+    #[test]
+    fn une_case_se_coche_d_un_clic_sur_sa_ligne() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut cochee = false;
+        let bout = egui::pos2(220.0, 20.0);
+        let bouton = |pressed| egui::Event::PointerButton {
+            pos: bout,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let gestes = [
+            vec![],
+            vec![egui::Event::PointerMoved(bout)],
+            vec![bouton(true)],
+            vec![bouton(false)],
+        ];
+        for events in gestes {
+            let entree = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                let ligne = Rect::from_min_size(egui::pos2(10.0, 10.0), Vec2::new(240.0, 26.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(ligne), |ui| {
+                    case(ui, &mut cochee, "Courriels", FontId::proportional(13.0));
+                });
+            });
+            sortie.textures_delta.clear();
+        }
+        assert!(cochee, "le clic au bout de la ligne n'a rien coché");
+    }
 }

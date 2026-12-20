@@ -28,6 +28,7 @@ use crate::composants::{self, Message, Reponse};
 use crate::configuration;
 use crate::dialogues::{self, Dialogue, Place};
 use crate::fichiers;
+use crate::formulaire::{self, Echelle};
 use crate::langue::tr;
 use crate::textes;
 
@@ -702,13 +703,16 @@ impl Detourage {
                 }
                 ui.add_space(12.0);
                 let avant = self.reglage;
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(t.tolerance).color(j.texte));
-                    ui.add(egui::Slider::new(&mut self.reglage.tolerance, 0..=60).suffix(" %"))
-                        .on_hover_text(t.aide_de_la_tolerance);
+                let tolerance = ui.scope(|ui| {
+                    let (valeur, pas) = (&mut self.reglage.tolerance, Echelle::entiere(" %"));
+                    formulaire::ligne(ui, t.tolerance, |ui| {
+                        formulaire::glissiere(ui, valeur, 0..=60, pas)
+                    })
                 });
-                ui.checkbox(&mut self.reglage.partout, t.partout)
-                    .on_hover_text(t.aide_de_partout);
+                composants::infobulle(tolerance.response, t.aide_de_la_tolerance, None);
+                let partout = &mut self.reglage.partout;
+                let partout = formulaire::interrupteur(ui, partout, t.partout, None);
+                composants::infobulle(partout, t.aide_de_partout, None);
                 if self.reglage != avant {
                     self.calculer(ui.ctx());
                 }

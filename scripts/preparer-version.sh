@@ -123,6 +123,22 @@ cargo about generate --workspace --locked --offline --fail -c distribution/about
   printf 'Employée par :\n  - Inter 4.1, Regular et Bold, embarquée dans Capture-Craft — https://rsms.me/inter/\n\n'
   cat coeur/polices/OFL.txt
 } >> "$sortie/LICENCES-TIERCES.txt"
+# Les icônes au trait sont des images de l'application (ADR 0067) : leurs licences suivent aussi.
+icones_de() { # nom, emploi, fichier de licence
+  printf '\n================================================================================\n'
+  printf 'MIT License (MIT) — %s\n' "$1"
+  printf '================================================================================\n\n'
+  printf 'Employée par :\n  - %s\n\n' "$2"
+  cat "app/icones/trait/$3"
+}
+{
+  icones_de 'les icônes Fluent UI System Icons' \
+    'Fluent UI System Icons 1.1.348, redessinées en masques — https://github.com/microsoft/fluentui-system-icons' \
+    LICENCE-FLUENT.txt
+  icones_de "l'icône du tampon, de Phosphor" \
+    'Phosphor 2.1.1, redessinée en masque — https://phosphoricons.com' \
+    LICENCE-PHOSPHOR.txt
+} >> "$sortie/LICENCES-TIERCES.txt"
 
 printf '%s\n' "$version" > "$sortie/version"
 printf '%s\n' "$marque" > "$sortie/marque"

@@ -79,7 +79,7 @@ use crate::capture::geometrie::{
 use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
 use crate::flottant::{self, Prise, curseur_de_la_prise, prise_sous};
-use crate::icones::{Icone, images};
+use crate::icones::{self, Icone};
 use crate::langue::tr;
 use crate::plateforme;
 
@@ -636,7 +636,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     // Au-dessus d'elle, la zone a l'étiquette de sa taille.
     let mut zone = zone.unwrap_or(Rect::NOTHING);
     zone.min.y -= ETIQUETTE_AU_DESSUS - flottant::ECART_DE_LA_ZONE;
-    let taille = Vec2::new(largeur, flottant::HAUTEUR_D_UNE_RANGEE);
+    let taille = Vec2::new(largeur, flottant::HAUTEUR_DU_PANNEAU);
     let cadre_barre = flottant::contre_la_zone(utile, zone, taille);
     let dedans = cadre_barre.shrink(flottant::AIR_DU_PANNEAU);
     let mut x = dedans.left();
@@ -658,7 +658,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     let mut tache = egui::text::LayoutJob::simple(
         c.consigne(&touche_du_presse_papiers(ctx)),
         FontId::proportional(m.texte),
-        flottant::pastille().encre,
+        apparence::jetons().texte,
         (cadre.width() - 2.0 * (MARGE_BARRE + RETRAIT)).max(0.0),
     );
     tache.halign = egui::Align::Center;
@@ -1435,8 +1435,8 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
-/// La barre des modes, sur son panneau : une tuile par mode, son icône, son nom et la touche qui
-/// y mène, celle du mode en cours cernée ; puis, en mode zone, le bouton des proportions.
+/// La barre des modes, sur son panneau : un bouton par mode, son icône, son nom et la touche qui
+/// y mène, celui du mode en cours plein ; puis, en mode zone, le bouton des proportions.
 fn dessiner_la_barre(
     ui: &egui::Ui,
     b: &Barre,
@@ -1457,13 +1457,13 @@ fn dessiner_la_barre(
         crate::composants::relancer(ctx, survole, t);
         t
     };
-    let fond = |r: Rect, couleur: Option<Color32>, choisi: bool, survol: f32| {
+    let fond = |r: Rect, choisi: bool, survol: f32| {
         let etat = flottant::Etat {
             choisi,
             survol,
             ..Default::default()
         };
-        let t = flottant::teinte(couleur, etat);
+        let t = flottant::teinte(etat);
         flottant::poser(peintre, r, flottant::ARRONDI, &t);
         t
     };
@@ -1477,12 +1477,12 @@ fn dessiner_la_barre(
             Mode::Ecran => Icone::Ecran,
             Mode::Texte => Icone::Texte,
         };
-        let t = fond(r, images::couleur(icone), mode_ici == mode, survol);
+        let t = fond(r, mode_ici == mode, survol);
         let carre = Rect::from_min_size(
             egui::pos2(r.left() + avant, r.center().y - flottant::ICONE / 2.0),
             Vec2::splat(flottant::ICONE),
         );
-        images::dessiner(peintre, carre, icone, false, survol);
+        icones::dessiner(peintre, carre, icone, t.encre, t.fond);
         let texte = peintre.text(
             egui::pos2(carre.right() + entre, r.center().y),
             Align2::LEFT_CENTER,
@@ -1499,7 +1499,7 @@ fn dessiner_la_barre(
     if let Some((r, libelle)) = &b.proportions {
         let x = r.left() - flottant::ENTRE_GROUPES / 2.0;
         flottant::filet(peintre, x, r.y_range());
-        let t = fond(*r, None, menu_ouvert, survol_anime("proportions", *r));
+        let t = fond(*r, menu_ouvert, survol_anime("proportions", *r));
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
@@ -1539,7 +1539,7 @@ fn dessiner_le_menu(
                 survol,
                 ..Default::default()
             };
-            let t = flottant::teinte(None, etat);
+            let t = flottant::teinte(etat);
             flottant::poser(&peintre, r, 6, &t);
         }
     };

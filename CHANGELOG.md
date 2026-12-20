@@ -21,22 +21,35 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   dialogue, l’alerte de macOS et le choix d’un fichier restent ceux du système. ADR 0066 — #89.
 - Les réglages se rangent en dix rubriques, une par page, au lieu d’une longue page à faire défiler.
   Ce qui empêche un réglage de s’appliquer se lit en haut de chaque page. ADR 0066 — #89.
-- L’accueil présente ses trois actions en lignes, avec ce que chacune fait, et dit en bas si le
-  raccourci est prêt. ADR 0066 — #89.
+- L’accueil met la capture en avant, la bibliothèque et l’éditeur au-dessous, puis les quatre
+  dernières captures ; un clic sur l’une d’elles l’ouvre dans l’éditeur. ADR 0067 — #89.
 - La bibliothèque montre des aperçus de même forme, remplis depuis le coin haut gauche de la capture,
   et rappelle ses touches en bas de la fenêtre. ADR 0066 — #89.
 - Un contour bleu montre le contrôle atteint avec Tab, dans toutes les fenêtres. ADR 0066 — #89.
 - La barre des outils se tient contre la zone qu’on annote, et la suit, au lieu de rester au bord de
   l’écran. Les tampons et le masquage assisté s’ouvrent aussi à côté d’elle. ADR 0064 — #87.
-- Les boutons de la sélection, de l’annotation sur l’écran et de l’éditeur ont une nouvelle forme :
-  des tuiles pleines, teintées de la couleur de leur outil, sur un panneau bleu nuit, le même sous un
-  thème clair ou sombre. Leurs icônes sont de petits objets en volume et en couleurs. Les outils
-  tiennent sur une première rangée, leurs réglages et les sorties sur une seconde ; « Copier » est
-  écrit en toutes lettres, avec sa touche. Sur l’écran figé, les boutons ne sont plus translucides.
-  Ces contrôles ne prennent plus la couleur d’accentuation du système. ADR 0063, ADR 0065 — #87.
+- Toutes les icônes sont au trait, d’un seul gris, dessinées pour rester nettes sur un écran
+  ordinaire. La couleur ne sert plus qu’à ce qui est choisi, et aux repères des listes. Les boutons
+  n’ont plus de fond au repos, ni d’animation au survol. Ils ne prennent plus la couleur
+  d’accentuation du système. ADR 0065, ADR 0067 — #87, #89.
+- L’éditeur a une seule barre, dans l’en-tête de sa fenêtre. Les styles, les couleurs et les
+  épaisseurs de l’outil en main se prennent d’un clic, dans un panneau posé sur la toile ; faute de
+  place, une partie passe dans un menu. « Enregistrer » et « Copier et fermer » sont dans le menu à
+  droite de « Copier ». Le bas de la fenêtre montre l’application capturée ; le nom du fichier est
+  dans sa bulle. ADR 0067 — #89.
+- Pendant l’annotation sur l’écran, les réglages de l’outil sont sous la barre, à découvert. Les
+  boutons n’y sont plus translucides. ADR 0065, ADR 0067 — #87, #89.
+- La fenêtre de l’éditeur ne se réduit plus au-dessous de 1050 points sous macOS, 970 sous Windows et
+  Linux. ADR 0067 — #89.
+
+### Corrigé
+
+- Les textes de l’interface étaient étirés en hauteur sur un écran ordinaire. ADR 0067 — #89.
 
 ### Supprimé
 
+- Le bouton « Glisser » de la bibliothèque : une capture se glisse en tirant son image. « Montrer dans
+  le Finder » ou dans l’Explorateur est dans le menu du clic droit. ADR 0067 — #89.
 - La variable `CAPTURE_CRAFT_THEME` : il n’y a plus qu’un thème. ADR 0066 — #89.
 
 ## [0.17.1] — 2026-12-19

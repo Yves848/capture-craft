@@ -4,7 +4,7 @@
 //
 //   node scripts/captures/capturer.mjs [--langue fr|en] [--allure macos|windows|linux]
 //                                      [--vue editeur|bibliotheque|reglages|accueil]
-//                                      [--rubrique 1…10] [--sortie DOSSIER]
+//                                      [--rubrique 1…10] [--echelle 1|2] [--sortie DOSSIER]
 //
 // L'application y tourne avec sa capture factice (`--factice`), sur un écran virtuel
 // (Xvfb) où xwd lit sa fenêtre.
@@ -31,7 +31,8 @@ import { LANGUES, configuration, personne, scenes } from './scenes.mjs';
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TRAVAIL = join(RACINE, 'target', 'captures');
-const ECHELLE = 2;
+/** Deux pixels par point, pour le site ; `--echelle 1` montre ce que voit un écran ordinaire. */
+let ECHELLE = 2;
 const DELAI = 30_000;
 /** Une fenêtre dessinée, lissage compris, a des centaines de couleurs ; une vide, une ou deux. */
 const COULEURS_MIN = 64;
@@ -54,7 +55,7 @@ const VUES = {
     taille: { macos: [1000, 700], windows: [1080, 720], linux: [1080, 720] },
     document: true,
     depuis: EDITEUR,
-    clic: () => [198, 145], // la fenêtre de la bibliothèque, en haut du tiroir
+    clic: () => [193, 74], // la fenêtre de la bibliothèque, en haut du tiroir
     calme: 1000,
   },
   reglages: {
@@ -62,17 +63,17 @@ const VUES = {
     taille: [1060, 700],
     depuis: ACCUEIL,
     // Les réglages, en haut à droite : sous les boutons de la fenêtre, là où ils sont dans la tête.
-    clic: ([largeur], allure) => [largeur - 39, allure === 'macos' ? 70 : 40],
+    clic: ([largeur], allure) => [largeur - 29, allure === 'macos' ? 26 : 40],
     // Le filigrane d'office, la page qui montre son aperçu. Les mises à jour diraient que cette
     // construction est un essai.
-    puis: (allure, rubrique = 9) => [120, (allure === 'macos' ? 104 : 76) + 42 * (rubrique - 1)],
+    puis: (allure, rubrique = 9) => [120, (allure === 'macos' ? 103 : 75) + 40 * (rubrique - 1)],
     calme: 1000,
   },
   accueil: {
     titre: ACCUEIL,
     // Au moins : il grandit de ce qu'il a à signaler, et il y a toujours quelque chose ici.
     grandit: true,
-    taille: { macos: [520, 384], windows: [560, 354], linux: [580, 354] },
+    taille: { macos: [520, 420], windows: [520, 388], linux: [520, 388] },
     calme: 1000,
     horsDuSite: true,
   },
@@ -358,10 +359,12 @@ async function main() {
       langue: { type: 'string' },
       vue: { type: 'string' },
       rubrique: { type: 'string' },
+      echelle: { type: 'string', default: '2' },
       allure: { type: 'string', default: 'linux' },
       sortie: { type: 'string', default: join(RACINE, 'site', 'actifs', 'images', 'captures') },
     },
   });
+  ECHELLE = Number(choisir('echelle', values.echelle, ['1', '2'])[0]);
   const langues = choisir('langue', values.langue, LANGUES);
   const [allure] = choisir('allure', values.allure, ['macos', 'windows', 'linux']);
   const vues = values.vue === undefined
