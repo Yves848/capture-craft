@@ -31,7 +31,7 @@ ont qu'un. À cette densité :
 RelyoHub, la référence donnée par Yves, fait l'inverse : ses icônes sont au trait, d'un seul gris, et
 la couleur y est rare.
 
-Deux maquettes à taille réelle ont été posées dans l'issue #89, jugées à un pixel par point. Yves a
+Trois maquettes à taille réelle ont été posées dans l'issue #89, jugées à un pixel par point. Yves a
 choisi la première.
 
 ## Options pesées
@@ -40,6 +40,7 @@ choisi la première.
 |---|---|---|---|
 | **A : RelyoHub à la lettre. Des icônes au trait d'un seul gris ; la couleur pour ce qui est choisi et pour les badges des listes** | L'outil en main se voit d'un coup d'œil. Le trait reste net à un pixel par point | Les icônes en volume, faites la veille, quittent l'application | **retenue** |
 | B : la même forme, des icônes au trait chacune de la couleur de sa famille | On vise une famille par sa couleur | Le bleu de ce qui est choisi se noie parmi cinq autres teintes | écartée |
+| C : comme A, et les objets en volume en grand sur l'accueil | Les objets servent encore, là où ils ont la place de se lire | Deux langages d'icônes dans la même application | écartée |
 | Garder les objets en volume, les retailler pour un pixel par point | Rien de perdu | À 26 pixels, un objet à lumière et à matière n'a plus assez de place pour se lire | écartée |
 
 Restait l'origine des icônes au trait :

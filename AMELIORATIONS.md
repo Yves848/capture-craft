@@ -745,7 +745,7 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #89
 
 À l'essai de A-61, Yves gardait « l'impression d'un visuel `bon marché` ». Ses écrans ont un pixel par
-point, et les rendus avaient été jugés à deux. Sur deux maquettes à la bonne densité, il a choisi des
+point, et les rendus avaient été jugés à deux. Sur trois maquettes à la bonne densité, il a choisi des
 icônes au trait d'un seul gris, la couleur pour ce qui est choisi
 ([ADR 0067](docs/adr/0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md)). Les réglages
 de l'outil se prennent d'un clic, et l'accueil montre les dernières captures.
