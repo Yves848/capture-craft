@@ -363,6 +363,7 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
         titre: "Essai".into(),
         terme: "Étape".into(),
         approbation: None,
+        fusion: None,
         etapes: vec![Etape {
             id: "e1".into(),
             nom: "Application".into(),

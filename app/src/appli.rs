@@ -279,6 +279,8 @@ struct Capture {
     volante: Option<EnMemoire>,
     /// Ne peut que devenir plus restrictif au cours de cette capture.
     confidentielle: bool,
+    prise: Option<crate::selection::DerniereZone>,
+    nouvelle_revision: bool,
 }
 
 /// Une capture faite pour le presse-papiers seulement, ouverte dans l'éditeur (issue #73,
@@ -318,12 +320,17 @@ impl Capture {
             main: false,
             volante: None,
             confidentielle: false,
+            prise: None,
+            nouvelle_revision: false,
         }
     }
 
     /// Ce qu'on perdrait à la quitter : des modifications non enregistrées — ou, pour une
     /// capture faite pour le presse-papiers, une image annotée qui n'y est pas encore.
     fn a_perdre(&self) -> bool {
+        if self.nouvelle_revision && self.ouvert.chemin.is_none() {
+            return true;
+        }
         match &self.volante {
             Some(volante) => volante.copiee != *self.edition.document(),
             None => self.edition.est_modifie(),
@@ -377,6 +384,7 @@ enum Source {
     Image(ImageRvba),
     /// Une capture faite pour le presse-papiers seulement (issue #73) : en mémoire.
     Volante(Arc<Volante>),
+    Actualisee(Box<crate::actualisation::Prise>),
 }
 
 /// Ce qui attend une réponse à « enregistrer les modifications ? ».
@@ -414,6 +422,7 @@ pub struct Appli {
     personnalisation: Option<profils::Personnalisation>,
     apercu_partage: Option<partage::Verification>,
     comparaison: Option<crate::comparaison::Comparaison>,
+    pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
     /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
@@ -521,6 +530,7 @@ impl Appli {
             personnalisation: None,
             apercu_partage: None,
             comparaison: None,
+            actualisation: None,
             choix_du_depot: None,
             recapturer: false,
             theme,
@@ -691,9 +701,14 @@ impl Appli {
 
     fn charger(&mut self, source: Source) {
         let mut en_memoire = None;
+        let mut revision = None;
         let (ouvert, depuis) = match source {
             Source::Fichier(chemin) => (fichiers::ouvrir(&chemin), Some(chemin)),
             Source::Image(image) => (fichiers::depuis_image(&image, &horodatage()), None),
+            Source::Actualisee(p) => {
+                revision = Some((p.zone, p.prive));
+                (fichiers::depuis_document(&p.document, &p.png), None)
+            }
             Source::Volante(volante) => {
                 en_memoire = Some(EnMemoire {
                     quand: volante.quand,
@@ -725,6 +740,11 @@ impl Appli {
                 let mut capture =
                     Capture::nouvelle(ouvert, depuis, self.rendeur.prochaine_generation());
                 capture.volante = en_memoire;
+                if let Some((zone, prive)) = revision {
+                    capture.prise = zone;
+                    capture.confidentielle = prive;
+                    capture.nouvelle_revision = true;
+                }
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -1675,8 +1695,11 @@ impl Appli {
     }
 
     pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = &mut self.actualisation {
+            return a.demande_de_prise();
+        }
         if std::mem::take(&mut self.recapturer) {
-            return Some(None);
+            return Some(self.capture.as_ref().and_then(|c| c.prise.clone()));
         }
         self.comparaison.as_mut()?.demande_de_prise()
     }
@@ -1896,6 +1919,8 @@ impl Appli {
                             chrome::Article::new(Icone::Copier, tr().comparaison.coller)
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Selection, tr().comparaison.reprendre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().actualisation.actualiser)
                                 .permis(ouverte),
                         ],
                     )))],
@@ -2992,6 +3017,21 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 6,
+            } => {
+                if let Some(c) = &self.capture {
+                    self.actualisation = Some(crate::actualisation::Actualisation::nouvelle(
+                        crate::actualisation::Prise {
+                            document: c.edition.document().clone(),
+                            png: c.ouvert.png.clone(),
+                            zone: c.prise.clone(),
+                            prive: c.confidentielle,
+                        },
+                    ));
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -4966,6 +5006,21 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.actualisation
+        {
+            let issue = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner;
+            if let Some(issue) = issue {
+                self.actualisation = None;
+                if let crate::actualisation::Issue::Accepter(p) = issue {
+                    self.ouvrir(Source::Actualisee(Box::new(p)));
+                }
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         let prive = self.confidentielle();

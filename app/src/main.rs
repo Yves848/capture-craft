@@ -25,6 +25,7 @@
 // Sous Windows, pas de console noire derrière la fenêtre.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod actualisation;
 mod apercus;
 mod apparence;
 mod appkit;

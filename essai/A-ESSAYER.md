@@ -105,6 +105,18 @@ cette version. Essaie `ccraft guide analyser guide.json` dans son dossier, puis
 `ccraft guide regenerer guide.json --sortie lecture`. Le code 0 indique le succès.
 Lance les deux commandes sur le brouillon. Elles doivent rendre 3 sans rien écrire.
 
+### Reprendre les objets et le texte du guide — #103 à #105
+
+Ouvre `essai/capture.json` et choisis **Actualiser la capture**. Donne une nouvelle
+prise, puis vérifie les masques. Déplace la pointe d’une flèche, annule, change de
+cible et vérifie chaque objet. Le document précédent doit rester intact.
+
+Dans un brouillon de trois étapes, suspends puis reprends **Actualiser la série**.
+Saute la deuxième étape et traite la troisième. La deuxième doit rester non vérifiée.
+Dans un README exporté, ajoute une précision sur le CSV. Modifie la légende de la
+même étape, déplace-la et rapproche le README. Vérifie l’ajout et le lien de l’image.
+Modifie le README après la prévisualisation. L’export doit demander une nouvelle lecture.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

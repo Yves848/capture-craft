@@ -74,6 +74,7 @@ pub struct Textes {
     pub themes: Themes,
     pub masquage_assiste: MasquageAssiste,
     pub mode_operatoire: ModeOperatoire,
+    pub actualisation: Actualisation,
 }
 
 /// Ce qui revient d'une fenêtre à l'autre.
@@ -1178,7 +1179,57 @@ pub struct MiseAJour {
 
 /// L'export d'un mode opératoire (issue #67, ADR 0051) : le bouton de la bibliothèque, son
 /// dialogue, et ce qu'il dit une fois fait.
+pub struct Actualisation {
+    pub actualiser: S,
+    pub ouvrir_image: S,
+    pub coller_image: S,
+    pub conserver_objets: S,
+    pub precedente_position: S,
+    pub cible: S,
+    pub objet: S,
+    pub replacer: S,
+    pub choix: S,
+    pub examiner_placement: S,
+    pub ocr_indisponible: S,
+    pub chercher: S,
+    pub aucune_cible: S,
+    pub renomme: S,
+    pub coupure: S,
+    pub chevauche: S,
+    pub original_seul: S,
+    pub taille_change: S,
+    pub prive: S,
+    pub correction: S,
+    pub consigne: S,
+    pub echelle: S,
+    pub lot: S,
+    pub suspendre: S,
+    pub reprendre: S,
+    pub passer: S,
+    pub arreter: S,
+    pub masque: S,
+    pub lentille: S,
+    pub retour: S,
+    pub vue: S,
+    pub choix_zone: S,
+    pub pas_de_lecture: S,
+}
+
 pub struct ModeOperatoire {
+    pub rapprocher: S,
+    pub texte_change: S,
+    pub choix_texte: S,
+    pub conflit: S,
+    pub base: S,
+    pub auteur: S,
+    pub proposition: S,
+    pub fusion: S,
+    pub garder: S,
+    pub resolu: S,
+    pub refuser: S,
+    pub conserver: S,
+    pub texte_perime: S,
+
     pub guides: S,
     pub guide_invalide: S,
     pub prive: S,

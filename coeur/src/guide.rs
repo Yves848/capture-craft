@@ -1,6 +1,7 @@
 //! Dossier de travail privé d'un guide. Le manifeste ne contient aucun chemin
 //! vers les fichiers à exporter. Chaque nom de sortie vient du rang courant.
 //! Le lien à la source vivante est indépendant de l'instantané de la révision.
+pub mod fusion;
 use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -8,6 +9,8 @@ use std::path::PathBuf;
 
 pub const FORMAT: &str = "capture-craft/guide";
 pub const VERSION: u32 = 1;
+/// Une nouvelle prise approuvée ne dépend plus de la capture remplacée.
+pub const INTERNE: &str = "@revision";
 pub const MANIFESTE: &str = "guide.json";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +24,8 @@ pub struct Guide {
     pub date: String,
     pub titre: String,
     pub terme: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fusion: Option<fusion::Fusion>,
     pub etapes: Vec<Etape>,
     /// L'accord porte sur le titre, l'ordre et toutes les décisions individuelles.
     pub approbation: Option<String>,
@@ -205,18 +210,32 @@ impl Guide {
     }
 
     fn identite(&self) -> String {
-        marque(&(
+        let initiale = marque(&(
             &self.id,
             &self.revision,
             &self.parent,
             &self.titre,
             &self.terme,
             &self.etapes,
-        ))
+        ));
+        if let Some(f) = &self.fusion {
+            marque(&(&initiale, f))
+        } else {
+            initiale
+        }
+    }
+
+    pub fn texte_verifie(&self) -> bool {
+        self.fusion
+            .as_ref()
+            .is_none_or(|f| f.prete(&self.plan_brut()))
     }
 
     pub fn approuver(&mut self) -> bool {
-        if self.etapes.is_empty() || self.etapes.iter().any(|e| e.analyser(None).1.is_some()) {
+        if !self.texte_verifie()
+            || self.etapes.is_empty()
+            || self.etapes.iter().any(|e| e.analyser(None).1.is_some())
+        {
             return false;
         }
         self.approbation = Some(self.identite());
@@ -224,12 +243,22 @@ impl Guide {
     }
 
     pub fn valide(&self) -> bool {
-        self.approbation.as_ref() == Some(&self.identite())
+        self.texte_verifie()
+            && self.approbation.as_ref() == Some(&self.identite())
             && !self.etapes.is_empty()
             && self.etapes.iter().all(|e| e.analyser(None).1.is_none())
     }
 
     pub fn plan(&self) -> ModeOperatoire {
+        let mut plan = self.plan_brut();
+        if let Some(f) = &self.fusion
+            && f.prete(&plan)
+        {
+            plan.texte = f.texte();
+        }
+        plan
+    }
+    pub fn plan_brut(&self) -> ModeOperatoire {
         let legendes: Vec<_> = self.etapes.iter().map(|e| e.legende.as_str()).collect();
         let mut p = mode_operatoire(&self.titre, &self.terme, &legendes);
         // Les blocs Markdown que l'auteur a acceptés suivent leur étape,
@@ -278,6 +307,7 @@ mod tests {
             date: String::new(),
             titre: "Test".into(),
             terme: "Étape".into(),
+            fusion: None,
             etapes: vec![e],
             approbation: None,
         }
@@ -322,5 +352,37 @@ mod tests {
         );
         g.etapes[0].id = "../sortie".into();
         assert!(g.ecrire().is_err());
+    }
+    #[test]
+    fn le_texte_manuel_et_les_liens_suivent_les_identifiants() {
+        let mut g = exemple();
+        g.etapes[0].legende = "Exporter la liste.".into();
+        let mut e = g.etapes[0].clone();
+        e.id = "e2".into();
+        e.legende = "Terminer".into();
+        g.etapes.push(e);
+        let manuel = g.plan().texte.replace(
+            "Exporter la liste.",
+            "Exporter la liste.\n\nVoir le [CSV](#csv).",
+        );
+        let mut suite = g.clone();
+        suite.etapes[0].legende = "Télécharger la liste.".into();
+        suite.etapes.reverse();
+        let mut f = fusion::Fusion::nouvelle("README.md".into(), &manuel, &g, &suite);
+        assert!(f.blocs.iter().all(|b| !b.conflit));
+        assert!(!f.prete(&suite.plan_brut()));
+        for b in &mut f.blocs {
+            b.resolu = true;
+        }
+        suite.fusion = Some(f);
+        let texte = suite.plan().texte;
+        assert!(texte.contains(
+            "## Étape 2\n\nTélécharger la liste.\n\nVoir le [CSV](#csv).\n\n![Étape 2](02.png)"
+        ));
+        suite.etapes[0].legende.push('!');
+        assert!(!suite.texte_verifie());
+        let modifie = manuel.replace("01.png", "autre.png");
+        let manuel = fusion::Fusion::nouvelle("README.md".into(), &modifie, &g, &suite);
+        assert!(manuel.blocs[0].conflit && !manuel.blocs[0].resolu);
     }
 }

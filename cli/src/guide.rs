@@ -35,6 +35,9 @@ fn instantane(racine: &Path, e: &Etape) -> Option<Vec<u8>> {
 }
 
 fn source(e: &Etape, p: &Path) -> Option<Motif> {
+    if e.source == Path::new(ccraft_coeur::guide::INTERNE) {
+        return None;
+    }
     let Ok(octets) = fs::read(p) else {
         return Some(Motif::SourceAbsente);
     };
@@ -94,7 +97,13 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     let g = Guide::lire(&texte).map_err(|_| refus())?;
     let mut etapes = Vec::new();
     let mut images = Vec::new();
-    let mut valide = g.valide();
+    let intact = || {
+        g.fusion.as_ref().is_none_or(|f| {
+            fs::read(racine.join(&f.fichier)).is_ok_and(|b| empreinte_sha256(&b) == f.empreinte)
+        })
+    };
+    let texte_verifie = g.texte_verifie() && intact();
+    let mut valide = g.valide() && texte_verifie;
     for e in &g.etapes {
         let image = instantane(racine, e);
         let lien = racine.join(&e.source);
@@ -138,7 +147,8 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     if let Some(dossier) = destination
         && valide
     {
-        if fs::read_to_string(&fichier).ok().as_ref() != Some(&texte)
+        if !intact()
+            || fs::read_to_string(&fichier).ok().as_ref() != Some(&texte)
             || g.etapes
                 .iter()
                 .any(|e| source(e, &racine.join(&e.source)).is_some())
@@ -157,7 +167,7 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
         ecrit = true;
     }
     Ok((
-        json!({"commande":"guide","action":action,"guide":g.id,"revision":g.revision,
+        json!({"commande":"guide","action":action,"texte_verifie":texte_verifie,"guide":g.id,"revision":g.revision,
         "verdict":if valide{"valide"}else{"revision_requise"},"etapes":etapes,"ecrit":ecrit}),
         if valide { 0 } else { 3 },
     ))

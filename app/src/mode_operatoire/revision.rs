@@ -93,7 +93,11 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
                 }
             }
         }
+        if ui.button(tr().actualisation.actualiser).clicked() {
+            geste = Some(4);
+        }
         if let Some(f) = choix(ui, t.rattacher, inventaire) {
+            e.variante = None;
             e.nom = f.nom.clone();
             e.fiche = f;
             e.suivi = None;
@@ -233,6 +237,7 @@ impl Dialogue {
                     self.atelier.apercu = !self.atelier.apercu;
                 }
             });
+            self.commandes_texte(ui);
             if !self.version_prete() {
                 ui.colored_label(j.texte_second, t.revision_requise);
             }

@@ -30,6 +30,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   commandes `ccraft guide analyser` et `ccraft guide regenerer` utilisent le même dossier
   privé que l’application (#102, #106, #107).
 
+- Actualise une capture ou une série d’étapes à partir d’une nouvelle prise, d’un
+  fichier ou du presse-papiers. Vérifie chaque cible, puis rapproche les consignes
+  et les ajouts manuels du README avant de produire un autre dossier (#103 à #105).
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

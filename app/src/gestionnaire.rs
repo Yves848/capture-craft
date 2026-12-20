@@ -395,6 +395,17 @@ impl Gestionnaire {
     }
 
     /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
+    pub(crate) fn actualisation(&mut self) -> Option<&mut crate::actualisation::Actualisation> {
+        self.mode_operatoire.as_mut()?.actualisation()
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = self.actualisation() {
+            return a.demande_de_prise();
+        }
+        self.comparaison()?.demande_de_prise()
+    }
+
     pub(crate) fn comparaison(&mut self) -> Option<&mut crate::comparaison::Comparaison> {
         self.comparaison.as_mut()
     }

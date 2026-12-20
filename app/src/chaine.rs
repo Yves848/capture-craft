@@ -323,7 +323,7 @@ pub struct Preparation {
 }
 
 /// L'instant, pour nommer la capture (ADR 0011) et dater sa provenance.
-fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
+pub(crate) fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
     let quand = Horodatage::new(
         maintenant.year().clamp(1, 9999) as u16,
         maintenant.month() as u8,
@@ -441,7 +441,7 @@ fn prise_a_comparer(
     zone: RectPx,
     fenetre: Option<usize>,
     configuration: &configuration::Partage,
-) -> Result<crate::comparaison::Source, String> {
+) -> Result<crate::actualisation::Prise, String> {
     let v = prendre_la_zone(
         preparation,
         indice,
@@ -449,14 +449,10 @@ fn prise_a_comparer(
         fenetre,
         &configuration.habillage(),
     )?;
-    let s = v.sortie(&configuration.tampon(SortieDeLImage::Enregistrement))?;
-    let mut source = crate::comparaison::Source::nouvelle(
-        s.image,
-        tr().comparaison.apres.into(),
-        Some(v.document.clone()),
-    );
-    source.prise = Some(DerniereZone::de(&preparation.ecrans[indice], zone));
-    Ok(source)
+    Ok(crate::actualisation::Prise::de(
+        v,
+        Some(DerniereZone::de(&preparation.ecrans[indice], zone)),
+    ))
 }
 
 /// La fenêtre dont vient `zone`, prise sur `fige` : celle qu'on a `choisie`, sinon celle que
@@ -1362,36 +1358,53 @@ impl Chaine {
         &mut self,
         ctx: &egui::Context,
         suite: Suite,
-        resultat: Option<Result<crate::comparaison::Source, String>>,
+        resultat: Option<Result<crate::actualisation::Prise, String>>,
     ) {
         self.etat = Etat::Repos;
         self.zone_de_comparaison = None;
         let Some(id) = suite.cible.comparaison() else {
             return;
         };
+        let resultat = resultat.map(|r| {
+            r.map(|mut p| {
+                p.prive |= suite.confidentielle();
+                p
+            })
+        });
         if suite.cible == Cible::ComparerBibliotheque {
-            if let Some(r) = &self.rayons
-                && let Some(c) = verrou(r).gestionnaire.comparaison()
-            {
-                if suite.confidentielle() {
-                    c.proteger();
-                }
-                match resultat {
-                    Some(Ok(b)) => c.remplacer_apres(b),
-                    Some(Err(e)) => c.signaler(e),
-                    None => {}
+            if let Some(r) = &self.rayons {
+                let mut r = verrou(r);
+                if let Some(a) = r.gestionnaire.actualisation() {
+                    if let Some(prise) = resultat {
+                        a.recevoir(prise, &self.configuration, ctx);
+                    }
+                } else if let Some(c) = r.gestionnaire.comparaison() {
+                    if suite.confidentielle() {
+                        c.proteger();
+                    }
+                    match resultat.map(|r| r.and_then(|p| p.comparer(&self.configuration))) {
+                        Some(Ok(b)) => c.remplacer_apres(b),
+                        Some(Err(e)) => c.signaler(e),
+                        None => {}
+                    }
                 }
                 self.focaliser_la_bibliotheque = 3;
             }
         } else if let Some(editeur) = &self.editeur {
             let mut e = verrou(editeur);
-            match resultat {
-                Some(Ok(b)) => e.appli.comparer_a(b),
-                Some(Err(erreur)) => e.appli.relayer(erreur, true),
-                None => {}
-            }
-            if suite.confidentielle() {
-                e.appli.proteger_la_comparaison();
+            if let Some(a) = &mut e.appli.actualisation {
+                if let Some(prise) = resultat {
+                    a.recevoir(prise, &self.configuration, ctx);
+                }
+            } else {
+                match resultat.map(|r| r.and_then(|p| p.comparer(&self.configuration))) {
+                    Some(Ok(b)) => e.appli.comparer_a(b),
+                    Some(Err(erreur)) => e.appli.relayer(erreur, true),
+                    None => {}
+                }
+                if suite.confidentielle() {
+                    e.appli.proteger_la_comparaison();
+                }
             }
             self.focaliser_l_editeur = 3;
         }
@@ -2444,10 +2457,7 @@ impl Chaine {
             (
                 rayons.ouvert,
                 rayons.gestionnaire.requetes(),
-                rayons
-                    .gestionnaire
-                    .comparaison()
-                    .and_then(|c| c.demande_de_prise()),
+                rayons.gestionnaire.demande_de_prise(),
             )
         };
         if ouvert && let Some(zone) = comparer {

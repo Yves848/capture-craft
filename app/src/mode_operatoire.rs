@@ -15,6 +15,8 @@
 //! - **les légendes tapées ne se perdent pas** : ni Échap ni un clic à côté ne ferment le
 //!   dialogue, et un échec le laisse ouvert, avec ce qu'on y a écrit.
 
+mod actualiser;
+mod markdown;
 mod revision;
 mod versions;
 use crate::{bibliotheque::Inventaire, configuration::Partage};
@@ -41,6 +43,7 @@ use crate::textes;
 pub struct Etape {
     id: String,
     suivi: Option<versions::Suivi>,
+    variante: Option<crate::actualisation::Prise>,
     pub fiche: Fiche,
     /// `Safari · 19 nov. · 14:02` : de quoi la reconnaître sans l'ouvrir.
     pub nom: String,
@@ -128,7 +131,7 @@ impl Dialogue {
             .atelier
             .version
             .as_ref()
-            .map(|v| (v.guide.plan(), self.etapes.clone()));
+            .map(|v| (v.guide.clone(), self.etapes.clone()));
         let etapes: Vec<(Entree, String)> = self
             .etapes
             .iter()
@@ -140,9 +143,13 @@ impl Dialogue {
             .name("export-du-mode-operatoire".into())
             .spawn(move || {
                 let tampon = configuration.tampon(ccraft_coeur::SortieDeLImage::Enregistrement);
-                let resultat = if let Some((texte, etapes)) = approuve {
-                    versions::images_validees(&etapes, &configuration)
-                        .and_then(|images| ecrire_guide(&parent, &titre, texte, &images))
+                let resultat = if let Some((guide, etapes)) = approuve {
+                    versions::images_validees(&etapes, &configuration).and_then(|images| {
+                        if !markdown::intact(&guide) {
+                            return Err(tr().mode_operatoire.texte_change.into());
+                        }
+                        ecrire_guide(&parent, &titre, guide.plan(), &images)
+                    })
                 } else {
                     exporter_controle(&parent, &titre, &etapes, &tampon, Some(&configuration))
                 };
@@ -183,6 +190,9 @@ impl Dialogue {
         configuration: &Partage,
     ) -> Option<Issue> {
         self.suivre_version(inventaire, configuration);
+        if self.suivre_actualisation(ctx, configuration) {
+            return None;
+        }
         if let Some(v) = &mut self.atelier.examen {
             egui::Modal::new(Id::unique("examen-du-guide")).show(ctx, |ui| {
                 ui.set_min_size(ctx.content_rect().size() * 0.9);
@@ -253,7 +263,9 @@ impl Dialogue {
                 );
                 ui.add_space(4.0);
                 let mut geste: Option<(usize, i8)> = None;
-                if self.atelier.apercu {
+                if self.atelier.comparer_texte {
+                    ui.add_enabled_ui(!en_cours, |ui| self.arbitrer(ui));
+                } else if self.atelier.apercu {
                     self.previsualiser(ui, apercus);
                 } else {
                     egui::ScrollArea::vertical()
@@ -298,6 +310,7 @@ impl Dialogue {
                         self.etapes.insert(rang + 1, e);
                     }
                     Some((rang, 3)) => self.examiner(rang, configuration),
+                    Some((rang, 4)) => self.actualiser(Some(rang)),
                     Some((rang, -1)) => self.monter(rang),
                     Some((rang, 1)) => self.descendre(rang),
                     Some((rang, _)) => self.retirer(rang),
@@ -750,8 +763,16 @@ mod tests {
         e.legende = "Une".into();
         let mut autre = e.dupliquer();
         autre.legende = "Deux".into();
-        let v =
-            versions::sauver(&c, "g1".into(), None, "Notice".into(), &[e, autre], false).unwrap();
+        let v = versions::sauver(
+            &c,
+            "g1".into(),
+            None,
+            "Notice".into(),
+            &[e, autre],
+            None,
+            false,
+        )
+        .unwrap();
         let premier = v.dossier.clone();
         let mut dialogue = Dialogue::new(vec![]);
         dialogue.ouvrir_dossier(premier.clone(), &inv, &c).unwrap();
@@ -772,6 +793,7 @@ mod tests {
             Some(v.guide.revision),
             "Notice".into(),
             &dialogue.etapes,
+            None,
             true,
         )
         .unwrap();
@@ -803,6 +825,91 @@ mod tests {
         assert_eq!(dialogue.etapes[0].etat(), Etat::NonVerifiee);
         assert!(!dialogue.version_prete());
         assert_eq!(versions::catalogue(&c).unwrap().len(), 2);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn actualiser_une_seule_copie_puis_refuser_un_readme_retouche() {
+        use ccraft_coeur::guide::fusion::Fusion;
+        let d = dossier("serie");
+        let b = Bibliotheque::a(d.join("images"));
+        let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+        ranger(&b, 1, 77, false);
+        let inv = b.inventaire();
+        let e = Etape::nouvelle(inv.captures[0].clone(), "Capture".into());
+        let autre = e.dupliquer();
+        let v = versions::sauver(
+            &c,
+            "g1".into(),
+            None,
+            "Notice".into(),
+            &[e, autre],
+            None,
+            false,
+        )
+        .unwrap();
+        let mut dialogue = Dialogue::new(vec![]);
+        dialogue.ouvrir_version(v, &inv);
+        let source = dialogue.etapes[1].fiche.clone();
+        let original = fs::read(&source.document).unwrap();
+        let image = ImageRvba::new(12, 8, [123, 45, 67, 255].repeat(96)).unwrap();
+        let png = ccraft_coeur::encoder_png(&image).unwrap();
+        let (doc, _) = Document::nouveau("capture.png", &png).unwrap();
+        let p = crate::actualisation::Prise {
+            document: doc,
+            png: std::sync::Arc::new(png),
+            zone: None,
+            prive: false,
+        };
+        dialogue.etapes[0].variante = Some(p);
+        dialogue.etapes[0].suivi = None;
+        let v = versions::sauver(
+            &c,
+            "g1".into(),
+            None,
+            "Notice".into(),
+            &dialogue.etapes,
+            None,
+            false,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&source.document).unwrap(), original);
+        dialogue.ouvrir_version(v, &inv);
+        assert_eq!(
+            pixel(&dialogue.etapes[0].fiche.visible, 0, 0),
+            [123, 45, 67, 255]
+        );
+        assert_eq!(
+            pixel(&dialogue.etapes[1].fiche.visible, 0, 0),
+            [77, 90, 30, 255]
+        );
+        for e in &mut dialogue.etapes {
+            let s = e.suivi.as_mut().unwrap();
+            assert!(s.incident.is_none() && s.info.valider());
+        }
+        let doc = &dialogue.atelier.version.as_ref().unwrap().guide;
+        let fichier = d.join("README.md");
+        let texte = doc.plan().texte;
+        fs::write(&fichier, &texte).unwrap();
+        let fusion = Fusion::nouvelle(fichier.clone(), &texte, doc, doc);
+        let ecrire = || {
+            versions::sauver(
+                &c,
+                "g1".into(),
+                None,
+                "Notice".into(),
+                &dialogue.etapes,
+                Some(fusion.clone()),
+                true,
+            )
+        };
+        assert!(ecrire().unwrap().guide.valide());
+        fs::write(&fichier, "modification extérieure").unwrap();
+        assert!(ecrire().is_err());
+        assert_eq!(
+            fs::read_to_string(&fichier).unwrap(),
+            "modification extérieure"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 }

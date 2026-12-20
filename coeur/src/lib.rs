@@ -27,6 +27,7 @@
 //! Le cœur ne touche ni aux fichiers ni à l'écran : il travaille sur des octets et des
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
+pub mod actualisation;
 mod alea;
 mod assemblage;
 mod base64;

@@ -37,6 +37,7 @@ impl Etape {
             nom,
             legende: String::new(),
             suivi: None,
+            variante: None,
         }
     }
 
@@ -65,6 +66,10 @@ pub(super) struct Version {
 #[derive(Default)]
 pub(super) struct Atelier {
     pub version: Option<Version>,
+    pub serie: super::actualiser::Serie,
+    pub fusion: Option<guide::fusion::Fusion>,
+    pub comparer_texte: bool,
+    pub dialogue_texte: Option<crate::dialogues::Dialogue<()>>,
     pub catalogue: Option<Vec<(PathBuf, String)>>,
     pub enregistrement: Option<Receiver<Result<Version, String>>>,
     pub message: Option<String>,
@@ -127,6 +132,9 @@ fn source(f: &Fiche) -> &Path {
 }
 
 fn source_intacte(info: &guide::Etape) -> bool {
+    if info.source == Path::new(guide::INTERNE) {
+        return true;
+    }
     if let Some(attendu) = &info.capture.document {
         return fichiers::ouvrir(&info.source).is_ok_and(|o| {
             guide::identite(&o.document) == *attendu
@@ -155,6 +163,9 @@ fn identique(f: &Fiche, info: &guide::Etape) -> bool {
 }
 
 fn retrouver(info: &mut guide::Etape, inventaire: &Inventaire) -> Option<Motif> {
+    if info.source == Path::new(guide::INTERNE) {
+        return None;
+    }
     let origine = inventaire
         .captures
         .iter()
@@ -277,6 +288,7 @@ pub(super) fn sauver(
     parent: Option<String>,
     titre: String,
     etapes: &[Etape],
+    fusion: Option<guide::fusion::Fusion>,
     valider: bool,
 ) -> Result<Version, String> {
     let generation = c.generation();
@@ -294,6 +306,7 @@ pub(super) fn sauver(
         titre,
         terme: t.etape.into(),
         etapes: vec![],
+        fusion,
         approbation: None,
     };
     let temporaire = racine.join(format!(".revision-{revision}"));
@@ -311,7 +324,22 @@ pub(super) fn sauver(
             if !guide::identifiant_valide(&etape.id) {
                 return Err(t.guide_invalide.to_string());
             }
-            let images = Images::lire(&etape.fiche, etape.suivi.as_ref(), c)?;
+            let images = if let Some(p) = &etape.variante {
+                if p.prive || valider {
+                    return Err(t.prive.into());
+                }
+                let image = c
+                    .tampon(SortieDeLImage::Enregistrement)
+                    .aplatir(&p.origine()?, &p.document)
+                    .map_err(|e| e.to_string())?;
+                Images {
+                    doc: Some(p.document.clone()),
+                    originale: (*p.png).clone(),
+                    rendu: encoder_png(&image).map_err(|e| e.to_string())?,
+                }
+            } else {
+                Images::lire(&etape.fiche, etape.suivi.as_ref(), c)?
+            };
             let mut info = if let Some(s) = &etape.suivi {
                 let mut info = s.info.clone();
                 if s.incident.is_some() {
@@ -324,7 +352,11 @@ pub(super) fn sauver(
                     id: etape.id.clone(),
                     nom: etape.nom.clone(),
                     legende: etape.legende.clone(),
-                    source: source(&etape.fiche).to_owned(),
+                    source: if etape.variante.is_some() {
+                        guide::INTERNE.into()
+                    } else {
+                        source(&etape.fiche).to_owned()
+                    },
                     capture: Capture::nouvelle(
                         images.doc.as_ref(),
                         &images.originale,
@@ -335,7 +367,11 @@ pub(super) fn sauver(
                     masque_verifie: None,
                     conflit: false,
                     ajout: None,
-                    zone: None,
+                    zone: etape
+                        .variante
+                        .as_ref()
+                        .and_then(|p| p.zone.as_ref())
+                        .and_then(|z| serde_json::to_value(z).ok()),
                 }
             };
             info.legende = etape.legende.clone();
@@ -348,7 +384,7 @@ pub(super) fn sauver(
             images.ecrire(&temporaire.join(&info.id))?;
             guide.etapes.push(info);
         }
-        if valider && !guide.approuver() {
+        if valider && (!guide.approuver() || !super::markdown::intact(&guide)) {
             return Err(t.revision_requise.into());
         }
         let manifeste = guide.ecrire().map_err(|_| t.guide_invalide.to_owned())?;
@@ -390,10 +426,12 @@ impl Dialogue {
                     legende: info.legende.clone(),
                     fiche: f,
                     suivi: Some(Suivi { info, incident }),
+                    variante: None,
                 }
             })
             .collect();
         self.atelier = Atelier {
+            fusion: v.guide.fusion.clone(),
             version: Some(v),
             ..Default::default()
         };
@@ -423,6 +461,7 @@ impl Dialogue {
         let parent = version.map(|g| g.revision.clone());
         let titre = self.titre_ou_defaut();
         let etapes = self.etapes.clone();
+        let fusion = self.atelier.fusion.clone();
         let c = c.clone();
         let (tx, rx) = mpsc::channel();
         let hote = ctx.viewport_id();
@@ -432,7 +471,7 @@ impl Dialogue {
         let travail = std::thread::Builder::new()
             .name("revision-guide".into())
             .spawn(move || {
-                let _ = tx.send(sauver(&c, id, parent, titre, &etapes, valider));
+                let _ = tx.send(sauver(&c, id, parent, titre, &etapes, fusion, valider));
                 ctx.request_repaint_of(hote);
             });
         match travail {
@@ -456,11 +495,16 @@ impl Dialogue {
         self.atelier.enregistrement = None;
         match resultat {
             Ok(v) if !self.atelier.prive => {
+                let serie = std::mem::take(&mut self.atelier.serie);
                 self.ouvrir_version(v, inventaire);
+                self.atelier.serie = serie;
                 self.atelier.message = Some(tr().mode_operatoire.enregistre.into());
             }
             Ok(_) => self.echec = Some(tr().mode_operatoire.prive.into()),
-            Err(e) => self.echec = Some(e),
+            Err(e) => {
+                self.atelier.serie = Default::default();
+                self.echec = Some(e)
+            }
         }
     }
 
@@ -472,6 +516,7 @@ impl Dialogue {
             return true;
         };
         v.guide.valide()
+            && self.atelier.fusion == v.guide.fusion
             && self.titre_ou_defaut() == v.guide.titre
             && self.etapes.len() == v.guide.etapes.len()
             && self.etapes.iter().zip(&v.guide.etapes).all(|(e, info)| {

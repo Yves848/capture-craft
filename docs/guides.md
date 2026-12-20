@@ -61,3 +61,47 @@ modifications accidentelles. Elles ne prouvent pas l’identité de l’auteur.
 **Garde ce dossier privé.** Il contient les pixels d’origine sous les masques et les
 informations de provenance. Le dossier de lecture, créé à part, contient uniquement
 `README.md` et les PNG aplatis numérotés.
+
+## Actualiser une capture
+
+Dans l’éditeur, le menu de **Copier** propose **Actualiser la capture**. Dans un
+brouillon, **Actualiser la capture** concerne une étape. **Actualiser la série**
+prépare une file d’identifiants. Suspendre permet de reprendre la série dans le
+dialogue. Sauter laisse l’étape non vérifiée. Après chaque prise acceptée, un
+nouveau brouillon garde le résultat. Les révisions déjà écrites restent disponibles.
+
+Choisis une image, colle-la ou reprends la zone de cette étape. En cas de doute
+sur l’écran, refais la sélection ou annule. Les objets viennent du document en
+cours. Si la source était aplatie, on ne peut pas retrouver les objets qu’elle
+contenait. À dimensions exactement doubles ou moitié, les coordonnées sont
+reportées à la nouvelle échelle. Un cadrage que le document ne permet pas
+de reprendre doit être corrigé avant la nouvelle prise.
+
+Examine **Avant** et **Après**. Vérifie les masques avant de chercher les autres
+cibles. Même un masque pixelisé est rendu opaque pour cette recherche. La lecture
+de texte et la recherche d’un motif dans le voisinage s’effectuent en mémoire.
+Les boutons de même nom sont proposés séparément. Clique dans **Après** pour
+désigner une cible à la main. Le centre de la lentille se règle indépendamment du
+détail agrandi. Une correction de libellé porte sur une occurrence de la consigne ou
+du texte associé à l’objet.
+
+Une prise acceptée dans l’éditeur ouvre un document distinct en mémoire. Dans un
+guide, `source` vaut alors `@revision` et les pixels de l’étape appartiennent
+à cette révision. La vérification porte sur son original, son document et son
+rendu. Le champ `zone` permet de reprendre la même sélection si l’écran convient.
+
+## Rapprocher un README retouché
+
+Ouvre la version ayant servi à l’export puis prépare les nouvelles légendes et
+l’ordre souhaité. **Rapprocher un README** demande la copie modifiée par
+l’auteur. L’application montre la version de départ, le texte de l’auteur et la
+proposition. Les ajouts indépendants suivent l’étape concernée. Les titres et
+liens d’illustration générés sont renumérotés. Une structure qu’on ne reconnaît
+plus demande de rapprocher les textes complets à la main.
+
+Choisis la formulation voulue pour chaque bloc ou réécris son résultat Markdown.
+Les légendes ordinaires restent échappées. Les décisions figurent dans `fusion`
+avec l’empreinte du README et celle du plan proposé. Elles peuvent rester en
+attente dans un brouillon. Une modification ultérieure du plan ou du fichier
+invalide le rapprochement. L’export crée un nouveau dossier et laisse le
+README de l’auteur intact.
