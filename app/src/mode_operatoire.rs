@@ -16,7 +16,9 @@
 //!   dialogue, et un échec le laisse ouvert, avec ce qu'on y a écrit.
 
 mod actualiser;
+mod corriger;
 mod markdown;
+mod procedure;
 mod revision;
 mod versions;
 use crate::{bibliotheque::Inventaire, configuration::Partage};
@@ -190,6 +192,12 @@ impl Dialogue {
         configuration: &Partage,
     ) -> Option<Issue> {
         self.suivre_version(inventaire, configuration);
+        if self.suivre_correction(ctx, configuration) {
+            return None;
+        }
+        if self.suivre_procedure(ctx, inventaire, configuration) {
+            return None;
+        }
         if self.suivre_actualisation(ctx, configuration) {
             return None;
         }
@@ -311,6 +319,7 @@ impl Dialogue {
                     }
                     Some((rang, 3)) => self.examiner(rang, configuration),
                     Some((rang, 4)) => self.actualiser(Some(rang)),
+                    Some((rang, 5)) => self.corriger(rang),
                     Some((rang, -1)) => self.monter(rang),
                     Some((rang, 1)) => self.descendre(rang),
                     Some((rang, _)) => self.retirer(rang),

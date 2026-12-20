@@ -1,0 +1,121 @@
+//! Une prise limitée à une fenêtre. Aucun chemin de repli vers une image
+//! de moniteur. Une identité incertaine, une autre fenêtre par-dessus ou
+//! un changement de géométrie invalide la prise entière.
+#[cfg(target_os = "linux")]
+use super::linux as natif;
+#[cfg(target_os = "macos")]
+use super::macos as natif;
+#[cfg(target_os = "windows")]
+use super::windows as natif;
+use crate::langue::tr;
+use ccraft_coeur::ImageRvba;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cible {
+    pub id: String,
+    pub pid: u32,
+    pub application: String,
+    pub titre: String,
+    pub cadre: [f64; 4],
+}
+
+impl Cible {
+    fn contient(&self, [x, y]: [f64; 2]) -> bool {
+        let [a, b, w, h] = self.cadre;
+        x >= a && x < a + w && y >= b && y < b + h
+    }
+    fn recouvre(&self, autre: &Self) -> bool {
+        let [x, y, w, h] = self.cadre;
+        let [a, b, l, k] = autre.cadre;
+        x < a + l && a < x + w && y < b + k && b < y + h
+    }
+    pub fn relatif(&self, p: [f64; 2]) -> Option<[f32; 2]> {
+        let [x, y, w, h] = self.cadre;
+        self.contient(p)
+            .then(|| [((p[0] - x) / w) as f32, ((p[1] - y) / h) as f32])
+    }
+}
+
+/// Les tests et les copies d'écran de démonstration n'interrogent jamais le
+/// bureau de la machine hôte.
+fn factice() -> bool {
+    cfg!(test) || std::env::args_os().any(|a| a == "--factice")
+}
+
+pub fn lister() -> Vec<Cible> {
+    if factice() || !super::du_systeme(false).autorisation().accordee {
+        return vec![];
+    }
+    natif::cibles()
+        .into_iter()
+        .filter(|c| {
+            c.pid != std::process::id()
+                && c.pid > 0
+                && !c.id.is_empty()
+                && c.cadre[2] > 0.
+                && c.cadre[3] > 0.
+        })
+        .collect()
+}
+
+fn visible(cible: &Cible, pile: &[Cible]) -> bool {
+    let mut memes = pile.iter().enumerate().filter(|(_, c)| c.id == cible.id);
+    let Some((i, actuelle)) = memes.next() else {
+        return false;
+    };
+    actuelle == cible && memes.next().is_none() && !pile[..i].iter().any(|f| f.recouvre(cible))
+}
+
+pub fn pointeur() -> Option<([f64; 2], bool)> {
+    if factice() { None } else { natif::bouton() }
+}
+
+pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
+    if factice() || !visible(cible, &natif::cibles()) {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let image = natif::isoler(cible)?;
+    if !visible(cible, &natif::cibles()) {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let [_, _, l, h] = cible.cadre;
+    if ((image.largeur() as f64 / l) / (image.hauteur() as f64 / h) - 1.).abs() > 0.03 {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    Ok(image)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn couverture_disparition_et_reutilisation_d_un_identifiant_suspendent_la_session() {
+        let a = Cible {
+            id: "1".into(),
+            pid: 1,
+            application: "A".into(),
+            titre: "Test".into(),
+            cadre: [-500., 0., 500., 800.],
+        };
+        assert_eq!(a.relatif([-250., 200.]), Some([0.5, 0.25]));
+        assert!(a.relatif([0., 200.]).is_none());
+        let b = Cible {
+            id: "2".into(),
+            pid: 3,
+            cadre: [-25., 25., 50., 50.],
+            ..a.clone()
+        };
+        assert!(visible(&a, &[a.clone(), b.clone()]));
+        assert!(!visible(&a, &[b.clone(), a.clone()]));
+        assert!(!visible(&a, &[b]));
+        assert!(!visible(
+            &a,
+            &[Cible {
+                pid: 42,
+                ..a.clone()
+            }]
+        ));
+        assert!(!visible(&a, &[a.clone(), a.clone()]));
+        assert!(prise(&a).is_err());
+    }
+}

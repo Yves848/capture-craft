@@ -1,6 +1,7 @@
 //! Ce que Linux demande en propre — issue #82, ADR 0057. Les fonctions de `plateforme.rs`, de
 //! `raccourci.rs` et de `capture` y mènent ; rien d'autre ne l'appelle.
 
+pub mod fenetres;
 pub mod glisser;
 pub mod hyprland;
 pub mod icone;

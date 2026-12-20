@@ -7,7 +7,7 @@ fn a_traiter(e: &Etape) -> bool {
     !matches!(e.etat(), Etat::Inchangee | Etat::Validee)
 }
 
-fn choix(ui: &mut egui::Ui, invite: &str, inv: &Inventaire) -> Option<Fiche> {
+pub(super) fn choix(ui: &mut egui::Ui, invite: &str, inv: &Inventaire) -> Option<Fiche> {
     let mut choix = None;
     egui::ComboBox::from_id_salt(invite)
         .selected_text(invite)
@@ -93,6 +93,9 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
                 }
             }
         }
+        if ui.button(tr().commun.annoter).clicked() {
+            geste = Some(5);
+        }
         if ui.button(tr().actualisation.actualiser).clicked() {
             geste = Some(4);
         }
@@ -131,6 +134,9 @@ impl Dialogue {
         let mut ouvrir = None;
         let restant = self.etapes.iter().filter(|e| a_traiter(e)).count();
         ui.horizontal_wrapped(|ui| {
+            if ui.button(tr().procedure.titre).clicked() {
+                self.atelier.procedure = Some(Default::default());
+            }
             let liste = self.atelier.catalogue.as_deref().unwrap_or_default();
             egui::ComboBox::from_id_salt("versions-guide")
                 .width(185.)

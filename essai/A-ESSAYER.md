@@ -117,6 +117,22 @@ Dans un README exporté, ajoute une précision sur le CSV. Modifie la légende d
 même étape, déplace-la et rapproche le README. Vérifie l’ajout et le lien de l’image.
 Modifie le README après la prévisualisation. L’export doit demander une nouvelle lecture.
 
+### Enregistrer une procédure — #108 à #110
+
+Dans **Guides et versions**, ouvre **Enregistrer une procédure**. Choisis une
+image de la bibliothèque, indique un clic puis sur une deuxième image trace un
+glissement. Essaie de retirer et restaurer le geste après avoir changé sa légende.
+Crée le brouillon, clique sur **Annoter**, déplace le numéro et masque une valeur
+fictive. Vérifie que la version précédente n’a pas changé.
+
+Sur Mac et PC, dispose deux fenêtres côte à côte. N’autorise que la première.
+Essaie le menu Format, le choix CSV, une notification qui couvre la fenêtre,
+une pause sur un formulaire et un arrêt avant de relâcher la souris. Sur deux
+écrans d’échelles différentes, déplace la fenêtre après l’avoir choisie. La
+prise doit être refusée. Vérifie que ni le presse-papiers ni la bibliothèque
+n’ont reçu d’image. Sur Hyprland, utilise la prise à la demande si elle est
+proposée. Dans les trois cas, essaie aussi le refus d’autorisation.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

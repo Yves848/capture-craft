@@ -1594,3 +1594,24 @@ mod tests {
         assert_eq!(impr().ecrite(), "code:107");
     }
 }
+
+/// Les couches supérieures, par exemple une notification. Si le format
+/// change, la vérification ciblée doit échouer sans prendre d'image.
+pub fn superpositions() -> Option<Vec<[f64; 4]>> {
+    let etat: serde_json::Value = lire("layers").ok()?;
+    let mut cadres = Vec::new();
+    for m in etat.as_object()?.values() {
+        let niveaux = m.get("levels")?.as_object()?;
+        for niveau in ["2", "3"] {
+            for f in niveaux.get(niveau)?.as_array()? {
+                cadres.push([
+                    f.get("x")?.as_f64()?,
+                    f.get("y")?.as_f64()?,
+                    f.get("w")?.as_f64()?,
+                    f.get("h")?.as_f64()?,
+                ]);
+            }
+        }
+    }
+    Some(cadres)
+}

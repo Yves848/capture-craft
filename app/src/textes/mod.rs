@@ -74,6 +74,7 @@ pub struct Textes {
     pub themes: Themes,
     pub masquage_assiste: MasquageAssiste,
     pub mode_operatoire: ModeOperatoire,
+    pub procedure: Procedure,
     pub actualisation: Actualisation,
 }
 
@@ -1213,6 +1214,46 @@ pub struct Actualisation {
     pub vue: S,
     pub choix_zone: S,
     pub pas_de_lecture: S,
+}
+
+pub struct Procedure {
+    pub pause_action: S,
+    pub proposer: S,
+    pub libelles: S,
+    pub aucun: S,
+    pub choix: S,
+    pub menu: S,
+    pub memoire: S,
+    pub protection: S,
+
+    pub titre: S,
+    pub autorisation: S,
+    pub choisir: S,
+    pub demarrer: S,
+    pub pause: S,
+    pub actif: S,
+    pub arret: S,
+    pub reprendre: S,
+    pub retirer: S,
+    pub abandonner: S,
+    pub hors_perimetre: S,
+    pub indisponible: S,
+    pub manuel: S,
+    pub geste: S,
+    pub groupes: S,
+    pub grouper: S,
+    pub separer: S,
+    pub restaurer: S,
+    pub choisir_image: S,
+    pub cible: S,
+    pub clic: S,
+    pub glisser: S,
+    pub affecter: S,
+    pub sans_suivi: S,
+    pub prendre: S,
+    pub terminer: S,
+    pub meme_image: S,
+    pub perimetre: S,
 }
 
 pub struct ModeOperatoire {

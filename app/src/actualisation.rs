@@ -49,7 +49,7 @@ impl Prise {
         s.prise = self.zone;
         Ok(s)
     }
-    fn image(image: &ImageRvba) -> Result<Self, String> {
+    pub(crate) fn image(image: &ImageRvba) -> Result<Self, String> {
         let (quand, date) = crate::chaine::instant(&chrono::Local::now());
         let v = Volante::nouvelle(
             image,

@@ -264,3 +264,65 @@ mod tests {
         assert!(Hyprland.capturer_tout().is_err());
     }
 }
+
+pub(super) fn cibles() -> Vec<super::ciblee::Cible> {
+    let (Ok(clients), Ok(moniteurs)) = (hyprland::clients(), hyprland::moniteurs()) else {
+        return vec![];
+    };
+    let Some(couches) = hyprland::superpositions() else {
+        return vec![];
+    };
+    let liste = crate::linux::fenetres::liste();
+    let ici = hyprland::a_l_ecran(&clients, &moniteurs);
+    let sur = couches.into_iter().map(|cadre| super::ciblee::Cible {
+        id: String::new(),
+        pid: 0,
+        application: String::new(),
+        titre: String::new(),
+        cadre,
+    });
+    sur.chain(ici.iter().map(|client| {
+        super::ciblee::Cible {
+            // Une fenêtre sans identifiant peut masquer la cible. La conserver
+            // pour le contrôle de visibilité mais jamais dans la liste des choix.
+            id: if clients
+                .iter()
+                .filter(|a| a.classe == client.classe && a.titre == client.titre)
+                .count()
+                == 1
+            {
+                liste
+                    .identifiant(&client.classe, &client.titre)
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            },
+            pid: u32::try_from(client.pid).unwrap_or_default(),
+            application: client.classe.clone(),
+            titre: client.titre.clone(),
+            cadre: client.cadre,
+        }
+    }))
+    .collect()
+}
+
+pub(super) fn bouton() -> Option<([f64; 2], bool)> {
+    // Hyprland publie la position du curseur, pas les événements des
+    // boutons des autres applications. La prise à la demande reste distincte.
+    None
+}
+
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+    if cible.id.is_empty() || cible.id.starts_with('-') {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let sortie = Command::new("grim")
+        .args(["-t", "ppm", "-T", &cible.id, "-"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|_| tr().procedure.indisponible)?;
+    if !sortie.status.success() {
+        return Err(tr().procedure.indisponible.into());
+    }
+    lire_le_ppm(&sortie.stdout).ok_or_else(|| tr().capture.image_de_grim_illisible.into())
+}

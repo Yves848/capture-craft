@@ -596,7 +596,7 @@ impl Reglages {
         dixieme(points * self.echelle.max(0.25))
     }
 
-    fn trait_(&self) -> Trace {
+    pub(crate) fn trait_(&self) -> Trace {
         Trace {
             couleur: self.couleur,
             epaisseur: self.par_taille(2.0, 4.0, 8.0),
@@ -616,7 +616,7 @@ impl Reglages {
 
     /// La hauteur d'une étape numérotée : ses chiffres ont alors à peu près la hauteur des
     /// lettres d'un texte de la même taille.
-    fn taille_d_etape(&self) -> f32 {
+    pub(crate) fn taille_d_etape(&self) -> f32 {
         self.par_taille(22.0, 30.0, 42.0)
     }
 

@@ -65,6 +65,8 @@ pub(super) struct Version {
 
 #[derive(Default)]
 pub(super) struct Atelier {
+    pub correction: Option<super::corriger::Correction>,
+    pub procedure: Option<super::procedure::Session>,
     pub version: Option<Version>,
     pub serie: super::actualiser::Serie,
     pub fusion: Option<guide::fusion::Fusion>,
@@ -192,13 +194,27 @@ fn retrouver(info: &mut guide::Etape, inventaire: &Inventaire) -> Option<Motif> 
 }
 
 fn fiche(dir: &Path, info: &guide::Etape) -> Fiche {
+    representation(
+        dir,
+        &info.nom,
+        info.capture.document.is_some(),
+        Some(info.capture.origine.clone()),
+    )
+}
+pub(super) fn representation(
+    dir: &Path,
+    nom: &str,
+    avec_document: bool,
+    empreinte: Option<String>,
+) -> Fiche {
     let visible = dir.join("rendu.png");
-    let avec_document = info.capture.document.is_some();
     Fiche {
         projet: None,
         mois: String::new(),
-        nom: info.nom.clone(),
-        signature: bibliotheque::signature(&visible),
+        nom: nom.to_owned(),
+        signature: (!dir.as_os_str().is_empty())
+            .then(|| bibliotheque::signature(&visible))
+            .flatten(),
         visible,
         document: dir.join("capture.json"),
         originale: dir.join(".originaux/capture.png"),
@@ -209,7 +225,7 @@ fn fiche(dir: &Path, info: &guide::Etape) -> Fiche {
         provenance: None,
         annotations: 0,
         dimensions: None,
-        empreinte: Some(info.capture.origine.clone()),
+        empreinte,
         texte_lu: TexteLu::Aucun,
         probleme: None,
     }
@@ -509,7 +525,10 @@ impl Dialogue {
     }
 
     pub(super) fn version_prete(&self) -> bool {
-        if self.atelier.prive || self.etapes.is_empty() {
+        if self.atelier.prive
+            || self.etapes.is_empty()
+            || self.etapes.iter().any(|e| e.variante.is_some())
+        {
             return false;
         }
         let Some(v) = &self.atelier.version else {

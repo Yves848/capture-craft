@@ -678,6 +678,7 @@ dependencies = [
  "tray-icon",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-misc",
  "wayland-protocols-wlr",
  "windows 0.62.2",

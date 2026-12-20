@@ -105,3 +105,42 @@ avec l’empreinte du README et celle du plan proposé. Elles peuvent rester en
 attente dans un brouillon. Une modification ultérieure du plan ou du fichier
 invalide le rapprochement. L’export crée un nouveau dossier et laisse le
 README de l’auteur intact.
+
+## Enregistrer une procédure
+
+Ouvre **Guides et versions → Enregistrer une procédure**. Tu peux commencer
+sans autorisation avec **Ajouter à la main**. Choisis une image de la bibliothèque
+et clique sur une commande, ou trace le trajet d’un glissement. La nouvelle étape
+reprend les pixels visibles de l’image, y compris les protections déjà appliquées.
+
+Pour une nouvelle prise, clique sur **Choisir les fenêtres** et coche celles que
+tu veux utiliser. Dégage chaque fenêtre avant la prise. Si elle a changé de titre,
+de place ou de taille, refais la sélection. Sur Mac et PC, **Démarrer** ouvre un
+panneau flottant. Mets l’enregistrement en pause avant de saisir des informations
+privées. Le texte saisi peut rester visible à la reprise. Un clic très bref peut
+échapper à la détection et un menu peut disparaître avant la prise. Vérifie chaque
+image et remplace au besoin celle de l’étape.
+
+| Système | Prise ciblée | Suivi des gestes |
+| --- | --- | --- |
+| macOS | [Une seule fenêtre ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init(desktopindependentwindow:)) après autorisation | Position et état du bouton gauche |
+| Windows | [Une fenêtre désignée par son HWND](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) avec les fenêtres secondaires exclues | Position et état du bouton gauche |
+| Linux avec Hyprland | Uniquement si Wayland fournit une identité unique à `grim -T` et que les fenêtres et couches visibles peuvent être vérifiées | Prise à la demande puis geste indiqué sur l’image |
+
+Une erreur d’identification, une superposition détectée ou un refus du système
+interrompt la prise. Le logiciel n’essaie jamais de photographier un écran entier
+pour en extraire la fenêtre. La liste de fenêtres et les gestes servent uniquement
+à la session. Les prises ne suivent aucune destination automatique.
+
+**Arrêter et relire** conserve les gestes en mémoire. Les numéros permettent de
+les parcourir. **Lire le nom de la commande** cherche localement un intitulé
+courant et isolé près du clic. Clique sur la suggestion pour l’insérer ou saisis
+ta propre consigne. Les regroupements et doublons restent à décider. Après un
+regroupement, **Changer d’image** alterne entre les deux prises. **Séparer**
+retrouve les gestes initiaux. **Annuler le retrait** restaure une étape supprimée.
+
+**Créer les étapes** écrit le brouillon privé avec ses originaux. **Annoter** ouvre
+une copie pour déplacer la flèche, changer le numéro ou poser un masque opaque.
+Chaque correction enregistrée crée un brouillon à vérifier. Relis les masques et
+les légendes avant d’approuver le guide. En profil Confidentiel, l’écriture des
+guides et l’enregistreur sont indisponibles.

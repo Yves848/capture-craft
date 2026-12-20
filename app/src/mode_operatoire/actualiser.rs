@@ -57,26 +57,7 @@ impl Dialogue {
             self.atelier.serie.file.pop_front();
             return Ok(());
         };
-        let prise = if let Some(p) = &e.variante {
-            p.clone()
-        } else {
-            let chemin = if e.fiche.avec_document {
-                &e.fiche.document
-            } else {
-                &e.fiche.visible
-            };
-            let o = fichiers::ouvrir(chemin)?;
-            Prise {
-                document: o.document,
-                png: o.png,
-                prive: false,
-                zone: e
-                    .suivi
-                    .as_ref()
-                    .and_then(|s| s.info.zone.as_ref())
-                    .and_then(|z| serde_json::from_value(z.clone()).ok()),
-            }
-        };
+        let prise = e.prise()?;
         let mut a = Actualisation::nouvelle(prise);
         a.titre = Some(format!(
             "{} {} / {} · {}",
@@ -160,5 +141,32 @@ impl Dialogue {
             s.info.etat = Etat::NonVerifiee;
             s.info.approbation = None;
         }
+    }
+}
+
+impl Etape {
+    pub(super) fn prise(&self) -> Result<Prise, String> {
+        let e = self;
+        let prise = if let Some(p) = &e.variante {
+            p.clone()
+        } else {
+            let chemin = if e.fiche.avec_document {
+                &e.fiche.document
+            } else {
+                &e.fiche.visible
+            };
+            let o = fichiers::ouvrir(chemin)?;
+            Prise {
+                document: o.document,
+                png: o.png,
+                prive: false,
+                zone: e
+                    .suivi
+                    .as_ref()
+                    .and_then(|s| s.info.zone.as_ref())
+                    .and_then(|z| serde_json::from_value(z.clone()).ok()),
+            }
+        };
+        Ok(prise)
     }
 }
