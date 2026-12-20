@@ -10,7 +10,8 @@
 //! - **zone**, par défaut : on trace un rectangle. ⇧ tenue pendant le tracé en fait un carré ;
 //!   la barre fixe un rapport — 16:9… — ou une taille en pixels, qu'un clic pose (issue #59) ;
 //! - **fenêtre** (issue #9) : la fenêtre sous le pointeur s'éclaire, un clic la prend.
-//!   `Espace` y fait passer — le geste de ⇧⌘4 puis Espace sous macOS —, et `W` aussi ;
+//!   `Espace` y fait passer — le geste de ⇧⌘4 puis Espace sous macOS —, et `W` aussi ; pendant
+//!   un tracé ou sur une zone posée, `Espace` tenue la déplace (issue #87) ;
 //! - **écran** (issue #59) : l'écran sous le pointeur s'éclaire, un clic le prend, `Entrée`
 //!   aussi. `F` y fait passer, comme dans le tout-en-un de CleanShot X ;
 //! - **texte** (issue #35) : on trace une zone, qui devient du texte dans le presse-papiers.
@@ -26,8 +27,8 @@
 //! rapport imposé n'en garde que les coins, une taille imposée aucune. La chaîne garde cette
 //! zone, et la contrainte de la barre, le temps que vit l'application.
 //!
-//! Une **barre des modes**, en haut de l'écran du pointeur, les montre et se clique ; en mode
-//! zone, elle porte aussi le menu des proportions. La **consigne** du mode est une pastille
+//! Une **barre des modes**, en haut de l'écran du pointeur ou contre la zone posée, les montre et
+//! se clique ; en mode zone, elle porte aussi le menu des proportions. La **consigne** du mode est une pastille
 //! en bas, qui s'efface devant le geste. Les deux ont la forme de l'éditeur, sous les trois
 //! systèmes (`flottant.rs`, ADR 0058).
 //!
@@ -113,8 +114,9 @@ pub struct EcranFige {
 enum Appui {
     /// Le début d'une zone.
     Zone(Pos2),
-    /// Dans la zone posée, qu'on déplace : d'où, et où elle était.
-    Deplacer(Pos2, RectPx),
+    /// Dans la zone posée, qu'on déplace : d'où, où elle était, et si elle reste posée au
+    /// relâché — Espace tenu (issue #87) — plutôt que de se prendre.
+    Deplacer(Pos2, RectPx, bool),
     /// Sur une poignée de la zone posée, qu'on étire : d'où, où elle était, et par où.
     Etirer(Pos2, RectPx, Prise),
     /// Une taille imposée, qui suit le pointeur jusqu'au relâché.
@@ -566,6 +568,8 @@ pub(crate) const HAUT_DE_LA_BARRE: f32 = 48.0;
 pub(crate) const BAS_DE_LA_CONSIGNE: f32 = 42.0;
 /// Ce que la barre et la consigne laissent au moins entre elles et chaque bord de l'écran.
 const MARGE_BARRE: f32 = 12.0;
+/// De combien l'étiquette d'une zone est au-dessus d'elle, ses poignées entre les deux.
+const ETIQUETTE_AU_DESSUS: f32 = 38.0;
 /// Le côté de la touche dessinée sur le bouton d'un mode.
 const TOUCHE: f32 = 16.0;
 /// La hauteur d'une ligne du menu des proportions.
@@ -598,9 +602,10 @@ fn largeur_texte(ctx: &egui::Context, texte: &str, taille: f32) -> f32 {
     })
 }
 
-/// Où se posent la barre des modes, en haut de l'écran, et la consigne, en bas : toutes deux
-/// centrées, sous les trois systèmes.
-fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
+/// Où se posent la barre des modes et la consigne : en haut et en bas de l'écran, centrées,
+/// sous les trois systèmes ; une zone posée en `zone`, la barre se tient contre elle (issue
+/// #87).
+fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Barre {
     let m = apparence::mesures();
     let bouton = |mode: Mode| {
         let touche = if mode.touche().is_some() {
@@ -623,13 +628,14 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
         + proportions
             .as_ref()
             .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l);
-    let cadre_barre = Rect::from_min_size(
-        egui::pos2(
-            cadre.center().x - largeur / 2.0,
-            cadre.top() + HAUT_DE_LA_BARRE,
-        ),
-        Vec2::new(largeur, flottant::COTE),
+    let utile = Rect::from_min_max(
+        egui::pos2(cadre.left(), cadre.top() + HAUT_DE_LA_BARRE),
+        egui::pos2(cadre.right(), cadre.bottom() - MARGE_BARRE),
     );
+    // Au-dessus d'elle, la zone a l'étiquette de sa taille.
+    let mut zone = zone.unwrap_or(Rect::NOTHING);
+    zone.min.y -= ETIQUETTE_AU_DESSUS - flottant::ECART_DE_LA_ZONE;
+    let cadre_barre = flottant::contre_la_zone(utile, zone, Vec2::new(largeur, flottant::COTE));
     let mut x = cadre_barre.left();
     let mut modes = Mode::TOUS.map(|m| (m, Rect::NOTHING));
     for (mode, r) in &mut modes {
@@ -661,13 +667,8 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun) -> Barre {
         texte.size().x + 2.0 * RETRAIT,
         (texte.size().y + 14.0).max(flottant::HAUTEUR_PASTILLE),
     );
-    let pastille = Rect::from_min_size(
-        egui::pos2(
-            cadre.center().x - taille.x / 2.0,
-            cadre.bottom() - BAS_DE_LA_CONSIGNE - taille.y,
-        ),
-        taille,
-    );
+    let utile = utile.with_max_y(cadre.bottom() - BAS_DE_LA_CONSIGNE);
+    let pastille = flottant::place_de_la_pastille(utile, cadre_barre, zone, taille);
     Barre {
         cadre: cadre_barre,
         modes,
@@ -691,17 +692,22 @@ struct Menu {
     imposer: Rect,
 }
 
-/// Où se pose le menu : sous la barre, aligné sur son bouton.
-fn menu(ctx: &egui::Context, barre: &Barre, bouton: Rect) -> Menu {
+/// Où se pose le menu : sous la barre, aligné sur son bouton ; au-dessus si le bas de `ecran`
+/// manque.
+fn menu(ctx: &egui::Context, ecran: Rect, barre: &Barre, bouton: Rect) -> Menu {
     let m = apparence::mesures();
     let champ = 64.0;
     let imposer = 10.0 + largeur_texte(ctx, tr().selection.imposer, m.texte) + 10.0;
     let largeur = (8.0 + champ + 18.0 + champ + 8.0 + imposer + 8.0).max(bouton.width() + 8.0);
     let hauteur = 4.0 + 6.0 * LIGNE_MENU + 9.0 + 26.0 + 8.0;
-    let cadre = Rect::from_min_size(
-        egui::pos2(bouton.left() - 4.0, barre.cadre.bottom() + 8.0),
-        Vec2::new(largeur, hauteur),
-    );
+    let dessous = barre.cadre.bottom() + 8.0;
+    let haut = if dessous + hauteur > ecran.bottom() {
+        barre.cadre.top() - 8.0 - hauteur
+    } else {
+        dessous
+    };
+    let gauche = (bouton.left() - 4.0).min(ecran.right() - largeur);
+    let cadre = Rect::from_min_size(egui::pos2(gauche, haut), Vec2::new(largeur, hauteur));
     let choix = std::array::from_fn(|i| {
         (
             Contrainte::OFFERTES[i],
@@ -773,6 +779,13 @@ struct Entree {
     /// `Entrée`, et si ⇧ l'accompagnait.
     valider: Option<bool>,
     vers: Option<Mode>,
+    /// Espace vient d'être pressée, ou se répète : elle passe à la fenêtre, sauf s'il y a une
+    /// zone à déplacer.
+    espace: bool,
+    /// Espace est tenue : la zone suit le pointeur (issue #87).
+    espace_tenue: bool,
+    /// De combien le pointeur a bougé depuis la passe d'avant.
+    mouvement: Vec2,
     derniere: bool,
     /// `C` : copier la couleur sous la loupe (issue #66). ⌘C et Ctrl+C arrivent en
     /// `Event::Copy`, pas en touche : seul C copie.
@@ -826,13 +839,9 @@ impl Entree {
                 }
             }
         }
-        let vers = if presse(Key::Space) {
-            Some(Mode::Fenetre)
-        } else {
-            Mode::TOUS
-                .into_iter()
-                .find(|m| m.touche().is_some_and(presse))
-        };
+        let vers = Mode::TOUS
+            .into_iter()
+            .find(|m| m.touche().is_some_and(presse));
         Entree {
             pointeur: i.pointer.latest_pos(),
             pressee: i.pointer.primary_pressed(),
@@ -843,6 +852,9 @@ impl Entree {
             echap: presse(Key::Escape),
             valider,
             vers,
+            espace: presse(Key::Space),
+            espace_tenue: clavier && i.key_down(Key::Space),
+            mouvement: i.pointer.delta(),
             derniere: presse(Key::L),
             copier: presse(Key::C),
             fleche,
@@ -936,15 +948,21 @@ pub fn vue(
     let montre_la_barre = c.ecran_du_pointeur == indice;
     // La barre et le menu tels qu'on les voyait : c'est sur eux que tombe un clic. Ils se
     // reposent après les gestes de cette passe, pour être dessinés tels qu'ils sont devenus.
-    let poser = |c: &Commun| {
-        let la_barre = montre_la_barre.then(|| barre(&ctx, cadre, c));
-        let le_menu = la_barre
-            .as_ref()
-            .filter(|_| c.menu_ouvert)
-            .and_then(|b| b.proportions.as_ref().map(|(r, _)| menu(&ctx, b, *r)));
+    // Contre une zone posée, la barre serait en travers pendant qu'on la déplace ou qu'on
+    // l'étire : elle s'efface le temps du geste.
+    let poser = |c: &Commun, appui: Option<Appui>| {
+        let posee = c.posee.filter(|(ecran, _)| *ecran == indice);
+        let en_travers = matches!(appui, Some(Appui::Deplacer(..) | Appui::Etirer(..)));
+        let la_barre = (montre_la_barre && !en_travers)
+            .then(|| barre(&ctx, cadre, c, posee.map(|(_, z)| vers_vue(z))));
+        let le_menu = la_barre.as_ref().filter(|_| c.menu_ouvert).and_then(|b| {
+            b.proportions
+                .as_ref()
+                .map(|(r, _)| menu(&ctx, cadre, b, *r))
+        });
         (la_barre, le_menu)
     };
-    let (la_barre, le_menu) = poser(&c);
+    let (la_barre, le_menu) = poser(&c, fige.appui);
     let element = |p: Pos2| element_sous(p, la_barre.as_ref(), le_menu.as_ref());
     let sur_la_barre = |p: Pos2| {
         la_barre.as_ref().is_some_and(|b| b.cadre.contains(p))
@@ -994,6 +1012,20 @@ pub fn vue(
     // hors de la barre et du menu.
     let sous_la_loupe = dedans.filter(|p| c.mode.trace() && !sur_la_barre(*p));
 
+    // Espace tenue pendant le tracé, la zone suit le pointeur sans changer de taille : c'est le
+    // geste de ⇧⌘4 sous macOS (issue #87). Son début va avec lui.
+    let trace_en_cours = matches!(fige.appui, Some(Appui::Zone(_))) && entree.enfoncee;
+    if let Some(Appui::Zone(debut)) = &mut fige.appui
+        && entree.espace_tenue
+        && !entree.pressee
+    {
+        *debut += entree.mouvement;
+    }
+    // Une zone est là, tracée ou posée : Espace la déplace, et ne la fait pas perdre en passant
+    // à la fenêtre — W y mène toujours.
+    let espace_deplace = trace_en_cours || (c.mode.trace() && c.posee.is_some());
+    let vers = (entree.vers).or((entree.espace && !espace_deplace).then_some(Mode::Fenetre));
+
     let rien = (indice, Action::Rien);
     let mut decision = rien;
     if entree.echap {
@@ -1007,7 +1039,7 @@ pub fn vue(
         && let Some(p) = sous_la_loupe
     {
         decision = (indice, Action::Couleur(couleur_sous(&fige.image, cadre, p)));
-    } else if let Some(vers) = entree.vers {
+    } else if let Some(vers) = vers {
         fige.appui = None;
         let mode = c.mode.bascule(vers);
         c.changer_de_mode(&ctx, mode);
@@ -1057,6 +1089,9 @@ pub fn vue(
                     None
                 }
                 Some(p) if c.mode.trace() => match c.posee {
+                    Some((ecran, zone)) if ecran == indice && entree.espace_tenue => {
+                        Some(Appui::Deplacer(p, zone, true))
+                    }
                     Some((ecran, zone))
                         if ecran == indice
                             && let Some(prise) = prise_sous(
@@ -1067,7 +1102,7 @@ pub fn vue(
                         Some(Appui::Etirer(p, zone, prise))
                     }
                     Some((ecran, zone)) if ecran == indice && vers_vue(zone).contains(p) => {
-                        Some(Appui::Deplacer(p, zone))
+                        Some(Appui::Deplacer(p, zone, false))
                     }
                     _ => {
                         // Un nouveau tracé remplace la zone posée, sur quelque écran
@@ -1120,7 +1155,11 @@ pub fn vue(
                         decision = (indice, prendre(c.mode, zone, entree.maj));
                     }
                 }
-                (Some(Appui::Deplacer(depart, zone)), Some(p)) => {
+                (Some(Appui::Deplacer(depart, zone, true)), Some(p)) => {
+                    c.posee = Some((indice, deplacee(depart, zone, p)));
+                    c.repeindre_tout(&ctx);
+                }
+                (Some(Appui::Deplacer(depart, zone, false)), Some(p)) => {
                     c.posee = None;
                     decision = (
                         indice,
@@ -1164,7 +1203,7 @@ pub fn vue(
         c.presse_papiers = entree.ctrl && decision.1.capture();
     }
 
-    let (la_barre, le_menu) = poser(&c);
+    let (la_barre, le_menu) = poser(&c, fige.appui);
     let sur_la_barre = |p: Pos2| {
         la_barre.as_ref().is_some_and(|b| b.cadre.contains(p))
             || le_menu.as_ref().is_some_and(|m| m.cadre.contains(p))
@@ -1219,7 +1258,7 @@ pub fn vue(
                 // attend, ou la taille imposée sous le pointeur ; et si elle attend.
                 let (montree, posee) = match (fige.appui, entree.pointeur, entree.enfoncee) {
                     (Some(Appui::Zone(debut)), Some(fin), true) => (zone_tracee(debut, fin), false),
-                    (Some(Appui::Deplacer(depart, zone)), Some(p), true) => {
+                    (Some(Appui::Deplacer(depart, zone, _)), Some(p), true) => {
                         (Some(deplacee(depart, zone, p)), true)
                     }
                     (Some(Appui::Etirer(depart, zone, prise)), Some(p), true) => {
@@ -1344,8 +1383,17 @@ pub fn vue(
         ctx.set_cursor_icon(match (c.mode, pointeur_libre) {
             (_, None) => CursorIcon::Default,
             (_, Some(_)) if matches!(fige.appui, Some(Appui::Deplacer(..))) => CursorIcon::Grabbing,
-            (_, Some(p)) if let Some(prise) = prise_visee(p) => curseur_de_la_prise(prise),
-            (Mode::Zone | Mode::Texte, Some(p)) if sur_la_posee(p) => CursorIcon::Grab,
+            (_, Some(p))
+                if !entree.espace_tenue
+                    && let Some(prise) = prise_visee(p) =>
+            {
+                curseur_de_la_prise(prise)
+            }
+            (Mode::Zone | Mode::Texte, Some(p))
+                if sur_la_posee(p) || (ici.is_some() && entree.espace_tenue) =>
+            {
+                CursorIcon::Grab
+            }
             (Mode::Zone, Some(_)) => CursorIcon::Crosshair,
             (Mode::Texte, Some(_)) => CursorIcon::Text,
             (Mode::Fenetre | Mode::Ecran, Some(_)) => CursorIcon::PointingHand,
@@ -1369,7 +1417,7 @@ fn poignees(zone: Rect, cadre: Rect, mode: Mode, contrainte: Contrainte) -> Vec<
 /// place.
 fn etiquette_au_dessus(peintre: &egui::Painter, cadre: Rect, zone: Rect, texte: &str) {
     // Au-dessus des poignées de la zone posée.
-    let au_dessus = zone.left_top() + Vec2::new(0.0, -38.0);
+    let au_dessus = zone.left_top() + Vec2::new(0.0, -ETIQUETTE_AU_DESSUS);
     let position = if au_dessus.y < cadre.top() + 4.0 {
         zone.left_top() + Vec2::new(6.0, 6.0)
     } else {
@@ -1972,14 +2020,21 @@ mod tests {
         fn barre(&mut self) -> Barre {
             // Les polices ne sont là qu'après une première passe.
             self.passe(Vec::new());
-            barre(&self.ctx, ECRAN, &verrou(&self.commun))
+            let c = verrou(&self.commun);
+            let zone = c.posee.map(|(_, z)| {
+                Rect::from_min_size(
+                    Pos2::new(z.x as f32, z.y as f32),
+                    Vec2::new(z.largeur as f32, z.hauteur as f32),
+                )
+            });
+            barre(&self.ctx, ECRAN, &c, zone)
         }
 
         /// Le menu des proportions, tel que la vue le pose.
         fn menu(&mut self) -> Menu {
             let b = self.barre();
             let (bouton, _) = b.proportions.as_ref().expect("le bouton des proportions");
-            menu(&self.ctx, &b, *bouton)
+            menu(&self.ctx, ECRAN, &b, *bouton)
         }
 
         fn posee(&self) -> Option<(usize, RectPx)> {
@@ -2116,7 +2171,7 @@ mod tests {
         assert_eq!(large.texte.rows.len(), 1);
         let etroit =
             Rect::from_min_size(Pos2::ZERO, Vec2::new(large.pastille.width() - 60.0, 720.0));
-        let b = barre(&banc.ctx, etroit, &verrou(&banc.commun));
+        let b = barre(&banc.ctx, etroit, &verrou(&banc.commun), None);
         assert_eq!(b.texte.text(), large.texte.text());
         assert!(b.texte.rows.len() > 1);
         for r in [b.cadre, b.pastille] {
@@ -2572,6 +2627,91 @@ mod tests {
             banc.touche(Key::Enter),
             Action::Choisie(rect(250, 200, 1030, 125))
         );
+    }
+
+    fn espace(pressed: bool) -> Event {
+        Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// Le geste de ⇧⌘4 (issue #87) : Espace tenu pendant le tracé, la zone suit le pointeur
+    /// sans changer de taille ; relâché, le tracé reprend. Le mode ne change pas.
+    #[test]
+    fn espace_pendant_le_trace_deplace_la_zone() {
+        for touche in [None, Some(Key::T)] {
+            let mut banc = Banc::new();
+            if let Some(t) = touche {
+                banc.touche(t);
+            }
+            let mode = banc.mode();
+            let aller = |x: f32, y: f32| vec![Event::PointerMoved(Pos2::new(x, y))];
+            banc.passe(aller(300.0, 200.0));
+            banc.passe(vec![Banc::bouton(Pos2::new(300.0, 200.0), true)]);
+            banc.passe(aller(400.0, 260.0));
+            banc.passe(vec![espace(true)]);
+            // Tenue, la touche se répète.
+            banc.passe(vec![espace(true)]);
+            banc.passe(aller(450.0, 290.0));
+            banc.passe(aller(500.0, 300.0));
+            banc.passe(vec![espace(false)]);
+            assert_eq!(banc.mode(), mode);
+            banc.passe(aller(520.0, 310.0));
+            let action = banc.passe(vec![Banc::bouton(Pos2::new(520.0, 310.0), false)]);
+            let attendue = rect(400, 240, 120, 70);
+            match action {
+                Action::Choisie(z) | Action::Texte { zone: z, .. } => assert_eq!(z, attendue),
+                autre => panic!("{autre:?}"),
+            }
+        }
+    }
+
+    /// Espace tenu, un glisser déplace la zone posée d'où qu'il parte, et elle reste posée :
+    /// sans Espace, le relâché la prendrait, ou en tracerait une autre. Espace ne fait plus
+    /// perdre la zone posée en passant à la fenêtre.
+    #[test]
+    fn espace_deplace_la_zone_posee_et_la_laisse_posee() {
+        let posee = rect(300, 200, 200, 100);
+        for de in [Pos2::new(350.0, 250.0), Pos2::new(900.0, 500.0)] {
+            let mut banc = Banc::new();
+            verrou(&banc.commun).derniere = Some((0, posee));
+            banc.touche(Key::L);
+            banc.passe(vec![espace(true)]);
+            assert_eq!(banc.mode(), Mode::Zone);
+            let action = banc.glisser(de, de + Vec2::new(40.0, -30.0), Modifiers::NONE);
+            banc.passe(vec![espace(false)]);
+            assert_eq!(action, Action::Rien, "depuis {de:?}");
+            let attendue = rect(340, 170, 200, 100);
+            assert_eq!(banc.posee(), Some((0, attendue)));
+            assert_eq!(banc.touche(Key::Enter), Action::Choisie(attendue));
+        }
+    }
+
+    /// L'issue #87 : une zone posée, la barre des modes se tient contre elle ; sans zone, en
+    /// haut de l'écran. Son menu reste dans l'écran.
+    #[test]
+    fn la_barre_des_modes_se_tient_contre_la_zone_posee() {
+        for zone in [
+            rect(500, 200, 200, 100),
+            rect(500, 560, 200, 120),
+            rect(0, 300, 60, 60),
+        ] {
+            let mut banc = Banc::new();
+            verrou(&banc.commun).derniere = Some((0, zone));
+            banc.touche(Key::L);
+            let b = banc.barre();
+            let (haut, bas) = (zone.y as f32, (zone.y + zone.hauteur) as f32);
+            let ecart = (b.cadre.top() - bas).max(haut - b.cadre.bottom());
+            assert!((0.0..=60.0).contains(&ecart), "{:?} pour {zone:?}", b.cadre);
+            assert!(ECRAN.contains_rect(b.cadre), "{:?}", b.cadre);
+            assert!(!b.pastille.intersects(b.cadre), "{:?}", b.pastille);
+            let m = banc.menu();
+            assert!(ECRAN.contains_rect(m.cadre), "{:?}", m.cadre);
+        }
     }
 
     /// La consigne laisse voir l'écran qu'elle couvre : elle s'efface quand le pointeur s'en

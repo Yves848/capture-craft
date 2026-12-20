@@ -96,7 +96,9 @@ mémoire. L'outil doit les deux.
 **Après la capture**
 
 - Annotation sur l'écran figé, par défaut : la zone garde sa place et sa taille, huit poignées la
-  retaillent avec tous les outils, et Espace efface les contrôles le temps de voir dessous. Les
+  retaillent avec tous les outils, la barre se tient contre elle, et Espace tenu la déplace, les
+  contrôles effacés (issue #87,
+  [ADR 0064](adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)). Les
   outils sont ceux de l'éditeur, moins le recadrage, que font les poignées. Seule la zone est
   écrite, jamais le reste de l'écran. Un échec laisse la session ouverte, avec ce qu'on y a
   annoté ; Échap demande avant de perdre une annotation. L'écran entier pris depuis le menu de
@@ -366,7 +368,10 @@ Elles valent pour toute fonction, présente ou à venir.
   [ADR 0035](adr/0035-un-prereglage-est-un-raccourci-un-mode-et-des-actions-qui-remplacent-celles-de-chaque-capture.md)).
 
 Dans la sélection, **Espace** passe en mode fenêtre — le geste de macOS après ⇧⌘4 —, et
-**W** aussi ; la même touche ramène à la zone (issue #9). **F** passe à l'écran entier : un
+**W** aussi ; la même touche ramène à la zone (issue #9). Pendant un tracé ou sur une zone posée,
+**Espace** tenue déplace la zone (issue #87,
+[ADR 0064](adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)).
+**F** passe à l'écran entier : un
 clic prend l'écran sous le pointeur, Entrée celui du pointeur. **T** passe en mode texte
 (issue #35). **L** pose la dernière zone capturée, si son écran est encore là ; les flèches la
 déplacent d'un pixel, de dix avec ⇧, et Entrée ou un clic dedans la prend. Ce que la souris
@@ -382,7 +387,8 @@ arrêtées ; la proposition avance **D** défilement, **P** épingler.
 
 Pendant l'annotation sur l'écran, **Entrée** copie, range et ferme ; **⌘S** — Ctrl+S ailleurs —
 range et ferme ; **⌘P** — Ctrl+P — range et épingle l'image à sa place ; **Échap** renonce au geste
-ou au choix en cours, puis ferme ; **Espace** tenu montre ce que cachent les contrôles. Les outils
+ou au choix en cours, puis ferme ; **Espace** tenu montre ce que cachent les contrôles, et
+un glisser déplace la zone (issue #87). Les outils
 gardent leurs lettres de l'éditeur (issue #83).
 
 La fenêtre prise reçoit d'office un cadre : ses coins arrondis, un fond transparent, une

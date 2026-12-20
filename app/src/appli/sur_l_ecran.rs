@@ -41,13 +41,16 @@ const EPINGLER: &str = "epingler";
 const FINIR: &str = "finir";
 
 /// Ce que la barre laisse, après l'historique et les outils, quel que soit l'outil en main :
-/// cinq menus et la corbeille, le plus qu'un outil demande. La barre est au milieu de
-/// l'écran, et changer d'outil ne doit pas déplacer les outils.
+/// cinq menus et la corbeille, le plus qu'un outil demande. La barre est centrée sur la zone,
+/// et changer d'outil ne doit pas déplacer les outils.
 const RESERVE_DE_LA_BARRE: f32 = flottant::ENTRE_GROUPES
     + 5.0 * flottant::LARGEUR_DE_MENU
     + 4.0 * flottant::ECART
     + flottant::ENTRE_GROUPES
     + flottant::COTE;
+
+/// Ce qu'un message prend au bas de l'écran, sur deux lignes, son air compris.
+const HAUTEUR_D_UN_MESSAGE: f32 = 72.0;
 
 /// Ce qu'on demande en finissant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,11 +109,16 @@ pub(super) struct Session {
     /// Un champ avait le clavier à la fin de la passe d'avant. egui le lui retire au début de
     /// celle où l'on tape Échap : sans cela, la touche qui quitte un champ fermerait tout.
     champ: bool,
-    /// Espace est tenu : les contrôles s'effacent, et l'on voit ce qu'ils couvrent.
+    /// Espace est tenu : les contrôles s'effacent, l'on voit ce qu'ils couvrent, et un glisser
+    /// déplace la zone.
     dessous: bool,
 }
 
 impl Session {
+    pub(super) fn dessous(&self) -> bool {
+        self.dessous
+    }
+
     /// Le cadre de ce qu'on garderait de `zone` : celui du document, sauf le détourage d'une
     /// fenêtre dont on a changé la zone.
     fn cadre(&self, document: &Document, zone: RectPx) -> Option<Cadre> {
@@ -182,22 +190,48 @@ impl Session {
     }
 }
 
-/// Où se tiennent les contrôles d'un écran, quand on y garde `zone` : la barre en haut, sous
-/// l'encoche ; en bas si la zone est sous elle et pas en bas. La pastille prend l'autre bord.
-/// Une zone qui tient les deux bords a forcément quelque chose dessous : Espace le montre.
-fn place_de_la_barre(ecran: Rect, zone: Rect, largeur: f32) -> (Rect, bool) {
-    let taille = Vec2::new(largeur.min(ecran.width()), flottant::COTE);
-    let gauche = ecran.center().x - taille.x / 2.0;
-    let en = |y: f32| Rect::from_min_size(Pos2::new(gauche, y), taille);
-    let haut = en(ecran.top() + HAUT_DE_LA_BARRE);
-    let bas = en(ecran.bottom() - BAS_DE_LA_CONSIGNE - taille.y);
-    // Les poignées et un peu d'air : la barre ne touche pas la zone.
-    let autour = zone.expand(flottant::RETRAIT_DE_LA_POIGNEE + flottant::POIGNEE);
-    if haut.intersects(autour) && !bas.intersects(autour) {
-        (bas, true)
+/// Ce que la barre et la pastille peuvent occuper de l'écran : sous l'encoche, au-dessus du bord.
+fn utile(ecran: Rect) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(ecran.left(), ecran.top() + HAUT_DE_LA_BARRE),
+        Pos2::new(ecran.right(), ecran.bottom() - flottant::MARGE),
+    )
+}
+
+/// Où se tient un panneau de `largeur` : à côté de la zone, du côté le plus libre ou de
+/// l'autre, et hors de la barre, au-dessus ou au-dessous d'elle.
+fn place_du_panneau(ecran: Rect, zone: Rect, barre: Rect, largeur: f32, a_droite: bool) -> Rect {
+    let utile = utile(ecran);
+    let (gauche_min, gauche_max) = (
+        utile.left() + flottant::MARGE,
+        utile.right() - flottant::MARGE - largeur,
+    );
+    let ecart = flottant::ECART_DE_LA_ZONE;
+    let x = if !zone.is_positive() {
+        if a_droite { gauche_max } else { gauche_min }
+    } else if a_droite {
+        zone.right() + ecart
     } else {
-        (haut, false)
+        zone.left() - ecart - largeur
+    };
+    let x = x.min(gauche_max).max(gauche_min);
+    let mut bande = utile.y_range();
+    if barre.left() < x + largeur && x < barre.right() {
+        let dessus = egui::Rangef::new(bande.min, barre.top() - flottant::MARGE);
+        let dessous = egui::Rangef::new(barre.bottom() + flottant::MARGE, bande.max);
+        bande = if dessus.span() >= dessous.span() {
+            dessus
+        } else {
+            dessous
+        };
     }
+    let hauteur = bande.span().clamp(160.0, 560.0);
+    let haut = if zone.is_positive() {
+        zone.top().min(bande.max - hauteur).max(bande.min)
+    } else {
+        bande.min
+    };
+    Rect::from_min_size(Pos2::new(x, haut), Vec2::new(largeur, hauteur))
 }
 
 impl Appli {
@@ -304,9 +338,12 @@ impl Appli {
         self.clavier_sur_l_ecran(&ctx);
         self.suivre_le_masquage();
         self.toile(ui);
-        let dessous = self.session.as_ref().is_some_and(|s| s.dessous);
+        // La barre se tient contre la zone : pendant qu'on déplace ou qu'on retaille celle-ci,
+        // elle serait en travers. Elle reparaît au relâché, à sa nouvelle place.
+        let efface = self.session.as_ref().is_some_and(|s| s.dessous)
+            || (self.capture.as_ref()).is_some_and(|c| c.edition.rognage_saisi().is_some());
         let mut au_dessus_du_bandeau = ecran;
-        if !dessous {
+        if !efface {
             au_dessus_du_bandeau = self.controles(ui, ecran);
         }
         self.suivre_les_tampons(&ctx);
@@ -505,7 +542,8 @@ impl Appli {
         let zone = zone.unwrap_or(Rect::NOTHING);
         let barre = self.barre_sur_l_ecran(&ctx);
         let largeur = chrome::largeur_de_la_barre(&barre, 2, RESERVE_DE_LA_BARRE);
-        let (place, en_bas) = place_de_la_barre(ecran, zone, largeur);
+        let taille = Vec2::new(largeur, flottant::COTE);
+        let place = flottant::contre_la_zone(utile(ecran), zone, taille);
         let mut evenements = Vec::new();
         // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
         egui::Area::new(Id::unique("barre-sur-l-ecran"))
@@ -520,13 +558,16 @@ impl Appli {
                 });
             });
         self.appliquer_sur_l_ecran(&ctx, evenements);
-        self.panneaux(&ctx, ecran, zone, en_bas);
-        let pastille = self.pastille_sur_l_ecran(ui, ecran, en_bas);
-        if en_bas {
-            Rect::from_min_max(ecran.min, Pos2::new(ecran.max.x, place.min.y))
-        } else {
-            Rect::from_min_max(ecran.min, Pos2::new(ecran.max.x, pastille.min.y))
+        self.panneaux(&ctx, ecran, zone, place);
+        let pastille = self.pastille_sur_l_ecran(ui, ecran, zone, place);
+        // Un message se lit en bas, au-dessus de ce qui s'y tient.
+        let mut bas = ecran.bottom();
+        for r in [pastille, place] {
+            if r.bottom() > bas - HAUTEUR_D_UN_MESSAGE && r.top() > ecran.center().y {
+                bas = r.top();
+            }
         }
+        Rect::from_min_max(ecran.min, Pos2::new(ecran.max.x, bas))
     }
 
     fn appliquer_sur_l_ecran(&mut self, ctx: &egui::Context, evenements: Vec<Evenement>) {
@@ -549,35 +590,21 @@ impl Appli {
         }
     }
 
-    /// Les tampons, quand leur outil est en main, et le masquage assisté : sur le côté que la
-    /// zone laisse le plus libre, pleins — on y lit des listes.
-    fn panneaux(&mut self, ctx: &egui::Context, ecran: Rect, zone: Rect, en_bas: bool) {
+    /// Les tampons, quand leur outil est en main, et le masquage assisté : contre la zone, du
+    /// côté qu'elle laisse le plus libre, pleins — on y lit des listes.
+    fn panneaux(&mut self, ctx: &egui::Context, ecran: Rect, zone: Rect, barre: Rect) {
         let tampons = self.outil == Outil::Tampon;
         if !tampons && self.masquage.is_none() {
             return;
         }
         let j = apparence::jetons(ctx);
-        let (haut, bas) = (
-            HAUT_DE_LA_BARRE
-                + if en_bas {
-                    0.0
-                } else {
-                    flottant::COTE + flottant::MARGE
-                },
-            BAS_DE_LA_CONSIGNE + flottant::COTE + flottant::MARGE,
-        );
-        let hauteur = (ecran.height() - haut - bas).clamp(160.0, 560.0);
         let libre_a_droite = ecran.right() - zone.right() >= zone.left() - ecran.left();
         let montrer =
             |nom: &str, largeur: f32, a_droite: bool, contenu: &mut dyn FnMut(&mut egui::Ui)| {
-                let x = if a_droite {
-                    ecran.right() - flottant::MARGE - largeur
-                } else {
-                    ecran.left() + flottant::MARGE
-                };
+                let place = place_du_panneau(ecran, zone, barre, largeur, a_droite);
                 egui::Area::new(Id::unique(("panneau-sur-l-ecran", nom)))
                     .order(Order::Middle)
-                    .fixed_pos(Pos2::new(x, ecran.top() + haut))
+                    .fixed_pos(place.min)
                     .constrain(false)
                     .show(ctx, |ui| {
                         Frame::new()
@@ -586,8 +613,8 @@ impl Appli {
                             .corner_radius(CornerRadius::same(flottant::ARRONDI_PASTILLE))
                             .inner_margin(Margin::same(1))
                             .show(ui, |ui| {
-                                ui.set_min_size(Vec2::new(largeur, hauteur));
-                                ui.set_max_size(Vec2::new(largeur, hauteur));
+                                ui.set_min_size(place.size());
+                                ui.set_max_size(place.size());
                                 contenu(ui);
                             });
                     });
@@ -622,7 +649,7 @@ impl Appli {
     /// La pastille : la taille de ce qu'on garde, le nombre d'annotations, et les touches.
     /// Elle ne se clique pas, et s'efface sous le pointeur et pendant un geste : on annote
     /// aussi ce qu'elle couvre. Rend sa place.
-    fn pastille_sur_l_ecran(&self, ui: &egui::Ui, ecran: Rect, barre_en_bas: bool) -> Rect {
+    fn pastille_sur_l_ecran(&self, ui: &egui::Ui, ecran: Rect, sur: Rect, barre: Rect) -> Rect {
         let (Some(c), Some(session)) = (&self.capture, &self.session) else {
             return ecran;
         };
@@ -653,12 +680,11 @@ impl Appli {
             galee.size().x + 2.0 * RETRAIT,
             (galee.size().y + 14.0).max(flottant::HAUTEUR_PASTILLE),
         );
-        let y = if barre_en_bas {
-            ecran.top() + HAUT_DE_LA_BARRE
-        } else {
-            ecran.bottom() - BAS_DE_LA_CONSIGNE - taille.y
-        };
-        let place = Rect::from_min_size(Pos2::new(ecran.center().x - taille.x / 2.0, y), taille);
+        let utile = Rect::from_min_max(
+            Pos2::new(ecran.left(), ecran.top() + HAUT_DE_LA_BARRE),
+            Pos2::new(ecran.right(), ecran.bottom() - BAS_DE_LA_CONSIGNE),
+        );
+        let place = flottant::place_de_la_pastille(utile, barre, sur, taille);
         let pointeur = ui.ctx().pointer_latest_pos();
         let gene =
             c.edition.geste_en_cours() || pointeur.is_some_and(|p| place.expand(24.0).contains(p));
@@ -959,13 +985,6 @@ mod tests {
             assert!(banc.annotations().is_empty(), "un trait depuis {de:?}");
         }
         banc.appli.choisir_outil(Outil::Rectangle);
-        let espace = |pressed| Event::Key {
-            key: Key::Space,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-        };
         banc.passe(vec![espace(true)]);
         banc.passe(vec![]);
         assert_eq!(banc.barre(), None);
@@ -975,6 +994,96 @@ mod tests {
         banc.passe(vec![espace(false)]);
         banc.passe(vec![]);
         assert!(banc.barre().is_some());
+    }
+
+    fn espace(pressed: bool) -> Event {
+        Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// L'issue #87 : Espace tenu, un glisser déplace la zone, quel que soit l'outil et d'où
+    /// qu'il parte ; il ne trace rien, ne change pas sa taille, et s'annule. Relâcher Espace
+    /// avant le bouton ne l'interrompt pas.
+    #[test]
+    fn espace_tenu_un_glisser_deplace_la_zone() {
+        let (dedans, dehors, poignee) =
+            (pos2(420.0, 300.0), pos2(120.0, 100.0), pos2(707.0, 457.0));
+        for outil in outils() {
+            for de in [dedans, dehors, poignee] {
+                let mut banc = Banc::ouvrir(ZONE);
+                banc.appli.choisir_outil(outil);
+                banc.passe(vec![espace(true)]);
+                banc.glisser(de, de + vec2(60.0, -40.0));
+                banc.passe(vec![espace(false)]);
+                assert!(banc.annotations().is_empty(), "{outil:?} depuis {de:?}");
+                let attendue = RectPx {
+                    x: ZONE.x + 120,
+                    y: ZONE.y - 80,
+                    ..ZONE
+                };
+                assert_eq!(banc.zone(), attendue, "{outil:?} depuis {de:?}");
+                banc.touche(Key::Z, Modifiers::COMMAND);
+                assert_eq!(banc.zone(), ZONE, "{outil:?} : ça s'annule");
+            }
+        }
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.passe(vec![Event::PointerMoved(dedans)]);
+        banc.passe(vec![espace(true)]);
+        banc.passe(vec![Banc::bouton(dedans, true)]);
+        banc.passe(vec![Event::PointerMoved(dedans + vec2(30.0, 0.0))]);
+        banc.passe(vec![espace(false)]);
+        let fin = dedans + vec2(50.0, 10.0);
+        banc.passe(vec![Event::PointerMoved(fin)]);
+        banc.passe(vec![Banc::bouton(fin, false)]);
+        assert_eq!((banc.zone().x, banc.zone().y), (ZONE.x + 100, ZONE.y + 20));
+        assert!(banc.annotations().is_empty());
+    }
+
+    /// Ce qu'on a annoté montre quelque chose de l'écran : déplacer la zone ne l'en décolle pas.
+    #[test]
+    fn deplacer_la_zone_laisse_les_annotations_sur_l_ecran() {
+        let mut banc = annote();
+        let avant = banc.annotations().to_vec();
+        banc.passe(vec![espace(true)]);
+        banc.glisser(pos2(420.0, 300.0), pos2(450.0, 320.0));
+        banc.passe(vec![espace(false)]);
+        assert_eq!((banc.zone().x, banc.zone().y), (ZONE.x + 60, ZONE.y + 40));
+        assert_eq!(banc.annotations(), avant);
+    }
+
+    /// L'issue #87 : la barre se tient contre la zone, pas au bord de l'écran. Elle la suit
+    /// quand on la déplace ou qu'on la retaille, et s'efface le temps du geste.
+    #[test]
+    fn la_barre_suit_la_zone() {
+        let contre = |banc: &Banc| {
+            let z = banc.zone();
+            let (haut, bas) = (z.y as f32 / 2.0, (z.y + z.hauteur) as f32 / 2.0);
+            let barre = banc.barre().expect("la barre");
+            let ecart = (barre.top() - bas).max(haut - barre.bottom());
+            assert!((0.0..=30.0).contains(&ecart), "{barre:?} pour {z:?}");
+        };
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.passe(vec![]);
+        contre(&banc);
+        banc.passe(vec![espace(true)]);
+        banc.glisser(pos2(420.0, 300.0), pos2(420.0, 420.0));
+        banc.passe(vec![espace(false)]);
+        banc.passe(vec![]);
+        contre(&banc);
+        let coin = pos2(700.0, (banc.zone().y + banc.zone().hauteur) as f32 / 2.0);
+        banc.passe(vec![Event::PointerMoved(coin)]);
+        banc.passe(vec![Banc::bouton(coin, true)]);
+        banc.passe(vec![Event::PointerMoved(coin - vec2(20.0, 60.0))]);
+        banc.passe(vec![Event::PointerMoved(coin - vec2(40.0, 120.0))]);
+        assert_eq!(banc.barre(), None, "pendant le geste");
+        banc.passe(vec![Banc::bouton(coin - vec2(40.0, 120.0), false)]);
+        banc.passe(vec![]);
+        contre(&banc);
     }
 
     /// Changer d'outil change ses menus, pas la place des outils.
@@ -993,19 +1102,24 @@ mod tests {
         }
     }
 
-    /// La barre s'écarte de la zone tant qu'un bord de l'écran est libre.
+    /// Un panneau se tient contre la zone, dans l'écran, et jamais sous la barre.
     #[test]
-    fn la_barre_laisse_la_zone_libre() {
-        let ecran = Rect::from_min_size(Pos2::ZERO, ECRAN);
-        let place = |zone| place_de_la_barre(ecran, zone, 600.0);
-        let libre = Rect::from_min_max(pos2(300.0, 200.0), pos2(700.0, 450.0));
-        assert!(!place(libre).1);
-        let en_haut = Rect::from_min_max(pos2(300.0, 20.0), pos2(700.0, 450.0));
-        let (barre, en_bas) = place(en_haut);
-        assert!(en_bas && !barre.intersects(en_haut), "{barre:?}");
-        let en_bas = Rect::from_min_max(pos2(300.0, 200.0), pos2(700.0, 690.0));
-        assert!(!place(en_bas).1);
-        assert!(!place(ecran).1, "elle ne peut s'écarter : en haut");
+    fn un_panneau_ne_passe_pas_sous_la_barre() {
+        let ecran = Rect::from_min_size(Pos2::ZERO, vec2(2560.0, 1440.0));
+        for (x, y, l, h) in [
+            (900.0, 500.0, 400.0, 300.0),
+            (20.0, 60.0, 300.0, 200.0),
+            (2200.0, 1100.0, 340.0, 320.0),
+            (0.0, 0.0, 2560.0, 1440.0),
+        ] {
+            let zone = Rect::from_min_size(pos2(x, y), vec2(l, h));
+            let barre = flottant::contre_la_zone(utile(ecran), zone, vec2(1100.0, flottant::COTE));
+            for a_droite in [false, true] {
+                let p = place_du_panneau(ecran, zone, barre, 300.0, a_droite);
+                assert!(ecran.contains_rect(p), "{p:?} pour {zone:?}");
+                assert!(!p.intersects(barre), "{p:?} sous {barre:?}");
+            }
+        }
     }
 
     /// Les quatre sorties, au clavier.

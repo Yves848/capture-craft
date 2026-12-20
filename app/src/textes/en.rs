@@ -345,8 +345,8 @@ pub static TEXTES: Textes = Textes {
         texte: "Text",
         consigne_zone: |ctrl| {
             format!(
-                "Draw a region · ⇧: a square · {ctrl}: clipboard only · L: the last one · Esc to \
-                 cancel"
+                "Draw a region · ⇧: a square · Space while drawing: move it · {ctrl}: clipboard \
+                 only · L: the last one · Esc to cancel"
             )
         },
         consigne_fenetre: |ctrl| format!("Click a window · {ctrl}: clipboard only · Esc to cancel"),
@@ -359,7 +359,7 @@ pub static TEXTES: Textes = Textes {
         consigne_taille: |ctrl| {
             format!("Click to capture this size · {ctrl}: clipboard only · Esc to cancel")
         },
-        consigne_posee: "Handles: resize · Arrows: 1 px, ⇧ 10 · Enter or click: capture · Esc to cancel",
+        consigne_posee: "Handles: resize · Space and drag: move · Arrows: 1 px, ⇧ 10 · Enter or click: capture · Esc to cancel",
         sans_derniere: "No region to reuse yet · Esc to cancel",
         libre: "Free",
         largeur: "width",
@@ -372,7 +372,7 @@ pub static TEXTES: Textes = Textes {
         enregistrer: "File in the library, and close",
         epingler: "File in the library, and pin the image where it is",
         fermer: "Close without keeping anything",
-        consigne: "Enter: copy · Esc: close · Space: see underneath",
+        consigne: "Enter: copy · Esc: close · Space: move the region, see underneath",
         aplaties: "The edge cuts an annotation: they will all be merged into the image",
     },
     accueil: Accueil {

@@ -5,8 +5,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Espace** tenue, un glisser déplace la zone de capture sans changer sa taille : pendant qu’on
+  l’annote, quel que soit l’outil, pendant qu’on la trace, comme après ⇧⌘4 sous macOS, et sur la
+  zone que rappelle **L**. Pendant un tracé ou sur cette zone, Espace ne passe plus à la fenêtre ;
+  **W** y mène toujours. ADR 0064 — #87.
+
 ### Modifié
 
+- La barre des outils se tient contre la zone qu’on annote, et la suit, au lieu de rester au bord de
+  l’écran. Les tampons et le masquage assisté s’ouvrent aussi à côté d’elle. ADR 0064 — #87.
 - Les boutons de la sélection, de l'annotation sur l'écran et de l'éditeur ont de nouvelles icônes :
   de petits objets en volume et en couleurs, avec une version pour le thème sombre. Sur l'écran figé,
   les boutons ne sont plus translucides, et une ombre les détache de ce qu'ils couvrent. L'outil en

@@ -40,6 +40,51 @@ pub const ARRONDI_PASTILLE: u8 = 10;
 /// Le côté d'une poignée, et l'écart entre son centre et le bord qu'elle tire.
 pub const POIGNEE: f32 = 12.0;
 pub const RETRAIT_DE_LA_POIGNEE: f32 = 7.0;
+/// Entre une zone et les contrôles qui se tiennent contre elle : ses poignées, et un peu d'air.
+pub const ECART_DE_LA_ZONE: f32 = RETRAIT_DE_LA_POIGNEE + POIGNEE;
+
+// --- La place, sur l'écran figé ----------------------------------------------------------------
+
+/// Où se tient une barre de `taille` qui sert `zone` (issue #87) : contre elle et centrée sur
+/// elle, dessous, ou dessus si le bas manque. `utile` est ce que la barre peut occuper de
+/// l'écran. Une zone qui tient toute la hauteur a forcément la barre sur elle : en haut. Sans
+/// zone — vide, ou pas encore connue —, en haut aussi, au milieu.
+pub fn contre_la_zone(utile: Rect, zone: Rect, taille: Vec2) -> Rect {
+    let taille = Vec2::new(taille.x.min(utile.width()), taille.y);
+    let (centre, y) = if zone.is_finite() && zone.is_positive() {
+        let dessous = zone.bottom() + ECART_DE_LA_ZONE;
+        let dessus = zone.top() - ECART_DE_LA_ZONE - taille.y;
+        let y = if dessous + taille.y <= utile.bottom() {
+            dessous.max(utile.top())
+        } else if dessus >= utile.top() {
+            dessus
+        } else {
+            utile.top()
+        };
+        (zone.center().x, y)
+    } else {
+        (utile.center().x, utile.top())
+    };
+    let gauche = (centre - taille.x / 2.0)
+        .min(utile.right() - taille.x)
+        .max(utile.left());
+    Rect::from_min_size(egui::pos2(gauche, y), taille)
+}
+
+/// Où se tient la pastille de texte, de `taille`, au milieu de l'écran : en bas de `utile`, ou
+/// en haut, du côté que ni la barre ni la zone ne prennent. La zone cède la première : la
+/// pastille s'efface devant le geste, la barre non.
+pub fn place_de_la_pastille(utile: Rect, barre: Rect, zone: Rect, taille: Vec2) -> Rect {
+    let x = utile.center().x - taille.x / 2.0;
+    let en = |y: f32| Rect::from_min_size(egui::pos2(x, y), taille);
+    let cotes = [en(utile.bottom() - taille.y), en(utile.top())];
+    let libre_de = |r: Rect, de: Rect| !r.intersects(de.expand(4.0));
+    cotes
+        .into_iter()
+        .find(|r| libre_de(*r, barre) && libre_de(*r, zone))
+        .or_else(|| cotes.into_iter().find(|r| libre_de(*r, barre)))
+        .unwrap_or(cotes[0])
+}
 
 // --- Les teintes ---------------------------------------------------------------------------
 
@@ -473,6 +518,38 @@ mod tests {
                 [false, true]
                     .map(|sombre| (format!("{s:?} sombre={sombre}"), Jetons::releves(s, sombre)))
             })
+    }
+
+    /// L'issue #87 : sur un grand écran, la barre se tient contre la zone, dans l'écran, sans la
+    /// toucher tant qu'un côté est libre ; la pastille ne passe jamais dessous.
+    #[test]
+    fn la_barre_se_tient_contre_la_zone() {
+        let utile = Rect::from_min_max(egui::pos2(0.0, 48.0), egui::pos2(2560.0, 1428.0));
+        let taille = Vec2::new(1100.0, COTE);
+        let zone = |x, y, l, h| Rect::from_min_size(egui::pos2(x, y), Vec2::new(l, h));
+        for (z, dessous) in [
+            (zone(900.0, 500.0, 400.0, 300.0), true),
+            (zone(0.0, 0.0, 200.0, 100.0), true),
+            (zone(2400.0, 1200.0, 160.0, 240.0), false),
+            (zone(0.0, 300.0, 2560.0, 1140.0), false),
+        ] {
+            let b = contre_la_zone(utile, z, taille);
+            assert!(utile.contains_rect(b), "{b:?}");
+            let ecart = if dessous {
+                b.top() - z.bottom()
+            } else {
+                z.top() - b.bottom()
+            };
+            assert_eq!(ecart, ECART_DE_LA_ZONE, "{b:?} pour {z:?}");
+            let centre = z.center().x.clamp(550.0, 2560.0 - 550.0);
+            assert_eq!(b.center().x, centre);
+            let p = place_de_la_pastille(utile, b, z, Vec2::new(600.0, HAUTEUR_PASTILLE));
+            assert!(!p.intersects(b), "{p:?} sur {b:?}");
+        }
+        for sans in [Rect::NOTHING, zone(0.0, 0.0, 2560.0, 1440.0)] {
+            let b = contre_la_zone(utile, sans, taille);
+            assert_eq!((b.top(), b.center().x), (48.0, 1280.0), "{sans:?}");
+        }
     }
 
     /// Les états d'un bouton qu'on peut presser.

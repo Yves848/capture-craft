@@ -3760,11 +3760,23 @@ impl Appli {
             m.basculer(i);
             clic_consomme = true;
         }
+        // Espace tenu, la zone se déplace, d'où que parte le geste et quel que soit l'outil
+        // (issue #87). Un écran gardé entier n'a nulle part où aller : on y annote ce que
+        // couvraient les contrôles.
+        let zone_a_la_main = self.session.as_ref().is_some_and(|s| s.dessous())
+            && edition.document().rognage.is_some()
+            && !edition.lasso_en_cours();
         if sur_l_ecran
             && !clic_consomme
             && let Some(p) = depart
         {
-            if reponse.drag_started() && sur_une_poignee.is_some() {
+            if zone_a_la_main && (reponse.drag_started() || reponse.clicked()) {
+                clic_consomme = true;
+                if reponse.drag_started() {
+                    edition.abandonner_geste();
+                    edition.saisir_la_zone(vers_image(p));
+                }
+            } else if reponse.drag_started() && sur_une_poignee.is_some() {
                 edition.abandonner_geste();
                 edition.saisir_le_rognage(sur_une_poignee, vers_image(p));
                 clic_consomme = true;
@@ -3924,8 +3936,10 @@ impl Appli {
                 ctx.set_cursor_icon(CursorIcon::PointingHand);
             }
         }
-        if main_tenue {
+        if main_tenue || (sur_l_ecran && edition.rognage_saisi() == Some(SaisieDuRognage::Dedans)) {
             ctx.set_cursor_icon(CursorIcon::Grabbing);
+        } else if zone_a_la_main && !edition.geste_en_cours() {
+            ctx.set_cursor_icon(CursorIcon::Grab);
         } else if espace && survolee {
             ctx.set_cursor_icon(CursorIcon::Grab);
         }
