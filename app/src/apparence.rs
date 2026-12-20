@@ -103,7 +103,7 @@ pub const CAPSULE: u8 = u8::MAX;
 impl Mesures {
     pub const MACOS: Mesures = Mesures {
         bouton: Vec2::new(30.0, 30.0),
-        icone: 18.0,
+        icone: 20.0,
         hauteur_bouton: 30.0,
         arrondi: 8,
         arrondi_fenetre: 14,
@@ -116,7 +116,7 @@ impl Mesures {
         grand_titre: 17.0,
         dialogue: Dialogue::Alerte,
         barre_fondue: true,
-        largeur_min_editeur: 920.0,
+        largeur_min_editeur: 1050.0,
     };
 
     /// Windows 11, d'après Fluent 2 : Segoe UI Variable à 14 px, titre à 20.
@@ -128,7 +128,7 @@ impl Mesures {
         grand_titre: 20.0,
         dialogue: Dialogue::Contenu,
         barre_fondue: false,
-        largeur_min_editeur: 860.0,
+        largeur_min_editeur: 970.0,
         ..Mesures::MACOS
     };
 
@@ -136,7 +136,7 @@ impl Mesures {
     pub const LINUX: Mesures = Mesures {
         texte: 14.67,
         dialogue: Dialogue::Adwaita,
-        largeur_min_editeur: 840.0,
+        largeur_min_editeur: 970.0,
         ..Mesures::WINDOWS
     };
 
@@ -149,7 +149,7 @@ impl Mesures {
     }
 }
 
-/// Une fenêtre dont la tête est dessinée — la bibliothèque, les réglages, l'accueil. Sous
+/// Une fenêtre de l'application : sa tête est dessinée. Sous
 /// macOS, son contenu passe sous la barre de titre, dont il ne reste que les boutons
 /// (`plateforme`) ; ailleurs, le système garde sa barre de titre.
 pub fn barre_de_titre(fenetre: egui::ViewportBuilder) -> egui::ViewportBuilder {
@@ -193,11 +193,13 @@ pub struct Jetons {
     pub texte_second: Color32,
     /// Le texte et les icônes d'un contrôle désactivé, seuls dispensés de contraste.
     pub texte_eteint: Color32,
+    /// Une icône au repos : un seul gris, pour toutes.
+    pub icone: Color32,
     /// Les voiles d'un bouton discret survolé, puis pressé.
     pub survol: Color32,
     pub presse: Color32,
-    /// Ce qui est choisi — l'outil en main, une rangée, une capture, un segment : le bleu que
-    /// [`Jetons::fond_choisi`] mêle au fond, et son bord.
+    /// L'outil en main, le style en vigueur : ce bleu, plein. Une capture choisie, un champ qui a
+    /// le clavier : un trait de celui-là.
     pub choisi: Color32,
     pub bord_du_choisi: Color32,
     /// Le bleu des contrôles : un interrupteur, un curseur, le champ qui a le clavier.
@@ -231,16 +233,17 @@ impl Jetons {
     /// trois systèmes et quel que soit leur thème.
     pub const NUIT: Jetons = Jetons {
         chrome: rvb(0x161a2a),
-        toile: rvb(0x101422),
-        filet: rvb(0x373a48),
+        toile: rvb(0x0b0e17),
+        filet: rvb(0x282c3c),
         bord: rvb(0x505466),
         texte: Color32::WHITE,
-        texte_second: rvb(0xbfc7db),
-        texte_eteint: rvb(0x6b7288),
+        texte_second: rvb(0x98a2bd),
+        texte_eteint: rvb(0x59617a),
+        icone: rvb(0xc3cbdf),
         survol: Color32::from_rgba_premultiplied(18, 18, 18, 18),
         presse: Color32::from_rgba_premultiplied(36, 36, 36, 36),
-        choisi: rvb(0x1f75e0),
-        bord_du_choisi: rvb(0x63bdff),
+        choisi: rvb(0x2d74dc),
+        bord_du_choisi: rvb(0x3b93ff),
         accent: rvb(0x1679f6),
         accent_survol: rvb(0x2b86f8),
         accent_presse: rvb(0x0866ed),
@@ -249,22 +252,17 @@ impl Jetons {
         reussite: rvb(0x61e8b5),
         erreur: rvb(0xff8a8a),
         ombre_capture: Color32::from_black_alpha(130),
-        champ: rvb(0x262b3c),
-        bord_champ: rvb(0x3f4455),
-        groupe: rvb(0x262b3c),
-        bloc: rvb(0x1d2131),
-        fenetre: rvb(0x1b2032),
+        champ: rvb(0x212536),
+        bord_champ: rvb(0x343a4e),
+        groupe: rvb(0x272c3e),
+        bloc: rvb(0x141826),
+        fenetre: rvb(0x1e2438),
     };
 
-    /// Le fond de ce qui est choisi dans une liste ou une grille, posé sur `dessous`.
+    /// Le fond d'une rangée choisie dans une liste, posé sur `dessous` : un ton plus clair, sans
+    /// couleur. Son nom, gras, le dit aussi.
     pub fn fond_choisi(&self, dessous: Color32) -> Color32 {
-        melange(dessous, self.choisi, 0.34)
-    }
-
-    /// Le bord de ce qui est choisi dans une liste ou une grille : il se voit aussi sans
-    /// distinguer les couleurs.
-    pub fn trait_du_choisi(&self) -> Stroke {
-        Stroke::new(1.0, self.bord_du_choisi.gamma_multiply(0.33))
+        melange(dessous, Color32::WHITE, 0.10)
     }
 }
 
@@ -581,6 +579,9 @@ pub fn ombre_de_fenetre(m: &Mesures) -> Shadow {
 
 fn visuels(j: &Jetons, m: &Mesures) -> Visuals {
     let mut v = Visuals::dark();
+    // Caler les lettres sur les pixels les étire : à une fois leur taille, un corps de 14 y gagne
+    // un pixel de haut et se serre. Elles gardent leur dessin, comme sous macOS.
+    v.text_options.font_hinting = false;
     let arrondi = CornerRadius::same(m.arrondi);
     v.panel_fill = j.chrome;
     v.window_fill = j.fenetre;

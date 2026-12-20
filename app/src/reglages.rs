@@ -61,7 +61,7 @@ const DELAI_D_ENREGISTREMENT: Duration = Duration::from_millis(600);
 /// La capture inventée de l'aperçu.
 const EXEMPLE: (u32, u32) = (1280, 800);
 /// La hauteur d'une rubrique ; la place de sa tuile avant son nom, et l'air après lui.
-const RUBRIQUE: f32 = 40.0;
+const RUBRIQUE: f32 = 38.0;
 const AVANT_LE_NOM: f32 = 45.0;
 const APRES_LE_NOM: f32 = 8.0;
 /// L'air des rubriques, de part et d'autre de leur colonne.
@@ -142,18 +142,19 @@ impl Rubrique {
         }
     }
 
-    fn icone(self) -> Icone {
+    fn icone(self) -> (Icone, Color32) {
+        use flottant::{BLEU, GRIS, MENTHE, SARCELLE, VIOLET};
         match self {
-            Rubrique::Langue => Icone::Phylactere,
-            Rubrique::MisesAJour => Icone::Enregistrer,
-            Rubrique::Captures => Icone::Viseur,
-            Rubrique::Cadre => Icone::Cadre,
-            Rubrique::ApresLaCapture => Icone::CopierEtFermer,
-            Rubrique::Prereglages => Icone::Numero,
-            Rubrique::Themes => Icone::Theme,
-            Rubrique::Vignette => Icone::Fenetre,
-            Rubrique::Filigrane => Icone::Tampon,
-            Rubrique::TexteReconnu => Icone::Texte,
+            Rubrique::Langue => (Icone::Phylactere, VIOLET),
+            Rubrique::MisesAJour => (Icone::Enregistrer, MENTHE),
+            Rubrique::Captures => (Icone::Viseur, BLEU),
+            Rubrique::Cadre => (Icone::Cadre, SARCELLE),
+            Rubrique::ApresLaCapture => (Icone::CopierEtFermer, BLEU),
+            Rubrique::Prereglages => (Icone::Numero, MENTHE),
+            Rubrique::Themes => (Icone::Theme, VIOLET),
+            Rubrique::Vignette => (Icone::Fenetre, BLEU),
+            Rubrique::Filigrane => (Icone::Tampon, GRIS),
+            Rubrique::TexteReconnu => (Icone::Texte, VIOLET),
         }
     }
 }
@@ -492,18 +493,16 @@ impl FenetreDesReglages {
         }
         self.suivre_la_configuration();
         plateforme::fondre_les_barres_de_titre();
-        let j = apparence::jetons();
+        flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
         egui::Panel::left("rubriques-des-reglages")
             .exact_size(largeur_des_rubriques(apparence::mesures()))
             .resizable(false)
-            .frame(
-                Frame::new()
-                    .fill(j.chrome)
-                    .inner_margin(Margin::symmetric(AIR_DES_RUBRIQUES as i8, 0)),
-            )
+            .show_separator_line(false)
+            .frame(Frame::new().inner_margin(Margin::symmetric(AIR_DES_RUBRIQUES as i8, 0)))
             .show(ui, |ui| self.rubriques(ui));
+        flottant::poser_la_toile(ui.painter(), ui.available_rect_before_wrap(), false);
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(j.toile))
+            .frame(Frame::new())
             .show(ui, |ui| self.page(ui));
 
         self.recevoir_le_logo(&ctx);
@@ -539,11 +538,12 @@ impl FenetreDesReglages {
         for rubrique in Rubrique::TOUTES {
             let choisie = self.rubrique == rubrique;
             let nom = rubrique.nom();
-            let (rect, reponse, t) = composants::rangee(ui, RUBRIQUE, 10, choisie, nom);
+            let (rect, reponse, _) = composants::rangee(ui, RUBRIQUE, 9, choisie, nom);
             let y = rect.center().y;
-            let tuile =
-                Rect::from_center_size(egui::pos2(rect.left() + 21.0, y), Vec2::splat(28.0));
-            flottant::tuile(ui.painter(), tuile, rubrique.icone(), choisie, t);
+            let badge =
+                Rect::from_center_size(egui::pos2(rect.left() + 20.0, y), Vec2::splat(26.0));
+            let (icone, teinte) = rubrique.icone();
+            flottant::badge(ui.painter(), badge, icone, teinte);
             let police = if choisie {
                 apparence::gras(m.texte)
             } else {
@@ -1517,7 +1517,7 @@ fn pourcents(ui: &mut egui::Ui, valeur: &mut f32, (min, max): (f32, f32)) {
 /// La pastille « aucun liseré » : un cercle barré, comme « aucune couleur » sous macOS.
 fn pastille_aucune(ui: &mut egui::Ui, choisie: bool) -> egui::Response {
     let j = apparence::jetons();
-    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
+    let (cadre, reponse) = ui.allocate_exact_size(composants::PASTILLE, Sense::click());
     reponse.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::RadioButton, true, choisie, tr().commun.aucun)
     });
@@ -1529,11 +1529,11 @@ fn pastille_aucune(ui: &mut egui::Ui, choisie: bool) -> egui::Response {
     let biais = Vec2::new(rayon, -rayon) * std::f32::consts::FRAC_1_SQRT_2;
     peintre.line_segment([centre - biais, centre + biais], Stroke::new(1.5, j.erreur));
     if choisie {
-        peintre.circle_stroke(centre, 10.6, Stroke::new(2.0, j.accent));
+        peintre.circle_stroke(centre, 12.0, Stroke::new(2.0, Color32::WHITE));
     } else if t > 0.0 {
         peintre.circle_stroke(
             centre,
-            10.6,
+            12.0,
             Stroke::new(1.0, j.texte_second.gamma_multiply(t)),
         );
     }

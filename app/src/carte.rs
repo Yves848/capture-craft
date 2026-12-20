@@ -435,7 +435,7 @@ pub fn carte_de_lecture(
             let galee = peintre.layout_job(tache);
             if echec {
                 let carre = Rect::from_min_size(page.min, Vec2::splat(icone));
-                icones::dessiner(&peintre, carre, Icone::Alerte, j.erreur, j.fenetre, 0.0);
+                icones::dessiner(&peintre, carre, Icone::Alerte, j.erreur, j.fenetre);
             }
             peintre.galley(pos2(page.min.x + icone + ecart, page.min.y), galee, j.texte);
         }
@@ -577,7 +577,6 @@ pub(crate) fn rond(ui: &mut Ui, id: Id, place: Rect, icone: Icone, nom: &str, t:
         icone,
         Color32::from_white_alpha((255.0 * t) as u8),
         fond,
-        0.0,
     );
     if reponse.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -619,7 +618,7 @@ pub(crate) fn bandeau(ui: &Ui, carte: Rect, texte: &str, echec: bool, t: f32) {
     if echec {
         let carre =
             Rect::from_min_size(pos2(x, bande.center().y - icone / 2.0), Vec2::splat(icone));
-        icones::dessiner(peintre, carre, Icone::Alerte, j.erreur, Color32::BLACK, 0.0);
+        icones::dessiner(peintre, carre, Icone::Alerte, j.erreur, Color32::BLACK);
         x += icone + 6.0;
     }
     peintre.galley(

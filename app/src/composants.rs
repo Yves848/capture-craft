@@ -43,13 +43,13 @@ pub fn relancer(ctx: &egui::Context, cible: bool, t: f32) {
     }
 }
 
-/// Un carré d'icône centré dans `cadre`, calé sur les pixels de l'écran.
-pub fn cadre_d_icone(ui: &Ui, cadre: Rect, cote: f32, presse: f32) -> Rect {
+/// Le cadre d'une icône de `taille`, au milieu de `cadre` et calé sur les pixels de l'écran.
+pub fn cadre_d_icone(ui: &Ui, cadre: Rect, taille: Vec2, presse: f32) -> Rect {
     let ppp = ui.ctx().pixels_per_point();
-    let cote = cote * (1.0 - 0.08 * presse);
-    let coin = cadre.center() - Vec2::splat(cote / 2.0);
+    let taille = taille * (1.0 - 0.08 * presse);
+    let coin = cadre.center() - taille / 2.0;
     let coin = egui::pos2((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
-    Rect::from_min_size(coin, Vec2::splat(cote))
+    Rect::from_min_size(coin, taille)
 }
 
 pub fn enfoncement(ui: &Ui, reponse: &Response, permis: bool) -> f32 {
@@ -111,63 +111,28 @@ fn icone_confirmee(ctx: &egui::Context, cle: Option<Id>, icone: Icone) -> (Icone
     (Icone::Coche, t)
 }
 
-/// Dessine une icône, ou la coche qui la remplace un instant.
+/// Dessine une icône de `taille`, ou la coche qui la remplace un instant.
 #[allow(clippy::too_many_arguments)]
 pub fn dessiner_icone(
     ui: &Ui,
     cle: Option<Id>,
     cadre: Rect,
-    cote: f32,
+    taille: Vec2,
     presse: f32,
     icone: Icone,
     couleur: Color32,
     fond: Color32,
-    t: f32,
-) {
-    dessiner_ou_confirmer(
-        ui,
-        cle,
-        cadre,
-        cote,
-        presse,
-        icone,
-        couleur,
-        fond,
-        |carre| {
-            icones::dessiner(ui.painter(), carre, icone, couleur, fond, t);
-        },
-    );
-}
-
-/// Comme [`dessiner_icone`], l'icône dessinée par `dessin` dans le carré qu'on lui donne : la
-/// coche est de `couleur`.
-#[allow(clippy::too_many_arguments)]
-pub fn dessiner_ou_confirmer(
-    ui: &Ui,
-    cle: Option<Id>,
-    cadre: Rect,
-    cote: f32,
-    presse: f32,
-    icone: Icone,
-    couleur: Color32,
-    fond: Color32,
-    dessin: impl FnOnce(Rect),
 ) {
     let (montree, coche) = icone_confirmee(ui.ctx(), cle, icone);
     // Un bouton dont l'icône est une coche la montre comme une autre.
     if montree != icone {
         let echelle = 0.7 + 0.3 * coche.clamp(0.0, 1.2);
-        let carre = cadre_d_icone(ui, cadre, cote * echelle, 0.0);
-        icones::dessiner(
-            ui.painter(),
-            carre,
-            Icone::Coche,
-            couleur.gamma_multiply(coche.clamp(0.0, 1.0)),
-            fond,
-            0.0,
-        );
+        let carre = cadre_d_icone(ui, cadre, taille * echelle, 0.0);
+        let couleur = couleur.gamma_multiply(coche.clamp(0.0, 1.0));
+        icones::dessiner(ui.painter(), carre, Icone::Coche, couleur, fond);
     } else {
-        dessin(cadre_d_icone(ui, cadre, cote, presse));
+        let carre = cadre_d_icone(ui, cadre, taille, presse);
+        icones::dessiner(ui.painter(), carre, icone, couleur, fond);
     }
 }
 
@@ -200,19 +165,23 @@ pub fn bouton_icone(
         .survol
         .lerp_to_gamma(j.presse, presse)
         .gamma_multiply(t.max(presse));
-    let (dessous, bord) = if actif {
-        (j.fond_choisi(j.chrome), j.trait_du_choisi())
+    let dessous = if actif {
+        j.fond_choisi(j.chrome)
     } else {
-        (j.chrome, Stroke::NONE)
+        j.chrome
     };
     let fond = pose_sur(dessous, voile);
     if actif || t > 0.0 || presse > 0.0 {
         let arrondi = CornerRadius::same(m.arrondi);
-        ui.painter()
-            .rect(cadre, arrondi, fond, bord, StrokeKind::Inside);
+        ui.painter().rect_filled(cadre, arrondi, fond);
     }
-    let couleur = if permis { j.texte } else { j.texte_eteint };
-    dessiner_icone(ui, None, cadre, m.icone, presse, icone, couleur, fond, t);
+    let couleur = match (permis, actif) {
+        (false, _) => j.texte_eteint,
+        (true, true) => j.texte,
+        (true, false) => apparence::melange(j.icone, j.texte, t),
+    };
+    let taille = Vec2::splat(m.icone);
+    dessiner_icone(ui, None, cadre, taille, presse, icone, couleur, fond);
     infobulle(reponse, nom, raccourci)
 }
 
@@ -238,7 +207,7 @@ pub fn ligne_coupee(
 }
 
 /// Une rangée qu'on presse, large de ce qui est offert : une rubrique, un projet, une action.
-/// Choisie, elle a un fond et un bord bleus. Rend aussi l'avancement de son survol, pour ce
+/// Choisie, elle a un fond plus clair. Rend aussi l'avancement de son survol, pour ce
 /// qu'on y peint.
 pub fn rangee(
     ui: &mut Ui,
@@ -256,8 +225,8 @@ pub fn rangee(
     (cadre, reponse, t)
 }
 
-/// Le fond de ce qui se choisit, posé sur `dessous` : bleu et bordé s'il l'est, un voile au
-/// survol sinon.
+/// Le fond de ce qui se choisit, posé sur `dessous` : plus clair s'il l'est, un voile au survol
+/// sinon.
 pub fn fond_de_rangee(
     peintre: &egui::Painter,
     cadre: Rect,
@@ -269,8 +238,7 @@ pub fn fond_de_rangee(
     let j = apparence::jetons();
     let coins = CornerRadius::same(arrondi);
     if choisie {
-        let (fond, bord) = (j.fond_choisi(dessous), j.trait_du_choisi());
-        peintre.rect(cadre, coins, fond, bord, StrokeKind::Inside);
+        peintre.rect_filled(cadre, coins, j.fond_choisi(dessous));
     }
     if survol > 0.0 {
         peintre.rect_filled(cadre, coins, j.survol.gamma_multiply(survol * 0.7));
@@ -298,6 +266,7 @@ pub fn ligne_de_menu(
     coche: bool,
     permis: bool,
     nom: &str,
+    raccourci: Option<&str>,
 ) -> Response {
     let j = apparence::jetons();
     let m = apparence::mesures();
@@ -313,10 +282,16 @@ pub fn ligne_de_menu(
         egui::FontId::proportional(m.texte),
         Color32::PLACEHOLDER,
     );
-    let hauteur = (galee.size().y + 8.0).max(24.0);
+    let touche = raccourci.map(|touche| {
+        let police = egui::FontId::proportional(m.petit);
+        ui.painter()
+            .layout_no_wrap(touche.to_owned(), police, j.texte_second)
+    });
+    let pour_la_touche = touche.as_ref().map_or(0.0, |t| t.size().x + 16.0);
+    let hauteur = (galee.size().y + 8.0).max(28.0);
     // Sa largeur à elle tant qu'egui mesure le menu, qui offre alors 600 points ; ensuite,
     // celle du menu, que prend la plus large : les lignes s'alignent sous le survol.
-    let naturelle = (galee.size().x + 52.0).max(200.0);
+    let naturelle = (galee.size().x + 52.0 + pour_la_touche).max(200.0);
     let largeur = if ui.is_sizing_pass() {
         naturelle
     } else {
@@ -341,13 +316,20 @@ pub fn ligne_de_menu(
     );
     let montree = if coche { Some(Icone::Coche) } else { icone };
     if let Some(i) = montree {
-        icones::dessiner(peintre, case, i, couleur, fond, 0.0);
+        icones::dessiner(peintre, case, i, couleur, fond);
     }
     peintre.galley(
         egui::pos2(cadre.left() + 32.0, cadre.center().y - galee.size().y / 2.0),
         galee,
         couleur,
     );
+    if let Some(touche) = touche {
+        let coin = egui::pos2(
+            cadre.right() - 12.0 - touche.size().x,
+            cadre.center().y - touche.size().y / 2.0,
+        );
+        peintre.galley(coin, touche, j.texte_second);
+    }
     reponse
 }
 
@@ -379,13 +361,16 @@ impl Forme {
     }
 }
 
+/// L'icône d'un bouton de texte.
+const ICONE_D_UN_BOUTON: f32 = 16.0;
+
 fn mesures_du_bouton(ui: &Ui, forme: Forme, avec_icone: bool, texte: &str) -> (f32, f32, f32) {
     let m = apparence::mesures();
     let police = FontId::proportional(m.texte);
     let galee = ui
         .painter()
         .layout_no_wrap(texte.to_owned(), police.clone(), Color32::WHITE);
-    let cote_icone = (m.texte + 3.0).round();
+    let cote_icone = ICONE_D_UN_BOUTON;
     let largeur_icone = if avec_icone { cote_icone + 6.0 } else { 0.0 };
     let retrait = if forme.rayon == apparence::CAPSULE {
         16.0
@@ -410,7 +395,7 @@ fn bouton_texte(
     let j = apparence::jetons();
     let m = apparence::mesures();
     let (largeur, contenu, largeur_icone) = mesures_du_bouton(ui, forme, icone.is_some(), texte);
-    let cote_icone = (m.texte + 3.0).round();
+    let cote_icone = ICONE_D_UN_BOUTON;
     let sens = if permis {
         Sense::click()
     } else {
@@ -449,7 +434,8 @@ fn bouton_texte(
             egui::pos2(x, cadre.center().y - cote_icone / 2.0),
             Vec2::splat(cote_icone),
         );
-        dessiner_icone(ui, None, carre, cote_icone, presse, icone, encre, fond, t);
+        let taille = Vec2::splat(cote_icone);
+        dessiner_icone(ui, None, carre, taille, presse, icone, encre, fond);
         x += largeur_icone;
     }
     ui.painter().text(
@@ -487,25 +473,6 @@ fn infobulle_de_bouton(
         None if raccourci.is_some() => infobulle(reponse, texte, raccourci),
         None => reponse,
     }
-}
-
-/// Un geste écrit, sans fond : il se lit comme un lien, et se souligne au survol.
-pub fn lien(ui: &mut Ui, texte: &str) -> Response {
-    let j = apparence::jetons();
-    let police = apparence::gras(apparence::mesures().petit + 0.5);
-    let galee = ligne_coupee(ui.ctx(), texte, police, j.lien, f32::INFINITY);
-    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(galee.size().x, 28.0), Sense::click());
-    reponse.widget_info(|| WidgetInfo::labeled(Role::Button, true, texte));
-    let t = survol(ui, &reponse, true);
-    let haut = cadre.center().y - galee.size().y / 2.0;
-    let bas = haut + galee.size().y;
-    ui.painter()
-        .galley(egui::pos2(cadre.left(), haut), galee, j.lien);
-    if t > 0.0 {
-        let trait_ = Stroke::new(1.0, j.lien.gamma_multiply(t));
-        ui.painter().hline(cadre.x_range(), bas, trait_);
-    }
-    reponse.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// Un bouton ordinaire, texte seul.
@@ -843,47 +810,33 @@ pub fn dialogue_dessine(
 
 // --- Le reste --------------------------------------------------------------------------------
 
-/// Une pastille de couleur. Choisie, un anneau d'accent l'entoure, séparé d'elle par le
-/// fond.
+/// Une pastille de couleur. Choisie, un anneau blanc l'entoure, séparé d'elle par le fond : il se
+/// voit autour de toute couleur, le bleu des contrôles compris.
 pub fn pastille(ui: &mut Ui, couleur: Color32, choisie: bool, nom: &str) -> Response {
     pastille_de(ui, &[couleur], choisie, nom)
 }
 
+/// Ce que prend une pastille, son anneau compris.
+pub const PASTILLE: Vec2 = Vec2::new(26.0, 28.0);
+
 /// Une pastille d'une couleur, ou d'un dégradé de plusieurs, du haut gauche au bas droit :
 /// celui d'un fond de cadre (issue #44).
 pub fn pastille_de(ui: &mut Ui, couleurs: &[Color32], choisie: bool, nom: &str) -> Response {
-    let j = apparence::jetons();
-    let couleur = couleurs.first().copied().unwrap_or(Color32::TRANSPARENT);
-    let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
+    let (cadre, reponse) = ui.allocate_exact_size(PASTILLE, Sense::click());
     reponse.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, choisie, nom));
     if ui.is_rect_visible(cadre) {
         let t = survol(ui, &reponse, true);
         let presse = enfoncement(ui, &reponse, true);
         let centre = cadre.center();
-        let peintre = ui.painter();
-        let rayon = 7.5 + 0.8 * t - 1.0 * presse;
-        if couleurs.len() > 1 {
-            let pixel = 1.0 / ui.ctx().pixels_per_point();
-            peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
-        } else {
-            peintre.circle_filled(centre, rayon, couleur);
-        }
-        // Une pastille de la couleur du fond, ou presque, s'y perdrait : un filet la cerne.
-        let proche_du_fond = |c: Color32| {
-            let lum = |c: Color32| c.r() as i32 + c.g() as i32 + c.b() as i32;
-            (lum(c) - lum(j.chrome)).abs() < 240
+        disque(ui, centre, 9.0 - presse, couleurs);
+        let anneau = |largeur, couleur| {
+            let trait_ = Stroke::new(largeur, couleur);
+            ui.painter().circle_stroke(centre, 12.0, trait_);
         };
-        if proche_du_fond(couleur) {
-            peintre.circle_stroke(centre, rayon, Stroke::new(1.0, j.texte_eteint));
-        }
         if choisie {
-            peintre.circle_stroke(centre, 10.6, Stroke::new(2.0, j.accent));
+            anneau(2.0, Color32::WHITE);
         } else if t > 0.0 {
-            peintre.circle_stroke(
-                centre,
-                10.6,
-                Stroke::new(1.0, j.texte_second.gamma_multiply(t)),
-            );
+            anneau(1.0, Color32::from_white_alpha(110).gamma_multiply(t));
         }
     }
     infobulle(reponse, nom, None)
@@ -903,8 +856,8 @@ pub fn disque(ui: &Ui, centre: egui::Pos2, rayon: f32, couleurs: &[Color32]) {
             peintre.add(disque_degrade(centre, rayon, couleurs, pixel));
         }
     }
-    let eteint = apparence::jetons().texte_eteint;
-    peintre.circle_stroke(centre, rayon, Stroke::new(1.0, eteint.gamma_multiply(0.6)));
+    let filet = Stroke::new(1.0, Color32::from_white_alpha(56));
+    peintre.circle_stroke(centre, rayon - 0.5, filet);
 }
 
 /// Un disque peint d'un dégradé, en éventail : le centre et 32 points du tour, chacun de la
@@ -943,6 +896,11 @@ fn disque_degrade(centre: egui::Pos2, rayon: f32, couleurs: &[Color32], pixel: f
     egui::Shape::mesh(maillage)
 }
 
+/// Ce que prend un [`compteur`] : ses deux boutons, son champ, et leurs écarts.
+pub const LARGEUR_COMPTEUR: f32 = 2.0 * 30.0 + CHAMP_DU_COMPTEUR + 2.0 * ENTRE_PARTIES;
+const CHAMP_DU_COMPTEUR: f32 = 48.0;
+const ENTRE_PARTIES: f32 = 2.0;
+
 /// Un nombre qu'on règle : un de moins, le nombre — qu'on tape, ou qu'on tire de côté —, un
 /// de plus. Rend vrai s'il a changé. Les deux boutons dispensent de taper des chiffres, qui
 /// demandent ⇧ sur la rangée du haut d'un clavier AZERTY.
@@ -951,7 +909,11 @@ fn disque_degrade(centre: egui::Pos2, rayon: f32, couleurs: &[Color32], pixel: f
 /// en silence un nombre plus grand, déjà dans le document, à la borne, au seul affichage.
 pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
     let avant = *valeur;
-    ui.spacing_mut().item_spacing.x = 2.0;
+    ui.spacing_mut().item_spacing.x = ENTRE_PARTIES;
+    // Un champ prend au moins la hauteur d'un bouton : plus haut que sa place, son nombre descendrait.
+    let hauteur = apparence::mesures().bouton.y - 6.0;
+    ui.spacing_mut().interact_size.y = hauteur;
+    ui.spacing_mut().button_padding.y = 0.0;
     // Moins, le champ, plus — de gauche à droite à la lecture, quel que soit le sens où se
     // pose la rangée.
     let mut parties = [0, 1, 2];
@@ -976,7 +938,7 @@ pub fn compteur(ui: &mut Ui, valeur: &mut u32, nom: &str) -> bool {
             }
             1 => {
                 let champ = ui.add_sized(
-                    Vec2::new(48.0, apparence::mesures().bouton.y - 6.0),
+                    Vec2::new(CHAMP_DU_COMPTEUR, hauteur),
                     egui::DragValue::new(valeur).speed(0.05),
                 );
                 infobulle(champ, nom, None);
@@ -1013,13 +975,7 @@ pub fn touche(ui: &mut Ui, etiquette: &str) -> Response {
     let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::hover());
     let peintre = ui.painter();
     let arrondi = CornerRadius::same(m.arrondi_touche);
-    peintre.rect_filled(cadre, arrondi, j.groupe);
-    peintre.rect_stroke(
-        cadre,
-        arrondi,
-        liseret(ui.ctx(), j.filet),
-        StrokeKind::Inside,
-    );
+    peintre.rect_filled(cadre, arrondi, Color32::from_white_alpha(26));
     peintre.galley(cadre.center() - galee.size() / 2.0, galee, j.texte_second);
     reponse
 }
@@ -1062,10 +1018,12 @@ pub fn champ_de_recherche(
     let focalise = ui.ctx().memory(|mem| mem.has_focus(id));
     let champ = cadre_de_champ(focalise);
     let (fond, arrondi) = (champ.fill, champ.corner_radius);
+    // Au repos, son fond le dit assez ; le bord paraît avec le clavier.
+    let bord = if focalise { champ.stroke } else { Stroke::NONE };
     ui.painter()
-        .rect(cadre, arrondi, fond, champ.stroke, StrokeKind::Inside);
+        .rect(cadre, arrondi, fond, bord, StrokeKind::Inside);
     let allure = Saisie {
-        loupe: 16.0,
+        loupe: 20.0,
         police: egui::TextStyle::Body.resolve(ui.style()),
         fond,
     };
@@ -1099,17 +1057,10 @@ pub fn saisie_de_recherche(
         egui::pos2(cadre.left(), cadre.center().y - cote / 2.0),
         Vec2::splat(cote),
     );
-    icones::dessiner(
-        ui.painter(),
-        loupe,
-        Icone::Chercher,
-        j.texte_second,
-        fond,
-        0.0,
-    );
+    icones::dessiner(ui.painter(), loupe, Icone::Chercher, j.texte_second, fond);
     let effacer = !texte.is_empty();
     let saisie = Rect::from_min_max(
-        egui::pos2(loupe.right() + cote * 0.45, cadre.top()),
+        egui::pos2(loupe.right() + 8.0, cadre.top()),
         egui::pos2(
             cadre.right() - if effacer { 26.0 } else { 0.0 },
             cadre.bottom(),
@@ -1144,11 +1095,10 @@ pub fn saisie_de_recherche(
         }
         icones::dessiner(
             ui.painter(),
-            Rect::from_center_size(croix.center(), Vec2::splat(14.0)),
+            Rect::from_center_size(croix.center(), Vec2::splat(16.0)),
             Icone::Fermer,
             j.texte_second,
             fond,
-            t,
         );
         if effacer
             .on_hover_text(tr().commun.effacer_la_recherche)
@@ -1168,7 +1118,7 @@ pub fn echec(ui: &mut Ui, texte: &str) {
         ui.spacing_mut().item_spacing.x = 6.0;
         let cote = (ui.text_style_height(&egui::TextStyle::Body)).round();
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(cote), Sense::hover());
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.fenetre, 0.0);
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.fenetre);
         ui.add(egui::Label::new(egui::RichText::new(texte).color(j.texte)).wrap());
     });
 }
@@ -1314,14 +1264,7 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
             } else {
                 (Icone::Coche, j.reussite)
             };
-            icones::dessiner(
-                peintre,
-                icone,
-                montree,
-                couleur.gamma_multiply(t),
-                fond,
-                0.0,
-            );
+            icones::dessiner(peintre, icone, montree, couleur.gamma_multiply(t), fond);
             peintre.galley_with_override_text_color(
                 egui::pos2(
                     icone.right() + 10.0,

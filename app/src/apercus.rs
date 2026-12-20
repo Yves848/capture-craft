@@ -21,9 +21,13 @@ use eframe::egui::{self, TextureHandle, TextureOptions};
 use crate::bibliotheque::Signature;
 use crate::selection::verrou;
 
-/// L'aperçu d'une capture, en pixels : deux par point de la plus grande case où il s'affiche, pour
-/// rester net sur un écran Retina. Une image plus petite donne un aperçu plus petit.
-pub const CADRE: [u32; 2] = [400, 250];
+/// L'aperçu d'une capture dans la bibliothèque, en pixels : deux par point de la plus grande case
+/// où il s'affiche, pour rester net sur un écran Retina. Une image plus petite donne un aperçu plus
+/// petit.
+pub const CADRE: [u32; 2] = [480, 300];
+/// Celui de l'accueil, dont les cases sont deux fois plus petites : réduit de plus de deux fois par
+/// la carte graphique, un aperçu se hache.
+pub const PETIT_CADRE: [u32; 2] = [240, 150];
 /// Au-delà, les textures vues il y a le plus longtemps sont rendues.
 const TEXTURES_MAX: usize = 240;
 /// Une demande qu'aucune image n'a renouvelée depuis ce nombre d'images n'est plus à
@@ -83,8 +87,9 @@ pub struct Apercus {
 }
 
 impl Apercus {
-    /// `fenetre` : celle qui montre les aperçus, que les fils réveillent.
-    pub fn lancer(ctx: &egui::Context, fenetre: egui::ViewportId) -> Apercus {
+    /// `fenetre` : celle qui montre les aperçus, que les fils réveillent. `cadre` : leur taille, en
+    /// pixels.
+    pub fn lancer(ctx: &egui::Context, fenetre: egui::ViewportId, cadre: [u32; 2]) -> Apercus {
         let partage = Arc::new(Partage {
             file: Mutex::new(File::default()),
             signal: Condvar::new(),
@@ -101,7 +106,7 @@ impl Apercus {
             let ctx = ctx.clone();
             thread::Builder::new()
                 .name(format!("apercus-{rang}"))
-                .spawn(move || travailler(&partage, &envoi, &ctx, fenetre))
+                .spawn(move || travailler(&partage, &envoi, &ctx, fenetre, cadre))
                 .expect("un fil des aperçus démarre");
         }
         Apercus {
@@ -201,6 +206,7 @@ fn travailler(
     envoi: &Sender<Recu>,
     ctx: &egui::Context,
     fenetre: egui::ViewportId,
+    cadre: [u32; 2],
 ) {
     loop {
         let demande = {
@@ -222,7 +228,7 @@ fn travailler(
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
             }
         };
-        let resultat = lire(&demande.chemin).map(|image| {
+        let resultat = lire(&demande.chemin, cadre).map(|image| {
             ctx.load_texture(
                 format!("apercu:{}", demande.chemin.display()),
                 egui::ColorImage::from_rgba_unmultiplied(
@@ -248,10 +254,10 @@ fn travailler(
 }
 
 /// Lit une image et la réduit à la taille d'un aperçu.
-fn lire(chemin: &Path) -> Result<ImageRvba, String> {
+fn lire(chemin: &Path, cadre: [u32; 2]) -> Result<ImageRvba, String> {
     let octets = std::fs::read(chemin).map_err(|e| e.to_string())?;
     let image = decoder_png(&octets).map_err(|e| e.to_string())?.image;
-    Ok(cadrer(&image, CADRE))
+    Ok(cadrer(&image, cadre))
 }
 
 /// L'aperçu d'une image : elle remplit `cadre`, et ce qui en dépasse — à droite ou en bas — n'y est
@@ -361,12 +367,12 @@ mod tests {
             (5120, 2880),
             (2880, 1800),
             (800, 9000),
-            (9000, 260),
-            (401, 251),
+            (9000, 310),
+            (481, 301),
         ] {
             assert_eq!(taille(l, h), CADRE, "{l} × {h}");
         }
-        assert_eq!(taille(300, 900), [300, 250]);
+        assert_eq!(taille(300, 900), [300, 300]);
         assert_eq!(taille(30, 20), [30, 20]);
 
         // À gauche noire, à droite blanche : d'une image trois fois trop large, on voit le noir.

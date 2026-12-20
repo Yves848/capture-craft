@@ -45,6 +45,8 @@ pub enum Outil {
 }
 
 impl Outil {
+    /// Dans l'ordre de la barre, par familles : choisir ; tracer ; écrire ; cacher et montrer ;
+    /// habiller l'image ([`Outil::ouvre_une_famille`]).
     pub const TOUS: [Outil; 16] = [
         Outil::Selection,
         Outil::Fleche,
@@ -55,14 +57,22 @@ impl Outil {
         Outil::Surligneur,
         Outil::Texte,
         Outil::Bulle,
-        Outil::Masque,
         Outil::Numero,
+        Outil::Masque,
         Outil::Projecteur,
         Outil::Loupe,
         Outil::Tampon,
         Outil::Cadre,
         Outil::Rogner,
     ];
+
+    /// S'il est le premier de sa famille : un filet le sépare de celui d'avant.
+    pub fn ouvre_une_famille(self) -> bool {
+        matches!(
+            self,
+            Outil::Fleche | Outil::Texte | Outil::Masque | Outil::Tampon
+        )
+    }
 
     pub fn nom(self) -> &'static str {
         let o = &tr().outils;

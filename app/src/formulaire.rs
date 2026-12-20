@@ -98,7 +98,7 @@ pub fn avertir(ui: &mut Ui, texte: &str) {
     let j = apparence::jetons();
     ui.horizontal_top(|ui| {
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.bloc, 0.0);
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.bloc);
         let texte = RichText::new(insecable(texte)).size(apparence::mesures().petit);
         ui.add(egui::Label::new(texte.color(j.texte)).wrap());
     });
@@ -424,14 +424,14 @@ pub fn liste(
     });
 }
 
-/// La tête d'une page : la tuile de sa rubrique, son nom, et ce qu'elle règle.
-pub fn tete(ui: &mut Ui, icone: Icone, nom: &str, detail: Option<&str>) {
+/// La tête d'une page : le badge de sa rubrique, son nom, et ce qu'elle règle.
+pub fn tete(ui: &mut Ui, (icone, teinte): (Icone, Color32), nom: &str, detail: Option<&str>) {
     let j = apparence::jetons();
     let m = apparence::mesures();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 13.0;
-        let (tuile, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
-        flottant::tuile(ui.painter(), tuile, icone, false, 0.0);
+        let (badge, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+        flottant::badge(ui.painter(), badge, icone, teinte);
         let largeur = ui.available_width();
         let nom = ui
             .painter()

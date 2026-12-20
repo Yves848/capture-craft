@@ -41,7 +41,8 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use ccraft_coeur::{SortieDeLImage, encoder_png};
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Event, FontId, Frame, Galley, Id, Key, KeyboardShortcut,
-    Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, UiBuilder, Vec2,
+    Layout, Margin, Modifiers, Pos2, Rect, RichText, Sense, Shadow, Stroke, StrokeKind, UiBuilder,
+    Vec2,
 };
 
 use crate::apercus::{self, Apercu, Apercus, reduire_lisse};
@@ -50,7 +51,7 @@ use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
     self, Bibliotheque, Corbeille, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
-use crate::chrome::{self, Element, Evenement, Genre, Groupe, MARGE_DE_FENETRE};
+use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
 use crate::configuration::{self, Partage};
 use crate::dialogues::{self, Demande, Dialogue, Place};
@@ -73,47 +74,42 @@ const COPIE: &str = "copier-bibliotheque";
 
 // Les clés des groupes de la barre de la bibliothèque (ADR 0024).
 const RECHERCHE: &str = "recherche";
-const DOSSIER: &str = "dossier";
-const ANNOTER: &str = "annoter";
+const GESTES: &str = "gestes";
 const COPIER: &str = "copier";
-const EXPORTER: &str = "exporter";
-/// Une capture dans la grille : sa largeur au moins et au plus, l'air autour de son image, et ses
-/// coins.
-const TUILE_MIN: f32 = 176.0;
-const TUILE_MAX: f32 = 216.0;
-const AIR: f32 = 8.0;
-const ARRONDI_DE_TUILE: u8 = 12;
-const ECART: Vec2 = Vec2::new(4.0, 6.0);
-const MARGE: f32 = 16.0;
-/// La marge du tiroir, plus étroite : une colonne de captures y tient dès 200 points.
+/// Une capture dans la grille : la largeur de son image, au moins et au plus, et ses coins.
+const TUILE_MIN: f32 = 196.0;
+const TUILE_MAX: f32 = 240.0;
+const ARRONDI_DE_TUILE: u8 = 9;
+/// Entre son image et sa légende.
+const AVANT_LA_LEGENDE: f32 = 8.0;
+/// Entre deux captures, et autour de la grille : dans la fenêtre, puis dans le tiroir.
+const ECART: Vec2 = Vec2::new(26.0, 20.0);
+const MARGE: f32 = 24.0;
+const ECART_DU_TIROIR: Vec2 = Vec2::new(14.0, 12.0);
 const MARGE_DU_TIROIR: f32 = 12.0;
-const ENTETE_MOIS: f32 = 42.0;
+const ENTETE_MOIS: f32 = 40.0;
+const ENTETE_MOIS_DU_TIROIR: f32 = 28.0;
 /// La hauteur d'une rangée de la colonne des projets (issue #68) ; où commence son nom, et l'air
 /// de son nombre de captures.
-const RANGEE_DE_PROJET: f32 = 40.0;
+const RANGEE_DE_PROJET: f32 = 38.0;
 const NOM_DU_PROJET: f32 = 42.0;
 const APRES_LE_COMPTE: f32 = 9.0;
 const AVANT_LE_COMPTE: f32 = 8.0;
 /// L'air de la colonne, de part et d'autre de ses rangées.
 const AIR_DES_PROJETS: f32 = 10.0;
 /// La rangée du haut du tiroir : la recherche, et la fenêtre de la bibliothèque.
-pub const HAUTEUR_ENTETE_DU_TIROIR: f32 = 46.0;
+pub const HAUTEUR_ENTETE_DU_TIROIR: f32 = 44.0;
 const HAUTEUR_DU_PIED_DU_TIROIR: f32 = 28.0;
 /// La largeur du tiroir : une colonne de captures au moins, trois au plus.
-pub const LARGEUR_DU_TIROIR: f32 = 228.0;
+pub const LARGEUR_DU_TIROIR: f32 = 220.0;
 pub const LARGEUR_DU_TIROIR_MIN: f32 = TUILE_MIN + 2.0 * MARGE_DU_TIROIR;
-pub const LARGEUR_DU_TIROIR_MAX: f32 = 3.0 * TUILE_MAX + 2.0 * ECART.x + 2.0 * MARGE_DU_TIROIR;
-
-/// Le plus étroit d'une capture dans la grille : plus large où le texte est plus grand, pour que
-/// sa date et son nombre d'annotations s'y lisent.
-fn tuile_min(m: &apparence::Mesures) -> f32 {
-    if m.petit > 11.0 { 190.0 } else { TUILE_MIN }
-}
+pub const LARGEUR_DU_TIROIR_MAX: f32 =
+    3.0 * TUILE_MAX + 2.0 * ECART_DU_TIROIR.x + 2.0 * MARGE_DU_TIROIR;
 
 /// La colonne des projets : plus large où le texte est plus grand, pour que « Toutes les captures »
 /// y tienne à côté d'un nombre de quatre chiffres.
 fn largeur_des_projets(m: &apparence::Mesures) -> f32 {
-    if m.texte > 13.0 { 260.0 } else { 236.0 }
+    if m.texte > 13.0 { 254.0 } else { 236.0 }
 }
 
 /// La taille de la fenêtre à sa première ouverture : quatre captures de front.
@@ -126,19 +122,21 @@ fn taille_de_la_fenetre(m: &apparence::Mesures) -> [f32; 2] {
 }
 
 /// La taille d'une capture dans la grille, large de `largeur` : son image, toujours de la même
-/// forme, puis son nom et un détail.
-fn taille_de_tuile(largeur: f32) -> Vec2 {
+/// forme, puis sa légende — deux lignes dans la fenêtre, une dans le tiroir.
+fn taille_de_tuile(largeur: f32, forme: Forme) -> Vec2 {
     let m = apparence::mesures();
-    let image = image_de_tuile(largeur);
-    let texte = (m.texte * 1.25 + m.petit * 1.25 + 10.0).ceil();
-    Vec2::new(largeur, AIR + image.y + texte + AIR)
+    let legende = match forme {
+        Forme::Fenetre => m.texte * 1.25 + m.petit * 1.25 + 2.0,
+        Forme::Tiroir => m.texte * 1.25,
+    };
+    let image = image_de_tuile(largeur).y;
+    Vec2::new(largeur, (image + AVANT_LA_LEGENDE + legende).ceil())
 }
 
 /// L'image d'une capture large de `largeur` dans la grille : celle d'un aperçu, en plus petit.
 fn image_de_tuile(largeur: f32) -> Vec2 {
     let [l, h] = apercus::CADRE;
-    let large = largeur - 2.0 * AIR;
-    Vec2::new(large, (large * h as f32 / l as f32).round())
+    Vec2::new(largeur, (largeur * h as f32 / l as f32).round())
 }
 
 /// Où se montre le gestionnaire.
@@ -226,7 +224,7 @@ struct Preparee {
 /// Une case de la grille, à sa place.
 enum Case {
     Avis { hauteur: f32 },
-    Mois { mois: String, nombre: usize },
+    Mois { mois: String },
     Capture(usize),
 }
 
@@ -338,7 +336,7 @@ impl Gestionnaire {
             mode_operatoire: None,
             dossier_d_export: None,
             choix_du_dossier: None,
-            apercus: Apercus::lancer(ctx, hote),
+            apercus: Apercus::lancer(ctx, hote, apercus::CADRE),
             preparee: None,
             message: None,
             requetes: Vec::new(),
@@ -1060,44 +1058,26 @@ impl Gestionnaire {
         let jeter = touche_de_la_corbeille();
         let b = &tr().bibliotheque;
         chrome::Tete {
+            // Au-dessus des captures, pas de la colonne.
+            alignee_sur: largeur_des_projets(apparence::mesures()) + MARGE,
             recherche: chrome::Recherche {
                 cle: RECHERCHE,
                 texte: self.recherche.clone(),
                 invite: b.invite_de_recherche.into(),
                 focaliser: std::mem::take(&mut self.focaliser_la_recherche),
             },
-            // On lit, de gauche à droite : le dossier, la corbeille | annoter, glisser |
-            // exporter, Copier.
+            // Montrer dans le Finder est au clic droit, et une capture se glisse par son image.
             gestes: vec![
                 Element::Groupe(Groupe::new(
-                    DOSSIER,
+                    GESTES,
                     Genre::Actions,
                     vec![
-                        chrome::Article::new(Icone::Ouvrir, nom_du_gestionnaire_de_fichiers()),
                         chrome::Article::new(Icone::Supprimer, b.mettre_a_la_corbeille)
                             .permis(choisie)
                             .raccourci(Some(jeter.into())),
-                    ],
-                )),
-                Element::Groupe(Groupe::new(
-                    ANNOTER,
-                    Genre::Actions,
-                    vec![
                         chrome::Article::new(Icone::Crayon, b.annoter_dans_l_editeur)
                             .permis(choisie)
                             .raccourci(Some("↩".into())),
-                        chrome::Article::new(
-                            Icone::Glisser,
-                            tr().commun.glisser_vers_une_application,
-                        )
-                        .permis(choisie)
-                        .glissable(),
-                    ],
-                )),
-                Element::Groupe(Groupe::new(
-                    EXPORTER,
-                    Genre::Actions,
-                    vec![
                         chrome::Article::new(Icone::Exporter, tr().mode_operatoire.exporter)
                             .permis(a_exporter),
                     ],
@@ -1127,21 +1107,12 @@ impl Gestionnaire {
                     cle: RECHERCHE,
                     texte,
                 } => self.recherche = texte,
-                Evenement::Clic {
-                    cle: DOSSIER,
-                    index: 0,
-                } => gestes.push(Geste::Montrer),
-                Evenement::Clic { cle: DOSSIER, .. } => gestes.push(Geste::Jeter),
-                Evenement::Clic {
-                    cle: ANNOTER,
-                    index: 0,
-                } => gestes.push(Geste::Annoter),
-                Evenement::Clic { cle: ANNOTER, .. } => {
-                    self.message = Some(Message::info(tr().commun.glisse_ce_bouton));
-                }
-                Evenement::Glisse { cle: ANNOTER, .. } => gestes.push(Geste::Glisser),
+                Evenement::Clic { cle: GESTES, index } => gestes.push(match index {
+                    0 => Geste::Jeter,
+                    1 => Geste::Annoter,
+                    _ => Geste::ModeOperatoire,
+                }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
-                Evenement::Clic { cle: EXPORTER, .. } => gestes.push(Geste::ModeOperatoire),
                 _ => {}
             }
         }
@@ -1173,7 +1144,7 @@ impl Gestionnaire {
                 ui.min_rect().left()
             })
             .inner;
-        let demi = apparence::mesures().hauteur_bouton / 2.0;
+        let demi = 16.0;
         let champ = Rect::from_min_max(
             Pos2::new(rangee.left(), rangee.center().y - demi),
             Pos2::new(debut_droite - 6.0, rangee.center().y + demi),
@@ -1201,99 +1172,71 @@ impl Gestionnaire {
         }
     }
 
-    /// Le pied de la fenêtre : les touches de la bibliothèque, puis la capture choisie — ou ce
-    /// que contient la grille —, et au bout de quoi l'annoter.
-    fn pied(&self, ui: &mut egui::Ui) -> Vec<Geste> {
+    /// Le pied de la fenêtre : la capture choisie — ou ce que contient la grille —, et au bout les
+    /// touches qui n'ont pas leur bouton en tête, si elles tiennent.
+    fn pied(&self, ui: &mut egui::Ui) {
         let j = apparence::jetons();
         let b = &tr().bibliotheque;
         let ctx = ui.ctx().clone();
         let cadre = ui.max_rect();
-        chrome::poser_le_pied(ui.painter(), cadre);
-        let rangee = cadre.shrink2(Vec2::new(MARGE_DE_FENETRE + 4.0, 0.0));
+        composants::filet(ui.painter(), cadre.x_range(), cadre.top());
+        let rangee = cadre.shrink2(Vec2::new(MARGE, 0.0));
         let petit = apparence::mesures().petit;
-        let mut gestes = Vec::new();
-        let a_droite = UiBuilder::new()
-            .max_rect(rangee)
-            .layout(Layout::right_to_left(Align::Center));
-        let mut bout = ui
-            .scope_builder(a_droite, |ui| {
-                let permis = self.mode_operatoire.is_none() && self.fiche_choisie().is_some();
-                if permis && composants::lien(ui, &format!("{} ↩", tr().commun.annoter)).clicked()
-                {
-                    gestes.push(Geste::Annoter);
-                }
-                ui.min_rect().left()
-            })
-            .inner;
-        if bout < rangee.right() - 1.0 {
-            bout -= 18.0;
-        }
-
-        // Les touches : d'abord ce qu'elles prennent, pour ne les montrer que si elles tiennent.
-        let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
-        let touches = [
-            (cmd(Key::F), b.chercher_court),
-            (cmd(Key::A), b.tout_choisir),
-            (touche_de_la_corbeille().to_owned(), b.corbeille),
-        ];
-        let police = FontId::proportional(petit);
-        let ecrit = |texte: &str, couleur, largeur| {
-            composants::ligne_coupee(&ctx, texte, police.clone(), couleur, largeur)
+        let y = rangee.center().y;
+        let ecrit = |texte: &str, police, couleur, largeur| {
+            composants::ligne_coupee(&ctx, texte, police, couleur, largeur)
         };
+        let simple = FontId::proportional(petit);
+        let poser = |galee: Arc<egui::Galley>, x: f32| {
+            let coin = Pos2::new(x, y - galee.size().y / 2.0);
+            let fin = x + galee.size().x;
+            ui.painter().galley(coin, galee, j.texte);
+            fin
+        };
+
+        // Ce qu'on a sous les yeux. Le nom d'abord : c'est le détail qui se coupe.
+        let (premier, second) = self.etat_de_la_grille();
+        let nom = ecrit(&premier, apparence::gras(petit), j.texte, rangee.width());
+        let touches = [
+            (
+                ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::A)),
+                b.tout_choisir,
+            ),
+            ("↩".to_owned(), tr().commun.annoter),
+        ];
         let touches: Vec<_> = touches
             .iter()
             .map(|(touche, nom)| {
                 let large = flottant::largeur_de_la_touche(&ctx, touche);
-                (touche, large, ecrit(nom, j.texte_second, f32::INFINITY))
+                let nom = ecrit(nom, simple.clone(), j.texte_second, f32::INFINITY);
+                (touche, large, nom)
             })
             .collect();
         let prises: f32 = touches
             .iter()
-            .map(|(_, l, nom)| l + 8.0 + nom.size().x + 18.0)
+            .map(|(_, l, nom)| l + 7.0 + nom.size().x)
             .sum();
-        let y = rangee.center().y;
-        let mut x = rangee.left();
-        if prises < (bout - x) * 0.6 {
+        let prises = prises + 16.0 * (touches.len() - 1) as f32;
+        let mut fin = rangee.right();
+        if nom.size().x + prises + 160.0 < rangee.width() {
+            let mut x = rangee.right() - prises;
+            fin = x - 18.0;
             for (touche, large, nom) in touches {
                 flottant::touche(ui.painter(), Pos2::new(x, y), touche, j.texte);
-                x += large + 8.0;
-                let (l, h) = (nom.size().x, nom.size().y);
-                ui.painter()
-                    .galley(Pos2::new(x, y - h / 2.0), nom, j.texte_second);
-                x += l + 18.0;
+                x = poser(nom, x + large + 7.0) + 16.0;
             }
         }
-
-        // Ce qu'on a sous les yeux, contre le bout.
-        let (premier, second) = self.etat_de_la_grille();
-        let mut droite = bout;
-        let mut textes = Vec::new();
-        if self.lecture.is_some() && self.inventaire.is_some() {
-            textes.push((b.lecture.to_owned(), j.texte_second));
-        }
-        textes.push((second, j.texte_second));
-        textes.push((premier, j.texte));
-        // Le nom d'abord : c'est le détail qui se coupe.
-        let nom = textes.pop().unwrap_or_default();
-        let nom = ecrit(&nom.0, nom.1, (droite - x).max(0.0));
-        let mut libre = droite - x - nom.size().x;
-        for (texte, couleur) in textes {
-            if texte.is_empty() || libre < 60.0 {
-                continue;
+        let mut x = poser(nom, rangee.left());
+        let lecture = (self.lecture.is_some() && self.inventaire.is_some()).then_some(b.lecture);
+        for texte in [second.as_str(), lecture.unwrap_or_default()] {
+            let libre = fin - x - 10.0;
+            if !texte.is_empty() && libre > 60.0 {
+                x = poser(
+                    ecrit(texte, simple.clone(), j.texte_second, libre),
+                    x + 10.0,
+                );
             }
-            let galee = ecrit(&texte, couleur, libre - 14.0);
-            droite -= galee.size().x;
-            libre -= galee.size().x + 14.0;
-            ui.painter()
-                .galley(Pos2::new(droite, y - galee.size().y / 2.0), galee, couleur);
-            droite -= 14.0;
         }
-        ui.painter().galley(
-            Pos2::new(droite - nom.size().x, y - nom.size().y / 2.0),
-            nom,
-            j.texte,
-        );
-        gestes
     }
 
     /// Ce que dit le pied : la capture choisie et ce qu'on en sait, ou combien la grille en
@@ -1450,12 +1393,8 @@ impl Gestionnaire {
             |ui| {
                 ui.horizontal(|ui| {
                     ui.set_height(m.bouton.y);
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(b.projets)
-                            .size(m.petit + 1.0)
-                            .color(j.texte_second),
-                    );
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(b.projets).size(m.petit).color(j.texte_second));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if composants::bouton_icone(
                             ui,
@@ -1628,16 +1567,16 @@ impl Gestionnaire {
             return Vec::new();
         };
         let forme = self.forme;
-        let marge = match forme {
-            Forme::Fenetre => MARGE,
-            Forme::Tiroir => MARGE_DU_TIROIR,
+        let (marge, ecart, entete_du_mois) = match forme {
+            Forme::Fenetre => (MARGE, ECART, ENTETE_MOIS),
+            Forme::Tiroir => (MARGE_DU_TIROIR, ECART_DU_TIROIR, ENTETE_MOIS_DU_TIROIR),
         };
         let largeur = ui.available_width();
         let utile = largeur - 2.0 * marge;
-        let min = tuile_min(apparence::mesures());
-        let colonnes = (((utile + ECART.x) / (min + ECART.x)).floor() as usize).max(1);
-        let large = (utile - (colonnes - 1) as f32 * ECART.x) / colonnes as f32;
-        let case = taille_de_tuile(large.min(TUILE_MAX));
+        let colonnes = (((utile + ecart.x) / (TUILE_MIN + ecart.x)).floor() as usize).max(1);
+        let large = (utile - (colonnes - 1) as f32 * ecart.x) / colonnes as f32;
+        // Un nombre entier de points : les images d'une rangée ont toutes la même largeur.
+        let case = taille_de_tuile(large.min(TUILE_MAX).floor(), forme);
         self.colonnes = colonnes;
 
         // L'avis, en tête : ce qui ne se lit pas, et les originaux sans image visible.
@@ -1661,7 +1600,10 @@ impl Gestionnaire {
 
         // Où va chaque case : on les place toutes, on ne dessine que celles qu'on voit.
         let mut cases: Vec<(Rect, Case)> = Vec::new();
-        let mut y = marge * 0.6;
+        let mut y = match forme {
+            Forme::Fenetre => 8.0,
+            Forme::Tiroir => 0.0,
+        };
         if let Some(galee) = &galee_avis {
             let boutons = !inventaire.orphelines.is_empty() && self.recherche.trim().is_empty();
             let hauteur = 14.0 + galee.size().y + if boutons { 10.0 + 28.0 } else { 0.0 } + 14.0;
@@ -1680,23 +1622,20 @@ impl Gestionnaire {
                 .position(|&r| &inventaire.captures[r].mois != mois)
                 .map_or(rangs.len(), |n| i + n);
             cases.push((
-                Rect::from_min_size(Pos2::new(marge, y), Vec2::new(utile, ENTETE_MOIS)),
-                Case::Mois {
-                    mois: mois.clone(),
-                    nombre: fin - i,
-                },
+                Rect::from_min_size(Pos2::new(marge, y), Vec2::new(utile, entete_du_mois)),
+                Case::Mois { mois: mois.clone() },
             ));
-            y += ENTETE_MOIS;
+            y += entete_du_mois;
             for (n, &rang) in rangs[i..fin].iter().enumerate() {
                 let (ligne, colonne) = (n / colonnes, n % colonnes);
                 let coin = Pos2::new(
-                    marge + colonne as f32 * (case.x + ECART.x),
-                    y + ligne as f32 * (case.y + ECART.y),
+                    marge + colonne as f32 * (case.x + ecart.x),
+                    y + ligne as f32 * (case.y + ecart.y),
                 );
                 cases.push((Rect::from_min_size(coin, case), Case::Capture(rang)));
             }
             let lignes = (fin - i).div_ceil(colonnes);
-            y += lignes as f32 * (case.y + ECART.y) + 6.0;
+            y += lignes as f32 * (case.y + ecart.y);
             i = fin;
         }
         let (cadre, _) = ui.allocate_exact_size(Vec2::new(largeur, y + marge), Sense::hover());
@@ -1731,7 +1670,7 @@ impl Gestionnaire {
                         Forme::Tiroir => en_evidence.as_ref() == Some(&fiche.visible),
                     };
                     if en_evidence.as_ref() == Some(&fiche.visible) && defiler {
-                        ui.scroll_to_rect(rect.expand(ECART.y), None);
+                        ui.scroll_to_rect(rect.expand(ecart.y), None);
                     }
                     if !ui.is_rect_visible(rect) {
                         continue;
@@ -1744,9 +1683,9 @@ impl Gestionnaire {
                         ui, &j, ppp, rect, fiche, choisie, parmi, apercu, forme, &projets,
                     ));
                 }
-                Case::Mois { mois, nombre } => {
+                Case::Mois { mois } => {
                     if ui.is_rect_visible(rect) {
-                        entete(ui, &j, rect, mois, *nombre);
+                        entete(ui, &j, rect, mois, forme);
                     }
                 }
                 Case::Avis { hauteur } => {
@@ -1781,27 +1720,29 @@ impl Gestionnaire {
         self.clavier(&ctx);
 
         plateforme::fondre_les_barres_de_titre();
-        let j = apparence::jetons();
-        let fond = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
         let tete = self.tete(&ctx);
         let mut evenements = Vec::new();
         egui::Panel::top("tete-de-la-bibliotheque")
-            .exact_size(chrome::hauteur_de_tete())
-            .frame(fond)
+            .exact_size(chrome::HAUTEUR_DE_TETE)
+            .show_separator_line(false)
+            .frame(Frame::new())
             .show(ui, |ui| evenements = chrome::dessiner_tete(ui, &tete));
         let mut gestes = self.gestes_de_la_tete(evenements);
-        egui::Panel::bottom("pied-de-la-bibliotheque")
-            .exact_size(chrome::HAUTEUR_DE_PIED)
-            .show_separator_line(false)
-            .frame(fond)
-            .show(ui, |ui| gestes.extend(self.pied(ui)));
         egui::Panel::left("projets-de-la-bibliotheque")
             .exact_size(largeur_des_projets(apparence::mesures()))
             .resizable(false)
-            .frame(fond.inner_margin(Margin::symmetric(AIR_DES_PROJETS as i8, 12)))
+            .show_separator_line(false)
+            .frame(Frame::new().inner_margin(Margin::symmetric(AIR_DES_PROJETS as i8, 4)))
             .show(ui, |ui| gestes.extend(self.colonne_des_projets(ui)));
+        flottant::poser_la_toile(ui.painter(), ui.available_rect_before_wrap(), true);
+        egui::Panel::bottom("pied-de-la-bibliotheque")
+            .exact_size(chrome::HAUTEUR_DE_PIED)
+            .show_separator_line(false)
+            .frame(Frame::new())
+            .show(ui, |ui| self.pied(ui));
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(j.toile))
+            .frame(Frame::new())
             .show(ui, |ui| gestes.extend(self.toile(ui)));
         for geste in gestes {
             self.faire(geste);
@@ -1820,8 +1761,8 @@ impl Gestionnaire {
     pub fn afficher_en_tiroir(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.suivre_le_disque(&ctx);
-        let j = apparence::jetons();
-        let chrome = Frame::new().fill(j.chrome).inner_margin(Margin::ZERO);
+        // Sans fond : il se pose sur celui de la fenêtre de l'éditeur.
+        let chrome = Frame::new();
         let mut gestes = Vec::new();
         egui::Panel::top("entete-du-tiroir")
             .exact_size(HAUTEUR_ENTETE_DU_TIROIR)
@@ -1830,6 +1771,7 @@ impl Gestionnaire {
             .show(ui, |ui| gestes.extend(self.entete_du_tiroir(ui)));
         egui::Panel::bottom("etat-du-tiroir")
             .exact_size(HAUTEUR_DU_PIED_DU_TIROIR)
+            .show_separator_line(false)
             .frame(chrome)
             .show(ui, |ui| self.pied_du_tiroir(ui));
         egui::CentralPanel::default()
@@ -1889,13 +1831,22 @@ fn touche_de_la_corbeille() -> &'static str {
     }
 }
 
-/// L'icône de ce que montre une rangée de la colonne des projets.
-fn icone_de_la_vue(vue: &Vue) -> Icone {
+/// L'icône de ce que montre une rangée de la colonne des projets, et sa teinte.
+fn icone_de_la_vue(vue: &Vue) -> (Icone, Color32) {
     match vue {
-        Vue::Toutes => Icone::Tiroir,
-        Vue::Projet(None) => Icone::Ecran,
-        Vue::Projet(Some(_)) => Icone::Ouvrir,
+        Vue::Toutes => (Icone::Images, flottant::BLEU),
+        Vue::Projet(None) => (Icone::Archive, flottant::GRIS),
+        Vue::Projet(Some(nom)) => (Icone::Dossier, teinte_du_projet(nom)),
     }
+}
+
+/// La teinte d'un projet : la même d'un jour à l'autre, quels que soient les autres projets.
+fn teinte_du_projet(nom: &str) -> Color32 {
+    const TEINTES: [Color32; 3] = [flottant::VIOLET, flottant::SARCELLE, flottant::MENTHE];
+    let somme = nom
+        .bytes()
+        .fold(0usize, |s, o| s.wrapping_mul(31) + o as usize);
+    TEINTES[somme % TEINTES.len()]
 }
 
 /// Le gestionnaire de fichiers du système, tel qu'on le nomme dans un menu.
@@ -1922,7 +1873,7 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
         .layout(Layout::top_down(Align::Center));
     ui.scope_builder(interieur, |ui| {
         let (carre, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
-        icones::dessiner(ui.painter(), carre, icone, j.texte_second, j.toile, 0.0);
+        icones::dessiner(ui.painter(), carre, icone, j.texte_second, j.toile);
         ui.add_space(10.0);
         ui.label(
             RichText::new(titre)
@@ -2011,7 +1962,7 @@ fn dessiner_l_avis(
         StrokeKind::Inside,
     );
     let icone = Rect::from_min_size(rect.min + Vec2::new(14.0, 14.0), Vec2::splat(20.0));
-    icones::dessiner(peintre, icone, Icone::Alerte, j.erreur, j.bloc, 0.0);
+    icones::dessiner(peintre, icone, Icone::Alerte, j.erreur, j.bloc);
     let texte = Pos2::new(icone.right() + 12.0, rect.top() + 14.0);
     peintre.galley(texte, Arc::clone(&galee), j.texte);
     let mut gestes = Vec::new();
@@ -2058,46 +2009,29 @@ fn dessiner_l_avis(
     gestes
 }
 
-/// L'en-tête d'un mois : « Novembre 2026 », et combien de captures il compte.
-fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, nombre: usize) {
+/// L'en-tête d'un mois : « Novembre 2026 », plus discret dans le tiroir.
+fn entete(ui: &egui::Ui, j: &Jetons, rect: Rect, mois: &str, forme: Forme) {
     let lettres = bibliotheque::mois_en_lettres(mois);
     let mut caracteres = lettres.chars();
     let titre: String = caracteres
         .next()
         .map(|c| c.to_uppercase().chain(caracteres).collect())
         .unwrap_or_default();
-    let peintre = ui.painter();
-    // Aligné sur les images, en retrait de leur case.
-    let rect = rect.with_min_x(rect.left() + AIR);
-    let base = rect.bottom() - 10.0;
-    let galee = peintre.layout_no_wrap(
-        titre,
-        apparence::gras(apparence::mesures().texte + 2.0),
-        j.texte,
-    );
-    let largeur = galee.size().x;
-    peintre.galley(
-        Pos2::new(rect.left(), base - galee.size().y),
-        galee,
-        j.texte,
-    );
-    let compte = peintre.layout_no_wrap(
-        (tr().bibliotheque.nombre_de_captures)(nombre),
-        FontId::proportional(apparence::mesures().petit + 1.0),
-        j.texte_second,
-    );
-    peintre.galley(
-        Pos2::new(rect.left() + largeur + 10.0, base - compte.size().y - 1.0),
-        compte,
-        j.texte_second,
-    );
+    let m = apparence::mesures();
+    let (police, encre, dessous) = match forme {
+        Forme::Fenetre => (apparence::gras(m.texte + 2.0), j.texte, 12.0),
+        Forme::Tiroir => (FontId::proportional(m.petit), j.texte_second, 8.0),
+    };
+    let galee = ui.painter().layout_no_wrap(titre, police, encre);
+    let coin = Pos2::new(rect.left(), rect.bottom() - dessous - galee.size().y);
+    ui.painter().galley(coin, galee, encre);
 }
 
 /// Une rangée de la colonne des projets : son icône, son nom, son nombre de captures, et un point
 /// bleu pour le projet où vont les nouvelles captures.
 fn rangee_de_projet(
     ui: &mut egui::Ui,
-    icone: Icone,
+    (icone, teinte): (Icone, Color32),
     nom: &str,
     nombre: usize,
     choisie: bool,
@@ -2105,21 +2039,22 @@ fn rangee_de_projet(
 ) -> egui::Response {
     let j = apparence::jetons();
     let m = apparence::mesures();
-    let (rect, reponse, t) = composants::rangee(ui, RANGEE_DE_PROJET, 10, choisie, nom);
+    let (rect, reponse, _) = composants::rangee(ui, RANGEE_DE_PROJET, 9, choisie, nom);
     let ctx = ui.ctx();
     let peintre = ui.painter();
     let y = rect.center().y;
-    let tuile = Rect::from_center_size(Pos2::new(rect.left() + 20.0, y), Vec2::splat(28.0));
-    flottant::tuile(peintre, tuile, icone, choisie, t);
-    let (police, encre) = if choisie {
-        (apparence::gras(m.texte), j.texte)
+    let badge = Rect::from_center_size(Pos2::new(rect.left() + 20.0, y), Vec2::splat(26.0));
+    flottant::badge(peintre, badge, icone, teinte);
+    let police = if choisie {
+        apparence::gras(m.texte)
     } else {
-        (FontId::proportional(m.texte), j.texte_second)
+        FontId::proportional(m.texte)
     };
     let petite = FontId::proportional(m.petit + 1.0);
-    let compte = composants::ligne_coupee(ctx, &nombre.to_string(), petite, encre, 60.0);
+    let second = j.texte_second;
+    let compte = composants::ligne_coupee(ctx, &nombre.to_string(), petite, second, 60.0);
     let mut fin = rect.right() - APRES_LE_COMPTE - compte.size().x;
-    peintre.galley(Pos2::new(fin, y - compte.size().y / 2.0), compte, encre);
+    peintre.galley(Pos2::new(fin, y - compte.size().y / 2.0), compte, second);
     fin -= AVANT_LE_COMPTE;
     if en_cours {
         peintre.circle_filled(Pos2::new(fin - 3.0, y), 3.5, j.lien);
@@ -2166,9 +2101,17 @@ fn tuile(
     let t = composants::survol(ui, &reponse, true);
     let peintre = ui.painter();
     let m = apparence::mesures();
-    composants::fond_de_rangee(peintre, rect, ARRONDI_DE_TUILE, choisie, t, j.toile);
-    let case = Rect::from_min_size(rect.min + Vec2::splat(AIR), image_de_tuile(rect.width()));
-    let coins = CornerRadius::same(8);
+    let ppp_ = |v: f32| (v * ppp).round() / ppp;
+    let coin = Pos2::new(ppp_(rect.left()), ppp_(rect.top()));
+    let case = Rect::from_min_size(coin, image_de_tuile(rect.width()));
+    let coins = CornerRadius::same(ARRONDI_DE_TUILE);
+    let ombre = Shadow {
+        offset: [0, 2],
+        blur: 8,
+        spread: 0,
+        color: Color32::from_black_alpha(120),
+    };
+    peintre.add(ombre.as_shape(case, coins));
     let texture = match &apercu {
         Some(Apercu::Pret(texture)) | Some(Apercu::Attente(Some(texture))) => Some(*texture),
         _ => None,
@@ -2202,8 +2145,19 @@ fn tuile(
         case,
         coins,
         Stroke::new(1.0, Color32::from_white_alpha(26)),
-        StrokeKind::Outside,
+        StrokeKind::Inside,
     );
+    // Choisie, un anneau l'entoure, séparé d'elle par le fond : il se voit autour de toute image.
+    // Au survol, le même, plus léger.
+    let anneau = if choisie {
+        Stroke::new(2.0, j.bord_du_choisi)
+    } else {
+        Stroke::new(1.0, Color32::from_white_alpha((90.0 * t) as u8))
+    };
+    if choisie || t > 0.0 {
+        let coins = CornerRadius::same(ARRONDI_DE_TUILE + 2);
+        peintre.rect_stroke(case.expand(2.0), coins, anneau, StrokeKind::Outside);
+    }
     let mut infobulle = fiche.nom.clone();
     if let Some(fenetre) = fiche.provenance.as_ref().and_then(|p| p.fenetre.as_deref()) {
         infobulle.push('\n');
@@ -2212,49 +2166,59 @@ fn tuile(
     if let Some(Apercu::Echec(echec)) = &apercu {
         icones::dessiner(
             peintre,
-            Rect::from_center_size(case.center(), Vec2::splat(22.0)),
+            Rect::from_center_size(case.center(), Vec2::splat(24.0)),
             Icone::Alerte,
             j.erreur,
             j.bloc,
-            0.0,
         );
         infobulle.push_str(&(tr().bibliotheque.apercu_illisible)(&echec.to_string()));
     }
 
-    // La légende : l'application, puis la date et ce que porte la capture.
+    // La légende : l'application, et quand ; dans la fenêtre, ce que porte la capture aussi.
     let ctx = ui.ctx().clone();
     let titre = fiche.application().unwrap_or_else(|| fiche.nom.clone());
-    let haut = case.bottom() + 8.0;
+    let haut = case.bottom() + AVANT_LA_LEGENDE;
     let gras = apparence::gras(m.texte);
-    let galee = composants::ligne_coupee(&ctx, &titre, gras, j.texte, case.width());
-    let dessous = haut + galee.size().y + 2.0;
-    ui.painter()
-        .galley(Pos2::new(case.left(), haut), galee, j.texte);
     // Un document illisible se signale par une icône : la couleur seule ne suffit pas.
     let alerte = fiche.probleme.is_some();
-    let detail = match quand(fiche) {
-        _ if alerte => tr().bibliotheque.document_illisible.to_owned(),
-        Some(quand) if fiche.annotations > 0 => {
+    let detail = match (quand(fiche), forme) {
+        (_, Forme::Fenetre) if alerte => tr().bibliotheque.document_illisible.to_owned(),
+        (Some(quand), Forme::Fenetre) if fiche.annotations > 0 => {
             format!("{quand} · {}", nombre_d_annotations(fiche.annotations))
         }
-        Some(quand) => quand,
-        None if !fiche.avec_document => tr().bibliotheque.sans_document.to_owned(),
-        None => fiche.nom.clone(),
+        (Some(quand), _) => quand,
+        (None, Forme::Tiroir) => String::new(),
+        (None, _) if !fiche.avec_document => tr().bibliotheque.sans_document.to_owned(),
+        (None, _) => fiche.nom.clone(),
     };
-    let icone = if alerte { 12.0 + 4.0 } else { 0.0 };
+    let icone = if alerte { 16.0 + 4.0 } else { 0.0 };
     let petite = FontId::proportional(m.petit);
-    let largeur = case.width() - icone;
-    let galee = composants::ligne_coupee(&ctx, &detail, petite, j.texte_second, largeur);
+    let detail =
+        composants::ligne_coupee(&ctx, &detail, petite, j.texte_second, case.width() - icone);
+    let (place_du_titre, coin) = match forme {
+        Forme::Fenetre => (
+            case.width(),
+            Pos2::new(case.left(), haut + (m.texte * 1.25).ceil() + 2.0),
+        ),
+        // Sur la même ligne, au bout ; le nom se coupe avant.
+        Forme::Tiroir => (
+            (case.width() - icone - detail.size().x - 8.0).max(40.0),
+            Pos2::new(
+                case.right() - detail.size().x - icone,
+                haut + (m.texte - m.petit) * 0.9,
+            ),
+        ),
+    };
+    let titre = composants::ligne_coupee(&ctx, &titre, gras, j.texte, place_du_titre);
+    ui.painter()
+        .galley(Pos2::new(case.left(), haut), titre, j.texte);
     if alerte {
-        let coin = Pos2::new(case.left(), dessous + galee.size().y / 2.0 - 6.0);
-        let carre = Rect::from_min_size(coin, Vec2::splat(12.0));
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.toile, 0.0);
+        let milieu = Pos2::new(coin.x + 8.0, coin.y + detail.size().y / 2.0);
+        let carre = Rect::from_center_size(milieu, Vec2::splat(16.0));
+        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.toile);
     }
-    ui.painter().galley(
-        Pos2::new(case.left() + icone, dessous),
-        galee,
-        j.texte_second,
-    );
+    ui.painter()
+        .galley(coin + Vec2::new(icone, 0.0), detail, j.texte_second);
     if let Some(probleme) = &fiche.probleme {
         infobulle.push('\n');
         infobulle.push_str(probleme);
@@ -2785,7 +2749,7 @@ mod tests {
         sortie.textures_delta.clear();
         assert_eq!(carnet.jetes(), Vec::<PathBuf>::new());
         assert!(fenetre.tete(&ctx).gestes.iter().all(|e| match e {
-            Element::Groupe(g) => g.articles.iter().all(|a| !a.permis || g.cle == DOSSIER),
+            Element::Groupe(g) => g.articles.iter().all(|a| !a.permis),
             Element::Principal { permis, .. } => !permis,
             _ => true,
         }));
