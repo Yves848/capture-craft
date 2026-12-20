@@ -35,6 +35,7 @@ mod capture;
 mod carte;
 mod chaine;
 mod chrome;
+mod comparaison;
 mod composants;
 mod configuration;
 mod copie;

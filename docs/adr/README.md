@@ -73,6 +73,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0067](0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md) | L'application suit RelyoHub à la lettre : des icônes au trait, la couleur pour ce qui est choisi | accepté | 2026-12-20 |
 | [0068](0068-profils-et-barre-adaptative.md) | Profils d’annotation et place de la barre | retenu pour essai | 2026-12-20 |
 | [0069](0069-controle-du-partage.md) | Vérification du partage et session confidentielle | retenu pour essai | 2026-12-20 |
+| [0070](0070-comparaisons-et-essais-visuels.md) | Comparaisons et essais visuels | retenu pour essai | 2026-12-20 |
 
-<!-- Dernier numéro attribué : 69 -->
+<!-- Dernier numéro attribué : 70 -->
 

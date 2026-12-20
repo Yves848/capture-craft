@@ -200,6 +200,7 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Comparer,
     Copier,
     Glisser,
     Annoter,
@@ -261,6 +262,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    comparaison: Option<crate::comparaison::Comparaison>,
     /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
     dossier_d_export: Option<PathBuf>,
     /// Le dialogue qui choisit où exporter le mode opératoire, ouvert.
@@ -334,6 +336,7 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            comparaison: None,
             dossier_d_export: None,
             choix_du_dossier: None,
             apercus: Apercus::lancer(ctx, hote, apercus::CADRE),
@@ -391,6 +394,10 @@ impl Gestionnaire {
     }
 
     /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
+    pub(crate) fn comparaison(&mut self) -> Option<&mut crate::comparaison::Comparaison> {
+        self.comparaison.as_mut()
+    }
+
     pub fn requetes(&mut self) -> Vec<Requete> {
         std::mem::take(&mut self.requetes)
     }
@@ -609,6 +616,23 @@ impl Gestionnaire {
                 }
             }
             Geste::ModeOperatoire => self.ouvrir_le_mode_operatoire(),
+            Geste::Comparer => {
+                if let [a, b] = self.choisies.as_slice() {
+                    let source = |p: &std::path::Path| {
+                        crate::comparaison::Source::fichier(p, &self.configuration)
+                    };
+                    match source(a).and_then(|a| Ok((a, source(b)?))) {
+                        Ok((a, b)) => {
+                            self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+                                a,
+                                b,
+                                &self.configuration,
+                            ))
+                        }
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
             Geste::Copier => self.copier(),
             Geste::Glisser => self.glisser(),
             Geste::Annoter => {
@@ -1085,6 +1109,8 @@ impl Gestionnaire {
                             .raccourci(Some("↩".into())),
                         chrome::Article::new(Icone::Exporter, tr().mode_operatoire.exporter)
                             .permis(a_exporter),
+                        chrome::Article::new(Icone::Images, tr().comparaison.comparer)
+                            .permis(libre && self.choisies.len() == 2),
                     ],
                 )),
                 Element::Principal {
@@ -1115,6 +1141,7 @@ impl Gestionnaire {
                 Evenement::Clic { cle: GESTES, index } => gestes.push(match index {
                     0 => Geste::Jeter,
                     1 => Geste::Annoter,
+                    3 => Geste::Comparer,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -1722,6 +1749,13 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(v) = &mut self.comparaison {
+            if !v.afficher(ui, &self.configuration) {
+                self.comparaison = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         self.clavier(&ctx);
 
         plateforme::fondre_les_barres_de_titre();

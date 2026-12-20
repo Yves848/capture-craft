@@ -388,6 +388,7 @@ enum EnAttente {
 /// Ce que fera la réponse au dialogue de fichiers (A-23).
 enum SuiteDuDialogue {
     Ouvrir,
+    Comparer,
     /// Placer l'image collée, l'enregistrer, puis faire ce qui attendait qu'elle le soit.
     Enregistrer(Option<EnAttente>),
     /// Écrire cette image, aplatie quand on l'a demandée, au filigrane de ce tampon.
@@ -412,6 +413,9 @@ pub struct Appli {
     profils: ccraft_coeur::Profils,
     personnalisation: Option<profils::Personnalisation>,
     apercu_partage: Option<partage::Verification>,
+    comparaison: Option<crate::comparaison::Comparaison>,
+    choix_du_depot: Option<(PathBuf, Option<Cote>)>,
+    pub(crate) recapturer: bool,
     /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
     /// « Enregistrer dans » remplace, et à quoi les styles se comparent.
     theme: Theme,
@@ -516,6 +520,9 @@ impl Appli {
             profils,
             personnalisation: None,
             apercu_partage: None,
+            comparaison: None,
+            choix_du_depot: None,
+            recapturer: false,
             theme,
             themes,
             generation_des_themes,
@@ -608,7 +615,9 @@ impl Appli {
     pub fn attend_une_reponse(&self) -> bool {
         let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
             SuiteDuDialogue::Enregistrer(ensuite) => ensuite.as_ref(),
-            SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Exporter(..) => None,
+            SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Comparer | SuiteDuDialogue::Exporter(..) => {
+                None
+            }
         });
         // Ce qu'on a demandé en dernier l'emporte.
         let attendu = self.apres_le_dialogue.as_ref().or(au_dialogue);
@@ -755,6 +764,7 @@ impl Appli {
             if let Some(chemin) = choisi {
                 match suite {
                     SuiteDuDialogue::Ouvrir => self.ouvrir(Source::Fichier(chemin)),
+                    SuiteDuDialogue::Comparer => self.comparer_au_fichier(&chemin),
                     SuiteDuDialogue::Enregistrer(ensuite) => {
                         // Une capture demandée entre-temps s'ouvre : on ne ferme plus.
                         let ensuite = ensuite.filter(|_| self.apres_le_dialogue.is_none());
@@ -1610,13 +1620,88 @@ impl Appli {
             return;
         };
         let cote = self.cote_sous_le_pointeur(ctx);
-        match cote {
-            Some(cote) => {
-                let cote_max = ctx.input(|i| i.max_texture_side);
-                self.accoler(&chemin, cote, cote_max);
-            }
-            None => self.ouvrir(Source::Fichier(chemin)),
+        if self.capture.is_some() {
+            self.choix_du_depot = Some((chemin, cote));
+        } else {
+            self.ouvrir(Source::Fichier(chemin));
         }
+    }
+
+    fn choisir_le_depot(&mut self, ctx: &egui::Context) {
+        let Some((chemin, cote)) = self.choix_du_depot.take() else {
+            return;
+        };
+        let t = &tr().comparaison;
+        let choix = composants::dialogue_dessine(
+            ctx,
+            Id::unique("choix-depot"),
+            t.depot,
+            &chemin.file_name().unwrap_or_default().to_string_lossy(),
+            [
+                if cote.is_some() {
+                    t.assembler
+                } else {
+                    t.ouvrir
+                },
+                t.comparer,
+                tr().commun.annuler,
+            ],
+        );
+        match choix {
+            Some(Reponse::Principale) => {
+                if let Some(cote) = cote {
+                    self.accoler(&chemin, cote, ctx.input(|i| i.max_texture_side));
+                } else {
+                    self.ouvrir(Source::Fichier(chemin));
+                }
+            }
+            Some(Reponse::Autre) => self.comparer_au_fichier(&chemin),
+            Some(Reponse::Annuler) => {}
+            None => self.choix_du_depot = Some((chemin, cote)),
+        }
+    }
+
+    fn comparer_au_fichier(&mut self, chemin: &Path) {
+        match crate::comparaison::Source::fichier(chemin, &self.configuration) {
+            Ok(b) => self.comparer_a(b),
+            Err(e) => self.signaler(e),
+        }
+    }
+
+    pub(crate) fn proteger_la_comparaison(&mut self) {
+        if let Some(v) = &mut self.comparaison {
+            v.proteger();
+        }
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if std::mem::take(&mut self.recapturer) {
+            return Some(None);
+        }
+        self.comparaison.as_mut()?.demande_de_prise()
+    }
+
+    pub(crate) fn comparer_a(&mut self, b: crate::comparaison::Source) {
+        if let Some(c) = &mut self.comparaison {
+            c.remplacer_apres(b);
+            return;
+        }
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        let Some(image) = self.aplatie(&tampon) else {
+            return;
+        };
+        let Some(c) = &self.capture else { return };
+        let a = crate::comparaison::Source::nouvelle(
+            image,
+            c.ouvert.nom().to_owned(),
+            Some(c.edition.document().clone()),
+        );
+        self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+            a,
+            b,
+            &self.configuration,
+        ));
+        self.contexte.request_repaint_of(self.fenetre);
     }
 
     /// Le côté de la capture où un fichier lâché maintenant s'accolerait.
@@ -1806,6 +1891,12 @@ impl Appli {
                             .permis(ouverte)
                             .aide(e.copier_et_fermer_detail),
                             partage::article(ctx).permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().comparaison.autre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Copier, tr().comparaison.coller)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Selection, tr().comparaison.reprendre)
+                                .permis(ouverte),
                         ],
                     )))],
                 }),
@@ -2872,6 +2963,36 @@ impl Appli {
                 cle: partage::APERCU,
                 ..
             } => self.ouvrir_apercu(partage::But::Apercu),
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 3,
+            } => {
+                self.demander(
+                    dialogues::Demande::ouvrir(
+                        tr().comparaison.autre,
+                        tr().editeur.capture_ou_document,
+                        &["png", "json"],
+                    ),
+                    SuiteDuDialogue::Comparer,
+                );
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 4,
+            } => match plateforme::lire_le_presse_papiers() {
+                Ok(plateforme::DuPressePapiers::Fichier(p)) => self.comparer_au_fichier(&p),
+                Ok(plateforme::DuPressePapiers::Image(image)) => self.comparer_a(
+                    crate::comparaison::Source::nouvelle(image, tr().partage.copie.into(), None),
+                ),
+                Err(e) => self.signaler(e),
+            },
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 5,
+            } => {
+                self.recapturer = true;
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
                 ..
@@ -4847,9 +4968,25 @@ impl Appli {
         if self.montrer_apercu(ui) {
             return !self.fermer;
         }
+        let prive = self.confidentielle();
+        if self.en_attente.is_none()
+            && let Some(v) = &mut self.comparaison
+        {
+            if prive {
+                v.proteger();
+            }
+            if !v.afficher(ui, &self.configuration) {
+                self.comparaison = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
-        if self.nouveau_theme.is_none() && self.personnalisation.is_none() {
+        if self.nouveau_theme.is_none()
+            && self.personnalisation.is_none()
+            && self.choix_du_depot.is_none()
+        {
             self.clavier(&ctx);
         }
         plateforme::fondre_les_barres_de_titre();
@@ -4892,6 +5029,7 @@ impl Appli {
         self.suivre_le_dialogue(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
         self.dialogue_des_profils(&ctx);
+        self.choisir_le_depot(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
         !self.fermer

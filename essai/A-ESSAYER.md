@@ -73,6 +73,25 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
    seul le PNG demandé apparaît, sans document, original, vignette ni fichier de copie.
    L’historique du presse-papiers du système peut garder l’image.
 
+### Comparer deux rendus — #97 à #101
+
+Dans la bibliothèque, choisis deux captures avec Ctrl ou ⌘ et un clic puis Comparer.
+Essaie le volet au clavier, la superposition et le zoom à la molette. Inverse les côtés
+et reviens au premier ordre. Trace une zone stricte, puis une exclusion par-dessus.
+Le conflit doit empêcher de conclure. Retire l’exclusion, vérifie les régions et exporte
+le rapport sous un nouveau nom.
+
+Dans **Tests visuels**, nomme la référence et enregistre-la. Rejoue avec une sélection,
+ferme la fenêtre puis rouvre cette version dans l’historique. Essaie de reprendre la zone
+sur le même écran, puis après l’avoir débranché. Annule une première fois le remplacement
+de la référence. Confirme à la deuxième tentative et retrouve l’ancienne dans la liste.
+Le profil Confidentiel doit empêcher l’enregistrement d’un test.
+
+À partir du dossier de la version d’essai, exécute avec le binaire de ton système
+`ccraft comparer essai/capture.json attendu/aplatie.png --rapport comparaison.png`.
+Attends une égalité. Avec `attendu/filigranee.png` à droite et un autre nom de rapport,
+attends une régression et le code 3.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

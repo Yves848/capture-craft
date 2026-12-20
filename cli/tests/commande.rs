@@ -1772,3 +1772,87 @@ fn tamponner_dit_un_tampon_pose_hors_de_ce_qui_reste() {
     assert!(tamponner("90,20,32").contains("sa partie dehors"));
     assert_eq!(tamponner("140,20,32"), "[]");
 }
+
+#[test]
+fn comparer_seuil_zones_rapport_et_codes_de_retour() {
+    let d = dossier("comparer");
+    let (a, b, rapport) = (
+        d.join("avant.png"),
+        d.join("apres.png"),
+        d.join("ecarts.png"),
+    );
+    let avant = image(20, 10, 0);
+    poser_image(&a, &avant);
+    let mut octets = avant.octets().to_vec();
+    octets[4] ^= 1;
+    poser_image(&b, &ImageRvba::new(20, 10, octets).unwrap());
+    let appeler = |opts: &[&str]| {
+        let mut args = vec!["comparer", chemin(&a), chemin(&b)];
+        args.extend_from_slice(opts);
+        let s = ccraft(&args);
+        (
+            s.status.code().unwrap(),
+            serde_json::from_slice::<Value>(&s.stdout).unwrap(),
+        )
+    };
+    let egal = json(&ccraft(&["comparer", chemin(&a), chemin(&a)]));
+    assert_eq!(egal["verdict"], "identique");
+    let (code, bilan) = appeler(&["--seuil", "0,50"]);
+    assert_eq!(code, 0);
+    assert_eq!(bilan["verdict"], "accepte_avec_ecarts");
+    let (code, bilan) = appeler(&[
+        "--seuil",
+        "100",
+        "--strict",
+        "1,0,1,1",
+        "--rapport",
+        chemin(&rapport),
+    ]);
+    assert_eq!(code, 3);
+    assert_eq!(bilan["verdict"], "regression");
+    assert_eq!(bilan["nombre_regions"], 1);
+    assert_eq!(bilan["differents"], 1);
+    assert!(bilan["regions"][0]["strict"].as_bool().unwrap());
+    assert!(decoder_png(&fs::read(&rapport).unwrap()).is_ok());
+    let (code, bilan) = appeler(&["--ignorer", "1,0,1,1"]);
+    assert_eq!(code, 0);
+    assert_eq!(bilan["compares"], 199);
+    assert_eq!(appeler(&["--rapport", chemin(&a)]).0, 1);
+    assert_eq!(decoder_png(&fs::read(&a).unwrap()).unwrap().image, avant);
+    assert_eq!(appeler(&["--ignorer", "0,0,20,10"]).0, 1);
+    assert_eq!(appeler(&["--seuil", "NaN"]).0, 2);
+    assert_eq!(appeler(&["--ecraser"]).0, 2);
+    let reference = d.join("essai.json");
+    let config =
+        ccraft_coeur::comparaison::Reference::nouvelle("Commande", &avant, Default::default())
+            .unwrap();
+    let regles = serde_json::to_string(&config).unwrap();
+    fs::write(&reference, &regles).unwrap();
+    assert_eq!(appeler(&["--reference", chemin(&reference)]).0, 3);
+    assert_eq!(fs::read_to_string(reference).unwrap(), regles);
+    poser_image(&b, &image(20, 11, 0));
+    let (code, bilan) = appeler(&[]);
+    assert_eq!(code, 1);
+    assert_eq!(bilan["motif"], "dimensions");
+    fs::remove_file(&b).unwrap();
+    assert_eq!(appeler(&[]).0, 1);
+}
+
+#[test]
+fn comparer_refuse_l_original_a_gauche_comme_a_droite() {
+    let d = dossier("comparer-originaux");
+    let a = d.join("secret.png");
+    let doc = d.join("secret.json");
+    poser_image(&a, &image(22, 12, 7));
+    json(&ccraft(&["nouveau", chemin(&a)]));
+    for paire in [[&a, &doc], [&doc, &a]] {
+        let r = ccraft(&["comparer", chemin(paire[0]), chemin(paire[1])]);
+        assert_eq!(r.status.code(), Some(1));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&r.stdout).unwrap()["verdict"],
+            "impossible"
+        );
+    }
+    let sortie = json(&ccraft(&["comparer", chemin(&doc), chemin(&doc)]));
+    assert_eq!(sortie["differents"], 0);
+}

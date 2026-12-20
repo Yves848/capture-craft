@@ -331,7 +331,8 @@ fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
 /// La dernière zone capturée (issue #59) : de quel écran — son nom, son cadre, la taille de
 /// son image —, et où. La chaîne la garde d'une sélection à l'autre, le temps que vit
 /// l'application ; `L` la repose sur le même écran.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DerniereZone {
     nom: String,
     cadre: Option<[f64; 4]>,
@@ -368,12 +369,19 @@ impl DerniereZone {
     /// L'indice de son écran parmi `ecrans`, et elle. `None` si cet écran n'est plus là, ou
     /// n'a plus la même taille : reprise ailleurs, la zone ne montrerait plus la même chose.
     pub fn retrouver(&self, ecrans: &[EcranFige]) -> Option<(usize, RectPx)> {
-        ecrans
-            .iter()
-            .position(|f| {
-                f.ecran.nom == self.nom && f.ecran.cadre == self.cadre && f.taille() == self.image
-            })
-            .map(|indice| (indice, self.zone))
+        let z = self.zone;
+        if z.largeur == 0
+            || z.hauteur == 0
+            || z.x.checked_add(z.largeur)? > self.image[0]
+            || z.y.checked_add(z.hauteur)? > self.image[1]
+        {
+            return None;
+        }
+        let mut correspondances = ecrans.iter().enumerate().filter(|(_, f)| {
+            f.ecran.nom == self.nom && f.ecran.cadre == self.cadre && f.taille() == self.image
+        });
+        let (indice, _) = correspondances.next()?;
+        correspondances.next().is_none().then_some((indice, z))
     }
 }
 
@@ -2783,6 +2791,12 @@ mod tests {
         let derniere = DerniereZone::de(&ecran_b(), zone);
         assert_eq!(derniere.retrouver(&[ecran(), ecran_b()]), Some((1, zone)));
         assert_eq!(derniere.retrouver(&[ecran()]), None);
+        let texte = serde_json::to_string(&derniere).unwrap();
+        let mut relue: DerniereZone = serde_json::from_str(&texte).unwrap();
+        assert_eq!(relue.retrouver(&[ecran_b()]), Some((0, zone)));
+        assert_eq!(relue.retrouver(&[ecran_b(), ecran_b()]), None);
+        relue.zone.x = u32::MAX;
+        assert_eq!(relue.retrouver(&[ecran_b()]), None);
         let mut deplace = ecran_b();
         deplace.ecran.cadre = Some([0.0, 720.0, 1280.0, 720.0]);
         assert_eq!(derniere.retrouver(&[ecran(), deplace]), None);

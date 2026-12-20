@@ -19,6 +19,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Chaque profil peut signaler ou bloquer cinq risques. Le profil Confidentiel garde la
   prise en mémoire et demande un accord avant la copie ou l’export du PNG (#94, #95).
 
+- Compare deux captures côte à côte, avec un volet ou par transparence. Navigue entre les
+  écarts, règle les zones et la tolérance, puis exporte une planche annotée (#97 à #99).
+- Donne un nom à un test visuel pour le rejouer et retrouver chaque version. La commande
+  `ccraft comparer` applique les mêmes règles et renvoie le code 3 en cas de régression
+  (#100, #101).
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

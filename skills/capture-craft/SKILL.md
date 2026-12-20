@@ -330,6 +330,21 @@ ou tracées dans une boîte de dessin que `zone` étire. `ccraft aide document` 
   ] }
 ```
 
+## Comparer deux rendus
+
+Donne les documents protégés ou deux PNG autonomes. Vérifie les deux rendus avant
+d’écrire un rapport. Une exclusion laisse les pixels visibles. Une référence approuvée
+se rejoue avec son PNG aplati et ses règles, sans remplacer ses fichiers.
+
+```sh
+ccraft comparer avant.json apres.json --seuil 0.50 --strict 10,20,110,30 --ignorer 600,8,90,18 --rapport ecarts.png
+ccraft comparer avant.png candidat.png --reference reference.json
+```
+
+Lis le JSON même si le code est 3, qui signale une régression. Le code 0 distingue
+`identique` et `accepte_avec_ecarts`. Les codes 1 et 2 interdisent de conclure à une
+égalité. N’adopte jamais une référence sans l’accord explicite de la personne.
+
 ## Quand `ccraft` refuse
 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :

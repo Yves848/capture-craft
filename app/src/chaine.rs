@@ -112,7 +112,19 @@ const DISPARITION_DU_MENU: Duration = Duration::from_millis(400);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cible {
     Selection(Mode),
+    Comparer,
+    ComparerBibliotheque,
     EcranEntier,
+}
+
+impl Cible {
+    fn comparaison(self) -> Option<ViewportId> {
+        match self {
+            Self::Comparer => Some(Appli::identifiant()),
+            Self::ComparerBibliotheque => Some(Gestionnaire::identifiant()),
+            _ => None,
+        }
+    }
 }
 
 /// Ce qui suit la capture en cours : ce qu'elle prend, et les actions — celles de chaque
@@ -423,6 +435,30 @@ pub fn prendre_la_zone(
     Volante::nouvelle(&image, preparation.quand, provenance, cadre)
 }
 
+fn prise_a_comparer(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    fenetre: Option<usize>,
+    configuration: &configuration::Partage,
+) -> Result<crate::comparaison::Source, String> {
+    let v = prendre_la_zone(
+        preparation,
+        indice,
+        zone,
+        fenetre,
+        &configuration.habillage(),
+    )?;
+    let s = v.sortie(&configuration.tampon(SortieDeLImage::Enregistrement))?;
+    let mut source = crate::comparaison::Source::nouvelle(
+        s.image,
+        tr().comparaison.apres.into(),
+        Some(v.document.clone()),
+    );
+    source.prise = Some(DerniereZone::de(&preparation.ecrans[indice], zone));
+    Ok(source)
+}
+
 /// La fenêtre dont vient `zone`, prise sur `fige` : celle qu'on a `choisie`, sinon celle que
 /// la zone montre le plus.
 fn fenetre_de_la_zone<'a>(
@@ -683,6 +719,7 @@ pub struct Chaine {
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
+    zone_de_comparaison: Option<DerniereZone>,
     /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
     /// à l'autre.
     contrainte: Contrainte,
@@ -766,6 +803,7 @@ impl Chaine {
             hauteur_en_plus: 0.0,
             suivi_de_l_accueil: plateforme::Suivi::default(),
             derniere_zone: None,
+            zone_de_comparaison: None,
             contrainte: Contrainte::Libre,
             lecture_du_texte: None,
             textes_relus: (0, None),
@@ -1149,7 +1187,11 @@ impl Chaine {
     /// `depuis_le_menu` : le choix vient du menu de l'icône, qui doit avoir disparu avant que
     /// les écrans soient figés.
     fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite, depuis_le_menu: bool) {
-        if self.etat.ecran_fige() {
+        if self.etat.ecran_fige()
+            || self
+                .capture_differee
+                .is_some_and(|(_, _, s)| s.cible.comparaison().is_some())
+        {
             return;
         }
         let suite = suite.proteger(&self.configuration.profils());
@@ -1184,6 +1226,7 @@ impl Chaine {
         let suite = suite.proteger(&self.configuration.profils());
         let mode = match suite.cible {
             Cible::Selection(mode) => mode,
+            Cible::Comparer | Cible::ComparerBibliotheque => Mode::Zone,
             Cible::EcranEntier => {
                 // Sans sélection : l'écran du pointeur, tout entier, se range aussitôt.
                 match preparer(self.capteur.as_ref(), Local::now()) {
@@ -1230,6 +1273,17 @@ impl Chaine {
         };
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(mut preparation) => {
+                if suite.cible.comparaison().is_some()
+                    && let Some((indice, zone)) = self
+                        .zone_de_comparaison
+                        .take()
+                        .and_then(|z| z.retrouver(&preparation.ecrans))
+                {
+                    let prise =
+                        prise_a_comparer(&preparation, indice, zone, None, &self.configuration);
+                    self.rendre_la_comparaison(ctx, suite, Some(prise));
+                    return;
+                }
                 let ecrans = preparation.ecrans.iter().map(|fige| &fige.ecran);
                 let du_pointeur = preparation.ecran_du_pointeur;
                 if let Err(e) = plateforme::preparer_la_selection(ecrans, du_pointeur) {
@@ -1248,10 +1302,12 @@ impl Chaine {
                     c.mode = mode;
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
-                    c.derniere = self
-                        .derniere_zone
-                        .as_ref()
-                        .and_then(|d| d.retrouver(&preparation.ecrans));
+                    if suite.cible.comparaison().is_none() {
+                        c.derniere = self
+                            .derniere_zone
+                            .as_ref()
+                            .and_then(|d| d.retrouver(&preparation.ecrans));
+                    }
                 }
                 self.etat = Etat::Selection {
                     preparation,
@@ -1267,10 +1323,81 @@ impl Chaine {
                 ctx.request_repaint();
             }
             Err(e) => {
+                if suite.cible.comparaison().is_some() {
+                    self.rendre_la_comparaison(ctx, suite, Some(Err(e)));
+                    return;
+                }
                 self.signaler(e);
                 self.montrer_l_accueil(ctx);
             }
         }
+    }
+
+    fn reprendre_pour_comparer(
+        &mut self,
+        ctx: &egui::Context,
+        cible: Cible,
+        zone: Option<DerniereZone>,
+    ) {
+        let Some(id) = cible.comparaison() else {
+            return;
+        };
+        if self.etat.ecran_fige() || self.capture_differee.is_some() {
+            return;
+        }
+        self.zone_de_comparaison = zone;
+        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(false));
+        self.demander_la_capture(
+            ctx,
+            Suite {
+                cible,
+                profil: None,
+                actions: Actions::AUCUNE,
+            },
+            true,
+        );
+    }
+
+    fn rendre_la_comparaison(
+        &mut self,
+        ctx: &egui::Context,
+        suite: Suite,
+        resultat: Option<Result<crate::comparaison::Source, String>>,
+    ) {
+        self.etat = Etat::Repos;
+        self.zone_de_comparaison = None;
+        let Some(id) = suite.cible.comparaison() else {
+            return;
+        };
+        if suite.cible == Cible::ComparerBibliotheque {
+            if let Some(r) = &self.rayons
+                && let Some(c) = verrou(r).gestionnaire.comparaison()
+            {
+                if suite.confidentielle() {
+                    c.proteger();
+                }
+                match resultat {
+                    Some(Ok(b)) => c.remplacer_apres(b),
+                    Some(Err(e)) => c.signaler(e),
+                    None => {}
+                }
+                self.focaliser_la_bibliotheque = 3;
+            }
+        } else if let Some(editeur) = &self.editeur {
+            let mut e = verrou(editeur);
+            match resultat {
+                Some(Ok(b)) => e.appli.comparer_a(b),
+                Some(Err(erreur)) => e.appli.relayer(erreur, true),
+                None => {}
+            }
+            if suite.confidentielle() {
+                e.appli.proteger_la_comparaison();
+            }
+            self.focaliser_l_editeur = 3;
+        }
+        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(true));
+        ctx.request_repaint_of(id);
+        ctx.request_repaint();
     }
 
     fn selection(&mut self, ctx: &egui::Context) {
@@ -1344,6 +1471,27 @@ impl Chaine {
             let mut c = verrou(commun);
             (c.issue.take(), c.contrainte, c.presse_papiers)
         };
+        if suite.cible.comparaison().is_some()
+            && let Some((indice, action)) = decision
+            && !matches!(action, Action::Rien)
+        {
+            let choix = match action {
+                Action::Choisie(zone) | Action::Texte { zone, .. } => Some((zone, None)),
+                Action::Fenetre { zone, rang } => Some((zone, Some(rang))),
+                Action::Ecran => preparation
+                    .ecrans
+                    .get(indice)
+                    .map(|f| (toute_l_image(f), None)),
+                _ => None,
+            };
+            let resultat = choix.map(|(zone, fenetre)| {
+                prise_a_comparer(preparation, indice, zone, fenetre, &self.configuration)
+            });
+            let suite = *suite;
+            plateforme::fermer_la_selection();
+            self.rendre_la_comparaison(ctx, suite, resultat);
+            return;
+        }
         if decision.is_some() {
             self.contrainte = contrainte;
         }
@@ -1869,15 +2017,19 @@ impl Chaine {
         let Some(partage) = &self.editeur else {
             return;
         };
-        let (ouvert, renonce, reecrite, bibliotheque) = {
+        let (ouvert, renonce, reecrite, bibliotheque, comparer) = {
             let mut editeur = verrou(partage);
             (
                 editeur.ouvert,
                 std::mem::take(&mut editeur.renonce),
                 editeur.reecrite.take(),
                 std::mem::take(&mut editeur.bibliotheque),
+                editeur.appli.demande_de_prise(),
             )
         };
+        if ouvert && let Some(zone) = comparer {
+            self.reprendre_pour_comparer(ctx, Cible::Comparer, zone);
+        }
         if bibliotheque {
             self.ouvrir_la_bibliotheque(ctx);
         }
@@ -2284,13 +2436,23 @@ impl Chaine {
             .editeur
             .as_ref()
             .and_then(|e| verrou(e).appli.visible_ouverte());
-        let (ouvert, requetes) = {
+        let (ouvert, requetes, comparer) = {
             let mut rayons = verrou(partage);
             rayons
                 .gestionnaire
                 .ouverte_dans_l_editeur(dans_l_editeur.as_deref());
-            (rayons.ouvert, rayons.gestionnaire.requetes())
+            (
+                rayons.ouvert,
+                rayons.gestionnaire.requetes(),
+                rayons
+                    .gestionnaire
+                    .comparaison()
+                    .and_then(|c| c.demande_de_prise()),
+            )
         };
+        if ouvert && let Some(zone) = comparer {
+            self.reprendre_pour_comparer(ctx, Cible::ComparerBibliotheque, zone);
+        }
         if !ouvert {
             self.rayons = None;
             plateforme::dans_le_dock(self.fenetre_ouverte());

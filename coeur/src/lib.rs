@@ -35,6 +35,7 @@ mod boite;
 mod bulle;
 mod cadre;
 mod chemin;
+pub mod comparaison;
 mod configuration;
 mod couleur;
 mod detachement;

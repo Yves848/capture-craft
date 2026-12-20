@@ -468,7 +468,7 @@ pub fn a_epingler(chemin: &Path, tampon: &Tampon) -> Result<(Sortie, Option<Path
 }
 
 /// Le document posé à côté de l'image `image`, du même nom, qui la désigne comme son origine.
-fn document_d_origine(image: &Path) -> Option<PathBuf> {
+pub(crate) fn document_d_origine(image: &Path) -> Option<PathBuf> {
     let chemin = image.with_extension("json");
     let document = Document::lire(&fs::read_to_string(&chemin).ok()?).ok()?;
     let origine = origine_du_document(&chemin, &document);

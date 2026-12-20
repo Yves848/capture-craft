@@ -312,3 +312,24 @@ fn chaque_commande_du_skill_existe() {
         "aucune commande ccraft trouvée dans le skill"
     );
 }
+
+#[test]
+fn la_comparaison_du_skill_est_rejouable_sans_ecran() {
+    let aide = std::process::Command::new(env!("CARGO_BIN_EXE_ccraft"))
+        .arg("aide")
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&aide.stdout).contains("ccraft comparer"));
+    let image = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai/capture.json");
+    let resultat = std::process::Command::new(env!("CARGO_BIN_EXE_ccraft"))
+        .arg("comparer")
+        .arg(&image)
+        .arg(&image)
+        .args(["--seuil", "0.50", "--strict", "0,0,10,10"])
+        .output()
+        .unwrap();
+    assert!(resultat.status.success());
+    let valeur: serde_json::Value = serde_json::from_slice(&resultat.stdout).unwrap();
+    assert_eq!(valeur["verdict"], "identique");
+    assert_eq!(valeur["nombre_regions"], 0);
+}

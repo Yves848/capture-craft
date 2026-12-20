@@ -11,6 +11,8 @@
 //!
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
+mod comparer;
+
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -97,6 +99,13 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft comparer AVANT APRES [--seuil POURCENT] [--strict X,Y,L,H]
+                    [--ignorer X,Y,L,H] [--standard X,Y,L,H] [--aligner auto|aucun|DX,DY]
+                    [--reference ESSAI.json] [--rapport RAPPORT.png] [--filigrane CONFIG.json]
+        Compare deux documents ou PNG autonomes, hors écran. Seuil par défaut 0 %.
+        Les zones sont répétables. Une référence approuvée fournit toutes les règles.
+        Un rapport demandé doit porter un nom neuf. Code 3 en cas de régression.
+
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
         masques, rognage, cadre — tel que cette version de ccraft le lit. « configuration » :
@@ -109,6 +118,7 @@ l'erreur standard, les refus et les avertissements.
 
 CODES DE RETOUR
     0  réussi    1  refusé : document, image ou fichier    2  mal appelée
+    3  régression visuelle (comparer)
 ";
 
 /// Les formats, tels que cette version les lit : la documentation du dépôt, embarquée à la
@@ -131,6 +141,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "comparer") {
+        return comparer::lancer(&arguments[1..]);
+    }
     match executer(&arguments) {
         Ok(Some(description)) => {
             println!(

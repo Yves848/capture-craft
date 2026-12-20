@@ -589,7 +589,7 @@ enum Action {
 }
 
 /// Les panoramas peuvent dépasser la taille d'une texture du pilote.
-fn charger(ctx: &egui::Context, image: &ImageRvba) -> Vec<(Rect, egui::TextureHandle)> {
+pub(crate) fn charger(ctx: &egui::Context, image: &ImageRvba) -> Vec<(Rect, egui::TextureHandle)> {
     let max = ctx.input(|i| i.max_texture_side).clamp(1, 4096);
     let largeur = image.largeur() as usize;
     let hauteur = image.hauteur() as usize;
