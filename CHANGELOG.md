@@ -5,6 +5,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- La barre s’adapte à la zone capturée. Sur une zone haute, elle se place sur le côté.
+  En plein écran, elle passe du haut au bas. Espace permet d’annoter dessous (#90).
+- Les profils Ticket, Documentation et Complet regroupent les outils et leurs styles.
+  Tu peux les personnaliser, les dupliquer et les associer à un préréglage. J et Maj + J
+  parcourent les profils dans les deux sens (#91, #92). La configuration passe en
+  version 12 uniquement quand les réglages l’exigent.
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

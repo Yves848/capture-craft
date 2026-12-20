@@ -326,6 +326,7 @@ impl FenetreDesReglages {
                 c.themes = en_vigueur.themes.clone();
                 c.theme = en_vigueur.theme.clone();
                 c.projet = en_vigueur.projet.clone();
+                c.profils = en_vigueur.profils.clone();
             }
         }
     }
@@ -958,6 +959,7 @@ impl FenetreDesReglages {
         if nombre < PREREGLAGES_MAX {
             if composants::bouton_secondaire(ui, r.ajouter_un_prereglage).clicked() {
                 self.brouillon.prereglages.push(Prereglage {
+                    profil: None,
                     nom: (r.nouveau_prereglage)(nombre + 1),
                     raccourci: None,
                     mode: ModeDeCapture::Zone,
@@ -1133,6 +1135,20 @@ impl FenetreDesReglages {
             if let Some(n) = segments(ui, "mode", &[s.zone, s.fenetre], actif) {
                 *mode = ModeDeCapture::TOUS[n];
             }
+        });
+        separer(ui);
+        let t = &tr().profils;
+        ligne(ui, t.prereglage, |ui| {
+            let profils = &self.brouillon.profils;
+            let choix = &mut self.brouillon.prereglages[rang].profil;
+            let nom = |i| crate::appli::nom_du_profil(profils, i);
+            let actuel = choix.map_or(t.dernier, nom);
+            formulaire::liste(ui, "profil", actuel, 200.0, |ui| {
+                ui.selectable_value(choix, None, t.dernier);
+                for i in 0..profils.liste.len() {
+                    ui.selectable_value(choix, Some(i), nom(i));
+                }
+            });
         });
         separer(ui);
         cases_des_actions(ui, &mut self.brouillon.prereglages[rang].actions);
@@ -1681,6 +1697,7 @@ mod tests {
     fn garnie() -> FenetreDesReglages {
         let mut f = fenetre();
         f.brouillon.prereglages = vec![Prereglage {
+            profil: None,
             nom: "Zone et copie".into(),
             // Sans touche, changer de modificateurs n'écrit rien : il n'y a pas de raccourci.
             raccourci: Accord::nouveau(Modificateur::Commande, Touche::Fonction(6)).ok(),
@@ -1930,6 +1947,7 @@ mod tests {
 
         // Un nom de préréglage vidé, refusé, reste à retaper malgré un thème écrit entre-temps.
         f.brouillon.prereglages = vec![Prereglage {
+            profil: None,
             nom: "  ".into(),
             raccourci: None,
             mode: ModeDeCapture::Zone,

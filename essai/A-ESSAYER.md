@@ -41,6 +41,25 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+### Barre et profils — #90 à #92
+
+1. Trace une zone de 330 × 165 puis une zone verticale de 320 × 719 sur un écran de
+   1 280 × 720. Observe les poignées, déplace la barre de l’autre côté, puis retaille la zone.
+   En plein écran, change de bord et tiens Espace pour annoter sous la barre.
+2. Ouvre `essai/capture.json`. Avec J puis Maj + J, change de profil dans les deux sens.
+   Dans une bulle, écris « Jeudi ». Les lettres doivent y rester. Dans la liste des
+   profils, utilise les flèches, Entrée puis Échap et vérifie que rien n’est copié.
+3. Dans Ticket, choisis une flèche rouge courbe. Dans Documentation, prends une flèche
+   bleue droite. Relance l’application. Retrouve les deux styles et les masques d’origine.
+4. Duplique Documentation, renomme la copie, déplace un outil à la souris puis avec
+   Avant et Après. Retire la loupe et prends-la avec G. Réinitialise Documentation.
+   La copie doit rester intacte. Essaie-la avec un préréglage de capture.
+5. Le fichier `essai/configuration.json` contient un exemple de préréglage lié à Ticket.
+   Pour l’essayer, utilise une copie dans un dossier de test avec la variable
+   `CAPTURE_CRAFT_CONFIGURATION`. Garde tes réglages habituels séparés.
+
+## Déjà disponible dans la version précédente
+
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**
 ([issue #89](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/89),
 [issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Des icônes au trait,

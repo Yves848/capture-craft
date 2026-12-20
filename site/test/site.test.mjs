@@ -243,7 +243,7 @@ test('les icônes du site sont celles de l\'application, sous les mêmes noms', 
 test('les barres dessinées et le guide ont les outils de l\'application, dans son ordre', () => {
   // Le site dessine l'application au lieu de la photographier : un outil ajouté ou déplacé n'y
   // change rien de lui-même, et la page montrerait l'ancienne barre sans que rien n'échoue.
-  const rust = readFileSync(join(RACINE, '..', 'app', 'src', 'modele.rs'), 'utf8');
+  const rust = readFileSync(join(RACINE, '..', 'coeur', 'src', 'profils.rs'), 'utf8');
   const tous = rust.match(/pub const TOUS: \[Outil; (\d+)\] = \[([^\]]+)\]/);
   assert.ok(tous, 'l\'ordre des outils de l\'application ne se lit plus');
   const ordre = [...tous[2].matchAll(/Outil::(\w+)/g)].map((m) => m[1].toLowerCase());

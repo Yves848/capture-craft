@@ -145,6 +145,7 @@ pub struct Menu {
 /// Ce que montre le bouton d'un menu, avant son chevron.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Apercu {
+    Profil(String),
     /// L'icône du choix en vigueur.
     Icone(Icone),
     /// La couleur en vigueur : une pastille — d'un dégradé, si elle en a plusieurs.
@@ -158,6 +159,7 @@ pub enum Apercu {
 impl Apercu {
     fn a_dessiner(&self) -> flottant::Apercu<'_> {
         match self {
+            Apercu::Profil(nom) => flottant::Apercu::Profil(nom),
             Apercu::Icone(icone) => flottant::Apercu::Icone(*icone),
             Apercu::Couleurs(couleurs) => flottant::Apercu::Couleurs(couleurs),
             Apercu::Nom(icone, nom) => flottant::Apercu::Nom(*icone, nom),
@@ -440,6 +442,128 @@ pub fn dessiner_sur_l_ecran(ui: &mut Ui, c: &Controles) -> ControlesDessines {
         cadre,
         forme,
     }
+}
+
+/// Rassemble des commandes sans changer les clés et les indices que l'éditeur reçoit.
+pub fn regrouper(elements: &[Element], cle: &'static str, nom: &str, icone: Icone) -> Element {
+    let mut sections = Vec::new();
+    for e in elements {
+        match e {
+            Element::Groupe(g) => sections.push(Section::sans_titre(Reglage::Groupe(g.clone()))),
+            Element::Menu(m) => sections.extend(m.sections.clone()),
+            Element::Principal { .. } => unreachable!("action principale dans un menu"),
+        }
+    }
+    Element::Menu(Menu {
+        cle,
+        nom: nom.into(),
+        apercu: Apercu::Icone(icone),
+        sections,
+    })
+}
+
+/// Une ligne de profil, une par outil, une pour les menus et une pour Copier.
+pub fn hauteur_laterale(c: &Controles) -> f32 {
+    let outils = c
+        .outils
+        .iter()
+        .map(|e| match e {
+            Element::Groupe(g) => g.articles.len(),
+            _ => 0,
+        })
+        .sum::<usize>();
+    (3 + outils) as f32 * (flottant::COTE + flottant::ECART) + 2.0 * flottant::AIR_DU_PANNEAU
+}
+
+pub fn dessiner_palette(ui: &mut Ui, c: &Controles) -> Vec<Evenement> {
+    let cadre = ui.max_rect();
+    flottant::poser_le_panneau(ui.painter(), cadre, flottant::ARRONDI_DU_PANNEAU, true);
+    let mut faits = Vec::new();
+    let interieur = cadre.shrink(flottant::AIR_DU_PANNEAU);
+    let mut y = interieur.top();
+    let mut suivant = || {
+        let r = Rect::from_min_size(
+            egui::pos2(interieur.left(), y),
+            Vec2::new(interieur.width(), flottant::COTE),
+        );
+        y += flottant::COTE + flottant::ECART;
+        r
+    };
+    rangee_de(ui, suivant(), &c.debut, Forme::Pleine, &mut faits);
+    let mut menus = Vec::new();
+    for e in &c.outils {
+        let Element::Groupe(g) = e else {
+            menus.push(e.clone());
+            continue;
+        };
+        for (index, a) in g.articles.iter().enumerate() {
+            let r = suivant();
+            let reponse = ui.interact(
+                r,
+                ui.scope_id().with(("outil-lateral", index)),
+                Sense::click(),
+            );
+            reponse.widget_info(|| {
+                egui::WidgetInfo::selected(egui::Role::Button, true, a.actif, &a.nom)
+            });
+            let t = flottant::teinte(flottant::Etat {
+                choisi: a.actif,
+                survol: composants::survol(ui, &reponse, true),
+                presse: composants::enfoncement(ui, &reponse, true),
+                eteint: false,
+            });
+            flottant::poser(ui.painter(), r, flottant::ARRONDI, &t);
+            let carre = Rect::from_center_size(
+                egui::pos2(r.left() + 17.0, r.center().y),
+                Vec2::splat(20.0),
+            );
+            icones::dessiner(
+                ui.painter(),
+                carre,
+                a.icone,
+                t.encre,
+                apparence::jetons().chrome,
+            );
+            let nom = composants::ligne_coupee(
+                ui.ctx(),
+                &a.nom,
+                egui::FontId::proportional(apparence::mesures().texte),
+                t.encre,
+                r.width() - 70.0,
+            );
+            ui.painter().galley(
+                r.left_center() + Vec2::new(34.0, -nom.size().y / 2.0),
+                nom,
+                t.encre,
+            );
+            if let Some(touche) = &a.raccourci {
+                flottant::touche(
+                    ui.painter(),
+                    r.right_center() - Vec2::new(28.0, 0.0),
+                    touche,
+                    t.encre,
+                );
+            }
+            if reponse.clicked() {
+                faits.push(Evenement::Clic { cle: g.cle, index });
+            }
+        }
+    }
+    menus.extend(c.reglages.iter().cloned());
+    let (copier, autres) = c.sorties.split_last().expect("copier");
+    menus.extend(autres.iter().cloned());
+    rangee_de(ui, suivant(), &menus, Forme::Pleine, &mut faits);
+    let largeur = largeur_de(ui.ctx(), std::slice::from_ref(copier), Forme::Pleine);
+    let place = suivant();
+    let centre = Rect::from_center_size(place.center(), Vec2::new(largeur, place.height()));
+    rangee_de(
+        ui,
+        centre,
+        std::slice::from_ref(copier),
+        Forme::Pleine,
+        &mut faits,
+    );
+    faits
 }
 
 /// Ces éléments, de gauche à droite dans `place`.
@@ -897,21 +1021,134 @@ const TUILES_PAR_RANGEE: usize = 7;
 /// un nombre ; un choix le ferme, comme un menu du système.
 fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
     let bouton = flottant::menu(ui, menu.apercu.a_dessiner(), &menu.nom);
+    if matches!(menu.apercu, Apercu::Profil(_)) {
+        menu_des_profils(&bouton, menu, evenements);
+        return;
+    }
     egui::Popup::menu(&bouton)
         // Hors du panneau, dont le bouton est au bord.
         .gap(flottant::AIR_DU_PANNEAU + 6.0)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            for (n, section) in menu.sections.iter().enumerate() {
-                if n > 0 {
-                    ui.separator();
-                }
-                if let Some(titre) = &section.titre {
-                    composants::titre_de_section(ui, titre);
-                }
-                section_egui(ui, &section.reglage, evenements);
-            }
+            let max = (ui.ctx().content_rect().height() - 88.0).max(64.0);
+            egui::ScrollArea::vertical()
+                .max_height(max)
+                .auto_shrink([true, true])
+                .show(ui, |ui| {
+                    for (n, section) in menu.sections.iter().enumerate() {
+                        if n > 0 {
+                            ui.separator();
+                        }
+                        if let Some(titre) = &section.titre {
+                            composants::titre_de_section(ui, titre);
+                        }
+                        section_egui(ui, &section.reglage, evenements);
+                    }
+                });
         });
+}
+
+/// Le clavier d'un menu de profils reste dans le menu. Entrée choisit une ligne
+/// sans déclencher la copie de l'écran figé.
+fn menu_des_profils(bouton: &egui::Response, menu: &Menu, evenements: &mut Vec<Evenement>) {
+    let Some(Section {
+        reglage: Reglage::Liste(g),
+        ..
+    }) = menu.sections.first()
+    else {
+        return;
+    };
+    let actif = g.articles.iter().position(|a| a.actif).unwrap_or_default();
+    let nb = g.articles.len();
+    let cle = bouton.id.with("ligne-du-profil");
+    if bouton.clicked() {
+        bouton.ctx.data_mut(|d| d.insert_temp(cle, actif));
+    }
+    egui::Popup::menu(bouton).gap(6.0).width(260.0).show(|ui| {
+        let mut rang = ui
+            .ctx()
+            .data(|d| d.get_temp::<usize>(cle))
+            .unwrap_or(actif)
+            .min(nb);
+        let (haut, bas, entree, fermer) = ui.input_mut(|i| {
+            let mut touche = |k| i.consume_key(egui::Modifiers::NONE, k);
+            (
+                touche(egui::Key::ArrowUp),
+                touche(egui::Key::ArrowDown),
+                touche(egui::Key::Enter),
+                touche(egui::Key::Escape),
+            )
+        });
+        if fermer {
+            ui.close();
+            return;
+        }
+        if haut || bas {
+            rang = (rang + if haut { nb } else { 1 }) % (nb + 1);
+            ui.ctx().data_mut(|d| d.insert_temp(cle, rang));
+        }
+        let max = (ui.ctx().content_rect().height() - 110.0).clamp(72.0, 352.0);
+        egui::ScrollArea::vertical()
+            .max_height(max)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let mut tour = 0;
+                for section in &menu.sections {
+                    let Reglage::Liste(g) = &section.reglage else {
+                        continue;
+                    };
+                    if tour > 0 {
+                        ui.separator();
+                    }
+                    for (index, a) in g.articles.iter().enumerate() {
+                        let (cadre, ligne) = ui.allocate_exact_size(
+                            Vec2::new(ui.available_width(), 32.0),
+                            Sense::click(),
+                        );
+                        let j = apparence::jetons();
+                        ligne.widget_info(|| {
+                            egui::WidgetInfo::selected(egui::Role::MenuItem, true, a.actif, &a.nom)
+                        });
+                        let fond = if rang == tour {
+                            j.choisi
+                        } else if ligne.hovered() {
+                            apparence::pose_sur(j.fenetre, j.survol)
+                        } else {
+                            j.fenetre
+                        };
+                        ui.painter().rect_filled(cadre, 6.0, fond);
+                        if a.actif || g.genre == Genre::Actions {
+                            let carre = Rect::from_center_size(
+                                cadre.left_center() + Vec2::new(16.0, 0.0),
+                                Vec2::splat(16.0),
+                            );
+                            icones::dessiner(ui.painter(), carre, a.icone, j.texte, fond);
+                        }
+                        let nom = composants::ligne_coupee(
+                            ui.ctx(),
+                            &a.nom,
+                            egui::FontId::proportional(apparence::mesures().texte),
+                            j.texte,
+                            (cadre.width() - 42.0).max(0.0),
+                        );
+                        ui.painter().galley(
+                            cadre.left_center() + Vec2::new(32.0, -nom.size().y / 2.0),
+                            nom,
+                            j.texte,
+                        );
+                        let ligne = ligne.on_hover_text(&a.nom);
+                        if rang == tour && (haut || bas) {
+                            ligne.scroll_to_me(None);
+                        }
+                        if ligne.clicked() || (entree && rang == tour) {
+                            evenements.push(Evenement::Clic { cle: g.cle, index });
+                            ui.close();
+                        }
+                        tour += 1;
+                    }
+                }
+            });
+    });
 }
 
 /// Une section de menu. Ses choix sont des tuiles — l'image de ce qu'on choisit, son nom

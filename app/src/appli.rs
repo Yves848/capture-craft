@@ -214,7 +214,10 @@ use crate::textes;
 use crate::volante::Volante;
 use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 
+mod profils;
 pub mod sur_l_ecran;
+pub(crate) use profils::nom_du_profil;
+use profils::{AUTRES_OUTILS, PERSONNALISER, PROFILS};
 
 /// La texture de la capture : lissée quand l'image est réduite, pixel pour pixel quand elle
 /// est agrandie — comme `ccraft reperer --zone` : zoomé, on voit où s'arrête un masque
@@ -400,6 +403,8 @@ pub struct Appli {
     /// Le style de chaque outil (issue #64, ADR 0046) : celui du thème en cours, et ce que la
     /// barre y a changé depuis.
     styles: Styles,
+    profils: ccraft_coeur::Profils,
+    personnalisation: Option<profils::Personnalisation>,
     /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
     /// « Enregistrer dans » remplace, et à quoi les styles se comparent.
     theme: Theme,
@@ -484,7 +489,13 @@ impl Appli {
     ) -> Self {
         // L'éditeur s'ouvre sur le thème en cours.
         let (theme, themes, generation_des_themes) = lire_les_themes(&configuration);
-        let styles = Styles::du_theme(&theme);
+        let profils = configuration.profils();
+        let styles = Styles::du_theme(
+            profils.liste[profils.actif]
+                .styles
+                .as_ref()
+                .unwrap_or(&theme),
+        );
         Appli {
             fenetre,
             session: None,
@@ -493,6 +504,8 @@ impl Appli {
             outil: Outil::Fleche,
             reglages: styles.reglages_de(Outil::Fleche, &Reglages::default()),
             styles,
+            profils,
+            personnalisation: None,
             theme,
             themes,
             generation_des_themes,
@@ -1034,6 +1047,7 @@ impl Appli {
         if self.configuration.configuration().theme != nom {
             self.ecrire_les_themes(|c| c.theme = nom);
         }
+        self.memoriser_le_style();
     }
 
     /// Enregistre les styles de l'éditeur dans le thème en cours.
@@ -1122,12 +1136,15 @@ impl Appli {
             return;
         }
         let (theme, themes, generation) = lire_les_themes(&self.configuration);
+        self.suivre_les_profils();
         self.themes = themes;
         self.generation_des_themes = generation;
         if theme == self.theme {
             return;
         }
-        if !theme.memes_styles(&self.theme) {
+        if !theme.memes_styles(&self.theme)
+            && self.profils.liste[self.profils.actif].styles.is_none()
+        {
             self.styles = Styles::du_theme(&theme);
             self.styles.porter_sur(self.outil, &mut self.reglages);
         }
@@ -1332,6 +1349,10 @@ impl Appli {
     // --- Clavier, fichiers déposés, fermeture --------------------------------------------
 
     fn clavier(&mut self, ctx: &egui::Context) {
+        if egui::Popup::is_any_open(ctx) {
+            return;
+        }
+        self.profil_au_clavier(ctx);
         // Le tiroir s'ouvre et se ferme même depuis un champ : `⌘B` n'y écrit rien.
         let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
         let (basculer, chercher) = ctx.input_mut(|i| {
@@ -1659,18 +1680,22 @@ impl Appli {
         } else {
             e.afficher_la_bibliotheque
         };
-        chrome::Controles {
+        let mut barre = chrome::Controles {
             // Au plus près du bord : la place du bouton de la barre latérale sous macOS et GNOME.
-            debut: vec![Element::Groupe(Groupe::new(
-                DEBUT,
-                Genre::Actions,
-                vec![
-                    chrome::Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(cmd(Key::B))),
-                    chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
-                        .raccourci(Some(cmd(Key::O))),
-                ],
-            ))],
-            outils: vec![Element::Groupe(self.groupe_des_outils(Outil::TOUS))],
+            debut: vec![
+                Element::Groupe(Groupe::new(
+                    DEBUT,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Tiroir, nom_du_tiroir)
+                            .raccourci(Some(cmd(Key::B))),
+                        chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
+                            .raccourci(Some(cmd(Key::O))),
+                    ],
+                )),
+                self.selecteur_de_profil(),
+            ],
+            outils: self.barre_du_profil(usize::MAX, ctx.content_rect().width() >= 1150.0),
             reglages: self.reglages_et_theme(),
             sorties: vec![
                 Element::Groupe(self.groupe_de_l_historique(ctx)),
@@ -1715,7 +1740,24 @@ impl Appli {
                     )))],
                 }),
             ],
+        };
+        // Le nom d'un profil peut être long. Garder les outils à découvert en
+        // plaçant l'export PNG dans le menu voisin si la fenêtre est étroite.
+        if chrome::largeur_de_la_barre(ctx, &barre, chrome::Forme::SansNom)
+            > ctx.content_rect().width()
+                - if cfg!(target_os = "macos") {
+                    110.0
+                } else {
+                    100.0
+                }
+        {
+            let export = barre.sorties.remove(1);
+            if let (Element::Groupe(g), Some(Element::Menu(m))) = (export, barre.sorties.last_mut())
+            {
+                m.sections.push(Section::sans_titre(Reglage::Liste(g)));
+            }
         }
+        barre
     }
 
     /// Ces outils, celui en main choisi, un filet entre les familles.
@@ -1724,7 +1766,7 @@ impl Appli {
         let articles = outils
             .iter()
             .map(|&outil| {
-                chrome::Article::new(icone_de(outil), outil.nom())
+                chrome::Article::new(icone_de(outil), crate::modele::nom_outil(outil))
                     .actif(self.outil == outil)
                     .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
             })
@@ -1741,8 +1783,7 @@ impl Appli {
     }
 
     fn groupe_de_l_historique(&self, ctx: &egui::Context) -> Groupe {
-        let touche =
-            |avec, touche| Some(ctx.format_shortcut(&KeyboardShortcut::new(avec, touche)));
+        let touche = |avec, touche| Some(ctx.format_shortcut(&KeyboardShortcut::new(avec, touche)));
         let (annulable, retablissable) = self.capture.as_ref().map_or((false, false), |c| {
             (c.edition.peut_annuler(), c.edition.peut_retablir())
         });
@@ -2635,6 +2676,7 @@ impl Appli {
                 && self.reglages != avant
             {
                 self.styles.retenir(&outils, &avant, &self.reglages);
+                self.memoriser_le_style();
                 // Ce qu'on a changé sur d'autres outils ne change pas celui en main.
                 self.styles.porter_sur(self.outil, &mut self.reglages);
             }
@@ -2687,8 +2729,26 @@ impl Appli {
             Evenement::Clic {
                 cle: HISTORIQUE, ..
             } => self.retablir(),
-            Evenement::Clic { cle: OUTILS, index } => {
-                if let Some(&outil) = Outil::TOUS.get(index) {
+            Evenement::Clic {
+                cle: PROFILS,
+                index,
+            } => self.activer_le_profil(index),
+            Evenement::Clic {
+                cle: PERSONNALISER, ..
+            } => self.personnaliser(),
+            Evenement::Clic {
+                cle: OUTILS | AUTRES_OUTILS,
+                index,
+            } => {
+                let outil = if matches!(evenement, Evenement::Clic { cle: OUTILS, .. }) {
+                    self.outils_du_profil().nth(index)
+                } else {
+                    Outil::TOUS
+                        .get(index)
+                        .copied()
+                        .filter(|o| self.session.is_none() || *o != Outil::Rogner)
+                };
+                if let Some(outil) = outil {
                     self.choisir_outil(outil);
                 }
             }
@@ -3470,7 +3530,11 @@ impl Appli {
             ),
             Vec2::new(largeur, flottant::HAUTEUR_PASTILLE),
         );
-        let reponse = ui.interact(cadre, ui.scope_id().with("etat-de-la-capture"), Sense::hover());
+        let reponse = ui.interact(
+            cadre,
+            ui.scope_id().with("etat-de-la-capture"),
+            Sense::hover(),
+        );
         let bulle = application.map(|_| fichier.to_owned());
         let bulle: Vec<String> = bulle.into_iter().chain(tue).collect();
         if !bulle.is_empty() {
@@ -3543,7 +3607,8 @@ impl Appli {
                 carre,
                 Icone::Image,
                 j.texte_second.lerp_to_gamma(j.accent, t),
-                j.chrome);
+                j.chrome,
+            );
             ui.add_space(10.0);
             let titre = if survol {
                 tr().editeur.depose_ta_capture
@@ -4703,7 +4768,7 @@ impl Appli {
         self.fermeture(&ctx);
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
-        if self.nouveau_theme.is_none() {
+        if self.nouveau_theme.is_none() && self.personnalisation.is_none() {
             self.clavier(&ctx);
         }
         plateforme::fondre_les_barres_de_titre();
@@ -4745,6 +4810,7 @@ impl Appli {
         self.confirmation(&ctx);
         self.suivre_le_dialogue(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
+        self.dialogue_des_profils(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
         !self.fermer
@@ -6495,6 +6561,39 @@ mod tests {
     /// masques, en une seule étape de l'historique. Ce qu'on retouche ensuite s'y enregistre
     /// sur demande.
     #[test]
+    fn les_styles_des_profils_survivent_a_la_relance() {
+        let racine = dossier("profils-reglages");
+        let fichier = racine.join("configuration.json");
+        let (mut appli, docs) = editeur("profil-essai", Partage::depuis(Ok(fichier.clone())));
+        let [rouge, _, _, _, bleu, ..] = palette().map(|(_, c)| c);
+        appli.activer_le_profil(0);
+        appli.choisir_outil(Outil::Fleche);
+        cliquer(&mut appli, COULEUR, 0);
+        cliquer(&mut appli, super::STYLE_DE_FLECHE, 3);
+        assert!(appli.reglages.courbe);
+        appli.activer_le_profil(1);
+        cliquer(&mut appli, COULEUR, 4);
+        assert!(!appli.reglages.courbe);
+        drop(appli);
+        let (mut appli, docs2) = editeur("profil-relance", Partage::depuis(Ok(fichier)));
+        assert_eq!(appli.profils.actif, 1);
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.courbe),
+            (bleu, false)
+        );
+        appli.activer_le_profil(0);
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.courbe),
+            (rouge, true)
+        );
+        cliquer(&mut appli, OUTILS, 1);
+        assert_eq!(appli.outil, Outil::Rectangle);
+        for dossier in [racine, docs, docs2] {
+            let _ = std::fs::remove_dir_all(dossier);
+        }
+    }
+
+    #[test]
     fn un_theme_se_cree_se_choisit_et_s_enregistre() {
         let racine_de_la_configuration = dossier("themes-configuration");
         let fichier = racine_de_la_configuration.join("configuration.json");
@@ -7128,7 +7227,10 @@ mod tests {
             .expect("pas de panneau de réglages")
             .rect;
         let toile = banc.appli.zone_toile.unwrap();
-        assert!(toile.contains_rect(panneau), "{panneau:?} sort de {toile:?}");
+        assert!(
+            toile.contains_rect(panneau),
+            "{panneau:?} sort de {toile:?}"
+        );
         assert!((panneau.center().x - toile.center().x).abs() <= 1.0);
         // Agrandie, l'image passe sous le panneau : un geste qui le traverserait y tracerait.
         banc.appli
@@ -7139,7 +7241,10 @@ mod tests {
             .push(super::Commande::CentPourCent);
         banc.passe(vec![]);
         let image = banc.capture().image_a_l_ecran.unwrap();
-        assert!(image.contains_rect(panneau), "{image:?} n'est pas sous {panneau:?}");
+        assert!(
+            image.contains_rect(panneau),
+            "{image:?} n'est pas sous {panneau:?}"
+        );
         // Du filet qui sépare deux groupes de réglages, loin de tout bouton qui prendrait le geste
         // pour lui, jusqu'au milieu de l'image.
         let depart = banc

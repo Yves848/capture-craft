@@ -4,6 +4,31 @@ use super::*;
 use crate::langue::Langue;
 
 pub static TEXTES: Textes = Textes {
+    profils: Profils {
+        titre: "Profils d’annotation",
+        complet: "Complet",
+        autres: "Tous les outils",
+        personnaliser: "Personnaliser les profils…",
+        nom: "Nom du profil",
+        nouveau: "Nouveau profil",
+        dupliquer: "Dupliquer",
+        reinitialiser: "Réinitialiser",
+        avant: "Avant",
+        apres: "Après",
+        retirer: "Retirer",
+        ajouter: "Ajouter",
+        visible: "Outils de la barre",
+        masque: "Autres outils",
+        aide: "Glisse un outil pour le déplacer. Ses raccourcis restent disponibles.",
+        invalide: "Choisis un nom unique de 1 à 40 caractères.",
+        prereglage: "Profil d’annotation",
+        dernier: "Dernier utilisé",
+        basculer: "Déplacer la barre de l’autre côté",
+        proprietes: "Propriétés",
+        commandes: "Autres actions",
+        indisponible: "Les profils ont changé dans une autre fenêtre. Rouvre la personnalisation.",
+        echec: |raison| format!("Profils non enregistrés — {raison}"),
+    },
     commun: Commun {
         copier: "Copier",
         copier_et_fermer: "Copier et fermer",

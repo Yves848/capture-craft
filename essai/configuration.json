@@ -1,6 +1,9 @@
 {
   "format": "capture-craft/configuration",
-  "version": 1,
+  "version": 12,
+  "prereglages": [
+    { "nom": "Signaler un incident", "profil": 0, "actions": ["sur_l_ecran"] }
+  ],
   "filigrane": {
     "a_la_copie": true,
     "a_l_enregistrement": true,

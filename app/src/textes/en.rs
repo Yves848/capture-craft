@@ -5,6 +5,31 @@ use super::*;
 use crate::langue::Langue;
 
 pub static TEXTES: Textes = Textes {
+    profils: Profils {
+        titre: "Annotation profiles",
+        complet: "Full",
+        autres: "All tools",
+        personnaliser: "Customize profiles…",
+        nom: "Profile name",
+        nouveau: "New profile",
+        dupliquer: "Duplicate",
+        reinitialiser: "Reset",
+        avant: "Earlier",
+        apres: "Later",
+        retirer: "Remove",
+        ajouter: "Add",
+        visible: "Toolbar tools",
+        masque: "Other tools",
+        aide: "Drag tools to reorder them. Their shortcuts remain available.",
+        invalide: "Choose a unique name of 1–40 characters.",
+        prereglage: "Annotation profile",
+        dernier: "Last used",
+        basculer: "Move toolbar to the other side",
+        proprietes: "Properties",
+        commandes: "More actions",
+        indisponible: "Profiles changed in another window. Reopen customization.",
+        echec: |raison| format!("Could not save profiles — {raison}"),
+    },
     commun: Commun {
         copier: "Copy",
         copier_et_fermer: "Copy & Close",

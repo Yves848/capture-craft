@@ -55,6 +55,7 @@ mod mode_operatoire;
 mod modeles;
 mod ombre;
 mod prereglage;
+mod profils;
 mod projecteur;
 mod rendu;
 mod tampon;
@@ -107,6 +108,7 @@ pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
     PREREGLAGES_MAX, Prereglage, Touche, verifier as verifier_les_prereglages,
 };
+pub use profils::{Outil, PROFILS_MAX, Profil, Profils};
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use tampon::{
     COTE_MAX_IMAGE, COTE_MAX_VECTEUR, Dessin, FormeDeTampon, ImageDeTampon, OCTETS_MAX_IMAGE,

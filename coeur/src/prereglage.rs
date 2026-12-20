@@ -351,6 +351,9 @@ impl ModeDeCapture {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Prereglage {
+    /// Rang du profil d’annotation à activer après la sélection (version 12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profil: Option<usize>,
     pub nom: String,
     /// Absent, le préréglage n'a pas encore de raccourci.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -509,6 +512,7 @@ mod tests {
 
     fn prereglage(nom: &str, raccourci: Option<&str>) -> Prereglage {
         Prereglage {
+            profil: None,
             nom: nom.into(),
             raccourci: raccourci.map(|r| lu(r).unwrap()),
             mode: ModeDeCapture::Zone,

@@ -119,6 +119,7 @@ pub enum Cible {
 /// capture, ou celles du préréglage choisi, jamais les deux mêlées (ADR 0035).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suite {
+    pub profil: Option<usize>,
     pub cible: Cible,
     pub actions: Actions,
 }
@@ -127,6 +128,7 @@ impl Suite {
     /// Ce que fait chaque capture : la zone, et ce que disent les réglages.
     pub fn ordinaire(actions: Actions) -> Suite {
         Suite {
+            profil: None,
             cible: Cible::Selection(Mode::Zone),
             actions,
         }
@@ -136,6 +138,7 @@ impl Suite {
     /// dans son mode, et ses actions.
     pub fn du_prereglage(p: &Prereglage) -> Suite {
         Suite {
+            profil: p.profil,
             cible: Cible::Selection(match p.mode {
                 ModeDeCapture::Zone => Mode::Zone,
                 ModeDeCapture::Fenetre => Mode::Fenetre,
@@ -167,6 +170,7 @@ pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suit
 pub fn suite_du_menu(action: &ActionDuMenu, configuration: &Configuration) -> Option<Suite> {
     match action {
         ActionDuMenu::Capturer(cible) => Some(Suite {
+            profil: None,
             cible: *cible,
             actions: configuration.apres_capture,
         }),
@@ -1381,6 +1385,14 @@ impl Chaine {
         if presse_papiers {
             self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
             return;
+        }
+        // Seule une sélection validée active le profil du préréglage.
+        if let Some(rang) = suite.profil {
+            let mut profils = self.configuration.profils();
+            profils.actif = rang;
+            if let Err(raison) = self.configuration.enregistrer_les_profils(&profils) {
+                self.signaler((tr().profils.echec)(&raison));
+            }
         }
         // Sur l'écran figé (ADR 0060) : la fenêtre de cet écran reste, et c'est elle qui montre
         // la session.
@@ -2810,6 +2822,7 @@ mod tests {
                 annoter: false,
             },
             prereglages: vec![Prereglage {
+                profil: None,
                 nom: "Zone puis copier".into(),
                 raccourci: Some(
                     Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap(),
@@ -2836,6 +2849,7 @@ mod tests {
         assert_eq!(
             suite,
             Suite {
+                profil: None,
                 cible: Cible::Selection(Mode::Fenetre),
                 actions: Actions {
                     sur_l_ecran: false,
@@ -2865,6 +2879,7 @@ mod tests {
     fn un_choix_du_menu_fait_ce_qu_il_montre() {
         let mut configuration = avec_un_prereglage();
         configuration.prereglages.push(Prereglage {
+            profil: None,
             nom: "Sans raccourci".into(),
             raccourci: None,
             mode: ModeDeCapture::Zone,
@@ -2881,6 +2896,7 @@ mod tests {
         assert_eq!(
             suite_du_menu(&ActionDuMenu::Prereglage(1), &configuration),
             Some(Suite {
+                profil: None,
                 cible: Cible::Selection(Mode::Zone),
                 actions: Actions {
                     annoter: true,
@@ -2901,6 +2917,7 @@ mod tests {
             assert_eq!(
                 suite_du_menu(&ActionDuMenu::Capturer(cible), &configuration),
                 Some(Suite {
+                    profil: None,
                     cible,
                     actions: configuration.apres_capture,
                 })

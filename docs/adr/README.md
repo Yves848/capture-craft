@@ -71,6 +71,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0065](0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md) | Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes | accepté, étendu par ADR 0066 (toute l'application), amendé par ADR 0067 (ni tuile ni teinte au repos) | 2026-12-20 |
 | [0066](0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md) | Toute l'application est de nuit, et egui dessine ses fenêtres sous les trois systèmes | accepté, amendé par ADR 0067 (la tête de l'éditeur, l'accueil) | 2026-12-20 |
 | [0067](0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md) | L'application suit RelyoHub à la lettre : des icônes au trait, la couleur pour ce qui est choisi | accepté | 2026-12-20 |
+| [0068](0068-profils-et-barre-adaptative.md) | Profils d’annotation et place de la barre | retenu pour essai | 2026-12-20 |
 
-<!-- Dernier numéro attribué : 66 -->
+<!-- Dernier numéro attribué : 68 -->
 

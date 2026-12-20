@@ -14,121 +14,27 @@ use crate::langue::tr;
 use crate::mise_en_page::{self, Aimant, Axe, Bord, Gabarit, Poignee, Prise, Rappel, Reference};
 use crate::styles::{Styles, outil_de, porte_une_ombre};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outil {
-    Selection,
-    Fleche,
-    Ligne,
-    Rectangle,
-    Ellipse,
-    Crayon,
-    Surligneur,
-    Texte,
-    /// Une bulle de bande dessinée qui pointe ce dont elle parle (issue #46) : on appuie sur
-    /// la cible, on relâche où la bulle s'écrit.
-    Bulle,
-    Masque,
-    /// Pose des étapes numérotées, chacune du numéro qui suit la précédente (issue #17).
-    Numero,
-    /// Voile l'image hors d'une zone, pour y mener l'œil (issue #44).
-    Projecteur,
-    /// Agrandit un détail de l'image dans une lentille (issue #44).
-    Loupe,
-    /// Appose un tampon — une icône, un tampon encreur, une image détourée (issue #53) :
-    /// un clic le pose à sa taille, un glissé le dimensionne sans le déformer.
-    Tampon,
-    /// Ne dessine rien sur l'image : il règle ce qui l'entoure (issue #18).
-    Cadre,
-    /// Ne dessine rien non plus : ses poignées disent ce qu'on garde de l'image (issue #83,
-    /// ADR 0059).
-    Rogner,
-}
+pub use ccraft_coeur::Outil;
 
-impl Outil {
-    /// Dans l'ordre de la barre, par familles : choisir ; tracer ; écrire ; cacher et montrer ;
-    /// habiller l'image ([`Outil::ouvre_une_famille`]).
-    pub const TOUS: [Outil; 16] = [
-        Outil::Selection,
-        Outil::Fleche,
-        Outil::Ligne,
-        Outil::Rectangle,
-        Outil::Ellipse,
-        Outil::Crayon,
-        Outil::Surligneur,
-        Outil::Texte,
-        Outil::Bulle,
-        Outil::Numero,
-        Outil::Masque,
-        Outil::Projecteur,
-        Outil::Loupe,
-        Outil::Tampon,
-        Outil::Cadre,
-        Outil::Rogner,
-    ];
-
-    /// S'il est le premier de sa famille : un filet le sépare de celui d'avant.
-    pub fn ouvre_une_famille(self) -> bool {
-        matches!(
-            self,
-            Outil::Fleche | Outil::Texte | Outil::Masque | Outil::Tampon
-        )
-    }
-
-    pub fn nom(self) -> &'static str {
-        let o = &tr().outils;
-        match self {
-            Outil::Selection => o.selection,
-            Outil::Fleche => o.fleche,
-            Outil::Ligne => o.ligne,
-            Outil::Rectangle => o.rectangle,
-            Outil::Ellipse => o.ellipse,
-            Outil::Crayon => o.crayon,
-            Outil::Surligneur => o.surligneur,
-            Outil::Texte => o.texte,
-            Outil::Bulle => o.bulle,
-            Outil::Masque => o.masque,
-            Outil::Numero => o.numero,
-            Outil::Projecteur => o.projecteur,
-            Outil::Loupe => o.loupe,
-            Outil::Tampon => o.tampon,
-            Outil::Cadre => o.cadre,
-            Outil::Rogner => o.rogner,
-        }
-    }
-
-    /// La touche qui choisit l'outil : une lettre, que les claviers AZERTY et QWERTY
-    /// donnent sans touche de modification.
-    pub fn touche(self) -> char {
-        match self {
-            Outil::Selection => 'v',
-            Outil::Fleche => 'f',
-            Outil::Ligne => 'l',
-            Outil::Rectangle => 'r',
-            Outil::Ellipse => 'e',
-            Outil::Crayon => 'c',
-            Outil::Surligneur => 's',
-            Outil::Texte => 't',
-            // D comme dialogue : B est au cadre.
-            Outil::Bulle => 'd',
-            Outil::Masque => 'm',
-            Outil::Numero => 'n',
-            // P comme projecteur — et comme spotlight.
-            Outil::Projecteur => 'p',
-            // G comme grossir : L est à la ligne, et Z garde le zoom pour plus tard.
-            Outil::Loupe => 'g',
-            // I comme icône, comme image : T est au texte, A est loin de la main gauche sur
-            // un clavier QWERTY.
-            Outil::Tampon => 'i',
-            // B comme bordure — et la lettre de l'outil « fond » de CleanShot X.
-            Outil::Cadre => 'b',
-            // X comme couper : C et R sont au crayon et au rectangle.
-            Outil::Rogner => 'x',
-        }
-    }
-
-    pub fn de_la_touche(touche: char) -> Option<Outil> {
-        let touche = touche.to_ascii_lowercase();
-        Outil::TOUS.into_iter().find(|o| o.touche() == touche)
+pub fn nom_outil(outil: Outil) -> &'static str {
+    let o = &tr().outils;
+    match outil {
+        Outil::Selection => o.selection,
+        Outil::Fleche => o.fleche,
+        Outil::Ligne => o.ligne,
+        Outil::Rectangle => o.rectangle,
+        Outil::Ellipse => o.ellipse,
+        Outil::Crayon => o.crayon,
+        Outil::Surligneur => o.surligneur,
+        Outil::Texte => o.texte,
+        Outil::Bulle => o.bulle,
+        Outil::Masque => o.masque,
+        Outil::Numero => o.numero,
+        Outil::Projecteur => o.projecteur,
+        Outil::Loupe => o.loupe,
+        Outil::Tampon => o.tampon,
+        Outil::Cadre => o.cadre,
+        Outil::Rogner => o.rogner,
     }
 }
 

@@ -81,7 +81,10 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
 5. **Vérifie chaque masque** de près — voir *Masquer*, plus bas.
 6. **`rendre`** écrit l'image aplatie. Regarde-la une fois en entier. Si l'utilisateur veut
    son filigrane : `--filigrane` suivi de son fichier de configuration de Capture-Craft
-   (`ccraft aide configuration` dit où il vit et ce qu'il contient).
+   (`ccraft aide configuration` dit où il vit et ce qu'il contient). Depuis la version 12
+   du format de configuration, ce fichier peut aussi décrire les profils d’annotation.
+   Garde-les intacts. Le profil de la barre règle les prochains gestes dans l’application.
+   Pour `ccraft rendre`, écris le style de chaque annotation dans le document.
 7. **Rends à l'utilisateur** le chemin de l'image aplatie, ce que tu as masqué, et ce qui
    reste incertain. Efface les images de travail : celles qui viennent d'un PNG montrent
    tout ce qu'il contient. Le document, lui, peut rester dans le dossier de travail, pour

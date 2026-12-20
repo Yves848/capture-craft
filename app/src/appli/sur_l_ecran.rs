@@ -21,8 +21,7 @@ use eframe::egui::{
 };
 
 use super::{
-    Appli, COPIE, COPIER, Capture, OUTILS, VOILE_DU_ROGNAGE, autour_de, nombre_d_annotations,
-    sur_l_origine,
+    Appli, COPIE, COPIER, Capture, VOILE_DU_ROGNAGE, autour_de, nombre_d_annotations, sur_l_origine,
 };
 use crate::apparence;
 use crate::chrome::{self, Article, Element, Evenement, Genre, Groupe};
@@ -38,6 +37,7 @@ use crate::selection::{BAS_DE_LA_CONSIGNE, HAUT_DE_LA_BARRE};
 use crate::tampons;
 
 const FINIR: &str = "finir";
+const BASCULER: &str = "deplacer-barre";
 
 /// Ce qu'un message prend au bas de l'écran, sur deux lignes, son air compris.
 const HAUTEUR_D_UN_MESSAGE: f32 = 72.0;
@@ -102,6 +102,7 @@ pub(super) struct Session {
     /// Espace est tenu : les contrôles s'effacent, l'on voit ce qu'ils couvrent, et un glisser
     /// déplace la zone.
     dessous: bool,
+    inverse: bool,
 }
 
 impl Session {
@@ -260,6 +261,7 @@ impl Appli {
             issue: None,
             champ: false,
             dessous: false,
+            inverse: false,
         });
         Ok(appli)
     }
@@ -340,15 +342,11 @@ impl Appli {
             au_dessus_du_bandeau = self.controles(ui, ecran);
         }
         self.suivre_les_tampons(&ctx);
-        composants::bandeau(
-            &ctx,
-            au_dessus_du_bandeau,
-            &mut self.message,
-            "sur-l-ecran",
-        );
+        composants::bandeau(&ctx, au_dessus_du_bandeau, &mut self.message, "sur-l-ecran");
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
+        self.dialogue_des_profils(&ctx);
         self.demander_le_rendu(&ctx);
         if std::mem::take(&mut self.fermer) {
             self.finir(Issue::Abandonner);
@@ -367,6 +365,7 @@ impl Appli {
     fn clavier_sur_l_ecran(&mut self, ctx: &egui::Context) {
         let occupe = self.en_attente.is_some()
             || self.nouveau_theme.is_some()
+            || self.personnalisation.is_some()
             || self.detourage.is_some()
             || egui::Popup::is_any_open(ctx);
         let (Some(session), Some(capture)) = (&mut self.session, &self.capture) else {
@@ -380,6 +379,7 @@ impl Appli {
         if saisie {
             return;
         }
+        self.profil_au_clavier(ctx);
         for evenement in ctx.input(|i| i.events.clone()) {
             match evenement {
                 Event::Copy => self.finir(Issue::Copier),
@@ -458,8 +458,8 @@ impl Appli {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let t = &tr().sur_l_ecran;
         chrome::Controles {
-            debut: Vec::new(),
-            outils: vec![Element::Groupe(self.groupe_des_outils(outils()))],
+            debut: vec![self.selecteur_de_profil()],
+            outils: self.barre_du_profil(usize::MAX, true),
             reglages: self.reglages_et_theme(),
             sorties: vec![
                 Element::Groupe(self.groupe_de_l_historique(ctx)),
@@ -496,22 +496,89 @@ impl Appli {
             Some(sur_l_origine(cadre, s, c.edition.document().zone_gardee()))
         });
         let zone = zone.unwrap_or(Rect::NOTHING);
-        let barre = self.barre_sur_l_ecran(&ctx);
-        let largeur = chrome::largeur_de_la_barre(&ctx, &barre, chrome::Forme::Pleine)
-            + 2.0 * flottant::AIR_DU_PANNEAU;
-        // La place des deux panneaux, l'un sous l'autre : la barre ne bouge pas quand les
-        // réglages changent avec l'outil.
-        let taille = Vec2::new(largeur, flottant::HAUTEUR_DES_DEUX);
+        let mut barre = self.barre_sur_l_ecran(&ctx);
         let bornes = utile(ecran);
-        let place = flottant::contre_la_zone(bornes, zone, taille);
-        let place_des_reglages = chrome::place_des_reglages(
-            &ctx,
-            &barre.reglages,
-            bornes.x_range(),
-            place.center().x,
-            place.bottom() - flottant::HAUTEUR_DU_PANNEAU,
-        );
-        let reglages = place_des_reglages.cadre;
+        let inverse = self.session.as_ref().is_some_and(|s| s.inverse);
+        let bord = flottant::bord_de_barre(bornes, zone, inverse);
+        let cote = flottant::LARGEUR_LATERALE + flottant::ECART_DE_LA_ZONE;
+        let basculable = matches!(
+            bord,
+            flottant::BordDeBarre::Haut | flottant::BordDeBarre::Bas
+        ) || (bord.lateral()
+            && zone.left() - bornes.left() >= cote
+            && bornes.right() - zone.right() >= cote);
+        if basculable {
+            barre.debut.push(Element::Groupe(Groupe::new(
+                BASCULER,
+                Genre::Actions,
+                vec![Article::new(Icone::Tiroir, tr().profils.basculer)],
+            )));
+        }
+        let largeur = |c: &chrome::Controles| {
+            chrome::largeur_de_la_barre(&ctx, c, chrome::Forme::Pleine)
+                + 2.0 * flottant::AIR_DU_PANNEAU
+        };
+        // Réunir les actions secondaires avant de céder la place de Copier.
+        let objectif = zone.width().clamp(602.0, 1100.0).min(bornes.width());
+        let grouper = |c: &mut chrome::Controles| {
+            let principal = c.sorties.pop().expect("copier");
+            c.sorties = vec![
+                chrome::regrouper(&c.sorties, "actions", tr().profils.commandes, Icone::Images),
+                principal,
+            ];
+        };
+        let replier = |c: &mut chrome::Controles| {
+            c.reglages = vec![chrome::regrouper(
+                &c.reglages,
+                "proprietes",
+                tr().profils.proprietes,
+                Icone::Reglages,
+            )];
+        };
+        let mut style = None;
+        let place = if bord.lateral() {
+            grouper(&mut barre);
+            replier(&mut barre);
+            let max = ((bornes.height() - 2.0 * flottant::AIR_DU_PANNEAU)
+                / (flottant::COTE + flottant::ECART)) as usize;
+            barre.outils = self.barre_du_profil(max.saturating_sub(3), false);
+            bord.place(
+                bornes,
+                zone,
+                Vec2::new(flottant::LARGEUR_LATERALE, chrome::hauteur_laterale(&barre)),
+            )
+        } else {
+            if objectif < 520.0 {
+                grouper(&mut barre);
+            }
+            if largeur(&barre) > objectif {
+                for n in (0..=self.outils_du_profil().count()).rev() {
+                    barre.outils = self.barre_du_profil(n, false);
+                    if largeur(&barre) <= objectif {
+                        break;
+                    }
+                }
+            }
+            let l = largeur(&barre).min(bornes.width());
+            let total = bord.place(bornes, zone, Vec2::new(l, flottant::HAUTEUR_DES_DEUX));
+            let outils = total.with_max_y(total.top() + flottant::HAUTEUR_DU_PANNEAU);
+            let calculer = |c: &chrome::Controles| {
+                chrome::place_des_reglages(
+                    &ctx,
+                    &c.reglages,
+                    total.x_range(),
+                    total.center().x,
+                    total.bottom() - flottant::HAUTEUR_DU_PANNEAU,
+                )
+            };
+            let mut reglages = calculer(&barre);
+            if reglages.cadre.width() > l {
+                replier(&mut barre);
+                reglages = calculer(&barre);
+            }
+            style = Some(reglages);
+            outils
+        };
         let mut evenements = Vec::new();
         // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
         egui::Area::new(Id::unique("barre-sur-l-ecran"))
@@ -521,20 +588,31 @@ impl Appli {
             .show(&ctx, |ui| {
                 ui.set_min_size(place.size());
                 ui.set_max_size(place.size());
-                evenements = chrome::dessiner_sur_l_ecran(ui, &barre).evenements;
+                evenements = if bord.lateral() {
+                    chrome::dessiner_palette(ui, &barre)
+                } else {
+                    chrome::dessiner_sur_l_ecran(ui, &barre).evenements
+                };
             });
-        egui::Area::new(Id::unique("reglages-sur-l-ecran"))
-            .order(Order::Middle)
-            .fixed_pos(reglages.min)
-            .constrain(false)
-            .show(&ctx, |ui| {
-                ui.set_min_size(reglages.size());
-                ui.set_max_size(reglages.size());
-                let place = &place_des_reglages;
-                let faits = chrome::dessiner_les_reglages(ui, &barre.reglages, place, true);
-                evenements.extend(faits);
-            });
-        let place = place.union(reglages);
+        let mut place = place;
+        if let Some(style) = style {
+            let reglages = style.cadre;
+            egui::Area::new(Id::unique("reglages-sur-l-ecran"))
+                .order(Order::Middle)
+                .fixed_pos(reglages.min)
+                .constrain(false)
+                .show(&ctx, |ui| {
+                    ui.set_min_size(reglages.size());
+                    ui.set_max_size(reglages.size());
+                    evenements.extend(chrome::dessiner_les_reglages(
+                        ui,
+                        &barre.reglages,
+                        &style,
+                        true,
+                    ));
+                });
+            place = place.union(reglages);
+        }
         self.appliquer_sur_l_ecran(&ctx, evenements);
         self.panneaux(&ctx, ecran, zone, place);
         let pastille = self.pastille_sur_l_ecran(ui, ecran, zone, place);
@@ -551,17 +629,17 @@ impl Appli {
     fn appliquer_sur_l_ecran(&mut self, ctx: &egui::Context, evenements: Vec<Evenement>) {
         for evenement in evenements {
             match &evenement {
+                Evenement::Clic { cle: BASCULER, .. } => {
+                    if let Some(session) = &mut self.session {
+                        session.inverse = !session.inverse;
+                    }
+                }
                 Evenement::Clic { cle: COPIER, .. } => self.finir(Issue::Copier),
                 Evenement::Clic { cle: FINIR, index } => match index {
                     0 => self.finir(Issue::Epingler),
                     1 => self.finir(Issue::Ranger),
                     _ => self.demander_la_fermeture(),
                 },
-                Evenement::Clic { cle: OUTILS, index } => {
-                    if let Some(outil) = outils().nth(*index) {
-                        self.choisir_outil(outil);
-                    }
-                }
                 _ => self.appliquer(ctx, vec![evenement]),
             }
         }
@@ -575,7 +653,11 @@ impl Appli {
             return;
         }
         let j = apparence::jetons();
-        let libre_a_droite = ecran.right() - zone.right() >= zone.left() - ecran.left();
+        let libre_a_droite = if barre.height() > flottant::HAUTEUR_DES_DEUX {
+            barre.center().x < zone.center().x
+        } else {
+            ecran.right() - zone.right() >= zone.left() - ecran.left()
+        };
         let montrer =
             |nom: &str, largeur: f32, a_droite: bool, contenu: &mut dyn FnMut(&mut egui::Ui)| {
                 let place = place_du_panneau(ecran, zone, barre, largeur, a_droite);
@@ -676,6 +758,7 @@ impl Appli {
 }
 
 /// Les outils de la session.
+#[cfg(test)]
 fn outils() -> impl Iterator<Item = Outil> {
     Outil::TOUS.into_iter().filter(|o| *o != Outil::Rogner)
 }
@@ -1342,5 +1425,77 @@ mod tests {
         banc.passe(vec![]);
         assert!(banc.texte("le disque est plein").is_some());
         assert_eq!(banc.annotations().len(), 1);
+    }
+    #[test]
+    fn la_palette_laterale_change_de_cote_sans_toucher_a_la_zone() {
+        let zone = RectPx {
+            x: 880,
+            y: 0,
+            largeur: 640,
+            hauteur: 1398,
+        };
+        let mut banc = Banc::ouvrir(zone);
+        for _ in 0..4 {
+            banc.passe(vec![]);
+        }
+        let avant = banc.barre().unwrap();
+        assert!(avant.left() > 760.0, "{avant:?}");
+        assert!(avant.height() > avant.width());
+        assert!(avant.bottom() <= ECRAN.y);
+        assert!(banc.texte(tr().outils.fleche).is_some());
+        let nom = banc.texte(tr().profils.complet).unwrap();
+        banc.cliquer(pos2(nom.right() + 48.0, nom.center().y));
+        for _ in 0..3 {
+            banc.passe(vec![]);
+        }
+        let apres = banc.barre().unwrap();
+        assert!(apres.right() < 440.0, "{apres:?}");
+        assert_eq!(banc.zone(), zone);
+        assert!(banc.annotations().is_empty());
+        let bouton = banc.texte(tr().outils.texte).unwrap();
+        banc.cliquer(bouton.center());
+        assert_eq!(banc.appli.outil, Outil::Texte);
+        assert_eq!(banc.barre().unwrap(), apres);
+        let copier = banc.texte(tr().commun.copier).unwrap();
+        assert_eq!(banc.cliquer(copier.center()), Some(Issue::Copier));
+    }
+
+    #[test]
+    fn le_menu_des_profils_garde_entree_et_echap_et_j_boucle() {
+        let mut banc = annote();
+        let chemin =
+            std::env::temp_dir().join(format!("ccraft-profils-ecran-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        banc.appli.configuration = Partage::depuis(Ok(chemin.clone()));
+        let avant = banc.annotations().to_vec();
+        let ouvrir = |b: &mut Banc| {
+            for _ in 0..3 {
+                b.passe(vec![]);
+            }
+            let nom = super::super::nom_du_profil(&b.appli.profils, b.appli.profils.actif);
+            let r = b.texte(nom).unwrap();
+            b.cliquer(r.center());
+            b.passe(vec![]);
+            assert!(egui::Popup::is_any_open(&b.ctx));
+        };
+        assert_eq!(banc.touche(Key::J, Modifiers::NONE), None);
+        assert_eq!(banc.appli.profils.actif, 0);
+        ouvrir(&mut banc);
+        banc.touche(Key::ArrowDown, Modifiers::NONE);
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        assert_eq!(banc.appli.profils.actif, 1);
+        ouvrir(&mut banc);
+        banc.touche(Key::ArrowUp, Modifiers::NONE);
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert_eq!(banc.appli.profils.actif, 1);
+        banc.passe(vec![]);
+        banc.touche(Key::J, Modifiers::SHIFT);
+        assert_eq!(banc.appli.profils.actif, 0);
+        banc.touche(Key::J, Modifiers::SHIFT);
+        assert_eq!(banc.appli.profils.actif, 2);
+        assert_eq!(banc.annotations(), avant);
+        assert!(banc.edition().peut_annuler());
+        assert_eq!(banc.zone(), ZONE);
+        let _ = std::fs::remove_file(chemin);
     }
 }

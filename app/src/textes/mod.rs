@@ -45,6 +45,7 @@ pub fn titre_de_fenetre(nom: &str) -> String {
 }
 
 pub struct Textes {
+    pub profils: Profils,
     pub commun: Commun,
     pub couleurs: Couleurs,
     pub outils: Outils,
@@ -1198,4 +1199,30 @@ pub struct ModeOperatoire {
     pub exporte: S,
     pub echec: fn(&str) -> String,
     pub interrompu: S,
+}
+
+pub struct Profils {
+    pub titre: S,
+    pub complet: S,
+    pub autres: S,
+    pub personnaliser: S,
+    pub nom: S,
+    pub nouveau: S,
+    pub dupliquer: S,
+    pub reinitialiser: S,
+    pub avant: S,
+    pub apres: S,
+    pub retirer: S,
+    pub ajouter: S,
+    pub visible: S,
+    pub masque: S,
+    pub aide: S,
+    pub invalide: S,
+    pub prereglage: S,
+    pub dernier: S,
+    pub basculer: S,
+    pub proprietes: S,
+    pub commandes: S,
+    pub indisponible: S,
+    pub echec: fn(&str) -> String,
 }
