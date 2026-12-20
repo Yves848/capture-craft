@@ -33,12 +33,6 @@ pâlirait.
 2. Lancer le script.
 3. Ajouter la variante dans `app/src/icones.rs` et sa ligne dans `app/src/icones/masques.rs`. Un
    essai vérifie qu'elle est nette à une fois sa taille.
-4. La transcrire dans `site/actifs/icones.js`, sans quoi `scripts/verifier.sh` échoue.
 
-## Les objets en volume
-
-`sombre/`, `clair/` et `planches/` gardent les 32 objets en volume de l'issue #87 (ADR 0063).
-L'application ne s'en sert plus. Ils restent pour le site, que l'issue #88 refait avec eux.
-
-Générés le 2026-12-19 par GPT-Image-2.5, à travers Kling, pour ce projet : aucun ne reprend une icône
-existante. Ils se découpent des planches par `uv run scripts/icones/decouper.py`.
+Le script écrit aussi `site/icones.json`, pour que le site public montre les mêmes. Un test du site
+compare les deux listes de noms.

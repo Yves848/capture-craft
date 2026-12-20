@@ -28,22 +28,41 @@ colors:
   glyph-2: "oklch(81% 0.045 255)"            # ≈ #aec3de
   glyph-3: "oklch(70% 0.085 256)"            # ≈ #7ba1d3
   glyph-4: "oklch(60% 0.13 257)"             # ≈ #4a81cc
-  app-accent: "#0068d6"
-  app-blanc: "#ffffff"
-  app-encre: "#1d1d1f"
-  app-gris: "#5c5c62"
-  app-gris-2: "#636368"
-  app-barre: "#f5f5f6"
-  app-groupe: "#e8e8eb"
-  app-filet: "#d4d4d8"
-  app-toile: "#e4e7ec"
-  app-hud: "#1f1f22"
-  app-rouge: "#e5484d"
-  app-jaune: "#ffd60a"
-  app-bleu: "#0090ff"
+  app-chrome: "#161a2a"
+  app-toile: "#0b0e17"
+  app-groupe: "#272c3e"
+  app-filet: "#282c3c"
+  app-bord-champ: "#343a4e"
+  app-texte: "#ffffff"
+  app-texte-second: "#98a2bd"
+  app-texte-eteint: "#59617a"
+  app-icone: "#c3cbdf"
+  app-choisi: "#2d74dc"
+  app-bord-du-choisi: "#3b93ff"
+  app-fond-haut: "#1d2338"
+  app-fond-milieu: "#131726"
+  app-fond-bas: "#10131f"
+  app-panneau-haut: "#262d45"
+  app-panneau-bas: "#1e2438"
+  app-panneau-bord: "#646a84"
+  app-principal-haut: "#3b93ff"
+  app-principal-bas: "#1468ee"
+  app-voile-clair: "rgb(255 255 255 / 0.1)"
+  app-lumiere: "rgb(255 255 255 / 0.12)"
+  app-noir-plein: "rgb(0 0 0 / 0.6)"
+  app-badge-bleu: "#7cc4ff"
+  app-badge-gris: "#b4bdd3"
+  app-cerne: "#0a84ff"
+  app-voile: "rgb(6 9 18 / 0.58)"
   app-projecteur: "rgb(15 23 36 / 0.58)"
-  app-fenetre: "#ffffff"
-  app-bouton: "#ffffff"
+  app-sous-mosaique: "#e4e7ec"
+  app-rouge: "#e5484d"
+  app-orange: "#f76b15"
+  app-jaune: "#ffd60a"
+  app-vert: "#30a46c"
+  app-bleu: "#0090ff"
+  app-noir: "#111111"
+  app-blanc: "#ffffff"
   # Mode sombre : les jetons qui bougent, redérivés des valeurs claires, teinte inchangée.
   paper-sombre: "oklch(17% 0.014 258)"       # ≈ #0c1016
   paper-2-sombre: "oklch(20% 0.016 258)"     # ≈ #12161d
@@ -64,16 +83,6 @@ colors:
   glyph-2-sombre: "oklch(32% 0.05 256)"      # ≈ #21344c
   glyph-3-sombre: "oklch(42% 0.09 257)"      # ≈ #2b4d7d
   glyph-4-sombre: "oklch(52% 0.13 258)"      # ≈ #3568b2
-  app-accent-sombre: "#0a6cff"
-  app-encre-sombre: "#ececee"
-  app-gris-sombre: "#9e9ea5"
-  app-gris-2-sombre: "#76767d"
-  app-barre-sombre: "#28282b"
-  app-groupe-sombre: "#1f1f22"
-  app-filet-sombre: "#3a3a3e"
-  app-toile-sombre: "#19191b"
-  app-fenetre-sombre: "#28282b"
-  app-bouton-sombre: "#3a3a3e"
 typography:
   display:
     fontFamily: "Familjen Grotesk, system-ui, sans-serif"
@@ -225,8 +234,8 @@ components:
     rounded: "{rounded.input}"
     size: "1.9em"
   hud:
-    backgroundColor: "{colors.app-hud}"
-    textColor: "{colors.app-blanc}"
+    backgroundColor: "{colors.app-chrome}"
+    textColor: "{colors.app-texte}"
 ---
 
 # Design System: Capture-Craft, le site
@@ -325,13 +334,17 @@ et un bleu.
 
 ### Palette de l'application
 Les écrans dessinés (éditeur, chaîne, sélecteur d'outils, surface d'essai) portent les jetons
-`--app-*`, relevés sur l'application : son bleu d'accent (`app-accent`), sa barre
-(`app-barre`), ses groupes (`app-groupe`), ses filets (`app-filet`), sa toile (`app-toile`), son
-HUD (`app-hud`), ses voiles, son projecteur (`app-projecteur`) et ses ombres, et ses trois
-couleurs d'annotation de l'essai (`app-rouge`, `app-jaune`, `app-bleu`). Le rouge n'existe sur
-le site que là. Le script de l'essai lit ces jetons (`getComputedStyle`) : aucune couleur n'y
-est écrite en dur. Les scènes SVG de `symboles.html` gardent leurs teintes dans leurs
-attributs, comme une image.
+`--app-*`. L'application est de nuit quel que soit le thème du système (ADR 0066 du dépôt) : ces
+jetons n'ont qu'une valeur, la même dans les deux modes de la page. Ceux qui portent le nom d'un
+jeton d'`app/src/apparence.rs` (`app-chrome`, `app-toile`, `app-choisi`…) en ont la valeur, et un
+test le vérifie. Les dégradés des panneaux et de « Copier » sont ceux d'`app/src/flottant.rs`. Une
+seule teinte agit, le bleu : `app-choisi` pour l'outil en main, le dégradé `app-principal` pour
+« Copier », la seule action pleine. Tout le reste est au gris `app-icone`.
+
+Les couleurs d'annotation (`app-rouge`, `app-orange`, `app-jaune`, `app-vert`, `app-bleu`,
+`app-noir`, `app-blanc`) ne servent qu'à ce qu'on pose sur une capture. Le script de l'essai lit ces
+jetons (`getComputedStyle`) : aucune couleur n'y est écrite en dur. Les scènes SVG de
+`symboles.html` gardent leurs teintes dans leurs attributs, comme une image.
 
 ### Mode sombre
 Le même système, rendu une seconde fois. Chaque jeton qui bouge est redérivé de sa valeur
@@ -345,15 +358,13 @@ et 37 %. Le bleu de l'icône ne se lirait pas en texte sur ce papier : l'accent
 face à 25 % et un rebord à 11 %. Le graphite ne bouge pas : à 21 %, il reste un panneau plus
 clair que le papier.
 
-Les écrans dessinés passent dans le thème sombre de l'application, comme l'application suit
-celui du système. Les captures qu'ils montrent (les scènes de `symboles.html`) sont des images
-et ne changent pas. Deux jetons servent ce passage, tous deux blancs en clair : `app-fenetre`,
-le fond d'une fenêtre (la bibliothèque, la surface d'essai), et `app-bouton`, le fond d'un menu
-ou d'un bouton.
+Les écrans dessinés ne changent pas : l'application est de nuit dans les deux modes. Un test
+vérifie qu'aucun jeton `--app-*` n'est redéclaré en sombre.
 
 Les contrastes ont été calculés dans les deux modes le 2026-11-27. En sombre : texte 16,0 sur
 `paper` ; `muted` 7,0 sur `paper-2` ; accent en texte 6,7 sur `paper-2` ; touche principale
-7,1 ; focus 6,7 sur `paper-2` ; outil actif de l'application, blanc sur `app-accent`, 4,56.
+7,1 ; focus 6,7 sur `paper-2` ; outil actif de l'application, blanc
+sur `app-choisi`, 4,6.
 
 ### Named Rules
 **La règle du second rendu.** Le sombre n'est pas une inversion : pas de `filter: invert()`,
@@ -368,7 +379,7 @@ l'avis « jamais » du guide est en lavis bleu.
 
 **La règle des deux palettes.** Les jetons `--color-*` habillent la page ; les jetons
 `--app-*` ne servent qu'aux écrans dessinés. On ne repeint pas l'éditeur aux couleurs du site,
-et on ne pose pas `app-accent` sur le papier.
+et on ne pose pas `app-choisi` sur le papier.
 
 **La règle du jeton.** Toute couleur et toute police de la feuille passent par un jeton de
 `:root`. Une valeur nouvelle entre d'abord comme jeton.
@@ -459,11 +470,10 @@ marge, filets de 1 px) et dans les mentions.
   s'empile ; les boutons d'outils de l'essai ne gardent que leur icône et leur lettre ; les
   liens du pied passent en une colonne. L'index des fichiers se réécrit en blocs : le nom de
   fichier en tête, puis l'application, la fenêtre, la date ; la ligne nouvelle garde son lavis.
-- **Éditeur dessiné** (requêtes de conteneur) : sous 620 px de large, il perd les groupes
-  Fichier et Historique ; sous 520 px, ses seize outils se replient en un menu qui ne garde
-  que l'outil en cours, comme l'application, et seul Copier reste. Ses boutons sont
-  séparés, posés sur la toile sans bande, et « Copier » est seul plein, comme dans
-  l'application depuis la 0.16.0 (ADR 0058 du dépôt).
+- **Éditeur dessiné** (requêtes de conteneur) : sous 620 px de large, il perd les groupes
+  Fichier et Historique, et le panneau des réglages ; sous 580 px, ses seize outils se replient en
+  un menu qui ne garde que l'outil en cours, comme l'application, et seul Copier reste. La barre de
+  l'annotation sur l'écran se replie de même.
 
 ## Elevation & Depth
 
@@ -482,15 +492,14 @@ un rebord et s'enfoncent. Les écrans dessinés gardent les ombres de l'applicat
 - **Touche enfoncée** (`--shadow-key-press` : ombre intérieure de 1/2 px) : appui, et outil
   choisi du sélecteur.
 - **Plateau** (`--shadow-tray` : ombre intérieure à 8 %) : le plateau du sélecteur d'outils.
-- **Écrans de l'application** (`--app-carte`, `app-ombre`) : l'éditeur et la
-  bibliothèque posés dans l'écran de la chaîne, la capture dans l'éditeur dessiné et dans
-  l'écran du sélecteur.
+- **Écrans de l'application** (`--app-carte`, `--app-ombre-panneau`, `--app-ombre-figee`) :
+  l'éditeur et la bibliothèque ; le panneau posé sur la toile ; celui posé sur l'écran figé, à
+  l'ombre plus large, car il flotte sur une image quelconque.
 
 En sombre, les ombres portées s'éteignent : `--shadow-card` devient transparente ; les touches
 gardent leur rebord net, perdent leur ombre portée, et leur reflet intérieur tombe à 7 % (30 %
 sur la touche principale). La profondeur vient de la clarté, chaque plan plus clair que celui
-qu'il couvre. Les écrans de l'application gardent leurs ombres, plus denses, et un filet clair
-d'un pixel autour de leurs fenêtres.
+qu'il couvre. Les écrans de l'application gardent les leurs.
 
 ### Named Rules
 **La règle de la touche.** Seule une touche porte un rebord net, et elle s'enfonce à l'appui :
@@ -511,13 +520,16 @@ sous `@supports (corner-shape: bevel)`). Sans `corner-shape`, ils retombent sur 
 
 **Rayons.** 4 px pour les `kbd` ; 6 px pour les touches, les touches du sélecteur, les
 pastilles du guide, le bouton Copier ; 8 px pour les cartes, le plateau d'outils et le bloc de
-code. Les écrans dessinés gardent les rayons de l'application, en `em` (0,42 à 0,8em).
+code. Les écrans dessinés gardent les rayons de l'application, en `em` : 9 points pour un bouton
+(0,643em), 13 pour un panneau (0,93em).
 
-**Traits.** Les icônes sont celles de l'application, transcrites de `app/src/icones.rs` par
-`actifs/icones.js` : grille de 20 unités, 20 px par défaut, trait rond
-(`stroke-linecap` et `stroke-linejoin` à `round`), épaisseur constante
-(`vector-effect: non-scaling-stroke`). Les pictogrammes « Ce qu'il n'y a pas » (42 px) sont
-un objet au trait d'`ink-2` barré d'un anneau et d'une barre d'encre.
+**Traits.** Les icônes sont celles de l'application : Fluent UI System Icons de Microsoft, et le
+tampon de Phosphor, sous licence MIT. `scripts/icones/au-trait.py` les écrit dans `icones.json` en
+même temps que les siennes : des formes pleines sur une grille de 20 unités, en `currentColor`,
+l'intérieur à un cinquième de l'encre. 20 px dans le texte, 24 points sur 34 dans un bouton de
+l'application. Elles n'ont pas de mouvement. Les échantillons des réglages (styles de flèche,
+épaisseurs, formes du numéro) sont dessinés dans leurs fragments. Les pictogrammes « Ce qu'il n'y a
+pas » (42 px) sont un objet au trait d'`ink-2` barré d'un anneau et d'une barre d'encre.
 
 ### Named Rules
 **La règle des deux coins.** Un panneau est coupé sur deux coins opposés, jamais sur quatre ni
@@ -567,25 +579,32 @@ Sous `prefers-reduced-motion`, une seule image fixe, sans loupe. Sans script, un
 points `glyph-2` sur la même cellule, masquée en dégradé de gauche à droite, en tient lieu.
 
 ### Éditeur dessiné
-L'éditeur 0.9 dans l'ouverture, en panneau coupé : une seule rangée d'outils (Ouvrir,
-Enregistrer ; Annuler, Rétablir ; les quatorze outils, projecteur actif ; menus Couleur et
-Style ; Exporter ; Copier en bleu d'application), la capture d'un ticket inventé avec ses cinq
-annotations (masque, projecteur, loupe, bulle, numéros), et la barre d'état (nom de fichier en
-mono, Règles, Grille, Aimant). Tout est mesuré en `em`, et l'`em` suit la largeur du conteneur
-(`clamp(8px, 1.5cqi, 14px)`). Il est `aria-hidden` et décrit par une légende cachée.
+L'éditeur dans l'ouverture, en panneau coupé. 1em vaut 14 points de l'application
+(`clamp(8px, 1.3cqi, 14px)`), et tout y est à ses mesures. En tête de fenêtre, une rangée : le
+tiroir, Ouvrir ; les seize outils, le numéro en main ; Annuler, Rétablir, Exporter, et Copier, seul
+plein, avec sa touche selon le système du visiteur et le chevron de son menu. Sur la toile, le
+panneau des réglages du numéro : sa forme, l'ombre, le chiffre qui suit, les sept couleurs, la
+taille, le thème. La capture d'un ticket inventé porte ses six annotations (masque, projecteur,
+loupe, bulle, deux numéros). En bas, sans bande : l'application capturée et la taille, puis Règles,
+Grille, Aimant et le zoom. Un test compare les outils et leur ordre à ceux de l'application. Il est
+`aria-hidden` et décrit par une légende cachée.
 
 ### La chaîne
 Une liste de quatre temps numérotés par compteur CSS, et en face un écran 16/10 en panneau coupé,
 collant (`position: sticky`). Un `IntersectionObserver` (marge de -48 % en haut et en bas)
 désigne le temps qui passe au milieu de la fenêtre : il devient courant (numéro bleu, texte à
 pleine encre, les autres en `muted`) et règle `data-temps` de l'écran, de 1 à 4 :
-1. **L'écran se fige** : voile sur l'écran, HUD de consigne en haut (« Trace une zone »,
-   F une fenêtre, T du texte, Échap pour annuler), viseur.
-2. **La zone** : la sélection découpée dans le voile, cadre blanc, étiquette de cote
-   « 1500 × 1130 » en mono, loupe à pixels.
-3. **L'annotation sur place** : la zone, ses huit poignées et ses annotations ; la barre de
-   l'éditeur en haut et son état en bas, sans bande, à 78 % d'opacité, comme dans l'application.
-4. **La bibliothèque** : six vignettes, la nouvelle cerclée de bleu d'application.
+1. **L'écran se fige** : la barre des modes en haut (Zone, Fenêtre W, Écran F, Texte T, proportion),
+   le réticule d'un bord à l'autre de l'écran, la loupe carrée et la couleur de son pixel central,
+   la consigne en bas.
+2. **La zone** : découpée dans le voile, cernée d'un pointillé, sa cote « 1500 × 1130 » au-dessus du
+   coin haut gauche, la loupe au pointeur.
+3. **L'annotation sur place** : la zone, ses huit poignées et ses annotations ; contre elle, dessous,
+   le panneau des outils puis celui des réglages de la flèche ; la taille et les touches en haut.
+4. **La bibliothèque** : les projets à gauche, six aperçus remplis depuis leur coin haut gauche, la
+   nouvelle capture cernée de bleu.
+
+L'écran figé de l'application fait 1280 points de large : 1em, 14 points, y vaut 1,094 % du conteneur.
 
 Les couches passent en fondu d'opacité de 420 ms. L'observateur n'agit qu'au-dessus de 60rem ;
 au-dessous et sans script, l'écran reste sur le temps 3.
@@ -601,7 +620,7 @@ visibles ensemble.
 ### Surface d'essai
 L'essai à la main, en panneau coupé : la barre d'outils de l'application (Zone, Flèche,
 Rectangle, Surligneur, Numéro, Projecteur, Masque, chacun avec sa lettre ; l'outil pressé en
-bleu d'application), trois pastilles de couleur, Annuler et Recommencer en petites touches ;
+bleu plein), trois pastilles de couleur, Annuler et Recommencer en boutons secondaires ;
 la toile 16/10 avec le même écran figé ; la barre d'état, annoncée par `aria-live`, avec la
 taille de la zone en mono. On trace d'abord une zone ; les autres outils s'ouvrent ensuite. Le
 masque est une vraie mosaïque par filtre SVG, sur une grille de 20 unités. Ses couleurs
@@ -611,7 +630,7 @@ Ctrl ou ⌘ Z). Sans script, un message sur papier le dit au centre de la toile.
 
 ### Pourquoi et « Ce qu'il n'y a pas »
 Une table sans cadre (macOS, Windows) : raccourci en `kbd`, dossier en mono (coupé après
-ses barres obliques, jamais au milieu d'un mot), les quatorze
+ses barres obliques, jamais au milieu d'un mot), les seize
 lettres des outils en petites `kbd`. Dessous, la rangée des quatre refus (Pas de compte, Pas de
 nuage, Pas d'abonnement, Pas de vidéo), pictogramme barré et mot en Familjen 500 à 1,5625rem,
 séparés par des filets.
@@ -658,7 +677,7 @@ version et langues).
 - **Avis** : icône d'alerte et texte, bord `rule-2`, fond `paper-2` ; l'avis « jamais »
   (le masque n'est jamais un flou) en lavis bleu, bord `accent-2`, icône bleue.
 - **Tables d'outils et de raccourcis** : sans cadre, en-têtes en Label, icône de l'outil à
-  22 px qui fait le geste de son outil au survol de la ligne. Les tables d'outils tiennent en
+  20 px. Les tables d'outils tiennent en
   40rem, pour que leur colonne de texte reste sous 80 signes.
 - **Bloc à deux systèmes** : deux colonnes séparées d'un filet, intitulées en Label.
 - **Code** : panneau graphite coupé, mono 0,875rem, interligne 1,7, sur toute la largeur de la
@@ -676,8 +695,7 @@ sinon le système.
 ### Mouvement
 Trois durées (`--dur-micro` 120 ms pour un appui, `--dur-short` 220 ms pour un survol,
 `--dur-long` 420 ms pour un fondu de couche ou de légende) et une courbe de sortie
-(`cubic-bezier(0.16, 1, 0.3, 1)`). Les icônes font le geste de leur outil au survol ou au
-focus de leur hôte : 180 ms à l'aller, 140 ms au retour, en sortie cubique. Sous
+(`cubic-bezier(0.16, 1, 0.3, 1)`). Les icônes ne bougent pas, comme dans l'application. Sous
 `prefers-reduced-motion`, toutes les transitions tombent à 0,01 ms, les touches ne montent
 plus au survol, le champ de signes est une image fixe. La chaîne
 change encore de temps au défilement, sans fondu.
@@ -749,7 +767,7 @@ voulues :
 - **dismissed F18** : les emplacements d'image tiennent l'éditeur dessiné, sans image à y
   déposer, et la CSP interdit le script d'emplacement en ligne.
 - **dismissed 77** : le guide et Télécharger sont un document et un outil, pas des pages de
-  présentation ; leurs sections suivent les huit étapes et les trois systèmes.
+  présentation ; leurs sections suivent les neuf étapes et les trois systèmes.
 - **dismissed render** : les rendus en `file://` n'ont pas les polices, que Chromium refuse
   d'y charger ; les rendus par URL les montrent.
 - **answered field** : la relecture finale a lu le champ de signes comme une texture. Il reste :

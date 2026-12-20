@@ -35,7 +35,8 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `gabarits/racine.html`, `404.html` | Le choix de la langue à la racine, et la page d'erreur bilingue |
 | `gabarits/fragments/` | Les morceaux inclus, dont les dessins (`symboles.html` porte les scènes) |
 | `actifs/site.css`, `actifs/site.js` | Le style et le comportement du site. Le site ne copie aucun code tiers |
-| `actifs/icones.js` | Les icônes de l'application, transcrites d'`app/src/icones.rs` |
+| `icones.json` | Les icônes de l'application, écrites par [`scripts/icones/au-trait.py`](../app/icones/README.md) en même temps que les siennes. Ne se modifie pas à la main |
+| `actifs/icones/` | Les licences des deux jeux d'icônes, liées depuis le pied de page |
 | `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
 | `actifs/images/captures/` | Les captures de l'application, en français et en anglais, refaites par [`scripts/captures/capturer.mjs`](../scripts/captures/README.md). Aucune page ne les emploie encore ; la mise en ligne les publie avec le reste |
 | `actifs/polices/` | Familjen Grotesk (titres), IBM Plex Sans (texte) et JetBrains Mono (noms de fichiers, code), toutes trois sous OFL 1.1, chacune avec sa licence ; `licences.txt` les relie |
@@ -55,7 +56,7 @@ construction, qui dit où.
 | `{{config depot}}` | Une valeur de `site.json` |
 | `{{#si cle}}…{{sinon}}…{{/si}}` | L'un ou l'autre, selon une valeur de `site.json`, nulle ou non |
 | `{{inclure entete}}` | Un fragment de `gabarits/fragments/` |
-| `{{icone viseur}}` | Une icône de l'application, au repos. Elle s'anime au survol |
+| `{{icone viseur}}` | Une icône de l'application, dans la couleur du texte |
 | `{{var contenu}}` | Une valeur calculée par la construction |
 
 Un texte de dictionnaire peut lui-même contenir `{{lien …}}` ou `{{config …}}`.

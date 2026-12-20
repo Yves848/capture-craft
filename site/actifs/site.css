@@ -4,9 +4,9 @@
 /* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V4 · weakest: E, the hero editor carries five annotations at once; the tools switcher then shows them one at a time */
 /* Hallmark · waive 84 · the editor and the chain are drawn in HTML and SVG · Yves chose drawn screens for #52: the only machine here runs the GNOME build, and visitors run macOS and Windows */
 /* Hallmark · waive 44c · the guide's 316px head sits over its contents list, and the download head runs straight into its three archives · both are tool pages whose first screen is the work itself, the guide's contents and the download's archives */
-/* Hallmark · waive 79 · below the guide's 316px head sit the eight-step contents list and step one, painted above the fold · the guide is read, not sold, and its steps begin on the first screen */
+/* Hallmark · waive 79 · below the guide's 316px head sit the nine-step contents list and step one, painted above the fold · the guide is read, not sold, and its steps begin on the first screen */
 /* Hallmark · dismissed F18 · the slots hold the editor built in HTML and SVG, with no image to drop in, and the CSP forbids the inline slot script */
-/* Hallmark · dismissed 77 · the guide and download pages are a document and a tool, not landing strips: their sections follow the eight steps and the three systems */
+/* Hallmark · dismissed 77 · the guide and download pages are a document and a tool, not landing strips: their sections follow the nine steps and the three systems */
 /* Hallmark · dismissed render · the file renders load the faces from file://, which Chromium refuses; the URL renders of the same pages show Familjen Grotesk and IBM Plex Sans */
 /* Hallmark · answered field · the review read the glyph field as texture; it stays: it carries the app's selection loupe under the pointer, keeps clear of every text block, and is one still frame under reduced motion */
 /* Hallmark · answered fiche · the old technical sheet now sits in the questions: "Sur quels systèmes ?" opens by default; the done, on trial and planned lists stay one click away, since opened they would push the release close a screen further */
@@ -57,13 +57,20 @@
   --masque-plein: #000;
   --tracking-display: -0.028em; --display-weight: 600;
 
-  /* L'application, pour ses écrans dessinés : son bleu, ses gris, ses couleurs d'annotation. */
-  --app-accent: #0068d6; --app-blanc: #ffffff; --app-encre: #1d1d1f; --app-gris: #5c5c62; --app-gris-2: #636368;
-  --app-barre: #f5f5f6; --app-groupe: #e8e8eb; --app-filet: #d4d4d8; --app-toile: #e4e7ec; --app-survol: rgb(0 0 0 / 0.063);
-  --app-hud: #1f1f22; --app-voile: rgb(15 23 36 / 0.46); --app-voile-clair: rgb(15 23 36 / 0.34); --app-ombre: rgb(0 0 0 / 0.28);
-  --app-rouge: #e5484d; --app-jaune: #ffd60a; --app-bleu: #0090ff; --app-projecteur: rgb(15 23 36 / 0.58);
-  --app-carte: 0 18px 40px -12px rgb(8 20 50 / 0.45), 0 0 0 1px rgb(0 0 0 / 0.08);
-  --app-fenetre: #ffffff; --app-bouton: #ffffff;
+  /* L'application, pour ses écrans dessinés. Elle est de nuit, quel que soit le mode de la page : ces
+     jetons ne changent pas en sombre. Ceux qui portent le nom d'un jeton d'app/src/apparence.rs en ont
+     la valeur, un test le vérifie ; les dégradés sont ceux d'app/src/flottant.rs. */
+  --app-chrome: #161a2a; --app-toile: #0b0e17; --app-groupe: #272c3e; --app-filet: #282c3c; --app-bord-champ: #343a4e;
+  --app-texte: #ffffff; --app-texte-second: #98a2bd; --app-texte-eteint: #59617a; --app-icone: #c3cbdf; --app-choisi: #2d74dc; --app-bord-du-choisi: #3b93ff;
+  --app-fond-haut: #1d2338; --app-fond-milieu: #131726; --app-fond-bas: #10131f;
+  --app-panneau-haut: #262d45; --app-panneau-bas: #1e2438; --app-panneau-bord: #646a84; --app-principal-haut: #3b93ff; --app-principal-bas: #1468ee;
+  --app-voile-clair: rgb(255 255 255 / 0.1); --app-lumiere: rgb(255 255 255 / 0.12); --app-noir-plein: rgb(0 0 0 / 0.6);
+  --app-badge-bleu: #7cc4ff; --app-badge-gris: #b4bdd3;
+  --app-ombre-panneau: 0 0.57em 1.7em rgb(0 0 0 / 0.5); --app-ombre-figee: 0 1em 3.1em rgb(0 0 0 / 0.5), 0 0.14em 0.86em rgb(0 0 0 / 0.35);
+  --app-carte: 0 18px 40px -12px rgb(8 20 50 / 0.45);
+  /* L'accent du système, qui cerne ce qu'on capture, et ce qu'on pose sur la capture. */
+  --app-cerne: #0a84ff; --app-voile: rgb(6 9 18 / 0.58); --app-projecteur: rgb(15 23 36 / 0.58); --app-sous-mosaique: #e4e7ec;
+  --app-rouge: #e5484d; --app-orange: #f76b15; --app-jaune: #ffd60a; --app-vert: #30a46c; --app-bleu: #0090ff; --app-noir: #111111; --app-blanc: #ffffff;
   --body-weight: 400;
 }
 
@@ -71,9 +78,8 @@
 /* Le même système, rendu une seconde fois : le papier descend à 17 %, l'encre monte à 94 %, la
    teinte ne bouge pas. L'accent s'éclaircit pour se lire en texte, et la touche principale prend
    une encre sombre. Les ombres portées s'éteignent ; la profondeur vient de la clarté, chaque
-   plan plus clair que celui qu'il couvre. Les écrans dessinés de l'application passent dans son
-   thème sombre, comme l'application suit celui du système ; les captures qu'ils montrent ne
-   changent pas.
+   plan plus clair que celui qu'il couvre. Les écrans dessinés de l'application ne changent pas :
+   elle est de nuit dans les deux modes.
    Sans choix gardé, la page suit le système ; mode.js pose data-mode quand le visiteur choisit.
    Les deux blocs ci-dessous sont identiques, et un test le vérifie. */
 [data-mode="dark"] {
@@ -91,10 +97,6 @@
   --shadow-key-press: inset 0 1px 2px oklch(8% 0.02 262 / 0.6);
   --shadow-tray: inset 0 1px 2px oklch(8% 0.02 262 / 0.5);
   --body-weight: 350;
-  --app-accent: #0a6cff; --app-encre: #ececee; --app-gris: #9e9ea5; --app-gris-2: #76767d;
-  --app-barre: #28282b; --app-groupe: #1f1f22; --app-filet: #3a3a3e; --app-toile: #19191b; --app-survol: rgb(255 255 255 / 0.086);
-  --app-ombre: rgb(0 0 0 / 0.59); --app-carte: 0 18px 40px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.1);
-  --app-fenetre: #28282b; --app-bouton: #3a3a3e;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode]) {
@@ -112,10 +114,6 @@
     --shadow-key-press: inset 0 1px 2px oklch(8% 0.02 262 / 0.6);
     --shadow-tray: inset 0 1px 2px oklch(8% 0.02 262 / 0.5);
     --body-weight: 350;
-    --app-accent: #0a6cff; --app-encre: #ececee; --app-gris: #9e9ea5; --app-gris-2: #76767d;
-    --app-barre: #28282b; --app-groupe: #1f1f22; --app-filet: #3a3a3e; --app-toile: #19191b; --app-survol: rgb(255 255 255 / 0.086);
-    --app-ombre: rgb(0 0 0 / 0.59); --app-carte: 0 18px 40px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.1);
-    --app-fenetre: #28282b; --app-bouton: #3a3a3e;
   }
 }
 
@@ -150,9 +148,6 @@ code, pre, .mono { font-family: var(--font-outlier); font-size: 0.92em; }
 [data-slot] { position: relative; overflow: hidden; margin: 0; }
 
 .icone { width: 20px; height: 20px; flex: none; display: inline-block; }
-.icone path, .icone line, .icone polyline, .icone rect, .icone circle, .icone ellipse { vector-effect: non-scaling-stroke; }
-.icone .fond { fill: var(--color-paper); }
-.icone .evide { stroke: var(--color-paper); }
 
 /* Une touche de clavier, dans le texte. */
 kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 0.42em; border: 1px solid var(--color-key-edge); border-bottom-width: 2px; border-radius: 4px; background: var(--color-key-face); color: var(--color-ink); font: 500 0.8em/1 var(--font-body); vertical-align: 0.12em; white-space: nowrap; }
@@ -224,41 +219,59 @@ html:not(.js) .mode-bouton { display: none; }
 .ouverture__note a { color: var(--color-ink-2); white-space: nowrap; }
 .ouverture__ecran { container-type: inline-size; background: none; overflow: visible; }
 
-/* ------------------------------------------------------------- l'éditeur -- */
-/* L'éditeur 0.9 dessiné : une seule rangée, les fichiers et l'historique, les quatorze outils,
-   les menus Couleur et Style, Exporter, Copier ; la capture ; la barre d'état. Tout se mesure en
-   em, et l'em suit la largeur du conteneur. */
-.editeur { display: flex; flex-direction: column; overflow: hidden; font: 400 clamp(8px, 1.5cqi, 14px)/1.2 var(--font-body); color: var(--app-encre); background: var(--app-barre); border: 1px solid var(--color-rule-2); box-shadow: var(--shadow-card); }
-.editeur__barre { display: flex; align-items: center; gap: 0.3em; padding: 0.7em 0.8em 0.5em; }
-.editeur.decoupe .editeur__barre { padding-left: max(0.8em, var(--cut-l)); }
-.editeur__groupe { display: flex; gap: 0.22em; }
-.editeur__groupe + .editeur__groupe::before, .editeur__groupe + .editeur__menu::before { content: ""; align-self: center; width: 1px; height: 1.3em; margin: 0 0.3em 0 0.1em; background: var(--app-filet); }
-.editeur .icone { width: 1.25em; height: 1.25em; }
-/* Chaque bouton est séparé, posé sur la toile sans bande : celui de l'application depuis la 0.16.0. */
-.editeur__groupe > .icone, .editeur__groupe > span { box-sizing: content-box; flex: none; padding: 0.33em; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
-.editeur__groupe > span { display: inline-flex; }
-.editeur__groupe > span .icone { padding: 0; }
-.editeur .est-actif { border-color: var(--app-encre); background: var(--app-filet); }
-.editeur__menu { display: inline-flex; align-items: center; }
-.editeur__menu > span { display: inline-flex; align-items: center; gap: 0.35em; height: 1.25em; padding: 0.33em 0.4em; box-sizing: content-box; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
-.editeur__menu > span::after { content: ""; width: 0.34em; height: 0.34em; margin: -0.2em 0.1em 0 0; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
-.editeur__pastille { width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--app-rouge); box-shadow: inset 0 0 0 1px var(--app-survol); }
-.editeur__fin { margin-left: auto; }
-.editeur__fin > .editeur__copier { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-blanc); }
-.editeur__toile { padding: 0.9em 1.8em; }
-.editeur__toile svg { width: 100%; height: auto; outline: 1px dashed var(--app-accent); box-shadow: 0 0.2em 1.2em var(--app-ombre); }
-.editeur__etat { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.8em; padding: 0.3em calc(var(--cut-l) + 0.2em) 0.8em 0.8em; color: var(--app-encre); font-size: 0.95em; }
-.editeur__etat .mono { grid-column: 2; padding: 0.4em 0.9em; border: 1px solid var(--app-accent); border-radius: 0.6em; background: var(--app-bouton); font-size: 0.95em; }
-.editeur__bascules { grid-column: 3; justify-self: end; display: flex; gap: 0.3em; }
-.editeur__bascules > span { padding: 0.35em 0.6em; border: 1px solid var(--app-filet); border-radius: 0.46em; background: var(--app-bouton); }
-.editeur__bascules > .est-actif { border-color: var(--app-encre); background: var(--app-filet); }
-@container (max-width: 620px) { .editeur__fichier, .editeur__fichier + .editeur__groupe::before { display: none; } }
-/* Trop étroit, l'éditeur replie ses outils en un menu, comme l'application : seul l'outil en cours reste. */
-@container (max-width: 520px) {
-  .editeur__outils > .icone { display: none; }
-  .editeur__outils::after { content: ""; align-self: center; width: 0.38em; height: 0.38em; margin: -0.2em 0.35em 0 0.25em; border-right: 1.5px solid var(--app-gris); border-bottom: 1.5px solid var(--app-gris); transform: rotate(45deg); }
-  .editeur__fin > :not(.editeur__copier) { display: none; }
-  .editeur__etat .mono { display: none; }
+/* ------------------------------------------------------------- l'application -- */
+/* L'application dessinée, aux mesures d'app/src/flottant.rs : 1em vaut 14 de ses points, et suit la
+   largeur du conteneur. Un bouton fait 34 points et son icône 24 ; il n'a pas de fond au repos, et
+   celui qu'on tient est d'un bleu plein. */
+.sur-pc, [data-plateforme="win"] .sur-mac, [data-plateforme="linux"] .sur-mac { display: none; }
+[data-plateforme="win"] .sur-pc, [data-plateforme="linux"] .sur-pc { display: inline; }
+.barre, .barre__outils, .barre__fichier, .barre__historique, .barre__fin, .teintes, .reglages__suivant { display: inline-flex; align-items: center; gap: 0.143em; }
+.barre { color: var(--app-icone); line-height: 1.2; white-space: nowrap; }
+.barre .icone { box-sizing: content-box; width: 1.714em; height: 1.714em; padding: 0.357em; border-radius: 0.643em; }
+.barre kbd { height: 1.45em; min-width: 1.45em; border: 0; border-radius: 0.36em; background: var(--app-lumiere); color: inherit; font-size: 0.86em; vertical-align: 0; }
+.barre .est-actif { display: inline-flex; align-items: center; border-radius: 0.643em; background: var(--app-choisi); color: var(--app-texte); }
+.barre .est-eteint { display: inline-flex; color: var(--app-texte-eteint); }
+.barre b { font-weight: 600; }
+.filet { flex: none; width: 1px; height: 1.3em; margin: 0 0.36em; background: var(--app-voile-clair); }
+.chevron { flex: none; width: 0.42em; height: 0.42em; margin: -0.2em 0.35em 0 0.35em; border-right: 1.5px solid var(--app-texte-second); border-bottom: 1.5px solid var(--app-texte-second); transform: rotate(45deg); }
+.copier { display: inline-flex; align-items: center; gap: 0.5em; height: 2.43em; margin-left: 0.36em; padding: 0 0.57em; border-radius: 0.643em; background: linear-gradient(var(--app-principal-haut), var(--app-principal-bas)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28); color: var(--app-texte); }
+.copier .icone { width: 1.43em; height: 1.43em; padding: 0; }
+.panneau { width: max-content; padding: 0.357em; border: 1px solid var(--app-noir-plein); border-radius: 0.93em; background: linear-gradient(var(--app-panneau-haut), var(--app-panneau-bas)); box-shadow: var(--app-ombre-panneau), inset 0 1px 0 var(--app-lumiere); }
+.panneau--fige { border-color: var(--app-panneau-bord); box-shadow: var(--app-ombre-figee); }
+.pastille-figee { position: absolute; left: 50%; transform: translateX(-50%); padding: 0.4em 0.93em; border: 1px solid var(--app-panneau-bord); border-radius: 0.71em; background: var(--app-chrome); color: var(--app-texte); line-height: 1.2; white-space: nowrap; }
+
+/* Les réglages de l'outil en main : des échantillons, dessinés comme l'application les dessine. */
+.reglages > span:not(.teintes, .barre__menu, .reglages__suivant) { display: inline-flex; padding: 0.357em; border-radius: 0.643em; }
+.echantillon { width: auto; height: 1.714em; }
+.echantillon .evide { stroke: var(--app-panneau-bas); } .echantillon .evide-choisi { stroke: var(--app-choisi); }
+.teintes { gap: 0.43em; padding: 0 0.2em; }
+.teintes i { width: 1.43em; height: 1.43em; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--app-voile-clair); }
+.teintes .est-prise { box-shadow: 0 0 0 0.14em var(--app-panneau-bas), 0 0 0 0.3em var(--app-blanc); }
+.c-rouge { background: var(--app-rouge); } .c-orange { background: var(--app-orange); } .c-jaune { background: var(--app-jaune); } .c-vert { background: var(--app-vert); }
+.c-bleu { background: var(--app-bleu); } .c-noir { background: var(--app-noir); } .c-blanc { background: var(--app-blanc); }
+.reglages__suivant { gap: 0.4em; color: var(--app-texte-second); }
+.reglages__suivant b { min-width: 1.6em; color: var(--app-texte); font-weight: 400; text-align: center; }
+.barre__menu { display: inline-flex; align-items: center; }
+.barre__menu .icone { width: 1.43em; height: 1.43em; }
+
+/* L'éditeur : la barre dans la tête de la fenêtre ; la toile, les réglages posés dessus, et son
+   état en bas, sans bande. */
+.editeur { display: flex; flex-direction: column; overflow: hidden; font: 400 clamp(8px, 1.3cqi, 14px)/1.2 var(--font-body); color: var(--app-texte); background: radial-gradient(120% 90% at 0 0, var(--app-fond-haut), var(--app-fond-milieu) 60%, var(--app-fond-bas)); border: 1px solid var(--app-bord-champ); box-shadow: var(--app-carte); }
+.editeur__tete { justify-content: space-between; height: 3.71em; padding: 0 0.6em; }
+.editeur.decoupe .editeur__tete { padding-left: max(0.6em, calc(var(--cut-l) - 0.5em)); }
+.editeur__toile { display: grid; justify-items: center; gap: 1.3em; padding: 0.86em 0 0; border-top: 1px solid var(--app-filet); background: var(--app-toile); }
+.editeur__capture { width: 82%; height: auto; box-shadow: 0 1.3em 3.4em rgb(0 0 0 / 0.5); }
+.editeur__etat { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 3.14em; margin-top: -0.6em; padding: 0 calc(var(--cut-l) + 0.2em) 0 1.6em; color: var(--app-texte-second); }
+.editeur__etat b { margin-right: 0.5em; color: var(--app-texte); font-weight: 600; }
+.editeur__bascules { display: inline-flex; align-items: center; gap: 0.3em; color: var(--app-icone); }
+.editeur__bascules .icone { box-sizing: content-box; width: 1.14em; height: 1.14em; padding: 0.43em; }
+.editeur__bascules .est-en-marche { display: inline-flex; margin-right: 0.5em; border-radius: 0.57em; background: var(--app-voile-clair); color: var(--app-texte); }
+@container (max-width: 620px) { .editeur .barre__fichier, .editeur .barre__historique, .editeur .reglages { display: none; } }
+/* Trop étroite, la barre replie ses outils en un menu, comme l'application : seul l'outil en cours reste. */
+@container (max-width: 580px) {
+  .barre__outils > .icone, .barre__outils > .filet, .barre__historique, .contre-la-zone .reglages, .etat-fige { display: none; }
+  .barre__outils::after { content: ""; width: 0.42em; height: 0.42em; margin: -0.2em 0.5em 0 0.35em; border-right: 1.5px solid var(--app-texte-second); border-bottom: 1.5px solid var(--app-texte-second); transform: rotate(45deg); }
+  .barre__fin > .icone { display: none; }
 }
 
 /* --------------------------------------------------------------- pourquoi -- */
@@ -296,50 +309,59 @@ html:not(.js) .mode-bouton { display: none; }
 .ecran__fond { position: absolute; inset: 0; width: 100%; height: 100%; }
 .couche { opacity: 0; visibility: hidden; transition: opacity var(--dur-long) var(--ease-out), visibility 0s linear var(--dur-long); }
 div.couche { position: absolute; inset: 0; }
-[data-temps="1"] .couche--consigne, [data-temps="2"] .couche--consigne, [data-temps="2"] .couche--zone, [data-temps="3"] .couche--zone,
+[data-temps="1"] .couche--modes, [data-temps="1"] .couche--depart, [data-temps="2"] .couche--modes, [data-temps="2"] .couche--zone, [data-temps="3"] .couche--zone,
 [data-temps="3"] .couche--place, [data-temps="4"] .couche--bibliotheque { opacity: 1; visibility: visible; transition: opacity var(--dur-long) var(--ease-out), visibility 0s; }
 
 .voile { fill: var(--app-voile); }
-.selection-cadre { fill: none; stroke: var(--app-blanc); stroke-width: 3; }
-.selection-ombre { fill: none; stroke: var(--app-ombre); stroke-width: 9; }
-.cote-etiquette rect { fill: var(--app-hud); }
-.cote-etiquette text { fill: var(--app-blanc); font: 500 21px var(--font-outlier); }
+.selection-cadre { fill: none; stroke: var(--app-blanc); stroke-width: 2; stroke-dasharray: 7 5; }
+.selection-ombre { fill: none; stroke: var(--app-noir-plein); stroke-width: 2; }
+.cote-etiquette rect { fill: var(--app-toile); }
+.cote-etiquette text { fill: var(--app-blanc); font: 500 18px var(--font-body); font-variant-numeric: tabular-nums; }
+.viseur { fill: none; stroke: var(--app-blanc); stroke-width: 1.5; }
+.viseur--ombre { stroke: var(--app-noir-plein); stroke-width: 4; }
 
-.modes { position: absolute; top: 3.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 0.3em; font-size: 1.3cqi; color: var(--app-encre); }
-.modes .icone { box-sizing: content-box; width: 1.4em; height: 1.4em; padding: 0.4em; border: 1px solid var(--app-filet); border-radius: 0.5em; background: var(--app-bouton); }
-.modes .icone:first-child { border-color: var(--app-encre); background: var(--app-filet); }
-.consigne { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; padding: 0.55em 1em; border-radius: 0.7em; background: var(--app-hud); color: var(--app-blanc); font-size: 1.3cqi; white-space: nowrap; }
-.consigne kbd { font-size: 0.85em; background: none; color: var(--app-blanc); border-color: var(--app-gris); }
-.viseur { position: absolute; left: 69.375%; top: 79%; width: 3cqi; height: 3cqi; transform: translate(-50%, -50%); }
-.viseur::before, .viseur::after { content: ""; position: absolute; background: var(--app-encre); box-shadow: 0 0 0 1px var(--app-blanc); }
-.viseur::before { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
-.viseur::after { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
-[data-temps="2"] .viseur, [data-temps="2"] .consigne { display: none; }
+/* L'écran figé de l'application fait 1280 points de large : 14 d'entre eux valent 1,094 % du conteneur. */
+div.couche { color: var(--app-texte); font-size: max(1.094cqi, 8px); }
+.modes { position: absolute; top: 6.6%; left: 50%; transform: translateX(-50%); color: var(--app-texte); }
+.modes > span { display: inline-flex; align-items: center; gap: 0.5em; padding-right: 0.8em; color: var(--app-icone); }
+.modes .icone { width: 1.43em; height: 1.43em; padding: 0.5em 0 0.5em 0.64em; }
+.modes > .modes__menu { gap: 0.2em; padding: 0 0.2em 0 0.4em; }
+.consigne { bottom: 6%; }
+[data-temps="2"] .consigne { display: none; }
 [data-temps="3"] .loupe-du-trace, [data-temps="3"] .cote-etiquette { display: none; }
 
-/* L'annotation sur l'écran figé : la barre de l'éditeur et son état, translucides, sans bande. */
-.poignees { fill: var(--app-blanc); stroke: var(--app-accent); stroke-width: 3; }
-[data-temps="3"] .selection-cadre { stroke: var(--app-accent); stroke-dasharray: 8 6; }
-.editeur--flottant { position: absolute; top: 3.5%; left: 50%; transform: translateX(-50%); overflow: visible; border: 0; background: none; box-shadow: none; font-size: max(1.3cqi, 8px); }
-.editeur--flottant .editeur__barre { padding: 0; }
-.editeur--flottant .editeur__fin { margin-left: 2.4em; }
-.editeur--flottant .editeur__groupe > .icone, .editeur--flottant .editeur__groupe > span:not(.est-actif, .editeur__copier), .editeur--flottant .editeur__menu > span { background: color-mix(in srgb, var(--app-bouton) 78%, transparent); }
-.editeur--flottant .est-actif { background: color-mix(in srgb, var(--app-bouton) 62%, var(--app-gris)); }
-.etat-flottant { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); padding: 0.5em 1em; border: 1px solid var(--app-accent); border-radius: 0.7em; background: color-mix(in srgb, var(--app-bouton) 78%, transparent); color: var(--app-encre); font-size: max(1.3cqi, 8px); white-space: nowrap; }
+/* L'annotation sur l'écran figé : la barre et les réglages de l'outil contre la zone, sous elle. */
+.poignees { fill: var(--app-blanc); stroke: var(--app-cerne); stroke-width: 3; }
+[data-temps="3"] .selection-cadre { stroke: var(--app-cerne); }
+.etat-fige { top: 6.6%; }
+.contre-la-zone { position: absolute; top: 81.4%; left: 45.94%; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.57em; }
+.contre-la-zone .barre__fin { margin-left: 1em; }
 
-.couche--bibliotheque { display: grid; padding: 3.5%; background: var(--app-toile); }
-.bibli { display: flex; flex-direction: column; gap: 1.2em; min-height: 0; padding: 1.6em; border-radius: 0.8em; background: var(--app-fenetre); color: var(--app-encre); box-shadow: var(--app-carte); font-size: 1.3cqi; }
-.bibli__tete { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: 1.15em; }
-.bibli__chercher { display: inline-flex; align-items: center; gap: 0.4em; min-width: 12em; padding: 0.35em 0.6em; border: 1px solid var(--app-filet); border-radius: 0.45em; color: var(--app-gris); font-size: 0.85em; }
-.bibli__chercher .icone { width: 1.1em; height: 1.1em; }
-.bibli__mois { color: var(--app-gris); font-weight: 500; }
-.bibli__grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4em 1.2em; padding: 0; list-style: none; }
-.bibli__grille li { display: grid; gap: 0.2em; min-width: 0; }
-.bibli__grille svg { width: 100%; height: auto; aspect-ratio: 16 / 10; margin-bottom: 0.4em; border-radius: 0.35em; box-shadow: 0 0 0 1px var(--app-filet); }
-.bibli__grille span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bibli__grille span:first-of-type { font-weight: 600; }
-.bibli__grille span:last-of-type { color: var(--app-gris); font-size: 0.9em; }
-.bibli__grille .est-nouvelle svg { box-shadow: 0 0 0 0.22em var(--app-accent); }
+/* La bibliothèque, par-dessus la page d'où vient la capture. */
+div.couche--bibliotheque { display: grid; padding: 3.6% 4%; font-size: 1.094cqi; }
+.bibli { display: grid; grid-template: 3.71em minmax(0, 1fr) 2.86em / 18em minmax(0, 1fr); grid-template-areas: "colonne tete" "colonne toile" "colonne pied"; min-height: 0; overflow: hidden; border-radius: 1em; background: radial-gradient(120% 90% at 0 0, var(--app-fond-haut), var(--app-fond-milieu) 60%, var(--app-fond-bas)); box-shadow: var(--app-carte), 0 0 0 1px var(--app-bord-champ); line-height: 1.3; }
+.bibli__tete { grid-area: tete; display: flex; justify-content: space-between; padding: 0 0.8em 0 1.6em; }
+.bibli__chercher { display: inline-flex; align-items: center; gap: 0.4em; color: var(--app-texte-second); }
+.bibli__chercher .icone { padding-left: 0; }
+.bibli__colonne { grid-area: colonne; display: grid; align-content: start; gap: 0.3em; padding: 4em 0.71em 0; }
+.bibli__projets { display: flex; align-items: center; justify-content: space-between; padding: 0 0.5em 0.5em; color: var(--app-texte-second); }
+.bibli__projets .icone { width: 1.43em; height: 1.43em; color: var(--app-icone); }
+.bibli__rangee { display: flex; align-items: center; gap: 0.7em; height: 2.71em; padding: 0 0.6em 0 0.5em; border-radius: 0.643em; white-space: nowrap; }
+.bibli__rangee.est-choisie { background: var(--app-voile-clair); font-weight: 600; }
+.bibli__rangee > span:last-child { margin-left: auto; color: var(--app-texte-second); font-weight: 400; }
+.badge { display: inline-grid; place-items: center; width: 1.86em; height: 1.86em; border-radius: 0.5em; background: color-mix(in srgb, var(--app-badge-gris) 17%, transparent); color: var(--app-badge-gris); }
+.badge--bleu { background: color-mix(in srgb, var(--app-badge-bleu) 17%, transparent); color: var(--app-badge-bleu); }
+.badge .icone { width: 1.3em; height: 1.3em; }
+.bibli__toile { grid-area: toile; min-height: 0; overflow: hidden; padding: 1.2em 1.71em 0; border: 1px solid var(--app-filet); border-width: 1px 0 0 1px; border-radius: 0.86em 0 0 0; background: var(--app-toile); }
+.bibli__mois { font-size: 1.2em; font-weight: 600; }
+.bibli__grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4em 1.71em; margin-top: 0.9em; padding: 0; list-style: none; }
+.bibli__grille li { display: grid; gap: 0.15em; min-width: 0; }
+.bibli__grille svg { width: 100%; height: auto; aspect-ratio: 16 / 10; margin-bottom: 0.5em; border-radius: 0.643em; box-shadow: 0 0.14em 0.57em rgb(0 0 0 / 0.4); }
+.bibli__grille b, .bibli__grille span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bibli__grille span { color: var(--app-texte-second); font-size: 0.93em; }
+.bibli__grille .est-nouvelle svg { box-shadow: 0 0 0 0.14em var(--app-toile), 0 0 0 0.36em var(--app-bord-du-choisi); }
+.bibli__pied { grid-area: pied; display: flex; align-items: center; gap: 0.8em; padding: 0 1.71em; border: 1px solid var(--app-filet); border-width: 1px 0 0 1px; background: var(--app-toile); color: var(--app-texte-second); }
+.bibli__pied b { color: var(--app-texte); font-weight: 600; }
 
 /* ----------------------------------------------------------------- les outils -- */
 .outils__grille { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl) var(--gap-columns); align-items: center; }
@@ -354,8 +376,8 @@ div.couche { position: absolute; inset: 0; }
 .outils__legendes { margin-top: var(--space-lg); font-size: var(--text-lg); line-height: 1.4; }
 .outils__legendes p + p { margin-top: var(--space-sm); }
 .outils__note { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); color: var(--color-ink-2); max-width: 46ch; }
-.outils__ecran { padding: var(--space-lg); border: 1px solid var(--color-rule-2); background: var(--app-toile); }
-.outils__ecran svg { width: 100%; height: auto; box-shadow: 0 6px 24px var(--app-ombre); }
+.outils__ecran { padding: var(--space-lg); border: 1px solid var(--app-bord-champ); background: var(--app-toile); }
+.outils__ecran svg { width: 100%; height: auto; box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); }
 .outils__ecran use { transition: opacity var(--dur-long) var(--ease-out); }
 /* Sans :has(), les cinq légendes restent lisibles et la capture les montre ensemble. */
 @supports selector(:has(*)) {
@@ -372,35 +394,35 @@ div.couche { position: absolute; inset: 0; }
 
 /* ------------------------------------------------------------------- l'essai -- */
 .essai__tete .lead { max-width: 52ch; }
-.surface { margin-top: var(--space-xl); overflow: hidden; border: 1px solid var(--color-rule-2); background: var(--app-fenetre); box-shadow: var(--shadow-card); color: var(--app-encre); }
-.surface__barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding: var(--space-sm); background: var(--app-barre); border-bottom: 1px solid var(--app-filet); }
-.surface__outils { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-2xs); border-radius: 10px; background: var(--app-groupe); }
-.surface__outils button { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 0; border-radius: 7px; background: transparent; font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-.surface__outils button:hover:not(:disabled) { background: var(--app-survol); }
+/* L'écran figé, rendu au visiteur : la barre de l'application en tête, chaque bouton avec son nom. */
+.surface { margin-top: var(--space-xl); overflow: hidden; border: 1px solid var(--app-bord-champ); background: var(--app-toile); box-shadow: var(--shadow-card); color: var(--app-texte); }
+.surface__barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding: var(--space-sm); background: linear-gradient(var(--app-panneau-haut), var(--app-panneau-bas)); border-bottom: 1px solid var(--app-filet); }
+.decoupe > .surface__barre { padding-left: var(--cut-l); }
+.surface__outils { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
+.surface__outils button { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 0; border-radius: 9px; background: transparent; color: var(--app-icone); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.surface__outils button:hover:not(:disabled) { background: var(--app-voile-clair); color: var(--app-texte); }
 .surface__outils button:active:not(:disabled) { transform: translateY(1px); }
-.surface__outils button[aria-pressed="true"] { background: var(--app-accent); color: var(--app-blanc); }
-.surface__outils button:disabled { color: var(--app-gris-2); background: transparent; cursor: not-allowed; }
-.surface__outils button:disabled kbd { border-color: var(--app-filet); }
-.surface__outils button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.surface__outils .icone { width: 18px; height: 18px; }
-.surface__outils kbd { height: 1.45rem; min-width: 1.45rem; font-size: 0.7rem; border-width: 1px; background: transparent; color: inherit; border-color: currentColor; opacity: 0.75; }
+.surface__outils button[aria-pressed="true"], .surface__outils button[aria-pressed="true"]:hover { background: var(--app-choisi); color: var(--app-texte); }
+.surface__outils button:disabled { color: var(--app-texte-second); opacity: 0.6; cursor: not-allowed; }
+.surface :focus-visible { outline: 2px solid var(--app-bord-du-choisi); outline-offset: 1px; }
+.surface__outils kbd { height: 1.45rem; min-width: 1.45rem; border: 0; background: var(--app-lumiere); color: inherit; font-size: 0.7rem; }
 .surface__couleurs { display: flex; gap: var(--space-3xs); align-items: center; }
 .surface__couleurs button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .surface__couleurs button:hover span { transform: scale(1.12); }
 .surface__couleurs button:active span { transform: scale(0.94); }
-.surface__couleurs button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--app-accent); }
-.surface__couleurs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.surface__couleurs span { display: block; width: 18px; height: 18px; border-radius: 50%; transition: transform var(--dur-micro) var(--ease-out); }
-.c-rouge { background: var(--app-rouge); } .c-jaune { background: var(--app-jaune); } .c-bleu { background: var(--app-bleu); }
+.surface__couleurs span { display: block; width: 20px; height: 20px; border-radius: 50%; transition: transform var(--dur-micro) var(--ease-out); }
+.surface__couleurs button[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--app-panneau-bas), 0 0 0 4px var(--app-blanc); }
 .surface__actions { display: flex; gap: var(--space-xs); margin-left: auto; }
+.surface__actions .touche, .surface__actions .touche:disabled { border-color: var(--app-bord-champ); border-radius: 8px; background: var(--app-groupe); color: var(--app-texte); box-shadow: none; }
+.surface__actions .touche:hover:not(:disabled) { background: var(--app-bord-champ); }
 .surface__toile { position: relative; aspect-ratio: 16 / 10; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-.surface__toile:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; }
+.surface .surface__toile:focus-visible { outline-offset: -4px; }
 .surface__toile > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.surface__aide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--app-hud); color: var(--app-blanc); font: 500 var(--text-md)/1 var(--font-display); white-space: nowrap; pointer-events: none; transition: opacity var(--dur-short) var(--ease-out); }
+.surface__aide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); border: 1px solid var(--app-panneau-bord); background: var(--app-chrome); color: var(--app-texte); font: 500 var(--text-md)/1 var(--font-body); white-space: nowrap; pointer-events: none; transition: opacity var(--dur-short) var(--ease-out); }
 .surface__aide.est-cachee { opacity: 0; }
 html:not(.js) .surface__aide { display: none; }
 .surface__sans-script { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 32ch; padding: var(--space-md) var(--space-lg); background: var(--color-paper); border: 1px solid var(--color-rule-2); text-align: center; }
-.surface__etat { display: flex; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: 1px solid var(--app-filet); background: var(--app-barre); font-size: var(--text-xs); color: var(--app-gris); font-variant-numeric: tabular-nums; }
+.surface__etat { display: flex; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: 1px solid var(--app-filet); background: var(--app-chrome); font-size: var(--text-xs); color: var(--app-texte-second); font-variant-numeric: tabular-nums; }
 .essai__note { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
 
 /* --------------------------------------------------------------- les fichiers -- */
@@ -496,7 +518,7 @@ html:not(.js) .surface__aide { display: none; }
 .outils-table td:first-child, .outils-table th:first-child, .raccourcis td:first-child, .raccourcis th:first-child { padding-left: 0; }
 .outils-table td:first-child { width: 2.5rem; }
 .outils-table { max-width: 40rem; }
-.outils-table .icone { width: 22px; height: 22px; color: var(--color-ink); }
+.outils-table .icone { color: var(--color-ink); }
 .outils-table tr:hover td { background: var(--color-paper-2); }
 .code { max-width: 100%; margin: var(--space-md) 0 0; padding: var(--space-lg); overflow-x: auto; background: var(--color-graphite); color: var(--color-graphite-ink); font-size: var(--text-sm); line-height: 1.7; }
 .code code { font-size: inherit; }

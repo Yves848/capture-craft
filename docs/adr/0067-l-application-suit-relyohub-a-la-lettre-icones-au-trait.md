@@ -86,7 +86,8 @@ chose dans les barres, « ceci est choisi », et ne sert ailleurs qu'aux badges 
     glisser. Le nom du fichier se lit en bulle, au bas de la fenêtre.
   - Deux jeux d'icônes extérieurs à suivre. Leur version et leur empreinte sont dans
     `scripts/icones/au-trait.py`, leurs licences jointes à chaque archive.
-- **Ce que ça laisse ouvert** : le site. L'issue #88 le refait avec les objets en volume, que
-  l'application n'a plus. Les planches restent dans `app/icones/` tant que ce choix n'est pas revu.
+- **Le site** (complété le 2026-12-20, #88) : il montre l'application, donc ses icônes au trait, et
+  non les objets en volume. Le script des icônes écrit aussi celles du site. Les objets en volume,
+  leurs planches et leur découpe quittent le dépôt ; l'historique git les garde (`460aded`).
 - **Ce qui la remettrait en cause** : une icône qu'on ne comprend pas sans sa couleur, ou un outil
   qu'on met plus de temps à trouver.

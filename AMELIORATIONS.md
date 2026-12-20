@@ -740,6 +740,20 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-63 — Le site montre l'application telle qu'elle est
+
+**Type :** Correctif · **Priorité :** Haute · **Provenance :** issue #88
+
+Le site dessinait encore les boutons d'avant A-58. L'éditeur, l'écran figé, la bibliothèque et l'essai
+sont redessinés aux mesures et aux couleurs de l'application, dans les deux modes de la page. Les
+icônes du site sortent du script qui fait celles de l'application. Le guide suit : la recherche lit
+aussi le texte des images, les réglages d'un outil se prennent d'un clic, `Espace` déplace la zone.
+**Non retenu** : les objets en volume ; le site montre l'application, qui ne les a plus.
+
+**Vu marcher** : trois gardes, vues rouges sur l'ancien site — mêmes icônes, mêmes outils dans le
+même ordre, mêmes couleurs ; les pages en français et en anglais, claires et sombres, à 1440, 1024
+et 390 pixels de large.
+
 ### A-62 — L'allure de RelyoHub à la lettre, jugée à un pixel par point
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #89

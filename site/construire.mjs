@@ -12,15 +12,18 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 
-/** Les icônes de l'application, transcrites dans actifs/icones.js : le même fichier sert
- *  à la construction et à la page. */
+/** Les icônes de l'application, sous leurs noms : scripts/icones/au-trait.py écrit icones.json
+ *  en même temps que les siennes. Une page les porte dans son HTML, sans script. */
 export function icones(racine = ICI) {
-  createRequire(import.meta.url)(join(racine, 'actifs', 'icones.js'));
-  return globalThis.IconesCC;
+  const dessins = JSON.parse(readFileSync(join(racine, 'icones.json'), 'utf8'));
+  return {
+    noms: Object.keys(dessins),
+    svg: (nom, classes) => `<svg class="${['icone', classes].filter(Boolean).join(' ')}" viewBox="0 0 20 20" ` +
+      `fill="currentColor" aria-hidden="true" focusable="false">${dessins[nom]}</svg>`,
+  };
 }
 
 export function lireConfiguration(racine = ICI) {
@@ -76,7 +79,7 @@ const echapper = (texte) => String(texte).replace(/[&<>"']/g, (c) => ECHAPPER[c]
  *   {{config cle}}      une valeur de site.json, échappée
  *   {{#si cle}}…{{sinon}}…{{/si}}   selon une valeur de site.json, nulle ou non
  *   {{inclure nom}}     un fragment de site/gabarits/fragments/
- *   {{icone nom}}       une icône de l'application, au repos (actifs/icones.js)
+ *   {{icone nom}}       une icône de l'application (icones.json)
  *   {{var nom}}         une valeur calculée par la construction (titre, contenu…)
  * Une forme inconnue, une clé absente : la construction s'arrête et dit où.
  */

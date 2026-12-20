@@ -14,8 +14,6 @@
       <feMorphology operator="dilate" radius="5"/>
     </filter>
     <clipPath id="clip-lentille"><circle cx="958" cy="402" r="104"/></clipPath>
-    <clipPath id="clip-loupe-pixels"><circle cx="1262" cy="878" r="92"/></clipPath>
-    <pattern id="grille-pixels" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0V8H0" fill="none" stroke="#0f1724" stroke-opacity=".16"/></pattern>
 
     <g id="scene-ticket">
       <rect width="1600" height="1000" fill="#f4f6fa"/>
@@ -94,7 +92,7 @@
     <!-- Les outils de la 0.7 à la 0.9, un groupe chacun : l'éditeur de l'accueil les montre
          ensemble, la section des outils un à la fois. -->
     <g id="a-projecteur">
-      <path fill="#0f1724" fill-opacity=".58" fill-rule="evenodd" d="M360 225 H1110 V790 H360 Z M398 688 H658 A14 14 0 0 1 672 702 V770 A14 14 0 0 1 658 784 H398 A14 14 0 0 1 384 770 V702 A14 14 0 0 1 398 688 Z"/>
+      <path fill="#0f1724" fill-opacity=".58" fill-rule="evenodd" d="M350 215 H1120 V800 H350 Z M398 688 H658 A14 14 0 0 1 672 702 V770 A14 14 0 0 1 658 784 H398 A14 14 0 0 1 384 770 V702 A14 14 0 0 1 398 688 Z"/>
     </g>
     <g id="a-masque">
       <rect x="400" y="530" width="420" height="46" rx="8" fill="#e6eaf1"/>
@@ -118,15 +116,35 @@
       <circle cx="958" cy="402" r="106" fill="none" stroke="#0090ff" stroke-width="5"/>
     </g>
 
-    <!-- La loupe de la sélection : les pixels un à un, au coin de la zone. -->
-    <g id="loupe-pixels">
-      <circle cx="1262" cy="878" r="96" fill="#fff"/>
-      <g clip-path="url(#clip-loupe-pixels)">
-        <use href="#scene-ticket" transform="translate(1262 878) scale(8) translate(-1101 -795)"/>
-        <rect x="1166" y="782" width="192" height="192" fill="url(#grille-pixels)"/>
-        <rect x="1258" y="874" width="8" height="8" fill="none" stroke="#1662e0" stroke-width="2"/>
+    <!-- La loupe de la sélection, au pointeur : les pixels un à un, et la couleur de celui du milieu.
+         Elle passe au-dessus du pointeur quand le bas de l'écran manque. -->
+    <g id="loupe-depart">
+      <clipPath id="clip-loupe-depart"><rect x="388" y="253" width="212" height="212" rx="5"/></clipPath>
+      <rect x="384" y="249" width="220" height="220" rx="8" fill="#fff"/>
+      <g clip-path="url(#clip-loupe-depart)">
+        <use href="#scene-ticket" transform="translate(494 359) scale(10) translate(-360 -225)"/>
+        <path d="M494 253v212M388 359h212" stroke="#e5484d" stroke-width="1.5"/>
       </g>
-      <circle cx="1262" cy="878" r="94" fill="none" stroke="#0f1724" stroke-width="3"/>
+      <rect x="388" y="253" width="212" height="212" rx="5" fill="none" stroke="#111" stroke-width="1.5"/>
+      <rect x="489" y="354" width="10" height="10" fill="#fff" stroke="#111" stroke-width="2"/>
+      <rect x="388" y="475" width="212" height="36" rx="8" fill="#0b0e17"/>
+      <rect x="398" y="484" width="18" height="18" rx="4" fill="#fff"/>
+      <text x="426" y="499" font-size="17" fill="#fff">#ffffff</text>
+      <text x="590" y="499" font-size="14" fill="#c3cbdf" text-anchor="end">{{t accueil.chaine.copier-couleur}}</text>
+    </g>
+    <g id="loupe-arrivee">
+      <clipPath id="clip-loupe-arrivee"><rect x="1138" y="504" width="212" height="212" rx="5"/></clipPath>
+      <rect x="1134" y="500" width="220" height="220" rx="8" fill="#fff"/>
+      <g clip-path="url(#clip-loupe-arrivee)">
+        <use href="#scene-ticket" transform="translate(1244 610) scale(10) translate(-1110 -790)"/>
+        <path d="M1244 504v212M1138 610h212" stroke="#e5484d" stroke-width="1.5"/>
+      </g>
+      <rect x="1138" y="504" width="212" height="212" rx="5" fill="none" stroke="#111" stroke-width="1.5"/>
+      <rect x="1239" y="605" width="10" height="10" fill="#fff" stroke="#111" stroke-width="2"/>
+      <rect x="1138" y="726" width="212" height="36" rx="8" fill="#0b0e17"/>
+      <rect x="1148" y="735" width="18" height="18" rx="4" fill="#fff"/>
+      <text x="1176" y="750" font-size="17" fill="#fff">#ffffff</text>
+      <text x="1340" y="750" font-size="14" fill="#c3cbdf" text-anchor="end">{{t accueil.chaine.copier-couleur}}</text>
     </g>
 
     <g id="scene-schema">

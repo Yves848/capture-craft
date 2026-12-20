@@ -15,16 +15,14 @@
     <figure class="ouverture__ecran" data-slot="produit" data-kind="product">
       <figcaption class="visuellement-cache">{{t accueil.ouverture.ecran}}</figcaption>
       <div class="editeur decoupe" aria-hidden="true">
-        <div class="editeur__barre">
-          <span class="editeur__groupe editeur__fichier">{{icone ouvrir}}{{icone enregistrer}}</span>
-          <span class="editeur__groupe editeur__fichier">{{icone annuler}}{{icone retablir}}</span>
-          <span class="editeur__groupe editeur__outils">{{icone selection}}{{icone fleche}}{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}<span class="est-actif">{{icone projecteur}}</span>{{icone loupe}}{{icone tampon}}{{icone cadre}}{{icone rogner}}</span>
-          <span class="editeur__menu"><span><span class="editeur__pastille"></span></span></span>
-          <span class="editeur__menu"><span>{{icone filet}}</span></span>
-          <span class="editeur__groupe editeur__fin">{{icone exporter}}<span class="editeur__copier">{{icone copier}}</span>{{icone copieretfermer}}</span>
+        <div class="editeur__tete barre">
+          <span class="barre__fichier">{{icone tiroir}}{{icone ouvrir}}</span>
+          <span class="barre__outils">{{icone selection}}<i class="filet"></i>{{icone fleche}}{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}<i class="filet"></i>{{icone texte}}{{icone bulle}}<span class="est-actif">{{icone numero}}</span><i class="filet"></i>{{icone masque}}{{icone projecteur}}{{icone loupe}}<i class="filet"></i>{{icone tampon}}{{icone cadre}}{{icone rogner}}</span><!-- outils -->
+          <span class="barre__fin"><span class="barre__historique">{{icone annuler}}<span class="est-eteint">{{icone retablir}}</span><i class="filet"></i></span>{{icone exporter}}<span class="copier">{{icone copier}}<b>{{t accueil.editeur.copier}}</b><kbd><span class="sur-mac">⌘C</span><span class="sur-pc">Ctrl+C</span></kbd></span><i class="chevron"></i></span>
         </div>
         <div class="editeur__toile">
-          <svg viewBox="360 225 750 565">
+          {{inclure reglages-numero}}
+          <svg class="editeur__capture" viewBox="360 225 750 565">
             <use href="#scene-ticket"/>
             <use href="#a-masque"/>
             <use href="#a-projecteur"/>
@@ -32,10 +30,10 @@
             <use href="#a-bulle"/>
             <use href="#a-numeros"/>
           </svg>
-        </div>
-        <div class="editeur__etat">
-          <span class="mono">{{t accueil.chaine.etat-nom}}</span>
-          <span class="editeur__bascules"><span>{{t accueil.editeur.regles}}</span><span>{{t accueil.editeur.grille}}</span><span class="est-actif">{{t accueil.editeur.aimant}}</span></span>
+          <div class="editeur__etat">
+            <span><b>Firefox</b> {{t accueil.editeur.etat}}</span>
+            <span class="editeur__bascules">{{icone regles}}{{icone grille}}<span class="est-en-marche">{{icone aimant}}</span><span>{{t accueil.editeur.zoom}}</span></span>
+          </div>
         </div>
       </div>
     </figure>
@@ -54,7 +52,7 @@
       <tbody>
         <tr><th scope="row">{{t accueil.pourquoi.raccourci}}</th><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd></td><td><kbd>{{t commun.touches.impr}}</kbd></td></tr>
         <tr><th scope="row">{{t accueil.pourquoi.dossier}}</th><td class="mono">{{t accueil.fichiers.arbre.racine}}</td><td class="mono">{{t accueil.fichiers.arbre.racine}}</td></tr>
-        <tr><th scope="row">{{t accueil.pourquoi.lettres}}</th><td><span class="lettres"><kbd>V</kbd><kbd>F</kbd><kbd>L</kbd><kbd>R</kbd><kbd>E</kbd><kbd>C</kbd><kbd>S</kbd><kbd>T</kbd><kbd>D</kbd><kbd>M</kbd><kbd>N</kbd><kbd>P</kbd><kbd>G</kbd><kbd>B</kbd></span></td><td><span class="lettres"><kbd>V</kbd><kbd>F</kbd><kbd>L</kbd><kbd>R</kbd><kbd>E</kbd><kbd>C</kbd><kbd>S</kbd><kbd>T</kbd><kbd>D</kbd><kbd>M</kbd><kbd>N</kbd><kbd>P</kbd><kbd>G</kbd><kbd>B</kbd></span></td></tr>
+        <tr><th scope="row">{{t accueil.pourquoi.lettres}}</th><td><span class="lettres"><kbd>V</kbd><kbd>F</kbd><kbd>L</kbd><kbd>R</kbd><kbd>E</kbd><kbd>C</kbd><kbd>S</kbd><kbd>T</kbd><kbd>D</kbd><kbd>N</kbd><kbd>M</kbd><kbd>P</kbd><kbd>G</kbd><kbd>I</kbd><kbd>B</kbd><kbd>X</kbd></span></td><td><span class="lettres"><kbd>V</kbd><kbd>F</kbd><kbd>L</kbd><kbd>R</kbd><kbd>E</kbd><kbd>C</kbd><kbd>S</kbd><kbd>T</kbd><kbd>D</kbd><kbd>N</kbd><kbd>M</kbd><kbd>P</kbd><kbd>G</kbd><kbd>I</kbd><kbd>B</kbd><kbd>X</kbd></span></td></tr>
       </tbody>
     </table>
     <ul class="refus" aria-label="{{t accueil.interdits.titre}}">
@@ -81,46 +79,66 @@
         <div class="ecran decoupe" data-chaine-ecran data-temps="3" role="img" aria-label="{{t accueil.chaine.ecran-alt}}">
           <svg class="ecran__fond" viewBox="0 0 1600 1000">
             <use href="#scene-ticket"/>
+            <g class="couche couche--depart">
+              <path class="viseur viseur--ombre" d="M360 0V1000M0 225H1600"/><path class="viseur" d="M360 0V1000M0 225H1600"/>
+              <use href="#loupe-depart"/>
+            </g>
             <g class="couche couche--zone">
               <path class="voile" fill-rule="evenodd" d="M0 0H1600V1000H0Z M360 225V790H1110V225Z"/>
+              <rect class="selection-ombre" x="360" y="225" width="750" height="565"/>
               <rect class="selection-cadre" x="360" y="225" width="750" height="565"/>
-              <g class="cote-etiquette" transform="translate(944 806)"><rect rx="8" width="166" height="38"/><text x="83" y="26" text-anchor="middle">1500 × 1130</text></g>
-              <use class="loupe-du-trace" href="#loupe-pixels"/>
+              <g class="cote-etiquette" transform="translate(350 171)"><rect rx="8" width="130" height="32"/><text x="65" y="22" text-anchor="middle">1500 × 1130</text></g>
+              <use class="loupe-du-trace" href="#loupe-arrivee"/>
             </g>
             <g class="couche couche--place">
               <svg x="360" y="225" width="750" height="565" viewBox="360 225 750 565"><use href="#annotations-ticket"/></svg>
               <path class="poignees" d="M341 206h18v18h-18zM726 206h18v18h-18zM1111 206h18v18h-18zM341 498h18v18h-18zM1111 498h18v18h-18zM341 791h18v18h-18zM726 791h18v18h-18zM1111 791h18v18h-18z"/>
             </g>
           </svg>
-          <div class="couche couche--consigne">
-            <span class="modes">{{icone viseur}}{{icone fenetre}}{{icone ecran}}{{icone texte}}</span>
-            <p class="consigne"><span>{{t accueil.chaine.consigne.zone}}</span><span>{{t accueil.chaine.consigne.fenetre}}</span><span>{{t accueil.chaine.consigne.texte}}</span><span>{{t accueil.chaine.consigne.annuler}}</span></p>
-            <span class="viseur"></span>
-          </div>
-          <div class="couche couche--place">
-            <div class="editeur editeur--flottant">
-              <div class="editeur__barre">
-                <span class="editeur__groupe editeur__fichier">{{icone annuler}}{{icone retablir}}</span>
-                <span class="editeur__groupe editeur__outils">{{icone selection}}<span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}{{icone texte}}{{icone phylactere}}{{icone masque}}{{icone numero}}{{icone projecteur}}{{icone loupe}}{{icone tampon}}{{icone cadre}}</span>
-                <span class="editeur__menu"><span><span class="editeur__pastille"></span></span></span>
-                <span class="editeur__menu"><span>{{icone filet}}</span></span>
-                <span class="editeur__groupe editeur__fin">{{icone epingle}}<span class="editeur__copier">{{icone copieretfermer}}</span>{{icone enregistrer}}{{icone fermer}}</span>
-              </div>
+          <div class="couche couche--modes" aria-hidden="true">
+            <div class="panneau panneau--fige barre modes">
+              <span class="est-actif">{{icone viseur}}{{t accueil.chaine.modes.zone}}</span>
+              <span>{{icone fenetre}}{{t accueil.chaine.modes.fenetre}} <kbd>W</kbd></span>
+              <span>{{icone ecran}}{{t accueil.chaine.modes.ecran}} <kbd>F</kbd></span>
+              <span>{{icone texte}}{{t accueil.chaine.modes.texte}} <kbd>T</kbd></span>
+              <i class="filet"></i>
+              <span class="modes__menu">{{t accueil.chaine.modes.libre}}<i class="chevron"></i></span>
             </div>
-            <p class="etat-flottant">{{t accueil.chaine.etat}}</p>
+            <p class="pastille-figee consigne">{{t accueil.chaine.consigne}}</p>
           </div>
-          <div class="couche couche--bibliotheque">
+          <div class="couche couche--place" aria-hidden="true">
+            <p class="pastille-figee etat-fige">{{t accueil.chaine.etat}}</p>
+            <div class="contre-la-zone">
+              <div class="panneau panneau--fige barre">
+                <span class="barre__outils">{{icone selection}}<i class="filet"></i><span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}<i class="filet"></i>{{icone texte}}{{icone bulle}}{{icone numero}}<i class="filet"></i>{{icone masque}}{{icone projecteur}}{{icone loupe}}<i class="filet"></i>{{icone tampon}}{{icone cadre}}</span><!-- outils -->
+                <span class="barre__fin"><span class="barre__historique">{{icone annuler}}<span class="est-eteint">{{icone retablir}}</span><i class="filet"></i>{{icone epingle}}{{icone enregistrer}}{{icone fermer}}</span><span class="copier">{{icone copier-et-fermer}}<b>{{t accueil.editeur.copier}}</b><kbd>↵</kbd></span></span>
+              </div>
+              {{inclure reglages-fleche}}
+            </div>
+          </div>
+          <div class="couche couche--bibliotheque" aria-hidden="true">
             <div class="bibli">
-              <p class="bibli__tete"><strong>{{t accueil.chaine.bibliotheque}}</strong><span class="bibli__chercher">{{icone chercher}}{{t accueil.chaine.chercher}}</span></p>
-              <p class="bibli__mois">{{t accueil.chaine.mois}}</p>
-              <ul class="bibli__grille">
-                <li class="est-nouvelle"><svg viewBox="360 225 750 565"><use href="#scene-ticket"/><use href="#annotations-ticket"/></svg><span>Firefox</span><span>{{t accueil.chaine.provenance}}</span></li>
-                <li><svg viewBox="0 0 800 500"><use href="#scene-schema"/></svg><span>Excalidraw</span><span>{{t scene.dates.schema}}</span></li>
-                <li><svg viewBox="0 0 800 500"><use href="#scene-agenda"/></svg><span>{{t scene.apps.agenda}}</span><span>{{t scene.dates.agenda}}</span></li>
-                <li><svg viewBox="0 0 800 500"><use href="#scene-tableau"/></svg><span>{{t scene.apps.tableau}}</span><span>{{t scene.dates.tableau}}</span></li>
-                <li><svg viewBox="0 0 800 500"><use href="#scene-courriel"/></svg><span>{{t scene.apps.courriel}}</span><span>{{t scene.dates.courriel}}</span></li>
-                <li><svg viewBox="0 0 800 500"><use href="#scene-notes"/></svg><span>Obsidian</span><span>{{t scene.dates.notes}}</span></li>
-              </ul>
+              <div class="bibli__tete barre">
+                <span class="bibli__chercher">{{icone chercher}}{{t accueil.chaine.chercher}}</span>
+                <span class="barre__fin">{{icone supprimer}}{{icone crayon}}{{icone exporter}}<span class="copier">{{icone copier}}<b>{{t accueil.editeur.copier}}</b><kbd><span class="sur-mac">⌘C</span><span class="sur-pc">Ctrl+C</span></kbd></span></span>
+              </div>
+              <div class="bibli__colonne">
+                <p class="bibli__projets">{{t accueil.chaine.projets}}{{icone plus}}</p>
+                <p class="bibli__rangee est-choisie"><span class="badge badge--bleu">{{icone images}}</span>{{t accueil.chaine.toutes}}<span>6</span></p>
+                <p class="bibli__rangee"><span class="badge">{{icone archive}}</span>{{t accueil.chaine.sans-projet}}<span>6</span></p>
+              </div>
+              <div class="bibli__toile">
+                <p class="bibli__mois">{{t accueil.chaine.mois}}</p>
+                <ul class="bibli__grille">
+                  <li class="est-nouvelle"><svg viewBox="360 225 750 565" preserveAspectRatio="xMinYMin slice"><use href="#scene-ticket"/><use href="#annotations-ticket"/></svg><b>Firefox</b><span>{{t accueil.chaine.provenance}}</span></li>
+                  <li><svg viewBox="0 0 800 500"><use href="#scene-schema"/></svg><b>Excalidraw</b><span>{{t scene.dates.schema}}</span></li>
+                  <li><svg viewBox="0 0 800 500"><use href="#scene-agenda"/></svg><b>{{t scene.apps.agenda}}</b><span>{{t scene.dates.agenda}}</span></li>
+                  <li><svg viewBox="0 0 800 500"><use href="#scene-tableau"/></svg><b>{{t scene.apps.tableau}}</b><span>{{t scene.dates.tableau}}</span></li>
+                  <li><svg viewBox="0 0 800 500"><use href="#scene-courriel"/></svg><b>{{t scene.apps.courriel}}</b><span>{{t scene.dates.courriel}}</span></li>
+                  <li><svg viewBox="0 0 800 500"><use href="#scene-notes"/></svg><b>Obsidian</b><span>{{t scene.dates.notes}}</span></li>
+                </ul>
+              </div>
+              <p class="bibli__pied"><b>{{t accueil.chaine.captures}}</b> {{t accueil.fichiers.arbre.racine}}</p>
             </div>
           </div>
         </div>
@@ -138,7 +156,7 @@
         <legend class="visuellement-cache">{{t accueil.outils.choix}}</legend>
         <input type="radio" name="outil-montre" id="o-projecteur" value="projecteur" checked><label for="o-projecteur">{{icone projecteur}}<span>{{t guide.outils.projecteur}}</span><kbd>P</kbd></label>
         <input type="radio" name="outil-montre" id="o-loupe" value="loupe"><label for="o-loupe">{{icone loupe}}<span>{{t guide.outils.loupe}}</span><kbd>G</kbd></label>
-        <input type="radio" name="outil-montre" id="o-bulle" value="bulle"><label for="o-bulle">{{icone phylactere}}<span>{{t guide.outils.bulle}}</span><kbd>D</kbd></label>
+        <input type="radio" name="outil-montre" id="o-bulle" value="bulle"><label for="o-bulle">{{icone bulle}}<span>{{t guide.outils.bulle}}</span><kbd>D</kbd></label>
         <input type="radio" name="outil-montre" id="o-numero" value="numero"><label for="o-numero">{{icone numero}}<span>{{t guide.outils.numero}}</span><kbd>N</kbd></label>
         <input type="radio" name="outil-montre" id="o-masque" value="masque"><label for="o-masque">{{icone masque}}<span>{{t guide.outils.masque}}</span><kbd>M</kbd></label>
       </fieldset>
@@ -201,7 +219,7 @@
           <g data-essai-annotations clip-path="url(#essai-clip)"></g>
           <rect class="selection-ombre" data-essai-ombre x="0" y="0" width="0" height="0"/>
           <rect class="selection-cadre" data-essai-cadre x="0" y="0" width="0" height="0"/>
-          <g class="cote-etiquette" data-essai-cote><rect rx="8" width="166" height="38"/><text x="83" y="26" text-anchor="middle" data-essai-cote-texte></text></g>
+          <g class="cote-etiquette" data-essai-cote><rect rx="8" width="130" height="32"/><text x="65" y="22" text-anchor="middle" data-essai-cote-texte></text></g>
         </svg>
         <p class="surface__aide" data-essai-aide>{{t accueil.essai.aide}}</p>
         <noscript><p class="surface__sans-script">{{t accueil.essai.sans-script}}</p></noscript>
