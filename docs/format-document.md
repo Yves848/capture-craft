@@ -1,4 +1,4 @@
-# Le format du document — versions 1 à 10
+# Le format du document — versions 1 à 11
 
 Un document décrit une capture annotée : quelle image, et quelles annotations dessus. Il ne
 contient aucun pixel de la capture — seul un [tampon](#le-tampon--version-6) bitmap porte les
@@ -30,7 +30,7 @@ une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombr�
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
 en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Un profil de flèche
 effilé ou ouvert demande la version 8 ; élégant ou chevron, la version 9. Un rognage demande la
-version 10. Ceux-ci retirés, il
+version 10 et une illustration la version 11. Ces éléments retirés, il
 revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
 connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
 que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
@@ -531,6 +531,43 @@ l'image : la vitrine d'une page de présentation.
   ordonnée de Bayer, 8 × 8 : un dégradé lent ne fait pas de bandes, et donne les mêmes octets
   sur toutes les machines.
 - **Les refus.** Sont refusés un `degrade` avec un `fond`, et moins de 2 ou plus de 4 couleurs.
+
+## La simplification — version 11
+
+Le champ facultatif `illustration` ajoute des formes opaques entre la capture et les
+annotations. Le document de travail conserve les pixels d’origine. Un détail
+simplifié reste récupérable et les formes ne comptent jamais comme masques.
+
+```json
+"illustration": {
+  "autonome": true,
+  "objets": [
+    { "id": 1, "cadre": { "x": 20, "y": 30, "largeur": 150, "hauteur": 18 },
+      "forme": "barre", "couleur": 3, "role": "manuel" }
+  ]
+}
+```
+
+- `objets` en ordre de peinture, 8 192 au plus. Chaque `id` entier positif est
+  unique dans l’illustration. Le `cadre` non vide reste dans la capture en
+  pixels d’origine. `couleur` désigne la palette de 0 à 4.
+- `forme` admet `barre`, `aplat`, `arrondi`, `disque`, `image` et `plus`. Le
+  pictogramme `image` est géométrique. `role` admet `manuel`, `texte`, `entete`,
+  `bouton`, `icone`, `image` et `tableau`. Un objet `conserve` laisse son détail
+  visible. Un objet `a_revoir` interdit la validation. Ces deux indicateurs sont
+  faux par défaut.
+- `style` accepte une `palette` de cinq couleurs opaques, un `detail` de 1 à 3,
+  les indicateurs `textes`, `boutons`, `images`, `tableaux`, `garder_entetes`,
+  `garder_cibles` et les formes `forme_texte`, `forme_image`, `forme_bouton`.
+  La réouverture reprend les objets et le style du document.
+- `autonome` vaut faux par défaut. Sur papier autonome, les primitives qui
+  dépassent le cadrage ou rencontrent un masque sont écartées en entier.
+  L’éditeur calcule `approbation` après relecture de l’illustration. Modifier
+  l’image, les formes, le cadre, le rognage ou les annotations impose une
+  nouvelle relecture avant la diffusion. Ne jamais fabriquer cette valeur.
+
+Le [choix du SVG autonome](adr/0072-illustrations.md) limite les documents
+exportables. L’[exemple complet](../essai/illustration.json) se lit avec le PNG d’essai.
 
 ## Le rognage — version 10
 

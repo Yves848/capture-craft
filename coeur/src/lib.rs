@@ -48,6 +48,7 @@ mod filigrane;
 mod fleche;
 mod geometrie;
 pub mod guide;
+pub mod illustration;
 mod image;
 mod lecture;
 mod lien;

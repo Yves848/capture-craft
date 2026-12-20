@@ -1209,6 +1209,7 @@ mod tests {
             annotations,
             cadre: Some(cadre),
             rognage: None,
+            illustration: None,
             reperes: None,
         }
     }

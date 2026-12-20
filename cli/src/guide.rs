@@ -8,7 +8,7 @@ use ccraft_coeur::{
 use std::collections::BTreeMap;
 
 fn usage() -> Echec {
-    Echec::Usage("guide analyser GUIDE.json [--etape ID SOURCE]… ou guide regenerer GUIDE.json --sortie DOSSIER".into())
+    Echec::Usage("guide analyser GUIDE.json [--etape ID SOURCE]… ou guide regenerer GUIDE.json --sortie DOSSIER [--langue original|fr|en|de]".into())
 }
 fn refus() -> Echec {
     Echec::Refus("guide illisible, incomplet ou destination indisponible".into())
@@ -70,6 +70,7 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     let mut suite = mut_suite;
     let mut candidats = BTreeMap::new();
     let mut destination = None;
+    let mut langue = None;
     match action.as_str() {
         "analyser" => {
             while !suite.is_empty() {
@@ -83,12 +84,29 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
                 suite = reste;
             }
         }
-        "regenerer" => match suite {
-            [opt, p] if opt == "--sortie" => {
-                destination = Some(absolu_a_venir(Path::new(p)).map_err(|_| refus())?)
+        "regenerer" => {
+            while !suite.is_empty() {
+                let [opt, p, reste @ ..] = suite else {
+                    return Err(usage());
+                };
+                match opt.as_str() {
+                    "--sortie" if destination.is_none() => {
+                        destination = Some(absolu_a_venir(Path::new(p)).map_err(|_| refus())?)
+                    }
+                    "--langue"
+                        if langue.is_none()
+                            && matches!(p.as_str(), "fr" | "en" | "de" | "original") =>
+                    {
+                        langue = Some(p.as_str())
+                    }
+                    _ => return Err(usage()),
+                }
+                suite = reste;
             }
-            _ => return Err(usage()),
-        },
+            if destination.is_none() {
+                return Err(usage());
+            }
+        }
         _ => return Err(usage()),
     }
     let fichier = fs::canonicalize(chemin).map_err(|_| refus())?;
@@ -143,6 +161,10 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     if !candidats.is_empty() {
         return Err(usage());
     }
+    let lecture = destination.as_ref().and_then(|_| g.lecture(langue));
+    if destination.is_some() && lecture.is_none() {
+        valide = false
+    }
     let mut ecrit = false;
     if let Some(dossier) = destination
         && valide
@@ -155,19 +177,20 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
         {
             return Err(refus());
         }
-        let plan = g.plan();
+        let lecture = lecture.ok_or_else(refus)?;
+        let plan = lecture.plan;
         let mut fichiers = vec![(TEXTE_DU_MODE_OPERATOIRE, plan.texte.as_bytes())];
         fichiers.extend(
             plan.images
                 .iter()
                 .map(String::as_str)
-                .zip(images.iter().map(Vec::as_slice)),
+                .zip(lecture.images.iter().map(|&i| images[i].as_slice())),
         );
         ecrire_le_dossier(&dossier, &fichiers).map_err(|_| refus())?;
         ecrit = true;
     }
     Ok((
-        json!({"commande":"guide","action":action,"texte_verifie":texte_verifie,"guide":g.id,"revision":g.revision,
+        json!({"commande":"guide","action":action,"langue":langue,"multilingue":g.multilingue(),"texte_verifie":texte_verifie,"guide":g.id,"revision":g.revision,
         "verdict":if valide{"valide"}else{"revision_requise"},"etapes":etapes,"ecrit":ecrit}),
         if valide { 0 } else { 3 },
     ))

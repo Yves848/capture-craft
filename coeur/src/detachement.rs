@@ -68,7 +68,9 @@ impl OrigineChargee {
             .iter()
             .filter_map(|a| coupee(a, zone))
             .collect::<Option<Vec<_>>>();
-        if let Some(annotations) = modifiables {
+        if document.illustration.is_none()
+            && let Some(annotations) = modifiables
+        {
             let (origine, chargee) =
                 OrigineChargee::en_memoire(nom, decouper(self.image(), Some(zone))?.into());
             let detache = Document {
@@ -99,6 +101,7 @@ impl OrigineChargee {
                 origine,
                 annotations: Vec::new(),
                 rognage: None,
+                illustration: None,
                 reperes: document.reperes_ramenes(PointPx::new(0, 0)),
                 ..document.clone()
             },

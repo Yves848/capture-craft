@@ -2,6 +2,7 @@
 //! vers les fichiers à exporter. Chaque nom de sortie vient du rang courant.
 //! Le lien à la source vivante est indépendant de l'instantané de la révision.
 pub mod fusion;
+pub mod langues;
 pub mod parcours;
 use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
 use serde::{Deserialize, Serialize};
@@ -205,6 +206,10 @@ impl Guide {
                 !identifiant_valide(&e.id)
                     || !vus.insert(e.id.to_ascii_lowercase())
                     || e.source.as_os_str().is_empty()
+                    || e.parcours
+                        .traductions
+                        .iter()
+                        .any(|(code, t)| !langues::LANGUES.contains(&code.as_str()) || t.sensible())
             })
         {
             return Err("guide invalide ou version inconnue".into());

@@ -44,7 +44,9 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
 ///   (issue #75, ADR 0055) ;
 /// - version 10 — figée par la 0.16.0 : le rognage, la part de la capture qui reste (issue #83, ADR 0059).
-pub const VERSION: u32 = 10;
+/// - version 11 — les formes de simplification indépendantes des masques.
+pub const VERSION: u32 = 11;
+const VERSION_ILLUSTRATION: u32 = 11;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;
 
@@ -93,6 +95,7 @@ pub struct Document {
     /// depuis la version 10 du format. Elle se découpe après les annotations et les masques,
     /// avant le filigrane et le cadre (ADR 0059) ; `None`, la capture entière.
     pub rognage: Option<RectPx>,
+    pub illustration: Option<crate::illustration::Illustration>,
     /// Les repères tirés des règles de l'éditeur, pour y aligner les annotations — depuis la
     /// version 5 du format. Ils ne se dessinent pas.
     pub reperes: Option<Reperes>,
@@ -159,6 +162,8 @@ struct Ecrit<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     rognage: &'a Option<RectPx>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    illustration: &'a Option<crate::illustration::Illustration>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     reperes: &'a Option<Reperes>,
 }
 
@@ -177,6 +182,8 @@ struct Lu {
     #[serde(default)]
     rognage: Option<RectPx>,
     #[serde(default)]
+    illustration: Option<crate::illustration::Illustration>,
+    #[serde(default)]
     reperes: Option<Reperes>,
 }
 
@@ -190,6 +197,7 @@ impl Serialize for Document {
             annotations: &self.annotations,
             cadre: &self.cadre,
             rognage: &self.rognage,
+            illustration: &self.illustration,
             reperes: &self.reperes,
         }
         .serialize(s)
@@ -995,6 +1003,7 @@ impl Document {
             annotations: Vec::new(),
             cadre: None,
             rognage: None,
+            illustration: None,
             reperes: None,
         }
     }
@@ -1011,6 +1020,7 @@ impl Document {
             .chain(cadre)
             .chain(reperes)
             .chain(rognage)
+            .chain(self.illustration.as_ref().map(|_| VERSION_ILLUSTRATION))
             .max()
             .unwrap_or(1)
     }
@@ -1093,6 +1103,11 @@ impl Document {
                 lu.version
             )));
         }
+        if lu.illustration.is_some() && lu.version < VERSION_ILLUSTRATION {
+            return Err(Erreur::DocumentInvalide(
+                "la simplification est de la version 11 du format".into(),
+            ));
+        }
         if lu.rognage.is_some() && lu.version < VERSION_DU_ROGNAGE {
             return Err(Erreur::DocumentInvalide(format!(
                 "le rognage est de la version {VERSION_DU_ROGNAGE} du format, et le document se \
@@ -1107,6 +1122,7 @@ impl Document {
             annotations: lu.annotations,
             cadre: lu.cadre,
             rognage: lu.rognage,
+            illustration: lu.illustration,
             reperes: lu.reperes,
         };
         document.valider()?;
@@ -1196,6 +1212,10 @@ impl Document {
             reperes
                 .valider(o.largeur, o.hauteur)
                 .map_err(|raison| Erreur::DocumentInvalide(format!("repères : {raison}")))?;
+        }
+        if let Some(i) = &self.illustration {
+            i.verifier(o.largeur, o.hauteur)
+                .map_err(Erreur::DocumentInvalide)?;
         }
         if let Some(z) = self.rognage {
             // Une zone qui sort de l'image n'est pas ramenée à elle : on montrerait moins, ou
@@ -2026,7 +2046,7 @@ mod tests {
             assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
             // Recadrée, en version 10 (ADR 0059).
             document.rognage = Some(document.zone_gardee());
-            assert_eq!(version_ecrite(&document), u64::from(VERSION));
+            assert_eq!(version_ecrite(&document), u64::from(VERSION_DU_ROGNAGE));
             assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
             let trop_ancien = exemple.replace(r#""version": 9"#, r#""version": 8"#);
             let message = refus(&trop_ancien).to_string();

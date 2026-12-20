@@ -42,6 +42,16 @@ fn pixels(z: &mut RectPx, k: f32) {
 /// La mise à l'échelle est uniforme et toujours annoncée. Les masques
 /// rectangulaires s'étendent jusqu'au pixel entier qui couvre leur bord.
 pub fn adapter(d: &mut Document, k: f32) {
+    if k.is_finite()
+        && k > 0.
+        && let Some(i) = &mut d.illustration
+    {
+        i.approbation = None;
+        for objet in &mut i.objets {
+            pixels(&mut objet.cadre, k);
+            objet.a_revoir = true;
+        }
+    }
     if k == 1. || !k.is_finite() || k <= 0. {
         return;
     }

@@ -73,6 +73,7 @@ impl Prise {
         let mut doc = self.document.clone();
         doc.cadre = None;
         if analyse {
+            doc.illustration = None;
             doc.annotations.retain(Annotation::est_un_masque);
             // Même un masque pixelisé devient opaque pour la recherche.
             for objet in &mut doc.annotations {
@@ -93,6 +94,7 @@ struct Indices {
 }
 
 struct Analyse {
+    placements: Vec<(u64, Vec<Point>)>,
     indices: Vec<Indices>,
     ocr: bool,
     translation: Option<(i32, i32)>,
@@ -149,7 +151,37 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
         .ok()
         .map(|b| (b.transformation.dx, b.transformation.dy))
         .filter(|&t| t != (0, 0));
+    let mut placements = vec![];
+    if let Some(i) = &a.document.illustration {
+        for objet in i.objets.iter().take(128) {
+            let r = objet.cadre;
+            if !ccraft_coeur::illustration::contient(ancien, r)
+                || ccraft_coeur::illustration::masques(&a.document)
+                    .any(|m| ccraft_coeur::illustration::touche(m, r))
+            {
+                continue;
+            }
+            let point = Point::new(
+                (r.x - ancien.x) as f32 + r.largeur as f32 / 2.,
+                (r.y - ancien.y) as f32 + r.hauteur as f32 / 2.,
+            );
+            let candidats = actualisation::par_texte(point, &a_texte, &b_texte, k)
+                .map(|p| p.1)
+                .unwrap_or_else(|| actualisation::par_voisinage(point, &avant, &apres, k));
+            let points = candidats
+                .into_iter()
+                .map(|p| Point::new(p.point.x + nouveau.x as f32, p.point.y + nouveau.y as f32))
+                .filter(|p| {
+                    !ccraft_coeur::illustration::masques(&b.document)
+                        .any(|m| ccraft_coeur::illustration::dans(m, *p))
+                })
+                .take(4)
+                .collect();
+            placements.push((objet.id, points));
+        }
+    }
     Ok(Analyse {
+        placements,
         indices,
         ocr,
         translation,
@@ -323,7 +355,8 @@ impl Actualisation {
             || self.analyse.is_some()
             || self.erreur.is_some()
             || self.masque_en_attente()
-            || self.initial.iter().all(Annotation::est_un_masque)
+            || (self.initial.iter().all(Annotation::est_un_masque)
+                && self.avant.document.illustration.is_none())
         {
             return;
         }
@@ -683,6 +716,53 @@ impl Actualisation {
         });
     }
 
+    fn formes(&mut self, ui: &mut egui::Ui) {
+        if self.masque_en_attente() {
+            return;
+        }
+        let Some(b) = self.apres.as_mut() else { return };
+        let Some(i) = &mut b.document.illustration else {
+            return;
+        };
+        let t = &tr().illustration;
+        let mut change = false;
+        ui.collapsing(t.trouver, |ui| {
+            ui.label(t.alerte);
+            for o in &mut i.objets {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(format!("{} · {}", t.objets, o.id));
+                    if let Some((_, points)) = self
+                        .analyse
+                        .as_ref()
+                        .and_then(|a| a.placements.iter().find(|(id, _)| *id == o.id))
+                    {
+                        for p in points {
+                            if ui
+                                .button(format!("{} ({:.0}, {:.0})", t.proposition, p.x, p.y))
+                                .clicked()
+                            {
+                                let r = &mut o.cadre;
+                                r.x = ((p.x - r.largeur as f32 / 2.).round() as u32)
+                                    .min(b.document.origine.largeur.saturating_sub(r.largeur));
+                                r.y = ((p.y - r.hauteur as f32 / 2.).round() as u32)
+                                    .min(b.document.origine.hauteur.saturating_sub(r.hauteur));
+                                o.a_revoir = true;
+                                change = true;
+                            }
+                        }
+                    }
+                    let mut confirme = !o.a_revoir;
+                    if ui.checkbox(&mut confirme, t.verifier).changed() {
+                        o.a_revoir = !confirme;
+                    }
+                });
+            }
+        });
+        if change {
+            self.vues[1] = Vue::default();
+        }
+    }
+
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> Option<Issue> {
         self.suivre(ui.ctx(), c);
         let t = &tr().actualisation;
@@ -743,6 +823,7 @@ impl Actualisation {
             .max_height((ui.available_height() - 48.).max(60.))
             .show(ui, |ui| {
                 self.objets(ui);
+                self.formes(ui);
             });
         if let Some(b) = &self.apres {
             let prive = b.prive && self.legende.is_some();

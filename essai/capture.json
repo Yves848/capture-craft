@@ -1,6 +1,6 @@
 {
   "format": "capture-craft/document",
-  "version": 9,
+  "version": 11,
   "origine": {
     "fichier": "capture.png",
     "sha256": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
@@ -479,5 +479,34 @@
     "horizontaux": [
       470
     ]
+  },
+  "illustration": {
+    "objets": [
+      {
+        "id": 1,
+        "cadre": {
+          "x": 930,
+          "y": 26,
+          "largeur": 220,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 2,
+        "cadre": {
+          "x": 1162,
+          "y": 22,
+          "largeur": 32,
+          "hauteur": 32
+        },
+        "forme": "disque",
+        "couleur": 4,
+        "role": "manuel"
+      }
+    ],
+    "approbation": "953da2a1c05d6abf249d6500237a5b0d66dd65e732fa732da341d0dbbf683d1c"
   }
 }

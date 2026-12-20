@@ -55,6 +55,8 @@ pub struct Parcours {
     pub zone: Option<RectPx>,
     pub ignorer: Vec<RectPx>,
     pub choix: Vec<Choix>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub traductions: std::collections::BTreeMap<String, super::langues::Traduction>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Probleme {
@@ -171,26 +173,37 @@ impl Guide {
         if p.vide() {
             return e.legende.clone();
         }
-        let anglais = self.terme.eq_ignore_ascii_case("step");
-        let mots = |fr: &'static str, en: &'static str| if anglais { en } else { fr };
+        let mots = |fr: &'static str, en: &'static str, de: &'static str| match self.terme.as_str()
+        {
+            "Step" | "step" => en,
+            "Schritt" => de,
+            _ => fr,
+        };
         let destination = |id: &str| {
             self.etapes.iter().position(|a| a.id == id).map_or_else(
-                || mots("Destination absente", "Missing destination").into(),
+                || mots("Destination absente", "Missing destination", "Ziel fehlt").into(),
                 |i| format!("{} {}", self.terme, i + 1),
             )
         };
         let mut lignes = vec![e.legende.clone()];
         if p.facultative {
-            lignes.push(mots("Facultatif", "Optional").into())
+            lignes.push(mots("Facultatif", "Optional", "Optional").into())
         }
         let observation = match p.observation {
-            Observation::Reponse => mots("Résultat attendu", "Expected result"),
-            Observation::Erreur => mots("Erreur observée", "Observed error"),
+            Observation::Reponse => {
+                mots("Résultat attendu", "Expected result", "Erwartetes Ergebnis")
+            }
+            Observation::Erreur => mots("Erreur observée", "Observed error", "Beobachteter Fehler"),
             Observation::EnCours => mots(
                 "En cours, résultat non vérifié",
                 "Pending, unverified result",
+                "Ausstehend, Ergebnis ungeprüft",
             ),
-            Observation::Inconnue => mots("Résultat non vérifié", "Unverified result"),
+            Observation::Inconnue => mots(
+                "Résultat non vérifié",
+                "Unverified result",
+                "Ergebnis ungeprüft",
+            ),
         };
         if !p.resultat.is_empty() || p.image.is_some() || p.observation != Observation::Inconnue {
             let illustration = p
@@ -203,24 +216,32 @@ impl Guide {
         if !p.depannage.is_empty() {
             lignes.push(format!(
                 "{} — {}",
-                mots("Dépannage", "Troubleshooting"),
+                mots("Dépannage", "Troubleshooting", "Fehlerbehebung"),
                 p.depannage
             ));
         }
         if !p.choix.is_empty() {
-            lignes.push(mots("Choisir une seule suite", "Choose one path").into());
+            lignes.push(
+                mots(
+                    "Choisir une seule suite",
+                    "Choose one path",
+                    "Einen Weg wählen",
+                )
+                .into(),
+            );
             for c in &p.choix {
                 let vers = c
                     .vers
                     .as_deref()
                     .map(destination)
-                    .unwrap_or_else(|| mots("Fin", "End").into());
+                    .unwrap_or_else(|| mots("Fin", "End", "Ende").into());
                 lignes.push(format!("• {} → {vers}", c.libelle));
             }
             lignes.push(
                 mots(
                     "Autre réponse → interrompre, résultat non vérifié.",
                     "Other response → stop, result unverified.",
+                    "Andere Antwort → anhalten, Ergebnis ungeprüft.",
                 )
                 .into(),
             );

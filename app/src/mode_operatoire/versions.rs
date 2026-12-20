@@ -66,6 +66,7 @@ pub(super) struct Version {
 
 #[derive(Default)]
 pub(super) struct Atelier {
+    pub illustrations: Option<super::illustrations::Lot>,
     pub lecteur: Option<super::lecture::Lecteur>,
     pub parcours: Option<super::parcours::Auteur>,
     pub correction: Option<super::corriger::Correction>,
@@ -84,6 +85,7 @@ pub(super) struct Atelier {
     pub fermer_examen: bool,
     pub montrer: Option<String>,
     pub apercu: bool,
+    pub langue: Option<String>,
     pub remplacement: Option<PathBuf>,
     pub prive: bool,
 }
@@ -425,6 +427,7 @@ pub(super) fn sauver(
 
 impl Dialogue {
     pub(super) fn ouvrir_version(&mut self, v: Version, inventaire: &Inventaire) {
+        self.atelier.langue = None;
         self.titre = v.guide.titre.clone();
         self.etapes = v
             .guide

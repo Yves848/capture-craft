@@ -15,6 +15,7 @@ use ccraft_coeur::{
 #[derive(Default)]
 pub(super) struct Auteur {
     rang: usize,
+    langue: usize,
     examen: Option<Comparaison>,
     message: Option<String>,
     suggestion: Option<(Observation, String)>,
@@ -67,7 +68,7 @@ fn intitule(i: usize, e: &Etape) -> String {
     format!("{} · {}", i + 1, label.chars().take(40).collect::<String>())
 }
 
-fn lien(
+pub(super) fn lien(
     ui: &mut egui::Ui,
     libelle: &str,
     choix: &mut Option<Reference>,
@@ -251,6 +252,7 @@ impl Auteur {
         let mut p = e.parcours.clone();
         ui.separator();
         ui.strong(&e.legende);
+        super::langues::editer(ui, etapes, self.rang, &mut p, &mut self.langue);
         ui.checkbox(&mut p.facultative, t.facultative);
         ui.horizontal_wrapped(|ui| {
             ui.label(t.image);

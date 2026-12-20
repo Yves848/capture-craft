@@ -416,6 +416,64 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
     assert_eq!(fs::read_dir(&sortie).unwrap().count(), 2);
     assert_eq!(fs::read(sortie.join("01.png")).unwrap(), png);
     assert_eq!(fs::read(&guide).unwrap(), approuve);
+    let mut langues = g.clone();
+    for (code, phrase) in [
+        ("fr", "Choisis une adresse"),
+        ("en", "Choose an address"),
+        ("de", "Wähle die gewünschte Lieferadresse aus"),
+    ] {
+        let mut t = ccraft_coeur::guide::langues::Traduction {
+            application: "fr".into(),
+            consigne: phrase.into(),
+            legende: phrase.into(),
+            description: "[Adresse](image)".into(),
+            ..Default::default()
+        };
+        assert!(t.valider(code, &langues.etapes[0]));
+        langues.etapes[0]
+            .parcours
+            .traductions
+            .insert(code.into(), t);
+    }
+    assert!(langues.etapes[0].valider() && langues.approuver());
+    ecrire(&langues);
+    assert_eq!(exporter(), 3);
+    for code in ["fr", "en", "de"] {
+        let dossier = d.join(code);
+        assert_eq!(
+            appeler(
+                "regenerer",
+                &["--langue", code, "--sortie", dossier.to_str().unwrap()]
+            )
+            .0,
+            0
+        );
+        assert_eq!(fs::read(dossier.join("01.png")).unwrap(), png);
+        let texte = fs::read_to_string(dossier.join("README.md")).unwrap();
+        assert!(!texte.contains("confidentielle"));
+        assert!(!texte.contains("[Adresse](image)"));
+        if code == "de" {
+            assert!(texte.contains("Schritt 1") && texte.contains("Lieferadresse"));
+        }
+    }
+    langues.etapes[0]
+        .parcours
+        .traductions
+        .get_mut("de")
+        .unwrap()
+        .legende
+        .push('!');
+    assert!(langues.lecture(Some("fr")).is_some());
+    assert!(langues.lecture(Some("de")).is_none());
+    langues.etapes[0].legende.push('!');
+    assert!(langues.lecture(Some("fr")).is_none());
+    langues.etapes[0]
+        .parcours
+        .traductions
+        .get_mut("en")
+        .unwrap()
+        .description = "private@example.org".into();
+    assert!(langues.ecrire().is_err());
     g.etapes[0].conflit = true;
     ecrire(&g);
     assert_eq!(
@@ -438,4 +496,74 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
         "source_absente"
     );
     fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn le_lot_d_illustrations_du_skill_est_atomique_et_ne_nomme_pas_les_sources() {
+    use ccraft_coeur::{
+        Document, ImageRvba, RectPx, encoder_png,
+        illustration::{Forme, Illustration, Objet},
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "ccraft-skill-formes-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let png = encoder_png(&ImageRvba::new(80, 48, [245, 245, 245, 255].repeat(80 * 48)).unwrap())
+        .unwrap();
+    fs::write(dir.join("client-prive.png"), &png).unwrap();
+    let (mut d, _) = Document::nouveau("client-prive.png", &png).unwrap();
+    let mut i = Illustration {
+        autonome: true,
+        ..Default::default()
+    };
+    i.objets.push(Objet::nouveau(
+        1,
+        RectPx {
+            x: 5,
+            y: 5,
+            largeur: 30,
+            hauteur: 12,
+        },
+        Forme::Barre,
+        1,
+    ));
+    let doc = dir.join("client-prive.json");
+    let sortie = dir.join("lecture");
+    let appel = |format: &str| {
+        let s = ccraft(&[
+            "illustration",
+            doc.to_str().unwrap(),
+            doc.to_str().unwrap(),
+            "--format",
+            format,
+            "--sortie",
+            sortie.to_str().unwrap(),
+        ]);
+        assert!(!String::from_utf8_lossy(&s.stdout).contains("client-prive"));
+        assert!(!String::from_utf8_lossy(&s.stderr).contains("client-prive"));
+        s.status.code().unwrap()
+    };
+    d.illustration = Some(i.clone());
+    fs::write(&doc, d.ecrire()).unwrap();
+    assert_eq!(appel("svg"), 3);
+    assert!(!sortie.exists());
+    i.valider(&d).unwrap();
+    d.illustration = Some(i);
+    fs::write(&doc, d.ecrire()).unwrap();
+    assert_eq!(appel("svg"), 0);
+    assert_eq!(appel("svg"), 1);
+    let svg = fs::read_to_string(sortie.join("01.svg")).unwrap();
+    assert!(!svg.contains("client") && !svg.contains("image") && svg.contains("<rect "));
+    fs::rename(&sortie, dir.join("svg")).unwrap();
+    assert_eq!(appel("png"), 0);
+    assert_eq!(
+        fs::read(sortie.join("01.png")).unwrap(),
+        fs::read(sortie.join("02.png")).unwrap()
+    );
+    fs::remove_dir_all(&dir).unwrap();
 }

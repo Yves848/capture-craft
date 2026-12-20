@@ -206,6 +206,9 @@ fn rendre_avec(
     }
 
     let mut toile = vers_toile(origine)?;
+    if let Some(illustration) = &document.illustration {
+        illustration.peindre(&mut toile, document);
+    }
     // La même toile, sans le voile des projecteurs : celle que lisent les loupes qui le
     // suivent, pour que le détail qu'elles agrandissent reste net — une loupe met en avant,
     // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
@@ -988,6 +991,7 @@ mod tests {
             annotations,
             cadre: None,
             rognage: None,
+            illustration: None,
             reperes: None,
         }
     }

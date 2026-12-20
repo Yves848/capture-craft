@@ -422,6 +422,7 @@ pub struct Appli {
     personnalisation: Option<profils::Personnalisation>,
     apercu_partage: Option<partage::Verification>,
     comparaison: Option<crate::comparaison::Comparaison>,
+    illustration: Option<crate::illustration::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -530,6 +531,7 @@ impl Appli {
             personnalisation: None,
             apercu_partage: None,
             comparaison: None,
+            illustration: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -745,6 +747,7 @@ impl Appli {
                     capture.confidentielle = prive;
                     capture.nouvelle_revision = true;
                 }
+                self.illustration = None;
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -1922,6 +1925,8 @@ impl Appli {
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().actualisation.actualiser)
                                 .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().illustration.titre)
+                                .permis(ouverte),
                         ],
                     )))],
                 }),
@@ -3017,6 +3022,22 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 7,
+            } => {
+                if let Some(c) = &self.capture {
+                    self.illustration = Some(crate::illustration::Atelier::nouveau(
+                        crate::actualisation::Prise {
+                            document: c.edition.document().clone(),
+                            png: c.ouvert.png.clone(),
+                            zone: c.prise.clone(),
+                            prive: self.confidentielle(),
+                        },
+                        &self.configuration,
+                    ));
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5006,6 +5027,23 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.illustration
+        {
+            let issue = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration, false))
+                .inner;
+            if let Some(issue) = issue {
+                if let crate::illustration::Issue::Appliquer(i) = issue
+                    && let Some(c) = &mut self.capture
+                {
+                    c.edition.illustrer(i);
+                }
+                self.illustration = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()

@@ -197,3 +197,22 @@ de la révision, des étapes visitées et de l’étape courante, les indices de
 choix et les états de lecture. La progression d’une autre révision ne se
 transfère pas. Les images du lecteur ne sont jamais enregistrées. La CLI
 ignore la progression du lecteur.
+
+## Décliner une étape dans plusieurs langues
+
+Dans le parcours d’une révision enregistrée, ouvre **Versions linguistiques**.
+Précise la langue de l’application illustrée. Renseigne la consigne, la légende,
+la description pour le lecteur d’écran et les éventuels résultats et choix.
+Les textes restent indépendants de la langue de Capture-Craft. Relis les
+données sensibles, y compris les libellés encore visibles dans l’image.
+Une autre disposition peut renvoyer à l’image protégée d’une autre étape.
+
+La version 2 du guide range ces textes dans `parcours.traductions` par code.
+La validation de chaque traduction porte sur ses textes et la source commune.
+Un changement de la source impose une nouvelle relecture. Le texte Markdown
+manuel appartient à l’original et reste intact. L’export d’une traduction
+conserve le titre commun et emploie les textes saisis pour cette langue.
+Un guide multilingue exige un choix explicite. Par exemple, lance
+`ccraft guide regenerer guide.json --langue de --sortie lecture-de`.
+Les autres choix sont `fr`, `en` et `original`. Une traduction manquante ou
+périmée bloque la sortie demandée. Les PNG communs restent identiques.

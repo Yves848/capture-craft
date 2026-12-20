@@ -929,6 +929,7 @@ struct Etat {
     reperes: Option<Reperes>,
     /// Ce qu'on garde de l'image (ADR 0059).
     rognage: Option<RectPx>,
+    illustration: Option<ccraft_coeur::illustration::Illustration>,
 }
 
 /// L'historique : chaque modification y dépose l'état d'avant.
@@ -977,6 +978,7 @@ impl Edition {
                 origine: document.origine.clone(),
                 reperes: document.reperes.clone(),
                 rognage: document.rognage,
+                illustration: document.illustration.clone(),
             },
             document,
             historique: Historique::default(),
@@ -1002,12 +1004,23 @@ impl Edition {
         &mut self.document
     }
 
+    pub fn illustrer(
+        &mut self,
+        illustration: Option<ccraft_coeur::illustration::Illustration>,
+    ) -> bool {
+        let avant = self.etat();
+        self.oublier_le_geste();
+        self.document.illustration = illustration;
+        self.consigner(avant)
+    }
+
     pub fn est_modifie(&self) -> bool {
         self.document.annotations != self.enregistre.annotations
             || self.document.cadre != self.enregistre.cadre
             || self.document.origine != self.enregistre.origine
             || self.document.reperes != self.enregistre.reperes
             || self.document.rognage != self.enregistre.rognage
+            || self.document.illustration != self.enregistre.illustration
     }
 
     /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son
@@ -1019,6 +1032,7 @@ impl Edition {
         self.document.origine = assemble.origine;
         self.document.annotations = assemble.annotations;
         self.document.rognage = assemble.rognage;
+        self.document.illustration = assemble.illustration;
         self.oublier_le_geste();
         self.consigner(avant)
     }
@@ -3060,6 +3074,7 @@ impl Edition {
             origine: self.document.origine.clone(),
             reperes: self.document.reperes.clone(),
             rognage: self.document.rognage,
+            illustration: self.document.illustration.clone(),
         }
     }
 
@@ -3072,6 +3087,7 @@ impl Edition {
             origine: std::mem::replace(&mut self.document.origine, etat.origine),
             reperes: std::mem::replace(&mut self.document.reperes, etat.reperes),
             rognage: std::mem::replace(&mut self.document.rognage, etat.rognage),
+            illustration: std::mem::replace(&mut self.document.illustration, etat.illustration),
         }
     }
 

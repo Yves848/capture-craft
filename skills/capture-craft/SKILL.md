@@ -355,7 +355,12 @@ l’ordre du guide a changé. La CLI ne valide jamais de masque ni de légende.
 ccraft guide analyser guide.json
 ccraft guide analyser guide.json --etape e1 candidat.png
 ccraft guide regenerer guide.json --sortie lecture
+ccraft guide regenerer guide.json --sortie lecture-de --langue de
 ```
+
+Pour une révision multilingue, demande la langue voulue si elle manque.
+Indique obligatoirement `--langue original`, `fr`, `en` ou `de`. Ne remplace
+jamais une traduction absente ou périmée par une autre version.
 
 Les guides linéaires de version 1 restent lisibles. En version 2, les
 alternatives suivent les identifiants des étapes et les images de résultat
@@ -367,12 +372,28 @@ Le code 3 appelle une révision humaine. Les codes 1 et 2 signalent un échec ou
 appel incorrect. Seul le code 0 de `regenerer` autorise à retenir le dossier de
 lecture. Ne partage jamais le dossier privé contenant les originaux et les décisions.
 
+## Diffuser une illustration relue
+
+Demande le document approuvé dans l’éditeur. Garde son PNG source à sa place.
+Une simplification est réversible. Vérifie les vrais masques séparément.
+
+```sh
+ccraft illustration illustration.json --format svg --sortie dessins
+ccraft illustration capture.json illustration.json --format png --sortie images
+```
+
+Le dossier doit être neuf. Vérifie le code 0, `ecrit` et les verdicts de
+`elements` dans le JSON. Le code 3 bloque tout le lot. Un SVG exige un dessin
+autonome validé sans cadre, avec pour seules annotations d’éventuels masques
+rectangulaires en aplat. Si ce format est refusé, propose le PNG aplati.
+N’altère jamais une approbation et ne diffuse jamais le JSON de travail.
+
 ## Quand `ccraft` refuse
 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :
 
 - **un champ inconnu, ou ce que la version n'a pas** : relis `ccraft aide document`, ou
-  monte `"version"` — de 2 à 10 selon ce que tu emploies ;
+  monte `"version"` — de 2 à 11 selon ce que tu emploies ;
 - **un caractère que la police n'a pas** : il est nommé ; reformule sans lui ;
 - **l'image d'origine n'est plus celle du document** : elle a changé depuis `nouveau` —
   recommence par `nouveau` ;

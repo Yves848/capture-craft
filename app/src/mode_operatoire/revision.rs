@@ -163,6 +163,12 @@ impl Dialogue {
                 self.sauvegarder(ui.ctx(), c, false);
             }
         });
+        if !self.etapes.is_empty()
+            && self.atelier.version.is_none()
+            && ui.button(tr().illustration.lot).clicked()
+        {
+            self.illustrer();
+        }
         if !self.etapes.is_empty() && ouvrir.is_some() {
             self.atelier.remplacement = ouvrir.take();
         }
@@ -263,8 +269,12 @@ impl Dialogue {
                 {
                     self.atelier.parcours = Some(Default::default());
                 }
+                if !self.etapes.is_empty() && ui.button(tr().illustration.lot).clicked() {
+                    self.illustrer();
+                }
             });
             self.commandes_texte(ui);
+            self.choisir_langue(ui);
             if !self.version_prete() {
                 ui.colored_label(j.texte_second, t.revision_requise);
             }
@@ -277,10 +287,21 @@ impl Dialogue {
             .max_height((ui.ctx().content_rect().height() - 410.).clamp(120., 480.))
             .show(ui, |ui| {
                 ui.heading(self.titre_ou_defaut());
+                let lecture = self
+                    .proposition()
+                    .and_then(|g| g.lecture(self.atelier.langue.as_deref()));
+                if self.atelier.langue.is_some() && lecture.is_none() {
+                    ui.label(tr().lecture_guide.manque_traduction);
+                    return;
+                }
                 for (i, e) in self.etapes.iter().enumerate() {
                     ui.separator();
-                    ui.strong(format!("{} {}", tr().mode_operatoire.etape, i + 1));
-                    ui.label(&e.legende);
+                    let mot = lecture
+                        .as_ref()
+                        .map_or(tr().mode_operatoire.etape, |l| l.terme.as_str());
+                    ui.strong(format!("{} {}", mot, i + 1));
+                    ui.label(lecture.as_ref().map_or(&e.legende, |l| &l.lignes[i]));
+                    let e = lecture.as_ref().map_or(e, |l| &self.etapes[l.images[i]]);
                     if let Some(s) = e.fiche.signature {
                         match apercus.apercu(&e.fiche.visible, s) {
                             Apercu::Pret(tex) | Apercu::Attente(Some(tex)) => {
@@ -294,7 +315,13 @@ impl Dialogue {
                             }
                         }
                     }
-                    if let Some(ajout) = e.suivi.as_ref().and_then(|s| s.info.ajout.as_ref()) {
+                    if self
+                        .atelier
+                        .langue
+                        .as_deref()
+                        .is_none_or(|l| l == "original")
+                        && let Some(ajout) = e.suivi.as_ref().and_then(|s| s.info.ajout.as_ref())
+                    {
                         ui.label(ajout);
                     }
                 }

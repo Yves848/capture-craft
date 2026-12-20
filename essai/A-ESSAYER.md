@@ -147,6 +147,24 @@ Refais une prise après déplacement de la fenêtre entre sélection et vérific
 Une correspondance ne doit jamais provoquer une action dans la fenêtre. Compare
 le dossier privé avant et après la lecture. Seule la progression doit changer.
 
+### Simplifier et traduire — #115 à #121
+
+Ouvre `essai/capture.json`. Dans **Simplifier la capture**, compare le bandeau
+avec la capture protégée. Déplace ensemble la barre et le disque, annule et
+change la palette. Lance la détection, garde l’en-tête et refuse une suggestion.
+Valide le résultat puis rouvre le document. Reprends ce style dans un guide,
+exclus une étape et vérifie que les autres gardent leurs propres exceptions.
+
+Ouvre `essai/illustration.json` sur papier uni et exporte-le en SVG. Compare
+avec `ccraft illustration essai/illustration.json --format svg --sortie dessins`.
+Dans la troisième ligne du tableau, la barre centrale doit rester absente si tu
+retires le rectangle noir du SVG. Le document avec loupe doit refuser ce format.
+
+Enregistre une révision du guide. Dans le parcours, ouvre **Versions linguistiques**.
+Essaie « Choisis une adresse », « Choose an address » et « Wähle eine Adresse ».
+Valide les textes et compare les images exportées. Modifie la seule légende
+allemande, puis la consigne partagée. Observe les validations à reprendre.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

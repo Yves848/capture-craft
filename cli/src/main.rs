@@ -13,6 +13,7 @@
 
 mod comparer;
 mod guide;
+mod illustrer;
 
 use std::fs;
 use std::io::Write;
@@ -100,8 +101,13 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft illustration DOCUMENT.json… --format png|svg --sortie DOSSIER
+        Rend les illustrations approuvées dans un dossier neuf. Le SVG exige
+        des formes autonomes, sans cadre. Le code 3 exige une révision du lot.
+
     ccraft guide analyser GUIDE.json [--etape ID SOURCE]…
-    ccraft guide regenerer GUIDE.json --sortie DOSSIER
+    ccraft guide regenerer GUIDE.json --sortie DOSSIER [--langue original|fr|en|de]
+        Le choix de langue est obligatoire pour un guide multilingue.
         Analyse locale de la révision et de ses sources. Un candidat est associé
         par identifiant. Seule une version approuvée et intacte peut être écrite
         dans un dossier neuf. Le code 3 indique une révision nécessaire.
@@ -148,6 +154,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "illustration") {
+        return illustrer::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "guide") {
         return guide::lancer(&arguments[1..]);
     }
@@ -459,6 +468,13 @@ fn nouveau(arguments: Arguments) -> Result<Value, Echec> {
     }))
 }
 
+fn exiger_illustration_validee(d: &Document) -> Result<(), Echec> {
+    if d.illustration.as_ref().is_some_and(|i| !i.validee(d)) {
+        return Err(Echec::Refus("illustration à relire dans l’éditeur".into()));
+    }
+    Ok(())
+}
+
 fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     let sortie = arguments
         .sortie
@@ -470,6 +486,7 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     let document = Document::lire(&texte)
         .map_err(|e| Echec::Refus(format!("{} : {e}", chemin_document.display())))?;
 
+    exiger_illustration_validee(&document)?;
     let dossier = chemin_document
         .parent()
         .expect("un chemin absolu a un dossier");
@@ -1364,6 +1381,7 @@ fn image_d_etape(source: &Path, filigrane: Option<&FiligranePret>) -> Result<Ima
     {
         let texte = fs::read_to_string(source).map_err(|e| refus(&e))?;
         let document = Document::lire(&texte).map_err(|e| refus(&e))?;
+        exiger_illustration_validee(&document)?;
         let origine = absolu(&dossier.join(&document.origine.fichier))?;
         let aplatie =
             aplatir_avec(&document, &lire(&origine)?, filigrane).map_err(|e| refus(&e))?;

@@ -181,6 +181,9 @@ pub(crate) fn verifier_sortie(
     doc: Option<&Document>,
     image: &ImageRvba,
 ) -> Result<(), String> {
+    if doc.is_some_and(|d| d.illustration.as_ref().is_some_and(|i| !i.validee(d))) {
+        return Err(tr().illustration.revoir.into());
+    }
     let generation = configuration.generation();
     let profils = configuration.profils();
     if !profils.controle_requis() {
@@ -670,7 +673,17 @@ impl Appli {
         false
     }
 
+    fn illustration_a_revoir(&self) -> bool {
+        self.capture.as_ref().is_some_and(|c| {
+            let d = c.edition.document();
+            d.illustration.as_ref().is_some_and(|i| !i.validee(d))
+        })
+    }
     pub(super) fn controler_la_sortie(&mut self, but: But) -> bool {
+        if self.illustration_a_revoir() {
+            self.signaler(tr().illustration.revoir);
+            return true;
+        }
         if self.apercu_partage.is_some() {
             return true;
         }
@@ -682,6 +695,10 @@ impl Appli {
     }
 
     pub(super) fn ouvrir_apercu(&mut self, but: But) {
+        if self.illustration_a_revoir() {
+            self.signaler(tr().illustration.revoir);
+            return;
+        }
         if self.dialogue_ouvert() || self.apercu_partage.is_some() {
             return;
         }

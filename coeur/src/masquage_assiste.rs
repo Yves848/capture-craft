@@ -321,6 +321,14 @@ const RANG_JETON_DEVINE: u8 = 5;
 const RANG_MOT_CLE: u8 = 6;
 
 /// Toutes les trouvailles d'une ligne, avant qu'elles ne se départagent.
+pub(crate) fn sensible(texte: &str) -> bool {
+    !chercher(&Observation {
+        chars: texte.chars().collect(),
+        mots: vec![],
+    })
+    .is_empty()
+}
+
 fn chercher(observation: &Observation) -> Vec<Trouvaille> {
     let c = &observation.chars;
     let mots = mots_de(c);

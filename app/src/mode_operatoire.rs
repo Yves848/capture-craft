@@ -17,6 +17,8 @@
 
 mod actualiser;
 mod corriger;
+mod illustrations;
+mod langues;
 mod lecture;
 mod markdown;
 mod parcours;
@@ -128,10 +130,11 @@ impl Dialogue {
         ctx: &egui::Context,
         hote: egui::ViewportId,
     ) {
-        if self.en_cours() || !self.version_prete() {
+        if self.en_cours() || !self.export_pret() {
             return;
         }
         let titre = self.titre_ou_defaut();
+        let langue = self.atelier.langue.clone();
         let approuve = self
             .atelier
             .version
@@ -153,7 +156,19 @@ impl Dialogue {
                         if !markdown::intact(&guide) {
                             return Err(tr().mode_operatoire.texte_change.into());
                         }
-                        ecrire_guide(&parent, &titre, guide.plan(), &images)
+                        let lecture = guide
+                            .lecture(langue.as_deref())
+                            .ok_or(tr().lecture_guide.manque_traduction)?;
+                        let ordre: Vec<_> = lecture
+                            .images
+                            .iter()
+                            .map(|&i| images[i].as_slice())
+                            .collect();
+                        let nom = match langue.as_deref() {
+                            Some(code @ ("fr" | "en" | "de")) => format!("guide-{code}"),
+                            _ => titre,
+                        };
+                        ecrire_guide(&parent, &nom, lecture.plan, &ordre)
                     })
                 } else {
                     exporter_controle(&parent, &titre, &etapes, &tampon, Some(&configuration))
@@ -195,6 +210,9 @@ impl Dialogue {
         configuration: &Partage,
     ) -> Option<Issue> {
         self.suivre_version(inventaire, configuration);
+        if self.suivre_illustrations(ctx, configuration) {
+            return None;
+        }
         if self.suivre_lecture(ctx, configuration) {
             return None;
         }
@@ -360,7 +378,7 @@ impl Dialogue {
                         for reponse in ordre {
                             match reponse {
                                 Reponse::Principale => {
-                                    let permis = !en_cours && self.version_prete();
+                                    let permis = !en_cours && self.export_pret();
                                     if composants::bouton_principal(
                                         ui,
                                         Some(Icone::Exporter),
@@ -538,7 +556,7 @@ fn ecrire_guide(
     parent: &Path,
     titre: &str,
     texte: ccraft_coeur::ModeOperatoire,
-    images: &[Vec<u8>],
+    images: &[impl AsRef<[u8]>],
 ) -> Result<PathBuf, String> {
     let nom = nom_du_dossier(titre)
         .or_else(|| nom_du_dossier(tr().mode_operatoire.titre_par_defaut))
@@ -552,7 +570,7 @@ fn ecrire_guide(
             texte.texte.as_bytes(),
         )?;
         for (nom, png) in texte.images.iter().zip(images) {
-            disque::ecrire(&brouillon.join(nom), png)?;
+            disque::ecrire(&brouillon.join(nom), png.as_ref())?;
         }
         Ok::<(), std::io::Error>(())
     })();

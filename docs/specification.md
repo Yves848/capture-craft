@@ -323,6 +323,9 @@ Elles valent pour toute fonction, présente ou à venir.
 2. **Ce qui sort de l'outil est aplati.** Une capture ré-éditable garde l'image d'origine
    sous ses annotations, donc sous ses masques. Presse-papiers, glisser-déposer, destinations
    et fichiers de la bibliothèque ne portent que l'image aplatie.
+   L’export explicite d’une illustration autonome peut écrire un dessin SVG
+   reconstruit uniquement avec ses formes visibles, sans aucun pixel source ni
+   contenu sous les masques ([ADR 0072](adr/0072-illustrations.md)).
 3. **Un masque détruit l'information.** L'outil de masquage produit un aplat opaque ou une
    mosaïque non reconstituable, et c'est ce qu'il propose d'abord. Il propose aussi, sous son
    nom et averti de ce qu'elle laisse, une pixelisation, qui garde la teinte de la zone et se
