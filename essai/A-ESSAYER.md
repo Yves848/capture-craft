@@ -41,6 +41,22 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les boutons près de la zone, et la zone qui se déplace**
+([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur ton plus grand
+écran, puis sur un autre :
+
+1. trace une petite zone loin des bords : les outils paraissent juste dessous. Trace-la tout en bas
+   de l'écran : ils passent dessus ;
+2. tiens `Espace` et glisse, de n'importe où : la zone se déplace, à la même taille, et les outils
+   reviennent contre elle quand tu lâches. `Ctrl+Z` (`⌘Z` sur le Mac) la remet ;
+3. pose une flèche, puis déplace encore la zone : la flèche reste sur ce qu'elle montre ;
+4. recommence une capture et, sans lâcher la souris, tiens `Espace` pendant le tracé : la zone suit
+   le pointeur ; lâche `Espace` : tu reprends le tracé ;
+5. relance une capture, appuie sur `L`, puis tiens `Espace` et glisse : la dernière zone se déplace
+   et attend `Entrée`.
+
+La forme des boutons n'a pas changé ici : trois maquettes attendent ton choix dans l'issue.
+
 **De nouvelles icônes, en volume, sur les boutons**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Elles remplacent le
 premier jeu, refusé. Sur le Mac, sur un PC et sous Linux :
@@ -62,7 +78,7 @@ et sous Linux. C'est ce qui suit chaque capture, même si tu avais coché « Cop
 0.17.0. Si la vignette paraît quand même : réglages, « Après la capture », « Annoter sur l'écran » :
 
 1. lance une capture et trace une zone : au relâché, elle reste où elle est, à sa taille, le reste
-   de l'écran se voile, et les outils paraissent en haut ;
+   de l'écran se voile, et les outils paraissent contre elle ;
 2. prends une flèche (`F`), un rectangle (`R`), un texte (`T`), et pose-les dans la zone. Tire un
    coin de la zone sans changer d'outil : elle s'agrandit, tes annotations ne bougent pas ;
 3. tiens `Espace` : les contrôles s'effacent, et reviennent quand tu lâches ;
@@ -71,7 +87,7 @@ et sous Linux. C'est ce qui suit chaque capture, même si tu avais coché « Cop
 5. recommence, annote, puis `Échap` : il te demande avant de perdre ce que tu as fait ;
 6. recommence, puis l'épingle de la barre, ou `Ctrl+P` (`⌘P` sur le Mac) : l'image s'épingle
    exactement où elle était ;
-7. trace une zone tout en haut de l'écran : les outils passent en bas.
+7. trace une zone de toute la hauteur de l'écran : les outils sont dessus, en haut.
 
 Essayé par Yves sur le Mac le 2026-12-19 (`4bc47c4`). **Jamais vu** : un vrai Hyprland, et un vrai
 Windows. Sur le Mac, quitte d'abord la version d'essai qui tourne, par le menu de son icône : elles

@@ -740,6 +740,17 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-59 — La barre contre la zone, et Espace pour la déplacer
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87
+
+Yves a complété l'issue le 2026-12-20 : sur un grand écran, les boutons sont trop loin de la zone, et
+la zone doit se déplacer. La barre se tient contre elle et la suit ; Espace tenu la déplace, pendant
+le tracé, sur une zone posée et pendant l'annotation
+([ADR 0064](docs/adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)).
+**Reste de l'issue** : la forme des boutons, à la manière de RelyoHub. Trois maquettes sont dans
+l'issue ; le choix d'Yves précède le code.
+
 ### A-58 — Des boutons en couleurs, avec de vraies icônes
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87

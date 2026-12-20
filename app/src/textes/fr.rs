@@ -354,8 +354,8 @@ pub static TEXTES: Textes = Textes {
         texte: "Texte",
         consigne_zone: |ctrl| {
             format!(
-                "Trace une zone · ⇧ : un carré · {ctrl} : presse-papiers seul · L : la dernière · \
-                 Échap pour annuler"
+                "Trace une zone · ⇧ : un carré · Espace en traçant : la déplacer · {ctrl} : \
+                 presse-papiers seul · L : la dernière · Échap pour annuler"
             )
         },
         consigne_fenetre: |ctrl| {
@@ -375,7 +375,7 @@ pub static TEXTES: Textes = Textes {
                  annuler"
             )
         },
-        consigne_posee: "Poignées : étirer · Flèches : 1 px, ⇧ 10 · Entrée ou clic : capturer · Échap pour annuler",
+        consigne_posee: "Poignées : étirer · Espace et glisser : déplacer · Flèches : 1 px, ⇧ 10 · Entrée ou clic : capturer · Échap pour annuler",
         sans_derniere: "Pas encore de zone à reprendre · Échap pour annuler",
         libre: "Libre",
         largeur: "largeur",
@@ -388,7 +388,7 @@ pub static TEXTES: Textes = Textes {
         enregistrer: "Ranger dans la bibliothèque, et fermer",
         epingler: "Ranger dans la bibliothèque, et épingler l'image à sa place",
         fermer: "Fermer sans rien garder",
-        consigne: "Entrée : copier · Échap : fermer · Espace : voir dessous",
+        consigne: "Entrée : copier · Échap : fermer · Espace : déplacer la zone, voir dessous",
         aplaties: "Le bord coupe une annotation : elles entreront toutes dans l'image",
     },
     accueil: Accueil {

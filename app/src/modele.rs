@@ -1184,11 +1184,26 @@ impl Edition {
 
     /// Saisit la zone gardée en `point`, comme le dit [`Edition::saisie_du_rognage`].
     pub fn saisir_le_rognage(&mut self, prise: Option<[i8; 2]>, point: Point) {
+        self.tenir_le_rognage(self.saisie_du_rognage(prise, point), point);
+    }
+
+    /// Saisit la zone gardée pour la déplacer, d'où que parte le geste : Espace tenu, sur
+    /// l'écran figé (issue #87). Faux si l'image est gardée entière : elle n'a nulle part où
+    /// aller.
+    pub fn saisir_la_zone(&mut self, point: Point) -> bool {
+        let deplacable = self.document.rognage.is_some();
+        if deplacable {
+            self.tenir_le_rognage(SaisieDuRognage::Dedans, point);
+        }
+        deplacable
+    }
+
+    fn tenir_le_rognage(&mut self, saisie: SaisieDuRognage, point: Point) {
         let point = au_dixieme(point);
         self.rappels.clear();
         self.selection.clear();
         self.geste = Some(Geste::Rognage {
-            saisie: self.saisie_du_rognage(prise, point),
+            saisie,
             depart: point,
             actuel: point,
             avant: self.document.zone_gardee(),
