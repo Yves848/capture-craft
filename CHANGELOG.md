@@ -25,6 +25,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   raccourci est prêt. ADR 0066 — #89.
 - La bibliothèque montre des aperçus de même forme, remplis depuis le coin haut gauche de la capture,
   et rappelle ses touches en bas de la fenêtre. ADR 0066 — #89.
+- Un contour bleu montre le contrôle atteint avec Tab, dans toutes les fenêtres. ADR 0066 — #89.
 - La barre des outils se tient contre la zone qu’on annote, et la suit, au lieu de rester au bord de
   l’écran. Les tampons et le masquage assisté s’ouvrent aussi à côté d’elle. ADR 0064 — #87.
 - Les boutons de la sélection, de l’annotation sur l’écran et de l’éditeur ont une nouvelle forme :

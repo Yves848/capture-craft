@@ -53,7 +53,9 @@ tu as choisie, éditeur compris, sur le Mac, sur un PC et sous Linux :
 3. ouvre les réglages : dix rubriques à gauche. Passe-les toutes ; change un interrupteur, une
    glissière, et le filigrane, dont l'aperçu suit ;
 4. ouvre une capture dans l'éditeur : le fond et le tiroir sont de nuit aussi ;
-5. passe le système en thème clair : rien ne change. Seule la zone d'une capture prend encore ta
+5. appuie plusieurs fois sur Tab : un contour bleu avance de contrôle en contrôle, Entrée déclenche
+   celui qu'il entoure, un clic l'efface ;
+6. passe le système en thème clair : rien ne change. Seule la zone d'une capture prend encore ta
    couleur d'accentuation.
 
 À me dire : si la nuit te gêne sur un bureau clair ou en plein jour, et si un réglage est devenu plus

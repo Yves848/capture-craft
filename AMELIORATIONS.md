@@ -752,8 +752,9 @@ réglages ont dix rubriques, l'accueil trois actions en lignes.
 **Reste** : les icônes « Réglages » et « Glisser » sont au trait, faute d'image en volume ; les
 images du site montrent l'ancienne allure jusqu'à la prochaine version publiée.
 
-**Vu marcher** : les gardes, chacune vue rouge ; sur l'écran virtuel du P720, les quatre fenêtres et
-les dix pages des réglages, dans les trois allures et les deux langues.
+**Vu marcher** : les gardes, chacune vue rouge ; les tests sur le Mac ; sur l'écran virtuel du P720,
+les fenêtres dans les trois allures, et la version Windows sous Wine. Pas vu : l'écran d'un Mac ni
+d'un vrai PC.
 
 ### A-60 — Des boutons sur un panneau de nuit, à la manière de RelyoHub
 
