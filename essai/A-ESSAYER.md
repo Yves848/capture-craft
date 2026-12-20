@@ -92,6 +92,19 @@ Le profil Confidentiel doit empêcher l’enregistrement d’un test.
 Attends une égalité. Avec `attendu/filigranee.png` à droite et un autre nom de rapport,
 attends une régression et le code 3.
 
+### Garder et relire un guide — #102, #106, #107
+
+Sélectionne deux captures fictives dans la bibliothèque. Dans **Exporter un mode
+opératoire**, duplique la première étape et écris une autre légende. Déplace la copie
+puis garde un brouillon. Rouvre-le avec le bouton dossier **Guides et versions**.
+Vérifie les masques, puis chaque étape. F6 passe à la suivante. Crée la version validée
+et exporte-la. Le dossier de lecture contient un README et trois images.
+
+Dans le dossier `guides` voisin de ta configuration, repère le fichier `guide.json` de
+cette version. Essaie `ccraft guide analyser guide.json` dans son dossier, puis
+`ccraft guide regenerer guide.json --sortie lecture`. Le code 0 indique le succès.
+Lance les deux commandes sur le brouillon. Elles doivent rendre 3 sans rien écrire.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

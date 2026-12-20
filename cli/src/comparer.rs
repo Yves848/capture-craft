@@ -94,11 +94,14 @@ fn options(args: &[String]) -> Result<Options, Echec> {
     Ok(o)
 }
 
-fn image(chemin: &Path, filigrane: Option<&FiligranePret>) -> Result<ImageRvba, Echec> {
+pub(super) fn image(chemin: &Path, filigrane: Option<&FiligranePret>) -> Result<ImageRvba, Echec> {
     let fichier = absolu(chemin)?;
-    if fichier
-        .components()
-        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+    if !fichier
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        && fichier
+            .components()
+            .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
     {
         return Err(Echec::Refus(
             "original de la bibliothèque refusé, donne le document".into(),

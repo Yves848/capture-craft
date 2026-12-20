@@ -12,6 +12,7 @@
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
 mod comparer;
+mod guide;
 
 use std::fs;
 use std::io::Write;
@@ -99,6 +100,12 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft guide analyser GUIDE.json [--etape ID SOURCE]…
+    ccraft guide regenerer GUIDE.json --sortie DOSSIER
+        Analyse locale de la révision et de ses sources. Un candidat est associé
+        par identifiant. Seule une version approuvée et intacte peut être écrite
+        dans un dossier neuf. Le code 3 indique une révision nécessaire.
+
     ccraft comparer AVANT APRES [--seuil POURCENT] [--strict X,Y,L,H]
                     [--ignorer X,Y,L,H] [--standard X,Y,L,H] [--aligner auto|aucun|DX,DY]
                     [--reference ESSAI.json] [--rapport RAPPORT.png] [--filigrane CONFIG.json]
@@ -118,7 +125,7 @@ l'erreur standard, les refus et les avertissements.
 
 CODES DE RETOUR
     0  réussi    1  refusé : document, image ou fichier    2  mal appelée
-    3  régression visuelle (comparer)
+    3  régression visuelle (comparer) ou révision requise (guide)
 ";
 
 /// Les formats, tels que cette version les lit : la documentation du dépôt, embarquée à la
@@ -141,6 +148,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "guide") {
+        return guide::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "comparer") {
         return comparer::lancer(&arguments[1..]);
     }
@@ -1423,8 +1433,8 @@ fn ecrire_le_dossier(dossier: &Path, fichiers: &[(&str, &[u8])]) -> Result<(), E
         .expect("un chemin absolu à venir a un nom")
         .to_string_lossy();
     let provisoire = dossier.with_file_name(format!(".{nom}.ccraft-{}", std::process::id()));
+    fs::create_dir(&provisoire).map_err(|e| Echec::Refus(e.to_string()))?;
     let resultat = (|| {
-        fs::create_dir(&provisoire)?;
         for (nom, octets) in fichiers {
             let mut fichier = fs::File::create(provisoire.join(nom))?;
             fichier.write_all(octets)?;

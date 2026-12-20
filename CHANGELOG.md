@@ -25,6 +25,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   `ccraft comparer` applique les mêmes règles et renvoie le code 3 en cas de régression
   (#100, #101).
 
+- Garde un guide en brouillon, relis ses étapes et retrouve ses anciennes versions dans
+  la bibliothèque. Vérifie les masques séparément avant d’approuver la révision. Les
+  commandes `ccraft guide analyser` et `ccraft guide regenerer` utilisent le même dossier
+  privé que l’application (#102, #106, #107).
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

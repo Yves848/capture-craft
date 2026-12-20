@@ -333,3 +333,107 @@ fn la_comparaison_du_skill_est_rejouable_sans_ecran() {
     assert_eq!(valeur["verdict"], "identique");
     assert_eq!(valeur["nombre_regions"], 0);
 }
+
+#[test]
+fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
+    use ccraft_coeur::{
+        ImageRvba, encoder_png,
+        guide::{Capture, Etape, Etat, FORMAT, Guide, VERSION},
+    };
+    let d = std::env::temp_dir().join(format!(
+        "ccraft-guide-skill-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(d.join("e1/.originaux")).unwrap();
+    let png = encoder_png(&ImageRvba::new(8, 8, [32, 65, 123, 255].repeat(64)).unwrap()).unwrap();
+    for nom in ["e1/.originaux/capture.png", "e1/rendu.png", "exemple.png"] {
+        fs::write(d.join(nom), &png).unwrap();
+    }
+    let mut g = Guide {
+        format: FORMAT.into(),
+        version: VERSION,
+        id: "notice".into(),
+        revision: "r1".into(),
+        parent: None,
+        date: "2026-12-20".into(),
+        titre: "Essai".into(),
+        terme: "Étape".into(),
+        approbation: None,
+        etapes: vec![Etape {
+            id: "e1".into(),
+            nom: "Application".into(),
+            legende: "Une consigne confidentielle".into(),
+            source: "exemple.png".into(),
+            capture: Capture::nouvelle(None, &png, &png),
+            etat: Etat::ARevoir,
+            approbation: None,
+            masque_verifie: None,
+            conflit: false,
+            ajout: None,
+            zone: None,
+        }],
+    };
+    let guide = d.join("guide.json");
+    let sortie = d.join("lecture");
+    let ecrire = |g: &Guide| fs::write(&guide, g.ecrire().unwrap()).unwrap();
+    let appeler = |action: &str, options: &[&str]| {
+        let mut args = vec!["guide", action, guide.to_str().unwrap()];
+        args.extend_from_slice(options);
+        let s = ccraft(&args);
+        assert!(!String::from_utf8_lossy(&s.stdout).contains("confidentielle"));
+        assert!(!String::from_utf8_lossy(&s.stderr).contains("exemple.png"));
+        (
+            s.status.code().unwrap(),
+            serde_json::from_slice::<serde_json::Value>(&s.stdout).unwrap(),
+        )
+    };
+    let exporter = || appeler("regenerer", &["--sortie", sortie.to_str().unwrap()]).0;
+    ecrire(&g);
+    assert_eq!(exporter(), 3);
+    assert!(!sortie.exists());
+    assert!(g.etapes[0].valider() && g.approuver());
+    ecrire(&g);
+    let approuve = fs::read(&guide).unwrap();
+    assert_eq!(appeler("analyser", &[]).0, 0);
+    assert_eq!(
+        appeler(
+            "analyser",
+            &["--etape", "e1", d.join("exemple.png").to_str().unwrap()]
+        )
+        .0,
+        0
+    );
+    assert_eq!(appeler("analyser", &["--etape", "inconnu", "x"]).0, 2);
+    assert_eq!(appeler("analyser", &["--etape", "e1", "absent.png"]).0, 3);
+    assert_eq!(exporter(), 0);
+    assert_eq!(exporter(), 1);
+    assert_eq!(fs::read_dir(&sortie).unwrap().count(), 2);
+    assert_eq!(fs::read(sortie.join("01.png")).unwrap(), png);
+    assert_eq!(fs::read(&guide).unwrap(), approuve);
+    g.etapes[0].conflit = true;
+    ecrire(&g);
+    assert_eq!(
+        appeler("analyser", &[]).1["etapes"][0]["motif"],
+        "conflit_de_texte"
+    );
+    g.etapes[0].conflit = false;
+    g.etapes[0].legende.push('!');
+    ecrire(&g);
+    assert_eq!(appeler("analyser", &[]).0, 3);
+    fs::write(&guide, approuve).unwrap();
+    fs::write(d.join("exemple.png"), b"modifie").unwrap();
+    assert_eq!(
+        appeler("analyser", &[]).1["etapes"][0]["motif"],
+        "source_modifiee"
+    );
+    fs::remove_file(d.join("exemple.png")).unwrap();
+    assert_eq!(
+        appeler("analyser", &[]).1["etapes"][0]["motif"],
+        "source_absente"
+    );
+    fs::remove_dir_all(d).unwrap();
+}

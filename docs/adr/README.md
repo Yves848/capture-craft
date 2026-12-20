@@ -74,6 +74,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0068](0068-profils-et-barre-adaptative.md) | Profils d’annotation et place de la barre | retenu pour essai | 2026-12-20 |
 | [0069](0069-controle-du-partage.md) | Vérification du partage et session confidentielle | retenu pour essai | 2026-12-20 |
 | [0070](0070-comparaisons-et-essais-visuels.md) | Comparaisons et essais visuels | retenu pour essai | 2026-12-20 |
+| [0071](0071-revisions-de-guides.md) | Stockage privé et approbation des guides | retenu pour essai | 2026-12-20 |
 
-<!-- Dernier numéro attribué : 70 -->
+<!-- Dernier numéro attribué : 71 -->
 

@@ -43,7 +43,8 @@ filigrane d'une configuration : voir [le format de la configuration](docs/format
 le document, en attendant l'éditeur : voir [le format du document](docs/format-document.md).
 Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
 si réussi, 1 si refusé, 2 si mal appelée. [Comparer deux captures](docs/comparaison.md)
-rend aussi le code 3 pour une régression visuelle.
+rend aussi le code 3 pour une régression visuelle. Les commandes de
+[révision des guides](docs/guides.md) renvoient 3 quand une intervention est nécessaire.
 
 `reperer` écrit une image de travail quadrillée, chaque ligne marquée de sa coordonnée en
 pixels de l'image — `--zone X,Y,LARGEUR,HAUTEUR` en agrandit une région ; `aide document`

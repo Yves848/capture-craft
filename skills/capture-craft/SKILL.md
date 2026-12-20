@@ -345,6 +345,22 @@ Lis le JSON même si le code est 3, qui signale une régression. Le code 0 disti
 `identique` et `accepte_avec_ecarts`. Les codes 1 et 2 interdisent de conclure à une
 égalité. N’adopte jamais une référence sans l’accord explicite de la personne.
 
+## Vérifier une révision de guide
+
+Le fichier privé `guide.json` reste avec les dossiers d’étapes. Lis les identifiants
+dans le premier bilan. Associe chaque nouvelle capture à son identifiant, même si
+l’ordre du guide a changé. La CLI ne valide jamais de masque ni de légende.
+
+```sh
+ccraft guide analyser guide.json
+ccraft guide analyser guide.json --etape e1 candidat.png
+ccraft guide regenerer guide.json --sortie lecture
+```
+
+Le code 3 appelle une révision humaine. Les codes 1 et 2 signalent un échec ou un
+appel incorrect. Seul le code 0 de `regenerer` autorise à retenir le dossier de
+lecture. Ne partage jamais le dossier privé contenant les originaux et les décisions.
+
 ## Quand `ccraft` refuse
 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :

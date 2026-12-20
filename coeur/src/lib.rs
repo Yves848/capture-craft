@@ -46,6 +46,7 @@ mod etape;
 mod filigrane;
 mod fleche;
 mod geometrie;
+pub mod guide;
 mod image;
 mod lecture;
 mod lien;

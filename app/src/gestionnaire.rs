@@ -200,6 +200,7 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Guides,
     Comparer,
     Copier,
     Glisser,
@@ -593,7 +594,8 @@ impl Gestionnaire {
             Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
                 self.choisies = vec![visible];
             }
-            Geste::ToutChoisir | Geste::ModeOperatoire if self.forme == Forme::Tiroir => {}
+            Geste::ToutChoisir | Geste::ModeOperatoire | Geste::Guides
+                if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
                 if let Some(rang) = self.choisies.iter().position(|c| c == &visible) {
                     self.choisies.remove(rang);
@@ -616,6 +618,7 @@ impl Gestionnaire {
                 }
             }
             Geste::ModeOperatoire => self.ouvrir_le_mode_operatoire(),
+            Geste::Guides => self.mode_operatoire = Some(mode_operatoire::Dialogue::new(vec![])),
             Geste::Comparer => {
                 if let [a, b] = self.choisies.as_slice() {
                     let source = |p: &std::path::Path| {
@@ -939,11 +942,7 @@ impl Gestionnaire {
                     Some(quand) => format!("{titre} · {quand}"),
                     None => titre,
                 };
-                Etape {
-                    fiche: fiche.clone(),
-                    nom,
-                    legende: String::new(),
-                }
+                Etape::nouvelle(fiche.clone(), nom)
             })
             .collect();
         if !etapes.is_empty() {
@@ -981,7 +980,10 @@ impl Gestionnaire {
             // L'échec est dans le dialogue, qui reste ouvert avec ce qu'on y a tapé.
             Some(Err(_)) | None => {}
         }
-        let issue = dialogue.afficher(ctx, &mut self.apercus);
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        let issue = dialogue.afficher(ctx, &mut self.apercus, inventaire, &self.configuration);
         self.repondre_au_mode_operatoire(issue);
         let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
         if let Some(((), Some(parent))) = choisi {
@@ -1111,6 +1113,8 @@ impl Gestionnaire {
                             .permis(a_exporter),
                         chrome::Article::new(Icone::Images, tr().comparaison.comparer)
                             .permis(libre && self.choisies.len() == 2),
+                        chrome::Article::new(Icone::Dossier, tr().mode_operatoire.guides)
+                            .permis(libre && self.inventaire.is_some()),
                     ],
                 )),
                 Element::Principal {
@@ -1142,6 +1146,7 @@ impl Gestionnaire {
                     0 => Geste::Jeter,
                     1 => Geste::Annoter,
                     3 => Geste::Comparer,
+                    4 => Geste::Guides,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),

@@ -43,9 +43,12 @@ impl Source {
     }
     pub fn fichier(chemin: &Path, configuration: &Partage) -> Result<Self, String> {
         let chemin = std::fs::canonicalize(chemin).map_err(|e| e.to_string())?;
-        if chemin
-            .components()
-            .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+        if !chemin
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+            && chemin
+                .components()
+                .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
             || (chemin
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("png"))
