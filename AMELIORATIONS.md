@@ -752,8 +752,9 @@ de l'outil se prennent d'un clic, et l'accueil montre les dernières captures.
 **Non retenu** : une icône par couleur de famille ; les objets en volume, gardés pour le site (#88).
 
 **Vu marcher** : les essais ; sur l'écran virtuel du P720, à un pixel par point, les quatre fenêtres,
-la sélection, l'annotation, la vignette et les menus, dans les trois allures. **Attend** le jugement
-d'Yves sur un vrai écran.
+la sélection, l'annotation, la vignette et les menus, dans les trois allures ; l'exécutable Windows
+sous Wine. Confirmé par Yves sur le Mac le 2026-12-20 : « cette allure me convient ». **Jamais vus** :
+un vrai écran Windows, un vrai Hyprland.
 
 ### A-61 — Toute l'application de nuit
 
@@ -808,7 +809,7 @@ cerné de l'accent
 l'accueil et la vignette, dont l'issue ne parle pas.
 
 **Vu marcher** : les gardes, rouges puis vertes ; sur l'écran virtuel du P720, l'éditeur, la
-sélection et l'annotation, dans les deux thèmes. **Attend** le jugement d'Yves sur un vrai écran.
+sélection et l'annotation, dans les deux thèmes. Remplacé par A-62, qu'Yves a retenu.
 
 ### A-57 — L'éditeur et la sélection à la manière de l'outil d'Omarchy
 
