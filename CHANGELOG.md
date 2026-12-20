@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.18.0] — 2026-12-20
+
+Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui
+est choisi, les réglages d’un outil à découvert. Les outils se tiennent contre la zone, et Espace la
+déplace. Les documents et les réglages s’écrivent comme avant. Les exécutables Windows de cette version
+sont non signés.
+
 ### Ajouté
 
 - **Espace** tenue, un glisser déplace la zone de capture sans changer sa taille : pendant qu’on
