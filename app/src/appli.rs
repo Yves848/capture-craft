@@ -7131,8 +7131,28 @@ mod tests {
         let toile = banc.appli.zone_toile.unwrap();
         assert!(toile.contains_rect(panneau), "{panneau:?} sort de {toile:?}");
         assert!((panneau.center().x - toile.center().x).abs() <= 1.0);
-        // Du bas du panneau, entre deux réglages, jusqu'au milieu de l'image.
-        let depart = panneau.left_bottom() + vec2(12.0, -2.0);
+        // Agrandie, l'image passe sous le panneau : un geste qui le traverserait y tracerait.
+        banc.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .commandes
+            .push(super::Commande::CentPourCent);
+        banc.passe(vec![]);
+        let image = banc.capture().image_a_l_ecran.unwrap();
+        assert!(image.contains_rect(panneau), "{image:?} n'est pas sous {panneau:?}");
+        // Du filet qui sépare deux groupes de réglages, loin de tout bouton qui prendrait le geste
+        // pour lui, jusqu'au milieu de l'image.
+        let depart = banc
+            .formes
+            .iter()
+            .find_map(|f| match f {
+                egui::Shape::LineSegment { points: [a, b], .. } if a.x == b.x => {
+                    Some(a.lerp(*b, 0.5)).filter(|p| panneau.contains(*p))
+                }
+                _ => None,
+            })
+            .expect("pas de filet entre deux groupes");
         banc.glisser(depart, toile.center() - depart);
         assert_eq!(banc.annotations(), 0, "le geste a traversé les réglages");
         banc.glisser(toile.center(), vec2(60.0, 40.0));
