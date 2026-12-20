@@ -529,13 +529,12 @@ impl Appli {
 
     /// La fenêtre de l'éditeur, à sa création.
     pub fn fenetre() -> egui::ViewportBuilder {
-        let fenetre = egui::ViewportBuilder::default()
+        egui::ViewportBuilder::default()
             .with_title(titre_sans_capture())
             .with_app_id(crate::plateforme::APPLICATION)
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([apparence::mesures().largeur_min_editeur, 420.0])
-            .with_drag_and_drop(true);
-        apparence::barre_de_titre(fenetre)
+            .with_drag_and_drop(true)
     }
 
     /// Ouvre un fichier — en demandant d'abord d'enregistrer ce qui doit l'être.
@@ -1137,7 +1136,7 @@ impl Appli {
             return;
         };
         let t = &tr().themes;
-        let j = apparence::jetons(ctx);
+        let j = apparence::jetons();
         let m = apparence::mesures();
         let refus = refus_du_nom(nom.trim(), &self.themes, None);
         let mut issue = None;
@@ -1145,7 +1144,7 @@ impl Appli {
             .fill(j.fenetre)
             .stroke(Stroke::new(1.0, j.filet))
             .corner_radius(CornerRadius::same(m.arrondi_fenetre))
-            .shadow(apparence::ombre_de_fenetre(&j, m))
+            .shadow(apparence::ombre_de_fenetre(m))
             .inner_margin(Margin::same(20));
         let modal = egui::Modal::new(Id::unique("dialogue-du-nouveau-theme"))
             .frame(cadre)
@@ -3020,7 +3019,7 @@ impl Appli {
     /// s'ouvrant et en se fermant ; on l'élargit, ou on le referme, en tirant son bord.
     fn tiroir(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
+        let j = apparence::jetons();
         let ouverte = self
             .capture
             .as_ref()
@@ -3097,7 +3096,7 @@ impl Appli {
         let Some(m) = &mut self.masquage else {
             return;
         };
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let mut ouvert = true;
         let mut demande = None;
         egui::Panel::right("masquage-assiste")
@@ -3150,7 +3149,7 @@ impl Appli {
     }
 
     fn tiroir_des_tampons(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let mut ouvert = self.outil == Outil::Tampon;
         let (detourage, capture) = (self.reglages.detourer, self.capture.is_some());
         let tiroir = &mut self.tampons;
@@ -3244,7 +3243,7 @@ impl Appli {
         let Some(c) = &self.capture else {
             return;
         };
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         const AIR_DE_L_ETAT: f32 = 4.0;
         let rangee = ui.max_rect().shrink2(Vec2::new(flottant::MARGE, 0.0));
         let corps = apparence::mesures().etat;
@@ -3357,7 +3356,7 @@ impl Appli {
         const RETRAIT: f32 = 14.0;
         const NOM_MIN: f32 = 72.0;
         const POINT: f32 = 14.0;
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let police = egui::FontId::proportional(apparence::mesures().etat);
         let ecrire =
             |texte: String, couleur| ui.painter().layout_no_wrap(texte, police.clone(), couleur);
@@ -3455,7 +3454,7 @@ impl Appli {
     /// L'écran d'accueil : une zone où déposer, ou de quoi ouvrir et coller.
     fn accueil(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
+        let j = apparence::jetons();
         let ouvrir = ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::O));
         let coller = ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::V));
         let survol = ctx.input(|i| !i.raw.hovered_files.is_empty());
@@ -3537,7 +3536,9 @@ impl Appli {
 
     /// L'image, et ce que la souris y fait.
     fn toile(&mut self, ui: &mut egui::Ui) {
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
+        // Ce qui cerne la zone et l'annotation choisie est de l'accent du système (ADR 0065).
+        let accent = apparence::accent();
         self.zone_toile = Some(ui.max_rect());
         let Some(capture) = &mut self.capture else {
             self.accueil(ui);
@@ -3712,7 +3713,7 @@ impl Appli {
         }
         // Ce qui sera copié, cerné de l'accent (issue #83) ; pour recadrer, plus bas.
         if !recadre && !sur_l_ecran {
-            flottant::cerner(&peintre, affichee, j.accent, false);
+            flottant::cerner(&peintre, affichee, accent, false);
         }
 
         let vers_image = |pos: Pos2| {
@@ -3974,18 +3975,18 @@ impl Appli {
                 session.peindre(&peintre, (cadre, s), gardee, &montree);
             }
             let zone = sur_l_origine(cadre, s, gardee);
-            flottant::cerner(&peintre, zone, j.accent, true);
+            flottant::cerner(&peintre, zone, accent, true);
             for (centre, _) in flottant::poignees_dans(zone, toute) {
-                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+                flottant::poignee(&peintre, centre, flottant::POIGNEE, accent);
             }
         } else if recadre {
             let zone = sur_l_origine(cadre, s, edition.rognage_affiche());
             for bande in autour_de(affichee, zone) {
                 peintre.rect_filled(bande, 0.0, VOILE_DU_ROGNAGE);
             }
-            flottant::cerner(&peintre, zone, j.accent, true);
+            flottant::cerner(&peintre, zone, accent, true);
             for (centre, _) in flottant::poignees(zone, false) {
-                flottant::poignee(&peintre, centre, flottant::POIGNEE, j.accent);
+                flottant::poignee(&peintre, centre, flottant::POIGNEE, accent);
             }
         }
 
@@ -4035,7 +4036,7 @@ impl Appli {
                 &peintre.with_clip_rect(vue.intersect(toute)),
                 cadre,
                 s,
-                j.accent,
+                accent,
             );
         }
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
@@ -4050,7 +4051,7 @@ impl Appli {
                 coins.clone(),
                 Stroke::new(3.5, Color32::WHITE),
             ));
-            peintre.add(egui::Shape::closed_line(coins, Stroke::new(1.5, j.accent)));
+            peintre.add(egui::Shape::closed_line(coins, Stroke::new(1.5, accent)));
         }
         for &i in edition.selection() {
             if gabarit_seul.is_some() {
@@ -4070,7 +4071,7 @@ impl Appli {
             )
             .expand(3.0);
             peintre.rect_stroke(r, 3.0, Stroke::new(3.5, Color32::WHITE), StrokeKind::Middle);
-            peintre.rect_stroke(r, 3.0, Stroke::new(1.5, j.accent), StrokeKind::Middle);
+            peintre.rect_stroke(r, 3.0, Stroke::new(1.5, accent), StrokeKind::Middle);
             // Ce qu'agrandit une loupe : sa lentille, tirée loin de son détail, laisserait
             // croire qu'elle agrandit ce qu'elle couvre.
             if let Some(Annotation::Loupe { zone, .. }) =
@@ -4088,7 +4089,7 @@ impl Appli {
                     z.left_bottom(),
                     z.left_top(),
                 ];
-                peintre.add(egui::Shape::line(tour.to_vec(), Stroke::new(1.5, j.accent)));
+                peintre.add(egui::Shape::line(tour.to_vec(), Stroke::new(1.5, accent)));
                 peintre.extend(egui::Shape::dashed_line(
                     &tour,
                     Stroke::new(1.5, Color32::WHITE),
@@ -4107,7 +4108,7 @@ impl Appli {
                 .and_then(poignee)
         {
             let centre = cadre.min + Vec2::new(milieu.x * s, milieu.y * s);
-            peintre.circle(centre, 5.5, Color32::WHITE, Stroke::new(1.5, j.accent));
+            peintre.circle(centre, 5.5, Color32::WHITE, Stroke::new(1.5, accent));
         }
         // Les poignées d'étirement et de rotation (issue #48), d'après le dernier aperçu.
         if self.outil == Outil::Selection
@@ -4121,17 +4122,17 @@ impl Appli {
             let rotation = poignees.iter().find(|p| p.prise == Prise::Tourner);
             if let (Some(r), Some(g)) = (rotation, gabarit_de(d, selection)) {
                 let haut = vers_ecran(g.point(0.0, -1.0));
-                peintre.line_segment([haut, vers_ecran(r.point)], Stroke::new(1.5, j.accent));
+                peintre.line_segment([haut, vers_ecran(r.point)], Stroke::new(1.5, accent));
             }
             for p in &poignees {
                 let centre = vers_ecran(p.point);
                 match p.prise {
                     Prise::Etirer(hx, hy) if petit && (hx == 0 || hy == 0) => {}
                     Prise::Etirer(..) => {
-                        flottant::poignee(&peintre, centre, 10.0, j.accent);
+                        flottant::poignee(&peintre, centre, 10.0, accent);
                     }
                     Prise::Tourner | Prise::Bout(_) => {
-                        peintre.circle(centre, 5.0, Color32::WHITE, Stroke::new(1.5, j.accent));
+                        peintre.circle(centre, 5.0, Color32::WHITE, Stroke::new(1.5, accent));
                     }
                 }
             }
@@ -4176,7 +4177,7 @@ impl Appli {
                 let poses = &contour[..contour.len().saturating_sub(1)];
                 for (n, sommet) in poses.iter().enumerate() {
                     let rayon = if n == 0 && poses.len() >= 3 { 5.0 } else { 3.0 };
-                    peintre.circle(*sommet, rayon, Color32::WHITE, Stroke::new(1.5, j.accent));
+                    peintre.circle(*sommet, rayon, Color32::WHITE, Stroke::new(1.5, accent));
                 }
             }
         }
@@ -4321,7 +4322,7 @@ impl Appli {
     /// repères se rapportent ; `vue` : ce qu'on en garde, d'où partent les graduations.
     fn regles(&mut self, ui: &mut egui::Ui, toute: Rect, cadre: Rect, vue: Rect, s: f32) {
         let ctx = ui.ctx().clone();
-        let j = apparence::jetons(&ctx);
+        let j = apparence::jetons();
         let e = EPAISSEUR_DES_REGLES;
         let haut = Rect::from_min_max(
             Pos2::new(toute.min.x + e, toute.min.y),
@@ -4514,7 +4515,7 @@ impl Appli {
                 ui.label(
                     RichText::new(tr().editeur.aide_de_la_saisie)
                         .small()
-                        .color(apparence::jetons(ui.ctx()).texte_second),
+                        .color(apparence::jetons().texte_second),
                 );
                 if let Some(erreur) = &erreur {
                     composants::echec(ui, erreur);
@@ -4535,8 +4536,7 @@ impl Appli {
     /// Le bandeau des messages, en bas de la toile.
     fn bandeau(&mut self, ctx: &egui::Context) {
         if let Some(zone) = self.zone_toile {
-            let forme = composants::FormeDuBandeau::Pastille;
-            composants::bandeau(ctx, zone, &mut self.message, "editeur", forme);
+            composants::bandeau(ctx, zone, &mut self.message, "editeur");
         }
     }
 
@@ -4618,7 +4618,7 @@ impl Appli {
     }
 
     fn titre(&mut self, ctx: &egui::Context) {
-        let natif = chrome::natif();
+        let natif = appkit::natif();
         let titre = match &self.capture {
             // Sous macOS, la fenêtre d'un document porte son nom seul ; le point de ce qui
             // n'est pas enregistré est dans son bouton de fermeture.
@@ -4658,7 +4658,7 @@ impl Appli {
             self.clavier(&ctx);
         }
         plateforme::fondre_les_barres_de_titre();
-        let j = apparence::jetons(&ctx);
+        let j = apparence::jetons();
         // Le panneau et l'état flottent sur la toile, sans bande ni filet, sous les trois
         // systèmes (issue #83, ADR 0058). Sous macOS aussi, egui les dessine : AppKit garde la
         // barre de titre de la fenêtre et son document.
@@ -4683,7 +4683,7 @@ impl Appli {
                 .exact_size(flottant::HAUTEUR_ETAT)
                 .show_separator_line(false)
                 .frame(fond)
-                .show(ui, |ui| apparence::de_nuit(ui, |ui| self.etat(ui)));
+                .show(ui, |ui| self.etat(ui));
         }
         egui::CentralPanel::default()
             .frame(Frame::new().fill(j.toile))
@@ -7060,7 +7060,7 @@ mod tests {
     #[test]
     fn aucune_bande_ne_borde_la_toile() {
         let mut banc = Banc::ouvrir("sans-bande");
-        let j = apparence::jetons(&banc.ctx);
+        let j = apparence::jetons();
         assert_ne!(j.chrome, j.toile);
         banc.elargir(1280.0);
         let bandes: Vec<_> = banc
@@ -7108,7 +7108,7 @@ mod tests {
     fn un_pointille_de_l_accent_cerne_l_image() {
         let mut banc = Banc::ouvrir("pointille");
         banc.passe(vec![]);
-        let accent = apparence::jetons(&banc.ctx).accent;
+        let accent = apparence::accent();
         let image = banc.capture().image_a_l_ecran.unwrap();
         let traits: Vec<egui::Rect> = banc
             .formes
@@ -7173,7 +7173,7 @@ mod tests {
 
         /// Les poignées peintes à la dernière passe, par leur centre.
         fn poignees(&self) -> Vec<Pos2> {
-            let accent = apparence::jetons(&self.ctx).accent;
+            let accent = apparence::accent();
             self.rectangles()
                 .filter(|r| r.fill == egui::Color32::WHITE && r.stroke.color == accent)
                 .map(|r| r.rect.center())

@@ -41,6 +41,24 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Toute l'application est de nuit**
+([issue #89](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/89)). C'est la maquette A que
+tu as choisie, éditeur compris, sur le Mac, sur un PC et sous Linux :
+
+1. ouvre Capture-Craft : l'accueil a trois lignes, et dit en bas que le raccourci est prêt. Clique une
+   ligne n'importe où ;
+2. ouvre la bibliothèque. Sur le Mac, les boutons rouge, jaune et vert sont dans l'en-tête, à côté de
+   la recherche ; déplace la fenêtre en tirant cet en-tête, et double-clique dessus. Cherche, choisis
+   plusieurs captures, copie, glisse une capture vers une autre application ;
+3. ouvre les réglages : dix rubriques à gauche. Passe-les toutes ; change un interrupteur, une
+   glissière, et le filigrane, dont l'aperçu suit ;
+4. ouvre une capture dans l'éditeur : le fond et le tiroir sont de nuit aussi ;
+5. passe le système en thème clair : rien ne change. Seule la zone d'une capture prend encore ta
+   couleur d'accentuation.
+
+À me dire : si la nuit te gêne sur un bureau clair ou en plein jour, et si un réglage est devenu plus
+dur à trouver.
+
 **Les boutons sur un panneau bleu nuit, à la manière de RelyoHub**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). C'est la maquette A que
 tu as choisie, dans l'application :
@@ -1726,9 +1744,9 @@ Pour voir l'allure d'un autre système, quitte d'abord Capture-Craft, puis lance
 - PC, dans PowerShell :
   `$env:CAPTURE_CRAFT_SYSTEME='macos'; .\windows\capture-craft.exe`.
 
-Les valeurs possibles sont `macos`, `windows` ou `linux`. `CAPTURE_CRAFT_THEME=clair` ou
-`sombre` impose un thème. La police d'un autre système n'est pas cherchée : sur le Mac,
-l'allure de Windows s'écrit en Inter.
+Les valeurs possibles sont `macos`, `windows` ou `linux`. La police d'un autre système n'est pas
+cherchée : sur le Mac, l'allure de Windows s'écrit en Inter. Depuis l'issue #89, les couleurs sont
+les mêmes partout : il n'y a plus de thème à imposer.
 
 **Les étapes numérotées** (issue #17). Dans l'éditeur, l'outil **Numéro** — le cercle marqué
 1, avant-dernier de la barre, touche `N` — pose d'un clic une pastille numérotée : 1, puis 2, puis

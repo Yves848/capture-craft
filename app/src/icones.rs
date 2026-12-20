@@ -1783,13 +1783,12 @@ fn cote(p: &Pinceau, n: u8) {
 
 /// L'icône dessinée, rastérisée en masque d'encre : un carré de `points` points à la densité
 /// `densite`, un octet d'alpha par pixel, ligne après ligne. Ce que l'icône peint de son fond
-/// — le numéro en creux d'une étape — reste vide. C'est l'image modèle que reçoit AppKit
-/// quand aucun SF Symbol ne dit la chose (ADR 0024) : il la teinte lui-même.
+/// — le numéro en creux d'une étape — reste vide. De quoi mesurer une icône dans un test.
 ///
 /// egui découpe l'icône en triangles, l'anticrénelage compris (des franges dont l'alpha
 /// s'éteint) ; il suffit de les remplir, pixel par pixel, au centre de chacun.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
+#[cfg(test)]
+fn rasteriser(icone: Icone, points: f32, densite: f32) -> (usize, Vec<u8>) {
     use eframe::egui::{self, LayerId, epaint::Primitive};
     let ctx = egui::Context::default();
     ctx.set_pixels_per_point(densite);

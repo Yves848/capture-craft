@@ -377,8 +377,10 @@ pub static TEXTES: Textes = Textes {
     },
     accueil: Accueil {
         sous_titre: "Capture, annotate, keep, find.",
+        capturer_detail: "Freeze the screens, then draw the area",
+        editeur_detail: "Annotate an image, or paste one",
+        pret: |touche| format!("{touche} ready"),
         reessayer: "Try Again",
-        bibliotheque: |chemin| format!("Library: {chemin}"),
         bibliotheque_introuvable: |e| format!("Library not found: {e}"),
         configuration_illisible: |e| {
             format!("Configuration unreadable, no watermark is applied: {e}")
@@ -394,10 +396,8 @@ pub static TEXTES: Textes = Textes {
         icone_indisponible: |e| {
             format!("Icon unavailable ({e}): closing this window quits Capture-Craft.")
         },
-        reste_dans_la_barre_des_menus: "Capture-Craft stays in the menu bar: closing this \
-                                        window doesn't quit it.",
-        reste_dans_la_zone_de_notification: "Capture-Craft stays in the notification area: \
-                                             closing this window doesn't quit it.",
+        reste_dans_la_barre_des_menus: "Stays in the menu bar with this window closed",
+        reste_dans_la_zone_de_notification: "Stays in the notification area with this window closed",
         fermer_quitte: "Closing this window quits Capture-Craft.",
         capture_par: |capteur| format!("Capture: {capteur}"),
         densite_refusee: |e| format!("per-monitor scaling refused by the system: {e}"),
@@ -593,6 +593,9 @@ pub static TEXTES: Textes = Textes {
         ouvrir_dans_l_editeur: "Open in Editor",
         ouvrir_la_fenetre: "Open the library window — the bin is there",
         chercher: "Search",
+        chercher_court: "Search",
+        tout_choisir: "Select all",
+        corbeille: "Trash",
         lecture: "Reading…",
         sans_document_detail: "no document: its annotations can no longer be edited",
         nombre_de_captures: |n| match n {
@@ -763,7 +766,7 @@ pub static TEXTES: Textes = Textes {
             )
         },
         filigrane: "Watermark",
-        filigrane_pose_sur: "applied to the image that leaves Capture-Craft",
+        filigrane_pose_sur: "Applied to the image that leaves Capture-Craft.",
         refus: |refus| {
             format!("This setting doesn't apply — {refus}. The previous watermark stays in effect.")
         },
@@ -780,10 +783,8 @@ pub static TEXTES: Textes = Textes {
         a_la_copie: "On copy",
         a_la_copie_detail: "The image copied from the thumbnail, the library and the editor.",
         a_l_enregistrement: "On save",
-        a_l_enregistrement_detail: "The library image — the one carried off by drag and drop \
-                                    and by Finder or Explorer — and the exported image. An image \
-                                    already filed takes it when it is rewritten: saved, copied \
-                                    or dragged.",
+        a_l_enregistrement_detail: "The library image, and the exported image. An image already \
+                                    filed takes it when you save, copy or drag it.",
         pose_nulle_part: "The watermark isn't applied anywhere.",
         ni_texte_ni_logo: "The watermark has neither text nor logo: nothing is applied.",
         ce_qu_il_dit: "What it says",
@@ -832,7 +833,6 @@ pub static TEXTES: Textes = Textes {
             };
             format!("Preview on a made-up {l} × {h} pixel capture — {ou}")
         },
-        ne_s_applique_pas: |refus| format!("Doesn't apply: {refus}"),
         ancres: [
             "top left",
             "top",

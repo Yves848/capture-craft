@@ -99,8 +99,10 @@ mémoire. L'outil doit les deux.
   retaillent avec tous les outils, la barre se tient contre elle, et Espace tenu la déplace, les
   contrôles effacés (issue #87,
   [ADR 0064](adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)). La barre est
-  un panneau bleu nuit de deux rangées, le même que dans l'éditeur et sous les deux thèmes
-  ([ADR 0065](adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)). Les
+  un panneau bleu nuit de deux rangées, le même que dans l'éditeur
+  ([ADR 0065](adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)) ; toute
+  l'application est de nuit, quel que soit le thème du système (issue #89,
+  [ADR 0066](adr/0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md)). Les
   outils sont ceux de l'éditeur, moins le recadrage, que font les poignées. Seule la zone est
   écrite, jamais le reste de l'écran. Un échec laisse la session ouverte, avec ce qu'on y a
   annoté ; Échap demande avant de perdre une annotation. L'écran entier pris depuis le menu de

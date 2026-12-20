@@ -20,7 +20,7 @@ précédentes :
 | Vue | Français | Anglais | Pixels |
 |---|---|---|---|
 | L'éditeur, sur une capture annotée | [`editeur-fr.png`](../../site/actifs/images/captures/editeur-fr.png) | [`editeur-en.png`](../../site/actifs/images/captures/editeur-en.png) | 2560 × 1640 |
-| La bibliothèque | [`bibliotheque-fr.png`](../../site/actifs/images/captures/bibliotheque-fr.png) | [`bibliotheque-en.png`](../../site/actifs/images/captures/bibliotheque-en.png) | 2000 × 1400 |
+| La bibliothèque | [`bibliotheque-fr.png`](../../site/actifs/images/captures/bibliotheque-fr.png) | [`bibliotheque-en.png`](../../site/actifs/images/captures/bibliotheque-en.png) | 2160 × 1440 |
 | Les réglages, au filigrane | [`reglages-fr.png`](../../site/actifs/images/captures/reglages-fr.png) | [`reglages-en.png`](../../site/actifs/images/captures/reglages-en.png) | 2120 × 1400 |
 
 Ce sont des images à l'échelle 2 : sur une page, les afficher à la moitié de leur taille.
@@ -28,9 +28,9 @@ Ce sont des images à l'échelle 2 : sur une page, les afficher à la moitié de
 | Option | Ce qu'elle change |
 |---|---|
 | `--langue fr` ou `en` | Une seule langue |
-| `--vue editeur`, `bibliotheque` ou `reglages` | Une seule fenêtre |
-| `--theme sombre` | Le thème sombre ; les fichiers finissent alors par `-sombre.png` |
-| `--allure macos` ou `windows` | Les couleurs, la police et les mesures d'un autre système, dessinées ici ; les fichiers portent alors son nom |
+| `--vue editeur`, `bibliotheque`, `reglages` ou `accueil` | Une seule fenêtre ; l'accueil ne se fait que demandé, le site ne le montre pas |
+| `--rubrique 1` à `10` | Une autre page des réglages que le filigrane, par son rang ; son rang entre dans le nom du fichier |
+| `--allure macos` ou `windows` | La police et les mesures d'un autre système, dessinées ici ; les fichiers portent alors son nom |
 | `--sortie DOSSIER` | Un autre dossier que celui du site |
 
 Sans changement de l'application, les images refaites sont identiques à l'octet : `git status`

@@ -1,13 +1,8 @@
-//! Le chrome des fenêtres, décrit une fois (ADR 0024) : la barre d'outils — et ses menus,
-//! où l'éditeur range les réglages de l'outil (ADR 0041) —, le panneau de l'accueil. Chaque
-//! fenêtre décrit le sien à chaque passe, en données ; egui le dessine sous Windows et GNOME
-//! (l'allure de l'ADR 0021), et sous macOS ce sont les contrôles d'AppKit qui le réalisent
-//! (`appkit.rs`). Les clics reviennent dans les deux cas en [`Evenement`], que la fenêtre
-//! applique.
-//!
-//! La barre de l'éditeur fait exception : un panneau flottant de deux rangées ([`Controles`]), le
-//! même sous les trois systèmes et sur l'écran figé, qu'egui dessine aussi sous macOS
-//! (`flottant.rs`, ADR 0058, ADR 0065).
+//! Le chrome des fenêtres, décrit une fois (ADR 0024) : le panneau flottant de l'éditeur — et ses
+//! menus, où se rangent les réglages de l'outil (ADR 0041) —, la tête de la bibliothèque,
+//! l'accueil. Chaque fenêtre décrit le sien à chaque passe, en données ; egui le dessine, de nuit
+//! et de la même forme sous les trois systèmes (`flottant.rs`, ADR 0065, ADR 0066). Les clics
+//! reviennent en [`Evenement`], que la fenêtre applique.
 //!
 //! Une clé (`&'static str`) nomme chaque groupe : la fenêtre la donne en décrivant, et la
 //! retrouve dans l'événement. Une clé ne vit que dans sa fenêtre.
@@ -32,8 +27,7 @@ pub struct Article {
     /// Choisi : l'outil en main, le style en vigueur, une bascule enclenchée.
     pub actif: bool,
     pub permis: bool,
-    /// On l'emporte d'un glissé vers une autre application. AppKit ne sait pas glisser
-    /// depuis une barre d'outils : il ne le montre pas, et l'on glisse la capture elle-même.
+    /// On l'emporte d'un glissé vers une autre application.
     pub glissable: bool,
 }
 
@@ -87,7 +81,7 @@ pub struct Groupe {
     pub genre: Genre,
     pub articles: Vec<Article>,
     /// Le nom du menu où il se replie quand la barre dessinée manque de place (ADR 0041) :
-    /// les outils, dans une fenêtre étroite. La barre d'AppKit a son propre débordement.
+    /// les outils, dans une fenêtre étroite.
     pub repli: Option<String>,
 }
 
@@ -122,14 +116,6 @@ pub enum Element {
         /// Le nom de la confirmation (`composants::cle`) : le bouton montre une coche quand
         /// elle vient d'être donnée.
         confirmation: Option<&'static str>,
-    },
-    /// Le champ de recherche.
-    Recherche {
-        cle: &'static str,
-        texte: String,
-        invite: String,
-        /// Lui donner le clavier à cette passe (⌘F).
-        focaliser: bool,
     },
     /// Un bouton qui déroule des réglages : la couleur, le style (ADR 0041).
     Menu(Menu),
@@ -180,12 +166,20 @@ impl Section {
     }
 }
 
-/// La barre d'outils d'une fenêtre : ce qui se tient au début, au centre, et au bout.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Barre {
-    pub debut: Vec<Element>,
-    pub centre: Vec<Element>,
-    pub fin: Vec<Element>,
+/// La tête de la bibliothèque : la recherche, puis ce qu'on fait de la capture choisie.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tete {
+    pub recherche: Recherche,
+    pub gestes: Vec<Element>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recherche {
+    pub cle: &'static str,
+    pub texte: String,
+    pub invite: String,
+    /// Lui donner le clavier à cette passe (⌘F).
+    pub focaliser: bool,
 }
 
 /// Ce qu'on règle dans une section d'un menu.
@@ -214,7 +208,7 @@ pub enum Reglage {
     },
 }
 
-/// Une ligne du panneau de l'accueil : une icône, une phrase, parfois un bouton.
+/// Une ligne d'état de l'accueil : une icône, une phrase, parfois un bouton.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ligne {
     pub icone: Icone,
@@ -223,31 +217,33 @@ pub struct Ligne {
     pub bouton: Option<(&'static str, String)>,
 }
 
+/// Une action de l'accueil : une rangée entière, son icône devant.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BoutonDePanneau {
+pub struct Action {
     pub cle: &'static str,
-    pub texte: String,
-    pub icone: Option<Icone>,
-    pub principal: bool,
+    pub icone: Icone,
+    pub nom: String,
+    /// Ce qu'elle fait, ou ce qu'elle ouvre ; coupé s'il est trop long, et entier en bulle.
+    pub detail: String,
     pub raccourci: Option<String>,
+    /// La première, qu'on vient chercher : elle paraît choisie.
+    pub principale: bool,
 }
 
-/// Une fenêtre faite toute de chrome — l'accueil : un titre, des lignes, des boutons.
+/// L'accueil : un titre, des actions, ce qui a à se dire, et ce qui est prêt.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panneau {
     pub titre: String,
     pub sous_titre: String,
-    pub lignes: Vec<Ligne>,
-    /// Les boutons, dans l'ordre où on les lit sous macOS ; l'action principale au bout.
-    /// Windows et GNOME lisent la rangée à rebours, l'action principale en tête : le rendu
-    /// s'en charge.
-    pub boutons: Vec<BoutonDePanneau>,
-    /// Sous les boutons, en petit.
-    pub note: String,
-    /// Au-dessus des boutons, en petit : d'où vient la capture.
-    pub pied: String,
     /// Le bouton des réglages, en haut à droite : sa clé et son nom.
     pub reglages: Option<(&'static str, String)>,
+    pub actions: Vec<Action>,
+    /// Sous les actions : ce qui ne va pas, une mise à jour, des épingles. Vide le plus souvent.
+    pub lignes: Vec<Ligne>,
+    /// En bas à gauche, quand le raccourci répond ; en bulle, qui prend les captures.
+    pub pret: Option<(String, String)>,
+    /// En bas à droite : ce que devient l'application, la fenêtre fermée.
+    pub note: String,
 }
 
 /// Ce que le chrome a reçu.
@@ -261,85 +257,6 @@ pub enum Evenement {
     Texte { cle: &'static str, texte: String },
     /// La valeur du compteur `cle` a changé.
     Valeur { cle: &'static str, valeur: u32 },
-}
-
-/// Le chrome est-il fait des contrôles du système ? Sous macOS seulement, et quand
-/// l'allure est celle de macOS : `CAPTURE_CRAFT_SYSTEME` peut encore y montrer celle d'un
-/// autre système, dessinée.
-pub fn natif() -> bool {
-    cfg!(target_os = "macos") && apparence::systeme() == apparence::Systeme::MacOs
-}
-
-/// Le SF Symbol de macOS qui dit la même chose que l'icône dessinée, s'il y en a un. Ce
-/// qu'aucun symbole ne dit — une épaisseur, un style de cadre — garde l'icône dessinée.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn symbole(icone: Icone) -> Option<&'static str> {
-    Some(match icone {
-        Icone::Selection => "cursorarrow",
-        Icone::Fleche => "arrow.up.right",
-        Icone::Ligne => "line.diagonal",
-        Icone::Rectangle => "rectangle",
-        Icone::Ellipse => "circle",
-        Icone::Crayon => "pencil.tip",
-        Icone::Surligneur => "highlighter",
-        Icone::Texte => "character.textbox",
-        Icone::Masque => "mosaic",
-        Icone::MasquageAssiste => "wand.and.stars",
-        Icone::Numero => "1.circle",
-        Icone::Projecteur => "flashlight.on.fill",
-        Icone::Loupe => "plus.magnifyingglass",
-        Icone::Tampon => "seal",
-        Icone::TexteBulle => "text.bubble",
-        Icone::Cadre => "photo.artframe",
-        Icone::Rogner => "crop",
-        Icone::Ouvrir => "folder",
-        Icone::Enregistrer => "square.and.arrow.down",
-        Icone::Annuler => "arrow.uturn.backward",
-        Icone::Retablir => "arrow.uturn.forward",
-        Icone::Copier => "doc.on.doc",
-        Icone::Exporter => "square.and.arrow.up",
-        Icone::Supprimer => "trash",
-        Icone::TailleTexte(0) => "textformat.size.smaller",
-        Icone::TailleTexte(1) => "textformat.size",
-        Icone::TailleTexte(_) => "textformat.size.larger",
-        Icone::Aplat => "rectangle.fill",
-        Icone::Pixelisation => "checkerboard.rectangle",
-        Icone::ZoneRectangle => "rectangle.dashed",
-        Icone::ZoneEllipse => "circle.dashed",
-        Icone::ZoneLasso => "lasso",
-        Icone::ZoneLibre => "scribble",
-        Icone::EtapeRonde => "1.circle.fill",
-        Icone::EtapeCarree => "1.square.fill",
-        Icone::Image => "photo",
-        Icone::Coche => "checkmark",
-        Icone::Alerte => "exclamationmark.triangle",
-        Icone::Viseur => "viewfinder",
-        Icone::Fenetre => "macwindow",
-        Icone::Ecran => "display",
-        Icone::Glisser => "hand.draw",
-        Icone::Fermer => "xmark",
-        Icone::Chercher => "magnifyingglass",
-        Icone::Tiroir => "sidebar.left",
-        Icone::Reglages => "gearshape",
-        Icone::Theme => "paintpalette",
-        Icone::Moins => "minus",
-        Icone::Plus => "plus",
-        Icone::Phylactere => "bubble.left",
-        Icone::Aligner(0) => "align.horizontal.left",
-        Icone::Aligner(1) => "align.horizontal.center",
-        Icone::Aligner(2) => "align.horizontal.right",
-        Icone::Aligner(3) => "align.vertical.top",
-        Icone::Aligner(4) => "align.vertical.center",
-        Icone::Aligner(_) => "align.vertical.bottom",
-        Icone::Repartir(0) => "distribute.horizontal.center",
-        Icone::Repartir(_) => "distribute.vertical.center",
-        Icone::AlignementTexte(0) => "text.alignleft",
-        Icone::AlignementTexte(1) => "text.aligncenter",
-        Icone::AlignementTexte(_) => "text.alignright",
-        // Formes et queues de bulle, habillage, liens de loupe, références : le système n'a
-        // rien qui les dise ; l'icône dessinée les montre.
-        _ => return None,
-    })
 }
 
 // --- Le rendu par egui -----------------------------------------------------------------------
@@ -445,7 +362,7 @@ pub fn dessiner_controles(
     let jeu = (libre / entre_outils.max(1) as f32).clamp(0.0, JEU_DES_OUTILS);
     let sorties = largeur_flottante(&ctx, &panneau.sorties, replie);
     let mut evenements = Vec::new();
-    apparence::de_nuit(ui, |ui| {
+    {
         for (elements, rangee, jeu) in [
             (&panneau.outils, haut, jeu),
             (&panneau.reglages, bas, 0.0),
@@ -461,7 +378,7 @@ pub fn dessiner_controles(
                 },
             );
         }
-    });
+    }
     ControlesDessines {
         evenements,
         cadre,
@@ -502,8 +419,6 @@ fn largeur_flottante(ctx: &egui::Context, elements: &[Element], replie: bool) ->
             texte, raccourci, ..
         } => flottant::largeur_du_principal(ctx, texte, raccourci.as_deref()),
         Element::Menu(_) => flottant::LARGEUR_DE_MENU,
-        // Seule la barre de la bibliothèque a un champ de recherche.
-        Element::Recherche { .. } => 0.0,
     };
     elements.iter().map(un).sum::<f32>()
         + elements
@@ -546,11 +461,16 @@ fn element_flottant(
                     permis: a.permis,
                     ..flottant::Bouton::new(a.icone, &a.nom)
                 };
-                if bouton.montrer(ui).clicked() {
-                    evenements.push(Evenement::Clic {
-                        cle: groupe.cle,
-                        index,
-                    });
+                let mut reponse = bouton.montrer(ui);
+                let cle = groupe.cle;
+                if a.glissable && a.permis {
+                    reponse = reponse.interact(Sense::click_and_drag());
+                    if reponse.drag_started() {
+                        evenements.push(Evenement::Glisse { cle, index });
+                    }
+                }
+                if reponse.clicked() {
+                    evenements.push(Evenement::Clic { cle, index });
                 }
             }
         }
@@ -580,156 +500,86 @@ fn element_flottant(
             }
         }
         Element::Menu(menu) => menu_egui(ui, menu, evenements),
-        Element::Recherche { .. } => {}
     }
 }
 
-/// Dessine la barre d'outils de la bibliothèque, à l'allure du système, dans `ui`, la rangée
-/// que la fenêtre lui donne. Rend ce qu'elle a reçu.
-pub fn dessiner_barre(ui: &mut Ui, barre: &Barre) -> Vec<Evenement> {
-    let m = apparence::mesures();
-    let rangee = ui.max_rect();
-    // Sous macOS — dessiné —, la barre est aussi la barre de titre : ses vides déplacent la
-    // fenêtre, et les boutons de la fenêtre en occupent la gauche.
-    composants::barre_de_titre(ui, rangee);
-    let retrait_gauche = if m.barre_fondue {
-        plateforme::retrait_des_feux()
+/// Ce que la tête garde à la recherche, au moins, avant que l'action principale perde son nom.
+const RECHERCHE_MIN: f32 = 170.0;
+
+/// La hauteur d'une tête de fenêtre. Sous macOS, elle est aussi la barre de titre : ses tuiles
+/// s'alignent sur les boutons de la fenêtre.
+pub fn hauteur_de_tete() -> f32 {
+    if apparence::mesures().barre_fondue {
+        54.0
     } else {
-        m.marge_barre
+        62.0
+    }
+}
+
+/// La marge d'une fenêtre, à gauche et à droite de sa tête et de son pied.
+pub const MARGE_DE_FENETRE: f32 = 14.0;
+/// Le pied d'une fenêtre.
+pub const HAUTEUR_DE_PIED: f32 = 44.0;
+
+/// Dessine la tête de la bibliothèque dans `ui`, la rangée que la fenêtre lui donne : la
+/// recherche prend ce que les gestes laissent. Rend ce qu'elle a reçu.
+pub fn dessiner_tete(ui: &mut Ui, tete: &Tete) -> Vec<Evenement> {
+    let ctx = ui.ctx().clone();
+    let rangee = ui.max_rect();
+    // Sous macOS, la tête est aussi la barre de titre : ses vides déplacent la fenêtre, et les
+    // boutons de la fenêtre en occupent la gauche.
+    composants::barre_de_titre(ui, rangee);
+    let gauche = if apparence::mesures().barre_fondue {
+        plateforme::retrait_des_feux() + 4.0
+    } else {
+        MARGE_DE_FENETRE + 4.0
     };
-    let utile = Rect::from_x_y_ranges(
-        (rangee.left() + retrait_gauche)..=(rangee.right() - m.marge_barre),
-        rangee.y_range(),
-    );
+    let utile = rangee
+        .with_min_x(rangee.left() + gauche)
+        .with_max_x(rangee.right() - MARGE_DE_FENETRE);
+    let entre = 16.0;
+    let pleine = largeur_flottante(&ctx, &tete.gestes, false);
+    let replie = utile.width() - pleine - entre < RECHERCHE_MIN;
+    let largeur = largeur_flottante(&ctx, &tete.gestes, replie);
     let mut evenements = Vec::new();
-
-    // Le bout d'abord, de droite à gauche : le début en a besoin pour la largeur du champ
-    // de recherche.
-    let debut_droite = ui
-        .scope_builder(
-            UiBuilder::new()
-                .max_rect(utile)
-                .layout(Layout::right_to_left(Align::Center)),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                let mut precedent: Option<&Element> = None;
-                for element in barre.fin.iter().rev() {
-                    if let Some(p) = precedent {
-                        entre_elements(ui, p, element);
-                    }
-                    element_egui(ui, element, None, &mut evenements);
-                    precedent = Some(element);
-                }
-                ui.min_rect().left()
-            },
-        )
-        .inner;
-    let fin_gauche = ui
-        .scope_builder(
-            UiBuilder::new()
-                .max_rect(utile)
-                .layout(Layout::left_to_right(Align::Center)),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                let mut precedent: Option<&Element> = None;
-                for element in &barre.debut {
-                    if let Some(p) = precedent {
-                        entre_elements(ui, p, element);
-                    }
-                    let place = (debut_droite - ui.cursor().left() - 16.0).clamp(140.0, 320.0);
-                    element_egui(ui, element, Some(place), &mut evenements);
-                    precedent = Some(element);
-                }
-                ui.min_rect().right()
-            },
-        )
-        .inner;
-
-    // Le centre, centré dans la fenêtre tant que le début et le bout le permettent.
-    for element in &barre.centre {
-        let Element::Groupe(groupe) = element else {
-            continue;
-        };
-        let taille = composants::taille_de_groupe(groupe.articles.len());
-        let x = (rangee.center().x - taille.x / 2.0)
-            .min(debut_droite - 16.0 - taille.x)
-            .max(fin_gauche + 16.0);
-        let cadre = Rect::from_min_size(egui::pos2(x, rangee.center().y - taille.y / 2.0), taille);
-        ui.scope_builder(
-            UiBuilder::new()
-                .max_rect(cadre)
-                .layout(Layout::left_to_right(Align::Center)),
-            |ui| element_egui(ui, element, None, &mut evenements),
-        );
+    let debut = utile.right() - largeur;
+    ui.scope_builder(
+        UiBuilder::new()
+            .max_rect(utile.with_min_x(debut))
+            .layout(Layout::left_to_right(Align::Center)),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            rangee_flottante(ui, &tete.gestes, replie, 0.0, &mut evenements);
+        },
+    );
+    let r = &tete.recherche;
+    let champ = utile.with_max_x(debut - entre);
+    let mut saisi = r.texte.clone();
+    let reponse = composants::saisie_de_recherche(
+        ui,
+        champ,
+        &mut saisi,
+        Id::unique(("recherche", r.cle)),
+        &r.invite,
+        composants::Saisie {
+            loupe: 20.0,
+            police: egui::FontId::proportional(apparence::mesures().texte + 3.0),
+            fond: apparence::jetons().chrome,
+        },
+    );
+    if r.focaliser {
+        reponse.request_focus();
+    }
+    if reponse.has_focus() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        saisi.clear();
+    }
+    if saisi != r.texte {
+        evenements.push(Evenement::Texte {
+            cle: r.cle,
+            texte: saisi,
+        });
     }
     evenements
-}
-
-/// L'écart entre deux éléments de la barre : un peu d'air à côté de l'action principale,
-/// l'écart d'un groupe à l'autre ailleurs.
-fn entre_elements(ui: &mut Ui, a: &Element, b: &Element) {
-    if matches!(a, Element::Principal { .. }) || matches!(b, Element::Principal { .. }) {
-        ui.add_space(8.0);
-    } else {
-        composants::entre_groupes(ui);
-    }
-}
-
-fn element_egui(
-    ui: &mut Ui,
-    element: &Element,
-    place: Option<f32>,
-    evenements: &mut Vec<Evenement>,
-) {
-    match element {
-        Element::Groupe(groupe) => groupe_de_barre(ui, groupe, evenements),
-        Element::Principal {
-            cle,
-            icone,
-            texte,
-            detail,
-            raccourci,
-            permis,
-            confirmation,
-        } => {
-            let reponse = composants::bouton_principal_de_barre(
-                ui,
-                Some(*icone),
-                texte,
-                *permis,
-                raccourci.as_deref(),
-                Some(detail),
-                confirmation.map(composants::cle),
-            );
-            if reponse.clicked() {
-                evenements.push(Evenement::Clic { cle, index: 0 });
-            }
-        }
-        Element::Recherche {
-            cle,
-            texte,
-            invite,
-            focaliser,
-        } => {
-            let m = apparence::mesures();
-            let hauteur = if m.plateaux {
-                m.hauteur_plateau
-            } else {
-                m.hauteur_bouton
-            };
-            let largeur = place.unwrap_or(240.0);
-            let haut = ui.max_rect().center().y - hauteur / 2.0;
-            let champ = Rect::from_min_size(
-                egui::pos2(ui.cursor().left(), haut),
-                Vec2::new(largeur, hauteur),
-            );
-            ui.allocate_rect(champ, Sense::hover());
-            if let Some(texte) = champ_de_recherche(ui, champ, cle, texte, invite, *focaliser) {
-                evenements.push(Evenement::Texte { cle, texte });
-            }
-        }
-        Element::Menu(menu) => menu_egui(ui, menu, evenements),
-    }
 }
 
 /// Le menu où se replie un groupe : son article choisi au bouton, tous dans le menu.
@@ -781,7 +631,7 @@ fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
 /// comme une liste de mots. Ce sont les boutons de la barre, et le choix en cours s'y voit
 /// de même.
 fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>) {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     match reglage {
         Reglage::Groupe(groupe) => {
             for (r, rangee) in groupe.articles.chunks(TUILES_PAR_RANGEE).enumerate() {
@@ -860,191 +710,215 @@ fn section_egui(ui: &mut Ui, reglage: &Reglage, evenements: &mut Vec<Evenement>)
     }
 }
 
-/// Un champ de recherche dessiné ; rend son texte s'il a changé. Échap l'efface.
-pub fn champ_de_recherche(
-    ui: &mut Ui,
-    champ: Rect,
-    cle: &'static str,
-    texte: &str,
-    invite: &str,
-    focaliser: bool,
-) -> Option<String> {
-    let mut saisi = texte.to_owned();
-    let reponse = composants::champ_de_recherche(
-        ui,
-        champ,
-        &mut saisi,
-        Id::unique(("recherche", cle)),
-        invite,
-    );
-    if focaliser {
-        reponse.request_focus();
-    }
-    if reponse.has_focus() && ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
-        saisi.clear();
-    }
-    (saisi != texte).then_some(saisi)
-}
+/// La hauteur d'une action de l'accueil, et l'écart entre deux.
+const ACTION: f32 = 66.0;
+const ENTRE_ACTIONS: f32 = 2.0;
 
-fn groupe_de_barre(ui: &mut Ui, groupe: &Groupe, evenements: &mut Vec<Evenement>) {
-    let articles: Vec<composants::Article> = groupe
-        .articles
-        .iter()
-        .map(|a| {
-            composants::Article::new(a.icone, &a.nom)
-                .actif(a.actif)
-                .permis(a.permis)
-                .raccourci(a.raccourci.as_deref())
-        })
-        .collect();
-    let reponses = composants::groupe(ui, &articles, groupe.genre == Genre::Exclusif);
-    for (index, (reponse, article)) in reponses.into_iter().zip(&groupe.articles).enumerate() {
-        if article.glissable && article.permis {
-            let poignee = reponse.interact(Sense::click_and_drag());
-            if poignee.drag_started() {
-                evenements.push(Evenement::Glisse {
-                    cle: groupe.cle,
-                    index,
-                });
-            }
-            if poignee.clicked() {
-                evenements.push(Evenement::Clic {
-                    cle: groupe.cle,
-                    index,
-                });
-            }
-        } else if reponse.clicked() {
-            evenements.push(Evenement::Clic {
-                cle: groupe.cle,
-                index,
-            });
-        }
-    }
-}
-
-/// Dessine le panneau de l'accueil dans `ui`, toute la fenêtre. Rend aussi l'écart, en
-/// points, entre la dernière ligne et le bas du panneau — négatif quand elles se chevauchent :
-/// la fenêtre ne grandit pas d'elle-même avec ses lignes.
+/// Dessine l'accueil dans `ui`, toute la fenêtre. Rend aussi l'écart, en points, entre la
+/// dernière ligne et le pied — négatif quand elles se chevauchent : la fenêtre ne grandit pas
+/// d'elle-même avec ses lignes.
 pub fn dessiner_panneau(ui: &mut Ui, panneau: &Panneau) -> (Vec<Evenement>, f32) {
     let ctx = ui.ctx().clone();
-    let j = apparence::jetons(&ctx);
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let mut evenements = Vec::new();
-    let mut ecart = 0.0;
-    egui::Frame::new()
-        .fill(j.chrome)
-        .inner_margin(egui::Margin::same(22))
-        .show(ui, |ui| {
-            ui.set_min_size(ui.available_size());
-            ui.spacing_mut().item_spacing.y = 10.0;
-            // Les réglages, en haut à droite, comme le rouage d'une fenêtre de macOS ou de
-            // Windows 11 : dans un `Ui` à part, qui ne déplace rien d'autre.
-            if let Some((cle, nom)) = &panneau.reglages {
-                let coin = Rect::from_min_size(
-                    egui::pos2(ui.max_rect().right() - m.bouton.x, ui.max_rect().top()),
-                    m.bouton,
-                );
-                let mut rouage = ui.new_child(UiBuilder::new().max_rect(coin));
-                if composants::bouton_icone(&mut rouage, Icone::Reglages, false, true, nom, None)
-                    .clicked()
-                {
-                    evenements.push(Evenement::Clic { cle, index: 0 });
-                }
-            }
-            // L'icône de l'application en tête, comme une fenêtre « À propos » de macOS.
-            let icone = composants::icone_de_l_application(&ctx);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 14.0;
-                ui.add(egui::Image::new((icone.id(), Vec2::splat(52.0))));
-                ui.vertical(|ui| {
-                    ui.add_space(5.0);
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(
-                        RichText::new(&panneau.titre)
-                            .size(20.0)
-                            .family(egui::FontFamily::Name(apparence::GRAS.into()))
-                            .color(j.texte),
-                    );
-                    ui.label(RichText::new(&panneau.sous_titre).color(j.texte_second));
-                });
-            });
-            ui.add_space(6.0);
-            for ligne in &panneau.lignes {
-                ligne_egui(ui, ligne);
-                if let Some((cle, texte)) = &ligne.bouton {
-                    ui.horizontal(|ui| {
-                        ui.add_space(30.0);
-                        if composants::bouton_secondaire(ui, texte).clicked() {
-                            evenements.push(Evenement::Clic { cle, index: 0 });
-                        }
-                    });
-                }
-            }
-            let haut = ui.cursor().top();
-            let bas = ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                ui.label(RichText::new(&panneau.note).small().color(j.texte_second));
-                ui.add_space(4.0);
-                // Les boutons à droite ; l'action principale au bout de la rangée sous macOS,
-                // en tête sous Windows.
-                let rangee = Vec2::new(ui.available_width(), m.hauteur_bouton + 4.0);
-                ui.allocate_ui_with_layout(rangee, Layout::right_to_left(Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    // Ailleurs, la rangée se lit à rebours : la capture, l'éditeur, la
-                    // bibliothèque.
-                    let mut ordre: Vec<&BoutonDePanneau> = panneau.boutons.iter().collect();
-                    if !m.action_principale_au_bout {
-                        ordre.reverse();
+    let fenetre = ui.max_rect();
+    ui.painter().rect_filled(fenetre, 0.0, j.chrome);
+
+    // La tête : l'icône de l'application, son nom, et les réglages. Sous macOS, les boutons de
+    // la fenêtre sont au-dessus.
+    let haut = if m.barre_fondue { 46.0 } else { 16.0 };
+    composants::barre_de_titre(ui, fenetre.with_max_y(fenetre.top() + haut + 48.0));
+    let marge = 22.0;
+    let icone = Rect::from_min_size(fenetre.min + Vec2::new(marge, haut), Vec2::splat(48.0));
+    let image = composants::icone_de_l_application(&ctx);
+    egui::Image::new((image.id(), icone.size())).paint_at(ui, icone);
+    let x = icone.right() + 12.0;
+    let titre = ui
+        .painter()
+        .layout_no_wrap(panneau.titre.clone(), apparence::gras(19.0), j.texte);
+    let sous_titre = ui.painter().layout_no_wrap(
+        panneau.sous_titre.clone(),
+        egui::FontId::proportional(m.petit),
+        j.texte_second,
+    );
+    let y = icone.center().y - (titre.size().y + 2.0 + sous_titre.size().y) / 2.0;
+    let dessous = y + titre.size().y + 2.0;
+    ui.painter().galley(egui::pos2(x, y), titre, j.texte);
+    ui.painter()
+        .galley(egui::pos2(x, dessous), sous_titre, j.texte_second);
+    if let Some((cle, nom)) = &panneau.reglages {
+        let coin = Rect::from_min_size(
+            egui::pos2(
+                fenetre.right() - 20.0 - flottant::COTE,
+                icone.center().y - flottant::COTE / 2.0,
+            ),
+            Vec2::splat(flottant::COTE),
+        );
+        let mut place = ui.new_child(UiBuilder::new().max_rect(coin));
+        let bouton = flottant::Bouton::new(Icone::Reglages, nom);
+        if bouton.montrer(&mut place).clicked() {
+            evenements.push(Evenement::Clic { cle, index: 0 });
+        }
+    }
+    let filet = icone.bottom() + 14.0;
+    composants::filet(ui.painter(), fenetre.x_range(), filet);
+
+    let pied = fenetre.with_min_y(fenetre.bottom() - HAUTEUR_DE_PIED);
+    let milieu = Rect::from_min_max(
+        egui::pos2(fenetre.left() + 12.0, filet + 11.0),
+        egui::pos2(fenetre.right() - 12.0, pied.top()),
+    );
+    let bas = ui
+        .scope_builder(
+            UiBuilder::new()
+                .max_rect(milieu)
+                .layout(Layout::top_down(Align::Min)),
+            |ui| {
+                ui.spacing_mut().item_spacing.y = ENTRE_ACTIONS;
+                for action in &panneau.actions {
+                    if action_egui(ui, action).clicked() {
+                        evenements.push(Evenement::Clic {
+                            cle: action.cle,
+                            index: 0,
+                        });
                     }
-                    // De droite à gauche.
-                    for bouton in ordre.into_iter().rev() {
-                        let reponse = if bouton.principal {
-                            composants::bouton_principal(
-                                ui,
-                                bouton.icone,
-                                &bouton.texte,
-                                true,
-                                bouton.raccourci.as_deref(),
-                                None,
-                            )
-                        } else {
-                            composants::bouton_secondaire(ui, &bouton.texte)
-                        };
-                        if reponse.clicked() {
-                            evenements.push(Evenement::Clic {
-                                cle: bouton.cle,
-                                index: 0,
-                            });
-                        }
-                    }
-                });
-                ui.add_space(8.0);
-                ui.label(RichText::new(&panneau.pied).small().color(j.texte_second));
-            });
-            ecart = bas.response.rect.top() - haut;
-        });
-    (evenements, ecart)
+                }
+                ui.spacing_mut().item_spacing.y = 8.0;
+                if !panneau.lignes.is_empty() {
+                    ui.add_space(8.0);
+                }
+                for ligne in &panneau.lignes {
+                    ligne_egui(ui, ligne, &mut evenements);
+                }
+                ui.min_rect().bottom()
+            },
+        )
+        .inner;
+
+    // Le pied, par-dessus une dernière ligne qui déborderait le temps que la fenêtre grandisse.
+    poser_le_pied(ui.painter(), pied);
+    let petit = egui::FontId::proportional(m.petit);
+    let y = pied.center().y;
+    let mut gauche = pied.left() + marge;
+    if let Some((texte, detail)) = &panneau.pret {
+        ui.painter()
+            .circle_filled(egui::pos2(gauche + 3.5, y), 3.5, j.reussite);
+        let galee = ui
+            .painter()
+            .layout_no_wrap(texte.clone(), petit.clone(), j.reussite);
+        let place = Rect::from_min_size(
+            egui::pos2(gauche + 14.0, y - galee.size().y / 2.0),
+            galee.size(),
+        );
+        ui.painter().galley(place.min, galee, j.reussite);
+        ui.interact(place, ui.scope_id().with("pret"), Sense::hover())
+            .on_hover_text(detail);
+        gauche = place.right() + 16.0;
+    }
+    let largeur = pied.right() - marge - gauche;
+    let note = composants::ligne_coupee(&ctx, &panneau.note, petit, j.texte_second, largeur);
+    ui.painter().galley(
+        egui::pos2(
+            pied.right() - marge - note.size().x,
+            y - note.size().y / 2.0,
+        ),
+        note,
+        j.texte_second,
+    );
+    (evenements, pied.top() - bas)
 }
 
-/// Une ligne de l'accueil : une icône, un texte qui se replie.
-fn ligne_egui(ui: &mut Ui, ligne: &Ligne) {
-    let j = apparence::jetons(ui.ctx());
+/// Le fond du pied d'une fenêtre, un ton plus sombre, sous un filet.
+pub fn poser_le_pied(peintre: &egui::Painter, pied: Rect) {
+    peintre.rect_filled(pied, 0.0, apparence::jetons().toile);
+    composants::filet(peintre, pied.x_range(), pied.top());
+}
+
+/// Une action de l'accueil : sa tuile, son nom, ce qu'elle fait, et au bout sa touche ou le
+/// chevron de ce qui s'ouvre.
+fn action_egui(ui: &mut Ui, action: &Action) -> egui::Response {
+    let j = apparence::jetons();
+    let m = apparence::mesures();
+    let (cadre, reponse, t) = composants::rangee(ui, ACTION, 12, action.principale, &action.nom);
+    let ctx = ui.ctx().clone();
+    let peintre = ui.painter();
+    let tuile = Rect::from_center_size(
+        egui::pos2(cadre.left() + 11.0 + 22.0, cadre.center().y),
+        Vec2::splat(44.0),
+    );
+    flottant::tuile(peintre, tuile, action.icone, action.principale, t);
+    let bout = match &action.raccourci {
+        Some(touche) => {
+            let gauche = cadre.right() - 14.0 - flottant::largeur_de_la_touche(&ctx, touche);
+            flottant::touche(
+                peintre,
+                egui::pos2(gauche, cadre.center().y),
+                touche,
+                j.texte,
+            );
+            gauche
+        }
+        None => {
+            let pointe = egui::pos2(cadre.right() - 17.0, cadre.center().y);
+            let trait_ = egui::Stroke::new(1.6, j.texte_second);
+            let points = [(-2.5, -4.5), (2.0, 0.0), (-2.5, 4.5)];
+            peintre.line(
+                points.map(|(x, y)| pointe + Vec2::new(x, y)).to_vec(),
+                trait_,
+            );
+            pointe.x - 6.0
+        }
+    };
+    let x = tuile.right() + 14.0;
+    let largeur = bout - 12.0 - x;
+    let nom = composants::ligne_coupee(
+        &ctx,
+        &action.nom,
+        apparence::gras(m.texte + 1.5),
+        j.texte,
+        largeur,
+    );
+    let detail = composants::ligne_coupee(
+        &ctx,
+        &action.detail,
+        egui::FontId::proportional(m.petit + 0.5),
+        j.texte_second,
+        largeur,
+    );
+    let coupe = detail.elided;
+    let y = cadre.center().y - (nom.size().y + 3.0 + detail.size().y) / 2.0;
+    let dessous = y + nom.size().y + 3.0;
+    peintre.galley(egui::pos2(x, y), nom, j.texte);
+    peintre.galley(egui::pos2(x, dessous), detail, j.texte_second);
+    if coupe {
+        reponse.on_hover_text(&action.detail)
+    } else {
+        reponse
+    }
+}
+
+/// Une ligne d'état de l'accueil : une icône, un texte qui se replie, et son bouton dessous.
+fn ligne_egui(ui: &mut Ui, ligne: &Ligne, evenements: &mut Vec<Evenement>) {
+    let j = apparence::jetons();
     ui.horizontal_top(|ui| {
+        ui.add_space(24.0);
         ui.spacing_mut().item_spacing.x = 10.0;
-        let (carre, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
-        let couleur = if ligne.alerte {
-            j.erreur
+        let (carre, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+        let (teinte, encre) = if ligne.alerte {
+            (j.erreur, j.texte)
         } else {
-            j.texte_second
+            (j.texte_second, j.texte_second)
         };
-        icones::dessiner(ui.painter(), carre, ligne.icone, couleur, j.chrome, 0.0);
-        ui.add(
-            egui::Label::new(RichText::new(&ligne.texte).color(if ligne.alerte {
-                j.texte
-            } else {
-                j.texte_second
-            }))
-            .wrap(),
-        );
+        icones::dessiner(ui.painter(), carre, ligne.icone, teinte, j.chrome, 0.0);
+        ui.vertical(|ui| {
+            ui.add(egui::Label::new(RichText::new(&ligne.texte).color(encre)).wrap());
+            if let Some((cle, texte)) = &ligne.bouton
+                && composants::bouton_secondaire(ui, texte).clicked()
+            {
+                evenements.push(Evenement::Clic { cle, index: 0 });
+            }
+        });
     });
 }
 
@@ -1053,34 +927,39 @@ mod tests {
     use super::*;
     use egui::{Pos2, RawInput};
 
-    /// L'écart que laisse un accueil de la taille d'origine sous Windows avec ces lignes.
-    fn ecart(lignes: Vec<Ligne>) -> f32 {
-        let ctx = egui::Context::default();
-        apparence::installer(&ctx);
-        let panneau = Panneau {
+    /// Un accueil à trois actions, avec ces lignes.
+    fn accueil(lignes: Vec<Ligne>) -> Panneau {
+        let action = |cle, nom: &str, principale: bool| Action {
+            cle,
+            icone: Icone::Viseur,
+            nom: nom.into(),
+            detail: "xx".into(),
+            raccourci: principale.then(|| "⇧⌘4".to_owned()),
+            principale,
+        };
+        Panneau {
             titre: "Capture-Craft".into(),
             sous_titre: String::new(),
+            reglages: Some(("reglages", "Réglages".into())),
+            actions: vec![
+                action("capturer", "Capturer une zone", true),
+                action("bibliotheque", "Ouvrir la bibliothèque", false),
+                action("editeur", "Ouvrir l'éditeur", false),
+            ],
             lignes,
-            boutons: vec![BoutonDePanneau {
-                cle: "capturer",
-                texte: "Capturer".into(),
-                icone: None,
-                principal: true,
-                raccourci: None,
-            }],
+            pret: Some(("⇧⌘4 prêt".into(), "xx".into())),
             note: "xx".into(),
-            pied: "xx".into(),
-            reglages: None,
-        };
+        }
+    }
+
+    /// L'écart que laisse un accueil de la taille d'origine sous Windows avec ces lignes.
+    fn ecart(lignes: Vec<Ligne>) -> f32 {
+        let mut essai = Essai::new(560.0);
+        let panneau = accueil(lignes);
         let mut ecart = f32::NAN;
         // Deux passes : la première découvre les textes.
         for _ in 0..2 {
-            let entree = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(580.0, 378.0))),
-                ..RawInput::default()
-            };
-            let mut sortie = ctx.run_ui(entree, |ui| ecart = dessiner_panneau(ui, &panneau).1);
-            sortie.textures_delta.clear();
+            essai.peindre(Vec::new(), |ui| ecart = dessiner_panneau(ui, &panneau).1);
         }
         ecart
     }
@@ -1094,7 +973,7 @@ mod tests {
         }
     }
 
-    /// Une barre dessinée par egui, essayée comme par une personne : ce qu'on clique se
+    /// Un chrome dessiné par egui, essayé comme par une personne : ce qu'on clique se
     /// trouve par son nom, que l'accessibilité donne avec sa place.
     struct Essai {
         ctx: egui::Context,
@@ -1124,6 +1003,20 @@ mod tests {
 
         /// Une passe, le panneau en haut d'une fenêtre de 500 points.
         fn passe(&mut self, barre: &Controles, evenements: Vec<egui::Event>) -> ControlesDessines {
+            let mut dessinee = None;
+            let largeur = self.largeur;
+            self.peindre(evenements, |ui| {
+                let rangee = Vec2::new(largeur, flottant::HAUTEUR_OUTILS);
+                let rangee = Rect::from_min_size(Pos2::ZERO, rangee);
+                ui.scope_builder(UiBuilder::new().max_rect(rangee), |ui| {
+                    dessinee = Some(dessiner_controles(ui, barre, false));
+                });
+            });
+            dessinee.expect("la barre est dessinée")
+        }
+
+        /// Une passe de `dessiner` dans une fenêtre de 500 points de haut, et ce qu'elle a peint.
+        fn peindre(&mut self, evenements: Vec<egui::Event>, mut dessiner: impl FnMut(&mut Ui)) {
             let entree = RawInput {
                 screen_rect: Some(Rect::from_min_size(
                     Pos2::ZERO,
@@ -1132,15 +1025,7 @@ mod tests {
                 events: evenements,
                 ..RawInput::default()
             };
-            let mut dessinee = None;
-            let largeur = self.largeur;
-            let mut sortie = self.ctx.run_ui(entree, |ui| {
-                let rangee = Vec2::new(largeur, flottant::HAUTEUR_OUTILS);
-                let rangee = Rect::from_min_size(Pos2::ZERO, rangee);
-                ui.scope_builder(UiBuilder::new().max_rect(rangee), |ui| {
-                    dessinee = Some(dessiner_controles(ui, barre, false));
-                });
-            });
+            let mut sortie = self.ctx.run_ui(entree, |ui| dessiner(ui));
             sortie.textures_delta.clear();
             self.textes = sortie
                 .shapes
@@ -1182,7 +1067,6 @@ mod tests {
                         .collect()
                 })
                 .unwrap_or_default();
-            dessinee.expect("la barre est dessinée")
         }
 
         /// Assez de passes pour que la barre ait trouvé sa forme.
@@ -1209,9 +1093,18 @@ mod tests {
 
         /// Clique le contrôle de ce nom, et rend ce que la barre en a dit.
         fn cliquer(&mut self, barre: &Controles, nom: &str) -> Vec<Evenement> {
+            let mut recus = Vec::new();
+            for evenements in self.clic(nom) {
+                recus.extend(self.passe(barre, evenements).evenements);
+            }
+            recus
+        }
+
+        /// Ce que fait la souris pour cliquer le contrôle de ce nom, passe par passe.
+        fn clic(&self, nom: &str) -> [Vec<egui::Event>; 4] {
             let point = self
                 .place(nom)
-                .unwrap_or_else(|| panic!("« {nom} » n'est pas dans la barre"))
+                .unwrap_or_else(|| panic!("« {nom} » n'est pas montré"))
                 .center();
             let bouton = |pressed| egui::Event::PointerButton {
                 pos: point,
@@ -1219,16 +1112,12 @@ mod tests {
                 pressed,
                 modifiers: egui::Modifiers::NONE,
             };
-            let mut recus = Vec::new();
-            for evenements in [
+            [
                 vec![egui::Event::PointerMoved(point)],
                 vec![bouton(true)],
                 vec![bouton(false)],
                 Vec::new(),
-            ] {
-                recus.extend(self.passe(barre, evenements).evenements);
-            }
-            recus
+            ]
         }
     }
 
@@ -1468,18 +1357,185 @@ mod tests {
         );
     }
 
-    /// L'accueil dessiné par egui mesure ce que prennent ses lignes : une ligne repliée sur
-    /// plusieurs et son bouton, et un débordement sur le bas du panneau. C'est sur cette
-    /// mesure qu'il grandit — la mise à jour lui ajoute une ligne, un échec de `curl` la
-    /// replie.
+    /// L'accueil mesure ce que prennent ses lignes : une ligne repliée sur plusieurs et son
+    /// bouton, et un débordement sur le pied. C'est sur cette mesure qu'il grandit — la mise à
+    /// jour lui ajoute une ligne, un échec de `curl` la replie.
     #[test]
     fn l_ecart_de_l_accueil_mesure_ses_lignes() {
-        let trois: Vec<Ligne> = (0..3).map(|_| ligne("xx".into(), false)).collect();
-        let base = ecart(trois.clone());
-        let mut quatre = trois;
-        quatre.push(ligne("xx ".repeat(90), true));
-        let avec = ecart(quatre);
+        let une = vec![ligne("xx".into(), false)];
+        let base = ecart(une.clone());
+        assert!(ecart(Vec::new()) > base);
+        let mut deux = une;
+        deux.push(ligne("xx ".repeat(90), true));
+        let avec = ecart(deux);
         assert!(base - avec > 80.0, "{base} → {avec}");
         assert!(ecart((0..14).map(|_| ligne("xx".into(), false)).collect()) < 0.0);
+    }
+
+    /// Chaque action de l'accueil est une rangée entière, qu'on clique n'importe où ; les
+    /// réglages et le bouton d'une ligne d'état rendent leur clé à eux.
+    #[test]
+    fn chaque_rangee_de_l_accueil_rend_sa_cle() {
+        let panneau = accueil(vec![ligne("Version 2 à installer".into(), true)]);
+        let mut essai = Essai::new(560.0);
+        let passe = |essai: &mut Essai, evenements| {
+            let mut recus = Vec::new();
+            essai.peindre(evenements, |ui| recus = dessiner_panneau(ui, &panneau).0);
+            recus
+        };
+        for _ in 0..2 {
+            passe(&mut essai, Vec::new());
+        }
+        for (nom, cle) in [
+            ("Capturer une zone", "capturer"),
+            ("Ouvrir la bibliothèque", "bibliotheque"),
+            ("Ouvrir l'éditeur", "editeur"),
+            ("Réglages", "reglages"),
+            ("Installer", "installer"),
+        ] {
+            let mut recus = Vec::new();
+            for evenements in essai.clic(nom) {
+                recus.extend(passe(&mut essai, evenements));
+            }
+            assert_eq!(recus, [Evenement::Clic { cle, index: 0 }], "{nom}");
+        }
+        let rangee = essai.place("Ouvrir la bibliothèque").unwrap();
+        assert!(rangee.width() > 500.0, "{rangee:?}");
+    }
+
+    /// L'invite d'une recherche et ce qu'on y tape se centrent sur la loupe : egui pose le texte
+    /// d'un champ en haut de la place qu'il prend, plus haute que sa ligne.
+    #[test]
+    fn le_texte_de_la_recherche_se_centre_sur_la_loupe() {
+        for tape in ["", "journal"] {
+            let cadre = Rect::from_min_size(Pos2::new(20.0, 10.0), Vec2::new(300.0, 40.0));
+            let mut texte = tape.to_owned();
+            let ctx = egui::Context::default();
+            apparence::installer(&ctx);
+            let mut sortie = None;
+            for _ in 0..2 {
+                let mut rendu = ctx.run_ui(RawInput::default(), |ui| {
+                    let allure = composants::Saisie {
+                        loupe: 20.0,
+                        police: egui::FontId::proportional(16.0),
+                        fond: Color32::BLACK,
+                    };
+                    let id = egui::Id::unique("essai");
+                    composants::saisie_de_recherche(ui, cadre, &mut texte, id, "Chercher", allure);
+                });
+                rendu.textures_delta.clear();
+                sortie = Some(rendu);
+            }
+            let voulu = if tape.is_empty() { "Chercher" } else { tape };
+            let centre = sortie
+                .unwrap()
+                .shapes
+                .iter()
+                .find_map(|forme| match &forme.shape {
+                    egui::Shape::Text(t) if t.galley.text() == voulu => {
+                        Some(t.pos.y + t.galley.size().y / 2.0)
+                    }
+                    _ => None,
+                })
+                .expect("le texte est peint");
+            assert!(
+                (centre - cadre.center().y).abs() <= 1.0,
+                "« {voulu} » est à {centre}, la loupe à {}",
+                cadre.center().y
+            );
+        }
+    }
+
+    /// La tête de la bibliothèque : ses gestes ne débordent pas et la recherche garde sa place,
+    /// de la fenêtre la plus étroite à une large ; un geste se clique, et celui qui se glisse
+    /// rend les deux.
+    #[test]
+    fn la_tete_tient_et_rend_ses_gestes() {
+        let tete = Tete {
+            recherche: Recherche {
+                cle: "recherche",
+                texte: String::new(),
+                invite: "Chercher".into(),
+                focaliser: false,
+            },
+            gestes: vec![
+                Element::Groupe(Groupe::new(
+                    "annoter",
+                    Genre::Actions,
+                    vec![
+                        Article::new(Icone::Crayon, "Annoter"),
+                        Article::new(Icone::Glisser, "Glisser").glissable(),
+                        Article::new(Icone::Ouvrir, "Ouvrir"),
+                        Article::new(Icone::Supprimer, "Jeter").permis(false),
+                        Article::new(Icone::Exporter, "Exporter"),
+                    ],
+                )),
+                Element::Principal {
+                    cle: "copier",
+                    icone: Icone::Copier,
+                    texte: "Copier".into(),
+                    detail: "Copier".into(),
+                    raccourci: Some("Ctrl+C".into()),
+                    permis: true,
+                    confirmation: None,
+                },
+            ],
+        };
+        let passe = |essai: &mut Essai, evenements| {
+            let mut recus = Vec::new();
+            essai.peindre(evenements, |ui| {
+                let place = Vec2::new(ui.max_rect().width(), hauteur_de_tete());
+                let place = Rect::from_min_size(Pos2::ZERO, place);
+                ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                    recus = dessiner_tete(ui, &tete);
+                });
+            });
+            recus
+        };
+        for largeur in [480.0, 620.0, 1000.0, 2000.0] {
+            let mut essai = Essai::new(largeur);
+            for _ in 0..2 {
+                passe(&mut essai, Vec::new());
+            }
+            let copier = essai.place("Copier").unwrap();
+            let annoter = essai.place("Annoter").unwrap();
+            assert!(copier.right() <= largeur - MARGE_DE_FENETRE + 0.5);
+            assert!(annoter.left() > RECHERCHE_MIN, "{annoter:?} à {largeur}");
+            // Son nom s'écrit tant qu'il laisse sa place à la recherche. À 480 points, il se
+            // retire : c'est ce que les boutons de la fenêtre font à la plus étroite sous macOS.
+            let nommee = copier.width() > 2.0 * flottant::COTE;
+            assert_eq!(nommee, largeur > 500.0, "{copier:?} à {largeur}");
+        }
+        let mut essai = Essai::new(1000.0);
+        passe(&mut essai, Vec::new());
+        passe(&mut essai, Vec::new());
+        for (nom, attendu) in [("Annoter", Some(0)), ("Glisser", Some(1)), ("Jeter", None)] {
+            let mut recus = Vec::new();
+            for evenements in essai.clic(nom) {
+                recus.extend(passe(&mut essai, evenements));
+            }
+            let attendu: Vec<_> = attendu
+                .map(|index| Evenement::Clic {
+                    cle: "annoter",
+                    index,
+                })
+                .into_iter()
+                .collect();
+            assert_eq!(recus, attendu, "{nom}");
+        }
+        let [vers, presser, lacher, _] = essai.clic("Glisser");
+        let ici = essai.place("Glisser").unwrap().center();
+        let loin = vec![egui::Event::PointerMoved(ici + Vec2::new(0.0, 60.0))];
+        let mut recus = Vec::new();
+        for evenements in [vers, presser, loin, lacher] {
+            recus.extend(passe(&mut essai, evenements));
+        }
+        assert_eq!(
+            recus,
+            [Evenement::Glisse {
+                cle: "annoter",
+                index: 1
+            }]
+        );
     }
 }

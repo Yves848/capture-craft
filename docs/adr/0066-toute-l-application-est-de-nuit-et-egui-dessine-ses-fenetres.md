@@ -46,8 +46,9 @@ thème, et c'est egui qui les dessine.**
 - Les barres de titre que le système garde (l'éditeur, les fenêtres de Windows et de GNOME) lui sont
   demandées sombres.
 - Sous macOS, la bibliothèque, les réglages et l'accueil passent sous leur barre de titre : les
-  boutons de la fenêtre se tiennent dans la tête de nuit. `NSToolbar` et le panneau d'AppKit s'en
-  vont, les SF Symbols aussi.
+  boutons de la fenêtre se tiennent dans la tête de nuit. La barre d'outils et le panneau d'AppKit
+  s'en vont, les SF Symbols aussi. Reste une `NSToolbar` vide et invisible : c'est elle qui donne à
+  la barre de titre la hauteur où ces boutons se centrent.
 - Les réglages se rangent en dix rubriques, une par page.
 - L'accueil présente ses trois actions en lignes ; ce qui ne va pas s'y lit toujours.
 

@@ -156,7 +156,7 @@ impl Dialogue {
 
     /// Dessine le dialogue. Rend l'issue choisie, une fois.
     pub fn afficher(&mut self, ctx: &egui::Context, apercus: &mut Apercus) -> Option<Issue> {
-        let j = apparence::jetons(ctx);
+        let j = apparence::jetons();
         let m = apparence::mesures();
         let t = &tr().mode_operatoire;
         let largeur = 600.0;
@@ -165,12 +165,12 @@ impl Dialogue {
             .fill(j.fenetre)
             .stroke(Stroke::new(1.0, j.filet))
             .corner_radius(CornerRadius::same(m.arrondi_fenetre))
-            .shadow(apparence::ombre_de_fenetre(&j, m))
+            .shadow(apparence::ombre_de_fenetre(m))
             .inner_margin(egui::Margin::same(20));
         // Ni Échap ni un clic à côté ne le ferment : les légendes tapées se perdraient.
         egui::Modal::new(Id::unique("dialogue-du-mode-operatoire"))
             .frame(cadre)
-            .backdrop_color(Color32::from_black_alpha(if j.sombre { 90 } else { 40 }))
+            .backdrop_color(Color32::from_black_alpha(composants::VOILE_D_UN_DIALOGUE))
             .show(ctx, |ui| {
                 ui.set_width(largeur);
                 let en_cours = self.en_cours();
@@ -285,7 +285,7 @@ fn ligne(
     etape: &mut Etape,
     en_cours: bool,
 ) -> Option<i8> {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let m = apparence::mesures();
     let t = &tr().mode_operatoire;
     let mut geste = None;

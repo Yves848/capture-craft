@@ -35,10 +35,9 @@ use ccraft_coeur::{
     RectPx, SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
-use eframe::egui::{self, Frame, Vec2, ViewportCommand, ViewportId, WindowLevel};
+use eframe::egui::{self, Vec2, ViewportCommand, ViewportId, WindowLevel};
 
 use crate::apparence;
-use crate::appkit;
 use crate::appli::Appli;
 use crate::bibliotheque::{self, Bibliotheque, Entree, Recente};
 use crate::cadres::{self, Habillage};
@@ -67,14 +66,13 @@ use crate::volante::Volante;
 
 mod sur_l_ecran;
 
-/// La taille de l'accueil, en points : le texte de Windows et de GNOME est plus grand que
-/// celui de macOS, leurs boutons plus hauts. Une ligne de plus que sans filigrane, qui dit
-/// où il se pose.
+/// La taille de l'accueil, en points : trois actions, et rien à signaler. Le texte de Windows et
+/// de GNOME est plus grand que celui de macOS, dont les boutons de la fenêtre sont dans la tête.
 pub fn taille_de_l_accueil() -> [f32; 2] {
     match apparence::Systeme::choisi() {
-        apparence::Systeme::MacOs => [520.0, 356.0],
-        apparence::Systeme::Windows => [580.0, 378.0],
-        apparence::Systeme::Linux => [600.0, 388.0],
+        apparence::Systeme::MacOs => [520.0, 384.0],
+        apparence::Systeme::Windows => [560.0, 354.0],
+        apparence::Systeme::Linux => [580.0, 354.0],
     }
 }
 // Les clés du panneau de l'accueil (ADR 0024).
@@ -88,8 +86,7 @@ const RELANCER: &str = "relancer";
 const MONTRER: &str = "montrer";
 const DEVERROUILLER: &str = "deverrouiller";
 const ROUVRIR: &str = "rouvrir";
-/// L'écart que l'accueil dessiné par egui garde entre sa dernière ligne et le bas du
-/// panneau : quand ses lignes — une mise à jour, un message — ne laissent plus ce jour, la
+/// L'écart que l'accueil garde entre sa dernière ligne et son pied : quand ses lignes — une mise à jour, un message — ne laissent plus ce jour, la
 /// fenêtre grandit d'autant.
 const JOUR_DE_L_ACCUEIL: f32 = 12.0;
 /// Le temps qu'on laisse à la fenêtre principale pour disparaître avant de capturer : sans
@@ -2301,22 +2298,20 @@ impl Chaine {
 
     // --- Les vues ---------------------------------------------------------------------------
 
-    /// Le panneau de l'accueil : ce que l'application est, ce qui est prêt, et les trois
-    /// portes — la bibliothèque, l'éditeur, la capture.
+    /// L'accueil : les trois portes — la capture, la bibliothèque, l'éditeur —, puis ce qui ne va
+    /// pas ou attend un geste. Le raccourci prêt ne prend pas de ligne : il se lit en bas.
     fn panneau(&self) -> chrome::Panneau {
         let touche = raccourci::etiquette();
         let mut lignes = Vec::new();
         let verdict = &self.raccourcis.verdict;
-        lignes.push(chrome::Ligne {
-            icone: if verdict.est_pret() {
-                Icone::Coche
-            } else {
-                Icone::Alerte
-            },
-            texte: verdict.phrase(touche),
-            alerte: !verdict.est_pret(),
-            bouton: (!verdict.est_pret()).then(|| (REESSAYER, tr().accueil.reessayer.to_owned())),
-        });
+        if !verdict.est_pret() {
+            lignes.push(chrome::Ligne {
+                icone: Icone::Alerte,
+                texte: verdict.phrase(touche),
+                alerte: true,
+                bouton: Some((REESSAYER, tr().accueil.reessayer.to_owned())),
+            });
+        }
         self.lignes_des_prereglages(&mut lignes, verdict.est_pret());
         let mut ligne = |icone, alerte, texte: String| {
             lignes.push(chrome::Ligne {
@@ -2326,18 +2321,17 @@ impl Chaine {
                 bouton: None,
             })
         };
-        match &self.bibliotheque {
-            Ok(b) => ligne(
-                Icone::Ouvrir,
-                false,
-                (tr().accueil.bibliotheque)(&b.racine().display().to_string()),
-            ),
-            Err(e) => ligne(
-                Icone::Alerte,
-                true,
-                (tr().accueil.bibliotheque_introuvable)(e),
-            ),
-        }
+        let dossier = match &self.bibliotheque {
+            Ok(b) => b.racine().display().to_string(),
+            Err(e) => {
+                ligne(
+                    Icone::Alerte,
+                    true,
+                    (tr().accueil.bibliotheque_introuvable)(e),
+                );
+                String::new()
+            }
+        };
         if let Some(illisible) = self.configuration.illisible() {
             ligne(
                 Icone::Alerte,
@@ -2409,36 +2403,47 @@ impl Chaine {
             a.fermer_quitte
         };
         let c = &tr().commun;
+        let action = |cle, icone, nom: &str, detail: String| chrome::Action {
+            cle,
+            icone,
+            nom: nom.into(),
+            detail,
+            raccourci: None,
+            principale: false,
+        };
         chrome::Panneau {
             titre: "Capture-Craft".into(),
             sous_titre: a.sous_titre.into(),
-            lignes,
-            boutons: vec![
-                chrome::BoutonDePanneau {
-                    cle: BIBLIOTHEQUE,
-                    texte: c.ouvrir_la_bibliotheque.into(),
-                    icone: None,
-                    principal: false,
-                    raccourci: None,
-                },
-                chrome::BoutonDePanneau {
-                    cle: EDITEUR,
-                    texte: c.ouvrir_l_editeur.into(),
-                    icone: None,
-                    principal: false,
-                    raccourci: None,
-                },
-                chrome::BoutonDePanneau {
-                    cle: CAPTURER,
-                    texte: c.capturer_une_zone.into(),
-                    icone: Some(Icone::Viseur),
-                    principal: true,
-                    raccourci: Some(touche.to_owned()),
-                },
-            ],
-            note: note.into(),
-            pied: (a.capture_par)(&self.capteur.nom()),
             reglages: Some((REGLAGES, reglages::nom().to_owned())),
+            actions: vec![
+                chrome::Action {
+                    raccourci: Some(touche.to_owned()),
+                    principale: true,
+                    ..action(
+                        CAPTURER,
+                        Icone::Viseur,
+                        c.capturer_une_zone,
+                        a.capturer_detail.into(),
+                    )
+                },
+                action(
+                    BIBLIOTHEQUE,
+                    Icone::Ouvrir,
+                    c.ouvrir_la_bibliotheque,
+                    dossier,
+                ),
+                action(
+                    EDITEUR,
+                    Icone::Crayon,
+                    c.ouvrir_l_editeur,
+                    a.editeur_detail.into(),
+                ),
+            ],
+            lignes,
+            pret: verdict
+                .est_pret()
+                .then(|| ((a.pret)(touche), (a.capture_par)(&self.capteur.nom()))),
+            note: note.into(),
         }
     }
 
@@ -2511,36 +2516,17 @@ impl Chaine {
         let hauteur = ctx
             .input(|i| i.viewport().inner_rect)
             .map_or(ui.max_rect().height(), |r| r.height());
-        // Sous macOS, des vues d'AppKit posées sur la fenêtre, egui n'en peignant que le
-        // fond ; fenêtre introuvable, egui dessine tout.
-        let natifs = if chrome::natif() {
-            appkit::panneau(&ctx, Some(&panneau))
-        } else {
-            None
-        };
-        let evenements = match natifs {
-            Some(evenements) => {
-                let j = apparence::jetons(&ctx);
-                Frame::new()
-                    .fill(j.chrome)
-                    .show(ui, |ui| ui.set_min_size(ui.available_size()));
-                evenements
-            }
-            None => {
-                // Dessiné par egui, l'accueil ne grandit pas de lui-même avec ses lignes :
-                // il prend la hauteur que demande ce qu'il vient de dessiner, jamais moins que
-                // sa taille d'origine. AppKit, lui, mesure ses vues.
-                let (evenements, ecart) = chrome::dessiner_panneau(ui, &panneau);
-                let en_plus = (hauteur + JOUR_DE_L_ACCUEIL - ecart - taille_de_l_accueil()[1])
-                    .max(0.0)
-                    .ceil();
-                if (en_plus - self.hauteur_en_plus).abs() > 1.0 {
-                    self.hauteur_en_plus = en_plus;
-                    self.redimensionner_l_accueil(&ctx);
-                }
-                evenements
-            }
-        };
+        plateforme::fondre_les_barres_de_titre();
+        // L'accueil ne grandit pas de lui-même avec ses lignes : il prend la hauteur que demande ce
+        // qu'il vient de dessiner, jamais moins que sa taille d'origine.
+        let (evenements, ecart) = chrome::dessiner_panneau(ui, &panneau);
+        let en_plus = (hauteur + JOUR_DE_L_ACCUEIL - ecart - taille_de_l_accueil()[1])
+            .max(0.0)
+            .ceil();
+        if (en_plus - self.hauteur_en_plus).abs() > 1.0 {
+            self.hauteur_en_plus = en_plus;
+            self.redimensionner_l_accueil(&ctx);
+        }
         for evenement in evenements {
             match evenement {
                 Evenement::Clic { cle: REESSAYER, .. } => self.raccourcis.reessayer(),
@@ -2632,7 +2618,7 @@ impl eframe::App for Chaine {
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let j = apparence::jetons(ctx);
+        let j = apparence::jetons();
         plateforme::accorder_les_barres_de_titre(j.chrome, j.texte);
         self.accorder_les_raccourcis(ctx);
         if self.raccourcis.suivre_le_systeme() {
@@ -2682,10 +2668,6 @@ impl eframe::App for Chaine {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.fermeture_de_la_racine(&ctx);
-        // Les vues d'AppKit de l'accueil ne restent pas sur la vignette ni la sélection.
-        if chrome::natif() && !matches!(self.etat, Etat::Accueil) {
-            appkit::panneau(&ctx, None);
-        }
         match self.etat {
             Etat::Accueil => {
                 plateforme::en_carte(frame, None);

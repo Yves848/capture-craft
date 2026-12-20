@@ -259,7 +259,7 @@ impl Masquage {
     /// propositions par genre, le motif et le bouton *Masquer*. Il rappelle, quoi qu'il
     /// montre, que la lecture ne voit pas tout.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> Option<Demande> {
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let m = apparence::mesures();
         let t = &tr().masquage_assiste;
         let mut demande = None;
@@ -325,7 +325,7 @@ impl Masquage {
     /// La liste des propositions, par genre, chacune sa case ; une case par genre les coche
     /// toutes. Puis le motif, et le bouton qui masque.
     fn liste(&mut self, ui: &mut egui::Ui) -> Option<Demande> {
-        let j = apparence::jetons(ui.ctx());
+        let j = apparence::jetons();
         let m = apparence::mesures();
         let t = &tr().masquage_assiste;
         let Etat::Pret(propositions) = &self.etat else {

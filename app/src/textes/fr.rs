@@ -393,8 +393,10 @@ pub static TEXTES: Textes = Textes {
     },
     accueil: Accueil {
         sous_titre: "Capturer, annoter, conserver, retrouver.",
+        capturer_detail: "Fige les écrans, puis trace la zone",
+        editeur_detail: "Annoter une image, ou en coller une",
+        pret: |touche| format!("{touche} prêt"),
         reessayer: "Réessayer",
-        bibliotheque: |chemin| format!("Bibliothèque : {chemin}"),
         bibliotheque_introuvable: |e| format!("Bibliothèque introuvable : {e}"),
         configuration_illisible: |e| {
             format!("Configuration illisible, aucun filigrane n'est posé : {e}")
@@ -413,10 +415,8 @@ pub static TEXTES: Textes = Textes {
                  Capture-Craft."
             )
         },
-        reste_dans_la_barre_des_menus: "Capture-Craft reste dans la barre des menus : fermer \
-                                        cette fenêtre ne le quitte pas.",
-        reste_dans_la_zone_de_notification: "Capture-Craft reste dans la zone de notification : \
-                                             fermer cette fenêtre ne le quitte pas.",
+        reste_dans_la_barre_des_menus: "Reste dans la barre des menus, fenêtre fermée",
+        reste_dans_la_zone_de_notification: "Reste dans la zone de notification, fenêtre fermée",
         fermer_quitte: "Fermer cette fenêtre quitte Capture-Craft.",
         capture_par: |capteur| format!("Capture : {capteur}"),
         densite_refusee: |e| format!("densité par écran refusée par le système : {e}"),
@@ -624,6 +624,9 @@ pub static TEXTES: Textes = Textes {
         ouvrir_dans_l_editeur: "Ouvrir dans l'éditeur",
         ouvrir_la_fenetre: "Ouvrir la fenêtre de la bibliothèque — la corbeille y est",
         chercher: "Chercher",
+        chercher_court: "Chercher",
+        tout_choisir: "Tout choisir",
+        corbeille: "Corbeille",
         lecture: "Lecture…",
         sans_document_detail: "sans document : ses annotations ne se modifient plus",
         nombre_de_captures: |n| match n {
@@ -811,7 +814,7 @@ pub static TEXTES: Textes = Textes {
             )
         },
         filigrane: "Filigrane",
-        filigrane_pose_sur: "posé sur l'image qui sort de Capture-Craft",
+        filigrane_pose_sur: "Posé sur l'image qui sort de Capture-Craft.",
         refus: |refus| {
             format!(
                 "Ce réglage ne s'applique pas — {refus}. Le filigrane d'avant reste en vigueur."
@@ -830,10 +833,9 @@ pub static TEXTES: Textes = Textes {
         a_la_copie: "À la copie",
         a_la_copie_detail: "L'image copiée depuis la vignette, la bibliothèque et l'éditeur.",
         a_l_enregistrement: "À l'enregistrement",
-        a_l_enregistrement_detail: "L'image de la bibliothèque — celle qu'emportent le \
-                                    glisser-déposer et le Finder ou l'Explorateur — et l'image \
-                                    exportée. Une image déjà rangée le prend quand elle est \
-                                    réécrite : enregistrée, copiée ou glissée.",
+        a_l_enregistrement_detail: "L'image de la bibliothèque, et l'image exportée. Une image \
+                                    déjà rangée le prend quand on l'enregistre, la copie ou la \
+                                    glisse.",
         pose_nulle_part: "Le filigrane n'est posé nulle part.",
         ni_texte_ni_logo: "Le filigrane n'a ni texte ni logo : rien n'est posé.",
         ce_qu_il_dit: "Ce qu'il dit",
@@ -882,7 +884,6 @@ pub static TEXTES: Textes = Textes {
             };
             format!("Aperçu sur une capture inventée de {l} × {h} pixels — {ou}")
         },
-        ne_s_applique_pas: |refus| format!("Ne s'applique pas : {refus}"),
         ancres: [
             "en haut à gauche",
             "en haut",

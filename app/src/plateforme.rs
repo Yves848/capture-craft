@@ -123,10 +123,10 @@ pub fn retrait_des_feux() -> f32 {
     (if fin > 0.0 { fin } else { 79.0 }) + 13.0
 }
 
-/// Sous macOS, fond la barre de titre dans la barre d'outils des fenêtres qui le demandent
-/// — celles dont le contenu passe sous la barre de titre, l'éditeur et la bibliothèque : une
-/// barre d'outils vide, au style « unifié », donne à la barre de titre la hauteur de celle
-/// de macOS, 52 pt, et y centre les boutons de la fenêtre ; egui dessine la barre dessous.
+/// Sous macOS, fond la barre de titre dans la tête des fenêtres qui le demandent — celles dont le
+/// contenu passe sous la barre de titre : la bibliothèque, les réglages, l'accueil. Une barre
+/// d'outils vide, au style « unifié », donne à la barre de titre 52 points de haut, et y centre les
+/// boutons de la fenêtre ; egui dessine la tête dessous.
 /// Une fenêtre déjà fondue n'est pas reprise : l'appeler à chaque passe ne coûte presque
 /// rien.
 #[cfg(target_os = "macos")]

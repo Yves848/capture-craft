@@ -213,7 +213,7 @@ pub fn carte(
     sorte: Sorte,
 ) -> Gestes {
     let ctx = ui.ctx().clone();
-    let j = apparence::jetons(&ctx);
+    let j = apparence::jetons();
     let zone = Rect::from_min_size(ui.max_rect().min, dimensions.carte);
     let peintre = ui.painter().clone();
     let id = Id::unique(("vignette-carte", cle));
@@ -383,7 +383,7 @@ pub fn carte_de_lecture(
     pile: bool,
 ) -> Gestes {
     let ctx = ui.ctx().clone();
-    let j = apparence::jetons(&ctx);
+    let j = apparence::jetons();
     let zone = Rect::from_min_size(ui.max_rect().min, dimensions_de_la_lecture().carte);
     let peintre = ui.painter().clone();
     let id = Id::unique(("vignette-lecture", cle));
@@ -589,7 +589,7 @@ pub(crate) fn rond(ui: &mut Ui, id: Id, place: Rect, icone: Icone, nom: &str, t:
 /// Une ligne de texte sur une bande sombre, en bas de la carte : un message, ou la légende
 /// au survol. Un échec porte l'icône d'alerte. L'épingle s'en sert aussi.
 pub(crate) fn bandeau(ui: &Ui, carte: Rect, texte: &str, echec: bool, t: f32) {
-    let j = apparence::jetons(ui.ctx());
+    let j = apparence::jetons();
     let peintre = ui.painter();
     let icone = if echec { 14.0 } else { 0.0 };
     let largeur_max = carte.width() - 2.0 * RETRAIT - 20.0 - if echec { icone + 6.0 } else { 0.0 };
@@ -1068,7 +1068,7 @@ mod tests {
         let fils = |sorte| {
             let ctx = egui::Context::default();
             let (_, _, pleins) = passe_de(&ctx, vec![], None, true, sorte);
-            let accent = apparence::jetons(&ctx).accent;
+            let accent = apparence::jetons().accent;
             pleins
                 .into_iter()
                 .filter(|(r, couleur)| *couleur == accent && r.height() == FIL)

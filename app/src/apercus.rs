@@ -21,11 +21,11 @@ use eframe::egui::{self, TextureHandle, TextureOptions};
 use crate::bibliotheque::Signature;
 use crate::selection::verrou;
 
-/// Le plus grand aperçu, en pixels : deux pixels par point de la case où il s'affiche, pour
-/// rester net sur un écran Retina.
-pub const COTE_MAX: [u32; 2] = [344, 216];
+/// L'aperçu d'une capture, en pixels : deux par point de la plus grande case où il s'affiche, pour
+/// rester net sur un écran Retina. Une image plus petite donne un aperçu plus petit.
+pub const CADRE: [u32; 2] = [400, 250];
 /// Au-delà, les textures vues il y a le plus longtemps sont rendues.
-const TEXTURES_MAX: usize = 320;
+const TEXTURES_MAX: usize = 240;
 /// Une demande qu'aucune image n'a renouvelée depuis ce nombre d'images n'est plus à
 /// l'écran : on ne la lit pas.
 const OUBLI: u64 = 90;
@@ -251,7 +251,29 @@ fn travailler(
 fn lire(chemin: &Path) -> Result<ImageRvba, String> {
     let octets = std::fs::read(chemin).map_err(|e| e.to_string())?;
     let image = decoder_png(&octets).map_err(|e| e.to_string())?.image;
-    Ok(reduire_lisse(&image, COTE_MAX))
+    Ok(cadrer(&image, CADRE))
+}
+
+/// L'aperçu d'une image : elle remplit `cadre`, et ce qui en dépasse — à droite ou en bas — n'y est
+/// pas. Une capture se reconnaît à son coin haut gauche, et des cases pleines se parcourent mieux
+/// que des bandes de formes différentes. Jamais agrandie : une petite image reste entière.
+fn cadrer(image: &ImageRvba, cadre: [u32; 2]) -> ImageRvba {
+    let (l, h) = (image.largeur(), image.hauteur());
+    let echelle = (f64::from(cadre[0]) / f64::from(l))
+        .max(f64::from(cadre[1]) / f64::from(h))
+        .min(1.0);
+    let cote = |c: u32, max: u32| ((f64::from(c) / echelle).round() as u32).clamp(1, max);
+    let (largeur, hauteur) = (cote(cadre[0], l), cote(cadre[1], h));
+    let octets: Vec<u8> = image
+        .octets()
+        .chunks_exact(l as usize * 4)
+        .take(hauteur as usize)
+        .flat_map(|ligne| &ligne[..largeur as usize * 4])
+        .copied()
+        .collect();
+    let coin = ImageRvba::new(largeur, hauteur, octets).expect("le coin garde ses lignes entières");
+    // À la taille du cadre, pas à un pixel près : deux arrondis de suite en perdraient un.
+    reduire_a(&coin, [cadre[0].min(l), cadre[1].min(h)])
 }
 
 /// Réduit une image pour qu'elle tienne dans `cadre`, sans la déformer ni l'agrandir, en
@@ -265,8 +287,17 @@ pub fn reduire_lisse(image: &ImageRvba, cadre: [u32; 2]) -> ImageRvba {
     if echelle >= 1.0 {
         return image.clone();
     }
-    let lc = ((l as f64 * echelle).round() as u64).max(1);
-    let hc = ((h as f64 * echelle).round() as u64).max(1);
+    let cote = |c: u64| ((c as f64 * echelle).round() as u32).max(1);
+    reduire_a(image, [cote(l), cote(h)])
+}
+
+/// L'image à cette taille, plus petite que la sienne ou égale.
+fn reduire_a(image: &ImageRvba, taille: [u32; 2]) -> ImageRvba {
+    let (l, h) = (u64::from(image.largeur()), u64::from(image.hauteur()));
+    let (lc, hc) = (u64::from(taille[0]), u64::from(taille[1]));
+    if (lc, hc) == (l, h) {
+        return image.clone();
+    }
     let source = image.octets();
     let mut octets = Vec::with_capacity((lc * hc * 4) as usize);
     for y in 0..hc {
@@ -308,14 +339,43 @@ mod tests {
 
     #[test]
     fn un_apercu_tient_dans_son_cadre_sans_se_deformer_ni_grandir() {
-        let r = reduire_lisse(&unie(5120, 2880, [1, 2, 3, 255]), COTE_MAX);
+        let r = reduire_lisse(&unie(5120, 2880, [1, 2, 3, 255]), [344, 216]);
         assert_eq!((r.largeur(), r.hauteur()), (344, 194));
-        let r = reduire_lisse(&unie(400, 1600, [1, 2, 3, 255]), COTE_MAX);
+        let r = reduire_lisse(&unie(400, 1600, [1, 2, 3, 255]), [344, 216]);
         assert_eq!((r.largeur(), r.hauteur()), (54, 216));
         let petite = unie(30, 20, [1, 2, 3, 255]);
-        assert_eq!(reduire_lisse(&petite, COTE_MAX), petite);
-        let fil = reduire_lisse(&unie(9000, 1, [1, 2, 3, 255]), COTE_MAX);
+        assert_eq!(reduire_lisse(&petite, [344, 216]), petite);
+        let fil = reduire_lisse(&unie(9000, 1, [1, 2, 3, 255]), [344, 216]);
         assert_eq!((fil.largeur(), fil.hauteur()), (344, 1));
+    }
+
+    /// L'aperçu remplit son cadre depuis le coin haut gauche, sans déformer l'image : une capture
+    /// large perd sa droite, une haute son bas. Une petite reste entière.
+    #[test]
+    fn un_apercu_remplit_son_cadre_depuis_le_coin() {
+        let taille = |l, h| {
+            let r = cadrer(&unie(l, h, [1, 2, 3, 255]), CADRE);
+            [r.largeur(), r.hauteur()]
+        };
+        for (l, h) in [
+            (5120, 2880),
+            (2880, 1800),
+            (800, 9000),
+            (9000, 260),
+            (401, 251),
+        ] {
+            assert_eq!(taille(l, h), CADRE, "{l} × {h}");
+        }
+        assert_eq!(taille(300, 900), [300, 250]);
+        assert_eq!(taille(30, 20), [30, 20]);
+
+        // À gauche noire, à droite blanche : d'une image trois fois trop large, on voit le noir.
+        let (l, h) = (2400u32, 500u32);
+        let pixel = |x: u32| if x < 1000 { [0, 0, 0, 255] } else { [255; 4] };
+        let octets = (0..h).flat_map(|_| (0..l).flat_map(pixel)).collect();
+        let r = cadrer(&ImageRvba::new(l, h, octets).unwrap(), CADRE);
+        assert_eq!(r.pixel(0, 0), [0, 0, 0, 255]);
+        assert_eq!(r.pixel(CADRE[0] - 1, CADRE[1] - 1), [0, 0, 0, 255]);
     }
 
     /// Un filet d'un pixel dans une image réduite au quart ne disparaît pas : il pâlit.
@@ -329,7 +389,7 @@ mod tests {
             octets[i..i + 3].copy_from_slice(&[0, 0, 0]);
         }
         let image = ImageRvba::new(l, h, octets).unwrap();
-        let r = reduire_lisse(&image, COTE_MAX);
+        let r = reduire_lisse(&image, [344, 216]);
         assert_eq!((r.largeur(), r.hauteur()), (344, 216));
         let [v, _, _, a] = r.pixel(0, 100);
         assert_eq!(a, 255);

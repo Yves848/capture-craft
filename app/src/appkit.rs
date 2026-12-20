@@ -1,13 +1,16 @@
-//! Le chrome de macOS en contrôles AppKit (ADR 0024) : la barre d'outils d'une fenêtre et ses
-//! menus (ADR 0041), le panneau de l'accueil, l'alerte en feuille, et ce que la fenêtre dit de
-//! son document.
+//! Ce que l'application laisse à AppKit (ADR 0024, ADR 0066) : l'alerte en feuille, et ce que la
+//! fenêtre de l'éditeur dit de son document. Le reste de l'interface est dessiné.
 //!
-//! Chaque fenêtre décrit son chrome à chaque passe (`chrome.rs`) ; ce module le réalise
-//! dans la fenêtre de macOS qu'egui a montée, ne touche aux contrôles que lorsque la
-//! description change, et rend les clics reçus depuis la passe précédente. Quand la fenêtre
-//! de macOS reste introuvable, elles ne rendent rien (`None`), et l'appelant dessine le
-//! chrome avec egui : une fenêtre sans barre, ou une fermeture qui attend une alerte jamais
-//! posée, ne se verraient pas autrement. Hors de macOS, elles ne rendent jamais rien.
+//! Quand la fenêtre de macOS reste introuvable, l'alerte ne rend rien (`None`), et l'appelant la
+//! dessine avec egui : une fermeture qui attend une réponse à une alerte jamais posée ne se verrait
+//! pas autrement. Hors de macOS, rien n'est jamais posé.
+
+/// L'alerte et le document sont-ils ceux du système ? Sous macOS seulement, et quand l'allure est
+/// la sienne : `CAPTURE_CRAFT_SYSTEME` peut y montrer celle d'un autre, dessinée.
+pub fn natif() -> bool {
+    use crate::apparence::{Systeme, systeme};
+    cfg!(target_os = "macos") && systeme() == Systeme::MacOs
+}
 
 #[cfg(target_os = "macos")]
 mod mac;
@@ -20,16 +23,7 @@ mod ailleurs {
 
     use eframe::egui;
 
-    use crate::chrome::{Barre, Evenement, Panneau};
     use crate::composants::Reponse;
-
-    pub fn barre(_ctx: &egui::Context, _barre: &Barre) -> Option<Vec<Evenement>> {
-        None
-    }
-
-    pub fn panneau(_ctx: &egui::Context, _panneau: Option<&Panneau>) -> Option<Vec<Evenement>> {
-        None
-    }
 
     pub fn alerte(
         _ctx: &egui::Context,

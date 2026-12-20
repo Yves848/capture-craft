@@ -740,6 +740,21 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-61 — Toute l'application de nuit
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #89
+
+Le panneau de A-60 laissait le reste à l'ancienne allure : la bibliothèque et l'accueil en contrôles
+de macOS, les réglages en une longue page, l'éditeur à deux teintes. Yves a choisi, sur trois
+maquettes : « tout de nuit, et le fond et le tiroir de l'éditeur suivent »
+([ADR 0066](docs/adr/0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md)). Les
+réglages ont dix rubriques, l'accueil trois actions en lignes.
+**Reste** : les icônes « Réglages » et « Glisser » sont au trait, faute d'image en volume ; les
+images du site montrent l'ancienne allure jusqu'à la prochaine version publiée.
+
+**Vu marcher** : les gardes, chacune vue rouge ; sur l'écran virtuel du P720, les quatre fenêtres et
+les dix pages des réglages, dans les trois allures et les deux langues.
+
 ### A-60 — Des boutons sur un panneau de nuit, à la manière de RelyoHub
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87

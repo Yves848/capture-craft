@@ -340,13 +340,11 @@ impl Appli {
             au_dessus_du_bandeau = self.controles(ui, ecran);
         }
         self.suivre_les_tampons(&ctx);
-        let forme = composants::FormeDuBandeau::Pastille;
         composants::bandeau(
             &ctx,
             au_dessus_du_bandeau,
             &mut self.message,
             "sur-l-ecran",
-            forme,
         );
         self.saisie_de_texte(&ctx);
         self.confirmation(&ctx);
@@ -545,7 +543,7 @@ impl Appli {
                 evenements = chrome::dessiner_controles(ui, &barre, true).evenements;
             });
         self.appliquer_sur_l_ecran(&ctx, evenements);
-        apparence::de_nuit(ui, |ui| self.panneaux(ui.ctx(), ecran, zone, place));
+        self.panneaux(&ctx, ecran, zone, place);
         let pastille = self.pastille_sur_l_ecran(ui, ecran, zone, place);
         // Un message se lit en bas, au-dessus de ce qui s'y tient.
         let mut bas = ecran.bottom();
@@ -583,7 +581,7 @@ impl Appli {
         if !tampons && self.masquage.is_none() {
             return;
         }
-        let j = apparence::jetons(ctx);
+        let j = apparence::jetons();
         let libre_a_droite = ecran.right() - zone.right() >= zone.left() - ecran.left();
         let montrer =
             |nom: &str, largeur: f32, a_droite: bool, contenu: &mut dyn FnMut(&mut egui::Ui)| {

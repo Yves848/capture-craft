@@ -4,6 +4,9 @@
 //! préréglages (issue #34), et le filigrane : où il se pose — à la copie, à l'enregistrement
 //! —, ce qu'il dit — un texte, un logo —, son allure et sa place.
 //!
+//! Dix rubriques à gauche, une page à la fois (issue #89, ADR 0066) : tout à la suite, les
+//! derniers réglages ne se trouvaient pas. L'aperçu n'est là que pour le filigrane.
+//!
 //! Le raccourci d'un préréglage se choisit dans deux listes, pas en appuyant sur les touches
 //! (ADR 0035) : un raccourci hors des règles du § 6 ne s'y trouve pas, et un raccourci déjà
 //! enregistré n'a pas à être suspendu pour qu'on le choisisse.
@@ -30,32 +33,130 @@ use ccraft_coeur::{
     THEME_PAR_DEFAUT, Touche,
 };
 use eframe::egui::{
-    self, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke,
-    StrokeKind, TextEdit, TextureOptions, Vec2,
+    self, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, ScrollArea, Sense, Stroke,
+    StrokeKind, TextureOptions, UiBuilder, Vec2,
 };
 
-use crate::apparence::{self, Jetons};
+use crate::apparence;
 use crate::cadres::{self, ReglagesCadre, Style};
 use crate::composants::{self, Message};
 use crate::configuration::Partage;
 use crate::dialogues::{self, Demande, Dialogue, Place};
-use crate::icones::{self, Icone};
+use crate::flottant;
+use crate::formulaire::{
+    self, Echelle, avertir, bloc, glissiere, interrupteur, ligne, note, segments, separer, titre,
+};
+use crate::icones::Icone;
 use crate::langue::{self, Langue, Origine, tr};
 use crate::mise_a_jour::{self, Inactive, MiseAJour};
 use crate::modele::{Taille, palette};
+use crate::plateforme;
 use crate::raccourci::{self, Systeme};
 use crate::styles::refus_du_nom;
-use crate::textes;
+use crate::textes::{self, Textes};
 
 /// Le temps qu'on laisse passer après un changement avant d'écrire le fichier : un curseur
 /// qu'on fait glisser ne l'écrit pas à chaque image.
 const DELAI_D_ENREGISTREMENT: Duration = Duration::from_millis(600);
 /// La capture inventée de l'aperçu.
 const EXEMPLE: (u32, u32) = (1280, 800);
-const LARGEUR_DU_FORMULAIRE: f32 = 410.0;
-/// La colonne des noms de réglage : « Opacité », « Couleur »… tiennent aussi dans le texte
-/// plus grand de Windows et de GNOME.
-const LARGEUR_DES_ETIQUETTES: f32 = 72.0;
+/// La hauteur d'une rubrique ; la place de sa tuile avant son nom, et l'air après lui.
+const RUBRIQUE: f32 = 40.0;
+const AVANT_LE_NOM: f32 = 45.0;
+const APRES_LE_NOM: f32 = 8.0;
+/// L'air des rubriques, de part et d'autre de leur colonne.
+const AIR_DES_RUBRIQUES: f32 = 10.0;
+/// La largeur d'une page au plus, et celle du filigrane, qui laisse la place de son aperçu.
+const LARGEUR_D_UNE_PAGE: f32 = 560.0;
+const LARGEUR_DU_FILIGRANE: f32 = 374.0;
+const MARGE_DE_LA_PAGE: f32 = 22.0;
+/// La plus petite largeur de la fenêtre : le filigrane et son aperçu y tiennent.
+const LARGEUR_MIN: f32 = 940.0;
+
+/// La colonne des rubriques : plus large où le texte est plus grand, pour que le plus long de
+/// leurs noms y tienne.
+fn largeur_des_rubriques(m: &apparence::Mesures) -> f32 {
+    if m.texte > 13.0 { 264.0 } else { 240.0 }
+}
+
+/// Une page des réglages.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+enum Rubrique {
+    #[default]
+    Langue,
+    MisesAJour,
+    Captures,
+    Cadre,
+    ApresLaCapture,
+    Prereglages,
+    Themes,
+    Vignette,
+    Filigrane,
+    TexteReconnu,
+}
+
+impl Rubrique {
+    const TOUTES: [Rubrique; 10] = [
+        Rubrique::Langue,
+        Rubrique::MisesAJour,
+        Rubrique::Captures,
+        Rubrique::Cadre,
+        Rubrique::ApresLaCapture,
+        Rubrique::Prereglages,
+        Rubrique::Themes,
+        Rubrique::Vignette,
+        Rubrique::Filigrane,
+        Rubrique::TexteReconnu,
+    ];
+
+    fn nom(self) -> &'static str {
+        self.nom_dans(tr())
+    }
+
+    fn nom_dans(self, t: &'static Textes) -> &'static str {
+        let r = &t.reglages;
+        match self {
+            Rubrique::Langue => r.langue,
+            Rubrique::MisesAJour => t.mise_a_jour.titre,
+            Rubrique::Captures => r.captures,
+            Rubrique::Cadre => r.cadre_de_chaque_capture,
+            Rubrique::ApresLaCapture => r.apres_la_capture,
+            Rubrique::Prereglages => r.prereglages,
+            Rubrique::Themes => t.themes.groupe,
+            Rubrique::Vignette => r.vignette,
+            Rubrique::Filigrane => r.filigrane,
+            Rubrique::TexteReconnu => r.texte_reconnu,
+        }
+    }
+
+    /// Ce que règle la page, sous son nom.
+    fn detail(self) -> Option<&'static str> {
+        let r = &tr().reglages;
+        match self {
+            Rubrique::MisesAJour => Some(tr().mise_a_jour.detail),
+            Rubrique::ApresLaCapture => Some(r.apres_la_capture_detail),
+            Rubrique::Prereglages => Some(r.prereglages_detail),
+            Rubrique::Themes => Some(tr().themes.detail),
+            Rubrique::Filigrane => Some(r.filigrane_pose_sur),
+            _ => None,
+        }
+    }
+
+    fn icone(self) -> Icone {
+        match self {
+            Rubrique::Langue => Icone::Phylactere,
+            Rubrique::MisesAJour => Icone::Enregistrer,
+            Rubrique::Captures => Icone::Viseur,
+            Rubrique::Cadre => Icone::Cadre,
+            Rubrique::ApresLaCapture => Icone::CopierEtFermer,
+            Rubrique::Prereglages => Icone::Numero,
+            Rubrique::Themes => Icone::Theme,
+            Rubrique::Vignette => Icone::Fenetre,
+            Rubrique::Filigrane => Icone::Tampon,
+            Rubrique::TexteReconnu => Icone::Texte,
+        }
+    }
+}
 
 /// Le nom des réglages, comme chaque système nomme les siens.
 pub fn nom() -> &'static str {
@@ -86,6 +187,7 @@ fn vers_egui(c: Couleur) -> Color32 {
 
 pub struct FenetreDesReglages {
     ctx: egui::Context,
+    rubrique: Rubrique,
     configuration: Partage,
     mise_a_jour: MiseAJour,
     /// Ce que la chaîne sait des raccourcis des préréglages.
@@ -116,7 +218,8 @@ pub struct FenetreDesReglages {
     message: Option<Message>,
     /// Le dialogue qui choisit le logo du filigrane, ouvert.
     choix_du_logo: Option<Dialogue<()>>,
-    zone_apercu: Option<egui::Rect>,
+    /// La page, où se montrent les messages.
+    zone_de_la_page: Option<Rect>,
     fermer: bool,
 }
 
@@ -145,6 +248,7 @@ impl FenetreDesReglages {
         let brouillon = configuration.configuration();
         let mut fenetre = FenetreDesReglages {
             ctx: ctx.clone(),
+            rubrique: Rubrique::default(),
             propose: brouillon.clone(),
             generation,
             brouillon,
@@ -167,7 +271,7 @@ impl FenetreDesReglages {
             logo: None,
             message: None,
             choix_du_logo: None,
-            zone_apercu: None,
+            zone_de_la_page: None,
             fermer: false,
             configuration,
             mise_a_jour,
@@ -182,11 +286,13 @@ impl FenetreDesReglages {
     }
 
     pub fn fenetre() -> egui::ViewportBuilder {
-        egui::ViewportBuilder::default()
-            .with_title(textes::titre_de_fenetre(nom()))
-            .with_app_id(crate::plateforme::APPLICATION)
-            .with_inner_size([1060.0, 700.0])
-            .with_min_inner_size([820.0, 560.0])
+        apparence::barre_de_titre(
+            egui::ViewportBuilder::default()
+                .with_title(textes::titre_de_fenetre(nom()))
+                .with_app_id(plateforme::APPLICATION)
+                .with_inner_size([1060.0, 700.0])
+                .with_min_inner_size([LARGEUR_MIN, 580.0]),
+        )
     }
 
     /// Reprend la configuration en vigueur — à la réouverture de la fenêtre.
@@ -385,47 +491,26 @@ impl FenetreDesReglages {
             self.fermer = true;
         }
         self.suivre_la_configuration();
-        let j = apparence::jetons(&ctx);
-        let m = apparence::mesures();
-        let chrome = Frame::new().fill(j.chrome);
-        egui::Panel::top("titre-des-reglages")
-            .exact_size(m.hauteur_outils + 12.0)
-            .frame(chrome.inner_margin(Margin::symmetric(22, 0)))
-            .show(ui, |ui| {
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    let (carre, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                    icones::dessiner(ui.painter(), carre, Icone::Reglages, j.texte, j.chrome, 0.0);
-                    ui.label(
-                        RichText::new(nom())
-                            .font(apparence::gras(m.titre))
-                            .color(j.texte),
-                    );
-                });
-            });
-        egui::Panel::bottom("etat-des-reglages")
-            .exact_size(m.hauteur_etat)
-            .frame(chrome.inner_margin(Margin::symmetric(14, 0)))
-            .show(ui, |ui| self.etat(ui, &j));
-        egui::Panel::left("formulaire-des-reglages")
-            .exact_size(LARGEUR_DU_FORMULAIRE)
+        plateforme::fondre_les_barres_de_titre();
+        let j = apparence::jetons();
+        egui::Panel::left("rubriques-des-reglages")
+            .exact_size(largeur_des_rubriques(apparence::mesures()))
             .resizable(false)
-            .frame(chrome.inner_margin(Margin::symmetric(22, 14)))
-            .show(ui, |ui| {
-                ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| self.formulaire(ui, &j));
-            });
+            .frame(
+                Frame::new()
+                    .fill(j.chrome)
+                    .inner_margin(Margin::symmetric(AIR_DES_RUBRIQUES as i8, 0)),
+            )
+            .show(ui, |ui| self.rubriques(ui));
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(j.toile).inner_margin(Margin::same(22)))
-            .show(ui, |ui| self.apercu(ui, &j));
+            .frame(Frame::new().fill(j.toile))
+            .show(ui, |ui| self.page(ui));
 
         self.recevoir_le_logo(&ctx);
         self.appliquer();
         self.rafraichir_l_apercu();
-        if let Some(zone) = self.zone_apercu {
-            let forme = composants::FormeDuBandeau::Systeme;
-            composants::bandeau(&ctx, zone, &mut self.message, "reglages", forme);
+        if let Some(zone) = self.zone_de_la_page {
+            composants::bandeau(&ctx, zone, &mut self.message, "reglages");
         }
         if self.fermer && self.a_enregistrer.is_some() {
             self.enregistrer();
@@ -433,45 +518,145 @@ impl FenetreDesReglages {
         !self.fermer
     }
 
-    /// La barre d'état. Un échec s'y dit par l'icône d'alerte, le texte dans l'encre
-    /// ordinaire : le rouge du système ne se lit pas assez en texte.
-    fn etat(&self, ui: &mut egui::Ui, j: &Jetons) {
+    /// La colonne des rubriques, et dessous, où s'enregistrent les réglages.
+    fn rubriques(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons();
+        let m = apparence::mesures();
+        let colonne = ui.max_rect();
+        let haut = if m.barre_fondue { 48.0 } else { 20.0 };
+        composants::barre_de_titre(ui, colonne.with_max_y(colonne.top() + haut + 24.0));
+        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.add_space(haut);
+        let titre = ui
+            .painter()
+            .layout_no_wrap(nom().to_owned(), apparence::gras(19.0), j.texte);
+        let (cadre, reponse) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::hover());
+        reponse.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, nom()));
+        let place = cadre.left_center() + Vec2::new(9.0, -titre.size().y / 2.0);
+        ui.painter().galley(place, titre, j.texte);
+        ui.add_space(10.0);
+        for rubrique in Rubrique::TOUTES {
+            let choisie = self.rubrique == rubrique;
+            let nom = rubrique.nom();
+            let (rect, reponse, t) = composants::rangee(ui, RUBRIQUE, 10, choisie, nom);
+            let y = rect.center().y;
+            let tuile =
+                Rect::from_center_size(egui::pos2(rect.left() + 21.0, y), Vec2::splat(28.0));
+            flottant::tuile(ui.painter(), tuile, rubrique.icone(), choisie, t);
+            let police = if choisie {
+                apparence::gras(m.texte)
+            } else {
+                FontId::proportional(m.texte)
+            };
+            let x = rect.left() + AVANT_LE_NOM;
+            let largeur = rect.right() - APRES_LE_NOM - x;
+            let galee = composants::ligne_coupee(ui.ctx(), nom, police, j.texte, largeur);
+            ui.painter()
+                .galley(egui::pos2(x, y - galee.size().y / 2.0), galee, j.texte);
+            if reponse.clicked() {
+                self.rubrique = rubrique;
+            }
+        }
+        let pied = Rect::from_min_max(
+            egui::pos2(colonne.left() + 9.0, colonne.bottom() - 34.0),
+            egui::pos2(colonne.right() - 9.0, colonne.bottom() - 10.0),
+        );
+        if let Ok(texte) = self.etat() {
+            let petite = FontId::proportional(m.petit);
+            let largeur = pied.width();
+            let galee = composants::ligne_coupee(ui.ctx(), &texte, petite, j.texte_second, largeur);
+            let coupe = galee.elided;
+            let reponse = ui.interact(pied, ui.scope_id().with("etat"), Sense::hover());
+            reponse.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &texte));
+            ui.painter().galley(
+                pied.left_center() - Vec2::new(0.0, galee.size().y / 2.0),
+                galee,
+                j.texte_second,
+            );
+            if coupe {
+                reponse.on_hover_text(texte);
+            }
+        }
+    }
+
+    /// La page de la rubrique choisie. Ce qui empêche un réglage de s'appliquer ou de
+    /// s'enregistrer se lit en tête, quelle que soit la page.
+    fn page(&mut self, ui: &mut egui::Ui) {
+        let zone = ui.max_rect();
+        self.zone_de_la_page = Some(zone);
+        let dedans = zone.shrink2(Vec2::new(MARGE_DE_LA_PAGE, 0.0));
+        let filigrane = self.rubrique == Rubrique::Filigrane;
+        let largeur = if filigrane {
+            LARGEUR_DU_FILIGRANE
+        } else {
+            dedans.width().min(LARGEUR_D_UNE_PAGE)
+        };
+        let formulaire = dedans.with_max_x(dedans.left() + largeur);
+        // Jusqu'à la marge : la barre de défilement s'y tient, hors des blocs.
+        let defile = formulaire.with_max_x(formulaire.right() + MARGE_DE_LA_PAGE / 2.0);
+        ui.scope_builder(UiBuilder::new().max_rect(defile), |ui| {
+            ScrollArea::vertical()
+                .id_salt(self.rubrique)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.set_width(largeur);
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    ui.add_space(18.0);
+                    formulaire::tete(
+                        ui,
+                        self.rubrique.icone(),
+                        self.rubrique.nom(),
+                        self.rubrique.detail(),
+                    );
+                    ui.add_space(4.0);
+                    if let Err(echec) = self.etat() {
+                        bloc(ui, |ui| avertir(ui, &echec));
+                    }
+                    match self.rubrique {
+                        Rubrique::Langue => self.langue(ui),
+                        Rubrique::MisesAJour => self.mises_a_jour(ui),
+                        Rubrique::Captures => self.captures(ui),
+                        Rubrique::Cadre => self.cadre_d_office(ui),
+                        Rubrique::ApresLaCapture => self.apres_la_capture(ui),
+                        Rubrique::Prereglages => self.prereglages(ui),
+                        Rubrique::Themes => self.themes(ui),
+                        Rubrique::Vignette => self.vignette(ui),
+                        Rubrique::Filigrane => self.filigrane(ui),
+                        Rubrique::TexteReconnu => self.texte_reconnu(ui),
+                    }
+                    ui.add_space(22.0);
+                });
+        });
+        if filigrane {
+            let apercu = dedans.with_min_x(formulaire.right() + MARGE_DE_LA_PAGE);
+            ui.scope_builder(UiBuilder::new().max_rect(apercu), |ui| self.apercu(ui));
+        }
+    }
+
+    /// Où en sont les réglages : où ils s'enregistrent, ou ce qui l'empêche.
+    fn etat(&self) -> Result<String, String> {
         let r = &tr().reglages;
-        let (texte, echec, couleur) = if let Some(refus) = &self.refus {
-            ((r.refus)(refus), true, j.texte)
+        if let Some(refus) = &self.refus {
+            Err((r.refus)(refus))
         } else if let Some(echec) = &self.echec_d_enregistrement {
-            ((r.pas_enregistre)(echec), true, j.texte)
+            Err((r.pas_enregistre)(echec))
         } else if let Some(illisible) = self.configuration.illisible() {
-            ((r.rien_n_est_applique)(&illisible), true, j.texte)
+            Err((r.rien_n_est_applique)(&illisible))
         } else if self.a_enregistrer.is_some() {
-            (r.enregistrement.to_owned(), false, j.texte_second)
+            Ok(r.enregistrement.to_owned())
         } else {
             match self.configuration.fichier() {
-                Ok(fichier) => (
-                    (r.enregistres_dans)(&fichier.display().to_string()),
-                    false,
-                    j.texte_second,
-                ),
-                Err(e) => ((r.nulle_part)(&e), true, j.texte),
+                Ok(fichier) => Ok((r.enregistres_dans)(&fichier.display().to_string())),
+                Err(e) => Err((r.nulle_part)(&e)),
             }
-        };
-        let taille = apparence::mesures().etat;
-        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            if echec {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                let (carre, _) =
-                    ui.allocate_exact_size(Vec2::splat((taille + 3.0).round()), Sense::hover());
-                icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
-            }
-            ui.add(egui::Label::new(RichText::new(texte).size(taille).color(couleur)).truncate());
-        });
+        }
     }
 
     /// La langue de l'application : celle du système, ou une qu'on choisit. Elle prend au
     /// prochain lancement : la section dit laquelle sera prise, et pourquoi.
-    fn langue(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    fn langue(&mut self, ui: &mut egui::Ui) {
         let r = &tr().reglages;
-        groupe(ui, j, r.langue, None);
         let actif = self
             .brouillon
             .langue
@@ -480,35 +665,38 @@ impl FenetreDesReglages {
             .map_or(0, |rang| rang + 1);
         let mut choix = vec![r.langue_du_systeme];
         choix.extend(Langue::TOUTES.iter().map(|l| l.nom_propre()));
-        match segments(ui, j, "langue", &choix, actif) {
-            Some(0) => self.brouillon.langue = None,
-            Some(rang) => self.brouillon.langue = Some(Langue::TOUTES[rang - 1].code().to_owned()),
-            None => {}
-        }
-        // Ce que le prochain lancement prendra, d'après les langues du système lues à
-        // celui-ci : les changer d'ici là, c'est aussi changer la réponse.
-        let prise = langue::resoudre(
-            self.brouillon.langue.as_deref(),
-            langue::du_systeme_au_lancement(),
-        );
-        let nom = (r.nom_dans_la_phrase)(prise.langue);
-        match &prise.origine {
-            Origine::Choisie => {}
-            Origine::Systeme => note(ui, j, &(r.suit_le_systeme)(nom)),
-            Origine::ParDefaut => note(ui, j, &(r.par_defaut)(nom)),
-            Origine::Inconnue(code) => avertir(ui, j, &(r.langue_inconnue)(code, nom)),
-        }
-        if prise.langue != langue::courante() {
-            avertir(ui, j, r.au_prochain_lancement);
-        }
+        bloc(ui, |ui| {
+            match segments(ui, "langue", &choix, actif) {
+                Some(0) => self.brouillon.langue = None,
+                Some(rang) => {
+                    self.brouillon.langue = Some(Langue::TOUTES[rang - 1].code().to_owned())
+                }
+                None => {}
+            }
+            // Ce que le prochain lancement prendra, d'après les langues du système lues à
+            // celui-ci : les changer d'ici là, c'est aussi changer la réponse.
+            let prise = langue::resoudre(
+                self.brouillon.langue.as_deref(),
+                langue::du_systeme_au_lancement(),
+            );
+            let nom = (r.nom_dans_la_phrase)(prise.langue);
+            match &prise.origine {
+                Origine::Choisie => {}
+                Origine::Systeme => note(ui, &(r.suit_le_systeme)(nom)),
+                Origine::ParDefaut => note(ui, &(r.par_defaut)(nom)),
+                Origine::Inconnue(code) => avertir(ui, &(r.langue_inconnue)(code, nom)),
+            }
+            if prise.langue != langue::courante() {
+                avertir(ui, r.au_prochain_lancement);
+            }
+        });
     }
 
     /// La langue du texte reconnu (issue #35, ADR 0039) : celle que cherche le moteur du
     /// système, ou une qu'on choisit. Une langue écrite à la main dans la configuration, que
     /// le formulaire ne propose pas, y paraît sous son code : elle reste choisie.
-    fn texte_reconnu(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    fn texte_reconnu(&mut self, ui: &mut egui::Ui) {
         let r = &tr().reglages;
-        groupe(ui, j, r.texte_reconnu, None);
         let langue = &mut self.brouillon.texte_reconnu.langue;
         let mut codes: Vec<String> = Langue::TOUTES.iter().map(|l| l.code().to_owned()).collect();
         if let Some(autre) = langue.as_ref().filter(|c| !codes.contains(c)) {
@@ -526,62 +714,71 @@ impl FenetreDesReglages {
             .as_ref()
             .and_then(|code| codes.iter().position(|c| c == code))
             .map_or(0, |rang| rang + 1);
-        match segments(ui, j, "langue-du-texte", &choix, actif) {
-            Some(0) => *langue = None,
-            Some(rang) => *langue = codes.get(rang - 1).cloned(),
-            None => {}
-        }
-        let detail = if cfg!(target_os = "macos") {
-            r.langue_du_texte_macos
-        } else if cfg!(target_os = "windows") {
-            r.langue_du_texte_windows
-        } else {
-            r.langue_du_texte_linux
-        };
-        note(ui, j, detail);
-        if langue.is_some() {
-            note(ui, j, r.langue_du_texte_choisie);
-        }
+        bloc(ui, |ui| {
+            match segments(ui, "langue-du-texte", &choix, actif) {
+                Some(0) => *langue = None,
+                Some(rang) => *langue = codes.get(rang - 1).cloned(),
+                None => {}
+            }
+            let detail = if cfg!(target_os = "macos") {
+                r.langue_du_texte_macos
+            } else if cfg!(target_os = "windows") {
+                r.langue_du_texte_windows
+            } else {
+                r.langue_du_texte_linux
+            };
+            note(ui, detail);
+            if langue.is_some() {
+                note(ui, r.langue_du_texte_choisie);
+            }
+        });
     }
 
     /// Les mises à jour (ADR 0026) : le mode, ce que la mise à jour fait, et où elle en est.
-    fn mises_a_jour(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    fn mises_a_jour(&mut self, ui: &mut egui::Ui) {
         let m = &tr().mise_a_jour;
-        groupe(ui, j, m.titre, Some(m.detail));
         let rang = |mode| {
             ModeDeMiseAJour::TOUS
                 .iter()
                 .position(|m| *m == mode)
                 .unwrap_or(0)
         };
-        if let Some(choisi) = segments(
-            ui,
-            j,
-            "mise-a-jour",
-            &m.modes,
-            rang(self.brouillon.mise_a_jour),
-        ) {
-            self.brouillon.mise_a_jour = ModeDeMiseAJour::TOUS[choisi];
-        }
-        note(ui, j, m.modes_detail[rang(self.brouillon.mise_a_jour)]);
+        bloc(ui, |ui| {
+            if let Some(choisi) = segments(
+                ui,
+                "mise-a-jour",
+                &m.modes,
+                rang(self.brouillon.mise_a_jour),
+            ) {
+                self.brouillon.mise_a_jour = ModeDeMiseAJour::TOUS[choisi];
+            }
+            note(ui, m.modes_detail[rang(self.brouillon.mise_a_jour)]);
+        });
+        ui.add_space(8.0);
+        bloc(ui, |ui| self.etat_de_la_mise_a_jour(ui));
+    }
+
+    /// La version installée, où en est sa mise à jour, et de quoi la lancer.
+    fn etat_de_la_mise_a_jour(&mut self, ui: &mut egui::Ui) {
+        let m = &tr().mise_a_jour;
 
         let version = self.mise_a_jour.version().to_string();
         let etat = self.mise_a_jour.etat();
         match etat {
             mise_a_jour::Etat::Inactive(Inactive::Essai) => {
-                return note(ui, j, &(m.version_d_essai)(&version));
+                return note(ui, &(m.version_d_essai)(&version));
             }
             mise_a_jour::Etat::Inactive(Inactive::SansVersionPubliee) => {
-                return note(ui, j, &(m.sans_version_publiee)(&version));
+                return note(ui, &(m.sans_version_publiee)(&version));
             }
             _ => {}
         }
         match self.mise_a_jour.reelle() {
-            Some(reelle) => avertir(ui, j, &(m.version_simulee)(&version, &reelle.to_string())),
-            None => note(ui, j, &(m.version_installee)(&version)),
+            Some(reelle) => avertir(ui, &(m.version_simulee)(&version, &reelle.to_string())),
+            None => note(ui, &(m.version_installee)(&version)),
         }
         if self.configuration.illisible().is_some() {
-            avertir(ui, j, m.configuration_illisible);
+            avertir(ui, m.configuration_illisible);
         }
         let (texte, echec) = match &etat {
             mise_a_jour::Etat::Inactive(_) | mise_a_jour::Etat::Attente => {
@@ -597,9 +794,9 @@ impl FenetreDesReglages {
             }
         };
         if echec {
-            avertir(ui, j, &texte);
+            avertir(ui, &texte);
         } else {
-            note(ui, j, &texte);
+            note(ui, &texte);
         }
         ui.horizontal(|ui| {
             if matches!(etat, mise_a_jour::Etat::Installee(_)) {
@@ -634,7 +831,7 @@ impl FenetreDesReglages {
 
     /// Le cadre posé d'office sur chaque capture (issue #42) : un style de cadre de l'éditeur
     /// et les réglages que ce style montre dans l'éditeur.
-    fn cadre_d_office(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    fn cadre_d_office(&mut self, ui: &mut egui::Ui) {
         let r = &tr().reglages;
         let mut choisis = match &self.brouillon.cadre {
             Some(cadre) => ReglagesCadre::d_office(cadre),
@@ -643,23 +840,14 @@ impl FenetreDesReglages {
                 ..self.memoire.cadre.clone()
             },
         };
-        section(ui, j, r.cadre_de_chaque_capture);
-        // Six styles ne tiennent pas sur une ligne de la colonne : deux rangées de trois. Le
-        // fond dégradé n'y est pas : la configuration ne le connaît pas.
-        let rang = Style::D_OFFICE
-            .iter()
-            .position(|s| *s == choisis.style)
-            .unwrap_or(0);
-        for debut in [0, 3] {
-            let actif = rang.checked_sub(debut).filter(|n| *n < 3);
-            if let Some(n) = segments(
-                ui,
-                j,
-                &format!("style-du-cadre-{debut}"),
-                &r.styles_du_cadre[debut..debut + 3],
-                actif.unwrap_or(usize::MAX),
-            ) {
-                let style = Style::D_OFFICE[debut + n];
+        bloc(ui, |ui| {
+            // Le fond dégradé n'y est pas : la configuration ne le connaît pas.
+            let rang = Style::D_OFFICE
+                .iter()
+                .position(|s| *s == choisis.style)
+                .unwrap_or(0);
+            if let Some(n) = segments(ui, "style-du-cadre", &r.styles_du_cadre, rang) {
+                let style = Style::D_OFFICE[n];
                 choisis = if choisis.style == Style::Aucun {
                     ReglagesCadre {
                         style,
@@ -669,82 +857,82 @@ impl FenetreDesReglages {
                     choisis.vers(style)
                 };
             }
-        }
-        let style = choisis.style;
-        if style != Style::Aucun {
-            note(ui, j, style.description());
-            let options = style.options();
-            if options.taille {
-                let tailles = [style.taille(0), style.taille(1), style.taille(2)];
-                let actuelle = Taille::TOUTES
-                    .iter()
-                    .position(|t| *t == choisis.taille)
-                    .unwrap_or(1);
-                if let Some(n) = segments(ui, j, "taille-du-cadre", &tailles, actuelle) {
-                    choisis.taille = Taille::TOUTES[n];
-                }
-            }
-            if options.couleur {
-                ui.horizontal(|ui| {
-                    etiquette(ui, j, r.couleur);
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (nom, couleur) in cadres::palette_du_cadre() {
-                        if composants::pastille(
-                            ui,
-                            vers_egui(couleur),
-                            choisis.couleur == couleur,
-                            nom,
-                        )
-                        .clicked()
-                        {
-                            choisis.couleur = couleur;
-                        }
+            let style = choisis.style;
+            if style != Style::Aucun {
+                note(ui, style.description());
+                let options = style.options();
+                if options.taille {
+                    separer(ui);
+                    let tailles = [style.taille(0), style.taille(1), style.taille(2)];
+                    let actuelle = Taille::TOUTES
+                        .iter()
+                        .position(|t| *t == choisis.taille)
+                        .unwrap_or(1);
+                    if let Some(n) = segments(ui, "taille-du-cadre", &tailles, actuelle) {
+                        choisis.taille = Taille::TOUTES[n];
                     }
-                });
-            }
-            let o = &tr().outils;
-            if options.coins {
-                ui.checkbox(&mut choisis.coins, o.coins_arrondis);
-            }
-            if options.fond {
-                ui.checkbox(&mut choisis.fond_blanc, o.fond_blanc);
-            }
-            if options.relief {
-                ui.checkbox(&mut choisis.creux, o.en_creux);
-            }
-            if options.cotes {
-                for (rang, nom) in o.cotes_dechires.iter().enumerate() {
-                    ui.checkbox(&mut choisis.cotes[rang], *nom);
                 }
-                // Une déchirure a un côté au moins : le dernier ne se décoche pas.
-                if !choisis.cotes.contains(&true) {
-                    choisis.cotes = self.memoire.cadre.cotes;
+                if options.couleur {
+                    separer(ui);
+                    ligne(ui, r.couleur, |ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        for (nom, couleur) in cadres::palette_du_cadre() {
+                            if composants::pastille(
+                                ui,
+                                vers_egui(couleur),
+                                choisis.couleur == couleur,
+                                nom,
+                            )
+                            .clicked()
+                            {
+                                choisis.couleur = couleur;
+                            }
+                        }
+                    });
                 }
+                let o = &tr().outils;
+                if options.coins {
+                    separer(ui);
+                    interrupteur(ui, &mut choisis.coins, o.coins_arrondis, None);
+                }
+                if options.fond {
+                    separer(ui);
+                    interrupteur(ui, &mut choisis.fond_blanc, o.fond_blanc, None);
+                }
+                if options.relief {
+                    separer(ui);
+                    interrupteur(ui, &mut choisis.creux, o.en_creux, None);
+                }
+                if options.cotes {
+                    for (rang, nom) in o.cotes_dechires.iter().enumerate() {
+                        separer(ui);
+                        interrupteur(ui, &mut choisis.cotes[rang], nom, None);
+                    }
+                    // Une déchirure a un côté au moins : le dernier ne se décoche pas.
+                    if !choisis.cotes.contains(&true) {
+                        choisis.cotes = self.memoire.cadre.cotes;
+                    }
+                }
+                self.memoire.cadre = choisis.clone();
             }
-            self.memoire.cadre = choisis.clone();
-        }
-        note(ui, j, r.cadre_de_chaque_capture_detail);
+        });
+        note(ui, r.cadre_de_chaque_capture_detail);
         self.brouillon.cadre = choisis.vers_la_configuration();
     }
 
-    /// Ce qui suit chaque capture, et les préréglages (issue #34, ADR 0035).
-    fn apres_la_capture(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    /// Ce qui suit chaque capture (issue #34, ADR 0035).
+    fn apres_la_capture(&mut self, ui: &mut egui::Ui) {
         let r = &tr().reglages;
-        groupe(ui, j, r.apres_la_capture, Some(r.apres_la_capture_detail));
-        section(ui, j, &(r.chaque_capture)(raccourci::etiquette()));
-        cases_des_actions(ui, j, &mut self.brouillon.apres_capture);
-        note(ui, j, r.chaque_capture_detail);
+        titre(ui, &(r.chaque_capture)(raccourci::etiquette()));
+        bloc(ui, |ui| {
+            cases_des_actions(ui, &mut self.brouillon.apres_capture);
+        });
+        note(ui, r.chaque_capture_detail);
+    }
 
-        section(ui, j, r.prereglages);
-        note(ui, j, r.prereglages_detail);
-        note(
-            ui,
-            j,
-            &(r.regle_des_raccourcis)(
-                &raccourci::modificateurs(Modificateur::Commande, Systeme::ICI),
-                &raccourci::modificateurs(Modificateur::Option, Systeme::ICI),
-            ),
-        );
+    /// Les préréglages : des captures qui ont leur raccourci, et ce qui les suit (issue #34).
+    fn prereglages(&mut self, ui: &mut egui::Ui) {
+        let r = &tr().reglages;
         let nombre = self.brouillon.prereglages.len();
         self.memoire
             .modificateurs
@@ -752,17 +940,10 @@ impl FenetreDesReglages {
         let mut a_retirer = None;
         for rang in 0..nombre {
             ui.push_id(("prereglage", rang), |ui| {
-                // Un filet seul : les boutons et les champs ont la teinte d'un fond de groupe.
-                Frame::new()
-                    .stroke(Stroke::new(1.0, j.filet))
-                    .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
-                    .inner_margin(Margin::same(10))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        if self.prereglage(ui, j, rang) {
-                            a_retirer = Some(rang);
-                        }
-                    });
+                ui.add_space(2.0);
+                if bloc(ui, |ui| self.prereglage(ui, rang)) {
+                    a_retirer = Some(rang);
+                }
             });
         }
         if let Some(rang) = a_retirer {
@@ -770,6 +951,7 @@ impl FenetreDesReglages {
             self.memoire.modificateurs.remove(rang);
             self.memoire.refus_de_raccourci = None;
         }
+        ui.add_space(4.0);
         if nombre < PREREGLAGES_MAX {
             if composants::bouton_secondaire(ui, r.ajouter_un_prereglage).clicked() {
                 self.brouillon.prereglages.push(Prereglage {
@@ -786,84 +968,83 @@ impl FenetreDesReglages {
                 self.memoire.modificateurs.push(Modificateur::Commande);
             }
         } else {
-            note(ui, j, &(r.trop_de_prereglages)(PREREGLAGES_MAX));
+            note(ui, &(r.trop_de_prereglages)(PREREGLAGES_MAX));
         }
+        note(
+            ui,
+            &(r.regle_des_raccourcis)(
+                &raccourci::modificateurs(Modificateur::Commande, Systeme::ICI),
+                &raccourci::modificateurs(Modificateur::Option, Systeme::ICI),
+            ),
+        );
     }
 
     /// Les thèmes (issue #64, ADR 0046) : celui où s'ouvre l'éditeur, et ceux qu'on y a
     /// enregistrés, à renommer ou à retirer. Ils se créent dans l'éditeur.
-    fn themes(&mut self, ui: &mut egui::Ui, j: &Jetons) {
+    fn themes(&mut self, ui: &mut egui::Ui) {
         let t = &tr().themes;
-        groupe(ui, j, t.groupe, Some(t.detail));
         if self.brouillon.themes.is_empty() {
-            note(ui, j, t.aucun);
+            bloc(ui, |ui| note(ui, t.aucun));
             return;
         }
         let mut choisi = self.brouillon.theme.clone();
-        ui.horizontal(|ui| {
-            // Plus longue qu'une étiquette de rangée : à sa largeur, la liste après elle.
-            ui.label(
-                RichText::new(t.ouvrir_sur)
-                    .font(egui::FontId::proportional(apparence::mesures().texte))
-                    .color(j.texte),
-            );
-            egui::ComboBox::from_id_salt("theme-en-cours")
-                .selected_text(choisi.as_deref().unwrap_or(THEME_PAR_DEFAUT))
-                .width(200.0)
-                .show_ui(ui, |ui| {
+        bloc(ui, |ui| {
+            ui.horizontal(|ui| {
+                // Plus longue qu'un nom de ligne : à sa largeur, la liste après elle.
+                let j = apparence::jetons();
+                ui.label(RichText::new(t.ouvrir_sur).color(j.texte_second));
+                let en_vigueur = choisi.clone();
+                let en_vigueur = en_vigueur.as_deref().unwrap_or(THEME_PAR_DEFAUT);
+                formulaire::liste(ui, "theme-en-cours", en_vigueur, 200.0, |ui| {
                     ui.selectable_value(&mut choisi, None, THEME_PAR_DEFAUT);
                     for theme in &self.brouillon.themes {
                         ui.selectable_value(&mut choisi, Some(theme.nom.clone()), &theme.nom);
                     }
                 });
+            });
         });
+        ui.add_space(8.0);
         self.brouillon.theme = choisi;
         let mut a_retirer = None;
-        for rang in 0..self.brouillon.themes.len() {
-            ui.push_id(("theme", rang), |ui| {
-                let avant = self.brouillon.themes[rang].nom.clone();
-                ui.horizontal(|ui| {
-                    etiquette(ui, j, t.nom);
-                    let largeur = (ui.available_width() - 110.0).max(80.0);
-                    Frame::new()
-                        .fill(j.champ)
-                        .stroke(Stroke::new(1.0, j.bord_champ))
-                        .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
-                        .inner_margin(Margin::symmetric(6, 4))
-                        .show(ui, |ui| {
-                            ui.add(
-                                TextEdit::singleline(&mut self.brouillon.themes[rang].nom)
-                                    .frame(Frame::NONE)
-                                    .char_limit(NOM_MAX_DE_THEME)
-                                    .desired_width(largeur),
-                            );
-                        });
-                    if composants::bouton_secondaire(ui, tr().reglages.retirer).clicked() {
-                        a_retirer = Some(rang);
+        bloc(ui, |ui| {
+            for rang in 0..self.brouillon.themes.len() {
+                if rang > 0 {
+                    separer(ui);
+                }
+                ui.push_id(("theme", rang), |ui| {
+                    let avant = self.brouillon.themes[rang].nom.clone();
+                    ligne(ui, t.nom, |ui| {
+                        let largeur = (ui.available_width() - 96.0).max(80.0);
+                        let id = ui.scope_id().with("nom-du-theme");
+                        let nom = &mut self.brouillon.themes[rang].nom;
+                        formulaire::champ(ui, id, nom, NOM_MAX_DE_THEME, largeur);
+                        if composants::bouton_secondaire(ui, tr().reglages.retirer).clicked() {
+                            a_retirer = Some(rang);
+                        }
+                    });
+                    // Renommé, le thème en cours le reste.
+                    let nom = self.brouillon.themes[rang].nom.clone();
+                    if nom != avant && self.brouillon.theme.as_deref() == Some(avant.as_str()) {
+                        self.brouillon.theme = Some(nom.clone());
+                    }
+                    let autres: Vec<_> = self
+                        .brouillon
+                        .themes
+                        .iter()
+                        .enumerate()
+                        .filter(|(n, _)| *n != rang)
+                        .map(|(_, t)| t.clone())
+                        .collect();
+                    match refus_du_nom(&nom, &autres, None) {
+                        Some(raison) => avertir(ui, &raison),
+                        None if self.brouillon.theme.as_deref() == Some(nom.as_str()) => {
+                            note(ui, t.en_cours)
+                        }
+                        None => {}
                     }
                 });
-                // Renommé, le thème en cours le reste.
-                let nom = self.brouillon.themes[rang].nom.clone();
-                if nom != avant && self.brouillon.theme.as_deref() == Some(avant.as_str()) {
-                    self.brouillon.theme = Some(nom.clone());
-                }
-                let autres: Vec<_> = self
-                    .brouillon
-                    .themes
-                    .iter()
-                    .enumerate()
-                    .filter(|(n, _)| *n != rang)
-                    .map(|(_, t)| t.clone())
-                    .collect();
-                match refus_du_nom(&nom, &autres, None) {
-                    Some(raison) => avertir(ui, j, &raison),
-                    None if self.brouillon.theme.as_deref() == Some(nom.as_str()) => {
-                        note(ui, j, t.en_cours)
-                    }
-                    None => {}
-                }
-            });
-        }
+            }
+        });
         if let Some(rang) = a_retirer {
             let retire = self.brouillon.themes.remove(rang);
             if self.brouillon.theme.as_deref() == Some(retire.nom.as_str()) {
@@ -874,34 +1055,23 @@ impl FenetreDesReglages {
 
     /// Un préréglage : son nom, son raccourci et ce qu'on en sait, son mode, ses actions.
     /// Rend vrai quand on demande de le retirer.
-    fn prereglage(&mut self, ui: &mut egui::Ui, j: &Jetons, rang: usize) -> bool {
+    fn prereglage(&mut self, ui: &mut egui::Ui, rang: usize) -> bool {
         let r = &tr().reglages;
         let mut retirer = false;
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.nom_du_prereglage);
-            let largeur = (ui.available_width() - 110.0).max(80.0);
-            Frame::new()
-                .fill(j.champ)
-                .stroke(Stroke::new(1.0, j.bord_champ))
-                .corner_radius(CornerRadius::same(apparence::mesures().arrondi))
-                .inner_margin(Margin::symmetric(6, 4))
-                .show(ui, |ui| {
-                    ui.add(
-                        TextEdit::singleline(&mut self.brouillon.prereglages[rang].nom)
-                            .frame(Frame::NONE)
-                            .char_limit(NOM_MAX)
-                            .desired_width(largeur),
-                    );
-                });
+        ligne(ui, r.nom_du_prereglage, |ui| {
+            let largeur = (ui.available_width() - 96.0).max(80.0);
+            let id = ui.scope_id().with("nom-du-prereglage");
+            let nom = &mut self.brouillon.prereglages[rang].nom;
+            formulaire::champ(ui, id, nom, NOM_MAX, largeur);
             retirer = composants::bouton_secondaire(ui, r.retirer).clicked();
         });
+        separer(ui);
 
         // Le raccourci : les modificateurs, puis la touche.
         let actuel = self.brouillon.prereglages[rang].raccourci;
         let avec = actuel.map_or(self.memoire.modificateurs[rang], Accord::avec);
         let mut choisi: Option<(Modificateur, Option<Touche>)> = None;
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.raccourci);
+        ligne(ui, r.raccourci, |ui| {
             let noms: Vec<String> = Modificateur::TOUS
                 .iter()
                 .map(|m| raccourci::modificateurs(*m, Systeme::ICI))
@@ -911,31 +1081,26 @@ impl FenetreDesReglages {
                 .iter()
                 .position(|m| *m == avec)
                 .unwrap_or(0);
-            if let Some(n) = segments(ui, j, "modificateurs", &noms, rang_avec) {
+            if let Some(n) = segments(ui, "modificateurs", &noms, rang_avec) {
                 choisi = Some((Modificateur::TOUS[n], actuel.map(Accord::touche)));
             }
             let nom_de =
                 |touche: Option<Touche>| touche.map_or(r.aucune_touche.to_owned(), Touche::nom);
-            egui::ComboBox::from_id_salt("touche")
-                .selected_text(nom_de(actuel.map(Accord::touche)))
-                .width(92.0)
-                .height(320.0)
-                .show_ui(ui, |ui| {
-                    for touche in
-                        std::iter::once(None).chain(Touche::toutes().into_iter().map(Some))
+            let en_vigueur = nom_de(actuel.map(Accord::touche));
+            formulaire::liste(ui, "touche", &en_vigueur, 92.0, |ui| {
+                for touche in std::iter::once(None).chain(Touche::toutes().into_iter().map(Some)) {
+                    // ⇧⌘4 reste à la capture : il ne se propose pas.
+                    let permise = touche.is_none_or(|t| Accord::nouveau(avec, t).is_ok());
+                    let est = actuel.map(Accord::touche) == touche;
+                    if ui
+                        .add_enabled(permise, egui::Button::selectable(est, nom_de(touche)))
+                        .clicked()
+                        && !est
                     {
-                        // ⇧⌘4 reste à la capture : il ne se propose pas.
-                        let permise = touche.is_none_or(|t| Accord::nouveau(avec, t).is_ok());
-                        let est = actuel.map(Accord::touche) == touche;
-                        if ui
-                            .add_enabled(permise, egui::Button::selectable(est, nom_de(touche)))
-                            .clicked()
-                            && !est
-                        {
-                            choisi = Some((avec, touche));
-                        }
+                        choisi = Some((avec, touche));
                     }
-                });
+                }
+            });
         });
         if let Some((avec, touche)) = choisi {
             self.memoire.modificateurs[rang] = avec;
@@ -953,36 +1118,36 @@ impl FenetreDesReglages {
                 },
             };
         }
-        self.etat_du_raccourci(ui, j, rang);
-
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.mode);
+        self.etat_du_raccourci(ui, rang);
+        separer(ui);
+        ligne(ui, r.mode, |ui| {
             let s = &tr().selection;
             let mode = &mut self.brouillon.prereglages[rang].mode;
             let actif = ModeDeCapture::TOUS
                 .iter()
                 .position(|m| m == mode)
                 .unwrap_or(0);
-            if let Some(n) = segments(ui, j, "mode", &[s.zone, s.fenetre], actif) {
+            if let Some(n) = segments(ui, "mode", &[s.zone, s.fenetre], actif) {
                 *mode = ModeDeCapture::TOUS[n];
             }
         });
-        cases_des_actions(ui, j, &mut self.brouillon.prereglages[rang].actions);
+        separer(ui);
+        cases_des_actions(ui, &mut self.brouillon.prereglages[rang].actions);
         retirer
     }
 
     /// Ce qu'on sait du raccourci d'un préréglage : rien à savoir sans raccourci, le même
     /// qu'un autre, prêt, ou ce qui l'empêche de marcher.
-    fn etat_du_raccourci(&self, ui: &mut egui::Ui, j: &Jetons, rang: usize) {
+    fn etat_du_raccourci(&self, ui: &mut egui::Ui, rang: usize) {
         let r = &tr().reglages;
         if let Some((refuse, raison)) = &self.memoire.refus_de_raccourci
             && *refuse == rang
         {
-            return avertir(ui, j, raison);
+            return avertir(ui, raison);
         }
         let prereglage = &self.brouillon.prereglages[rang];
         let Some(accord) = prereglage.raccourci else {
-            return note(ui, j, r.sans_raccourci);
+            return note(ui, r.sans_raccourci);
         };
         if let Some(autre) = self
             .brouillon
@@ -991,7 +1156,7 @@ impl FenetreDesReglages {
             .enumerate()
             .find(|(n, p)| *n != rang && p.raccourci == Some(accord))
         {
-            return avertir(ui, j, &(r.meme_raccourci)(&autre.1.nom));
+            return avertir(ui, &(r.meme_raccourci)(&autre.1.nom));
         }
         let touche = raccourci::etiquette_de(accord, Systeme::ICI);
         // Le verdict vient de la chaîne, qui enregistre une fois la configuration appliquée.
@@ -999,135 +1164,124 @@ impl FenetreDesReglages {
         match self.raccourcis.verdict(accord).filter(|_| applique) {
             // Refusé : la barre d'état dit pourquoi rien ne s'applique.
             None if self.refus.is_some() => {}
-            None => note(ui, j, r.raccourci_en_attente),
-            Some(verdict) if verdict.est_pret() => note(
-                ui,
-                j,
-                &verdict.phrase_de_prereglage(&prereglage.nom, &touche),
-            ),
-            Some(verdict) => avertir(
-                ui,
-                j,
-                &verdict.phrase_de_prereglage(&prereglage.nom, &touche),
-            ),
+            None => note(ui, r.raccourci_en_attente),
+            Some(verdict) if verdict.est_pret() => {
+                note(ui, &verdict.phrase_de_prereglage(&prereglage.nom, &touche))
+            }
+            Some(verdict) => avertir(ui, &verdict.phrase_de_prereglage(&prereglage.nom, &touche)),
         }
     }
 
-    fn formulaire(&mut self, ui: &mut egui::Ui, j: &Jetons) {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        ui.spacing_mut().slider_width = 170.0;
+    /// La réduction à 1× (ADR 0028), qui vaut pour toutes les sorties à la fois, et les fenêtres
+    /// détourées (issue #41).
+    fn captures(&mut self, ui: &mut egui::Ui) {
         let r = &tr().reglages;
-        self.langue(ui, j);
-        self.mises_a_jour(ui, j);
-
-        // La réduction à 1× (ADR 0028) : elle vaut pour toutes les sorties à la fois.
-        groupe(ui, j, r.captures, None);
-        ui.checkbox(&mut self.brouillon.reduire_a_1x, r.reduire_a_1x);
-        note(
-            ui,
-            j,
-            if self.brouillon.reduire_a_1x {
+        let b = &mut self.brouillon;
+        bloc(ui, |ui| {
+            let detail = if b.reduire_a_1x {
                 r.reduire_a_1x_detail
             } else {
                 r.sans_reduction_detail
-            },
-        );
-        // Les fenêtres détourées (issue #41).
-        ui.checkbox(&mut self.brouillon.fenetres_detourees, r.fenetres_detourees);
-        note(
-            ui,
-            j,
-            if self.brouillon.fenetres_detourees {
+            };
+            interrupteur(ui, &mut b.reduire_a_1x, r.reduire_a_1x, Some(detail));
+            separer(ui);
+            let detail = if b.fenetres_detourees {
                 r.fenetres_detourees_detail
             } else {
                 r.fenetres_brutes_detail
-            },
-        );
-        self.cadre_d_office(ui, j);
+            };
+            let nom = r.fenetres_detourees;
+            interrupteur(ui, &mut b.fenetres_detourees, nom, Some(detail));
+        });
+    }
 
-        // Ce qui suit chaque capture, et les préréglages (issue #34).
-        self.apres_la_capture(ui, j);
-
-        // Les thèmes de l'éditeur (issue #64).
-        self.themes(ui, j);
-
-        // La vignette (issue #33).
-        groupe(ui, j, r.vignette, None);
-        let cotes = r.cotes_de_la_vignette;
-        let rang = match self.brouillon.vignette.cote {
-            CoteDeLaVignette::Gauche => 0,
-            CoteDeLaVignette::Droite => 1,
-        };
-        if let Some(choisi) = segments(ui, j, "cote-de-la-vignette", &cotes, rang) {
-            self.brouillon.vignette.cote =
-                [CoteDeLaVignette::Gauche, CoteDeLaVignette::Droite][choisi.min(1)];
-        }
-        note(ui, j, r.cote_de_la_vignette_detail);
-        ui.checkbox(
-            &mut self.brouillon.vignette.fermer_apres_glisser,
-            r.fermer_apres_glisser,
-        );
-        note(ui, j, r.fermer_apres_glisser_detail);
-        // La carte d'une capture faite pour le presse-papiers seulement (issue #73) : le temps
-        // qu'elle reste. Au défaut, rien ne s'écrit — la 0.11.0 lit encore le fichier ; une
-        // valeur écrite à la main ne change que si on touche au curseur.
-        let mut secondes = self.brouillon.vignette.secondes_du_presse_papiers();
-        let (min, max) = DELAIS_DU_PRESSE_PAPIERS;
-        section(ui, j, r.delai_du_presse_papiers);
-        let touche = ui
-            .horizontal(|ui| {
-                etiquette(ui, j, r.delai);
-                ui.add(
-                    egui::Slider::new(&mut secondes, min..=max)
-                        .suffix(r.suffixe_secondes)
-                        .integer(),
-                )
-                .changed()
-            })
-            .inner;
-        if touche {
-            self.brouillon.vignette.delai_du_presse_papiers =
-                (secondes != DELAI_DU_PRESSE_PAPIERS).then_some(secondes);
-        }
-        let ctrl = ui.ctx().format_modifiers(egui::Modifiers::CTRL);
-        note(ui, j, &(r.delai_du_presse_papiers_detail)(&ctrl));
-
-        self.texte_reconnu(ui, j);
-
-        groupe(ui, j, r.filigrane, Some(r.filigrane_pose_sur));
-
-        let reglage = &mut self.brouillon.filigrane;
-        section(ui, j, r.ou_le_poser);
-        ui.checkbox(&mut reglage.a_la_copie, r.a_la_copie);
-        note(ui, j, r.a_la_copie_detail);
-        ui.checkbox(&mut reglage.a_l_enregistrement, r.a_l_enregistrement);
-        note(ui, j, r.a_l_enregistrement_detail);
-        if !reglage.a_la_copie && !reglage.a_l_enregistrement {
-            avertir(ui, j, r.pose_nulle_part);
-        } else if reglage.dessin.est_vide() {
-            avertir(ui, j, r.ni_texte_ni_logo);
-        }
-
-        section(ui, j, r.ce_qu_il_dit);
-        let dessin = &mut reglage.dessin;
-        champ_multiligne(ui, j, &mut dessin.texte, r.invite_du_texte);
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.graisse);
-            let grasse = dessin.graisse == Graisse::Grasse;
-            match segments(
+    /// La vignette : son coin (issue #33), ce qui la ferme, et le temps que reste celle d'une
+    /// capture faite pour le presse-papiers seulement (issue #73).
+    fn vignette(&mut self, ui: &mut egui::Ui) {
+        let r = &tr().reglages;
+        bloc(ui, |ui| {
+            let rang = match self.brouillon.vignette.cote {
+                CoteDeLaVignette::Gauche => 0,
+                CoteDeLaVignette::Droite => 1,
+            };
+            let cotes = &r.cotes_de_la_vignette;
+            if let Some(choisi) = segments(ui, "cote-de-la-vignette", cotes, rang) {
+                self.brouillon.vignette.cote =
+                    [CoteDeLaVignette::Gauche, CoteDeLaVignette::Droite][choisi.min(1)];
+            }
+            note(ui, r.cote_de_la_vignette_detail);
+            separer(ui);
+            interrupteur(
                 ui,
-                j,
-                "graisse",
-                &[r.normale, r.grasse],
-                usize::from(grasse),
-            ) {
+                &mut self.brouillon.vignette.fermer_apres_glisser,
+                r.fermer_apres_glisser,
+                Some(r.fermer_apres_glisser_detail),
+            );
+        });
+        titre(ui, r.delai_du_presse_papiers);
+        bloc(ui, |ui| {
+            // Au défaut, rien ne s'écrit — la 0.11.0 lit encore le fichier ; une valeur écrite à la
+            // main ne change que si on touche au curseur.
+            let mut secondes = self.brouillon.vignette.secondes_du_presse_papiers();
+            let (min, max) = DELAIS_DU_PRESSE_PAPIERS;
+            let touche = ligne(ui, r.delai, |ui| {
+                let echelle = Echelle::entiere(r.suffixe_secondes);
+                glissiere(ui, &mut secondes, min..=max, echelle)
+            });
+            if touche {
+                self.brouillon.vignette.delai_du_presse_papiers =
+                    (secondes != DELAI_DU_PRESSE_PAPIERS).then_some(secondes);
+            }
+            let ctrl = ui.ctx().format_modifiers(egui::Modifiers::CTRL);
+            note(ui, &(r.delai_du_presse_papiers_detail)(&ctrl));
+        });
+    }
+
+    /// Le filigrane : où il se pose, ce qu'il dit, son allure et sa place.
+    fn filigrane(&mut self, ui: &mut egui::Ui) {
+        let r = &tr().reglages;
+        titre(ui, r.ou_le_poser);
+        bloc(ui, |ui| {
+            let reglage = &mut self.brouillon.filigrane;
+            let detail = Some(r.a_la_copie_detail);
+            interrupteur(ui, &mut reglage.a_la_copie, r.a_la_copie, detail);
+            separer(ui);
+            let detail = Some(r.a_l_enregistrement_detail);
+            let nom = r.a_l_enregistrement;
+            interrupteur(ui, &mut reglage.a_l_enregistrement, nom, detail);
+            if !reglage.a_la_copie && !reglage.a_l_enregistrement {
+                avertir(ui, r.pose_nulle_part);
+            } else if reglage.dessin.est_vide() {
+                avertir(ui, r.ni_texte_ni_logo);
+            }
+        });
+
+        titre(ui, r.ce_qu_il_dit);
+        bloc(ui, |ui| self.ce_que_dit_le_filigrane(ui));
+        titre(ui, r.son_allure);
+        bloc(ui, |ui| self.allure_du_filigrane(ui));
+        titre(ui, r.sa_place);
+        bloc(ui, |ui| self.place_du_filigrane(ui));
+        note(ui, r.encadree_detail);
+    }
+
+    fn ce_que_dit_le_filigrane(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons();
+        let r = &tr().reglages;
+        let dessin = &mut self.brouillon.filigrane.dessin;
+        let id = egui::Id::unique("texte-du-filigrane");
+        formulaire::champ_multiligne(ui, id, &mut dessin.texte, r.invite_du_texte);
+        separer(ui);
+        ligne(ui, r.graisse, |ui| {
+            let grasse = dessin.graisse == Graisse::Grasse;
+            match segments(ui, "graisse", &[r.normale, r.grasse], usize::from(grasse)) {
                 Some(0) => dessin.graisse = Graisse::Normale,
                 Some(_) => dessin.graisse = Graisse::Grasse,
                 None => {}
             }
         });
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.couleur);
+        separer(ui);
+        ligne(ui, r.couleur, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for (nom, couleur) in palette() {
                 if composants::pastille(ui, vers_egui(couleur), dessin.couleur == couleur, nom)
@@ -1138,16 +1292,12 @@ impl FenetreDesReglages {
             }
         });
         if !palette().iter().any(|(_, c)| *c == dessin.couleur) {
-            note(
-                ui,
-                j,
-                &(r.couleur_du_fichier)(&nom_de_couleur(dessin.couleur)),
-            );
+            note(ui, &(r.couleur_du_fichier)(&nom_de_couleur(dessin.couleur)));
         }
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.lisere);
+        separer(ui);
+        ligne(ui, r.lisere, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            if pastille_aucune(ui, j, dessin.lisere.is_none()).clicked() {
+            if pastille_aucune(ui, dessin.lisere.is_none()).clicked() {
                 dessin.lisere = None;
             }
             for (nom, couleur) in palette() {
@@ -1161,15 +1311,15 @@ impl FenetreDesReglages {
         if let Some(lisere) = dessin.lisere
             && !palette().iter().any(|(_, c)| *c == lisere)
         {
-            note(ui, j, &(r.lisere_du_fichier)(&nom_de_couleur(lisere)));
+            note(ui, &(r.lisere_du_fichier)(&nom_de_couleur(lisere)));
         }
 
         let mut choisir = false;
         let mut retirer = false;
         let vignette = self.vignette_du_logo();
         let dessin = &mut self.brouillon.filigrane.dessin;
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.logo);
+        separer(ui);
+        ligne(ui, r.logo, |ui| {
             if let Some((texture, (l, h))) = vignette {
                 let echelle = (28.0 / h as f32).min(120.0 / l as f32);
                 ui.add(egui::Image::new((
@@ -1190,21 +1340,28 @@ impl FenetreDesReglages {
             };
             choisir = composants::bouton_secondaire(ui, texte).clicked();
         });
-        note(ui, j, r.logo_detail);
+        note(ui, r.logo_detail);
+        if retirer {
+            self.brouillon.filigrane.dessin.logo = None;
+        }
+        if choisir {
+            self.choisir_un_logo();
+        }
+    }
 
-        section(ui, j, r.son_allure);
+    fn allure_du_filigrane(&mut self, ui: &mut egui::Ui) {
+        let r = &tr().reglages;
         let pourcent = tr().commun.suffixe_pourcent;
         let dessin = &mut self.brouillon.filigrane.dessin;
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.opacite);
-            ui.add(egui::Slider::new(&mut dessin.opacite, OPACITE.0..=OPACITE.1).suffix(pourcent));
+        ligne(ui, r.opacite, |ui| {
+            let plage = OPACITE.0..=OPACITE.1;
+            glissiere(ui, &mut dessin.opacite, plage, Echelle::entiere(pourcent));
         });
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.hauteur);
+        separer(ui);
+        ligne(ui, r.hauteur, |ui| {
             let relative = matches!(dessin.hauteur, Hauteur::Relative { .. });
             match segments(
                 ui,
-                j,
                 "hauteur",
                 &[r.selon_l_image, r.en_pixels],
                 usize::from(!relative),
@@ -1222,48 +1379,46 @@ impl FenetreDesReglages {
                 _ => {}
             }
         });
-        ui.horizontal(|ui| {
-            etiquette(ui, j, "");
-            match &mut dessin.hauteur {
-                Hauteur::Relative { pourcent } => {
-                    ui.add(decimal(pourcent, POURCENT));
-                    self.memoire.pourcent = *pourcent;
-                }
-                Hauteur::Fixe { pixels } => {
-                    ui.add(
-                        egui::Slider::new(pixels, PIXELS.0..=PIXELS.1)
-                            .suffix(" px")
-                            .logarithmic(true)
-                            .integer(),
-                    );
-                    self.memoire.pixels = *pixels;
-                }
+        ligne(ui, "", |ui| match &mut dessin.hauteur {
+            Hauteur::Relative { pourcent } => {
+                pourcents(ui, pourcent, POURCENT);
+                self.memoire.pourcent = *pourcent;
+            }
+            Hauteur::Fixe { pixels } => {
+                let echelle = Echelle {
+                    logarithmique: true,
+                    ..Echelle::entiere(" px")
+                };
+                glissiere(ui, pixels, PIXELS.0..=PIXELS.1, echelle);
+                self.memoire.pixels = *pixels;
             }
         });
-        note(ui, j, r.hauteur_detail);
-        ui.horizontal(|ui| {
-            etiquette(ui, j, r.angle);
-            ui.add(
-                egui::Slider::new(&mut dessin.angle, ANGLE.0..=ANGLE.1)
-                    .suffix("°")
-                    .step_by(1.0)
-                    .integer(),
-            );
-            if dessin.angle != 0.0 && composants::bouton_secondaire(ui, r.droit).clicked() {
-                dessin.angle = 0.0;
-            }
+        note(ui, r.hauteur_detail);
+        separer(ui);
+        ligne(ui, r.angle, |ui| {
+            let plage = ANGLE.0..=ANGLE.1;
+            glissiere(ui, &mut dessin.angle, plage, Echelle::entiere("°"));
         });
+        if dessin.angle != 0.0 {
+            ligne(ui, "", |ui| {
+                if composants::bouton_secondaire(ui, r.droit).clicked() {
+                    dessin.angle = 0.0;
+                }
+            });
+        }
+    }
 
-        section(ui, j, r.sa_place);
+    fn place_du_filigrane(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons();
+        let r = &tr().reglages;
+        let dessin = &mut self.brouillon.filigrane.dessin;
         let choisie = match dessin.disposition {
             Disposition::Ancre { ancre, .. } => Some(ancre),
             Disposition::Mosaique { .. } => None,
         };
-        ui.horizontal(|ui| {
-            etiquette(ui, j, "");
+        ligne(ui, "", |ui| {
             match segments(
                 ui,
-                j,
                 "disposition",
                 &[r.un_seul, r.en_mosaique],
                 usize::from(choisie.is_none()),
@@ -1284,42 +1439,34 @@ impl FenetreDesReglages {
         });
         match &mut dessin.disposition {
             Disposition::Ancre { ancre, marge } => {
-                ui.horizontal(|ui| {
-                    etiquette(ui, j, r.coin);
-                    if let Some(nouvelle) = grille_des_ancres(ui, j, Some(*ancre)) {
+                separer(ui);
+                ligne(ui, r.coin, |ui| {
+                    if let Some(nouvelle) = grille_des_ancres(ui, Some(*ancre)) {
                         *ancre = nouvelle;
                     }
                     ui.label(RichText::new(nom_d_ancre(*ancre)).color(j.texte_second));
                 });
-                ui.horizontal(|ui| {
-                    etiquette(ui, j, r.marge);
-                    ui.add(decimal(marge, MARGE));
+                separer(ui);
+                ligne(ui, r.marge, |ui| {
+                    pourcents(ui, marge, MARGE);
                 });
-                note(ui, j, r.marge_detail);
+                note(ui, r.marge_detail);
                 self.memoire.marge = *marge;
                 self.memoire.ancre = *ancre;
             }
             Disposition::Mosaique { ecart } => {
-                ui.horizontal(|ui| {
-                    etiquette(ui, j, r.ecart);
-                    ui.add(decimal(ecart, ECART));
+                separer(ui);
+                ligne(ui, r.ecart, |ui| {
+                    pourcents(ui, ecart, ECART);
                 });
-                note(ui, j, r.ecart_detail);
+                note(ui, r.ecart_detail);
                 self.memoire.ecart = *ecart;
             }
         }
-        note(ui, j, r.encadree_detail);
-        ui.add_space(12.0);
-        if retirer {
-            self.brouillon.filigrane.dessin.logo = None;
-        }
-        if choisir {
-            self.choisir_un_logo();
-        }
     }
 
-    fn apercu(&mut self, ui: &mut egui::Ui, j: &Jetons) {
-        self.zone_apercu = Some(ui.max_rect());
+    fn apercu(&mut self, ui: &mut egui::Ui) {
+        let j = apparence::jetons();
         let Some(texture) = &self.apercu else {
             return;
         };
@@ -1328,13 +1475,14 @@ impl FenetreDesReglages {
         let echelle = (disponible.x / l).min(disponible.y / h).max(0.05);
         let reglage = &self.brouillon.filigrane;
         let m = apparence::mesures();
+        ui.add_space(22.0);
         ui.vertical_centered(|ui| {
             let image = egui::Image::new((texture.id(), Vec2::new(l * echelle, h * echelle)))
-                .corner_radius(CornerRadius::same(m.arrondi));
+                .corner_radius(CornerRadius::same(12));
             let reponse = ui.add(image);
             ui.painter().rect_stroke(
                 reponse.rect,
-                CornerRadius::same(m.arrondi),
+                CornerRadius::same(12),
                 Stroke::new(1.0, j.filet),
                 StrokeKind::Outside,
             );
@@ -1349,212 +1497,23 @@ impl FenetreDesReglages {
                 .size(m.petit)
                 .color(j.texte_second),
             );
-            if let Some(refus) = &self.refus {
-                composants::echec(ui, &(tr().reglages.ne_s_applique_pas)(refus));
-            }
         });
     }
 }
 
-/// Le titre d'un groupe de réglages — la langue, le filigrane —, et ce qu'il règle. Un filet
-/// le sépare du groupe d'avant.
-fn groupe(ui: &mut egui::Ui, j: &Jetons, titre: &str, detail: Option<&str>) {
-    let premier = ui.min_rect().height() < 1.0;
-    if !premier {
-        ui.add_space(14.0);
-        let largeur = ui.available_width();
-        let (filet, _) = ui.allocate_exact_size(Vec2::new(largeur, 1.0), Sense::hover());
-        ui.painter().rect_filled(filet, 0.0, j.filet);
-        ui.add_space(6.0);
-    }
-    ui.label(
-        RichText::new(titre)
-            .font(apparence::gras(apparence::mesures().titre))
-            .color(j.texte),
-    );
-    if let Some(detail) = detail {
-        ui.label(RichText::new(detail).color(j.texte_second));
-    }
-}
-
-/// Le titre d'une partie du formulaire.
-fn section(ui: &mut egui::Ui, j: &Jetons, titre: &str) {
-    ui.add_space(10.0);
-    ui.label(
-        RichText::new(titre)
-            .font(apparence::gras(apparence::mesures().texte))
-            .color(j.texte),
-    );
-}
-
-/// Un champ de plusieurs lignes à l'allure de ceux du système, comme le champ de recherche
-/// de la bibliothèque : le fond et le bord des champs ; quand il a la main, l'anneau
-/// d'accent de macOS et de GNOME, le bas d'accent de Fluent. Le cadre d'egui n'en a pas :
-/// sous macOS, le champ se confondait avec la fenêtre.
-fn champ_multiligne(ui: &mut egui::Ui, j: &Jetons, texte: &mut String, invite: &str) {
-    let m = apparence::mesures();
-    let systeme = apparence::systeme();
-    let id = egui::Id::unique("texte-du-filigrane");
-    let focalise = ui.ctx().memory(|mem| mem.has_focus(id));
-    let arrondi = CornerRadius::same(m.arrondi);
-    let (fond, bord) = match systeme {
-        apparence::Systeme::MacOs => (j.champ, Some(j.bord_champ)),
-        apparence::Systeme::Windows => (
-            if focalise { j.fenetre } else { j.champ },
-            Some(j.bord_champ),
-        ),
-        apparence::Systeme::Linux => (j.champ, None),
+/// Un nombre en pourcents, à une décimale.
+fn pourcents(ui: &mut egui::Ui, valeur: &mut f32, (min, max): (f32, f32)) {
+    let echelle = Echelle {
+        pas: 0.5,
+        decimal: true,
+        ..Echelle::entiere(tr().commun.suffixe_pourcent)
     };
-    let cadre = Frame::new()
-        .fill(fond)
-        .corner_radius(arrondi)
-        .stroke(bord.map_or(Stroke::NONE, |b| Stroke::new(1.0, b)))
-        .inner_margin(Margin::symmetric(8, 6))
-        .show(ui, |ui| {
-            ui.add(
-                TextEdit::multiline(texte)
-                    .id(id)
-                    .frame(Frame::NONE)
-                    .desired_rows(2)
-                    .desired_width(f32::INFINITY)
-                    .hint_text(RichText::new(invite).color(j.texte_second)),
-            );
-        })
-        .response
-        .rect;
-    let peintre = ui.painter();
-    match systeme {
-        apparence::Systeme::Windows => {
-            let (epaisseur, couleur) = if focalise {
-                (2.0, j.accent)
-            } else {
-                (1.0, j.texte_second)
-            };
-            let r = f32::from(arrondi.sw) * 0.5;
-            peintre.rect_filled(
-                egui::Rect::from_min_max(
-                    egui::pos2(cadre.left() + r, cadre.bottom() - epaisseur),
-                    egui::pos2(cadre.right() - r, cadre.bottom()),
-                ),
-                CornerRadius::ZERO,
-                couleur,
-            );
-        }
-        _ if focalise => {
-            let linux = systeme == apparence::Systeme::Linux;
-            let anneau = cadre.expand(if linux { 1.0 } else { 2.0 });
-            peintre.rect_stroke(
-                anneau,
-                CornerRadius::same(m.arrondi.saturating_add(2)),
-                Stroke::new(if linux { 2.0 } else { 3.0 }, j.accent.gamma_multiply(0.5)),
-                StrokeKind::Inside,
-            );
-        }
-        _ => {}
-    }
-}
-
-/// Le nom d'un réglage, dans une colonne de largeur fixe : les contrôles s'alignent.
-fn etiquette(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
-    let m = apparence::mesures();
-    let (cadre, _) = ui.allocate_exact_size(
-        Vec2::new(LARGEUR_DES_ETIQUETTES, m.hauteur_bouton.max(28.0)),
-        Sense::hover(),
-    );
-    ui.painter().text(
-        cadre.left_center(),
-        egui::Align2::LEFT_CENTER,
-        texte,
-        egui::FontId::proportional(m.texte),
-        j.texte,
-    );
-}
-
-/// Un curseur décimal en pourcents, écrit comme dans la langue de l'interface : la virgule
-/// à la française.
-fn decimal<'a>(valeur: &'a mut f32, (min, max): (f32, f32)) -> egui::Slider<'a> {
-    let c = &tr().commun;
-    egui::Slider::new(valeur, min..=max)
-        .step_by(0.5)
-        .suffix(c.suffixe_pourcent)
-        .custom_formatter(|v, _| (c.decimal)(v as f32))
-        .custom_parser(|texte| (c.lire_un_decimal)(texte))
-}
-
-/// Des choix exclusifs côte à côte, comme le contrôle segmenté de macOS : rend celui qu'on
-/// vient de cliquer. Le choix en vigueur se marque comme l'outil en main de l'éditeur.
-fn segments(
-    ui: &mut egui::Ui,
-    j: &Jetons,
-    nom: &str,
-    choix: &[&str],
-    actif: usize,
-) -> Option<usize> {
-    let m = apparence::mesures();
-    let police = egui::FontId::proportional(m.texte);
-    let largeurs: Vec<f32> = choix
-        .iter()
-        .map(|texte| {
-            ui.painter()
-                .layout_no_wrap((*texte).to_owned(), police.clone(), j.texte)
-                .size()
-                .x
-                + 24.0
-        })
-        .collect();
-    let hauteur = m.hauteur_bouton.max(28.0);
-    let (cadre, _) = ui.allocate_exact_size(
-        Vec2::new(largeurs.iter().sum::<f32>() + 4.0, hauteur),
-        Sense::hover(),
-    );
-    let arrondi = apparence::arrondi_de(cadre, m.arrondi);
-    ui.painter().rect_filled(cadre, arrondi, j.groupe);
-    ui.painter().rect_stroke(
-        cadre,
-        arrondi,
-        Stroke::new(1.0, j.filet),
-        StrokeKind::Inside,
-    );
-    let mut x = cadre.left() + 2.0;
-    let mut clique = None;
-    for (rang, (texte, largeur)) in choix.iter().zip(&largeurs).enumerate() {
-        let case = egui::Rect::from_min_size(
-            egui::pos2(x, cadre.top() + 2.0),
-            Vec2::new(*largeur, hauteur - 4.0),
-        );
-        x += largeur;
-        let reponse = ui.interact(case, ui.scope_id().with((nom, rang)), Sense::click());
-        reponse.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::RadioButton, true, rang == actif, *texte)
-        });
-        let t = composants::survol(ui, &reponse, rang != actif);
-        let interieur = apparence::arrondi_de(case, m.arrondi_actif);
-        let couleur = if rang == actif {
-            ui.painter().rect_filled(case, interieur, j.actif);
-            j.sur_actif
-        } else {
-            if t > 0.0 {
-                ui.painter()
-                    .rect_filled(case, interieur, j.survol.gamma_multiply(t));
-            }
-            j.texte
-        };
-        ui.painter().text(
-            case.center(),
-            egui::Align2::CENTER_CENTER,
-            *texte,
-            police.clone(),
-            couleur,
-        );
-        if reponse.clicked() && rang != actif {
-            clique = Some(rang);
-        }
-    }
-    clique
+    glissiere(ui, valeur, min..=max, echelle);
 }
 
 /// La pastille « aucun liseré » : un cercle barré, comme « aucune couleur » sous macOS.
-fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Response {
+fn pastille_aucune(ui: &mut egui::Ui, choisie: bool) -> egui::Response {
+    let j = apparence::jetons();
     let (cadre, reponse) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
     reponse.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::RadioButton, true, choisie, tr().commun.aucun)
@@ -1563,7 +1522,7 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
     let centre = cadre.center();
     let rayon = 7.5 + 0.8 * t;
     let peintre = ui.painter();
-    peintre.circle_stroke(centre, rayon, Stroke::new(1.0, j.bord_bouton));
+    peintre.circle_stroke(centre, rayon, Stroke::new(1.0, j.texte_second));
     let biais = Vec2::new(rayon, -rayon) * std::f32::consts::FRAC_1_SQRT_2;
     peintre.line_segment([centre - biais, centre + biais], Stroke::new(1.5, j.erreur));
     if choisie {
@@ -1578,52 +1537,28 @@ fn pastille_aucune(ui: &mut egui::Ui, j: &Jetons, choisie: bool) -> egui::Respon
     reponse.on_hover_text(tr().commun.aucun)
 }
 
-/// Ce qui suit une capture : la bibliothèque, toujours — une case cochée qu'on ne décoche
-/// pas —, puis l'annotation sur l'écran figé, la vignette, la copie, l'éditeur.
-fn cases_des_actions(ui: &mut egui::Ui, j: &Jetons, actions: &mut Actions) {
+/// Ce qui suit une capture : la bibliothèque, toujours — un oui qu'on ne change pas —, puis
+/// l'annotation sur l'écran figé, la vignette, la copie, l'éditeur.
+fn cases_des_actions(ui: &mut egui::Ui, actions: &mut Actions) {
     let r = &tr().reglages;
-    ui.add_enabled(
-        false,
-        egui::Checkbox::new(&mut true, r.ranger_dans_la_bibliotheque),
-    );
-    ui.checkbox(&mut actions.sur_l_ecran, r.annoter_sur_l_ecran);
-    ui.checkbox(&mut actions.vignette, r.montrer_la_vignette);
-    ui.checkbox(&mut actions.copier, r.copier_l_image);
-    ui.checkbox(&mut actions.annoter, r.ouvrir_dans_l_editeur);
+    formulaire::toujours(ui, r.ranger_dans_la_bibliotheque);
+    for (action, nom) in [
+        (&mut actions.sur_l_ecran, r.annoter_sur_l_ecran),
+        (&mut actions.vignette, r.montrer_la_vignette),
+        (&mut actions.copier, r.copier_l_image),
+        (&mut actions.annoter, r.ouvrir_dans_l_editeur),
+    ] {
+        separer(ui);
+        interrupteur(ui, action, nom, None);
+    }
     if actions.aucune() {
-        note(ui, j, r.rien_que_ranger);
+        note(ui, r.rien_que_ranger);
     }
 }
 
-/// Une phrase d'explication, sous un réglage.
-fn note(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
-    ui.add(
-        egui::Label::new(
-            RichText::new(texte)
-                .size(apparence::mesures().petit)
-                .color(j.texte_second),
-        )
-        .wrap(),
-    );
-}
-
-fn avertir(ui: &mut egui::Ui, j: &Jetons, texte: &str) {
-    ui.horizontal_top(|ui| {
-        let (carre, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-        icones::dessiner(ui.painter(), carre, Icone::Alerte, j.erreur, j.chrome, 0.0);
-        ui.add(
-            egui::Label::new(
-                RichText::new(texte)
-                    .size(apparence::mesures().petit)
-                    .color(j.texte),
-            )
-            .wrap(),
-        );
-    });
-}
-
 /// Les neuf places d'un filigrane seul, en trois rangées : rend celle qu'on vient de choisir.
-fn grille_des_ancres(ui: &mut egui::Ui, j: &Jetons, choisie: Option<Ancre>) -> Option<Ancre> {
+fn grille_des_ancres(ui: &mut egui::Ui, choisie: Option<Ancre>) -> Option<Ancre> {
+    let j = apparence::jetons();
     let case = Vec2::new(30.0, 22.0);
     let ecart = 4.0;
     let taille = Vec2::new(case.x * 3.0 + ecart * 2.0, case.y * 3.0 + ecart * 2.0);
@@ -1737,6 +1672,187 @@ mod tests {
             MiseAJour::demarrer(partage, || {}),
             raccourci::Etats::default(),
         )
+    }
+
+    /// Une fenêtre où chaque page a de quoi régler : un préréglage, un thème, un cadre.
+    fn garnie() -> FenetreDesReglages {
+        let mut f = fenetre();
+        f.brouillon.prereglages = vec![Prereglage {
+            nom: "Zone et copie".into(),
+            // Sans touche, changer de modificateurs n'écrit rien : il n'y a pas de raccourci.
+            raccourci: Accord::nouveau(Modificateur::Commande, Touche::Fonction(6)).ok(),
+            mode: ModeDeCapture::Zone,
+            actions: Actions::default(),
+        }];
+        f.brouillon.themes = vec![ccraft_coeur::Theme::nomme("Charte")];
+        f.brouillon.cadre = ReglagesCadre {
+            style: Style::Relief,
+            ..f.memoire.cadre.vers(Style::Relief)
+        }
+        .vers_la_configuration();
+        f.appliquer();
+        assert!(f.refus.is_none(), "{:?}", f.refus);
+        f
+    }
+
+    /// Un contrôle de la fenêtre, tel que le lit un lecteur d'écran.
+    #[derive(Clone, Debug)]
+    struct Controle {
+        nom: String,
+        role: egui::accesskit::Role,
+        place: Rect,
+        /// On peut le cliquer, et le cliquer changerait quelque chose.
+        agit: bool,
+    }
+
+    /// Une passe de la fenêtre, assez haute pour que rien n'y défile.
+    fn passe(
+        ctx: &egui::Context,
+        f: &mut FenetreDesReglages,
+        evenements: Vec<egui::Event>,
+    ) -> Vec<Controle> {
+        use egui::accesskit::{Role, Toggled};
+        let entree = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(LARGEUR_MIN, 2400.0),
+            )),
+            events: evenements,
+            ..Default::default()
+        };
+        let mut sortie = ctx.run_ui(entree, |ui| {
+            f.afficher(ui);
+        });
+        sortie.textures_delta.clear();
+        let maj = sortie.platform_output.accesskit_update.expect("accesskit");
+        maj.nodes
+            .iter()
+            .filter_map(|(_, n)| {
+                let b = n.bounds()?;
+                let coche = n.toggled() == Some(Toggled::True);
+                Some(Controle {
+                    nom: n.label().unwrap_or_default().to_owned(),
+                    role: n.role(),
+                    place: Rect::from_min_max(
+                        egui::pos2(b.x0 as f32, b.y0 as f32),
+                        egui::pos2(b.x1 as f32, b.y1 as f32),
+                    ),
+                    agit: !n.is_disabled() && !(n.role() == Role::RadioButton && coche),
+                })
+            })
+            .collect()
+    }
+
+    fn cliquer(ctx: &egui::Context, f: &mut FenetreDesReglages, la: egui::Pos2) {
+        let bouton = |pressed| egui::Event::PointerButton {
+            pos: la,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        passe(ctx, f, vec![egui::Event::PointerMoved(la)]);
+        passe(ctx, f, vec![bouton(true)]);
+        passe(ctx, f, vec![bouton(false)]);
+    }
+
+    /// La fenêtre ouverte sur une page par un clic dans la colonne, et les contrôles de la page.
+    fn ouverte(rubrique: Rubrique) -> (egui::Context, FenetreDesReglages, Vec<Controle>) {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        ctx.enable_accesskit();
+        let mut f = garnie();
+        passe(&ctx, &mut f, vec![]);
+        let colonne = largeur_des_rubriques(apparence::mesures());
+        let rangee = passe(&ctx, &mut f, vec![])
+            .into_iter()
+            .find(|c| c.nom == rubrique.nom() && c.place.right() < colonne)
+            .unwrap_or_else(|| panic!("{rubrique:?} n'est pas dans la colonne"));
+        cliquer(&ctx, &mut f, rangee.place.center());
+        assert_eq!(f.rubrique, rubrique, "le clic n'ouvre pas la page");
+        passe(&ctx, &mut f, vec![]);
+        let page = passe(&ctx, &mut f, vec![])
+            .into_iter()
+            .filter(|c| c.place.left() > colonne)
+            .collect();
+        (ctx, f, page)
+    }
+
+    /// Les dix pages s'ouvrent, et chaque interrupteur, chaque choix qu'elles montrent change le
+    /// réglage : un contrôle redessiné qui ne ferait rien ne se verrait pas autrement.
+    #[test]
+    fn chaque_controle_de_chaque_page_change_un_reglage() {
+        use egui::accesskit::Role;
+        for rubrique in Rubrique::TOUTES {
+            let (ctx, mut f, page) = ouverte(rubrique);
+            let depart = f.brouillon.clone();
+            let actifs: Vec<_> = page
+                .iter()
+                .filter(|c| c.agit && matches!(c.role, Role::CheckBox | Role::RadioButton))
+                .collect();
+            assert_eq!(
+                actifs.is_empty(),
+                rubrique == Rubrique::Themes,
+                "{rubrique:?} : {page:?}"
+            );
+            for controle in actifs {
+                // La même page, remise au départ : le clic d'avant peut l'avoir changée.
+                f.brouillon = depart.clone();
+                f.appliquer();
+                passe(&ctx, &mut f, vec![]);
+                cliquer(&ctx, &mut f, controle.place.center());
+                assert!(
+                    f.brouillon != depart,
+                    "{rubrique:?} : « {} » ne change rien",
+                    controle.nom
+                );
+            }
+        }
+    }
+
+    /// À la plus petite largeur de la fenêtre, rien d'une page n'en dépasse le bord.
+    #[test]
+    fn chaque_page_tient_dans_la_plus_petite_fenetre() {
+        for rubrique in Rubrique::TOUTES {
+            let (_, _, page) = ouverte(rubrique);
+            for c in page {
+                assert!(
+                    c.place.right() <= LARGEUR_MIN,
+                    "{rubrique:?} : « {} » finit à {}",
+                    c.nom,
+                    c.place.right()
+                );
+            }
+        }
+    }
+
+    /// Le nom de chaque rubrique s'écrit en entier dans la colonne, choisi donc gras, sous les
+    /// trois systèmes et dans les deux langues.
+    #[test]
+    fn le_nom_de_chaque_rubrique_tient_dans_la_colonne() {
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut sortie = ctx.run_ui(Default::default(), |ui| {
+            use apparence::Systeme::{Linux, MacOs, Windows};
+            for systeme in [MacOs, Windows, Linux] {
+                let m = apparence::Mesures::de(systeme);
+                let place = largeur_des_rubriques(&m)
+                    - 2.0 * AIR_DES_RUBRIQUES
+                    - AVANT_LE_NOM
+                    - APRES_LE_NOM;
+                for langue in Langue::TOUTES {
+                    for rubrique in Rubrique::TOUTES {
+                        let nom = rubrique.nom_dans(langue.textes()).to_owned();
+                        let large = ui
+                            .painter()
+                            .layout_no_wrap(nom.clone(), apparence::gras(m.texte), Color32::WHITE)
+                            .size()
+                            .x;
+                        assert!(large <= place, "{systeme:?} : « {nom} », {large} > {place}");
+                    }
+                }
+            }
+        });
+        sortie.textures_delta.clear();
     }
 
     /// Un réglage qui se dessine s'applique aussitôt : la copie suivante le porte.
