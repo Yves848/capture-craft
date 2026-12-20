@@ -1,7 +1,7 @@
 # ADR 0065 — Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes
 
 - **Date** : 2026-12-20
-- **Statut** : accepté
+- **Statut** : accepté, étendu par ADR 0066 (toute l'application)
 - **Portée** : les contrôles de l'éditeur, de la sélection et de l'annotation sur l'écran
   (`app/src/flottant.rs`, `app/src/chrome.rs`, `app/src/selection.rs`, `app/src/appli.rs`,
   `app/src/appli/sur_l_ecran.rs`), leurs couleurs (`Jetons::NUIT`, dans `app/src/apparence.rs`).

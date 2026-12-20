@@ -24,10 +24,10 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
 | [0019](0019-la-configuration-de-l-outil-est-un-seul-fichier-json-logo-co.md) | La configuration de l'outil est un seul fichier JSON, logo compris, dans le dossier de configuration du système | proposé | 2026-11-19 |
 | [0020](0020-le-filigrane-est-un-tampon-de-sortie-pose-par-le-c-ur-sur-l.md) | Le filigrane est un tampon de sortie, posé par le cœur sur la capture, sous le cadre, jamais dans le document | proposé | 2026-11-19 |
-| [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé, revu en partie par ADR 0058 (l'éditeur et la sélection) | 2026-11-19 |
+| [0021](0021-l-application-prend-l-allure-de-chaque-systeme-egui-garde.md) | L'application prend l'allure de chaque système, egui gardé | proposé, revu en partie par ADR 0058 (l'éditeur et la sélection) et ADR 0066 (toute l'application de nuit) | 2026-11-19 |
 | [0022](0022-la-pixelisation-lit-ce-qu-elle-couvre-l-aplat-et-la-mosaique.md) | La pixelisation lit ce qu'elle couvre ; l'aplat et la mosaïque restent destructeurs | proposé | 2026-11-20 |
 | [0023](0023-la-zone-d-un-masque-rectangle-ellipse-ou-contour-sur-la-gril.md) | La zone d'un masque : rectangle, ellipse ou contour sur la grille des pixels, couverte par le centre des pixels | proposé | 2026-11-20 |
-| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé, revu en partie par ADR 0041 (la barre des réglages) et ADR 0058 (la barre de l'éditeur) | 2026-11-20 |
+| [0024](0024-sous-macos-le-chrome-est-fait-de-controles-appkit-egui-garde.md) | Sous macOS, le chrome est fait de contrôles AppKit, egui garde le contenu | proposé, revu en partie par ADR 0041 (la barre des réglages), ADR 0058 (la barre de l'éditeur) et ADR 0066 (la bibliothèque et l'accueil dessinés) | 2026-11-20 |
 | [0025](0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md) | L'interface parle par des catalogues typés, et sa langue se décide au lancement | proposé | 2026-11-20 |
 | [0026](0026-la-mise-a-jour-se-fait-dans-l-application-par-les-outils-du.md) | La mise à jour se fait dans l'application, par les outils du système, et prend au relancement | proposé | 2026-11-20 |
 | [0027](0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) | Les agents pilotent Capture-Craft par un skill qui appelle ccraft, pas par un serveur MCP | proposé | 2026-11-20 |
@@ -68,7 +68,8 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0062](0062-les-boutons-flottants-sont-opaques-et-leurs-icones-en-couleu.md) | Les boutons flottants sont opaques, et leurs icônes en couleurs | remplacé par [ADR 0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | 2026-12-19 |
 | [0063](0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md) | Les icônes des boutons flottants sont des images d'objets en volume | accepté, amendé par ADR 0065 (des tuiles teintées, une seule image par icône) | 2026-12-19 |
 | [0064](0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md) | La barre se tient contre la zone, et Espace tenu déplace la zone | accepté | 2026-12-20 |
-| [0065](0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md) | Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes | accepté | 2026-12-20 |
+| [0065](0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md) | Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes | accepté, étendu par ADR 0066 (toute l'application) | 2026-12-20 |
+| [0066](0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md) | Toute l'application est de nuit, et egui dessine ses fenêtres sous les trois systèmes | accepté | 2026-12-20 |
 
-<!-- Dernier numéro attribué : 64 -->
+<!-- Dernier numéro attribué : 66 -->
 

@@ -1,7 +1,7 @@
 # ADR 0021 — L'application prend l'allure de chaque système, egui gardé
 
 - **Date** : 2026-11-19
-- **Statut** : proposé, revu en partie par ADR 0058 (l'éditeur et la sélection)
+- **Statut** : proposé, revu en partie par ADR 0058 (l'éditeur et la sélection) et ADR 0066 (toute l'application de nuit)
 - **Portée** : l'apparence de l'application — `app/src/apparence.rs`, `app/src/natif.rs`,
   `app/src/composants.rs`, `app/src/plateforme.rs` — et tout contrôle qui s'y ajoutera.
   Revient sur une conséquence de l'[ADR 0008](0008-l-interface-s-ecrit-avec-egui.md), dont
