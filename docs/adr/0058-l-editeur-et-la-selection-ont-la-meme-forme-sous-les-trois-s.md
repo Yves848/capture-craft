@@ -1,7 +1,7 @@
 # ADR 0058 — L'éditeur et la sélection ont la même forme sous les trois systèmes, les teintes du système
 
 - **Date** : 2026-12-19
-- **Statut** : accepté, amendé par ADR 0060 (l'annotation sur l'écran figé), ADR 0063 (des icônes en couleurs) et ADR 0064 (la barre contre la zone)
+- **Statut** : accepté, amendé par ADR 0060 (l'annotation sur l'écran figé), ADR 0063 (des icônes en couleurs), ADR 0064 (la barre contre la zone) et ADR 0065 (un panneau de nuit)
 - **Portée** : la barre, l'état et les messages de l'éditeur (`app/src/appli.rs`,
   `app/src/chrome.rs`), la sélection (`app/src/selection.rs`), et les contrôles qu'ils
   partagent (`app/src/flottant.rs`). Revient, **pour ces deux endroits seulement**, sur
