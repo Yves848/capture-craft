@@ -740,6 +740,20 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-60 — Des boutons sur un panneau de nuit, à la manière de RelyoHub
+
+**Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87
+
+Le bouton, resté un carré cerné d'un filet, « fait vraiment application bon marché ». Yves a choisi,
+sur trois maquettes, un panneau bleu nuit à tuiles teintées, avec les icônes de A-58. Il a deux
+rangées, et il est le même dans les deux thèmes, pour la sélection, l'annotation et l'éditeur
+([ADR 0065](docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)).
+**Non retenu** : un panneau clair sous un thème clair. La bibliothèque, les réglages et l'accueil
+sont dans l'issue #89.
+
+**Vu marcher** : les gardes, chacune vue rouge ; sur l'écran virtuel du P720, la sélection,
+l'annotation, leurs menus et l'éditeur, dans les deux thèmes.
+
 ### A-59 — La barre contre la zone, et Espace pour la déplacer
 
 **Type :** Amélioration · **Priorité :** Haute · **Provenance :** issue #87
@@ -748,8 +762,7 @@ Yves a complété l'issue le 2026-12-20 : sur un grand écran, les boutons sont 
 la zone doit se déplacer. La barre se tient contre elle et la suit ; Espace tenu la déplace, pendant
 le tracé, sur une zone posée et pendant l'annotation
 ([ADR 0064](docs/adr/0064-la-barre-se-tient-contre-la-zone-et-espace-tenu-la-deplace.md)).
-**Reste de l'issue** : la forme des boutons, à la manière de RelyoHub. Trois maquettes sont dans
-l'issue ; le choix d'Yves précède le code.
+Confirmé par Yves sur le Mac le même jour.
 
 ### A-58 — Des boutons en couleurs, avec de vraies icônes
 

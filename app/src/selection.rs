@@ -570,8 +570,8 @@ pub(crate) const BAS_DE_LA_CONSIGNE: f32 = 42.0;
 const MARGE_BARRE: f32 = 12.0;
 /// De combien l'étiquette d'une zone est au-dessus d'elle, ses poignées entre les deux.
 const ETIQUETTE_AU_DESSUS: f32 = 38.0;
-/// Le côté de la touche dessinée sur le bouton d'un mode.
-const TOUCHE: f32 = 16.0;
+/// Sur le bouton d'un mode : l'air à ses deux bouts, et entre son icône, son nom et sa touche.
+const AIR_DU_MODE: [f32; 3] = [8.0, 7.0, 11.0];
 /// La hauteur d'une ligne du menu des proportions.
 const LIGNE_MENU: f32 = 26.0;
 
@@ -607,13 +607,13 @@ fn largeur_texte(ctx: &egui::Context, texte: &str, taille: f32) -> f32 {
 /// #87).
 fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Barre {
     let m = apparence::mesures();
+    let [avant, entre, apres] = AIR_DU_MODE;
     let bouton = |mode: Mode| {
-        let touche = if mode.touche().is_some() {
-            6.0 + TOUCHE
-        } else {
-            0.0
-        };
-        6.0 + flottant::ICONE + 5.0 + largeur_texte(ctx, libelle(mode), m.texte) + touche + 11.0
+        let touche = mode.touche().map_or(0.0, |t| {
+            entre + flottant::largeur_de_la_touche(ctx, t.symbol_or_name())
+        });
+        let nom = largeur_texte(ctx, libelle(mode), m.texte);
+        avant + flottant::ICONE + entre + nom + touche + apres
     };
     let proportions = (c.mode == Mode::Zone).then(|| {
         let libelle = c.contrainte.libelle();
@@ -627,27 +627,27 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     let largeur = modes
         + proportions
             .as_ref()
-            .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l);
+            .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l)
+        + 2.0 * flottant::AIR_DU_PANNEAU;
     let utile = Rect::from_min_max(
-        egui::pos2(cadre.left(), cadre.top() + HAUT_DE_LA_BARRE),
-        egui::pos2(cadre.right(), cadre.bottom() - MARGE_BARRE),
+        egui::pos2(cadre.left() + MARGE_BARRE, cadre.top() + HAUT_DE_LA_BARRE),
+        egui::pos2(cadre.right() - MARGE_BARRE, cadre.bottom() - MARGE_BARRE),
     );
     // Au-dessus d'elle, la zone a l'étiquette de sa taille.
     let mut zone = zone.unwrap_or(Rect::NOTHING);
     zone.min.y -= ETIQUETTE_AU_DESSUS - flottant::ECART_DE_LA_ZONE;
-    let cadre_barre = flottant::contre_la_zone(utile, zone, Vec2::new(largeur, flottant::COTE));
-    let mut x = cadre_barre.left();
+    let taille = Vec2::new(largeur, flottant::HAUTEUR_D_UNE_RANGEE);
+    let cadre_barre = flottant::contre_la_zone(utile, zone, taille);
+    let dedans = cadre_barre.shrink(flottant::AIR_DU_PANNEAU);
+    let mut x = dedans.left();
     let mut modes = Mode::TOUS.map(|m| (m, Rect::NOTHING));
     for (mode, r) in &mut modes {
         let l = bouton(*mode);
-        *r = Rect::from_min_size(
-            egui::pos2(x, cadre_barre.top()),
-            Vec2::new(l, flottant::COTE),
-        );
+        *r = Rect::from_min_size(egui::pos2(x, dedans.top()), Vec2::new(l, flottant::COTE));
         x += l + flottant::ECART;
     }
     let proportions = proportions.map(|(l, libelle)| {
-        let coin = egui::pos2(cadre_barre.right() - l, cadre_barre.top());
+        let coin = egui::pos2(dedans.right() - l, dedans.top());
         (
             Rect::from_min_size(coin, Vec2::new(l, flottant::COTE)),
             libelle,
@@ -658,7 +658,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     let mut tache = egui::text::LayoutJob::simple(
         c.consigne(&touche_du_presse_papiers(ctx)),
         FontId::proportional(m.texte),
-        apparence::jetons(ctx).texte,
+        flottant::pastille().encre,
         (cadre.width() - 2.0 * (MARGE_BARRE + RETRAIT)).max(0.0),
     );
     tache.halign = egui::Align::Center;
@@ -1349,9 +1349,9 @@ pub fn vue(
                 .pointeur
                 .is_some_and(|p| b.pastille.expand(24.0).contains(p));
         if !au_travail {
-            let t = flottant::pastille(&j).sur_l_ecran();
+            let t = flottant::pastille_sur_l_ecran();
             flottant::poser(&peintre, b.pastille, flottant::ARRONDI_PASTILLE, &t);
-            peintre.galley(b.consigne, Arc::clone(&b.texte), j.texte);
+            peintre.galley(b.consigne, Arc::clone(&b.texte), t.encre);
         }
     }
     // Par-dessus la barre : sa couleur ne s'y cache pas quand le pointeur est juste au-dessus
@@ -1363,7 +1363,10 @@ pub fn vue(
     }
     if let Some(m) = &le_menu {
         let contrainte = c.contrainte;
-        if dessiner_le_menu(ui, m, contrainte, &mut c.saisie, entree.pointeur) {
+        let valide = apparence::de_nuit(ui, |ui| {
+            dessiner_le_menu(ui, m, contrainte, &mut c.saisie, entree.pointeur)
+        });
+        if valide {
             c.imposer(&ctx);
         }
     }
@@ -1434,8 +1437,8 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
     peintre.galley(position, galee, Color32::WHITE);
 }
 
-/// La barre des modes : un bouton flottant par mode, sa lettre dessus, celui du mode en cours
-/// au bord plein ; puis le bouton des proportions, en mode zone.
+/// La barre des modes, sur son panneau : une tuile par mode, son icône, son nom et la touche qui
+/// y mène, celle du mode en cours cernée ; puis, en mode zone, le bouton des proportions.
 fn dessiner_la_barre(
     ui: &egui::Ui,
     b: &Barre,
@@ -1446,7 +1449,6 @@ fn dessiner_la_barre(
     let ctx = ui.ctx();
     let peintre = ui.painter();
     let m = apparence::mesures();
-    let j = apparence::jetons(ctx);
     let survol_anime = |cle: &str, r: Rect| {
         let survole = pointeur.is_some_and(|p| r.contains(p));
         let t = ctx.animate_bool_with_time(
@@ -1457,19 +1459,18 @@ fn dessiner_la_barre(
         crate::composants::relancer(ctx, survole, t);
         t
     };
-    let fond = |r: Rect, choisi: bool, survol: f32| {
-        let t = flottant::teinte(
-            &j,
-            flottant::Etat {
-                choisi,
-                survol,
-                ..Default::default()
-            },
-        );
-        flottant::detacher(peintre, r);
+    let fond = |r: Rect, couleur: Option<Color32>, choisi: bool, survol: f32| {
+        let etat = flottant::Etat {
+            choisi,
+            survol,
+            ..Default::default()
+        };
+        let t = flottant::teinte(couleur, etat);
         flottant::poser(peintre, r, flottant::ARRONDI, &t);
         t
     };
+    flottant::poser_le_panneau(peintre, b.cadre, flottant::ARRONDI_DU_PANNEAU, true);
+    let [avant, entre, _] = AIR_DU_MODE;
     for &(mode_ici, r) in &b.modes {
         let survol = survol_anime(libelle(mode_ici), r);
         let icone = match mode_ici {
@@ -1478,14 +1479,14 @@ fn dessiner_la_barre(
             Mode::Ecran => Icone::Ecran,
             Mode::Texte => Icone::Texte,
         };
-        let t = fond(r, mode_ici == mode, survol);
+        let t = fond(r, images::couleur(icone), mode_ici == mode, survol);
         let carre = Rect::from_min_size(
-            egui::pos2(r.left() + 6.0, r.center().y - flottant::ICONE / 2.0),
+            egui::pos2(r.left() + avant, r.center().y - flottant::ICONE / 2.0),
             Vec2::splat(flottant::ICONE),
         );
-        images::dessiner(peintre, carre, icone, j.sombre, false, survol);
+        images::dessiner(peintre, carre, icone, false, survol);
         let texte = peintre.text(
-            egui::pos2(carre.right() + 5.0, r.center().y),
+            egui::pos2(carre.right() + entre, r.center().y),
             Align2::LEFT_CENTER,
             libelle(mode_ici),
             FontId::proportional(m.texte),
@@ -1493,27 +1494,14 @@ fn dessiner_la_barre(
         );
         // La lettre qui y mène, sur une touche.
         if let Some(touche) = mode_ici.touche() {
-            let capuchon = Rect::from_min_size(
-                egui::pos2(texte.right() + 6.0, r.center().y - TOUCHE / 2.0),
-                Vec2::splat(TOUCHE),
-            );
-            peintre.rect_stroke(
-                capuchon,
-                4.0,
-                Stroke::new(1.0, t.encre.gamma_multiply(0.4)),
-                StrokeKind::Inside,
-            );
-            peintre.text(
-                capuchon.center(),
-                Align2::CENTER_CENTER,
-                touche.symbol_or_name(),
-                FontId::proportional(m.petit - 1.0),
-                j.texte_second,
-            );
+            let gauche = egui::pos2(texte.right() + entre, r.center().y);
+            flottant::touche(peintre, gauche, touche.symbol_or_name(), t.encre);
         }
     }
     if let Some((r, libelle)) = &b.proportions {
-        let t = fond(*r, menu_ouvert, survol_anime("proportions", *r));
+        let x = r.left() - flottant::ENTRE_GROUPES / 2.0;
+        flottant::filet(peintre, x, r.y_range());
+        let t = fond(*r, None, menu_ouvert, survol_anime("proportions", *r));
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
@@ -1524,7 +1512,7 @@ fn dessiner_la_barre(
         flottant::chevron(
             peintre,
             egui::pos2(r.right() - 14.0, r.center().y + 0.5),
-            j.texte_second,
+            t.encre,
         );
     }
 }
@@ -1542,26 +1530,18 @@ fn dessiner_le_menu(
     let j = apparence::jetons(ui.ctx());
     let m = apparence::mesures();
     let peintre = ui.painter().clone();
-    let fond = flottant::Teinte {
-        fond: j.fenetre,
-        bord: flottant::teinte(&j, flottant::Etat::default()).bord,
-        encre: j.texte,
-        epaisseur: 1.0,
-    };
-    flottant::poser(&peintre, menu.cadre, flottant::ARRONDI_PASTILLE, &fond);
+    flottant::poser_le_panneau(&peintre, menu.cadre, flottant::ARRONDI_PASTILLE, true);
     let survole = |r: Rect| pointeur.is_some_and(|p| r.contains(p));
     // Une ligne du menu : nue au repos, le bouton flottant dès qu'on la vise ou qu'elle vaut.
     let ligne = |r: Rect, choisi: bool, toujours: bool| {
         let survol = if survole(r) { 1.0 } else { 0.0 };
         if choisi || toujours || survol > 0.0 {
-            let t = flottant::teinte(
-                &j,
-                flottant::Etat {
-                    choisi,
-                    survol,
-                    ..Default::default()
-                },
-            );
+            let etat = flottant::Etat {
+                choisi,
+                survol,
+                ..Default::default()
+            };
+            let t = flottant::teinte(None, etat);
             flottant::poser(&peintre, r, 6, &t);
         }
     };
@@ -2762,7 +2742,7 @@ mod tests {
         let mut banc = Banc::new();
         let b = banc.barre();
         assert!(b.cadre.top() >= 40.0, "sous l'encoche : {:?}", b.cadre);
-        assert!(b.cadre.bottom() < 100.0, "{:?}", b.cadre);
+        assert!(b.cadre.bottom() < 110.0, "{:?}", b.cadre);
         assert!((b.cadre.center().x - 640.0).abs() < 1.0, "{:?}", b.cadre);
         assert!(b.consigne.y > 600.0, "{:?}", b.consigne);
     }

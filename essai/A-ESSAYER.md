@@ -41,6 +41,23 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Les boutons sur un panneau bleu nuit, à la manière de RelyoHub**
+([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). C'est la maquette A que
+tu as choisie, dans l'application :
+
+1. lance une capture : en haut, les quatre modes sont sur un panneau bleu nuit, avec leur touche —
+   `W`, `F`, `T` ;
+2. trace une zone : les outils sur une première rangée, leurs réglages et les sorties sur une
+   seconde. Plus aucun bouton n'est cerné, sauf l'outil en main ; « Copier » est le seul plein ;
+3. ouvre la couleur, le style, l'épaisseur, et laisse la souris sur un outil : menus et bulles ont la
+   même allure ;
+4. ouvre une capture dans l'éditeur : le même panneau, en haut. Change le thème du système : il ne
+   change pas, le reste de la fenêtre oui ;
+5. rétrécis la fenêtre : les outils tiennent jusqu'à la plus petite largeur.
+
+À me dire : si le panneau te gêne sur un bureau clair, et si l'image manque de hauteur dans
+l'éditeur, dont le haut est passé de 56 à 123 points.
+
 **Les boutons près de la zone, et la zone qui se déplace**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Sur ton plus grand
 écran, puis sur un autre :
@@ -55,19 +72,16 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 5. relance une capture, appuie sur `L`, puis tiens `Espace` et glisse : la dernière zone se déplace
    et attend `Entrée`.
 
-La forme des boutons n'a pas changé ici : trois maquettes attendent ton choix dans l'issue.
-
 **De nouvelles icônes, en volume, sur les boutons**
 ([issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Elles remplacent le
 premier jeu, refusé. Sur le Mac, sur un PC et sous Linux :
 
-1. lance une capture : en haut, les quatre modes ont leur icône, et celui en cours est cerné de bleu
-   — ta couleur d'accentuation ;
+1. lance une capture : en haut, les quatre modes ont leur icône, et celui en cours est cerné de
+   bleu ;
 2. trace une zone : la barre d'outils se voit d'un coup d'œil, sur un écran clair comme sur un
    sombre. Passe la souris sur les outils : l'icône se soulève un peu ;
 3. prends un outil, puis un autre : celui en main est cerné ;
-4. ouvre une capture dans l'éditeur : mêmes boutons. Change le thème du système, clair puis sombre :
-   les icônes suivent ;
+4. ouvre une capture dans l'éditeur : mêmes boutons ;
 5. dis si une icône ne se comprend pas, ou si elles distraient de l'image.
 
 **Jamais vu** : un vrai écran Windows, un vrai Hyprland.
@@ -869,9 +883,8 @@ réglages, dessous, n'existe plus.
   l'écart ;
 - **le cadre** : *Couleur* ▾ a les dégradés et les couleurs, *Style* ▾ les options et les bords
   déchirés ;
-- **une fenêtre étroite** : sur le PC, rétrécis l'éditeur — les outils se replient en *Outil* ▾,
-  une grille de leurs icônes, puis reviennent dans la barre quand tu élargis. Rien ne clignote au passage ? Sur le Mac, la
-  barre du système cache ce qui déborde derrière ».
+- **une fenêtre étroite** : rétrécis l'éditeur — depuis l'issue #87, les outils tiennent jusqu'à la
+  plus petite largeur, sur leur propre rangée. Rien ne clignote au passage ?
 
 Vu sous Linux, sur un écran virtuel, à l'allure de Windows : les menus en images de la flèche,
 de la bulle, du cadre et d'une sélection, le repli à 900 et 1 100 points de large et sa grille.

@@ -1194,12 +1194,12 @@
     "rules": [
       {
         "name": "The System Accent Rule",
-        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome ; les icônes des boutons flottants, des images, ont les leurs (ADR 0063). Il dit « principal, choisi, en main », rien d'autre. Une seule action principale pleine par barre.",
+        "body": "L'accent est celui du système, et c'est la seule couleur saturée du chrome. Il dit « principal, choisi, en main », rien d'autre. Les contrôles flottants font exception : ils ont le bleu de la nuit, pour les mêmes trois sens (ADR 0065). Une seule action principale pleine par barre.",
         "section": "colors"
       },
       {
         "name": "The Colour Helps Rule",
-        "body": "Sur un bouton flottant, la couleur est celle de l'icône, jamais celle du bouton : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord de 2, un bouton éteint à son icône grise et en retrait.",
+        "body": "Sur un bouton flottant, la couleur est celle de l'icône, et sa tuile n'en prend qu'un voile : elle aide à viser, elle ne dit rien à elle seule. L'outil en main se reconnaît à son bord, le seul du panneau, un bouton éteint à son icône grise et en retrait.",
         "section": "colors"
       },
       {
@@ -1224,7 +1224,7 @@
       },
       {
         "name": "The Drawn Icon Rule",
-        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son image, claire et sombre, dans `app/icones/` (ADR 0063). Elle n'est jamais une icône du système.",
+        "body": "Une icône nouvelle se dessine dans `app/src/icones.rs`, sur la grille de 20, au trait de 1,5, avec son geste si elle désigne une action (ADR 0009). Si un bouton flottant la montre, elle a aussi son image dans `app/icones/` (ADR 0063), et la couleur de sa tuile. Elle n'est jamais une icône du système.",
         "section": "components"
       },
       {

@@ -5,8 +5,9 @@
 //! (`appkit.rs`). Les clics reviennent dans les deux cas en [`Evenement`], que la fenêtre
 //! applique.
 //!
-//! La barre de l'éditeur fait exception : des boutons flottants, les mêmes sous les trois
-//! systèmes, qu'egui dessine aussi sous macOS (`flottant.rs`, issue #83, ADR 0058).
+//! La barre de l'éditeur fait exception : un panneau flottant de deux rangées ([`Controles`]), le
+//! même sous les trois systèmes et sur l'écran figé, qu'egui dessine aussi sous macOS
+//! (`flottant.rs`, ADR 0058, ADR 0065).
 //!
 //! Une clé (`&'static str`) nomme chaque groupe : la fenêtre la donne en décrivant, et la
 //! retrouve dans l'événement. Une clé ne vit que dans sa fenêtre.
@@ -343,109 +344,165 @@ pub fn symbole(icone: Icone) -> Option<&'static str> {
 
 // --- Le rendu par egui -----------------------------------------------------------------------
 
-/// Ce qu'a donné une barre dessinée.
-pub struct BarreDessinee {
+/// Le panneau flottant de l'éditeur et de l'annotation sur l'écran : ses deux rangées (issue #87,
+/// ADR 0065).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Controles {
+    /// La première : les outils, et ce qui les précède.
+    pub outils: Vec<Element>,
+    /// La seconde : l'historique, et les menus de ce que règle l'outil en main…
+    pub reglages: Vec<Element>,
+    /// … puis, à l'autre bout, la sortie de l'image.
+    pub sorties: Vec<Element>,
+}
+
+/// Ce qu'a donné un panneau dessiné.
+pub struct ControlesDessines {
     pub evenements: Vec<Evenement>,
-    /// La place restée libre entre son début et son bout, en points — négative quand ils se
-    /// chevauchent : la fenêtre est plus étroite que sa barre.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub libre: f32,
-    /// Ses groupes repliables le sont : la place manquait.
+    pub cadre: Rect,
+    /// La place manquait : les outils sont dans un menu, et l'action principale n'a plus que
+    /// son icône.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub repliee: bool,
+    pub replie: bool,
 }
 
-/// La place que la barre garde libre entre son début et son bout avant de replier ses
-/// groupes.
-const MARGE_AVANT_REPLI: f32 = 12.0;
+/// Entre les réglages et les sorties, au moins.
+const ENTRE_REGLAGES_ET_SORTIES: f32 = 12.0;
 
-/// La largeur où la barre flottante se tient, centrée, dans une fenêtre plus large : celle
-/// de la barre la plus chargée de l'éditeur — cinq menus et la corbeille. Elle ne suit pas ce
-/// que la barre porte : les outils bougeraient sous le pointeur à chaque changement d'outil.
-pub const ENVELOPPE: f32 = 1240.0;
+/// Ce que le panneau garde pour l'outil en main : cinq menus et la corbeille, le plus qu'un
+/// outil demande. Sa largeur ne suit pas ce qu'il porte : les outils bougeraient sous le
+/// pointeur à chaque changement d'outil.
+const RESERVE: f32 = 5.0 * flottant::LARGEUR_DE_MENU
+    + 4.0 * flottant::ECART
+    + flottant::ENTRE_GROUPES
+    + flottant::COTE;
 
-/// Dessine la barre flottante de l'éditeur (issue #83, ADR 0058) dans `ui`, la rangée que la
-/// fenêtre lui donne : des boutons posés sur la toile, chacun son fond et son bord, le début
-/// à gauche de l'enveloppe et la sortie de l'image à droite.
-///
-/// Quand elle n'y tient pas, ses groupes repliables se replient chacun en un menu (ADR
-/// 0041). Toutes ses largeurs sont connues d'avance : la forme se décide avant de dessiner,
-/// et ne bat pas d'une passe à l'autre.
-pub fn dessiner_barre_flottante(ui: &mut Ui, barre: &Barre) -> BarreDessinee {
-    // Seule la barre de la bibliothèque a un centre et un champ de recherche : ici, ils ne
-    // se verraient pas.
-    let elements = || barre.debut.iter().chain(&barre.fin);
-    debug_assert!(
-        barre.centre.is_empty() && !elements().any(|e| matches!(e, Element::Recherche { .. }))
-    );
-    let utile = ui.max_rect().shrink2(Vec2::new(flottant::MARGE, 0.0));
-    let place = Rect::from_center_size(
-        utile.center(),
-        Vec2::new(utile.width().min(ENVELOPPE), utile.height()),
-    );
-    let repliable = elements().any(|e| matches!(e, Element::Groupe(g) if g.repli.is_some()));
-    let libre = |repliee| {
-        place.width()
-            - largeur_flottante(&barre.debut, repliee)
-            - largeur_flottante(&barre.fin, repliee)
+/// De combien l'écart entre deux outils grandit au plus, pour que leur rangée remplisse le
+/// panneau.
+const JEU_DES_OUTILS: f32 = 4.0;
+
+/// La largeur du panneau, la même quel que soit l'outil en main.
+pub fn largeur_du_panneau(ctx: &egui::Context, p: &Controles, replie: bool) -> f32 {
+    let large = |elements: &[Element]| largeur_flottante(ctx, elements, replie);
+    let menus = p
+        .reglages
+        .iter()
+        .position(|e| matches!(e, Element::Menu(_)));
+    let fixes = &p.reglages[..menus.unwrap_or(p.reglages.len())];
+    let gardee = if menus.is_some() {
+        large(fixes) + flottant::ENTRE_GROUPES + RESERVE
+    } else {
+        0.0
     };
-    let repliee = repliable && libre(false) < MARGE_AVANT_REPLI;
+    let seconde = large(&p.reglages).max(gardee) + ENTRE_REGLAGES_ET_SORTIES + large(&p.sorties);
+    large(&p.outils).max(seconde) + 2.0 * flottant::AIR_DU_PANNEAU
+}
+
+/// Dessine le panneau flottant au milieu de `ui`, dans ce qu'il a de large (issue #83, ADR 0058) :
+/// de nuit, les outils au-dessus, ce qu'ils règlent et la sortie de l'image au-dessous.
+/// `sur_l_ecran` : posé sur l'écran figé, et non sur la toile de l'éditeur.
+///
+/// Dans une fenêtre trop étroite pour lui, les groupes repliables se replient chacun en un menu
+/// (ADR 0041) et l'action principale perd son nom. Toutes les largeurs sont connues d'avance : la
+/// forme se décide avant de dessiner, et ne bat pas d'une passe à l'autre.
+pub fn dessiner_controles(
+    ui: &mut Ui,
+    panneau: &Controles,
+    sur_l_ecran: bool,
+) -> ControlesDessines {
+    let ctx = ui.ctx().clone();
+    let place = ui.max_rect();
+    let largeur = |replie| largeur_du_panneau(&ctx, panneau, replie);
+    // Un demi-point : la place donnée à cette largeur peut avoir été arrondie.
+    let replie = largeur(false) > place.width() + 0.5;
+    let taille = Vec2::new(
+        largeur(replie).min(place.width()),
+        flottant::HAUTEUR_DU_PANNEAU,
+    );
+    let cadre = Rect::from_center_size(place.center(), taille);
+    flottant::poser_le_panneau(
+        ui.painter(),
+        cadre,
+        flottant::ARRONDI_DU_PANNEAU,
+        sur_l_ecran,
+    );
+    let dedans = cadre.shrink(flottant::AIR_DU_PANNEAU);
+    let (haut, bas) = (
+        dedans.with_max_y(dedans.top() + flottant::COTE),
+        dedans.with_min_y(dedans.bottom() - flottant::COTE),
+    );
+    flottant::filet_des_rangees(ui.painter(), dedans.x_range(), cadre.center().y);
+    let entre_outils: usize = panneau
+        .outils
+        .iter()
+        .map(|e| match e {
+            Element::Groupe(g) if !(replie && g.repli.is_some()) => g.articles.len().max(1) - 1,
+            _ => 0,
+        })
+        .sum();
+    let libre = haut.width() - largeur_flottante(&ctx, &panneau.outils, replie);
+    let jeu = (libre / entre_outils.max(1) as f32).clamp(0.0, JEU_DES_OUTILS);
+    let sorties = largeur_flottante(&ctx, &panneau.sorties, replie);
     let mut evenements = Vec::new();
-    let fin = largeur_flottante(&barre.fin, repliee);
-    for (elements, gauche) in [
-        (&barre.debut, place.left()),
-        (&barre.fin, place.right() - fin),
-    ] {
-        let rangee = Rect::from_min_max(egui::pos2(gauche, place.top()), place.max);
-        ui.scope_builder(
-            UiBuilder::new()
-                .max_rect(rangee)
-                .layout(Layout::left_to_right(Align::Center)),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (n, element) in elements.iter().enumerate() {
-                    if n > 0 {
-                        let ecart = entre_flottants(&elements[n - 1], element);
-                        let (vide, _) = ui
-                            .allocate_exact_size(Vec2::new(ecart, flottant::COTE), Sense::hover());
-                        if ecart == flottant::ENTRE_GROUPES {
-                            let j = apparence::jetons(ui.ctx());
-                            flottant::filet(ui.painter(), vide.center().x, vide.y_range(), &j);
-                        }
-                    }
-                    element_flottant(ui, element, repliee, &mut evenements);
-                }
-            },
-        );
-    }
-    BarreDessinee {
+    apparence::de_nuit(ui, |ui| {
+        for (elements, rangee, jeu) in [
+            (&panneau.outils, haut, jeu),
+            (&panneau.reglages, bas, 0.0),
+            (&panneau.sorties, bas.with_min_x(bas.right() - sorties), 0.0),
+        ] {
+            ui.scope_builder(
+                UiBuilder::new()
+                    .max_rect(rangee)
+                    .layout(Layout::left_to_right(Align::Center)),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    rangee_flottante(ui, elements, replie, jeu, &mut evenements);
+                },
+            );
+        }
+    });
+    ControlesDessines {
         evenements,
-        libre: libre(repliee),
-        repliee,
+        cadre,
+        replie,
     }
 }
 
-/// La largeur où la barre tient d'une pièce, marges comprises, quand ce qui change dans son
-/// début — après ses `fixes` premiers éléments — dispose de `reserve` : elle est la même d'un
-/// outil à l'autre, sauf à en montrer davantage.
-pub fn largeur_de_la_barre(barre: &Barre, fixes: usize, reserve: f32) -> f32 {
-    let fixes = largeur_flottante(&barre.debut[..fixes.min(barre.debut.len())], false);
-    largeur_flottante(&barre.debut, false).max(fixes + reserve)
-        + MARGE_AVANT_REPLI
-        + largeur_flottante(&barre.fin, false)
-        + 2.0 * flottant::MARGE
+fn rangee_flottante(
+    ui: &mut Ui,
+    elements: &[Element],
+    replie: bool,
+    jeu: f32,
+    evenements: &mut Vec<Evenement>,
+) {
+    for (n, element) in elements.iter().enumerate() {
+        if n > 0 {
+            let ecart = entre_flottants(&elements[n - 1], element);
+            let (vide, _) =
+                ui.allocate_exact_size(Vec2::new(ecart, flottant::COTE), Sense::hover());
+            if ecart == flottant::ENTRE_GROUPES {
+                flottant::filet(ui.painter(), vide.center().x, vide.y_range());
+            }
+        }
+        element_flottant(ui, element, replie, jeu, evenements);
+    }
 }
 
 /// Ce qu'occupent ces éléments, côte à côte.
-fn largeur_flottante(elements: &[Element], repliee: bool) -> f32 {
+fn largeur_flottante(ctx: &egui::Context, elements: &[Element], replie: bool) -> f32 {
     let un = |e: &Element| match e {
-        Element::Groupe(g) if repliee && g.repli.is_some() => flottant::LARGEUR_DE_MENU,
+        Element::Groupe(g) if replie && g.repli.is_some() => flottant::LARGEUR_DE_MENU,
         Element::Groupe(g) => {
             let n = g.articles.len() as f32;
             n * flottant::COTE + (n - 1.0).max(0.0) * flottant::ECART
         }
-        Element::Principal { .. } => flottant::COTE,
+        Element::Principal { .. } if replie => flottant::COTE,
+        Element::Principal {
+            texte, raccourci, ..
+        } => flottant::largeur_du_principal(ctx, texte, raccourci.as_deref()),
         Element::Menu(_) => flottant::LARGEUR_DE_MENU,
+        // Seule la barre de la bibliothèque a un champ de recherche.
         Element::Recherche { .. } => 0.0,
     };
     elements.iter().map(un).sum::<f32>()
@@ -455,9 +512,8 @@ fn largeur_flottante(elements: &[Element], repliee: bool) -> f32 {
             .sum::<f32>()
 }
 
-/// L'écart entre deux éléments de la barre flottante : celui de deux boutons entre deux
-/// menus, et autour de l'action principale, dont la couleur la détache assez ; ailleurs,
-/// l'écart de deux groupes.
+/// L'écart entre deux éléments du panneau : celui de deux boutons entre deux menus, et autour de
+/// l'action principale, dont la couleur la détache assez ; ailleurs, l'écart de deux groupes.
 fn entre_flottants(a: &Element, b: &Element) -> f32 {
     let menus = matches!(a, Element::Menu(_)) && matches!(b, Element::Menu(_));
     let principale = |e: &Element| matches!(e, Element::Principal { .. });
@@ -471,17 +527,18 @@ fn entre_flottants(a: &Element, b: &Element) -> f32 {
 fn element_flottant(
     ui: &mut Ui,
     element: &Element,
-    repliee: bool,
+    replie: bool,
+    jeu: f32,
     evenements: &mut Vec<Evenement>,
 ) {
     match element {
-        Element::Groupe(groupe) if repliee && groupe.repli.is_some() => {
+        Element::Groupe(groupe) if replie && groupe.repli.is_some() => {
             menu_egui(ui, &menu_du_repli(groupe), evenements)
         }
         Element::Groupe(groupe) => {
             for (index, a) in groupe.articles.iter().enumerate() {
                 if index > 0 {
-                    ui.add_space(flottant::ECART);
+                    ui.add_space(flottant::ECART + jeu);
                 }
                 let bouton = flottant::Bouton {
                     raccourci: a.raccourci.as_deref(),
@@ -497,7 +554,6 @@ fn element_flottant(
                 }
             }
         }
-        // L'icône seule : la couleur dit l'action principale, sa bulle dit le reste.
         Element::Principal {
             cle,
             icone,
@@ -511,7 +567,11 @@ fn element_flottant(
                 detail: Some(detail),
                 raccourci: raccourci.as_deref(),
                 permis: *permis,
-                principal: true,
+                principal: if replie {
+                    flottant::Principal::Icone
+                } else {
+                    flottant::Principal::Ecrit
+                },
                 cle: confirmation.map(composants::cle),
                 ..flottant::Bouton::new(*icone, texte)
             };
@@ -700,6 +760,8 @@ fn menu_egui(ui: &mut Ui, menu: &Menu, evenements: &mut Vec<Evenement>) {
     };
     let bouton = flottant::menu(ui, apercu, &menu.nom);
     egui::Popup::menu(&bouton)
+        // Hors du panneau, dont le bouton est au bord.
+        .gap(flottant::AIR_DU_PANNEAU + 4.0)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             for (n, section) in menu.sections.iter().enumerate() {
@@ -1060,8 +1122,8 @@ mod tests {
             }
         }
 
-        /// Une passe, la barre dans une rangée de 52 points en haut d'une fenêtre de 500.
-        fn passe(&mut self, barre: &Barre, evenements: Vec<egui::Event>) -> BarreDessinee {
+        /// Une passe, le panneau en haut d'une fenêtre de 500 points.
+        fn passe(&mut self, barre: &Controles, evenements: Vec<egui::Event>) -> ControlesDessines {
             let entree = RawInput {
                 screen_rect: Some(Rect::from_min_size(
                     Pos2::ZERO,
@@ -1073,9 +1135,10 @@ mod tests {
             let mut dessinee = None;
             let largeur = self.largeur;
             let mut sortie = self.ctx.run_ui(entree, |ui| {
-                let rangee = Rect::from_min_size(Pos2::ZERO, Vec2::new(largeur, 52.0));
+                let rangee = Vec2::new(largeur, flottant::HAUTEUR_OUTILS);
+                let rangee = Rect::from_min_size(Pos2::ZERO, rangee);
                 ui.scope_builder(UiBuilder::new().max_rect(rangee), |ui| {
-                    dessinee = Some(dessiner_barre_flottante(ui, barre));
+                    dessinee = Some(dessiner_controles(ui, barre, false));
                 });
             });
             sortie.textures_delta.clear();
@@ -1123,7 +1186,7 @@ mod tests {
         }
 
         /// Assez de passes pour que la barre ait trouvé sa forme.
-        fn poser(&mut self, barre: &Barre) -> BarreDessinee {
+        fn poser(&mut self, barre: &Controles) -> ControlesDessines {
             for _ in 0..3 {
                 self.passe(barre, Vec::new());
             }
@@ -1145,7 +1208,7 @@ mod tests {
         }
 
         /// Clique le contrôle de ce nom, et rend ce que la barre en a dit.
-        fn cliquer(&mut self, barre: &Barre, nom: &str) -> Vec<Evenement> {
+        fn cliquer(&mut self, barre: &Controles, nom: &str) -> Vec<Evenement> {
             let point = self
                 .place(nom)
                 .unwrap_or_else(|| panic!("« {nom} » n'est pas dans la barre"))
@@ -1169,9 +1232,10 @@ mod tests {
         }
     }
 
-    fn menu_de_style() -> Barre {
-        Barre {
-            debut: vec![Element::Menu(Menu {
+    fn menu_de_style() -> Controles {
+        Controles {
+            outils: Vec::new(),
+            reglages: vec![Element::Menu(Menu {
                 cle: "menu-style",
                 nom: "Style".into(),
                 apercu: Apercu::Icone(Icone::FlecheCourbe),
@@ -1197,8 +1261,7 @@ mod tests {
                     }),
                 ],
             })],
-            centre: Vec::new(),
-            fin: Vec::new(),
+            sorties: Vec::new(),
         }
     }
 
@@ -1248,8 +1311,9 @@ mod tests {
     /// dont le clic revient sous la clé de leur groupe, comme celui d'une tuile.
     #[test]
     fn une_liste_de_menu_montre_des_lignes_et_rend_son_clic() {
-        let barre = Barre {
-            debut: vec![Element::Menu(Menu {
+        let barre = Controles {
+            outils: Vec::new(),
+            reglages: vec![Element::Menu(Menu {
                 cle: "menu-theme",
                 nom: "Thème".into(),
                 apercu: Apercu::Icone(Icone::Theme),
@@ -1275,8 +1339,7 @@ mod tests {
                     ))),
                 ],
             })],
-            centre: Vec::new(),
-            fin: Vec::new(),
+            sorties: Vec::new(),
         };
         let mut essai = Essai::new(800.0);
         // Sans fondu : le menu paraît à sa couleur dès qu'il s'ouvre.
@@ -1305,7 +1368,7 @@ mod tests {
             "{fourni:?} {nouveau:?}"
         );
         // Un geste éteint se lit éteint.
-        let j = apparence::jetons(&essai.ctx);
+        let j = apparence::Jetons::NUIT;
         assert_eq!(essai.couleur("Enregistrer"), Some(j.texte_eteint));
         assert_eq!(essai.couleur("Nouveau thème…"), Some(j.texte));
         // Un geste éteint ne rend rien ; un autre, son rang.
@@ -1328,16 +1391,16 @@ mod tests {
     }
 
     /// Treize outils repliables et Copier au bout, comme la barre de l'éditeur.
-    fn outils() -> Barre {
+    fn outils() -> Controles {
         let articles = (0..13)
             .map(|i| Article::new(Icone::Fleche, format!("o{i}")).actif(i == 2))
             .collect();
-        Barre {
-            debut: vec![Element::Groupe(
+        Controles {
+            outils: vec![Element::Groupe(
                 Groupe::new("outils", Genre::Exclusif, articles).repliable("Outil"),
             )],
-            centre: Vec::new(),
-            fin: vec![Element::Principal {
+            reglages: Vec::new(),
+            sorties: vec![Element::Principal {
                 cle: "copier",
                 icone: Icone::Copier,
                 texte: "Copier".into(),
@@ -1363,18 +1426,14 @@ mod tests {
                 essai.largeur = largeur as f32;
                 let posee = essai.poser(&barre);
                 let encore = essai.passe(&barre, Vec::new());
-                assert_eq!(posee.repliee, encore.repliee, "la barre bat à {largeur}");
+                assert_eq!(posee.replie, encore.replie, "la barre bat à {largeur}");
                 // Posée, elle ne demande plus de passe : une barre qui se replie et se
                 // déplie dans la même image finirait chaque image sous la même forme.
                 assert_eq!(essai.passes, 1, "la barre bat à {largeur}");
-                if !posee.repliee {
-                    assert!(
-                        posee.libre >= MARGE_AVANT_REPLI,
-                        "dépliée, elle déborde à {largeur} ({})",
-                        posee.libre
-                    );
-                }
-                formes.push((largeur, posee.repliee, posee.libre));
+                let place = Rect::from_x_y_ranges(0.0..=largeur as f32, 0.0..=500.0);
+                assert!(place.contains_rect(posee.cadre), "déborde à {largeur}");
+                let libre = largeur as f32 - posee.cadre.width();
+                formes.push((largeur, posee.replie, libre));
             }
             formes.sort_by_key(|f| f.0);
             // Repliée en dessous d'un seuil, dépliée au-dessus.
@@ -1384,10 +1443,7 @@ mod tests {
             // Au seuil, elle vient à peine de tenir : un pas plus étroit, elle n'aurait pas
             // tenu dépliée.
             assert!(depliee > 0, "jamais repliée");
-            assert!(
-                formes[depliee].2 < MARGE_AVANT_REPLI + 10.0,
-                "repliée sans besoin : {formes:?}"
-            );
+            assert!(formes[depliee].2 < 10.0, "repliée sans besoin : {formes:?}");
             formes[depliee].0
         };
         let en_elargissant = seuil((30..=130).map(|n| n * 10).collect());
@@ -1395,8 +1451,12 @@ mod tests {
         assert_eq!(en_elargissant, en_retrecissant);
 
         // Repliés, les outils sont un menu qui rend le clic de l'outil.
+        essai.largeur = 1280.0;
+        assert!(!essai.poser(&barre).replie);
+        assert!(essai.place("Copier").unwrap().width() > 2.0 * flottant::COTE);
         essai.largeur = 400.0;
-        assert!(essai.poser(&barre).repliee);
+        assert!(essai.poser(&barre).replie);
+        assert_eq!(essai.place("Copier").unwrap().width(), flottant::COTE);
         assert!(essai.place("o5").is_none(), "la palette est encore là");
         essai.cliquer(&barre, "Outil");
         assert_eq!(

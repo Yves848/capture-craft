@@ -16,10 +16,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 - La barre des outils se tient contre la zone qu’on annote, et la suit, au lieu de rester au bord de
   l’écran. Les tampons et le masquage assisté s’ouvrent aussi à côté d’elle. ADR 0064 — #87.
-- Les boutons de la sélection, de l'annotation sur l'écran et de l'éditeur ont de nouvelles icônes :
-  de petits objets en volume et en couleurs, avec une version pour le thème sombre. Sur l'écran figé,
-  les boutons ne sont plus translucides, et une ombre les détache de ce qu'ils couvrent. L'outil en
-  main est cerné de la couleur d'accentuation. ADR 0063 — #87.
+- Les boutons de la sélection, de l’annotation sur l’écran et de l’éditeur ont une nouvelle forme :
+  des tuiles pleines, teintées de la couleur de leur outil, sur un panneau bleu nuit, le même sous un
+  thème clair ou sombre. Leurs icônes sont de petits objets en volume et en couleurs. Les outils
+  tiennent sur une première rangée, leurs réglages et les sorties sur une seconde ; « Copier » est
+  écrit en toutes lettres, avec sa touche. Sur l’écran figé, les boutons ne sont plus translucides.
+  Ces contrôles ne prennent plus la couleur d’accentuation du système. ADR 0063, ADR 0065 — #87.
 
 ## [0.17.1] — 2026-12-19
 

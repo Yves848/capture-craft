@@ -42,6 +42,12 @@ désormais opaques. Une première version, teintée et dessinée dans le code, a
 Yves a choisi, sur trois maquettes, des images d'objets en volume sur des boutons neutres
 ([ADR 0063](../../docs/adr/0063-les-icones-des-boutons-flottants-sont-des-images-d-objets-en.md)).
 
+**Issue #87, la forme des boutons (2026-12-20) :** le bouton, resté un carré cerné d'un filet, « fait
+vraiment application bon marché » ; la référence est RelyoHub. Sur trois maquettes, Yves a choisi le
+panneau de nuit à tuiles teintées, avec les mêmes icônes
+([ADR 0065](../../docs/adr/0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md)). Il remplace
+les boutons neutres, et vaut dans les deux thèmes.
+
 ## Direction contract
 
 THESIS — Le standard des éditeurs d'annotation, joué franchement au niveau de CleanShot X :

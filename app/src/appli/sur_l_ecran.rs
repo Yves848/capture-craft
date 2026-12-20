@@ -37,17 +37,7 @@ use crate::modele::Outil;
 use crate::selection::{BAS_DE_LA_CONSIGNE, HAUT_DE_LA_BARRE};
 use crate::tampons;
 
-const EPINGLER: &str = "epingler";
 const FINIR: &str = "finir";
-
-/// Ce que la barre laisse, après l'historique et les outils, quel que soit l'outil en main :
-/// cinq menus et la corbeille, le plus qu'un outil demande. La barre est centrée sur la zone,
-/// et changer d'outil ne doit pas déplacer les outils.
-const RESERVE_DE_LA_BARRE: f32 = flottant::ENTRE_GROUPES
-    + 5.0 * flottant::LARGEUR_DE_MENU
-    + 4.0 * flottant::ECART
-    + flottant::ENTRE_GROUPES
-    + flottant::COTE;
 
 /// Ce qu'un message prend au bas de l'écran, sur deux lignes, son air compris.
 const HAUTEUR_D_UN_MESSAGE: f32 = 72.0;
@@ -193,8 +183,14 @@ impl Session {
 /// Ce que la barre et la pastille peuvent occuper de l'écran : sous l'encoche, au-dessus du bord.
 fn utile(ecran: Rect) -> Rect {
     Rect::from_min_max(
-        Pos2::new(ecran.left(), ecran.top() + HAUT_DE_LA_BARRE),
-        Pos2::new(ecran.right(), ecran.bottom() - flottant::MARGE),
+        Pos2::new(
+            ecran.left() + flottant::MARGE,
+            ecran.top() + HAUT_DE_LA_BARRE,
+        ),
+        Pos2::new(
+            ecran.right() - flottant::MARGE,
+            ecran.bottom() - flottant::MARGE,
+        ),
     )
 }
 
@@ -202,10 +198,7 @@ fn utile(ecran: Rect) -> Rect {
 /// l'autre, et hors de la barre, au-dessus ou au-dessous d'elle.
 fn place_du_panneau(ecran: Rect, zone: Rect, barre: Rect, largeur: f32, a_droite: bool) -> Rect {
     let utile = utile(ecran);
-    let (gauche_min, gauche_max) = (
-        utile.left() + flottant::MARGE,
-        utile.right() - flottant::MARGE - largeur,
-    );
+    let (gauche_min, gauche_max) = (utile.left(), utile.right() - largeur);
     let ecart = flottant::ECART_DE_LA_ZONE;
     let x = if !zone.is_positive() {
         if a_droite { gauche_max } else { gauche_min }
@@ -460,10 +453,10 @@ impl Appli {
 
     // --- Les contrôles --------------------------------------------------------------------
 
-    /// La barre de la session : l'historique, les outils — sans « Recadrer », dont les
-    /// poignées sont toujours là —, le thème et les menus de l'outil ; puis les quatre
-    /// sorties, la copie seule pleine de l'accent.
-    fn barre_sur_l_ecran(&self, ctx: &egui::Context) -> chrome::Barre {
+    /// La barre de la session : les outils — sans « Recadrer », dont les poignées sont toujours
+    /// là — ; au-dessous, l'historique, le thème et les menus de l'outil, puis les quatre sorties,
+    /// la copie seule pleine.
+    fn barre_sur_l_ecran(&self, ctx: &egui::Context) -> chrome::Controles {
         let cmd = |touche| ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, touche));
         let maj_cmd = ctx.format_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
@@ -481,7 +474,7 @@ impl Appli {
                     .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
             })
             .collect();
-        let mut debut = vec![
+        let mut reglages = vec![
             Element::Groupe(Groupe::new(
                 HISTORIQUE,
                 Genre::Actions,
@@ -494,39 +487,35 @@ impl Appli {
                         .raccourci(Some(maj_cmd)),
                 ],
             )),
-            Element::Groupe(
-                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
-            ),
             Element::Menu(self.menu_des_themes()),
         ];
-        debut.extend(self.reglages_de_la_barre());
-        chrome::Barre {
-            debut,
-            centre: Vec::new(),
-            fin: vec![
+        reglages.extend(self.reglages_de_la_barre());
+        chrome::Controles {
+            outils: vec![Element::Groupe(
+                Groupe::new(OUTILS, Genre::Exclusif, outils).repliable(tr().menus.outil),
+            )],
+            reglages,
+            sorties: vec![
                 Element::Groupe(Groupe::new(
-                    EPINGLER,
+                    FINIR,
                     Genre::Actions,
-                    vec![Article::new(Icone::Epingle, t.epingler).raccourci(Some(cmd(Key::P)))],
+                    vec![
+                        Article::new(Icone::Epingle, t.epingler).raccourci(Some(cmd(Key::P))),
+                        Article::new(Icone::Enregistrer, t.enregistrer)
+                            .raccourci(Some(cmd(Key::S))),
+                        Article::new(Icone::Fermer, t.fermer),
+                    ],
                 )),
                 Element::Principal {
                     cle: COPIER,
                     icone: Icone::CopierEtFermer,
                     texte: tr().commun.copier.into(),
                     detail: t.copier.into(),
-                    raccourci: Some(cmd(Key::C)),
+                    // La plus courte des deux touches : ⌘C copie aussi.
+                    raccourci: Some("↵".into()),
                     permis: true,
                     confirmation: Some(COPIE),
                 },
-                Element::Groupe(Groupe::new(
-                    FINIR,
-                    Genre::Actions,
-                    vec![
-                        Article::new(Icone::Enregistrer, t.enregistrer)
-                            .raccourci(Some(cmd(Key::S))),
-                        Article::new(Icone::Fermer, t.fermer),
-                    ],
-                )),
             ],
         }
     }
@@ -541,8 +530,8 @@ impl Appli {
         });
         let zone = zone.unwrap_or(Rect::NOTHING);
         let barre = self.barre_sur_l_ecran(&ctx);
-        let largeur = chrome::largeur_de_la_barre(&barre, 2, RESERVE_DE_LA_BARRE);
-        let taille = Vec2::new(largeur, flottant::COTE);
+        let largeur = chrome::largeur_du_panneau(&ctx, &barre, false);
+        let taille = Vec2::new(largeur, flottant::HAUTEUR_DU_PANNEAU);
         let place = flottant::contre_la_zone(utile(ecran), zone, taille);
         let mut evenements = Vec::new();
         // Une zone flottante d'egui : rien de ce qu'on y fait n'atteint la toile dessous.
@@ -553,12 +542,10 @@ impl Appli {
             .show(&ctx, |ui| {
                 ui.set_min_size(place.size());
                 ui.set_max_size(place.size());
-                flottant::sur_l_ecran(ui, |ui| {
-                    evenements = chrome::dessiner_barre_flottante(ui, &barre).evenements;
-                });
+                evenements = chrome::dessiner_controles(ui, &barre, true).evenements;
             });
         self.appliquer_sur_l_ecran(&ctx, evenements);
-        self.panneaux(&ctx, ecran, zone, place);
+        apparence::de_nuit(ui, |ui| self.panneaux(ui.ctx(), ecran, zone, place));
         let pastille = self.pastille_sur_l_ecran(ui, ecran, zone, place);
         // Un message se lit en bas, au-dessus de ce qui s'y tient.
         let mut bas = ecran.bottom();
@@ -574,12 +561,11 @@ impl Appli {
         for evenement in evenements {
             match &evenement {
                 Evenement::Clic { cle: COPIER, .. } => self.finir(Issue::Copier),
-                Evenement::Clic { cle: EPINGLER, .. } => self.finir(Issue::Epingler),
-                Evenement::Clic {
-                    cle: FINIR,
-                    index: 0,
-                } => self.finir(Issue::Ranger),
-                Evenement::Clic { cle: FINIR, .. } => self.demander_la_fermeture(),
+                Evenement::Clic { cle: FINIR, index } => match index {
+                    0 => self.finir(Issue::Epingler),
+                    1 => self.finir(Issue::Ranger),
+                    _ => self.demander_la_fermeture(),
+                },
                 Evenement::Clic { cle: OUTILS, index } => {
                     if let Some(outil) = outils().nth(*index) {
                         self.choisir_outil(outil);
@@ -655,7 +641,7 @@ impl Appli {
         };
         const RETRAIT: f32 = 14.0;
         let t = &tr().sur_l_ecran;
-        let j = apparence::jetons(ui.ctx());
+        let teinte = flottant::pastille_sur_l_ecran();
         let zone = c.edition.rognage_affiche();
         let texte = format!(
             "{} × {} px  ·  {}  ·  {}",
@@ -671,7 +657,7 @@ impl Appli {
         let mut tache = egui::text::LayoutJob::simple(
             texte,
             egui::FontId::proportional(apparence::mesures().texte),
-            j.texte,
+            teinte.encre,
             (ecran.width() - 2.0 * (flottant::MARGE + RETRAIT)).max(0.0),
         );
         tache.halign = Align::Center;
@@ -689,11 +675,10 @@ impl Appli {
         let gene =
             c.edition.geste_en_cours() || pointeur.is_some_and(|p| place.expand(24.0).contains(p));
         if !gene {
-            let teinte = flottant::pastille(&j).sur_l_ecran();
             let peintre = ui.painter();
             flottant::poser(peintre, place, flottant::ARRONDI_PASTILLE, &teinte);
             let haut = place.center().y - galee.size().y / 2.0;
-            peintre.galley(Pos2::new(place.center().x, haut), galee, j.texte);
+            peintre.galley(Pos2::new(place.center().x, haut), galee, teinte.encre);
         }
         place
     }
@@ -1102,6 +1087,51 @@ mod tests {
         }
     }
 
+    /// Les rectangles peints dans la barre à la dernière passe, sans les ombres.
+    fn rectangles_de(banc: &Banc, barre: Rect) -> Vec<egui::epaint::RectShape> {
+        let rects = banc.formes.iter().filter_map(|f| match f {
+            egui::Shape::Rect(r) if r.blur_width == 0.0 => Some(r.clone()),
+            _ => None,
+        });
+        rects.filter(|r| barre.contains_rect(r.rect)).collect()
+    }
+
+    /// L'issue #87, maquette A : un panneau de deux rangées, pas une bande d'un bord à l'autre de
+    /// l'écran ; l'action principale y est écrite en toutes lettres.
+    #[test]
+    fn la_barre_est_un_panneau_de_deux_rangees() {
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.passe(vec![]);
+        let barre = banc.barre().unwrap();
+        assert!(barre.width() < 720.0, "{barre:?}");
+        assert!(barre.height() > 2.0 * flottant::COTE, "{barre:?}");
+        let copier = banc.texte(tr().commun.copier).expect("« Copier » écrit");
+        assert!(barre.contains_rect(copier), "{copier:?} hors de {barre:?}");
+    }
+
+    /// L'issue #87 : un bouton n'est plus un contour. Seul l'outil en main en a un ; les autres
+    /// ont un fond plein, et les outils n'ont pas tous le même.
+    #[test]
+    fn un_bouton_est_une_tuile_de_couleur_pas_un_contour() {
+        let mut banc = Banc::ouvrir(ZONE);
+        banc.appli.choisir_outil(Outil::Fleche);
+        // La barre paraît en fondu : on la regarde une fois là.
+        for _ in 0..30 {
+            banc.passe(vec![]);
+        }
+        let barre = banc.barre().unwrap();
+        let tuiles: Vec<_> = rectangles_de(&banc, barre)
+            .into_iter()
+            .filter(|r| r.rect.size() == Vec2::splat(flottant::COTE))
+            .collect();
+        assert!(tuiles.len() >= outils().count(), "{}", tuiles.len());
+        let cernees = tuiles.iter().filter(|r| !r.stroke.is_empty()).count();
+        assert_eq!(cernees, 1, "l'outil en main seul est cerné");
+        assert!(tuiles.iter().all(|r| r.fill.a() == 255), "{tuiles:?}");
+        let fonds: std::collections::HashSet<_> = tuiles.iter().map(|r| r.fill).collect();
+        assert!(fonds.len() >= 6, "{fonds:?}");
+    }
+
     /// Un panneau se tient contre la zone, dans l'écran, et jamais sous la barre.
     #[test]
     fn un_panneau_ne_passe_pas_sous_la_barre() {
@@ -1113,7 +1143,11 @@ mod tests {
             (0.0, 0.0, 2560.0, 1440.0),
         ] {
             let zone = Rect::from_min_size(pos2(x, y), vec2(l, h));
-            let barre = flottant::contre_la_zone(utile(ecran), zone, vec2(1100.0, flottant::COTE));
+            let barre = flottant::contre_la_zone(
+                utile(ecran),
+                zone,
+                vec2(1100.0, flottant::HAUTEUR_DU_PANNEAU),
+            );
             for a_droite in [false, true] {
                 let p = place_du_panneau(ecran, zone, barre, 300.0, a_droite);
                 assert!(ecran.contains_rect(p), "{p:?} pour {zone:?}");
@@ -1149,21 +1183,29 @@ mod tests {
         );
     }
 
-    /// Les mêmes, à la souris : les quatre boutons du bout de la barre.
+    /// Les mêmes, à la souris : « Copier » au bout de la seconde rangée, et les trois boutons
+    /// avant lui.
     #[test]
     fn les_boutons_finissent_la_session() {
-        use flottant::{COTE, ECART, MARGE};
+        use flottant::{AIR_DU_PANNEAU, COTE, ECART};
         for (rang, issue) in [
             (3, Some(Issue::Epingler)),
-            (2, Some(Issue::Copier)),
-            (1, Some(Issue::Ranger)),
+            (2, Some(Issue::Ranger)),
             // Fermer pose la question : il y a une annotation.
-            (0, None),
+            (1, None),
+            (0, Some(Issue::Copier)),
         ] {
             let mut banc = annote();
-            let barre = banc.barre().unwrap();
-            let x = barre.right() - MARGE - COTE / 2.0 - rang as f32 * (COTE + ECART);
-            assert_eq!(banc.cliquer(pos2(x, barre.center().y)), issue, "{rang}");
+            let y = banc.barre().unwrap().bottom() - AIR_DU_PANNEAU - COTE / 2.0;
+            let copier = banc.texte(tr().commun.copier).expect("« Copier » écrit");
+            let x = if rang == 0 {
+                copier.center().x
+            } else {
+                // Le bouton de « Copier » commence par son icône.
+                let bord = copier.left() - 14.0 - flottant::ICONE;
+                bord - rang as f32 * (COTE + ECART) + COTE / 2.0
+            };
+            assert_eq!(banc.cliquer(pos2(x, y)), issue, "{rang}");
             assert_eq!(banc.appli.attend_une_reponse(), issue.is_none(), "{rang}");
         }
     }

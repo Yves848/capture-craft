@@ -1,10 +1,11 @@
 //! Les icônes des boutons flottants — l'éditeur, la sélection et l'annotation sur l'écran :
-//! de petits objets en volume (issue #87, ADR 0063).
+//! de petits objets en volume (issue #87, ADR 0063), et la couleur dont se teinte leur tuile
+//! (ADR 0065).
 //!
-//! Ce sont des images, une par thème, dans `app/icones/` ; leur README dit d'où elles viennent
-//! et comment les refaire. Chacune est réduite ici à la taille exacte, en pixels de l'écran,
-//! où elle se montre : une texture réduite par la carte graphique serait floue ou crénelée à
-//! 24 points. Au survol, l'icône se soulève un peu.
+//! Ce sont des images, dans `app/icones/` ; leur README dit d'où elles viennent et comment les
+//! refaire. Chacune est réduite ici à la taille exacte, en pixels de l'écran, où elle se montre :
+//! une texture réduite par la carte graphique serait floue ou crénelée à 26 points. Au survol,
+//! l'icône se soulève un peu.
 
 use eframe::egui::{
     Color32, ColorImage, Id, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2,
@@ -18,75 +19,90 @@ const ENVOL: f32 = 1.0;
 /// Ce qui reste d'une icône éteinte : sans couleur, et en retrait.
 const ETEINTE: f32 = 0.38;
 
+// Les couleurs de RelyoHub — bleu, violet, menthe, sarcelle, gris —, et quatre chaudes.
+const BLEU: Color32 = Color32::from_rgb(0x63, 0xbd, 0xff);
+const VIOLET: Color32 = Color32::from_rgb(0xc7, 0xa8, 0xff);
+const MENTHE: Color32 = Color32::from_rgb(0x61, 0xe8, 0xb5);
+const SARCELLE: Color32 = Color32::from_rgb(0x63, 0xe8, 0xde);
+const GRIS: Color32 = Color32::from_rgb(0xbf, 0xc7, 0xdb);
+const ORANGE: Color32 = Color32::from_rgb(0xff, 0xb5, 0x47);
+const ROUGE: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
+const JAUNE: Color32 = Color32::from_rgb(0xff, 0xe0, 0x66);
+
 macro_rules! images {
-    ($($icone:ident => $nom:literal),+ $(,)?) => {
-        /// Les images de `icone`, pour le thème clair et pour le sombre. `None` : un réglage —
-        /// épaisseur, style, forme —, qui garde son dessin au trait.
-        fn fichiers(icone: Icone) -> Option<[&'static [u8]; 2]> {
+    ($($icone:ident => $nom:literal $couleur:ident),+ $(,)?) => {
+        /// L'image de `icone`. `None` : un réglage — épaisseur, style, forme —, qui garde son
+        /// dessin au trait.
+        fn fichier(icone: Icone) -> Option<&'static [u8]> {
             Some(match icone {
-                $(Icone::$icone => [
-                    include_bytes!(concat!("../../icones/clair/", $nom, ".png")),
-                    include_bytes!(concat!("../../icones/sombre/", $nom, ".png")),
-                ],)+
+                $(Icone::$icone => include_bytes!(concat!("../../icones/sombre/", $nom, ".png")),)+
+                _ => return None,
+            })
+        }
+
+        /// La couleur dont se teinte la tuile de `icone`. `None` : un réglage, au trait.
+        pub fn couleur(icone: Icone) -> Option<Color32> {
+            Some(match icone {
+                $(Icone::$icone => $couleur,)+
                 _ => return None,
             })
         }
 
         #[cfg(test)]
-        const EN_IMAGE: &[Icone] = &[$(Icone::$icone),+];
+        pub const EN_IMAGE: &[Icone] = &[$(Icone::$icone),+];
     };
 }
 
 images! {
-    Selection => "selection",
-    Fleche => "fleche",
-    Ligne => "ligne",
-    Rectangle => "rectangle",
-    Ellipse => "ellipse",
-    Crayon => "crayon",
-    Surligneur => "surligneur",
-    Texte => "texte",
-    Phylactere => "bulle",
-    Masque => "masque",
-    Numero => "numero",
-    Projecteur => "projecteur",
-    Loupe => "loupe",
-    Tampon => "tampon",
-    Cadre => "cadre",
-    Rogner => "rogner",
-    MasquageAssiste => "masquage-assiste",
-    Annuler => "annuler",
-    Retablir => "retablir",
-    Ouvrir => "ouvrir",
-    Enregistrer => "enregistrer",
-    Exporter => "exporter",
-    Copier => "copier",
-    CopierEtFermer => "copier-et-fermer",
-    Supprimer => "supprimer",
-    Theme => "theme",
-    Tiroir => "tiroir",
-    Epingle => "epingle",
-    Fermer => "fermer",
-    Viseur => "viseur",
-    Fenetre => "fenetre",
-    Ecran => "ecran",
+    Selection => "selection" BLEU,
+    Fleche => "fleche" ROUGE,
+    Ligne => "ligne" ORANGE,
+    Rectangle => "rectangle" BLEU,
+    Ellipse => "ellipse" MENTHE,
+    Crayon => "crayon" ORANGE,
+    Surligneur => "surligneur" JAUNE,
+    Texte => "texte" VIOLET,
+    Phylactere => "bulle" SARCELLE,
+    Masque => "masque" GRIS,
+    Numero => "numero" ROUGE,
+    Projecteur => "projecteur" ORANGE,
+    Loupe => "loupe" BLEU,
+    Tampon => "tampon" VIOLET,
+    Cadre => "cadre" MENTHE,
+    Rogner => "rogner" SARCELLE,
+    MasquageAssiste => "masquage-assiste" VIOLET,
+    Annuler => "annuler" GRIS,
+    Retablir => "retablir" GRIS,
+    Ouvrir => "ouvrir" JAUNE,
+    Enregistrer => "enregistrer" BLEU,
+    Exporter => "exporter" MENTHE,
+    Copier => "copier" BLEU,
+    CopierEtFermer => "copier-et-fermer" BLEU,
+    Supprimer => "supprimer" ROUGE,
+    Theme => "theme" VIOLET,
+    Tiroir => "tiroir" GRIS,
+    Epingle => "epingle" ROUGE,
+    Fermer => "fermer" GRIS,
+    Viseur => "viseur" BLEU,
+    Fenetre => "fenetre" VIOLET,
+    Ecran => "ecran" MENTHE,
 }
 
 /// Si `icone` a son image.
 pub fn existe(icone: Icone) -> bool {
-    fichiers(icone).is_some()
+    fichier(icone).is_some()
 }
 
 /// Montre l'image de `icone` dans `cadre`, carré et calé sur les pixels. `t`, de 0 à 1, est
 /// l'avancement du survol. Sans image, ne montre rien : demander d'abord [`existe`].
-pub fn dessiner(peintre: &Painter, cadre: Rect, icone: Icone, sombre: bool, eteinte: bool, t: f32) {
+pub fn dessiner(peintre: &Painter, cadre: Rect, icone: Icone, eteinte: bool, t: f32) {
     let t = t.clamp(0.0, 1.0);
     let ppp = peintre.ctx().pixels_per_point();
     let pixels = |points: f32| (points * ppp).round().max(1.0) as usize;
     // Au repos, la taille exacte ; dès le survol, celle du bout, que la carte réduit à peine.
     let cote = cadre.width();
     let taille = if t > 0.0 { cote * (1.0 + ELAN) } else { cote };
-    let Some(texture) = texture(peintre, icone, sombre, eteinte, pixels(taille)) else {
+    let Some(texture) = texture(peintre, icone, eteinte, pixels(taille)) else {
         return;
     };
     let place = Rect::from_center_size(
@@ -97,16 +113,10 @@ pub fn dessiner(peintre: &Painter, cadre: Rect, icone: Icone, sombre: bool, etei
     peintre.image(texture.id(), place, tout, Color32::WHITE);
 }
 
-fn texture(
-    peintre: &Painter,
-    icone: Icone,
-    sombre: bool,
-    eteinte: bool,
-    pixels: usize,
-) -> Option<TextureHandle> {
-    let fichier = fichiers(icone)?[usize::from(sombre)];
+fn texture(peintre: &Painter, icone: Icone, eteinte: bool, pixels: usize) -> Option<TextureHandle> {
+    let fichier = fichier(icone)?;
     let ctx = peintre.ctx();
-    let nom = format!("icone-{icone:?}-{sombre}-{eteinte}-{pixels}");
+    let nom = format!("icone-{icone:?}-{eteinte}-{pixels}");
     let id = Id::unique(&nom);
     if let Some(texture) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Some(texture);
@@ -162,7 +172,6 @@ fn reduire(fichier: &[u8], cote: usize, eteinte: bool) -> ColorImage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apparence::{Jetons, Systeme};
     use crate::flottant::{Etat, teinte};
 
     fn vivacite(c: Color32) -> u8 {
@@ -175,40 +184,33 @@ mod tests {
     fn chaque_image_est_un_objet_en_couleurs_dans_son_carre() {
         let mut echecs = Vec::new();
         for &icone in EN_IMAGE {
-            for (theme, fichier) in ["clair", "sombre"].iter().zip(fichiers(icone).unwrap()) {
-                let lue = ccraft_coeur::decoder_png(fichier).unwrap().image;
-                assert_eq!(
-                    (lue.largeur(), lue.hauteur()),
-                    (128, 128),
-                    "{icone:?} {theme}"
-                );
-                let image = reduire(fichier, 48, false);
-                let vu = |x: usize, y: usize| image.pixels[y * 48 + x].a() > 40;
-                let coins = [(0, 0), (47, 0), (0, 47), (47, 47)];
-                if coins.iter().any(|&(x, y)| vu(x, y)) {
-                    echecs.push(format!("{icone:?} {theme} : un coin n'est pas vide"));
-                }
-                let etendue = |f: &dyn Fn(usize) -> bool| (0..48).filter(|&i| f(i)).count();
-                let large = etendue(&|x| (0..48).any(|y| vu(x, y)));
-                let haut = etendue(&|y| (0..48).any(|x| vu(x, y)));
-                if large.max(haut) < 40 {
-                    echecs.push(format!("{icone:?} {theme} : {large} × {haut} sur 48"));
-                }
-                let vifs = image.pixels.iter().filter(|c| vivacite(**c) > 60).count();
-                if vifs < 40 && icone != Icone::Selection {
-                    echecs.push(format!("{icone:?} {theme} : {vifs} pixels vifs"));
-                }
+            let fichier = fichier(icone).unwrap();
+            let lue = ccraft_coeur::decoder_png(fichier).unwrap().image;
+            assert_eq!((lue.largeur(), lue.hauteur()), (128, 128), "{icone:?}");
+            let image = reduire(fichier, 48, false);
+            let vu = |x: usize, y: usize| image.pixels[y * 48 + x].a() > 40;
+            let coins = [(0, 0), (47, 0), (0, 47), (47, 47)];
+            if coins.iter().any(|&(x, y)| vu(x, y)) {
+                echecs.push(format!("{icone:?} : un coin n'est pas vide"));
+            }
+            let etendue = |f: &dyn Fn(usize) -> bool| (0..48).filter(|&i| f(i)).count();
+            let large = etendue(&|x| (0..48).any(|y| vu(x, y)));
+            let haut = etendue(&|y| (0..48).any(|x| vu(x, y)));
+            if large.max(haut) < 40 {
+                echecs.push(format!("{icone:?} : {large} × {haut} sur 48"));
+            }
+            let vifs = image.pixels.iter().filter(|c| vivacite(**c) > 60).count();
+            if vifs < 40 && icone != Icone::Selection {
+                echecs.push(format!("{icone:?} : {vifs} pixels vifs"));
             }
         }
         assert!(echecs.is_empty(), "{}", echecs.join("\n"));
     }
 
-    /// Sur son bouton, au repos comme choisi, chaque icône se détache : les deux tiers de son
-    /// contour, ou de sa surface — le curseur est cerné de blanc —, s'écartent nettement du fond. C'est ce que garantissent la variante sombre — un
-    /// curseur graphite sur un bouton anthracite ne se verrait pas — et le filet autour du papier
-    /// blanc sur un bouton blanc.
+    /// Sur sa tuile, au repos comme choisie, chaque icône se détache : les deux tiers de son
+    /// contour, ou de sa surface, s'écartent nettement du fond.
     #[test]
-    fn chaque_image_se_detache_de_son_bouton_dans_les_deux_themes() {
+    fn chaque_image_se_detache_de_sa_tuile() {
         const N: usize = 48;
         let ecart = |a: Color32, b: Color32| {
             (0..3)
@@ -217,42 +219,34 @@ mod tests {
                 .unwrap()
         };
         let mut echecs = Vec::new();
-        for s in [Systeme::MacOs, Systeme::Windows, Systeme::Linux] {
-            for (sombre, choisi) in [(false, false), (false, true), (true, false), (true, true)] {
+        for &icone in EN_IMAGE {
+            let image = reduire(fichier(icone).unwrap(), N, false);
+            let plein = |x: usize, y: usize| image.pixels[y * N + x].a() > 200;
+            let contour: Vec<_> = (1..N - 1)
+                .flat_map(|y| (1..N - 1).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let voisins = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)];
+                    plein(x, y) && voisins.iter().any(|&(u, v)| !plein(u, v))
+                })
+                .map(|(x, y)| image.pixels[y * N + x])
+                .collect();
+            let pixels = image.pixels.iter().copied();
+            let surface: Vec<_> = pixels.filter(|c| c.a() > 200).collect();
+            for choisi in [false, true] {
                 let etat = Etat {
                     choisi,
                     ..Etat::default()
                 };
-                let fond = teinte(&Jetons::releves(s, sombre), etat).fond;
-                for &icone in EN_IMAGE {
-                    let image = reduire(fichiers(icone).unwrap()[usize::from(sombre)], N, false);
-                    let plein = |x: usize, y: usize| image.pixels[y * N + x].a() > 200;
-                    let contour: Vec<_> = (1..N - 1)
-                        .flat_map(|y| (1..N - 1).map(move |x| (x, y)))
-                        .filter(|&(x, y)| {
-                            let voisins = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)];
-                            plein(x, y) && voisins.iter().any(|&(u, v)| !plein(u, v))
-                        })
-                        .map(|(x, y)| image.pixels[y * N + x])
-                        .collect();
-                    let surface: Vec<_> = image
-                        .pixels
-                        .iter()
-                        .copied()
-                        .filter(|c| c.a() > 200)
-                        .collect();
-                    let part = [contour, surface]
-                        .iter()
-                        .map(|p| {
-                            let vus = p.iter().filter(|c| ecart(**c, fond) >= 50).count();
-                            vus as f32 / p.len() as f32
-                        })
-                        .fold(0.0, f32::max);
-                    if part < 0.66 {
-                        echecs.push(format!(
-                            "{s:?} sombre={sombre} choisi={choisi} {icone:?} : {part:.2}"
-                        ));
-                    }
+                let fond = teinte(couleur(icone), etat).fond;
+                let part = [&contour, &surface]
+                    .iter()
+                    .map(|p| {
+                        let vus = p.iter().filter(|c| ecart(**c, fond) >= 50).count();
+                        vus as f32 / p.len() as f32
+                    })
+                    .fold(0.0, f32::max);
+                if part < 0.66 {
+                    echecs.push(format!("choisi={choisi} {icone:?} : {part:.2}"));
                 }
             }
         }
@@ -263,15 +257,12 @@ mod tests {
     #[test]
     fn une_icone_eteinte_n_a_plus_de_couleur() {
         for &icone in EN_IMAGE {
-            for fichier in fichiers(icone).unwrap() {
-                let image = reduire(fichier, 48, true);
-                assert!(
-                    image
-                        .pixels
-                        .iter()
-                        .all(|c| vivacite(*c) == 0 && c.a() < 128)
-                );
-            }
+            let image = reduire(fichier(icone).unwrap(), 48, true);
+            let mut pixels = image.pixels.iter();
+            assert!(
+                pixels.all(|c| vivacite(*c) == 0 && c.a() < 128),
+                "{icone:?}"
+            );
         }
     }
 }
