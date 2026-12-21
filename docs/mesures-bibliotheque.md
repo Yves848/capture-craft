@@ -34,8 +34,15 @@ MacBook Pro, Apple M4 Max, 128 Gio, stockage SSD APFS, macOS 27.0.1. Le pic rés
 
 À 100 000 captures, la sélection des lignes passe de 0,024 ms à moins d’une microseconde par position. Sur les deux machines, le changement de projet isolé varie peu. Le gain le plus net et le plus régulier vient de la réutilisation des textes normalisés pendant la recherche.
 
-## Exécutable Windows
+## Exécutable Windows sous Wine
 
-L’exécutable x86-64 a aussi été exercé sous Wine sur la machine Linux. À 10 000 captures, le test retrouve les mêmes résultats, avec un index de 7 283 956 octets. L’ouverture à chaud prend 15,8 s et la recherche passe de 32,51 à 3,23 ms. La traduction des accès aux fichiers par Wine influe fortement sur ce scénario. Pour mesurer les performances du PC, exécuter la commande du début sous Windows sur son disque local et relever le pic de mémoire du processus de test.
+Sur la machine Linux, l’exécutable x86-64 retrouve les mêmes 75 000 textes sur 100 000 prises. Il ne réanalyse aucun document à chaud et réanalyse exactement la nouvelle prise après ajout. La traduction des accès aux fichiers par Wine influe fortement sur ce scénario. Ces durées ne permettent pas de prédire celles d’un PC Windows.
 
-Ces mesures ont été prises sur la révision `a4f610f`. Elles ne chronomètrent pas le classement, la mise à la corbeille ou la validation des aperçus.
+| Captures | Inventaire direct | Premier index | Ouverture à chaud | Recherche directe / indexée | Projet direct / indexé | Ajout puis contrôle | Index |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 000 | 21 804 ms | 22 473 ms | 15 798 ms | 32,51 / 3,23 ms | 0,37 / 0,41 ms | 16 057 ms | 7 283 956 o |
+| 100 000 | 363 065 ms | 369 849 ms | 303 062 ms | 338,82 / 37,54 ms | 2,61 / 12,60 ms | 305 876 ms | 73 040 915 o |
+
+La sélection des rangs visibles à 100 000 passe de 0,134 ms à moins d’une microseconde. Le changement de projet isolé est plus lent avec l’index dans cet essai. Le pic résident du processus mesuré sous Wine par `/usr/bin/time -v` atteint 714 312 Kio.
+
+Les mesures Linux, macOS et Windows à 10 000 ont été prises sur la révision `a4f610f`. La première session Wine s’est interrompue après la création du jeu de 100 000 captures. Le test a repris sur la révision `abfa765` avec ces mêmes fichiers, sans cache. La copie de test a sauté la génération déjà terminée et journalisé la durée de chaque phase. Les quatre phases de lecture et les assertions sont inchangées. Ces mesures n’incluent ni classement, ni mise à la corbeille, ni validation d’aperçus.

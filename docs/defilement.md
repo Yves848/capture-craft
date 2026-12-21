@@ -73,13 +73,23 @@ découpe jusqu’à 4 096 morceaux. Aucun cache de session sur disque.
 
 `cargo run --release -p ccraft-coeur --example mesurer_defilement` exerce
 65 vues fictives par axe, dont 64 raccords avec un recouvrement de moitié.
-Mesures sur le poste Linux de développement, hors capture native et affichage.
+Les six essais occupent chacun 78 059 520 octets de tuiles. Les durées
+ci-dessous excluent la capture native et l’affichage.
 
-| Dimensions finales | Mémoire des tuiles | Médiane par raccord | 95e centile | Aperçu 480 px |
+| Exécution | Dimensions finales | Médiane par raccord | 95e centile | Aperçu 480 px |
 | --- | --- | --- | --- | --- |
-| 320 × 33 792 | 78 059 520 octets | 41,4 ms | 48,3 ms | 0,47 ms |
-| 33 792 × 320 | 78 059 520 octets | 44,9 ms | 53,4 ms | 0,48 ms |
+| Linux x86-64 | 320 × 33 792 | 41,4 ms | 48,3 ms | 0,47 ms |
+| Linux x86-64 | 33 792 × 320 | 44,9 ms | 53,4 ms | 0,48 ms |
+| macOS sur M4 Max | 320 × 33 792 | 10,8 ms | 12,9 ms | 0,09 ms |
+| macOS sur M4 Max | 33 792 × 320 | 12,1 ms | 14,2 ms | 0,09 ms |
+| Windows x86-64 sous Wine | 320 × 33 792 | 49,0 ms | 58,5 ms | 0,46 ms |
+| Windows x86-64 sous Wine | 33 792 × 320 | 54,0 ms | 65,2 ms | 0,48 ms |
 
-Le pic résident mesuré par `/usr/bin/time -v` est de 79 092 Kio pour ce banc
-d’essai. Les mesures de la fenêtre complète et les essais de pilotage sur
-les postes macOS et Windows restent à réaliser.
+Le pic résident du processus pour les deux axes est de 79 092 Kio sous
+Linux et de 82 952 192 octets sous macOS, d’après `/usr/bin/time` avec
+respectivement `-v` et `-l`. Pour l’exécutable Windows lancé sous Wine
+sur le même poste Linux, la mesure de 96 328 Kio inclut le coût de
+l’environnement de compatibilité. Les [machines de mesure](mesures-bibliotheque.md)
+sont les mêmes que pour le catalogue. Le pilotage, les autorisations de
+capture et les performances d’une fenêtre réelle restent à vérifier sur
+chaque poste, en particulier sous Windows natif.
