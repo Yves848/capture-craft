@@ -41,6 +41,17 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Sous Linux, l'icône attend la barre du bureau**
+([issue #240](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/240)). Sur la machine Omarchy,
+Capture-Craft quitté depuis son icône :
+
+1. arrête la barre, lance `linux/capture-craft` : l'accueil dit « Icône indisponible » ;
+2. relance la barre : l'icône y paraît, et la ligne s'efface de l'accueil sans que tu y touches ;
+3. ferme l'accueil : l'application reste, son icône aussi.
+
+À me dire : si l'icône manque après une ouverture de session. Vu sur un vrai bus D-Bus avec une barre
+factice, par `scripts/banc-linux/icone.py`. **Jamais vu** : la vraie barre d'Omarchy.
+
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**
 ([issue #89](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/89),
 [issue #87](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/87)). Des icônes au trait,
