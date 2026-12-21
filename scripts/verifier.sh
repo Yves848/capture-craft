@@ -90,7 +90,8 @@ done
 cibles_sautees=""
 installees=$(rustup target list --installed 2>/dev/null || true)
 journal=$(mktemp)
-trap 'rm -f "$echecs" "$journal"' EXIT
+diagnostics=$(mktemp)
+trap 'rm -f "$echecs" "$journal" "$diagnostics"' EXIT
 
 en_echec() {
   signaler "$1"
@@ -115,7 +116,9 @@ controler_rust() {
 
   for cible in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
     if (cd "$dossier" && cargo tree --workspace --locked --target "$cible" --prefix none \
-          --format '{p}|{l}') > "$journal" 2>&1; then
+          --format '{p}|{l}') > "$journal" 2> "$diagnostics"; then
+      # Seule la sortie standard contient des paquets. Une attente du verrou
+      # Cargo pendant une autre construction arrive sur la sortie d'erreur.
       sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
         $1 ~ /^(ccraft|ccraft-coeur|ccraft-app) v/ { next }
         $1 == "" { next }
@@ -128,6 +131,7 @@ controler_rust() {
           signaler "$nom, cible $cible : $ligne"
         done
     else
+      cat "$diagnostics" >> "$journal"
       en_echec "$nom : arbre des dépendances illisible pour $cible"
     fi
   done
