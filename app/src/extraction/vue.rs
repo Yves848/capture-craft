@@ -124,10 +124,12 @@ impl Atelier {
                             } else if c.valeur.is_empty() {
                                 "—".to_owned()
                             } else {
-                                c.valeur.clone()
+                                self.valeur_affichee(c, x)
                             };
                             let mut texte = egui::RichText::new(if c.alerte.is_some() {
                                 format!("!  {s}")
+                            } else if c.decision {
+                                format!("✓  {s}")
                             } else {
                                 s
                             });
@@ -159,7 +161,7 @@ impl Atelier {
             self.selectionner(pos)
         }
     }
-    fn corriger(&mut self, mut valeur: String, confirme: bool) {
+    pub(super) fn corriger(&mut self, mut valeur: String, confirme: bool) {
         let (y, x) = self.case;
         if self.mode == Mode::Modele {
             let c = &self.applique.champs[x];
@@ -170,11 +172,11 @@ impl Atelier {
             {
                 return;
             }
-            if !confirme && !valeur.is_empty() {
-                match normaliser(&valeur, c.nature, &self.applique.langue) {
+            if !confirme {
+                match c.corriger(&valeur, &self.applique.langue) {
                     Ok(v) => valeur = v,
-                    Err(_) => {
-                        self.avis = tr().extraction.type_incorrect.into();
+                    Err(a) => {
+                        self.avis = motif(a).into();
                         return;
                     }
                 }
@@ -201,6 +203,7 @@ impl Atelier {
         let a = c.alerte;
         let suggestion = c.suggestion.clone();
         let valeur = c.valeur.clone();
+        let initiale = self.valeur_affichee(c, x);
         let fusion = c.largeur > 1;
         ui.separator();
         ui.horizontal_wrapped(|ui| {
@@ -256,10 +259,10 @@ impl Atelier {
                 self.corriger(valeur.clone(), true)
             }
             if (ui
-                .add_enabled(valeur != self.valeur, egui::Button::new(t.corriger))
+                .add_enabled(initiale != self.valeur, egui::Button::new(t.corriger))
                 .clicked()
                 || appliquer)
-                && valeur != self.valeur
+                && initiale != self.valeur
             {
                 self.corriger(self.valeur.clone(), false)
             }
@@ -342,7 +345,7 @@ impl Atelier {
                 f.etat.grille.alertes().count()
                     + usize::from(f.doublon.is_some() && !f.etat.confirme)
                     + usize::from(
-                        f.erreur.is_some() || f.page.is_some() && f.etat.grille.lignes.is_empty(),
+                        f.erreur.is_some() || f.page.is_some() && f.etat.grille.sans_resultat(),
                     )
             })
             .sum::<usize>();
@@ -415,7 +418,12 @@ impl Atelier {
             ui.weak(t.lecture);
             return;
         }
-        ui.weak(t.doute);
+        let g = &self.fiches[self.actif].etat.grille;
+        if !g.lignes.is_empty() && g.sans_resultat() {
+            ui.colored_label(apparence::jetons().erreur, t.vide);
+        } else {
+            ui.weak(t.doute);
+        }
         self.grille(ui, h - 285.);
         self.cellule_ui(ui, config)
     }

@@ -100,12 +100,7 @@ fn preparer(args: &[String]) -> Result<(Value, u8), u8> {
             let lignes = tesseract::lignes_du_tsv(&String::from_utf8_lossy(&tsv), 1.);
             let page = Page::lire(&s, lignes);
             let g = page.extraire(mode, &modele);
-            if g.lignes.is_empty()
-                || g.lignes
-                    .iter()
-                    .flatten()
-                    .all(|c| c.valeur.is_empty() && c.alerte.is_none())
-            {
+            if g.sans_resultat() {
                 return Err("vide");
             }
             for (l, c, a) in g.alertes() {

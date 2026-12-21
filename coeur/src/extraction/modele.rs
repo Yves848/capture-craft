@@ -219,6 +219,33 @@ impl Champ {
         }
         None
     }
+    fn convertir(
+        &self,
+        brut: &str,
+        langue: &str,
+        re: Option<&regex::Regex>,
+    ) -> Result<String, Alerte> {
+        let valeur = brut.strip_prefix(&self.prefixe).unwrap_or(brut).trim();
+        if re.is_some_and(|re| !re.is_match(valeur)) {
+            return Err(Alerte::Type);
+        }
+        normaliser(valeur, self.nature, langue)
+    }
+    /// La saisie manuelle suit les mêmes règles que la lecture initiale.
+    pub fn corriger(&self, brut: &str, langue: &str) -> Result<String, Alerte> {
+        if brut.trim().is_empty() {
+            return if self.obligatoire {
+                Err(Alerte::Absent)
+            } else {
+                Ok(String::new())
+            };
+        }
+        let re = (!self.motif.is_empty())
+            .then(|| expression(&self.motif))
+            .transpose()
+            .map_err(|_| Alerte::Type)?;
+        self.convertir(brut, langue, re.as_ref())
+    }
     fn lire(&self, page: &Page, langue: &str) -> Vec<Cellule> {
         let mut valeurs = vec![];
         if let Some(z) = self.cible(page.zone) {
@@ -316,18 +343,7 @@ impl Champ {
             if c.alerte == Some(Alerte::Masque) || c.valeur.is_empty() {
                 continue;
             }
-            let s = c
-                .valeur
-                .strip_prefix(&self.prefixe)
-                .unwrap_or(&c.valeur)
-                .trim();
-            if re.as_ref().is_some_and(|re| !re.is_match(s)) {
-                if c.alerte.is_none() {
-                    c.signaler(Alerte::Type)
-                }
-                continue;
-            }
-            match normaliser(s, self.nature, langue) {
+            match self.convertir(&c.valeur, langue, re.as_ref()) {
                 Ok(v) => c.valeur = v,
                 Err(a) if c.alerte.is_none() => c.signaler(a),
                 Err(_) => (),

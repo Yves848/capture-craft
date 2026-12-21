@@ -180,7 +180,7 @@ fn cellule(s: &str, format: Sortie) -> String {
     }
 }
 pub fn encoder(g: &Grille, format: Sortie, mode: Mode, langage: &str) -> Result<Vec<u8>, Incident> {
-    if g.lignes.is_empty()
+    if g.sans_resultat()
         || g.noms.is_empty()
         || g.alertes().next().is_some()
         || g.types.len() != g.noms.len()

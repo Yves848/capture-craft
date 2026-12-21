@@ -167,3 +167,28 @@ fn vision_lit_les_commandes_sans_le_nom_du_client() {
         assert!(!page.texte().to_lowercase().contains("mira"));
     }
 }
+
+#[test]
+fn corriger_un_montant_francais_sans_changer_d_unite() {
+    let mut a = atelier(1);
+    a.mode = Mode::Modele;
+    a.applique.champs.push(Champ {
+        nom: "Total".into(),
+        nature: Type::Devise,
+        libelles: vec!["Total".into()],
+        ..Default::default()
+    });
+    a.modele = a.applique.clone();
+    let g = &mut a.fiches[0].etat.grille;
+    g.types[0] = Type::Devise;
+    g.lignes[0][0] = Cellule::nouvelle("605.00".into(), None);
+    a.premiere_case();
+    assert_eq!(a.valeur, "605,00");
+    a.corriger("605,50".into(), false);
+    assert_eq!(a.valeur, "605,50");
+    assert_eq!(a.consolider().unwrap().texte(), "605.50");
+    a.annuler();
+    assert_eq!(a.valeur, "605,00");
+    a.corriger("".into(), false);
+    assert!(a.consolider().is_err());
+}

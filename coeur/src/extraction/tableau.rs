@@ -93,6 +93,14 @@ pub struct Grille {
     pub lignes: Vec<Vec<Cellule>>,
 }
 impl Grille {
+    /// Une grille dont les repères facultatifs sont tous absents n’est pas
+    /// une ligne prête à exporter. Les anomalies gardent leur propre motif.
+    pub fn sans_resultat(&self) -> bool {
+        self.lignes
+            .iter()
+            .flatten()
+            .all(|c| c.valeur.trim().is_empty() && c.alerte.is_none())
+    }
     pub fn avec(noms: &[&str]) -> Self {
         Self {
             noms: noms.iter().map(|s| s.to_string()).collect(),

@@ -17,7 +17,8 @@ ne touche qu’une partie du mot.
 
 À droite, sélectionne une cellule. Le cadre sur l’image et le détail agrandi
 montrent d’où elle vient. Corrige la valeur puis clique sur **Appliquer**.
-Les suggestions ne changent rien avant ta décision. **Alerte suivante**
+La coche marque les décisions prises. Les suggestions ne changent rien
+avant ta décision. **Alerte suivante**
 parcourt le lot. Une ligne parasite peut être écartée. **Écarter** exclut
 la capture entière du résultat et conserve le fichier. L’historique de la
 vue garde jusqu’à 64 décisions. Changer de vue garde ses valeurs corrigées
@@ -90,7 +91,8 @@ Chaque champ a un `nom`. Les autres propriétés ont les valeurs suivantes.
 Les coordonnées partent du coin supérieur gauche du rendu recadré. Les dates
 sont converties au format AAAA-MM-JJ. Une date courte compatible avec deux
 interprétations différentes demande une relecture. Les montants utilisent
-un point décimal en sortie. Un symbole monétaire ne déclenche aucun change.
+un point décimal en sortie. Un modèle français présente les décimales
+avec une virgule pour la relecture et la correction. Un symbole monétaire ne déclenche aucun change.
 Pour un champ répété, vérifie les lignes où il manque une occurrence.
 
 ## Traiter un lot
@@ -104,7 +106,8 @@ lectures nécessaires. Les décisions et extraits ne persistent pas après
 fermeture de l’atelier.
 
 Une capture identique ou un résultat de modèle identique signale un doublon
-possible. Garde les deux ou écarte une capture. Les tableaux réunis doivent
+possible. Garde les deux ou écarte une capture. Un modèle dont tous les champs facultatifs sont
+vides demande une relecture. Les tableaux réunis doivent
 avoir les mêmes colonnes. La copie et l’export du lot attendent la résolution
 des alertes. L’aperçu est limité à 24 000 caractères et représente XLSX
 en texte tabulé. Le fichier contient toutes les lignes retenues.

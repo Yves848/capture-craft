@@ -324,3 +324,16 @@ fn un_autre_libelle_ne_renseigne_pas_un_champ_facultatif_masque() {
     assert_eq!(g.texte(), "");
     assert_eq!(g.alertes().count(), 0);
 }
+#[test]
+fn un_motif_reste_exige_apres_correction() {
+    let c = Champ {
+        nom: "Commande".into(),
+        prefixe: "#".into(),
+        motif: "^[0-9]{5}$".into(),
+        obligatoire: true,
+        ..Default::default()
+    };
+    assert_eq!(c.corriger("#00123", "fr"), Ok("00123".into()));
+    assert_eq!(c.corriger("0012X", "fr"), Err(Alerte::Type));
+    assert_eq!(c.corriger(" ", "fr"), Err(Alerte::Absent));
+}

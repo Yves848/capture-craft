@@ -83,7 +83,7 @@ impl Fiche {
         !self.etat.ecartee
             && (self.erreur.is_some()
                 || self.page.is_none()
-                || self.etat.grille.lignes.is_empty()
+                || self.etat.grille.sans_resultat()
                 || self.etat.grille.alertes().next().is_some()
                 || self.doublon.is_some() && !self.etat.confirme)
     }
@@ -421,7 +421,27 @@ impl Atelier {
     }
     fn selectionner(&mut self, pos: (usize, usize)) {
         self.case = pos;
-        self.valeur = self.cellule().map(|c| c.valeur.clone()).unwrap_or_default();
+        self.valeur = self
+            .cellule()
+            .map(|c| self.valeur_affichee(c, pos.1))
+            .unwrap_or_default();
+    }
+    // Ne jamais présenter comme saisie initiale un montant qui serait
+    // ensuite refusé ou lu comme un nombre de milliers dans cette langue.
+    fn valeur_affichee(&self, c: &Cellule, colonne: usize) -> String {
+        if self.mode == Mode::Modele
+            && self.applique.langue == "fr"
+            && matches!(c.alerte, None | Some(Alerte::Calcul))
+            && self
+                .applique
+                .champs
+                .get(colonne)
+                .is_some_and(|champ| matches!(champ.nature, Type::Nombre | Type::Devise))
+        {
+            c.valeur.replace('.', ",")
+        } else {
+            c.valeur.clone()
+        }
     }
     fn cellule(&self) -> Option<&Cellule> {
         self.fiches[self.actif]
