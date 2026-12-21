@@ -582,6 +582,7 @@ enum Element {
 struct Barre {
     cadre: Rect,
     modes: [(Mode, Rect); 6],
+    compact: bool,
     /// Le bouton des proportions et son libellé : en mode zone seulement.
     proportions: Option<(Rect, String)>,
     /// La pastille de la consigne. Elle ne se clique pas : on capture aussi ce qu'elle
@@ -656,7 +657,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     });
     let modes: f32 = Mode::TOUS.iter().map(|m| bouton(*m)).sum::<f32>()
         + flottant::ECART * (Mode::TOUS.len() - 1) as f32;
-    let largeur = modes
+    let largeur_complete = modes
         + proportions
             .as_ref()
             .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l)
@@ -665,21 +666,51 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
         egui::pos2(cadre.left() + MARGE_BARRE, cadre.top() + HAUT_DE_LA_BARRE),
         egui::pos2(cadre.right() - MARGE_BARRE, cadre.bottom() - MARGE_BARRE),
     );
+    // Les six boutons conservent leur surface de clic. Quand le texte
+    // et les touches ne tiennent plus, les icônes passent au premier plan.
+    // Les proportions occupent une seconde rangée si nécessaire.
+    let compact = largeur_complete > utile.width();
+    let reserve = proportions
+        .as_ref()
+        .map_or(0., |(l, _)| l + flottant::ENTRE_GROUPES);
+    let largeur_modes = if compact {
+        Mode::TOUS.len() as f32 * (flottant::COTE + flottant::ECART) - flottant::ECART
+    } else {
+        modes
+    };
+    let retour = compact
+        && largeur_modes + reserve + 2. * flottant::AIR_DU_PANNEAU > utile.width()
+        && proportions.is_some();
+    let largeur = 2. * flottant::AIR_DU_PANNEAU
+        + if retour {
+            largeur_modes.max(reserve)
+        } else {
+            largeur_modes + reserve
+        };
+    let supplement = if retour {
+        flottant::COTE + flottant::ECART
+    } else {
+        0.
+    };
     // Au-dessus d'elle, la zone a l'étiquette de sa taille.
     let mut zone = zone.unwrap_or(Rect::NOTHING);
     zone.min.y -= ETIQUETTE_AU_DESSUS - flottant::ECART_DE_LA_ZONE;
-    let taille = Vec2::new(largeur, flottant::HAUTEUR_DU_PANNEAU);
+    let taille = Vec2::new(largeur, flottant::HAUTEUR_DU_PANNEAU + supplement);
     let cadre_barre = flottant::contre_la_zone(utile, zone, taille);
     let dedans = cadre_barre.shrink(flottant::AIR_DU_PANNEAU);
     let mut x = dedans.left();
     let mut modes = Mode::TOUS.map(|m| (m, Rect::NOTHING));
     for (mode, r) in &mut modes {
-        let l = bouton(*mode);
+        let l = if compact {
+            flottant::COTE
+        } else {
+            bouton(*mode)
+        };
         *r = Rect::from_min_size(egui::pos2(x, dedans.top()), Vec2::new(l, flottant::COTE));
         x += l + flottant::ECART;
     }
     let proportions = proportions.map(|(l, libelle)| {
-        let coin = egui::pos2(dedans.right() - l, dedans.top());
+        let coin = egui::pos2(dedans.right() - l, dedans.top() + supplement);
         (
             Rect::from_min_size(coin, Vec2::new(l, flottant::COTE)),
             libelle,
@@ -704,6 +735,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     Barre {
         cadre: cadre_barre,
         modes,
+        compact,
         proportions,
         consigne: egui::pos2(
             pastille.center().x,
@@ -1515,6 +1547,42 @@ fn dessiner_la_barre(
             Mode::Mesures => Icone::Regles,
         };
         let t = fond(r, mode_ici == mode, survol);
+        if b.compact {
+            icones::dessiner(
+                peintre,
+                Rect::from_center_size(r.center(), Vec2::splat(flottant::ICONE)),
+                icone,
+                t.encre,
+                t.fond,
+            );
+            if pointeur.is_some_and(|p| r.contains(p)) {
+                let s = mode_ici.touche().map_or_else(
+                    || libelle(mode_ici).to_owned(),
+                    |t| format!("{} · {}", libelle(mode_ici), t.symbol_or_name()),
+                );
+                let texte = peintre.layout_no_wrap(
+                    s,
+                    FontId::proportional(m.texte),
+                    apparence::jetons().texte,
+                );
+                let centre = egui::pos2(
+                    r.center().x.clamp(
+                        b.cadre.left() + texte.size().x.min(b.cadre.width()) / 2.,
+                        b.cadre.right() - texte.size().x.min(b.cadre.width()) / 2.,
+                    ),
+                    b.cadre.bottom() + 18.,
+                );
+                let rect = Rect::from_center_size(centre, texte.size());
+                flottant::poser_le_panneau(
+                    peintre,
+                    rect.expand2(Vec2::new(8., 4.)),
+                    flottant::ARRONDI,
+                    true,
+                );
+                peintre.galley(rect.min, texte, apparence::jetons().texte);
+            }
+            continue;
+        }
         let carre = Rect::from_min_size(
             egui::pos2(r.left() + avant, r.center().y - flottant::ICONE / 2.0),
             Vec2::splat(flottant::ICONE),
@@ -2192,6 +2260,21 @@ mod tests {
 
     /// Sur un écran étroit, la consigne passe à la ligne plutôt que d'être rognée ou tue ; la
     /// barre, qui ne la porte plus, garde ses six modes et le bouton des proportions.
+    #[test]
+    fn les_six_modes_restent_accessibles_sur_une_capture_etroite() {
+        let mut banc = Banc::new();
+        banc.passe(vec![]);
+        for largeur in [290., 390., 580., 760.] {
+            let ecran = Rect::from_min_size(Pos2::ZERO, Vec2::new(largeur, 720.));
+            let b = barre(&banc.ctx, ecran, &verrou(&banc.commun), None);
+            assert!(ecran.contains_rect(b.cadre));
+            for (_, r) in b.modes {
+                assert!(b.cadre.contains_rect(r));
+                assert!(!r.intersects(b.proportions.as_ref().unwrap().0));
+            }
+        }
+    }
+
     #[test]
     fn sur_un_ecran_etroit_la_consigne_passe_a_la_ligne() {
         let mut banc = Banc::new();
