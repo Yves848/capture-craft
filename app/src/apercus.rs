@@ -257,13 +257,15 @@ fn travailler(
     }
 }
 
-/// Lit une image et la réduit à la taille d'un aperçu.
+/// L'arrivée d'un document ou d'un original suffit à invalider la miniature,
+/// même si le PNG visible n'a pas changé.
 pub fn signature_protegee(chemin: &Path) -> Option<Signature> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let s = crate::bibliotheque::signature(chemin)?;
     s.hash(&mut h);
-    if let Some(doc) = crate::bibliotheque::document_de_l_image(chemin) {
+    crate::bibliotheque::signature(&chemin.with_extension("json")).hash(&mut h);
+    for doc in crate::bibliotheque::documents_possibles(chemin) {
         crate::bibliotheque::signature(&doc).hash(&mut h);
         crate::bibliotheque::signature(&doc.with_extension("png")).hash(&mut h);
     }
@@ -280,7 +282,10 @@ pub fn protegee(chemin: &Path) -> Result<ImageRvba, String> {
     if chemin
         .components()
         .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-        || crate::bibliotheque::document_de_l_image(chemin).is_some()
+        || crate::bibliotheque::documents_possibles(chemin)
+            .iter()
+            .any(|d| d.is_file() || d.with_extension("png").is_file())
+        || chemin.with_extension("json").try_exists().unwrap_or(true)
     {
         return Err(crate::langue::tr().classement.protection.into());
     }

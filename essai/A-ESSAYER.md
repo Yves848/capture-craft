@@ -41,6 +41,19 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Premier tour avec les fichiers fictifs**
+
+1. Ouvre `essai/capture.json` dans l’éditeur. Appuie sur J pour changer de profil,
+   puis ouvre l’aperçu avec ⌘ + Maj + P sur Mac ou Ctrl + Maj + P sur PC.
+   Compare les destinations, puis reviens sans copier.
+2. Ouvre le Studio de présentation et charge `essai/studio.json`. Vérifie les
+   trois formats en français et en anglais. Le lot doit montrer six visuels.
+3. Dans une bibliothèque d’essai, passe de Grille à Liste. Sélectionne une
+   capture, appuie sur Espace, puis sur → et Échap. La liste doit retrouver
+   la capture visitée. Aucune mise à la corbeille n’est nécessaire.
+
+Les essais détaillés des issues #90 à #159 suivent dans l’ordre.
+
 ### Barre et profils — #90 à #92
 
 1. Trace une zone de 330 × 165 puis une zone verticale de 320 × 719 sur un écran de
@@ -194,6 +207,64 @@ et paginer**. Ajuste les coupures, répète l’en-tête et vérifie que le masq
 reste sur les deux pages. Essaie la recherche locale sur la dernière page.
 Ouvre le PDF dans un autre lecteur et compare-le aux images numérotées.
 Vérifie aussi l’abandon d’une session confidentielle.
+
+### Mesures et charte graphique — #136 à #142
+
+- Appuyer sur M à la sélection ou ouvrir **Mesurer** dans le menu de l'éditeur.
+  Tracer 24 px avec les champs A et B, étalonner à 2 puis à 1,5 et vérifier
+  12 puis 16 unités, y compris au zoom maximal. Conserver, revenir à l'éditeur,
+  annuler, rétablir, enregistrer et rouvrir la cote.
+- Prélever deux couleurs sur la capture. Traverser un masque, vérifier le
+  nombre de pixels pris et essayer un prélèvement entièrement masqué.
+  Dans Contraste, confirmer le texte courant. Le gris #767676 sur blanc
+  atteint AA et reste sous AAA. Comparer les simulations et revenir à l'original.
+- Ouvrir les règles de `regles.json`. Confirmer le système, étalonner la
+  prise à 1× et vérifier la couleur du fond. Enregistrer la revue dans un
+  dossier neuf. Vérifier le refus en mode Confidentiel.
+- Depuis le répertoire de la livraison, essayer les trois contextes fictifs.
+
+```sh
+ccraft inspecter essai/regles.json --vue macos 2 essai/capture.json --vue windows 1.5 essai/capture.json --vue linux 1 essai/capture.json --rapport schemas
+```
+
+### Studio de présentation — #143 à #150
+
+Dans l’éditeur, ouvrir le Studio de présentation. Dans la bibliothèque,
+sélectionner plusieurs captures et choisir le Studio au clic droit.
+Ouvrir `essai/studio.json` avec **Ouvrir** dans le Studio. Ses deux
+captures fictives restent à côté du fichier.
+
+1. Passer du paysage au carré puis au portrait anglais. Le titre
+   « Then send it again » tient grâce à une correction locale. Dans Éléments,
+   sélectionner le titre et rétablir son placement partagé. Vérifier le lot,
+   puis annuler et contrôler à nouveau les six visuels.
+2. Essayer de changer un fond, d’ajouter une page, de déplacer un groupe avec
+   les flèches et d’enregistrer un modèle. Ouvrir le modèle et vérifier
+   l’absence de captures et de textes privés.
+3. Depuis la livraison, exécuter deux fois la commande suivante. Au second
+   passage les six fichiers doivent rester inchangés.
+
+```sh
+ccraft studio exporter essai/studio.json --sortie visuels
+```
+
+### Bibliothèque privée — #151 à #159
+
+1. Dans une bibliothèque d’essai, capture une fenêtre Terminal et un formulaire dans deux projets. Visite un autre projet sans changer « Prochaines prises ». Choisis Liste puis Chronologie. Ouvre l’aperçu avec Espace, passe à la prise suivante, examine le rendu à 1:1 et reviens avec Échap. Répète à 100 %, 150 % et 200 % et dans le tiroir étroit.
+2. Sélectionne deux captures, ajoute un favori et les étiquettes « Incident » et « Été ». Examine le bilan avant de confirmer. Mets une note sur une seule capture. Crée une collection et vérifie que le filtre « ete » retrouve « Été ». Reconstruis l’index depuis le menu ••• et vérifie la note. Les copies et glissés ne doivent contenir que des pixels.
+3. Dans Classer, propose une règle pour Terminal. Simule-la avant de l’activer. Vérifie le sort d’une correction manuelle, de deux règles concurrentes et d’une destination occupée. Essaie une pile, son dépliage et la comparaison. Un filtre qui isole un seul membre doit le montrer.
+4. Enregistre un guide réutilisant l’une des prises, conserve une version protégée puis ajoute un masque. Vérifie la collection « À revoir », l’indisponibilité de l’ancien aperçu et le refus du nettoyage. Teste le bilan et son annulation sur des fichiers fictifs. Ne vide pas la corbeille.
+5. Avec le ccraft du paquet et le chemin de cette bibliothèque à la place de RACINE, essaie les commandes suivantes. Le dernier appel simule le classement du seul identifiant choisi. Un résultat partiel rend le code 3.
+
+```sh
+ccraft aide bibliotheque
+ccraft bibliotheque inventaire RACINE --limite 10
+ccraft bibliotheque rechercher RACINE --criteres essai/filtres-bibliotheque.json
+ccraft bibliotheque usages RACINE
+ccraft bibliotheque doublons RACINE
+ccraft bibliotheque stockage RACINE
+ccraft bibliotheque classer RACINE --id ID --modification essai/classement.json
+```
 
 ## Déjà disponible dans la version précédente
 
@@ -2146,61 +2217,3 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
   que le montre ton lecteur de Markdown ;
 - ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
   compris.
-
-## Mesures et charte graphique
-
-- Appuyer sur M à la sélection ou ouvrir **Mesurer** dans le menu de l'éditeur.
-  Tracer 24 px avec les champs A et B, étalonner à 2 puis à 1,5 et vérifier
-  12 puis 16 unités, y compris au zoom maximal. Conserver, revenir à l'éditeur,
-  annuler, rétablir, enregistrer et rouvrir la cote.
-- Prélever deux couleurs sur la capture. Traverser un masque, vérifier le
-  nombre de pixels pris et essayer un prélèvement entièrement masqué.
-  Dans Contraste, confirmer le texte courant. Le gris #767676 sur blanc
-  atteint AA et reste sous AAA. Comparer les simulations et revenir à l'original.
-- Ouvrir les règles de `regles.json`. Confirmer le système, étalonner la
-  prise à 1× et vérifier la couleur du fond. Enregistrer la revue dans un
-  dossier neuf. Vérifier le refus en mode Confidentiel.
-- Depuis le répertoire de la livraison, essayer les trois contextes fictifs.
-
-```sh
-ccraft inspecter essai/regles.json --vue macos 2 essai/capture.json --vue windows 1.5 essai/capture.json --vue linux 1 essai/capture.json --rapport schemas
-```
-
-## Studio de présentation
-
-Dans l’éditeur, ouvrir le Studio de présentation. Dans la bibliothèque,
-sélectionner plusieurs captures et choisir le Studio au clic droit.
-Ouvrir [studio.json](studio.json) avec **Ouvrir** dans le Studio. Ses deux
-captures fictives restent à côté du fichier.
-
-1. Passer du paysage au carré puis au portrait anglais. Le titre
-   « Then send it again » tient grâce à une correction locale. Dans Éléments,
-   sélectionner le titre et rétablir son placement partagé. Vérifier le lot,
-   puis annuler et contrôler à nouveau les six visuels.
-2. Essayer de changer un fond, d’ajouter une page, de déplacer un groupe avec
-   les flèches et d’enregistrer un modèle. Ouvrir le modèle et vérifier
-   l’absence de captures et de textes privés.
-3. Depuis la livraison, exécuter deux fois la commande suivante. Au second
-   passage les six fichiers doivent rester inchangés.
-
-```sh
-ccraft studio exporter essai/studio.json --sortie visuels
-```
-
-## Bibliothèque privée — #151 à #159
-
-1. Dans une bibliothèque d’essai, capture une fenêtre Terminal et un formulaire dans deux projets. Visite un autre projet sans changer « Prochaines prises ». Choisis Liste puis Chronologie. Ouvre l’aperçu avec Espace, passe à la prise suivante, examine le rendu à 1:1 et reviens avec Échap. Répète à 100 %, 150 % et 200 % et dans le tiroir étroit.
-2. Sélectionne deux captures, ajoute un favori et les étiquettes « Incident » et « Été ». Examine le bilan avant de confirmer. Mets une note sur une seule capture. Crée une collection et vérifie que le filtre « ete » retrouve « Été ». Reconstruis l’index depuis le menu ••• et vérifie la note. Les copies et glissés ne doivent contenir que des pixels.
-3. Dans Classer, propose une règle pour Terminal. Simule-la avant de l’activer. Vérifie le sort d’une correction manuelle, de deux règles concurrentes et d’une destination occupée. Essaie une pile, son dépliage et la comparaison. Un filtre qui isole un seul membre doit le montrer.
-4. Enregistre un guide réutilisant l’une des prises, conserve une version protégée puis ajoute un masque. Vérifie la collection « À revoir », l’indisponibilité de l’ancien aperçu et le refus du nettoyage. Teste le bilan et son annulation sur des fichiers fictifs. Ne vide pas la corbeille.
-5. Avec le ccraft du paquet et le chemin de cette bibliothèque à la place de RACINE, essaie les commandes suivantes. Le dernier appel simule le classement du seul identifiant choisi. Un résultat partiel rend le code 3.
-
-```sh
-ccraft aide bibliotheque
-ccraft bibliotheque inventaire RACINE --limite 10
-ccraft bibliotheque rechercher RACINE --criteres essai/filtres-bibliotheque.json
-ccraft bibliotheque usages RACINE
-ccraft bibliotheque doublons RACINE
-ccraft bibliotheque stockage RACINE
-ccraft bibliotheque classer RACINE --id ID --modification essai/classement.json
-```

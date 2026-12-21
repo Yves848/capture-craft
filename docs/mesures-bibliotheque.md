@@ -22,3 +22,20 @@ Xeon Gold 6154 à 3 GHz, 141 Gio de mémoire, SSD NVMe Samsung MZVLB1T0HALR. Le 
 Pour 100 000 captures, le parcours synthétique de toutes les cases prenait 0,135 ms par position. L’accès aux trente rangs visibles seuls tombe sous la microseconde. Le coût dominant à l’ouverture reste l’inventaire et le contrôle de présence des quatre fichiers. L’index évite la réinterprétation des documents et du texte inchangés. Sa première création est plus coûteuse. Une nouvelle capture évite de réanalyser les autres mais implique encore un parcours et une écriture du cache.
 
 Le filtrage bascule hors du fil d’interface dès 5 000 entrées. Le seuil laisse une marge avant la latence directe observée à 10 000, déjà supérieure à une image de 16,7 ms. Les limites de 120 000 entrées, 256 Mio de cache et 240 textures bornent les données conservées. Les contrôles par contenu, la suppression d’une entrée du cache et sa reconstruction sont testés indépendamment des durées.
+
+## macOS sur Apple Silicon
+
+MacBook Pro, Apple M4 Max, 128 Gio, stockage SSD APFS, macOS 27.0.1. Le pic résident donné par `/usr/bin/time -l` est de 804 732 928 octets, soit environ 767 Mio. Le test complet, fabrication et suppression comprises, dure 72,85 secondes.
+
+| Captures | Inventaire direct | Premier index | Ouverture à chaud | Recherche directe / indexée | Projet direct / indexé | Ajout puis contrôle | Index |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 000 | 318 ms | 433 ms | 162 ms | 7,35 / 0,38 ms | 0,02 / 0,02 ms | 187 ms | 7 284 081 o |
+| 100 000 | 12 886 ms | 9 037 ms | 3 604 ms | 71,81 / 6,96 ms | 0,49 / 0,48 ms | 3 940 ms | 73 040 121 o |
+
+À 100 000 captures, la sélection des lignes passe de 0,024 ms à moins d’une microseconde par position. Sur les deux machines, le changement de projet isolé varie peu. Le gain le plus net et le plus régulier vient de la réutilisation des textes normalisés pendant la recherche.
+
+## Exécutable Windows
+
+L’exécutable x86-64 a aussi été exercé sous Wine sur la machine Linux. À 10 000 captures, le test retrouve les mêmes résultats, avec un index de 7 283 956 octets. L’ouverture à chaud prend 15,8 s et la recherche passe de 32,51 à 3,23 ms. La traduction des accès aux fichiers par Wine influe fortement sur ce scénario. Pour mesurer les performances du PC, exécuter la commande du début sous Windows sur son disque local et relever le pic de mémoire du processus de test.
+
+Ces mesures ont été prises sur la révision `a4f610f`. Elles ne chronomètrent pas le classement, la mise à la corbeille ou la validation des aperçus.

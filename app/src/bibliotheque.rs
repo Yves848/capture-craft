@@ -538,7 +538,7 @@ pub fn visible_du_document(document: &Path) -> Option<PathBuf> {
 /// Les documents que pourrait avoir l'image `image`, à la fin de son chemin : sans projet,
 /// `mois/fichier`, puis dans un projet, `projet/mois/fichier`. Seul le disque les départage :
 /// le dossier qui contient un mois peut être la racine, ou un projet.
-fn documents_possibles(image: &Path) -> Vec<PathBuf> {
+pub(crate) fn documents_possibles(image: &Path) -> Vec<PathBuf> {
     [2, 3]
         .into_iter()
         .filter_map(|n| {
@@ -567,9 +567,8 @@ pub fn localiser(source: &Path) -> Option<(PathBuf, crate::catalogue::Fichiers)>
 }
 // --- Le gestionnaire de bibliothèque (issue #10) : lire, chercher, jeter ---------------------
 //
-// Il n'y a pas d'index : la bibliothèque se relit sur le disque à chaque fois, d'après les
-// noms de l'ADR 0011 (spécification, § 5.6 — un index n'est jamais la source). Le texte lu
-// dans chaque image d'origine se relit de même, de son fichier (ADR 0048).
+// Les noms de l'ADR 0011 et les fichiers OCR de l'ADR 0048 restent les sources.
+// L'index de l'ADR 0077 évite de relire les documents inchangés.
 
 /// Ce qui change quand un fichier est réécrit : sa taille et sa date. L'aperçu d'une image
 /// visible se recharge quand elle change — après un enregistrement de l'éditeur.
@@ -3594,6 +3593,49 @@ mod tests {
         }
         let _ = fs::remove_dir_all(&racine);
     }
+    #[test]
+    fn les_sources_incompletes_et_les_originaux_voisins_restent_hors_du_nettoyage() {
+        use crate::catalogue as cat;
+        use ccraft_coeur::classement::{Modification, Registre};
+        let r = dossier("bilan-incomplet");
+        let e = Bibliotheque::a(r.clone())
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let f = cat::Fichiers::de(&r, &e.visible).unwrap();
+        let reg = Registre::default();
+        let bloque = || cat::bilan(&r, &reg, &f).unwrap().bloque;
+        let doc = fs::read(&e.document).unwrap();
+        let original = &f.chemins[0];
+        let png = fs::read(original).unwrap();
+        assert!(!bloque());
+        fs::write(&e.document, b"{").unwrap();
+        assert!(bloque());
+        fs::write(&e.document, &doc).unwrap();
+        fs::write(original, b"autre").unwrap();
+        assert!(bloque());
+        fs::remove_file(original).unwrap();
+        assert!(bloque());
+        fs::remove_file(&e.document).unwrap();
+        assert!(!bloque());
+        let plan = cat::plan(&r, &reg, &f, &Modification::default(), true).unwrap();
+        let mut i = cat::Index::default();
+        assert!(!i.mettre_a_jour(&f, true).erreur);
+        let signature = crate::apercus::signature_protegee(&e.visible);
+        fs::write(e.visible.with_extension("json"), &doc).unwrap();
+        assert_ne!(signature, crate::apercus::signature_protegee(&e.visible));
+        assert!(crate::apercus::protegee(&e.visible).is_err());
+        assert!(f.rendu().is_err());
+        assert!(i.mettre_a_jour(&f, true).erreur);
+        assert!(bloque());
+        assert!(cat::appliquer(&r, &plan).is_err());
+        fs::remove_file(e.visible.with_extension("json")).unwrap();
+        fs::write(original, &png).unwrap();
+        assert!(bloque());
+        fs::write(&e.document, &doc).unwrap();
+        assert!(!bloque());
+        fs::remove_dir_all(&r).unwrap();
+    }
+
     #[test]
     fn un_masque_invalide_les_anciennes_images_meme_si_le_png_visible_reste_identique() {
         use crate::catalogue as cat;

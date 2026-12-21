@@ -224,16 +224,32 @@ impl Fichiers {
         }
         Ok(())
     }
-    pub fn etat(&self) -> Resultat<String> {
-        let mut etat = Vec::new();
-        for p in &self.chemins {
+    /// Vérifier le lien avec l'original à partir des mêmes octets que le bilan.
+    /// Un document voisin du PNG visible ne fait pas partie des quatre fichiers
+    /// gérés. Il peut lui-même désigner le PNG comme son original.
+    fn instantane(&self) -> Resultat<(String, bool)> {
+        let mut etat: [String; 4] = Default::default();
+        let mut lie = false;
+        for (i, p) in self.chemins.iter().enumerate() {
             if verifier(p)? {
-                etat.push(empreinte_sha256(&fs::read(p)?));
-            } else {
-                etat.push(String::new())
+                let octets = fs::read(p)?;
+                etat[i] = empreinte_sha256(&octets);
+                if i == 2 {
+                    lie = std::str::from_utf8(&octets)
+                        .ok()
+                        .and_then(|json| Document::lire(json).ok())
+                        .is_some_and(|d| d.origine.sha256 == etat[0]);
+                }
             }
         }
-        Ok(empreinte_sha256(&serde_json::to_vec(&(&self.cle, etat))?))
+        let isole = etat[..3].iter().all(String::is_empty);
+        let coherent = !etat[3].is_empty()
+            && (lie || isole)
+            && !verifier(&self.visible().with_extension("json"))?;
+        Ok((
+            empreinte_sha256(&serde_json::to_vec(&(&self.cle, etat))?),
+            coherent,
+        ))
     }
     pub fn rendu(&self) -> Resultat<(Vec<u8>, ImageRvba)> {
         let [origine, _, doc, visible] = &self.chemins;
@@ -250,7 +266,7 @@ impl Fichiers {
                 OrigineChargee::charger(&d.origine, &fs::read(origine)?).map_err(|_| refus())?;
             o.aplatir(&d).map_err(|_| refus())?
         } else {
-            if verifier(origine)? {
+            if verifier(origine)? || verifier(&visible.with_extension("json"))? {
                 return Err(refus());
             }
             decoder_png(&png).map_err(|_| refus())?.image
@@ -260,7 +276,10 @@ impl Fichiers {
     fn lecture(&self, stamp: &Stamp) -> Resultat<Releve> {
         let [_, texte, doc, visible] = &self.chemins;
         if stamp.0[2].is_none() {
-            if stamp.0[0].is_some() || stamp.0[3].is_none() {
+            if stamp.0[0].is_some()
+                || stamp.0[3].is_none()
+                || verifier(&visible.with_extension("json"))?
+            {
                 return Err(refus());
             }
             let mut en_tete = [0u8; 24];
@@ -341,6 +360,8 @@ impl Index {
         };
         if let Some((s, r)) = self.entrees.get(&f.cle)
             && s == &stamp
+            && (stamp.0[2].is_some()
+                || matches!(verifier(&f.visible().with_extension("json")), Ok(false)))
             && !r.erreur
             && (!aspect || r.aspect.is_some())
         {
@@ -440,13 +461,15 @@ pub fn plan(
         let d = Fichiers::nouveau(r, &c)?;
         d.securiser(r)?;
         bloque |= d.stamp()?.0.iter().any(Option::is_some)
+            || verifier(&d.visible().with_extension("json"))?
             || reg.fiches.contains_key(&c)
             || s.is_some_and(|v| v.usages.iter().any(|u| !u.document.is_file()));
         Some(d)
     } else {
         None
     };
-    let fichiers = f.etat()?;
+    let (fichiers, coherent) = f.instantane()?;
+    bloque |= !coherent;
     let etat = empreinte_sha256(&serde_json::to_vec(&(
         &id,
         &fichiers,
@@ -507,7 +530,8 @@ pub fn appliquer(r: &Path, p: &Plan) -> Resultat<PathBuf> {
             return Err(conflit());
         }
         garde = Some(garder(r, &f)?);
-        if f.etat()? != p.fichiers {
+        let (etat, coherent) = f.instantane()?;
+        if !coherent || etat != p.fichiers {
             return Err(conflit());
         }
         let suivi = reg.suivi(&f.cle);
@@ -659,12 +683,14 @@ pub fn bilan(r: &Path, reg: &Registre, f: &Fichiers) -> Resultat<Bilan> {
     let s = reg.fiches.get(&f.cle);
     let chemins = chemins(r, f, s)?;
     let volume = Comptage::default().compter(&chemins);
-    let bloque = volume.incomplet
+    let (fichiers, coherent) = f.instantane()?;
+    let bloque = !coherent
+        || volume.incomplet
         || volume.fichiers == 0
         || occupe(r, f)?
         || s.is_some_and(|s| !s.usages.is_empty() || s.versions.len() > 1 || s.infos.favori)
         || reg.piles.iter().any(|p| p.contains(&reg.identite(&f.cle)));
-    let etat = empreinte_sha256(&serde_json::to_vec(&(f.etat()?, s, &volume, bloque))?);
+    let etat = empreinte_sha256(&serde_json::to_vec(&(fichiers, s, &volume, bloque))?);
     Ok(Bilan {
         etat,
         volume,
