@@ -2165,3 +2165,24 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
 ```sh
 ccraft inspecter essai/regles.json --vue macos 2 essai/capture.json --vue windows 1.5 essai/capture.json --vue linux 1 essai/capture.json --rapport schemas
 ```
+
+## Studio de présentation
+
+Dans l’éditeur, ouvrir le Studio de présentation. Dans la bibliothèque,
+sélectionner plusieurs captures et choisir le Studio au clic droit.
+Ouvrir [studio.json](studio.json) avec **Ouvrir** dans le Studio. Ses deux
+captures fictives restent à côté du fichier.
+
+1. Passer du paysage au carré puis au portrait anglais. Le titre
+   « Then send it again » tient grâce à une correction locale. Dans Éléments,
+   sélectionner le titre et rétablir son placement partagé. Vérifier le lot,
+   puis annuler et contrôler à nouveau les six visuels.
+2. Essayer de changer un fond, d’ajouter une page, de déplacer un groupe avec
+   les flèches et d’enregistrer un modèle. Ouvrir le modèle et vérifier
+   l’absence de captures et de textes privés.
+3. Depuis la livraison, exécuter deux fois la commande suivante. Au second
+   passage les six fichiers doivent rester inchangés.
+
+```sh
+ccraft studio exporter essai/studio.json --sortie visuels
+```

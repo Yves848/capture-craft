@@ -46,7 +46,7 @@ cp "$cible/x86_64-pc-windows-gnu/release/ccraft.exe" "$sortie/windows/ccraft.exe
 cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/capture-craft.exe"
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
 cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
-cp essai/capture.png essai/capture.json essai/illustration.json essai/maquette.json essai/configuration.json essai/regles.json essai/inspection.gitlab-ci.yml essai/comparaison.gitlab-ci.yml "$sortie/essai/"
+cp essai/capture.png essai/capture.json essai/illustration.json essai/maquette.json essai/configuration.json essai/studio.json essai/studio-en.png essai/studio-fr.png essai/regles.json essai/inspection.gitlab-ci.yml essai/comparaison.gitlab-ci.yml "$sortie/essai/"
 cp -R skills "$sortie/skills"
 
 # L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de

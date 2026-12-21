@@ -445,3 +445,23 @@ sans mesure manquante, 2 une syntaxe incorrecte et 0 la conformité du lot.
 Le dossier de schémas doit être neuf. Ne diffuse ni les règles ni les sources.
 Les cotes conservées du document utilisent le champ `cotes` de la version 11.
 Lire sa définition avec `ccraft aide document`.
+
+### Vérifier ou exporter un visuel du Studio
+
+Ouvrir la composition privée déjà relue par son auteur. Les captures, logos
+et fonds sont liés, avec leur empreinte. Une ressource absente ou modifiée
+doit être réexaminée dans l’application. Ne fabrique jamais un accord ou
+un reçu. Commencer par vérifier le lot.
+
+```sh
+ccraft studio verifier studio.json
+ccraft studio exporter studio.json --page 1 --format portrait --langue en --sortie visuels
+ccraft studio exporter studio.json --sortie visuels --partiel
+```
+
+N’employer la dernière forme que si une sortie partielle est demandée.
+Lire le tableau `visuels` du rapport JSON, même après un code non nul.
+Les fichiers sont des PNG aplatis. Un fichier inchangé reste en place.
+Une collision demande une autre destination. Le code 1 signale un échec,
+2 une erreur de syntaxe ou de sélection, 3 une validation attendue.
+Aucune sortie ne vaut autorisation de publier.

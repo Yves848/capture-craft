@@ -70,6 +70,7 @@ mod raccourci;
 mod reglages;
 mod rendu;
 mod selection;
+mod studio;
 mod styles;
 mod tampons;
 mod textes;

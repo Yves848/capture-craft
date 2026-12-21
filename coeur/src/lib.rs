@@ -65,6 +65,7 @@ mod prereglage;
 mod profils;
 mod projecteur;
 mod rendu;
+pub mod studio;
 mod tampon;
 mod texte;
 mod theme;

@@ -769,3 +769,80 @@ fn inspection_meme_mesure_chaque_systeme_et_aucun_original() {
     );
     fs::remove_dir_all(&temp).unwrap();
 }
+
+#[test]
+fn studio_reprend_un_lot_sans_remplacer_une_image_etrangere() {
+    use ccraft_coeur::studio::{Projet, Source};
+    let d = std::env::temp_dir().join(format!(
+        "ccraft-studio-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&d).unwrap();
+    let essai = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai");
+    let mut p = Projet::lire(&fs::read_to_string(essai.join("studio.json")).unwrap()).unwrap();
+    let doc = d.join("atelier-prive.json");
+    let sortie = d.join("visuels");
+    let dossier = sortie.to_str().unwrap();
+    let mut images = std::collections::BTreeMap::new();
+    for r in &p.actuel.ressources {
+        let octets = fs::read(essai.join(&r.chemin)).unwrap();
+        fs::write(d.join(&r.chemin), &octets).unwrap();
+        images.insert(r.id, std::sync::Arc::new(Source::png(&octets).unwrap()));
+    }
+    let s = &mut p.actuel;
+    s.formats.truncate(1);
+    s.formats[0].largeur = 480;
+    s.formats[0].hauteur = 300;
+    s.charte.marge = 12;
+    s.charte.titre = 18;
+    s.charte.ecart = 8;
+    s.charte.ombre = 0;
+    let cles = s.cles();
+    s.approuver(&cles[0], &images, false).unwrap();
+    let attendu = encoder_png(&s.rendre(&cles[0], &images).unwrap().image).unwrap();
+    fs::write(&doc, serde_json::to_string_pretty(&p).unwrap()).unwrap();
+    let commande = |mode: &str, options: &[&str], code: i32| {
+        let out = ccraft(&[&["studio", mode, doc.to_str().unwrap()][..], options].concat());
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        for v in [&out.stdout, &out.stderr] {
+            let t = String::from_utf8_lossy(v);
+            assert!(
+                !t.contains("atelier-prive")
+                    && !t.contains("Then send")
+                    && !t.contains("studio-en.png")
+            )
+        }
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    commande("verifier", &[], 3);
+    commande("exporter", &["--sortie", dossier], 3);
+    assert!(!sortie.exists());
+    let a = commande("exporter", &["--sortie", dossier, "--partiel"], 3);
+    let nom = a["visuels"][0]["fichier"].as_str().unwrap();
+    let f = sortie.join(nom);
+    assert_eq!(fs::read(&f).unwrap(), attendu);
+    let args = &[
+        "--sortie", dossier, "--langue", "fr", "--format", "paysage", "--page", "1",
+    ];
+    assert_eq!(
+        commande("exporter", args, 0)["visuels"][0]["etat"],
+        "inchange"
+    );
+    fs::write(&f, b"autre contenu").unwrap();
+    commande("exporter", args, 1);
+    assert_eq!(fs::read(&f).unwrap(), b"autre contenu");
+    commande("verifier", &["--format", "absent"], 2);
+    commande("verifier", &["--partiel"], 2);
+    fs::remove_file(d.join("studio-en.png")).unwrap();
+    commande("verifier", &["--langue", "en"], 1);
+    fs::remove_dir_all(d).unwrap();
+}

@@ -16,6 +16,7 @@ mod guide;
 mod illustrer;
 mod inspecter;
 mod maquette;
+mod studio;
 
 use std::fs;
 use std::io::Write;
@@ -103,6 +104,12 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft studio verifier|exporter STUDIO.json [--page ID] [--format NOM] [--langue CODE]
+                      [--sortie DOSSIER] [--partiel]
+        Contrôle les visuels sans les approuver. Seul exporter écrit dans le dossier
+        demandé. Les images identiques restent en place. Sans --partiel, une seule
+        vue à revoir suspend le lot. Codes 0 complet, 1 erreur, 2 syntaxe, 3 à revoir.
+
     ccraft inspecter REGLES.json --vue macos|windows|linux|? ECHELLE|auto|? DOCUMENT.json
                       [--theme NOM] [--etat NOM] [--decaler DX,DY] [--vue ...] [--rapport DOSSIER]
         Contrôles graphiques locaux sur les prises protégées. ECHELLE vaut par exemple 1.5.
@@ -168,6 +175,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "studio") {
+        return studio::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "inspecter") {
         return inspecter::lancer(&arguments[1..]);
     }

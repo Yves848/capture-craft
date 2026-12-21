@@ -200,6 +200,7 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Studio,
     Guides,
     Comparer,
     Copier,
@@ -263,6 +264,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    studio: Option<crate::studio::Atelier>,
     comparaison: Option<crate::comparaison::Comparaison>,
     /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
     dossier_d_export: Option<PathBuf>,
@@ -337,6 +339,7 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            studio: None,
             comparaison: None,
             dossier_d_export: None,
             choix_du_dossier: None,
@@ -605,7 +608,7 @@ impl Gestionnaire {
             Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
                 self.choisies = vec![visible];
             }
-            Geste::ToutChoisir | Geste::ModeOperatoire | Geste::Guides
+            Geste::ToutChoisir | Geste::ModeOperatoire | Geste::Guides | Geste::Studio
                 if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
                 if let Some(rang) = self.choisies.iter().position(|c| c == &visible) {
@@ -626,6 +629,12 @@ impl Gestionnaire {
                         .filter(|v| Some(v) != ancre.as_ref())
                         .chain(ancre.clone())
                         .collect();
+                }
+            }
+            Geste::Studio => {
+                match crate::studio::Atelier::bibliotheque(&self.choisies, &self.configuration) {
+                    Ok(s) => self.studio = Some(s),
+                    Err(e) => self.signaler(crate::studio::incident(e)),
                 }
             }
             Geste::ModeOperatoire => self.ouvrir_le_mode_operatoire(),
@@ -1765,6 +1774,16 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(v) = &mut self.studio {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| v.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.studio = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(v) = &mut self.comparaison {
             if !v.afficher(ui, &self.configuration) {
                 self.comparaison = None;
@@ -2319,6 +2338,10 @@ fn tuile(
     }
     reponse.context_menu(|ui| {
         if parmi {
+            if ui.button(tr().studio.titre).clicked() {
+                gestes.push(Geste::Studio);
+                ui.close();
+            }
             if ui.button(tr().mode_operatoire.exporter).clicked() {
                 gestes.push(Geste::ModeOperatoire);
                 ui.close();
@@ -2332,6 +2355,7 @@ fn tuile(
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
+                Some((tr().studio.titre, Geste::Studio)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),

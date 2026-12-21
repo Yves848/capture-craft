@@ -151,10 +151,7 @@ impl Inspecteur {
             }
             Fichier::Candidat => {
                 let f = fs::canonicalize(f).ok()?;
-                if !f.extension()?.eq_ignore_ascii_case("json")
-                    || f.components()
-                        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-                {
+                if !f.extension()?.eq_ignore_ascii_case("json") {
                     return None;
                 }
                 let ouvert = crate::fichiers::ouvrir(&f).ok()?;

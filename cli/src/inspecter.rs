@@ -9,10 +9,7 @@ struct Vue<'a> {
 }
 fn observation(nom: &str) -> Option<Observation> {
     let f = fs::canonicalize(nom).ok()?;
-    if f.components()
-        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-        || !f.extension()?.eq_ignore_ascii_case("json")
-    {
+    if !f.extension()?.eq_ignore_ascii_case("json") {
         return None;
     }
     let d = Document::lire(&fs::read_to_string(&f).ok()?).ok()?;

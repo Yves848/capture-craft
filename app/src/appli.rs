@@ -427,6 +427,7 @@ pub struct Appli {
     maquette: Option<crate::maquette::Atelier>,
     pagination: Option<crate::defilement::Pagination>,
     mesures: Option<crate::mesures::Inspecteur>,
+    studio: Option<crate::studio::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -539,6 +540,7 @@ impl Appli {
             maquette: None,
             pagination: None,
             mesures: None,
+            studio: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -779,6 +781,7 @@ impl Appli {
                 self.maquette = None;
                 self.pagination = None;
                 self.mesures = None;
+                self.studio = None;
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -1966,6 +1969,7 @@ impl Appli {
                             chrome::Article::new(Icone::Images, tr().defilement.pages)
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Regles, tr().mesures.titre).permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().studio.titre).permis(ouverte),
                         ],
                     )))],
                 }),
@@ -3061,6 +3065,26 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 11,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::studio::Atelier::editeur(
+                        c.edition.document(),
+                        &c.ouvert.origine,
+                        c.ouvert
+                            .chemin
+                            .as_deref()
+                            .filter(|p| p.is_file() && !c.edition.est_modifie()),
+                        &self.configuration,
+                        self.confidentielle(),
+                    ) {
+                        Ok(s) => self.studio = Some(s),
+                        Err(e) => self.signaler(crate::studio::incident(e).to_owned()),
+                    }
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5101,6 +5125,18 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.studio
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.studio = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()
