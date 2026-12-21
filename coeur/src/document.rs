@@ -1474,7 +1474,7 @@ fn valider_points(points: &[Point], minimum: usize) -> Result<(), String> {
 }
 
 impl Annotation {
-    fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
+    pub(crate) fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
         match self {
             Annotation::Ligne {
                 de, vers, trace, ..

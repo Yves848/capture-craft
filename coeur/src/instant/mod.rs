@@ -2,6 +2,7 @@
 //! La mémoire des images et le nombre d'échantillons ont des plafonds indépendants.
 pub mod demo;
 mod detection;
+pub use crate::rendu::annoter_direct;
 use crate::{ImageRvba, RectPx};
 pub use detection::*;
 use std::{collections::VecDeque, sync::Arc};

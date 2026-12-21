@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Montrer en direct** sépare les commandes de la fenêtre à partager.
+  Masque les informations privées, annote, attire le regard avec le laser,
+  fige une alerte ou passe au tableau. Garde des étapes rééditables pour un
+  brouillon privé et retrouve une présentation enregistrée dans Démo courte
+  ([manuel](docs/montrer-en-direct.md), #228 à #239).
+
 - **Démo courte** enregistre jusqu’à 30 secondes d’une fenêtre ou de sa
   zone utile. Reprends une pellicule, montre les clics, prolonge une alerte
   et vérifie les masques déplacés. Relis le GIF ou le MP4 silencieux avant

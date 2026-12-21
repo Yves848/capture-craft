@@ -206,6 +206,7 @@ enum Geste {
     Studio,
     Guides,
     Instant,
+    Direct,
     Comparer,
     Copier,
     Glisser,
@@ -270,6 +271,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
@@ -351,6 +353,7 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             instant: None,
+            direct: None,
             recette: None,
             synthese: None,
             extraction: None,
@@ -670,6 +673,7 @@ impl Gestionnaire {
             }
             Geste::ToutChoisir
             | Geste::ModeOperatoire
+            | Geste::Direct
             | Geste::Instant
             | Geste::Guides
             | Geste::Studio
@@ -698,6 +702,7 @@ impl Gestionnaire {
                         .collect();
                 }
             }
+            Geste::Direct => self.presenter(),
             Geste::Instant => {
                 if self.configuration.profils().confidentiel() {
                     self.signaler(tr().instant.confidentiel);
@@ -1275,6 +1280,7 @@ impl Gestionnaire {
                         chrome::Article::new(Icone::Dossier, tr().mode_operatoire.guides)
                             .permis(libre && self.inventaire.is_some()),
                         chrome::Article::new(Icone::Viseur, tr().instant.titre).permis(libre),
+                        chrome::Article::new(Icone::Ecran, tr().direct.titre).permis(libre),
                     ],
                 )),
                 Element::Principal {
@@ -1308,6 +1314,7 @@ impl Gestionnaire {
                     3 => Geste::Comparer,
                     4 => Geste::Guides,
                     5 => Geste::Instant,
+                    6 => Geste::Direct,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -1970,6 +1977,18 @@ impl Gestionnaire {
         gestes
     }
 
+    pub(crate) fn presenter(&mut self) {
+        if self.configuration.profils().confidentiel() {
+            self.signaler(tr().direct.confidentiel);
+        } else if let Some(p) = &mut self.direct {
+            p.suspendre();
+        } else if self.instant.is_none() && self.recette.is_none() {
+            self.direct = Some(Box::new(crate::instant::direct::Presentation::nouvelle(
+                &self.configuration,
+            )));
+        }
+    }
+
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
@@ -1986,6 +2005,23 @@ impl Gestionnaire {
                 self.instant = None;
                 ctx.request_repaint();
             }
+            return !self.fermer;
+        }
+        if let Some(p) = &mut self.direct {
+            use crate::instant::direct::Suite;
+            let suite = if self.fermer {
+                Suite::Fermer
+            } else {
+                egui::CentralPanel::default()
+                    .show(ui, |ui| p.afficher(ui, &self.configuration))
+                    .inner
+            };
+            match suite {
+                Suite::Fermer => self.direct = None,
+                Suite::Demo(a) => self.instant = Some(*a),
+                Suite::Attendre => return !self.fermer,
+            }
+            ctx.request_repaint();
             return !self.fermer;
         }
         if let Some(a) = &mut self.recette {

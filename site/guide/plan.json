@@ -278,6 +278,84 @@
           227
         ],
         "essai": true
+      },
+      {
+        "id": "direct",
+        "voir": [
+          "public",
+          "dessiner-direct",
+          "figer-direct"
+        ],
+        "issues": [
+          228
+        ],
+        "essai": true
+      },
+      {
+        "id": "dessiner-direct",
+        "voir": [
+          "direct",
+          "pointer-direct",
+          "etapes-direct"
+        ],
+        "issues": [
+          229,
+          230,
+          231
+        ],
+        "essai": true
+      },
+      {
+        "id": "pointer-direct",
+        "voir": [
+          "dessiner-direct",
+          "figer-direct",
+          "public"
+        ],
+        "issues": [
+          232,
+          233
+        ],
+        "essai": true
+      },
+      {
+        "id": "figer-direct",
+        "voir": [
+          "pointer-direct",
+          "public",
+          "etapes-direct"
+        ],
+        "issues": [
+          234,
+          235
+        ],
+        "essai": true
+      },
+      {
+        "id": "public",
+        "voir": [
+          "direct",
+          "masques",
+          "profils"
+        ],
+        "issues": [
+          236,
+          237
+        ],
+        "essai": true
+      },
+      {
+        "id": "etapes-direct",
+        "voir": [
+          "direct",
+          "procedure",
+          "demo-courte"
+        ],
+        "issues": [
+          238,
+          239
+        ],
+        "essai": true
       }
     ]
   },

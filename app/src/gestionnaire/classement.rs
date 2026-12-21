@@ -381,6 +381,10 @@ impl Gestionnaire {
                                     ui.close();
                                 }
                             }
+                            if ui.button(tr().direct.titre).clicked() {
+                                self.faire(Geste::Direct);
+                                ui.close();
+                            }
                             if ui.button(tr().instant.titre).clicked() {
                                 self.faire(Geste::Instant);
                                 ui.close();

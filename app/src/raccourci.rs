@@ -188,6 +188,7 @@ fn touche() -> HotKey {
 /// Ce qui a été pressé : le raccourci principal, ou celui d'un préréglage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Declencheur {
+    Direct,
     Principal,
     Prereglage(Accord),
 }
@@ -197,6 +198,7 @@ pub enum Declencheur {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn touche_du(declencheur: Declencheur) -> HotKey {
     match declencheur {
+        Declencheur::Direct => touche_direct(),
         Declencheur::Principal => touche(),
         Declencheur::Prereglage(accord) => touche_de(accord, Systeme::ICI),
     }
@@ -205,6 +207,7 @@ pub fn touche_du(declencheur: Declencheur) -> HotKey {
 /// `declencheur` tel qu'on le lit sur `systeme` : `⇧⌘4`, `Impr. écran`, `Ctrl+Maj+C`.
 pub fn etiquette_du(declencheur: Declencheur, systeme: Systeme) -> String {
     match declencheur {
+        Declencheur::Direct => tr().direct.raccourci.into(),
         Declencheur::Principal => etiquette_sur(systeme).to_owned(),
         Declencheur::Prereglage(accord) => etiquette_de(accord, systeme),
     }
@@ -417,6 +420,7 @@ pub struct Inscription {
 
 /// Les raccourcis enregistrés, et ce qu'on en sait.
 pub struct Raccourcis {
+    direct: bool,
     gestionnaire: Option<Gestionnaire>,
     touche: HotKey,
     enregistre: bool,
@@ -427,6 +431,14 @@ pub struct Raccourcis {
     pub verdict: Verdict,
     prereglages: Vec<Inscription>,
     etats: Etats,
+}
+
+static DIRECT: AtomicBool = AtomicBool::new(false);
+pub(crate) fn direct_disponible() -> bool {
+    DIRECT.load(Ordering::Acquire)
+}
+fn touche_direct() -> HotKey {
+    HotKey::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::F8)
 }
 
 impl Raccourcis {
@@ -443,6 +455,7 @@ impl Raccourcis {
         }));
         let mut raccourcis = Raccourcis {
             gestionnaire: None,
+            direct: false,
             touche: touche(),
             enregistre: false,
             presses,
@@ -487,6 +500,31 @@ impl Raccourcis {
             }
         };
         self.inscrire_les_prereglages();
+        self.inscrire_le_direct();
+    }
+
+    fn inscrire_le_direct(&mut self) {
+        if self
+            .prereglages
+            .iter()
+            .any(|i| i.touche.id() == touche_direct().id())
+        {
+            if self.direct
+                && let Some(g) = &self.gestionnaire
+            {
+                g.retirer(touche_direct());
+            }
+            self.direct = false;
+            DIRECT.store(false, Ordering::Release);
+            return;
+        }
+        if !self.direct {
+            self.direct = self
+                .gestionnaire()
+                .and_then(|g| g.enregistrer(touche_direct()))
+                .is_ok();
+            DIRECT.store(self.direct, Ordering::Release);
+        }
     }
 
     /// Pose à nouveau ce que le système a oublié. Rend vrai s'il l'avait fait : les verdicts
@@ -496,6 +534,7 @@ impl Raccourcis {
             return false;
         }
         self.enregistre = false;
+        self.direct = false;
         for inscription in &mut self.prereglages {
             inscription.enregistre = false;
         }
@@ -537,6 +576,8 @@ impl Raccourcis {
                 verdict: Verdict::Pret,
             }));
         }
+        // Une touche choisie par l'utilisateur garde la priorité.
+        self.inscrire_le_direct();
         self.inscrire_les_prereglages();
     }
 
@@ -570,7 +611,9 @@ impl Raccourcis {
             if evenement.state != HotKeyState::Pressed {
                 continue;
             }
-            if evenement.id == self.touche.id() {
+            if self.direct && evenement.id == touche_direct().id() {
+                presse = Some(Declencheur::Direct);
+            } else if evenement.id == self.touche.id() {
                 presse = Some(Declencheur::Principal);
             } else if let Some(inscription) = self
                 .prereglages
@@ -595,6 +638,9 @@ impl Drop for Raccourcis {
         // Quitter pendant une sélection laisserait le bureau sans ses animations.
         #[cfg(target_os = "linux")]
         crate::linux::hyprland::fermer_la_selection();
+        if self.direct {
+            gestionnaire.retirer(touche_direct());
+        }
         if self.enregistre {
             gestionnaire.retirer(self.touche);
         }

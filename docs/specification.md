@@ -242,6 +242,13 @@ mémoire. L'outil doit les deux.
   image et clics ajoutés. Il contrôle les masques avant de préparer et relire
   un GIF ou un MP4 silencieux local. Le dossier facultatif réunit cette
   animation, trois vues aplaties, un ticket et un guide.
+- [Montrer en direct](montrer-en-direct.md) en essai (#228 à #239). Le
+  présentateur travaille sur un aperçu privé. Une seconde fenêtre montre
+  uniquement le rendu contrôlé ou un écran d’attente. Les masques opaques
+  précèdent les effets. Le gel et le tableau détachent la vue de la source.
+  Seules les commandes explicites gardent des étapes dans un brouillon privé
+  ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
+  cette présentation.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière

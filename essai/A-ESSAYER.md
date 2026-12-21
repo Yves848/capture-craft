@@ -6,6 +6,30 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Montrer en direct · #228 à #239
+
+1. Dans la **Bibliothèque**, clique sur l’écran à droite du viseur, ou
+   presse **Ctrl + Maj + F8**. Prends **Essayer avec E42**. La simulation
+   intégrée fonctionne hors connexion, sans accès au bureau.
+2. Ouvre la fenêtre du public et place-la à côté de l’aperçu. Vérifie
+   l’écran d’attente. Retire le masque sur l’aperçu privé, retrace-le sur
+   tout le nom avec **Masque opaque**, coche la vérification et clique sur
+   **Montrer au public**. Les commandes et le nom doivent rester invisibles.
+3. Démarre **Enregistrer la démo**. Entoure E42, garde l’étape, puis
+   **Figer pour le public**. Clique sur **Relancer**. E42 doit rester en
+   place. Passe au tableau quadrillé, trace une flèche et reviens à
+   **Source**. Clique sur **Reprendre le direct**, puis arrête la démo.
+4. Déplace et réduis la palette. Essaie le laser, la loupe, le zoom et
+   Échap. Trace un trait de 2 s et garde l’étape avant sa disparition.
+   **Écran d’attente** doit faire disparaître toute l’image du public.
+5. Ouvre une étape par son numéro. Déplace un objet, ajoute une légende
+   puis crée le brouillon. Vérifie son contenu dans **Guides et versions**.
+   Dans l’atelier, **Ouvrir dans Démo courte** transfère le film. Essaie
+   les sorties ci-dessous avant de fermer et effacer la session.
+6. Sur une fenêtre réelle sans données privées, refais l’essai. Déplace
+   ou recouvre la fenêtre source pendant le direct. Vérifie le retour à
+   l’attente. En visioconférence, partage uniquement **Capture-Craft · Public**.
+
 ## Démo courte · #216 à #227
 
 1. Dans la **Bibliothèque**, ouvre le viseur **Saisir l’instant** puis

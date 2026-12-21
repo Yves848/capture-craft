@@ -40,6 +40,10 @@ Avec [Démo courte](docs/demo-courte.md), en essai, transforme la série en
 GIF ou MP4 silencieux. Le scénario E42 permet d’essayer le guidage, le suivi
 d’un nom masqué et l’export du dossier complet sans filmer le bureau.
 
+Pour expliquer une manipulation, ouvre [Montrer en direct](docs/montrer-en-direct.md)
+dans la bibliothèque. Cet atelier en essai sépare ton aperçu de la fenêtre
+**Public** et permet de garder des étapes rééditables ou une démo annotée.
+
 ## Ligne de commande
 
 ```sh

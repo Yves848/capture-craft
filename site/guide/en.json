@@ -212,6 +212,70 @@
       ],
       "note": "If the button is unavailable, choose an incident with two distinct neighbours or save the animation alone. Existing files are never replaced."
     },
+    "direct": {
+      "titre": "Present a window live",
+      "intro": "Rehearse with two windows before joining a call.",
+      "etapes": [
+        "In the **Library**, click the screen next to the viewfinder or press **Ctrl + Shift + F8**. If the shortcut is taken, use the button or the library menu.",
+        "Choose **Try with E42**. The transfer is simulated. Click **Open audience window**. Place the two windows side by side. Only your private preview shows the error.",
+        "Click **Floating toolbar** and drag the title bar to move it. **Collapse** keeps the essential controls. **Expand** brings the tools back and **Dock** returns them to the library.",
+        "To use an application, click **Change source**, then **Refresh**. Select a fully visible window. Check the masks before showing its contents."
+      ],
+      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** discards work held in memory. Create a draft or export the demo before you leave."
+    },
+    "dessiner-direct": {
+      "titre": "Draw and return control",
+      "intro": "Annotate the preview while the source app remains usable.",
+      "etapes": [
+        "Draw with **Pen** or **Highlighter**. Drag an **Arrow** towards its target or outline an area with **Rectangle** or **Ellipse**. Choose a colour and width before drawing.",
+        "Choose **Text**, type an instruction and click to place it. Use **Edit last text** to correct your last label. Choose **Number** and click to add a numbered marker.",
+        "Select **Keep**, **2 s**, **5 s** or **10 s**. Check **Keep tool active** to repeat the gesture. Otherwise the **Interact** mode returns after each drawing. Press Esc to return at any time.",
+        "Drag an object with **Move a drawing**. **Undo drawing** removes the last object. **Clear drawings** clears the current view and keeps its masks."
+      ],
+      "note": "Use the actual source window to click in the app. Preview clicks are never forwarded. Keep a step before a timed drawing disappears to preserve it."
+    },
+    "pointer-direct": {
+      "titre": "Point with the laser and magnifier",
+      "intro": "Draw attention to a control without leaving a permanent mark.",
+      "etapes": [
+        "Choose **Laser pointer** and a colour. Move over the preview and click. Try **Trail**, **Halo** and **Click pulse** separately.",
+        "Choose **Spotlight** to dim the surroundings or **Magnifier** to enlarge a detail in place. Move the lens over a mask to check that the pixels stay hidden.",
+        "**Temporary zoom** enlarges the area under the pointer to fill the window. Move outside the preview or press Esc to restore the full frame."
+      ],
+      "note": "On macOS and Windows, **Follow the source pointer** lets you point in the source window while live. On Linux, point on the preview. Record a demo to capture these effects. Editable steps keep the drawings."
+    },
+    "figer-direct": {
+      "titre": "Freeze an alert and switch to a board",
+      "intro": "Keep an error visible while you fix the problem.",
+      "etapes": [
+        "In the E42 simulation, check the mask and click **Show to audience**, then **Freeze for audience**. Click **Retry**. The audience should still see E42.",
+        "Circle the error on the frozen frame. Choose **White**, **Black** or **Grid** and sketch the next steps. The three backgrounds share the same drawings.",
+        "Click **Source**. If you froze the view, the error and circle return. **Resume live view** shows the transfer continuing. Switch back to the board to find your sketch."
+      ],
+      "note": "The source keeps running while the view is frozen. Use **Standby screen** to hide the whole image, including a frozen frame."
+    },
+    "public": {
+      "titre": "Protect the audience window",
+      "intro": "Share only the dedicated window in Teams, Zoom or Meet.",
+      "etapes": [
+        "Keep the private preview, toolbar and **Capture-Craft · Audience** clear of the source. In the meeting, choose **Capture-Craft · Audience** as the only shared window. Keep your desktop, controls and source private.",
+        "In the private preview, click **Opaque mask** and drag a rectangle over each sensitive detail. Use **Remove last mask** to try again. Check **I checked the frame and masks** and click **Show to audience**.",
+        "Use **Standby screen** before opening another folder or scrolling through private content. Click **Review masks** and check the frame again before resuming.",
+        "If the source is covered, moved or lost, uncover it and select it again. Grant screen capture permission if needed. The Confidential profile prevents live presentations. Sharing rules may also block a frame."
+      ],
+      "note": "Masks stay fixed. Information can appear elsewhere. Sharing your entire desktop would also expose the preview. Capture-Craft does not start a meeting."
+    },
+    "etapes-direct": {
+      "titre": "Keep steps or record a presentation",
+      "intro": "Turn an explanation into an editable draft or an animated demo.",
+      "etapes": [
+        "Click **Keep step** at key moments. Click its number to pause the audience view and review this copy. Move a drawing, correct text and enter a **Caption**. **Show source** returns to the presentation.",
+        "Enter the **Guide title** and click **Create draft**. Find the private copy in **Guides and versions**. Masks are baked into the pixels. Drawings remain editable.",
+        "Click **Record demo** while live. Draw, freeze a frame or switch to the board. Click **Stop recording** or put the audience on standby to end the recording. The limit is 30 seconds without sound.",
+        "Click **Open in Short demo**. Review the images, check the masks and export a GIF or MP4. With a distinct state on either side of the incident, the complete folder adds three PNGs, a ticket and a guide."
+      ],
+      "note": "The recording moves to Short demo. Save it before closing that workspace. **Replace demo** starts a new recording and discards the previous one."
+    },
     "rogner": {
       "titre": "Zoom and crop",
       "intro": "Magnify the view for pixel-level work, then choose the part to export.",

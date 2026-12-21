@@ -1,6 +1,7 @@
 //! Atelier temporaire de la bibliothèque. Ni l'historique de capture ni
 //! les destinations automatiques ne reçoivent les échantillons.
 mod demo;
+pub(crate) mod direct;
 mod session;
 mod sorties;
 #[cfg(test)]

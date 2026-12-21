@@ -212,6 +212,70 @@
       ],
       "note": "Si le bouton est indisponible, choisissez un incident avec deux voisins distincts ou enregistrez seulement l’animation. Aucun fichier existant n’est remplacé."
     },
+    "direct": {
+      "titre": "Montrer une fenêtre en direct",
+      "intro": "Préparez une explication à deux fenêtres sans appeler un correspondant.",
+      "etapes": [
+        "Dans la **Bibliothèque**, choisissez l’écran à droite du viseur ou utilisez **Ctrl + Maj + F8**. Si la combinaison est indisponible, passez par le bouton ou le menu de la bibliothèque.",
+        "Choisissez **Essayer avec E42**. Le transfert est fictif. Cliquez sur **Ouvrir la fenêtre du public**. Placez les deux fenêtres côte à côte. Seul votre aperçu montre l’erreur.",
+        "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils et **Rattacher** les ramène dans la bibliothèque.",
+        "Pour passer à une vraie application, choisissez **Changer de source**, puis **Actualiser**. Sélectionnez une fenêtre entièrement visible. Vérifiez les protections avant de montrer son contenu."
+      ],
+      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** supprime le travail en mémoire. Créez le brouillon ou exportez la démo avant de quitter."
+    },
+    "dessiner-direct": {
+      "titre": "Dessiner et rendre la main",
+      "intro": "Annotez la copie de la fenêtre pendant que l’application reste utilisable.",
+      "etapes": [
+        "Sur l’aperçu, tracez au **Crayon** ou au **Surligneur**. Faites glisser la **Flèche** vers sa cible, ou encadrez-la avec **Rectangle** ou **Ellipse**. Choisissez la couleur et l’épaisseur avant le geste.",
+        "Avec **Texte**, rédigez une indication, puis cliquez à son emplacement. **Modifier le dernier texte** corrige la dernière inscription. Avec **Numéro**, cliquez pour poser une pastille.",
+        "Choisissez **Permanent**, **2 s**, **5 s** ou **10 s**. Pour répéter le geste, cochez **Garder l’outil actif**. Sinon, le mode **Interagir** revient après le tracé. Échap le rétablit à tout moment.",
+        "Faites glisser un objet avec **Déplacer un tracé**. **Annuler le tracé** retire le dernier objet. **Effacer les tracés** vide la vue sélectionnée en conservant ses masques."
+      ],
+      "note": "Pour cliquer dans l’application, utilisez sa propre fenêtre. Les clics sur la copie ne sont jamais transmis. Gardez une étape avant l’expiration d’un tracé pour le conserver."
+    },
+    "pointer-direct": {
+      "titre": "Guider le regard avec le laser et la loupe",
+      "intro": "Attirez le regard sur une commande sans ajouter un trait permanent.",
+      "etapes": [
+        "Sélectionnez **Pointeur laser** et une couleur. Survolez l’aperçu puis cliquez. Essayez séparément **Traînée**, **Halo** et **Impulsion au clic**.",
+        "Choisissez **Projecteur** pour assombrir le pourtour ou **Loupe** pour grossir un détail sur place. Déplacez le pointeur sur un masque pour vérifier que les pixels restent cachés.",
+        "**Zoom temporaire** agrandit la zone pointée dans toute la fenêtre. Sortez de l’aperçu ou appuyez sur Échap pour retrouver le cadre entier."
+      ],
+      "note": "Sur macOS et Windows, pendant le direct, **Suivre la souris de la source** permet de pointer dans la fenêtre choisie. Sous Linux, pointez dans l’aperçu. Ces effets sont visibles dans une démo enregistrée. Les étapes modifiables conservent les dessins."
+    },
+    "figer-direct": {
+      "titre": "Figer une alerte et passer au tableau",
+      "intro": "Gardez le message visible pendant que vous corrigez le problème.",
+      "etapes": [
+        "Dans la simulation E42, vérifiez le masque et cliquez sur **Montrer au public**, puis **Figer pour le public**. Cliquez sur **Relancer**. Le public doit encore voir E42.",
+        "Entourez le message sur la vue figée. Choisissez le tableau **Blanc**, **Noir** ou **Quadrillé**. Dessinez le chemin à suivre. Les trois fonds partagent les mêmes traits.",
+        "Cliquez sur **Source**. Si la vue était figée, vous retrouvez l’alerte et son cercle. **Reprendre le direct** affiche la reprise du transfert. Revenez au tableau pour retrouver votre schéma."
+      ],
+      "note": "Le gel laisse l’application fonctionner. Pour interrompre la diffusion et masquer aussi l’image figée, choisissez **Écran d’attente**."
+    },
+    "public": {
+      "titre": "Protéger la fenêtre du public",
+      "intro": "Partagez uniquement la fenêtre dédiée dans Teams, Zoom ou Meet.",
+      "etapes": [
+        "Placez l’aperçu privé, la palette et **Capture-Craft · Public** à côté de la source. Dans la visioconférence, partagez uniquement **Capture-Craft · Public**. Gardez le bureau, la source et les commandes hors du partage.",
+        "Dans l’aperçu privé, cliquez sur **Masque opaque** puis faites glisser un rectangle sur chaque information sensible. **Retirer le dernier masque** permet de recommencer. Cochez **J’ai vérifié le cadre et les masques** et cliquez sur **Montrer au public**.",
+        "Cliquez sur **Écran d’attente** avant d’ouvrir un autre dossier ou de faire défiler du contenu privé. Sélectionnez **Revoir les protections** puis vérifiez de nouveau le cadre avant de reprendre.",
+        "Si la source est recouverte, déplacée ou perdue, dégagez-la et sélectionnez-la de nouveau. Accordez au besoin la permission de capture au système. Le profil Confidentiel interdit le direct. Les règles de partage peuvent également bloquer une image."
+      ],
+      "note": "Les masques restent fixes. Une donnée peut apparaître ailleurs. Le partage de tout le bureau exposerait aussi votre aperçu. Capture-Craft ne lance aucune visioconférence."
+    },
+    "etapes-direct": {
+      "titre": "Garder des étapes ou enregistrer une présentation",
+      "intro": "Transformez l’explication en brouillon rééditable ou en démo animée.",
+      "etapes": [
+        "Cliquez sur **Garder l’étape** aux moments utiles. Cliquez sur son numéro pour mettre le public en attente et revoir cette copie. Déplacez les traits, corrigez le texte et saisissez une **Légende**. **Voir la source** revient à la présentation.",
+        "Saisissez le **Titre du guide** et cliquez sur **Créer le brouillon**. Retrouvez la copie privée dans **Guides et versions**. Les masques sont intégrés aux pixels. Les objets restent modifiables.",
+        "Pour enregistrer, cliquez sur **Enregistrer la démo** pendant la diffusion. Dessinez, figez ou passez au tableau. **Arrêter la démo** ou la mise en attente termine la prise. La limite est de 30 secondes, sans son.",
+        "Choisissez **Ouvrir dans Démo courte**. Relisez les images, vérifiez les protections et exportez un GIF ou un MP4. Avec un incident entouré de deux états distincts, le dossier complet ajoute trois PNG, un ticket et un guide."
+      ],
+      "note": "Le film en mémoire est transféré à Démo courte. Enregistrez-le avant de fermer cet atelier. **Remplacer la démo** démarre une nouvelle prise et efface la précédente."
+    },
     "rogner": {
       "titre": "Zoomer et recadrer",
       "intro": "Agrandissez l’affichage pour travailler au pixel près puis choisissez la partie à exporter.",

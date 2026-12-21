@@ -185,7 +185,7 @@ impl Suite {
 /// retiré entre la pression et sa lecture fait une capture ordinaire.
 pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suite {
     let prereglage = match declencheur {
-        Declencheur::Principal => None,
+        Declencheur::Principal | Declencheur::Direct => None,
         Declencheur::Prereglage(accord) => configuration
             .prereglages
             .iter()
@@ -3025,8 +3025,15 @@ impl eframe::App for Chaine {
             ctx.request_repaint_of(FenetreDesReglages::identifiant());
         }
         if let Some(declencheur) = self.raccourcis.presse() {
-            let suite = suite_de(declencheur, &self.configuration.configuration());
-            self.demander_la_capture(ctx, suite, false);
+            if declencheur == Declencheur::Direct {
+                self.ouvrir_la_bibliotheque(ctx);
+                if let Some(r) = &self.rayons {
+                    verrou(r).gestionnaire.presenter();
+                }
+            } else {
+                let suite = suite_de(declencheur, &self.configuration.configuration());
+                self.demander_la_capture(ctx, suite, false);
+            }
         }
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);

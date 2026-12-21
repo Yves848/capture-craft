@@ -611,6 +611,42 @@ fn exporter(
     exporter_controle(parent, titre, etapes, tampon, None)
 }
 
+/// Seules des bases déjà occultées entrent dans le magasin privé. Le texte et
+/// les objets restent modifiables selon les mêmes règles que dans une procédure.
+pub(crate) fn enregistrer_presentation(
+    c: &Partage,
+    titre: String,
+    prises: Vec<(crate::actualisation::Prise, String)>,
+) -> Result<(), String> {
+    if c.profils().confidentiel() || prises.is_empty() {
+        return Err(tr().mode_operatoire.prive.into());
+    }
+    let etapes: Vec<_> = prises
+        .into_iter()
+        .enumerate()
+        .map(|(i, (prise, legende))| {
+            let nom = format!("{} {}", tr().mode_operatoire.etape, i + 1);
+            let mut e = Etape::nouvelle(
+                versions::representation(Path::new(""), &nom, true, None),
+                nom,
+            );
+            e.variante = Some(prise);
+            e.legende = legende;
+            e
+        })
+        .collect();
+    versions::sauver(
+        c,
+        versions::identifiant(),
+        None,
+        titre,
+        &etapes,
+        None,
+        false,
+    )
+    .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
