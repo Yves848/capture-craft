@@ -36,6 +36,10 @@ En essai, [Saisir l’instant](docs/instant.md) permet de retrouver une alerte
 dans les dernières secondes d’une session et d’en préparer un ticket illustré.
 Ouvre le viseur de la bibliothèque pour essayer une simulation locale.
 
+Avec [Démo courte](docs/demo-courte.md), en essai, transforme la série en
+GIF ou MP4 silencieux. Le scénario E42 permet d’essayer le guidage, le suivi
+d’un nom masqué et l’export du dossier complet sans filmer le bureau.
+
 ## Ligne de commande
 
 ```sh

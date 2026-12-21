@@ -6,6 +6,29 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Démo courte · #216 à #227
+
+1. Dans la **Bibliothèque**, ouvre le viseur **Saisir l’instant** puis
+   **Essayer la démo courte**. Cette simulation intégrée ne filme rien.
+   Les cinq états durent ensemble 5 s. L’erreur E42 apparaît à 2,400 s et la
+   reprise à 2,800 s. Essaie Espace, les flèches, Début et Fin.
+2. Dans **Réglages**, passe à **Lecture guidée** avec un maintien de
+   2 000 ms. Le bandeau doit annoncer 1,600 s de plus. Essaie le zoom à
+   150 %, puis **Placer un clic** sur l’alerte et **Retirer le repère**.
+3. Dans **Livrer**, la préparation doit rester bloquée. Dans **Masques**,
+   regarde l’état 5. Le nom a bougé vers la droite. Vérifie les deux masques
+   opaques, puis coche **J’ai vérifié cet état**. Parcours les autres vues.
+4. Dans **Livrer**, choisis GIF et 1 image/s. Confirme la vérification
+   et prépare l’aperçu. E42 et la reprise doivent rester visibles. Enregistre
+   le GIF puis exporte le dossier complet. Ouvre les trois PNG, le ticket et
+   le guide. La reprise doit être à 2,800 s en temps source et à 4,400 s
+   en lecture. Répéter l’export au même endroit doit préserver le dossier.
+5. Clique sur **Revenir aux prises**, recommence en MP4 et vérifie la vidéo
+   dans un lecteur externe. Elle doit être silencieuse. Pour un essai réel,
+   choisis une fenêtre dégagée dans **Préparer**, puis **Démo courte**.
+   Essaie Pause, Reprendre et Arrêter et relire. Le profil Confidentiel doit
+   empêcher la prise. Sous Linux, les clics se placent à la main.
+
 ## Saisir l’instant · #204 à #215
 
 1. Dans la **Bibliothèque**, clique sur le viseur ou sur **••• → Saisir

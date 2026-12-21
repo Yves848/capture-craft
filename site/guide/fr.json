@@ -146,6 +146,72 @@
       ],
       "note": "Si un voisin manque, choisissez un autre incident ou exportez une seule vue. Le dossier de sortie doit être nouveau. Les contrôles de partage du profil restent actifs."
     },
+    "demo-courte": {
+      "titre": "Enregistrer une démo courte",
+      "intro": "Montrez quelques secondes d’une fenêtre ou reprenez une série déjà en mémoire.",
+      "etapes": [
+        "Dans la **Bibliothèque**, cliquez sur le viseur **Saisir l’instant**. Choisissez **Essayer la démo courte** pour une simulation de cinq secondes. Si vous avez déjà une série de deux prises ou plus sur 30 secondes au maximum, ouvrez directement l’onglet **Démo courte**.",
+        "Pour enregistrer, cliquez sur **Actualiser** dans **Préparer**. Choisissez une fenêtre entièrement visible. Pour la limiter à une zone, prenez d’abord une vue en **Différé**. Dans **Pellicule**, sélectionnez **Zone à observer** et tracez le cadre. Revenez dans **Préparer**.",
+        "Choisissez **Démo courte**. Si vous avez tracé un cadre, cochez **Limiter la démo à la zone tracée**. Choisissez 5, 10, 15 ou 30 secondes, le délai de départ et l’intervalle entre prises. Démarrez. Une nouvelle série remplace la précédente.",
+        "Gardez le panneau hors de la fenêtre enregistrée. Utilisez **Pause**, **Reprendre** ou **Arrêter et relire**. **Tout effacer** abandonne la série. À la relecture, utilisez Espace pour lire ou suspendre et les flèches pour changer de vue."
+      ],
+      "note": "La pellicule reste en mémoire, dans la limite de 256 Mio. La cadence dépend de la taille de l’image. Une prise manquée ne peut pas être reconstituée. Sous Linux, la capture de fenêtre requiert Hyprland. Le profil Confidentiel désactive cet atelier."
+    },
+    "gestes-demo": {
+      "titre": "Faire ressortir un clic ou une alerte",
+      "intro": "Dans la simulation, l’erreur E42 dure 400 ms. Donnez au lecteur le temps de la lire.",
+      "etapes": [
+        "Sur macOS ou Windows, activez **Enregistrer le pointeur et les clics dans la fenêtre** avant la prise si nécessaire. Un clic entre deux prises peut passer inaperçu. Sous Linux, utilisez les repères manuels.",
+        "Dans **Réglages**, activez le pointeur, le halo ou la trajectoire. Pour signaler une action, affichez l’état, cliquez sur **Placer un clic**, puis sur l’image. Le repère ajouté est orange. **Retirer le repère** l’efface.",
+        "Choisissez l’incident. Essayez le zoom à 150 % ou 200 %. Il vise le point d’interaction ou le changement visible. Si la cible manque, placez un clic. Les autres états restent en vue complète. Revenez à 100 % pour désactiver le zoom.",
+        "Passez de **Temps réel** à **Lecture guidée**. Réglez **Maintenir l’incident** sur 2 000 ms. Dans l’exemple, le bandeau signale un arrêt sur image de 1,600 s en plus des 0,400 s observées. La lecture dure 6,600 s."
+      ],
+      "note": "Le temps source part de la première prise conservée. L’intervalle maximal entre prises indique la précision de l’observation. Aucun son ni aucune frappe ne sont enregistrés. Les caractères affichés à l’écran peuvent rester visibles."
+    },
+    "masques-demo": {
+      "titre": "Vérifier un masque qui se déplace",
+      "intro": "Un nom peut changer de place à la fin d’un transfert. Contrôlez les deux emplacements.",
+      "etapes": [
+        "Ouvrez **Masques** dans **Démo courte**. Tracez un rectangle autour du détail privé. Le masque couvre les mêmes coordonnées sur toute la série. Le logiciel recherche aussi des copies exactes du motif de la première vue.",
+        "Dans la simulation, ouvrez l’état 5. Deux rectangles doivent cacher le nom, à son emplacement initial et à droite après son déplacement. Les masques supplémentaires concernent la démo.",
+        "Parcourez aussi les états sans alerte avec les flèches. Si un nom a changé de forme ou apparaît plus tard, tracez un autre rectangle. Vérifiez le résultat puis cochez **J’ai vérifié cet état** pour chaque état signalé.",
+        "Dans **Livrer**, confirmez la vérification de toute la série. Si vous modifiez une protection ou les réglages, vérifiez à nouveau avant de préparer le fichier."
+      ],
+      "note": "Un motif modifié, redimensionné, partiellement caché ou absent de la première vue peut échapper à la recherche. Les masques opaques sont appliqués avant le zoom et la réduction."
+    },
+    "gif": {
+      "titre": "Alléger et vérifier un GIF",
+      "intro": "Réduisez le poids du fichier tout en gardant visibles l’incident et la reprise.",
+      "etapes": [
+        "Dans **Livrer**, choisissez **GIF**. Réglez la largeur maximale, puis essayez 64, 128 ou 256 couleurs. Choisissez une lecture en boucle ou 1, 3 ou 5 lectures.",
+        "Choisissez **Toutes les prises** ou une cadence de base de 10, 5, 2 ou 1 image par seconde. Les vues identiques sont regroupées. L’incident, la reprise et les clics peuvent ajouter des images entre deux prises retenues.",
+        "Après la vérification des masques, cochez **J’ai vérifié les états et les protections** et cliquez sur **Préparer l’aperçu**. Relisez le fichier encodé. Vérifiez la taille, les couleurs des textes et la durée de l’alerte.",
+        "Choisissez **Enregistrer l’animation** et un nouveau nom en .gif. Pour ajuster la qualité, cliquez sur **Revenir aux prises**, changez les paramètres puis préparez un nouvel aperçu."
+      ],
+      "note": "Le GIF arrondit les temps au centième de seconde. Si deux instants sont trop proches, utilisez le MP4. Si l’aperçu dépasse la mémoire disponible, réduisez la largeur ou la cadence."
+    },
+    "mp4": {
+      "titre": "Exporter une vidéo MP4 silencieuse",
+      "intro": "Conservez des horaires précis et vérifiez les petits caractères après compression.",
+      "etapes": [
+        "Dans **Livrer**, choisissez **MP4**. Réglez la largeur maximale et la cadence. Pour un premier essai, gardez la qualité **Normale**.",
+        "Vérifiez les états et les protections. Cliquez sur **Préparer l’aperçu**. La vidéo H.264 est encodée et relue sur votre ordinateur. Contrôlez le texte, les bords des masques et les temps avant et après l’incident.",
+        "Si les détails sont flous, cliquez sur **Revenir aux prises**, essayez la qualité **Haute** et préparez à nouveau l’aperçu. Pour réduire le poids, essayez **Compacte** ou une largeur inférieure.",
+        "Choisissez **Enregistrer l’animation**, puis un nouveau nom en .mp4. Ouvrez la vidéo dans le lecteur de votre destinataire pour vérifier sa lecture."
+      ],
+      "note": "La vidéo ne contient aucune piste audio. Les dimensions sont arrondies à des nombres pairs. Une bande sous l’image identifie le temps ajouté ou les repères manuels."
+    },
+    "dossier-demo": {
+      "titre": "Joindre une démo à un ticket",
+      "intro": "Réunissez l’animation, trois captures et deux documents lisibles sans Capture-Craft.",
+      "etapes": [
+        "Choisissez un incident avec un état distinct avant et après. Vérifiez les trois vues dans **Séquence**. Revenez dans **Démo courte** et contrôlez les masques.",
+        "Dans **Livrer**, choisissez GIF ou MP4 et préparez l’aperçu. Après relecture, cliquez sur **Exporter le dossier complet**. Choisissez un dossier parent qui ne contient pas encore de dossier `demo-courte`.",
+        "Ouvrez `ticket.md` pour voir l’incident ou `README.md` pour suivre les trois étapes. Comparez les temps source et de lecture. Les clics ajoutés sont identifiés.",
+        "Transmettez ensemble les deux documents, `01.png`, `02.png`, `03.png` et `demo.gif` ou `demo.mp4`. Les liens sont relatifs. Les PNG proviennent du fichier relu."
+      ],
+      "note": "Si le bouton est indisponible, choisissez un incident avec deux voisins distincts ou enregistrez seulement l’animation. Aucun fichier existant n’est remplacé."
+    },
     "rogner": {
       "titre": "Zoomer et recadrer",
       "intro": "Agrandissez l’affichage pour travailler au pixel près puis choisissez la partie à exporter.",

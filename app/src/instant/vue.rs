@@ -24,7 +24,7 @@ fn rapport(rect: RectPx, origine: Pos2, k: f32) -> Rect {
         Vec2::new(rect.largeur as f32, rect.hauteur as f32) * k,
     )
 }
-fn rectangle(r: Rect, zone: Rect, [w, h]: [u32; 2]) -> Option<RectPx> {
+pub(super) fn rectangle(r: Rect, zone: Rect, [w, h]: [u32; 2]) -> Option<RectPx> {
     let intersection = r.intersect(zone);
     if !intersection.is_positive() {
         return None;
@@ -63,6 +63,7 @@ impl Atelier {
                     (Onglet::Film, t.film),
                     (Onglet::Regle, t.regles),
                     (Onglet::Sequence, t.sequence),
+                    (Onglet::Demo, tr().demo.titre),
                 ] {
                     if ui.selectable_value(&mut self.onglet, id, nom).clicked() {
                         self.vue.origine = None
@@ -83,6 +84,11 @@ impl Atelier {
         } else if presente {
             ui.add_space(ui.spacing().interact_size.y);
         }
+        if self.onglet == Onglet::Demo && presente {
+            self.afficher_demo(ui, c);
+            return true;
+        }
+        self.demo.en_pause();
         if self.onglet == Onglet::Prise || self.film.nombre() == 0 {
             egui::ScrollArea::vertical()
                 .id_salt("instant-choix")
@@ -187,6 +193,11 @@ impl Atelier {
                         String::new()
                     }
                 }
+                if ui.button(tr().demo.exemple).clicked()
+                    && let Err(e) = self.exemple_demo()
+                {
+                    self.message = e
+                }
                 if ui.button(t.essai).clicked()
                     && let Err(e) = self.demonstration()
                 {
@@ -236,10 +247,11 @@ impl Atelier {
                 (Mode::Differe, t.differe),
                 (Mode::Rafale, t.rafale),
                 (Mode::Intervalle, t.intervalle),
+                (Mode::Demo, tr().demo.titre),
             ] {
                 if ui.selectable_value(&mut p.mode, m, nom).changed() {
                     p.pas = match m {
-                        Mode::Rafale => 100,
+                        Mode::Rafale | Mode::Demo => 100,
                         Mode::Intervalle => 2000,
                         _ => 200,
                     };
@@ -248,7 +260,29 @@ impl Atelier {
             }
         });
         ui.add_space(10.);
+        if p.mode == Mode::Demo {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr().demo.duree);
+                for n in [5, 10, 15, 30] {
+                    ui.selectable_value(&mut p.secondes, n, format!("{n} s"));
+                }
+            });
+            if self.regle.zone.is_some() && self.film.nombre() > 0 {
+                ui.checkbox(&mut self.limiter, tr().demo.recadrer);
+            } else {
+                self.limiter = false;
+                ui.weak(tr().demo.cadre);
+            }
+            if cfg!(target_os = "linux") {
+                ui.weak(tr().demo.manuel);
+            } else {
+                ui.checkbox(&mut self.suivre_souris, tr().demo.direct);
+            }
+        }
         if matches!(p.mode, Mode::Manuel | Mode::Auto) {
+            if p.secondes == 15 {
+                p.secondes = 10
+            }
             ui.horizontal(|ui| {
                 ui.label(t.memoire);
                 for n in [5, 10, 30] {
@@ -339,7 +373,7 @@ impl Atelier {
             }
             Onglet::Regle => self.declencheur(ui, c),
             Onglet::Sequence => self.preuve(ui),
-            Onglet::Prise => {}
+            Onglet::Prise | Onglet::Demo => {}
         }
         ui.add_space(5.);
         ui.separator();

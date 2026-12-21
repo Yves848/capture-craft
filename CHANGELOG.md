@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Démo courte** enregistre jusqu’à 30 secondes d’une fenêtre ou de sa
+  zone utile. Reprends une pellicule, montre les clics, prolonge une alerte
+  et vérifie les masques déplacés. Relis le GIF ou le MP4 silencieux avant
+  de l’enregistrer seul ou avec trois images, un ticket et un guide
+  ([manuel](docs/demo-courte.md), #216 à #227).
+
 - **Saisir l’instant** garde temporairement 5, 10 ou 30 secondes d’une
   fenêtre choisie. Programme une prise ou une rafale, teste une règle de
   détection locale et prépare les vues avant, incident et après pour un

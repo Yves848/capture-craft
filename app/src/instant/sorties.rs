@@ -15,6 +15,13 @@ impl Atelier {
     pub(super) fn demander(&mut self, action: Sortie) {
         let t = &tr().instant;
         let mut d = match action {
+            Sortie::Animation => {
+                let ext = self.demo.extension();
+                let mut d = Demande::enregistrer(tr().demo.exporter, &format!("demo.{ext}"), ext);
+                d.filtre = Some((ext.into(), if ext == "gif" { &["gif"] } else { &["mp4"] }));
+                d
+            }
+            Sortie::DossierDemo => Demande::dossier(tr().demo.lot),
             Sortie::Ticket => Demande::dossier(t.ticket),
             Sortie::Guide => Demande::dossier(t.guide),
             Sortie::Png => Demande::enregistrer(t.png, "instant.png", "png"),
@@ -61,6 +68,9 @@ impl Atelier {
         let exporter = |p: &Path, b: &[u8]| ecrire(p, b).map_err(|_| t.destination.to_owned());
         let dimensions = self.dimensions.ok_or(t.format)?;
         match choix {
+            Sortie::Animation | Sortie::DossierDemo => {
+                self.demo.ecrire(c, self.generation, choix, f)
+            }
             Sortie::Regle => {
                 self.regle.verifier(dimensions).map_err(erreur)?;
                 let mut regle = self.regle.clone();

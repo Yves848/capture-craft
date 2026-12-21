@@ -12,6 +12,11 @@ name = "capture-craft"
 path = "src/main.rs"
 
 [dependencies]
+# Démo courte, sans codeur externe ni bibliothèque système.
+gif = "0.14.2"
+color_quant = "1.1"
+mp4 = "0.14"
+rusty_h264 = { version = "0.19", default-features = false, features = ["std", "global-alloc"] }
 rust_xlsxwriter.workspace = true
 ccraft-coeur = { path = "../coeur" }
 eframe = "0.37"

@@ -146,6 +146,72 @@
       ],
       "note": "If a neighbour is missing, choose a different incident or export a single frame. The output folder must be new. Profile sharing checks still apply."
     },
+    "demo-courte": {
+      "titre": "Record a short demo",
+      "intro": "Show a few seconds of one window or use a sequence already in memory.",
+      "etapes": [
+        "In the **Library**, click the **Catch the moment** crosshair. Choose **Try the short demo** for a five-second simulation. If you already have two or more shots spanning up to 30 seconds, go straight to the **Short demo** tab.",
+        "To record, click **Refresh** in **Set up**. Choose a fully visible window. To limit the recording to part of it, take one shot with **Delay** first. In **Filmstrip**, select **Watch area** and draw the frame. Return to **Set up**.",
+        "Choose **Short demo**. If you drew a frame, tick **Record only the marked area**. Select 5, 10, 15 or 30 seconds, the start delay and the interval between shots. Start recording. A new sequence replaces the previous one.",
+        "Keep the panel clear of the target window. Use **Pause**, **Resume** or **Stop and review**. **Clear all** discards the sequence. During review, press Space to play or pause and the arrow keys to step through frames."
+      ],
+      "note": "The filmstrip stays in memory up to 256 MiB. Image size affects the capture rate. Missed events cannot be reconstructed. Window capture on Linux requires Hyprland. The Confidential profile disables this tool."
+    },
+    "gestes-demo": {
+      "titre": "Highlight a click or an alert",
+      "intro": "The E42 error in the example lasts 400 ms. Give readers time to see it.",
+      "etapes": [
+        "On macOS or Windows, enable **Capture the pointer and clicks within the window** before recording if needed. A click between shots can be missed. On Linux, use manual markers.",
+        "In **Settings**, turn on the pointer, halo or trail. To mark an action, select a frame, click **Add click**, then click the image. An orange marker indicates a manual addition. Choose **Remove marker** to undo it.",
+        "Select the incident. Try 150% or 200% zoom. It centres on the interaction or visible change. Add a click if there is no target. Other states keep the full view. Select 100% to turn zoom off.",
+        "Switch from **Real time** to **Guided playback**. Set **Hold incident** to 2,000 ms. In the example, a caption identifies the extra 1.600 seconds on top of the observed 0.400 seconds. Playback lasts 6.600 seconds."
+      ],
+      "note": "Source time starts with the first retained shot. The longest gap between shots gives an idea of timing precision. Audio and keystrokes are never recorded. Typed characters may still be visible on screen."
+    },
+    "masques-demo": {
+      "titre": "Review a mask after content moves",
+      "intro": "A file name can move when a transfer finishes. Check both locations.",
+      "etapes": [
+        "Open **Masks** in **Short demo**. Drag a rectangle over private content. It covers the same coordinates throughout the series. The app also searches for exact copies of the pattern from the first frame.",
+        "In the simulation, open state 5. Two rectangles should hide the name at its initial position and to the right after it moves. Additional masks apply to the demo.",
+        "Use the arrows to check unflagged states too. If a name changes shape or appears later, draw another rectangle. Review the result and tick **I reviewed this state** for each flagged state.",
+        "In **Export**, confirm your review of the entire series. After changing a mask or setting, review it again before preparing the file."
+      ],
+      "note": "Resized, obscured or changed content and details missing from the first frame can evade matching. Opaque masks are applied before zoom and resizing."
+    },
+    "gif": {
+      "titre": "Reduce GIF size and check the result",
+      "intro": "Keep the incident and recovery visible in a smaller file.",
+      "etapes": [
+        "In **Export**, select **GIF**. Set the maximum width, then try 64, 128 or 256 colours. Choose continuous looping or 1, 3 or 5 plays.",
+        "Select **All shots** or a base rate of 10, 5, 2 or 1 frame per second. Identical frames are grouped. The incident, recovery and clicks may add frames between scheduled samples.",
+        "After reviewing the masks, tick **I reviewed the states and masks** and click **Prepare preview**. Play the encoded file. Check its size, the text colours and how long the alert stays visible.",
+        "Choose **Save animation** and a new name ending in .gif. To adjust quality, click **Back to shots**, change the settings and prepare another preview."
+      ],
+      "note": "GIF rounds times to hundredths of a second. If frames are too close, use MP4. If the preview exceeds the memory budget, reduce width or frame rate."
+    },
+    "mp4": {
+      "titre": "Export a silent MP4",
+      "intro": "Keep precise timing and check small text after compression.",
+      "etapes": [
+        "In **Export**, select **MP4**. Set the maximum width and frame rate. Start with **Standard** quality.",
+        "Check the states and masks. Click **Prepare preview**. The app encodes and decodes the H.264 video on your computer. Inspect the text, mask edges and timing around the incident.",
+        "For blurry details, click **Back to shots**, try **High** quality and prepare another preview. For a smaller file, try **Compact** or a smaller width.",
+        "Choose **Save animation**, then a new name ending in .mp4. Check playback in the player your recipient uses."
+      ],
+      "note": "The video has no audio track. Dimensions are rounded to even numbers. A strip below the image identifies added time or manual markers."
+    },
+    "dossier-demo": {
+      "titre": "Attach a demo to a ticket",
+      "intro": "Package the animation, three stills and two documents that readers can open without Capture-Craft.",
+      "etapes": [
+        "Select an incident with a distinct state before and after it. Review all three in **Sequence**. Return to **Short demo** and inspect the masks.",
+        "In **Export**, choose GIF or MP4 and prepare the preview. After reviewing it, click **Export full folder**. Select a parent folder that does not already contain a `demo-courte` folder.",
+        "Open `ticket.md` to see the incident or `README.md` for the three steps. Compare source and playback times. Added clicks are identified.",
+        "Send both documents together with `01.png`, `02.png`, `03.png` and `demo.gif` or `demo.mp4`. Links are relative. The PNG files come from the decoded animation."
+      ],
+      "note": "If the button is unavailable, choose an incident with two distinct neighbours or save the animation alone. Existing files are never replaced."
+    },
     "rogner": {
       "titre": "Zoom and crop",
       "intro": "Magnify the view for pixel-level work, then choose the part to export.",

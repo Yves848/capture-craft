@@ -1,5 +1,6 @@
 //! Atelier temporaire de la bibliothèque. Ni l'historique de capture ni
 //! les destinations automatiques ne reçoivent les échantillons.
+mod demo;
 mod session;
 mod sorties;
 #[cfg(test)]
@@ -43,6 +44,7 @@ enum Onglet {
     Film,
     Regle,
     Sequence,
+    Demo,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Outil {
@@ -56,6 +58,8 @@ enum Sortie {
     Png,
     Ticket,
     Guide,
+    Animation,
+    DossierDemo,
     Regle,
     Ouvrir,
 }
@@ -76,6 +80,11 @@ pub struct Atelier {
     cible: Option<Cible>,
     programme: Programme,
     session: Option<Session>,
+    demo: demo::Demo,
+    gestes: Vec<ccraft_coeur::instant::demo::Geste>,
+    fin_demo: Option<u64>,
+    limiter: bool,
+    suivre_souris: bool,
     film: Film,
     dimensions: Option<[u32; 2]>,
     temoin: Option<Arc<ImageRvba>>,
@@ -116,12 +125,13 @@ impl Atelier {
     fn choisir(&mut self, i: usize) {
         self.courant = i;
         self.vue.aller = true;
-        if self.onglet != Onglet::Sequence || self.sequence[1].is_none() {
+        if !matches!(self.onglet, Onglet::Sequence | Onglet::Demo) || self.sequence[1].is_none() {
             self.sequence = self.film.sequence(i);
             self.valide = false;
         }
     }
     fn invalider(&mut self) {
+        self.demo = demo::Demo::default();
         self.vue = vue::Affichage::default();
         self.analyse = None;
         self.valide = false;
@@ -130,6 +140,9 @@ impl Atelier {
     }
     fn remplacer(&mut self, film: Film, i: usize) {
         self.invalider();
+        self.gestes.clear();
+        self.fin_demo = None;
+        self.limiter = false;
         self.film = film;
         self.sequence = self.film.sequence(i);
         self.choisir(i);
@@ -209,20 +222,34 @@ impl Atelier {
     // Une série fictive rend l'atelier accessible sans ouvrir la capture du
     // système. Les pixels et l'OCR suivent ensuite le même chemin que les prises.
     fn film_exemple() -> Resultat<Film> {
+        Self::transfert(false)
+    }
+    fn transfert(court: bool) -> Resultat<Film> {
         use ccraft_coeur::{Alignement, Annotation, Couleur, Graisse, Point};
         let t = &tr().instant;
         let mut film = Film::default();
         let rouge = Couleur::opaque(181, 33, 50);
         let bleu = Couleur::opaque(26, 52, 90);
-        for (ms, fin, pct, legende) in [
-            (0, 800, 12, t.envoi),
-            (1000, 1800, 31, t.envoi),
-            (2000, 2800, 49, t.envoi),
-            (3000, 4000, 68, t.alerte),
-            (4200, 5000, 68, t.reprise),
-        ] {
+        let etats = if court {
+            [
+                (0, 900, 12, t.envoi),
+                (1000, 1900, 31, t.envoi),
+                (2000, 2300, 49, t.envoi),
+                (2400, 2700, 68, t.alerte),
+                (2800, 5000, 68, t.reprise),
+            ]
+        } else {
+            [
+                (0, 800, 12, t.envoi),
+                (1000, 1800, 31, t.envoi),
+                (2000, 2800, 49, t.envoi),
+                (3000, 4000, 68, t.alerte),
+                (4200, 5000, 68, t.reprise),
+            ]
+        };
+        for (ms, fin, pct, legende) in etats {
             let mut pixels = [248, 250, 255, 255].repeat(800 * 278);
-            let incident = ms == 3000;
+            let incident = ms == if court { 2400 } else { 3000 };
             let mut bande = |y: usize, h: usize, l: usize, c: [u8; 4]| {
                 for ligne in y..y + h {
                     for pixel in pixels[(ligne * 800 + 36) * 4..(ligne * 800 + 36 + l) * 4]
@@ -267,7 +294,13 @@ impl Atelier {
                 })
             };
             texte(36., 20., t.transfert.into(), 34., bleu);
-            texte(36., 86., t.archive.into(), 26., bleu);
+            texte(
+                if court && ms >= 2800 { 358. } else { 36. },
+                86.,
+                t.archive.into(),
+                26.,
+                bleu,
+            );
             texte(678., 86., format!("{pct} %"), 26., bleu);
             let phrase = if incident {
                 format!("{legende}   E42")
@@ -280,11 +313,37 @@ impl Atelier {
                     .aplatir(&p.document)
                     .map_err(|e| e.to_string())?,
             );
-            for ms in (ms..=fin).step_by(200) {
+            for ms in (ms..=fin).step_by(if court { 100 } else { 200 }) {
                 film.ajouter_arc(ms, i.clone(), 5000).map_err(erreur)?
             }
         }
         Ok(film)
+    }
+    fn exemple_demo(&mut self) -> Resultat<()> {
+        let film = Self::transfert(true)?;
+        self.cible = None;
+        self.fenetres.clear();
+        self.dimensions = Some([800, 278]);
+        self.exemple = true;
+        self.temoin = None;
+        self.regle = Regle {
+            zone: Some(RectPx {
+                x: 36,
+                y: 180,
+                largeur: 728,
+                hauteur: 72,
+            }),
+            masques: vec![RectPx {
+                x: 28,
+                y: 76,
+                largeur: 314,
+                hauteur: 60,
+            }],
+            ..Default::default()
+        };
+        self.remplacer(film, 3);
+        self.onglet = Onglet::Demo;
+        Ok(())
     }
     fn demonstration(&mut self) -> Resultat<()> {
         let film = Self::film_exemple()?;

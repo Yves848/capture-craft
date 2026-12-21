@@ -1,6 +1,7 @@
 //! Une seule prise en vol, demandée par le panneau visible. Il n'existe pas de
 //! boucle autonome capable de poursuivre l'acquisition après sa fermeture.
 use super::*;
+use ccraft_coeur::instant::demo::Geste;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,7 @@ pub(super) enum Mode {
     Differe,
     Rafale,
     Intervalle,
+    Demo,
 }
 #[derive(Clone, Copy)]
 pub(super) struct Programme {
@@ -65,6 +67,7 @@ struct Echantillon {
     ms: u64,
     detecteur: Detecteur,
     declenche: Option<u64>,
+    geste: Option<Geste>,
 }
 struct EnCours {
     rx: mpsc::Receiver<Resultat<Echantillon>>,
@@ -87,6 +90,10 @@ pub(super) struct Session {
     pub programme: Programme,
     apres: Option<u64>,
     simulation: Option<Film>,
+    zone: Option<RectPx>,
+    origine_image: Option<[u32; 2]>,
+    bouton: bool,
+    gestes: Vec<Geste>,
 }
 impl Session {
     pub fn nouvelle(programme: Programme) -> Self {
@@ -103,6 +110,10 @@ impl Session {
             programme,
             apres: None,
             simulation: None,
+            zone: None,
+            origine_image: None,
+            bouton: false,
+            gestes: vec![],
         }
     }
     pub fn suspendue(&self) -> bool {
@@ -127,16 +138,34 @@ impl Session {
     // Une série programmée conserve toutes ses prises ou signale une
     // capacité insuffisante. L'historique glissant, lui, expire normalement.
     fn recevoir(&mut self, f: &mut Film, e: Echantillon) -> Resultat<bool> {
-        if self.programme.limite().is_some()
+        if (self.programme.limite().is_some() || self.programme.mode == Mode::Demo)
             && f.octets() + e.image.octets().len() > BUDGET
             && f.vues().back().is_none_or(|v| v.image != e.image)
         {
             return Err(tr().instant.limite.into());
         }
-        f.ajouter_arc(e.ms, e.image, self.programme.horizon())
-            .map_err(erreur)?;
+        let demo = self.programme.mode == Mode::Demo;
+        f.ajouter_arc(
+            e.ms,
+            e.image,
+            if demo {
+                u64::MAX
+            } else {
+                self.programme.horizon()
+            },
+        )
+        .map_err(erreur)?;
+        if let Some(mut geste) = e.geste {
+            let presse = geste.clic;
+            geste.clic = presse && !self.bouton;
+            self.bouton = presse;
+            self.gestes.push(geste);
+        } else {
+            self.bouton = false
+        }
         self.detecteur = e.detecteur;
-        self.prochaine = self.origine + Duration::from_millis(e.ms + self.programme.cadence(f));
+        self.prochaine = (if demo { self.depart } else { self.origine })
+            + Duration::from_millis(e.ms + self.programme.cadence(f));
         let retour =
             self.evenement.is_some() && (self.detecteur.cible_quittee() || e.declenche.is_some());
         if self.evenement.is_none()
@@ -184,10 +213,42 @@ impl Atelier {
         } else {
             None
         };
+        let zone = if self.programme.mode == Mode::Demo && self.limiter {
+            Some(self.regle.zone.ok_or(t.invalide)?)
+        } else {
+            None
+        };
+        let origine_image = self.dimensions;
+        if let Some(r) = zone {
+            // Les protections de la vue de cadrage suivent les pixels conservés.
+            let mut protections = vec![];
+            for z in &self.regle.masques {
+                let x = z.x.max(r.x);
+                let y = z.y.max(r.y);
+                let largeur = (z.x + z.largeur).min(r.x + r.largeur).saturating_sub(x);
+                let hauteur = (z.y + z.hauteur).min(r.y + r.hauteur).saturating_sub(y);
+                if largeur > 0 && hauteur > 0 {
+                    protections.push(RectPx {
+                        x: x - r.x,
+                        y: y - r.y,
+                        largeur,
+                        hauteur,
+                    })
+                }
+            }
+            self.regle = Regle {
+                masques: protections,
+                ..Default::default()
+            };
+            self.temoin = None;
+            self.dimensions = Some([r.largeur, r.hauteur]);
+        }
         self.remplacer(Film::default(), 0);
         self.exemple = simulation.is_some();
         let mut session = Session::nouvelle(self.programme);
         session.simulation = simulation;
+        session.zone = zone;
+        session.origine_image = origine_image;
         self.session = Some(session);
         Ok(())
     }
@@ -195,6 +256,11 @@ impl Atelier {
         let s = self.session.as_mut().unwrap();
         if s.suspendue() {
             return Ok(false);
+        }
+        if s.programme.mode == Mode::Demo
+            && s.depart.elapsed() >= Duration::from_secs(s.programme.secondes)
+        {
+            return Ok(true);
         }
         if let Some(en_cours) = &s.en_cours {
             let recu = match en_cours.rx.try_recv() {
@@ -224,6 +290,11 @@ impl Atelier {
                 .map(|v| v.image.clone())
         });
         let auto = s.programme.mode == Mode::Auto;
+        let demo = s.programme.mode == Mode::Demo;
+        let depart = s.depart;
+        let zone = s.zone;
+        let origine_image = s.origine_image;
+        let pointeur = demo && self.suivre_souris && fictive.is_none();
         let r = self.regle.clone();
         let temoin = self.temoin.clone();
         let derniere = self.film.vues().back().map(|v| v.image.clone());
@@ -251,12 +322,43 @@ impl Atelier {
                         }
                     };
                     verifier()?;
+                    let position = if pointeur {
+                        ciblee::pointeur().and_then(|(p, b)| Some((cible.relatif(p)?, b)))
+                    } else {
+                        None
+                    };
                     let i = match fictive {
                         Some(v) => (*v).clone(),
                         None => ciblee::prise(&cible)?,
                     };
                     verifier()?;
-                    let ms = origine.elapsed().as_millis() as u64;
+                    if origine_image.is_some_and(|d| d != taille(&i)) {
+                        return Err(tr().instant.perdu.into());
+                    }
+                    let cadre = zone.unwrap_or_else(|| cadre(&i));
+                    let geste = position.and_then(|([x, y], clic)| {
+                        let x = (x * i.largeur() as f32) as u32;
+                        let y = (y * i.hauteur() as f32) as u32;
+                        let point = [x.checked_sub(cadre.x)?, y.checked_sub(cadre.y)?];
+                        (point[0] < cadre.largeur && point[1] < cadre.hauteur)
+                            .then_some((point, clic))
+                    });
+                    let i = if zone.is_some() {
+                        proteger(&i, &[], zone).map_err(erreur)?
+                    } else {
+                        i
+                    };
+                    let ms = if demo {
+                        depart.elapsed().as_millis() as u64
+                    } else {
+                        origine.elapsed().as_millis() as u64
+                    };
+                    let geste = geste.map(|(point, clic)| Geste {
+                        ms,
+                        point,
+                        clic,
+                        manuel: false,
+                    });
                     if dimensions.is_some_and(|d| d != taille(&i)) {
                         return Err(tr().instant.perdu.into());
                     }
@@ -276,6 +378,7 @@ impl Atelier {
                         ms,
                         detecteur,
                         declenche,
+                        geste,
                     })
                 };
                 let _ = tx.send(prendre());
@@ -291,6 +394,7 @@ impl Atelier {
         let mut arreter = ctx.input(|i| i.viewport().minimized == Some(true));
         let mut effacer = false;
         let s = self.session.as_mut().unwrap();
+        let est_demo = s.programme.mode == Mode::Demo;
         let panneau = |ui: &mut egui::Ui, arreter: &mut bool, effacer: &mut bool| {
             let restant = s.restant();
             let etat = if s.suspendue() {
@@ -317,7 +421,9 @@ impl Atelier {
                 );
                 ui.strong(etat);
                 if let Some(cible) = &self.cible {
-                    ui.label(egui::RichText::new(&cible.application).weak());
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(&cible.application).weak()).truncate(),
+                    );
                 }
             });
             ui.label(format!(
@@ -329,6 +435,22 @@ impl Atelier {
                 t.unite,
                 s.programme.cadence(&self.film)
             ));
+            if s.programme.mode == Mode::Demo {
+                let temps = s
+                    .pause
+                    .unwrap_or_else(Instant::now)
+                    .saturating_duration_since(s.depart)
+                    .as_secs_f32();
+                let total = s.programme.secondes as f32;
+                ui.horizontal(|ui| {
+                    ui.strong(format!(
+                        "{} / {} s",
+                        (tr().commun.decimal)((temps.min(total) * 10.).round() / 10.),
+                        s.programme.secondes
+                    ));
+                    ui.add(egui::ProgressBar::new((temps / total).min(1.)).desired_height(8.));
+                });
+            }
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .button(if s.suspendue() { t.reprendre } else { t.pause })
@@ -353,8 +475,8 @@ impl Atelier {
             egui::ViewportBuilder::default()
                 .with_title(t.titre)
                 .with_always_on_top()
-                .with_inner_size([430., 126.])
-                .with_min_inner_size([340., 116.]),
+                .with_inner_size([430., if est_demo { 162. } else { 126. }])
+                .with_min_inner_size([340., if est_demo { 155. } else { 116. }]),
             |ui, _| {
                 arreter |= ui.input(|i| {
                     i.viewport().close_requested() || i.viewport().minimized == Some(true)
@@ -396,6 +518,24 @@ impl Atelier {
                 self.sequence[2] = Some(k)
             }
             self.evenements = evenement.into_iter().collect();
+            if session.zone.is_some() {
+                self.cible = None
+            }
+            if session.programme.mode == Mode::Demo && self.film.nombre() > 0 {
+                self.gestes = session.gestes;
+                let ecoule = session
+                    .pause
+                    .unwrap_or_else(Instant::now)
+                    .saturating_duration_since(session.depart)
+                    .as_millis() as u64;
+                self.fin_demo = Some(ecoule.min(session.programme.secondes * 1000));
+                if self.film.vues().len() >= 3 {
+                    self.choisir(self.film.vues().len() / 2)
+                }
+                self.onglet = Onglet::Demo;
+                ctx.request_repaint();
+                return;
+            }
             self.onglet = if self.film.nombre() > 0 {
                 Onglet::Film
             } else {
@@ -417,6 +557,7 @@ mod tests {
             ms,
             detecteur: Detecteur::default(),
             declenche,
+            geste: None,
         }
     }
     #[test]
@@ -506,5 +647,61 @@ mod tests {
         assert!(!s.recevoir(&mut f, prise(1800, None)).unwrap());
         assert!(s.recevoir(&mut f, prise(3300, None)).unwrap());
         assert_eq!(f.index(s.evenement.unwrap()), Some(1));
+    }
+
+    #[test]
+    fn demo_le_recadrage_conserve_la_partie_visible_du_masque() {
+        let mut a = Atelier {
+            cible: Some(Cible {
+                id: String::new(),
+                pid: 42,
+                application: String::new(),
+                titre: String::new(),
+                cadre: [0., 0., 800., 278.],
+            }),
+            dimensions: Some([800, 278]),
+            limiter: true,
+            programme: Programme {
+                mode: Mode::Demo,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(a.demarrer().is_err());
+        let zone = RectPx {
+            x: 30,
+            y: 20,
+            largeur: 100,
+            hauteur: 80,
+        };
+        a.regle.zone = Some(zone);
+        a.regle.masques = vec![
+            RectPx {
+                x: 10,
+                y: 30,
+                largeur: 80,
+                hauteur: 110,
+            },
+            RectPx {
+                x: 200,
+                y: 40,
+                largeur: 50,
+                hauteur: 50,
+            },
+        ];
+        a.demarrer().unwrap();
+        assert_eq!(a.dimensions, Some([100, 80]));
+        assert_eq!(
+            a.regle.masques,
+            vec![RectPx {
+                x: 0,
+                y: 10,
+                largeur: 60,
+                hauteur: 70
+            }]
+        );
+        let s = a.session.unwrap();
+        assert_eq!(s.zone, Some(zone));
+        assert_eq!(s.origine_image, Some([800, 278]));
     }
 }

@@ -1,5 +1,6 @@
 //! Captures ponctuelles horodatées. Aucune horloge système, fenêtre ou destination ici.
 //! La mémoire des images et le nombre d'échantillons ont des plafonds indépendants.
+pub mod demo;
 mod detection;
 use crate::{ImageRvba, RectPx};
 pub use detection::*;
@@ -51,6 +52,17 @@ impl Film {
     }
     pub fn nombre(&self) -> usize {
         self.nombre
+    }
+    pub fn ecart_maximal(&self) -> u64 {
+        let mut precedent = 0;
+        let mut ecart = 0;
+        for (n, &ms) in self.vues.iter().flat_map(|v| v.temps.iter()).enumerate() {
+            if n > 0 {
+                ecart = ecart.max(ms - precedent)
+            }
+            precedent = ms;
+        }
+        ecart
     }
     pub fn retirees(&self) -> usize {
         self.retirees

@@ -200,6 +200,84 @@
           214
         ],
         "essai": true
+      },
+      {
+        "id": "demo-courte",
+        "voir": [
+          "instant",
+          "gestes-demo",
+          "masques-demo"
+        ],
+        "issues": [
+          216,
+          217,
+          218
+        ],
+        "essai": true
+      },
+      {
+        "id": "gestes-demo",
+        "voir": [
+          "demo-courte",
+          "masques-demo",
+          "gif"
+        ],
+        "issues": [
+          219,
+          220,
+          221
+        ],
+        "essai": true
+      },
+      {
+        "id": "masques-demo",
+        "voir": [
+          "gestes-demo",
+          "gif",
+          "mp4"
+        ],
+        "issues": [
+          222,
+          223
+        ],
+        "essai": true
+      },
+      {
+        "id": "gif",
+        "voir": [
+          "masques-demo",
+          "mp4",
+          "dossier-demo"
+        ],
+        "issues": [
+          224,
+          225
+        ],
+        "essai": true
+      },
+      {
+        "id": "mp4",
+        "voir": [
+          "masques-demo",
+          "gif",
+          "dossier-demo"
+        ],
+        "issues": [
+          226
+        ],
+        "essai": true
+      },
+      {
+        "id": "dossier-demo",
+        "voir": [
+          "sequence",
+          "gif",
+          "mp4"
+        ],
+        "issues": [
+          227
+        ],
+        "essai": true
       }
     ]
   },

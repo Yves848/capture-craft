@@ -236,6 +236,12 @@ mémoire. L'outil doit les deux.
   et les séries programmées restent en mémoire. Les règles de détection se
   rejouent localement. Les seules sorties sont explicites, contrôlées et
   aplaties pour les images. Le profil Confidentiel exclut cet atelier.
+- [Démo courte](demo-courte.md) en essai (#216 à #227). Une fenêtre ou une
+  zone de cette fenêtre fournit jusqu’à 30 secondes de prises. La pellicule
+  peut aussi servir de source. L’atelier distingue temps observés, arrêts sur
+  image et clics ajoutés. Il contrôle les masques avant de préparer et relire
+  un GIF ou un MP4 silencieux local. Le dossier facultatif réunit cette
+  animation, trois vues aplaties, un ticket et un guide.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière
@@ -300,7 +306,6 @@ mémoire. L'outil doit les deux.
 
 ### 4.3 Plus tard — non décidé
 
-- Enregistrement court en GIF ou MP4, sans montage.
 - Habillage au-delà du cadre : papier peint, rapports d'aspect imposés, gabarits de mise en
   page. Le fond dégradé, lui, est fait (issue #44).
 - Outils de mesure.
