@@ -28,6 +28,10 @@ premiers essais ; sous Linux, elle demande Hyprland, celui d'Omarchy par exemple
 Voir aussi la [description du projet](DESCRIPTION.md) et le
 [journal des décisions](docs/adr/README.md).
 
+Pour [extraire du texte, des tableaux et des données](docs/extraction.md),
+ouvre **Extraire** depuis l’éditeur ou la bibliothèque. Deux commandes fictives
+et leur modèle permettent de tester le traitement par lots.
+
 ## Ligne de commande
 
 ```sh

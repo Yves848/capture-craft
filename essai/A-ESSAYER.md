@@ -41,6 +41,38 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Extraire des données · issues 168 à 179**
+
+1. Ouvre `essai/commandes/commande-1.json` dans l’éditeur. Appuie sur ⌘ + K
+   sur Mac ou Ctrl + K ailleurs, tape « extraire » et valide. Sélectionne
+   des mots sur l’image, puis clique sur **Ajouter aux extraits**.
+2. Choisis **Ajouter une capture…** et ouvre `commande-2.json`. Ajoute un
+   autre passage, change l’ordre des extraits et vérifie leur copie. Le nom
+   du client doit rester masqué, y compris dans le détail agrandi.
+3. Dans **Modèle**, choisis **Ouvrir un modèle…** et charge
+   `essai/extraction.json`. Clique sur **Tester sur le lot**. Un bandeau
+   déplace le total de la deuxième commande. Retrouve les commandes 48213
+   et 48214 et vérifie les montants de 1 210 et 605. Si le moteur a hésité,
+   utilise **Alerte suivante**, corrige une valeur, annule et recommence.
+4. Vérifie l’aperçu puis exporte en XLSX. Le classeur doit contenir deux
+   lignes de données, avec une date et un montant par commande. Vérifie
+   que le client est absent. Recommence depuis la bibliothèque en
+   sélectionnant deux captures, puis **Extraire** au clic droit.
+5. Avec `essai/capture.json`, compare **Texte**, **Code**, **Journaux** et
+   **Données**. Sur l’écran figé, T permet toujours la copie immédiate.
+
+L’éditeur utilise le moteur du système sur Mac et Windows, Tesseract sous
+Linux. La commande autonome demande Tesseract sur les trois systèmes.
+Avec les données françaises installées, lance depuis le dossier de l’essai
+la commande suivante en adaptant le chemin de l’exécutable à ton système.
+
+```sh
+linux/ccraft extraire verifier essai/commandes --modele essai/extraction.json --langue fr --format xlsx
+```
+
+Le bilan doit signaler deux sources et ne contenir aucun texte reconnu.
+`ccraft aide extraction` explique les réglages et comment exporter le lot.
+
 **Objets et espaces de travail · issues 160 à 167**
 
 1. Ouvre `essai/capture.json`. Choisis **Documentation** dans le menu sous

@@ -1027,14 +1027,20 @@ impl Edition {
     }
 
     pub fn est_modifie(&self) -> bool {
-        self.document.objets != self.enregistre.objets
-            || self.document.annotations != self.enregistre.annotations
-            || self.document.cadre != self.enregistre.cadre
-            || self.document.origine != self.enregistre.origine
-            || self.document.reperes != self.enregistre.reperes
-            || self.document.rognage != self.enregistre.rognage
-            || self.document.illustration != self.enregistre.illustration
-            || self.document.cotes != self.enregistre.cotes
+        !self.conforme_a_l_enregistrement(&self.document)
+    }
+
+    /// Une modification externe des masques doit aussi invalider une extraction
+    /// lorsque l’éditeur contient des annotations non enregistrées.
+    pub fn conforme_a_l_enregistrement(&self, document: &Document) -> bool {
+        document.objets == self.enregistre.objets
+            && document.annotations == self.enregistre.annotations
+            && document.cadre == self.enregistre.cadre
+            && document.origine == self.enregistre.origine
+            && document.reperes == self.enregistre.reperes
+            && document.rognage == self.enregistre.rognage
+            && document.illustration == self.enregistre.illustration
+            && document.cotes == self.enregistre.cotes
     }
 
     /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son

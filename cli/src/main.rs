@@ -17,6 +17,7 @@ mod bibliotheque;
 #[path = "../../commun/catalogue.rs"]
 mod catalogue;
 mod comparer;
+mod extraire;
 mod guide;
 mod illustrer;
 mod inspecter;
@@ -117,6 +118,13 @@ USAGE
         Lecture locale et simulation sans écriture. Seul classer --appliquer écrit.
         Codes 0 complet, 1 refus, 2 arguments, 3 partiel. Voir ccraft aide bibliotheque.
 
+    ccraft extraire verifier|exporter SOURCE... [--mode texte|tableau|code|journaux|donnees]
+        [--modele MODELE.json] [--langue fr|en] [--format txt|tsv|csv|md|json|xlsx]
+        [--sortie FICHIER]
+        Lit localement les rendus protégés avec Tesseract. SOURCE est un document,
+        un PNG autonome ou un dossier. Seul exporter écrit un fichier neuf.
+        Un champ incertain, un doublon ou une source modifiée bloque le lot.
+
     ccraft studio verifier|exporter STUDIO.json [--page ID] [--format NOM] [--langue CODE]
                       [--sortie DOSSIER] [--partiel]
         Contrôle les visuels sans les approuver. Seul exporter écrit dans le dossier
@@ -158,6 +166,10 @@ USAGE
         masques, rognage, cadre — tel que cette version de ccraft le lit. « configuration » :
         celui du fichier de configuration, filigrane compris.
 
+    ccraft aide bibliotheque
+    ccraft aide extraction
+        Les commandes de la bibliothèque et la lecture locale des captures.
+
     ccraft --version
 
 Sur la sortie standard, une description en JSON de ce qui a été produit ; sur
@@ -190,6 +202,9 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.first().is_some_and(|c| c == "bibliotheque") {
         return bibliotheque::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "extraire") {
+        return extraire::lancer(&arguments[1..]);
     }
     if arguments.first().is_some_and(|c| c == "studio") {
         return studio::lancer(&arguments[1..]);
@@ -372,6 +387,9 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 fn aide(suite: &[String]) -> Result<String, Echec> {
     let (fichier, texte) = match suite {
         [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "extraction" => {
+            ("extraction.md", include_str!("../../docs/extraction.md"))
+        }
         [sujet] if sujet == "bibliotheque" => (
             "bibliotheque.md",
             include_str!("../../docs/bibliotheque.md"),
@@ -380,7 +398,7 @@ fn aide(suite: &[String]) -> Result<String, Echec> {
         [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
         _ => {
             return Err(Echec::Usage(format!(
-                "l'aide prend un sujet, « document » ou « configuration » — reçu : {}",
+                "l'aide prend un sujet, « document », « configuration », « bibliotheque » ou « extraction » — reçu : {}",
                 suite.join(" ")
             )));
         }

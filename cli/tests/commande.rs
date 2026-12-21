@@ -692,6 +692,8 @@ fn l_aide_rend_le_format_que_lit_cette_version() {
     for (sujet, fichier) in [
         ("document", "format-document.md"),
         ("configuration", "format-configuration.md"),
+        ("extraction", "extraction.md"),
+        ("bibliotheque", "bibliotheque.md"),
     ] {
         let sortie = ccraft(&["aide", sujet]);
         assert!(sortie.status.success(), "{sujet}");

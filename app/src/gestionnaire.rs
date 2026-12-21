@@ -200,6 +200,7 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Extraire,
     Studio,
     Guides,
     Comparer,
@@ -266,6 +267,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     comparaison: Option<crate::comparaison::Comparaison>,
     /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
@@ -342,6 +344,7 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            extraction: None,
             studio: None,
             comparaison: None,
             dossier_d_export: None,
@@ -653,7 +656,11 @@ impl Gestionnaire {
             Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
                 self.choisies = vec![visible];
             }
-            Geste::ToutChoisir | Geste::ModeOperatoire | Geste::Guides | Geste::Studio
+            Geste::ToutChoisir
+            | Geste::ModeOperatoire
+            | Geste::Guides
+            | Geste::Studio
+            | Geste::Extraire
                 if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
                 if let Some(rang) = self.choisies.iter().position(|c| c == &visible) {
@@ -674,6 +681,15 @@ impl Gestionnaire {
                         .filter(|v| Some(v) != ancre.as_ref())
                         .chain(ancre.clone())
                         .collect();
+                }
+            }
+            Geste::Extraire => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().extraction.confidentiel);
+                } else if let Ok(a) = crate::extraction::Atelier::bibliotheque(&self.choisies) {
+                    self.extraction = Some(a)
+                } else {
+                    self.signaler(tr().extraction.limite)
                 }
             }
             Geste::Studio => {
@@ -1906,6 +1922,16 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(v) = &mut self.extraction {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| v.afficher(ui, &self.configuration, None))
+                .inner
+            {
+                self.extraction = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(v) = &mut self.studio {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| v.afficher(ui, &self.configuration))
@@ -2517,6 +2543,10 @@ fn tuile(
     }
     reponse.context_menu(|ui| {
         if parmi {
+            if ui.button(tr().extraction.titre).clicked() {
+                gestes.push(Geste::Extraire);
+                ui.close();
+            }
             if ui.button(tr().studio.titre).clicked() {
                 gestes.push(Geste::Studio);
                 ui.close();
@@ -2535,6 +2565,7 @@ fn tuile(
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
+                Some((tr().extraction.titre, Geste::Extraire)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),

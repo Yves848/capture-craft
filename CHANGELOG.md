@@ -7,6 +7,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Extraire** permet de sélectionner du texte sur une capture protégée et
+  de réunir des passages de plusieurs images. Les vues Tableau, Code,
+  Journaux et Données proposent une relecture avec agrandissement (#168 à #174).
+- Crée un modèle de champs, teste-le sur plusieurs captures et reprends
+  les anomalies du lot. Copie ou exporte le résultat en texte, TSV, CSV,
+  XLSX, JSON ou Markdown. `ccraft extraire` vérifie les sources et automatise
+  l’export avec Tesseract. Voir le [guide](docs/extraction.md) (#175 à #179).
+
 - La barre s’adapte à la zone capturée. Sur une zone haute, elle se place sur le côté.
   En plein écran, elle passe du haut au bas. Espace permet d’annoter dessous (#90).
 - Les profils Ticket, Documentation et Complet regroupent les outils et leurs styles.

@@ -1,0 +1,11 @@
+{
+  "format": "capture-craft/extraction",
+  "version": 1,
+  "nom": "Commandes",
+  "langue": "fr",
+  "champs": [
+    {"nom": "Commande", "libelles": ["Commande", "Order"], "motif": "^[0-9]{5}$", "obligatoire": true},
+    {"nom": "Date", "nature": "date", "libelles": ["Date"], "obligatoire": true},
+    {"nom": "Total TTC", "nature": "devise", "libelles": ["Total TTC", "Total à payer"], "obligatoire": true}
+  ]
+}

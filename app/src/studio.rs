@@ -1,7 +1,7 @@
 //! Atelier privé. La vue ne reçoit jamais les pixels antérieurs à un masque.
 //! Une sortie est reconstruite depuis les ressources actuellement vérifiées.
 #[path = "../../commun/studio.rs"]
-mod disque;
+pub(crate) mod disque;
 mod edition;
 mod fichiers;
 mod toile;

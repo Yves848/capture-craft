@@ -184,6 +184,7 @@ impl Appli {
             (9, tr().defilement.pages),
             (10, tr().mesures.titre),
             (11, t.presentation),
+            (12, tr().extraction.titre),
         ] {
             ajouter(Action::Sortie(index), nom.into(), String::new());
         }

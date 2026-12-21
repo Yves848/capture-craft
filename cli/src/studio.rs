@@ -1,7 +1,8 @@
 use super::*;
 use ccraft_coeur::studio::{self, Cle};
 #[path = "../../commun/studio.rs"]
-mod fichiers;
+pub(crate) mod fichiers;
+pub(crate) use fichiers as disque;
 fn lancer_lot(args: &[String]) -> Result<(Value, u8), u8> {
     let [mode, nom, suite @ ..] = args else {
         return Err(2);

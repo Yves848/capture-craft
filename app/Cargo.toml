@@ -12,6 +12,7 @@ name = "capture-craft"
 path = "src/main.rs"
 
 [dependencies]
+rust_xlsxwriter.workspace = true
 ccraft-coeur = { path = "../coeur" }
 eframe = "0.37"
 # Le raccourci global. Sous Linux, il passe par X11 (x11rb, sans bibliothèque du système).

@@ -429,6 +429,7 @@ pub struct Appli {
     maquette: Option<crate::maquette::Atelier>,
     pagination: Option<crate::defilement::Pagination>,
     mesures: Option<crate::mesures::Inspecteur>,
+    extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
@@ -544,6 +545,7 @@ impl Appli {
             maquette: None,
             pagination: None,
             mesures: None,
+            extraction: None,
             studio: None,
             actualisation: None,
             choix_du_depot: None,
@@ -787,6 +789,7 @@ impl Appli {
                 self.maquette = None;
                 self.pagination = None;
                 self.mesures = None;
+                self.extraction = None;
                 self.studio = None;
                 self.garde_catalogue = None;
                 if !capture.confidentielle
@@ -2002,6 +2005,8 @@ impl Appli {
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Regles, tr().mesures.titre).permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().studio.titre).permis(ouverte),
+                            chrome::Article::new(Icone::Selection, tr().extraction.titre)
+                                .permis(ouverte && !self.confidentielle()),
                         ],
                     )))],
                 }),
@@ -3101,6 +3106,23 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 12,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().extraction.confidentiel.to_owned());
+                } else if let Some(c) = &self.capture {
+                    match crate::extraction::Atelier::editeur(
+                        &c.edition,
+                        &c.ouvert.origine,
+                        c.ouvert.chemin.as_deref(),
+                    ) {
+                        Ok(a) => self.extraction = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5161,6 +5183,22 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.extraction.is_some() && self.confidentielle() {
+            self.extraction = None;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.extraction
+        {
+            let d = self.capture.as_ref().map(|c| c.edition.document());
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration, d))
+                .inner
+            {
+                self.extraction = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()

@@ -46,6 +46,7 @@ mod defilement;
 mod dialogues;
 mod disque;
 mod epingle;
+mod extraction;
 mod fichiers;
 mod flottant;
 mod formulaire;

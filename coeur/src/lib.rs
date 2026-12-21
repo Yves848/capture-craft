@@ -46,6 +46,7 @@ mod detourage;
 mod document;
 mod erreur;
 mod etape;
+pub mod extraction;
 mod filigrane;
 mod fleche;
 mod geometrie;
