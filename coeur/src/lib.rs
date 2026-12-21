@@ -66,6 +66,7 @@ mod ombre;
 mod prereglage;
 mod profils;
 mod projecteur;
+pub mod recette;
 mod rendu;
 pub mod studio;
 mod tampon;

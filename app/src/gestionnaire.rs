@@ -200,6 +200,7 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Recette,
     Extraire,
     Studio,
     Guides,
@@ -267,6 +268,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    pub(crate) recette: Option<crate::recette::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     comparaison: Option<crate::comparaison::Comparaison>,
@@ -344,6 +346,7 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            recette: None,
             extraction: None,
             studio: None,
             comparaison: None,
@@ -431,6 +434,9 @@ impl Gestionnaire {
     }
 
     pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = &mut self.recette {
+            return a.demande_de_prise();
+        }
         if let Some(a) = self.actualisation() {
             return a.demande_de_prise();
         }
@@ -660,6 +666,7 @@ impl Gestionnaire {
             | Geste::ModeOperatoire
             | Geste::Guides
             | Geste::Studio
+            | Geste::Recette
             | Geste::Extraire
                 if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
@@ -681,6 +688,27 @@ impl Gestionnaire {
                         .filter(|v| Some(v) != ancre.as_ref())
                         .chain(ancre.clone())
                         .collect();
+                }
+            }
+            Geste::Recette => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().recette.confidentiel)
+                } else if let Some(p) = self.choisies.first() {
+                    let source = |p: &std::path::Path| {
+                        crate::comparaison::Source::fichier(p, &self.configuration)
+                    };
+                    match source(p)
+                        .and_then(|a| Ok((a, self.choisies.get(1).map(|p| source(p)).transpose()?)))
+                    {
+                        Ok((a, b)) => {
+                            let mut v = crate::recette::Atelier::nouveau(a, &self.configuration);
+                            if let Some(b) = b {
+                                v.observer(b)
+                            }
+                            self.recette = Some(v)
+                        }
+                        Err(e) => self.signaler(e),
+                    }
                 }
             }
             Geste::Extraire => {
@@ -1922,6 +1950,16 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(a) = &mut self.recette {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.recette = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| v.afficher(ui, &self.configuration, None))
@@ -2543,6 +2581,10 @@ fn tuile(
     }
     reponse.context_menu(|ui| {
         if parmi {
+            if ui.button(tr().recette.titre).clicked() {
+                gestes.push(Geste::Recette);
+                ui.close();
+            }
             if ui.button(tr().extraction.titre).clicked() {
                 gestes.push(Geste::Extraire);
                 ui.close();
@@ -2566,6 +2608,7 @@ fn tuile(
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
                 Some((tr().extraction.titre, Geste::Extraire)),
+                Some((tr().recette.titre, Geste::Recette)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),

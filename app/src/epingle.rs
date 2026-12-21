@@ -20,6 +20,7 @@
 //! Exigence 2 : une épingle ne montre que l'image aplatie — celle de la vignette, ou ce que
 //! [`crate::bibliotheque::a_epingler`] rend d'un fichier.
 
+pub mod atelier;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -78,8 +79,10 @@ const RETRAIT: f32 = 6.0;
 const ASSEZ_GRANDE: f32 = 48.0;
 
 /// L'allure d'une épingle : ce que le système en pose, et si elle laisse passer les clics.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Allure {
+    #[serde(default)]
+    pub contours: bool,
     pub coins: bool,
     pub bordure: bool,
     pub ombre: bool,
@@ -93,6 +96,7 @@ impl Default for Allure {
     /// Celle de la vignette : des coins arrondis et une ombre, sans bordure.
     fn default() -> Allure {
         Allure {
+            contours: false,
             coins: true,
             bordure: false,
             ombre: true,
@@ -340,6 +344,7 @@ pub struct Demandes {
 
 /// Une image épinglée.
 pub struct Epingle {
+    pub bureau: atelier::Disposition,
     numero: u64,
     texture: egui::TextureHandle,
     /// Sa taille réelle, en points.
@@ -396,6 +401,7 @@ impl Epingle {
             TextureOptions::LINEAR,
         );
         Epingle {
+            bureau: Default::default(),
             numero: 0,
             texture,
             reelle,
@@ -462,7 +468,9 @@ impl Epingle {
 
     /// Sa taille, en points.
     pub fn taille(&self) -> Vec2 {
-        self.reelle * self.echelle
+        let mut taille = self.reelle * self.echelle;
+        taille.x = (taille.x * self.bureau.volet()).max(1.);
+        taille
     }
 
     /// Sa fenêtre : sans bordure, au-dessus de tout, hors de la barre des tâches, à la taille
@@ -471,6 +479,7 @@ impl Epingle {
     fn constructeur(&self, visible: bool) -> ViewportBuilder {
         let base = ViewportBuilder::default()
             .with_title(self.titre())
+            .with_transparent(self.allure.contours && !cfg!(target_os = "windows"))
             .with_app_id(plateforme::APPLICATION)
             .with_decorations(false)
             .with_resizable(false)
@@ -551,6 +560,25 @@ impl Epingle {
     /// Copie l'image aplatie, avec le filigrane de la copie ; ce qui en sort se lit sur elle.
     fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) {
         let Some(sortie) = &self.sortie else {
+            if let Some(i) = &self.bureau.image {
+                let resultat = (|| {
+                    if !self.bureau.autorisee(configuration) {
+                        return Err(tr().recette.confidentiel.to_owned());
+                    }
+                    let copie = configuration.tampon(SortieDeLImage::Copie);
+                    let enregistrement = configuration.tampon(SortieDeLImage::Enregistrement);
+                    let image = if copie.meme_image(&enregistrement) {
+                        i.as_ref().clone()
+                    } else {
+                        copie.poser(i)?
+                    };
+                    crate::appli::partage::verifier_sortie(configuration, None, &image)?;
+                    plateforme::copier_image_en_memoire(ctx, &image)
+                })();
+                if let Err(e) = resultat {
+                    self.message = Some(Message::signaler(e))
+                }
+            }
             return;
         };
         let tampon = configuration.tampon(SortieDeLImage::Copie);
@@ -567,7 +595,7 @@ impl Epingle {
             self.numero,
             &self.allure,
             self.echelle,
-            self.sortie.is_some(),
+            self.sortie.is_some() || self.bureau.image.is_some(),
             self.document.is_some(),
             capacites,
         )
@@ -595,6 +623,7 @@ pub struct Epingles {
     /// Elles étaient visibles à la passe d'avant : cachées le temps d'une capture, Windows
     /// réécrit leur style quand elles reparaissent.
     visibles: bool,
+    prochain_suivi: Option<Instant>,
 }
 
 impl Epingles {
@@ -694,7 +723,12 @@ impl Epingles {
         configuration: &configuration::Partage,
         visibles: bool,
     ) -> bool {
+        self.reception(ctx, configuration);
         let visibles = visibles && !self.masquees;
+        if visibles {
+            self.suivre_cibles(ctx);
+        }
+        let confidentiel = configuration.profils().confidentiel();
         if visibles && !self.visibles {
             self.reparaitre();
         }
@@ -702,6 +736,15 @@ impl Epingles {
         let capacites = Capacites::du_systeme();
         let mut encore = false;
         for epingle in &self.epingles {
+            if visibles && !confidentiel {
+                atelier::montrer_palette(ctx, epingle);
+            }
+            let visibles = visibles && {
+                let e = verrou(epingle);
+                !e.bureau.masquee
+                    && !e.bureau.suspendue
+                    && !(confidentiel && e.bureau.image.is_some())
+            };
             let (identifiant, constructeur, titre, allure, refaire, focaliser) = {
                 let mut e = verrou(epingle);
                 let refaire = e.forme_a_refaire > 0;
@@ -719,6 +762,7 @@ impl Epingles {
                     encore |= plateforme::tenir_a(&titre, place, true, &mut e.suivi);
                 }
                 if e.montree != visibles {
+                    e.forme_a_refaire = PASSES_DE_LA_FORME;
                     if plateforme::montrer_une_epingle(&titre, visibles) {
                         e.montree = visibles;
                     } else {
@@ -800,13 +844,21 @@ fn dessiner(
     let entree = saisie(&ctx);
     let mut epingle = verrou(partagee);
     let zone = ui.max_rect();
+    if let Some(p) = ctx.input(|i| i.viewport().outer_rect) {
+        epingle.bureau.derniere_position = Some(p.min.into());
+    }
     let id = Id::unique(("epingle", epingle.numero));
     let peintre = ui.painter().clone();
-    egui::Image::new(egui::load::SizedTexture::new(
-        epingle.texture.id(),
-        zone.size(),
-    ))
-    .paint_at(ui, zone);
+    if cfg!(target_os = "windows") && epingle.allure.contours {
+        peintre.rect_filled(zone, 0, Color32::from_rgb(255, 0, 255));
+    }
+    let texture = epingle.bureau.traces.as_ref().unwrap_or(&epingle.texture);
+    egui::Image::new(egui::load::SizedTexture::new(texture.id(), zone.size()))
+        .uv(Rect::from_min_max(
+            egui::Pos2::ZERO,
+            egui::pos2(epingle.bureau.volet(), 1.),
+        ))
+        .paint_at(ui, zone);
     if epingle.allure.bordure && !capacites.bordure_du_systeme {
         // Ses coins, si le système les arrondit : la bordure en suit le bord.
         let rayon = if epingle.allure.coins && capacites.coins {
@@ -1020,6 +1072,7 @@ mod tests {
     fn le_menu_dit_l_etat_et_n_offre_que_ce_qui_se_fait() {
         let tout = Capacites::du_systeme();
         let allure = Allure {
+            contours: false,
             coins: false,
             bordure: true,
             ombre: true,

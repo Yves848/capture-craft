@@ -49,6 +49,7 @@ cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/captur
 cp essai/capture.png essai/capture.json essai/illustration.json essai/maquette.json essai/configuration.json essai/studio.json essai/studio-en.png essai/studio-fr.png essai/filtres-bibliotheque.json essai/classement.json essai/regles.json essai/inspection.gitlab-ci.yml essai/comparaison.gitlab-ci.yml "$sortie/essai/"
 cp essai/extraction.json "$sortie/essai/"
 cp -R essai/commandes "$sortie/essai/"
+cp -R essai/recette "$sortie/essai/"
 cp -R skills "$sortie/skills"
 
 # L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de

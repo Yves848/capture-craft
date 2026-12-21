@@ -185,6 +185,7 @@ impl Appli {
             (10, tr().mesures.titre),
             (11, t.presentation),
             (12, tr().extraction.titre),
+            (13, tr().recette.titre),
         ] {
             ajouter(Action::Sortie(index), nom.into(), String::new());
         }

@@ -598,8 +598,8 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
     };
     use windows::Win32::UI::Controls::MARGINS;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, SetLayeredWindowAttributes, SetWindowLongW,
-        WS_EX_LAYERED, WS_EX_TRANSPARENT,
+        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, LWA_COLORKEY, SetLayeredWindowAttributes,
+        SetWindowLongW, WS_EX_LAYERED, WS_EX_TRANSPARENT,
     };
     let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
         return;
@@ -639,11 +639,20 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
         );
         let _ = DwmExtendFrameIntoClientArea(hwnd, &marges);
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if alpha < 255 || allure.verrouillee {
+        if alpha < 255 || allure.verrouillee || allure.contours {
             if style & WS_EX_LAYERED.0 == 0 {
                 SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_LAYERED.0) as i32);
             }
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+            let _ = SetLayeredWindowAttributes(
+                hwnd,
+                COLORREF(0xff00ff),
+                alpha,
+                if allure.contours {
+                    LWA_ALPHA | LWA_COLORKEY
+                } else {
+                    LWA_ALPHA
+                },
+            );
         } else if style & WS_EX_LAYERED.0 != 0 && style & WS_EX_TRANSPARENT.0 == 0 {
             SetWindowLongW(hwnd, GWL_EXSTYLE, (style & !WS_EX_LAYERED.0) as i32);
         }

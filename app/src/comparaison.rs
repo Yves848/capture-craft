@@ -28,7 +28,7 @@ pub struct Source {
     pub(crate) prise: Option<crate::selection::DerniereZone>,
     // La vérification avant export doit aussi reconnaître les masques
     // pixelisés et les annotations coupées dans chaque document.
-    document: Option<Document>,
+    pub(crate) document: Option<Document>,
 }
 
 impl Source {

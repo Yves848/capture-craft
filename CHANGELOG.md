@@ -7,6 +7,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Épingles et recette graphique** permet d’épingler un détail, de rappeler
+  un groupe et de comparer la référence à une fenêtre. Le recalage sépare
+  les mouvements de la fenêtre des écarts locaux. Sept règles, un rapport
+  graphique, un brouillon de ticket et l’historique des corrections
+  complètent [l’atelier](docs/recette.md) (#180 à #191).
 - **Extraire** permet de sélectionner du texte sur une capture protégée et
   de réunir des passages de plusieurs images. Les vues Tableau, Code,
   Journaux et Données proposent une relecture avec agrandissement (#168 à #174).

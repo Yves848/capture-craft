@@ -82,6 +82,6 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0076](0076-studio.md) | Une composition privée lie des rendus protégés et leurs versions | retenu pour essai | 2026-12-21 |
 | [0077](0077-catalogue-prive.md) | Séparer le classement privé de l’index reconstructible | retenu pour essai | 2026-12-21 |
 | [0078](0078-espaces-et-objets.md) | Les propriétés suivent le document, les panneaux suivent l’écran | retenu pour essai | 2026-12-21 |
+| [0079](0079-recette.md) | Mesurer sur deux vues figées et indépendantes du bureau | retenu pour essai | 2026-12-21 |
 
-<!-- Dernier numéro attribué : 78 -->
-
+<!-- Dernier numéro attribué : 79 -->

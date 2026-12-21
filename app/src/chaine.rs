@@ -1229,6 +1229,28 @@ impl Chaine {
 
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool, suite: Suite) {
         let suite = suite.proteger(&self.configuration.profils());
+        // Les fenêtres de travail et les épingles sont maintenant cachées.
+        // Une prise ciblée ne bascule jamais sur le moniteur en cas de refus.
+        let cible = match suite.cible {
+            Cible::Comparer => self
+                .editeur
+                .as_ref()
+                .and_then(|e| verrou(e).appli.recette.as_mut()?.cible_demandee.take()),
+            Cible::ComparerBibliotheque => self.rayons.as_ref().and_then(|r| {
+                verrou(r)
+                    .gestionnaire
+                    .recette
+                    .as_mut()?
+                    .cible_demandee
+                    .take()
+            }),
+            _ => None,
+        };
+        if let Some(cible) = cible {
+            let prise = crate::recette::prendre(cible);
+            self.rendre_la_comparaison(ctx, suite, Some(prise));
+            return;
+        }
         let mode = match suite.cible {
             Cible::Selection(mode) => mode,
             Cible::Comparer | Cible::ComparerBibliotheque => Mode::Zone,
@@ -1383,7 +1405,9 @@ impl Chaine {
         if suite.cible == Cible::ComparerBibliotheque {
             if let Some(r) = &self.rayons {
                 let mut r = verrou(r);
-                if let Some(a) = r.gestionnaire.actualisation() {
+                if let Some(a) = &mut r.gestionnaire.recette {
+                    a.recevoir(resultat, &self.configuration, ctx);
+                } else if let Some(a) = r.gestionnaire.actualisation() {
                     if let Some(prise) = resultat {
                         a.recevoir(prise, &self.configuration, ctx);
                     }
@@ -1401,7 +1425,9 @@ impl Chaine {
             }
         } else if let Some(editeur) = &self.editeur {
             let mut e = verrou(editeur);
-            if let Some(a) = &mut e.appli.actualisation {
+            if let Some(a) = &mut e.appli.recette {
+                a.recevoir(resultat, &self.configuration, ctx);
+            } else if let Some(a) = &mut e.appli.actualisation {
                 if let Some(prise) = resultat {
                     a.recevoir(prise, &self.configuration, ctx);
                 }
@@ -2986,7 +3012,6 @@ impl eframe::App for Chaine {
 
     /// Le fond d'une fenêtre transparente : celle du menu, sous Wayland, couvre l'écran, et
     /// rien ne doit s'en voir. eframe y met sinon un voile sombre.
-    #[cfg(target_os = "linux")]
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0; 4]
     }

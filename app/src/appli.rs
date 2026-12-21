@@ -429,6 +429,7 @@ pub struct Appli {
     maquette: Option<crate::maquette::Atelier>,
     pagination: Option<crate::defilement::Pagination>,
     mesures: Option<crate::mesures::Inspecteur>,
+    pub(crate) recette: Option<crate::recette::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
@@ -545,6 +546,7 @@ impl Appli {
             maquette: None,
             pagination: None,
             mesures: None,
+            recette: None,
             extraction: None,
             studio: None,
             actualisation: None,
@@ -789,6 +791,7 @@ impl Appli {
                 self.maquette = None;
                 self.pagination = None;
                 self.mesures = None;
+                self.recette = None;
                 self.extraction = None;
                 self.studio = None;
                 self.garde_catalogue = None;
@@ -1770,6 +1773,9 @@ impl Appli {
     }
 
     pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = &mut self.recette {
+            return a.demande_de_prise();
+        }
         if let Some(a) = &mut self.actualisation {
             return a.demande_de_prise();
         }
@@ -2006,6 +2012,8 @@ impl Appli {
                             chrome::Article::new(Icone::Regles, tr().mesures.titre).permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().studio.titre).permis(ouverte),
                             chrome::Article::new(Icone::Selection, tr().extraction.titre)
+                                .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Images, tr().recette.titre)
                                 .permis(ouverte && !self.confidentielle()),
                         ],
                     )))],
@@ -3106,6 +3114,24 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 13,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().recette.confidentiel);
+                } else if let Some(image) =
+                    self.aplatie(&self.configuration.tampon(SortieDeLImage::Enregistrement))
+                    && let Some(c) = &self.capture
+                {
+                    let a = crate::comparaison::Source::nouvelle(
+                        image,
+                        c.ouvert.nom().to_owned(),
+                        Some(c.edition.document().clone()),
+                    );
+                    self.recette = Some(crate::recette::Atelier::nouveau(a, &self.configuration));
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5183,6 +5209,19 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.confidentielle() {
+            self.recette = None;
+        }
+        if let Some(a) = &mut self.recette {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.recette = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.extraction.is_some() && self.confidentielle() {

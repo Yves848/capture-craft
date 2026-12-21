@@ -1,0 +1,486 @@
+use super::*;
+use crate::disque;
+use ccraft_coeur::encoder_png;
+use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
+use std::fs;
+
+fn erreur(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+fn maintenant() -> String {
+    chrono::Local::now()
+        .timestamp_nanos_opt()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Un nouveau répertoire privé, jamais de fichier remplacé dans un ancien rapport.
+pub(crate) fn dossier_neuf(
+    d: &Path,
+    remplir: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), String> {
+    let mut constructeur = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        constructeur.mode(0o700);
+    }
+    #[cfg(not(unix))]
+    let _ = &mut constructeur;
+    constructeur.create(d).map_err(erreur)?;
+    if let Err(e) = remplir(d) {
+        let _ = fs::remove_dir_all(d);
+        return Err(erreur(e));
+    }
+    Ok(())
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    version: u8,
+    date: String,
+    systeme: String,
+    plan: Plan,
+    bilan: Bilan,
+    dimensions: RectPx,
+    reference: String,
+    observation: String,
+}
+pub(super) struct Suivi {
+    anciens: Vec<(PathBuf, Archive)>,
+    pub(super) base: Option<usize>,
+}
+fn racine(c: &Partage, id: &str) -> Result<PathBuf, String> {
+    Ok(c.fichier()?.with_file_name("recettes").join(id))
+}
+impl Suivi {
+    pub fn charger(c: &Partage, id: &str, taille: RectPx) -> Self {
+        let mut anciens = vec![];
+        if !c.profils().confidentiel()
+            && let Ok(dossier) = racine(c, id)
+            && let Ok(entrees) = fs::read_dir(dossier)
+        {
+            let mut chemins = entrees.flatten().map(|e| e.path()).collect::<Vec<_>>();
+            chemins.sort();
+            for d in chemins.into_iter().rev().take(100) {
+                let fichier = d.join("controle.json");
+                if fs::metadata(&fichier).is_ok_and(|m| m.len() <= 4_000_000)
+                    && let Ok(o) = fs::read(fichier)
+                    && let Ok(a) = serde_json::from_slice::<Archive>(&o)
+                    && a.version == 1
+                    && a.dimensions == taille
+                    && verifier_plan(&a.plan, taille).is_ok()
+                    && fs::read(d.join("reference.png"))
+                        .is_ok_and(|b| empreinte_sha256(&b) == a.reference)
+                    && fs::read(d.join("observation.png"))
+                        .is_ok_and(|b| empreinte_sha256(&b) == a.observation)
+                {
+                    anciens.push((d, a))
+                }
+            }
+        }
+        Self {
+            anciens,
+            base: None,
+        }
+    }
+}
+fn evolution(avant: Etat, apres: Etat) -> &'static str {
+    use Etat::*;
+    tr().recette.changements[match (avant, apres) {
+        (NonVerifie, _) | (_, NonVerifie) => 2,
+        (Ecart, Conforme | Tolere) => 0,
+        (Conforme | Tolere, Ecart) => 1,
+        _ => 3,
+    }]
+}
+fn mesures(m: &Mesure, d: [i32; 2], echelle: f64) -> Vec<String> {
+    let t = &tr().recette;
+    let r = m.zone.cadre;
+    let mut lignes = vec![format!("{} · {}", t.mesure[0], cadre(r))];
+    if let Some(s) = m.observe {
+        if matches!(
+            m.zone.regle,
+            Regle::Geometrie | Regle::Mobile | Regle::Dynamique
+        ) {
+            let x = s.x as i64 - r.x as i64;
+            let y = s.y as i64 - r.y as i64;
+            lignes.push(format!("{} · {}", t.mesure[1], cadre(s)));
+            lignes.push(format!(
+                "{} · {:+}, {:+} px",
+                t.mesure[3],
+                x + d[0] as i64,
+                y + d[1] as i64
+            ));
+            lignes.push(format!(
+                "{} · {x:+}, {y:+} px · {:.2}, {:.2} (1×)",
+                t.mesure[2],
+                x as f64 / echelle,
+                y as f64 / echelle
+            ));
+            lignes.push(format!(
+                "{} · {:+} × {:+} px",
+                t.contexte[5],
+                s.largeur as i64 - r.largeur as i64,
+                s.hauteur as i64 - r.hauteur as i64
+            ));
+        }
+        lignes.push(format!("{} · {}", t.mesure[4], m.pixels));
+        if m.zone.regle == Regle::Couleur {
+            lignes.push(format!("{} · {}", t.mesure[5], m.canal))
+        }
+    }
+    if let Some(raison) = m.motif {
+        lignes.push(motif(raison).into())
+    }
+    lignes
+}
+fn ticket(r: &Revue, p: &Plan, date: &str) -> String {
+    let t = &tr().recette;
+    let b = &r.bilan;
+    let mut s = format!("## {} — {}\n\n", t.controle, verdict(b.etat));
+    for (nom, v) in [
+        (t.contexte[0], std::env::consts::OS.to_owned()),
+        (t.contexte[1], date.to_owned()),
+        (
+            t.contexte[3],
+            format!("{}× → {}×", p.echelles[0], p.echelles[1]),
+        ),
+        (t.translation, format!("{:?} px", b.translation)),
+        (t.mesure[6], cadre(b.comparable)),
+    ] {
+        let _ = writeln!(s, "- {nom} · {v}");
+    }
+    if let Some(ab) = b.reperes {
+        for (nom, p) in ["A", "B"].into_iter().zip(ab) {
+            let _ = writeln!(s, "- {nom} {p:?}");
+        }
+    }
+    for (n, m) in b.mesures.iter().enumerate() {
+        let _ = writeln!(
+            s,
+            "\n### {} {} · {} · {} (±{})",
+            t.contexte[2],
+            n + 1,
+            t.types[m.zone.regle as usize],
+            verdict(m.etat),
+            m.zone.tolerance
+        );
+        for ligne in mesures(m, b.translation, p.echelles[0]) {
+            let _ = writeln!(s, "- {ligne}");
+        }
+    }
+    if b.mesures.is_empty() {
+        s.push_str(t.rien)
+    }
+    s
+}
+impl Atelier {
+    fn autoriser(&self, c: &Partage) -> Result<&Revue, String> {
+        let r = self.revue.as_ref().ok_or(tr().recette.perime)?;
+        let b = self.b.as_ref().ok_or(tr().recette.attente)?;
+        if c.profils().confidentiel() || self.generation != c.generation() {
+            return Err(tr().recette.confidentiel.into());
+        }
+        partage::verifier_sortie(c, self.a.document.as_ref(), &r.reference)?;
+        partage::verifier_sortie(c, b.document.as_ref(), &r.observation)?;
+        if self.generation != c.generation() {
+            return Err(tr().recette.perime.into());
+        }
+        Ok(r)
+    }
+    pub(super) fn exporter(&self, c: &Partage, dossier: &Path) -> Result<PathBuf, String> {
+        let r = self.autoriser(c)?;
+        let a = encoder_png(&r.reference).map_err(erreur)?;
+        let b = encoder_png(&r.observation).map_err(erreur)?;
+        let dessin = annoter(r);
+        partage::verifier_sortie(c, None, &dessin)?;
+        let preuve = encoder_png(&dessin).map_err(erreur)?;
+        let meta = Archive {
+            version: 1,
+            date: self.date.clone(),
+            systeme: std::env::consts::OS.to_string(),
+            plan: self.plan.clone(),
+            bilan: r.bilan.clone(),
+            dimensions: entier(&r.reference),
+            reference: empreinte_sha256(&a),
+            observation: empreinte_sha256(&b),
+        };
+        let json = serde_json::to_vec_pretty(&meta).map_err(erreur)?;
+        let texte = ticket(r, &self.plan, &self.date);
+        let d = dossier.join(format!("recette-{}", maintenant()));
+        if self.generation != c.generation() {
+            return Err(tr().recette.perime.into());
+        }
+        dossier_neuf(&d, |dir| {
+            for (nom, octets) in [
+                ("reference.png", a.as_slice()),
+                ("observation.png", &b),
+                ("ecarts.png", &preuve),
+                ("ticket.md", texte.as_bytes()),
+                ("controle.json", &json),
+            ] {
+                disque::ecrire(&dir.join(nom), octets)?;
+            }
+            if self.generation != c.generation() {
+                return Err(std::io::Error::other(tr().recette.perime));
+            }
+            Ok(())
+        })?;
+        Ok(d)
+    }
+    fn garder(&mut self, c: &Partage) -> Result<(), String> {
+        if self.generation != c.generation() || c.profils().confidentiel() {
+            return Err(tr().recette.confidentiel.into());
+        }
+        let d = racine(c, &self.empreinte)?;
+        fs::create_dir_all(&d).map_err(erreur)?;
+        self.exporter(c, &d)?;
+        self.suivi = Suivi::charger(c, &self.empreinte, entier(&self.a.image));
+        self.suivi.base = Some(0);
+        Ok(())
+    }
+    pub(super) fn resultats(&mut self, ui: &mut egui::Ui, c: &Partage) {
+        let t = &tr().recette;
+        let ctx = ui.ctx().clone();
+        if let Some(r) = &self.revue {
+            let b = &r.bilan;
+            ui.heading(verdict(b.etat));
+            ui.label(format!("{} · {:?} px", t.translation, b.translation));
+            ui.small(format!("{} · {}", t.mesure[6], cadre(b.comparable)));
+            let precedent = self
+                .suivi
+                .base
+                .and_then(|n| self.suivi.anciens.get(n))
+                .map(|(_, a)| a)
+                .filter(|a| a.plan == self.plan);
+            if let Some(a) = precedent {
+                ui.strong(evolution(a.bilan.etat, b.etat));
+            }
+            if b.mesures.is_empty() {
+                ui.label(t.rien);
+            } else {
+                let n = b.mesures.len();
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("‹").clicked() {
+                        self.choix = (self.choix + n - 1) % n
+                    }
+                    ui.label(format!("{} / {}", self.choix + 1, n));
+                    if ui.button("›").clicked() {
+                        self.choix = (self.choix + 1) % n
+                    }
+                });
+                let m = &b.mesures[self.choix];
+                ui.strong(format!(
+                    "{} · {} (±{})",
+                    t.types[m.zone.regle as usize],
+                    verdict(m.etat),
+                    m.zone.tolerance
+                ));
+                for ligne in mesures(m, b.translation, self.plan.echelles[0]) {
+                    ui.label(ligne);
+                }
+                if let Some(ancien) =
+                    precedent.and_then(|a| a.bilan.mesures.iter().find(|v| v.zone == m.zone))
+                {
+                    ui.label(evolution(ancien.etat, m.etat));
+                }
+            }
+            ui.separator();
+            ui.label(t.alerte);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(t.ticket).clicked() {
+                    self.message = self
+                        .autoriser(c)
+                        .and_then(|r| {
+                            plateforme::copier_texte(&ctx, &ticket(r, &self.plan, &self.date))
+                        })
+                        .map_or_else(|e| e, |_| t.copie.into());
+                }
+                if bouton(ui, t.rapport, self.dialogue.is_none()) {
+                    self.dialogue = Some(Dialogue::nouveau(
+                        Demande::dossier(t.rapport),
+                        Fichier::Preuves,
+                    ))
+                }
+                if ui.button(t.garder).clicked() {
+                    self.message = self.garder(c).map_or_else(|e| e, |_| t.fait.into());
+                }
+            });
+        } else if self.calcul.is_none() {
+            ui.label(if self.b.is_some() {
+                t.perime
+            } else {
+                t.attente
+            });
+        }
+        if ui.button(t.rejouer).clicked() {
+            self.demander(&ctx, self.derniere_cible.clone(), true);
+        }
+        ui.separator();
+        ui.strong(t.historique);
+        for (n, (chemin, a)) in self.suivi.anciens.iter().enumerate() {
+            ui.push_id(n, |ui| {
+                ui.label(format!("{} · {}", a.date, verdict(a.bilan.etat)));
+                if ui
+                    .selectable_label(self.suivi.base == Some(n), t.reprendre)
+                    .clicked()
+                {
+                    self.plan = a.plan.clone();
+                    self.suivi.base = Some(n);
+                    self.points = a.bilan.reperes.map_or([None; 2], |ab| ab.map(Some));
+                }
+                if ui.small_button(t.ouvrir_dossier).clicked()
+                    && let Err(e) = plateforme::ouvrir_dossier(chemin)
+                {
+                    self.message = e
+                }
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ccraft_coeur::decoder_png;
+    fn source(f: &str, c: &Partage) -> Source {
+        Source::fichier(&Path::new("../essai/recette").join(f), c).unwrap()
+    }
+    fn essai() -> (PathBuf, Partage, Atelier) {
+        let dir =
+            std::env::temp_dir().join(format!("recette-{}-{}", std::process::id(), maintenant()));
+        fs::create_dir_all(&dir).unwrap();
+        let c = Partage::depuis(Ok(dir.join("configuration.json")));
+        let mut a = Atelier::nouveau(source("reference.png", &c), &c);
+        a.plan.zones.push(Zone {
+            cadre: RectPx {
+                x: 40,
+                y: 224,
+                largeur: 520,
+                hauteur: 60,
+            },
+            regle: Regle::Geometrie,
+            tolerance: 2,
+        });
+        a.observer(source("livraison.png", &c));
+        (dir, c, a)
+    }
+    fn calculer(a: &mut Atelier) {
+        let b = &a.b.as_ref().unwrap().image;
+        a.revue = Some(verifier(&a.a.image, b, &a.plan).unwrap());
+    }
+    #[test]
+    fn le_ticket_distingue_le_mouvement_global_du_defaut_et_rejoue_la_correction() {
+        let (d, c, mut a) = essai();
+        calculer(&mut a);
+        let b = &a.revue.as_ref().unwrap().bilan;
+        assert_eq!(b.etat, Etat::Ecart);
+        assert_eq!(b.translation, [0, 24]);
+        assert_eq!(b.mesures[0].observe.unwrap().y, 236);
+        a.garder(&c).unwrap();
+        let p = a.suivi.anciens[0].0.clone();
+        let avant = fs::read(p.join("reference.png")).unwrap();
+        let t = fs::read_to_string(p.join("ticket.md")).unwrap();
+        assert!(t.contains("+36 px") && t.contains("+12 px"));
+        a.observer(source("correction.png", &c));
+        assert!(a.exporter(&c, &d).is_err());
+        calculer(&mut a);
+        assert_eq!(a.revue.as_ref().unwrap().bilan.etat, Etat::Conforme);
+        a.garder(&c).unwrap();
+        assert_eq!(a.suivi.anciens.len(), 2);
+        assert_eq!(fs::read(p.join("reference.png")).unwrap(), avant);
+        fs::write(p.join("observation.png"), b"abc").unwrap();
+        assert_eq!(
+            Suivi::charger(&c, &a.empreinte, entier(&a.a.image))
+                .anciens
+                .len(),
+            1
+        );
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn les_deux_prises_du_rapport_cachent_les_informations_privees() {
+        let (d, c, mut a) = essai();
+        a.plan.calage = Calage::Manuel([0, 24]);
+        a.plan.zones.push(Zone {
+            cadre: RectPx {
+                x: 460,
+                y: 149,
+                largeur: 80,
+                hauteur: 36,
+            },
+            regle: Regle::Confidentielle,
+            tolerance: 0,
+        });
+        calculer(&mut a);
+        let dir = a.exporter(&c, &d).unwrap();
+        for nom in ["reference.png", "observation.png", "ecarts.png"] {
+            let i = decoder_png(&fs::read(dir.join(nom)).unwrap())
+                .unwrap()
+                .image;
+            assert_eq!(i.pixel(482, 165), [27, 30, 42, 255]);
+        }
+        let mut profils = c.profils();
+        profils.actif = ccraft_coeur::CONFIDENTIEL;
+        c.enregistrer_les_profils(&profils).unwrap();
+        assert!(a.exporter(&c, &d).is_err());
+        assert!(a.garder(&c).is_err());
+        assert!(!racine(&c, &a.empreinte).unwrap().exists());
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn annuler_ou_perdre_une_cible_invalide_la_preuve() {
+        let (d, c, mut a) = essai();
+        a.plan.calage = Calage::Manuel([0, 24]);
+        calculer(&mut a);
+        let ctx = egui::Context::default();
+        a.demander(&ctx, None, false);
+        a.recevoir(None, &c, &ctx);
+        assert!(a.revue.is_none() && a.b.is_none());
+        assert!(a.garder(&c).is_err());
+        let cible = Cible {
+            id: "1".into(),
+            pid: 1,
+            titre: String::new(),
+            application: String::new(),
+            cadre: [0., 0., 600., 364.],
+        };
+        assert!(prendre(cible).is_err());
+        a.recevoir(Some(Err(tr().recette.limite.into())), &c, &ctx);
+        assert!(a.incident.is_some() && a.revue.is_none());
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn le_zoom_de_lecture_ne_remplace_pas_un_etalonnage() {
+        let (d, c, mut a) = essai();
+        a.plan.echelles[1] = 1.25;
+        a.zoom = 3.;
+        a.observer(source("correction.png", &c));
+        assert_eq!(a.plan.echelles[1], 1.25);
+        a.densite_observation = Some(2.);
+        let suivant = source("livraison.png", &c);
+        let k = echelle(&suivant.image);
+        a.observer(suivant);
+        assert_eq!(a.plan.echelles[1], k);
+        assert!(a.revue.is_none());
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn echec_sans_rapport_partiel_ni_remplacement() {
+        let dir = std::env::temp_dir().join(format!("recette-{}", maintenant()));
+        assert!(
+            dossier_neuf(&dir, |p| {
+                fs::write(p.join("a"), b"a")?;
+                Err(std::io::Error::other("x"))
+            })
+            .is_err()
+        );
+        assert!(!dir.exists());
+        dossier_neuf(&dir, |p| fs::write(p.join("a"), b"a")).unwrap();
+        assert!(dossier_neuf(&dir, |_| Ok(())).is_err());
+        assert_eq!(fs::read(dir.join("a")).unwrap(), b"a");
+        fs::remove_dir_all(dir).unwrap()
+    }
+}

@@ -41,6 +41,34 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Épingles et recette graphique · issues 180 à 191**
+
+1. Ouvre `essai/capture.json`. Avec ⌘ + K sur Mac ou Ctrl + K ailleurs,
+   cherche « recette ». Trace un cadre autour de la ligne d’erreur et
+   clique sur **Épingler la sélection**. Vérifie que le numéro masqué
+   reste illisible. Depuis la bibliothèque, essaie aussi le clic droit.
+2. Coche **Barre flottante**, essaie le volet, les contours et
+   l’alternance. Reviens à **Image** pour déplacer l’épingle. Enregistre
+   le groupe, ferme-le, puis restaure-le. Si une fenêtre externe est
+   disponible, attache l’épingle et déplace la fenêtre. Une prise reste
+   volontaire avec **Capturer cette fenêtre**.
+3. Ferme le groupe. Ouvre `essai/recette/reference.png` dans l’éditeur
+   puis relance « recette ». Choisis **Ouvrir une observation…** et
+   sélectionne `essai/recette/livraison.png`. Dans **Zones**, saisis
+   x = 40, y = 224, largeur = 520 et hauteur = 60. Choisis **Géométrique**,
+   tolérance 2, puis **Ajouter la règle** et **Vérifier**.
+4. Le bouton a bougé de 36 px vers le bas. Le reste de la fenêtre a bougé
+   de 24 px. L’écart local de **12 px** dépasse la tolérance. Vérifie
+   **Preuve**, **Copier le ticket** et **Exporter les preuves…**.
+   Clique sur **Conserver ce contrôle**.
+5. Ouvre `essai/recette/correction.png` comme nouvelle observation,
+   puis clique sur **Vérifier**. Le résultat doit indiquer **Conforme**
+   et **Corrigé**. Conserve-le et vérifie que les deux dossiers existent.
+6. Ajoute une zone **Confidentielle** sur un autre détail. La preuve
+   précédente doit disparaître. Après vérification, contrôle l’aplat
+   dans les trois PNG exportés. Une zone **Ignorée** reste visible.
+   Le profil **Confidentiel** interdit cet atelier.
+
 **Extraire des données · issues 168 à 179**
 
 1. Ouvre `essai/commandes/commande-1.json` dans l’éditeur. Appuie sur ⌘ + K

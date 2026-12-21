@@ -70,6 +70,7 @@ mod natif;
 mod pile;
 mod plateforme;
 mod raccourci;
+mod recette;
 mod reglages;
 mod rendu;
 mod selection;
