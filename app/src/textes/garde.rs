@@ -58,6 +58,7 @@ const PERMISES: &[&str] = &[
     ", speed={}, bezier={}",
     ", style={}",
     "getoption decoration:dim_special",
+    "getoption input:touchpad:disable_while_typing",
     "hl.config({{decoration={{dim_special=0}}}}) {}",
     "hl.animation({{leaf={}, enabled=false}})",
     "local p=hl.get_cursor_pos() {} hl.dispatch(hl.dsp.cursor.move({{x=p.x, y=p.y}}))",

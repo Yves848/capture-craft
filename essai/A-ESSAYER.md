@@ -6,6 +6,17 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Déplacer la zone avec Espace, sous Linux · #241
+
+Sur un portable sous Hyprland, au **pavé tactile**, sans souris branchée :
+
+1. Capture une zone. Une fois les outils affichés, tiens **Espace** et glisse : la zone suit le
+   doigt, à la même taille. Relâche : les outils reviennent contre elle.
+2. Presse **Échap**, puis relance une capture. Pendant que tu traces, tiens **Espace** : la zone
+   suit au lieu de grandir. Relâche Espace : le tracé reprend.
+3. Ferme la capture, puis tape du texte ailleurs en posant la paume sur le pavé : le pointeur ne
+   doit pas bouger, comme avant.
+
 ## Montrer en direct · #228 à #239
 
 1. Dans la **Bibliothèque**, clique sur l’écran à droite du viseur, ou

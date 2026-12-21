@@ -282,6 +282,10 @@ class Banc:
             self._geste(f"touche {code} 0")
             self._geste(f"modificateurs {masque}")
 
+    def enfoncer(self, touche, oui):
+        """Tient `touche`, ou la relâche."""
+        self._geste(f"touche {TOUCHES[touche]} {int(oui)}")
+
     def tenir(self, modificateur, oui):
         code, bit = MODIFICATEURS[modificateur]
         self._geste(f"touche {code} {int(oui)}")
