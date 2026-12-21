@@ -1211,6 +1211,7 @@ mod tests {
             rognage: None,
             illustration: None,
             cotes: vec![],
+            objets: Default::default(),
             reperes: None,
         }
     }

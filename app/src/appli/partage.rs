@@ -237,7 +237,7 @@ fn reperes(doc: &Document, alertes: &mut Alertes) -> Vec<Rect> {
     let e = doc.emprise();
     let decalage = Pos2::new(e.x as f32, e.y as f32) - garde.min;
     let mut masques = Vec::new();
-    for a in &doc.annotations {
+    for a in doc.pile_visible() {
         if let Annotation::Masque { zone, motif } = a {
             let visible = rect(zone.englobant()).intersect(garde);
             if visible.is_positive() {
@@ -285,7 +285,7 @@ fn deja_couverte(encre: RectPx, dimensions: Vec2, doc: &Document) -> bool {
         return false;
     };
     // Une annotation écrite par-dessus un masque peut porter un nouveau secret.
-    let dessus = doc.annotations.iter().any(|a| {
+    let dessus = doc.pile_visible().any(|a| {
         !matches!(a, Annotation::Masque { .. })
             && a.boite().is_some_and(|b| {
                 Rect::from_min_size(Pos2::new(b.x, b.y), Vec2::new(b.largeur, b.hauteur))

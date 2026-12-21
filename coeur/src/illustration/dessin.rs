@@ -154,7 +154,7 @@ pub fn svg(d: &Document) -> Result<String, String> {
         zone.largeur, zone.hauteur, zone.largeur, zone.hauteur
     );
     i.primitives(d, |p| p.svg(&mut sortie, zone));
-    for a in &d.annotations {
+    for a in d.pile_visible() {
         let Annotation::Masque {
             zone: ZoneMasque::Rectangle(z),
             motif: GenreMasque::Aplat { couleur },

@@ -34,6 +34,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   fichier ou du presse-papiers. Vérifie chaque cible, puis rapproche les consignes
   et les ajouts manuels du README avant de produire un autre dossier (#103 à #105).
 
+- Dans l’éditeur, règle l’outil ou la sélection et corrige directement les bulles.
+  Nomme, cache, verrouille, groupe et ordonne les annotations. Repère les masques
+  sans les retirer. Les propriétés des objets sont enregistrées en version 11 du
+  document et prises en compte par `ccraft` (#160 à #162).
+- Trouve les actions avec ⌘ + K ou Ctrl + K. Organise les panneaux dans six espaces,
+  retrouve leur disposition par écran et passe en mode Concentration avec F10
+  (#163 à #167).
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

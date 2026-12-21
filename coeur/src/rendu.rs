@@ -219,7 +219,8 @@ fn rendre_avec(
     // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
     // ce qui suit le voile s'y dessine aussi, masques compris : ce qu'un masque y détruit,
     // une loupe ne le lit pas davantage.
-    let annotations = &document.annotations;
+    let visibles = document.annotations_visibles();
+    let annotations = visibles.as_ref();
     let mut sans_voile: Option<Pixmap> = None;
     for (i, annotation) in annotations.iter().enumerate() {
         let en_dire = |raison: String| {
@@ -998,6 +999,7 @@ mod tests {
             rognage: None,
             illustration: None,
             cotes: vec![],
+            objets: Default::default(),
             reperes: None,
         }
     }

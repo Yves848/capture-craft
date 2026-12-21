@@ -214,6 +214,7 @@ use crate::textes;
 use crate::volante::Volante;
 use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 
+mod espaces;
 pub(crate) mod partage;
 mod profils;
 pub mod sur_l_ecran;
@@ -405,6 +406,7 @@ enum SuiteDuDialogue {
 }
 
 pub struct Appli {
+    poste: espaces::Poste,
     contexte: egui::Context,
     controle_en_cours: Arc<std::sync::Mutex<()>>,
     /// La fenêtre où il se dessine : la sienne, ou celle de l'écran figé.
@@ -524,6 +526,7 @@ impl Appli {
                 .unwrap_or(&theme),
         );
         Appli {
+            poste: espaces::Poste::ouvrir(&configuration),
             contexte: ctx.clone(),
             controle_en_cours: Arc::default(),
             fenetre,
@@ -774,6 +777,7 @@ impl Appli {
                 let mut capture =
                     Capture::nouvelle(ouvert, depuis, self.rendeur.prochaine_generation());
                 capture.volante = en_memoire;
+                self.poste.nouveau_document();
                 if let Some((zone, prive)) = revision {
                     capture.prise = zone;
                     capture.confidentielle = prive;
@@ -2376,15 +2380,19 @@ impl Appli {
                 reglable,
                 Reglable::Masque | Reglable::Projecteur | Reglable::Tampon
             ) {
+                let mut valeurs = choisies.iter().filter_map(espaces::couleur_selection);
+                let actuelle = if choisies.is_empty() {
+                    Some(self.reglages.couleur)
+                } else {
+                    valeurs.next().filter(|v| valeurs.all(|autre| autre == *v))
+                };
                 couleur = Some(Section::sans_titre(Reglage::Couleurs {
                     cle: COULEUR,
                     couleurs: palette()
                         .iter()
                         .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
                         .collect(),
-                    choisie: palette()
-                        .iter()
-                        .position(|(_, c)| *c == self.reglages.couleur),
+                    choisie: palette().iter().position(|(_, c)| Some(*c) == actuelle),
                 }));
             }
             style = self.sections_de_style(reglable, &choisies, zone);
@@ -3522,37 +3530,21 @@ impl Appli {
         self.appliquer(ctx, evenements);
     }
 
-    /// Le tiroir de la bibliothèque, à gauche sous les barres — issue #15. Il glisse en
-    /// s'ouvrant et en se fermant ; on l'élargit, ou on le referme, en tirant son bord.
-    fn tiroir(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let j = apparence::jetons();
+    /// L'ancrage et les dimensions sont gérés avec les autres panneaux.
+    fn contenu_bibliotheque(&mut self, ui: &mut egui::Ui) {
         let ouverte = self
             .capture
             .as_ref()
             .and_then(Capture::visible)
             .map(Path::to_path_buf);
-        let mut ouvert = self.tiroir_ouvert;
-        egui::Panel::left("tiroir-de-la-bibliotheque")
-            .default_size(LARGEUR_DU_TIROIR)
-            .size_range(LARGEUR_DU_TIROIR_MIN..=LARGEUR_DU_TIROIR_MAX)
-            // Fermé, il ne laisse pas de poignée au bord de la fenêtre : un trait commencé
-            // au bord gauche de la toile le rouvrirait.
-            .drag_to_open(false)
-            .frame(Frame::new())
-            .show_separator_line(false)
-            .show_collapsible(ui, &mut ouvert, |ui| match &mut self.tiroir {
-                Ok(tiroir) => {
-                    tiroir.titre_de_la_fenetre(&self.titre);
-                    tiroir.montrer_l_ouverte(ouverte.as_deref());
-                    tiroir.afficher_en_tiroir(ui);
-                }
-                Err(e) => sans_bibliotheque(ui, &j, e),
-            });
-        // Refermé en tirant son bord.
-        if ouvert != self.tiroir_ouvert {
-            self.basculer_le_tiroir(&ctx);
-        }
+        match &mut self.tiroir {
+            Ok(tiroir) => {
+                tiroir.titre_de_la_fenetre(&self.titre);
+                tiroir.montrer_l_ouverte(ouverte.as_deref());
+                tiroir.afficher_en_tiroir(ui);
+            }
+            Err(e) => sans_bibliotheque(ui, &apparence::jetons(), e),
+        };
     }
 
     /// Le tiroir des tampons, à droite sous les barres (issue #53) : ouvert tant que l'outil
@@ -3708,9 +3700,7 @@ impl Appli {
     }
 
     fn basculer_le_tiroir(&mut self, ctx: &egui::Context) {
-        self.tiroir_ouvert = !self.tiroir_ouvert;
-        let ouvert = self.tiroir_ouvert;
-        ctx.data_mut(|d| d.insert_temp(id_du_tiroir(), ouvert));
+        self.basculer_panneau(espaces::Volet::Bibliotheque, ctx);
     }
 
     /// Ce que le tiroir a demandé et dit à cette passe.
@@ -4540,6 +4530,24 @@ impl Appli {
         }
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
         // déplacement. Une annotation tournée, choisie seule, montre son corps tourné.
+        if self.poste.reperer && !sur_l_ecran && !self.poste.concentration {
+            for a in edition
+                .document()
+                .annotations
+                .iter()
+                .filter(|a| a.est_un_masque())
+            {
+                if let Some(b) = a.boite() {
+                    let r = Rect::from_min_size(
+                        cadre.min + Vec2::new(b.x, b.y) * s,
+                        Vec2::new(b.largeur, b.hauteur) * s,
+                    )
+                    .expand(3.);
+                    peintre.rect_stroke(r, 3., Stroke::new(4., Color32::BLACK), StrokeKind::Middle);
+                    peintre.rect_stroke(r, 3., Stroke::new(2., j.reussite), StrokeKind::Middle);
+                }
+            }
+        }
         let gabarit_seul = match (edition.selection(), capture.demande.as_ref()) {
             ([i], Some(d)) => gabarit_de(d, &[*i]).filter(|g| g.angle != 0.0),
             _ => None,
@@ -5258,6 +5266,7 @@ impl Appli {
         if self.nouveau_theme.is_none()
             && self.personnalisation.is_none()
             && self.choix_du_depot.is_none()
+            && !self.clavier_espace(&ctx)
         {
             self.clavier(&ctx);
         }
@@ -5265,24 +5274,28 @@ impl Appli {
         // La barre et les colonnes se posent sur le fond de la fenêtre ; la toile, plus sombre,
         // s'y creuse (ADR 0067). La barre est aussi la barre de titre, sous les trois systèmes.
         flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
-        let barre = self.barre(&ctx);
-        let mut evenements = Vec::new();
-        egui::Panel::top("outils")
-            .exact_size(chrome::HAUTEUR_DE_TETE)
-            .show_separator_line(false)
-            .frame(Frame::new())
-            .show(ui, |ui| {
-                evenements = chrome::dessiner_la_barre(ui, &barre).evenements;
-            });
-        self.appliquer(&ctx, evenements);
+        if !self.poste.concentration {
+            let barre = self.barre(&ctx);
+            let mut evenements = Vec::new();
+            egui::Panel::top("outils")
+                .exact_size(chrome::HAUTEUR_DE_TETE)
+                .show_separator_line(false)
+                .frame(Frame::new())
+                .show(ui, |ui| {
+                    evenements = chrome::dessiner_la_barre(ui, &barre).evenements;
+                });
+            self.appliquer(&ctx, evenements);
+        }
         self.suivre_le_masquage();
-        self.tiroir(ui);
-        self.tiroir_des_tampons(ui);
-        self.panneau_du_masquage(ui);
+        self.afficher_espaces(ui);
+        if !self.poste.concentration {
+            self.tiroir_des_tampons(ui);
+            self.panneau_du_masquage(ui);
+        }
         let toile = ui.available_rect_before_wrap();
         flottant::poser_la_toile(ui.painter(), toile, toile.left() > ui.max_rect().left());
         // Sans capture, la rangée d'état n'aurait rien à dire.
-        if self.capture.is_some() {
+        if self.capture.is_some() && !self.poste.concentration {
             egui::Panel::bottom("etat")
                 .exact_size(flottant::HAUTEUR_ETAT)
                 .show_separator_line(false)
@@ -5292,7 +5305,9 @@ impl Appli {
         egui::CentralPanel::default()
             .frame(Frame::new())
             .show(ui, |ui| self.toile(ui));
-        self.reglages_sur_la_toile(&ctx);
+        if !self.poste.concentration {
+            self.reglages_sur_la_toile(&ctx);
+        }
         self.suivre_le_tiroir();
         self.suivre_les_tampons(&ctx);
         self.bandeau(&ctx);
@@ -5302,6 +5317,7 @@ impl Appli {
         self.dialogue_du_nouveau_theme(&ctx);
         self.dialogue_des_profils(&ctx);
         self.choisir_le_depot(&ctx);
+        self.terminer_espace(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
         !self.fermer
@@ -5987,12 +6003,12 @@ mod tests {
             .visible
     }
 
-    fn sans_configuration() -> Partage {
+    pub(super) fn sans_configuration() -> Partage {
         Partage::depuis(Err("pas de configuration".into()))
     }
 
     /// Une flèche tracée dans la capture ouverte, comme à la souris.
-    fn annoter(appli: &mut Appli) {
+    pub(super) fn annoter(appli: &mut Appli) {
         let edition = &mut appli.capture.as_mut().unwrap().edition;
         edition.appuyer(
             Outil::Fleche,
@@ -6909,7 +6925,7 @@ mod tests {
             .unwrap()
     }
 
-    fn editeur(nom: &str, configuration: Partage) -> (Appli, PathBuf) {
+    pub(super) fn editeur(nom: &str, configuration: Partage) -> (Appli, PathBuf) {
         let racine = dossier(nom);
         let safari = ranger(&racine, 5, "Safari");
         let appli = Appli::new(
@@ -7518,6 +7534,48 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    #[test]
+    fn les_touches_de_la_palette_restent_dans_la_palette_et_echap_rend_la_vue() {
+        let mut b = Banc::ouvrir("clavier-espaces");
+        b.elargir(780.);
+        annoter(&mut b.appli);
+        b.appli.choisir_outil(Outil::Selection);
+        b.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .edition
+            .selectionner(Some(0));
+        let avant = b.capture().edition.document().clone();
+        let ouvrir = |b: &mut Banc| {
+            b.passe(vec![touche(Key::K, true, Modifiers::COMMAND)]);
+            b.passe(vec![touche(Key::K, false, Modifiers::COMMAND)]);
+            b.passe(vec![]);
+            assert!(b.texte(super::tr().espaces.clavier).is_some());
+        };
+        ouvrir(&mut b);
+        b.touche(Key::ArrowDown);
+        b.touche(Key::ArrowUp);
+        b.touche(Key::Delete);
+        b.touche(Key::Escape);
+        b.passe(vec![]);
+        assert!(b.texte(super::tr().espaces.clavier).is_none());
+        assert_eq!(b.capture().edition.selection(), [0]);
+        assert_eq!(b.capture().edition.document(), &avant);
+        ouvrir(&mut b);
+        b.passe(vec![Event::Text(super::tr().espaces.concentration.into())]);
+        b.touche(Key::Enter);
+        assert!(b.appli.poste.concentration);
+        b.touche(Key::Escape);
+        assert!(!b.appli.poste.concentration);
+        b.touche(Key::F10);
+        assert!(b.appli.poste.concentration);
+        b.touche(Key::F10);
+        assert!(!b.appli.poste.concentration);
+        assert_eq!(b.capture().edition.selection(), [0]);
+        assert_eq!(b.capture().edition.document(), &avant);
     }
 
     /// `Ctrl+=` et `Ctrl+-` arrivent à l'éditeur : ils changent l'échelle de la toile, de

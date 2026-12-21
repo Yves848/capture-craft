@@ -75,6 +75,13 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0069](0069-controle-du-partage.md) | Vérification du partage et session confidentielle | retenu pour essai | 2026-12-20 |
 | [0070](0070-comparaisons-et-essais-visuels.md) | Comparaisons et essais visuels | retenu pour essai | 2026-12-20 |
 | [0071](0071-revisions-de-guides.md) | Stockage privé et approbation des guides | retenu pour essai | 2026-12-20 |
+| [0072](0072-illustrations.md) | L’illustration autonome ne reprend aucun pixel de la capture | retenu pour essai | 2026-12-21 |
+| [0073](0073-maquettes.md) | Une proposition graphique reste distincte de l’observation | retenu pour essai | 2026-12-21 |
+| [0074](0074-defilement.md) | Un pixel défilant garde sa position et sa prise | retenu pour essai | 2026-12-21 |
+| [0075](0075-mesures.md) | Mesurer dans les coordonnées de la prise protégée | retenu pour essai | 2026-12-21 |
+| [0076](0076-studio.md) | Une composition privée lie des rendus protégés et leurs versions | retenu pour essai | 2026-12-21 |
+| [0077](0077-catalogue-prive.md) | Séparer le classement privé de l’index reconstructible | retenu pour essai | 2026-12-21 |
+| [0078](0078-espaces-et-objets.md) | Les propriétés suivent le document, les panneaux suivent l’écran | retenu pour essai | 2026-12-21 |
 
-<!-- Dernier numéro attribué : 71 -->
+<!-- Dernier numéro attribué : 78 -->
 

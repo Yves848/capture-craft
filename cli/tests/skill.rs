@@ -967,3 +967,67 @@ fn bibliotheque_sans_ecran_ni_divulgation_plan_revocable_et_reclassement() {
     commande("inventaire", &["--limite", "0"], 2);
     fs::remove_dir_all(&racine).unwrap();
 }
+
+#[test]
+fn les_objets_caches_disparaissent_du_png_et_jamais_les_masques() {
+    use ccraft_coeur::{Document, ObjetAnnotation, aplatir};
+    let dossier = std::env::temp_dir().join(format!("ccraft-objets-{}", std::process::id()));
+    fs::create_dir_all(&dossier).unwrap();
+    let modele = Document::lire(include_str!("../../essai/capture.json")).unwrap();
+    let png = include_bytes!("../../essai/capture.png");
+    let (mut d, _) = Document::nouveau("capture.png", png).unwrap();
+    fs::write(dossier.join("capture.png"), png).unwrap();
+    d.annotations = [0, 4, 6, 16, 11]
+        .map(|i| modele.annotations[i].clone())
+        .into();
+    let mut attendue = d.clone();
+    attendue.annotations = [2, 4].map(|i| d.annotations[i].clone()).into();
+    for i in [0, 1, 3] {
+        d.objets.insert(
+            i,
+            ObjetAnnotation {
+                nom: format!("Nom privé {i}"),
+                cache: true,
+                groupe: Some(5),
+                ..Default::default()
+            },
+        );
+    }
+    d.objets.entry(4).or_default().verrouille = true;
+    assert_eq!(d.version(), 11);
+    assert_eq!(Document::lire(&d.ecrire()).unwrap(), d);
+    let doc = dossier.join("objets.json");
+    let sortie = dossier.join("visible.png");
+    let rendre = |d: &Document| {
+        fs::write(&doc, d.ecrire()).unwrap();
+        ccraft(&[
+            "rendre",
+            doc.to_str().unwrap(),
+            "--sortie",
+            sortie.to_str().unwrap(),
+        ])
+    };
+    let r = rendre(&d);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert_eq!(
+        fs::read(&sortie).unwrap(),
+        encoder_png(&aplatir(&attendue, png).unwrap().image).unwrap()
+    );
+    assert!(!String::from_utf8_lossy(&r.stdout).contains("Nom privé"));
+    fs::remove_file(&sortie).unwrap();
+    for i in [2, 28] {
+        let mut fautif = d.clone();
+        fautif.objets.entry(i).or_default().cache = true;
+        assert!(!rendre(&fautif).status.success());
+        assert!(!sortie.exists());
+    }
+    let mut json: Value = serde_json::from_str(&d.ecrire()).unwrap();
+    json["version"] = 10.into();
+    assert!(Document::lire(&json.to_string()).is_err());
+    json["version"] = 11.into();
+    json["objets"]["1"]["cache"] = false.into();
+    assert!(Document::lire(&json.to_string()).is_err());
+    json["objets"]["1"]["groupe"] = 6.into();
+    assert!(Document::lire(&json.to_string()).is_err());
+    fs::remove_dir_all(dossier).unwrap();
+}

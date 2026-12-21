@@ -147,8 +147,7 @@ pub fn masques(doc: &Document) -> impl Iterator<Item = RectPx> + '_ {
     })
 }
 pub fn cibles(doc: &Document) -> impl Iterator<Item = Point> + '_ {
-    doc.annotations
-        .iter()
+    doc.pile_visible()
         .filter(|a| !a.est_un_masque())
         .filter_map(crate::actualisation::cible)
 }
@@ -229,7 +228,7 @@ impl Illustration {
                 &d.origine.sha256,
                 d.origine.largeur,
                 d.origine.hauteur,
-                &d.annotations,
+                d.annotations_visibles().as_ref(),
                 &d.cadre,
                 d.rognage,
                 copie,

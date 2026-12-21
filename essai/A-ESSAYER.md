@@ -41,6 +41,41 @@ y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
 
+**Objets et espaces de travail · issues 160 à 167**
+
+1. Ouvre `essai/capture.json`. Choisis **Documentation** dans le menu sous
+   les outils. Les six masques sont séparés des 19 autres annotations.
+   Clique sur leur nombre pour les repérer. Vérifie que le contour vert
+   reste absent de l’aperçu de partage.
+2. Filtre les objets avec « Relance ». Sélectionne la bulle, change son texte
+   et son nom puis clique sur **Appliquer**. Vérifie la taille et la couleur.
+   Retire le filtre. Le cadenas protège « Titre de l’exemple ». L’œil retire
+   une annotation du rendu, son texte reste dans le document privé.
+3. Choisis « Erreur de commande ». « Point de départ » doit suivre quand tu
+   déplaces le groupe. Essaie **Dissocier**, Maj + clic, **Grouper** et **Ordre**.
+   Pour une répartition à vides égaux, choisis au moins trois objets ou groupes.
+   Annule puis rétablis. Enregistre une copie et rouvre-la pour vérifier les noms.
+4. Avec ⌘ + K sur Mac ou Ctrl + K ailleurs, tape « reperer », puis essaie les
+   flèches, Entrée et Échap. Cherche « ajuster » pour revoir l’image entière.
+   En anglais, essaie « mask » et « fit ». La palette signale les commandes
+   indisponibles.
+5. Avec le menu **•••** du panneau, essaie le bas et les deux côtés, agrandis
+   ou réduis le panneau. Le titre propose les autres panneaux au même endroit.
+   Réduis la fenêtre, puis agrandis-la. Change d’espace et reviens. En profil
+   ordinaire, vérifie aussi la reprise après réouverture et sur un second écran.
+   **Réinitialiser cet espace** ne change que cet espace sur cet écran.
+6. Zoome, sélectionne une annotation et appuie sur **F10**. Reviens avec F10,
+   le bouton de sortie ou Échap. Compare le cadrage et la sélection. Sur un Mac
+   dont les touches pilotent le son, utilise Fn + F10.
+7. L’espace **Confidentiel** présente les contrôles de protection. Vérifie
+   l’indication du profil réel. Active le **profil** Confidentiel puis reviens
+   à Express. La capture demeure protégée et la disposition n’est plus écrite
+   sur disque pendant cette session confidentielle.
+
+Pour reprendre les autres essais, rouvre le document fourni sans enregistrer
+les retouches de cette prise. Les validations de la maquette et de l’illustration
+dépendent de la version de travail.
+
 **Premier tour avec les fichiers fictifs**
 
 1. Ouvre `essai/capture.json` dans l’éditeur. Appuie sur J pour changer de profil,

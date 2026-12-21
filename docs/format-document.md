@@ -20,6 +20,7 @@ l'[ADR 0005](adr/0005-le-document-d-une-capture-annotee.md) ; le code qui le lit
 | 8 | Les profils de [flèche](#la-flèche) effilé et ouvert, `profil` | **figée** par la 0.13.0 |
 | 9 | Les profils de [flèche](#la-flèche) élégant et chevron, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | **figée** par la 0.14.0 |
 | 10 | Le [rognage](#le-rognage--version-10), `rognage` : la part de la capture qui reste ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md)) | **figée** par la 0.16.0 |
+| 11 | Les illustrations, les cotes et les [propriétés des objets](#les-propriétés-des-objets--version-11) | ouverte |
 
 **Un document s'écrit dans la plus ancienne version qui contient tout ce qu'il emploie** : un
 document qui n'emploie rien de la version 2 s'écrit en version 1, et la 0.1.0 le lit ; dès
@@ -30,7 +31,7 @@ une rotation, une bulle d'une autre forme ou d'une autre queue, bordée ou ombr�
 centrées ou à droite, une loupe reliée à son détail ou des repères, en version 5 ; un tampon,
 en version 6 ; une ombre ailleurs que sous une bulle, en version 7. Un profil de flèche
 effilé ou ouvert demande la version 8 ; élégant ou chevron, la version 9. Un rognage demande la
-version 10 et une illustration la version 11. Ces éléments retirés, il
+version 10. Les illustrations, les cotes et les propriétés des objets demandent la version 11. Ces éléments retirés, il
 revient à la version de ce qu'il emploie encore. Un lecteur lit toutes les versions qu'il
 connaît, refuse une version plus récente en le disant, et refuse un document qui emploie ce
 que sa version déclarée n'a pas — une étape dans un document de version 1, une flèche
@@ -100,6 +101,40 @@ document écrit par `ccraft nouveau`, ou ouvert sur une image quelconque, n'en a
 La provenance reste dans le document, que la bibliothèque range à l'écart de l'image
 qu'on partage ([ADR 0011](adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md)) :
 le titre d'une fenêtre peut être aussi confidentiel que ce qu'elle montre.
+
+## Les propriétés des objets — version 11
+
+Le champ facultatif `objets` décrit les annotations que l’éditeur a nommées,
+cachées, verrouillées ou groupées. Chaque clé est le rang dans `annotations`,
+compté à partir de zéro, **masques compris**. La pile se dessine du premier
+au dernier rang. Le panneau Objets présente au premier rang ce qui est devant.
+
+Pour un document dont les deux premières annotations sont une flèche et une
+étape, ce fragment les associe et nomme la flèche.
+
+```json
+"objets": {
+  "0": { "nom": "Relance", "groupe": 1 },
+  "1": { "groupe": 1 }
+}
+```
+
+| Propriété | Valeur si absente | Effet |
+|---|---|---|
+| `nom` | chaîne vide | Nom dans l’éditeur, au plus 96 caractères sans caractère de contrôle. |
+| `cache` | `false` | Si vrai, l’annotation reste dans le fichier et disparaît de l’image, y compris dans les loupes. |
+| `verrouille` | `false` | Si vrai, l’éditeur empêche la sélection et la modification jusqu’au déverrouillage. |
+| `groupe` | aucun | Entier de 1 à 4 294 967 295 partagé par au moins deux annotations. |
+
+Un groupe a la même visibilité et le même verrouillage pour tous ses membres.
+Le lecteur refuse les groupes incohérents, les rangs absents et toute entrée qui
+désigne un **masque**. Cacher un objet ne supprime aucune donnée du fichier et
+ne protège aucun pixel de l’original. Seul un masque protège ces pixels dans
+l’image aplatie. Les repères et le nom des objets ne sont jamais dessinés.
+
+En modifiant l’ordre ou en supprimant des annotations à la main, reporte les
+clés vers les nouveaux rangs. Retire le groupe d’un membre resté seul. Le champ
+`objets` vide est omis à l’écriture. Voir [ADR 0078](adr/0078-espaces-et-objets.md).
 
 ## Les annotations
 

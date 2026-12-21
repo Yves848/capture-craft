@@ -12,6 +12,23 @@
     "application": "Bureau factice",
     "fenetre": "Essai des profils Ticket et Documentation"
   },
+  "objets": {
+    "16": {
+      "nom": "Erreur de commande",
+      "groupe": 1
+    },
+    "17": {
+      "nom": "Titre de l’exemple",
+      "verrouille": true
+    },
+    "18": {
+      "nom": "Point de départ",
+      "groupe": 1
+    },
+    "21": {
+      "nom": "Relance"
+    }
+  },
   "annotations": [
     {
       "type": "projecteur",

@@ -20,6 +20,7 @@ pub(crate) fn image_protegee(
     copie.cotes.clear();
     copie.cadre = None;
     copie.annotations.retain(Annotation::est_un_masque);
+    copie.objets.clear();
     for a in &mut copie.annotations {
         if let Annotation::Masque { motif, .. } = a {
             *motif = GenreMasque::Aplat {

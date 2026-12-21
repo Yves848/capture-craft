@@ -91,9 +91,9 @@ pub use detachement::Detachee;
 pub use detourage::{Detourage, TOLERANCE_PAR_DEFAUT, decouper, detourer};
 pub use document::{
     Alignement, Annotation, Document, FORMAT, FormeDeBulle, GRAIN_MIN_PIXELISATION,
-    GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, Origine, Provenance, Queue,
-    REPERES_MAX, ROTATION_MAX, Reperes, Silhouette, TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque,
-    empreinte_sha256,
+    GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, ObjetAnnotation, Objets, Origine,
+    Provenance, Queue, REPERES_MAX, ROTATION_MAX, Reperes, Silhouette, TAILLE_MAX_TEXTE, Trace,
+    VERSION, ZoneMasque, empreinte_sha256,
 };
 pub use erreur::Erreur;
 pub use etape::FormeEtape;

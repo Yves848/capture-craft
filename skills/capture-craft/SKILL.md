@@ -73,6 +73,11 @@ L'image qui sort se range à côté de l'originale, sous son nom suivi de `-anno
    (`"profil": "ouvert"`) ; à `9` pour une flèche élégante (`"profil": "elegant"`) ou en
    chevron (`"profil": "chevron"`), les styles de CleanShot ; à `10` pour un rognage. Un
    document qui emploie ce que sa version n'a pas est refusé.
+   Sur un document existant, vérifie aussi `objets` dans `ccraft aide document`.
+   Conserve les propriétés des annotations de la version 11. Si tu modifies
+   la liste, mets les rangs à jour et respecte les groupes et les verrous.
+   Un objet caché reste dans le JSON privé. Ne cache jamais une annotation
+   pour protéger une information. Pose un masque et contrôle le PNG aplati.
 4. **`reperer` sur le document**, et regarde `vue.png` : il est rendu — masques posés —,
    sans son cadre, la grille par-dessus ; recadré, il montre ce qui en reste, et les chiffres
    de la grille restent ceux de l'image d'origine. Les flèches désignent-elles la bonne chose ? Un

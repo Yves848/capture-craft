@@ -75,6 +75,7 @@ impl Prise {
         if analyse {
             doc.illustration = None;
             doc.annotations.retain(Annotation::est_un_masque);
+            doc.objets.clear();
             // Même un masque pixelisé devient opaque pour la recherche.
             for objet in &mut doc.annotations {
                 if let Annotation::Masque { motif, .. } = objet {

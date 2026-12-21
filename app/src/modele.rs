@@ -15,6 +15,7 @@ use crate::mise_en_page::{self, Aimant, Axe, Bord, Gabarit, Poignee, Prise, Rapp
 use crate::styles::{Styles, outil_de, porte_une_ombre};
 
 pub use ccraft_coeur::Outil;
+pub mod objets;
 
 pub fn nom_outil(outil: Outil) -> &'static str {
     let o = &tr().outils;
@@ -921,6 +922,7 @@ fn nettoyer(contenu: &str) -> String {
 /// provenance ne change pas.
 #[derive(Clone, Debug, PartialEq)]
 struct Etat {
+    objets: ccraft_coeur::Objets,
     annotations: Vec<Annotation>,
     cadre: Option<Cadre>,
     suivant_choisi: Option<u32>,
@@ -973,6 +975,7 @@ impl Edition {
         let graine = document.annotations.len() as u32 + 1;
         Edition {
             enregistre: Etat {
+                objets: document.objets.clone(),
                 annotations: document.annotations.clone(),
                 cadre: document.cadre.clone(),
                 suivant_choisi: None,
@@ -1024,7 +1027,8 @@ impl Edition {
     }
 
     pub fn est_modifie(&self) -> bool {
-        self.document.annotations != self.enregistre.annotations
+        self.document.objets != self.enregistre.objets
+            || self.document.annotations != self.enregistre.annotations
             || self.document.cadre != self.enregistre.cadre
             || self.document.origine != self.enregistre.origine
             || self.document.reperes != self.enregistre.reperes
@@ -1041,6 +1045,7 @@ impl Edition {
         let avant = self.etat();
         self.document.origine = assemble.origine;
         self.document.annotations = assemble.annotations;
+        self.document.objets = assemble.objets;
         self.document.rognage = assemble.rognage;
         self.document.illustration = assemble.illustration;
         self.document.cotes = assemble.cotes;
@@ -1266,7 +1271,7 @@ impl Edition {
             Some(Geste::Rognage { .. }) => apercu.rognage = self.rognage_du_geste(),
             Some(geste) => {
                 if let Some(a) = self.annotation_du_geste(geste, reglages) {
-                    inserer(&mut apercu.annotations, a);
+                    objets::ajouter(&mut apercu, a);
                 }
             }
             None => {}
@@ -1274,7 +1279,7 @@ impl Edition {
         apercu.reperes = self.reperes_affiches();
         if let Some(texte) = &self.texte {
             if let Some(i) = texte.remplace {
-                apercu.annotations.remove(i);
+                objets::retirer(&mut apercu, &[i]);
             }
             if let Some(a) = texte.annotation() {
                 let mut essai = apercu.clone();
@@ -1338,16 +1343,15 @@ impl Edition {
             Outil::Selection => match self.toucher(point, tolerance) {
                 // Maj : l'annotation touchée entre dans la sélection, ou en sort.
                 Some(indice) if ajout && self.selection.contains(&indice) => {
-                    self.selection.retain(|&i| i != indice);
+                    self.basculer_dans_la_selection(indice);
                     None
                 }
                 // Saisir une annotation choisie emporte toutes les autres avec elle.
                 Some(indice) => {
                     if ajout {
-                        self.selection.push(indice);
-                        self.selection.sort_unstable();
+                        self.basculer_dans_la_selection(indice);
                     } else if !self.selection.contains(&indice) {
-                        self.selection = vec![indice];
+                        self.selectionner(Some(indice));
                     }
                     Some(Geste::Deplacement {
                         indices: self.selection.clone(),
@@ -1787,7 +1791,12 @@ impl Edition {
             self.graine = self.graine.wrapping_add(1);
         }
         let etape = matches!(annotation, Annotation::Etape { .. });
-        self.modifier(|annotations| inserer(annotations, annotation));
+        let avant = self.etat();
+        if matches!(annotation, Annotation::Projecteur { .. }) {
+            self.selection.iter_mut().for_each(|i| *i += 1);
+        }
+        objets::ajouter(&mut self.document, annotation);
+        self.consigner(avant);
         // La suivante suit celle-ci : le numéro choisi n'a servi qu'une fois.
         if etape {
             self.suivant_choisi = None;
@@ -2187,7 +2196,7 @@ impl Edition {
             .iter()
             .enumerate()
             .rev()
-            .find(|(_, a)| touche(a, point, tolerance))
+            .find(|(i, a)| self.disponible(*i) && touche(a, point, tolerance))
             .map(|(i, _)| i)
     }
 
@@ -2201,10 +2210,8 @@ impl Edition {
     }
 
     pub fn selectionner(&mut self, indice: Option<usize>) {
-        self.selection = indice
-            .filter(|i| *i < self.document.annotations.len())
-            .into_iter()
-            .collect();
+        self.selection = indice.filter(|i| self.disponible(*i)).into_iter().collect();
+        self.etendre_selection();
     }
 
     /// Choisit les annotations que la zone tracée entoure : toutes celles dont chaque repère
@@ -2246,6 +2253,7 @@ impl Edition {
             })
             .map(|(i, _)| i)
             .collect();
+        self.etendre_selection();
     }
 
     pub fn supprimer_selection(&mut self) -> bool {
@@ -2253,12 +2261,9 @@ impl Edition {
         if indices.is_empty() {
             return false;
         }
-        self.modifier(|annotations| {
-            for &i in indices.iter().rev() {
-                annotations.remove(i);
-            }
-        });
-        true
+        let avant = self.etat();
+        objets::retirer(&mut self.document, &indices);
+        self.consigner(avant)
     }
 
     /// Donne la couleur des réglages aux annotations choisies. Rend vrai si l'une a changé.
@@ -2460,6 +2465,14 @@ impl Edition {
     fn retoucher(&mut self, retouche: impl FnOnce(&mut [Annotation], &[usize])) -> bool {
         let mut retouchees = self.document.annotations.clone();
         retouche(&mut retouchees, &self.selection);
+        if self
+            .document
+            .objets
+            .iter()
+            .any(|(&i, o)| o.verrouille && retouchees.get(i) != self.document.annotations.get(i))
+        {
+            return false;
+        }
         if retouchees == self.document.annotations {
             return false;
         }
@@ -2590,9 +2603,16 @@ impl Edition {
     }
 
     fn cibles(&self, exclues: &[usize], aimant: &Aimant) -> mise_en_page::Cibles {
+        let mut exclues = exclues.to_vec();
+        exclues.extend(
+            self.document
+                .objets
+                .iter()
+                .filter_map(|(&i, o)| o.cache.then_some(i)),
+        );
         mise_en_page::cibles(
             &self.document.annotations,
-            exclues,
+            &exclues,
             self.document.reperes.as_ref(),
             rect_de(&self.document.zone_gardee()),
             aimant,
@@ -2653,7 +2673,9 @@ impl Edition {
     /// Choisit toutes les annotations.
     pub fn tout_choisir(&mut self) {
         self.geste = None;
-        self.selection = (0..self.document.annotations.len()).collect();
+        self.selection = (0..self.document.annotations.len())
+            .filter(|&i| self.disponible(i))
+            .collect();
     }
 
     /// Pousse ce qui est choisi de (`dx`, `dy`) pixels : les flèches du clavier.
@@ -2678,7 +2700,7 @@ impl Edition {
     /// Aligne ce qui est choisi sur `bord` de `reference`.
     pub fn aligner(&mut self, bord: Bord, reference: Reference) -> bool {
         let alignees = mise_en_page::aligner(
-            &self.document.annotations,
+            &self.document,
             &self.selection,
             bord,
             reference,
@@ -2694,7 +2716,7 @@ impl Edition {
     /// Répartit ce qui est choisi le long d'`axe` : à vides égaux, ou à `ecart` pixels.
     pub fn repartir(&mut self, axe: Axe, ecart: Option<f32>, reference: Reference) -> bool {
         let reparties = mise_en_page::repartir(
-            &self.document.annotations,
+            &self.document,
             &self.selection,
             axe,
             ecart,
@@ -2838,13 +2860,14 @@ impl Edition {
 
     /// Ajoute l'annotation `indice` à la sélection, ou l'en retire (Maj et clic).
     pub fn basculer_dans_la_selection(&mut self, indice: usize) {
-        if indice >= self.document.annotations.len() {
+        if !self.disponible(indice) {
             return;
         }
-        if let Some(n) = self.selection.iter().position(|&i| i == indice) {
-            self.selection.remove(n);
+        let membres = self.membres(indice);
+        if self.selection.contains(&indice) {
+            self.selection.retain(|i| membres.binary_search(i).is_err());
         } else {
-            self.selection.push(indice);
+            self.selection.extend(membres);
             self.selection.sort_unstable();
         }
     }
@@ -2945,6 +2968,9 @@ impl Edition {
 
     /// Reprend le texte d'indice `indice` pour le modifier.
     pub fn modifier_texte(&mut self, indice: usize) {
+        if !self.disponible(indice) {
+            return;
+        }
         if let Some(
             annotation @ Annotation::Texte {
                 position,
@@ -2993,9 +3019,9 @@ impl Edition {
             None => {
                 self.texte = None;
                 if let Some(i) = remplace {
-                    self.modifier(|annotations| {
-                        annotations.remove(i);
-                    });
+                    let avant = self.etat();
+                    objets::retirer(&mut self.document, &[i]);
+                    self.consigner(avant);
                     return Ok(true);
                 }
                 Ok(false)
@@ -3033,7 +3059,8 @@ impl Edition {
 
     /// Dépose `avant` dans l'historique, si le document en diffère. Rend vrai dans ce cas.
     fn consigner(&mut self, avant: Etat) -> bool {
-        if self.document.annotations == avant.annotations
+        if self.document.objets == avant.objets
+            && self.document.annotations == avant.annotations
             && self.document.cadre == avant.cadre
             && self.document.origine == avant.origine
             && self.document.reperes == avant.reperes
@@ -3081,6 +3108,7 @@ impl Edition {
 
     fn etat(&self) -> Etat {
         Etat {
+            objets: self.document.objets.clone(),
             annotations: self.document.annotations.clone(),
             cadre: self.document.cadre.clone(),
             suivant_choisi: self.suivant_choisi,
@@ -3095,6 +3123,7 @@ impl Edition {
     /// Remet l'état `etat`, et rend celui qu'il remplace.
     fn retrouver(&mut self, etat: Etat) -> Etat {
         Etat {
+            objets: std::mem::replace(&mut self.document.objets, etat.objets),
             annotations: std::mem::replace(&mut self.document.annotations, etat.annotations),
             cadre: std::mem::replace(&mut self.document.cadre, etat.cadre),
             suivant_choisi: std::mem::replace(&mut self.suivant_choisi, etat.suivant_choisi),
@@ -3497,16 +3526,6 @@ fn touche(annotation: &Annotation, p: Point, tolerance: f32) -> bool {
             sur_la_lentille
                 || (lien.is_some() && dans(p, detail, marge) && !dans(p, detail, -tolerance))
         }
-    }
-}
-
-/// Ajoute une annotation au document. Un projecteur va en tête : le voile commun se pose à
-/// la place du premier, et ce qui vient après lui — les flèches, les bulles — reste vif.
-fn inserer(annotations: &mut Vec<Annotation>, annotation: Annotation) {
-    if matches!(annotation, Annotation::Projecteur { .. }) {
-        annotations.insert(0, annotation);
-    } else {
-        annotations.push(annotation);
     }
 }
 
@@ -5713,6 +5732,145 @@ mod tests {
             rotation: 0.0,
             ombre: false,
         }
+    }
+
+    #[test]
+    fn le_groupe_compte_pour_une_boite_et_se_deplace_sans_se_deformer() {
+        let mut e = avec(vec![
+            rectangle_plein(10., 40., 20., 20.),
+            rectangle_plein(40., 60., 10., 10.),
+            rectangle_plein(65., 10., 20., 20.),
+            rectangle_plein(170., 80., 10., 10.),
+        ]);
+        e.selectionner(Some(0));
+        e.basculer_dans_la_selection(1);
+        assert!(e.grouper(true));
+        e.selectionner(Some(1));
+        assert_eq!(e.selection(), [0, 1]);
+        assert!(e.pousser(10., 2.));
+        assert_eq!((zone_de(&e, 0).0.x, zone_de(&e, 1).0.x), (20., 50.));
+        e.basculer_dans_la_selection(0);
+        assert!(e.selection().is_empty());
+        e.choisir_objets();
+        assert!(e.aligner(Bord::Haut, Reference::Selection));
+        assert_eq!((zone_de(&e, 0).0.y, zone_de(&e, 1).0.y), (10., 30.));
+        assert!(e.repartir(Axe::Horizontal, None, Reference::Selection));
+        assert_eq!(zone_de(&e, 2).0.x, 105.);
+        let conserve = e.document().clone();
+        assert!(e.annuler());
+        assert_eq!(zone_de(&e, 2).0.x, 65.);
+        assert!(e.retablir());
+        assert_eq!(e.document(), &conserve);
+        let mut e = Edition::nouvelle(Document::lire(&conserve.ecrire()).unwrap());
+        e.selectionner(Some(0));
+        assert_eq!(e.selection(), [0, 1]);
+        assert!(e.grouper(false));
+        assert!(e.document().objets.is_empty());
+        assert_eq!(e.document().version(), 1);
+    }
+
+    #[test]
+    fn objets_verrouilles_caches_et_masques_ne_sont_pas_des_cibles_du_panneau() {
+        use objets::Propriete::*;
+        let mut e = avec(vec![
+            rectangle_plein(10., 10., 20., 20.),
+            rectangle_plein(40., 10., 20., 20.),
+        ]);
+        assert_eq!(
+            e.masquer_les_zones(&[zone(75, 12, 8, 8)], &Reglages::default()),
+            1
+        );
+        e.choisir_objets();
+        assert_eq!(e.selection(), [0, 1]);
+        assert!(e.grouper(true));
+        for modif in [Nom("non".into()), Cache(true), Verrouille(true)] {
+            assert!(!e.modifier_objet(2, modif));
+        }
+        assert!(!e.modifier_objet(1, Nom("a".repeat(97))));
+        assert!(e.modifier_objet(0, Verrouille(true)));
+        assert!(e.selection().is_empty());
+        assert!(!e.modifier_objet(1, Cache(true)));
+        assert_eq!(e.toucher(p(17., 17.), 0.), None);
+        e.selectionner(Some(1));
+        assert!(!e.supprimer_selection());
+        assert_eq!(e.document().annotations_visibles().len(), 3);
+        assert!(e.modifier_objet(1, Verrouille(false)));
+        assert!(e.modifier_objet(1, Cache(true)));
+        assert_eq!(e.toucher(p(17., 17.), 0.), None);
+        e.choisir_objets();
+        assert!(e.selection().is_empty());
+        let d = Document::lire(&e.document().ecrire()).unwrap();
+        assert_eq!(d.annotations_visibles().as_ref(), &d.annotations[2..]);
+        assert!(e.annuler());
+        assert_eq!(e.toucher(p(17., 17.), 0.), Some(0));
+        assert!(e.retablir());
+        assert_eq!(e.document(), &d);
+    }
+
+    #[test]
+    fn le_rang_change_les_noms_suivent_les_masques_et_les_verrous_restent() {
+        use objets::{Plan::*, Propriete::*};
+        let mut e = avec(
+            (0..5)
+                .map(|i| rectangle_plein(10. + 30. * i as f32, 10., 10., 10.))
+                .collect(),
+        );
+        for i in 0..5 {
+            assert!(e.modifier_objet(i, Nom(i.to_string())));
+        }
+        assert!(e.modifier_objet(2, Verrouille(true)));
+        e.selectionner(Some(0));
+        e.basculer_dans_la_selection(3);
+        let noms = |e: &Edition| {
+            e.document()
+                .objets
+                .values()
+                .map(|o| o.nom.as_str())
+                .collect::<String>()
+        };
+        assert!(e.ordonner(Monter));
+        assert_eq!(noms(&e), "10243");
+        assert!(e.ordonner(Descendre));
+        assert_eq!(noms(&e), "01234");
+        assert!(e.ordonner(Premier));
+        assert_eq!(noms(&e), "14203");
+        assert_eq!(e.selection(), [3, 4]);
+        assert_eq!(zone_de(&e, 3).0.x, 10.);
+        assert!(e.ordonner(Dernier));
+        assert_eq!(noms(&e), "03214");
+        assert!(e.supprimer_selection());
+        assert_eq!(noms(&e), "214");
+        assert!(e.document().objets[&0].verrouille);
+        assert!(tracer(
+            &mut e,
+            Outil::Projecteur,
+            p(120., 60.),
+            p(180., 100.)
+        ));
+        assert_eq!(e.document().objets[&1].nom, "2");
+        assert!(!e.document().objets.contains_key(&0));
+        assert_eq!(
+            Document::lire(&e.document().ecrire()).unwrap(),
+            *e.document()
+        );
+    }
+
+    #[test]
+    fn la_correction_de_texte_et_sa_taille_respectent_le_verrou_et_l_historique() {
+        use objets::Propriete;
+        let modele = Document::lire(include_str!("../../essai/capture.json")).unwrap();
+        let mut e = avec(vec![modele.annotations[21].clone()]);
+        e.selectionner(Some(0));
+        let avant = e.document().clone();
+        assert!(!e.corriger_texte(0, "  "));
+        assert!(e.corriger_texte(0, "Correction"));
+        assert!(e.taille_du_texte_selectionne(2.));
+        assert!(e.annuler() && e.annuler());
+        assert_eq!(e.document(), &avant);
+        assert!(e.modifier_objet(0, Propriete::Verrouille(true)));
+        assert!(!e.corriger_texte(0, "Nouvelle correction"));
+        e.modifier_texte(0);
+        assert!(e.texte_en_cours().is_none());
     }
 
     fn zone_de(e: &Edition, i: usize) -> (Rect, f32) {

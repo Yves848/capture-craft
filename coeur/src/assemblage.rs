@@ -278,6 +278,7 @@ fn eclairer(
     place: &Placement,
     tailles: [(u32, u32); 2],
     cote: Cote,
+    premiers_visibles: [usize; 2],
 ) -> (Vec<Annotation>, bool) {
     let (voile_base, voile_piece) = (voile_de(&base), voile_de(&piece));
     let Some(voile) = voile_base.or(voile_piece) else {
@@ -290,13 +291,14 @@ fn eclairer(
             *v = voile;
         }
     }
-    let premier = |v: &[Annotation]| {
-        v.iter()
-            .position(|a| matches!(a, Annotation::Projecteur { .. }))
-            .unwrap_or(v.len())
-    };
-    let suite_base = base.split_off(premier(&base));
-    let suite_piece = piece.split_off(premier(&piece));
+    let [b, p] = premiers_visibles;
+    let eclairees = [b < base.len(), p < piece.len()];
+    if !eclairees[0] && !eclairees[1] {
+        base.extend(piece);
+        return (base, voile_change);
+    }
+    let suite_base = base.split_off(b);
+    let suite_piece = piece.split_off(p);
     let mut tout = base;
     tout.extend(piece);
     tout.extend(suite_base);
@@ -311,8 +313,7 @@ fn eclairer(
     let mut zones = Vec::new();
     let coins = [place.base, place.piece];
     for (i, (coin, (largeur, hauteur))) in coins.iter().zip(tailles).enumerate() {
-        let voilee = if i == 0 { voile_base } else { voile_piece };
-        if voilee.is_none() {
+        if !eclairees[i] {
             zones.push(rect(coin.x, coin.y, largeur, hauteur));
         }
         // La marge : ce qui, sur l'autre axe que celui de l'assemblage, borde cette capture.
@@ -357,6 +358,10 @@ impl Document {
     ) -> Result<Assemblage, Erreur> {
         origine.verifier_pour(self)?;
         let base = apport(self, origine)?;
+        let autre = match &piece.0 {
+            Source::Document(d, _) => Some(*d),
+            _ => None,
+        };
         let (venue, cadre_ecarte) = match piece.0 {
             Source::Image(image) => (
                 Apport {
@@ -403,12 +408,59 @@ impl Document {
                 })
                 .collect::<Result<Vec<_>, _>>()
         };
+        // eclairer juxtapose les deux préfixes avant projecteur puis les deux
+        // suffixes. Deux pièces peuvent avoir employé le même numéro de groupe.
+        let debut = |a: &[Annotation], d: Option<&Document>| {
+            a.iter()
+                .enumerate()
+                .position(|(i, v)| {
+                    matches!(v, Annotation::Projecteur { .. })
+                        && !d
+                            .and_then(|doc| doc.objets.get(&i))
+                            .is_some_and(|o| o.cache)
+                })
+                .unwrap_or(a.len())
+        };
+        let (b, p) = (
+            debut(&base.annotations, Some(self)),
+            debut(&venue.annotations, autre),
+        );
+        let mut objets = crate::Objets::new();
+        let mut prochain = 0;
+        for (doc, taille, est_base) in [
+            (Some(self), base.annotations.len(), true),
+            (autre, venue.annotations.len(), false),
+        ] {
+            let Some(doc) = doc else { continue };
+            let mut ids = std::collections::BTreeMap::new();
+            for (&i, o) in &doc.objets {
+                if i >= taille {
+                    continue;
+                }
+                let mut o = o.clone();
+                o.groupe = o.groupe.map(|g| {
+                    *ids.entry(g).or_insert_with(|| {
+                        prochain += 1;
+                        prochain
+                    })
+                });
+                let rang = if est_base {
+                    if i < b { i } else { i + p }
+                } else if i < p {
+                    i + b
+                } else {
+                    i + base.annotations.len()
+                };
+                objets.insert(rang, o);
+            }
+        }
         let (annotations, voile_change) = eclairer(
             decaler(&base.annotations, accolement.base, "la capture")?,
             decaler(&venue.annotations, accolement.piece, "la pièce")?,
             &place,
             [taille_base, taille_piece],
             cote,
+            [b, p],
         );
         let png = encoder_png(&accolement.image)?;
         let document = Document {
@@ -421,6 +473,7 @@ impl Document {
             },
             provenance: self.provenance.clone(),
             annotations,
+            objets,
             cadre: self.cadre.clone(),
             rognage: None,
             illustration: None,
@@ -815,6 +868,45 @@ mod tests {
                 let (assemblage, rendu, attendu) = rendus(&base, &piece, cote);
                 assert!(rendu == attendu, "projecteur à {qui}, {cote:?}");
                 assert!(!assemblage.voile_change);
+            }
+        }
+    }
+
+    #[test]
+    fn deux_groupes_homonymes_et_les_projecteurs_caches_restent_independants() {
+        let mut base = capture(&bruit(60, 40, 1), de_la_notice(60, 40, VOILE));
+        let mut piece = capture(&bruit(44, 52, 2), de_la_notice(44, 52, VOILE));
+        for (nom, doc) in [("base", &mut base.0), ("pièce", &mut piece.0)] {
+            for i in [0, 4] {
+                doc.objets.insert(
+                    i,
+                    crate::ObjetAnnotation {
+                        nom: nom.to_owned(),
+                        groupe: Some(1),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+        base.0.objets.entry(1).or_default().cache = true;
+        for cache in [false, true] {
+            piece.0.objets.entry(1).or_default().cache = cache;
+            let (a, rendu, attendu) = rendus(&base, &piece, Cote::Droite);
+            assert!(rendu == attendu);
+            let d = a.document;
+            let groupes = |nom: &str| {
+                d.objets
+                    .values()
+                    .filter(|o| o.nom == nom)
+                    .map(|o| o.groupe.unwrap())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(groupes("base"), [1, 1]);
+            assert_eq!(groupes("pièce"), [2, 2]);
+            for (&i, o) in &d.objets {
+                if o.cache {
+                    assert!(matches!(d.annotations[i], Annotation::Projecteur { .. }));
+                }
             }
         }
     }
