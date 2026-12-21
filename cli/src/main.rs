@@ -14,6 +14,7 @@
 mod comparer;
 mod guide;
 mod illustrer;
+mod maquette;
 
 use std::fs;
 use std::io::Write;
@@ -101,6 +102,12 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft maquette rendu|ticket|controle PROJET.json DOCUMENT.json --variante ID
+                    --sortie DOSSIER [--nouvelle DOCUMENT.json] [--aligner auto|aucun|DX,DY]
+                    [--seuil POURCENT] [--strict X,Y,L,H] [--ignorer X,Y,L,H]
+        Exporte localement une variante approuvée. Le contrôle exige une nouvelle
+        capture et distingue les écarts des zones non vérifiées. Aucune transmission.
+
     ccraft illustration DOCUMENT.json… --format png|svg --sortie DOSSIER
         Rend les illustrations approuvées dans un dossier neuf. Le SVG exige
         des formes autonomes, sans cadre. Le code 3 exige une révision du lot.
@@ -154,6 +161,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "maquette") {
+        return maquette::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "illustration") {
         return illustrer::lancer(&arguments[1..]);
     }

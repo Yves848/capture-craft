@@ -13,6 +13,16 @@ struct Options {
     filigrane: Option<PathBuf>,
 }
 
+pub(super) fn regles(args: &[String]) -> Result<Regles, Echec> {
+    let mut parametres = vec!["a".to_owned(), "b".to_owned()];
+    parametres.extend_from_slice(args);
+    let o = options(&parametres)?;
+    if o.filigrane.is_some() || o.reference.is_some() || o.rapport.is_some() {
+        return Err(Echec::Usage("option de comparaison invalide".into()));
+    }
+    Ok(o.regles)
+}
+
 fn options(args: &[String]) -> Result<Options, Echec> {
     let mut o = Options::default();
     let mut args = args.iter();

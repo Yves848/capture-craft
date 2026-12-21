@@ -54,6 +54,7 @@ mod langue;
 mod lecture;
 #[cfg(target_os = "linux")]
 mod linux;
+mod maquette;
 mod masquage_assiste;
 mod menu_de_l_icone;
 mod mise_a_jour;

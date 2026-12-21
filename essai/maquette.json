@@ -1,0 +1,135 @@
+{
+  "format": "capture-craft/maquette",
+  "version": 1,
+  "origine": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
+  "document": "172485b5ba542b2f991794154db6d24df842b7985916a0197868157aa804eab1",
+  "zone": {
+    "x": 0,
+    "y": 0,
+    "largeur": 1280,
+    "hauteur": 560
+  },
+  "variantes": [
+    {
+      "id": 1,
+      "nom": "A",
+      "historique": [
+        {
+          "operations": [],
+          "titre": "",
+          "description": "",
+          "reperes": false,
+          "accord": null
+        },
+        {
+          "operations": [
+            {
+              "action": "aspect",
+              "source": {
+                "x": 64,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "destination": {
+                "x": 64,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "active": true,
+              "fond": null,
+              "texte": "",
+              "taille": 40,
+              "graisse": "normale",
+              "alignement": "centre",
+              "encre": "#f0aa27",
+              "etat": "selectionne",
+              "icone": "aucune",
+              "superposer": false
+            }
+          ],
+          "titre": "Rendre la commande plus visible",
+          "description": "Comparer les emplacements du bouton de reprise.",
+          "reperes": false,
+          "accord": "3a8ecab89d9d956b59ff737061bf7892281b76c1572b6944bc60ed15ee5f5014"
+        }
+      ],
+      "position": 1
+    },
+    {
+      "id": 2,
+      "nom": "2",
+      "historique": [
+        {
+          "operations": [
+            {
+              "action": "aspect",
+              "source": {
+                "x": 64,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "destination": {
+                "x": 64,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "active": true,
+              "fond": null,
+              "texte": "",
+              "taille": 40,
+              "graisse": "normale",
+              "alignement": "centre",
+              "encre": "#f0aa27",
+              "etat": "selectionne",
+              "icone": "aucune",
+              "superposer": false
+            }
+          ],
+          "titre": "Rendre la commande plus visible",
+          "description": "Comparer les emplacements du bouton de reprise.",
+          "reperes": false,
+          "accord": null
+        },
+        {
+          "operations": [
+            {
+              "action": "dupliquer",
+              "source": {
+                "x": 64,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "destination": {
+                "x": 600,
+                "y": 375,
+                "largeur": 240,
+                "hauteur": 60
+              },
+              "active": true,
+              "fond": null,
+              "texte": "",
+              "taille": 40,
+              "graisse": "normale",
+              "alignement": "centre",
+              "encre": "#f0aa27",
+              "etat": "selectionne",
+              "icone": "aucune",
+              "superposer": false
+            }
+          ],
+          "titre": "Rendre la commande plus visible",
+          "description": "Comparer les emplacements du bouton de reprise.",
+          "reperes": true,
+          "accord": "57b34725650e56d6034f78deef5c401679426f9d01e1c722103432420fc9ac37"
+        }
+      ],
+      "position": 1
+    }
+  ],
+  "suivante": 3
+}

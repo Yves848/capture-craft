@@ -178,7 +178,6 @@ impl OrigineChargee {
     }
 }
 
-#[cfg(test)]
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     rendre_avec(
         document,

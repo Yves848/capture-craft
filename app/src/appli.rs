@@ -423,6 +423,7 @@ pub struct Appli {
     apercu_partage: Option<partage::Verification>,
     comparaison: Option<crate::comparaison::Comparaison>,
     illustration: Option<crate::illustration::Atelier>,
+    maquette: Option<crate::maquette::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -532,6 +533,7 @@ impl Appli {
             apercu_partage: None,
             comparaison: None,
             illustration: None,
+            maquette: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -748,6 +750,7 @@ impl Appli {
                     capture.nouvelle_revision = true;
                 }
                 self.illustration = None;
+                self.maquette = None;
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -1927,6 +1930,8 @@ impl Appli {
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().illustration.titre)
                                 .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().maquette.titre)
+                                .permis(ouverte),
                         ],
                     )))],
                 }),
@@ -3022,6 +3027,21 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 8,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::maquette::Atelier::nouveau(
+                        c.edition.document(),
+                        (*c.ouvert.origine).clone(),
+                        self.confidentielle(),
+                    ) {
+                        Ok(a) => self.maquette = Some(a),
+                        Err(e) => self.signaler(e.to_owned()),
+                    }
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5027,6 +5047,18 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.maquette
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.maquette = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()

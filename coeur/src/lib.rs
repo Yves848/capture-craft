@@ -53,6 +53,7 @@ mod image;
 mod lecture;
 mod lien;
 mod loupe;
+pub mod maquette;
 mod masquage_assiste;
 mod masque;
 mod mode_operatoire;

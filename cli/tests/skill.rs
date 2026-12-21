@@ -567,3 +567,79 @@ fn le_lot_d_illustrations_du_skill_est_atomique_et_ne_nomme_pas_les_sources() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
+    use ccraft_coeur::{
+        Document, OrigineChargee,
+        comparaison::Regles,
+        maquette::{Projet, Scene, Sortie},
+    };
+    let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai");
+    let temp = std::env::temp_dir().join(format!(
+        "ccraft-maquettes-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&temp).unwrap();
+    let fichier = temp.join("entreprise-privee.json");
+    let source = dossier.join("capture.json");
+    let d = Document::lire(&fs::read_to_string(&source).unwrap()).unwrap();
+    let s = Scene::nouvelle(
+        &d,
+        OrigineChargee::charger(&d.origine, &fs::read(dossier.join("capture.png")).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let mut m = Projet::lire(&fs::read_to_string(dossier.join("maquette.json")).unwrap()).unwrap();
+    fs::write(&fichier, m.ecrire().unwrap()).unwrap();
+    let appel = |action: &str, id: &str, nom: &str, plus: &[&str]| {
+        let sortie = temp.join(nom);
+        let mut args = vec![
+            "maquette",
+            action,
+            fichier.to_str().unwrap(),
+            source.to_str().unwrap(),
+            "--variante",
+            id,
+            "--sortie",
+            sortie.to_str().unwrap(),
+        ];
+        args.extend_from_slice(plus);
+        let r = ccraft(&args);
+        assert!(!String::from_utf8_lossy(&r.stdout).contains("entreprise-privee"));
+        assert!(!String::from_utf8_lossy(&r.stdout).contains("emplacements"));
+        (
+            r.status.code().unwrap(),
+            serde_json::from_slice::<Value>(&r.stdout).unwrap(),
+        )
+    };
+    assert_eq!(appel("ticket", "1", "ticket", &[]).0, 0);
+    let reference = m
+        .produire(1, &s, Sortie::Ticket, None, &Regles::default())
+        .unwrap();
+    for f in &reference.fichiers {
+        assert_eq!(fs::read(temp.join("ticket").join(f.nom)).unwrap(), f.octets);
+    }
+    assert_eq!(appel("ticket", "1", "ticket", &[]).0, 1);
+    assert_eq!(appel("rendu", "2", "rendu", &[]).0, 0);
+    let (code, bilan) = appel(
+        "controle",
+        "1",
+        "constat",
+        &["--nouvelle", source.to_str().unwrap()],
+    );
+    assert_eq!(code, 3);
+    assert_eq!(bilan["controle"]["criteres"][0]["verdict"], "ecart");
+    assert_eq!(bilan["ecrit"], true);
+    let mut e = m.variantes[0].etat().clone();
+    e.description.push('!');
+    m.variantes[0].modifier(e);
+    fs::write(&fichier, m.ecrire().unwrap()).unwrap();
+    assert_eq!(appel("ticket", "1", "refus", &[]).0, 3);
+    assert!(!temp.join("refus").exists());
+    fs::remove_dir_all(&temp).unwrap();
+}

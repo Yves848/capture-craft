@@ -388,6 +388,24 @@ autonome validé sans cadre, avec pour seules annotations d’éventuels masques
 rectangulaires en aplat. Si ce format est refusé, propose le PNG aplati.
 N’altère jamais une approbation et ne diffuse jamais le JSON de travail.
 
+## Préparer une proposition d’interface
+
+Pars de la maquette privée validée et du document observé correspondant.
+Choisis la variante demandée par son identifiant. Une gomme ou une
+modification de libellé ne remplace jamais un masque.
+
+```sh
+ccraft maquette rendu maquette.json capture.json --variante 1 --sortie rendu
+ccraft maquette ticket maquette.json capture.json --variante 2 --sortie ticket
+ccraft maquette controle maquette.json capture.json --variante 2 --nouvelle livraison.json --sortie constat
+```
+
+Demande des dossiers neufs. Lis `ecrit`, `fichiers` et `controle.criteres`.
+Le code 3 demande une révision, même si le constat existe. Les codes 1 et 2
+signalent une erreur. Relis le Markdown et les PNG identifiés avant de les
+proposer à la personne. Ne joins ni projet ni source. Ne déduis aucun
+comportement de la comparaison. N’envoie rien à GitLab sans accord explicite.
+
 ## Quand `ccraft` refuse
 
 Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréquents :

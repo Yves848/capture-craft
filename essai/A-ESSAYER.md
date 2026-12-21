@@ -165,6 +165,21 @@ Essaie « Choisis une adresse », « Choose an address » et « Wähle eine Adre
 Valide les textes et compare les images exportées. Modifie la seule légende
 allemande, puis la consigne partagée. Observe les validations à reprendre.
 
+### Observé et proposé — #122 à #128
+
+Ouvre `essai/capture.json`, puis **Retoucher une copie** et **Ouvrir une maquette**.
+Choisis `essai/maquette.json`. Compare les deux variantes. Dans la seconde,
+déplace la copie avec les flèches et annule. Essaie la gomme sur un dégradé,
+un texte très long et le déplacement vers une zone masquée. Les erreurs
+doivent empêcher la validation. Enregistre une nouvelle copie du projet,
+rouvre-la et vérifie l’historique.
+
+Prépare le ticket local. Ouvre séparément ses deux PNG et vérifie les rôles.
+Prends la même capture comme livraison et contrôle la correction. La
+proposition diffère encore. Tente une reprise et reviens au premier projet.
+Vérifie aussi le bilan de la ligne de commande avec
+`ccraft maquette ticket essai/maquette.json essai/capture.json --variante 1 --sortie ticket`.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

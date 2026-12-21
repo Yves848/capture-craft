@@ -170,7 +170,7 @@ fn couleur(image: &ImageRvba, x: u32, y: u32) -> [u8; 4] {
     if p[3] == 0 { [0; 4] } else { p }
 }
 
-fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refus> {
+pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refus> {
     let mut pixels = Vec::with_capacity(l as usize * h as usize * 4);
     // Seuls les rapports entiers 1:2 et 2:1 confirmés par les densités
     // sont acceptés. En réduction, moyenne prémultipliée par l'alpha.
@@ -518,7 +518,7 @@ impl Reference {
     }
 }
 
-fn texte(
+pub(crate) fn texte(
     x: f32,
     y: f32,
     contenu: String,
@@ -544,7 +544,7 @@ fn texte(
     }
 }
 
-fn contour(x: i32, y: i32, r: RectPx, couleur: Couleur, epaisseur: f32) -> Annotation {
+pub(crate) fn contour(x: i32, y: i32, r: RectPx, couleur: Couleur, epaisseur: f32) -> Annotation {
     Annotation::Rectangle {
         zone: Rect {
             x: x as f32 + r.x as f32,
