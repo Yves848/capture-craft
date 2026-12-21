@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [0.18.1] — 2026-12-21
+
+Un correctif pour Linux : l’icône ne manque plus quand l’application démarre avant la barre du bureau.
+Rien ne change sous macOS et Windows. Les exécutables Windows de cette version sont non signés.
+
 ### Corrigé
 
 - Sous Linux, lancée avant la barre du bureau — à l’ouverture de session —, l’application n’avait pas
