@@ -173,9 +173,9 @@ fn corriger_un_montant_francais_sans_changer_d_unite() {
     let mut a = atelier(1);
     a.mode = Mode::Modele;
     a.applique.champs.push(Champ {
-        nom: "Total".into(),
+        nom: "total".into(),
         nature: Type::Devise,
-        libelles: vec!["Total".into()],
+        libelles: vec!["total".into()],
         ..Default::default()
     });
     a.modele = a.applique.clone();
