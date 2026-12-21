@@ -830,11 +830,21 @@ impl Chaine {
         self.message = Some(Message::signaler(texte));
     }
 
+    /// Pourquoi l'icône ne se voit pas, si elle ne se voit pas. Se relit à chaque fois : sous
+    /// Linux, la barre du bureau peut arriver après nous, ou redémarrer (issue #240).
+    fn sans_icone(&self) -> Option<&str> {
+        match &self.barre {
+            Ok(barre) if barre.presente() => None,
+            Ok(_) => Some(tr().menu.sans_zone_de_notification),
+            Err(e) => Some(e),
+        }
+    }
+
     /// Sans icône dans la barre des menus — sous Linux, quand la barre du bureau n'a pas de zone
     /// de notification —, rien ne se cache : l'accueil reste, et c'est en le fermant qu'on
     /// quitte.
     fn en_tache_de_fond(&self) -> bool {
-        self.barre.is_ok()
+        self.sans_icone().is_none()
     }
 
     // --- La fenêtre principale ------------------------------------------------------------
@@ -2258,7 +2268,7 @@ impl Chaine {
         let Ok(bibliotheque) = &self.bibliotheque else {
             return;
         };
-        if self.barre.is_err() && !a_l_accueil {
+        if !self.en_tache_de_fond() && !a_l_accueil {
             return;
         }
         let maintenant = Instant::now();
@@ -2698,7 +2708,7 @@ impl Chaine {
                 (tr().accueil.filigrane_pose)(copie, enregistrement),
             );
         }
-        if let Err(e) = &self.barre {
+        if let Some(e) = self.sans_icone() {
             ligne(Icone::Alerte, true, (tr().accueil.icone_indisponible)(e));
         }
         if let Some(message) = &self.message {

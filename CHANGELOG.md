@@ -79,6 +79,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   retrouve leur disposition par écran et passe en mode Concentration avec F10
   (#163 à #167).
 
+## [0.18.1] — 2026-12-21
+
+Un correctif pour Linux : l’icône ne manque plus quand l’application démarre avant la barre du bureau.
+Rien ne change sous macOS et Windows. Les exécutables Windows de cette version sont non signés.
+
+### Corrigé
+
+- Sous Linux, lancée avant la barre du bureau — à l’ouverture de session —, l’application n’avait pas
+  d’icône jusqu’à son relancement, et fermer l’accueil la quittait. L’icône attend maintenant la barre
+  et s’y pose dès qu’elle arrive — #240.
+
 ## [0.18.0] — 2026-12-20
 
 Une nouvelle allure pour toute l’application : de nuit, des icônes au trait, la couleur pour ce qui

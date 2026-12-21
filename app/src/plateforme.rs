@@ -1638,7 +1638,7 @@ pub struct BarreDesMenus {
         Option<tray_icon::menu::Menu>,
     )>,
     #[cfg(target_os = "linux")]
-    icone: ksni::blocking::Handle<crate::linux::icone::Icone>,
+    icone: crate::linux::icone::Posee,
     #[cfg(target_os = "linux")]
     montre: std::cell::RefCell<Vec<ElementDeMenu>>,
     /// L'identifiant de chaque choix fait, dans l'ordre.
@@ -1725,7 +1725,7 @@ impl BarreDesMenus {
     pub fn accorder(&self, elements: Vec<ElementDeMenu>) -> Result<(), String> {
         let mut montre = self.montre.borrow_mut();
         if *montre != elements {
-            crate::linux::icone::accorder(&self.icone, elements.clone());
+            self.icone.accorder(elements.clone());
             *montre = elements;
         }
         Ok(())
@@ -1742,6 +1742,15 @@ impl BarreDesMenus {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub fn refaire(&self) {
         self.montre.borrow_mut().clear();
+    }
+
+    /// L'icône se voit. macOS et Windows la montrent toujours ; sous Linux, il lui faut une barre
+    /// qui l'accueille, et celle-ci va et vient (issue #240).
+    pub fn presente(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.icone.presente();
+        #[cfg(not(target_os = "linux"))]
+        true
     }
 
     /// Le prochain choix fait dans le menu, s'il y en a un.

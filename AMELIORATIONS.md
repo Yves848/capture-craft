@@ -740,6 +740,21 @@ code, et le rognage la suggère — en dernier, sur l'image déjà annotée et m
 
 ## Fait
 
+### A-64 — Sous Linux, l'icône attend la barre du bureau
+
+**Type :** Correctif · **Priorité :** Haute · **Provenance :** issue #240
+
+Lancée avant la barre, à l'ouverture de session, l'application restait sans icône jusqu'à son
+relancement, et fermer l'accueil la quittait. L'icône attend maintenant la barre, s'y inscrit quand
+elle arrive, et l'accueil le dit aussitôt. Sans barre du tout, rien ne change : fermer l'accueil
+quitte.
+**Reste** : une barre qui arriverait dans l'instant où l'inscription vient d'être refusée serait
+manquée — jamais vu sur 60 départs croisés —, et l'accueil le dirait.
+
+**Vu marcher** : `scripts/banc-linux/icone.py`, sur un vrai bus D-Bus et une barre factice — barre
+déjà là, en retard, relancée, absente ; le retard vu rouge avant le correctif. **Jamais vu** : la
+vraie barre d'Omarchy.
+
 ### A-63 — Le site montre l'application telle qu'elle est
 
 **Type :** Correctif · **Priorité :** Haute · **Provenance :** issue #88

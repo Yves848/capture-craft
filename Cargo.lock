@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "ccraft-coeur",
  "image",
@@ -666,7 +666,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-app"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "arboard",
  "block2 0.6.2",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-coeur"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "chrono",
  "crc32fast",
