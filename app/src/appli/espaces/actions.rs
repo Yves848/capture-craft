@@ -383,7 +383,12 @@ mod tests {
             Err("sans bibliothèque".into()),
             sans_configuration(),
         );
-        let lignes = a.lignes(&ctx, "");
+        // Sur Mac, le formatage de ⌘ vérifie sa présence dans la police.
+        // Comme dans l’éditeur, construire la liste pendant une passe egui.
+        let mut lignes = Vec::new();
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            lignes = a.lignes(ui.ctx(), "");
+        });
         assert!(
             lignes
                 .iter()
