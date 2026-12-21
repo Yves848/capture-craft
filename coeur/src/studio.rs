@@ -46,8 +46,7 @@ impl Source {
         if d.illustration.as_ref().is_some_and(|i| !i.validee(d)) {
             return Err(Incident::Protection);
         }
-        let mut copie = d.clone();
-        copie.cadre = None;
+
         let z = d.zone_gardee();
         let masques = crate::illustration::masques(d)
             .filter(|m| touche(z, *m))
@@ -62,6 +61,15 @@ impl Source {
                 }
             })
             .collect();
+        Ok(Self {
+            image: Self::rendu_protege(d, o)?,
+            empreinte: crate::guide::identite(d),
+            masques,
+        })
+    }
+    pub(crate) fn rendu_protege(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, Incident> {
+        let mut copie = d.clone();
+        copie.cadre = None;
         // Une mosaïque agrandie ne constitue pas un masquage fiable.
         for a in &mut copie.annotations {
             if let crate::Annotation::Masque { motif, .. } = a
@@ -72,12 +80,7 @@ impl Source {
                 };
             }
         }
-        let image = o.aplatir(&copie).map_err(|_| Incident::Source)?;
-        Ok(Self {
-            image,
-            empreinte: crate::guide::identite(d),
-            masques,
-        })
+        o.aplatir(&copie).map_err(|_| Incident::Source)
     }
     pub fn png(octets: &[u8]) -> Result<Self, Incident> {
         let image = crate::decoder_png(octets)

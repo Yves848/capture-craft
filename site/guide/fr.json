@@ -103,6 +103,47 @@
       ],
       "note": "Le recadrage reste modifiable dans le document privé. Pour cacher un secret dans l’image partagée, utilisez aussi un masque."
     },
+    "raccourcir": {
+      "titre": "Raccourcir une capture",
+      "intro": "Retirez les parties inutiles d’une longue page ou d’un tableau trop large.",
+      "etapes": [
+        "Ouvrez **Raccourcir** dans les sorties de l’éditeur, par **⌘ K** ou **Ctrl K**, ou au clic droit dans la bibliothèque.",
+        "Choisissez **Lignes** ou **Colonnes** puis glissez sur la source. Les hachures montrent ce qui sera retiré. Ajustez les poignées ou les valeurs en pixels. Maintenez **Alt** pour suspendre l’accrochage.",
+        "Pour désigner les passages utiles, choisissez **Garder**. Sur un même axe, les passages sont remis dans leur ordre d’origine. En combinant lignes et colonnes, vous gardez leurs intersections.",
+        "Dans **Style**, choisissez **Présentation** pour un raccord discret, **Documentation** pour une coupure visible ou **Preuve** pour indiquer chaque omission. Comparez **Source** et **Résultat**."
+      ],
+      "note": "En mode Preuve, les coordonnées sont celles de l’original. La limite finale est exclue. Ce mode signale les coupes sans certifier l’authenticité de l’image."
+    },
+    "passages": {
+      "titre": "Condenser un journal ou un tableau",
+      "intro": "Gardez le contexte d’une erreur ou les repères nécessaires à la lecture des chiffres.",
+      "etapes": [
+        "Dans **Suggestions**, examinez **Espaces et répétitions**. Cochez uniquement les bandes que vous souhaitez retirer et cliquez sur **Appliquer la sélection**.",
+        "Choisissez **Reconnaître le texte** puis **Journal**. Réglez le nombre de lignes avant et après chaque alerte. Les passages voisins se rejoignent. Sélectionnez les passages à garder.",
+        "Dans **Tableau**, cochez les en-têtes, les totaux ou la colonne de référence à préserver. Ajustez les valeurs sous **À préserver** dans **Découpe**."
+      ],
+      "note": "Les propositions dépendent du contenu visible. Les espaces restent détectables sans reconnaissance de texte. Vérifiez le résultat, surtout sur les tableaux à plusieurs niveaux."
+    },
+    "variantes-extraits": {
+      "titre": "Conserver des extraits et vérifier les loupes",
+      "intro": "Préparez plusieurs variantes à partir d’un seul document enregistré.",
+      "etapes": [
+        "Nommez un extrait puis choisissez **Dupliquer**. Modifiez la copie et vérifiez les annotations coupées ou retirées. Les masques restent opaques.",
+        "Si une loupe montre une partie retirée, choisissez **Conserver les cibles** ou **Retirer les loupes**. Si la cible est hors du recadrage, revoyez le recadrage dans l’éditeur.",
+        "Choisissez **Projet** puis **Enregistrer le projet**. Pour retrouver les extraits et leur historique, repartez de la même capture et ouvrez le projet. **Annuler** et **Rétablir** restent disponibles."
+      ],
+      "note": "Le projet est privé. Gardez-le avec la source exacte. Un changement du document impose de réexaminer les repères sur la nouvelle capture."
+    },
+    "modele-extrait": {
+      "titre": "Réutiliser les coupes sur une série",
+      "intro": "Appliquez un modèle à de nouvelles captures et vérifiez chaque résultat avant diffusion.",
+      "etapes": [
+        "Dans **Projet**, choisissez **Créer un modèle**. Ouvrez la nouvelle capture ou sélectionnez plusieurs prises dans la bibliothèque, puis choisissez **Raccourcir** et **Appliquer un modèle**.",
+        "Parcourez la série. Si un repère est ambigu, redessinez les bandes avec **Corriger à la main**. Ouvrez **Résultat** puis validez chaque extrait.",
+        "Copiez un extrait ou exportez-le en PNG, vers le Studio ou dans un guide Markdown. Le guide reprend tous les extraits de la prise active. L’export de série prend l’extrait actif de chaque prise."
+      ],
+      "note": "Pour automatiser le contrôle, consultez `ccraft aide raccourcir`. Une nouvelle série exige sa propre confirmation. L’atelier est indisponible en mode confidentiel et la commande ne reprend pas les règles du profil."
+    },
     "themes": {
       "titre": "Flèches, ombres et thèmes",
       "intro": "Gardez le même style d’une capture à l’autre sans régler chaque outil à nouveau.",

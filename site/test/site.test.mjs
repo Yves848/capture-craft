@@ -370,9 +370,9 @@ test('un bloc en double arrête la mise en ligne', unix, () => {
 const plan = JSON.parse(readFileSync(join(RACINE, 'guide', 'plan.json'), 'utf8'));
 const fiches = plan.flatMap(g => g.fiches);
 
-test('les ateliers 90 à 191 sont tous rattachés au guide, une seule fois', () => {
-  const issues = fiches.flatMap(f => f.issues ?? []).filter(n => n >= 90 && n <= 191);
-  assert.deepEqual(issues.sort((a, b) => a - b), Array.from({ length: 102 }, (_, i) => 90 + i));
+test('les ateliers 90 à 203 sont tous rattachés au guide, une seule fois', () => {
+  const issues = fiches.flatMap(f => f.issues ?? []).filter(n => n >= 90 && n <= 203);
+  assert.deepEqual(issues.sort((a, b) => a - b), Array.from({ length: 114 }, (_, i) => 90 + i));
   assert.equal(new Set(fiches.map(f => f.id)).size, fiches.length);
   for (const f of fiches) {
     assert.match(f.id, /^[a-z][a-z0-9-]*$/);

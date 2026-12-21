@@ -2,7 +2,7 @@
 use super::*;
 use ccraft_coeur::extraction::*;
 #[path = "../../commun/extraction.rs"]
-mod disque;
+pub(crate) mod disque;
 #[path = "../../commun/tesseract.rs"]
 mod tesseract;
 use disque::Sortie;

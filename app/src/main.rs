@@ -76,6 +76,7 @@ mod rendu;
 mod selection;
 mod studio;
 mod styles;
+mod synthese;
 mod tampons;
 mod textes;
 mod volante;

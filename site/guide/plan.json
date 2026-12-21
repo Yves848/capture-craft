@@ -164,6 +164,62 @@
         ]
       },
       {
+        "id": "raccourcir",
+        "voir": [
+          "passages",
+          "variantes-extraits",
+          "rogner"
+        ],
+        "issues": [
+          192,
+          193,
+          194
+        ],
+        "essai": true
+      },
+      {
+        "id": "passages",
+        "voir": [
+          "raccourcir",
+          "texte",
+          "tableaux"
+        ],
+        "issues": [
+          196,
+          197,
+          198,
+          199
+        ],
+        "essai": true
+      },
+      {
+        "id": "variantes-extraits",
+        "voir": [
+          "raccourcir",
+          "modele-extrait",
+          "masques"
+        ],
+        "issues": [
+          195,
+          200,
+          201
+        ],
+        "essai": true
+      },
+      {
+        "id": "modele-extrait",
+        "voir": [
+          "variantes-extraits",
+          "studio",
+          "mode-operatoire"
+        ],
+        "issues": [
+          202,
+          203
+        ],
+        "essai": true
+      },
+      {
         "id": "themes",
         "voir": [
           "annoter",

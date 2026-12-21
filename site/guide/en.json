@@ -103,6 +103,47 @@
       ],
       "note": "Cropping stays editable in the private document. To conceal a secret in the shared image, apply a mask too."
     },
+    "raccourcir": {
+      "titre": "Shorten a screenshot",
+      "intro": "Remove unneeded sections from a long page or a wide table.",
+      "etapes": [
+        "Open **Shorten** from the editor’s output menu, with **⌘ K** or **Ctrl K**, or by right-clicking a library selection.",
+        "Choose **Rows** or **Columns** and drag over the source. Hatching marks the parts to remove. Adjust the handles or enter pixel values. Hold **Alt** to suspend snapping.",
+        "Choose **Keep** to select useful passages. They retain their original order. If you select both rows and columns, only their intersections remain.",
+        "Under **Style**, choose **Presentation** for a subtle join, **Documentation** for a visible break or **Evidence** to mark every omission. Compare **Source** and **Result**."
+      ],
+      "note": "Evidence uses original coordinates. The end pixel is excluded. It indicates edits and does not certify authenticity."
+    },
+    "passages": {
+      "titre": "Condense a log or a table",
+      "intro": "Keep the context around an error or the references needed to read the figures.",
+      "etapes": [
+        "In **Suggestions**, review **Gaps and repetitions**. Tick only the bands you wish to remove, then choose **Apply selection**.",
+        "Choose **Recognise text** and open **Log**. Set the number of lines before and after each alert. Nearby passages merge. Select the passages to keep.",
+        "In **Table**, select the headers, totals or reference column to preserve. Adjust their boundaries under **Keep visible** in **Cut**."
+      ],
+      "note": "Suggestions depend on visible content. Gaps can be found without text recognition. Check the result, particularly for tables with multi-level headings."
+    },
+    "variantes-extraits": {
+      "titre": "Save extracts and check magnifiers",
+      "intro": "Prepare several variants from one saved document.",
+      "etapes": [
+        "Name an extract and choose **Duplicate**. Edit the copy and check any clipped or removed annotations. Masks remain opaque.",
+        "If a magnifier shows an omitted area, choose **Keep source areas** or **Remove magnifiers**. If the area lies outside the crop, review the crop in the editor.",
+        "Choose **Project** and **Save project**. To recover the extracts and their history, open the same capture followed by the project. **Undo** and **Redo** remain available."
+      ],
+      "note": "Keep the private project with its exact source. If the document changes, review the anchors on the new capture."
+    },
+    "modele-extrait": {
+      "titre": "Reuse cuts across a batch",
+      "intro": "Apply a template to new captures and review each result before sharing.",
+      "etapes": [
+        "Under **Project**, choose **Save as template**. Open a new capture or select several in the library, then choose **Shorten** and **Apply template**.",
+        "Step through the batch. If an anchor is ambiguous, choose **Adjust manually** and redraw the bands. Open **Result** and approve each extract.",
+        "Copy an extract or export a PNG, send it to Studio or create a Markdown guide. The guide includes every extract of the active capture. A batch uses the active extract of each capture."
+      ],
+      "note": "For automated checks, see `ccraft aide raccourcir`. Each new batch needs its own confirmation. Shorten is unavailable in confidential mode and the command does not apply editor profile settings."
+    },
     "themes": {
       "titre": "Arrows, shadows and themes",
       "intro": "Keep a consistent style across captures without setting each tool up again.",

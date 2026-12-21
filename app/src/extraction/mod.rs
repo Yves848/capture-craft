@@ -1,7 +1,7 @@
 //! Atelier de lecture. Une seule image de bibliothèque et un seul travail OCR
 //! en vol. Le reste du lot conserve les mots protégés et leurs coordonnées.
 #[path = "../../../commun/extraction.rs"]
-mod disque;
+pub(crate) mod disque;
 mod image;
 mod regles;
 mod vue;

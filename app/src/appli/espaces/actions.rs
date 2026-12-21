@@ -186,6 +186,7 @@ impl Appli {
             (11, t.presentation),
             (12, tr().extraction.titre),
             (13, tr().recette.titre),
+            (14, tr().synthese.titre),
         ] {
             ajouter(Action::Sortie(index), nom.into(), String::new());
         }

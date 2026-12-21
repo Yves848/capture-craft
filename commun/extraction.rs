@@ -12,11 +12,14 @@ use std::{
 };
 
 pub fn charger(f: &Path) -> Result<Source, Incident> {
+    disque::charger(&resoudre_source(f)?)
+}
+pub(crate) fn resoudre_source(f: &Path) -> Result<PathBuf, Incident> {
     let f = fs::canonicalize(crate::catalogue::resoudre(f)).map_err(|_| Incident::Source)?;
     if f.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
     {
-        return disque::charger(&f);
+        return Ok(f);
     }
     if f.components()
         .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
@@ -44,7 +47,7 @@ pub fn charger(f: &Path) -> Result<Source, Incident> {
         return Err(Incident::Protection);
     }
     if let Some(doc) = document {
-        return disque::charger(&doc);
+        return Ok(doc);
     }
     // Un PNG autonome peut avoir un document voisin nommé autrement.
     // On ne lit que la référence de l’origine, même pour une version
@@ -70,7 +73,7 @@ pub fn charger(f: &Path) -> Result<Source, Incident> {
             return Err(Incident::Protection);
         }
     }
-    disque::charger(&f)
+    Ok(f)
 }
 #[derive(serde::Deserialize)]
 struct Reference {

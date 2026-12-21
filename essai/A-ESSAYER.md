@@ -6,6 +6,24 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Raccourcir une capture · #192 à #203
+
+1. Ouvre `essai/capture.json`. Cherche **Raccourcir** avec **Ctrl K** ou
+   **⌘ K**, puis ouvre **Projet → Ouvrir un projet → essai/extraits.json**.
+2. Dans **Résultat**, vérifie les raccords horizontaux et verticaux de
+   « Incident » à 1 228 × 492 px. Passe à « Preuve » à 1 280 × 255 px.
+   Les trois omissions portent les coordonnées d’origine. Annule puis rétablis.
+3. Reviens à « Incident ». Dans **Source**, retire les lignes 230 à 240.
+   La loupe bloque la sortie. Essaie **Conserver les cibles**, annule, puis
+   essaie **Retirer les loupes**. Les données masquées restent illisibles.
+4. Dans **Suggestions**, reconnais le texte, choisis **Journal** et vérifie
+   les alertes avec une ligne de contexte. Examine le résultat avant de copier.
+5. Ouvre la même capture dans une nouvelle session. Applique
+   `essai/modele-extrait.json`, vérifie le résultat et valide. Teste la
+   sortie vers le Studio et le guide dans un nouveau dossier.
+
+La commande `ccraft aide raccourcir` explique aussi le contrôle des séries.
+
 ## Ce que c'est
 
 **Capture-Craft** — `Capture-Craft.app` sous macOS, `capture-craft.exe` sous Windows : il vit

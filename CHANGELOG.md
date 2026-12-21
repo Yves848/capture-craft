@@ -7,6 +7,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Raccourcir** prépare plusieurs extraits réversibles d’une même capture.
+  Retire des bandes ou conserve des passages, repère les alertes et les
+  totaux, et indique les omissions avec le mode Preuve. Réutilise les
+  modèles après vérification. Exporte les extraits protégés vers le
+  presse-papiers, un guide, le Studio ou via `ccraft raccourcir`
+  ([guide](docs/raccourcir.md), #192 à #203).
+
 - **Épingles et recette graphique** permet d’épingler un détail, de rappeler
   un groupe et de comparer la référence à une fenêtre. Le recalage sépare
   les mouvements de la fenêtre des écarts locaux. Sept règles, un rapport

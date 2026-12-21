@@ -202,6 +202,7 @@ enum Geste {
     ModeOperatoire,
     Recette,
     Extraire,
+    Raccourcir,
     Studio,
     Guides,
     Comparer,
@@ -269,6 +270,7 @@ pub struct Gestionnaire {
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     pub(crate) recette: Option<crate::recette::Atelier>,
+    synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     comparaison: Option<crate::comparaison::Comparaison>,
@@ -347,6 +349,7 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             recette: None,
+            synthese: None,
             extraction: None,
             studio: None,
             comparaison: None,
@@ -667,6 +670,7 @@ impl Gestionnaire {
             | Geste::Guides
             | Geste::Studio
             | Geste::Recette
+            | Geste::Raccourcir
             | Geste::Extraire
                 if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
@@ -707,6 +711,16 @@ impl Gestionnaire {
                             }
                             self.recette = Some(v)
                         }
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Geste::Raccourcir => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().synthese.confidentiel);
+                } else {
+                    match crate::synthese::Atelier::bibliotheque(&self.choisies) {
+                        Ok(a) => self.synthese = Some(a),
                         Err(e) => self.signaler(e),
                     }
                 }
@@ -1960,6 +1974,19 @@ impl Gestionnaire {
             }
             return !self.fermer;
         }
+        if self.configuration.profils().confidentiel() {
+            self.synthese = None;
+        }
+        if let Some(a) = &mut self.synthese {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.synthese = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| v.afficher(ui, &self.configuration, None))
@@ -2585,6 +2612,10 @@ fn tuile(
                 gestes.push(Geste::Recette);
                 ui.close();
             }
+            if ui.button(tr().synthese.titre).clicked() {
+                gestes.push(Geste::Raccourcir);
+                ui.close();
+            }
             if ui.button(tr().extraction.titre).clicked() {
                 gestes.push(Geste::Extraire);
                 ui.close();
@@ -2607,6 +2638,7 @@ fn tuile(
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
+                Some((tr().synthese.titre, Geste::Raccourcir)),
                 Some((tr().extraction.titre, Geste::Extraire)),
                 Some((tr().recette.titre, Geste::Recette)),
             ],

@@ -430,6 +430,7 @@ pub struct Appli {
     pagination: Option<crate::defilement::Pagination>,
     mesures: Option<crate::mesures::Inspecteur>,
     pub(crate) recette: Option<crate::recette::Atelier>,
+    synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
@@ -547,6 +548,7 @@ impl Appli {
             pagination: None,
             mesures: None,
             recette: None,
+            synthese: None,
             extraction: None,
             studio: None,
             actualisation: None,
@@ -792,6 +794,7 @@ impl Appli {
                 self.pagination = None;
                 self.mesures = None;
                 self.recette = None;
+                self.synthese = None;
                 self.extraction = None;
                 self.studio = None;
                 self.garde_catalogue = None;
@@ -2015,6 +2018,8 @@ impl Appli {
                                 .permis(ouverte && !self.confidentielle()),
                             chrome::Article::new(Icone::Images, tr().recette.titre)
                                 .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Selection, tr().synthese.titre)
+                                .permis(ouverte && !self.confidentielle()),
                         ],
                     )))],
                 }),
@@ -3131,6 +3136,23 @@ impl Appli {
                         Some(c.edition.document().clone()),
                     );
                     self.recette = Some(crate::recette::Atelier::nouveau(a, &self.configuration));
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 14,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().synthese.confidentiel.to_owned());
+                } else if let Some(c) = &self.capture {
+                    match crate::synthese::Atelier::editeur(
+                        &c.edition,
+                        &c.ouvert.origine,
+                        c.ouvert.chemin.as_deref(),
+                    ) {
+                        Ok(a) => self.synthese = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
                 }
             }
             Evenement::Clic {
@@ -5220,6 +5242,19 @@ impl Appli {
                 .inner
             {
                 self.recette = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.confidentielle() {
+            self.synthese = None;
+        }
+        if let Some(a) = &mut self.synthese {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.synthese = None;
                 ctx.request_repaint();
             }
             return !self.fermer;

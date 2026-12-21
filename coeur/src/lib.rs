@@ -69,6 +69,7 @@ mod projecteur;
 pub mod recette;
 mod rendu;
 pub mod studio;
+pub mod synthese;
 mod tampon;
 mod texte;
 mod theme;
