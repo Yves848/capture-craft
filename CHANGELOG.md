@@ -7,6 +7,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Saisir l’instant** garde temporairement 5, 10 ou 30 secondes d’une
+  fenêtre choisie. Programme une prise ou une rafale, teste une règle de
+  détection locale et prépare les vues avant, incident et après pour un
+  ticket ou un guide protégé ([manuel](docs/instant.md), #204 à #215).
+
 - **Raccourcir** prépare plusieurs extraits réversibles d’une même capture.
   Retire des bandes ou conserve des passages, repère les alertes et les
   totaux, et indique les omissions avec le mode Preuve. Réutilise les

@@ -381,6 +381,10 @@ impl Gestionnaire {
                                     ui.close();
                                 }
                             }
+                            if ui.button(tr().instant.titre).clicked() {
+                                self.faire(Geste::Instant);
+                                ui.close();
+                            }
                             if ui.button(t.reconstruire).clicked() {
                                 self.classement.reconstruire = true;
                                 self.relire();

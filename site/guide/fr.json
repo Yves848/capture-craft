@@ -93,6 +93,59 @@
       ],
       "note": "Si un masque chevauche une coupure, vérifiez les deux morceaux dans le fichier final."
     },
+    "instant": {
+      "titre": "Retrouver un instant manqué",
+      "intro": "Un message a disparu avant la capture. Retrouvez-le si vous aviez démarré la session.",
+      "etapes": [
+        "Ouvrez la **Bibliothèque** et cliquez sur le viseur **Saisir l’instant** dans la barre du haut. Pour un essai sans accès au bureau, choisissez **Essayer avec une alerte**.",
+        "Pour une vraie prise, cliquez sur **Actualiser**, puis choisissez une fenêtre entièrement visible. Dégagez-la, y compris du panneau flottant. Dans **Retour manuel**, sélectionnez 5, 10 ou 30 secondes et cliquez sur **Démarrer**.",
+        "Après le geste, cliquez sur **Arrêter et relire**. Parcourez les miniatures avec les flèches gauche et droite. Les vues identiques successives partagent une miniature. Vérifiez le nombre de prises, les horaires et le zoom à 100 % ou 200 %.",
+        "Utilisez **Copier cette vue** ou **Exporter cette vue** pour ne garder qu’une image. **Pause** suspend les prises. **Tout effacer** abandonne les images, le témoin et les réglages de la session."
+      ],
+      "note": "La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
+    },
+    "rafale": {
+      "titre": "Préparer un retardateur ou une rafale",
+      "intro": "Choisissez la cadence selon le geste à montrer.",
+      "etapes": [
+        "Dans **Saisir l’instant**, actualisez la liste et sélectionnez une fenêtre. Utilisez **Différé** pour une seule prise après un délai en secondes.",
+        "Pour plusieurs prises, choisissez **Rafale** ou **Intervalles**. Réglez le délai initial, le nombre de prises et l’intervalle en millisecondes. Mille millisecondes correspondent à une seconde.",
+        "Cliquez sur **Démarrer**, puis réalisez le geste. Le panneau affiche le nombre de prises. La série s’arrête au nombre demandé. Vous pouvez aussi l’arrêter plus tôt ou l’effacer."
+      ],
+      "note": "Les prises programmées gardent leurs images jusqu’à la limite de mémoire. En cas de refus, réduisez la taille de la fenêtre ou le nombre de prises. Un changement de fenêtre ou une superposition peut interrompre la série."
+    },
+    "declencheur": {
+      "titre": "Capturer quand une zone change",
+      "intro": "Désignez le détail qui doit déclencher la capture.",
+      "etapes": [
+        "Commencez par une prise **Différé** de la fenêtre. Ouvrez **Déclencheur**, choisissez **Zone à observer** et tracez le cadre. Avec **Ignorer**, encadrez les animations parasites. Ces zones restent visibles à l’export.",
+        "Choisissez **Changement visuel**, **Couleur**, **Texte reconnu** ou **Image témoin**. Pour le témoin, affichez l’état à reconnaître et cliquez sur **Prendre cette vue comme témoin**. Pour le texte, saisissez un fragment. La lecture se fait localement.",
+        "Pour la couleur, le texte et le témoin, choisissez **Apparition** ou **Disparition**. Le premier état sert de point de départ. Réglez la tolérance RVB et la part de pixels en millièmes pour les comparaisons visuelles. Avec un témoin, l’écart doit rester sous la limite.",
+        "Pour écarter un clignotement, augmentez la **Durée minimale**. Cliquez sur **Préparer la capture automatique**, puis lancez une nouvelle série. Gardez la même fenêtre visible. La détection conserve aussi les prises qui suivent le changement."
+      ],
+      "note": "La nouvelle série remplace la précédente. Le témoin reste en mémoire. Sur Linux, la capture exige Hyprland et une fenêtre identifiable. Si le système refuse la capture ou si le texte est illisible, la détection peut échouer."
+    },
+    "rejouer-instant": {
+      "titre": "Tester une règle sans reproduire la panne",
+      "intro": "Appliquez plusieurs critères à la même série avant de les réutiliser.",
+      "etapes": [
+        "Dans **Essayer avec une alerte**, cliquez sur **Tester sur la pellicule**. La couleur de l’alerte déclenche à 3 secondes. Choisissez le temps proposé pour retrouver la prise.",
+        "Réglez la durée minimale sur 2 000 ms et recommencez. L’alerte disparaît avant ce seuil. Remettez 0 ms et essayez **Texte reconnu** avec `E42` si votre moteur de lecture est disponible.",
+        "Choisissez **Enregistrer la règle**. Pour la reprendre, ouvrez une prise de mêmes dimensions, cliquez sur **Charger une règle**, contrôlez les rectangles puis relancez le test. Choisissez à nouveau le témoin si nécessaire."
+      ],
+      "note": "Le fichier JSON contient les critères, dont le texte recherché si vous utilisez la lecture. Il ne contient ni capture ni autorisation. Les masques de la série restent en place lors du chargement."
+    },
+    "sequence": {
+      "titre": "Préparer une preuve en trois images",
+      "intro": "Montrez le déroulement d’un incident dans un ticket ou un guide.",
+      "etapes": [
+        "Dans **Pellicule**, sélectionnez la prise centrale et cliquez sur **Retenir comme incident**. Dans **Séquence**, relisez **Avant**, **Incident** et **Après**. Pour changer un voisin, choisissez une miniature puis affectez-la à l’étape voulue.",
+        "Activez **Montrer les écarts** pour situer les pixels modifiés. Les horaires indiquent le premier et le dernier échantillon de chaque état. Une seule prise ne permet pas de mesurer sa durée réelle.",
+        "Choisissez **Masquer** et tracez un rectangle sur les données privées. Il couvre les mêmes coordonnées sur toutes les vues. Si le contenu se déplace, couvrez toutes ses positions. Relisez chaque vue puis cochez la confirmation.",
+        "Choisissez **Exporter le ticket** ou **Exporter le guide** et sélectionnez un dossier parent. Ouvrez `ticket-instant/ticket.md` ou `guide-instant/README.md` avec les trois PNG aplatis. Aucun ticket n’est envoyé automatiquement."
+      ],
+      "note": "Si un voisin manque, choisissez un autre incident ou exportez une seule vue. Le dossier de sortie doit être nouveau. Les contrôles de partage du profil restent actifs."
+    },
     "rogner": {
       "titre": "Zoomer et recadrer",
       "intro": "Agrandissez l’affichage pour travailler au pixel près puis choisissez la partie à exporter.",

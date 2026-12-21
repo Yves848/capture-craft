@@ -205,6 +205,7 @@ enum Geste {
     Raccourcir,
     Studio,
     Guides,
+    Instant,
     Comparer,
     Copier,
     Glisser,
@@ -269,6 +270,7 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    instant: Option<crate::instant::Atelier>,
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
@@ -348,6 +350,7 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            instant: None,
             recette: None,
             synthese: None,
             extraction: None,
@@ -667,6 +670,7 @@ impl Gestionnaire {
             }
             Geste::ToutChoisir
             | Geste::ModeOperatoire
+            | Geste::Instant
             | Geste::Guides
             | Geste::Studio
             | Geste::Recette
@@ -692,6 +696,13 @@ impl Gestionnaire {
                         .filter(|v| Some(v) != ancre.as_ref())
                         .chain(ancre.clone())
                         .collect();
+                }
+            }
+            Geste::Instant => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else {
+                    self.instant = Some(crate::instant::Atelier::nouveau(&self.configuration));
                 }
             }
             Geste::Recette => {
@@ -1263,6 +1274,7 @@ impl Gestionnaire {
                             .permis(libre && self.choisies.len() == 2),
                         chrome::Article::new(Icone::Dossier, tr().mode_operatoire.guides)
                             .permis(libre && self.inventaire.is_some()),
+                        chrome::Article::new(Icone::Viseur, tr().instant.titre).permis(libre),
                     ],
                 )),
                 Element::Principal {
@@ -1295,6 +1307,7 @@ impl Gestionnaire {
                     1 => Geste::Annoter,
                     3 => Geste::Comparer,
                     4 => Geste::Guides,
+                    5 => Geste::Instant,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -1964,6 +1977,17 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(a) = &mut self.instant {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.instant = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(a) = &mut self.recette {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| a.afficher(ui, &self.configuration))

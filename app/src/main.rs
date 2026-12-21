@@ -54,6 +54,7 @@ mod gestionnaire;
 mod icone_application;
 mod icones;
 mod illustration;
+mod instant;
 mod langue;
 mod lecture;
 #[cfg(target_os = "linux")]

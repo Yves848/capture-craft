@@ -133,6 +133,73 @@
           135
         ],
         "essai": true
+      },
+      {
+        "id": "instant",
+        "voir": [
+          "rafale",
+          "declencheur",
+          "sequence"
+        ],
+        "issues": [
+          204,
+          205,
+          206,
+          215
+        ],
+        "essai": true
+      },
+      {
+        "id": "rafale",
+        "voir": [
+          "instant",
+          "declencheur",
+          "procedure"
+        ],
+        "issues": [
+          207
+        ],
+        "essai": true
+      },
+      {
+        "id": "declencheur",
+        "voir": [
+          "instant",
+          "rejouer-instant",
+          "texte"
+        ],
+        "issues": [
+          208,
+          209,
+          210
+        ],
+        "essai": true
+      },
+      {
+        "id": "rejouer-instant",
+        "voir": [
+          "declencheur",
+          "sequence",
+          "masques"
+        ],
+        "issues": [
+          211
+        ],
+        "essai": true
+      },
+      {
+        "id": "sequence",
+        "voir": [
+          "instant",
+          "rejouer-instant",
+          "mode-operatoire"
+        ],
+        "issues": [
+          212,
+          213,
+          214
+        ],
+        "essai": true
       }
     ]
   },

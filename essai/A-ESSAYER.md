@@ -6,6 +6,26 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Saisir l’instant · #204 à #215
+
+1. Dans la **Bibliothèque**, clique sur le viseur ou sur **••• → Saisir
+   l’instant**. Choisis **Essayer avec une alerte**. La simulation fonctionne
+   sans capturer ton bureau. Vérifie que la pellicule contient cinq états pour 26 prises sur 5 secondes.
+2. Dans **Déclencheur**, charge `essai/instant.json`. Le nom de l’archive doit
+   disparaître sur chaque vue. **Tester sur la pellicule** retrouve l’alerte à
+   3 secondes. Avec 2 000 ms de durée minimale, elle est trop brève.
+3. Remets la durée à 0. Essaie **Texte reconnu** avec `E42`. Utilise les flèches,
+   le zoom et **Montrer les écarts**. Reviens à la miniature de l’alerte.
+4. Dans **Séquence**, relis les trois vues, vérifie les masques et coche la
+   confirmation. Exporte le ticket et le guide dans un nouveau dossier.
+   Les deux séries de PNG doivent être identiques et le nom doit rester caché.
+5. Choisis **Tout effacer**. Actualise les fenêtres, choisis un exemple sans
+   données privées. Essaie **Différé**, **Rafale** et **Intervalles**. Dans
+   **Retour manuel**, teste **Pause**, **Reprendre** et **Arrêter et relire**.
+6. Trace une zone sur une vue, arme la capture automatique et change le contenu
+   de la fenêtre. Recommence en déplaçant la fenêtre. La prise doit alors
+   s’interrompre. Le profil Confidentiel doit empêcher l’ouverture de l’atelier.
+
 ## Raccourcir une capture · #192 à #203
 
 1. Ouvre `essai/capture.json`. Cherche **Raccourcir** avec **Ctrl K** ou

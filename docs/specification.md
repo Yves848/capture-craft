@@ -231,6 +231,11 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
+- [Saisir l’instant](instant.md) en essai (#204 à #215). Une session visible
+  et volontaire limite les prises à une fenêtre choisie. L’historique glissant
+  et les séries programmées restent en mémoire. Les règles de détection se
+  rejouent localement. Les seules sorties sont explicites, contrôlées et
+  aplaties pour les images. Le profil Confidentiel exclut cet atelier.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière

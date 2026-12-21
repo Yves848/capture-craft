@@ -32,6 +32,10 @@ Pour [extraire du texte, des tableaux et des données](docs/extraction.md),
 ouvre **Extraire** depuis l’éditeur ou la bibliothèque. Deux commandes fictives
 et leur modèle permettent de tester le traitement par lots.
 
+En essai, [Saisir l’instant](docs/instant.md) permet de retrouver une alerte
+dans les dernières secondes d’une session et d’en préparer un ticket illustré.
+Ouvre le viseur de la bibliothèque pour essayer une simulation locale.
+
 ## Ligne de commande
 
 ```sh

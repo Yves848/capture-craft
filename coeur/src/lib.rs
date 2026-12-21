@@ -53,6 +53,7 @@ mod geometrie;
 pub mod guide;
 pub mod illustration;
 mod image;
+pub mod instant;
 mod lecture;
 mod lien;
 mod loupe;

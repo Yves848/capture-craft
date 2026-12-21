@@ -93,6 +93,59 @@
       ],
       "note": "If a mask crosses a page break, inspect both pieces in the final file."
     },
+    "instant": {
+      "titre": "Recover a missed moment",
+      "intro": "Find a message that disappeared during a session you had already started.",
+      "etapes": [
+        "Open the **Library** and click the **Catch the moment** crosshair in the toolbar. Choose **Try a sample alert** to explore the tool without accessing your desktop.",
+        "For a live capture, click **Refresh** and select a fully visible window. Keep it clear of other windows, including the floating controls. Choose **Rewind**, select 5, 10 or 30 seconds and click **Start**.",
+        "After the action, click **Stop and review**. Use the left and right arrows to browse frames. Consecutive identical shots share a thumbnail. Check the count, timestamps and 100% or 200% zoom.",
+        "Choose **Copy frame** or **Export frame** to keep one image. **Pause** suspends capture. **Clear all** discards the images, reference and session settings."
+      ],
+      "note": "The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
+    },
+    "rafale": {
+      "titre": "Set up a delay or a burst",
+      "intro": "Choose a sampling interval that suits the action.",
+      "etapes": [
+        "In **Catch the moment**, refresh the list and choose a window. Select **Delay** for one shot after a countdown in seconds.",
+        "For multiple shots, choose **Burst** or **Intervals**. Set the initial delay, shot count and interval in milliseconds. One thousand milliseconds equal one second.",
+        "Click **Start** and perform the action. The floating panel shows the shot count. Capture stops at the requested count. You can also stop early or clear the sequence."
+      ],
+      "note": "Scheduled captures keep their frames up to the memory limit. If capture stops early, try a smaller window or fewer frames. Changes to the window or an overlap may interrupt capture."
+    },
+    "declencheur": {
+      "titre": "Capture a change in an area",
+      "intro": "Choose the detail that should trigger a capture.",
+      "etapes": [
+        "Start with a **Delay** shot. Open **Trigger**, select **Watch area** and draw the frame. Use **Ignore** to exclude animations. Ignored regions remain visible in exports.",
+        "Choose **Visual change**, **Colour**, **Recognised text** or **Reference image**. For a reference, display the state to match and click **Use this frame as reference**. For text, enter a fragment. Recognition runs locally.",
+        "For a colour, text or reference, select **Appearance** or **Disappearance**. The first state sets the baseline. For visual comparisons, set RGB tolerance and pixel share in parts per thousand. A reference matches below the difference limit.",
+        "Increase **Minimum duration** to filter out flicker. Click **Set up automatic capture** and start a new sequence. Keep the same window visible. The tool also retains frames following the change."
+      ],
+      "note": "Starting a new sequence replaces the previous one. The reference stays in memory. Linux capture requires Hyprland and a uniquely identifiable window. Missing permissions or unreadable text can prevent detection."
+    },
+    "rejouer-instant": {
+      "titre": "Test a rule without repeating a failure",
+      "intro": "Try several criteria against one sequence before reusing them.",
+      "etapes": [
+        "Choose **Try a sample alert**, then **Test on filmstrip**. The alert colour triggers at three seconds. Select the timestamp to review that frame.",
+        "Set the minimum duration to 2,000 ms and try again. The alert disappears before that threshold. Return to 0 ms and try **Recognised text** with `E42` if text recognition is available.",
+        "Choose **Save rule**. To reuse it, open a shot with matching dimensions, click **Load rule**, check the rectangles and run the test again. Select a new reference image if needed."
+      ],
+      "note": "The JSON file stores the criteria, including the search text for a text rule. It contains no images or capture permission. Loading it preserves masks already applied to the sequence."
+    },
+    "sequence": {
+      "titre": "Prepare a three-frame report",
+      "intro": "Show the sequence of events in a ticket or a guide.",
+      "etapes": [
+        "In **Filmstrip**, select the central frame and click **Set as incident**. In **Sequence**, review **Before**, **Incident** and **After**. To change a neighbour, select a thumbnail and assign it to the relevant step.",
+        "Turn on **Show changes** to locate changed pixels. Timestamps mark the first and last samples of each state. A single shot cannot establish the true duration.",
+        "Select **Mask** and drag over private data. The same coordinates are covered in every frame. If content moves, cover every location. Review each frame and tick the confirmation box.",
+        "Choose **Export ticket** or **Export guide** and select a parent folder. Open `ticket-instant/ticket.md` or `guide-instant/README.md` beside the three flattened PNGs. No ticket is sent automatically."
+      ],
+      "note": "If a neighbour is missing, choose a different incident or export a single frame. The output folder must be new. Profile sharing checks still apply."
+    },
     "rogner": {
       "titre": "Zoom and crop",
       "intro": "Magnify the view for pixel-level work, then choose the part to export.",
