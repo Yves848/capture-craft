@@ -2,13 +2,19 @@
 //!
 //! `StatusNotifierItem`, que lit la barre d'Omarchy comme celles de KDE, de waybar et d'autres.
 //! Le menu est décrit, pas dessiné : c'est la barre qui le montre, et qui dit le choix fait.
+//!
+//! La barre va et vient : à l'ouverture de session elle arrive souvent après nous, et elle
+//! redémarre. L'icône l'attend, s'y réinscrit, et [`Posee::presente`] dit ce qu'il en est
+//! (issue #240).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 
 use eframe::egui;
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
-use ksni::{MenuItem, ToolTip, Tray};
+use ksni::{MenuItem, OfflineReason, ToolTip, Tray};
 
 use crate::langue::tr;
 use crate::plateforme::{ElementDeMenu, pictogramme};
@@ -19,9 +25,16 @@ pub struct Icone {
     bulle: String,
     choix: Sender<String>,
     reveil: egui::Context,
+    presente: Arc<AtomicBool>,
 }
 
 impl Icone {
+    /// Réveille l'accueil : il dit si l'icône manque, et ce que fait sa fermeture.
+    fn noter(&self, presente: bool) {
+        self.presente.store(presente, Ordering::Release);
+        self.reveil.request_repaint_of(egui::ViewportId::ROOT);
+    }
+
     fn choisir(&self, id: &str) {
         let _ = self.choix.send(id.to_owned());
         self.reveil.request_repaint_of(egui::ViewportId::ROOT);
@@ -54,6 +67,16 @@ impl Tray for Icone {
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         self.elements.iter().map(element).collect()
+    }
+
+    fn watcher_online(&self) {
+        self.noter(true);
+    }
+
+    /// `true` : l'icône reste, et s'inscrira à la prochaine barre.
+    fn watcher_offline(&self, _raison: OfflineReason) -> bool {
+        self.noter(false);
+        true
     }
 }
 
@@ -122,31 +145,51 @@ fn element(element: &ElementDeMenu) -> MenuItem<Icone> {
     }
 }
 
-/// Pose l'icône. Sans zone de notification pour la recevoir, l'erreur le dit : une icône que
-/// rien ne montre laisserait l'application tourner sans porte d'entrée.
+/// L'icône posée, qu'une barre la montre ou non.
+pub struct Posee {
+    poignee: Handle<Icone>,
+    presente: Arc<AtomicBool>,
+}
+
+impl Posee {
+    /// Une barre montre l'icône. Sinon, l'application n'a pas d'autre porte que ses fenêtres.
+    pub fn presente(&self) -> bool {
+        self.presente.load(Ordering::Acquire)
+    }
+
+    /// Refait le menu.
+    pub fn accorder(&self, elements: Vec<ElementDeMenu>) {
+        self.poignee.update(|i| i.elements = elements);
+    }
+}
+
+/// Pose l'icône. Sans zone de notification pour la recevoir, elle attend : ce n'est pas une
+/// erreur, et [`Posee::presente`] le dit.
 pub fn poser(
     reveil: &egui::Context,
     bulle: String,
     elements: Vec<ElementDeMenu>,
     choix: Sender<String>,
-) -> Result<Handle<Icone>, String> {
+) -> Result<Posee, String> {
+    let presente = Arc::new(AtomicBool::new(true));
     let icone = Icone {
         elements,
         bulle,
         choix,
         reveil: reveil.clone(),
+        presente: Arc::clone(&presente),
     };
-    icone.spawn().map_err(|e| match e {
-        ksni::Error::Watcher(_) | ksni::Error::WontShow => {
-            tr().menu.sans_zone_de_notification.to_owned()
-        }
-        autre => autre.to_string(),
-    })
-}
-
-/// Refait le menu s'il ne montre pas déjà `elements`.
-pub fn accorder(icone: &Handle<Icone>, elements: Vec<ElementDeMenu>) {
-    icone.update(|i| i.elements = elements);
+    // Sans quoi ksni abandonne quand aucune barre n'est encore là, et rien ne le relance.
+    let poignee = icone
+        .assume_sni_available(true)
+        .spawn()
+        .map_err(|e| match e {
+            ksni::Error::Watcher(_) | ksni::Error::WontShow => {
+                tr().menu.sans_zone_de_notification.to_owned()
+            }
+            autre => autre.to_string(),
+        })?;
+    Ok(Posee { poignee, presente })
 }
 
 #[cfg(test)]
@@ -162,6 +205,42 @@ mod tests {
             actif: coche.is_none(),
             raccourci: None,
         }
+    }
+
+    /// La barre part puis revient : l'icône le note, réveille l'accueil, et ne s'arrête pas
+    /// (issue #240). Le vrai bus, lui, est au banc : `scripts/banc-linux/icone.py`.
+    #[test]
+    fn l_icone_suit_la_barre() {
+        let reveil = egui::Context::default();
+        let reveils = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let compte = Arc::clone(&reveils);
+        reveil.set_request_repaint_callback(move |_| {
+            compte.fetch_add(1, Ordering::Relaxed);
+        });
+        let presente = Arc::new(AtomicBool::new(true));
+        let icone = Icone {
+            elements: Vec::new(),
+            bulle: String::new(),
+            choix: std::sync::mpsc::channel().0,
+            reveil: reveil.clone(),
+            presente: Arc::clone(&presente),
+        };
+        assert!(
+            icone.watcher_offline(OfflineReason::No),
+            "l'icône s'arrête quand la barre part : elle ne reviendrait pas"
+        );
+        assert!(!presente.load(Ordering::Acquire));
+        let au_depart = reveils.load(Ordering::Relaxed);
+        assert!(au_depart > 0, "l'accueil n'apprend pas le départ");
+        // L'accueil se peint : avant cela, egui tient la seconde demande pour déjà faite.
+        let mut sortie = reveil.run_ui(Default::default(), |_| {});
+        sortie.textures_delta.clear();
+        icone.watcher_online();
+        assert!(presente.load(Ordering::Acquire));
+        assert!(
+            reveils.load(Ordering::Relaxed) > au_depart,
+            "l'accueil n'apprend pas le retour"
+        );
     }
 
     #[test]
@@ -199,6 +278,7 @@ mod tests {
             bulle: String::new(),
             choix: vers,
             reveil: egui::Context::default(),
+            presente: Arc::default(),
         };
         let MenuItem::Standard(choisi) = element(&choix("zone", None)) else {
             panic!("un choix n'en est plus un");
