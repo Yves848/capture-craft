@@ -280,12 +280,14 @@ impl Atelier {
         let lang = c.langue_du_texte();
         let (tx, rx) = mpsc::channel();
         self.vue.lecture = Some(rx);
+        // Le fil de lecture ne connaît pas la fenêtre qui porte l’atelier.
+        let hote = ctx.viewport_id();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let r = crate::lecture::lire_les_mots(&s.source.image, lang.as_deref())
                 .map(|m| Page::lire(&s.source, m));
             let _ = tx.send(r);
-            ctx.request_repaint();
+            ctx.request_repaint_of(hote);
         });
     }
 }

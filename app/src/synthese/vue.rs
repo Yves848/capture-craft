@@ -124,7 +124,10 @@ impl Atelier {
         if v.page.is_none() {
             ui.weak(t.aide_ocr);
             if v.lecture.is_some() {
-                ui.label(t.lecture);
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(t.lecture);
+                });
             } else if ui.button(t.texte).clicked() {
                 self.lecture(ui.ctx(), c);
                 return;
@@ -363,15 +366,26 @@ impl Atelier {
                     ui.close()
                 }
             });
-            let commande = |maj| {
-                !ui.ctx().egui_wants_keyboard_input()
-                    && ui.input(|s| {
-                        s.modifiers.command
-                            && s.modifiers.shift == maj
-                            && s.key_pressed(egui::Key::Z)
-                    })
+            // Le modificateur appartient à l’événement. Il peut déjà
+            // avoir été relâché quand la fenêtre reçoit la frappe.
+            let (annuler, refaire) = if ui.ctx().egui_wants_keyboard_input() {
+                (false, false)
+            } else {
+                ui.input_mut(|i| {
+                    let refaire = i.consume_shortcut(&egui::KeyboardShortcut::new(
+                        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                        egui::Key::Z,
+                    )) || i.consume_shortcut(&egui::KeyboardShortcut::new(
+                        egui::Modifiers::COMMAND,
+                        egui::Key::Y,
+                    ));
+                    let annuler = i.consume_shortcut(&egui::KeyboardShortcut::new(
+                        egui::Modifiers::COMMAND,
+                        egui::Key::Z,
+                    ));
+                    (annuler, refaire)
+                })
             };
-            let (annuler, refaire) = (commande(false), commande(true));
             if (bouton(ui, t.annuler, self.serie.projet.peut_annuler()) || annuler)
                 && self.serie.projet.peut_annuler()
             {
