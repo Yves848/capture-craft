@@ -6925,7 +6925,7 @@ mod tests {
             .unwrap()
     }
 
-    pub(super) fn editeur(nom: &str, configuration: Partage) -> (Appli, PathBuf) {
+    fn editeur(nom: &str, configuration: Partage) -> (Appli, PathBuf) {
         let racine = dossier(nom);
         let safari = ranger(&racine, 5, "Safari");
         let appli = Appli::new(

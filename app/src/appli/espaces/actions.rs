@@ -366,7 +366,7 @@ impl Appli {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::appli::tests::{annoter, editeur, sans_configuration};
+    use crate::appli::tests::{annoter, sans_configuration};
 
     #[test]
     fn palette_filtre_les_accents_et_ne_lance_pas_une_commande_indisponible() {
@@ -386,9 +386,10 @@ mod tests {
         // Sur Mac, le formatage de ⌘ vérifie sa présence dans la police.
         // Comme dans l’éditeur, construire la liste pendant une passe egui.
         let mut lignes = Vec::new();
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        let mut sortie = ctx.run_ui(Default::default(), |ui| {
             lignes = a.lignes(ui.ctx(), "");
         });
+        sortie.textures_delta.clear();
         assert!(
             lignes
                 .iter()
@@ -416,7 +417,15 @@ mod tests {
     #[test]
     fn espaces_et_concentration_preservent_capture_privee_selection_zoom_et_historique() {
         let ctx = egui::Context::default();
-        let (mut a, racine) = editeur("espaces-prives", sans_configuration());
+        let mut a = Appli::new(
+            &ctx,
+            None,
+            Err("sans bibliothèque".into()),
+            sans_configuration(),
+        );
+        let image =
+            ccraft_coeur::ImageRvba::new(40, 30, [25, 30, 40, 255].repeat(40 * 30)).unwrap();
+        a.charger(Source::Image(image));
         annoter(&mut a);
         let c = a.capture.as_mut().unwrap();
         c.confidentielle = true;
@@ -462,6 +471,5 @@ mod tests {
         );
         a.executer_action(Action::Retablir, &ctx);
         assert_eq!(a.capture.as_ref().unwrap().edition.document(), &source);
-        std::fs::remove_dir_all(racine).unwrap();
     }
 }
