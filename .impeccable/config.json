@@ -32,6 +32,15 @@
         ],
         "createdAt": "2026-11-27T21:21:51.425Z",
         "reason": "Le site a son propre monde, « Cobalt » (Hallmark), choisi pour #52 le 2026-11-27 et décrit dans site/DESIGN.md ; le DESIGN.md de la racine décrit l'éditeur egui"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "site/actifs/site.css"
+        ],
+        "createdAt": "2026-12-21T10:23:28.632Z",
+        "reason": "Agent : Inter est la police choisie pour la parenté visuelle avec RelyoHub, qui charge inter.woff2. La charte site/DESIGN.md la prévoit pour les titres et le texte du site."
       }
     ]
   },

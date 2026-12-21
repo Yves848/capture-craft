@@ -97,6 +97,15 @@ test('chaque lien interne mène à une page, un actif ou une ancre qui existe', 
   assert.deepEqual(morts, []);
 });
 
+test('chaque image du HTML possède une source non vide et un attribut alt', () => {
+  for (const [chemin, html] of pagesHtml) {
+    for (const [balise] of html.matchAll(/<img\b[^>]*>/g)) {
+      assert.match(balise, /\ssrc="[^"\s]+"/, `${chemin} : ${balise}`);
+      assert.match(balise, /\salt="[^"]*"/, `${chemin} : ${balise}`);
+    }
+  }
+});
+
 test('les versions d\'une page se désignent les unes les autres (hreflang)', () => {
   const origine = `https://${config.domaine}/`;
   const ecarts = [];

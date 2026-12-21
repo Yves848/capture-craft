@@ -148,9 +148,12 @@
     tous('.illustration').forEach(lien => lien.addEventListener('click', e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      const image = lien.querySelector('img');
+      const image = lien.querySelector('img').cloneNode();
       vue.querySelector('h2').textContent = image.alt;
-      vue.querySelector('img').src = image.src;
+      image.loading = 'eager';
+      image.alt = ''; // Le titre du dialogue reprend déjà la description.
+      vue.append(image);
+      vue.addEventListener('close', () => image.remove(), { once: true });
       vue.querySelector('a').href = lien.href;
       vue.showModal();
     }));
