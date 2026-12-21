@@ -5,8 +5,19 @@ use crate::{GenreMasque, ImageRvba, LigneLue, OrigineChargee};
 use std::collections::{BTreeMap, VecDeque};
 
 pub fn analyse(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, crate::Erreur> {
+    image_protegee(d, o, false)
+}
+
+pub(crate) fn image_protegee(
+    d: &Document,
+    o: &OrigineChargee,
+    avec_illustration: bool,
+) -> Result<ImageRvba, crate::Erreur> {
     let mut copie = d.clone();
-    copie.illustration = None;
+    if !avec_illustration {
+        copie.illustration = None;
+    }
+    copie.cotes.clear();
     copie.cadre = None;
     copie.annotations.retain(Annotation::est_un_masque);
     for a in &mut copie.annotations {

@@ -68,7 +68,8 @@ impl OrigineChargee {
             .iter()
             .filter_map(|a| coupee(a, zone))
             .collect::<Option<Vec<_>>>();
-        if document.illustration.is_none()
+        if document.cotes.is_empty()
+            && document.illustration.is_none()
             && let Some(annotations) = modifiables
         {
             let (origine, chargee) =
@@ -102,6 +103,7 @@ impl OrigineChargee {
                 annotations: Vec::new(),
                 rognage: None,
                 illustration: None,
+                cotes: vec![],
                 reperes: document.reperes_ramenes(PointPx::new(0, 0)),
                 ..document.clone()
             },

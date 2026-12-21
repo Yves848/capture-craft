@@ -385,6 +385,7 @@ enum Source {
     /// Une capture faite pour le presse-papiers seulement (issue #73) : en mémoire.
     Volante(Arc<Volante>),
     Actualisee(Box<crate::actualisation::Prise>),
+    Mesures(Box<crate::actualisation::Prise>),
 }
 
 /// Ce qui attend une réponse à « enregistrer les modifications ? ».
@@ -425,6 +426,7 @@ pub struct Appli {
     illustration: Option<crate::illustration::Atelier>,
     maquette: Option<crate::maquette::Atelier>,
     pagination: Option<crate::defilement::Pagination>,
+    mesures: Option<crate::mesures::Inspecteur>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -536,6 +538,7 @@ impl Appli {
             illustration: None,
             maquette: None,
             pagination: None,
+            mesures: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -595,6 +598,23 @@ impl Appli {
     /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
     pub(crate) fn ouvrir_defilement(&mut self, p: crate::actualisation::Prise) {
         self.ouvrir(Source::Actualisee(Box::new(p)));
+    }
+    pub(crate) fn ouvrir_mesures(&mut self, p: crate::actualisation::Prise) {
+        self.ouvrir(Source::Mesures(Box::new(p)));
+    }
+    fn mesurer(&mut self, direct: bool) {
+        if let Some(c) = &self.capture {
+            match crate::mesures::Inspecteur::nouveau(
+                c.edition.document(),
+                &c.ouvert.origine,
+                self.confidentielle(),
+                &self.configuration,
+                direct,
+            ) {
+                Some(a) => self.mesures = Some(a),
+                None => self.signaler(tr().maquette.illisible.to_owned()),
+            }
+        }
     }
     pub fn ouvrir_la_volante(&mut self, volante: Arc<Volante>) {
         self.ouvrir(Source::Volante(volante));
@@ -710,11 +730,12 @@ impl Appli {
 
     fn charger(&mut self, source: Source) {
         let mut en_memoire = None;
+        let direct = matches!(&source, Source::Mesures(_));
         let mut revision = None;
         let (ouvert, depuis) = match source {
             Source::Fichier(chemin) => (fichiers::ouvrir(&chemin), Some(chemin)),
             Source::Image(image) => (fichiers::depuis_image(&image, &horodatage()), None),
-            Source::Actualisee(p) => {
+            Source::Actualisee(p) | Source::Mesures(p) => {
                 revision = Some((p.zone, p.prive));
                 (fichiers::depuis_document(&p.document, &p.png), None)
             }
@@ -757,9 +778,13 @@ impl Appli {
                 self.illustration = None;
                 self.maquette = None;
                 self.pagination = None;
+                self.mesures = None;
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
+                if direct {
+                    self.mesurer(true);
+                }
             }
             Err(erreur) => self.signaler((tr().editeur.impossible_d_ouvrir)(&erreur)),
         }
@@ -1940,6 +1965,7 @@ impl Appli {
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().defilement.pages)
                                 .permis(ouverte),
+                            chrome::Article::new(Icone::Regles, tr().mesures.titre).permis(ouverte),
                         ],
                     )))],
                 }),
@@ -3036,6 +3062,10 @@ impl Appli {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
             }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 10,
+            } => self.mesurer(false),
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
                 index: 9,
@@ -5071,6 +5101,23 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.mesures
+        {
+            let fin = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner;
+            if let Some(cotes) = fin {
+                if let Some(c) = &mut self.capture
+                    && let Some(cotes) = cotes
+                {
+                    c.edition.coter(cotes);
+                }
+                self.mesures = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()

@@ -2146,3 +2146,22 @@ Dans l'issue que cite la demande de fusion, pour chaque machine :
   que le montre ton lecteur de Markdown ;
 - ce qui gêne, les deux `sha256`, et tout message d'erreur — ceux de la fenêtre d'accueil
   compris.
+
+## Mesures et charte graphique
+
+- Appuyer sur M à la sélection ou ouvrir **Mesurer** dans le menu de l'éditeur.
+  Tracer 24 px avec les champs A et B, étalonner à 2 puis à 1,5 et vérifier
+  12 puis 16 unités, y compris au zoom maximal. Conserver, revenir à l'éditeur,
+  annuler, rétablir, enregistrer et rouvrir la cote.
+- Prélever deux couleurs sur la capture. Traverser un masque, vérifier le
+  nombre de pixels pris et essayer un prélèvement entièrement masqué.
+  Dans Contraste, confirmer le texte courant. Le gris #767676 sur blanc
+  atteint AA et reste sous AAA. Comparer les simulations et revenir à l'original.
+- Ouvrir les règles de `regles.json`. Confirmer le système, étalonner la
+  prise à 1× et vérifier la couleur du fond. Enregistrer la revue dans un
+  dossier neuf. Vérifier le refus en mode Confidentiel.
+- Depuis le répertoire de la livraison, essayer les trois contextes fictifs.
+
+```sh
+ccraft inspecter essai/regles.json --vue macos 2 essai/capture.json --vue windows 1.5 essai/capture.json --vue linux 1 essai/capture.json --rapport schemas
+```

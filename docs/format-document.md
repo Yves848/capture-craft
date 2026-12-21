@@ -698,3 +698,19 @@ n'en garde que les pixels et la densité, rien de ce que le fichier portait d'au
 
 **Une image tamponnée voyage dans le document**, et le document se partage moins que l'image
 aplatie, mais il se partage : ce qu'on détoure d'une capture, on le donne.
+
+## Cotations conservées
+
+La version 11 accepte aussi le tableau facultatif `cotes`. Chaque cote porte
+`axe` (`horizontal`, `vertical`, `libre`, `zone` ou `angle`), trois points
+`a`, `b`, `c` et un `libelle` d'au plus 96 caractères sans contrôle.
+Un point est une paire [x, y] de coordonnées entières en pixels du fichier.
+Le troisième point sert uniquement à l'angle BAC. Sans `echelle`, les
+longueurs restent en pixels. Avec `echelle` entre 0,01 et 100, le rendu
+divise les pixels par ce nombre et indique l'unité logique. Les angles
+s'expriment en degrés. Le document accepte au plus 512 cotes.
+
+Les cotes se dessinent avant les annotations et leurs masques. Un repère
+temporaire, une palette ou une règle de projet ne rejoint jamais cette liste.
+Modifier la liste exige de relire une illustration approuvée. Le rendu SVG
+autonome refuse les cotes. Les rendus PNG les aplatissent.

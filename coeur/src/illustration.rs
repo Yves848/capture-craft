@@ -5,6 +5,7 @@ mod dessin;
 mod detection;
 use crate::{Annotation, Couleur, Document, Point, RectPx, empreinte_sha256};
 pub use dessin::svg;
+pub(crate) use detection::image_protegee;
 pub use detection::{analyse, palette, propositions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -215,6 +216,14 @@ impl Illustration {
     fn signature(&self, d: &Document) -> String {
         let mut copie = self.clone();
         copie.approbation = None;
+        if !d.cotes.is_empty() {
+            let mut sans = d.clone();
+            sans.cotes.clear();
+            return empreinte_sha256(
+                &serde_json::to_vec(&(self.signature(&sans), &d.cotes))
+                    .expect("cotes sérialisables"),
+            );
+        }
         empreinte_sha256(
             &serde_json::to_vec(&(
                 &d.origine.sha256,

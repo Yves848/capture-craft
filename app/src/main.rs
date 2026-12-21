@@ -58,6 +58,7 @@ mod linux;
 mod maquette;
 mod masquage_assiste;
 mod menu_de_l_icone;
+mod mesures;
 mod mise_a_jour;
 mod mise_en_page;
 mod mode_operatoire;

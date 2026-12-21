@@ -57,6 +57,7 @@ mod loupe;
 pub mod maquette;
 mod masquage_assiste;
 mod masque;
+pub mod mesures;
 mod mode_operatoire;
 mod modeles;
 mod ombre;

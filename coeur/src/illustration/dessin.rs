@@ -140,6 +140,9 @@ impl Illustration {
 
 pub fn svg(d: &Document) -> Result<String, String> {
     d.valider().map_err(|e| e.to_string())?;
+    if !d.cotes.is_empty() {
+        return Err("les cotations demandent une sortie PNG".into());
+    }
     let i = d.illustration.as_ref().ok_or("aucune illustration")?;
     if !i.autonome || !i.validee(d) || d.cadre.is_some() {
         return Err("le SVG exige une illustration autonome validée, sans cadre".into());

@@ -301,6 +301,8 @@ impl Appli {
     pub(super) fn a_perdre_sur_l_ecran(&self, session: &Session, capture: &Capture) -> bool {
         let document = capture.edition.document();
         !document.annotations.is_empty()
+            || document.illustration.is_some()
+            || !document.cotes.is_empty()
             || document.cadre != session.depart.cadre
             || capture
                 .edition

@@ -222,16 +222,18 @@ pub enum Mode {
     Ecran,
     Texte,
     Defilement,
+    Mesures,
 }
 
 impl Mode {
     /// Dans l'ordre de la barre des modes.
-    const TOUS: [Mode; 5] = [
+    const TOUS: [Mode; 6] = [
         Mode::Zone,
         Mode::Fenetre,
         Mode::Ecran,
         Mode::Texte,
         Mode::Defilement,
+        Mode::Mesures,
     ];
 
     /// Le mode où mène sa touche : y passer, ou, si l'on y est déjà, revenir à la zone.
@@ -241,7 +243,10 @@ impl Mode {
 
     /// Une zone se trace : en mode zone comme en mode texte.
     fn trace(self) -> bool {
-        matches!(self, Mode::Zone | Mode::Texte | Mode::Defilement)
+        matches!(
+            self,
+            Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures
+        )
     }
 
     /// La lettre qui y mène, que montre son bouton (ADR 0046) : `F` l'écran, comme chez
@@ -254,6 +259,7 @@ impl Mode {
             Mode::Ecran => Some(Key::F),
             Mode::Texte => Some(Key::T),
             Mode::Defilement => Some(Key::D),
+            Mode::Mesures => Some(Key::M),
         }
     }
 }
@@ -297,6 +303,7 @@ pub enum Action {
     /// Une zone tracée, en pixels de l'image de l'écran.
     Choisie(RectPx),
     Defilement(RectPx),
+    Mesures(RectPx),
     /// Une fenêtre choisie : ce qu'elle occupe dans l'image, et son rang dans la liste des
     /// fenêtres de la préparation.
     Fenetre {
@@ -327,7 +334,9 @@ impl Action {
 
 /// Ce que donne une zone prise dans ce mode : une capture, ou du texte à lire.
 fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
-    if mode == Mode::Defilement {
+    if mode == Mode::Mesures {
+        Action::Mesures(zone)
+    } else if mode == Mode::Defilement {
         Action::Defilement(zone)
     } else if mode == Mode::Texte {
         Action::Texte {
@@ -501,6 +510,7 @@ impl Commun {
                 Mode::Ecran => (s.consigne_ecran)(ctrl),
                 Mode::Texte => s.consigne_texte.to_owned(),
                 Mode::Defilement => tr().defilement.aide.into(),
+                Mode::Mesures => tr().mesures.aide.into(),
             }
         }
     }
@@ -571,7 +581,7 @@ enum Element {
 /// la consigne (issue #83, ADR 0058).
 struct Barre {
     cadre: Rect,
-    modes: [(Mode, Rect); 5],
+    modes: [(Mode, Rect); 6],
     /// Le bouton des proportions et son libellé : en mode zone seulement.
     proportions: Option<(Rect, String)>,
     /// La pastille de la consigne. Elle ne se clique pas : on capture aussi ce qu'elle
@@ -608,6 +618,7 @@ fn libelle(mode: Mode) -> &'static str {
         Mode::Ecran => tr().selection.ecran,
         Mode::Texte => tr().selection.texte,
         Mode::Defilement => tr().defilement.titre,
+        Mode::Mesures => tr().mesures.titre,
     }
 }
 
@@ -1089,7 +1100,10 @@ pub fn vue(
         }
         if let Some(maj) = entree.valider {
             decision = match (c.mode, c.posee) {
-                (Mode::Zone | Mode::Texte | Mode::Defilement, Some((ecran, zone))) => {
+                (
+                    Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures,
+                    Some((ecran, zone)),
+                ) => {
                     c.posee = None;
                     (ecran, prendre(c.mode, zone, maj))
                 }
@@ -1234,7 +1248,7 @@ pub fn vue(
     // Ce que dit l'étiquette de ce qu'on vise quand ⌃ est tenue : la capture n'ira qu'au
     // presse-papiers. Le mode texte va déjà au presse-papiers, sans capture : rien à dire.
     let pour_le_presse_papiers = |texte: String| {
-        if entree.ctrl && !matches!(c.mode, Mode::Texte | Mode::Defilement) {
+        if entree.ctrl && !matches!(c.mode, Mode::Texte | Mode::Defilement | Mode::Mesures) {
             format!(
                 "{texte}{}{}",
                 tr().commun.separateur,
@@ -1275,7 +1289,7 @@ pub fn vue(
         peintre.image(texture.id(), cadre, tout, Color32::WHITE);
 
         match c.mode {
-            Mode::Zone | Mode::Texte | Mode::Defilement => {
+            Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures => {
                 // Ce qu'on montre : le tracé en cours, la zone posée qu'on déplace ou qui
                 // attend, ou la taille imposée sous le pointeur ; et si elle attend.
                 let (montree, posee) = match (fige.appui, entree.pointeur, entree.enfoncee) {
@@ -1411,12 +1425,12 @@ pub fn vue(
             {
                 curseur_de_la_prise(prise)
             }
-            (Mode::Zone | Mode::Texte | Mode::Defilement, Some(p))
+            (Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures, Some(p))
                 if sur_la_posee(p) || (ici.is_some() && entree.espace_tenue) =>
             {
                 CursorIcon::Grab
             }
-            (Mode::Zone | Mode::Defilement, Some(_)) => CursorIcon::Crosshair,
+            (Mode::Zone | Mode::Defilement | Mode::Mesures, Some(_)) => CursorIcon::Crosshair,
             (Mode::Texte, Some(_)) => CursorIcon::Text,
             (Mode::Fenetre | Mode::Ecran, Some(_)) => CursorIcon::PointingHand,
         });
@@ -1498,6 +1512,7 @@ fn dessiner_la_barre(
             Mode::Ecran => Icone::Ecran,
             Mode::Texte => Icone::Texte,
             Mode::Defilement => Icone::Images,
+            Mode::Mesures => Icone::Regles,
         };
         let t = fond(r, mode_ici == mode, survol);
         let carre = Rect::from_min_size(
@@ -2127,7 +2142,7 @@ mod tests {
         }
     }
 
-    /// La barre porte les cinq modes, dans l'ordre, l'écran en troisième, et chacun se
+    /// La barre porte les six modes, dans l'ordre, l'écran en troisième, et chacun se
     /// clique.
     #[test]
     fn la_barre_des_modes_porte_l_ecran_et_le_texte() {
@@ -2135,7 +2150,7 @@ mod tests {
         let b = banc.barre();
         assert_eq!(b.modes.map(|(m, _)| m), Mode::TOUS);
         assert_eq!(b.modes[2].0, Mode::Ecran);
-        for i in 1..5 {
+        for i in 1..Mode::TOUS.len() {
             assert!(b.modes[i].1.left() > b.modes[i - 1].1.right());
             assert!(b.cadre.contains_rect(b.modes[i].1));
         }
@@ -2156,6 +2171,9 @@ mod tests {
             hauteur: 420,
         };
         assert_eq!(prendre(banc.mode(), z, false), Action::Defilement(z));
+        let b = banc.barre();
+        assert_eq!(banc.clic(b.modes[5].1.center()), Action::Rien);
+        assert_eq!(prendre(banc.mode(), z, false), Action::Mesures(z));
     }
 
     /// Chaque bouton montre la lettre qui y mène : W, F, T ; la zone, aucune.
@@ -2163,7 +2181,7 @@ mod tests {
     fn la_barre_montre_la_lettre_de_chaque_mode() {
         let mut banc = Banc::new();
         banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
-        for lettre in ["W", "F", "T", "D"] {
+        for lettre in ["W", "F", "T", "D", "M"] {
             assert!(
                 banc.textes.iter().any(|t| t == lettre),
                 "{lettre} : {:?}",
@@ -2173,7 +2191,7 @@ mod tests {
     }
 
     /// Sur un écran étroit, la consigne passe à la ligne plutôt que d'être rognée ou tue ; la
-    /// barre, qui ne la porte plus, garde ses cinq modes et le bouton des proportions.
+    /// barre, qui ne la porte plus, garde ses six modes et le bouton des proportions.
     #[test]
     fn sur_un_ecran_etroit_la_consigne_passe_a_la_ligne() {
         let mut banc = Banc::new();

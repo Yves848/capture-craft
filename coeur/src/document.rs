@@ -44,7 +44,7 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
 ///   (issue #75, ADR 0055) ;
 /// - version 10 — figée par la 0.16.0 : le rognage, la part de la capture qui reste (issue #83, ADR 0059).
-/// - version 11 — les formes de simplification indépendantes des masques.
+/// - version 11 — les formes de simplification indépendantes des masques et les cotations.
 pub const VERSION: u32 = 11;
 const VERSION_ILLUSTRATION: u32 = 11;
 
@@ -96,6 +96,7 @@ pub struct Document {
     /// avant le filigrane et le cadre (ADR 0059) ; `None`, la capture entière.
     pub rognage: Option<RectPx>,
     pub illustration: Option<crate::illustration::Illustration>,
+    pub cotes: Vec<crate::mesures::Cote>,
     /// Les repères tirés des règles de l'éditeur, pour y aligner les annotations — depuis la
     /// version 5 du format. Ils ne se dessinent pas.
     pub reperes: Option<Reperes>,
@@ -163,6 +164,8 @@ struct Ecrit<'a> {
     rognage: &'a Option<RectPx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     illustration: &'a Option<crate::illustration::Illustration>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cotes: &'a Vec<crate::mesures::Cote>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reperes: &'a Option<Reperes>,
 }
@@ -184,6 +187,8 @@ struct Lu {
     #[serde(default)]
     illustration: Option<crate::illustration::Illustration>,
     #[serde(default)]
+    cotes: Vec<crate::mesures::Cote>,
+    #[serde(default)]
     reperes: Option<Reperes>,
 }
 
@@ -198,6 +203,7 @@ impl Serialize for Document {
             cadre: &self.cadre,
             rognage: &self.rognage,
             illustration: &self.illustration,
+            cotes: &self.cotes,
             reperes: &self.reperes,
         }
         .serialize(s)
@@ -1004,6 +1010,7 @@ impl Document {
             cadre: None,
             rognage: None,
             illustration: None,
+            cotes: vec![],
             reperes: None,
         }
     }
@@ -1020,6 +1027,7 @@ impl Document {
             .chain(cadre)
             .chain(reperes)
             .chain(rognage)
+            .chain((!self.cotes.is_empty()).then_some(11))
             .chain(self.illustration.as_ref().map(|_| VERSION_ILLUSTRATION))
             .max()
             .unwrap_or(1)
@@ -1103,6 +1111,11 @@ impl Document {
                 lu.version
             )));
         }
+        if !lu.cotes.is_empty() && lu.version < 11 {
+            return Err(Erreur::DocumentInvalide(
+                "les cotes exigent la version 11".into(),
+            ));
+        }
         if lu.illustration.is_some() && lu.version < VERSION_ILLUSTRATION {
             return Err(Erreur::DocumentInvalide(
                 "la simplification est de la version 11 du format".into(),
@@ -1123,6 +1136,7 @@ impl Document {
             cadre: lu.cadre,
             rognage: lu.rognage,
             illustration: lu.illustration,
+            cotes: lu.cotes,
             reperes: lu.reperes,
         };
         document.valider()?;
@@ -1212,6 +1226,9 @@ impl Document {
             reperes
                 .valider(o.largeur, o.hauteur)
                 .map_err(|raison| Erreur::DocumentInvalide(format!("repères : {raison}")))?;
+        }
+        if self.cotes.len() > 512 || !self.cotes.iter().all(|c| c.valide(o.largeur, o.hauteur)) {
+            return Err(Erreur::DocumentInvalide("cotation incorrecte".into()));
         }
         if let Some(i) = &self.illustration {
             i.verifier(o.largeur, o.hauteur)

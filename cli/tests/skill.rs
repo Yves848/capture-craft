@@ -643,3 +643,129 @@ fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
     assert!(!temp.join("refus").exists());
     fs::remove_dir_all(&temp).unwrap();
 }
+
+#[test]
+fn inspection_meme_mesure_chaque_systeme_et_aucun_original() {
+    use ccraft_coeur::Document;
+    let essai = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai");
+    let f = essai.join("regles.json");
+    let doc = essai.join("capture.json");
+    let (f, doc) = (f.to_str().unwrap(), doc.to_str().unwrap());
+    let lot = ccraft(&[
+        "inspecter",
+        f,
+        "--vue",
+        "macos",
+        "2",
+        doc,
+        "--vue",
+        "windows",
+        "1.5",
+        doc,
+        "--vue",
+        "linux",
+        "1",
+        doc,
+    ]);
+    assert!(
+        lot.status.success(),
+        "{}",
+        String::from_utf8_lossy(&lot.stdout)
+    );
+    let j: Value = serde_json::from_slice(&lot.stdout).unwrap();
+    assert_eq!(j["vues"].as_array().unwrap().len(), 3);
+    let temp = std::env::temp_dir().join(format!(
+        "ccraft-graphisme-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&temp).unwrap();
+    let mut regles: Value = serde_json::from_slice(&fs::read(f).unwrap()).unwrap();
+    let cible = &mut regles["regles"][0];
+    cible["propriete"] = json!("largeur");
+    cible["teinte"] = Value::Null;
+    cible["a"] = json!([10, 8]);
+    cible["b"] = json!([22, 8]);
+    cible["unite"] = json!("logique");
+    cible["attendu"] = json!(12);
+    cible["tolerance"] = json!(1);
+    let chemin = temp.join("secret-projet.json");
+    let p = chemin.to_str().unwrap();
+    fs::write(p, regles.to_string()).unwrap();
+    let mut pixels = [255, 255, 255, 255].repeat(70 * 32);
+    for y in 0..32 {
+        for x in 15..36 {
+            pixels[(70 * y + x) * 4..(70 * y + x) * 4 + 3].fill(0)
+        }
+    }
+    let png = encoder_png(&ImageRvba::new(70, 32, pixels).unwrap()).unwrap();
+    let (mut d, _) = Document::nouveau("prive.png", &png).unwrap();
+    fs::write(temp.join("prive.png"), png).unwrap();
+    let entree = temp.join("prive.json");
+    let s = entree.to_str().unwrap();
+    fs::write(s, d.ecrire()).unwrap();
+    d.rognage = Some(ccraft_coeur::RectPx {
+        x: 0,
+        y: 0,
+        largeur: 20,
+        hauteur: 30,
+    });
+    let coupe = temp.join("coupe.json");
+    let coupe = coupe.to_str().unwrap();
+    fs::write(coupe, d.ecrire()).unwrap();
+    let sortie = temp.join("schemas");
+    let controle = |args: &[&str], code: i32| {
+        let o = ccraft(&[&["inspecter", p, "--vue", "windows", "1.5", s][..], args].concat());
+        assert_eq!(
+            o.status.code(),
+            Some(code),
+            "{}",
+            String::from_utf8_lossy(&o.stdout)
+        );
+        for v in [&o.stdout, &o.stderr] {
+            let t = String::from_utf8_lossy(v);
+            assert!(!t.contains("prive") && !t.contains("secret-projet") && !t.contains("absente"));
+        }
+        serde_json::from_slice::<Value>(&o.stdout).unwrap()
+    };
+    let bilan = controle(&["--rapport", sortie.to_str().unwrap()], 3);
+    assert_eq!(bilan["vues"][0]["resultats"][0]["mesure"], 14.);
+    assert!(sortie.join("vue-01-001.png").exists());
+    let b = controle(
+        &[
+            "--vue",
+            "linux",
+            "1",
+            coupe,
+            "--vue",
+            "macos",
+            "2",
+            "absente.json",
+        ],
+        1,
+    );
+    assert_eq!(b["vues"][0]["resultats"][0]["verdict"], "ecart");
+    assert_eq!(b["vues"][1]["resultats"][0]["motif"], "hors_champ");
+    assert_eq!(b["vues"][2]["resultats"][0]["motif"], "source");
+    controle(
+        &[
+            "--vue",
+            "macos",
+            "1",
+            temp.join("prive.png").to_str().unwrap(),
+        ],
+        1,
+    );
+    controle(&["--vue", "windows", "NaN", doc], 2);
+    controle(&["--inconnu"], 2);
+    regles["regles"][0]["tolerance"] = json!(2);
+    fs::write(p, regles.to_string()).unwrap();
+    assert_eq!(
+        controle(&[], 0)["vues"][0]["resultats"][0]["verdict"],
+        "tolere"
+    );
+    fs::remove_dir_all(&temp).unwrap();
+}

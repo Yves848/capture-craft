@@ -14,6 +14,7 @@
 mod comparer;
 mod guide;
 mod illustrer;
+mod inspecter;
 mod maquette;
 
 use std::fs;
@@ -102,6 +103,12 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft inspecter REGLES.json --vue macos|windows|linux|? ECHELLE|auto|? DOCUMENT.json
+                      [--theme NOM] [--etat NOM] [--decaler DX,DY] [--vue ...] [--rapport DOSSIER]
+        Contrôles graphiques locaux sur les prises protégées. ECHELLE vaut par exemple 1.5.
+        JSON versionné même en cas d’écart. Codes 0 conforme, 1 incomplet (prioritaire),
+        2 syntaxe incorrecte, 3 écart. Le dossier neuf reçoit un schéma par contrôle.
+
     ccraft maquette rendu|ticket|controle PROJET.json DOCUMENT.json --variante ID
                     --sortie DOSSIER [--nouvelle DOCUMENT.json] [--aligner auto|aucun|DX,DY]
                     [--seuil POURCENT] [--strict X,Y,L,H] [--ignorer X,Y,L,H]
@@ -161,6 +168,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "inspecter") {
+        return inspecter::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "maquette") {
         return maquette::lancer(&arguments[1..]);
     }

@@ -71,7 +71,7 @@ struct Apport<'a> {
 /// lisait, une flèche coupée reparaîtrait entière sur l'autre capture. Toutes, et pas elle
 /// seule : elles se dessinent les unes sur les autres, dans leur ordre.
 fn apport<'a>(document: &'a Document, origine: &'a OrigineChargee) -> Result<Apport<'a>, Erreur> {
-    if document.illustration.is_some() {
+    if document.illustration.is_some() || !document.cotes.is_empty() {
         return Ok(Apport {
             image: Cow::Owned(origine.aplatir(&Document {
                 cadre: None,
@@ -424,6 +424,7 @@ impl Document {
             cadre: self.cadre.clone(),
             rognage: None,
             illustration: None,
+            cotes: vec![],
             reperes: self.reperes_ramenes(accolement.base),
         };
         document.valider()?;

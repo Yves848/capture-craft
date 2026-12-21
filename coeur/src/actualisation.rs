@@ -55,6 +55,14 @@ pub fn adapter(d: &mut Document, k: f32) {
     if k == 1. || !k.is_finite() || k <= 0. {
         return;
     }
+    for c in &mut d.cotes {
+        for p in [&mut c.a, &mut c.b, &mut c.c] {
+            *p = p.map(|v| (v as f32 * k).round() as u32);
+        }
+        if let Some(s) = &mut c.echelle {
+            *s *= f64::from(k);
+        }
+    }
     let point = |p: &mut Point| {
         p.x *= k;
         p.y *= k;

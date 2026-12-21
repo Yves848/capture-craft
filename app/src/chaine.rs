@@ -1539,6 +1539,24 @@ impl Chaine {
             plateforme::fermer_la_selection();
         }
         match decision {
+            Some((indice, Action::Mesures(zone))) => {
+                let prise = prise_a_comparer(preparation, indice, zone, None, &self.configuration);
+                self.etat = Etat::Repos;
+                match prise {
+                    Ok(mut p) => {
+                        p.prive = prive;
+                        self.ouvrir_l_editeur(ctx, None);
+                        if let Some(e) = &self.editeur {
+                            verrou(e).appli.ouvrir_mesures(p);
+                        }
+                        self.au_repos(ctx);
+                    }
+                    Err(e) => {
+                        self.signaler(e);
+                        self.montrer_l_accueil(ctx);
+                    }
+                }
+            }
             Some((indice, Action::Defilement(zone))) => {
                 let d = preparation.ecrans.get(indice).and_then(|f| {
                     let cadre = zone_dans_le_repere(

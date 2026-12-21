@@ -1210,6 +1210,7 @@ mod tests {
             cadre: Some(cadre),
             rognage: None,
             illustration: None,
+            cotes: vec![],
             reperes: None,
         }
     }

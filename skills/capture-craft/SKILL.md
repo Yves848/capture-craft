@@ -425,3 +425,23 @@ Il dit pourquoi, en français, sur l'erreur standard. Les refus les plus fréque
 - **Retrouver une capture** dans la bibliothèque de Capture-Craft, d'après son application,
   le titre de sa fenêtre, sa date ou le texte qu'elle montre, et la partager sans y toucher :
   [references/bibliotheque.md](references/bibliotheque.md).
+
+### Contrôler une charte graphique
+
+Prendre le fichier privé des règles validées et les documents des prises
+observées. Confirmer le système et le facteur de la prise, indépendamment
+de l'écran de lecture. `auto` utilise les pixels par mètre du PNG et la base
+du système déclaré. `?` laisse une information inconnue. Une mesure requise
+impossible doit rester visible. N'ajuste jamais la tolérance pour la faire passer.
+
+```sh
+ccraft inspecter regles.json --vue macos 2 mac.json --vue windows 1.5 pc.json --vue linux 1 linux.json
+ccraft inspecter regles.json --vue linux auto capture.json --theme sombre --etat actif --decaler 2,1 --rapport schemas
+```
+
+Lire chaque entrée de `vues[].resultats`. Le code 1 signale un contrôle
+incomplet, même si d'autres contrôles échouent. Le code 3 indique un écart
+sans mesure manquante, 2 une syntaxe incorrecte et 0 la conformité du lot.
+Le dossier de schémas doit être neuf. Ne diffuse ni les règles ni les sources.
+Les cotes conservées du document utilisent le champ `cotes` de la version 11.
+Lire sa définition avec `ccraft aide document`.

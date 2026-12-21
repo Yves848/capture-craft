@@ -208,6 +208,12 @@ fn rendre_avec(
     if let Some(illustration) = &document.illustration {
         illustration.peindre(&mut toile, document);
     }
+    for cote in &document.cotes {
+        let traits = cote.annotations(document.zone_gardee());
+        for i in 0..traits.len() {
+            dessiner(&mut toile, None, &traits, i).map_err(Erreur::DocumentInvalide)?;
+        }
+    }
     // La même toile, sans le voile des projecteurs : celle que lisent les loupes qui le
     // suivent, pour que le détail qu'elles agrandissent reste net — une loupe met en avant,
     // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
@@ -991,6 +997,7 @@ mod tests {
             cadre: None,
             rognage: None,
             illustration: None,
+            cotes: vec![],
             reperes: None,
         }
     }

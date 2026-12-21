@@ -930,6 +930,7 @@ struct Etat {
     /// Ce qu'on garde de l'image (ADR 0059).
     rognage: Option<RectPx>,
     illustration: Option<ccraft_coeur::illustration::Illustration>,
+    cotes: Vec<ccraft_coeur::mesures::Cote>,
 }
 
 /// L'historique : chaque modification y dépose l'état d'avant.
@@ -979,6 +980,7 @@ impl Edition {
                 reperes: document.reperes.clone(),
                 rognage: document.rognage,
                 illustration: document.illustration.clone(),
+                cotes: document.cotes.clone(),
             },
             document,
             historique: Historique::default(),
@@ -1004,6 +1006,13 @@ impl Edition {
         &mut self.document
     }
 
+    pub fn coter(&mut self, cotes: Vec<ccraft_coeur::mesures::Cote>) -> bool {
+        let avant = self.etat();
+        self.oublier_le_geste();
+        self.document.cotes = cotes;
+        self.consigner(avant)
+    }
+
     pub fn illustrer(
         &mut self,
         illustration: Option<ccraft_coeur::illustration::Illustration>,
@@ -1021,6 +1030,7 @@ impl Edition {
             || self.document.reperes != self.enregistre.reperes
             || self.document.rognage != self.enregistre.rognage
             || self.document.illustration != self.enregistre.illustration
+            || self.document.cotes != self.enregistre.cotes
     }
 
     /// Le document devient `assemble` — une capture accolée à celle-ci (ADR 0036) : son
@@ -1033,6 +1043,7 @@ impl Edition {
         self.document.annotations = assemble.annotations;
         self.document.rognage = assemble.rognage;
         self.document.illustration = assemble.illustration;
+        self.document.cotes = assemble.cotes;
         self.oublier_le_geste();
         self.consigner(avant)
     }
@@ -3027,6 +3038,8 @@ impl Edition {
             && self.document.origine == avant.origine
             && self.document.reperes == avant.reperes
             && self.document.rognage == avant.rognage
+            && self.document.cotes == avant.cotes
+            && self.document.illustration == avant.illustration
         {
             return false;
         }
@@ -3075,6 +3088,7 @@ impl Edition {
             reperes: self.document.reperes.clone(),
             rognage: self.document.rognage,
             illustration: self.document.illustration.clone(),
+            cotes: self.document.cotes.clone(),
         }
     }
 
@@ -3088,6 +3102,7 @@ impl Edition {
             reperes: std::mem::replace(&mut self.document.reperes, etat.reperes),
             rognage: std::mem::replace(&mut self.document.rognage, etat.rognage),
             illustration: std::mem::replace(&mut self.document.illustration, etat.illustration),
+            cotes: std::mem::replace(&mut self.document.cotes, etat.cotes),
         }
     }
 
@@ -5280,6 +5295,39 @@ mod tests {
         assert!(e.est_modifie(), "annuler après l'enregistrement modifie");
         e.retablir();
         assert!(!e.est_modifie(), "rétablir revient à l'enregistré");
+    }
+
+    #[test]
+    fn les_cotations_et_illustrations_se_retablissent_independamment() {
+        let mut e = Edition::nouvelle(document(400, 300));
+        assert!(e.illustrer(Some(Default::default())));
+        assert!(e.annuler());
+        assert_eq!(e.document().illustration, None);
+        assert!(e.retablir());
+        assert!(e.document().illustration.is_some());
+    }
+
+    #[test]
+    fn les_cotations_conservees_s_annulent_et_se_rouvrent() {
+        use ccraft_coeur::mesures::{Axe, Cote};
+        let mut e = Edition::nouvelle(document(400, 300));
+        let c = Cote {
+            axe: Axe::Horizontal,
+            a: [10, 30],
+            b: [34, 30],
+            c: [10, 45],
+            libelle: "Marge".into(),
+            echelle: Some(2.),
+        };
+        assert!(e.coter(vec![c.clone()]));
+        assert!(e.est_modifie());
+        assert!(e.annuler());
+        assert!(e.document().cotes.is_empty());
+        assert!(!e.est_modifie());
+        assert!(e.retablir());
+        assert_eq!(e.document().cotes, vec![c]);
+        e.marquer_enregistre();
+        assert!(!e.est_modifie());
     }
 
     /// Le cadre se pose, s'annule et se rétablit comme une annotation, et il compte pour
