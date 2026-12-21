@@ -8,7 +8,7 @@ use std::{
     sync::Arc,
 };
 pub fn charger(f: &Path) -> Result<Source, Incident> {
-    let f = fs::canonicalize(f).map_err(|_| Incident::Source)?;
+    let f = fs::canonicalize(crate::catalogue::resoudre(f)).map_err(|_| Incident::Source)?;
     let lire = |p: &Path| fs::read(p).map_err(|_| Incident::Source);
     if f.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))

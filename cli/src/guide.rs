@@ -35,6 +35,8 @@ fn instantane(racine: &Path, e: &Etape) -> Option<Vec<u8>> {
 }
 
 fn source(e: &Etape, p: &Path) -> Option<Motif> {
+    let lien = crate::catalogue::resoudre(p);
+    let p = lien.as_path();
     if e.source == Path::new(ccraft_coeur::guide::INTERNE) {
         return None;
     }

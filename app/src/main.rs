@@ -34,6 +34,8 @@ mod bibliotheque;
 mod cadres;
 mod capture;
 mod carte;
+#[path = "../../commun/catalogue.rs"]
+mod catalogue;
 mod chaine;
 mod chrome;
 mod comparaison;

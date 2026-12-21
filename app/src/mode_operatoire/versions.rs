@@ -142,13 +142,14 @@ fn source_intacte(info: &guide::Etape) -> bool {
     if info.source == Path::new(guide::INTERNE) {
         return true;
     }
+    let lien = crate::catalogue::resoudre(&info.source);
     if let Some(attendu) = &info.capture.document {
-        return fichiers::ouvrir(&info.source).is_ok_and(|o| {
+        return fichiers::ouvrir(&lien).is_ok_and(|o| {
             guide::identite(&o.document) == *attendu
                 && o.document.origine.sha256 == info.capture.origine
         });
     }
-    fs::read(&info.source).is_ok_and(|png| empreinte_sha256(&png) == info.capture.origine)
+    fs::read(&lien).is_ok_and(|png| empreinte_sha256(&png) == info.capture.origine)
 }
 
 fn identique(f: &Fiche, info: &guide::Etape) -> bool {
@@ -173,6 +174,7 @@ fn retrouver(info: &mut guide::Etape, inventaire: &Inventaire) -> Option<Motif> 
     if info.source == Path::new(guide::INTERNE) {
         return None;
     }
+    info.source = crate::catalogue::resoudre(&info.source);
     let origine = inventaire
         .captures
         .iter()
@@ -214,6 +216,9 @@ pub(super) fn representation(
 ) -> Fiche {
     let visible = dir.join("rendu.png");
     Fiche {
+        cle: String::new(),
+        id: String::new(),
+        releve: Default::default(),
         projet: None,
         mois: String::new(),
         nom: nom.to_owned(),
@@ -421,6 +426,22 @@ pub(super) fn sauver(
     if let Err(e) = operation() {
         let _ = fs::remove_dir_all(&temporaire);
         return Err(e);
+    }
+    for (n, e) in guide.etapes.iter().enumerate() {
+        if let Some((r, f)) = bibliotheque::localiser(&e.source) {
+            let usage = ccraft_coeur::classement::Usage {
+                document: dossier.join(guide::MANIFESTE),
+                lieu: (n + 1).to_string(),
+                genre: ccraft_coeur::classement::Lien::Guide,
+                version: e
+                    .capture
+                    .document
+                    .clone()
+                    .unwrap_or_else(|| e.capture.origine.clone()),
+                approuve: None,
+            };
+            crate::catalogue::rattacher(&r, &f, usage).map_err(|e| e.to_string())?;
+        }
     }
     Ok(Version { guide, dossier })
 }

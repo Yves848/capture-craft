@@ -139,7 +139,40 @@ impl Atelier {
         if Projet::lire(&texte).is_none() {
             return Err(Incident::Format);
         }
-        disque::ecrire(&sortie, texte.as_bytes())
+        disque::ecrire(&sortie, texte.as_bytes())?;
+        if !modele {
+            for k in p.actuel.cles() {
+                let Ok(places) = p.actuel.places(&k) else {
+                    continue;
+                };
+                for (b, _) in places {
+                    let Some(id) = b.contenu(&k.langue).and_then(|c| c.ressource) else {
+                        continue;
+                    };
+                    let Some(source) = p
+                        .actuel
+                        .ressources
+                        .iter()
+                        .find(|r| r.id == id && r.usage == Usage::Capture)
+                    else {
+                        continue;
+                    };
+                    let chemin = crate::catalogue::resoudre(&dossier.join(&source.chemin));
+                    if let Some((r, f)) = crate::bibliotheque::localiser(&chemin) {
+                        let usage = ccraft_coeur::classement::Usage {
+                            document: sortie.clone(),
+                            lieu: format!("{} · {} · {} · {}", k.page, k.format, k.langue, b.id),
+                            genre: ccraft_coeur::classement::Lien::Studio,
+                            version: source.empreinte.clone(),
+                            approuve: None,
+                        };
+                        crate::catalogue::rattacher(&r, &f, usage)
+                            .map_err(|_| Incident::Destination)?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
     fn charger(&mut self, choix: Fichier, f: &Path) -> Resultat<()> {
         let t = &tr().studio;

@@ -644,6 +644,7 @@ dependencies = [
  "ccraft-coeur",
  "image",
  "same-file",
+ "serde",
  "serde_json",
 ]
 

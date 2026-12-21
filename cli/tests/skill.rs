@@ -846,3 +846,124 @@ fn studio_reprend_un_lot_sans_remplacer_une_image_etrangere() {
     commande("verifier", &["--langue", "en"], 1);
     fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn bibliotheque_sans_ecran_ni_divulgation_plan_revocable_et_reclassement() {
+    let racine = std::env::temp_dir().join(format!("ccraft-cli-classement-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&racine);
+    let dossier = racine.join("2026-11");
+    let prives = racine.join(".originaux/2026-11");
+    fs::create_dir_all(&dossier).unwrap();
+    fs::create_dir_all(&prives).unwrap();
+    let png = encoder_png(&ImageRvba::new(12, 9, [1, 2, 3, 255].repeat(12 * 9)).unwrap()).unwrap();
+    let secret = "CLE_SECRETE_701";
+    for nom in ["a", "b"] {
+        let f = format!("{nom}.png");
+        let (mut d, _) = ccraft_coeur::Document::nouveau(&f, &png).unwrap();
+        d.provenance = Some(ccraft_coeur::Provenance {
+            application: Some("Terminal".into()),
+            fenetre: Some(secret.into()),
+            date: "2026-11-07T18:12:53+01:00".into(),
+        });
+        d.annotations.push(ccraft_coeur::Annotation::Masque {
+            zone: ccraft_coeur::ZoneMasque::Rectangle(ccraft_coeur::RectPx {
+                x: 0,
+                y: 0,
+                largeur: 11,
+                hauteur: 8,
+            }),
+            motif: ccraft_coeur::GenreMasque::Aplat {
+                couleur: ccraft_coeur::Couleur::opaque(0, 0, 0),
+            },
+        });
+        let o = ccraft_coeur::OrigineChargee::charger(&d.origine, &png).unwrap();
+        fs::write(
+            dossier.join(&f),
+            encoder_png(&o.aplatir(&d).unwrap()).unwrap(),
+        )
+        .unwrap();
+        fs::write(prives.join(&f), &png).unwrap();
+        fs::write(prives.join(format!("{nom}.json")), d.ecrire()).unwrap();
+        fs::write(
+            prives.join(format!("{nom}.txt")),
+            format!(
+                "capture-craft/texte 1 sha256={}\nCommande Été {secret}\n",
+                d.origine.sha256
+            ),
+        )
+        .unwrap();
+    }
+    let commande = |verbe: &str, suite: &[&str], code: i32| {
+        let mut args = vec!["bibliotheque", verbe, racine.to_str().unwrap()];
+        args.extend_from_slice(suite);
+        let sortie = ccraft(&args);
+        assert_eq!(sortie.status.code(), Some(code), "{sortie:?}");
+        for octets in [&sortie.stdout, &sortie.stderr] {
+            let s = String::from_utf8_lossy(octets);
+            assert!(
+                !s.contains(secret) && !s.contains(".originaux") && !s.contains("Commande Été"),
+                "{s}"
+            );
+        }
+        serde_json::from_slice::<Value>(&sortie.stdout).unwrap()
+    };
+    let v = commande(
+        "rechercher",
+        &["--texte", "commande ete", "--limite", "1"],
+        0,
+    );
+    assert_eq!(v["total"], 2);
+    assert_eq!(v["resultats"].as_array().unwrap().len(), 1);
+    let id = v["resultats"][0]["id"].as_str().unwrap();
+    assert_eq!(
+        commande("doublons", &[], 0)["resultats"][0]["motif"],
+        "octets"
+    );
+    assert_eq!(
+        commande("stockage", &[], 0)["resultats"][0]["volume"]["fichiers"],
+        4
+    );
+    let modif = racine.join("lot.json");
+    fs::write(
+        &modif,
+        json!({"favori":true,"ajouter":["Été"],"note":secret,"projet":"Support"}).to_string(),
+    )
+    .unwrap();
+    let mut args = vec!["--id", id, "--modification", modif.to_str().unwrap()];
+    let avant = commande("classer", &args, 0);
+    assert!(!racine.join(".classement").exists());
+    assert!(!racine.join("Support").exists());
+    args.extend(["--appliquer", avant["plan"].as_str().unwrap()]);
+    let chemin = dossier.join("b.png");
+    let initial = fs::read(&chemin).unwrap();
+    fs::write(&chemin, &png).unwrap();
+    commande("classer", &args, 1);
+    assert!(chemin.exists());
+    fs::write(&chemin, initial).unwrap();
+    assert_eq!(
+        commande("classer", &args, 0)["resultats"][0]["applique"],
+        true
+    );
+    assert!(racine.join("Support/2026-11/b.png").is_file());
+    assert!(!chemin.exists());
+    let classee = commande(
+        "rechercher",
+        &["--projet", "Support", "--texte", "été", "--chemins"],
+        0,
+    );
+    assert_eq!(classee["resultats"][0]["id"], id);
+    assert_eq!(classee["resultats"][0]["favori"], true);
+    assert_eq!(classee["resultats"][0]["chemin"], "Support/2026-11/b.png");
+    assert_eq!(
+        commande("usages", &["--id", id], 0)["resultats"][0]["utilisations_connues"],
+        0
+    );
+    assert_eq!(
+        commande("inventaire", &["--projet", "Absent"], 0)["total"],
+        0
+    );
+    fs::remove_file(prives.join("a.png")).unwrap();
+    assert_eq!(commande("inventaire", &[], 3)["complet"], false);
+    commande("inventaire", &["--limite", "0"], 2);
+    fs::remove_dir_all(&racine).unwrap();
+}

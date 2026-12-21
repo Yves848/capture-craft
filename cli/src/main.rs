@@ -11,6 +11,11 @@
 //!
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
+mod bibliotheque;
+// Les opérations d’archivage et de gestion du cache sont réservées à l’éditeur.
+#[allow(dead_code)]
+#[path = "../../commun/catalogue.rs"]
+mod catalogue;
 mod comparer;
 mod guide;
 mod illustrer;
@@ -104,6 +109,14 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft bibliotheque inventaire|rechercher|collections|usages|stockage|doublons RACINE
+                        [--projet NOM] [--texte MOTS] [--criteres FILTRES.json | --collection NOM]
+                        [--id ID] [--debut N] [--limite N] [--chemins]
+    ccraft bibliotheque classer RACINE --id ID [--id ID] --modification ACTION.json|--regles
+                        [--appliquer PLAN]
+        Lecture locale et simulation sans écriture. Seul classer --appliquer écrit.
+        Codes 0 complet, 1 refus, 2 arguments, 3 partiel. Voir ccraft aide bibliotheque.
+
     ccraft studio verifier|exporter STUDIO.json [--page ID] [--format NOM] [--langue CODE]
                       [--sortie DOSSIER] [--partiel]
         Contrôle les visuels sans les approuver. Seul exporter écrit dans le dossier
@@ -175,6 +188,9 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "bibliotheque") {
+        return bibliotheque::lancer(&arguments[1..]);
+    }
     if arguments.first().is_some_and(|c| c == "studio") {
         return studio::lancer(&arguments[1..]);
     }
@@ -356,6 +372,10 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 fn aide(suite: &[String]) -> Result<String, Echec> {
     let (fichier, texte) = match suite {
         [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "bibliotheque" => (
+            "bibliotheque.md",
+            include_str!("../../docs/bibliotheque.md"),
+        ),
         [sujet] if sujet == "document" => ("format-document.md", REFERENCE_DOCUMENT),
         [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
         _ => {

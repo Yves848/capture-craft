@@ -1,0 +1,24 @@
+# Mesure reproductible du catalogue
+
+Le test ignoré pendant les contrôles ordinaires fabrique deux bibliothèques synthétiques, sans accès aux captures personnelles. Prévoir au moins 3 Go temporaires et 380 000 entrées de répertoire libres. Une exécution normale retire son seul dossier temporaire à la fin.
+
+```sh
+cargo test --locked --release -p ccraft-app --bin capture-craft mesurer_la_bibliotheque -- --ignored --nocapture
+```
+
+Le test emploie vingt projets, un mois, des images unies de 320 × 180 pixels, un original et un rendu par entrée. Le PNG d’origine occupe 1 605 octets. Chaque prise a son document. Une sur dix porte un masque et trois sur quatre un texte OCR synthétique. Le premier inventaire sans cache et la recherche d’origine servent de référence. L’essai compare ensuite les mêmes rangées à froid puis à chaud, vérifie le nombre de correspondances et ajoute une capture. Le nombre d’entrées réanalysées doit être exactement un après l’ajout et zéro à la réouverture sans modification. Ce sont des contrôles de correction reproductibles.
+
+Les mesures isolent la sélection des lignes visibles sur 120 positions, sans décodage de miniature ni peinture GPU. Elles n’évaluent ni le débit d’images de l’interface ni les temps d’un écran 4K. Le changement de projet mesure le parcours de sélection seul. Les données viennent d’être écrites, le système peut les avoir gardées en mémoire. Le cache local, lui, est absent au départ. Les résultats d’un passage ne constituent aucune garantie de latence.
+
+## Linux x86-64
+
+Xeon Gold 6154 à 3 GHz, 141 Gio de mémoire, SSD NVMe Samsung MZVLB1T0HALR. Le dossier temporaire se trouve sur ce SSD, sous `target/mesures-catalogue`. Le pic résident du processus de test, mesuré avec `/usr/bin/time -v`, atteint 584 208 Kio pour l’ensemble du scénario.
+
+| Captures | Inventaire direct | Premier index | Ouverture à chaud | Recherche directe / indexée | Projet direct / indexé | Ajout puis contrôle | Index |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 000 | 438 ms | 690 ms | 379 ms | 21,82 / 2,28 ms | 0,22 / 0,19 ms | 464 ms | 7 285 564 o |
+| 100 000 | 4 370 ms | 7 254 ms | 4 020 ms | 221,38 / 24,13 ms | 2,37 / 2,53 ms | 4 638 ms | 73 043 419 o |
+
+Pour 100 000 captures, le parcours synthétique de toutes les cases prenait 0,135 ms par position. L’accès aux trente rangs visibles seuls tombe sous la microseconde. Le coût dominant à l’ouverture reste l’inventaire et le contrôle de présence des quatre fichiers. L’index évite la réinterprétation des documents et du texte inchangés. Sa première création est plus coûteuse. Une nouvelle capture évite de réanalyser les autres mais implique encore un parcours et une écriture du cache.
+
+Le filtrage bascule hors du fil d’interface dès 5 000 entrées. Le seuil laisse une marge avant la latence directe observée à 10 000, déjà supérieure à une image de 16,7 ms. Les limites de 120 000 entrées, 256 Mio de cache et 240 textures bornent les données conservées. Les contrôles par contenu, la suppression d’une entrée du cache et sa reconstruction sont testés indépendamment des durées.

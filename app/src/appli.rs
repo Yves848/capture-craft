@@ -462,6 +462,7 @@ pub struct Appli {
     /// L'image visible de la bibliothèque que le dernier enregistrement a réécrite : la
     /// vignette qui la montre la relit.
     visible_reecrite: Option<PathBuf>,
+    garde_catalogue: Option<std::fs::File>,
     /// Le tiroir de la bibliothèque, ou ce qui l'empêche : pas de dossier Images.
     tiroir: Result<Gestionnaire, String>,
     /// La racine de la bibliothèque, où s'enregistre une capture faite pour le presse-papiers
@@ -560,6 +561,7 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
+            garde_catalogue: None,
             tiroir: match (tiroir, &racine) {
                 (Some(tiroir), _) => Ok(tiroir),
                 (None, racine) => Err(racine.clone().err().unwrap_or_default()),
@@ -782,6 +784,14 @@ impl Appli {
                 self.pagination = None;
                 self.mesures = None;
                 self.studio = None;
+                self.garde_catalogue = None;
+                if !capture.confidentielle
+                    && !self.configuration.profils().confidentiel()
+                    && let (Ok(r), Some(v)) = (&self.racine, capture.visible())
+                    && let Ok(f) = crate::catalogue::Fichiers::de(r, v)
+                {
+                    self.garde_catalogue = crate::catalogue::garder(r, &f).ok();
+                }
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -941,6 +951,14 @@ impl Appli {
             return false;
         };
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        if !capture.confidentielle
+            && !self.configuration.profils().confidentiel()
+            && let (Ok(r), Some(v)) = (&self.racine, capture.visible())
+            && v.is_file()
+            && let Ok(f) = crate::catalogue::Fichiers::de(r, v)
+        {
+            let _ = crate::catalogue::observer(r, &f, false);
+        }
         match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document(), &tampon) {
             Ok(chemin) => {
                 capture.edition.marquer_enregistre();
@@ -951,6 +969,16 @@ impl Appli {
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
+                    if !capture.confidentielle
+                        && !self.configuration.profils().confidentiel()
+                        && let Ok(r) = &self.racine
+                        && let Ok(f) = crate::catalogue::Fichiers::de(r, &visible)
+                    {
+                        if self.garde_catalogue.is_none() {
+                            self.garde_catalogue = crate::catalogue::garder(r, &f).ok();
+                        }
+                        let _ = crate::catalogue::observer(r, &f, false);
+                    }
                     self.visible_reecrite = Some(visible);
                     // Son aperçu, dans le tiroir, doit montrer ce qu'on vient d'y ajouter.
                     self.relire_la_bibliotheque();
@@ -6050,13 +6078,22 @@ mod tests {
         let nom = visible.file_name().unwrap().to_string_lossy().into_owned();
         assert!(nom.contains("Notes"), "{nom}");
         assert_eq!(appli.visible_reecrite(), Some(visible.clone()));
-        // Ses trois fichiers : l'image visible, le document, l'original.
-        assert_eq!(
-            fichiers_sous(&racine).len(),
-            3,
-            "{:?}",
+        // Les fichiers de la prise et le registre privé ont des durées de vie distinctes.
+        let fichiers_des_prises = || {
             fichiers_sous(&racine)
+                .into_iter()
+                .filter(|p| !p.starts_with(racine.join(".classement")))
+                .count()
+        };
+        let registre = crate::catalogue::lire(&racine).unwrap();
+        assert_eq!(registre.fiches.len(), 1);
+        assert!(
+            registre
+                .fiches
+                .values()
+                .all(|s| s.versions.len() == 1 && s.infos.note.is_empty())
         );
+        assert_eq!(fichiers_des_prises(), 3, "{:?}", fichiers_sous(&racine));
         let ouvert = crate::fichiers::ouvrir(&visible).unwrap();
         assert_eq!(ouvert.document.annotations.len(), 1);
         assert_eq!(
@@ -6077,7 +6114,8 @@ mod tests {
             .clone()
             .unwrap();
         assert_ne!(seconde, visible);
-        assert_eq!(fichiers_sous(&racine).len(), 6);
+        assert_eq!(fichiers_des_prises(), 6);
+        assert_eq!(crate::catalogue::lire(&racine).unwrap().fiches.len(), 2);
         assert!(crate::fichiers::ouvrir(&seconde).is_ok());
         let _ = std::fs::remove_dir_all(&racine);
     }

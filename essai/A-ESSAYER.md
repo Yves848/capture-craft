@@ -2186,3 +2186,21 @@ captures fictives restent à côté du fichier.
 ```sh
 ccraft studio exporter essai/studio.json --sortie visuels
 ```
+
+## Bibliothèque privée — #151 à #159
+
+1. Dans une bibliothèque d’essai, capture une fenêtre Terminal et un formulaire dans deux projets. Visite un autre projet sans changer « Prochaines prises ». Choisis Liste puis Chronologie. Ouvre l’aperçu avec Espace, passe à la prise suivante, examine le rendu à 1:1 et reviens avec Échap. Répète à 100 %, 150 % et 200 % et dans le tiroir étroit.
+2. Sélectionne deux captures, ajoute un favori et les étiquettes « Incident » et « Été ». Examine le bilan avant de confirmer. Mets une note sur une seule capture. Crée une collection et vérifie que le filtre « ete » retrouve « Été ». Reconstruis l’index depuis le menu ••• et vérifie la note. Les copies et glissés ne doivent contenir que des pixels.
+3. Dans Classer, propose une règle pour Terminal. Simule-la avant de l’activer. Vérifie le sort d’une correction manuelle, de deux règles concurrentes et d’une destination occupée. Essaie une pile, son dépliage et la comparaison. Un filtre qui isole un seul membre doit le montrer.
+4. Enregistre un guide réutilisant l’une des prises, conserve une version protégée puis ajoute un masque. Vérifie la collection « À revoir », l’indisponibilité de l’ancien aperçu et le refus du nettoyage. Teste le bilan et son annulation sur des fichiers fictifs. Ne vide pas la corbeille.
+5. Avec le ccraft du paquet et le chemin de cette bibliothèque à la place de RACINE, essaie les commandes suivantes. Le dernier appel simule le classement du seul identifiant choisi. Un résultat partiel rend le code 3.
+
+```sh
+ccraft aide bibliotheque
+ccraft bibliotheque inventaire RACINE --limite 10
+ccraft bibliotheque rechercher RACINE --criteres essai/filtres-bibliotheque.json
+ccraft bibliotheque usages RACINE
+ccraft bibliotheque doublons RACINE
+ccraft bibliotheque stockage RACINE
+ccraft bibliotheque classer RACINE --id ID --modification essai/classement.json
+```

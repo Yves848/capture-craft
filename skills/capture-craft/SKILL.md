@@ -465,3 +465,11 @@ Les fichiers sont des PNG aplatis. Un fichier inchangé reste en place.
 Une collision demande une autre destination. Le code 1 signale un échec,
 2 une erreur de syntaxe ou de sélection, 3 une validation attendue.
 Aucune sortie ne vaut autorisation de publier.
+
+## Piloter la bibliothèque
+
+Consulte [la référence de la bibliothèque](references/bibliotheque.md) et
+`ccraft aide bibliotheque` pour les filtres privés, les résultats partiels et les identifiants.
+Utilise les commandes de lecture et les simulations sans écriture. Seul un classement
+demandé et vérifié se confirme par `--appliquer` avec l’empreinte du plan. Ne déplace
+pas les fichiers à la main. Le nettoyage reste une action humaine dans l’éditeur.
