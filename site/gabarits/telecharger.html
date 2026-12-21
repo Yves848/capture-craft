@@ -1,10 +1,9 @@
 <section class="tete-page" aria-labelledby="titre-telecharger">
-  <canvas class="champ" data-champ aria-hidden="true"></canvas>
   <div class="boite">
-    <h1 id="titre-telecharger" data-champ-calme>{{t telecharger.titre}}</h1>
-    <p class="lead" data-champ-calme>{{t telecharger.chapeau}}</p>
-    <p class="tete-page__liens" data-champ-calme><a href="{{config flux}}">{{t commun.action.suivre}}</a> <a href="#sources">{{t commun.action.sources}}</a></p>
-    <div class="systemes" data-telechargements data-champ-calme>
+    <h1 id="titre-telecharger">{{t telecharger.titre}}</h1>
+    <p class="lead">{{t telecharger.chapeau}}</p>
+    <p class="tete-page__liens"><a href="{{config flux}}">{{t commun.action.suivre}}</a> <a href="#sources">{{t commun.action.sources}}</a></p>
+    <div class="systemes" data-telechargements>
       <article class="systeme decoupe" aria-labelledby="sys-mac">
         <h2 id="sys-mac">macOS</h2>
         <p>{{t telecharger.mac}}</p>
@@ -21,7 +20,7 @@
         <a class="touche" data-archive="linux" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-linux-x86_64.tar.gz">{{t telecharger.bouton-linux}}</a>
       </article>
     </div>
-    <p class="systemes__release" data-champ-calme>{{t telecharger.release}}</p>
+    <p class="systemes__release">{{t telecharger.release}}</p>
   </div>
 </section>
 

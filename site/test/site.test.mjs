@@ -61,7 +61,7 @@ test('chaque langue a exactement les clés de la langue source', () => {
 });
 
 test('aucune clé de dictionnaire ne dort', () => {
-  const textes = gabarits().join('\n');
+  const textes = [...gabarits(), readFileSync(join(RACINE, 'manuel.mjs'), 'utf8')].join('\n');
   const employees = new Set([...textes.matchAll(/\{\{t ([\w.-]+)\}\}/g)].map((m) => m[1]));
   const dormantes = clesAPlat(dictionnaires[config.langueSource])
     .filter((c) => !employees.has(c))
@@ -255,7 +255,7 @@ test('les barres dessinées et le guide ont les outils de l\'application, dans s
   assert.deepEqual(iconesDe(barres[0][1]), ordre, 'la barre de l\'éditeur');
   // Sur l'écran figé, rien à recadrer : on retaille la zone.
   assert.deepEqual(iconesDe(barres[1][1]), ordre.filter((o) => o !== 'rogner'), 'la barre sur l\'écran');
-  const guide = readFileSync(join(RACINE, 'gabarits', 'guide.html'), 'utf8');
+  const guide = readFileSync(join(RACINE, 'gabarits', 'fragments', 'fiches.html'), 'utf8');
   const table = guide.slice(guide.indexOf('id="annoter"'), guide.indexOf('avis--jamais'));
   assert.deepEqual(iconesDe(table), ordre, 'la table du guide');
 });
@@ -286,7 +286,7 @@ test('l\'écriture produit un dossier complet, actifs compris', () => {
   const sortie = mkdtempSync(join(tmpdir(), 'site-cc-'));
   try {
     ecrire(sortie, RACINE);
-    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/mode.js', 'actifs/icones/LICENCE-FLUENT.txt', 'actifs/icones/LICENCE-PHOSPHOR.txt', 'actifs/polices/familjen-grotesk.woff2', 'actifs/polices/ibm-plex-sans.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
+    for (const f of ['fr/index.html', 'actifs/site.css', 'actifs/site.js', 'actifs/mode.js', 'actifs/icones/LICENCE-FLUENT.txt', 'actifs/icones/LICENCE-PHOSPHOR.txt', 'actifs/guide.js', 'actifs/images/littoral.webp', 'actifs/polices/inter-bold.woff2', 'actifs/polices/inter-regular.woff2', 'actifs/polices/jetbrains-mono.woff2']) {
       assert.ok(existsSync(join(sortie, f)), f);
     }
   } finally {
@@ -356,4 +356,60 @@ test('un bloc en double arrête la mise en ligne', unix, () => {
   const tour = reecrire(bloc + VOISIN + bloc);
   assert.notEqual(tour.code, 0);
   assert.equal(tour.caddyfile, bloc + VOISIN + bloc);
+});
+
+const plan = JSON.parse(readFileSync(join(RACINE, 'guide', 'plan.json'), 'utf8'));
+const fiches = plan.flatMap(g => g.fiches);
+
+test('les ateliers 90 à 191 sont tous rattachés au guide, une seule fois', () => {
+  const issues = fiches.flatMap(f => f.issues ?? []).filter(n => n >= 90 && n <= 191);
+  assert.deepEqual(issues.sort((a, b) => a - b), Array.from({ length: 102 }, (_, i) => 90 + i));
+  assert.equal(new Set(fiches.map(f => f.id)).size, fiches.length);
+  for (const f of fiches) {
+    assert.match(f.id, /^[a-z][a-z0-9-]*$/);
+    if (f.issues) assert.equal(typeof f.essai, 'boolean', f.id);
+    assert.ok(f.voir.length > 0 && !f.voir.includes(f.id), f.id);
+  }
+});
+
+test('mêmes fiches, mêmes renvois et même repère de version dans toutes les langues', () => {
+  const lire = l => JSON.parse(readFileSync(join(RACINE, 'guide', l + '.json'), 'utf8'));
+  const original = clesAPlat(lire(config.langueSource)).sort();
+  for (const langue of config.langues) {
+    const d = dictionnaires[langue];
+    const textes = lire(langue);
+    assert.deepEqual(clesAPlat(textes).sort(), original, langue);
+    assert.deepEqual(Object.keys(textes.rubriques).sort(), plan.map(g => g.id).sort());
+    assert.deepEqual(Object.keys(textes.fiches).sort(), fiches.filter(f => !d.guide[f.id]).map(f => f.id).sort());
+    const html = fichiers[cheminDePage(d, langue, 'guide') + 'index.html'];
+    const sommaire = html.split('<div id="plan">')[1].split('</nav>')[0];
+    const articles = [...html.matchAll(/<article id="([^"]+)"[^>]+data-version="(\w+)"[^>]*>([\s\S]*?)<\/article>/g)];
+    assert.deepEqual(articles.map(a => a[1]), fiches.map(f => f.id));
+    const liens = [...sommaire.matchAll(/<a href="#([^"]+)">([\s\S]*?)<\/a>/g)];
+    assert.deepEqual(liens.map(l => l[1]), fiches.map(f => f.id));
+    const badge = '<span class="essai-badge">' + d.manuel.essai + '</span>';
+    for (const [i, f] of fiches.entries()) {
+      const [, id, version, corps] = articles[i];
+      assert.equal(version, f.essai ? 'essai' : 'stable', id);
+      assert.equal(liens[i][2].includes(badge), !!f.essai, id);
+      assert.equal(corps.split('<h2')[0].includes(badge), !!f.essai, id);
+      assert.ok(corps.includes(`<h2 id="t-${id}"`), id);
+      for (const autre of f.voir) {
+        const lien = liens.find(l => l[1] === autre);
+        assert.ok(lien && corps.includes(lien[0]), id + ' → ' + autre);
+      }
+    }
+    const accueil = fichiers[cheminDePage(d, langue, 'accueil') + 'index.html'];
+    const parcours = accueil.split('<div class="parcours">')[1].split('</div>')[0];
+    for (const [, id, contenu] of parcours.matchAll(/<a href="[^"]*#([\w-]+)">([\s\S]*?)<\/a>/g)) {
+      assert.equal(contenu.includes(badge), !!fiches.find(f => f.id === id).essai, id);
+    }
+  }
+});
+
+test('les images du cas pratique sont celles du scénario de recette graphique', () => {
+  for (const nom of ['reference.png', 'livraison.png', 'correction.png']) {
+    assert.deepEqual(readFileSync(join(ACTIFS, 'images', 'exercice', nom)),
+      readFileSync(join(RACINE, '..', 'essai', 'recette', nom)));
+  }
 });

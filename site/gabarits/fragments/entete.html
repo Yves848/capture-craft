@@ -1,9 +1,12 @@
 <header class="entete">
     <div class="boite entete__rangee">
-      <a class="marque" href="{{lien accueil}}"><img src="{{actif images/icone-180.png}}" alt="" width="32" height="32"><span>Capture-Craft</span></a>
-      <nav class="entete__nav" aria-label="{{t commun.nav.nom}}">
+      <a class="marque" href="{{lien accueil}}"><img src="{{actif images/icone-180.png}}" alt="" width="40" height="40"><span>Capture-Craft</span></a>
+      <nav id="navigation" class="entete__nav" aria-label="{{t commun.nav.nom}}">
+        <a href="{{lien accueil}}" data-page-lien="accueil">{{t commun.nav.accueil}}</a>
+        <a href="{{lien accueil#fonctionnalites}}">{{t commun.nav.fonctions}}</a>
         <a href="{{lien guide}}" data-page-lien="guide">{{t commun.nav.guide}}</a>
-        <a href="{{lien telecharger}}" data-page-lien="telecharger">{{t commun.nav.telecharger}}</a>
+        <a href="{{lien accueil#questions}}">{{t commun.nav.questions}}</a>
+        <a class="obtenir-mobile" href="{{lien telecharger}}">{{t commun.nav.telecharger}}</a>
       </nav>
       <div class="entete__droite">
         <span class="langues" role="group" aria-label="{{t commun.nav.langues}}">{{var langues}}</span>
@@ -11,6 +14,8 @@
           <svg class="icone" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.25a6.75 6.75 0 0 1 0 13.5z" fill="currentColor"/></svg>
           <span class="visuellement-cache">{{t commun.nav.sombre}}</span>
         </button>
+        <a class="obtenir" href="{{lien telecharger}}" data-page-lien="telecharger">{{t commun.nav.telecharger}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+        <button type="button" class="menu-site" aria-label="{{t commun.nav.menu}}" aria-controls="navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       </div>
     </div>
   </header>

@@ -1,45 +1,63 @@
 {{inclure symboles}}
 
 <section class="ouverture" aria-labelledby="titre-accueil">
-  <canvas class="champ" data-champ aria-hidden="true"></canvas>
-  <div class="boite ouverture__grille">
-    <div class="ouverture__texte" data-champ-calme>
-      <h1 id="titre-accueil">{{t accueil.ouverture.titre}}</h1>
-      <p class="lead">{{t accueil.ouverture.phrase}}</p>
-      <p class="actions" data-telechargements>
-        <a class="touche touche--principale" data-archive="mac" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-macos-arm64.zip">{{t telecharger.bouton-mac}}</a>
-        <a class="touche" data-archive="win" href="{{config depot}}/-/releases/v{{config version}}/downloads/capture-craft-windows-x86_64.zip">{{t telecharger.bouton-win}}</a>
-      </p>
-      <p class="ouverture__note">{{t accueil.ouverture.note}} <a href="{{lien telecharger}}">{{t accueil.ouverture.linux}}</a></p>
+  <div class="boite">
+    <h1 id="titre-accueil">{{t accueil.ouverture.titre}}</h1>
+    <p class="lead">{{t accueil.ouverture.phrase}}</p>
+    <div class="ouvrir-actions">
+      <a class="essayer" href="#demo">{{icone selection}}{{t accueil.ouverture.demo}}</a>
+      <a href="{{lien guide}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>{{t commun.action.guide}}</a>
     </div>
     <figure class="ouverture__ecran" data-slot="produit" data-kind="product">
       <figcaption class="visuellement-cache">{{t accueil.ouverture.ecran}}</figcaption>
-      <div class="editeur decoupe" aria-hidden="true">
-        <div class="editeur__tete barre">
+      <div class="editeur">
+        <div class="fenetre-demo">
+          <span class="feux" aria-hidden="true"><i></i><i></i><i></i></span>
+          <b>Capture-Craft</b>
+          <div class="basculer" role="group" aria-label="{{t accueil.ouverture.voir}}">
+            <label><input type="radio" name="rendu" value="avant"><span>{{t accueil.ouverture.original}}</span></label>
+            <label><input type="radio" name="rendu" value="apres" checked><span>{{t accueil.ouverture.apres}}</span></label>
+          </div>
+        </div>
+        <div class="editeur__tete barre" aria-hidden="true">
           <span class="barre__fichier">{{icone tiroir}}{{icone ouvrir}}</span>
-          <span class="barre__outils">{{icone selection}}<i class="filet"></i>{{icone fleche}}{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}<i class="filet"></i>{{icone texte}}{{icone bulle}}<span class="est-actif">{{icone numero}}</span><i class="filet"></i>{{icone masque}}{{icone projecteur}}{{icone loupe}}<i class="filet"></i>{{icone tampon}}{{icone cadre}}{{icone rogner}}</span><!-- outils -->
+          <span class="barre__outils">{{icone selection}}<i class="filet"></i><span class="est-actif">{{icone fleche}}</span>{{icone ligne}}{{icone rectangle}}{{icone ellipse}}{{icone crayon}}{{icone surligneur}}<i class="filet"></i>{{icone texte}}{{icone bulle}}{{icone numero}}<i class="filet"></i>{{icone masque}}{{icone projecteur}}{{icone loupe}}<i class="filet"></i>{{icone tampon}}{{icone cadre}}{{icone rogner}}</span><!-- outils -->
           <span class="barre__fin"><span class="barre__historique">{{icone annuler}}<span class="est-eteint">{{icone retablir}}</span><i class="filet"></i></span>{{icone exporter}}<span class="copier">{{icone copier}}<b>{{t accueil.editeur.copier}}</b><kbd><span class="sur-mac">⌘C</span><span class="sur-pc">Ctrl+C</span></kbd></span><i class="chevron"></i></span>
         </div>
-        <div class="editeur__toile">
-          {{inclure reglages-numero}}
-          <svg class="editeur__capture" viewBox="360 225 750 565">
-            <use href="#scene-ticket"/>
-            <use href="#a-masque"/>
-            <use href="#a-projecteur"/>
-            <use href="#a-loupe"/>
-            <use href="#a-bulle"/>
-            <use href="#a-numeros"/>
-          </svg>
+        <div class="editeur__toile" aria-hidden="true">
+          <div class="billet">
+            <div class="billet__ligne"><b>{{t accueil.ouverture.trajet}}</b><span>{{t accueil.ouverture.date}}</span></div>
+            <div class="depart"><strong>Paris</strong><span>{{t accueil.ouverture.duree}}</span><strong>Lyon</strong></div>
+            <div class="heures"><span>08:14</span><span>10:10</span></div>
+            <div class="tarif"><span>{{t accueil.ouverture.voyageur}}<b>Camille Martin</b></span><strong>{{t accueil.ouverture.prix}}</strong></div>
+            <div class="legende-prix">{{t accueil.ouverture.annotation}}</div>
+            <svg class="fleche-prix" viewBox="0 0 180 65" fill="none"><path d="M4 9Q73 68 166 32M141 21l26 11-16 23" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
           <div class="editeur__etat">
-            <span><b>Firefox</b> {{t accueil.editeur.etat}}</span>
+            <span>{{t accueil.editeur.etat}}</span>
             <span class="editeur__bascules">{{icone regles}}{{icone grille}}<span class="est-en-marche">{{icone aimant}}</span><span>{{t accueil.editeur.zoom}}</span></span>
           </div>
         </div>
       </div>
     </figure>
+    <p class="ouverture__note">{{t accueil.ouverture.note}}</p>
   </div>
 </section>
 
+<section id="fonctionnalites" class="section decouvrir" aria-labelledby="titre-parcours">
+  <div class="boite">
+    <h2 id="titre-parcours">{{t accueil.decouvrir.titre}}</h2>
+    <div class="parcours">
+      <a href="{{lien guide#annoter}}">{{icone crayon}}{{t accueil.decouvrir.annoter}}</a>
+      <a href="{{lien guide#masques}}">{{icone masque}}{{t accueil.decouvrir.proteger}}</a>
+      <a href="{{lien guide#defilement}}">{{icone ecran}}{{t accueil.decouvrir.defilement}}<span class="essai-badge">{{t manuel.essai}}</span></a>
+      <a href="{{lien guide#tableaux}}">{{icone grille}}{{t accueil.decouvrir.extraire}}<span class="essai-badge">{{t manuel.essai}}</span></a>
+      <a href="{{lien guide#procedure}}">{{icone numero}}{{t accueil.decouvrir.guide}}<span class="essai-badge">{{t manuel.essai}}</span></a>
+      <a href="{{lien guide#recette}}">{{icone images}}{{t accueil.decouvrir.recette}}<span class="essai-badge">{{t manuel.essai}}</span></a>
+    </div>
+    <a class="tout-voir" href="{{lien guide}}">{{t accueil.decouvrir.lire}}{{icone fleche}}</a>
+  </div>
+</section>
 <section class="section pourquoi" aria-labelledby="titre-pourquoi">
   <div class="boite pourquoi__grille">
     <div class="pourquoi__texte">
@@ -48,7 +66,7 @@
     </div>
     <table class="pareil">
       <caption class="visuellement-cache">{{t accueil.pourquoi.legende}}</caption>
-      <thead><tr><td></td><th scope="col">macOS</th><th scope="col">Windows</th></tr></thead>
+      <thead><tr><td></td><th scope="col">macOS</th><th scope="col">Windows / Linux</th></tr></thead>
       <tbody>
         <tr><th scope="row">{{t accueil.pourquoi.raccourci}}</th><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd></td><td><kbd>{{t commun.touches.impr}}</kbd></td></tr>
         <tr><th scope="row">{{t accueil.pourquoi.dossier}}</th><td class="mono">{{t accueil.fichiers.arbre.racine}}</td><td class="mono">{{t accueil.fichiers.arbre.racine}}</td></tr>
@@ -182,7 +200,7 @@
   </div>
 </section>
 
-<section class="section essai" aria-labelledby="titre-essai">
+<section id="demo" class="section essai" aria-labelledby="titre-essai">
   <div class="boite">
     <div class="essai__tete">
       <h2 id="titre-essai">{{t accueil.essai.titre}}</h2>
@@ -256,7 +274,7 @@
   </div>
 </section>
 
-<section class="section questions" aria-labelledby="titre-questions">
+<section id="questions" class="section questions" aria-labelledby="titre-questions">
   <div class="boite questions__grille">
     <h2 id="titre-questions">{{t accueil.questions.titre}}</h2>
     <div class="questions__liste">

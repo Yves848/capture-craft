@@ -6,13 +6,13 @@
   "pages": {
     "accueil": {
       "chemin": "",
-      "titre": "Capture-Craft · Screen capture and annotation, on Mac and PC",
-      "description": "Capture-Craft freezes the screen, takes a region or a window, annotates it and files it in a folder on your machine. The same tool on macOS and Windows, with no account, no cloud, no subscription."
+      "titre": "Capture-Craft · Screenshots and annotations for macOS, Windows and Linux",
+      "description": "Capture a region or window, hide sensitive details and annotate your images. A free, open-source tool for macOS, Windows and Linux with Hyprland."
     },
     "guide": {
       "chemin": "guide",
-      "titre": "The guide · Capture-Craft",
-      "description": "Set up, capture a region or a window, annotate, find your captures again and drive Capture-Craft from the command line, step by step."
+      "titre": "User guide · Capture-Craft",
+      "description": "From your first shortcut to visual tests. Find instructions, settings and examples for Capture-Craft, including features in testing."
     },
     "telecharger": {
       "chemin": "download",
@@ -24,10 +24,14 @@
     "evitement": "Skip to content",
     "nav": {
       "nom": "Main navigation",
-      "guide": "Guide",
+      "guide": "User guide",
       "telecharger": "Download",
       "langues": "Language",
-      "sombre": "Dark mode"
+      "sombre": "Dark mode",
+      "accueil": "Overview",
+      "fonctions": "Features",
+      "questions": "FAQ",
+      "menu": "Menu"
     },
     "touches": {
       "impr": "Print Screen"
@@ -51,8 +55,8 @@
     "mentions": {
       "licence": "Capture-Craft: MIT or Apache 2.0 licence, your choice. © 2026 Yves Godart.",
       "traceurs": "No cookies, no analytics.",
-      "scenes": "The screens shown are drawings; names, addresses and tickets are made up.",
-      "credits": "Familjen Grotesk, IBM Plex Sans and JetBrains Mono typefaces (SIL OFL 1.1). <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a> icons, by Microsoft, and <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> icons (MIT)."
+      "scenes": "The examples and screenshots use fictional data.",
+      "credits": "Inter and JetBrains Mono typefaces (SIL OFL 1.1). <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a> icons, by Microsoft, and <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> icons (MIT)."
     },
     "etat": "Public release: {{config version}}.",
     "langue": "The app speaks English and French."
@@ -88,22 +92,30 @@
   },
   "accueil": {
     "ouverture": {
-      "titre": "One gesture, two systems.",
-      "phrase": "Freeze the screen, take a region, annotate it, on Mac or PC.",
-      "linux": "On Linux: capture too, with Hyprland",
-      "note": "Version {{config version}}, open source, no account.",
-      "ecran": "The Capture-Craft editor, drawn. On a capture of a ticket: a spotlight on the Save button, two numbered steps, a magnifier linked to the spinner, a “Nothing happens” speech bubble and a mosaic over the email address."
+      "titre": "Capture your screen.<br><span>Show what matters.</span>",
+      "phrase": "Annotate, redact and share your screenshots.<br>On macOS, Windows and Linux with Hyprland.",
+      "demo": "Try the demo",
+      "note": "Version {{config version}} · Open source, no account or subscription",
+      "ecran": "Example screenshot in Capture-Craft. An arrow points to the fare and the passenger’s name is hidden.",
+      "original": "Original",
+      "apres": "Annotated",
+      "annotation": "Check the fare",
+      "trajet": "My journey",
+      "date": "Saturday 12 June",
+      "duree": "1 hr 56 · Direct",
+      "voyageur": "Passenger",
+      "prix": "€64.00",
+      "voir": "Compare with the original"
     },
     "editeur": {
       "copier": "Copy",
-      "suivant": "Next",
-      "etat": "1500 × 1130 px · 6 annotations",
+      "etat": "Booking.png · 1440 × 540 px",
       "zoom": "100%"
     },
     "pourquoi": {
-      "titre": "Why not the system’s own tool?",
-      "texte": "The Mac and the PC each capture their own way: other gestures, other folders, annotations you can’t pick up again. Capture-Craft puts the same tool on both sides.",
-      "legende": "The same tool on both systems",
+      "titre": "The same workflow across three systems",
+      "texte": "Switch computers without learning a new set of tools. Use the same keys to annotate and the same folder to reopen a capture. On Linux, screen capture uses Hyprland.",
+      "legende": "Shortcuts on macOS, Windows and Linux",
       "raccourci": "Shortcut",
       "dossier": "Folder",
       "lettres": "Tools"
@@ -166,7 +178,7 @@
       "ecran": "The ticket capture, annotated with the chosen tool."
     },
     "essai": {
-      "titre": "And by hand?",
+      "titre": "Try it on a screenshot",
       "chapeau": "Draw a region on this frozen screen, then annotate it with the app’s letters. Nothing is captured, nothing is sent.",
       "outils": "Tools",
       "zone": "Region",
@@ -276,7 +288,7 @@
       },
       "essai": {
         "titre": "Being tried",
-        "texte": "Everything that touches the system (capture, shortcut, drag and drop) has only run on the author’s machines so far. Trials are happening now, on the public release: if something misbehaves, <a href=\"{{config issues}}\">open an issue</a>."
+        "texte": "The guide marks features in testing separately from version {{config version}}. These include scrolling capture, pre-share checks and visual testing."
       },
       "prevu": {
         "titre": "Planned",
@@ -287,15 +299,25 @@
       "titre": "Version {{config version}} is out.",
       "chapeau": "For macOS, Windows and Linux, downloaded without an account. After that, Capture-Craft installs the next versions itself; the release feed announces them too, no email needed.",
       "note": "The feed opens in any Atom feed reader."
+    },
+    "decouvrir": {
+      "titre": "What would you like to do?",
+      "lire": "Browse the full guide",
+      "annoter": "Annotate a screenshot",
+      "proteger": "Hide sensitive details",
+      "defilement": "Capture a scrolling page",
+      "extraire": "Extract a table",
+      "recette": "Verify a fix",
+      "guide": "Record a procedure"
     }
   },
   "guide": {
-    "titre": "The guide",
-    "chapeau": "From setup to the command line, in nine steps. Each step has its own address: send the link to the one that helps.",
-    "sommaire": "Steps",
+    "titre": "User guide",
+    "chapeau": "Topics marked “In testing” describe features not included in version {{config version}}.",
+    "sommaire": "Contents",
     "preparer": {
-      "titre": "Set up, once",
-      "texte": "Capture-Craft lives in the background: its icon sits in the menu bar on macOS, in the notification area on Windows and Linux. It takes over the system’s shortcut, so the system has to let it go.",
+      "titre": "Set up screen capture",
+      "texte": "Capture-Craft stays in the macOS menu bar or the notification area on Windows and Linux. To start a capture from the keyboard, free the system capture shortcut.",
       "mac1": "<strong>The shortcut.</strong> In <em>System Settings › Keyboard › Keyboard Shortcuts… › Screenshots</em>, untick “Save picture of selected area as a file”.",
       "mac2": "<strong>Screen recording.</strong> macOS asks on the first capture. Grant it in <em>System Settings › Privacy &amp; Security › Screen &amp; System Audio Recording</em>, then restart Capture-Craft.",
       "win1": "<strong>The shortcut.</strong> Windows 11 keeps <kbd>Print Screen</kbd> for its Snipping Tool. In <em>Settings › Accessibility › Keyboard</em>, turn off “Use the Print screen key to open screen capture”.",
@@ -420,7 +442,7 @@
     },
     "bibliotheque": {
       "titre": "The library",
-      "texte": "Each capture is a file, kept on your machine:",
+      "texte": "By default, captures are in your Pictures folder. Originals and editable annotations are kept in a hidden folder.",
       "arbre": "Pictures/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  <span class=\"commentaire\"># hidden: originals and annotations</span>\n  .originaux/",
       "p1": "<strong>The library window</strong> opens from the icon’s menu: captures by month, newest first, with your projects on the left. In the editor, the drawer on the left (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) holds it too.",
       "p2": "<strong>Search</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>): by app, window title or date, and in the text inside images, read on your machine.",
@@ -458,5 +480,33 @@
       "mac": "The executables are in <code>target/release/</code>: <code>capture-craft</code> and <code>ccraft</code>. The macOS app builds on a Mac, with Xcode’s command line tools; for a signed app that keeps its screen recording permission, the repository provides <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "A problem, a question? <a href=\"{{config issues}}\">Open a ticket</a>."
     }
+  },
+  "manuel": {
+    "essai": "In testing",
+    "recherche": "Search the guide",
+    "exemple": "Search the guide…",
+    "tous": "All topics",
+    "stable": "Version {{config version}}",
+    "aucun": "No topics found. Try a different term or remove the filter.",
+    "effacer": "Clear search and filters",
+    "resultats": "Results",
+    "suivant": "Next topic",
+    "precedent": "Previous topic",
+    "lien": "Copy link",
+    "copie": "Link copied",
+    "voir": "Related topics",
+    "sujets": "Browse sections",
+    "agrandir": "Enlarge image",
+    "filtrer": "Filter by version",
+    "index": "All topics",
+    "imprimer": "Print",
+    "reference": "Reference",
+    "livraison": "Delivery",
+    "correction": "Correction",
+    "exercice": "Download practice images",
+    "lienManuel": "Copy the link to this topic",
+    "interfaceFr": "French interface",
+    "fermer": "Close",
+    "original": "View full-size image"
   }
 }
