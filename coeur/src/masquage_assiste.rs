@@ -1127,6 +1127,7 @@ mod tests {
         for mot in texte.split(' ') {
             let largeur = 10.0 * mot.chars().count() as f32;
             mots.push(MotLu {
+                confiance: None,
                 texte: mot.into(),
                 cadre: [gauche, y, largeur, 20.0],
             });

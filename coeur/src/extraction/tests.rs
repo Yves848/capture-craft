@@ -70,14 +70,17 @@ fn mots_du_rendu_seulement_et_cadres_invalides() {
                 cadre: [0., 20., 155., 12.],
                 mots: vec![
                     MotLu {
+                        confiance: None,
                         texte: "OK".into(),
                         cadre: [0., 20., 20., 12.],
                     },
                     MotLu {
+                        confiance: None,
                         texte: "non".into(),
                         cadre: [35., 20., 10., 12.],
                     },
                     MotLu {
+                        confiance: None,
                         texte: "non".into(),
                         cadre: [f32::NAN, 0., 20., 12.],
                     },
@@ -336,4 +339,20 @@ fn un_motif_reste_exige_apres_correction() {
     assert_eq!(c.corriger("#00123", "fr"), Ok("00123".into()));
     assert_eq!(c.corriger("0012X", "fr"), Err(Alerte::Type));
     assert_eq!(c.corriger(" ", "fr"), Err(Alerte::Absent));
+}
+
+#[test]
+fn nombre_plausible_a_faible_confiance() {
+    let mut p = page(&[(0, 2, "Total"), (54, 2, "TTC"), (150, 2, "17410")]);
+    let m = modele(montant());
+    p.mots[0][2].confiance = Some(82);
+    let g = m.appliquer(&p);
+    assert_eq!(g.texte(), "17410");
+    assert_eq!(g.lignes[0][0].alerte, Some(Alerte::Incertain));
+    assert_eq!(p.tableau().lignes[0][1].alerte, Some(Alerte::Incertain));
+    assert!(p.lignes(false).alertes().next().is_none());
+    p.mots[0][2].confiance = Some(85);
+    assert!(m.appliquer(&p).alertes().next().is_none());
+    p.mots[0][2].confiance = None;
+    assert!(m.appliquer(&p).alertes().next().is_none());
 }

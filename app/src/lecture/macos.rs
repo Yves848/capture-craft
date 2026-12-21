@@ -116,6 +116,7 @@ fn mots(
             // SAFETY : une propriété de l'observation, lue seulement.
             let cadre = unsafe { rectangle.boundingBox() };
             mots.push(MotLu {
+                confiance: Some((candidat.confidence().clamp(0., 1.) * 100.) as u8),
                 texte: morceau.to_owned(),
                 cadre: en_pixels(cadre),
             });

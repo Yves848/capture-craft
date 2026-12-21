@@ -14,6 +14,7 @@ fn motif(a: Alerte) -> &'static str {
     let t = &tr().extraction;
     match a {
         Alerte::Ambigu => t.ambigu,
+        Alerte::Incertain => t.incertain,
         Alerte::Absent => t.absent,
         Alerte::Masque => t.masque,
         Alerte::Multiple => t.multiple,

@@ -267,7 +267,7 @@ impl Champ {
                 if m.is_empty() {
                     continue;
                 }
-                let mut c = Cellule::des_mots(&m);
+                let mut c = Cellule::structuree(&m);
                 if !self.libelles.is_empty()
                     && !self
                         .reperer(r)
@@ -290,7 +290,7 @@ impl Champ {
                         p[1].zone.x.saturating_sub(droite(p[0].zone)) > repere.hauteur * 2
                     })
                     .map_or(suite.len(), |i| i + 1);
-                let mut c = Cellule::des_mots(&suite[..limite]);
+                let mut c = Cellule::structuree(&suite[..limite]);
                 let depart = droite(repere);
                 let fin = c.zone.map_or(page.zone.largeur, droite);
                 let couloir = RectPx {
@@ -345,7 +345,7 @@ impl Champ {
             }
             match self.convertir(&c.valeur, langue, re.as_ref()) {
                 Ok(v) => c.valeur = v,
-                Err(a) if c.alerte.is_none() => c.signaler(a),
+                Err(a) if matches!(c.alerte, None | Some(Alerte::Incertain)) => c.signaler(a),
                 Err(_) => (),
             }
         }

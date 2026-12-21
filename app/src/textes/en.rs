@@ -1810,6 +1810,7 @@ pub static TEXTES: Textes = Textes {
         proposer: "Use suggestion",
         annuler: "Undo decision",
         ambigu: "Ambiguous character",
+        incertain: "Uncertain digit recognition",
         absent: "Missing required field",
         masque: "Protected field. Exclude this capture.",
         multiple: "Multiple matches",

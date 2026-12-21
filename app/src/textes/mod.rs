@@ -1576,6 +1576,7 @@ pub struct Extraction {
     pub proposer: S,
     pub annuler: S,
     pub ambigu: S,
+    pub incertain: S,
     pub absent: S,
     pub masque: S,
     pub multiple: S,

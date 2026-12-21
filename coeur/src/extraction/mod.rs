@@ -11,6 +11,7 @@ pub use technique::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mot {
+    pub confiance: Option<u8>,
     pub texte: String,
     pub zone: RectPx,
 }
@@ -68,12 +69,13 @@ fn rectangle([x, y, l, h]: [f32; 4], z: RectPx) -> Option<RectPx> {
 impl Page {
     pub fn lire(source: &Source, lignes: Vec<LigneLue>) -> Self {
         let mut liste = Vec::new();
-        let mut ajouter = |texte: String, c| {
+        let mut ajouter = |texte: String, c, confiance| {
             if let Some(zone) = rectangle(c, source.zone())
                 && !source.masques.iter().any(|m| touche(zone, *m))
                 && !texte.trim().is_empty()
             {
                 liste.push(Mot {
+                    confiance,
                     texte: texte.trim().to_owned(),
                     zone,
                 });
@@ -81,10 +83,10 @@ impl Page {
         };
         for l in lignes {
             if l.mots.is_empty() {
-                ajouter(l.texte, l.cadre)
+                ajouter(l.texte, l.cadre, None)
             } else {
                 for m in l.mots {
-                    ajouter(m.texte, m.cadre)
+                    ajouter(m.texte, m.cadre, m.confiance)
                 }
             }
         }

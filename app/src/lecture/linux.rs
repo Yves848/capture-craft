@@ -132,6 +132,7 @@ mod tests {
         let dits: Vec<_> = lignes.iter().map(|l| l.texte.as_str()).collect();
         assert_eq!(dits, ["Bonjour Yves", "fin"]);
         assert_eq!(lignes[0].cadre, [5.0, 10.0, 60.0, 11.0]);
+        assert_eq!(lignes[0].mots[0].confiance, Some(96));
         assert_eq!(lignes[0].mots[1].cadre, [35.0, 11.0, 30.0, 10.0]);
     }
 }

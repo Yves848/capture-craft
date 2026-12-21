@@ -42,8 +42,11 @@ pendant la session. Retester un modèle modifié recalcule ses résultats.
 
 Les moteurs locaux de l’éditeur sont Vision sur Mac, Windows.Media.Ocr sous
 Windows et Tesseract sous Linux. Les lectures varient selon le système, la
-langue installée et la résolution. Un texte sans alerte peut contenir des
-erreurs. Vérifie le résultat avant de l’utiliser.
+langue installée et la résolution. Dans les tableaux et modèles, un mot contenant des
+chiffres demande une relecture si le score du moteur est inférieur à 85 sur
+100. Tesseract note les mots et Vision note les lignes. Windows.Media.Ocr
+ne donne pas ce score. Le seuil est une aide à la relecture. Un texte sans
+alerte peut contenir des erreurs. Vérifie le résultat avant de l’utiliser.
 
 ## Préparer un modèle
 

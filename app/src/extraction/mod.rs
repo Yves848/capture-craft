@@ -431,7 +431,7 @@ impl Atelier {
     fn valeur_affichee(&self, c: &Cellule, colonne: usize) -> String {
         if self.mode == Mode::Modele
             && self.applique.langue == "fr"
-            && matches!(c.alerte, None | Some(Alerte::Calcul))
+            && matches!(c.alerte, None | Some(Alerte::Calcul | Alerte::Incertain))
             && self
                 .applique
                 .champs

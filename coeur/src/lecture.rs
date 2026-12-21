@@ -36,6 +36,9 @@ pub struct LigneLue {
 /// de l'image lue.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MotLu {
+    /// Indice fourni par le moteur, ramené à 0..=100. Vision note le
+    /// candidat de la ligne. Windows.Media.Ocr ne donne pas cette mesure.
+    pub confiance: Option<u8>,
     pub texte: String,
     pub cadre: [f32; 4],
 }

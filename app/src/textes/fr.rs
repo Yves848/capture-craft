@@ -1891,6 +1891,7 @@ pub static TEXTES: Textes = Textes {
         proposer: "Utiliser la suggestion",
         annuler: "Annuler la décision",
         ambigu: "Caractère ambigu",
+        incertain: "Lecture incertaine des chiffres",
         absent: "Champ obligatoire absent",
         masque: "Champ protégé. Écarte cette capture.",
         multiple: "Plusieurs correspondances",

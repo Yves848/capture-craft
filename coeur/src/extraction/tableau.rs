@@ -4,6 +4,7 @@ use super::*;
 #[serde(rename_all = "snake_case")]
 pub enum Alerte {
     Ambigu,
+    Incertain,
     Absent,
     Masque,
     Multiple,
@@ -39,6 +40,21 @@ impl Cellule {
     }
     pub(super) fn des_mots(m: &[Mot]) -> Self {
         Self::nouvelle(joindre(m), cadre(m))
+    }
+    /// Un nombre plausible peut être faux sans contenir un caractère
+    /// ambigu. Le seuil déclenche une relecture, jamais une substitution.
+    pub(super) fn structuree(m: &[Mot]) -> Self {
+        const SEUIL_RELECTURE: u8 = 85;
+        let mut c = Self::des_mots(m);
+        if c.alerte.is_none()
+            && m.iter().any(|mot| {
+                mot.confiance.is_some_and(|v| v < SEUIL_RELECTURE)
+                    && mot.texte.bytes().any(|b| b.is_ascii_digit())
+            })
+        {
+            c.signaler(Alerte::Incertain)
+        }
+        c
     }
     pub fn vide() -> Self {
         Self::nouvelle(String::new(), None)
@@ -247,7 +263,7 @@ impl Page {
                     .take_while(|&k| droite(z) > axes[k].x + axes[k].largeur / 2)
                     .last()
                     .unwrap_or(j);
-                let mut c = Cellule::des_mots(m);
+                let mut c = Cellule::structuree(m);
                 c.largeur = fin - j + 1;
                 if self.masques.iter().any(|a| touche(z, *a)) {
                     c.signaler(Alerte::Masque)

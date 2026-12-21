@@ -59,7 +59,7 @@ pub fn lignes_du_tsv(tsv: &str, echelle: f32) -> Vec<LigneLue> {
             y,
             l,
             h,
-            _,
+            confiance,
             texte,
         ] = colonnes[..]
         else {
@@ -82,6 +82,11 @@ pub fn lignes_du_tsv(tsv: &str, echelle: f32) -> Vec<LigneLue> {
             continue;
         };
         let mot = MotLu {
+            confiance: confiance
+                .parse::<f32>()
+                .ok()
+                .filter(|v| (0.0..=100.0).contains(v))
+                .map(|v| v as u8),
             texte: texte.trim().to_owned(),
             cadre: [x, y, l, h].map(|v| v as f32 / echelle),
         };
