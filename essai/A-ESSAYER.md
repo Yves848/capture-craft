@@ -180,6 +180,21 @@ proposition diffère encore. Tente une reprise et reviens au premier projet.
 Vérifie aussi le bilan de la ligne de commande avec
 `ccraft maquette ticket essai/maquette.json essai/capture.json --variante 1 --sortie ticket`.
 
+### Capturer un tableau et le paginer — #129 à #135
+
+Presse **D** pendant la sélection. Trace une zone dans une seule fenêtre,
+place le panneau de suivi à côté et démarre. Défile en gardant un tiers de
+recouvrement. Essaie une pause, un retour, un saut trop grand puis une
+reprise intermédiaire. Pour un tableau, indique les bandes fixes et alterne
+les deux axes. Vérifie sur la carte qu’il ne reste pas de trou. Compare la
+prise manuelle avec le pilotage si le système l’autorise.
+
+Dans l’éditeur, trace un masque à cheval sur deux pages. Ouvre **Découper
+et paginer**. Ajuste les coupures, répète l’en-tête et vérifie que le masque
+reste sur les deux pages. Essaie la recherche locale sur la dernière page.
+Ouvre le PDF dans un autre lecteur et compare-le aux images numérotées.
+Vérifie aussi l’abandon d’une session confidentielle.
+
 ## Déjà disponible dans la version précédente
 
 **Une nouvelle allure pour toute l'application : la maquette A de RelyoHub**

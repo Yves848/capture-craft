@@ -469,3 +469,26 @@ pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2]
         k,
     ))
 }
+
+pub(super) fn pilotage() -> bool {
+    objc2_core_graphics::CGPreflightPostEventAccess()
+}
+pub(super) fn avancer(
+    c: &super::ciblee::Cible,
+    [x, y]: [f64; 2],
+    horizontal: bool,
+    pas: i32,
+) -> bool {
+    use objc2_core_graphics::CGScrollEventUnit;
+    let (a, b) = if horizontal { (0, -pas) } else { (-pas, 0) };
+    let Some(event) = CGEvent::new_scroll_wheel_event2(None, CGScrollEventUnit::Line, 2, a, b, 0)
+    else {
+        return false;
+    };
+    let mut point = CGEvent::location(Some(&event));
+    point.x = x;
+    point.y = y;
+    CGEvent::set_location(Some(&event), point);
+    CGEvent::post_to_pid(c.pid as i32, Some(&event));
+    true
+}

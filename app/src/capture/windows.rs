@@ -597,3 +597,53 @@ pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2]
     let [_, _, l, h] = cible.cadre;
     (ppp > 0).then_some(([l as u32, h as u32], ppp as f64 / 96.))
 }
+
+pub(super) fn pilotage() -> bool {
+    true
+}
+pub(super) fn avancer(
+    c: &super::ciblee::Cible,
+    point: [f64; 2],
+    horizontal: bool,
+    pas: i32,
+) -> bool {
+    use windows::Win32::{
+        Foundation::{LPARAM, POINT, WPARAM},
+        UI::WindowsAndMessaging::{
+            GA_ROOT, GetAncestor, PostMessageW, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WindowFromPoint,
+        },
+    };
+    let p = POINT {
+        x: point[0].round() as i32,
+        y: point[1].round() as i32,
+    };
+    if i16::try_from(p.x).is_err() || i16::try_from(p.y).is_err() {
+        return false;
+    }
+    // Destinataire explicite, jamais d'événement global sous le curseur.
+    unsafe {
+        let enfant = WindowFromPoint(p);
+        if enfant.0.is_null() {
+            return false;
+        }
+        let racine = GetAncestor(enfant, GA_ROOT);
+        let mut pid = 0;
+        GetWindowThreadProcessId(enfant, Some(&mut pid));
+        if pid != c.pid || Some(racine.0 as usize) != c.id.parse::<usize>().ok() {
+            return false;
+        }
+        let distance = if horizontal { 120 * pas } else { -120 * pas };
+        let position = (p.x as u16 as u32) | ((p.y as u16 as u32) << 16);
+        PostMessageW(
+            Some(enfant),
+            if horizontal {
+                WM_MOUSEHWHEEL
+            } else {
+                WM_MOUSEWHEEL
+            },
+            WPARAM((distance as u16 as usize) << 16),
+            LPARAM(position as isize),
+        )
+        .is_ok()
+    }
+}

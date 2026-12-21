@@ -424,6 +424,7 @@ pub struct Appli {
     comparaison: Option<crate::comparaison::Comparaison>,
     illustration: Option<crate::illustration::Atelier>,
     maquette: Option<crate::maquette::Atelier>,
+    pagination: Option<crate::defilement::Pagination>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -534,6 +535,7 @@ impl Appli {
             comparaison: None,
             illustration: None,
             maquette: None,
+            pagination: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -591,6 +593,9 @@ impl Appli {
     }
 
     /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
+    pub(crate) fn ouvrir_defilement(&mut self, p: crate::actualisation::Prise) {
+        self.ouvrir(Source::Actualisee(Box::new(p)));
+    }
     pub fn ouvrir_la_volante(&mut self, volante: Arc<Volante>) {
         self.ouvrir(Source::Volante(volante));
     }
@@ -751,6 +756,7 @@ impl Appli {
                 }
                 self.illustration = None;
                 self.maquette = None;
+                self.pagination = None;
                 self.capture = Some(capture);
                 self.dire(texte);
                 self.proteger_la_capture();
@@ -1932,6 +1938,8 @@ impl Appli {
                                 .permis(ouverte),
                             chrome::Article::new(Icone::Images, tr().maquette.titre)
                                 .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().defilement.pages)
+                                .permis(ouverte),
                         ],
                     )))],
                 }),
@@ -3027,6 +3035,22 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 9,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::defilement::Pagination::nouvelle(
+                        c.edition.document(),
+                        &c.ouvert.origine,
+                        &self.configuration,
+                        self.confidentielle(),
+                    ) {
+                        Ok(a) => self.pagination = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5047,6 +5071,18 @@ impl Appli {
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.pagination
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.pagination = None;
+                ctx.request_repaint();
+            }
             return !self.fermer;
         }
         if self.en_attente.is_none()

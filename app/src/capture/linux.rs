@@ -332,3 +332,12 @@ pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2]
     let [_, _, w, h] = cible.cadre;
     Some(([(w * k).round() as u32, (h * k).round() as u32], k))
 }
+
+// Un axe Wayland synthétique viserait la surface sous le pointeur. Le
+// protocole de capture ne sait pas adresser la molette à un toplevel.
+pub(super) fn pilotage() -> bool {
+    false
+}
+pub(super) fn avancer(_: &super::ciblee::Cible, _: [f64; 2], _: bool, _: i32) -> bool {
+    false
+}

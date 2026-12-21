@@ -40,6 +40,7 @@ mod comparaison;
 mod composants;
 mod configuration;
 mod copie;
+mod defilement;
 mod dialogues;
 mod disque;
 mod epingle;

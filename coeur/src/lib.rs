@@ -39,6 +39,7 @@ mod chemin;
 pub mod comparaison;
 mod configuration;
 mod couleur;
+pub mod defilement;
 mod detachement;
 mod detourage;
 mod document;

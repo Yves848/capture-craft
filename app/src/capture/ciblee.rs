@@ -71,7 +71,10 @@ pub fn pointeur() -> Option<([f64; 2], bool)> {
 }
 
 pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
-    if factice() || !visible(cible, &natif::cibles()) {
+    if factice()
+        || !super::du_systeme(false).autorisation().accordee
+        || !visible(cible, &natif::cibles())
+    {
         return Err(tr().procedure.hors_perimetre.into());
     }
     let image = natif::isoler(cible)?;
@@ -151,4 +154,29 @@ impl Perimetre {
         }
         Some(image)
     }
+}
+
+/// Vérifie les deux coins avant de lier le suivi à cette seule fenêtre.
+pub fn pour_defilement([x, y, w, h]: [f64; 4]) -> Option<Cible> {
+    if w < 2. || h < 2. {
+        return None;
+    }
+    let c = lister()
+        .into_iter()
+        .find(|c| c.contient([x + w / 2., y + h / 2.]))?;
+    (c.contient([x, y]) && c.contient([x + w - 0.01, y + h - 0.01])).then_some(c)
+}
+pub fn pilotage() -> bool {
+    !factice() && natif::pilotage()
+}
+pub fn avancer(cible: &Cible, zone: [f64; 4], horizontal: bool, pas: i32) -> bool {
+    if !pilotage()
+        || !super::du_systeme(false).autorisation().accordee
+        || !visible(cible, &natif::cibles())
+    {
+        return false;
+    }
+    let [x, y, w, h] = zone;
+    let centre = [x + w * 0.5, y + h * 0.5];
+    cible.contient(centre) && natif::avancer(cible, centre, horizontal, pas.clamp(1, 8))
 }

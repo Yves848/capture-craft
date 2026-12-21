@@ -532,6 +532,7 @@ fn decouper_la_zone<'a>(
 
 enum Etat {
     Accueil,
+    Defilement(Box<crate::defilement::Session>),
     /// Tout est caché ; l'icône de la barre des menus reste.
     Repos,
     Selection {
@@ -555,7 +556,10 @@ enum Etat {
 impl Etat {
     /// L'écran figé est montré : rien d'autre ne doit paraître, ni une autre capture partir.
     fn ecran_fige(&self) -> bool {
-        matches!(self, Etat::Selection { .. } | Etat::SurLEcran(_))
+        matches!(
+            self,
+            Etat::Selection { .. } | Etat::SurLEcran(_) | Etat::Defilement(_)
+        )
     }
 }
 
@@ -1183,6 +1187,11 @@ impl Chaine {
     /// `depuis_le_menu` : le choix vient du menu de l'icône, qui doit avoir disparu avant que
     /// les écrans soient figés.
     fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite, depuis_le_menu: bool) {
+        if let Etat::Defilement(d) = &mut self.etat {
+            d.suspendre();
+            ctx.request_repaint();
+            return;
+        }
         if self.etat.ecran_fige()
             || self
                 .capture_differee
@@ -1530,6 +1539,41 @@ impl Chaine {
             plateforme::fermer_la_selection();
         }
         match decision {
+            Some((indice, Action::Defilement(zone))) => {
+                let d = preparation.ecrans.get(indice).and_then(|f| {
+                    let cadre = zone_dans_le_repere(
+                        zone,
+                        [f.image.largeur(), f.image.hauteur()],
+                        f.ecran.cadre?,
+                    );
+                    let cible = capture::ciblee::pour_defilement(cadre)?;
+                    let mut provenance = provenance_de(preparation, None);
+                    provenance.application = Some(cible.application.clone());
+                    provenance.fenetre = Some(cible.titre.clone());
+                    Some(crate::defilement::Session::nouvelle(
+                        cible,
+                        cadre,
+                        preparation.quand,
+                        provenance,
+                        prive,
+                    ))
+                });
+                if let Some(d) = d {
+                    self.etat = Etat::Defilement(Box::new(d));
+                    Chaine::racine(ctx, ViewportCommand::Decorations(true));
+                    Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
+                    if cfg!(target_os = "linux") {
+                        Chaine::racine(ctx, ViewportCommand::MaxInnerSize(Vec2::new(1920., 1440.)));
+                        Chaine::racine(ctx, ViewportCommand::MinInnerSize(Vec2::new(390., 360.)));
+                    }
+                    Chaine::racine(ctx, ViewportCommand::InnerSize(Vec2::new(475., 560.)));
+                    Chaine::montrer_la_racine(ctx, true);
+                    ctx.request_repaint();
+                } else {
+                    self.signaler(tr().defilement.cible);
+                    self.montrer_l_accueil(ctx);
+                }
+            }
             Some((indice, Action::Choisie(zone))) => {
                 self.choisir(ctx, indice, zone, None, presse_papiers)
             }
@@ -2990,6 +3034,26 @@ impl eframe::App for Chaine {
                 if plateforme::tenir_la_taille(crate::capture::nos_fenetres::ACCUEIL, taille, suivi)
                 {
                     ctx.request_repaint();
+                }
+            }
+            Etat::Defilement(ref mut d) => {
+                if let Some(resultat) = d.afficher(ui, &self.configuration) {
+                    self.etat = Etat::Repos;
+                    Chaine::racine(&ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
+                    match resultat {
+                        Ok(Some(prise)) => {
+                            self.ouvrir_l_editeur(&ctx, None);
+                            if let Some(e) = &self.editeur {
+                                verrou(e).appli.ouvrir_defilement(prise);
+                            }
+                            self.au_repos(&ctx);
+                        }
+                        Ok(None) => self.au_repos(&ctx),
+                        Err(e) => {
+                            self.signaler(e);
+                            self.montrer_l_accueil(&ctx);
+                        }
+                    }
                 }
             }
             Etat::Selection { .. } => self.selection(&ctx),
