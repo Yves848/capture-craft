@@ -25,8 +25,9 @@ utilise **Essayer avec une alerte**.
    pellicule ouverte et sélectionne l’image de l’incident.
 
 **Tout effacer** ferme la session et oublie le contenu de l’atelier, y compris
-le témoin et les réglages temporaires. Échap dans le panneau actif a le même
-effet. Fermer le panneau flottant arrête les prises et laisse la série à relire.
+le témoin et les réglages temporaires. Pendant l’acquisition, **Échap** dans
+le panneau de capture a le même effet. En relecture, utilise **Tout effacer**.
+Fermer le panneau flottant arrête les prises et laisse la série à relire.
 Fermer la bibliothèque abandonne la série. Les copies et fichiers que tu as
 déjà créés restent à leur destination.
 
