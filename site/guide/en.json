@@ -945,6 +945,72 @@
         "Keep the Markdown file with its images. Review them before attaching them to an issue. Earlier images remain in the private review."
       ],
       "note": "Nothing is sent automatically. Private JSON projects and feedback files stay out of the report."
+    },
+    "deposer-image": {
+      "titre": "Save a screenshot beside a Markdown article",
+      "intro": "Save a protected image and copy a relative link. Move the article and the PNG together to keep the link working.",
+      "etapes": [
+        "In the editor, open the **Copy** menu or the command palette. Choose **Apply a correction**, then **Save and attach**. Check the crop, masks and watermark. The Confidential profile blocks this action.",
+        "Select **Markdown** and **Choose Markdown file…**. Pick an existing article. Write alt text that explains what the reader should learn, for example “Choose my seat opens a carriage map.”",
+        "Enter a file name without an extension. Pick **Actual size**, **Frame** or **Half size**. Use **Favorites** to save the folder, destination, name and presentation. Select the article again when recalling a favorite.",
+        "Choose **Review changes**. Check the link, tick the review box and select **Create files**. Choose **Copy link**, paste it into your article and check the Markdown preview."
+      ],
+      "note": "Only the PNG is created. If a name is taken, a number is added. Removing a favorite leaves the files and article text in place."
+    },
+    "joindre-ticket": {
+      "titre": "Attach evidence to an issue",
+      "intro": "Prepare a local draft and an image for GitLab, GitHub or Jira. Keep the original evidence when you show a fix.",
+      "etapes": [
+        "Open **Apply a correction → Save and attach**. Select the screenshot, destination and folder. To show a fix, load the new image with **Choose screenshot…**.",
+        "Describe what happened. If the original issue already has evidence, tick **Prepare a follow-up to frozen evidence**. Give the new image a clear name such as corrected-ticket.",
+        "Review both the PNG and the draft before creating the files. GitLab and GitHub use a Markdown draft. Jira gets a plain text file with wiki markup.",
+        "Attach the PNG in your issue tracker. Select **Copy text**, paste the draft and replace the local reference with the uploaded attachment link. Preview the comment before sending it."
+      ],
+      "note": "Capture-Craft stays offline. A follow-up is separate from the original report. Keep editable files and original screenshots private."
+    },
+    "usages-documents": {
+      "titre": "Find articles that use a screenshot",
+      "intro": "A button has changed. Find the pages that show its previous label, even when several articles share one image.",
+      "etapes": [
+        "In the library, select the old screenshot first, then its correction. Choose **••• → Apply a correction**. With no selection, both views of the Paris–Lyon train ticket are already loaded.",
+        "In **Update documents**, choose **Documents folder…**. Select the folder containing the articles and images. For this exercise, use a copy of **essai/diffusion** from the test build.",
+        "Select **Find uses**. Choose **Next** to see achat.md, support.md and the evidence for issue 84. Check the document and line for each occurrence. One article can appear more than once.",
+        "Check the context before linking a missing, moved, modified or ambiguous image. Its file name alone cannot establish a match. Known library links are available separately."
+      ],
+      "note": "The scan covers Markdown articles and PNG files in the selected folder and its subfolders. External links, hidden folders, symbolic links, code examples and HTML images are excluded. The command displays private text."
+    },
+    "legendes-liees": {
+      "titre": "Correct captions when a button changes",
+      "intro": "In the sample, “Réserver” has become “Choisir ma place”. Check both the instructions for step 3 and the text that a screen reader will read.",
+      "etapes": [
+        "After finding uses, select **achat.md** in the list. Compare **Current** with **Correction**. Read the original text near the line number.",
+        "If local text recognition finds a unique replacement at that position, review it before choosing **Use suggestion**. To keep the current wording, leave the suggestion alone.",
+        "Read **Alt text** and **Preceding caption** separately. If recognition is unavailable or inaccurate, type the correction yourself. The second field appears for a simple paragraph immediately before a standalone image.",
+        "Select **Create a revision for this use** when satisfied. Editing the text clears this choice. Move on to the support article and review it separately."
+      ],
+      "note": "Headings, lists and more distant paragraphs may still mention the old button. Read the entire article before sharing."
+    },
+    "actualiser-documents": {
+      "titre": "Revise only the documents you choose",
+      "intro": "Create a new edition of the purchase guide while keeping the support article and the original evidence for issue 84 intact.",
+      "etapes": [
+        "Browse the uses and select only the ones you want to revise. Frozen evidence and up-to-date references are excluded. Check uncertain matches before linking them.",
+        "Choose the name and presentation of the corrected screenshot. Select **Review changes**. Compare the old and new links, then expand **Proposed text** for each revision. Use **Back to settings** to adjust your choices.",
+        "Check the masks, text and destination. Tick the review box, then select **Create files**. With the default name, achat-v2.md links to capture-v2.png. Open the new article to check the result.",
+        "If another author has edited a file, run the scan again and read their changes. Reload any screenshot that has been replaced. Prepare a fresh revision before confirming."
+      ],
+      "note": "Selected articles in the same folder share one corrected image. Old screenshots and source articles remain in place. If a name is taken, a number is added."
+    },
+    "retirer-lot": {
+      "titre": "Check and withdraw a batch of files",
+      "intro": "Undo a trial run without losing edits made by another author afterwards.",
+      "etapes": [
+        "In **Apply a correction**, open **History**. Select the same folder used when creating the files. Identify the operation by its date, type and file list.",
+        "Check for uses outside this folder and any attachments already shared. Select **Check removal**. A missing or modified output or another detected Markdown article using the image blocks removal.",
+        "If everything checks out, select **Confirm removal**. The history shows **Batch withdrawn**. Source articles remain available. Withdrawn files stay in the same folder under hidden names.",
+        "To test the safeguard, create a new batch, add a note to its revision and check removal again. Your note should still be there."
+      ],
+      "note": "Withdrawing a batch does not permanently erase data. History stays private on this device. Creating and withdrawing files requires a folder that supports hard links."
     }
   }
 }

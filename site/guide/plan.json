@@ -833,7 +833,8 @@
         "id": "actualiser",
         "voir": [
           "revisions",
-          "illustration"
+          "illustration",
+          "usages-documents"
         ],
         "issues": [
           103,
@@ -980,10 +981,92 @@
         "voir": [
           "faire-relire",
           "suivre-avis",
-          "controle"
+          "controle",
+          "joindre-ticket"
         ],
         "issues": [
           266
+        ],
+        "essai": true
+      },
+      {
+        "id": "deposer-image",
+        "voir": [
+          "joindre-ticket",
+          "usages-documents",
+          "masques"
+        ],
+        "issues": [
+          267,
+          268,
+          269
+        ],
+        "essai": true
+      },
+      {
+        "id": "joindre-ticket",
+        "voir": [
+          "deposer-image",
+          "rapport-avis",
+          "controle"
+        ],
+        "issues": [
+          270,
+          277
+        ],
+        "essai": true,
+        "image": "diffusion-ticket"
+      },
+      {
+        "id": "usages-documents",
+        "voir": [
+          "legendes-liees",
+          "actualiser-documents",
+          "bibliotheque"
+        ],
+        "issues": [
+          271,
+          272
+        ],
+        "essai": true,
+        "code": "ccraft diffusion examiner essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --details"
+      },
+      {
+        "id": "legendes-liees",
+        "voir": [
+          "usages-documents",
+          "actualiser-documents",
+          "texte"
+        ],
+        "issues": [
+          273
+        ],
+        "essai": true,
+        "image": "diffusion"
+      },
+      {
+        "id": "actualiser-documents",
+        "voir": [
+          "usages-documents",
+          "legendes-liees",
+          "retirer-lot"
+        ],
+        "issues": [
+          274,
+          275,
+          276
+        ],
+        "essai": true
+      },
+      {
+        "id": "retirer-lot",
+        "voir": [
+          "actualiser-documents",
+          "joindre-ticket",
+          "deposer-image"
+        ],
+        "issues": [
+          278
         ],
         "essai": true
       }

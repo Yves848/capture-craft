@@ -945,6 +945,72 @@
         "Gardez le Markdown et ses images ensemble. Relisez-les avant de les joindre au ticket. Les anciens rendus restent dans le dossier privé."
       ],
       "note": "Rien ne part automatiquement. Le fichier privé JSON et les fichiers de retour ne font pas partie du compte rendu."
+    },
+    "deposer-image": {
+      "titre": "Déposer une image à côté d’un article Markdown",
+      "intro": "Enregistrez une capture protégée et copiez un lien qui restera valable si vous déplacez ensemble l’article et l’image.",
+      "etapes": [
+        "Dans l’éditeur, ouvrez le menu de **Copier** ou la palette d’actions. Choisissez **Répercuter une correction**, puis **Déposer et joindre**. Vérifiez le cadrage, les masques et le filigrane. Le profil Confidentiel empêche le dépôt.",
+        "Sélectionnez **Markdown**, puis **Choisir le Markdown…**. Désignez un article existant. Saisissez un texte alternatif qui décrit le résultat visible. Par exemple, « Le bouton Choisir ma place ouvre le plan de la voiture ».",
+        "Donnez un nom sans extension. Choisissez **Taille réelle**, **Bordure** ou **Demi-taille**. Dans **Favoris**, mémorisez le dossier avec la destination, le nom et la présentation. Quand vous rappelez un favori, sélectionnez à nouveau l’article.",
+        "Cliquez sur **Vérifier le lot**. Relisez le lien et cochez la vérification avant de choisir **Créer les fichiers**. Avec **Copier le lien**, collez la référence à l’endroit voulu dans votre article et affichez son aperçu Markdown."
+      ],
+      "note": "Le dépôt crée seulement le PNG. Les noms déjà pris reçoivent un numéro. Retirer un favori conserve les fichiers et le texte de l’article."
+    },
+    "joindre-ticket": {
+      "titre": "Joindre une preuve à un ticket",
+      "intro": "Préparez une image et un brouillon local pour GitLab, GitHub ou Jira. Gardez aussi la première preuve si vous montrez la correction.",
+      "etapes": [
+        "Ouvrez **Répercuter une correction → Déposer et joindre**. Sélectionnez la capture à joindre, puis la destination et le dossier. Pour illustrer un correctif, sélectionnez la nouvelle capture avec **Choisir la capture…**.",
+        "Décrivez le résultat observé. Pour un ticket déjà documenté, cochez **Préparer un complément à une preuve figée**. Donnez au nouveau fichier un nom explicite, par exemple billet-corrige.",
+        "Vérifiez le PNG et le texte avant de créer les fichiers. Vous obtenez un brouillon Markdown pour GitLab ou GitHub, ou un fichier texte en notation wiki pour Jira.",
+        "Dans le ticket, joignez le PNG. Utilisez **Copier le texte**, puis adaptez la référence locale à celle fournie par votre outil. Vérifiez le rendu du commentaire avant de l’envoyer."
+      ],
+      "note": "Aucune connexion ni publication automatique. Un complément reste distinct du signalement initial. Ne joignez ni le document de travail ni le dossier des originaux."
+    },
+    "usages-documents": {
+      "titre": "Retrouver les articles qui utilisent une capture",
+      "intro": "Un bouton a changé. Retrouvez les pages qui utilisent l’ancienne vue, y compris quand plusieurs articles partagent le même PNG.",
+      "etapes": [
+        "Dans la bibliothèque, sélectionnez l’ancienne vue puis la correction. Ouvrez **••• → Répercuter une correction**. Sans sélection, les deux vues du billet Paris–Lyon sont déjà chargées.",
+        "Dans **Actualiser les documents**, choisissez **Dossier des documents…** et désignez le dossier commun aux articles et aux images. Pour l’exercice, travaillez dans une copie de **essai/diffusion** fournie avec la version testable.",
+        "Lancez **Rechercher les usages**. Avec **Suivant**, retrouvez achat.md, support.md et la preuve du ticket 84. Vérifiez le document et la ligne de chaque occurrence. Une même page peut apparaître plusieurs fois.",
+        "Vérifiez le contexte avant de rattacher une image absente, déplacée, modifiée ou ambiguë. Le même nom ne démontre pas qu’il s’agit de la bonne capture. Les liens connus de la bibliothèque restent consultables séparément."
+      ],
+      "note": "L’analyse lit les articles Markdown et PNG du dossier et de ses sous-dossiers. Les liens externes, dossiers cachés, liens symboliques, exemples de code et images HTML restent hors du périmètre. La commande affiche des textes privés."
+    },
+    "legendes-liees": {
+      "titre": "Corriger une légende après un changement de bouton",
+      "intro": "Le bouton « Réserver » est devenu « Choisir ma place ». Vérifiez aussi l’instruction de l’étape 3 et le texte lu par un lecteur d’écran.",
+      "etapes": [
+        "Après la recherche des usages, ouvrez **achat.md** dans la liste. Comparez les vues **En place** et **Correction**. Lisez le texte de départ près du numéro de ligne.",
+        "Si la lecture locale retrouve un seul libellé à cet endroit, vérifiez la proposition avant de choisir **Utiliser la suggestion**. Pour garder la formulation actuelle, laissez simplement la proposition de côté.",
+        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
+        "Cochez **Créer une révision pour cet usage** quand le résultat convient. Si vous modifiez encore le texte, cochez à nouveau la case. Passez à la fiche support et décidez séparément."
+      ],
+      "note": "Les titres, listes et paragraphes éloignés peuvent encore mentionner l’ancien bouton. Relisez l’article entier avant diffusion."
+    },
+    "actualiser-documents": {
+      "titre": "Réviser seulement les documents choisis",
+      "intro": "Créez une nouvelle édition du guide d’achat tout en conservant la fiche support et la preuve du ticket 84 dans leur état d’origine.",
+      "etapes": [
+        "Parcourez les usages et cochez uniquement ceux à réviser. Les preuves figées et les références déjà à jour sont exclues. Pour une référence incertaine, vérifiez d’abord son rattachement.",
+        "Choisissez le nom et la présentation de l’image corrigée. Cliquez sur **Vérifier le lot**. Comparez les liens avant et après et dépliez **Texte proposé** pour chaque révision. **Revenir aux réglages** permet de revoir les choix.",
+        "Vérifiez les masques, les textes et le dossier. Cochez le contrôle puis cliquez sur **Créer les fichiers**. Avec le nom proposé, le fichier achat-v2.md pointe vers capture-v2.png. Ouvrez-le pour vérifier le résultat.",
+        "Si un autre auteur a changé un fichier, reprenez l’analyse et relisez sa modification. Rechargez aussi toute capture remplacée entre-temps. Préparez une nouvelle révision avant de confirmer."
+      ],
+      "note": "Une image corrigée suffit pour les articles retenus dans le même dossier. Les anciennes images et les articles de départ restent sur place. Les noms en conflit sont numérotés."
+    },
+    "retirer-lot": {
+      "titre": "Vérifier et retirer un lot de fichiers",
+      "intro": "Revenez sur un essai sans perdre une modification faite ensuite par un autre auteur.",
+      "etapes": [
+        "Dans **Répercuter une correction**, ouvrez **Historique**. Sélectionnez le même dossier que lors de la création. Identifiez l’opération par sa date, son type et ses fichiers.",
+        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou reprise dans un autre article Markdown détecté bloque le retrait.",
+        "Si tout est en ordre, choisissez **Confirmer le retrait**. Le journal indique **Lot retiré**. Les documents de départ restent disponibles, et les fichiers retirés sont conservés sous des noms cachés dans leur dossier.",
+        "Pour tester le blocage, créez un nouveau lot, ajoutez une note dans sa révision et relancez la vérification. La note doit rester en place."
+      ],
+      "note": "Le retrait ne supprime pas définitivement les données. Le journal est privé sur cet appareil. La création et le retrait exigent un dossier qui accepte les liens physiques."
     }
   }
 }
