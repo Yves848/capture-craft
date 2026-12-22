@@ -609,6 +609,12 @@ mod tests {
         assert_eq!(cle(&publiee, "CFBundleIdentifier"), IDENTIFIANT);
         assert_eq!(cle(&publiee, "CFBundleName"), "Capture-Craft");
         let essai = info_plist("essai");
+        for app in [&publiee, &essai] {
+            assert_eq!(
+                cle(app, "NSHumanReadableCopyright"),
+                concat!("© 2026 ", env!("CARGO_PKG_AUTHORS"))
+            );
+        }
         assert_eq!(
             cle(&essai, "CFBundleIdentifier"),
             "com.yg-devworks.capture-craft.essai"

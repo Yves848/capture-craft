@@ -5,6 +5,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Corrigé
+
+- Le site et l’application identifient **yg-devworks** comme éditeur de Capture-Craft.
+  Le nom apparaît dans **Réglages → Mises à jour** et dans la notice des trois archives.
+
 ## [1.0.0] — 2026-12-22
 
 Capture-Craft 1.0.0 réunit la capture, l’annotation et la création de guides sur macOS,

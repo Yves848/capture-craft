@@ -2,6 +2,7 @@
 name = "ccraft-coeur"
 description = "Le cœur de Capture-Craft : document annoté, rendu, masquage. Aucune dépendance système."
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 # Le code sous MIT ou Apache-2.0, les polices embarquées sous OFL-1.1 (polices/licences.txt).
 license = "(MIT OR Apache-2.0) AND OFL-1.1"

@@ -1,6 +1,6 @@
 # Capture-Craft
 
-Capture-Craft permet de capturer, annoter et partager des images sur macOS,
+Capture-Craft, édité par yg-devworks, permet de capturer, annoter et partager des images sur macOS,
 Windows et Linux avec Hyprland. Un raccourci fige les écrans. Trace une zone,
 annote-la et appuie sur Entrée pour la copier et la ranger dans la bibliothèque.
 Tu peux aussi passer par la vignette ou ouvrir l’éditeur pour poursuivre le travail.
@@ -95,10 +95,9 @@ Les versions publiées sont sur la page
 archive par système, chacune avec son `LISEZMOI.txt` :
 
 - **macOS** 14 ou plus récent, Mac à puce Apple — signé et notarisé par Apple ;
-- **Windows** 11 — signé au nom d'Yves Godart à partir de la version qui suit la 0.10.0
-  ([ADR 0047](docs/adr/0047-les-executables-windows-se-signent-dans-le-pipeline-du-tag-a.md)) ;
-  les précédentes ne le sont pas. Tant que Microsoft connaît peu l'éditeur,
-  Windows peut encore avertir au premier lancement ;
+- **Windows** 11 — les exécutables sont distribués sans signature numérique.
+  Windows peut afficher un avertissement au premier lancement
+  ([ADR 0054](docs/adr/0054-sans-certificat-payant-chaque-version-declare-ses-executable.md)).
 - **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande partout ; la capture de
   l'écran sous Hyprland, avec `grim`, et `tesseract` pour lire le texte.
 

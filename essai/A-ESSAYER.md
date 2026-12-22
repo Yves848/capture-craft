@@ -6,6 +6,12 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Éditeur de Capture-Craft
+
+Dans **Réglages → Mises à jour**, vérifie que **Capture-Craft · yg-devworks**
+apparaît au-dessus de la version, en français et en anglais. Sur le Mac,
+vérifie aussi la mention **yg-devworks** dans les informations de l’application.
+
 ## Répercuter une correction · #267 à #278
 
 1. Copie le dossier `essai/diffusion` dans tes documents. Dans la bibliothèque,

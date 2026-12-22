@@ -1,5 +1,6 @@
 {
   "domaine": "capture-craft.yg-devworks.com",
+  "editeur": "yg-devworks",
   "langueSource": "fr",
   "langues": ["fr", "en"],
   "depot": "https://gitlab.yg-devworks.com/yves/capture-craft",
