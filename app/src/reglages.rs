@@ -766,7 +766,7 @@ impl FenetreDesReglages {
     fn etat_de_la_mise_a_jour(&mut self, ui: &mut egui::Ui) {
         let m = &tr().mise_a_jour;
 
-        titre(ui, concat!("Capture-Craft · ", env!("CARGO_PKG_AUTHORS")));
+        titre(ui, textes::APPLICATION_ET_EDITEUR);
         let version = self.mise_a_jour.version().to_string();
         let etat = self.mise_a_jour.etat();
         match etat {

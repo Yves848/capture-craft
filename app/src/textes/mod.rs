@@ -44,6 +44,8 @@ pub fn titre_de_fenetre(nom: &str) -> String {
     format!("{nom} — Capture-Craft")
 }
 
+pub const APPLICATION_ET_EDITEUR: S = concat!("Capture-Craft · ", env!("CARGO_PKG_AUTHORS"));
+
 pub const AXES_RECETTE: [S; 2] = ["Δx ", "Δy "];
 pub const TYPES_RECETTE: S = "PNG / JSON";
 pub struct Recette {
