@@ -908,6 +908,84 @@
           121
         ],
         "essai": true
+      },
+      {
+        "id": "faire-relire",
+        "voir": [
+          "lecteur-avis",
+          "donnees-exemple",
+          "maquette"
+        ],
+        "issues": [
+          255,
+          256
+        ],
+        "essai": true
+      },
+      {
+        "id": "lecteur-avis",
+        "voir": [
+          "faire-relire",
+          "retour-avis",
+          "decider-avis"
+        ],
+        "issues": [
+          257,
+          258
+        ],
+        "essai": true
+      },
+      {
+        "id": "retour-avis",
+        "voir": [
+          "lecteur-avis",
+          "decider-avis",
+          "faire-relire"
+        ],
+        "issues": [
+          260,
+          261
+        ],
+        "essai": true
+      },
+      {
+        "id": "decider-avis",
+        "voir": [
+          "retour-avis",
+          "suivre-avis",
+          "rapport-avis"
+        ],
+        "issues": [
+          259,
+          262,
+          263
+        ],
+        "essai": true
+      },
+      {
+        "id": "suivre-avis",
+        "voir": [
+          "decider-avis",
+          "comparer",
+          "rapport-avis"
+        ],
+        "issues": [
+          264,
+          265
+        ],
+        "essai": true
+      },
+      {
+        "id": "rapport-avis",
+        "voir": [
+          "faire-relire",
+          "suivre-avis",
+          "controle"
+        ],
+        "issues": [
+          266
+        ],
+        "essai": true
       }
     ]
   },

@@ -879,6 +879,72 @@
         "Demandez par exemple « Entoure le bouton Relancer, masque le numéro de commande avec un aplat et vérifie le détail de chaque masque avant de rendre un PNG. » Inspectez le fichier produit avant de le partager."
       ],
       "note": "Le rendu de ccraft est local. Un assistant connecté peut transmettre les images et les textes qu’il consulte à son fournisseur. Vérifiez ce que vous l’autorisez à lire."
+    },
+    "faire-relire": {
+      "titre": "Faire relire des captures",
+      "intro": "Préparez les vues et gardez une copie privée de chaque envoi pour retrouver les remarques au bon endroit.",
+      "etapes": [
+        "Dans l’éditeur, ouvrez le menu de **Copier** ou la palette d’actions, puis **Faire relire**. Dans la bibliothèque, faites un clic droit sur une sélection ou passez par **•••**. Sans sélection, découvrez le billet de train fictif.",
+        "Depuis un guide, le bouton reprend les étapes dans leur ordre et leurs légendes. Depuis **Retoucher une copie**, validez une variante pour ouvrir les variantes approuvées. Pour montrer des noms fictifs, préparez les images avec **Données d’exemple** avant la relecture.",
+        "Dans **Préparer**, renommez les vues, ajustez les légendes puis utilisez les flèches pour changer l’ordre. **Ajouter une vue** accepte un document Capture-Craft ou une image PNG. **Retirer la vue** conserve la source. Une fois les avis reçus, l’ordre est fixe.",
+        "Choisissez **Enregistrer le dossier privé** sous un nom neuf. Dans **Vérifier et partager**, contrôlez chaque image à **100 %** et relisez les textes. Cochez la vérification de chaque vue puis choisissez **Créer le lecteur**. Transmettez uniquement la page HTML."
+      ],
+      "note": "Le dossier privé contient les versions précédentes. Un PNG autonome expose tous ses pixels visibles. Le profil Confidentiel empêche la création du lecteur et du projet."
+    },
+    "lecteur-avis": {
+      "titre": "Commenter une page hors ligne",
+      "intro": "Vous avez reçu une page de relecture. Vous pouvez donner votre avis dans un navigateur sans installer Capture-Craft.",
+      "etapes": [
+        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. **0** ajuste la capture.",
+        "Saisissez votre nom ou votre pseudonyme. Choisissez **Vue entière**, **Point** ou **Rectangle**. Cliquez sur un détail ou tracez une zone de la capture. Choisissez une suggestion, une question, un problème ou un blocage.",
+        "Saisissez votre texte et cliquez sur **Ajouter**. Cliquez sur un numéro ou sa remarque pour **Répondre**. **Nouveau** commence un autre fil. **Annuler** efface le texte en cours.",
+        "Cliquez sur **Télécharger mes retours** avant de fermer la page. Pour poursuivre plus tard, ouvrez la même page et choisissez **Reprendre un retour** avec votre fichier JSON. Renvoyez le dernier JSON à la personne qui a demandé votre avis."
+      ],
+      "note": "La page fonctionne sans réseau. Les remarques non téléchargées restent en mémoire. Le fichier contient votre nom et vos textes. Relisez-les avant de le transmettre."
+    },
+    "retour-avis": {
+      "titre": "Réunir les retours",
+      "intro": "Rassemblez les avis de plusieurs personnes tout en conservant les désaccords et les réponses.",
+      "etapes": [
+        "Ouvrez **Faire relire**, puis **Ouvrir un dossier privé**. Choisissez le JSON conservé avant l’envoi. Pour un essai, prenez **essai/relecture.json** dans la version testable.",
+        "Dans **Retours**, choisissez **Importer un retour** pour chaque fichier. Essayez **essai/retour.json**. Vous obtenez trois remarques et une réponse. Importez à nouveau ce fichier pour constater que le nombre de nouveaux messages est nul.",
+        "Si un fichier est refusé, vérifiez le dossier de départ et sa révision. Un changement de vue, de titre, de légende ou de version peut expliquer le refus. Rouvrez la copie effectivement transmise.",
+        "Enregistrez le dossier enrichi sous un nom neuf. Les avis contradictoires restent visibles. Chaque personne choisit librement son nom."
+      ],
+      "note": "Un retour est limité à 4 Mio. En cas de zone invalide ou de conflit entre deux messages de même identifiant, l’application refuse tout le fichier."
+    },
+    "decider-avis": {
+      "titre": "Répondre et arbitrer",
+      "intro": "Passez en revue les points ouverts, demandez des précisions et gardez la trace de chaque décision.",
+      "etapes": [
+        "Dans **Retours**, filtrez par auteur, priorité, état, dernière décision ou vue. Cherchez **Noé** dans l’exemple pour retrouver aussi sa réponse à Lou. Passez au point suivant avec **F6** ou au précédent avec **Maj + F6**.",
+        "Choisissez **Accepter** pour retenir une demande à traiter. Elle reste ouverte. **Refuser** demande un motif. Vous pouvez aussi **Reporter** ou **Rouvrir** un point. Consultez **Historique des décisions** pour relire les arbitrages.",
+        "Pour poser une question, remplissez **Motif ou question** puis choisissez **Demander une précision**. Pour répondre dans le fil, ouvrez **Répondre**, saisissez le nom et la réponse, puis confirmez.",
+        "Pour poursuivre la discussion, activez **Inclure les discussions ouvertes** dans **Vérifier et partager**. Contrôlez les textes et créez un nouveau lecteur. Transmettez cette copie aux personnes concernées."
+      ],
+      "note": "Les discussions sont exclues par défaut. Une nouvelle réponse sur un point clos le rouvre. Les identités indiquées dans les retours ne sont pas authentifiées."
+    },
+    "suivre-avis": {
+      "titre": "Retrouver une zone après correction",
+      "intro": "Suivez une remarque lorsque le détail visé se déplace ou change de libellé.",
+      "etapes": [
+        "Dans **Retours**, choisissez une remarque puis **Charger une correction**. Avec le premier point du dossier d’essai, prenez **essai/recette/correction.png**. Le bouton Réserver remonte de 12 pixels.",
+        "Comparez la vue commentée et la version actuelle. Cliquez sur **Rechercher la zone**. La recherche combine le texte reconnu localement et les pixels voisins. Si la lecture de texte manque, il reste la comparaison visuelle.",
+        "Examinez les propositions numérotées. Vérifiez le contexte si plusieurs boutons se ressemblent. Vous pouvez cliquer sur le détail ou tracer un rectangle directement sur la version actuelle. Choisissez **Rattacher la zone**.",
+        "Après examen, choisissez **Valider la correction**. Un avis sur la vue entière ne demande aucun rattachement. Si la cible manque ou si le comportement reste incertain, laissez la remarque ouverte."
+      ],
+      "note": "Toute nouvelle version de la vue remet ses points à vérifier. Une capture ne démontre ni les droits réels du compte ni le fonctionnement du clavier."
+    },
+    "rapport-avis": {
+      "titre": "Exporter le compte rendu de relecture",
+      "intro": "Joignez au ticket GitLab ou GitHub les décisions, les points ouverts et la dernière image protégée de chaque vue.",
+      "etapes": [
+        "Enregistrez le dossier privé. Dans **Vérifier et partager**, relisez les titres, légendes, auteurs, remarques, réponses et motifs. Le compte rendu inclut aussi les refus, même si les discussions sont désactivées dans le lecteur.",
+        "Vérifiez chaque vue et ses textes puis choisissez **Compte rendu**. Sélectionnez un dossier parent. Capture-Craft y crée un dossier neuf nommé **relecture**. Si ce nom existe déjà, choisissez un autre emplacement.",
+        "Ouvrez **README.md**. Retrouvez le nombre de points ouverts, les versions et les positions en pixels. Les images **vue-001.png**, **vue-002.png** et suivantes correspondent aux versions actuelles.",
+        "Gardez le Markdown et ses images ensemble. Relisez-les avant de les joindre au ticket. Les anciens rendus restent dans le dossier privé."
+      ],
+      "note": "Rien ne part automatiquement. Le fichier privé JSON et les fichiers de retour ne font pas partie du compte rendu."
     }
   }
 }

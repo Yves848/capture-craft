@@ -10,13 +10,13 @@ fn dossier() -> Dossier {
 fn filtre_tient_compte_des_reponses_et_des_decisions() {
     let mut d = dossier();
     let mut t = Tableau {
-        auteur: "NOÉ".into(),
+        auteur: d.fils[0].reponses[0].auteur.to_uppercase(),
         ..Default::default()
     };
     assert_eq!(t.indices(&d), vec![0, 1]);
     t.priorite = Nature::Probleme as usize + 1;
     assert_eq!(t.indices(&d), vec![0]);
-    d.decider(0, Choix::Refuser, None, "Le bouton reste en place".into())
+    d.decider(0, Choix::Refuser, None, "conforme".into())
         .unwrap();
     t.etat = 1;
     assert!(t.indices(&d).is_empty());

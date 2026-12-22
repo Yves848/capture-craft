@@ -879,6 +879,72 @@
         "Try asking “Circle the Retry button, hide the order number with a solid mask and inspect each mask up close before rendering a PNG.” Check the output file before sharing it."
       ],
       "note": "ccraft renders locally. A connected assistant may send images and text it reads to its provider. Review what it can access."
+    },
+    "faire-relire": {
+      "titre": "Request feedback on screenshots",
+      "intro": "Prepare your views and keep a private copy of each review so incoming comments match the right revision.",
+      "etapes": [
+        "In the editor, open the **Copy** menu or the action palette and choose **Request feedback**. In the library, right-click a selection or open **•••**. With nothing selected, try the sample train booking.",
+        "From a guide, the review keeps the order and captions of its steps. From the mockup editor, approve a variant to review all approved variants. Prepare sample data first if you need fictional names.",
+        "In **Prepare**, rename views, edit captions and use the arrows to change the order. **Add view** accepts a Capture-Craft document or a PNG. **Remove view** keeps the source file. The order is locked after feedback arrives.",
+        "Choose **Save private review** with a new filename. Under **Check and share**, inspect each image at **100 %** and read its text. Check each view and choose **Create review page**. Share only the HTML page."
+      ],
+      "note": "The private review includes previous versions. A standalone PNG exposes every visible pixel. The Confidential profile prevents saving the review and creating the page."
+    },
+    "lecteur-avis": {
+      "titre": "Comment on an offline page",
+      "intro": "Open a review in your browser and give feedback without installing Capture-Craft.",
+      "etapes": [
+        "Open the received HTML file in a browser with JavaScript enabled. Switch languages if needed. Choose a view by name or use the left and right arrow keys. Use **+** and **−** to zoom and **0** to fit.",
+        "Enter a name or nickname. Choose **Whole view**, **Point** or **Rectangle**. Click a detail or drag over the screenshot. Choose suggestion, question, issue or blocker.",
+        "Write a comment and choose **Add**. Click a numbered marker or its comment to **Reply**. **New** starts another thread. **Cancel** clears the draft.",
+        "Choose **Download my feedback** before closing. To continue later, open the same page and use **Load feedback** with the saved JSON file. Send your latest JSON file back to the person who requested feedback."
+      ],
+      "note": "The page works offline. Unsaved messages stay in memory. Review your name and text before sending the file."
+    },
+    "retour-avis": {
+      "titre": "Combine feedback files",
+      "intro": "Collect reviews from several people while keeping different opinions and replies.",
+      "etapes": [
+        "Open **Request feedback**, then **Open private review**. Choose the JSON file saved before sharing. For a test, use **essai/relecture.json** in the test build.",
+        "In **Feedback**, choose **Import feedback** for each file. Try **essai/retour.json**. It contains three comments and one reply. Import it again and check that no new messages were added.",
+        "If a file is rejected, check the review and revision. A different view, title, caption or version may explain the mismatch. Reopen the private copy that matches the page you sent.",
+        "Save the combined review under a new name. Conflicting opinions are preserved. Authors choose their own names."
+      ],
+      "note": "Each feedback file is limited to 4 MiB. An invalid target or two different messages with the same identifier cause the entire file to be rejected."
+    },
+    "decider-avis": {
+      "titre": "Reply and record decisions",
+      "intro": "Review open comments, ask for clarification and retain the history of each decision.",
+      "etapes": [
+        "In **Feedback**, filter by author, priority, status, last decision or view. In the sample, search for **Noé** to find his reply to Lou as well. Use **F6** to move forward or **Shift + F6** to go back.",
+        "Choose **Accept** to take on a request. The comment remains open. **Decline** requires a reason. You can also **Defer** or **Reopen** a comment. Open **Decision history** to review earlier decisions.",
+        "To ask a question, fill in **Reason or question** and choose **Ask for details**. To reply in the thread, expand **Reply**, enter your name and response and confirm.",
+        "To continue the discussion, select **Include linked open discussions** under **Check and share**. Review the text and create another page. Send this copy to the relevant people."
+      ],
+      "note": "Discussions are excluded by default. A new reply reopens a closed comment. Author names are self-reported."
+    },
+    "suivre-avis": {
+      "titre": "Find a target after a change",
+      "intro": "Follow a comment when a detail moves or its label changes.",
+      "etapes": [
+        "In **Feedback**, choose a comment and select **Load revision**. For the first comment in the sample, use **essai/recette/correction.png**. The booking button moves up by 12 pixels.",
+        "Compare the commented view with the current one. Choose **Find the area**. The search uses locally recognised text and neighbouring pixels. Visual matches remain available without text recognition.",
+        "Examine numbered suggestions. Check the surrounding detail when several buttons look similar. Click the detail or draw a rectangle on the current view. Choose **Link area**.",
+        "After reviewing the change, choose **Verify correction**. A whole-view comment needs no marker. Leave a comment open if the target is missing or the behaviour is uncertain."
+      ],
+      "note": "Each new version resets the checks for this view. A screenshot cannot prove actual account permissions or keyboard behaviour."
+    },
+    "rapport-avis": {
+      "titre": "Export a review report",
+      "intro": "Attach decisions, open comments and the latest protected image of each view to a GitLab or GitHub issue.",
+      "etapes": [
+        "Save the private review. Under **Check and share**, inspect titles, captions, authors, comments, replies and reasons. The report includes declined requests even when discussions are disabled in the review page.",
+        "Check each view and its text, then choose **Export report**. Select a parent folder. Capture-Craft creates a new **relecture** folder there. If that name already exists, choose another location.",
+        "Open **README.md** to see open comment counts, versions and pixel positions. **vue-001.png**, **vue-002.png** and subsequent files are the current versions.",
+        "Keep the Markdown file with its images. Review them before attaching them to an issue. Earlier images remain in the private review."
+      ],
+      "note": "Nothing is sent automatically. Private JSON projects and feedback files stay out of the report."
     }
   }
 }
