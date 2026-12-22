@@ -28,7 +28,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 
 | Chemin | Rôle |
 |---|---|
-| `site.json` | Le domaine, les langues, les pages, les adresses du dépôt et du flux des versions, et `version`, la version publiée que le site propose |
+| `site.json` | Le domaine, l’éditeur affiché dans les deux langues, les pages, les adresses du dépôt et du flux des versions, et `version`, la version publiée que le site propose |
 | `langues/fr.json`, `langues/en.json` | Textes communs, pages et fiches à mise en page spécifique. Le français est la langue source |
 | `guide/plan.json` | Rubriques, ordre, état de publication, illustrations, commandes et renvois |
 | `guide/fr.json`, `guide/en.json` | Procédures pas à pas et noms des rubriques |

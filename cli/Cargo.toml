@@ -2,6 +2,7 @@
 name = "ccraft"
 description = "La ligne de commande de Capture-Craft."
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

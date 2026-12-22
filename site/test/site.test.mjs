@@ -60,6 +60,16 @@ test('chaque langue a exactement les clés de la langue source', () => {
   }
 });
 
+test('les pages attribuent Capture-Craft à yg-devworks dans chaque langue', () => {
+  assert.equal(config.editeur, 'yg-devworks');
+  for (const [chemin, html] of pagesHtml) {
+    assert.ok(html.includes(`<meta name="author" content="${config.editeur}">`), chemin);
+    if (chemin === 'index.html' || chemin === '404.html') continue;
+    assert.ok(html.includes(`class="pied__signature">${config.editeur}</p>`), chemin);
+    assert.ok(html.includes(`© 2026 ${config.editeur}`), chemin);
+  }
+});
+
 test('aucune clé de dictionnaire ne dort', () => {
   const textes = [...gabarits(), readFileSync(join(RACINE, 'manuel.mjs'), 'utf8')].join('\n');
   const employees = new Set([...textes.matchAll(/\{\{t ([\w.-]+)\}\}/g)].map((m) => m[1]));

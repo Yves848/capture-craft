@@ -2,7 +2,7 @@
     <div class="boite">
       <div class="pied__lettre">
         <p class="pied__lettre-texte">{{t pied.lettre}}</p>
-        <p class="pied__signature">{{t pied.signature}}</p>
+        <p class="pied__signature">{{config editeur}}</p>
       </div>
       <nav class="pied__liens" aria-label="{{t pied.liens}}">
         <a href="{{lien accueil}}">{{t pied.accueil}}</a>
@@ -13,7 +13,7 @@
         <a href="{{config flux}}">{{t pied.flux}}</a>
       </nav>
       <div class="pied__mentions">
-        <p>{{t pied.mentions.licence}} {{t pied.mentions.traceurs}}</p>
+        <p><span class="pied__copyright">© 2026 {{config editeur}}.</span> {{t pied.mentions.licence}} {{t pied.mentions.traceurs}}</p>
         <p>{{t pied.mentions.scenes}} {{t pied.mentions.credits}}</p>
         <p>{{t pied.etat}} {{t pied.langue}}</p>
       </div>

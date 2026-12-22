@@ -45,15 +45,14 @@
     "copie": "Copié"
   },
   "pied": {
-    "lettre": "Capture-Craft est un projet personnel, en développement. Un problème, une idée : ouvrez un ticket.",
-    "signature": "Yves Godart",
+    "lettre": "Un problème avec Capture-Craft ou une idée pour l’améliorer ? Ouvrez un ticket.",
     "liens": "Plan du site",
     "accueil": "Accueil",
     "code": "Le code source",
     "signaler": "Signaler un problème",
     "flux": "Le flux des versions (Atom)",
     "mentions": {
-      "licence": "Capture-Craft : licence MIT ou Apache 2.0, au choix. © 2026 Yves Godart.",
+      "licence": "Capture-Craft est disponible sous licence MIT ou Apache 2.0, au choix.",
       "traceurs": "Aucun cookie, aucune mesure d’audience.",
       "scenes": "Les exemples et les captures utilisent des données fictives.",
       "credits": "Polices Inter et JetBrains Mono (SIL OFL 1.1). Icônes <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a>, de Microsoft, et <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> (MIT)."

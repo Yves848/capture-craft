@@ -5,6 +5,7 @@ members = ["coeur", "cli", "app"]
 
 [workspace.package]
 version = "1.0.0"
+authors = ["yg-devworks"]
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://gitlab.yg-devworks.com/yves/capture-craft"

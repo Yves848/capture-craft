@@ -1,4 +1,5 @@
 CAPTURE-CRAFT {{VERSION}}
+Éditeur du logiciel : yg-devworks
 
 Un outil de capture d'écran pour macOS, Windows et Linux : un raccourci fige les écrans, on trace
 une zone ou on choisit une fenêtre, la capture entre dans la bibliothèque — le dossier
