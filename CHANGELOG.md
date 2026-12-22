@@ -83,6 +83,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   retrouve leur disposition par écran et passe en mode Concentration avec F10
   (#163 à #167).
 
+### Corrigé
+
+- Sous Linux, au pavé tactile, tenir **Espace** ne déplaçait pas la zone : Hyprland coupe le pavé
+  dès qu’une touche est tenue. Il reste actif le temps de la capture, puis ton réglage revient — #241.
+
 ## [0.18.1] — 2026-12-21
 
 Un correctif pour Linux : l’icône ne manque plus quand l’application démarre avant la barre du bureau.

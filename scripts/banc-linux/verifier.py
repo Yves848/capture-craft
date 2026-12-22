@@ -329,6 +329,102 @@ def annoter_puis_copier(b):
     assert avant == b.pixel(400, 300), "la zone a changé de place ou de couleur"
 
 
+def pave_coupe(b):
+    """Le pavé tactile se coupe-t-il pendant la frappe ? La souris du banc, virtuelle, n'en
+    dépend pas : c'est le réglage qui se lit."""
+    return b.json("getoption input:touchpad:disable_while_typing")["bool"]
+
+
+@verifie
+def espace_deplace_la_zone(b):
+    """Espace tenue, un glisser déplace la zone, pendant le tracé puis posée par `L`. Le pavé
+    tactile n'est pas coupé pendant ce temps, et l'est de nouveau après (issue #241)."""
+    def ou():
+        """Sous la zone d'origine seulement, puis sous la zone déplacée seulement : l'écran y
+        est-il à découvert ? Ailleurs, il est voilé."""
+        return b.pixel(230, 230) == clair, b.pixel(680, 270) == clair
+
+    def ranger(n):
+        attendre("le clavier à la session", lambda: b.actif() == "capture-craft-selection-0")
+        time.sleep(0.5)
+        b.touche("entree")
+        attendre("la capture rangée", lambda: len(b.captures()) == n)
+        session_fermee(b)
+        attendre("le pavé tactile rendu", lambda: pave_coupe(b))
+
+    assert pave_coupe(b), "le défaut de Hyprland a changé"
+    b.voisine()
+    sur_l_ecran(b)
+    clair = b.pixel(230, 230)
+    annoter(b)
+    ranger(1)
+
+    b.selection()
+    coupe = pave_coupe(b)
+    b.va(200, 200)
+    time.sleep(0.08)
+    b.bouton(True)
+    b.va(600, 450, pas=12)
+    # Une passe après le dernier mouvement : Espace ne compte que pour les suivants.
+    time.sleep(0.2)
+    b.enfoncer("espace", True)
+    time.sleep(0.1)
+    b.va(700, 500, pas=12)
+    time.sleep(0.1)
+    b.image("trace-deplace.png")
+    tracee = ou()
+    b.bouton(False)
+    b.enfoncer("espace", False)
+    ranger(2)
+
+    b.selection()
+    b.touche("l")
+    time.sleep(0.2)
+    b.enfoncer("espace", True)
+    b.glisser((500, 400), (400, 350))
+    b.enfoncer("espace", False)
+    time.sleep(0.2)
+    b.image("posee-deplacee.png")
+    posee = ou()
+    # La première Entrée prend la zone, la seconde finit l'annotation.
+    b.touche("entree")
+    ranger(3)
+
+    assert tracee == (False, True), f"le tracé n'a pas suivi : {tracee}"
+    assert posee == (True, False), f"la zone posée n'a pas suivi : {posee}"
+    # Au pixel près : ce que l'arrondi de la densité laisse.
+    for l, h in map(taille, b.captures()):
+        assert abs(l - 534) <= 2 and abs(h - 334) <= 2, (l, h)
+    assert not coupe, "le pavé tactile est coupé pendant la sélection"
+
+
+@verifie
+def espace_deplace_la_zone_annotee(b):
+    """Pendant l'annotation, le défaut, Espace tenue déplace la zone aussi (issue #241)."""
+    b.voisine()
+    sur_l_ecran(b)
+    annoter(b)
+    coupe = pave_coupe(b)
+    b.va(720, 700)
+    time.sleep(0.2)
+    # Près du bord gauche de la zone : voilé une fois qu'elle est partie.
+    dedans = b.pixel(230, 300)
+    b.enfoncer("espace", True)
+    b.glisser((400, 300), (500, 350))
+    b.enfoncer("espace", False)
+    b.va(720, 700)
+    time.sleep(0.4)
+    b.image("deplacee.png")
+    assert b.pixel(230, 300) != dedans, "la zone n'a pas bougé"
+    b.touche("entree")
+    attendre("la capture rangée", b.captures)
+    session_fermee(b)
+    l, h = taille(b.captures()[0])
+    assert abs(l - 533) <= 2 and abs(h - 333) <= 2, (l, h)
+    attendre("le pavé tactile rendu", lambda: pave_coupe(b))
+    assert not coupe, "le pavé tactile est coupé pendant l'annotation"
+
+
 @verifie
 def annoter_puis_epingler(b):
     """L'épingle se pose exactement où était la zone."""
