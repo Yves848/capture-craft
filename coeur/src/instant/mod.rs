@@ -16,6 +16,9 @@ pub struct Etat {
     temps: VecDeque<u64>,
 }
 impl Etat {
+    pub fn instants(&self) -> impl Iterator<Item = u64> + '_ {
+        self.temps.iter().copied()
+    }
     pub fn debut(&self) -> u64 {
         self.temps[0]
     }

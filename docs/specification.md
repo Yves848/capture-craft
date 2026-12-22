@@ -249,6 +249,12 @@ mémoire. L'outil doit les deux.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Données d’exemple](donnees-exemple.md) en essai (#243 à #254). La
+  bibliothèque, les guides et les séquences enregistrées alimentent une
+  séance locale de remplacement. Seules les règles de catégorie peuvent
+  être réutilisées. Les identités ambiguës restent opaques jusqu’à décision.
+  La relecture des vues, des textes et des noms de sortie conditionne les
+  copies PNG, les brouillons privés et le passage dans Démo courte.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière

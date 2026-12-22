@@ -207,6 +207,7 @@ enum Geste {
     Guides,
     Instant,
     Direct,
+    Exemple,
     Comparer,
     Copier,
     Glisser,
@@ -673,6 +674,7 @@ impl Gestionnaire {
             }
             Geste::ToutChoisir
             | Geste::ModeOperatoire
+            | Geste::Exemple
             | Geste::Direct
             | Geste::Instant
             | Geste::Guides
@@ -703,6 +705,28 @@ impl Gestionnaire {
                 }
             }
             Geste::Direct => self.presenter(),
+            Geste::Exemple => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else {
+                    let etapes: Vec<_> = self
+                        .inventaire
+                        .iter()
+                        .flat_map(|inv| inv.captures.iter().rev())
+                        .filter(|f| self.choisies.contains(&f.visible))
+                        .map(|f| Etape::nouvelle(f.clone(), String::new()))
+                        .collect();
+                    if etapes.len() != self.choisies.len() {
+                        self.signaler(tr().instant.incomplet)
+                    } else {
+                        self.instant = Some(crate::instant::Atelier::donnees(
+                            &self.configuration,
+                            String::new(),
+                            etapes,
+                        ))
+                    }
+                }
+            }
             Geste::Instant => {
                 if self.configuration.profils().confidentiel() {
                     self.signaler(tr().instant.confidentiel);
@@ -1166,6 +1190,15 @@ impl Gestionnaire {
         }
         match issue {
             Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Exemple) => {
+                if let Some(g) = &self.mode_operatoire {
+                    self.instant = Some(crate::instant::Atelier::donnees(
+                        &self.configuration,
+                        g.titre.clone(),
+                        g.etapes.clone(),
+                    ));
+                }
+            }
             Some(Issue::Exporter) => {
                 let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
                 let demande = Demande::dossier(tr().mode_operatoire.choisir_le_dossier)
@@ -1281,6 +1314,8 @@ impl Gestionnaire {
                             .permis(libre && self.inventaire.is_some()),
                         chrome::Article::new(Icone::Viseur, tr().instant.titre).permis(libre),
                         chrome::Article::new(Icone::Ecran, tr().direct.titre).permis(libre),
+                        chrome::Article::new(Icone::MasquageAssiste, tr().exemple.titre)
+                            .permis(libre),
                     ],
                 )),
                 Element::Principal {
@@ -1315,6 +1350,7 @@ impl Gestionnaire {
                     4 => Geste::Guides,
                     5 => Geste::Instant,
                     6 => Geste::Direct,
+                    7 => Geste::Exemple,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),

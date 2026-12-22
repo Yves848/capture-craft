@@ -24,6 +24,7 @@
 //! chemin n'est pas un jeton. Ce qui se vérifie se vérifie — la clé d'un IBAN, celle d'un
 //! numéro de carte — ; le reste se juge à l'œil, puisque rien n'est masqué sans être montré.
 
+pub mod exemples;
 use std::net::Ipv6Addr;
 
 use crate::lecture::en_ordre_de_lecture;

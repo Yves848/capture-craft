@@ -6,6 +6,25 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Données d’exemple · #243 à #254
+
+1. Ouvre **Données d’exemple** dans la bibliothèque sans rien sélectionner.
+   Compare **Original privé**, **Aplats** et **Exemples**. Les noms et les
+   courriels doivent suivre la bonne personne lorsque les deux lignes changent
+   de place. Essaie **Autres noms**, puis **Tutoriel** et **Assistance**.
+2. Dans **Règles de remplacement**, charge **essai/exemples.json**.
+   Les noms prennent un libellé, les courriels restent fictifs.
+   Reviens à **Démo commerciale** et coche la vérification de la première vue.
+3. Dans la seconde, clique sur **Appliquer la correction** sous la légende.
+   Vérifie la vue. À 2,8 s, choisis **Garder masqué** pour L. Martin.
+   Vérifie la troisième vue, puis **Valider la série**.
+4. Exporte les trois PNG. Contrôle le bandeau, les noms numérotés et le
+   rectangle opaque sur la notification. Crée un guide privé. Ouvre la
+   série dans **Démo courte** et relis un GIF ou un MP4. Reviens à l’atelier.
+5. Recommence avec deux captures de test sélectionnées dans la bibliothèque.
+   Trace un masque à la main. Après relecture, change une règle et vérifie
+   que la validation est à refaire. Ne partage aucune donnée réelle.
+
 ## Montrer en direct · #228 à #239
 
 1. Dans la **Bibliothèque**, clique sur l’écran à droite du viseur, ou

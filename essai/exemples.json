@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "regles": {
+    "modes": ["Role", "Exemple", "Aplat", "Aplat", "Exemple", "Role", "Aplat"]
+  }
+}

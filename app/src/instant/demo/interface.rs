@@ -14,6 +14,7 @@ fn choix<T: PartialEq + Copy>(ui: &mut egui::Ui, v: &mut T, items: &[(T, &str)])
 impl Atelier {
     pub(in crate::instant) fn afficher_demo(&mut self, ui: &mut egui::Ui, c: &Partage) {
         let mut d = std::mem::take(&mut self.demo);
+        d.options.exemples = self.protege;
         let action = match d.afficher(ui, self, c) {
             Ok(action) => action,
             Err(e) => {

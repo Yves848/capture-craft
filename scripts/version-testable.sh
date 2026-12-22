@@ -47,7 +47,7 @@ cp "$cible/x86_64-pc-windows-gnu/release/capture-craft.exe" "$sortie/windows/cap
 cp "$cible/x86_64-unknown-linux-gnu/release/ccraft" "$sortie/linux/ccraft"
 cp "$cible/x86_64-unknown-linux-gnu/release/capture-craft" "$sortie/linux/capture-craft"
 cp essai/capture.png essai/capture.json essai/illustration.json essai/maquette.json essai/configuration.json essai/studio.json essai/studio-en.png essai/studio-fr.png essai/filtres-bibliotheque.json essai/classement.json essai/regles.json essai/inspection.gitlab-ci.yml essai/comparaison.gitlab-ci.yml "$sortie/essai/"
-cp essai/instant.json essai/extraction.json essai/extraits.json essai/modele-extrait.json "$sortie/essai/"
+cp essai/instant.json essai/exemples.json essai/extraction.json essai/extraits.json essai/modele-extrait.json "$sortie/essai/"
 cp -R essai/commandes "$sortie/essai/"
 cp -R essai/recette "$sortie/essai/"
 cp -R skills "$sortie/skills"

@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 #[derive(Clone, PartialEq, Eq)]
 struct Options {
+    exemples: bool,
     format: Format,
     largeur: u32,
     couleurs: u16,
@@ -31,6 +32,7 @@ struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            exemples: false,
             format: Format::Gif,
             largeur: 960,
             couleurs: 256,
@@ -307,4 +309,18 @@ impl Demo {
 struct Livraison {
     animation: Animation,
     documents: Vec<(String, Vec<u8>)>,
+}
+
+/// Même suivi des masques avant une nouvelle lecture que dans la démo.
+pub(super) fn protections(
+    f: &Film,
+    r: &Regle,
+    stop: &AtomicBool,
+) -> Resultat<Vec<(Vec<RectPx>, bool)>> {
+    let c = Controle::examiner(f, r, 0, stop)?;
+    Ok(c.masques
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| (m, c.a_revoir.contains(&i)))
+        .collect())
 }

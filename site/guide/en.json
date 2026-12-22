@@ -427,6 +427,68 @@
       ],
       "note": "The exported file and clipboard leave the protected session. Remember that your system may keep a history or sync the clipboard."
     },
+    "donnees-exemple": {
+      "titre": "Protect a series of captures",
+      "intro": "Prepare several screenshots of one customer account using consistent sample data.",
+      "etapes": [
+        "In the **Library**, clear the selection and open **Sample data** next to the presentation screen or in the **•••** menu. The built-in example shows an upload interrupted by error E42.",
+        "For your own images, return to the library. Select captures with **⌘** on Mac or **Ctrl** on Windows and Linux. Open the same workshop. It processes them in chronological order and keeps the originals in the library.",
+        "Local recognition looks for names, emails, phone numbers, addresses, references, identifiers and secrets. Compare **Private original**, **Solid masks** and **Examples**. Use **100 %** to inspect small text.",
+        "Drag a rectangle over any missed data. Click that area to link it to a person or leave it hidden. Check avatars and QR codes too."
+      ],
+      "note": "A series accepts up to 256 captures and 256 MiB of pixels. Linux uses Tesseract. Check the image manually if recognition is unavailable or uncertain. The Confidential profile disables this workshop."
+    },
+    "remplacements": {
+      "titre": "Choose replacement data and appearance",
+      "intro": "Use fictional identities in a sales demo and simple labels in a support ticket.",
+      "etapes": [
+        "Compare **Sales demo**, **Tutorial** and **Support** on one view. The first generates examples. The other two use roles or solid masks for selected categories.",
+        "In **Replacement rules**, choose **Sample**, **Label** or **Solid** for each category. Secrets always stay hidden. **New names** changes examples across the series.",
+        "Expand **Series mappings** and enter a label such as **Supplier B**. It follows linked occurrences unless a solid mask takes priority. Clear the label to restore the rule.",
+        "Choose **Save rules**, then **Load rules** in another session. The file contains choices by category. Recognized values, custom labels and individual decisions stay in the session."
+      ],
+      "note": "The built-in font adjusts its size and weight to the text. Capture-Craft estimates background and ink colors locally. A complex background or insufficient space leaves a solid mask."
+    },
+    "correspondances": {
+      "titre": "Tell people with the same name apart",
+      "intro": "In the example, Léa Martin and Louis Martin share an initial.",
+      "etapes": [
+        "Compare the first two views. The rows have moved. Each person keeps the same name and email mapping. Expand **Series mappings** to review them.",
+        "At **2.8 s**, click the outlined notification. **L. Martin** could refer to either person. Two different email addresses for one name can also prompt a decision.",
+        "Choose **Link to…** to select a person or **Keep hidden** if unsure. Your decision applies to that occurrence. Use **To resolve** to visit the remaining alerts."
+      ],
+      "note": "Changing a shared label or preset requires reviewing the series again. Closing the workshop discards the dictionary."
+    },
+    "guide-protege": {
+      "titre": "Create a protected copy of a guide",
+      "intro": "Check what readers will see above and below each image.",
+      "etapes": [
+        "Open **Sample data** from a guide with steps or from a selection of captures. Check the order and edit the **Guide title** and each **Caption** in the private workshop.",
+        "Review the suggestion below each flagged text. In the example, the second caption mentions Léa Martin. Choose **Apply correction**. An ambiguous mention becomes **[hidden]**. Correct any missed data manually.",
+        "Check **Output name**. The source filenames are discarded. Approve all views, then choose **Create private guide**. Find the copy in the library’s guides."
+      ],
+      "note": "The draft contains flattened images and corrected text. Original annotation objects and source links are left out. Review any new content before sharing the draft."
+    },
+    "demo-protegee": {
+      "titre": "Protect a recorded demo",
+      "intro": "Catch details that move or reappear in a notification.",
+      "etapes": [
+        "Stop recording in **Catch the moment** or open a recorded presentation in **Short demo**. Choose **Sample data** above the film.",
+        "Tracked masks are applied before recognition. Each distinct state is examined. Navigate by time and check alerts, including brief appearances.",
+        "Add a mask to each view where detection missed a detail. After approving the series, choose **Open in Short demo**. Check timing and prepare the GIF or silent MP4."
+      ],
+      "note": "This workshop reads a series already recorded in Capture-Craft. It does not change a live presentation. Only views retained by the recorder are available for review."
+    },
+    "relire-exemples": {
+      "titre": "Approve and export sample data",
+      "intro": "Check every image and its text before producing copies to share.",
+      "etapes": [
+        "**To resolve** takes you to the next issue. Review uncertain matches and flagged text. Inspect any areas recognition might have missed.",
+        "In **Examples**, select **I checked this view and its text**. Continue to the last view. **Approve series** opens the **Final preview**. Choose **Resume editing** to make changes.",
+        "Choose **Export PNGs…** and a parent folder. A new **exemples** subfolder contains **exemple-001.png**, **exemple-002.png** and subsequent images. If the subfolder exists, choose another location."
+      ],
+      "note": "Copies discard replaced pixels. Each image includes a **Sample data** banner. Sharing rules may still block output. Anything missed outside protected areas remains visible."
+    },
     "texte": {
       "titre": "Copy text or read a QR code",
       "intro": "Pick up a passage from the screen without typing an address by hand.",

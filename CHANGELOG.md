@@ -7,6 +7,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Données d’exemple** protège une série de captures, un guide ou une démo
+  enregistrée. Les libellés et les identités fictives suivent les personnes
+  entre les vues. Une relecture précède la création des copies aplaties
+  et marquées ([manuel](docs/donnees-exemple.md), #243 à #254).
 - **Montrer en direct** sépare les commandes de la fenêtre à partager.
   Masque les informations privées, annote, attire le regard avec le laser,
   fige une alerte ou passe au tableau. Garde des étapes rééditables pour un

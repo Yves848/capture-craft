@@ -60,6 +60,7 @@ pub struct Etape {
 /// Ce que le dialogue demande à la bibliothèque qui le porte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Issue {
+    Exemple,
     /// Fermer, sans rien exporter.
     Annuler,
     /// Demander où, puis exporter : [`Dialogue::lancer`].
@@ -277,7 +278,13 @@ impl Dialogue {
                     );
                 }
                 ui.add_enabled_ui(!en_cours, |ui| {
-                    self.commandes_guide(ui, configuration, inventaire)
+                    self.commandes_guide(ui, configuration, inventaire);
+                    if !self.etapes.is_empty()
+                        && !configuration.profils().confidentiel()
+                        && ui.button(tr().exemple.titre).clicked()
+                    {
+                        issue = Some(Issue::Exemple);
+                    }
                 });
                 let en_cours = self.en_cours();
                 ui.add_space(14.0);

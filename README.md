@@ -44,6 +44,11 @@ Pour expliquer une manipulation, ouvre [Montrer en direct](docs/montrer-en-direc
 dans la bibliothèque. Cet atelier en essai sépare ton aperçu de la fenêtre
 **Public** et permet de garder des étapes rééditables ou une démo annotée.
 
+Pour documenter des captures réelles, essaie [Données d’exemple](docs/donnees-exemple.md).
+Remplace les noms et coordonnées dans une sélection, un guide ou une
+démo enregistrée. Sans sélection, l’atelier ouvre un exemple avec deux
+personnes à distinguer et une notification à vérifier.
+
 ## Ligne de commande
 
 ```sh

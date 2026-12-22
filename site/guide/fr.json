@@ -427,6 +427,68 @@
       ],
       "note": "Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
     },
+    "donnees-exemple": {
+      "titre": "Protéger une série de captures",
+      "intro": "Préparez plusieurs captures du même dossier client avec des valeurs fictives cohérentes.",
+      "etapes": [
+        "Dans la **Bibliothèque**, laissez la sélection vide et ouvrez **Données d’exemple** à droite de l’écran de présentation ou dans le menu **•••**. La série fictive montre un envoi interrompu par l’erreur E42.",
+        "Pour vos images, revenez à la bibliothèque. Sélectionnez les captures avec **⌘** sur Mac ou **Ctrl** sous Windows et Linux, puis ouvrez le même atelier. Le traitement suit l’ordre chronologique. Les originaux restent dans la bibliothèque.",
+        "La lecture locale recherche les noms, courriels, téléphones, adresses, références, identifiants et secrets. Passez de **Original privé** à **Aplats** puis à **Exemples**. Utilisez **100 %** pour contrôler les petits caractères.",
+        "Si une donnée échappe à la lecture, tracez un rectangle dessus. Cliquez sur la zone pour l’associer à une personne ou conserver le masque. Vérifiez aussi les avatars et codes QR."
+      ],
+      "note": "Une série accepte jusqu’à 256 captures et 256 Mio de pixels. Sous Linux, la lecture utilise Tesseract. Si la lecture est indisponible ou incertaine, vérifiez l’image à la main. Le profil Confidentiel exclut cet atelier."
+    },
+    "remplacements": {
+      "titre": "Choisir les données et le style de remplacement",
+      "intro": "Utilisez une identité fictive dans une démo et un simple libellé dans un ticket.",
+      "etapes": [
+        "Comparez **Démo commerciale**, **Tutoriel** et **Assistance** sur une vue. La première propose des données fictives. Les deux autres privilégient les rôles ou les aplats selon la catégorie.",
+        "Dans **Règles de remplacement**, choisissez **Fictif**, **Libellé** ou **Aplat** pour chaque catégorie. Un secret reste opaque. **Autres noms** renouvelle les exemples dans toute la série.",
+        "Ouvrez **Correspondances de la série** et saisissez par exemple **Fournisseur B**. Le libellé accompagne les occurrences liées, sauf celles couvertes par un aplat. Effacez le libellé pour reprendre la règle.",
+        "Choisissez **Enregistrer les règles**, puis **Charger les règles** dans une autre séance. Le fichier contient les choix par catégorie. Les données lues, les libellés personnels et les décisions restent dans la séance."
+      ],
+      "note": "La police intégrée adapte le corps et la graisse au texte lu. Le fond et l’encre sont estimés localement. Un fond complexe ou un texte trop long laisse un aplat opaque."
+    },
+    "correspondances": {
+      "titre": "Distinguer deux personnes de même nom",
+      "intro": "Dans la série fictive, Léa Martin et Louis Martin partagent la même initiale.",
+      "etapes": [
+        "Comparez les deux premières vues. Les lignes ont changé de place. Le nom et le courriel de chaque personne conservent leur correspondance. Dépliez **Correspondances de la série** pour les relire.",
+        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Deux courriels distincts pour un même nom peuvent aussi demander un choix.",
+        "Utilisez **Associer à…** pour choisir la bonne personne ou **Garder masqué** si vous hésitez. Une décision sur la notification concerne cette occurrence. Vérifiez les autres alertes avec **À corriger**."
+      ],
+      "note": "Un libellé ou un changement de modèle s’applique à la série et demande une nouvelle relecture. Fermer l’atelier efface le dictionnaire."
+    },
+    "guide-protege": {
+      "titre": "Créer une copie protégée d’un guide",
+      "intro": "Protégez aussi les mots que le lecteur trouvera au-dessus et au-dessous des images.",
+      "etapes": [
+        "Ouvrez **Données d’exemple** depuis un guide contenant des étapes ou depuis une sélection de captures. Vérifiez l’ordre des vues et modifiez le **Titre du guide** et les **Légendes** dans l’atelier privé.",
+        "Relisez la proposition sous chaque texte signalé. Dans l’essai, la légende de la deuxième vue cite Léa Martin. Cliquez sur **Appliquer la correction**. Une mention ambiguë devient **[masqué]**. Corrigez manuellement les oublis.",
+        "Contrôlez **Nom de sortie**. Les noms sources sont écartés. Validez toutes les vues, puis choisissez **Créer un guide privé**. Retrouvez la copie dans les guides de la bibliothèque."
+      ],
+      "note": "Le brouillon reprend les images aplaties et le texte corrigé. Les annotations et les liens vers les sources du guide d’origine ne sont pas repris. Relisez tout nouvel ajout avant de partager ce brouillon."
+    },
+    "demo-protegee": {
+      "titre": "Protéger une démo enregistrée",
+      "intro": "Repérez les données qui se déplacent ou réapparaissent dans une notification.",
+      "etapes": [
+        "Arrêtez la prise dans **Saisir l’instant** ou ouvrez une présentation enregistrée dans **Démo courte**. Cliquez sur **Données d’exemple** au-dessus du film.",
+        "Les masques suivis sont appliqués avant la lecture. Chaque état distinct est examiné. Passez d’une vue à l’autre par son temps et vérifiez les alertes, y compris les apparitions brèves.",
+        "Ajoutez un masque sur chaque vue où une donnée a échappé à la détection. Une fois la série validée, choisissez **Ouvrir dans Démo courte**. Contrôlez le minutage et préparez le GIF ou le MP4 silencieux."
+      ],
+      "note": "L’atelier travaille sur une série déjà enregistrée dans Capture-Craft. Il ne modifie pas une présentation en cours. Seules les vues conservées par l’enregistreur peuvent être relues."
+    },
+    "relire-exemples": {
+      "titre": "Valider et exporter des exemples",
+      "intro": "Vérifiez chaque image et ses textes avant de produire les copies destinées au partage.",
+      "etapes": [
+        "**À corriger** mène à la prochaine anomalie. Vérifiez les associations incertaines, remplacez les mentions signalées dans les textes et inspectez les zones que la lecture a pu oublier.",
+        "En mode **Exemples**, cochez **J’ai vérifié cette vue et ses textes**. Continuez jusqu’à la dernière vue. **Valider la série** ouvre l’**Aperçu final**. **Reprendre les corrections** permet de modifier le résultat.",
+        "Choisissez **Exporter les PNG…** et un dossier parent. Le nouveau sous-dossier **exemples** contient **exemple-001.png**, **exemple-002.png** et les images suivantes. Si ce dossier existe, choisissez un autre emplacement."
+      ],
+      "note": "Les pixels remplacés sont détruits dans les copies. Le bandeau **Données d’exemple** est intégré à chaque image. Le profil de partage peut encore bloquer la sortie. Une donnée oubliée en dehors des zones protégées reste visible."
+    },
     "texte": {
       "titre": "Copier du texte ou lire un QR code",
       "intro": "Récupérez un extrait depuis l’écran sans recopier une adresse à la main.",
