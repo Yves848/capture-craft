@@ -1,4 +1,15 @@
 use super::*;
+pub(super) fn position_numero(r: Rect, origine: Pos2, point: bool) -> Pos2 {
+    if r.width() <= 28. || r.height() <= 28. {
+        return r.center();
+    }
+    let mut pos = origine;
+    if point {
+        pos.y += if origine.y < r.center().y { 30. } else { -30. };
+    }
+    pos.clamp(r.min + Vec2::splat(13.), r.max - Vec2::splat(13.))
+}
+
 fn tracer(ui: &egui::Ui, r: Rect, k: f32, [x, y, w, h]: Zone, n: usize, actif: bool) {
     let origine = r.min + Vec2::new(x as f32, y as f32) * k;
     let zone = Rect::from_min_size(origine, Vec2::new(w as f32, h as f32) * k);
@@ -17,11 +28,12 @@ fn tracer(ui: &egui::Ui, r: Rect, k: f32, [x, y, w, h]: Zone, n: usize, actif: b
         );
         p.rect_stroke(zone, 2., Stroke::new(2., couleur), StrokeKind::Middle);
     }
-    let pos = if r.width() > 28. && r.height() > 28. {
-        origine.clamp(r.min + Vec2::splat(13.), r.max - Vec2::splat(13.))
-    } else {
-        r.center()
-    };
+    let point = w == 1 && h == 1;
+    let pos = position_numero(r, origine, point);
+    if point {
+        p.line_segment([origine, pos], Stroke::new(4., Color32::WHITE));
+        p.line_segment([origine, pos], Stroke::new(2., couleur));
+    }
     p.circle_filled(pos, 12., Color32::WHITE);
     p.circle_filled(pos, 10., couleur);
     p.text(

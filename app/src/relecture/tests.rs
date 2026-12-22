@@ -1,5 +1,17 @@
 use super::*;
 use std::fs;
+#[test]
+fn le_numero_laisse_le_detail_lisible_et_reste_sur_la_vue() {
+    let vue = Rect::from_min_size(Pos2::ZERO, Vec2::new(600., 364.));
+    let prix = Pos2::new(487., 187.);
+    for origine in [prix, vue.min, vue.max, vue.left_bottom(), vue.right_top()] {
+        let pos = toile::position_numero(vue, origine, true);
+        assert!(vue.shrink(12.).contains(pos));
+        assert!(pos.distance(origine) >= 30.);
+    }
+    assert_eq!(toile::position_numero(vue, prix, false), prix);
+}
+
 fn dossier() -> Dossier {
     let mut d = Dossier::lire(include_bytes!("../../../essai/relecture.json")).unwrap();
     d.importer(include_bytes!("../../../essai/retour.json"))
