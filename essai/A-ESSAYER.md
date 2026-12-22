@@ -6,6 +6,28 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Faire relire · #255 à #266
+
+1. Dans la bibliothèque, ouvre **•••** puis **Faire relire**. Sans sélection,
+   tu retrouves un billet de train fictif. Choisis **Ouvrir un dossier privé**
+   et ouvre **essai/relecture.json**. Dans **Retours**, importe deux fois
+   **essai/retour.json**. Tu dois obtenir quatre messages puis zéro ajout.
+2. Filtre sur Noé. Retrouve aussi sa réponse à Lou. Efface le filtre.
+   Avec **F6**, retrouve le premier point. Choisis **Charger une correction**
+   et ouvre **essai/recette/correction.png**. Le bouton remonte de 12 pixels.
+   Lance **Rechercher la zone**, choisis le bon emplacement ou trace-le
+   directement, puis **Rattacher la zone** et **Valider la correction**.
+3. Choisis **Enregistrer le dossier privé** sous un nom neuf. Dans **Vérifier
+   et partager**, relis les avis et les images, coche la vérification et crée
+   le lecteur. Ouvre la page dans ton navigateur, ajoute une remarque sur un
+   rectangle et télécharge tes retours. Réimporte-les dans la même révision.
+4. Retourne au contrôle, vérifie puis crée le **Compte rendu**. Ouvre
+   **relecture/README.md**. La nouvelle image et les décisions y figurent.
+   Un deuxième export au même endroit doit échouer sans remplacer le premier.
+5. Pour tester une autre entrée, ouvre **essai/capture.json** dans l’éditeur,
+   puis **Faire relire** dans le menu de **Copier**. Vérifie que le rendu
+   masque les données avant toute diffusion. Garde le dossier privé sur ta machine.
+
 ## Données d’exemple · #243 à #254
 
 1. Ouvre **Données d’exemple** dans la bibliothèque sans rien sélectionner.

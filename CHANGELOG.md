@@ -7,6 +7,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Faire relire** rassemble les avis sur une capture, un guide ou des
+  variantes de maquette. La page autonome fonctionne hors ligne. Les retours
+  se réunissent dans un dossier privé. Compare les versions, vérifie les
+  corrections puis exporte les points ouverts et leurs preuves en Markdown
+  ([manuel](docs/relecture.md), #255 à #266).
 - **Données d’exemple** protège une série de captures, un guide ou une démo
   enregistrée. Les libellés et les identités fictives suivent les personnes
   entre les vues. Une relecture précède la création des copies aplaties

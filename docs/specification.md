@@ -249,6 +249,11 @@ mémoire. L'outil doit les deux.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Faire relire](relecture.md) en essai (#255 à #266). Le dossier privé
+  conserve les versions et les arbitrages. Un lecteur HTML autonome porte les
+  rendus actuels contrôlés. Les retours contiennent des messages ancrés à une
+  révision. Chaque rapprochement et chaque validation de correction exigent
+  une décision. Le compte rendu Markdown inclut les dernières preuves aplaties.
 - [Données d’exemple](donnees-exemple.md) en essai (#243 à #254). La
   bibliothèque, les guides et les séquences enregistrées alimentent une
   séance locale de remplacement. Seules les règles de catégorie peuvent

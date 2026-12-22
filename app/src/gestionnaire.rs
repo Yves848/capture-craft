@@ -208,6 +208,7 @@ enum Geste {
     Instant,
     Direct,
     Exemple,
+    Relire,
     Comparer,
     Copier,
     Glisser,
@@ -274,6 +275,7 @@ pub struct Gestionnaire {
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
+    relecture: Option<Box<crate::relecture::Atelier>>,
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
@@ -354,6 +356,7 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             instant: None,
+            relecture: None,
             direct: None,
             recette: None,
             synthese: None,
@@ -674,6 +677,7 @@ impl Gestionnaire {
             }
             Geste::ToutChoisir
             | Geste::ModeOperatoire
+            | Geste::Relire
             | Geste::Exemple
             | Geste::Direct
             | Geste::Instant
@@ -705,7 +709,7 @@ impl Gestionnaire {
                 }
             }
             Geste::Direct => self.presenter(),
-            Geste::Exemple => {
+            Geste::Relire | Geste::Exemple => {
                 if self.configuration.profils().confidentiel() {
                     self.signaler(tr().instant.confidentiel);
                 } else {
@@ -718,6 +722,12 @@ impl Gestionnaire {
                         .collect();
                     if etapes.len() != self.choisies.len() {
                         self.signaler(tr().instant.incomplet)
+                    } else if geste == Geste::Relire {
+                        self.relecture = Some(crate::relecture::Atelier::etapes(
+                            &self.configuration,
+                            String::new(),
+                            etapes,
+                        ));
                     } else {
                         self.instant = Some(crate::instant::Atelier::donnees(
                             &self.configuration,
@@ -1190,6 +1200,15 @@ impl Gestionnaire {
         }
         match issue {
             Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Relire) => {
+                if let Some(g) = &self.mode_operatoire {
+                    self.relecture = Some(crate::relecture::Atelier::etapes(
+                        &self.configuration,
+                        g.titre.clone(),
+                        g.etapes.clone(),
+                    ));
+                }
+            }
             Some(Issue::Exemple) => {
                 if let Some(g) = &self.mode_operatoire {
                     self.instant = Some(crate::instant::Atelier::donnees(
@@ -2032,6 +2051,17 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(a) = &mut self.relecture {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.relecture = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(a) = &mut self.instant {
             if self.fermer
                 || !egui::CentralPanel::default()
@@ -2708,6 +2738,10 @@ fn tuile(
                 gestes.push(Geste::Recette);
                 ui.close();
             }
+            if ui.button(tr().relecture.titre).clicked() {
+                gestes.push(Geste::Relire);
+                ui.close();
+            }
             if ui.button(tr().synthese.titre).clicked() {
                 gestes.push(Geste::Raccourcir);
                 ui.close();
@@ -2734,6 +2768,7 @@ fn tuile(
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
+                Some((tr().relecture.titre, Geste::Relire)),
                 Some((tr().synthese.titre, Geste::Raccourcir)),
                 Some((tr().extraction.titre, Geste::Extraire)),
                 Some((tr().recette.titre, Geste::Recette)),

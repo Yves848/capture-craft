@@ -23,6 +23,7 @@ mod illustrer;
 mod inspecter;
 mod maquette;
 mod raccourcir;
+mod relecture;
 mod studio;
 
 use std::fs;
@@ -119,6 +120,13 @@ USAGE
         Lecture locale et simulation sans écriture. Seul classer --appliquer écrit.
         Codes 0 complet, 1 refus, 2 arguments, 3 partiel. Voir ccraft aide bibliotheque.
 
+    ccraft relecture preparer SOURCE... --sortie PROJET.json
+    ccraft relecture verifier PROJET.json
+    ccraft relecture importer PROJET.json RETOUR.json... --sortie NOUVEAU.json
+    ccraft relecture lecteur PROJET.json --confirmer VISA --sortie AVIS.html [--discussions] [--anglais]
+    ccraft relecture rapport PROJET.json --confirmer VISA --sortie DOSSIER [--anglais]
+        Échanges hors ligne sur des rendus protégés. Voir ccraft aide relecture.
+
     ccraft raccourcir verifier|exporter SOURCE... (--projet FICHIER [--extrait NOM] | --modele FICHIER)
         [--sortie DOSSIER] [--confirmer EMPREINTE]
         Les modèles exigent une relecture. Voir ccraft aide raccourcir.
@@ -172,6 +180,7 @@ USAGE
         celui du fichier de configuration, filigrane compris.
 
     ccraft aide bibliotheque
+    ccraft aide relecture
     ccraft aide raccourcir
     ccraft aide extraction
         Les commandes de la bibliothèque et la lecture locale des captures.
@@ -208,6 +217,9 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.first().is_some_and(|c| c == "bibliotheque") {
         return bibliotheque::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "relecture") {
+        return relecture::lancer(&arguments[1..]);
     }
     if arguments.first().is_some_and(|c| c == "raccourcir") {
         return raccourcir::lancer(&arguments[1..]);
@@ -396,6 +408,9 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 fn aide(suite: &[String]) -> Result<String, Echec> {
     let (fichier, texte) = match suite {
         [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "relecture" => {
+            ("relecture.md", include_str!("../../docs/relecture.md"))
+        }
         [sujet] if sujet == "raccourcir" => {
             ("raccourcir.md", include_str!("../../docs/raccourcir.md"))
         }
@@ -410,7 +425,7 @@ fn aide(suite: &[String]) -> Result<String, Echec> {
         [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
         _ => {
             return Err(Echec::Usage(format!(
-                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir » ou « extraction » — reçu : {}",
+                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir », « relecture » ou « extraction » — reçu : {}",
                 suite.join(" ")
             )));
         }

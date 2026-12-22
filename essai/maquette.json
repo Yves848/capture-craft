@@ -2,7 +2,7 @@
   "format": "capture-craft/maquette",
   "version": 1,
   "origine": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
-  "document": "a7b8dafcf0261f995964c74c74acd2aec967e2e0bf362370119a9f32d90c2ec6",
+  "document": "bf4d44cbded3f9cf6ab89b4ce0db4f12a862d8cba0673f5ebf0628dfbcbd3209",
   "zone": {
     "x": 0,
     "y": 0,
@@ -52,7 +52,7 @@
           "titre": "Rendre la commande plus visible",
           "description": "Comparer les emplacements du bouton de reprise.",
           "reperes": false,
-          "accord": "a1359fb89f7452cec519eb7db5f11aef9d9ca35c22b5d0430960e4b64f8ea35b"
+          "accord": "42dab57c52de3f80d60f71ad4e888247000e0960afc5f9153eb81976278edf07"
         }
       ],
       "position": 1
@@ -125,7 +125,7 @@
           "titre": "Rendre la commande plus visible",
           "description": "Comparer les emplacements du bouton de reprise.",
           "reperes": true,
-          "accord": "74e619fa75049b7583cc3ca7342223ea336f1bffc0f7f29b5549a7b544c5dabc"
+          "accord": "f2c961db43b86eb284f533eeb32a68c160294cc6c1f51362396365f878159cf1"
         }
       ],
       "position": 1

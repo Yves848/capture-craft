@@ -59,6 +59,7 @@ mod lien;
 mod loupe;
 pub mod maquette;
 mod masquage_assiste;
+pub mod relecture;
 pub use masquage_assiste::exemples;
 mod masque;
 pub mod mesures;

@@ -57,6 +57,7 @@ struct Apercu {
 pub struct Atelier {
     scene: Arc<Scene>,
     projet: Projet,
+    relecture: Option<Box<crate::relecture::Atelier>>,
     active: usize,
     selection: Option<usize>,
     outil: Action,
@@ -109,6 +110,7 @@ impl Atelier {
         Ok(Self {
             scene,
             projet: Projet::nouveau(d),
+            relecture: None,
             active: 0,
             selection: None,
             outil: Action::Effacer,
@@ -331,6 +333,12 @@ impl Atelier {
         let j = apparence::jetons();
         ui.visuals_mut().selection.stroke.color = j.sur_accent;
         self.prive |= c.profils().confidentiel();
+        if let Some(a) = &mut self.relecture {
+            if !a.afficher(ui, c) {
+                self.relecture = None
+            }
+            return true;
+        }
         self.suivre_dialogue(ui, c);
         if let Some(comp) = &mut self.comparaison {
             if !comp.afficher(ui, c) {
@@ -418,6 +426,33 @@ impl Atelier {
                 .clicked()
             {
                 r = self.preparer(ui, Sortie::Ticket)
+            }
+            if ui
+                .add_enabled(
+                    valide && !self.prive,
+                    egui::Button::new(tr().relecture.titre),
+                )
+                .clicked()
+            {
+                let mut vues = Vec::new();
+                for v in &self.projet.variantes {
+                    if v.etat().accord.is_none() {
+                        continue;
+                    }
+                    match self
+                        .projet
+                        .produire(v.id, &self.scene, Sortie::Rendu, None, &self.regles)
+                    {
+                        Ok(d) => vues.push((v.nom.clone(), d.fichiers[0].octets.clone())),
+                        Err(e) => {
+                            r = Err(e);
+                            break;
+                        }
+                    }
+                }
+                if r.is_ok() {
+                    self.relecture = Some(crate::relecture::Atelier::variantes(c, vues))
+                }
             }
             if ui.button(t.suivi).clicked() {
                 self.demander(Demarche::Candidate, c)

@@ -73,6 +73,7 @@ mod plateforme;
 mod raccourci;
 mod recette;
 mod reglages;
+mod relecture;
 mod rendu;
 mod selection;
 mod studio;
