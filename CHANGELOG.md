@@ -5,44 +5,70 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [1.0.0] — 2026-12-22
+
+Capture-Craft 1.0.0 réunit la capture, l’annotation et la création de guides sur macOS,
+Windows et Linux avec Hyprland. Compare deux versions d’un écran, prépare une démo et
+répercute une correction dans les documents que tu choisis. Le [guide utilisateur](https://capture-craft.yg-devworks.com/fr/guide/)
+détaille chaque étape.
+
+Cette version lit les anciens documents et réglages. Elle fige les versions 11 du document
+et 12 de la configuration. Les anciennes applications peuvent refuser un fichier qui utilise
+ces nouveaux formats. Les exécutables Windows sont non signés.
+
 ### Ajouté
 
+- **Répercuter une correction** retrouve les captures réutilisées dans tes
+  articles Markdown, rapproche les libellés de leurs légendes et crée des
+  révisions pour les seuls usages validés. Dépose un PNG avec son lien,
+  garde tes dossiers favoris et prépare des pièces jointes pour GitLab,
+  GitHub ou Jira. L’historique permet de retirer un lot encore intact
+  ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/diffusion.md), #267 à #278).
+- **Faire relire** rassemble les avis sur une capture, un guide ou des
+  variantes de maquette. La page autonome fonctionne hors ligne. Les retours
+  se réunissent dans un dossier privé. Compare les versions, vérifie les
+  corrections puis exporte les points ouverts et leurs preuves en Markdown
+  ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/relecture.md), #255 à #266).
+- **Données d’exemple** protège une série de captures, un guide ou une démo
+  enregistrée. Les libellés et les identités fictives suivent les personnes
+  entre les vues. Une relecture précède la création des copies aplaties
+  et marquées ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/donnees-exemple.md), #243 à #254).
 - **Montrer en direct** sépare les commandes de la fenêtre à partager.
   Masque les informations privées, annote, attire le regard avec le laser,
   fige une alerte ou passe au tableau. Garde des étapes rééditables pour un
   brouillon privé et retrouve une présentation enregistrée dans Démo courte
-  ([manuel](docs/montrer-en-direct.md), #228 à #239).
+  ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/montrer-en-direct.md), #228 à #239).
 
 - **Démo courte** enregistre jusqu’à 30 secondes d’une fenêtre ou de sa
   zone utile. Reprends une pellicule, montre les clics, prolonge une alerte
   et vérifie les masques déplacés. Relis le GIF ou le MP4 silencieux avant
   de l’enregistrer seul ou avec trois images, un ticket et un guide
-  ([manuel](docs/demo-courte.md), #216 à #227).
+  ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/demo-courte.md), #216 à #227).
 
 - **Saisir l’instant** garde temporairement 5, 10 ou 30 secondes d’une
   fenêtre choisie. Programme une prise ou une rafale, teste une règle de
   détection locale et prépare les vues avant, incident et après pour un
-  ticket ou un guide protégé ([manuel](docs/instant.md), #204 à #215).
+  ticket ou un guide protégé ([manuel](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/instant.md), #204 à #215).
 
 - **Raccourcir** prépare plusieurs extraits réversibles d’une même capture.
   Retire des bandes ou conserve des passages, repère les alertes et les
   totaux, et indique les omissions avec le mode Preuve. Réutilise les
   modèles après vérification. Exporte les extraits protégés vers le
   presse-papiers, un guide, le Studio ou via `ccraft raccourcir`
-  ([guide](docs/raccourcir.md), #192 à #203).
+  ([guide](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/raccourcir.md), #192 à #203).
 
 - **Épingles et recette graphique** permet d’épingler un détail, de rappeler
   un groupe et de comparer la référence à une fenêtre. Le recalage sépare
   les mouvements de la fenêtre des écarts locaux. Sept règles, un rapport
   graphique, un brouillon de ticket et l’historique des corrections
-  complètent [l’atelier](docs/recette.md) (#180 à #191).
+  complètent [l’atelier](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/recette.md) (#180 à #191).
 - **Extraire** permet de sélectionner du texte sur une capture protégée et
   de réunir des passages de plusieurs images. Les vues Tableau, Code,
   Journaux et Données proposent une relecture avec agrandissement (#168 à #174).
 - Crée un modèle de champs, teste-le sur plusieurs captures et reprends
   les anomalies du lot. Copie ou exporte le résultat en texte, TSV, CSV,
   XLSX, JSON ou Markdown. `ccraft extraire` vérifie les sources et automatise
-  l’export avec Tesseract. Voir le [guide](docs/extraction.md) (#175 à #179).
+  l’export avec Tesseract. Voir le [guide](https://gitlab.yg-devworks.com/yves/capture-craft/-/blob/v1.0.0/docs/extraction.md) (#175 à #179).
 
 - La barre s’adapte à la zone capturée. Sur une zone haute, elle se place sur le côté.
   En plein écran, elle passe du haut au bas. Espace permet d’annoter dessous (#90).
@@ -70,6 +96,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Actualise une capture ou une série d’étapes à partir d’une nouvelle prise, d’un
   fichier ou du presse-papiers. Vérifie chaque cible, puis rapproche les consignes
   et les ajouts manuels du README avant de produire un autre dossier (#103 à #105).
+
+- Enregistre une procédure, adapte le parcours et partage un lecteur autonome.
+  Crée une illustration simplifiée, puis adapte ses textes à une autre langue
+  sans reprendre la capture (#108 à #121).
+- Prépare des variantes de maquette et un ticket illustré. Capture un contenu
+  défilant et exporte-le en PNG, en plusieurs images ou en PDF (#122 à #135).
+- Mesure les distances, le contraste et les couleurs. Utilise le studio pour
+  présenter une capture et préparer plusieurs formats (#136 à #150).
+- Organise la bibliothèque en collections et en piles, automatise le classement
+  et vérifie les usages avant le nettoyage (#151 à #159).
 
 - Dans l’éditeur, règle l’outil ou la sélection et corrige directement les bulles.
   Nomme, cache, verrouille, groupe et ordonne les annotations. Repère les masques

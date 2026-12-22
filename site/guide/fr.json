@@ -427,6 +427,68 @@
       ],
       "note": "Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
     },
+    "donnees-exemple": {
+      "titre": "Protéger une série de captures",
+      "intro": "Préparez plusieurs captures du même dossier client avec des valeurs fictives cohérentes.",
+      "etapes": [
+        "Dans la **Bibliothèque**, laissez la sélection vide et ouvrez **Données d’exemple** à droite de l’écran de présentation ou dans le menu **•••**. La série fictive montre un envoi interrompu par l’erreur E42.",
+        "Pour vos images, revenez à la bibliothèque. Sélectionnez les captures avec **⌘** sur Mac ou **Ctrl** sous Windows et Linux, puis ouvrez le même atelier. Le traitement suit l’ordre chronologique. Les originaux restent dans la bibliothèque.",
+        "La lecture locale recherche les noms, courriels, téléphones, adresses, références, identifiants et secrets. Passez de **Original privé** à **Aplats** puis à **Exemples**. Utilisez **100 %** pour contrôler les petits caractères.",
+        "Si une donnée échappe à la lecture, tracez un rectangle dessus. Cliquez sur la zone pour l’associer à une personne ou conserver le masque. Vérifiez aussi les avatars et codes QR."
+      ],
+      "note": "Une série accepte jusqu’à 256 captures et 256 Mio de pixels. Sous Linux, la lecture utilise Tesseract. Si la lecture est indisponible ou incertaine, vérifiez l’image à la main. Le profil Confidentiel exclut cet atelier."
+    },
+    "remplacements": {
+      "titre": "Choisir les données et le style de remplacement",
+      "intro": "Utilisez une identité fictive dans une démo et un simple libellé dans un ticket.",
+      "etapes": [
+        "Comparez **Démo commerciale**, **Tutoriel** et **Assistance** sur une vue. La première propose des données fictives. Les deux autres privilégient les rôles ou les aplats selon la catégorie.",
+        "Dans **Règles de remplacement**, choisissez **Fictif**, **Libellé** ou **Aplat** pour chaque catégorie. Un secret reste opaque. **Autres noms** renouvelle les exemples dans toute la série.",
+        "Ouvrez **Correspondances de la série** et saisissez par exemple **Fournisseur B**. Le libellé accompagne les occurrences liées, sauf celles couvertes par un aplat. Effacez le libellé pour reprendre la règle.",
+        "Choisissez **Enregistrer les règles**, puis **Charger les règles** dans une autre séance. Le fichier contient les choix par catégorie. Les données lues, les libellés personnels et les décisions restent dans la séance."
+      ],
+      "note": "La police intégrée adapte le corps et la graisse au texte lu. Le fond et l’encre sont estimés localement. Un fond complexe ou un texte trop long laisse un aplat opaque."
+    },
+    "correspondances": {
+      "titre": "Distinguer deux personnes de même nom",
+      "intro": "Dans la série fictive, Léa Martin et Louis Martin partagent la même initiale.",
+      "etapes": [
+        "Comparez les deux premières vues. Les lignes ont changé de place. Le nom et le courriel de chaque personne conservent leur correspondance. Dépliez **Correspondances de la série** pour les relire.",
+        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Deux courriels distincts pour un même nom peuvent aussi demander un choix.",
+        "Utilisez **Associer à…** pour choisir la bonne personne ou **Garder masqué** si vous hésitez. Une décision sur la notification concerne cette occurrence. Vérifiez les autres alertes avec **À corriger**."
+      ],
+      "note": "Un libellé ou un changement de modèle s’applique à la série et demande une nouvelle relecture. Fermer l’atelier efface le dictionnaire."
+    },
+    "guide-protege": {
+      "titre": "Créer une copie protégée d’un guide",
+      "intro": "Protégez aussi les mots que le lecteur trouvera au-dessus et au-dessous des images.",
+      "etapes": [
+        "Ouvrez **Données d’exemple** depuis un guide contenant des étapes ou depuis une sélection de captures. Vérifiez l’ordre des vues et modifiez le **Titre du guide** et les **Légendes** dans l’atelier privé.",
+        "Relisez la proposition sous chaque texte signalé. Dans l’essai, la légende de la deuxième vue cite Léa Martin. Cliquez sur **Appliquer la correction**. Une mention ambiguë devient **[masqué]**. Corrigez manuellement les oublis.",
+        "Contrôlez **Nom de sortie**. Les noms sources sont écartés. Validez toutes les vues, puis choisissez **Créer un guide privé**. Retrouvez la copie dans les guides de la bibliothèque."
+      ],
+      "note": "Le brouillon reprend les images aplaties et le texte corrigé. Les annotations et les liens vers les sources du guide d’origine ne sont pas repris. Relisez tout nouvel ajout avant de partager ce brouillon."
+    },
+    "demo-protegee": {
+      "titre": "Protéger une démo enregistrée",
+      "intro": "Repérez les données qui se déplacent ou réapparaissent dans une notification.",
+      "etapes": [
+        "Arrêtez la prise dans **Saisir l’instant** ou ouvrez une présentation enregistrée dans **Démo courte**. Cliquez sur **Données d’exemple** au-dessus du film.",
+        "Les masques suivis sont appliqués avant la lecture. Chaque état distinct est examiné. Passez d’une vue à l’autre par son temps et vérifiez les alertes, y compris les apparitions brèves.",
+        "Ajoutez un masque sur chaque vue où une donnée a échappé à la détection. Une fois la série validée, choisissez **Ouvrir dans Démo courte**. Contrôlez le minutage et préparez le GIF ou le MP4 silencieux."
+      ],
+      "note": "L’atelier travaille sur une série déjà enregistrée dans Capture-Craft. Il ne modifie pas une présentation en cours. Seules les vues conservées par l’enregistreur peuvent être relues."
+    },
+    "relire-exemples": {
+      "titre": "Valider et exporter des exemples",
+      "intro": "Vérifiez chaque image et ses textes avant de produire les copies destinées au partage.",
+      "etapes": [
+        "**À corriger** mène à la prochaine anomalie. Vérifiez les associations incertaines, remplacez les mentions signalées dans les textes et inspectez les zones que la lecture a pu oublier.",
+        "En mode **Exemples**, cochez **J’ai vérifié cette vue et ses textes**. Continuez jusqu’à la dernière vue. **Valider la série** ouvre l’**Aperçu final**. **Reprendre les corrections** permet de modifier le résultat.",
+        "Choisissez **Exporter les PNG…** et un dossier parent. Le nouveau sous-dossier **exemples** contient **exemple-001.png**, **exemple-002.png** et les images suivantes. Si ce dossier existe, choisissez un autre emplacement."
+      ],
+      "note": "Les pixels remplacés sont détruits dans les copies. Le bandeau **Données d’exemple** est intégré à chaque image. Le profil de partage peut encore bloquer la sortie. Une donnée oubliée en dehors des zones protégées reste visible."
+    },
     "texte": {
       "titre": "Copier du texte ou lire un QR code",
       "intro": "Récupérez un extrait depuis l’écran sans recopier une adresse à la main.",
@@ -817,6 +879,138 @@
         "Demandez par exemple « Entoure le bouton Relancer, masque le numéro de commande avec un aplat et vérifie le détail de chaque masque avant de rendre un PNG. » Inspectez le fichier produit avant de le partager."
       ],
       "note": "Le rendu de ccraft est local. Un assistant connecté peut transmettre les images et les textes qu’il consulte à son fournisseur. Vérifiez ce que vous l’autorisez à lire."
+    },
+    "faire-relire": {
+      "titre": "Faire relire des captures",
+      "intro": "Préparez les vues et gardez une copie privée de chaque envoi pour retrouver les remarques au bon endroit.",
+      "etapes": [
+        "Dans l’éditeur, ouvrez le menu de **Copier** ou la palette d’actions, puis **Faire relire**. Dans la bibliothèque, faites un clic droit sur une sélection ou passez par **•••**. Sans sélection, découvrez le billet de train fictif.",
+        "Depuis un guide, le bouton reprend les étapes dans leur ordre et leurs légendes. Depuis **Retoucher une copie**, validez une variante pour ouvrir les variantes approuvées. Pour montrer des noms fictifs, préparez les images avec **Données d’exemple** avant la relecture.",
+        "Dans **Préparer**, renommez les vues, ajustez les légendes puis utilisez les flèches pour changer l’ordre. **Ajouter une vue** accepte un document Capture-Craft ou une image PNG. **Retirer la vue** conserve la source. Une fois les avis reçus, l’ordre est fixe.",
+        "Choisissez **Enregistrer le dossier privé** sous un nom neuf. Dans **Vérifier et partager**, contrôlez chaque image à **100 %** et relisez les textes. Cochez la vérification de chaque vue puis choisissez **Créer le lecteur**. Transmettez uniquement la page HTML."
+      ],
+      "note": "Le dossier privé contient les versions précédentes. Un PNG autonome expose tous ses pixels visibles. Le profil Confidentiel empêche la création du lecteur et du projet."
+    },
+    "lecteur-avis": {
+      "titre": "Commenter une page hors ligne",
+      "intro": "Vous avez reçu une page de relecture. Vous pouvez donner votre avis dans un navigateur sans installer Capture-Craft.",
+      "etapes": [
+        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. **0** ajuste la capture.",
+        "Saisissez votre nom ou votre pseudonyme. Choisissez **Vue entière**, **Point** ou **Rectangle**. Cliquez sur un détail ou tracez une zone de la capture. Choisissez une suggestion, une question, un problème ou un blocage.",
+        "Saisissez votre texte et cliquez sur **Ajouter**. Cliquez sur un numéro ou sa remarque pour **Répondre**. **Nouveau** commence un autre fil. **Annuler** efface le texte en cours.",
+        "Cliquez sur **Télécharger mes retours** avant de fermer la page. Pour poursuivre plus tard, ouvrez la même page et choisissez **Reprendre un retour** avec votre fichier JSON. Renvoyez le dernier JSON à la personne qui a demandé votre avis."
+      ],
+      "note": "La page fonctionne sans réseau. Les remarques non téléchargées restent en mémoire. Le fichier contient votre nom et vos textes. Relisez-les avant de le transmettre."
+    },
+    "retour-avis": {
+      "titre": "Réunir les retours",
+      "intro": "Rassemblez les avis de plusieurs personnes tout en conservant les désaccords et les réponses.",
+      "etapes": [
+        "Ouvrez **Faire relire**, puis **Ouvrir un dossier privé**. Choisissez le JSON conservé avant l’envoi. Pour un essai, prenez **essai/relecture.json** dans la version testable.",
+        "Dans **Retours**, choisissez **Importer un retour** pour chaque fichier. Essayez **essai/retour.json**. Vous obtenez trois remarques et une réponse. Importez à nouveau ce fichier pour constater que le nombre de nouveaux messages est nul.",
+        "Si un fichier est refusé, vérifiez le dossier de départ et sa révision. Un changement de vue, de titre, de légende ou de version peut expliquer le refus. Rouvrez la copie effectivement transmise.",
+        "Enregistrez le dossier enrichi sous un nom neuf. Les avis contradictoires restent visibles. Chaque personne choisit librement son nom."
+      ],
+      "note": "Un retour est limité à 4 Mio. En cas de zone invalide ou de conflit entre deux messages de même identifiant, l’application refuse tout le fichier."
+    },
+    "decider-avis": {
+      "titre": "Répondre et arbitrer",
+      "intro": "Passez en revue les points ouverts, demandez des précisions et gardez la trace de chaque décision.",
+      "etapes": [
+        "Dans **Retours**, filtrez par auteur, priorité, état, dernière décision ou vue. Cherchez **Noé** dans l’exemple pour retrouver aussi sa réponse à Lou. Passez au point suivant avec **F6** ou au précédent avec **Maj + F6**.",
+        "Choisissez **Accepter** pour retenir une demande à traiter. Elle reste ouverte. **Refuser** demande un motif. Vous pouvez aussi **Reporter** ou **Rouvrir** un point. Consultez **Historique des décisions** pour relire les arbitrages.",
+        "Pour poser une question, remplissez **Motif ou question** puis choisissez **Demander une précision**. Pour répondre dans le fil, ouvrez **Répondre**, saisissez le nom et la réponse, puis confirmez.",
+        "Pour poursuivre la discussion, activez **Inclure les discussions ouvertes** dans **Vérifier et partager**. Contrôlez les textes et créez un nouveau lecteur. Transmettez cette copie aux personnes concernées."
+      ],
+      "note": "Les discussions sont exclues par défaut. Une nouvelle réponse sur un point clos le rouvre. Les identités indiquées dans les retours ne sont pas authentifiées."
+    },
+    "suivre-avis": {
+      "titre": "Retrouver une zone après correction",
+      "intro": "Suivez une remarque lorsque le détail visé se déplace ou change de libellé.",
+      "etapes": [
+        "Dans **Retours**, choisissez une remarque puis **Charger une correction**. Avec le premier point du dossier d’essai, prenez **essai/recette/correction.png**. Le bouton Réserver remonte de 12 pixels.",
+        "Comparez la vue commentée et la version actuelle. Cliquez sur **Rechercher la zone**. La recherche combine le texte reconnu localement et les pixels voisins. Si la lecture de texte manque, il reste la comparaison visuelle.",
+        "Examinez les propositions numérotées. Vérifiez le contexte si plusieurs boutons se ressemblent. Vous pouvez cliquer sur le détail ou tracer un rectangle directement sur la version actuelle. Choisissez **Rattacher la zone**.",
+        "Après examen, choisissez **Valider la correction**. Un avis sur la vue entière ne demande aucun rattachement. Si la cible manque ou si le comportement reste incertain, laissez la remarque ouverte."
+      ],
+      "note": "Toute nouvelle version de la vue remet ses points à vérifier. Une capture ne démontre ni les droits réels du compte ni le fonctionnement du clavier."
+    },
+    "rapport-avis": {
+      "titre": "Exporter le compte rendu de relecture",
+      "intro": "Joignez au ticket GitLab ou GitHub les décisions, les points ouverts et la dernière image protégée de chaque vue.",
+      "etapes": [
+        "Enregistrez le dossier privé. Dans **Vérifier et partager**, relisez les titres, légendes, auteurs, remarques, réponses et motifs. Le compte rendu inclut aussi les refus, même si les discussions sont désactivées dans le lecteur.",
+        "Vérifiez chaque vue et ses textes puis choisissez **Compte rendu**. Sélectionnez un dossier parent. Capture-Craft y crée un dossier neuf nommé **relecture**. Si ce nom existe déjà, choisissez un autre emplacement.",
+        "Ouvrez **README.md**. Retrouvez le nombre de points ouverts, les versions et les positions en pixels. Les images **vue-001.png**, **vue-002.png** et suivantes correspondent aux versions actuelles.",
+        "Gardez le Markdown et ses images ensemble. Relisez-les avant de les joindre au ticket. Les anciens rendus restent dans le dossier privé."
+      ],
+      "note": "Rien ne part automatiquement. Le fichier privé JSON et les fichiers de retour ne font pas partie du compte rendu."
+    },
+    "deposer-image": {
+      "titre": "Déposer une image à côté d’un article Markdown",
+      "intro": "Enregistrez une capture protégée et copiez un lien qui restera valable si vous déplacez ensemble l’article et l’image.",
+      "etapes": [
+        "Dans l’éditeur, ouvrez le menu de **Copier** ou la palette d’actions. Choisissez **Répercuter une correction**, puis **Déposer et joindre**. Vérifiez le cadrage, les masques et le filigrane. Le profil Confidentiel empêche le dépôt.",
+        "Sélectionnez **Markdown**, puis **Choisir le Markdown…**. Désignez un article existant. Saisissez un texte alternatif qui décrit le résultat visible. Par exemple, « Le bouton Choisir ma place ouvre le plan de la voiture ».",
+        "Donnez un nom sans extension. Choisissez **Taille réelle**, **Bordure** ou **Demi-taille**. Dans **Favoris**, mémorisez le dossier avec la destination, le nom et la présentation. Quand vous rappelez un favori, sélectionnez à nouveau l’article.",
+        "Cliquez sur **Vérifier le lot**. Relisez le lien et cochez la vérification avant de choisir **Créer les fichiers**. Avec **Copier le lien**, collez la référence à l’endroit voulu dans votre article et affichez son aperçu Markdown."
+      ],
+      "note": "Le dépôt crée seulement le PNG. Les noms déjà pris reçoivent un numéro. Retirer un favori conserve les fichiers et le texte de l’article."
+    },
+    "joindre-ticket": {
+      "titre": "Joindre une preuve à un ticket",
+      "intro": "Préparez une image et un brouillon local pour GitLab, GitHub ou Jira. Gardez aussi la première preuve si vous montrez la correction.",
+      "etapes": [
+        "Ouvrez **Répercuter une correction → Déposer et joindre**. Sélectionnez la capture à joindre, puis la destination et le dossier. Pour illustrer un correctif, sélectionnez la nouvelle capture avec **Choisir la capture…**.",
+        "Décrivez le résultat observé. Pour un ticket déjà documenté, cochez **Préparer un complément à une preuve figée**. Donnez au nouveau fichier un nom explicite, par exemple billet-corrige.",
+        "Vérifiez le PNG et le texte avant de créer les fichiers. Vous obtenez un brouillon Markdown pour GitLab ou GitHub, ou un fichier texte en notation wiki pour Jira.",
+        "Dans le ticket, joignez le PNG. Utilisez **Copier le texte**, puis adaptez la référence locale à celle fournie par votre outil. Vérifiez le rendu du commentaire avant de l’envoyer."
+      ],
+      "note": "Aucune connexion ni publication automatique. Un complément reste distinct du signalement initial. Ne joignez ni le document de travail ni le dossier des originaux."
+    },
+    "usages-documents": {
+      "titre": "Retrouver les articles qui utilisent une capture",
+      "intro": "Un bouton a changé. Retrouvez les pages qui utilisent l’ancienne vue, y compris quand plusieurs articles partagent le même PNG.",
+      "etapes": [
+        "Dans la bibliothèque, sélectionnez l’ancienne vue puis la correction. Ouvrez **••• → Répercuter une correction**. Sans sélection, les deux vues du billet Paris–Lyon sont déjà chargées.",
+        "Dans **Actualiser les documents**, choisissez **Dossier des documents…** et désignez le dossier commun aux articles et aux images. Pour l’exercice, travaillez dans une copie de **essai/diffusion** fournie avec la version testable.",
+        "Lancez **Rechercher les usages**. Avec **Suivant**, retrouvez achat.md, support.md et la preuve du ticket 84. Vérifiez le document et la ligne de chaque occurrence. Une même page peut apparaître plusieurs fois.",
+        "Vérifiez le contexte avant de rattacher une image absente, déplacée, modifiée ou ambiguë. Le même nom ne démontre pas qu’il s’agit de la bonne capture. Les liens connus de la bibliothèque restent consultables séparément."
+      ],
+      "note": "L’analyse lit les articles Markdown et PNG du dossier et de ses sous-dossiers. Les liens externes, dossiers cachés, liens symboliques, exemples de code et images HTML restent hors du périmètre. La commande affiche des textes privés."
+    },
+    "legendes-liees": {
+      "titre": "Corriger une légende après un changement de bouton",
+      "intro": "Le bouton « Réserver » est devenu « Choisir ma place ». Vérifiez aussi l’instruction de l’étape 3 et le texte lu par un lecteur d’écran.",
+      "etapes": [
+        "Après la recherche des usages, ouvrez **achat.md** dans la liste. Comparez les vues **En place** et **Correction**. Lisez le texte de départ près du numéro de ligne.",
+        "Si la lecture locale retrouve un seul libellé à cet endroit, vérifiez la proposition avant de choisir **Utiliser la suggestion**. Pour garder la formulation actuelle, laissez simplement la proposition de côté.",
+        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
+        "Cochez **Créer une révision pour cet usage** quand le résultat convient. Si vous modifiez encore le texte, cochez à nouveau la case. Passez à la fiche support et décidez séparément."
+      ],
+      "note": "Les titres, listes et paragraphes éloignés peuvent encore mentionner l’ancien bouton. Relisez l’article entier avant diffusion."
+    },
+    "actualiser-documents": {
+      "titre": "Réviser seulement les documents choisis",
+      "intro": "Créez une nouvelle édition du guide d’achat tout en conservant la fiche support et la preuve du ticket 84 dans leur état d’origine.",
+      "etapes": [
+        "Parcourez les usages et cochez uniquement ceux à réviser. Les preuves figées et les références déjà à jour sont exclues. Pour une référence incertaine, vérifiez d’abord son rattachement.",
+        "Choisissez le nom et la présentation de l’image corrigée. Cliquez sur **Vérifier le lot**. Comparez les liens avant et après et dépliez **Texte proposé** pour chaque révision. **Revenir aux réglages** permet de revoir les choix.",
+        "Vérifiez les masques, les textes et le dossier. Cochez le contrôle puis cliquez sur **Créer les fichiers**. Avec le nom proposé, le fichier achat-v2.md pointe vers capture-v2.png. Ouvrez-le pour vérifier le résultat.",
+        "Si un autre auteur a changé un fichier, reprenez l’analyse et relisez sa modification. Rechargez aussi toute capture remplacée entre-temps. Préparez une nouvelle révision avant de confirmer."
+      ],
+      "note": "Une image corrigée suffit pour les articles retenus dans le même dossier. Les anciennes images et les articles de départ restent sur place. Les noms en conflit sont numérotés."
+    },
+    "retirer-lot": {
+      "titre": "Vérifier et retirer un lot de fichiers",
+      "intro": "Revenez sur un essai sans perdre une modification faite ensuite par un autre auteur.",
+      "etapes": [
+        "Dans **Répercuter une correction**, ouvrez **Historique**. Sélectionnez le même dossier que lors de la création. Identifiez l’opération par sa date, son type et ses fichiers.",
+        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou reprise dans un autre article Markdown détecté bloque le retrait.",
+        "Si tout est en ordre, choisissez **Confirmer le retrait**. Le journal indique **Lot retiré**. Les documents de départ restent disponibles, et les fichiers retirés sont conservés sous des noms cachés dans leur dossier.",
+        "Pour tester le blocage, créez un nouveau lot, ajoutez une note dans sa révision et relancez la vérification. La note doit rester en place."
+      ],
+      "note": "Le retrait ne supprime pas définitivement les données. Le journal est privé sur cet appareil. La création et le retrait exigent un dossier qui accepte les liens physiques."
     }
   }
 }

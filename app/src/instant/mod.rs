@@ -2,6 +2,7 @@
 //! les destinations automatiques ne reçoivent les échantillons.
 mod demo;
 pub(crate) mod direct;
+mod exemple;
 mod session;
 mod sorties;
 #[cfg(test)]
@@ -98,6 +99,8 @@ pub struct Atelier {
     onglet: Onglet,
     outil: Outil,
     exemple: bool,
+    protege: bool,
+    donnees: Option<Box<exemple::Travail>>,
     vue: vue::Affichage,
     message: String,
     dialogue: Option<Dialogue<Sortie>>,
@@ -140,6 +143,7 @@ impl Atelier {
         self.evenements.clear();
     }
     fn remplacer(&mut self, film: Film, i: usize) {
+        self.protege = false;
         self.invalider();
         self.gestes.clear();
         self.fin_demo = None;
@@ -199,6 +203,18 @@ impl Atelier {
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         if c.profils().confidentiel() || self.generation != c.generation() {
             return false;
+        }
+        if let Some(mut atelier) = self.donnees.take() {
+            let depuis_film = self.film.nombre() > 0;
+            match atelier.afficher(ui, c, self.generation) {
+                exemple::Suite::Fermer => return depuis_film,
+                exemple::Suite::Continuer => self.donnees = Some(atelier),
+                exemple::Suite::Film(a) => {
+                    atelier.demo = Some(a);
+                    self.donnees = Some(atelier);
+                }
+            }
+            return true;
         }
         if self.session.is_some() {
             self.suivre(ui, c);

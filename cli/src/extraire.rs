@@ -4,7 +4,7 @@ use ccraft_coeur::extraction::*;
 #[path = "../../commun/extraction.rs"]
 pub(crate) mod disque;
 #[path = "../../commun/tesseract.rs"]
-mod tesseract;
+pub(crate) mod tesseract;
 use disque::Sortie;
 
 fn preparer(args: &[String]) -> Result<(Value, u8), u8> {

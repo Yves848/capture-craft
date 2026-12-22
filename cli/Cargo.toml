@@ -11,6 +11,7 @@ publish.workspace = true
 rust_xlsxwriter.workspace = true
 ccraft-coeur = { path = "../coeur" }
 same-file = "1"
+dirs = "6"
 serde_json.workspace = true
 serde.workspace = true
 

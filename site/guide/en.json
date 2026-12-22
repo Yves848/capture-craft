@@ -427,6 +427,68 @@
       ],
       "note": "The exported file and clipboard leave the protected session. Remember that your system may keep a history or sync the clipboard."
     },
+    "donnees-exemple": {
+      "titre": "Protect a series of captures",
+      "intro": "Prepare several screenshots of one customer account using consistent sample data.",
+      "etapes": [
+        "In the **Library**, clear the selection and open **Sample data** next to the presentation screen or in the **•••** menu. The built-in example shows an upload interrupted by error E42.",
+        "For your own images, return to the library. Select captures with **⌘** on Mac or **Ctrl** on Windows and Linux. Open the same workshop. It processes them in chronological order and keeps the originals in the library.",
+        "Local recognition looks for names, emails, phone numbers, addresses, references, identifiers and secrets. Compare **Private original**, **Solid masks** and **Examples**. Use **100 %** to inspect small text.",
+        "Drag a rectangle over any missed data. Click that area to link it to a person or leave it hidden. Check avatars and QR codes too."
+      ],
+      "note": "A series accepts up to 256 captures and 256 MiB of pixels. Linux uses Tesseract. Check the image manually if recognition is unavailable or uncertain. The Confidential profile disables this workshop."
+    },
+    "remplacements": {
+      "titre": "Choose replacement data and appearance",
+      "intro": "Use fictional identities in a sales demo and simple labels in a support ticket.",
+      "etapes": [
+        "Compare **Sales demo**, **Tutorial** and **Support** on one view. The first generates examples. The other two use roles or solid masks for selected categories.",
+        "In **Replacement rules**, choose **Sample**, **Label** or **Solid** for each category. Secrets always stay hidden. **New names** changes examples across the series.",
+        "Expand **Series mappings** and enter a label such as **Supplier B**. It follows linked occurrences unless a solid mask takes priority. Clear the label to restore the rule.",
+        "Choose **Save rules**, then **Load rules** in another session. The file contains choices by category. Recognized values, custom labels and individual decisions stay in the session."
+      ],
+      "note": "The built-in font adjusts its size and weight to the text. Capture-Craft estimates background and ink colors locally. A complex background or insufficient space leaves a solid mask."
+    },
+    "correspondances": {
+      "titre": "Tell people with the same name apart",
+      "intro": "In the example, Léa Martin and Louis Martin share an initial.",
+      "etapes": [
+        "Compare the first two views. The rows have moved. Each person keeps the same name and email mapping. Expand **Series mappings** to review them.",
+        "At **2.8 s**, click the outlined notification. **L. Martin** could refer to either person. Two different email addresses for one name can also prompt a decision.",
+        "Choose **Link to…** to select a person or **Keep hidden** if unsure. Your decision applies to that occurrence. Use **To resolve** to visit the remaining alerts."
+      ],
+      "note": "Changing a shared label or preset requires reviewing the series again. Closing the workshop discards the dictionary."
+    },
+    "guide-protege": {
+      "titre": "Create a protected copy of a guide",
+      "intro": "Check what readers will see above and below each image.",
+      "etapes": [
+        "Open **Sample data** from a guide with steps or from a selection of captures. Check the order and edit the **Guide title** and each **Caption** in the private workshop.",
+        "Review the suggestion below each flagged text. In the example, the second caption mentions Léa Martin. Choose **Apply correction**. An ambiguous mention becomes **[hidden]**. Correct any missed data manually.",
+        "Check **Output name**. The source filenames are discarded. Approve all views, then choose **Create private guide**. Find the copy in the library’s guides."
+      ],
+      "note": "The draft contains flattened images and corrected text. Original annotation objects and source links are left out. Review any new content before sharing the draft."
+    },
+    "demo-protegee": {
+      "titre": "Protect a recorded demo",
+      "intro": "Catch details that move or reappear in a notification.",
+      "etapes": [
+        "Stop recording in **Catch the moment** or open a recorded presentation in **Short demo**. Choose **Sample data** above the film.",
+        "Tracked masks are applied before recognition. Each distinct state is examined. Navigate by time and check alerts, including brief appearances.",
+        "Add a mask to each view where detection missed a detail. After approving the series, choose **Open in Short demo**. Check timing and prepare the GIF or silent MP4."
+      ],
+      "note": "This workshop reads a series already recorded in Capture-Craft. It does not change a live presentation. Only views retained by the recorder are available for review."
+    },
+    "relire-exemples": {
+      "titre": "Approve and export sample data",
+      "intro": "Check every image and its text before producing copies to share.",
+      "etapes": [
+        "**To resolve** takes you to the next issue. Review uncertain matches and flagged text. Inspect any areas recognition might have missed.",
+        "In **Examples**, select **I checked this view and its text**. Continue to the last view. **Approve series** opens the **Final preview**. Choose **Resume editing** to make changes.",
+        "Choose **Export PNGs…** and a parent folder. A new **exemples** subfolder contains **exemple-001.png**, **exemple-002.png** and subsequent images. If the subfolder exists, choose another location."
+      ],
+      "note": "Copies discard replaced pixels. Each image includes a **Sample data** banner. Sharing rules may still block output. Anything missed outside protected areas remains visible."
+    },
     "texte": {
       "titre": "Copy text or read a QR code",
       "intro": "Pick up a passage from the screen without typing an address by hand.",
@@ -817,6 +879,138 @@
         "Try asking “Circle the Retry button, hide the order number with a solid mask and inspect each mask up close before rendering a PNG.” Check the output file before sharing it."
       ],
       "note": "ccraft renders locally. A connected assistant may send images and text it reads to its provider. Review what it can access."
+    },
+    "faire-relire": {
+      "titre": "Request feedback on screenshots",
+      "intro": "Prepare your views and keep a private copy of each review so incoming comments match the right revision.",
+      "etapes": [
+        "In the editor, open the **Copy** menu or the action palette and choose **Request feedback**. In the library, right-click a selection or open **•••**. With nothing selected, try the sample train booking.",
+        "From a guide, the review keeps the order and captions of its steps. From the mockup editor, approve a variant to review all approved variants. Prepare sample data first if you need fictional names.",
+        "In **Prepare**, rename views, edit captions and use the arrows to change the order. **Add view** accepts a Capture-Craft document or a PNG. **Remove view** keeps the source file. The order is locked after feedback arrives.",
+        "Choose **Save private review** with a new filename. Under **Check and share**, inspect each image at **100 %** and read its text. Check each view and choose **Create review page**. Share only the HTML page."
+      ],
+      "note": "The private review includes previous versions. A standalone PNG exposes every visible pixel. The Confidential profile prevents saving the review and creating the page."
+    },
+    "lecteur-avis": {
+      "titre": "Comment on an offline page",
+      "intro": "Open a review in your browser and give feedback without installing Capture-Craft.",
+      "etapes": [
+        "Open the received HTML file in a browser with JavaScript enabled. Switch languages if needed. Choose a view by name or use the left and right arrow keys. Use **+** and **−** to zoom and **0** to fit.",
+        "Enter a name or nickname. Choose **Whole view**, **Point** or **Rectangle**. Click a detail or drag over the screenshot. Choose suggestion, question, issue or blocker.",
+        "Write a comment and choose **Add**. Click a numbered marker or its comment to **Reply**. **New** starts another thread. **Cancel** clears the draft.",
+        "Choose **Download my feedback** before closing. To continue later, open the same page and use **Load feedback** with the saved JSON file. Send your latest JSON file back to the person who requested feedback."
+      ],
+      "note": "The page works offline. Unsaved messages stay in memory. Review your name and text before sending the file."
+    },
+    "retour-avis": {
+      "titre": "Combine feedback files",
+      "intro": "Collect reviews from several people while keeping different opinions and replies.",
+      "etapes": [
+        "Open **Request feedback**, then **Open private review**. Choose the JSON file saved before sharing. For a test, use **essai/relecture.json** in the test build.",
+        "In **Feedback**, choose **Import feedback** for each file. Try **essai/retour.json**. It contains three comments and one reply. Import it again and check that no new messages were added.",
+        "If a file is rejected, check the review and revision. A different view, title, caption or version may explain the mismatch. Reopen the private copy that matches the page you sent.",
+        "Save the combined review under a new name. Conflicting opinions are preserved. Authors choose their own names."
+      ],
+      "note": "Each feedback file is limited to 4 MiB. An invalid target or two different messages with the same identifier cause the entire file to be rejected."
+    },
+    "decider-avis": {
+      "titre": "Reply and record decisions",
+      "intro": "Review open comments, ask for clarification and retain the history of each decision.",
+      "etapes": [
+        "In **Feedback**, filter by author, priority, status, last decision or view. In the sample, search for **Noé** to find his reply to Lou as well. Use **F6** to move forward or **Shift + F6** to go back.",
+        "Choose **Accept** to take on a request. The comment remains open. **Decline** requires a reason. You can also **Defer** or **Reopen** a comment. Open **Decision history** to review earlier decisions.",
+        "To ask a question, fill in **Reason or question** and choose **Ask for details**. To reply in the thread, expand **Reply**, enter your name and response and confirm.",
+        "To continue the discussion, select **Include linked open discussions** under **Check and share**. Review the text and create another page. Send this copy to the relevant people."
+      ],
+      "note": "Discussions are excluded by default. A new reply reopens a closed comment. Author names are self-reported."
+    },
+    "suivre-avis": {
+      "titre": "Find a target after a change",
+      "intro": "Follow a comment when a detail moves or its label changes.",
+      "etapes": [
+        "In **Feedback**, choose a comment and select **Load revision**. For the first comment in the sample, use **essai/recette/correction.png**. The booking button moves up by 12 pixels.",
+        "Compare the commented view with the current one. Choose **Find the area**. The search uses locally recognised text and neighbouring pixels. Visual matches remain available without text recognition.",
+        "Examine numbered suggestions. Check the surrounding detail when several buttons look similar. Click the detail or draw a rectangle on the current view. Choose **Link area**.",
+        "After reviewing the change, choose **Verify correction**. A whole-view comment needs no marker. Leave a comment open if the target is missing or the behaviour is uncertain."
+      ],
+      "note": "Each new version resets the checks for this view. A screenshot cannot prove actual account permissions or keyboard behaviour."
+    },
+    "rapport-avis": {
+      "titre": "Export a review report",
+      "intro": "Attach decisions, open comments and the latest protected image of each view to a GitLab or GitHub issue.",
+      "etapes": [
+        "Save the private review. Under **Check and share**, inspect titles, captions, authors, comments, replies and reasons. The report includes declined requests even when discussions are disabled in the review page.",
+        "Check each view and its text, then choose **Export report**. Select a parent folder. Capture-Craft creates a new **relecture** folder there. If that name already exists, choose another location.",
+        "Open **README.md** to see open comment counts, versions and pixel positions. **vue-001.png**, **vue-002.png** and subsequent files are the current versions.",
+        "Keep the Markdown file with its images. Review them before attaching them to an issue. Earlier images remain in the private review."
+      ],
+      "note": "Nothing is sent automatically. Private JSON projects and feedback files stay out of the report."
+    },
+    "deposer-image": {
+      "titre": "Save a screenshot beside a Markdown article",
+      "intro": "Save a protected image and copy a relative link. Move the article and the PNG together to keep the link working.",
+      "etapes": [
+        "In the editor, open the **Copy** menu or the command palette. Choose **Apply a correction**, then **Save and attach**. Check the crop, masks and watermark. The Confidential profile blocks this action.",
+        "Select **Markdown** and **Choose Markdown file…**. Pick an existing article. Write alt text that explains what the reader should learn, for example “Choose my seat opens a carriage map.”",
+        "Enter a file name without an extension. Pick **Actual size**, **Frame** or **Half size**. Use **Favorites** to save the folder, destination, name and presentation. Select the article again when recalling a favorite.",
+        "Choose **Review changes**. Check the link, tick the review box and select **Create files**. Choose **Copy link**, paste it into your article and check the Markdown preview."
+      ],
+      "note": "Only the PNG is created. If a name is taken, a number is added. Removing a favorite leaves the files and article text in place."
+    },
+    "joindre-ticket": {
+      "titre": "Attach evidence to an issue",
+      "intro": "Prepare a local draft and an image for GitLab, GitHub or Jira. Keep the original evidence when you show a fix.",
+      "etapes": [
+        "Open **Apply a correction → Save and attach**. Select the screenshot, destination and folder. To show a fix, load the new image with **Choose screenshot…**.",
+        "Describe what happened. If the original issue already has evidence, tick **Prepare a follow-up to frozen evidence**. Give the new image a clear name such as corrected-ticket.",
+        "Review both the PNG and the draft before creating the files. GitLab and GitHub use a Markdown draft. Jira gets a plain text file with wiki markup.",
+        "Attach the PNG in your issue tracker. Select **Copy text**, paste the draft and replace the local reference with the uploaded attachment link. Preview the comment before sending it."
+      ],
+      "note": "Capture-Craft stays offline. A follow-up is separate from the original report. Keep editable files and original screenshots private."
+    },
+    "usages-documents": {
+      "titre": "Find articles that use a screenshot",
+      "intro": "A button has changed. Find the pages that show its previous label, even when several articles share one image.",
+      "etapes": [
+        "In the library, select the old screenshot first, then its correction. Choose **••• → Apply a correction**. With no selection, both views of the Paris–Lyon train ticket are already loaded.",
+        "In **Update documents**, choose **Documents folder…**. Select the folder containing the articles and images. For this exercise, use a copy of **essai/diffusion** from the test build.",
+        "Select **Find uses**. Choose **Next** to see achat.md, support.md and the evidence for issue 84. Check the document and line for each occurrence. One article can appear more than once.",
+        "Check the context before linking a missing, moved, modified or ambiguous image. Its file name alone cannot establish a match. Known library links are available separately."
+      ],
+      "note": "The scan covers Markdown articles and PNG files in the selected folder and its subfolders. External links, hidden folders, symbolic links, code examples and HTML images are excluded. The command displays private text."
+    },
+    "legendes-liees": {
+      "titre": "Correct captions when a button changes",
+      "intro": "In the sample, “Réserver” has become “Choisir ma place”. Check both the instructions for step 3 and the text that a screen reader will read.",
+      "etapes": [
+        "After finding uses, select **achat.md** in the list. Compare **Current** with **Correction**. Read the original text near the line number.",
+        "If local text recognition finds a unique replacement at that position, review it before choosing **Use suggestion**. To keep the current wording, leave the suggestion alone.",
+        "Read **Alt text** and **Preceding caption** separately. If recognition is unavailable or inaccurate, type the correction yourself. The second field appears for a simple paragraph immediately before a standalone image.",
+        "Select **Create a revision for this use** when satisfied. Editing the text clears this choice. Move on to the support article and review it separately."
+      ],
+      "note": "Headings, lists and more distant paragraphs may still mention the old button. Read the entire article before sharing."
+    },
+    "actualiser-documents": {
+      "titre": "Revise only the documents you choose",
+      "intro": "Create a new edition of the purchase guide while keeping the support article and the original evidence for issue 84 intact.",
+      "etapes": [
+        "Browse the uses and select only the ones you want to revise. Frozen evidence and up-to-date references are excluded. Check uncertain matches before linking them.",
+        "Choose the name and presentation of the corrected screenshot. Select **Review changes**. Compare the old and new links, then expand **Proposed text** for each revision. Use **Back to settings** to adjust your choices.",
+        "Check the masks, text and destination. Tick the review box, then select **Create files**. With the default name, achat-v2.md links to capture-v2.png. Open the new article to check the result.",
+        "If another author has edited a file, run the scan again and read their changes. Reload any screenshot that has been replaced. Prepare a fresh revision before confirming."
+      ],
+      "note": "Selected articles in the same folder share one corrected image. Old screenshots and source articles remain in place. If a name is taken, a number is added."
+    },
+    "retirer-lot": {
+      "titre": "Check and withdraw a batch of files",
+      "intro": "Undo a trial run without losing edits made by another author afterwards.",
+      "etapes": [
+        "In **Apply a correction**, open **History**. Select the same folder used when creating the files. Identify the operation by its date, type and file list.",
+        "Check for uses outside this folder and any attachments already shared. Select **Check removal**. A missing or modified output or another detected Markdown article using the image blocks removal.",
+        "If everything checks out, select **Confirm removal**. The history shows **Batch withdrawn**. Source articles remain available. Withdrawn files stay in the same folder under hidden names.",
+        "To test the safeguard, create a new batch, add a note to its revision and check removal again. Your note should still be there."
+      ],
+      "note": "Withdrawing a batch does not permanently erase data. History stays private on this device. Creating and withdrawing files requires a folder that supports hard links."
     }
   }
 }

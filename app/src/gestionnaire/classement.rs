@@ -381,6 +381,18 @@ impl Gestionnaire {
                                     ui.close();
                                 }
                             }
+                            if ui.button(tr().relecture.titre).clicked() {
+                                self.faire(Geste::Relire);
+                                ui.close();
+                            }
+                            if ui.button(tr().diffusion.titre).clicked() {
+                                self.faire(Geste::Diffusion);
+                                ui.close();
+                            }
+                            if ui.button(tr().exemple.titre).clicked() {
+                                self.faire(Geste::Exemple);
+                                ui.close();
+                            }
                             if ui.button(tr().direct.titre).clicked() {
                                 self.faire(Geste::Direct);
                                 ui.close();

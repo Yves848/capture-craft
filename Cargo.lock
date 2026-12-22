@@ -654,9 +654,10 @@ dependencies = [
 
 [[package]]
 name = "ccraft"
-version = "0.18.1"
+version = "1.0.0"
 dependencies = [
  "ccraft-coeur",
+ "dirs 6.0.0",
  "image",
  "rust_xlsxwriter",
  "same-file",
@@ -666,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-app"
-version = "0.18.1"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "block2 0.6.2",
@@ -712,7 +713,7 @@ dependencies = [
 
 [[package]]
 name = "ccraft-coeur"
-version = "0.18.1"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "crc32fast",

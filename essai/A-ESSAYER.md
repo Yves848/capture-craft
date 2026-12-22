@@ -6,6 +6,66 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Répercuter une correction · #267 à #278
+
+1. Copie le dossier `essai/diffusion` dans tes documents. Dans la bibliothèque,
+   sans sélection, ouvre **••• → Répercuter une correction**. Le billet de train
+   est déjà chargé. Choisis cette copie avec **Dossier des documents…**.
+2. Clique sur **Rechercher les usages**. À l’étape 3 de `achat.md`, compare
+   « Réserver » et « Choisir ma place ». Utilise la suggestion ou modifie
+   manuellement la légende et le texte alternatif. Coche ce seul usage.
+   Parcours `support.md`, puis `ticket-84.md`, qui doit rester figé.
+3. Vérifie le lot et coche le contrôle. Après création, ouvre `achat-v2.md`
+   à côté de l’original. Seule la révision pointe vers la nouvelle image.
+   Dans **Historique**, essaie le retrait. Recommence après avoir ajouté une
+   note dans la révision. Cette fois l’application doit préserver ta note.
+4. Ouvre `essai/capture.json` dans l’éditeur, puis **Répercuter une correction**
+   dans la palette d’actions. Vérifie les masques. Dépose une version avec
+   bordure à côté de la copie de `support.md` et copie le lien. Mémorise le
+   dossier, rappelle-le puis retire le favori. Prépare enfin un complément
+   pour GitLab, GitHub ou Jira. Aucune de ces opérations n’envoie le billet.
+
+## Faire relire · #255 à #266
+
+1. Dans la bibliothèque, ouvre **•••** puis **Faire relire**. Sans sélection,
+   tu retrouves un billet de train fictif. Choisis **Ouvrir un dossier privé**
+   et ouvre **essai/relecture.json**. Dans **Retours**, importe deux fois
+   **essai/retour.json**. Tu dois obtenir quatre messages puis zéro ajout.
+2. Filtre sur Noé. Retrouve aussi sa réponse à Lou. Efface le filtre.
+   Avec **F6**, retrouve le premier point. Choisis **Charger une correction**
+   et ouvre **essai/recette/correction.png**. Le bouton remonte de 12 pixels.
+   Lance **Rechercher la zone**, choisis le bon emplacement ou trace-le
+   directement, puis **Rattacher la zone** et **Valider la correction**.
+3. Choisis **Enregistrer le dossier privé** sous un nom neuf. Dans **Vérifier
+   et partager**, relis les avis et les images, coche la vérification et crée
+   le lecteur. Ouvre la page dans ton navigateur, ajoute une remarque sur un
+   rectangle et télécharge tes retours. Réimporte-les dans la même révision.
+4. Retourne au contrôle, vérifie puis crée le **Compte rendu**. Ouvre
+   **relecture/README.md**. La nouvelle image et les décisions y figurent.
+   Un deuxième export au même endroit doit échouer sans remplacer le premier.
+5. Pour tester une autre entrée, ouvre **essai/capture.json** dans l’éditeur,
+   puis **Faire relire** dans le menu de **Copier**. Vérifie que le rendu
+   masque les données avant toute diffusion. Garde le dossier privé sur ta machine.
+
+## Données d’exemple · #243 à #254
+
+1. Ouvre **Données d’exemple** dans la bibliothèque sans rien sélectionner.
+   Compare **Original privé**, **Aplats** et **Exemples**. Les noms et les
+   courriels doivent suivre la bonne personne lorsque les deux lignes changent
+   de place. Essaie **Autres noms**, puis **Tutoriel** et **Assistance**.
+2. Dans **Règles de remplacement**, charge **essai/exemples.json**.
+   Les noms prennent un libellé, les courriels restent fictifs.
+   Reviens à **Démo commerciale** et coche la vérification de la première vue.
+3. Dans la seconde, clique sur **Appliquer la correction** sous la légende.
+   Vérifie la vue. À 2,8 s, choisis **Garder masqué** pour L. Martin.
+   Vérifie la troisième vue, puis **Valider la série**.
+4. Exporte les trois PNG. Contrôle le bandeau, les noms numérotés et le
+   rectangle opaque sur la notification. Crée un guide privé. Ouvre la
+   série dans **Démo courte** et relis un GIF ou un MP4. Reviens à l’atelier.
+5. Recommence avec deux captures de test sélectionnées dans la bibliothèque.
+   Trace un masque à la main. Après relecture, change une règle et vérifie
+   que la validation est à refaire. Ne partage aucune donnée réelle.
+
 ## Déplacer la zone avec Espace, sous Linux · #241
 
 Sur un portable sous Hyprland, au **pavé tactile**, sans souris branchée :

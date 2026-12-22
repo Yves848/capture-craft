@@ -145,7 +145,7 @@ impl Dialogue {
 }
 
 impl Etape {
-    pub(super) fn prise(&self) -> Result<Prise, String> {
+    pub(crate) fn prise(&self) -> Result<Prise, String> {
         let e = self;
         let prise = if let Some(p) = &e.variante {
             p.clone()

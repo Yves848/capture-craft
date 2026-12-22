@@ -231,24 +231,42 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
-- [Saisir l’instant](instant.md) en essai (#204 à #215). Une session visible
+- [Saisir l’instant](instant.md) (#204 à #215). Une session visible
   et volontaire limite les prises à une fenêtre choisie. L’historique glissant
   et les séries programmées restent en mémoire. Les règles de détection se
   rejouent localement. Les seules sorties sont explicites, contrôlées et
   aplaties pour les images. Le profil Confidentiel exclut cet atelier.
-- [Démo courte](demo-courte.md) en essai (#216 à #227). Une fenêtre ou une
+- [Démo courte](demo-courte.md) (#216 à #227). Une fenêtre ou une
   zone de cette fenêtre fournit jusqu’à 30 secondes de prises. La pellicule
   peut aussi servir de source. L’atelier distingue temps observés, arrêts sur
   image et clics ajoutés. Il contrôle les masques avant de préparer et relire
   un GIF ou un MP4 silencieux local. Le dossier facultatif réunit cette
   animation, trois vues aplaties, un ticket et un guide.
-- [Montrer en direct](montrer-en-direct.md) en essai (#228 à #239). Le
+- [Montrer en direct](montrer-en-direct.md) (#228 à #239). Le
   présentateur travaille sur un aperçu privé. Une seconde fenêtre montre
   uniquement le rendu contrôlé ou un écran d’attente. Les masques opaques
   précèdent les effets. Le gel et le tableau détachent la vue de la source.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Répercuter une correction](diffusion.md) (#267 à #278). Le
+  dépôt d’une capture aplatie fournit un lien relatif ou un brouillon local
+  de ticket. L’analyse se limite au dossier autorisé. La lecture des vues
+  suggère des changements de libellés à vérifier pour chaque occurrence.
+  Les révisions confirmées gardent les originaux et les preuves en place.
+  Le journal privé contrôle le retrait d’un lot encore intact et sans nouvel
+  usage Markdown reconnu dans le dossier.
+- [Faire relire](relecture.md) (#255 à #266). Le dossier privé
+  conserve les versions et les arbitrages. Un lecteur HTML autonome porte les
+  rendus actuels contrôlés. Les retours contiennent des messages ancrés à une
+  révision. Chaque rapprochement et chaque validation de correction exigent
+  une décision. Le compte rendu Markdown inclut les dernières preuves aplaties.
+- [Données d’exemple](donnees-exemple.md) (#243 à #254). La
+  bibliothèque, les guides et les séquences enregistrées alimentent une
+  séance locale de remplacement. Seules les règles de catégorie peuvent
+  être réutilisées. Les identités ambiguës restent opaques jusqu’à décision.
+  La relecture des vues, des textes et des noms de sortie conditionne les
+  copies PNG, les brouillons privés et le passage dans Démo courte.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière

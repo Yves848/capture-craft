@@ -573,6 +573,84 @@
           95
         ],
         "essai": true
+      },
+      {
+        "id": "donnees-exemple",
+        "voir": [
+          "remplacements",
+          "correspondances",
+          "masques"
+        ],
+        "issues": [
+          243,
+          248
+        ],
+        "essai": true
+      },
+      {
+        "id": "remplacements",
+        "voir": [
+          "donnees-exemple",
+          "correspondances",
+          "relire-exemples"
+        ],
+        "issues": [
+          244,
+          245,
+          246,
+          250
+        ],
+        "essai": true
+      },
+      {
+        "id": "correspondances",
+        "voir": [
+          "remplacements",
+          "guide-protege",
+          "demo-protegee"
+        ],
+        "issues": [
+          247,
+          249
+        ],
+        "essai": true
+      },
+      {
+        "id": "guide-protege",
+        "voir": [
+          "procedure",
+          "correspondances",
+          "relire-exemples"
+        ],
+        "issues": [
+          251
+        ],
+        "essai": true
+      },
+      {
+        "id": "demo-protegee",
+        "voir": [
+          "demo-courte",
+          "masques-demo",
+          "relire-exemples"
+        ],
+        "issues": [
+          252
+        ],
+        "essai": true
+      },
+      {
+        "id": "relire-exemples",
+        "voir": [
+          "guide-protege",
+          "demo-protegee",
+          "controle"
+        ],
+        "issues": [
+          253,
+          254
+        ],
+        "essai": true
       }
     ]
   },
@@ -755,7 +833,8 @@
         "id": "actualiser",
         "voir": [
           "revisions",
-          "illustration"
+          "illustration",
+          "usages-documents"
         ],
         "issues": [
           103,
@@ -828,6 +907,166 @@
         "issues": [
           120,
           121
+        ],
+        "essai": true
+      },
+      {
+        "id": "faire-relire",
+        "voir": [
+          "lecteur-avis",
+          "donnees-exemple",
+          "maquette"
+        ],
+        "issues": [
+          255,
+          256
+        ],
+        "essai": true
+      },
+      {
+        "id": "lecteur-avis",
+        "voir": [
+          "faire-relire",
+          "retour-avis",
+          "decider-avis"
+        ],
+        "issues": [
+          257,
+          258
+        ],
+        "essai": true
+      },
+      {
+        "id": "retour-avis",
+        "voir": [
+          "lecteur-avis",
+          "decider-avis",
+          "faire-relire"
+        ],
+        "issues": [
+          260,
+          261
+        ],
+        "essai": true
+      },
+      {
+        "id": "decider-avis",
+        "voir": [
+          "retour-avis",
+          "suivre-avis",
+          "rapport-avis"
+        ],
+        "issues": [
+          259,
+          262,
+          263
+        ],
+        "essai": true
+      },
+      {
+        "id": "suivre-avis",
+        "voir": [
+          "decider-avis",
+          "comparer",
+          "rapport-avis"
+        ],
+        "issues": [
+          264,
+          265
+        ],
+        "essai": true
+      },
+      {
+        "id": "rapport-avis",
+        "voir": [
+          "faire-relire",
+          "suivre-avis",
+          "controle",
+          "joindre-ticket"
+        ],
+        "issues": [
+          266
+        ],
+        "essai": true
+      },
+      {
+        "id": "deposer-image",
+        "voir": [
+          "joindre-ticket",
+          "usages-documents",
+          "masques"
+        ],
+        "issues": [
+          267,
+          268,
+          269
+        ],
+        "essai": true
+      },
+      {
+        "id": "joindre-ticket",
+        "voir": [
+          "deposer-image",
+          "rapport-avis",
+          "controle"
+        ],
+        "issues": [
+          270,
+          277
+        ],
+        "essai": true,
+        "image": "diffusion-ticket"
+      },
+      {
+        "id": "usages-documents",
+        "voir": [
+          "legendes-liees",
+          "actualiser-documents",
+          "bibliotheque"
+        ],
+        "issues": [
+          271,
+          272
+        ],
+        "essai": true,
+        "code": "ccraft diffusion examiner essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --details"
+      },
+      {
+        "id": "legendes-liees",
+        "voir": [
+          "usages-documents",
+          "actualiser-documents",
+          "texte"
+        ],
+        "issues": [
+          273
+        ],
+        "essai": true,
+        "image": "diffusion"
+      },
+      {
+        "id": "actualiser-documents",
+        "voir": [
+          "usages-documents",
+          "legendes-liees",
+          "retirer-lot"
+        ],
+        "issues": [
+          274,
+          275,
+          276
+        ],
+        "essai": true
+      },
+      {
+        "id": "retirer-lot",
+        "voir": [
+          "actualiser-documents",
+          "joindre-ticket",
+          "deposer-image"
+        ],
+        "issues": [
+          278
         ],
         "essai": true
       }

@@ -25,9 +25,8 @@ rqrr = { version = "0.11", default-features = false }
 regex = "1.12"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 
+# Analyse les références locales avec le même lecteur que les tests des guides.
+pulldown-cmark = { version = "0.13", default-features = false }
 [dev-dependencies]
 # Fabrique les codes QR que les essais font relire.
 qrcode = { version = "0.15", default-features = false }
-# Lit le texte d'un mode opératoire comme le lirait GitLab ou GitHub : une légende doit y
-# paraître comme on l'a tapée (issue #67).
-pulldown-cmark = { version = "0.13", default-features = false }

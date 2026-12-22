@@ -138,3 +138,28 @@ fn changement_de_sequence_invalide_la_livraison() {
     assert!(!demo.autorise() && demo.livraison.is_none());
     assert_eq!(demo.options.incident, 1);
 }
+
+#[test]
+fn la_demo_protegee_marque_aussi_le_recadrage() {
+    let (_d, _c, mut a) = essai("exemples");
+    a.demo.options.exemples = true;
+    a.demo.options.grossissement = 150;
+    let mut p = projet(&a);
+    p.controle.cible = Some([400, 100]);
+    let n = p
+        .plan
+        .vues
+        .iter()
+        .position(|v| v.indice == p.options.incident)
+        .unwrap();
+    let vue = rendu::composer(&p.film, &p.controle, &p.options, &p.plan, n).unwrap();
+    let h = rendu::dimensions(&p.film.vues()[0].image, p.options.largeur)[1];
+    assert_eq!(vue.hauteur(), h + rendu::HAUTEUR_BANDEAU);
+    assert!(
+        vue.octets()[(h * vue.largeur() * 4) as usize..]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[0] > 180)
+    );
+}

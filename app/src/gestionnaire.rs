@@ -207,6 +207,9 @@ enum Geste {
     Guides,
     Instant,
     Direct,
+    Exemple,
+    Relire,
+    Diffusion,
     Comparer,
     Copier,
     Glisser,
@@ -273,6 +276,8 @@ pub struct Gestionnaire {
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
+    relecture: Option<Box<crate::relecture::Atelier>>,
+    diffusion: Option<Box<crate::diffusion::Atelier>>,
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
@@ -353,6 +358,8 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             instant: None,
+            relecture: None,
+            diffusion: None,
             direct: None,
             recette: None,
             synthese: None,
@@ -673,6 +680,9 @@ impl Gestionnaire {
             }
             Geste::ToutChoisir
             | Geste::ModeOperatoire
+            | Geste::Relire
+            | Geste::Diffusion
+            | Geste::Exemple
             | Geste::Direct
             | Geste::Instant
             | Geste::Guides
@@ -703,6 +713,47 @@ impl Gestionnaire {
                 }
             }
             Geste::Direct => self.presenter(),
+            Geste::Diffusion => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else if self.choisies.len() > 2 {
+                    self.signaler(tr().diffusion.impossible);
+                } else {
+                    self.diffusion = Some(crate::diffusion::Atelier::bibliotheque(
+                        &self.configuration,
+                        self.bibliotheque.racine(),
+                        &self.choisies,
+                    ));
+                }
+            }
+            Geste::Relire | Geste::Exemple => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else {
+                    let etapes: Vec<_> = self
+                        .inventaire
+                        .iter()
+                        .flat_map(|inv| inv.captures.iter().rev())
+                        .filter(|f| self.choisies.contains(&f.visible))
+                        .map(|f| Etape::nouvelle(f.clone(), String::new()))
+                        .collect();
+                    if etapes.len() != self.choisies.len() {
+                        self.signaler(tr().instant.incomplet)
+                    } else if geste == Geste::Relire {
+                        self.relecture = Some(crate::relecture::Atelier::etapes(
+                            &self.configuration,
+                            String::new(),
+                            etapes,
+                        ));
+                    } else {
+                        self.instant = Some(crate::instant::Atelier::donnees(
+                            &self.configuration,
+                            String::new(),
+                            etapes,
+                        ))
+                    }
+                }
+            }
             Geste::Instant => {
                 if self.configuration.profils().confidentiel() {
                     self.signaler(tr().instant.confidentiel);
@@ -1166,6 +1217,24 @@ impl Gestionnaire {
         }
         match issue {
             Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Relire) => {
+                if let Some(g) = &self.mode_operatoire {
+                    self.relecture = Some(crate::relecture::Atelier::etapes(
+                        &self.configuration,
+                        g.titre.clone(),
+                        g.etapes.clone(),
+                    ));
+                }
+            }
+            Some(Issue::Exemple) => {
+                if let Some(g) = &self.mode_operatoire {
+                    self.instant = Some(crate::instant::Atelier::donnees(
+                        &self.configuration,
+                        g.titre.clone(),
+                        g.etapes.clone(),
+                    ));
+                }
+            }
             Some(Issue::Exporter) => {
                 let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
                 let demande = Demande::dossier(tr().mode_operatoire.choisir_le_dossier)
@@ -1281,6 +1350,8 @@ impl Gestionnaire {
                             .permis(libre && self.inventaire.is_some()),
                         chrome::Article::new(Icone::Viseur, tr().instant.titre).permis(libre),
                         chrome::Article::new(Icone::Ecran, tr().direct.titre).permis(libre),
+                        chrome::Article::new(Icone::MasquageAssiste, tr().exemple.titre)
+                            .permis(libre),
                     ],
                 )),
                 Element::Principal {
@@ -1315,6 +1386,7 @@ impl Gestionnaire {
                     4 => Geste::Guides,
                     5 => Geste::Instant,
                     6 => Geste::Direct,
+                    7 => Geste::Exemple,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -1996,6 +2068,28 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(a) = &mut self.relecture {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.relecture = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(a) = &mut self.diffusion {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.diffusion = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(a) = &mut self.instant {
             if self.fermer
                 || !egui::CentralPanel::default()
@@ -2672,6 +2766,14 @@ fn tuile(
                 gestes.push(Geste::Recette);
                 ui.close();
             }
+            if ui.button(tr().relecture.titre).clicked() {
+                gestes.push(Geste::Relire);
+                ui.close();
+            }
+            if ui.button(tr().diffusion.titre).clicked() {
+                gestes.push(Geste::Diffusion);
+                ui.close();
+            }
             if ui.button(tr().synthese.titre).clicked() {
                 gestes.push(Geste::Raccourcir);
                 ui.close();
@@ -2698,6 +2800,8 @@ fn tuile(
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
+                Some((tr().relecture.titre, Geste::Relire)),
+                Some((tr().diffusion.titre, Geste::Diffusion)),
                 Some((tr().synthese.titre, Geste::Raccourcir)),
                 Some((tr().extraction.titre, Geste::Extraire)),
                 Some((tr().recette.titre, Geste::Recette)),

@@ -18,7 +18,7 @@ fn bouton(ui: &mut egui::Ui, t: &str, permis: bool) -> bool {
 fn temps(ms: u64) -> String {
     (tr().instant.seconde)(ms)
 }
-fn rapport(rect: RectPx, origine: Pos2, k: f32) -> Rect {
+pub(super) fn rapport(rect: RectPx, origine: Pos2, k: f32) -> Rect {
     Rect::from_min_size(
         origine + Vec2::new(rect.x as f32, rect.y as f32) * k,
         Vec2::new(rect.largeur as f32, rect.hauteur as f32) * k,
@@ -49,6 +49,19 @@ impl Atelier {
         let j = apparence::jetons();
         ui.visuals_mut().selection.stroke.color = j.sur_accent;
         let mut retour = false;
+        if self.protege {
+            ui.horizontal_wrapped(|ui| {
+                retour = ui.button(format!("‹  {}", tr().exemple.titre)).clicked();
+                ui.heading(tr().demo.titre);
+            });
+            if !self.message.is_empty() {
+                ui.label(&self.message);
+            }
+            if !retour {
+                self.afficher_demo(ui, c)
+            }
+            return !retour;
+        }
         let presente = self.film.nombre() > 0;
         ui.horizontal_wrapped(|ui| {
             retour = ui
@@ -69,6 +82,9 @@ impl Atelier {
                         self.vue.origine = None
                     }
                 }
+            }
+            if presente && !self.protege && ui.button(tr().exemple.titre).clicked() {
+                self.serie_enregistree(c)
             }
             if (presente || self.cible.is_some()) && ui.button(t.effacer).clicked() {
                 *self = Self::nouveau(c);

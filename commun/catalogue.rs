@@ -273,7 +273,7 @@ impl Fichiers {
         };
         Ok((png, image))
     }
-    fn lecture(&self, stamp: &Stamp) -> Resultat<Releve> {
+    pub(crate) fn lecture(&self, stamp: &Stamp) -> Resultat<Releve> {
         let [_, texte, doc, visible] = &self.chemins;
         if stamp.0[2].is_none() {
             if stamp.0[0].is_some()

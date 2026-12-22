@@ -18,7 +18,7 @@ pub(super) fn dimensions(image: &ImageRvba, largeur: u32) -> [u32; 2] {
 pub(super) const HAUTEUR_BANDEAU: u32 = 36;
 
 fn hauteur(o: &Options, plan: &Plan) -> u32 {
-    if plan.ajout > 0 || !o.reperes.is_empty() {
+    if (o.exemples && o.grossissement > 100) || plan.ajout > 0 || !o.reperes.is_empty() {
         HAUTEUR_BANDEAU
     } else {
         0
@@ -190,6 +190,9 @@ pub(super) fn composer(
     let precedent = plan.vues[..index].iter().rev().find_map(|s| s.geste);
     let mut image = marqueurs(image, r, o, v, precedent)?;
     let mut mentions = vec![];
+    if o.exemples && r != cadre(i) {
+        mentions.push(tr().exemple.titre.into())
+    }
     if plan.ajout > 0 && v.indice == o.incident {
         mentions.push(format!(
             "{} +{}",

@@ -1,0 +1,53 @@
+{
+  "format": "capture-craft/retour",
+  "version": 1,
+  "revision": "46f6d4ee60f25b44179ef38cfe93935c0763f0ea3e5f0b1eda96bb4131e274bb",
+  "messages": [
+    {
+      "id": "bouton-01",
+      "parent": null,
+      "vue": 0,
+      "zone": [
+        220,
+        262,
+        151,
+        53
+      ],
+      "nature": "probleme",
+      "auteur": "Lou",
+      "texte": "Remonter le bouton Réserver de 12 pixels."
+    },
+    {
+      "id": "detail-01",
+      "parent": "bouton-01",
+      "vue": 0,
+      "zone": null,
+      "nature": "suggestion",
+      "auteur": "Noé",
+      "texte": "Garder la largeur du bouton."
+    },
+    {
+      "id": "billet-01",
+      "parent": null,
+      "vue": 0,
+      "zone": [
+        487,
+        187,
+        1,
+        1
+      ],
+      "nature": "question",
+      "auteur": "Noé",
+      "texte": "Peut-on conserver le tarif à droite ?"
+    },
+    {
+      "id": "avis-0001",
+      "parent": null,
+      "vue": 0,
+      "zone": null,
+      "nature": "blocage",
+      "auteur": "Morgan",
+      "texte": "Vérifier le trajet au clavier avant diffusion."
+    }
+  ]
+}
