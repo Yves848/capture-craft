@@ -147,5 +147,16 @@ pub fn composer(
     let image = ImageRvba::new(w, h + 32, pixels)
         .map_err(|_| Refus::Taille)?
         .avec_densite(i.densite());
-    annoter_direct(&image, &annotations).map_err(|_| Refus::Zone)
+    let rendu = annoter_direct(&image, &annotations).map_err(|_| Refus::Zone)?;
+    // Une copie réimportée peut déjà porter ce bandeau. N'enlever le doublon
+    // que si les deux bandes sont strictement identiques, pixel pour pixel.
+    let ligne = w as usize * 4;
+    let fin = h as usize * ligne;
+    let pixels = rendu.octets();
+    if h >= 32 && pixels[fin - 32 * ligne..fin] == pixels[fin..] {
+        return ImageRvba::new(w, h, pixels[..fin].to_vec())
+            .map(|im| im.avec_densite(i.densite()))
+            .map_err(|_| Refus::Taille);
+    }
+    Ok(rendu)
 }

@@ -262,6 +262,7 @@ pub struct Dictionnaire {
     entites: Vec<Donnee>,
     indices: HashMap<(Nature, String), Vec<usize>>,
     reserve: HashSet<String>,
+    identites: Vec<(String, String)>,
 }
 fn index(v: &Donnee) -> (Nature, String) {
     (
@@ -304,6 +305,38 @@ impl Dictionnaire {
                 }
             }
         }
+        // Écarter une identité pour toute la série, courriel compris. Un suffixe
+        // numérique ne doit jamais suffire à « changer » une personne réelle.
+        let racines: HashSet<_> = d
+            .reserve
+            .iter()
+            .map(|s| s.trim_end_matches(|c: char| c.is_ascii_digit()))
+            .collect();
+        let noms = [
+            "Camille Roy",
+            "Noé Vidal",
+            "Alex Lenoir",
+            "Lou Robin",
+            "Charlie Marin",
+            "Alix Rivière",
+            "Maël Blanc",
+            "Célia Costa",
+            "Nina Bernard",
+            "Hugo Petit",
+            "Jade Simon",
+            "Sacha Leroy",
+        ];
+        for tour in 0..noms.len() {
+            for (i, nom) in noms.iter().enumerate() {
+                let prenom = nom.split_once(' ').unwrap().0;
+                let famille = noms[(i + tour) % noms.len()].split_once(' ').unwrap().1;
+                let nom = format!("{prenom} {famille}");
+                if !racines.contains(cle(&nom).as_str()) {
+                    d.identites
+                        .push((nom, format!("{}.{}", cle(prenom), cle(famille))));
+                }
+            }
+        }
         d
     }
     pub fn contient_une_valeur(&self, s: &str) -> bool {
@@ -339,36 +372,29 @@ impl Dictionnaire {
         }
     }
     pub fn exemple(&self, i: usize, n: Nature, graine: usize) -> String {
-        let noms = [
-            "Camille Roy",
-            "Noé Vidal",
-            "Alex Lenoir",
-            "Lou Robin",
-            "Charlie Marin",
-            "Alix Rivière",
-            "Maël Blanc",
-            "Célia Costa",
-            "Nina Bernard",
-            "Hugo Petit",
-            "Jade Simon",
-            "Sacha Leroy",
-        ];
+        if matches!(n, Nature::Nom | Nature::Courriel) {
+            if self.identites.is_empty() {
+                return String::new();
+            }
+            let k = i + graine;
+            let (nom, adresse) = &self.identites[k % self.identites.len()];
+            let tour = k / self.identites.len();
+            let suffixe = if tour == 0 {
+                String::new()
+            } else {
+                format!("{}", tour + 1)
+            };
+            return if n == Nature::Nom {
+                format!("{nom}{suffixe}")
+            } else {
+                format!("{adresse}{suffixe}@example.org")
+            };
+        }
         let mut cycle = graine;
         loop {
             let k = i + cycle;
-            let nom = noms[k % noms.len()];
-            let suffixe = if k < noms.len() {
-                String::new()
-            } else {
-                format!("{}", k / noms.len() + 1)
-            };
             let v = match n {
-                Nature::Nom => format!("{nom}{suffixe}"),
-                Nature::Courriel => format!(
-                    "{}.{}{suffixe}@example.org",
-                    cle(nom.split_once(' ').unwrap().0),
-                    cle(nom.split_once(' ').unwrap().1)
-                ),
+                Nature::Nom | Nature::Courriel | Nature::Secret => return String::new(),
                 Nature::Telephone => format!(
                     "+1 202 555 01{:02}{}",
                     k % 100,
@@ -381,17 +407,11 @@ impl Dictionnaire {
                 Nature::Adresse => format!("{}, rue Exemple, 00000 Démo", 10 + k),
                 Nature::Reference => format!("EX-{:04}", 1200 + k),
                 Nature::Identifiant => format!("demo-{:03}", k + 1),
-                Nature::Secret => return String::new(),
             };
-            // Éviter aussi de reproduire le nom réel associé à un courriel.
-            if !(self.reserve.contains(&cle(&v))
-                || (matches!(n, Nature::Nom | Nature::Courriel)
-                    && self.reserve.contains(&cle(v.split('@').next().unwrap()))))
-            {
+            if !self.reserve.contains(&cle(&v)) {
                 return v;
             }
-            // Les indices de repli ne se superposent jamais à ceux d’une autre identité.
-            cycle += self.entites.len().max(noms.len());
+            cycle += self.entites.len().max(1);
         }
     }
 }
@@ -433,6 +453,20 @@ mod tests {
         assert_eq!(d.exemple(0, Nature::Nom, 0), "Camille Roy");
         assert_eq!(d.exemple(0, Nature::Courriel, 0), "camille.roy@example.org");
         assert_ne!(d.exemple(1, Nature::Nom, 0), d.exemple(1, Nature::Nom, 1));
+    }
+    #[test]
+    fn une_identite_presente_dans_la_source_est_exclue_meme_avec_un_suffixe() {
+        let m =
+            relever("Camille Roy · camille.roy@example.org · Noé Vidal · noe.vidal@example.org");
+        let d = Dictionnaire::nouveau(m.iter().map(|m| &m.donnee));
+        for graine in 0..300 {
+            let nom = d.exemple(0, Nature::Nom, graine);
+            let mail = d.exemple(0, Nature::Courriel, graine);
+            assert!(!d.contient_une_valeur(&nom), "{nom}");
+            assert!(!d.contient_une_valeur(&mail), "{mail}");
+            assert_eq!(cle(&nom), cle(mail.split('@').next().unwrap()));
+            assert_ne!(nom, d.exemple(1, Nature::Nom, graine));
+        }
     }
     #[test]
     fn un_homonyme_ne_choisit_pas_le_premier_courriel() {
@@ -520,6 +554,9 @@ mod tests {
         assert_eq!(a.octets(), b.octets());
         assert_eq!(a.pixel(7, 7), [21, 26, 42, 255]);
         assert_eq!(a.hauteur(), 112);
+        let reprise = composer(&a, &[], "Données d’exemple").unwrap();
+        assert_eq!(a.hauteur(), reprise.hauteur());
+        assert_eq!(a.octets(), reprise.octets());
         assert!(a.octets()[400 * 80 * 4..].contains(&255))
     }
 }
