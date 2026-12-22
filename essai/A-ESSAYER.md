@@ -6,6 +6,25 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Répercuter une correction · #267 à #278
+
+1. Copie le dossier `essai/diffusion` dans tes documents. Dans la bibliothèque,
+   sans sélection, ouvre **••• → Répercuter une correction**. Le billet de train
+   est déjà chargé. Choisis cette copie avec **Dossier des documents…**.
+2. Clique sur **Rechercher les usages**. À l’étape 3 de `achat.md`, compare
+   « Réserver » et « Choisir ma place ». Utilise la suggestion ou modifie
+   manuellement la légende et le texte alternatif. Coche ce seul usage.
+   Parcours `support.md`, puis `ticket-84.md`, qui doit rester figé.
+3. Vérifie le lot et coche le contrôle. Après création, ouvre `achat-v2.md`
+   à côté de l’original. Seule la révision pointe vers la nouvelle image.
+   Dans **Historique**, essaie le retrait. Recommence après avoir ajouté une
+   note dans la révision. Cette fois l’application doit préserver ta note.
+4. Ouvre `essai/capture.json` dans l’éditeur, puis **Répercuter une correction**
+   dans la palette d’actions. Vérifie les masques. Dépose une version avec
+   bordure à côté de la copie de `support.md` et copie le lien. Mémorise le
+   dossier, rappelle-le puis retire le favori. Prépare enfin un complément
+   pour GitLab, GitHub ou Jira. Aucune de ces opérations n’envoie le billet.
+
 ## Faire relire · #255 à #266
 
 1. Dans la bibliothèque, ouvre **•••** puis **Faire relire**. Sans sélection,

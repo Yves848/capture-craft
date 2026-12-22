@@ -385,6 +385,10 @@ impl Gestionnaire {
                                 self.faire(Geste::Relire);
                                 ui.close();
                             }
+                            if ui.button(tr().diffusion.titre).clicked() {
+                                self.faire(Geste::Diffusion);
+                                ui.close();
+                            }
                             if ui.button(tr().exemple.titre).clicked() {
                                 self.faire(Geste::Exemple);
                                 ui.close();

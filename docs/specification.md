@@ -249,6 +249,13 @@ mémoire. L'outil doit les deux.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Répercuter une correction](diffusion.md) en essai (#267 à #278). Le
+  dépôt d’une capture aplatie fournit un lien relatif ou un brouillon local
+  de ticket. L’analyse se limite au dossier autorisé. La lecture des vues
+  suggère des changements de libellés à vérifier pour chaque occurrence.
+  Les révisions confirmées gardent les originaux et les preuves en place.
+  Le journal privé contrôle le retrait d’un lot encore intact et sans nouvel
+  usage Markdown reconnu dans le dossier.
 - [Faire relire](relecture.md) en essai (#255 à #266). Le dossier privé
   conserve les versions et les arbitrages. Un lecteur HTML autonome porte les
   rendus actuels contrôlés. Les retours contiennent des messages ancrés à une

@@ -432,6 +432,7 @@ pub struct Appli {
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
     relecture: Option<Box<crate::relecture::Atelier>>,
+    diffusion: Option<Box<crate::diffusion::Atelier>>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
@@ -551,6 +552,7 @@ impl Appli {
             recette: None,
             synthese: None,
             relecture: None,
+            diffusion: None,
             extraction: None,
             studio: None,
             actualisation: None,
@@ -798,6 +800,7 @@ impl Appli {
                 self.recette = None;
                 self.synthese = None;
                 self.relecture = None;
+                self.diffusion = None;
                 self.extraction = None;
                 self.studio = None;
                 self.garde_catalogue = None;
@@ -2025,6 +2028,8 @@ impl Appli {
                                 .permis(ouverte && !self.confidentielle()),
                             chrome::Article::new(Icone::Images, tr().relecture.titre)
                                 .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Images, tr().diffusion.titre)
+                                .permis(ouverte && !self.confidentielle()),
                         ],
                     )))],
                 }),
@@ -3151,6 +3156,20 @@ impl Appli {
                     && let Some(c) = &self.capture
                 {
                     self.relecture = Some(crate::relecture::Atelier::editeur(
+                        &self.configuration,
+                        c.edition.document().clone(),
+                        c.ouvert.origine.clone(),
+                    ));
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 16,
+            } => {
+                if !self.confidentielle()
+                    && let Some(c) = &self.capture
+                {
+                    self.diffusion = Some(crate::diffusion::Atelier::editeur(
                         &self.configuration,
                         c.edition.document().clone(),
                         c.ouvert.origine.clone(),
@@ -5267,6 +5286,7 @@ impl Appli {
         }
         if self.confidentielle() {
             self.relecture = None;
+            self.diffusion = None;
         }
         if let Some(a) = &mut self.relecture {
             if !egui::CentralPanel::default()
@@ -5274,6 +5294,16 @@ impl Appli {
                 .inner
             {
                 self.relecture = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(a) = &mut self.diffusion {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.diffusion = None;
                 ctx.request_repaint();
             }
             return !self.fermer;

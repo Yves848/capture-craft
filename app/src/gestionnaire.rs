@@ -209,6 +209,7 @@ enum Geste {
     Direct,
     Exemple,
     Relire,
+    Diffusion,
     Comparer,
     Copier,
     Glisser,
@@ -276,6 +277,7 @@ pub struct Gestionnaire {
     direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
     relecture: Option<Box<crate::relecture::Atelier>>,
+    diffusion: Option<Box<crate::diffusion::Atelier>>,
     pub(crate) recette: Option<crate::recette::Atelier>,
     synthese: Option<crate::synthese::Atelier>,
     extraction: Option<crate::extraction::Atelier>,
@@ -357,6 +359,7 @@ impl Gestionnaire {
             mode_operatoire: None,
             instant: None,
             relecture: None,
+            diffusion: None,
             direct: None,
             recette: None,
             synthese: None,
@@ -678,6 +681,7 @@ impl Gestionnaire {
             Geste::ToutChoisir
             | Geste::ModeOperatoire
             | Geste::Relire
+            | Geste::Diffusion
             | Geste::Exemple
             | Geste::Direct
             | Geste::Instant
@@ -709,6 +713,19 @@ impl Gestionnaire {
                 }
             }
             Geste::Direct => self.presenter(),
+            Geste::Diffusion => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else if self.choisies.len() > 2 {
+                    self.signaler(tr().diffusion.impossible);
+                } else {
+                    self.diffusion = Some(crate::diffusion::Atelier::bibliotheque(
+                        &self.configuration,
+                        self.bibliotheque.racine(),
+                        &self.choisies,
+                    ));
+                }
+            }
             Geste::Relire | Geste::Exemple => {
                 if self.configuration.profils().confidentiel() {
                     self.signaler(tr().instant.confidentiel);
@@ -2062,6 +2079,17 @@ impl Gestionnaire {
             }
             return !self.fermer;
         }
+        if let Some(a) = &mut self.diffusion {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.diffusion = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         if let Some(a) = &mut self.instant {
             if self.fermer
                 || !egui::CentralPanel::default()
@@ -2742,6 +2770,10 @@ fn tuile(
                 gestes.push(Geste::Relire);
                 ui.close();
             }
+            if ui.button(tr().diffusion.titre).clicked() {
+                gestes.push(Geste::Diffusion);
+                ui.close();
+            }
             if ui.button(tr().synthese.titre).clicked() {
                 gestes.push(Geste::Raccourcir);
                 ui.close();
@@ -2769,6 +2801,7 @@ fn tuile(
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
                 Some((tr().studio.titre, Geste::Studio)),
                 Some((tr().relecture.titre, Geste::Relire)),
+                Some((tr().diffusion.titre, Geste::Diffusion)),
                 Some((tr().synthese.titre, Geste::Raccourcir)),
                 Some((tr().extraction.titre, Geste::Extraire)),
                 Some((tr().recette.titre, Geste::Recette)),

@@ -50,6 +50,7 @@ cp essai/capture.png essai/capture.json essai/illustration.json essai/maquette.j
 cp essai/instant.json essai/exemples.json essai/relecture.json essai/retour.json essai/extraction.json essai/extraits.json essai/modele-extrait.json "$sortie/essai/"
 cp -R essai/commandes "$sortie/essai/"
 cp -R essai/recette "$sortie/essai/"
+cp -R essai/diffusion "$sortie/essai/"
 cp -R skills "$sortie/skills"
 
 # L'icône de l'éditeur Windows est une ressource que build.rs fait lier : un éditeur de

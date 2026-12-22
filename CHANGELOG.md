@@ -7,6 +7,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Répercuter une correction** retrouve les captures réutilisées dans tes
+  articles Markdown, rapproche les libellés de leurs légendes et crée des
+  révisions pour les seuls usages validés. Dépose un PNG avec son lien,
+  garde tes dossiers favoris et prépare des pièces jointes pour GitLab,
+  GitHub ou Jira. L’historique permet de retirer un lot encore intact
+  ([manuel](docs/diffusion.md), #267 à #278).
 - **Faire relire** rassemble les avis sur une capture, un guide ou des
   variantes de maquette. La page autonome fonctionne hors ligne. Les retours
   se réunissent dans un dossier privé. Compare les versions, vérifie les

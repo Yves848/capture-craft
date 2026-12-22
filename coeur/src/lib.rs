@@ -43,6 +43,7 @@ mod couleur;
 pub mod defilement;
 mod detachement;
 mod detourage;
+pub mod diffusion;
 mod document;
 mod erreur;
 mod etape;

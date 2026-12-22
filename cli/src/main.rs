@@ -17,6 +17,7 @@ mod bibliotheque;
 #[path = "../../commun/catalogue.rs"]
 mod catalogue;
 mod comparer;
+mod diffusion;
 mod extraire;
 mod guide;
 mod illustrer;
@@ -120,6 +121,13 @@ USAGE
         Lecture locale et simulation sans écriture. Seul classer --appliquer écrit.
         Codes 0 complet, 1 refus, 2 arguments, 3 partiel. Voir ccraft aide bibliotheque.
 
+    ccraft diffusion deposer SOURCE DOCUMENT.md --texte DESCRIPTION [--confirmer VISA]
+    ccraft diffusion ticket SOURCE DOSSIER --texte DESCRIPTION --cible gitlab|github|jira [--complement]
+    ccraft diffusion examiner AVANT APRES DOSSIER [--ocr LANGUE] [--details]
+    ccraft diffusion actualiser AVANT APRES DOSSIER --choix NUMEROS [--confirmer VISA]
+    ccraft diffusion historique DOSSIER
+    ccraft diffusion annuler DOSSIER LOT [--confirmer VISA]
+        Exports locaux et révisions. Voir ccraft aide diffusion.
     ccraft relecture preparer SOURCE... --sortie PROJET.json
     ccraft relecture verifier PROJET.json
     ccraft relecture importer PROJET.json RETOUR.json... --sortie NOUVEAU.json
@@ -180,6 +188,7 @@ USAGE
         celui du fichier de configuration, filigrane compris.
 
     ccraft aide bibliotheque
+    ccraft aide diffusion
     ccraft aide relecture
     ccraft aide raccourcir
     ccraft aide extraction
@@ -217,6 +226,9 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.first().is_some_and(|c| c == "bibliotheque") {
         return bibliotheque::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "diffusion") {
+        return diffusion::lancer(&arguments[1..]);
     }
     if arguments.first().is_some_and(|c| c == "relecture") {
         return relecture::lancer(&arguments[1..]);
@@ -408,6 +420,9 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 fn aide(suite: &[String]) -> Result<String, Echec> {
     let (fichier, texte) = match suite {
         [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "diffusion" => {
+            ("diffusion.md", include_str!("../../docs/diffusion.md"))
+        }
         [sujet] if sujet == "relecture" => {
             ("relecture.md", include_str!("../../docs/relecture.md"))
         }
@@ -425,7 +440,7 @@ fn aide(suite: &[String]) -> Result<String, Echec> {
         [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
         _ => {
             return Err(Echec::Usage(format!(
-                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir », « relecture » ou « extraction » — reçu : {}",
+                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir », « relecture », « diffusion » ou « extraction » — reçu : {}",
                 suite.join(" ")
             )));
         }

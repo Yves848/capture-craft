@@ -44,6 +44,7 @@ mod configuration;
 mod copie;
 mod defilement;
 mod dialogues;
+mod diffusion;
 mod disque;
 mod epingle;
 mod extraction;

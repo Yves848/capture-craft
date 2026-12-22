@@ -529,6 +529,33 @@ Le code 1 signale un refus, le code 2 une erreur de syntaxe. Ne contourne jamais
 une loupe ou des repères bloqués. Donne un dossier existant et neuf à `--sortie`.
 Partage seulement les PNG numérotés.
 
+## Déposer une image et répercuter une correction
+
+Lis `ccraft aide diffusion`. Demande le dossier à examiner et limite-toi à ce
+périmètre. Utilise le document protégé ou un PNG autonome déjà contrôlé.
+L’examen est local. Ajoute `--ocr fra` seulement si Tesseract et le français
+sont disponibles. Les numéros dépendent de l’examen courant. `--details`
+révèle les chemins relatifs et parfois le texte entier des révisions.
+N’envoie pas ces réponses à un tiers.
+
+```sh
+ccraft aide diffusion
+ccraft diffusion examiner essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --details
+ccraft diffusion actualiser essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --choix 1 --ancien Réserver --nouveau "Choisir ma place" --details
+ccraft diffusion deposer essai/capture.json essai/diffusion/support.md --nom commande --texte "État de la commande" --style cadre --details
+ccraft diffusion ticket essai/diffusion/correction.png essai/diffusion --texte "Choisir ma place" --cible gitlab --complement --details
+ccraft diffusion historique essai/diffusion
+ccraft diffusion annuler essai/diffusion LOT
+```
+
+Présente les images, textes et noms de sortie avant l’accord. Demande quelles
+occurrences conserver, lesquelles réviser et lesquelles rattacher explicitement
+avec `--rattacher`. Laisse les preuves figées et propose un complément local
+séparé. Répète la commande approuvée avec `--confirmer VISA` en reprenant
+`confirmation` de la simulation. Pour un retrait, utilise le véritable identifiant
+`lot` et demande un accord distinct. À tout refus, vérifie les changements
+extérieurs et refais l’aperçu. Ne publie rien sur la forge.
+
 ## Faire relire une série hors ligne
 
 Lis `ccraft aide relecture`. Présente les rendus et les textes au demandeur avant
