@@ -110,7 +110,7 @@ static MOTIFS: LazyLock<Vec<(Nature, Regex)>> = LazyLock::new(|| {
     (Nature::Adresse,r"(?i)\b\d{1,5}[, ]+((rue|place|avenue|av\.|boulevard|bd|chemin|allée|impasse|route|quai)\s+(\p{L}[\p{L}’'\-]*\s*){1,5}|([\p{L}.'-]+\s+){1,4}(street|road|avenue|lane|drive|blvd|st\.|rd\.))([, ]+\d{4,5}\s+[\p{L}-]+)?"),
     (Nature::Reference,r"(?i)\b(?:[a-z]{2,10}[-_/]\d[\w\-/]*|(?:ref|réf|invoice|commande|order|facture|ticket)\.?[ #:°-]*[a-z]*\d[\w\-/]*)\b|#\d{3,}"),
     (Nature::Identifiant,r"(?i)(?:\b(?:matricule|id|uid|login|identifiant|username|user id)(?:\s*[:=#-]\s*|\s+)[\w.\-]+|@[\w.\-]{2,}|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b)"),
-    (Nature::Nom,r"\b(?:\p{Lu}[\p{L}’'-]+|\p{Lu}\.)\s+(?:(?:de|du|van|von|des|la)\s+){0,2}\p{Lu}[\p{L}’'-]+\b"),
+    (Nature::Nom,r"\b(?:\p{Lu}[\p{L}’'-]+|\p{Lu}\.)(?:\s+(?:(?:de|du|van|von|des|la)\s+){0,2}\p{Lu}[\p{L}’'-]+){1,5}\b"),
 ].into_iter().map(|(n,r)|(n,Regex::new(r).unwrap())).collect()
 });
 
@@ -123,20 +123,60 @@ pub fn relever(s: &str) -> Vec<Mention> {
 /// Deuxième passe sur la série. Un nom déjà repéré dans une vue est
 /// recherché aussi dans les autres vues et les textes écrits en minuscules.
 #[derive(Default)]
-pub struct Connus(Option<Regex>);
+pub struct Connus {
+    noms: HashSet<String>,
+    adresses: HashSet<String>,
+}
 impl Connus {
     pub fn de<'a>(donnees: impl IntoIterator<Item = &'a Donnee>) -> Self {
-        let valeurs: HashSet<_> = donnees
-            .into_iter()
-            .filter(|d| d.nature == Nature::Nom && !d.valeur.is_empty())
-            .map(|d| regex::escape(&d.valeur))
-            .collect();
-        if valeurs.is_empty() {
-            return Self::default();
+        let mut d = Self::default();
+        for v in donnees {
+            match v.nature {
+                Nature::Nom => {
+                    d.noms.insert(cle(&v.valeur));
+                }
+                Nature::Courriel => {
+                    d.adresses.insert(cle(v.valeur.split('@').next().unwrap()));
+                }
+                _ => {}
+            }
         }
-        let mut noms = valeurs.into_iter().collect::<Vec<_>>();
-        noms.sort_by_key(|s| std::cmp::Reverse(s.len()));
-        Self(Regex::new(&format!(r"(?i)\b(?:{})\b", noms.join("|"))).ok())
+        d
+    }
+    /// Les mots de « Compte de Camille Roy » se chevauchent avec un nom
+    /// possible. Chercher toutes les positions, en ignorant accents et casse.
+    /// Préférer un courriel concordant, puis les noms courts déjà rencontrés.
+    fn personnes(&self, s: &str) -> Vec<Range<usize>> {
+        if self.noms.is_empty() && self.adresses.is_empty() {
+            return vec![];
+        }
+        static MOT: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"\b\p{L}[\p{L}’'-]*\.?").unwrap());
+        let mots: Vec<_> = MOT.find_iter(s).collect();
+        let mut candidats = vec![];
+        for (i, premier) in mots.iter().enumerate() {
+            let mut k = cle(premier.as_str());
+            for j in i + 1..(i + 6).min(mots.len()) {
+                let avant = &s[mots[j - 1].end()..mots[j].start()];
+                if avant.is_empty() || !avant.chars().all(char::is_whitespace) {
+                    break;
+                }
+                k.push_str(&cle(mots[j].as_str()));
+                let mail = self.adresses.contains(&k);
+                if mail || self.noms.contains(&k) {
+                    let fin = mots[j].end() - usize::from(mots[j].as_str().ends_with('.'));
+                    candidats.push((!mail, j - i, premier.start()..fin));
+                }
+            }
+        }
+        candidats.sort_by_key(|(sans_mail, n, _)| (*sans_mail, *n));
+        let mut ranges: Vec<Range<usize>> = vec![];
+        for (_, _, r) in candidats {
+            if !ranges.iter().any(|a| a.start < r.end && r.start < a.end) {
+                ranges.push(r)
+            }
+        }
+        ranges
     }
     pub fn mentions(&self, s: &str) -> Vec<Mention> {
         let o = Observation {
@@ -155,9 +195,16 @@ impl Connus {
                 m.push((r.start()..r.start() + r.as_str().trim_end().len(), *n))
             }
         }
-        if let Some(re) = &self.0 {
-            m.extend(re.find_iter(s).map(|v| (v.range(), Nature::Nom)));
-        }
+        let noms = self.personnes(s);
+        // Une fin de nom déjà reconnue prime sur le verbe ou le libellé
+        // en tête de phrase. Ne jamais retrancher un suffixe non identifié.
+        m.retain(|(r, n)| {
+            *n != Nature::Nom
+                || !noms
+                    .iter()
+                    .any(|p| r.start <= p.start && p.start < r.end && r.end <= p.end)
+        });
+        m.extend(noms.into_iter().map(|r| (r, Nature::Nom)));
         m.sort_by_key(|(r, _)| r.start);
         let mut resultat: Vec<Mention> = vec![];
         for (plage, nature) in m {
@@ -419,6 +466,28 @@ impl Dictionnaire {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn un_libelle_ne_doit_pas_emporter_le_prenom_et_laisser_le_nom() {
+        let essais = [
+            ("Compte de Camille Roy", "Camille Roy"),
+            ("Contacter Noe Vidal", "Noe Vidal"),
+            ("Contact noé vidal.", "noé vidal"),
+            ("Client Camille Roy", "Camille Roy"),
+        ];
+        let emails = relever("noe.vidal@example.org · camille.roy@example.org");
+        for (s, nom) in essais {
+            let m = relever(s);
+            let d = Connus::de(m.iter().chain(&emails).map(|m| &m.donnee));
+            let x = d.mentions(s);
+            assert_eq!(x.len(), 1, "{x:?}");
+            assert_eq!(x[0].donnee.valeur, nom);
+            assert_eq!(x[0].donnee.nature, Nature::Nom);
+        }
+        assert_eq!(
+            relever("Contacter Noe Vidal")[0].donnee.valeur,
+            "Contacter Noe Vidal"
+        )
+    }
     #[test]
     fn six_familles_et_secrets_dans_le_texte() {
         for (nature, s) in [

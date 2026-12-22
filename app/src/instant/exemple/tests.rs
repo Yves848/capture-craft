@@ -205,3 +205,27 @@ fn la_grille_livree_ne_charge_que_des_modes() {
     );
     assert_eq!(s.politique.regles.modes[1], Mode::Exemple);
 }
+
+// Phrases de test saisies dans le guide, indépendamment de la langue de l’interface.
+#[cfg(test)]
+#[test]
+fn une_majuscule_en_debut_de_phrase_ne_decale_pas_le_nom() {
+    let (_d, _c, mut s) = essai("phrase");
+    let noms = &tr().exemple;
+    s.titre = Champ::de(format!("Compte de {}", noms.lea));
+    s.vues[0].legende = Champ::de(format!("Contacter {}", noms.louis));
+    s.relever();
+    assert_eq!(s.titre.mentions[0].donnee.valeur, noms.lea);
+    assert_eq!(s.vues[0].legende.mentions[0].donnee.valeur, noms.louis);
+    assert!(
+        s.titre
+            .protege(&s.politique)
+            .ends_with(&s.politique.dico.exemple(0, Nature::Nom, 0))
+    );
+    assert!(
+        s.vues[0]
+            .legende
+            .protege(&s.politique)
+            .ends_with(&s.politique.dico.exemple(1, Nature::Nom, 0))
+    );
+}
