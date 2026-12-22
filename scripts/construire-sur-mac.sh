@@ -180,7 +180,10 @@ tar -C "$local" -cf - A-ESSAYER.md attendu signer.sh | ssh "$hote" "
   sh \"\$c/scripts/assembler-app-macos.sh\" \"\$c/target/release/capture-craft\" \\
     \"\$dest/Capture-Craft.app\" \"$version\" \"$commit\" essai
   cp \"\$c/target/release/ccraft\" \"\$dest/macos/\"
-  cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$c/essai/configuration.json\" \"\$dest/essai/\"
+  cp \"\$c/essai/capture.png\" \"\$c/essai/capture.json\" \"\$c/essai/illustration.json\" \"\$c/essai/maquette.json\" \"\$c/essai/configuration.json\" \"\$c/essai/studio.json\" \"\$c/essai/studio-en.png\" \"\$c/essai/studio-fr.png\" \"\$c/essai/filtres-bibliotheque.json\" \"\$c/essai/classement.json\" \"\$c/essai/regles.json\" \"\$c/essai/inspection.gitlab-ci.yml\" \"\$c/essai/comparaison.gitlab-ci.yml\" \"\$dest/essai/\"
+  cp \"\$c/essai/instant.json\" \"\$c/essai/extraction.json\" \"\$c/essai/extraits.json\" \"\$c/essai/modele-extrait.json\" \"\$dest/essai/\"
+  cp -R \"\$c/essai/commandes\" \"\$dest/essai/\"
+  cp -R \"\$c/essai/recette\" \"\$dest/essai/\"
   cp -R \"\$c/skills\" \"\$dest/skills\"
   sh \"\$dest/signer.sh\" \"\$dest/Capture-Craft.app\"
   rm \"\$dest/signer.sh\"

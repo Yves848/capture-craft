@@ -8,6 +8,7 @@
 //! tournent que sur les machines d'Yves. Chacune rend donc la raison de ce qui échoue,
 //! plutôt qu'un résultat plausible.
 
+pub mod ciblee;
 pub mod factice;
 pub mod geometrie;
 pub mod hdr;

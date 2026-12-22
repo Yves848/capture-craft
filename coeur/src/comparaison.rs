@@ -1,0 +1,850 @@
+//! Comparer des images déjà aplaties. Toutes les zones et tous les comptes
+//! restent dans les pixels de la référence, indépendamment de la vue.
+
+use crate::{
+    Alignement, Annotation, Couleur, Document, Graisse, ImageRvba, OrigineChargee, Point, Rect,
+    RectPx, Trace,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Regle {
+    #[default]
+    Standard,
+    Stricte,
+    Ignoree,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Zone {
+    pub regle: Regle,
+    pub cadre: RectPx,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Calage {
+    #[default]
+    Aucun,
+    Automatique,
+    Manuel {
+        dx: i32,
+        dy: i32,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Regles {
+    pub seuil_pourcent: f64,
+    pub zones: Vec<Zone>,
+    pub calage: Calage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Identique,
+    AccepteAvecEcarts,
+    Regression,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Transformation {
+    /// Décalage de la candidate par rapport à la référence après mise à l'échelle.
+    pub dx: i32,
+    pub dy: i32,
+    pub reechelonnee: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ecart {
+    pub cadre: RectPx,
+    pub pixels: u64,
+    pub strict: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bilan {
+    pub verdict: Verdict,
+    pub avant: [u32; 2],
+    pub apres: [u32; 2],
+    pub transformation: Transformation,
+    pub compares: u64,
+    pub differents: u64,
+    pub ignores: u64,
+    pub sans_correspondance: u64,
+    pub pourcentage: f64,
+    pub seuil_pourcent: f64,
+    pub zones_en_ecart: Vec<usize>,
+    pub regions: Vec<Ecart>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Refus {
+    Dimensions,
+    Seuil,
+    Zone,
+    Conflit,
+    SurfaceVide,
+    CalageIncertain,
+    ZoneStricteIncomparable,
+    TropDeRegions,
+    TropGrand,
+}
+
+impl std::fmt::Display for Refus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Dimensions => {
+                "dimensions incompatibles, vérifier la zone de capture et la densité"
+            }
+            Self::Seuil => "le seuil doit être compris entre 0 et 100 %",
+            Self::Zone => "zone vide ou hors de la référence",
+            Self::Conflit => "une exclusion recouvre une zone stricte",
+            Self::SurfaceVide => "aucun pixel comparable",
+            Self::CalageIncertain => "alignement ambigu ou recouvrement insuffisant",
+            Self::ZoneStricteIncomparable => {
+                "la zone stricte exige des pixels correspondants sans rééchantillonnage"
+            }
+            Self::TropDeRegions => "trop de régions distinctes, vérifier le cadrage",
+            Self::TropGrand => "image trop grande pour cette opération",
+        })
+    }
+}
+impl std::error::Error for Refus {}
+
+pub fn dimensions(image: &ImageRvba) -> [u32; 2] {
+    [image.largeur(), image.hauteur()]
+}
+
+fn bornes(r: RectPx) -> (u32, u32) {
+    (r.x.saturating_add(r.largeur), r.y.saturating_add(r.hauteur))
+}
+
+fn verifier_zone(r: RectPx, [l, h]: [u32; 2]) -> Result<(), Refus> {
+    let (x, y) = bornes(r);
+    if r.largeur == 0 || r.hauteur == 0 || x > l || y > h {
+        Err(Refus::Zone)
+    } else {
+        Ok(())
+    }
+}
+
+fn intersectent(a: RectPx, b: RectPx) -> bool {
+    let (ax, ay) = bornes(a);
+    let (bx, by) = bornes(b);
+    a.x < bx && a.y < by && b.x < ax && b.y < ay
+}
+
+impl Regles {
+    pub fn verifier(&self, taille: [u32; 2]) -> Result<(), Refus> {
+        if !(0.0..=100.0).contains(&self.seuil_pourcent) {
+            return Err(Refus::Seuil);
+        }
+        if self.zones.len() > 256 {
+            return Err(Refus::Zone);
+        }
+        for z in &self.zones {
+            verifier_zone(z.cadre, taille)?;
+            if z.regle == Regle::Stricte
+                && self
+                    .zones
+                    .iter()
+                    .any(|a| a.regle == Regle::Ignoree && intersectent(a.cadre, z.cadre))
+            {
+                return Err(Refus::Conflit);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn couleur(image: &ImageRvba, x: u32, y: u32) -> [u8; 4] {
+    let p = image.pixel(x, y);
+    if p[3] == 0 { [0; 4] } else { p }
+}
+
+pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refus> {
+    let mut pixels = Vec::with_capacity(l as usize * h as usize * 4);
+    // Seuls les rapports entiers 1:2 et 2:1 confirmés par les densités
+    // sont acceptés. En réduction, moyenne prémultipliée par l'alpha.
+    for y in 0..h {
+        for x in 0..l {
+            if b.largeur() < l {
+                pixels.extend_from_slice(&couleur(b, x / 2, y / 2));
+            } else {
+                let mut sommes = [0u32; 4];
+                for j in 0..2 {
+                    for i in 0..2 {
+                        let p = b.pixel(x * 2 + i, y * 2 + j);
+                        for c in 0..3 {
+                            sommes[c] += u32::from(p[c]) * u32::from(p[3]);
+                        }
+                        sommes[3] += u32::from(p[3]);
+                    }
+                }
+                let a = sommes[3].max(1);
+                for s in &sommes[..3] {
+                    pixels.push(((s + a / 2) / a) as u8);
+                }
+                pixels.push(((sommes[3] + 2) / 4) as u8);
+            }
+        }
+    }
+    ImageRvba::new(l, h, pixels).map_err(|_| Refus::Dimensions)
+}
+
+/// Un déplacement global doit expliquer des détails répartis sur l'image.
+/// L'égalité à l'origine reste le choix par défaut quand seul un objet bouge.
+fn translation(a: &ImageRvba, b: &ImageRvba, zones: &[Zone]) -> Result<(i32, i32), Refus> {
+    let [l, h] = dimensions(a);
+    let rayon = 32.min(l.min(h) / 5);
+    if rayon == 0 {
+        return Ok((0, 0));
+    }
+    let mut points = Vec::new();
+    let pas = (l.max(h) / 160).max(1) as usize;
+    for y in (1..h).step_by(pas) {
+        for x in (1..l).step_by(pas) {
+            let p = couleur(a, x, y);
+            if p == couleur(a, x - 1, y) && p == couleur(a, x, y - 1) {
+                continue;
+            }
+            if !zones.iter().any(|z| {
+                z.regle == Regle::Ignoree
+                    && intersectent(
+                        z.cadre,
+                        RectPx {
+                            x,
+                            y,
+                            largeur: 1,
+                            hauteur: 1,
+                        },
+                    )
+            }) {
+                points.push((x, y, p));
+            }
+        }
+    }
+    if points.len() < 8 {
+        return Ok((0, 0));
+    }
+    let echantillon: Vec<_> = points
+        .iter()
+        .step_by(points.len().div_ceil(1024))
+        .copied()
+        .collect();
+    let score = |dx: i32, dy: i32| {
+        let mut bonnes = 0;
+        let mut secteurs = 0u8;
+        for &(x, y, p) in &echantillon {
+            if let (Some(bx), Some(by)) = (x.checked_add_signed(dx), y.checked_add_signed(dy))
+                && bx < l
+                && by < h
+                && couleur(b, bx, by) == p
+            {
+                bonnes += 1usize;
+                secteurs |= 1 << (u8::from(x >= l / 2) + 2 * u8::from(y >= h / 2));
+            }
+        }
+        (bonnes, secteurs.count_ones())
+    };
+    let initial = score(0, 0).0;
+    if initial == echantillon.len() {
+        return Ok((0, 0));
+    }
+    let mut mieux = (initial, 0, 0, 0);
+    let mut second = 0;
+    let r = rayon as i32;
+    for dy in -r..=r {
+        for dx in -r..=r {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let (n, secteurs) = score(dx, dy);
+            if n > mieux.0 {
+                second = mieux.0;
+                mieux = (n, dx, dy, secteurs);
+            } else {
+                second = second.max(n)
+            }
+        }
+    }
+    if mieux.0 <= initial + echantillon.len() / 5 || mieux.3 < 2 {
+        return Ok((0, 0));
+    }
+    if mieux.0 * 4 < echantillon.len() * 3 || mieux.0 <= second + echantillon.len() / 100 {
+        return Err(Refus::CalageIncertain);
+    }
+    Ok((mieux.1, mieux.2))
+}
+
+pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, Refus> {
+    let avant = dimensions(a);
+    let apres = dimensions(b);
+    regles.verifier(avant)?;
+    let [l, h] = avant;
+    let n = u64::from(l) * u64::from(h);
+    if n > 100_000_000 {
+        return Err(Refus::TropGrand);
+    }
+    let reechelonnee = avant != apres;
+    let ramenee;
+    let b = if reechelonnee {
+        let [lb, hb] = apres;
+        let rapport = lb as f64 / l as f64;
+        if regles.calage != Calage::Automatique
+            || (rapport != 2. && rapport != 0.5)
+            || hb as f64 / h as f64 != rapport
+            || !a
+                .densite()
+                .zip(b.densite())
+                .is_some_and(|(da, db)| (db.ppp() / da.ppp() - rapport).abs() < 0.01)
+        {
+            return Err(Refus::Dimensions);
+        }
+        ramenee = ramener(b, avant)?;
+        &ramenee
+    } else {
+        b
+    };
+    let (dx, dy) = match regles.calage {
+        Calage::Aucun => (0, 0),
+        Calage::Automatique => translation(a, b, &regles.zones)?,
+        Calage::Manuel { dx, dy } => (dx, dy),
+    };
+    let transformation = Transformation {
+        dx,
+        dy,
+        reechelonnee,
+    };
+    let intersection = RectPx {
+        x: dx.saturating_neg().max(0) as u32,
+        y: dy.saturating_neg().max(0) as u32,
+        largeur: l.saturating_sub(dx.unsigned_abs()),
+        hauteur: h.saturating_sub(dy.unsigned_abs()),
+    };
+    let commun = u64::from(intersection.largeur) * u64::from(intersection.hauteur);
+    if commun == 0 {
+        return Err(Refus::SurfaceVide);
+    }
+    if commun * 2 < n {
+        return Err(Refus::CalageIncertain);
+    }
+    let (droite, bas) = bornes(intersection);
+    let mut carte = vec![0u8; n as usize];
+    let mut ignores = 0u64;
+    for zone in &regles.zones {
+        let r = zone.cadre;
+        let (x1, y1) = bornes(r);
+        let valeur = match zone.regle {
+            Regle::Standard => continue,
+            Regle::Stricte => {
+                if reechelonnee
+                    || r.x < intersection.x
+                    || r.y < intersection.y
+                    || x1 > droite
+                    || y1 > bas
+                {
+                    return Err(Refus::ZoneStricteIncomparable);
+                }
+                2
+            }
+            Regle::Ignoree => 1,
+        };
+        for y in r.y..y1 {
+            carte[(y * l + r.x) as usize..(y * l + x1) as usize].fill(valeur);
+        }
+    }
+    let mut differents = 0u64;
+    let mut strict = false;
+    for y in intersection.y..bas {
+        for x in intersection.x..droite {
+            let cell = &mut carte[(y * l + x) as usize];
+            if *cell == 1 {
+                ignores += 1;
+                continue;
+            }
+            if couleur(a, x, y)
+                != couleur(
+                    b,
+                    x.checked_add_signed(dx).unwrap(),
+                    y.checked_add_signed(dy).unwrap(),
+                )
+            {
+                strict |= *cell == 2;
+                *cell |= 4;
+                differents += 1;
+            }
+        }
+    }
+    let compares = commun - ignores;
+    if compares == 0 {
+        return Err(Refus::SurfaceVide);
+    }
+    let pourcentage = differents as f64 * 100. / compares as f64;
+    let verdict = if strict || pourcentage > regles.seuil_pourcent {
+        Verdict::Regression
+    } else if differents == 0 && transformation == Transformation::default() {
+        Verdict::Identique
+    } else {
+        Verdict::AccepteAvecEcarts
+    };
+    let zones_en_ecart = regles
+        .zones
+        .iter()
+        .enumerate()
+        .filter_map(|(i, z)| {
+            let r = z.cadre;
+            let (x1, y1) = bornes(r);
+            (r.y..y1)
+                .any(|y| {
+                    carte[(y * l + r.x) as usize..(y * l + x1) as usize]
+                        .iter()
+                        .any(|v| v & 4 != 0)
+                })
+                .then_some(i)
+        })
+        .collect();
+    let regions = regions(&mut carte, l, h)?;
+    Ok(Bilan {
+        verdict,
+        avant,
+        apres,
+        transformation,
+        compares,
+        differents,
+        ignores,
+        sans_correspondance: n - commun,
+        pourcentage,
+        seuil_pourcent: regles.seuil_pourcent,
+        zones_en_ecart,
+        regions,
+    })
+}
+
+fn regions(carte: &mut [u8], l: u32, h: u32) -> Result<Vec<Ecart>, Refus> {
+    let mut regions = Vec::new();
+    let mut file = VecDeque::new();
+    for i in 0..carte.len() {
+        if carte[i] & 4 == 0 {
+            continue;
+        }
+        if regions.len() >= 100_000 {
+            return Err(Refus::TropDeRegions);
+        }
+        let (mut x0, mut y0, mut x1, mut y1) = (l, h, 0, 0);
+        let mut pixels = 0;
+        let mut strict = false;
+        file.push_back(i as u32);
+        carte[i] &= !4;
+        while let Some(k) = file.pop_front() {
+            let (x, y) = (k % l, k / l);
+            strict |= carte[k as usize] & 2 != 0;
+            pixels += 1;
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x + 1);
+            y1 = y1.max(y + 1);
+            for j in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+                for p in x.saturating_sub(1)..=(x + 1).min(l - 1) {
+                    let k = j * l + p;
+                    if carte[k as usize] & 4 != 0 {
+                        carte[k as usize] &= !4;
+                        file.push_back(k);
+                    }
+                }
+            }
+        }
+        regions.push(Ecart {
+            cadre: RectPx {
+                x: x0,
+                y: y0,
+                largeur: x1 - x0,
+                hauteur: y1 - y0,
+            },
+            pixels,
+            strict,
+        });
+    }
+    Ok(regions)
+}
+
+/// Les réglages d'une référence sont transportables sans identité machine.
+/// L'empreinte lie le jeu de règles au rendu approuvé, jamais à son chemin.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reference {
+    pub format: String,
+    pub version: u32,
+    pub nom: String,
+    pub empreinte: String,
+    pub pixels_par_metre: Option<u32>,
+    pub dimensions: [u32; 2],
+    pub regles: Regles,
+}
+
+impl Reference {
+    pub fn nouvelle(nom: &str, image: &ImageRvba, regles: Regles) -> Result<Self, String> {
+        let dimensions = dimensions(image);
+        regles.verifier(dimensions).map_err(|e| e.to_string())?;
+        if nom.trim().is_empty() || nom.chars().count() > 120 || nom.chars().any(char::is_control) {
+            return Err("nom d’essai invalide".into());
+        }
+        Ok(Self {
+            format: "capture-craft/essai-visuel".into(),
+            version: 1,
+            nom: nom.trim().into(),
+            empreinte: crate::empreinte_sha256(image.octets()),
+            pixels_par_metre: image.densite().map(|d| d.pixels_par_metre()),
+            dimensions,
+            regles,
+        })
+    }
+
+    pub fn lire(texte: &str, image: &ImageRvba) -> Result<Self, String> {
+        let reference: Self =
+            serde_json::from_str(texte).map_err(|_| "fichier de référence invalide")?;
+        if Self::nouvelle(&reference.nom, image, reference.regles.clone())? != reference {
+            return Err("version inconnue ou image différente de la référence approuvée".into());
+        }
+        Ok(reference)
+    }
+}
+
+pub(crate) fn texte(
+    x: f32,
+    y: f32,
+    contenu: String,
+    taille: f32,
+    couleur: Couleur,
+    fond: Option<Couleur>,
+) -> Annotation {
+    Annotation::Texte {
+        position: Point::new(x, y),
+        texte: contenu,
+        taille,
+        couleur,
+        graisse: Graisse::Grasse,
+        contour: None,
+        fond,
+        pointe: None,
+        alignement: Alignement::Gauche,
+        forme: None,
+        queue: None,
+        bord: None,
+        ombre: false,
+        rotation: 0.,
+    }
+}
+
+pub(crate) fn contour(x: i32, y: i32, r: RectPx, couleur: Couleur, epaisseur: f32) -> Annotation {
+    Annotation::Rectangle {
+        zone: Rect {
+            x: x as f32 + r.x as f32,
+            y: y as f32 + r.y as f32,
+            largeur: r.largeur as f32,
+            hauteur: r.hauteur as f32,
+        },
+        trace: Some(Trace { couleur, epaisseur }),
+        fond: None,
+        ombre: false,
+        rotation: 0.,
+    }
+}
+
+/// Une planche est un nouveau rendu, opaque, sans métadonnées ni pixels
+/// transparents récupérables. Aucune entrée ne fournit de calque au rapport.
+pub fn rapport(
+    a: &ImageRvba,
+    b: &ImageRvba,
+    regles: &Regles,
+    bilan: &Bilan,
+) -> Result<ImageRvba, String> {
+    if dimensions(a) != bilan.avant || dimensions(b) != bilan.apres {
+        return Err(Refus::Dimensions.to_string());
+    }
+    let [l, h] = bilan.avant;
+    let t = bilan.transformation;
+    let ramenee;
+    let b = if t.reechelonnee {
+        ramenee = ramener(b, bilan.avant).map_err(|e| e.to_string())?;
+        &ramenee
+    } else {
+        b
+    };
+    let colonne = l.max(470) + 36;
+    let largeur = colonne * 2;
+    let hauteur = h + 158;
+    if u64::from(largeur) * u64::from(hauteur) > 65_000_000 {
+        return Err(Refus::TropGrand.to_string());
+    }
+    let mut fond = [17, 22, 32, 255u8].repeat(largeur as usize * hauteur as usize);
+    let gauche = (colonne - l) / 2;
+    let haut = 83;
+    for (image, coin) in [(a, gauche), (b, colonne + gauche)] {
+        for y in 0..h {
+            for x in 0..l {
+                let p = image.pixel(x, y);
+                let debut = (((haut + y) * largeur + coin + x) * 4) as usize;
+                let alpha = u32::from(p[3]);
+                for c in 0..3 {
+                    fond[debut + c] =
+                        ((u32::from(p[c]) * alpha + 35 * (255 - alpha) + 127) / 255) as u8;
+                }
+            }
+        }
+    }
+    let base = ImageRvba::new(largeur, hauteur, fond).map_err(|e| e.to_string())?;
+    let (origine, chargee) = OrigineChargee::en_memoire("comparaison.png", Arc::new(base));
+    let mut d = Document::de_l_origine(origine);
+    let blanc = Couleur::opaque(245, 248, 255);
+    let orange = Couleur::opaque(255, 176, 68);
+    let rouge = Couleur::opaque(248, 84, 108);
+    let bleu = Couleur::opaque(93, 187, 255);
+    let gris = Couleur::opaque(169, 182, 203);
+    let nuit = Couleur::opaque(18, 23, 32);
+    let verdict = match bilan.verdict {
+        Verdict::Identique => "Identique",
+        Verdict::AccepteAvecEcarts => "Accepté avec écarts",
+        Verdict::Regression => "Régression",
+    };
+    d.annotations.push(texte(
+        18.,
+        12.,
+        format!(
+            "{verdict}    ·    {} / {} pixels    ·    {:.4} %    ·    seuil {} %",
+            bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
+        ),
+        20.,
+        blanc,
+        None,
+    ));
+    let [lb, hb] = bilan.apres;
+    d.annotations.push(texte(
+        18.,
+        49.,
+        format!("AVANT    {l} × {h}"),
+        16.,
+        gris,
+        None,
+    ));
+    d.annotations.push(texte(
+        colonne as f32 + 18.,
+        49.,
+        format!(
+            "APRÈS    {lb} × {hb}{}",
+            if t.reechelonnee {
+                "    ·    remis à l’échelle"
+            } else {
+                ""
+            }
+        ),
+        16.,
+        gris,
+        None,
+    ));
+    let premier_x = gauche as i32;
+    let premier_y = haut as i32;
+    for (x, y) in [
+        (premier_x, premier_y),
+        (premier_x + colonne as i32 + t.dx, premier_y + t.dy),
+    ] {
+        for z in &regles.zones {
+            let (couleur, nom) = match z.regle {
+                Regle::Stricte => (rouge, "S"),
+                Regle::Ignoree => (gris, "I"),
+                Regle::Standard => (bleu, "N"),
+            };
+            d.annotations.push(contour(x, y, z.cadre, couleur, 2.));
+            d.annotations.push(texte(
+                (x + z.cadre.x as i32) as f32,
+                (y + z.cadre.y as i32) as f32,
+                nom.into(),
+                12.,
+                nuit,
+                Some(couleur),
+            ));
+        }
+        let mut etiquettes = Vec::<RectPx>::new();
+        for (i, r) in bilan.regions.iter().enumerate() {
+            let c = if r.strict { rouge } else { orange };
+            let dense = bilan.regions.len() > 40;
+            d.annotations.push(contour(
+                x,
+                y,
+                r.cadre,
+                if dense { Couleur { a: 145, ..c } } else { c },
+                if dense { 1. } else { 2. },
+            ));
+            let etiquette = RectPx {
+                x: r.cadre.x,
+                y: r.cadre.y.saturating_sub(20),
+                largeur: 50,
+                hauteur: 27,
+            };
+            if etiquettes.len() < 64 && !etiquettes.iter().any(|e| intersectent(*e, etiquette)) {
+                etiquettes.push(etiquette);
+                d.annotations.push(texte(
+                    (x + r.cadre.x as i32) as f32,
+                    (y + r.cadre.y as i32 - 17) as f32,
+                    (i + 1).to_string(),
+                    12.,
+                    nuit,
+                    Some(c),
+                ));
+            }
+        }
+    }
+    d.annotations.push(texte(18.,(h+99) as f32,format!("{} régions    ·    S stricte    ·    N standard    ·    I ignorée    ·    {} pixels ignorés",bilan.regions.len(),bilan.ignores),16.,blanc,None));
+    d.annotations.push(texte(
+        18.,
+        (h + 126) as f32,
+        format!(
+            "Décalage ({}, {})    ·    {} pixels sans correspondance",
+            t.dx, t.dy, bilan.sans_correspondance
+        ),
+        14.,
+        gris,
+        None,
+    ));
+    chargee.aplatir(&d).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Densite;
+    fn image(l: u32, h: u32, points: &[(u32, u32)]) -> ImageRvba {
+        let mut p = [12, 13, 14, 255u8].repeat((l * h) as usize);
+        for &(x, y) in points {
+            p[((y * l + x) * 4) as usize] = 250;
+        }
+        ImageRvba::new(l, h, p).unwrap()
+    }
+    fn zone(regle: Regle, x: u32, y: u32, largeur: u32, hauteur: u32) -> Zone {
+        Zone {
+            regle,
+            cadre: RectPx {
+                x,
+                y,
+                largeur,
+                hauteur,
+            },
+        }
+    }
+
+    #[test]
+    fn le_seuil_inclusif_ne_s_arrondit_pas_et_le_strict_prevaut() {
+        let a = image(20, 10, &[]);
+        let b = image(20, 10, &[(9, 3)]);
+        let mut r = Regles {
+            seuil_pourcent: 0.5,
+            ..Default::default()
+        };
+        let test = |r: &Regles| comparer(&a, &b, r).unwrap().verdict;
+        assert_eq!(test(&r), Verdict::AccepteAvecEcarts);
+        r.seuil_pourcent = 0.499999999999;
+        assert_eq!(test(&r), Verdict::Regression);
+        r.seuil_pourcent = 100.;
+        r.zones.push(zone(Regle::Stricte, 8, 2, 2, 2));
+        assert_eq!(test(&r), Verdict::Regression);
+        let bilan = comparer(&a, &b, &r).unwrap();
+        assert_eq!(bilan.zones_en_ecart, [0]);
+        assert!(bilan.regions[0].strict);
+        let planche = rapport(&a, &b, &r, &bilan).unwrap();
+        assert!(planche.octets().chunks_exact(4).all(|p| p[3] == 255));
+    }
+
+    #[test]
+    fn le_denominateur_exclut_l_union_et_les_conflits_ne_passent_pas() {
+        let a = image(30, 10, &[]);
+        let b = image(30, 10, &[(0, 0), (2, 2), (11, 4), (12, 5), (21, 7)]);
+        let mut r = Regles {
+            zones: vec![
+                zone(Regle::Ignoree, 0, 0, 10, 10),
+                zone(Regle::Ignoree, 2, 1, 6, 6),
+            ],
+            ..Default::default()
+        };
+        let b1 = comparer(&a, &b, &r).unwrap();
+        assert_eq!(
+            (b1.compares, b1.ignores, b1.differents, b1.regions.len()),
+            (200, 100, 3, 2)
+        );
+        assert_eq!(b1.regions[0].pixels, 2);
+        r.zones.push(zone(Regle::Stricte, 9, 0, 2, 2));
+        assert_eq!(comparer(&a, &b, &r), Err(Refus::Conflit));
+        r.zones = vec![zone(Regle::Ignoree, 0, 0, 30, 10)];
+        assert_eq!(comparer(&a, &b, &r), Err(Refus::SurfaceVide));
+    }
+
+    #[test]
+    fn une_transformation_ne_donne_jamais_une_identite_exacte() {
+        let a = image(20, 10, &[]).avec_densite(Densite::depuis_ppp(96.));
+        let b = image(40, 20, &[]).avec_densite(Densite::depuis_ppp(192.));
+        let mut r = Regles::default();
+        assert_eq!(comparer(&a, &b, &r), Err(Refus::Dimensions));
+        r.calage = Calage::Automatique;
+        assert_eq!(
+            comparer(&a, &b, &r).unwrap().verdict,
+            Verdict::AccepteAvecEcarts
+        );
+        r.zones.push(zone(Regle::Stricte, 0, 0, 2, 2));
+        assert_eq!(comparer(&a, &b, &r), Err(Refus::ZoneStricteIncomparable));
+        r.calage = Calage::Manuel { dx: -1, dy: 0 };
+        assert_eq!(comparer(&a, &a, &r), Err(Refus::ZoneStricteIncomparable));
+    }
+
+    #[test]
+    fn le_deplacement_global_ne_corrige_pas_un_seul_bouton() {
+        let points = [
+            (15, 9),
+            (30, 14),
+            (33, 11),
+            (42, 3),
+            (20, 12),
+            (21, 37),
+            (34, 31),
+            (7, 40),
+            (8, 34),
+            (25, 40),
+            (35, 40),
+        ];
+        let a = image(50, 50, &points);
+        let b = image(50, 50, &points.map(|(x, y)| (x + 2, y + 3)));
+        let r = Regles {
+            calage: Calage::Automatique,
+            ..Default::default()
+        };
+        let resultat = comparer(&a, &b, &r).unwrap();
+        let t = resultat.transformation;
+        assert_eq!((t.dx, t.dy, resultat.differents), (2, 3, 0));
+        assert_eq!(resultat.sans_correspondance, 2500 - 48 * 47);
+        let mut autre = points;
+        autre[1] = (29, 14);
+        let b = image(50, 50, &autre);
+        assert_eq!(
+            comparer(&a, &b, &r).unwrap().transformation,
+            Transformation::default()
+        );
+    }
+
+    #[test]
+    fn la_reference_ne_s_applique_qu_a_l_image_approuvee() {
+        let a = image(20, 10, &[]);
+        let r = Reference::nouvelle("Commande", &a, Regles::default()).unwrap();
+        let texte = serde_json::to_string(&r).unwrap();
+        assert_eq!(Reference::lire(&texte, &a).unwrap(), r);
+        assert!(Reference::lire(&texte, &image(20, 10, &[(8, 8)])).is_err());
+        assert!(
+            Reference::lire(&texte, &a.avec_densite(crate::Densite::depuis_ppp(144.))).is_err()
+        );
+    }
+}

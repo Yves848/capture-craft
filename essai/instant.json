@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dimensions": [800, 278],
+  "regle": {
+    "critere": "couleur",
+    "disparition": false,
+    "texte": "",
+    "couleur": [255, 226, 228],
+    "tolerance": 4,
+    "pour_mille": 5,
+    "maintien_ms": 400,
+    "zone": { "x": 36, "y": 180, "largeur": 728, "hauteur": 72 },
+    "ignorees": [{ "x": 36, "y": 148, "largeur": 728, "hauteur": 7 }],
+    "masques": [{ "x": 28, "y": 76, "largeur": 314, "hauteur": 60 }]
+  }
+}

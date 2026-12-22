@@ -1,0 +1,343 @@
+{
+  "format": "capture-craft/document",
+  "version": 11,
+  "origine": {
+    "fichier": "capture.png",
+    "sha256": "67bb76b114bda340437a943470de666ed29cce2722b400bb96cb59ba7b0213b5",
+    "largeur": 1280,
+    "hauteur": 560
+  },
+  "annotations": [
+    {
+      "type": "masque",
+      "zone": {
+        "x": 495,
+        "y": 262,
+        "largeur": 216,
+        "hauteur": 24
+      },
+      "motif": {
+        "genre": "aplat",
+        "couleur": "#000000"
+      }
+    }
+  ],
+  "illustration": {
+    "autonome": true,
+    "objets": [
+      {
+        "id": 1,
+        "cadre": {
+          "x": 0,
+          "y": 0,
+          "largeur": 1280,
+          "hauteur": 84
+        },
+        "forme": "aplat",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 2,
+        "cadre": {
+          "x": 42,
+          "y": 18,
+          "largeur": 48,
+          "hauteur": 48
+        },
+        "forme": "disque",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 3,
+        "cadre": {
+          "x": 110,
+          "y": 27,
+          "largeur": 370,
+          "hauteur": 30
+        },
+        "forme": "barre",
+        "couleur": 1,
+        "role": "manuel"
+      },
+      {
+        "id": 4,
+        "cadre": {
+          "x": 62,
+          "y": 118,
+          "largeur": 130,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 5,
+        "cadre": {
+          "x": 220,
+          "y": 118,
+          "largeur": 140,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 6,
+        "cadre": {
+          "x": 398,
+          "y": 118,
+          "largeur": 418,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 7,
+        "cadre": {
+          "x": 888,
+          "y": 118,
+          "largeur": 216,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 8,
+        "cadre": {
+          "x": 62,
+          "y": 190,
+          "largeur": 130,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 9,
+        "cadre": {
+          "x": 220,
+          "y": 190,
+          "largeur": 140,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 10,
+        "cadre": {
+          "x": 398,
+          "y": 190,
+          "largeur": 418,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 11,
+        "cadre": {
+          "x": 888,
+          "y": 190,
+          "largeur": 216,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 12,
+        "cadre": {
+          "x": 62,
+          "y": 262,
+          "largeur": 130,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 13,
+        "cadre": {
+          "x": 220,
+          "y": 262,
+          "largeur": 140,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 14,
+        "cadre": {
+          "x": 398,
+          "y": 262,
+          "largeur": 418,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 15,
+        "cadre": {
+          "x": 888,
+          "y": 262,
+          "largeur": 216,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 16,
+        "cadre": {
+          "x": 62,
+          "y": 334,
+          "largeur": 130,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 17,
+        "cadre": {
+          "x": 220,
+          "y": 334,
+          "largeur": 140,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 18,
+        "cadre": {
+          "x": 398,
+          "y": 334,
+          "largeur": 418,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 19,
+        "cadre": {
+          "x": 888,
+          "y": 334,
+          "largeur": 216,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 20,
+        "cadre": {
+          "x": 62,
+          "y": 406,
+          "largeur": 130,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 21,
+        "cadre": {
+          "x": 220,
+          "y": 406,
+          "largeur": 140,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 22,
+        "cadre": {
+          "x": 398,
+          "y": 406,
+          "largeur": 418,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 3,
+        "role": "manuel"
+      },
+      {
+        "id": 23,
+        "cadre": {
+          "x": 888,
+          "y": 406,
+          "largeur": 216,
+          "hauteur": 24
+        },
+        "forme": "barre",
+        "couleur": 2,
+        "role": "manuel"
+      },
+      {
+        "id": 24,
+        "cadre": {
+          "x": 62,
+          "y": 478,
+          "largeur": 220,
+          "hauteur": 52
+        },
+        "forme": "arrondi",
+        "couleur": 4,
+        "role": "manuel"
+      },
+      {
+        "id": 25,
+        "cadre": {
+          "x": 84,
+          "y": 490,
+          "largeur": 28,
+          "hauteur": 28
+        },
+        "forme": "plus",
+        "couleur": 0,
+        "role": "manuel"
+      },
+      {
+        "id": 26,
+        "cadre": {
+          "x": 128,
+          "y": 495,
+          "largeur": 120,
+          "hauteur": 18
+        },
+        "forme": "barre",
+        "couleur": 0,
+        "role": "manuel"
+      }
+    ],
+    "approbation": "910cfa2616885ca2a442e35a7e09f181d1ed389d7fcc346e9353e5f4463e993a"
+  }
+}

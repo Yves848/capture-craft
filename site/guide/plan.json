@@ -1,0 +1,1093 @@
+[
+  {
+    "id": "debut",
+    "icone": "viseur",
+    "fiches": [
+      {
+        "id": "premiere",
+        "voir": [
+          "preparer",
+          "zone",
+          "annoter",
+          "clavier"
+        ],
+        "image": "editeur"
+      },
+      {
+        "id": "preparer",
+        "voir": [
+          "premiere",
+          "prereglages",
+          "depannage"
+        ]
+      },
+      {
+        "id": "clavier",
+        "voir": [
+          "zone",
+          "sur-place",
+          "annoter",
+          "espaces"
+        ]
+      },
+      {
+        "id": "prereglages",
+        "voir": [
+          "zone",
+          "presse-papiers",
+          "profils"
+        ],
+        "image": "reglages"
+      },
+      {
+        "id": "maj",
+        "voir": [
+          "quitter",
+          "depannage"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prises",
+    "icone": "ecran",
+    "fiches": [
+      {
+        "id": "zone",
+        "voir": [
+          "dimensions",
+          "fenetre",
+          "sur-place"
+        ]
+      },
+      {
+        "id": "fenetre",
+        "voir": [
+          "zone",
+          "dimensions",
+          "defilement"
+        ]
+      },
+      {
+        "id": "dimensions",
+        "voir": [
+          "zone",
+          "pipette",
+          "rogner",
+          "retina"
+        ]
+      },
+      {
+        "id": "retina",
+        "voir": [
+          "rogner",
+          "filigrane"
+        ]
+      },
+      {
+        "id": "pipette",
+        "voir": [
+          "texte",
+          "contraste"
+        ]
+      },
+      {
+        "id": "presse-papiers",
+        "voir": [
+          "vignette",
+          "filigrane",
+          "confidentiel"
+        ]
+      },
+      {
+        "id": "vignette",
+        "voir": [
+          "epingler",
+          "presse-papiers",
+          "bibliotheque"
+        ]
+      },
+      {
+        "id": "defilement",
+        "voir": [
+          "pagination",
+          "fenetre"
+        ],
+        "issues": [
+          129,
+          130,
+          131,
+          132
+        ],
+        "essai": true
+      },
+      {
+        "id": "pagination",
+        "voir": [
+          "defilement",
+          "masques"
+        ],
+        "issues": [
+          133,
+          134,
+          135
+        ],
+        "essai": true
+      },
+      {
+        "id": "instant",
+        "voir": [
+          "rafale",
+          "declencheur",
+          "sequence"
+        ],
+        "issues": [
+          204,
+          205,
+          206,
+          215
+        ],
+        "essai": true
+      },
+      {
+        "id": "rafale",
+        "voir": [
+          "instant",
+          "declencheur",
+          "procedure"
+        ],
+        "issues": [
+          207
+        ],
+        "essai": true
+      },
+      {
+        "id": "declencheur",
+        "voir": [
+          "instant",
+          "rejouer-instant",
+          "texte"
+        ],
+        "issues": [
+          208,
+          209,
+          210
+        ],
+        "essai": true
+      },
+      {
+        "id": "rejouer-instant",
+        "voir": [
+          "declencheur",
+          "sequence",
+          "masques"
+        ],
+        "issues": [
+          211
+        ],
+        "essai": true
+      },
+      {
+        "id": "sequence",
+        "voir": [
+          "instant",
+          "rejouer-instant",
+          "mode-operatoire"
+        ],
+        "issues": [
+          212,
+          213,
+          214
+        ],
+        "essai": true
+      },
+      {
+        "id": "demo-courte",
+        "voir": [
+          "instant",
+          "gestes-demo",
+          "masques-demo"
+        ],
+        "issues": [
+          216,
+          217,
+          218
+        ],
+        "essai": true
+      },
+      {
+        "id": "gestes-demo",
+        "voir": [
+          "demo-courte",
+          "masques-demo",
+          "gif"
+        ],
+        "issues": [
+          219,
+          220,
+          221
+        ],
+        "essai": true
+      },
+      {
+        "id": "masques-demo",
+        "voir": [
+          "gestes-demo",
+          "gif",
+          "mp4"
+        ],
+        "issues": [
+          222,
+          223
+        ],
+        "essai": true
+      },
+      {
+        "id": "gif",
+        "voir": [
+          "masques-demo",
+          "mp4",
+          "dossier-demo"
+        ],
+        "issues": [
+          224,
+          225
+        ],
+        "essai": true
+      },
+      {
+        "id": "mp4",
+        "voir": [
+          "masques-demo",
+          "gif",
+          "dossier-demo"
+        ],
+        "issues": [
+          226
+        ],
+        "essai": true
+      },
+      {
+        "id": "dossier-demo",
+        "voir": [
+          "sequence",
+          "gif",
+          "mp4"
+        ],
+        "issues": [
+          227
+        ],
+        "essai": true
+      },
+      {
+        "id": "direct",
+        "voir": [
+          "public",
+          "dessiner-direct",
+          "figer-direct"
+        ],
+        "issues": [
+          228
+        ],
+        "essai": true
+      },
+      {
+        "id": "dessiner-direct",
+        "voir": [
+          "direct",
+          "pointer-direct",
+          "etapes-direct"
+        ],
+        "issues": [
+          229,
+          230,
+          231
+        ],
+        "essai": true
+      },
+      {
+        "id": "pointer-direct",
+        "voir": [
+          "dessiner-direct",
+          "figer-direct",
+          "public"
+        ],
+        "issues": [
+          232,
+          233
+        ],
+        "essai": true
+      },
+      {
+        "id": "figer-direct",
+        "voir": [
+          "pointer-direct",
+          "public",
+          "etapes-direct"
+        ],
+        "issues": [
+          234,
+          235
+        ],
+        "essai": true
+      },
+      {
+        "id": "public",
+        "voir": [
+          "direct",
+          "masques",
+          "profils"
+        ],
+        "issues": [
+          236,
+          237
+        ],
+        "essai": true
+      },
+      {
+        "id": "etapes-direct",
+        "voir": [
+          "direct",
+          "procedure",
+          "demo-courte"
+        ],
+        "issues": [
+          238,
+          239
+        ],
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "edition",
+    "icone": "crayon",
+    "fiches": [
+      {
+        "id": "sur-place",
+        "voir": [
+          "annoter",
+          "barre",
+          "masques"
+        ]
+      },
+      {
+        "id": "annoter",
+        "voir": [
+          "rogner",
+          "themes",
+          "assembler"
+        ]
+      },
+      {
+        "id": "rogner",
+        "voir": [
+          "annoter",
+          "masques"
+        ]
+      },
+      {
+        "id": "raccourcir",
+        "voir": [
+          "passages",
+          "variantes-extraits",
+          "rogner"
+        ],
+        "issues": [
+          192,
+          193,
+          194
+        ],
+        "essai": true
+      },
+      {
+        "id": "passages",
+        "voir": [
+          "raccourcir",
+          "texte",
+          "tableaux"
+        ],
+        "issues": [
+          196,
+          197,
+          198,
+          199
+        ],
+        "essai": true
+      },
+      {
+        "id": "variantes-extraits",
+        "voir": [
+          "raccourcir",
+          "modele-extrait",
+          "masques"
+        ],
+        "issues": [
+          195,
+          200,
+          201
+        ],
+        "essai": true
+      },
+      {
+        "id": "modele-extrait",
+        "voir": [
+          "variantes-extraits",
+          "studio",
+          "mode-operatoire"
+        ],
+        "issues": [
+          202,
+          203
+        ],
+        "essai": true
+      },
+      {
+        "id": "themes",
+        "voir": [
+          "annoter",
+          "profils",
+          "numeros"
+        ]
+      },
+      {
+        "id": "numeros",
+        "voir": [
+          "annoter",
+          "mode-operatoire",
+          "tampons"
+        ]
+      },
+      {
+        "id": "tampons",
+        "voir": [
+          "themes",
+          "masques"
+        ]
+      },
+      {
+        "id": "assembler",
+        "voir": [
+          "annoter",
+          "mode-operatoire"
+        ]
+      },
+      {
+        "id": "barre",
+        "voir": [
+          "sur-place",
+          "profils"
+        ],
+        "issues": [
+          90
+        ],
+        "essai": true
+      },
+      {
+        "id": "profils",
+        "voir": [
+          "espaces",
+          "controle",
+          "confidentiel"
+        ],
+        "issues": [
+          91,
+          92
+        ],
+        "essai": true
+      },
+      {
+        "id": "objets",
+        "voir": [
+          "espaces",
+          "masques"
+        ],
+        "issues": [
+          160,
+          161,
+          162
+        ],
+        "essai": true,
+        "image": "objets"
+      },
+      {
+        "id": "espaces",
+        "voir": [
+          "profils",
+          "confidentiel",
+          "objets"
+        ],
+        "issues": [
+          163,
+          164,
+          165,
+          166,
+          167
+        ],
+        "essai": true,
+        "image": "espaces"
+      }
+    ]
+  },
+  {
+    "id": "protection",
+    "icone": "masque",
+    "fiches": [
+      {
+        "id": "masques",
+        "voir": [
+          "controle",
+          "confidentiel",
+          "filigrane"
+        ]
+      },
+      {
+        "id": "filigrane",
+        "voir": [
+          "controle",
+          "presse-papiers"
+        ]
+      },
+      {
+        "id": "controle",
+        "voir": [
+          "masques",
+          "confidentiel"
+        ],
+        "issues": [
+          93,
+          94,
+          96
+        ],
+        "essai": true,
+        "image": "controle",
+        "langueImage": "fr"
+      },
+      {
+        "id": "confidentiel",
+        "voir": [
+          "controle",
+          "espaces"
+        ],
+        "issues": [
+          95
+        ],
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "lecture",
+    "icone": "texte",
+    "fiches": [
+      {
+        "id": "texte",
+        "voir": [
+          "extraits",
+          "tableaux",
+          "depannage"
+        ]
+      },
+      {
+        "id": "extraits",
+        "voir": [
+          "texte",
+          "tableaux",
+          "donnees"
+        ],
+        "issues": [
+          168,
+          169
+        ],
+        "essai": true,
+        "image": "extraits"
+      },
+      {
+        "id": "tableaux",
+        "voir": [
+          "extraits",
+          "lot"
+        ],
+        "issues": [
+          170,
+          171,
+          172
+        ],
+        "essai": true,
+        "image": "tableaux",
+        "langueImage": "fr"
+      },
+      {
+        "id": "donnees",
+        "voir": [
+          "extraits",
+          "lot"
+        ],
+        "issues": [
+          173,
+          174,
+          175
+        ],
+        "essai": true
+      },
+      {
+        "id": "lot",
+        "voir": [
+          "tableaux",
+          "commande"
+        ],
+        "issues": [
+          176,
+          177,
+          178,
+          179
+        ],
+        "code": "ccraft aide extraction\nccraft extraire verifier commandes --modele extraction.json --langue fr --format xlsx",
+        "essai": true,
+        "image": "lot",
+        "langueImage": "fr"
+      }
+    ]
+  },
+  {
+    "id": "classement",
+    "icone": "tiroir",
+    "fiches": [
+      {
+        "id": "bibliotheque",
+        "voir": [
+          "mode-operatoire",
+          "collections",
+          "nettoyage",
+          "projets"
+        ],
+        "image": "bibliotheque"
+      },
+      {
+        "id": "projets",
+        "voir": [
+          "bibliotheque",
+          "collections"
+        ]
+      },
+      {
+        "id": "collections",
+        "voir": [
+          "classement-auto",
+          "piles"
+        ],
+        "issues": [
+          151,
+          152,
+          153
+        ],
+        "essai": true
+      },
+      {
+        "id": "classement-auto",
+        "voir": [
+          "collections",
+          "nettoyage"
+        ],
+        "issues": [
+          154,
+          155
+        ],
+        "essai": true
+      },
+      {
+        "id": "piles",
+        "voir": [
+          "comparer",
+          "nettoyage"
+        ],
+        "issues": [
+          156,
+          157
+        ],
+        "essai": true
+      },
+      {
+        "id": "nettoyage",
+        "voir": [
+          "collections",
+          "commande"
+        ],
+        "issues": [
+          158,
+          159
+        ],
+        "code": "ccraft bibliotheque inventaire RACINE --limite 10\nccraft bibliotheque usages RACINE\nccraft bibliotheque doublons RACINE\nccraft bibliotheque stockage RACINE",
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "documentation",
+    "icone": "dossier",
+    "fiches": [
+      {
+        "id": "mode-operatoire",
+        "voir": [
+          "bibliotheque",
+          "revisions",
+          "procedure"
+        ]
+      },
+      {
+        "id": "revisions",
+        "voir": [
+          "actualiser",
+          "procedure",
+          "lecteur"
+        ],
+        "issues": [
+          102,
+          106,
+          107
+        ],
+        "code": "ccraft guide analyser guide.json\nccraft guide regenerer guide.json --sortie lecture",
+        "essai": true,
+        "image": "revisions",
+        "langueImage": "fr"
+      },
+      {
+        "id": "actualiser",
+        "voir": [
+          "revisions",
+          "illustration"
+        ],
+        "issues": [
+          103,
+          104,
+          105
+        ],
+        "essai": true
+      },
+      {
+        "id": "procedure",
+        "voir": [
+          "parcours",
+          "revisions"
+        ],
+        "issues": [
+          108,
+          109,
+          110
+        ],
+        "essai": true
+      },
+      {
+        "id": "parcours",
+        "voir": [
+          "lecteur",
+          "revisions"
+        ],
+        "issues": [
+          111,
+          112
+        ],
+        "essai": true
+      },
+      {
+        "id": "lecteur",
+        "voir": [
+          "parcours",
+          "procedure"
+        ],
+        "issues": [
+          113,
+          114
+        ],
+        "essai": true
+      },
+      {
+        "id": "illustration",
+        "voir": [
+          "traduire",
+          "studio"
+        ],
+        "issues": [
+          115,
+          116,
+          117,
+          118,
+          119
+        ],
+        "code": "ccraft illustration illustration.json --format svg --sortie dessins",
+        "essai": true,
+        "image": "illustration",
+        "langueImage": "fr"
+      },
+      {
+        "id": "traduire",
+        "voir": [
+          "revisions",
+          "variantes"
+        ],
+        "issues": [
+          120,
+          121
+        ],
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "conception",
+    "icone": "images",
+    "fiches": [
+      {
+        "id": "maquette",
+        "voir": [
+          "ticket",
+          "studio"
+        ],
+        "issues": [
+          122,
+          123,
+          124,
+          125
+        ],
+        "essai": true,
+        "image": "maquette",
+        "langueImage": "fr"
+      },
+      {
+        "id": "ticket",
+        "voir": [
+          "maquette",
+          "recette"
+        ],
+        "issues": [
+          126,
+          127,
+          128
+        ],
+        "code": "ccraft maquette ticket maquette.json capture.json --variante 1 --sortie ticket",
+        "essai": true
+      },
+      {
+        "id": "studio",
+        "voir": [
+          "variantes",
+          "illustration"
+        ],
+        "issues": [
+          143,
+          144,
+          145,
+          146
+        ],
+        "essai": true,
+        "image": "studio",
+        "langueImage": "fr"
+      },
+      {
+        "id": "variantes",
+        "voir": [
+          "studio",
+          "traduire"
+        ],
+        "issues": [
+          147,
+          148,
+          149,
+          150
+        ],
+        "code": "ccraft studio exporter studio.json --sortie visuels",
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "controle-visuel",
+    "icone": "regles",
+    "fiches": [
+      {
+        "id": "mesurer",
+        "voir": [
+          "contraste",
+          "charte"
+        ],
+        "issues": [
+          136,
+          137
+        ],
+        "essai": true,
+        "image": "mesurer",
+        "langueImage": "fr"
+      },
+      {
+        "id": "contraste",
+        "voir": [
+          "pipette",
+          "charte"
+        ],
+        "issues": [
+          138,
+          139
+        ],
+        "essai": true
+      },
+      {
+        "id": "charte",
+        "voir": [
+          "mesurer",
+          "tests"
+        ],
+        "issues": [
+          140,
+          141,
+          142
+        ],
+        "code": "ccraft inspecter regles.json --vue macos 2 mac.json --vue windows 1.5 pc.json --vue linux 1 linux.json --rapport schemas",
+        "essai": true
+      },
+      {
+        "id": "comparer",
+        "voir": [
+          "tests",
+          "recette"
+        ],
+        "issues": [
+          97,
+          98,
+          99
+        ],
+        "essai": true
+      },
+      {
+        "id": "tests",
+        "voir": [
+          "recette",
+          "comparer",
+          "preuves",
+          "commande"
+        ],
+        "issues": [
+          100,
+          101
+        ],
+        "code": "ccraft comparer reference.png livraison.png --strict 40,224,520,60 --rapport ecarts.png",
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "recettes",
+    "icone": "epingle",
+    "fiches": [
+      {
+        "id": "epingler",
+        "voir": [
+          "vignette",
+          "epingles"
+        ]
+      },
+      {
+        "id": "epingles",
+        "voir": [
+          "recette",
+          "epingler"
+        ],
+        "issues": [
+          180,
+          181,
+          182,
+          183
+        ],
+        "essai": true
+      },
+      {
+        "id": "recette",
+        "voir": [
+          "regles",
+          "preuves",
+          "epingles"
+        ],
+        "issues": [
+          184,
+          185,
+          186
+        ],
+        "essai": true,
+        "image": "recette",
+        "langueImage": "fr"
+      },
+      {
+        "id": "regles",
+        "voir": [
+          "recette",
+          "preuves"
+        ],
+        "issues": [
+          187,
+          188,
+          189
+        ],
+        "essai": true
+      },
+      {
+        "id": "preuves",
+        "voir": [
+          "recette",
+          "regles"
+        ],
+        "issues": [
+          190,
+          191
+        ],
+        "essai": true
+      }
+    ]
+  },
+  {
+    "id": "aide",
+    "icone": "reglages",
+    "fiches": [
+      {
+        "id": "commande",
+        "voir": [
+          "mode-operatoire",
+          "tests",
+          "lot",
+          "reperes",
+          "agents"
+        ]
+      },
+      {
+        "id": "reperes",
+        "voir": [
+          "commande",
+          "masques",
+          "assembler"
+        ],
+        "code": "ccraft aide document\nccraft reperer capture.json --sortie grille.png\nccraft reperer capture.json --zone 80,40,260,90 --sortie detail.png\nccraft rendre capture.json --sortie partage.png"
+      },
+      {
+        "id": "agents",
+        "voir": [
+          "commande",
+          "reperes",
+          "masques"
+        ]
+      },
+      {
+        "id": "depannage",
+        "voir": [
+          "preparer",
+          "texte",
+          "maj"
+        ]
+      },
+      {
+        "id": "quitter",
+        "voir": [
+          "maj",
+          "preparer"
+        ]
+      }
+    ]
+  }
+]

@@ -112,21 +112,56 @@ const DISPARITION_DU_MENU: Duration = Duration::from_millis(400);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cible {
     Selection(Mode),
+    Comparer,
+    ComparerBibliotheque,
     EcranEntier,
+}
+
+impl Cible {
+    fn comparaison(self) -> Option<ViewportId> {
+        match self {
+            Self::Comparer => Some(Appli::identifiant()),
+            Self::ComparerBibliotheque => Some(Gestionnaire::identifiant()),
+            _ => None,
+        }
+    }
 }
 
 /// Ce qui suit la capture en cours : ce qu'elle prend, et les actions — celles de chaque
 /// capture, ou celles du préréglage choisi, jamais les deux mêlées (ADR 0035).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suite {
+    pub profil: Option<usize>,
     pub cible: Cible,
     pub actions: Actions,
 }
 
 impl Suite {
+    /// La capture garde les garanties demandées avant le délai de prise.
+    fn proteger(mut self, profils: &ccraft_coeur::Profils) -> Self {
+        let i = self.profil.unwrap_or(profils.actif);
+        if i == ccraft_coeur::CONFIDENTIEL {
+            self.profil = Some(i);
+            self.actions = Actions::default();
+        } else if profils
+            .liste
+            .get(i)
+            .is_some_and(|p| !p.partage.sur_demande())
+        {
+            self.profil = Some(i);
+            self.actions.sur_l_ecran = true;
+        }
+        self
+    }
+
+    fn confidentielle(self) -> bool {
+        self.profil == Some(ccraft_coeur::CONFIDENTIEL)
+    }
+
     /// Ce que fait chaque capture : la zone, et ce que disent les réglages.
     pub fn ordinaire(actions: Actions) -> Suite {
         Suite {
+            profil: None,
             cible: Cible::Selection(Mode::Zone),
             actions,
         }
@@ -136,6 +171,7 @@ impl Suite {
     /// dans son mode, et ses actions.
     pub fn du_prereglage(p: &Prereglage) -> Suite {
         Suite {
+            profil: p.profil,
             cible: Cible::Selection(match p.mode {
                 ModeDeCapture::Zone => Mode::Zone,
                 ModeDeCapture::Fenetre => Mode::Fenetre,
@@ -149,7 +185,7 @@ impl Suite {
 /// retiré entre la pression et sa lecture fait une capture ordinaire.
 pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suite {
     let prereglage = match declencheur {
-        Declencheur::Principal => None,
+        Declencheur::Principal | Declencheur::Direct => None,
         Declencheur::Prereglage(accord) => configuration
             .prereglages
             .iter()
@@ -167,6 +203,7 @@ pub fn suite_de(declencheur: Declencheur, configuration: &Configuration) -> Suit
 pub fn suite_du_menu(action: &ActionDuMenu, configuration: &Configuration) -> Option<Suite> {
     match action {
         ActionDuMenu::Capturer(cible) => Some(Suite {
+            profil: None,
             cible: *cible,
             actions: configuration.apres_capture,
         }),
@@ -286,7 +323,7 @@ pub struct Preparation {
 }
 
 /// L'instant, pour nommer la capture (ADR 0011) et dater sa provenance.
-fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
+pub(crate) fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
     let quand = Horodatage::new(
         maintenant.year().clamp(1, 9999) as u16,
         maintenant.month() as u8,
@@ -398,6 +435,26 @@ pub fn prendre_la_zone(
     Volante::nouvelle(&image, preparation.quand, provenance, cadre)
 }
 
+fn prise_a_comparer(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    fenetre: Option<usize>,
+    configuration: &configuration::Partage,
+) -> Result<crate::actualisation::Prise, String> {
+    let v = prendre_la_zone(
+        preparation,
+        indice,
+        zone,
+        fenetre,
+        &configuration.habillage(),
+    )?;
+    Ok(crate::actualisation::Prise::de(
+        v,
+        Some(DerniereZone::de(&preparation.ecrans[indice], zone)),
+    ))
+}
+
 /// La fenêtre dont vient `zone`, prise sur `fige` : celle qu'on a `choisie`, sinon celle que
 /// la zone montre le plus.
 fn fenetre_de_la_zone<'a>(
@@ -475,6 +532,7 @@ fn decouper_la_zone<'a>(
 
 enum Etat {
     Accueil,
+    Defilement(Box<crate::defilement::Session>),
     /// Tout est caché ; l'icône de la barre des menus reste.
     Repos,
     Selection {
@@ -498,7 +556,10 @@ enum Etat {
 impl Etat {
     /// L'écran figé est montré : rien d'autre ne doit paraître, ni une autre capture partir.
     fn ecran_fige(&self) -> bool {
-        matches!(self, Etat::Selection { .. } | Etat::SurLEcran(_))
+        matches!(
+            self,
+            Etat::Selection { .. } | Etat::SurLEcran(_) | Etat::Defilement(_)
+        )
     }
 }
 
@@ -658,6 +719,7 @@ pub struct Chaine {
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
+    zone_de_comparaison: Option<DerniereZone>,
     /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
     /// à l'autre.
     contrainte: Contrainte,
@@ -741,6 +803,7 @@ impl Chaine {
             hauteur_en_plus: 0.0,
             suivi_de_l_accueil: plateforme::Suivi::default(),
             derniere_zone: None,
+            zone_de_comparaison: None,
             contrainte: Contrainte::Libre,
             lecture_du_texte: None,
             textes_relus: (0, None),
@@ -1134,9 +1197,19 @@ impl Chaine {
     /// `depuis_le_menu` : le choix vient du menu de l'icône, qui doit avoir disparu avant que
     /// les écrans soient figés.
     fn demander_la_capture(&mut self, ctx: &egui::Context, suite: Suite, depuis_le_menu: bool) {
-        if self.etat.ecran_fige() {
+        if let Etat::Defilement(d) = &mut self.etat {
+            d.suspendre();
+            ctx.request_repaint();
             return;
         }
+        if self.etat.ecran_fige()
+            || self
+                .capture_differee
+                .is_some_and(|(_, _, s)| s.cible.comparaison().is_some())
+        {
+            return;
+        }
+        let suite = suite.proteger(&self.configuration.profils());
         // Une capture déjà demandée garde d'où elle l'a été ; le geste le plus récent dit ce
         // qui la suivra.
         let depuis_l_accueil = match self.capture_differee {
@@ -1165,13 +1238,58 @@ impl Chaine {
     }
 
     fn capturer(&mut self, ctx: &egui::Context, depuis_l_accueil: bool, suite: Suite) {
+        let suite = suite.proteger(&self.configuration.profils());
+        // Les fenêtres de travail et les épingles sont maintenant cachées.
+        // Une prise ciblée ne bascule jamais sur le moniteur en cas de refus.
+        let cible = match suite.cible {
+            Cible::Comparer => self
+                .editeur
+                .as_ref()
+                .and_then(|e| verrou(e).appli.recette.as_mut()?.cible_demandee.take()),
+            Cible::ComparerBibliotheque => self.rayons.as_ref().and_then(|r| {
+                verrou(r)
+                    .gestionnaire
+                    .recette
+                    .as_mut()?
+                    .cible_demandee
+                    .take()
+            }),
+            _ => None,
+        };
+        if let Some(cible) = cible {
+            let prise = crate::recette::prendre(cible);
+            self.rendre_la_comparaison(ctx, suite, Some(prise));
+            return;
+        }
         let mode = match suite.cible {
             Cible::Selection(mode) => mode,
+            Cible::Comparer | Cible::ComparerBibliotheque => Mode::Zone,
             Cible::EcranEntier => {
                 // Sans sélection : l'écran du pointeur, tout entier, se range aussitôt.
                 match preparer(self.capteur.as_ref(), Local::now()) {
-                    Ok(preparation) => {
+                    Ok(mut preparation) => {
                         let (indice, zone) = ecran_entier(&preparation);
+                        if suite.confidentielle() || self.configuration.profils().controle_requis()
+                        {
+                            if let Err(e) = plateforme::preparer_la_selection(
+                                preparation.ecrans.iter().map(|f| &f.ecran),
+                                indice,
+                            ) {
+                                preparation.avertissements.push(e);
+                            }
+                            plateforme::au_premier_plan();
+                            self.annoter_sur_l_ecran(
+                                ctx,
+                                preparation,
+                                None,
+                                indice,
+                                zone,
+                                None,
+                                suite,
+                                depuis_l_accueil,
+                            );
+                            return;
+                        }
                         self.ranger(
                             ctx,
                             preparation,
@@ -1192,6 +1310,17 @@ impl Chaine {
         };
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(mut preparation) => {
+                if suite.cible.comparaison().is_some()
+                    && let Some((indice, zone)) = self
+                        .zone_de_comparaison
+                        .take()
+                        .and_then(|z| z.retrouver(&preparation.ecrans))
+                {
+                    let prise =
+                        prise_a_comparer(&preparation, indice, zone, None, &self.configuration);
+                    self.rendre_la_comparaison(ctx, suite, Some(prise));
+                    return;
+                }
                 let ecrans = preparation.ecrans.iter().map(|fige| &fige.ecran);
                 let du_pointeur = preparation.ecran_du_pointeur;
                 if let Err(e) = plateforme::preparer_la_selection(ecrans, du_pointeur) {
@@ -1210,10 +1339,12 @@ impl Chaine {
                     c.mode = mode;
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
-                    c.derniere = self
-                        .derniere_zone
-                        .as_ref()
-                        .and_then(|d| d.retrouver(&preparation.ecrans));
+                    if suite.cible.comparaison().is_none() {
+                        c.derniere = self
+                            .derniere_zone
+                            .as_ref()
+                            .and_then(|d| d.retrouver(&preparation.ecrans));
+                    }
                 }
                 self.etat = Etat::Selection {
                     preparation,
@@ -1229,10 +1360,102 @@ impl Chaine {
                 ctx.request_repaint();
             }
             Err(e) => {
+                if suite.cible.comparaison().is_some() {
+                    self.rendre_la_comparaison(ctx, suite, Some(Err(e)));
+                    return;
+                }
                 self.signaler(e);
                 self.montrer_l_accueil(ctx);
             }
         }
+    }
+
+    fn reprendre_pour_comparer(
+        &mut self,
+        ctx: &egui::Context,
+        cible: Cible,
+        zone: Option<DerniereZone>,
+    ) {
+        let Some(id) = cible.comparaison() else {
+            return;
+        };
+        if self.etat.ecran_fige() || self.capture_differee.is_some() {
+            return;
+        }
+        self.zone_de_comparaison = zone;
+        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(false));
+        self.demander_la_capture(
+            ctx,
+            Suite {
+                cible,
+                profil: None,
+                actions: Actions::AUCUNE,
+            },
+            true,
+        );
+    }
+
+    fn rendre_la_comparaison(
+        &mut self,
+        ctx: &egui::Context,
+        suite: Suite,
+        resultat: Option<Result<crate::actualisation::Prise, String>>,
+    ) {
+        self.etat = Etat::Repos;
+        self.zone_de_comparaison = None;
+        let Some(id) = suite.cible.comparaison() else {
+            return;
+        };
+        let resultat = resultat.map(|r| {
+            r.map(|mut p| {
+                p.prive |= suite.confidentielle();
+                p
+            })
+        });
+        if suite.cible == Cible::ComparerBibliotheque {
+            if let Some(r) = &self.rayons {
+                let mut r = verrou(r);
+                if let Some(a) = &mut r.gestionnaire.recette {
+                    a.recevoir(resultat, &self.configuration, ctx);
+                } else if let Some(a) = r.gestionnaire.actualisation() {
+                    if let Some(prise) = resultat {
+                        a.recevoir(prise, &self.configuration, ctx);
+                    }
+                } else if let Some(c) = r.gestionnaire.comparaison() {
+                    if suite.confidentielle() {
+                        c.proteger();
+                    }
+                    match resultat.map(|r| r.and_then(|p| p.comparer(&self.configuration))) {
+                        Some(Ok(b)) => c.remplacer_apres(b),
+                        Some(Err(e)) => c.signaler(e),
+                        None => {}
+                    }
+                }
+                self.focaliser_la_bibliotheque = 3;
+            }
+        } else if let Some(editeur) = &self.editeur {
+            let mut e = verrou(editeur);
+            if let Some(a) = &mut e.appli.recette {
+                a.recevoir(resultat, &self.configuration, ctx);
+            } else if let Some(a) = &mut e.appli.actualisation {
+                if let Some(prise) = resultat {
+                    a.recevoir(prise, &self.configuration, ctx);
+                }
+            } else {
+                match resultat.map(|r| r.and_then(|p| p.comparer(&self.configuration))) {
+                    Some(Ok(b)) => e.appli.comparer_a(b),
+                    Some(Err(erreur)) => e.appli.relayer(erreur, true),
+                    None => {}
+                }
+                if suite.confidentielle() {
+                    e.appli.proteger_la_comparaison();
+                }
+            }
+            self.focaliser_l_editeur = 3;
+        }
+        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(true));
+        ctx.request_repaint_of(id);
+        ctx.request_repaint();
     }
 
     fn selection(&mut self, ctx: &egui::Context) {
@@ -1306,6 +1529,27 @@ impl Chaine {
             let mut c = verrou(commun);
             (c.issue.take(), c.contrainte, c.presse_papiers)
         };
+        if suite.cible.comparaison().is_some()
+            && let Some((indice, action)) = decision
+            && !matches!(action, Action::Rien)
+        {
+            let choix = match action {
+                Action::Choisie(zone) | Action::Texte { zone, .. } => Some((zone, None)),
+                Action::Fenetre { zone, rang } => Some((zone, Some(rang))),
+                Action::Ecran => preparation
+                    .ecrans
+                    .get(indice)
+                    .map(|f| (toute_l_image(f), None)),
+                _ => None,
+            };
+            let resultat = choix.map(|(zone, fenetre)| {
+                prise_a_comparer(preparation, indice, zone, fenetre, &self.configuration)
+            });
+            let suite = *suite;
+            plateforme::fermer_la_selection();
+            self.rendre_la_comparaison(ctx, suite, resultat);
+            return;
+        }
         if decision.is_some() {
             self.contrainte = contrainte;
         }
@@ -1322,11 +1566,68 @@ impl Chaine {
                 Action::Choisie(_) | Action::Ecran | Action::Fenetre { .. }
             ))
         );
-        let sur_place = choisie && !presse_papiers && suite.actions.sur_l_ecran;
+        let prive = suite.confidentielle()
+            || (suite.profil.is_none() && self.configuration.profils().confidentiel());
+        let texte_prive = prive && matches!(decision, Some((_, Action::Texte { .. })));
+        let sur_place =
+            texte_prive || (choisie && (prive || (!presse_papiers && suite.actions.sur_l_ecran)));
         if !sur_place && !matches!(decision, None | Some((_, Action::Rien))) {
             plateforme::fermer_la_selection();
         }
         match decision {
+            Some((indice, Action::Mesures(zone))) => {
+                let prise = prise_a_comparer(preparation, indice, zone, None, &self.configuration);
+                self.etat = Etat::Repos;
+                match prise {
+                    Ok(mut p) => {
+                        p.prive = prive;
+                        self.ouvrir_l_editeur(ctx, None);
+                        if let Some(e) = &self.editeur {
+                            verrou(e).appli.ouvrir_mesures(p);
+                        }
+                        self.au_repos(ctx);
+                    }
+                    Err(e) => {
+                        self.signaler(e);
+                        self.montrer_l_accueil(ctx);
+                    }
+                }
+            }
+            Some((indice, Action::Defilement(zone))) => {
+                let d = preparation.ecrans.get(indice).and_then(|f| {
+                    let cadre = zone_dans_le_repere(
+                        zone,
+                        [f.image.largeur(), f.image.hauteur()],
+                        f.ecran.cadre?,
+                    );
+                    let cible = capture::ciblee::pour_defilement(cadre)?;
+                    let mut provenance = provenance_de(preparation, None);
+                    provenance.application = Some(cible.application.clone());
+                    provenance.fenetre = Some(cible.titre.clone());
+                    Some(crate::defilement::Session::nouvelle(
+                        cible,
+                        cadre,
+                        preparation.quand,
+                        provenance,
+                        prive,
+                    ))
+                });
+                if let Some(d) = d {
+                    self.etat = Etat::Defilement(Box::new(d));
+                    Chaine::racine(ctx, ViewportCommand::Decorations(true));
+                    Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
+                    if cfg!(target_os = "linux") {
+                        Chaine::racine(ctx, ViewportCommand::MaxInnerSize(Vec2::new(1920., 1440.)));
+                        Chaine::racine(ctx, ViewportCommand::MinInnerSize(Vec2::new(390., 360.)));
+                    }
+                    Chaine::racine(ctx, ViewportCommand::InnerSize(Vec2::new(475., 560.)));
+                    Chaine::montrer_la_racine(ctx, true);
+                    ctx.request_repaint();
+                } else {
+                    self.signaler(tr().defilement.cible);
+                    self.montrer_l_accueil(ctx);
+                }
+            }
             Some((indice, Action::Choisie(zone))) => {
                 self.choisir(ctx, indice, zone, None, presse_papiers)
             }
@@ -1344,7 +1645,13 @@ impl Chaine {
                     zone,
                     sur_une_ligne,
                 },
-            )) => self.lire(ctx, indice, zone, sur_une_ligne),
+            )) => {
+                if prive {
+                    self.choisir(ctx, indice, zone, None, false)
+                } else {
+                    self.lire(ctx, indice, zone, sur_une_ligne)
+                }
+            }
             Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
@@ -1388,7 +1695,19 @@ impl Chaine {
         };
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
-        if presse_papiers {
+        let suite = suite.proteger(&self.configuration.profils());
+        // Seule une sélection validée active le profil du préréglage.
+        if let Some(rang) = suite.profil {
+            let mut profils = self.configuration.profils();
+            profils.actif = rang;
+            if let Err(raison) = self.configuration.enregistrer_les_profils(&profils) {
+                plateforme::fermer_la_selection();
+                self.signaler((tr().profils.echec)(&raison));
+                self.montrer_l_accueil(ctx);
+                return;
+            }
+        }
+        if presse_papiers && !suite.confidentielle() {
             self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
             return;
         }
@@ -1432,6 +1751,11 @@ impl Chaine {
         suite: Suite,
         depuis_l_accueil: bool,
     ) {
+        if suite.confidentielle() || self.configuration.profils().controle_requis() {
+            self.signaler(tr().partage.impossible);
+            self.montrer_l_accueil(ctx);
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
             // Dans le projet en cours (ADR 0045).
@@ -1804,15 +2128,19 @@ impl Chaine {
         let Some(partage) = &self.editeur else {
             return;
         };
-        let (ouvert, renonce, reecrite, bibliotheque) = {
+        let (ouvert, renonce, reecrite, bibliotheque, comparer) = {
             let mut editeur = verrou(partage);
             (
                 editeur.ouvert,
                 std::mem::take(&mut editeur.renonce),
                 editeur.reecrite.take(),
                 std::mem::take(&mut editeur.bibliotheque),
+                editeur.appli.demande_de_prise(),
             )
         };
+        if ouvert && let Some(zone) = comparer {
+            self.reprendre_pour_comparer(ctx, Cible::Comparer, zone);
+        }
         if bibliotheque {
             self.ouvrir_la_bibliotheque(ctx);
         }
@@ -2219,13 +2547,20 @@ impl Chaine {
             .editeur
             .as_ref()
             .and_then(|e| verrou(e).appli.visible_ouverte());
-        let (ouvert, requetes) = {
+        let (ouvert, requetes, comparer) = {
             let mut rayons = verrou(partage);
             rayons
                 .gestionnaire
                 .ouverte_dans_l_editeur(dans_l_editeur.as_deref());
-            (rayons.ouvert, rayons.gestionnaire.requetes())
+            (
+                rayons.ouvert,
+                rayons.gestionnaire.requetes(),
+                rayons.gestionnaire.demande_de_prise(),
+            )
         };
+        if ouvert && let Some(zone) = comparer {
+            self.reprendre_pour_comparer(ctx, Cible::ComparerBibliotheque, zone);
+        }
         if !ouvert {
             self.rayons = None;
             plateforme::dans_le_dock(self.fenetre_ouverte());
@@ -2664,7 +2999,7 @@ fn copier_l_entree(
         entree,
         &configuration.tampon(SortieDeLImage::Enregistrement),
     )
-    .and_then(|sortie| sortie.copier(ctx, &tampon));
+    .and_then(|sortie| sortie.copier_controlee(ctx, configuration));
     pile::message_de_la_copie(copie, &tampon)
 }
 
@@ -2687,7 +3022,6 @@ impl eframe::App for Chaine {
 
     /// Le fond d'une fenêtre transparente : celle du menu, sous Wayland, couvre l'écran, et
     /// rien ne doit s'en voir. eframe y met sinon un voile sombre.
-    #[cfg(target_os = "linux")]
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0; 4]
     }
@@ -2701,8 +3035,15 @@ impl eframe::App for Chaine {
             ctx.request_repaint_of(FenetreDesReglages::identifiant());
         }
         if let Some(declencheur) = self.raccourcis.presse() {
-            let suite = suite_de(declencheur, &self.configuration.configuration());
-            self.demander_la_capture(ctx, suite, false);
+            if declencheur == Declencheur::Direct {
+                self.ouvrir_la_bibliotheque(ctx);
+                if let Some(r) = &self.rayons {
+                    verrou(r).gestionnaire.presenter();
+                }
+            } else {
+                let suite = suite_de(declencheur, &self.configuration.configuration());
+                self.demander_la_capture(ctx, suite, false);
+            }
         }
         while let Some(action) = self.barre.as_ref().ok().and_then(BarreDesMenus::action) {
             self.action_du_menu(ctx, action);
@@ -2755,6 +3096,26 @@ impl eframe::App for Chaine {
                     ctx.request_repaint();
                 }
             }
+            Etat::Defilement(ref mut d) => {
+                if let Some(resultat) = d.afficher(ui, &self.configuration) {
+                    self.etat = Etat::Repos;
+                    Chaine::racine(&ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
+                    match resultat {
+                        Ok(Some(prise)) => {
+                            self.ouvrir_l_editeur(&ctx, None);
+                            if let Some(e) = &self.editeur {
+                                verrou(e).appli.ouvrir_defilement(prise);
+                            }
+                            self.au_repos(&ctx);
+                        }
+                        Ok(None) => self.au_repos(&ctx),
+                        Err(e) => {
+                            self.signaler(e);
+                            self.montrer_l_accueil(&ctx);
+                        }
+                    }
+                }
+            }
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::SurLEcran(_) => self.suivre_l_annotation(&ctx),
             Etat::Repos => {}
@@ -2780,6 +3141,32 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    #[test]
+    fn une_capture_confidentielle_garde_la_main_meme_prise_en_plein_ecran() {
+        let mut profils = ccraft_coeur::Profils::default();
+        let rapide = Suite {
+            profil: None,
+            cible: Cible::EcranEntier,
+            actions: Actions {
+                copier: true,
+                vignette: true,
+                annoter: true,
+                sur_l_ecran: false,
+            },
+        };
+        assert_eq!(rapide.proteger(&profils), rapide);
+        profils.actif = ccraft_coeur::CONFIDENTIEL;
+        let protegee = rapide.proteger(&profils);
+        profils.actif = 0;
+        assert!(protegee.proteger(&profils).confidentielle());
+        assert_eq!(protegee.actions, Actions::default());
+        let par_prereglage = Suite {
+            profil: Some(ccraft_coeur::CONFIDENTIEL),
+            ..rapide
+        };
+        assert_eq!(par_prereglage.proteger(&profils), protegee);
+    }
 
     // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
 
@@ -2820,6 +3207,7 @@ mod tests {
                 annoter: false,
             },
             prereglages: vec![Prereglage {
+                profil: None,
                 nom: "Zone puis copier".into(),
                 raccourci: Some(
                     Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap(),
@@ -2846,6 +3234,7 @@ mod tests {
         assert_eq!(
             suite,
             Suite {
+                profil: None,
                 cible: Cible::Selection(Mode::Fenetre),
                 actions: Actions {
                     sur_l_ecran: false,
@@ -2875,6 +3264,7 @@ mod tests {
     fn un_choix_du_menu_fait_ce_qu_il_montre() {
         let mut configuration = avec_un_prereglage();
         configuration.prereglages.push(Prereglage {
+            profil: None,
             nom: "Sans raccourci".into(),
             raccourci: None,
             mode: ModeDeCapture::Zone,
@@ -2891,6 +3281,7 @@ mod tests {
         assert_eq!(
             suite_du_menu(&ActionDuMenu::Prereglage(1), &configuration),
             Some(Suite {
+                profil: None,
                 cible: Cible::Selection(Mode::Zone),
                 actions: Actions {
                     annoter: true,
@@ -2911,6 +3302,7 @@ mod tests {
             assert_eq!(
                 suite_du_menu(&ActionDuMenu::Capturer(cible), &configuration),
                 Some(Suite {
+                    profil: None,
                     cible,
                     actions: configuration.apres_capture,
                 })

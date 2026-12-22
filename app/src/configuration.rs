@@ -201,6 +201,7 @@ impl Etat {
         // même raccourci, un nom vidé le temps de le retaper. Écrit, le fichier serait
         // illisible au lancement suivant — filigrane et préréglages perdus (issue #34).
         ccraft_coeur::verifier_les_prereglages(&configuration.prereglages)?;
+        configuration.profils.verifier(&configuration.prereglages)?;
         // De même des thèmes (issue #64) : deux du même nom, un thème en cours retiré.
         ccraft_coeur::verifier_les_themes(&configuration.themes, configuration.theme.as_deref())?;
         // De même pour le projet en cours : un nom que la relecture refuserait rendrait tout
@@ -364,6 +365,36 @@ impl Partage {
             return Err(e);
         }
         Ok(())
+    }
+
+    /// Les profils ne changent pas le rendu. Garder les tampons déjà préparés,
+    /// y compris quand le filigrane contient un grand logo.
+    pub fn enregistrer_les_profils(&self, profils: &ccraft_coeur::Profils) -> Result<(), String> {
+        let avant = {
+            let mut etat = self.etat();
+            if let Some(raison) = &etat.illisible {
+                return Err(raison.clone());
+            }
+            profils.verifier(&etat.configuration.prereglages)?;
+            if etat.configuration.profils == *profils {
+                return Ok(());
+            }
+            etat.generation += 1;
+            std::mem::replace(&mut etat.configuration.profils, profils.clone())
+        };
+        if let Err(raison) = self.enregistrer() {
+            let mut etat = self.etat();
+            if etat.configuration.profils == *profils {
+                etat.configuration.profils = avant;
+                etat.generation += 1;
+            }
+            return Err(raison);
+        }
+        Ok(())
+    }
+
+    pub fn profils(&self) -> ccraft_coeur::Profils {
+        self.etat().configuration.profils.clone()
     }
 
     /// Ce qui suit chaque capture (issue #34).
@@ -581,6 +612,7 @@ mod tests {
         let d = dossier("prereglages");
         let partage = Partage::depuis(Ok(d.join(FICHIER)));
         let prereglage = |nom: &str| Prereglage {
+            profil: None,
             nom: nom.into(),
             raccourci: Some(Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap()),
             mode: ModeDeCapture::Zone,

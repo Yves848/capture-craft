@@ -1,0 +1,25 @@
+{
+  "format": "capture-craft/document",
+  "version": 1,
+  "origine": {
+    "fichier": "commande-1.png",
+    "sha256": "78d09f2f02692fc723c4545f5af7ba0361b6130b36346e71a0f9e037b18d231b",
+    "largeur": 960,
+    "hauteur": 500
+  },
+  "annotations": [
+    {
+      "type": "masque",
+      "zone": {
+        "x": 668,
+        "y": 128,
+        "largeur": 125,
+        "hauteur": 47
+      },
+      "motif": {
+        "genre": "aplat",
+        "couleur": "#131e32"
+      }
+    }
+  ]
+}

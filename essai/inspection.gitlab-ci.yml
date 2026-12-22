@@ -1,0 +1,17 @@
+# Trois contextes fictifs. Dans un projet, donner le document propre à chaque système.
+inspection-graphique:
+  script:
+    - cargo build --locked --release -p ccraft
+    - >-
+      target/release/ccraft inspecter essai/regles.json
+      --vue macos 2 essai/capture.json
+      --vue windows 1.5 essai/capture.json
+      --vue linux 1 essai/capture.json
+      --rapport schemas > inspection.json
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 3 days
+    paths:
+      - inspection.json
+      - schemas/

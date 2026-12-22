@@ -214,7 +214,12 @@ use crate::textes;
 use crate::volante::Volante;
 use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 
+mod espaces;
+pub(crate) mod partage;
+mod profils;
 pub mod sur_l_ecran;
+pub(crate) use profils::nom_du_profil;
+use profils::{AUTRES_OUTILS, PERSONNALISER, PROFILS};
 
 /// La texture de la capture : lissée quand l'image est réduite, pixel pour pixel quand elle
 /// est agrandie — comme `ccraft reperer --zone` : zoomé, on voit où s'arrête un masque
@@ -273,6 +278,10 @@ struct Capture {
     /// Une capture faite pour le presse-papiers seulement (issue #73), que rien n'a encore
     /// écrite. `None` une fois enregistrée dans la bibliothèque.
     volante: Option<EnMemoire>,
+    /// Ne peut que devenir plus restrictif au cours de cette capture.
+    confidentielle: bool,
+    prise: Option<crate::selection::DerniereZone>,
+    nouvelle_revision: bool,
 }
 
 /// Une capture faite pour le presse-papiers seulement, ouverte dans l'éditeur (issue #73,
@@ -311,12 +320,18 @@ impl Capture {
             commandes: Vec::new(),
             main: false,
             volante: None,
+            confidentielle: false,
+            prise: None,
+            nouvelle_revision: false,
         }
     }
 
     /// Ce qu'on perdrait à la quitter : des modifications non enregistrées — ou, pour une
     /// capture faite pour le presse-papiers, une image annotée qui n'y est pas encore.
     fn a_perdre(&self) -> bool {
+        if self.nouvelle_revision && self.ouvert.chemin.is_none() {
+            return true;
+        }
         match &self.volante {
             Some(volante) => volante.copiee != *self.edition.document(),
             None => self.edition.est_modifie(),
@@ -370,6 +385,8 @@ enum Source {
     Image(ImageRvba),
     /// Une capture faite pour le presse-papiers seulement (issue #73) : en mémoire.
     Volante(Arc<Volante>),
+    Actualisee(Box<crate::actualisation::Prise>),
+    Mesures(Box<crate::actualisation::Prise>),
 }
 
 /// Ce qui attend une réponse à « enregistrer les modifications ? ».
@@ -381,13 +398,17 @@ enum EnAttente {
 /// Ce que fera la réponse au dialogue de fichiers (A-23).
 enum SuiteDuDialogue {
     Ouvrir,
+    Comparer,
     /// Placer l'image collée, l'enregistrer, puis faire ce qui attendait qu'elle le soit.
     Enregistrer(Option<EnAttente>),
     /// Écrire cette image, aplatie quand on l'a demandée, au filigrane de ce tampon.
-    Exporter(ImageRvba, Tampon),
+    Exporter(ImageRvba, Tampon, u64),
 }
 
 pub struct Appli {
+    poste: espaces::Poste,
+    contexte: egui::Context,
+    controle_en_cours: Arc<std::sync::Mutex<()>>,
     /// La fenêtre où il se dessine : la sienne, ou celle de l'écran figé.
     fenetre: egui::ViewportId,
     /// Sur l'écran figé (ADR 0060) : sans fenêtre à lui, sans fichier et sans bibliothèque.
@@ -400,6 +421,21 @@ pub struct Appli {
     /// Le style de chaque outil (issue #64, ADR 0046) : celui du thème en cours, et ce que la
     /// barre y a changé depuis.
     styles: Styles,
+    profils: ccraft_coeur::Profils,
+    personnalisation: Option<profils::Personnalisation>,
+    apercu_partage: Option<partage::Verification>,
+    comparaison: Option<crate::comparaison::Comparaison>,
+    illustration: Option<crate::illustration::Atelier>,
+    maquette: Option<crate::maquette::Atelier>,
+    pagination: Option<crate::defilement::Pagination>,
+    mesures: Option<crate::mesures::Inspecteur>,
+    pub(crate) recette: Option<crate::recette::Atelier>,
+    synthese: Option<crate::synthese::Atelier>,
+    extraction: Option<crate::extraction::Atelier>,
+    studio: Option<crate::studio::Atelier>,
+    pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
+    choix_du_depot: Option<(PathBuf, Option<Cote>)>,
+    pub(crate) recapturer: bool,
     /// Le thème en cours, tel que la configuration le donnait à sa dernière lecture : ce que
     /// « Enregistrer dans » remplace, et à quoi les styles se comparent.
     theme: Theme,
@@ -431,6 +467,7 @@ pub struct Appli {
     /// L'image visible de la bibliothèque que le dernier enregistrement a réécrite : la
     /// vignette qui la montre la relit.
     visible_reecrite: Option<PathBuf>,
+    garde_catalogue: Option<std::fs::File>,
     /// Le tiroir de la bibliothèque, ou ce qui l'empêche : pas de dossier Images.
     tiroir: Result<Gestionnaire, String>,
     /// La racine de la bibliothèque, où s'enregistre une capture faite pour le presse-papiers
@@ -484,8 +521,17 @@ impl Appli {
     ) -> Self {
         // L'éditeur s'ouvre sur le thème en cours.
         let (theme, themes, generation_des_themes) = lire_les_themes(&configuration);
-        let styles = Styles::du_theme(&theme);
+        let profils = configuration.profils();
+        let styles = Styles::du_theme(
+            profils.liste[profils.actif]
+                .styles
+                .as_ref()
+                .unwrap_or(&theme),
+        );
         Appli {
+            poste: espaces::Poste::ouvrir(&configuration),
+            contexte: ctx.clone(),
+            controle_en_cours: Arc::default(),
             fenetre,
             session: None,
             rendeur: Rendeur::lancer(ctx.clone(), fenetre),
@@ -493,6 +539,21 @@ impl Appli {
             outil: Outil::Fleche,
             reglages: styles.reglages_de(Outil::Fleche, &Reglages::default()),
             styles,
+            profils,
+            personnalisation: None,
+            apercu_partage: None,
+            comparaison: None,
+            illustration: None,
+            maquette: None,
+            pagination: None,
+            mesures: None,
+            recette: None,
+            synthese: None,
+            extraction: None,
+            studio: None,
+            actualisation: None,
+            choix_du_depot: None,
+            recapturer: false,
             theme,
             themes,
             generation_des_themes,
@@ -509,6 +570,7 @@ impl Appli {
             zone_toile: None,
             fermer: false,
             visible_reecrite: None,
+            garde_catalogue: None,
             tiroir: match (tiroir, &racine) {
                 (Some(tiroir), _) => Ok(tiroir),
                 (None, racine) => Err(racine.clone().err().unwrap_or_default()),
@@ -547,6 +609,26 @@ impl Appli {
     }
 
     /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
+    pub(crate) fn ouvrir_defilement(&mut self, p: crate::actualisation::Prise) {
+        self.ouvrir(Source::Actualisee(Box::new(p)));
+    }
+    pub(crate) fn ouvrir_mesures(&mut self, p: crate::actualisation::Prise) {
+        self.ouvrir(Source::Mesures(Box::new(p)));
+    }
+    fn mesurer(&mut self, direct: bool) {
+        if let Some(c) = &self.capture {
+            match crate::mesures::Inspecteur::nouveau(
+                c.edition.document(),
+                &c.ouvert.origine,
+                self.confidentielle(),
+                &self.configuration,
+                direct,
+            ) {
+                Some(a) => self.mesures = Some(a),
+                None => self.signaler(tr().maquette.illisible.to_owned()),
+            }
+        }
+    }
     pub fn ouvrir_la_volante(&mut self, volante: Arc<Volante>) {
         self.ouvrir(Source::Volante(volante));
     }
@@ -585,7 +667,9 @@ impl Appli {
     pub fn attend_une_reponse(&self) -> bool {
         let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
             SuiteDuDialogue::Enregistrer(ensuite) => ensuite.as_ref(),
-            SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Exporter(..) => None,
+            SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Comparer | SuiteDuDialogue::Exporter(..) => {
+                None
+            }
         });
         // Ce qu'on a demandé en dernier l'emporte.
         let attendu = self.apres_le_dialogue.as_ref().or(au_dialogue);
@@ -659,9 +743,15 @@ impl Appli {
 
     fn charger(&mut self, source: Source) {
         let mut en_memoire = None;
+        let direct = matches!(&source, Source::Mesures(_));
+        let mut revision = None;
         let (ouvert, depuis) = match source {
             Source::Fichier(chemin) => (fichiers::ouvrir(&chemin), Some(chemin)),
             Source::Image(image) => (fichiers::depuis_image(&image, &horodatage()), None),
+            Source::Actualisee(p) | Source::Mesures(p) => {
+                revision = Some((p.zone, p.prive));
+                (fichiers::depuis_document(&p.document, &p.png), None)
+            }
             Source::Volante(volante) => {
                 en_memoire = Some(EnMemoire {
                     quand: volante.quand,
@@ -693,8 +783,34 @@ impl Appli {
                 let mut capture =
                     Capture::nouvelle(ouvert, depuis, self.rendeur.prochaine_generation());
                 capture.volante = en_memoire;
+                self.poste.nouveau_document();
+                if let Some((zone, prive)) = revision {
+                    capture.prise = zone;
+                    capture.confidentielle = prive;
+                    capture.nouvelle_revision = true;
+                }
+                self.illustration = None;
+                self.maquette = None;
+                self.pagination = None;
+                self.mesures = None;
+                self.recette = None;
+                self.synthese = None;
+                self.extraction = None;
+                self.studio = None;
+                self.garde_catalogue = None;
+                if !capture.confidentielle
+                    && !self.configuration.profils().confidentiel()
+                    && let (Ok(r), Some(v)) = (&self.racine, capture.visible())
+                    && let Ok(f) = crate::catalogue::Fichiers::de(r, v)
+                {
+                    self.garde_catalogue = crate::catalogue::garder(r, &f).ok();
+                }
                 self.capture = Some(capture);
                 self.dire(texte);
+                self.proteger_la_capture();
+                if direct {
+                    self.mesurer(true);
+                }
             }
             Err(erreur) => self.signaler((tr().editeur.impossible_d_ouvrir)(&erreur)),
         }
@@ -731,13 +847,19 @@ impl Appli {
             if let Some(chemin) = choisi {
                 match suite {
                     SuiteDuDialogue::Ouvrir => self.ouvrir(Source::Fichier(chemin)),
+                    SuiteDuDialogue::Comparer => self.comparer_au_fichier(&chemin),
                     SuiteDuDialogue::Enregistrer(ensuite) => {
                         // Une capture demandée entre-temps s'ouvre : on ne ferme plus.
                         let ensuite = ensuite.filter(|_| self.apres_le_dialogue.is_none());
                         self.placer_et_enregistrer(&chemin, ensuite)
                     }
-                    SuiteDuDialogue::Exporter(image, tampon) => {
-                        self.ecrire_l_export(&chemin, &image, &tampon)
+                    SuiteDuDialogue::Exporter(image, tampon, generation) => {
+                        if self.configuration.generation() != generation {
+                            self.signaler(tr().partage.revoir);
+                            self.ouvrir_apercu(partage::But::Exporter);
+                        } else {
+                            self.ecrire_l_export(&chemin, &image, &tampon);
+                        }
                     }
                 }
             }
@@ -779,6 +901,10 @@ impl Appli {
     /// Enregistre, puis fait `ensuite` — tout de suite, ou une fois qu'on a dit où. Un échec,
     /// ou un dialogue annulé, y renonce.
     fn enregistrer_puis(&mut self, ensuite: Option<EnAttente>) -> bool {
+        if self.confidentielle() {
+            self.ouvrir_apercu(partage::But::Exporter);
+            return false;
+        }
         // Sur l'écran figé, ranger finit la session : c'est la chaîne qui écrit.
         if self.session.is_some() {
             self.finir(sur_l_ecran::Issue::Ranger);
@@ -838,6 +964,14 @@ impl Appli {
             return false;
         };
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        if !capture.confidentielle
+            && !self.configuration.profils().confidentiel()
+            && let (Ok(r), Some(v)) = (&self.racine, capture.visible())
+            && v.is_file()
+            && let Ok(f) = crate::catalogue::Fichiers::de(r, v)
+        {
+            let _ = crate::catalogue::observer(r, &f, false);
+        }
         match fichiers::enregistrer(&mut capture.ouvert, capture.edition.document(), &tampon) {
             Ok(chemin) => {
                 capture.edition.marquer_enregistre();
@@ -848,6 +982,16 @@ impl Appli {
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
+                    if !capture.confidentielle
+                        && !self.configuration.profils().confidentiel()
+                        && let Ok(r) = &self.racine
+                        && let Ok(f) = crate::catalogue::Fichiers::de(r, &visible)
+                    {
+                        if self.garde_catalogue.is_none() {
+                            self.garde_catalogue = crate::catalogue::garder(r, &f).ok();
+                        }
+                        let _ = crate::catalogue::observer(r, &f, false);
+                    }
                     self.visible_reecrite = Some(visible);
                     // Son aperçu, dans le tiroir, doit montrer ce qu'on vient d'y ajouter.
                     self.relire_la_bibliotheque();
@@ -898,20 +1042,28 @@ impl Appli {
         if self.dialogue_ouvert() {
             return;
         }
+        if self.controler_la_sortie(partage::But::Exporter) {
+            return;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let Some(image) = self.aplatie(&tampon) else {
             return;
         };
-        let Some(capture) = &self.capture else {
-            return;
-        };
+        self.exporter_le_rendu(image, tampon);
+    }
+
+    fn exporter_le_rendu(&mut self, image: ImageRvba, tampon: Tampon) {
+        let Some(capture) = &self.capture else { return };
         let demande = dialogues::Demande::enregistrer(
             tr().editeur.exporter_l_image_annotee,
             &capture.ouvert.nom_d_export(),
             tr().commun.image_png,
         )
         .depuis(capture.ouvert.dossier());
-        self.demander(demande, SuiteDuDialogue::Exporter(image, tampon));
+        self.demander(
+            demande,
+            SuiteDuDialogue::Exporter(image, tampon, self.configuration.generation()),
+        );
     }
 
     fn ecrire_l_export(&mut self, chemin: &Path, image: &ImageRvba, tampon: &Tampon) {
@@ -935,15 +1087,27 @@ impl Appli {
 
     /// Copie l'image annotée. Rend vrai si elle l'est ; un échec se dit.
     fn copier(&mut self, ctx: &egui::Context) -> bool {
+        if self.controler_la_sortie(partage::But::Copier) {
+            return false;
+        }
         let tampon = self.configuration.tampon(SortieDeLImage::Copie);
         let Some(image) = self.aplatie(&tampon) else {
             return false;
         };
+        self.copier_le_rendu(ctx, &image, &tampon)
+    }
+
+    fn copier_le_rendu(&mut self, ctx: &egui::Context, image: &ImageRvba, tampon: &Tampon) -> bool {
         let Some(capture) = &mut self.capture else {
             return false;
         };
         let nom = capture.ouvert.nom_d_export();
-        match copier_l_image(ctx, &image, &nom) {
+        let copie = if capture.confidentielle {
+            plateforme::copier_image_en_memoire(ctx, image)
+        } else {
+            copier_l_image(ctx, image, &nom)
+        };
+        match copie {
             Ok(()) => {
                 // Le presse-papiers porte ce document : partir ne le recopie pas.
                 if let Some(volante) = &mut capture.volante {
@@ -952,7 +1116,7 @@ impl Appli {
                 composants::confirmer(ctx, composants::cle(COPIE));
                 let texte = configuration::avec_note(
                     tr().editeur.image_annotee_copiee,
-                    &tampon,
+                    tampon,
                     tr().editeur.colle_la,
                 );
                 if tampon.alerte() {
@@ -1034,6 +1198,7 @@ impl Appli {
         if self.configuration.configuration().theme != nom {
             self.ecrire_les_themes(|c| c.theme = nom);
         }
+        self.memoriser_le_style();
     }
 
     /// Enregistre les styles de l'éditeur dans le thème en cours.
@@ -1122,12 +1287,15 @@ impl Appli {
             return;
         }
         let (theme, themes, generation) = lire_les_themes(&self.configuration);
+        self.suivre_les_profils();
         self.themes = themes;
         self.generation_des_themes = generation;
         if theme == self.theme {
             return;
         }
-        if !theme.memes_styles(&self.theme) {
+        if !theme.memes_styles(&self.theme)
+            && self.profils.liste[self.profils.actif].styles.is_none()
+        {
             self.styles = Styles::du_theme(&theme);
             self.styles.porter_sur(self.outil, &mut self.reglages);
         }
@@ -1332,6 +1500,13 @@ impl Appli {
     // --- Clavier, fichiers déposés, fermeture --------------------------------------------
 
     fn clavier(&mut self, ctx: &egui::Context) {
+        if egui::Popup::is_any_open(ctx) {
+            return;
+        }
+        if self.apercu_au_clavier(ctx) {
+            return;
+        }
+        self.profil_au_clavier(ctx);
         // Le tiroir s'ouvre et se ferme même depuis un champ : `⌘B` n'y écrit rien.
         let commande = |touche| KeyboardShortcut::new(Modifiers::COMMAND, touche);
         let (basculer, chercher) = ctx.input_mut(|i| {
@@ -1546,13 +1721,94 @@ impl Appli {
             return;
         };
         let cote = self.cote_sous_le_pointeur(ctx);
-        match cote {
-            Some(cote) => {
-                let cote_max = ctx.input(|i| i.max_texture_side);
-                self.accoler(&chemin, cote, cote_max);
-            }
-            None => self.ouvrir(Source::Fichier(chemin)),
+        if self.capture.is_some() {
+            self.choix_du_depot = Some((chemin, cote));
+        } else {
+            self.ouvrir(Source::Fichier(chemin));
         }
+    }
+
+    fn choisir_le_depot(&mut self, ctx: &egui::Context) {
+        let Some((chemin, cote)) = self.choix_du_depot.take() else {
+            return;
+        };
+        let t = &tr().comparaison;
+        let choix = composants::dialogue_dessine(
+            ctx,
+            Id::unique("choix-depot"),
+            t.depot,
+            &chemin.file_name().unwrap_or_default().to_string_lossy(),
+            [
+                if cote.is_some() {
+                    t.assembler
+                } else {
+                    t.ouvrir
+                },
+                t.comparer,
+                tr().commun.annuler,
+            ],
+        );
+        match choix {
+            Some(Reponse::Principale) => {
+                if let Some(cote) = cote {
+                    self.accoler(&chemin, cote, ctx.input(|i| i.max_texture_side));
+                } else {
+                    self.ouvrir(Source::Fichier(chemin));
+                }
+            }
+            Some(Reponse::Autre) => self.comparer_au_fichier(&chemin),
+            Some(Reponse::Annuler) => {}
+            None => self.choix_du_depot = Some((chemin, cote)),
+        }
+    }
+
+    fn comparer_au_fichier(&mut self, chemin: &Path) {
+        match crate::comparaison::Source::fichier(chemin, &self.configuration) {
+            Ok(b) => self.comparer_a(b),
+            Err(e) => self.signaler(e),
+        }
+    }
+
+    pub(crate) fn proteger_la_comparaison(&mut self) {
+        if let Some(v) = &mut self.comparaison {
+            v.proteger();
+        }
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = &mut self.recette {
+            return a.demande_de_prise();
+        }
+        if let Some(a) = &mut self.actualisation {
+            return a.demande_de_prise();
+        }
+        if std::mem::take(&mut self.recapturer) {
+            return Some(self.capture.as_ref().and_then(|c| c.prise.clone()));
+        }
+        self.comparaison.as_mut()?.demande_de_prise()
+    }
+
+    pub(crate) fn comparer_a(&mut self, b: crate::comparaison::Source) {
+        if let Some(c) = &mut self.comparaison {
+            c.remplacer_apres(b);
+            return;
+        }
+        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
+        let Some(image) = self.aplatie(&tampon) else {
+            return;
+        };
+        let Some(c) = &self.capture else { return };
+        let a = crate::comparaison::Source::nouvelle(
+            image,
+            c.ouvert.nom().to_owned(),
+            Some(c.edition.document().clone()),
+        );
+        self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+            a,
+            b,
+            &self.configuration,
+        ));
+        self.contexte.request_repaint_of(self.fenetre);
     }
 
     /// Le côté de la capture où un fichier lâché maintenant s'accolerait.
@@ -1580,11 +1836,37 @@ impl Appli {
         if self.en_attente.is_none() || self.dialogue_ouvert() {
             return;
         }
+        if self.confidentielle() {
+            let t = &tr().partage;
+            let choix = composants::dialogue_dessine(
+                ctx,
+                Id::unique("fermer-confidentiel"),
+                t.fermeture,
+                if self.deja_enregistree() {
+                    t.existant
+                } else {
+                    t.memoire
+                },
+                [tr().editeur.exporter_en_png, t.ignorer, tr().commun.annuler],
+            );
+            if let Some(choix) = choix {
+                let suite = self.en_attente.take();
+                match choix {
+                    Reponse::Annuler => {}
+                    Reponse::Autre => self.poursuivre(suite),
+                    Reponse::Principale => self.ouvrir_apercu(partage::But::Exporter),
+                }
+            }
+            return;
+        }
         // Une capture faite pour le presse-papiers (issue #73) : en partir copie son image
         // annotée, sans rien demander. Si la copie échoue, la question d'enregistrer se pose :
         // l'annotation ne se perd pas sans qu'on l'ait choisi.
         let volante = self.capture.as_ref().is_some_and(|c| c.volante.is_some());
         if volante && !self.copie_refusee {
+            if self.controler_la_sortie(partage::But::Poursuivre) {
+                return;
+            }
             if self.copier(ctx) {
                 let en_attente = self.en_attente.take();
                 self.poursuivre(en_attente);
@@ -1659,18 +1941,22 @@ impl Appli {
         } else {
             e.afficher_la_bibliotheque
         };
-        chrome::Controles {
+        let mut barre = chrome::Controles {
             // Au plus près du bord : la place du bouton de la barre latérale sous macOS et GNOME.
-            debut: vec![Element::Groupe(Groupe::new(
-                DEBUT,
-                Genre::Actions,
-                vec![
-                    chrome::Article::new(Icone::Tiroir, nom_du_tiroir).raccourci(Some(cmd(Key::B))),
-                    chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
-                        .raccourci(Some(cmd(Key::O))),
-                ],
-            ))],
-            outils: vec![Element::Groupe(self.groupe_des_outils(Outil::TOUS))],
+            debut: vec![
+                Element::Groupe(Groupe::new(
+                    DEBUT,
+                    Genre::Actions,
+                    vec![
+                        chrome::Article::new(Icone::Tiroir, nom_du_tiroir)
+                            .raccourci(Some(cmd(Key::B))),
+                        chrome::Article::new(Icone::Ouvrir, e.ouvrir_une_capture_menu)
+                            .raccourci(Some(cmd(Key::O))),
+                    ],
+                )),
+                self.selecteur_de_profil(),
+            ],
+            outils: self.barre_du_profil(usize::MAX, ctx.content_rect().width() >= 1150.0),
             reglages: self.reglages_et_theme(),
             sorties: vec![
                 Element::Groupe(self.groupe_de_l_historique(ctx)),
@@ -1711,11 +1997,51 @@ impl Appli {
                             )
                             .permis(ouverte)
                             .aide(e.copier_et_fermer_detail),
+                            partage::article(ctx).permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().comparaison.autre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Copier, tr().comparaison.coller)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Selection, tr().comparaison.reprendre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().actualisation.actualiser)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().illustration.titre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().maquette.titre)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().defilement.pages)
+                                .permis(ouverte),
+                            chrome::Article::new(Icone::Regles, tr().mesures.titre).permis(ouverte),
+                            chrome::Article::new(Icone::Images, tr().studio.titre).permis(ouverte),
+                            chrome::Article::new(Icone::Selection, tr().extraction.titre)
+                                .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Images, tr().recette.titre)
+                                .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Selection, tr().synthese.titre)
+                                .permis(ouverte && !self.confidentielle()),
                         ],
                     )))],
                 }),
             ],
+        };
+        // Le nom d'un profil peut être long. Garder les outils à découvert en
+        // plaçant l'export PNG dans le menu voisin si la fenêtre est étroite.
+        if chrome::largeur_de_la_barre(ctx, &barre, chrome::Forme::SansNom)
+            > ctx.content_rect().width()
+                - if cfg!(target_os = "macos") {
+                    110.0
+                } else {
+                    100.0
+                }
+        {
+            let export = barre.sorties.remove(1);
+            if let (Element::Groupe(g), Some(Element::Menu(m))) = (export, barre.sorties.last_mut())
+            {
+                m.sections.push(Section::sans_titre(Reglage::Liste(g)));
+            }
         }
+        barre
     }
 
     /// Ces outils, celui en main choisi, un filet entre les familles.
@@ -1724,7 +2050,7 @@ impl Appli {
         let articles = outils
             .iter()
             .map(|&outil| {
-                chrome::Article::new(icone_de(outil), outil.nom())
+                chrome::Article::new(icone_de(outil), crate::modele::nom_outil(outil))
                     .actif(self.outil == outil)
                     .raccourci(Some(outil.touche().to_ascii_uppercase().to_string()))
             })
@@ -1741,8 +2067,7 @@ impl Appli {
     }
 
     fn groupe_de_l_historique(&self, ctx: &egui::Context) -> Groupe {
-        let touche =
-            |avec, touche| Some(ctx.format_shortcut(&KeyboardShortcut::new(avec, touche)));
+        let touche = |avec, touche| Some(ctx.format_shortcut(&KeyboardShortcut::new(avec, touche)));
         let (annulable, retablissable) = self.capture.as_ref().map_or((false, false), |c| {
             (c.edition.peut_annuler(), c.edition.peut_retablir())
         });
@@ -2073,15 +2398,19 @@ impl Appli {
                 reglable,
                 Reglable::Masque | Reglable::Projecteur | Reglable::Tampon
             ) {
+                let mut valeurs = choisies.iter().filter_map(espaces::couleur_selection);
+                let actuelle = if choisies.is_empty() {
+                    Some(self.reglages.couleur)
+                } else {
+                    valeurs.next().filter(|v| valeurs.all(|autre| autre == *v))
+                };
                 couleur = Some(Section::sans_titre(Reglage::Couleurs {
                     cle: COULEUR,
                     couleurs: palette()
                         .iter()
                         .map(|(nom, c)| ((*nom).to_owned(), vec![Color32::from_rgb(c.r, c.v, c.b)]))
                         .collect(),
-                    choisie: palette()
-                        .iter()
-                        .position(|(_, c)| *c == self.reglages.couleur),
+                    choisie: palette().iter().position(|(_, c)| Some(*c) == actuelle),
                 }));
             }
             style = self.sections_de_style(reglable, &choisies, zone);
@@ -2635,6 +2964,7 @@ impl Appli {
                 && self.reglages != avant
             {
                 self.styles.retenir(&outils, &avant, &self.reglages);
+                self.memoriser_le_style();
                 // Ce qu'on a changé sur d'autres outils ne change pas celui en main.
                 self.styles.porter_sur(self.outil, &mut self.reglages);
             }
@@ -2687,8 +3017,26 @@ impl Appli {
             Evenement::Clic {
                 cle: HISTORIQUE, ..
             } => self.retablir(),
-            Evenement::Clic { cle: OUTILS, index } => {
-                if let Some(&outil) = Outil::TOUS.get(index) {
+            Evenement::Clic {
+                cle: PROFILS,
+                index,
+            } => self.activer_le_profil(index),
+            Evenement::Clic {
+                cle: PERSONNALISER, ..
+            } => self.personnaliser(),
+            Evenement::Clic {
+                cle: OUTILS | AUTRES_OUTILS,
+                index,
+            } => {
+                let outil = if matches!(evenement, Evenement::Clic { cle: OUTILS, .. }) {
+                    self.outils_du_profil().nth(index)
+                } else {
+                    Outil::TOUS
+                        .get(index)
+                        .copied()
+                        .filter(|o| self.session.is_none() || *o != Outil::Rogner)
+                };
+                if let Some(outil) = outil {
                     self.choisir_outil(outil);
                 }
             }
@@ -2736,9 +3084,185 @@ impl Appli {
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
+                index: 2,
+            }
+            | Evenement::Clic {
+                cle: partage::APERCU,
+                ..
+            } => self.ouvrir_apercu(partage::But::Apercu),
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 3,
+            } => {
+                self.demander(
+                    dialogues::Demande::ouvrir(
+                        tr().comparaison.autre,
+                        tr().editeur.capture_ou_document,
+                        &["png", "json"],
+                    ),
+                    SuiteDuDialogue::Comparer,
+                );
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 4,
+            } => match plateforme::lire_le_presse_papiers() {
+                Ok(plateforme::DuPressePapiers::Fichier(p)) => self.comparer_au_fichier(&p),
+                Ok(plateforme::DuPressePapiers::Image(image)) => self.comparer_a(
+                    crate::comparaison::Source::nouvelle(image, tr().partage.copie.into(), None),
+                ),
+                Err(e) => self.signaler(e),
+            },
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 5,
+            } => {
+                self.recapturer = true;
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 13,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().recette.confidentiel);
+                } else if let Some(image) =
+                    self.aplatie(&self.configuration.tampon(SortieDeLImage::Enregistrement))
+                    && let Some(c) = &self.capture
+                {
+                    let a = crate::comparaison::Source::nouvelle(
+                        image,
+                        c.ouvert.nom().to_owned(),
+                        Some(c.edition.document().clone()),
+                    );
+                    self.recette = Some(crate::recette::Atelier::nouveau(a, &self.configuration));
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 14,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().synthese.confidentiel.to_owned());
+                } else if let Some(c) = &self.capture {
+                    match crate::synthese::Atelier::editeur(
+                        &c.edition,
+                        &c.ouvert.origine,
+                        c.ouvert.chemin.as_deref(),
+                    ) {
+                        Ok(a) => self.synthese = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 12,
+            } => {
+                if self.confidentielle() {
+                    self.signaler(tr().extraction.confidentiel.to_owned());
+                } else if let Some(c) = &self.capture {
+                    match crate::extraction::Atelier::editeur(
+                        &c.edition,
+                        &c.ouvert.origine,
+                        c.ouvert.chemin.as_deref(),
+                    ) {
+                        Ok(a) => self.extraction = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 11,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::studio::Atelier::editeur(
+                        c.edition.document(),
+                        &c.ouvert.origine,
+                        c.ouvert
+                            .chemin
+                            .as_deref()
+                            .filter(|p| p.is_file() && !c.edition.est_modifie()),
+                        &self.configuration,
+                        self.confidentielle(),
+                    ) {
+                        Ok(s) => self.studio = Some(s),
+                        Err(e) => self.signaler(crate::studio::incident(e).to_owned()),
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 10,
+            } => self.mesurer(false),
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 9,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::defilement::Pagination::nouvelle(
+                        c.edition.document(),
+                        &c.ouvert.origine,
+                        &self.configuration,
+                        self.confidentielle(),
+                    ) {
+                        Ok(a) => self.pagination = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 8,
+            } => {
+                if let Some(c) = &self.capture {
+                    match crate::maquette::Atelier::nouveau(
+                        c.edition.document(),
+                        (*c.ouvert.origine).clone(),
+                        self.confidentielle(),
+                    ) {
+                        Ok(a) => self.maquette = Some(a),
+                        Err(e) => self.signaler(e.to_owned()),
+                    }
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 7,
+            } => {
+                if let Some(c) = &self.capture {
+                    self.illustration = Some(crate::illustration::Atelier::nouveau(
+                        crate::actualisation::Prise {
+                            document: c.edition.document().clone(),
+                            png: c.ouvert.png.clone(),
+                            zone: c.prise.clone(),
+                            prive: self.confidentielle(),
+                        },
+                        &self.configuration,
+                    ));
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 6,
+            } => {
+                if let Some(c) = &self.capture {
+                    self.actualisation = Some(crate::actualisation::Actualisation::nouvelle(
+                        crate::actualisation::Prise {
+                            document: c.edition.document().clone(),
+                            png: c.ouvert.png.clone(),
+                            zone: c.prise.clone(),
+                            prive: c.confidentielle,
+                        },
+                    ));
+                }
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
                 ..
             } => {
-                if self.copier(ctx) {
+                if !self.controler_la_sortie(partage::But::CopierEtFermer) && self.copier(ctx) {
                     self.fermer = true;
                 }
             }
@@ -3076,37 +3600,21 @@ impl Appli {
         self.appliquer(ctx, evenements);
     }
 
-    /// Le tiroir de la bibliothèque, à gauche sous les barres — issue #15. Il glisse en
-    /// s'ouvrant et en se fermant ; on l'élargit, ou on le referme, en tirant son bord.
-    fn tiroir(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let j = apparence::jetons();
+    /// L'ancrage et les dimensions sont gérés avec les autres panneaux.
+    fn contenu_bibliotheque(&mut self, ui: &mut egui::Ui) {
         let ouverte = self
             .capture
             .as_ref()
             .and_then(Capture::visible)
             .map(Path::to_path_buf);
-        let mut ouvert = self.tiroir_ouvert;
-        egui::Panel::left("tiroir-de-la-bibliotheque")
-            .default_size(LARGEUR_DU_TIROIR)
-            .size_range(LARGEUR_DU_TIROIR_MIN..=LARGEUR_DU_TIROIR_MAX)
-            // Fermé, il ne laisse pas de poignée au bord de la fenêtre : un trait commencé
-            // au bord gauche de la toile le rouvrirait.
-            .drag_to_open(false)
-            .frame(Frame::new())
-            .show_separator_line(false)
-            .show_collapsible(ui, &mut ouvert, |ui| match &mut self.tiroir {
-                Ok(tiroir) => {
-                    tiroir.titre_de_la_fenetre(&self.titre);
-                    tiroir.montrer_l_ouverte(ouverte.as_deref());
-                    tiroir.afficher_en_tiroir(ui);
-                }
-                Err(e) => sans_bibliotheque(ui, &j, e),
-            });
-        // Refermé en tirant son bord.
-        if ouvert != self.tiroir_ouvert {
-            self.basculer_le_tiroir(&ctx);
-        }
+        match &mut self.tiroir {
+            Ok(tiroir) => {
+                tiroir.titre_de_la_fenetre(&self.titre);
+                tiroir.montrer_l_ouverte(ouverte.as_deref());
+                tiroir.afficher_en_tiroir(ui);
+            }
+            Err(e) => sans_bibliotheque(ui, &apparence::jetons(), e),
+        };
     }
 
     /// Le tiroir des tampons, à droite sous les barres (issue #53) : ouvert tant que l'outil
@@ -3262,9 +3770,7 @@ impl Appli {
     }
 
     fn basculer_le_tiroir(&mut self, ctx: &egui::Context) {
-        self.tiroir_ouvert = !self.tiroir_ouvert;
-        let ouvert = self.tiroir_ouvert;
-        ctx.data_mut(|d| d.insert_temp(id_du_tiroir(), ouvert));
+        self.basculer_panneau(espaces::Volet::Bibliotheque, ctx);
     }
 
     /// Ce que le tiroir a demandé et dit à cette passe.
@@ -3470,7 +3976,11 @@ impl Appli {
             ),
             Vec2::new(largeur, flottant::HAUTEUR_PASTILLE),
         );
-        let reponse = ui.interact(cadre, ui.scope_id().with("etat-de-la-capture"), Sense::hover());
+        let reponse = ui.interact(
+            cadre,
+            ui.scope_id().with("etat-de-la-capture"),
+            Sense::hover(),
+        );
         let bulle = application.map(|_| fichier.to_owned());
         let bulle: Vec<String> = bulle.into_iter().chain(tue).collect();
         if !bulle.is_empty() {
@@ -3543,7 +4053,8 @@ impl Appli {
                 carre,
                 Icone::Image,
                 j.texte_second.lerp_to_gamma(j.accent, t),
-                j.chrome);
+                j.chrome,
+            );
             ui.add_space(10.0);
             let titre = if survol {
                 tr().editeur.depose_ta_capture
@@ -4089,6 +4600,24 @@ impl Appli {
         }
         // Le cadre de chaque annotation choisie, d'après le dernier aperçu : il suit un
         // déplacement. Une annotation tournée, choisie seule, montre son corps tourné.
+        if self.poste.reperer && !sur_l_ecran && !self.poste.concentration {
+            for a in edition
+                .document()
+                .annotations
+                .iter()
+                .filter(|a| a.est_un_masque())
+            {
+                if let Some(b) = a.boite() {
+                    let r = Rect::from_min_size(
+                        cadre.min + Vec2::new(b.x, b.y) * s,
+                        Vec2::new(b.largeur, b.hauteur) * s,
+                    )
+                    .expand(3.);
+                    peintre.rect_stroke(r, 3., Stroke::new(4., Color32::BLACK), StrokeKind::Middle);
+                    peintre.rect_stroke(r, 3., Stroke::new(2., j.reussite), StrokeKind::Middle);
+                }
+            }
+        }
         let gabarit_seul = match (edition.selection(), capture.demande.as_ref()) {
             ([i], Some(d)) => gabarit_de(d, &[*i]).filter(|g| g.angle != 0.0),
             _ => None,
@@ -4701,33 +5230,184 @@ impl Appli {
         self.suivre_les_themes();
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
+        if self.montrer_apercu(ui) {
+            return !self.fermer;
+        }
+        if self.confidentielle() {
+            self.recette = None;
+        }
+        if let Some(a) = &mut self.recette {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.recette = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.confidentielle() {
+            self.synthese = None;
+        }
+        if let Some(a) = &mut self.synthese {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.synthese = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.extraction.is_some() && self.confidentielle() {
+            self.extraction = None;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.extraction
+        {
+            let d = self.capture.as_ref().map(|c| c.edition.document());
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration, d))
+                .inner
+            {
+                self.extraction = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.studio
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.studio = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.mesures
+        {
+            let fin = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner;
+            if let Some(cotes) = fin {
+                if let Some(c) = &mut self.capture
+                    && let Some(cotes) = cotes
+                {
+                    c.edition.coter(cotes);
+                }
+                self.mesures = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.pagination
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.pagination = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.maquette
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.maquette = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.illustration
+        {
+            let issue = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration, false))
+                .inner;
+            if let Some(issue) = issue {
+                if let crate::illustration::Issue::Appliquer(i) = issue
+                    && let Some(c) = &mut self.capture
+                {
+                    c.edition.illustrer(i);
+                }
+                self.illustration = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.actualisation
+        {
+            let issue = egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner;
+            if let Some(issue) = issue {
+                self.actualisation = None;
+                if let crate::actualisation::Issue::Accepter(p) = issue {
+                    self.ouvrir(Source::Actualisee(Box::new(p)));
+                }
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        let prive = self.confidentielle();
+        if self.en_attente.is_none()
+            && let Some(v) = &mut self.comparaison
+        {
+            if prive {
+                v.proteger();
+            }
+            if !v.afficher(ui, &self.configuration) {
+                self.comparaison = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
-        if self.nouveau_theme.is_none() {
+        if self.nouveau_theme.is_none()
+            && self.personnalisation.is_none()
+            && self.choix_du_depot.is_none()
+            && !self.clavier_espace(&ctx)
+        {
             self.clavier(&ctx);
         }
         plateforme::fondre_les_barres_de_titre();
         // La barre et les colonnes se posent sur le fond de la fenêtre ; la toile, plus sombre,
         // s'y creuse (ADR 0067). La barre est aussi la barre de titre, sous les trois systèmes.
         flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
-        let barre = self.barre(&ctx);
-        let mut evenements = Vec::new();
-        egui::Panel::top("outils")
-            .exact_size(chrome::HAUTEUR_DE_TETE)
-            .show_separator_line(false)
-            .frame(Frame::new())
-            .show(ui, |ui| {
-                evenements = chrome::dessiner_la_barre(ui, &barre).evenements;
-            });
-        self.appliquer(&ctx, evenements);
+        if !self.poste.concentration {
+            let barre = self.barre(&ctx);
+            let mut evenements = Vec::new();
+            egui::Panel::top("outils")
+                .exact_size(chrome::HAUTEUR_DE_TETE)
+                .show_separator_line(false)
+                .frame(Frame::new())
+                .show(ui, |ui| {
+                    evenements = chrome::dessiner_la_barre(ui, &barre).evenements;
+                });
+            self.appliquer(&ctx, evenements);
+        }
         self.suivre_le_masquage();
-        self.tiroir(ui);
-        self.tiroir_des_tampons(ui);
-        self.panneau_du_masquage(ui);
+        self.afficher_espaces(ui);
+        if !self.poste.concentration {
+            self.tiroir_des_tampons(ui);
+            self.panneau_du_masquage(ui);
+        }
         let toile = ui.available_rect_before_wrap();
         flottant::poser_la_toile(ui.painter(), toile, toile.left() > ui.max_rect().left());
         // Sans capture, la rangée d'état n'aurait rien à dire.
-        if self.capture.is_some() {
+        if self.capture.is_some() && !self.poste.concentration {
             egui::Panel::bottom("etat")
                 .exact_size(flottant::HAUTEUR_ETAT)
                 .show_separator_line(false)
@@ -4737,7 +5417,9 @@ impl Appli {
         egui::CentralPanel::default()
             .frame(Frame::new())
             .show(ui, |ui| self.toile(ui));
-        self.reglages_sur_la_toile(&ctx);
+        if !self.poste.concentration {
+            self.reglages_sur_la_toile(&ctx);
+        }
         self.suivre_le_tiroir();
         self.suivre_les_tampons(&ctx);
         self.bandeau(&ctx);
@@ -4745,6 +5427,9 @@ impl Appli {
         self.confirmation(&ctx);
         self.suivre_le_dialogue(&ctx);
         self.dialogue_du_nouveau_theme(&ctx);
+        self.dialogue_des_profils(&ctx);
+        self.choisir_le_depot(&ctx);
+        self.terminer_espace(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
         !self.fermer
@@ -5430,12 +6115,12 @@ mod tests {
             .visible
     }
 
-    fn sans_configuration() -> Partage {
+    pub(super) fn sans_configuration() -> Partage {
         Partage::depuis(Err("pas de configuration".into()))
     }
 
     /// Une flèche tracée dans la capture ouverte, comme à la souris.
-    fn annoter(appli: &mut Appli) {
+    pub(super) fn annoter(appli: &mut Appli) {
         let edition = &mut appli.capture.as_mut().unwrap().edition;
         edition.appuyer(
             Outil::Fleche,
@@ -5521,13 +6206,22 @@ mod tests {
         let nom = visible.file_name().unwrap().to_string_lossy().into_owned();
         assert!(nom.contains("Notes"), "{nom}");
         assert_eq!(appli.visible_reecrite(), Some(visible.clone()));
-        // Ses trois fichiers : l'image visible, le document, l'original.
-        assert_eq!(
-            fichiers_sous(&racine).len(),
-            3,
-            "{:?}",
+        // Les fichiers de la prise et le registre privé ont des durées de vie distinctes.
+        let fichiers_des_prises = || {
             fichiers_sous(&racine)
+                .into_iter()
+                .filter(|p| !p.starts_with(racine.join(".classement")))
+                .count()
+        };
+        let registre = crate::catalogue::lire(&racine).unwrap();
+        assert_eq!(registre.fiches.len(), 1);
+        assert!(
+            registre
+                .fiches
+                .values()
+                .all(|s| s.versions.len() == 1 && s.infos.note.is_empty())
         );
+        assert_eq!(fichiers_des_prises(), 3, "{:?}", fichiers_sous(&racine));
         let ouvert = crate::fichiers::ouvrir(&visible).unwrap();
         assert_eq!(ouvert.document.annotations.len(), 1);
         assert_eq!(
@@ -5548,7 +6242,8 @@ mod tests {
             .clone()
             .unwrap();
         assert_ne!(seconde, visible);
-        assert_eq!(fichiers_sous(&racine).len(), 6);
+        assert_eq!(fichiers_des_prises(), 6);
+        assert_eq!(crate::catalogue::lire(&racine).unwrap().fiches.len(), 2);
         assert!(crate::fichiers::ouvrir(&seconde).is_ok());
         let _ = std::fs::remove_dir_all(&racine);
     }
@@ -6495,6 +7190,39 @@ mod tests {
     /// masques, en une seule étape de l'historique. Ce qu'on retouche ensuite s'y enregistre
     /// sur demande.
     #[test]
+    fn les_styles_des_profils_survivent_a_la_relance() {
+        let racine = dossier("profils-reglages");
+        let fichier = racine.join("configuration.json");
+        let (mut appli, docs) = editeur("profil-essai", Partage::depuis(Ok(fichier.clone())));
+        let [rouge, _, _, _, bleu, ..] = palette().map(|(_, c)| c);
+        appli.activer_le_profil(0);
+        appli.choisir_outil(Outil::Fleche);
+        cliquer(&mut appli, COULEUR, 0);
+        cliquer(&mut appli, super::STYLE_DE_FLECHE, 3);
+        assert!(appli.reglages.courbe);
+        appli.activer_le_profil(1);
+        cliquer(&mut appli, COULEUR, 4);
+        assert!(!appli.reglages.courbe);
+        drop(appli);
+        let (mut appli, docs2) = editeur("profil-relance", Partage::depuis(Ok(fichier)));
+        assert_eq!(appli.profils.actif, 1);
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.courbe),
+            (bleu, false)
+        );
+        appli.activer_le_profil(0);
+        assert_eq!(
+            (appli.reglages.couleur, appli.reglages.courbe),
+            (rouge, true)
+        );
+        cliquer(&mut appli, OUTILS, 1);
+        assert_eq!(appli.outil, Outil::Rectangle);
+        for dossier in [racine, docs, docs2] {
+            let _ = std::fs::remove_dir_all(dossier);
+        }
+    }
+
+    #[test]
     fn un_theme_se_cree_se_choisit_et_s_enregistre() {
         let racine_de_la_configuration = dossier("themes-configuration");
         let fichier = racine_de_la_configuration.join("configuration.json");
@@ -6920,6 +7648,48 @@ mod tests {
         }
     }
 
+    #[test]
+    fn les_touches_de_la_palette_restent_dans_la_palette_et_echap_rend_la_vue() {
+        let mut b = Banc::ouvrir("clavier-espaces");
+        b.elargir(780.);
+        annoter(&mut b.appli);
+        b.appli.choisir_outil(Outil::Selection);
+        b.appli
+            .capture
+            .as_mut()
+            .unwrap()
+            .edition
+            .selectionner(Some(0));
+        let avant = b.capture().edition.document().clone();
+        let ouvrir = |b: &mut Banc| {
+            b.passe(vec![touche(Key::K, true, Modifiers::COMMAND)]);
+            b.passe(vec![touche(Key::K, false, Modifiers::COMMAND)]);
+            b.passe(vec![]);
+            assert!(b.texte(super::tr().espaces.clavier).is_some());
+        };
+        ouvrir(&mut b);
+        b.touche(Key::ArrowDown);
+        b.touche(Key::ArrowUp);
+        b.touche(Key::Delete);
+        b.touche(Key::Escape);
+        b.passe(vec![]);
+        assert!(b.texte(super::tr().espaces.clavier).is_none());
+        assert_eq!(b.capture().edition.selection(), [0]);
+        assert_eq!(b.capture().edition.document(), &avant);
+        ouvrir(&mut b);
+        b.passe(vec![Event::Text(super::tr().espaces.concentration.into())]);
+        b.touche(Key::Enter);
+        assert!(b.appli.poste.concentration);
+        b.touche(Key::Escape);
+        assert!(!b.appli.poste.concentration);
+        b.touche(Key::F10);
+        assert!(b.appli.poste.concentration);
+        b.touche(Key::F10);
+        assert!(!b.appli.poste.concentration);
+        assert_eq!(b.capture().edition.selection(), [0]);
+        assert_eq!(b.capture().edition.document(), &avant);
+    }
+
     /// `Ctrl+=` et `Ctrl+-` arrivent à l'éditeur : ils changent l'échelle de la toile, de
     /// palier en palier, et l'interface garde sa taille. Le menu du pourcentage ramène
     /// l'image entière.
@@ -7128,7 +7898,10 @@ mod tests {
             .expect("pas de panneau de réglages")
             .rect;
         let toile = banc.appli.zone_toile.unwrap();
-        assert!(toile.contains_rect(panneau), "{panneau:?} sort de {toile:?}");
+        assert!(
+            toile.contains_rect(panneau),
+            "{panneau:?} sort de {toile:?}"
+        );
         assert!((panneau.center().x - toile.center().x).abs() <= 1.0);
         // Agrandie, l'image passe sous le panneau : un geste qui le traverserait y tracerait.
         banc.appli
@@ -7139,7 +7912,10 @@ mod tests {
             .push(super::Commande::CentPourCent);
         banc.passe(vec![]);
         let image = banc.capture().image_a_l_ecran.unwrap();
-        assert!(image.contains_rect(panneau), "{image:?} n'est pas sous {panneau:?}");
+        assert!(
+            image.contains_rect(panneau),
+            "{image:?} n'est pas sous {panneau:?}"
+        );
         // Du filet qui sépare deux groupes de réglages, loin de tout bouton qui prendrait le geste
         // pour lui, jusqu'au milieu de l'image.
         let depart = banc

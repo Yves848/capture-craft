@@ -29,7 +29,10 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | Chemin | Rôle |
 |---|---|
 | `site.json` | Le domaine, les langues, les pages, les adresses du dépôt et du flux des versions, et `version`, la version publiée que le site propose |
-| `langues/fr.json`, `langues/en.json` | Tout le texte, une clé par phrase. Le français est la langue source |
+| `langues/fr.json`, `langues/en.json` | Textes communs, pages et fiches à mise en page spécifique. Le français est la langue source |
+| `guide/plan.json` | Rubriques, ordre, état de publication, illustrations, commandes et renvois |
+| `guide/fr.json`, `guide/en.json` | Procédures pas à pas et noms des rubriques |
+| `manuel.mjs`, `actifs/guide.js` | Construction du guide HTML et navigation interactive |
 | `gabarits/page.html` | L'enveloppe commune : tête, en-tête, pied |
 | `gabarits/accueil.html`, `guide.html`, `telecharger.html` | Le contenu des trois pages |
 | `gabarits/racine.html`, `404.html` | Le choix de la langue à la racine, et la page d'erreur bilingue |
@@ -38,10 +41,33 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `icones.json` | Les icônes de l'application, écrites par [`scripts/icones/au-trait.py`](../app/icones/README.md) en même temps que les siennes. Ne se modifie pas à la main |
 | `actifs/icones/` | Les licences des deux jeux d'icônes, liées depuis le pied de page |
 | `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
-| `actifs/images/captures/` | Les captures de l'application, en français et en anglais, refaites par [`scripts/captures/capturer.mjs`](../scripts/captures/README.md). Aucune page ne les emploie encore ; la mise en ligne les publie avec le reste |
-| `actifs/polices/` | Familjen Grotesk (titres), IBM Plex Sans (texte) et JetBrains Mono (noms de fichiers, code), toutes trois sous OFL 1.1, chacune avec sa licence ; `licences.txt` les relie |
+| `actifs/images/captures/` | Les vues principales issues de [capturer.mjs](../scripts/captures/README.md) et les captures des ateliers sur des exemples fictifs |
+| `actifs/polices/` | Inter pour le texte et les titres, JetBrains Mono pour les noms de fichiers et le code. `licences.txt` renvoie aux licences OFL 1.1 |
 | `test/site.test.mjs` | Les contrôles |
 | `deploy/` | La mise en ligne |
+
+## Tenir le guide à jour
+
+1. Dans `guide/plan.json`, choisir une rubrique et ajouter un identifiant unique. Il donne
+   l’ancre publique et reste identique dans les deux langues. Les identifiants de `voir`
+   désignent les fiches liées. Les numéros de tickets figurent dans `issues`. Affecter
+   `"essai": true` aux fonctions qui ne sont pas encore dans les téléchargements publics.
+2. Ajouter la même fiche dans chaque fichier de langue du guide. Renseigner `titre`, `intro`,
+   au moins trois `etapes` et une `note`. Le rendu échappe le texte et accepte le gras entre
+   deux paires d’astérisques et le code entre accents graves. Placer les commandes identiques
+   dans les deux langues dans le champ `code` du plan.
+3. Pour les fiches à tableaux, conserver la structure de `gabarits/fragments/fiches.html`
+   et les traductions sous `guide` dans les dictionnaires généraux. Le marqueur
+   `<!-- fiche id="annoter" -->` sépare deux fiches.
+4. Le champ `image` nomme un PNG de `actifs/images/captures/` sans suffixe de langue.
+   Le fichier français se termine par `-fr.png` et le fichier anglais par `-en.png`.
+   Si seule la capture française existe, préciser `"langueImage": "fr"`. Vérifier les
+   informations visibles avant de copier un écran d’essai. Les trois PNG de
+   `actifs/images/exercice/` reproduisent exactement les fichiers fictifs de `essai/recette/`.
+5. Essayer les liens `/fr/guide/#recette`, `/en/guide/#recette` et `/fr/guide/?v=essai`.
+   Vérifier la recherche « geometrique bouton », les deux filtres, le changement de langue,
+   l’impression et le retour du navigateur. Sur téléphone, ouvrir le sommaire et agrandir
+   une capture. Sans scripts, vérifier qu’on peut encore suivre les renvois.
 
 ## Les gabarits
 
@@ -90,8 +116,9 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 
 1. Copier `langues/fr.json` en `langues/<code>.json` et traduire chaque valeur, y compris les
    segments d'adresse `pages.*.chemin`.
-2. Ajouter le code à `langues` dans `site.json`.
-3. `node --test site/test/` : une clé oubliée ou en trop est nommée.
+2. Traduire aussi `guide/fr.json` dans `guide/<code>.json` et fournir les vues localisées.
+3. Ajouter le code à `langues` dans `site.json`.
+4. Lancer `node --test site/test/` pour repérer les clés manquantes ou en trop.
 
 ## Quand une version sort
 
@@ -107,6 +134,9 @@ page *Releases* du projet, par une demande de fusion :
    Windows, la capture sous Linux), les textes changent dans la même demande, en français et
    en anglais : `telecharger.*`, `accueil.ouverture`, `accueil.plaque`, `accueil.etat`,
    `accueil.questions`.
+3. Dans `guide/plan.json`, passer à `"essai": false` les seules fiches dont les fonctions sont
+   désormais publiées. Conserver leurs numéros de tickets, retirer le repère des liens
+   correspondants sur l’accueil et revérifier textes et captures dans les deux langues.
 
 Puis republier. Avant d'envoyer quoi que ce soit, la mise en ligne essaie chaque lien vers
 la release : une version portée dans `site.json` avant la fin du pipeline de son tag est

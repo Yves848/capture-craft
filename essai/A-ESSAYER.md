@@ -6,6 +6,102 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Déplacer la zone avec Espace, sous Linux · #241
+
+Sur un portable sous Hyprland, au **pavé tactile**, sans souris branchée :
+
+1. Capture une zone. Une fois les outils affichés, tiens **Espace** et glisse : la zone suit le
+   doigt, à la même taille. Relâche : les outils reviennent contre elle.
+2. Presse **Échap**, puis relance une capture. Pendant que tu traces, tiens **Espace** : la zone
+   suit au lieu de grandir. Relâche Espace : le tracé reprend.
+3. Ferme la capture, puis tape du texte ailleurs en posant la paume sur le pavé : le pointeur ne
+   doit pas bouger, comme avant.
+
+## Montrer en direct · #228 à #239
+
+1. Dans la **Bibliothèque**, clique sur l’écran à droite du viseur, ou
+   presse **Ctrl + Maj + F8**. Prends **Essayer avec E42**. La simulation
+   intégrée fonctionne hors connexion, sans accès au bureau.
+2. Ouvre la fenêtre du public et place-la à côté de l’aperçu. Vérifie
+   l’écran d’attente. Retire le masque sur l’aperçu privé, retrace-le sur
+   tout le nom avec **Masque opaque**, coche la vérification et clique sur
+   **Montrer au public**. Les commandes et le nom doivent rester invisibles.
+3. Démarre **Enregistrer la démo**. Entoure E42, garde l’étape, puis
+   **Figer pour le public**. Clique sur **Relancer**. E42 doit rester en
+   place. Passe au tableau quadrillé, trace une flèche et reviens à
+   **Source**. Clique sur **Reprendre le direct**, puis arrête la démo.
+4. Déplace et réduis la palette. Essaie le laser, la loupe, le zoom et
+   Échap. Trace un trait de 2 s et garde l’étape avant sa disparition.
+   **Écran d’attente** doit faire disparaître toute l’image du public.
+5. Ouvre une étape par son numéro. Déplace un objet, ajoute une légende
+   puis crée le brouillon. Vérifie son contenu dans **Guides et versions**.
+   Dans l’atelier, **Ouvrir dans Démo courte** transfère le film. Essaie
+   les sorties ci-dessous avant de fermer et effacer la session.
+6. Sur une fenêtre réelle sans données privées, refais l’essai. Déplace
+   ou recouvre la fenêtre source pendant le direct. Vérifie le retour à
+   l’attente. En visioconférence, partage uniquement **Capture-Craft · Public**.
+
+## Démo courte · #216 à #227
+
+1. Dans la **Bibliothèque**, ouvre le viseur **Saisir l’instant** puis
+   **Essayer la démo courte**. Cette simulation intégrée ne filme rien.
+   Les cinq états durent ensemble 5 s. L’erreur E42 apparaît à 2,400 s et la
+   reprise à 2,800 s. Essaie Espace, les flèches, Début et Fin.
+2. Dans **Réglages**, passe à **Lecture guidée** avec un maintien de
+   2 000 ms. Le bandeau doit annoncer 1,600 s de plus. Essaie le zoom à
+   150 %, puis **Placer un clic** sur l’alerte et **Retirer le repère**.
+3. Dans **Livrer**, la préparation doit rester bloquée. Dans **Masques**,
+   regarde l’état 5. Le nom a bougé vers la droite. Vérifie les deux masques
+   opaques, puis coche **J’ai vérifié cet état**. Parcours les autres vues.
+4. Dans **Livrer**, choisis GIF et 1 image/s. Confirme la vérification
+   et prépare l’aperçu. E42 et la reprise doivent rester visibles. Enregistre
+   le GIF puis exporte le dossier complet. Ouvre les trois PNG, le ticket et
+   le guide. La reprise doit être à 2,800 s en temps source et à 4,400 s
+   en lecture. Répéter l’export au même endroit doit préserver le dossier.
+5. Clique sur **Revenir aux prises**, recommence en MP4 et vérifie la vidéo
+   dans un lecteur externe. Elle doit être silencieuse. Pour un essai réel,
+   choisis une fenêtre dégagée dans **Préparer**, puis **Démo courte**.
+   Essaie Pause, Reprendre et Arrêter et relire. Le profil Confidentiel doit
+   empêcher la prise. Sous Linux, les clics se placent à la main.
+
+## Saisir l’instant · #204 à #215
+
+1. Dans la **Bibliothèque**, clique sur le viseur ou sur **••• → Saisir
+   l’instant**. Choisis **Essayer avec une alerte**. La simulation fonctionne
+   sans capturer ton bureau. Vérifie que la pellicule contient cinq états pour 26 prises sur 5 secondes.
+2. Dans **Déclencheur**, charge `essai/instant.json`. Le nom de l’archive doit
+   disparaître sur chaque vue. **Tester sur la pellicule** retrouve l’alerte à
+   3 secondes. Avec 2 000 ms de durée minimale, elle est trop brève.
+3. Remets la durée à 0. Essaie **Texte reconnu** avec `E42`. Utilise les flèches,
+   le zoom et **Montrer les écarts**. Reviens à la miniature de l’alerte.
+4. Dans **Séquence**, relis les trois vues, vérifie les masques et coche la
+   confirmation. Exporte le ticket et le guide dans un nouveau dossier.
+   Les deux séries de PNG doivent être identiques et le nom doit rester caché.
+5. Choisis **Tout effacer**. Actualise les fenêtres, choisis un exemple sans
+   données privées. Essaie **Différé**, **Rafale** et **Intervalles**. Dans
+   **Retour manuel**, teste **Pause**, **Reprendre** et **Arrêter et relire**.
+6. Trace une zone sur une vue, arme la capture automatique et change le contenu
+   de la fenêtre. Recommence en déplaçant la fenêtre. La prise doit alors
+   s’interrompre. Le profil Confidentiel doit empêcher l’ouverture de l’atelier.
+
+## Raccourcir une capture · #192 à #203
+
+1. Ouvre `essai/capture.json`. Cherche **Raccourcir** avec **Ctrl K** ou
+   **⌘ K**, puis ouvre **Projet → Ouvrir un projet → essai/extraits.json**.
+2. Dans **Résultat**, vérifie les raccords horizontaux et verticaux de
+   « Incident » à 1 228 × 492 px. Passe à « Preuve » à 1 280 × 255 px.
+   Les trois omissions portent les coordonnées d’origine. Annule puis rétablis.
+3. Reviens à « Incident ». Dans **Source**, retire les lignes 230 à 240.
+   La loupe bloque la sortie. Essaie **Conserver les cibles**, annule, puis
+   essaie **Retirer les loupes**. Les données masquées restent illisibles.
+4. Dans **Suggestions**, reconnais le texte, choisis **Journal** et vérifie
+   les alertes avec une ligne de contexte. Examine le résultat avant de copier.
+5. Ouvre la même capture dans une nouvelle session. Applique
+   `essai/modele-extrait.json`, vérifie le résultat et valide. Teste la
+   sortie vers le Studio et le guide dans un nouveau dossier.
+
+La commande `ccraft aide raccourcir` explique aussi le contrôle des séries.
+
 ## Ce que c'est
 
 **Capture-Craft** — `Capture-Craft.app` sous macOS, `capture-craft.exe` sous Windows : il vit
@@ -40,6 +136,328 @@ bibliothèques d'Apple, qui ne s'emploient que sur un Mac. Il se construit donc 
 y est déposé, dans Téléchargements, avec le reste de cette version.
 
 ## Nouveau dans cette version
+
+**Épingles et recette graphique · issues 180 à 191**
+
+1. Ouvre `essai/capture.json`. Avec ⌘ + K sur Mac ou Ctrl + K ailleurs,
+   cherche « recette ». Trace un cadre autour de la ligne d’erreur et
+   clique sur **Épingler la sélection**. Vérifie que le numéro masqué
+   reste illisible. Depuis la bibliothèque, essaie aussi le clic droit.
+2. Coche **Barre flottante**, essaie le volet, les contours et
+   l’alternance. Reviens à **Image** pour déplacer l’épingle. Enregistre
+   le groupe, ferme-le, puis restaure-le. Si une fenêtre externe est
+   disponible, attache l’épingle et déplace la fenêtre. Une prise reste
+   volontaire avec **Capturer cette fenêtre**.
+3. Ferme le groupe. Ouvre `essai/recette/reference.png` dans l’éditeur
+   puis relance « recette ». Choisis **Ouvrir une observation…** et
+   sélectionne `essai/recette/livraison.png`. Dans **Zones**, saisis
+   x = 40, y = 224, largeur = 520 et hauteur = 60. Choisis **Géométrique**,
+   tolérance 2, puis **Ajouter la règle** et **Vérifier**.
+4. Le bouton a bougé de 36 px vers le bas. Le reste de la fenêtre a bougé
+   de 24 px. L’écart local de **12 px** dépasse la tolérance. Vérifie
+   **Preuve**, **Copier le ticket** et **Exporter les preuves…**.
+   Clique sur **Conserver ce contrôle**.
+5. Ouvre `essai/recette/correction.png` comme nouvelle observation,
+   puis clique sur **Vérifier**. Le résultat doit indiquer **Conforme**
+   et **Corrigé**. Conserve-le et vérifie que les deux dossiers existent.
+6. Ajoute une zone **Confidentielle** sur un autre détail. La preuve
+   précédente doit disparaître. Après vérification, contrôle l’aplat
+   dans les trois PNG exportés. Une zone **Ignorée** reste visible.
+   Le profil **Confidentiel** interdit cet atelier.
+
+**Extraire des données · issues 168 à 179**
+
+1. Ouvre `essai/commandes/commande-1.json` dans l’éditeur. Appuie sur ⌘ + K
+   sur Mac ou Ctrl + K ailleurs, tape « extraire » et valide. Sélectionne
+   des mots sur l’image, puis clique sur **Ajouter aux extraits**.
+2. Choisis **Ajouter une capture…** et ouvre `commande-2.json`. Ajoute un
+   autre passage, change l’ordre des extraits et vérifie leur copie. Le nom
+   du client doit rester masqué, y compris dans le détail agrandi.
+3. Dans **Modèle**, choisis **Ouvrir un modèle…** et charge
+   `essai/extraction.json`. Clique sur **Tester sur le lot**. Un bandeau
+   déplace le total de la deuxième commande. Retrouve les commandes 48213
+   et 48214 et vérifie les montants de 1 210 et 605. Si le moteur a hésité,
+   utilise **Alerte suivante**, corrige une valeur, annule et recommence.
+4. Vérifie l’aperçu puis exporte en XLSX. Le classeur doit contenir deux
+   lignes de données, avec une date et un montant par commande. Vérifie
+   que le client est absent. Recommence depuis la bibliothèque en
+   sélectionnant deux captures, puis **Extraire** au clic droit.
+5. Avec `essai/capture.json`, compare **Texte**, **Code**, **Journaux** et
+   **Données**. Sur l’écran figé, T permet toujours la copie immédiate.
+
+L’éditeur utilise le moteur du système sur Mac et Windows, Tesseract sous
+Linux. La commande autonome demande Tesseract sur les trois systèmes.
+Avec les données françaises installées, lance depuis le dossier de l’essai
+la commande suivante en adaptant le chemin de l’exécutable à ton système.
+
+```sh
+linux/ccraft extraire verifier essai/commandes --modele essai/extraction.json --langue fr --format xlsx
+```
+
+Le bilan doit signaler deux sources et ne contenir aucun texte reconnu.
+`ccraft aide extraction` explique les réglages et comment exporter le lot.
+
+**Objets et espaces de travail · issues 160 à 167**
+
+1. Ouvre `essai/capture.json`. Choisis **Documentation** dans le menu sous
+   les outils. Les six masques sont séparés des 19 autres annotations.
+   Clique sur leur nombre pour les repérer. Vérifie que le contour vert
+   reste absent de l’aperçu de partage.
+2. Filtre les objets avec « Relance ». Sélectionne la bulle, change son texte
+   et son nom puis clique sur **Appliquer**. Vérifie la taille et la couleur.
+   Retire le filtre. Le cadenas protège « Titre de l’exemple ». L’œil retire
+   une annotation du rendu, son texte reste dans le document privé.
+3. Choisis « Erreur de commande ». « Point de départ » doit suivre quand tu
+   déplaces le groupe. Essaie **Dissocier**, Maj + clic, **Grouper** et **Ordre**.
+   Pour une répartition à vides égaux, choisis au moins trois objets ou groupes.
+   Annule puis rétablis. Enregistre une copie et rouvre-la pour vérifier les noms.
+4. Avec ⌘ + K sur Mac ou Ctrl + K ailleurs, tape « reperer », puis essaie les
+   flèches, Entrée et Échap. Cherche « ajuster » pour revoir l’image entière.
+   En anglais, essaie « mask » et « fit ». La palette signale les commandes
+   indisponibles.
+5. Avec le menu **•••** du panneau, essaie le bas et les deux côtés, agrandis
+   ou réduis le panneau. Le titre propose les autres panneaux au même endroit.
+   Réduis la fenêtre, puis agrandis-la. Change d’espace et reviens. En profil
+   ordinaire, vérifie aussi la reprise après réouverture et sur un second écran.
+   **Réinitialiser cet espace** ne change que cet espace sur cet écran.
+6. Zoome, sélectionne une annotation et appuie sur **F10**. Reviens avec F10,
+   le bouton de sortie ou Échap. Compare le cadrage et la sélection. Sur un Mac
+   dont les touches pilotent le son, utilise Fn + F10.
+7. L’espace **Confidentiel** présente les contrôles de protection. Vérifie
+   l’indication du profil réel. Active le **profil** Confidentiel puis reviens
+   à Express. La capture demeure protégée et la disposition n’est plus écrite
+   sur disque pendant cette session confidentielle.
+
+Pour reprendre les autres essais, rouvre le document fourni sans enregistrer
+les retouches de cette prise. Les validations de la maquette et de l’illustration
+dépendent de la version de travail.
+
+**Premier tour avec les fichiers fictifs**
+
+1. Ouvre `essai/capture.json` dans l’éditeur. Appuie sur J pour changer de profil,
+   puis ouvre l’aperçu avec ⌘ + Maj + P sur Mac ou Ctrl + Maj + P sur PC.
+   Compare les destinations, puis reviens sans copier.
+2. Ouvre le Studio de présentation et charge `essai/studio.json`. Vérifie les
+   trois formats en français et en anglais. Le lot doit montrer six visuels.
+3. Dans une bibliothèque d’essai, passe de Grille à Liste. Sélectionne une
+   capture, appuie sur Espace, puis sur → et Échap. La liste doit retrouver
+   la capture visitée. Aucune mise à la corbeille n’est nécessaire.
+
+Les essais détaillés des issues #90 à #159 suivent dans l’ordre.
+
+### Barre et profils — #90 à #92
+
+1. Trace une zone de 330 × 165 puis une zone verticale de 320 × 719 sur un écran de
+   1 280 × 720. Observe les poignées, déplace la barre de l’autre côté, puis retaille la zone.
+   En plein écran, change de bord et tiens Espace pour annoter sous la barre.
+2. Ouvre `essai/capture.json`. Avec J puis Maj + J, change de profil dans les deux sens.
+   Dans une bulle, écris « Jeudi ». Les lettres doivent y rester. Dans la liste des
+   profils, utilise les flèches, Entrée puis Échap et vérifie que rien n’est copié.
+3. Dans Ticket, choisis une flèche rouge courbe. Dans Documentation, prends une flèche
+   bleue droite. Relance l’application. Retrouve les deux styles et les masques d’origine.
+4. Duplique Documentation, renomme la copie, déplace un outil à la souris puis avec
+   Avant et Après. Retire la loupe et prends-la avec G. Réinitialise Documentation.
+   La copie doit rester intacte. Essaie-la avec un préréglage de capture.
+5. Le fichier `essai/configuration.json` contient un exemple de préréglage lié à Ticket.
+   Pour l’essayer, utilise une copie dans un dossier de test avec la variable
+   `CAPTURE_CRAFT_CONFIGURATION`. Garde tes réglages habituels séparés.
+
+### Vérifier avant partage — #93 à #96
+
+1. Dans la copie des réglages de test, désactive le filigrane à la copie. Ouvre l’aperçu
+   avec Ctrl + Maj + P ou ⌘ + Maj + P. Compare Presse-papiers et Fichier PNG. Vérifie que le
+   filigrane apparaît sur le fichier et que les repères jaunes restent hors du PNG.
+2. Compare Messagerie (320), Ticket (640), Document (960) et 100 %. Réduis la fenêtre.
+   Vérifie que le défilement donne accès à toute l’image et que son poids reste le même.
+3. Dans les profils, ouvre Vérifier avant partage. Bloque la pixelisation pour Ticket.
+   Essaie de copier puis de glisser une capture pixelisée. Remplace la pixelisation par
+   un aplat et revérifie. Si la reconnaissance de texte manque, son échec doit se lire.
+4. Avec le préréglage Vérifier en mémoire, capture une scène fictive. Change de profil,
+   puis reviens à Confidentiel. Essaie Échap, la copie et l’export séparément. Vérifie que
+   seul le PNG demandé apparaît, sans document, original, vignette ni fichier de copie.
+   L’historique du presse-papiers du système peut garder l’image.
+
+### Comparer deux rendus — #97 à #101
+
+Dans la bibliothèque, choisis deux captures avec Ctrl ou ⌘ et un clic puis Comparer.
+Essaie le volet au clavier, la superposition et le zoom à la molette. Inverse les côtés
+et reviens au premier ordre. Trace une zone stricte, puis une exclusion par-dessus.
+Le conflit doit empêcher de conclure. Retire l’exclusion, vérifie les régions et exporte
+le rapport sous un nouveau nom.
+
+Dans **Tests visuels**, nomme la référence et enregistre-la. Rejoue avec une sélection,
+ferme la fenêtre puis rouvre cette version dans l’historique. Essaie de reprendre la zone
+sur le même écran, puis après l’avoir débranché. Annule une première fois le remplacement
+de la référence. Confirme à la deuxième tentative et retrouve l’ancienne dans la liste.
+Le profil Confidentiel doit empêcher l’enregistrement d’un test.
+
+À partir du dossier de la version d’essai, exécute avec le binaire de ton système
+`ccraft comparer essai/capture.json attendu/aplatie.png --rapport comparaison.png`.
+Attends une égalité. Avec `attendu/filigranee.png` à droite et un autre nom de rapport,
+attends une régression et le code 3.
+
+### Garder et relire un guide — #102, #106, #107
+
+Sélectionne deux captures fictives dans la bibliothèque. Dans **Exporter un mode
+opératoire**, duplique la première étape et écris une autre légende. Déplace la copie
+puis garde un brouillon. Rouvre-le avec le bouton dossier **Guides et versions**.
+Vérifie les masques, puis chaque étape. F6 passe à la suivante. Crée la version validée
+et exporte-la. Le dossier de lecture contient un README et trois images.
+
+Dans le dossier `guides` voisin de ta configuration, repère le fichier `guide.json` de
+cette version. Essaie `ccraft guide analyser guide.json` dans son dossier, puis
+`ccraft guide regenerer guide.json --sortie lecture`. Le code 0 indique le succès.
+Lance les deux commandes sur le brouillon. Elles doivent rendre 3 sans rien écrire.
+
+### Reprendre les objets et le texte du guide — #103 à #105
+
+Ouvre `essai/capture.json` et choisis **Actualiser la capture**. Donne une nouvelle
+prise, puis vérifie les masques. Déplace la pointe d’une flèche, annule, change de
+cible et vérifie chaque objet. Le document précédent doit rester intact.
+
+Dans un brouillon de trois étapes, suspends puis reprends **Actualiser la série**.
+Saute la deuxième étape et traite la troisième. La deuxième doit rester non vérifiée.
+Dans un README exporté, ajoute une précision sur le CSV. Modifie la légende de la
+même étape, déplace-la et rapproche le README. Vérifie l’ajout et le lien de l’image.
+Modifie le README après la prévisualisation. L’export doit demander une nouvelle lecture.
+
+### Enregistrer une procédure — #108 à #110
+
+Dans **Guides et versions**, ouvre **Enregistrer une procédure**. Choisis une
+image de la bibliothèque, indique un clic puis sur une deuxième image trace un
+glissement. Essaie de retirer et restaurer le geste après avoir changé sa légende.
+Crée le brouillon, clique sur **Annoter**, déplace le numéro et masque une valeur
+fictive. Vérifie que la version précédente n’a pas changé.
+
+Sur Mac et PC, dispose deux fenêtres côte à côte. N’autorise que la première.
+Essaie le menu Format, le choix CSV, une notification qui couvre la fenêtre,
+une pause sur un formulaire et un arrêt avant de relâcher la souris. Sur deux
+écrans d’échelles différentes, déplace la fenêtre après l’avoir choisie. La
+prise doit être refusée. Vérifie que ni le presse-papiers ni la bibliothèque
+n’ont reçu d’image. Sur Hyprland, utilise la prise à la demande si elle est
+proposée. Dans les trois cas, essaie aussi le refus d’autorisation.
+
+### Résultats, parcours et lecteur — #111 à #114
+
+Associe au premier geste une image de résultat. Compare les deux rendus et
+ignore l’horloge. Essaie les choix **Fichier prêt** et **Accès refusé**, avec
+une étape de dépannage qui renvoie à la première et permet de quitter. Déplace
+l’étape de dépannage puis retire-la pour vérifier le diagnostic du renvoi.
+Vérifie aussi le Markdown et l’aperçu d’un guide linéaire.
+
+Lis une version validée sans permission de capture. Essaie les flèches, une
+étape facultative, la pause, la fermeture puis la reprise sur la même version.
+Refais une prise après déplacement de la fenêtre entre sélection et vérification.
+Une correspondance ne doit jamais provoquer une action dans la fenêtre. Compare
+le dossier privé avant et après la lecture. Seule la progression doit changer.
+
+### Simplifier et traduire — #115 à #121
+
+Ouvre `essai/capture.json`. Dans **Simplifier la capture**, compare le bandeau
+avec la capture protégée. Déplace ensemble la barre et le disque, annule et
+change la palette. Lance la détection, garde l’en-tête et refuse une suggestion.
+Valide le résultat puis rouvre le document. Reprends ce style dans un guide,
+exclus une étape et vérifie que les autres gardent leurs propres exceptions.
+
+Ouvre `essai/illustration.json` sur papier uni et exporte-le en SVG. Compare
+avec `ccraft illustration essai/illustration.json --format svg --sortie dessins`.
+Dans la troisième ligne du tableau, la barre centrale doit rester absente si tu
+retires le rectangle noir du SVG. Le document avec loupe doit refuser ce format.
+
+Enregistre une révision du guide. Dans le parcours, ouvre **Versions linguistiques**.
+Essaie « Choisis une adresse », « Choose an address » et « Wähle eine Adresse ».
+Valide les textes et compare les images exportées. Modifie la seule légende
+allemande, puis la consigne partagée. Observe les validations à reprendre.
+
+### Observé et proposé — #122 à #128
+
+Ouvre `essai/capture.json`, puis **Retoucher une copie** et **Ouvrir une maquette**.
+Choisis `essai/maquette.json`. Compare les deux variantes. Dans la seconde,
+déplace la copie avec les flèches et annule. Essaie la gomme sur un dégradé,
+un texte très long et le déplacement vers une zone masquée. Les erreurs
+doivent empêcher la validation. Enregistre une nouvelle copie du projet,
+rouvre-la et vérifie l’historique.
+
+Prépare le ticket local. Ouvre séparément ses deux PNG et vérifie les rôles.
+Prends la même capture comme livraison et contrôle la correction. La
+proposition diffère encore. Tente une reprise et reviens au premier projet.
+Vérifie aussi le bilan de la ligne de commande avec
+`ccraft maquette ticket essai/maquette.json essai/capture.json --variante 1 --sortie ticket`.
+
+### Capturer un tableau et le paginer — #129 à #135
+
+Presse **D** pendant la sélection. Trace une zone dans une seule fenêtre,
+place le panneau de suivi à côté et démarre. Défile en gardant un tiers de
+recouvrement. Essaie une pause, un retour, un saut trop grand puis une
+reprise intermédiaire. Pour un tableau, indique les bandes fixes et alterne
+les deux axes. Vérifie sur la carte qu’il ne reste pas de trou. Compare la
+prise manuelle avec le pilotage si le système l’autorise.
+
+Dans l’éditeur, trace un masque à cheval sur deux pages. Ouvre **Découper
+et paginer**. Ajuste les coupures, répète l’en-tête et vérifie que le masque
+reste sur les deux pages. Essaie la recherche locale sur la dernière page.
+Ouvre le PDF dans un autre lecteur et compare-le aux images numérotées.
+Vérifie aussi l’abandon d’une session confidentielle.
+
+### Mesures et charte graphique — #136 à #142
+
+- Appuyer sur M à la sélection ou ouvrir **Mesurer** dans le menu de l'éditeur.
+  Tracer 24 px avec les champs A et B, étalonner à 2 puis à 1,5 et vérifier
+  12 puis 16 unités, y compris au zoom maximal. Conserver, revenir à l'éditeur,
+  annuler, rétablir, enregistrer et rouvrir la cote.
+- Prélever deux couleurs sur la capture. Traverser un masque, vérifier le
+  nombre de pixels pris et essayer un prélèvement entièrement masqué.
+  Dans Contraste, confirmer le texte courant. Le gris #767676 sur blanc
+  atteint AA et reste sous AAA. Comparer les simulations et revenir à l'original.
+- Ouvrir les règles de `regles.json`. Confirmer le système, étalonner la
+  prise à 1× et vérifier la couleur du fond. Enregistrer la revue dans un
+  dossier neuf. Vérifier le refus en mode Confidentiel.
+- Depuis le répertoire de la livraison, essayer les trois contextes fictifs.
+
+```sh
+ccraft inspecter essai/regles.json --vue macos 2 essai/capture.json --vue windows 1.5 essai/capture.json --vue linux 1 essai/capture.json --rapport schemas
+```
+
+### Studio de présentation — #143 à #150
+
+Dans l’éditeur, ouvrir le Studio de présentation. Dans la bibliothèque,
+sélectionner plusieurs captures et choisir le Studio au clic droit.
+Ouvrir `essai/studio.json` avec **Ouvrir** dans le Studio. Ses deux
+captures fictives restent à côté du fichier.
+
+1. Passer du paysage au carré puis au portrait anglais. Le titre
+   « Then send it again » tient grâce à une correction locale. Dans Éléments,
+   sélectionner le titre et rétablir son placement partagé. Vérifier le lot,
+   puis annuler et contrôler à nouveau les six visuels.
+2. Essayer de changer un fond, d’ajouter une page, de déplacer un groupe avec
+   les flèches et d’enregistrer un modèle. Ouvrir le modèle et vérifier
+   l’absence de captures et de textes privés.
+3. Depuis la livraison, exécuter deux fois la commande suivante. Au second
+   passage les six fichiers doivent rester inchangés.
+
+```sh
+ccraft studio exporter essai/studio.json --sortie visuels
+```
+
+### Bibliothèque privée — #151 à #159
+
+1. Dans une bibliothèque d’essai, capture une fenêtre Terminal et un formulaire dans deux projets. Visite un autre projet sans changer « Prochaines prises ». Choisis Liste puis Chronologie. Ouvre l’aperçu avec Espace, passe à la prise suivante, examine le rendu à 1:1 et reviens avec Échap. Répète à 100 %, 150 % et 200 % et dans le tiroir étroit.
+2. Sélectionne deux captures, ajoute un favori et les étiquettes « Incident » et « Été ». Examine le bilan avant de confirmer. Mets une note sur une seule capture. Crée une collection et vérifie que le filtre « ete » retrouve « Été ». Reconstruis l’index depuis le menu ••• et vérifie la note. Les copies et glissés ne doivent contenir que des pixels.
+3. Dans Classer, propose une règle pour Terminal. Simule-la avant de l’activer. Vérifie le sort d’une correction manuelle, de deux règles concurrentes et d’une destination occupée. Essaie une pile, son dépliage et la comparaison. Un filtre qui isole un seul membre doit le montrer.
+4. Enregistre un guide réutilisant l’une des prises, conserve une version protégée puis ajoute un masque. Vérifie la collection « À revoir », l’indisponibilité de l’ancien aperçu et le refus du nettoyage. Teste le bilan et son annulation sur des fichiers fictifs. Ne vide pas la corbeille.
+5. Avec le ccraft du paquet et le chemin de cette bibliothèque à la place de RACINE, essaie les commandes suivantes. Le dernier appel simule le classement du seul identifiant choisi. Un résultat partiel rend le code 3.
+
+```sh
+ccraft aide bibliotheque
+ccraft bibliotheque inventaire RACINE --limite 10
+ccraft bibliotheque rechercher RACINE --criteres essai/filtres-bibliotheque.json
+ccraft bibliotheque usages RACINE
+ccraft bibliotheque doublons RACINE
+ccraft bibliotheque stockage RACINE
+ccraft bibliotheque classer RACINE --id ID --modification essai/classement.json
+```
+
+## Déjà disponible dans la version précédente
 
 **Sous Linux, l'icône attend la barre du bureau**
 ([issue #240](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/240)). Sur la machine Omarchy,

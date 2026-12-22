@@ -789,7 +789,7 @@ impl Vignette {
         let copie = self
             .a_jour(ctx, configuration)
             .and_then(|()| match self.capture() {
-                Some(capture) => capture.sortie.copier(ctx, &tampon),
+                Some(capture) => capture.sortie.copier_controlee(ctx, configuration),
                 None => Ok(String::new()),
             });
         message_de_la_copie(copie, &tampon)
@@ -840,6 +840,9 @@ impl Vignette {
         // Rien d'une capture faite pour le presse-papiers n'est sur le disque : il n'y a pas
         // de fichier à déposer.
         capture.entree()?;
+        if let Err(e) = capture.sortie.verifier_le_glisser(configuration) {
+            return Some(Err(e));
+        }
         // Le glisser-déposer exige un chemin absolu.
         let fichier = std::fs::canonicalize(&capture.sortie.fichier)
             .unwrap_or_else(|_| capture.sortie.fichier.clone());

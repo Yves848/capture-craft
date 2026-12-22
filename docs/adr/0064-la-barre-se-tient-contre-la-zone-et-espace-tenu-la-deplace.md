@@ -66,6 +66,9 @@ le glisser.**
   - Une zone haute comme l'écran, sans en avoir toute la largeur, a la barre sur elle, et Espace ne
     permet plus d'annoter dessous. Il faut commencer le trait à côté.
   - La barre n'est plus au même endroit d'une capture à l'autre.
+  - Sous Linux, une touche tenue coupe le pavé tactile : Hyprland le garde actif le temps de la
+    capture (#241, [ADR 0057](0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)).
+    Une paume posée sur le pavé pendant qu'on écrit une annotation peut donc bouger le pointeur.
 - **Ce que ça ferme** : un autre emploi d'Espace sur l'écran figé.
 - **Ce qui la remettrait en cause** : un besoin fréquent d'annoter sous la barre ; il faudrait
   alors pouvoir l'écarter.

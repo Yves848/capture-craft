@@ -110,6 +110,7 @@ pub fn reconnaitre(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneL
                 Some(c) => [c[0].min(x0), c[1].min(y0), c[2].max(x1), c[3].max(y1)],
             });
             mots.push(MotLu {
+                confiance: None,
                 texte: mot.Text().map_err(echec)?.to_string(),
                 cadre: en_pixels([x0, y0, x1, y1]),
             });

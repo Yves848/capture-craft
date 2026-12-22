@@ -11,6 +11,20 @@
 //!
 //! Codes de retour : 0 réussi ; 1 refusé — document, image ou fichier ; 2 mal appelée.
 
+mod bibliotheque;
+// Les opérations d’archivage et de gestion du cache sont réservées à l’éditeur.
+#[allow(dead_code)]
+#[path = "../../commun/catalogue.rs"]
+mod catalogue;
+mod comparer;
+mod extraire;
+mod guide;
+mod illustrer;
+mod inspecter;
+mod maquette;
+mod raccourcir;
+mod studio;
+
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -97,10 +111,70 @@ USAGE
         couvrent pas : celle-là est refusée. --filigrane comme pour « rendre ».
         DOSSIER ne doit pas exister : rien n'est remplacé.
 
+    ccraft bibliotheque inventaire|rechercher|collections|usages|stockage|doublons RACINE
+                        [--projet NOM] [--texte MOTS] [--criteres FILTRES.json | --collection NOM]
+                        [--id ID] [--debut N] [--limite N] [--chemins]
+    ccraft bibliotheque classer RACINE --id ID [--id ID] --modification ACTION.json|--regles
+                        [--appliquer PLAN]
+        Lecture locale et simulation sans écriture. Seul classer --appliquer écrit.
+        Codes 0 complet, 1 refus, 2 arguments, 3 partiel. Voir ccraft aide bibliotheque.
+
+    ccraft raccourcir verifier|exporter SOURCE... (--projet FICHIER [--extrait NOM] | --modele FICHIER)
+        [--sortie DOSSIER] [--confirmer EMPREINTE]
+        Les modèles exigent une relecture. Voir ccraft aide raccourcir.
+
+    ccraft extraire verifier|exporter SOURCE... [--mode texte|tableau|code|journaux|donnees]
+        [--modele MODELE.json] [--langue fr|en] [--format txt|tsv|csv|md|json|xlsx]
+        [--sortie FICHIER]
+        Lit localement les rendus protégés avec Tesseract. SOURCE est un document,
+        un PNG autonome ou un dossier. Seul exporter écrit un fichier neuf.
+        Un champ incertain, un doublon ou une source modifiée bloque le lot.
+
+    ccraft studio verifier|exporter STUDIO.json [--page ID] [--format NOM] [--langue CODE]
+                      [--sortie DOSSIER] [--partiel]
+        Contrôle les visuels sans les approuver. Seul exporter écrit dans le dossier
+        demandé. Les images identiques restent en place. Sans --partiel, une seule
+        vue à revoir suspend le lot. Codes 0 complet, 1 erreur, 2 syntaxe, 3 à revoir.
+
+    ccraft inspecter REGLES.json --vue macos|windows|linux|? ECHELLE|auto|? DOCUMENT.json
+                      [--theme NOM] [--etat NOM] [--decaler DX,DY] [--vue ...] [--rapport DOSSIER]
+        Contrôles graphiques locaux sur les prises protégées. ECHELLE vaut par exemple 1.5.
+        JSON versionné même en cas d’écart. Codes 0 conforme, 1 incomplet (prioritaire),
+        2 syntaxe incorrecte, 3 écart. Le dossier neuf reçoit un schéma par contrôle.
+
+    ccraft maquette rendu|ticket|controle PROJET.json DOCUMENT.json --variante ID
+                    --sortie DOSSIER [--nouvelle DOCUMENT.json] [--aligner auto|aucun|DX,DY]
+                    [--seuil POURCENT] [--strict X,Y,L,H] [--ignorer X,Y,L,H]
+        Exporte localement une variante approuvée. Le contrôle exige une nouvelle
+        capture et distingue les écarts des zones non vérifiées. Aucune transmission.
+
+    ccraft illustration DOCUMENT.json… --format png|svg --sortie DOSSIER
+        Rend les illustrations approuvées dans un dossier neuf. Le SVG exige
+        des formes autonomes, sans cadre. Le code 3 exige une révision du lot.
+
+    ccraft guide analyser GUIDE.json [--etape ID SOURCE]…
+    ccraft guide regenerer GUIDE.json --sortie DOSSIER [--langue original|fr|en|de]
+        Le choix de langue est obligatoire pour un guide multilingue.
+        Analyse locale de la révision et de ses sources. Un candidat est associé
+        par identifiant. Seule une version approuvée et intacte peut être écrite
+        dans un dossier neuf. Le code 3 indique une révision nécessaire.
+
+    ccraft comparer AVANT APRES [--seuil POURCENT] [--strict X,Y,L,H]
+                    [--ignorer X,Y,L,H] [--standard X,Y,L,H] [--aligner auto|aucun|DX,DY]
+                    [--reference ESSAI.json] [--rapport RAPPORT.png] [--filigrane CONFIG.json]
+        Compare deux documents ou PNG autonomes, hors écran. Seuil par défaut 0 %.
+        Les zones sont répétables. Une référence approuvée fournit toutes les règles.
+        Un rapport demandé doit porter un nom neuf. Code 3 en cas de régression.
+
     ccraft aide [document | configuration]
         Sans sujet, cette aide. « document » : le format du document — annotations,
         masques, rognage, cadre — tel que cette version de ccraft le lit. « configuration » :
         celui du fichier de configuration, filigrane compris.
+
+    ccraft aide bibliotheque
+    ccraft aide raccourcir
+    ccraft aide extraction
+        Les commandes de la bibliothèque et la lecture locale des captures.
 
     ccraft --version
 
@@ -109,6 +183,7 @@ l'erreur standard, les refus et les avertissements.
 
 CODES DE RETOUR
     0  réussi    1  refusé : document, image ou fichier    2  mal appelée
+    3  régression visuelle (comparer) ou révision requise (guide)
 ";
 
 /// Les formats, tels que cette version les lit : la documentation du dépôt, embarquée à la
@@ -131,6 +206,33 @@ impl<E: std::fmt::Display> From<E> for Echec {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|c| c == "bibliotheque") {
+        return bibliotheque::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "raccourcir") {
+        return raccourcir::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "extraire") {
+        return extraire::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "studio") {
+        return studio::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "inspecter") {
+        return inspecter::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "maquette") {
+        return maquette::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "illustration") {
+        return illustrer::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "guide") {
+        return guide::lancer(&arguments[1..]);
+    }
+    if arguments.first().is_some_and(|c| c == "comparer") {
+        return comparer::lancer(&arguments[1..]);
+    }
     match executer(&arguments) {
         Ok(Some(description)) => {
             println!(
@@ -294,11 +396,21 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 fn aide(suite: &[String]) -> Result<String, Echec> {
     let (fichier, texte) = match suite {
         [] => return Ok(AIDE.to_owned()),
+        [sujet] if sujet == "raccourcir" => {
+            ("raccourcir.md", include_str!("../../docs/raccourcir.md"))
+        }
+        [sujet] if sujet == "extraction" => {
+            ("extraction.md", include_str!("../../docs/extraction.md"))
+        }
+        [sujet] if sujet == "bibliotheque" => (
+            "bibliotheque.md",
+            include_str!("../../docs/bibliotheque.md"),
+        ),
         [sujet] if sujet == "document" => ("format-document.md", REFERENCE_DOCUMENT),
         [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
         _ => {
             return Err(Echec::Usage(format!(
-                "l'aide prend un sujet, « document » ou « configuration » — reçu : {}",
+                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir » ou « extraction » — reçu : {}",
                 suite.join(" ")
             )));
         }
@@ -436,6 +548,13 @@ fn nouveau(arguments: Arguments) -> Result<Value, Echec> {
     }))
 }
 
+fn exiger_illustration_validee(d: &Document) -> Result<(), Echec> {
+    if d.illustration.as_ref().is_some_and(|i| !i.validee(d)) {
+        return Err(Echec::Refus("illustration à relire dans l’éditeur".into()));
+    }
+    Ok(())
+}
+
 fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     let sortie = arguments
         .sortie
@@ -447,6 +566,7 @@ fn rendre(arguments: Arguments) -> Result<Value, Echec> {
     let document = Document::lire(&texte)
         .map_err(|e| Echec::Refus(format!("{} : {e}", chemin_document.display())))?;
 
+    exiger_illustration_validee(&document)?;
     let dossier = chemin_document
         .parent()
         .expect("un chemin absolu a un dossier");
@@ -1341,6 +1461,7 @@ fn image_d_etape(source: &Path, filigrane: Option<&FiligranePret>) -> Result<Ima
     {
         let texte = fs::read_to_string(source).map_err(|e| refus(&e))?;
         let document = Document::lire(&texte).map_err(|e| refus(&e))?;
+        exiger_illustration_validee(&document)?;
         let origine = absolu(&dossier.join(&document.origine.fichier))?;
         let aplatie =
             aplatir_avec(&document, &lire(&origine)?, filigrane).map_err(|e| refus(&e))?;
@@ -1410,8 +1531,8 @@ fn ecrire_le_dossier(dossier: &Path, fichiers: &[(&str, &[u8])]) -> Result<(), E
         .expect("un chemin absolu à venir a un nom")
         .to_string_lossy();
     let provisoire = dossier.with_file_name(format!(".{nom}.ccraft-{}", std::process::id()));
+    fs::create_dir(&provisoire).map_err(|e| Echec::Refus(e.to_string()))?;
     let resultat = (|| {
-        fs::create_dir(&provisoire)?;
         for (nom, octets) in fichiers {
             let mut fichier = fs::File::create(provisoire.join(nom))?;
             fichier.write_all(octets)?;

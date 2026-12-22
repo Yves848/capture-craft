@@ -71,6 +71,17 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0065](0065-les-controles-flottants-sont-un-panneau-de-nuit-a-tuiles-te.md) | Les contrôles flottants sont un panneau de nuit à tuiles teintées, dans les deux thèmes | accepté, étendu par ADR 0066 (toute l'application), amendé par ADR 0067 (ni tuile ni teinte au repos) | 2026-12-20 |
 | [0066](0066-toute-l-application-est-de-nuit-et-egui-dessine-ses-fenetres.md) | Toute l'application est de nuit, et egui dessine ses fenêtres sous les trois systèmes | accepté, amendé par ADR 0067 (la tête de l'éditeur, l'accueil) | 2026-12-20 |
 | [0067](0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md) | L'application suit RelyoHub à la lettre : des icônes au trait, la couleur pour ce qui est choisi | accepté | 2026-12-20 |
+| [0068](0068-profils-et-barre-adaptative.md) | Profils d’annotation et place de la barre | retenu pour essai | 2026-12-20 |
+| [0069](0069-controle-du-partage.md) | Vérification du partage et session confidentielle | retenu pour essai | 2026-12-20 |
+| [0070](0070-comparaisons-et-essais-visuels.md) | Comparaisons et essais visuels | retenu pour essai | 2026-12-20 |
+| [0071](0071-revisions-de-guides.md) | Stockage privé et approbation des guides | retenu pour essai | 2026-12-20 |
+| [0072](0072-illustrations.md) | L’illustration autonome ne reprend aucun pixel de la capture | retenu pour essai | 2026-12-21 |
+| [0073](0073-maquettes.md) | Une proposition graphique reste distincte de l’observation | retenu pour essai | 2026-12-21 |
+| [0074](0074-defilement.md) | Un pixel défilant garde sa position et sa prise | retenu pour essai | 2026-12-21 |
+| [0075](0075-mesures.md) | Mesurer dans les coordonnées de la prise protégée | retenu pour essai | 2026-12-21 |
+| [0076](0076-studio.md) | Une composition privée lie des rendus protégés et leurs versions | retenu pour essai | 2026-12-21 |
+| [0077](0077-catalogue-prive.md) | Séparer le classement privé de l’index reconstructible | retenu pour essai | 2026-12-21 |
+| [0078](0078-espaces-et-objets.md) | Les propriétés suivent le document, les panneaux suivent l’écran | retenu pour essai | 2026-12-21 |
+| [0079](0079-recette.md) | Mesurer sur deux vues figées et indépendantes du bureau | retenu pour essai | 2026-12-21 |
 
-<!-- Dernier numéro attribué : 66 -->
-
+<!-- Dernier numéro attribué : 79 -->

@@ -1,0 +1,23 @@
+{
+  "format": "capture-craft/regles",
+  "version": 1,
+  "projet": "interface",
+  "revision": 1,
+  "regles": [
+    {
+      "id": "fond",
+      "composant": "bureau",
+      "active": true,
+      "propriete": "couleur",
+      "a": [4, 4],
+      "b": [6, 6],
+      "echelle": 1.0,
+      "unite": "canal",
+      "attendu": 0.0,
+      "tolerance": 0.0,
+      "teinte": "#eceff4",
+      "origine": "mesure",
+      "exceptions": []
+    }
+  ]
+}

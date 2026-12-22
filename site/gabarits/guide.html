@@ -1,173 +1,52 @@
-<div class="boite">
-  <header class="titre-page">
-    <h1>{{t guide.titre}}</h1>
-    <p class="chapeau">{{t guide.chapeau}}</p>
-  </header>
-
-  <div class="guide">
-    <nav class="sommaire" aria-labelledby="sommaire-titre" data-sommaire>
-      <p class="etiquette" id="sommaire-titre">{{t guide.sommaire}}</p>
-      <ol>
-        <li><a href="#preparer"><span class="pastille">1</span><span>{{t guide.preparer.titre}}</span></a></li>
-        <li><a href="#zone"><span class="pastille">2</span><span>{{t guide.zone.titre}}</span></a></li>
-        <li><a href="#fenetre"><span class="pastille">3</span><span>{{t guide.fenetre.titre}}</span></a></li>
-        <li><a href="#sur-place"><span class="pastille">4</span><span>{{t guide.sur-place.titre}}</span></a></li>
-        <li><a href="#vignette"><span class="pastille">5</span><span>{{t guide.vignette.titre}}</span></a></li>
-        <li><a href="#annoter"><span class="pastille">6</span><span>{{t guide.annoter.titre}}</span></a></li>
-        <li><a href="#bibliotheque"><span class="pastille">7</span><span>{{t guide.bibliotheque.titre}}</span></a></li>
-        <li><a href="#commande"><span class="pastille">8</span><span>{{t guide.commande.titre}}</span></a></li>
-        <li><a href="#quitter"><span class="pastille">9</span><span>{{t guide.quitter.titre}}</span></a></li>
-      </ol>
-    </nav>
-
+<script src="{{actif guide.js}}" defer></script>
+<header class="tete-guide">
+  <div class="boite">
     <div>
-      <section class="etape-guide" id="preparer" aria-labelledby="t-preparer">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">1</span><h2 id="t-preparer">{{t guide.preparer.titre}}</h2></div>
-        <p class="texte">{{t guide.preparer.texte}}</p>
-        <div class="deux-systemes">
-          <div>
-            <span class="etiquette">macOS</span>
-            <p>{{t guide.preparer.mac1}}</p>
-            <p>{{t guide.preparer.mac2}}</p>
-          </div>
-          <div>
-            <span class="etiquette">Windows</span>
-            <p>{{t guide.preparer.win1}}</p>
-            <p>{{t guide.preparer.win2}}</p>
-          </div>
-        </div>
-        <p class="texte">{{t guide.preparer.linux}}</p>
-        <p class="texte">{{t guide.preparer.accueil}}</p>
-        <div class="avis">{{icone alerte}}<p>{{t guide.preparer.avis}}</p></div>
-      </section>
-
-      <section class="etape-guide" id="zone" aria-labelledby="t-zone">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">2</span><h2 id="t-zone">{{t guide.zone.titre}}</h2></div>
-        <ol class="pas">
-          <li>{{t guide.zone.a}}</li>
-          <li>{{t guide.zone.b}}</li>
-          <li>{{t guide.zone.c}}</li>
-        </ol>
-        <p class="texte">{{t guide.zone.note}}</p>
-        <p class="texte">{{t guide.zone.texte}}</p>
-        <p class="texte">{{t guide.zone.prereglages}}</p>
-      </section>
-
-      <section class="etape-guide" id="fenetre" aria-labelledby="t-fenetre">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">3</span><h2 id="t-fenetre">{{t guide.fenetre.titre}}</h2></div>
-        <ol class="pas">
-          <li>{{t guide.fenetre.a}}</li>
-          <li>{{t guide.fenetre.b}}</li>
-          <li>{{t guide.fenetre.c}}</li>
-        </ol>
-        <p class="texte">{{t guide.fenetre.note}}</p>
-      </section>
-
-      <section class="etape-guide" id="sur-place" aria-labelledby="t-sur-place">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">4</span><h2 id="t-sur-place">{{t guide.sur-place.titre}}</h2></div>
-        <p class="texte">{{t guide.sur-place.texte}}</p>
-        <table class="outils-table">
-          <thead><tr><th scope="col"><span class="visuellement-cache">{{t guide.table.icone}}</span></th><th scope="col">{{t guide.table.geste}}</th><th scope="col">{{t guide.table.effet}}</th></tr></thead>
-          <tbody>
-            <tr><td>{{icone copier-et-fermer}}</td><td><strong>{{t guide.sur-place.copier}}</strong></td><td>{{t guide.sur-place.copier-texte}}</td></tr>
-            <tr><td>{{icone enregistrer}}</td><td><strong>{{t guide.sur-place.enregistrer}}</strong></td><td>{{t guide.sur-place.enregistrer-texte}}</td></tr>
-            <tr><td>{{icone epingle}}</td><td><strong>{{t guide.sur-place.epingler}}</strong></td><td>{{t guide.sur-place.epingler-texte}}</td></tr>
-            <tr><td>{{icone fermer}}</td><td><strong>{{t guide.sur-place.fermer}}</strong></td><td>{{t guide.sur-place.fermer-texte}}</td></tr>
-          </tbody>
-        </table>
-        <p class="texte">{{t guide.sur-place.zone}}</p>
-      </section>
-
-      <section class="etape-guide" id="vignette" aria-labelledby="t-vignette">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">5</span><h2 id="t-vignette">{{t guide.vignette.titre}}</h2></div>
-        <p class="texte">{{t guide.vignette.texte}}</p>
-        <table class="outils-table">
-          <thead><tr><th scope="col"><span class="visuellement-cache">{{t guide.table.icone}}</span></th><th scope="col">{{t guide.table.geste}}</th><th scope="col">{{t guide.table.effet}}</th></tr></thead>
-          <tbody>
-            <tr><td>{{icone copier}}</td><td><strong>{{t guide.vignette.copier}}</strong></td><td>{{t guide.vignette.copier-texte}}</td></tr>
-            <tr><td>{{icone copier-et-fermer}}</td><td><strong>{{t guide.vignette.copier-et-fermer}}</strong></td><td>{{t guide.vignette.copier-et-fermer-texte}}</td></tr>
-            <tr><td>{{icone selection}}</td><td><strong>{{t guide.vignette.glisser}}</strong></td><td>{{t guide.vignette.glisser-texte}}</td></tr>
-            <tr><td>{{icone crayon}}</td><td><strong>{{t guide.vignette.annoter}}</strong></td><td>{{t guide.vignette.annoter-texte}}</td></tr>
-            <tr><td>{{icone epingle}}</td><td><strong>{{t guide.vignette.epingler}}</strong></td><td>{{t guide.vignette.epingler-texte}}</td></tr>
-            <tr><td>{{icone fermer}}</td><td><strong>{{t guide.vignette.fermer}}</strong></td><td>{{t guide.vignette.fermer-texte}}</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section class="etape-guide" id="annoter" aria-labelledby="t-annoter">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">6</span><h2 id="t-annoter">{{t guide.annoter.titre}}</h2></div>
-        <p class="texte">{{t guide.annoter.texte}}</p>
-        <table class="outils-table">
-          <thead><tr><th scope="col"><span class="visuellement-cache">{{t guide.table.icone}}</span></th><th scope="col">{{t guide.table.outil}}</th><th scope="col">{{t guide.table.lettre}}</th><th scope="col">{{t guide.table.usage}}</th></tr></thead>
-          <tbody>
-            <tr><td>{{icone selection}}</td><td><strong>{{t guide.outils.selection}}</strong></td><td><kbd>V</kbd></td><td>{{t guide.outils.selection-texte}}</td></tr>
-            <tr><td>{{icone fleche}}</td><td><strong>{{t guide.outils.fleche}}</strong></td><td><kbd>F</kbd></td><td>{{t guide.outils.fleche-texte}}</td></tr>
-            <tr><td>{{icone ligne}}</td><td><strong>{{t guide.outils.ligne}}</strong></td><td><kbd>L</kbd></td><td>{{t guide.outils.ligne-texte}}</td></tr>
-            <tr><td>{{icone rectangle}}</td><td><strong>{{t guide.outils.rectangle}}</strong></td><td><kbd>R</kbd></td><td>{{t guide.outils.rectangle-texte}}</td></tr>
-            <tr><td>{{icone ellipse}}</td><td><strong>{{t guide.outils.ellipse}}</strong></td><td><kbd>E</kbd></td><td>{{t guide.outils.ellipse-texte}}</td></tr>
-            <tr><td>{{icone crayon}}</td><td><strong>{{t guide.outils.crayon}}</strong></td><td><kbd>C</kbd></td><td>{{t guide.outils.crayon-texte}}</td></tr>
-            <tr><td>{{icone surligneur}}</td><td><strong>{{t guide.outils.surligneur}}</strong></td><td><kbd>S</kbd></td><td>{{t guide.outils.surligneur-texte}}</td></tr>
-            <tr><td>{{icone texte}}</td><td><strong>{{t guide.outils.texte}}</strong></td><td><kbd>T</kbd></td><td>{{t guide.outils.texte-texte}}</td></tr>
-            <tr><td>{{icone bulle}}</td><td><strong>{{t guide.outils.bulle}}</strong></td><td><kbd>D</kbd></td><td>{{t guide.outils.bulle-texte}}</td></tr>
-            <tr><td>{{icone numero}}</td><td><strong>{{t guide.outils.numero}}</strong></td><td><kbd>N</kbd></td><td>{{t guide.outils.numero-texte}}</td></tr>
-            <tr><td>{{icone masque}}</td><td><strong>{{t guide.outils.masque}}</strong></td><td><kbd>M</kbd></td><td>{{t guide.outils.masque-texte}}</td></tr>
-            <tr><td>{{icone projecteur}}</td><td><strong>{{t guide.outils.projecteur}}</strong></td><td><kbd>P</kbd></td><td>{{t guide.outils.projecteur-texte}}</td></tr>
-            <tr><td>{{icone loupe}}</td><td><strong>{{t guide.outils.loupe}}</strong></td><td><kbd>G</kbd></td><td>{{t guide.outils.loupe-texte}}</td></tr>
-            <tr><td>{{icone tampon}}</td><td><strong>{{t guide.outils.tampon}}</strong></td><td><kbd>I</kbd></td><td>{{t guide.outils.tampon-texte}}</td></tr>
-            <tr><td>{{icone cadre}}</td><td><strong>{{t guide.outils.cadre}}</strong></td><td><kbd>B</kbd></td><td>{{t guide.outils.cadre-texte}}</td></tr>
-            <tr><td>{{icone rogner}}</td><td><strong>{{t guide.outils.rogner}}</strong></td><td><kbd>X</kbd></td><td>{{t guide.outils.rogner-texte}}</td></tr>
-          </tbody>
-        </table>
-        <div class="avis avis--jamais">{{icone alerte}}<p>{{t guide.annoter.masque}}</p></div>
-        <p class="texte">{{t guide.annoter.filigrane}}</p>
-        <p class="texte">{{t guide.annoter.assembler}}</p>
-        <p class="texte">{{t guide.annoter.mise-en-page}}</p>
-        <h3>{{t guide.annoter.raccourcis}}</h3>
-        <table class="raccourcis">
-          <thead><tr><th scope="col">{{t guide.table.action}}</th><th scope="col">macOS</th><th scope="col">Windows</th></tr></thead>
-          <tbody>
-            <tr><td>{{t guide.raccourcis.annuler}}</td><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.retablir}}</td><td><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd></td><td><kbd>Ctrl</kbd> <kbd>Y</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.copier}}</td><td><kbd>⌘</kbd> <kbd>C</kbd></td><td><kbd>Ctrl</kbd> <kbd>C</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.enregistrer}}</td><td><kbd>⌘</kbd> <kbd>S</kbd></td><td><kbd>Ctrl</kbd> <kbd>S</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.ouvrir}}</td><td><kbd>⌘</kbd> <kbd>O</kbd></td><td><kbd>Ctrl</kbd> <kbd>O</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.exporter}}</td><td><kbd>⌘</kbd> <kbd>E</kbd></td><td><kbd>Ctrl</kbd> <kbd>E</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.tiroir}}</td><td><kbd>⌘</kbd> <kbd>B</kbd></td><td><kbd>Ctrl</kbd> <kbd>B</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.tout}}</td><td><kbd>⌘</kbd> <kbd>A</kbd></td><td><kbd>Ctrl</kbd> <kbd>A</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.pousser}}</td><td>{{t guide.raccourcis.fleches}}</td><td>{{t guide.raccourcis.fleches}}</td></tr>
-            <tr><td>{{t guide.raccourcis.regles}}</td><td><kbd>⌘</kbd> <kbd>R</kbd></td><td><kbd>Ctrl</kbd> <kbd>R</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.grille}}</td><td><kbd>⌘</kbd> <kbd>G</kbd></td><td><kbd>Ctrl</kbd> <kbd>G</kbd></td></tr>
-            <tr><td>{{t guide.raccourcis.aimant}}</td><td><kbd>⌘</kbd> {{t guide.raccourcis.tenir}}</td><td><kbd>Ctrl</kbd> {{t guide.raccourcis.tenir}}</td></tr>
-          </tbody>
-        </table>
-        <p class="texte">{{t guide.annoter.clavier}}</p>
-      </section>
-
-      <section class="etape-guide" id="bibliotheque" aria-labelledby="t-bibliotheque">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">7</span><h2 id="t-bibliotheque">{{t guide.bibliotheque.titre}}</h2></div>
-        <p class="texte">{{t guide.bibliotheque.texte}}</p>
-        <pre class="code graphite decoupe"><code>{{t guide.bibliotheque.arbre}}</code></pre>
-        <ul class="points">
-          <li>{{t guide.bibliotheque.p1}}</li>
-          <li>{{t guide.bibliotheque.p2}}</li>
-          <li>{{t guide.bibliotheque.p3}}</li>
-          <li>{{t guide.bibliotheque.p4}}</li>
-          <li>{{t guide.bibliotheque.p5}}</li>
-        </ul>
-      </section>
-
-      <section class="etape-guide" id="commande" aria-labelledby="t-commande">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">8</span><h2 id="t-commande">{{t guide.commande.titre}}</h2></div>
-        <p class="texte">{{t guide.commande.texte}}</p>
-        <pre class="code graphite decoupe" data-copiable><code>{{t guide.commande.code}}</code></pre>
-        <p class="texte">{{t guide.commande.codes}}</p>
-      </section>
-
-      <section class="etape-guide" id="quitter" aria-labelledby="t-quitter">
-        <div class="etape-guide__tete"><span class="pastille pastille--grande">9</span><h2 id="t-quitter">{{t guide.quitter.titre}}</h2></div>
-        <p class="texte">{{t guide.quitter.texte}}</p>
-        <p class="texte">{{t guide.quitter.suite}}</p>
-      </section>
+      <h1>{{t guide.titre}}</h1>
+      <p>{{t guide.chapeau}}</p>
+    </div>
+    <div class="recherche-guide" role="search" hidden>
+      <label>{{icone chercher}}<input type="search" aria-label="{{t manuel.recherche}}" placeholder="{{t manuel.exemple}}" autocomplete="off" aria-controls="lecteur" aria-keyshortcuts="Control+k Meta+k"><kbd><span class="sur-mac">⌘ K</span><span class="sur-pc">Ctrl K</span></kbd></label>
+      <div role="group" aria-label="{{t manuel.filtrer}}">
+        <button type="button" data-filtre="tout" aria-pressed="true">{{t manuel.tous}}</button>
+        <button type="button" data-filtre="stable" aria-pressed="false">{{t manuel.stable}}</button>
+        <button type="button" data-filtre="essai" aria-pressed="false">{{t manuel.essai}}</button>
+      </div>
     </div>
   </div>
+</header>
+<div class="boite guide">
+  <nav class="sommaire" aria-label="{{t guide.sommaire}}">
+    <button class="ouvrir-plan" type="button" aria-controls="plan" aria-expanded="false">{{icone tiroir}}{{t manuel.sujets}}</button>
+    <div id="plan">
+      <button type="button" class="index-guide" hidden>{{icone grille}}{{t manuel.index}}<span>{{var nombre}}</span></button>
+      {{var sommaire}}
+    </div>
+  </nav>
+  <div id="lecteur">
+    <div class="actions-guide" hidden>
+      <button type="button" data-lien data-copie="{{t manuel.copie}}" data-manuel="{{t manuel.lienManuel}}">{{icone copier}}<span>{{t manuel.lien}}</span></button>
+      <button type="button" data-imprimer>{{t manuel.imprimer}}</button>
+    </div>
+    <div id="resultats" hidden>
+      <div class="sommet-resultats">
+        <h2 tabindex="-1" aria-live="polite">{{t manuel.resultats}} <span></span></h2>
+        <button type="button" data-effacer>{{t manuel.effacer}}</button>
+      </div>
+      <p class="texte" hidden>{{t manuel.aucun}}</p>
+      <div class="liste-resultats"></div>
+    </div>
+    {{var fiches}}
+    <nav class="suite-guide" hidden>
+      <a data-avant><span>← {{t manuel.precedent}}</span></a>
+      <a data-apres><span>{{t manuel.suivant}} →</span></a>
+    </nav>
+  </div>
 </div>
+<dialog class="agrandissement" aria-labelledby="titre-image">
+  <div>
+    <h2 id="titre-image"></h2>
+    <a target="_blank" rel="noopener">{{t manuel.original}}</a>
+    <form method="dialog"><button type="submit" autofocus>{{t manuel.fermer}} {{icone fermer}}</button></form>
+  </div>
+</dialog>

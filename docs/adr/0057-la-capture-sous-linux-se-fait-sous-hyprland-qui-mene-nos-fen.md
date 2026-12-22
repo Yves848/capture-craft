@@ -54,7 +54,9 @@ l'éditeur, la bibliothèque et `ccraft` marchent comme avant.
   l'application le dit, et la prend d'elle-même dès que la configuration la libère par
   `hl.unbind("PRINT")`.
 - **Pendant la sélection**, l'animation des espaces spéciaux, leur assombrissement et, si besoin,
-  le pointeur sont suspendus. Une application tuée net à cet instant les laisse ainsi jusqu'au
+  le pointeur sont suspendus. La coupure du pavé tactile pendant la frappe l'est aussi : une touche
+  tenue compte pour de la frappe, et Espace tenue ne déplacerait la zone qu'à la souris (#241). Un
+  pavé que la configuration coupe par son nom, dans `hl.device`, le reste. Une application tuée net à cet instant les laisse ainsi jusqu'au
   prochain `hyprctl reload`.
 - **Les tests ne suffisent pas.** Aucun des défauts les plus graves n'était visible dans le code :
   `scripts/banc-linux/verifier.py` ouvre un Hyprland à part, joue les gestes et lit le résultat.

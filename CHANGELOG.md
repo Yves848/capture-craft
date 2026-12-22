@@ -5,6 +5,85 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Montrer en direct** sépare les commandes de la fenêtre à partager.
+  Masque les informations privées, annote, attire le regard avec le laser,
+  fige une alerte ou passe au tableau. Garde des étapes rééditables pour un
+  brouillon privé et retrouve une présentation enregistrée dans Démo courte
+  ([manuel](docs/montrer-en-direct.md), #228 à #239).
+
+- **Démo courte** enregistre jusqu’à 30 secondes d’une fenêtre ou de sa
+  zone utile. Reprends une pellicule, montre les clics, prolonge une alerte
+  et vérifie les masques déplacés. Relis le GIF ou le MP4 silencieux avant
+  de l’enregistrer seul ou avec trois images, un ticket et un guide
+  ([manuel](docs/demo-courte.md), #216 à #227).
+
+- **Saisir l’instant** garde temporairement 5, 10 ou 30 secondes d’une
+  fenêtre choisie. Programme une prise ou une rafale, teste une règle de
+  détection locale et prépare les vues avant, incident et après pour un
+  ticket ou un guide protégé ([manuel](docs/instant.md), #204 à #215).
+
+- **Raccourcir** prépare plusieurs extraits réversibles d’une même capture.
+  Retire des bandes ou conserve des passages, repère les alertes et les
+  totaux, et indique les omissions avec le mode Preuve. Réutilise les
+  modèles après vérification. Exporte les extraits protégés vers le
+  presse-papiers, un guide, le Studio ou via `ccraft raccourcir`
+  ([guide](docs/raccourcir.md), #192 à #203).
+
+- **Épingles et recette graphique** permet d’épingler un détail, de rappeler
+  un groupe et de comparer la référence à une fenêtre. Le recalage sépare
+  les mouvements de la fenêtre des écarts locaux. Sept règles, un rapport
+  graphique, un brouillon de ticket et l’historique des corrections
+  complètent [l’atelier](docs/recette.md) (#180 à #191).
+- **Extraire** permet de sélectionner du texte sur une capture protégée et
+  de réunir des passages de plusieurs images. Les vues Tableau, Code,
+  Journaux et Données proposent une relecture avec agrandissement (#168 à #174).
+- Crée un modèle de champs, teste-le sur plusieurs captures et reprends
+  les anomalies du lot. Copie ou exporte le résultat en texte, TSV, CSV,
+  XLSX, JSON ou Markdown. `ccraft extraire` vérifie les sources et automatise
+  l’export avec Tesseract. Voir le [guide](docs/extraction.md) (#175 à #179).
+
+- La barre s’adapte à la zone capturée. Sur une zone haute, elle se place sur le côté.
+  En plein écran, elle passe du haut au bas. Espace permet d’annoter dessous (#90).
+- Les profils Ticket, Documentation et Complet regroupent les outils et leurs styles.
+  Tu peux les personnaliser, les dupliquer et les associer à un préréglage. J et Maj + J
+  parcourent les profils dans les deux sens (#91, #92). La configuration passe en
+  version 12 uniquement quand les réglages l’exigent.
+
+- Avant de partager, compare le presse-papiers et le PNG. Vérifie le poids du fichier,
+  le filigrane, les masques et la lisibilité à largeur réduite (#93, #96).
+- Chaque profil peut signaler ou bloquer cinq risques. Le profil Confidentiel garde la
+  prise en mémoire et demande un accord avant la copie ou l’export du PNG (#94, #95).
+
+- Compare deux captures côte à côte, avec un volet ou par transparence. Navigue entre les
+  écarts, règle les zones et la tolérance, puis exporte une planche annotée (#97 à #99).
+- Donne un nom à un test visuel pour le rejouer et retrouver chaque version. La commande
+  `ccraft comparer` applique les mêmes règles et renvoie le code 3 en cas de régression
+  (#100, #101).
+
+- Garde un guide en brouillon, relis ses étapes et retrouve ses anciennes versions dans
+  la bibliothèque. Vérifie les masques séparément avant d’approuver la révision. Les
+  commandes `ccraft guide analyser` et `ccraft guide regenerer` utilisent le même dossier
+  privé que l’application (#102, #106, #107).
+
+- Actualise une capture ou une série d’étapes à partir d’une nouvelle prise, d’un
+  fichier ou du presse-papiers. Vérifie chaque cible, puis rapproche les consignes
+  et les ajouts manuels du README avant de produire un autre dossier (#103 à #105).
+
+- Dans l’éditeur, règle l’outil ou la sélection et corrige directement les bulles.
+  Nomme, cache, verrouille, groupe et ordonne les annotations. Repère les masques
+  sans les retirer. Les propriétés des objets sont enregistrées en version 11 du
+  document et prises en compte par `ccraft` (#160 à #162).
+- Trouve les actions avec ⌘ + K ou Ctrl + K. Organise les panneaux dans six espaces,
+  retrouve leur disposition par écran et passe en mode Concentration avec F10
+  (#163 à #167).
+
+### Corrigé
+
+- Sous Linux, au pavé tactile, tenir **Espace** ne déplaçait pas la zone : Hyprland coupe le pavé
+  dès qu’une touche est tenue. Il reste actif le temps de la capture, puis ton réglage revient — #241.
+
 ## [0.18.1] — 2026-12-21
 
 Un correctif pour Linux : l’icône ne manque plus quand l’application démarre avant la barre du bureau.

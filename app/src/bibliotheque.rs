@@ -29,7 +29,9 @@ use ccraft_coeur::{
 use crate::configuration::{self, Tampon};
 use crate::disque;
 use crate::fichiers::ecrire;
-use crate::langue::{Langue, tr};
+#[cfg(test)]
+use crate::langue::Langue;
+use crate::langue::tr;
 use crate::plateforme;
 use crate::textes::{self, Textes};
 
@@ -88,6 +90,41 @@ enum Source {
 }
 
 impl Sortie {
+    fn document(&self) -> Option<&Document> {
+        match &self.source {
+            Source::Document(d) => Some(&d.1),
+            Source::Image(_) => None,
+        }
+    }
+
+    pub fn verifier_le_glisser(
+        &self,
+        configuration: &configuration::Partage,
+    ) -> Result<(), String> {
+        if configuration.profils().controle_requis() {
+            // Le fichier de la bibliothèque peut avoir changé depuis l'aperçu.
+            let octets = std::fs::read(&self.fichier).map_err(|e| e.to_string())?;
+            if self.png != octets {
+                return Err(tr().partage.verification_requise.into());
+            }
+            crate::appli::partage::verifier_sortie(configuration, self.document(), &self.image)?;
+        }
+        Ok(())
+    }
+
+    pub fn copier_controlee(
+        &self,
+        ctx: &eframe::egui::Context,
+        configuration: &configuration::Partage,
+    ) -> Result<String, String> {
+        let copie = configuration.tampon(ccraft_coeur::SortieDeLImage::Copie);
+        if configuration.profils().controle_requis() {
+            let (image, _) = self.pour_la_copie(&copie)?;
+            crate::appli::partage::verifier_sortie(configuration, self.document(), &image)?;
+        }
+        self.copier(ctx, &copie)
+    }
+
     /// L'image à copier dans le presse-papiers, avec le filigrane `copie`, et ses octets PNG
     /// quand ce sont ceux du fichier visible.
     pub fn pour_la_copie(&self, copie: &Tampon) -> Result<(ImageRvba, Option<&[u8]>), String> {
@@ -276,10 +313,40 @@ impl Bibliotheque {
             &place.visible,
             &encoder_png(&montree).map_err(|e| e.to_string())?,
         )?;
-        Ok(Entree {
+        let entree = Entree {
             visible: place.visible,
             document: place.document,
-        })
+        };
+        // Une seule évaluation, sur la prise initiale. Un déplacement ne
+        // déclenche jamais une seconde règle sur la nouvelle destination.
+        Ok(self.regles_initiales(&entree).unwrap_or(entree))
+    }
+    fn regles_initiales(&self, e: &Entree) -> Option<Entree> {
+        use crate::catalogue as cat;
+        use ccraft_coeur::classement::{Infos, simulation};
+        let r = &self.racine;
+        let reg = cat::lire(r).ok()?;
+        if !reg.regles.iter().any(|g| g.active) {
+            return None;
+        }
+        let f = cat::Fichiers::de(r, &e.visible).ok()?;
+        let releve = cat::Index::default()
+            .mettre_a_jour(&f, reg.regles.iter().any(|g| !g.test.couleur.is_empty()));
+        if releve.erreur {
+            return None;
+        }
+        let infos = reg
+            .fiches
+            .get(&f.cle)
+            .map(|s| s.infos.clone())
+            .unwrap_or_else(Infos::default);
+        let m = simulation(&reg.regles, &f.nom, &f.projet, &f.mois, &releve, &infos).ok()??;
+        let plan = cat::plan(r, &reg, &f, m, false).ok()?;
+        let visible = cat::appliquer(r, &plan).ok()?;
+        let document = plan
+            .destination
+            .map_or_else(|| e.document.clone(), |d| d.chemins[2].clone());
+        Some(Entree { visible, document })
     }
 }
 
@@ -433,7 +500,7 @@ pub fn a_epingler(chemin: &Path, tampon: &Tampon) -> Result<(Sortie, Option<Path
 }
 
 /// Le document posé à côté de l'image `image`, du même nom, qui la désigne comme son origine.
-fn document_d_origine(image: &Path) -> Option<PathBuf> {
+pub(crate) fn document_d_origine(image: &Path) -> Option<PathBuf> {
     let chemin = image.with_extension("json");
     let document = Document::lire(&fs::read_to_string(&chemin).ok()?).ok()?;
     let origine = origine_du_document(&chemin, &document);
@@ -471,7 +538,7 @@ pub fn visible_du_document(document: &Path) -> Option<PathBuf> {
 /// Les documents que pourrait avoir l'image `image`, à la fin de son chemin : sans projet,
 /// `mois/fichier`, puis dans un projet, `projet/mois/fichier`. Seul le disque les départage :
 /// le dossier qui contient un mois peut être la racine, ou un projet.
-fn documents_possibles(image: &Path) -> Vec<PathBuf> {
+pub(crate) fn documents_possibles(image: &Path) -> Vec<PathBuf> {
     [2, 3]
         .into_iter()
         .filter_map(|n| {
@@ -487,11 +554,21 @@ pub fn document_de_l_image(image: &Path) -> Option<PathBuf> {
     documents_possibles(image).into_iter().find(|d| d.is_file())
 }
 
+/// Une association n'est automatique que lorsqu'une seule racine possède le document.
+pub fn localiser(source: &Path) -> Option<(PathBuf, crate::catalogue::Fichiers)> {
+    let visible = visible_du_document(source).unwrap_or_else(|| source.to_path_buf());
+    let mut candidats = [2, 3].into_iter().filter_map(|n| {
+        let (r, _) = derniers(&visible, n)?;
+        let f = crate::catalogue::Fichiers::de(r, &visible).ok()?;
+        (f.chemins[2].is_file() || f.chemins[0].is_file()).then(|| (r.to_owned(), f))
+    });
+    let unique = candidats.next()?;
+    candidats.next().is_none().then_some(unique)
+}
 // --- Le gestionnaire de bibliothèque (issue #10) : lire, chercher, jeter ---------------------
 //
-// Il n'y a pas d'index : la bibliothèque se relit sur le disque à chaque fois, d'après les
-// noms de l'ADR 0011 (spécification, § 5.6 — un index n'est jamais la source). Le texte lu
-// dans chaque image d'origine se relit de même, de son fichier (ADR 0048).
+// Les noms de l'ADR 0011 et les fichiers OCR de l'ADR 0048 restent les sources.
+// L'index de l'ADR 0077 évite de relire les documents inchangés.
 
 /// Ce qui change quand un fichier est réécrit : sa taille et sa date. L'aperçu d'une image
 /// visible se recharge quand elle change — après un enregistrement de l'éditeur.
@@ -507,6 +584,9 @@ pub fn signature(chemin: &Path) -> Option<Signature> {
 /// restauration les reprend par le nom, pas d'après ce que la lecture a trouvé.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fiche {
+    pub cle: String,
+    pub id: String,
+    pub releve: ccraft_coeur::classement::Releve,
     /// `Client A` ; `None` sans projet (ADR 0045).
     pub projet: Option<String>,
     /// `2026-11`.
@@ -672,8 +752,13 @@ fn images_du_mois(
 }
 
 /// Ce que la lecture de la bibliothèque a trouvé.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Inventaire {
+    pub registre: ccraft_coeur::classement::Registre,
+    pub registre_illisible: bool,
+    pub actualisees: usize,
+    pub par_projet: BTreeMap<Option<String>, usize>,
+    pub en_attente: usize,
     /// Les captures qui ont leur image visible, de la plus récente à la plus ancienne.
     pub captures: Vec<Fiche>,
     /// Les captures dont il ne reste que l'original ou le document : l'image visible a été
@@ -733,7 +818,25 @@ impl Bibliotheque {
     /// Windows, un projet dont on n'a changé que la casse dans le Finder reste le même
     /// dossier, et ses captures, entières.
     pub fn inventaire(&self) -> Inventaire {
+        self.parcourir(None, false, false, |_, _| {})
+    }
+
+    pub fn parcourir(
+        &self,
+        mut index: Option<crate::catalogue::Index>,
+        persister: bool,
+        aspect: bool,
+        mut progression: impl FnMut(usize, usize),
+    ) -> Inventaire {
+        use ccraft_coeur::classement::Lecture;
         let mut inventaire = Inventaire::default();
+        match crate::catalogue::lire(&self.racine) {
+            Ok(registre) => inventaire.registre = registre,
+            Err(_) => {
+                inventaire.registre_illisible = true;
+                inventaire.echecs.push(tr().classement.endommage.into());
+            }
+        }
         if !self.racine.exists() {
             return inventaire;
         }
@@ -796,18 +899,25 @@ impl Bibliotheque {
         let mut fiches: Vec<Fiche> = Vec::new();
         for ((projet, mois, nom), visible) in visibles.iter() {
             let mut fiche = self.fiche(projet.clone(), mois.clone(), nom.clone());
-            fiche.signature = signature(visible);
+            if index.is_none() {
+                fiche.signature = signature(visible);
+            }
             // Le fichier trouvé, tel qu'il s'écrit — `.PNG` compris.
             fiche.visible = visible.clone();
-            fiche.avec_document = fiche.document.is_file();
-            fiche.avec_originale = fiche.originale.is_file();
-            fiche.avec_texte = fiche.texte.is_file();
+            if index.is_none() {
+                fiche.avec_document = fiche.document.is_file();
+                fiche.avec_originale = fiche.originale.is_file();
+                fiche.avec_texte = fiche.texte.is_file();
+            }
             fiches.push(fiche);
         }
         for (cle, trouve) in a_l_ecart {
-            let (projet, mois, nom) = cle.clone();
+            if visibles.contains_key(&cle) {
+                continue;
+            }
+            let (projet, mois, nom) = cle;
             let fiche = self.fiche(projet, mois, nom);
-            if visibles.contains_key(&cle) || fiche.visible.exists() {
+            if fiche.visible.exists() {
                 continue;
             }
             fiches.push(Fiche {
@@ -818,18 +928,80 @@ impl Bibliotheque {
             });
         }
         fiches.sort_by(|a, b| {
-            du_plus_recent(
-                &(a.mois.clone(), a.nom.clone()),
-                &(b.mois.clone(), b.nom.clone()),
-            )
-            .then_with(|| a.projet.cmp(&b.projet))
+            b.mois
+                .cmp(&a.mois)
+                .then_with(|| {
+                    instant_du_nom(&b.nom)
+                        .is_some()
+                        .cmp(&instant_du_nom(&a.nom).is_some())
+                })
+                .then_with(|| b.nom.cmp(&a.nom))
+                .then_with(|| a.projet.cmp(&b.projet))
         });
-        for mut fiche in fiches {
-            self.lire_la_fiche(&mut fiche);
+        let total = fiches.len();
+        for (n, mut fiche) in fiches.into_iter().enumerate() {
+            if n % 128 == 0 {
+                progression(n, total);
+            }
+            if index.is_some()
+                && let Ok(f) = crate::catalogue::Fichiers::de(&self.racine, &fiche.visible)
+            {
+                fiche.cle = f.cle.clone();
+                fiche.id = inventaire.registre.identite(&fiche.cle);
+                if let Some(i) = index.as_mut() {
+                    let r = i.mettre_a_jour(&f, aspect);
+                    if let Some(s) = i.marques(&f.cle) {
+                        fiche.signature = s.0[3].map(|(taille, s, ns)| {
+                            (
+                                taille,
+                                std::time::UNIX_EPOCH.checked_add(std::time::Duration::new(s, ns)),
+                            )
+                        });
+                        fiche.avec_originale = s.0[0].is_some();
+                        fiche.avec_texte = s.0[1].is_some();
+                        fiche.avec_document = s.0[2].is_some();
+                    } else {
+                        fiche.signature = signature(&fiche.visible);
+                        fiche.avec_originale = fiche.originale.is_file();
+                        fiche.avec_texte = fiche.texte.is_file();
+                        fiche.avec_document = fiche.document.is_file();
+                    }
+                    fiche.annotations = r.types.len();
+                    fiche.dimensions = r.dimensions;
+                    fiche.provenance = r.provenance.clone();
+                    fiche.empreinte = r.origine.clone();
+                    fiche.texte_lu = match &r.texte {
+                        Lecture::Lue(s) => TexteLu::Lu(s.clone()),
+                        Lecture::Perimee => TexteLu::Perime,
+                        Lecture::Echec => TexteLu::Illisible,
+                        _ => TexteLu::Aucun,
+                    };
+                    if r.erreur && fiche.avec_document && r.origine.is_none() {
+                        fiche.probleme = Some(tr().bibliotheque.document_illisible.to_owned());
+                    }
+                    fiche.releve = r;
+                } else {
+                    self.lire_la_fiche(&mut fiche);
+                }
+            } else {
+                self.lire_la_fiche(&mut fiche);
+            }
             if fiche.signature.is_some() {
+                *inventaire
+                    .par_projet
+                    .entry(fiche.projet.clone())
+                    .or_default() += 1;
+                inventaire.en_attente += usize::from(fiche.texte_a_lire());
                 inventaire.captures.push(fiche);
             } else {
                 inventaire.orphelines.push(fiche);
+            }
+        }
+        progression(total, total);
+        if let Some(i) = index {
+            inventaire.actualisees = i.changements;
+            if persister && let Err(e) = i.enregistrer(&self.racine) {
+                inventaire.echecs.push(e.to_string());
             }
         }
         inventaire
@@ -897,6 +1069,9 @@ impl Bibliotheque {
     /// La fiche d'une capture, d'après son nom : ses trois chemins, et rien de lu.
     fn fiche(&self, projet: Option<String>, mois: String, nom: String) -> Fiche {
         let mut fiche = Fiche {
+            cle: String::new(),
+            id: String::new(),
+            releve: Default::default(),
             projet,
             mois,
             nom,
@@ -960,6 +1135,25 @@ impl Bibliotheque {
     /// ce qui a déjà bougé ; un nom déjà pris à l'arrivée refuse tout, avant de rien
     /// déplacer : le document désigne son original par son seul nom.
     pub fn deplacer(&self, fiche: &Fiche, vers: Option<&str>) -> Result<Entree, String> {
+        let r = &self.racine;
+        if r.join(".classement").is_dir() {
+            let operation = || -> std::io::Result<Entree> {
+                let f = crate::catalogue::Fichiers::de(r, &fiche.visible)?;
+                let action = ccraft_coeur::classement::Modification {
+                    projet: Some(vers.unwrap_or_default().into()),
+                    ..Default::default()
+                };
+                let p = crate::catalogue::plan(r, &crate::catalogue::lire(r)?, &f, &action, true)?;
+                let visible = crate::catalogue::appliquer(r, &p)?;
+                Ok(Entree {
+                    visible,
+                    document: p
+                        .destination
+                        .map_or_else(|| fiche.document.clone(), |f| f.chemins[2].clone()),
+                })
+            };
+            return operation().map_err(|_| tr().classement.conflit.to_owned());
+        }
         self.deplacer_par(fiche, vers, &disque::renommer)
     }
 
@@ -1205,6 +1399,7 @@ pub fn normaliser(texte: &str) -> String {
 ///
 /// Le mois s'y écrit dans toutes les langues de l'application, pas seulement celle de
 /// l'interface : « novembre » trouve encore la capture après qu'on est passé à l'anglais.
+#[cfg(test)]
 pub fn correspond(fiche: &Fiche, recherche: &str) -> bool {
     let mots: Vec<String> = normaliser(recherche)
         .split_whitespace()
@@ -1345,11 +1540,27 @@ pub fn sortie_de_l_entree(entree: &Entree, tampon: &Tampon) -> Result<Sortie, St
 /// sans document, l'image visible telle qu'elle est. Jamais l'image d'origine, et rien n'est
 /// réécrit dans la bibliothèque : l'export se fait hors du fil de l'interface, qui peut
 /// réécrire l'image visible au même moment.
-pub fn png_a_exporter(entree: &Entree, tampon: &Tampon) -> Result<Vec<u8>, String> {
+pub fn png_a_exporter(
+    entree: &Entree,
+    tampon: &Tampon,
+    configuration: Option<&configuration::Partage>,
+) -> Result<Vec<u8>, String> {
     if entree.document.is_file() {
-        return rendre(&entree.document, &entree.visible, tampon).map(|sortie| sortie.png);
+        let sortie = rendre(&entree.document, &entree.visible, tampon)?;
+        if let Some(c) = configuration {
+            crate::appli::partage::verifier_sortie(c, sortie.document(), &sortie.image)?;
+        }
+        return Ok(sortie.png);
     }
-    fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))
+    let png =
+        fs::read(&entree.visible).map_err(|e| textes::deux_points(entree.visible.display(), e))?;
+    if let Some(c) = configuration
+        && c.profils().controle_requis()
+    {
+        let image = decoder_png(&png).map_err(|e| e.to_string())?.image;
+        crate::appli::partage::verifier_sortie(c, None, &image)?;
+    }
+    Ok(png)
 }
 
 /// L'entrée d'une image visible de la bibliothèque : elle, et le document qui lui revient,
@@ -1466,6 +1677,35 @@ mod tests {
         assert!(b.visible.ends_with("2026-11-19 14.02.11 Safari 2.png"));
         assert!(a.visible.is_file() && b.visible.is_file());
         let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
+    fn un_controle_obligatoire_couvre_la_copie_le_glisser_et_le_guide() {
+        let racine = dossier("controle-obligatoire");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let entree = bibliotheque
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let sortie = sortie(&entree, &Tampon::AUCUN).unwrap();
+        let c = configuration::Partage::depuis(Ok(racine.join("reglages.json")));
+        let mut reglage = ccraft_coeur::Configuration::default();
+        reglage.profils.liste[2].partage.lecture = true;
+        c.appliquer(reglage.clone()).unwrap();
+        assert!(sortie.verifier_le_glisser(&c).is_err());
+        assert!(
+            sortie
+                .copier_controlee(&eframe::egui::Context::default(), &c)
+                .is_err()
+        );
+        assert!(png_a_exporter(&entree, &Tampon::AUCUN, Some(&c)).is_err());
+        reglage.profils.actif = 0;
+        c.appliquer(reglage).unwrap();
+        assert!(sortie.verifier_le_glisser(&c).is_ok());
+        assert_eq!(
+            png_a_exporter(&entree, &Tampon::AUCUN, Some(&c)).unwrap(),
+            sortie.png
+        );
+        std::fs::remove_dir_all(&racine).unwrap();
     }
 
     /// La garde de ce qui sort. Un masque enregistré dans le document doit se retrouver
@@ -3121,5 +3361,337 @@ mod tests {
         assert!(orpheline.avec_texte && !orpheline.avec_document && !orpheline.avec_originale);
         assert_eq!(orpheline.texte, fiche.texte);
         let _ = fs::remove_dir_all(&racine);
+    }
+    /// Test volontairement séparé des contrôles ordinaires. Les fichiers
+    /// mesurés sont réels et intégralement synthétiques.
+    #[test]
+    #[ignore = "Crée jusqu'à 375 000 fichiers temporaires"]
+    fn mesurer_la_bibliotheque() {
+        use crate::catalogue::Index;
+        use ccraft_coeur::classement::{Criteres, Infos};
+        use std::{hint::black_box, time::Instant};
+        let racine = std::env::temp_dir().join(format!(
+            "ccraft-mesure-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&racine).unwrap();
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let img = ImageRvba::new(320, 180, [170, 190, 255, 255].repeat(320 * 180)).unwrap();
+        let original = encoder_png(&img).unwrap();
+        let mut d = Document::nouveau("capture.png", &original).unwrap().0;
+        d.provenance = Some(provenance());
+        d.annotations.push(masque());
+        let rendu = encoder_png(
+            &OrigineChargee::charger(&d.origine, &original)
+                .unwrap()
+                .aplatir(&d)
+                .unwrap(),
+        )
+        .unwrap();
+        let texte = format!(
+            "capture-craft/texte 1 sha256={}\nCommande livrée\nÉté\n",
+            d.origine.sha256
+        );
+        let creer = |n: usize| {
+            let e = Emplacement::nouveau(quand(), Some("Terminal"), n as u32 + 1)
+                .dans_le_projet(Some(&format!("Projet-{:02}", n % 20)));
+            let chemin = |v: Vec<String>| sous(&racine, &v);
+            let mut document = d.clone();
+            document.origine.fichier = e.fichier_d_origine();
+            if n % 10 != 0 {
+                document.annotations.clear();
+            }
+            let visible = chemin(e.image_visible());
+            let source = chemin(e.image_originale());
+            if n < 20 {
+                fs::create_dir_all(visible.parent().unwrap()).unwrap();
+                fs::create_dir_all(source.parent().unwrap()).unwrap();
+            }
+            fs::write(visible, if n % 10 == 0 { &rendu } else { &original }).unwrap();
+            fs::write(source, &original).unwrap();
+            fs::write(chemin(e.document()), document.ecrire()).unwrap();
+            if n % 4 != 0 {
+                fs::write(chemin(e.texte()), &texte).unwrap();
+            }
+        };
+        let indexe = || bibliotheque.parcourir(Some(Index::lire(&racine)), true, false, |_, _| {});
+        let mesurer = |t: Instant| t.elapsed().as_secs_f64() * 1000.;
+        let mut precedent = 0;
+        for n in [10_000usize, 100_000] {
+            for k in precedent..n {
+                creer(k);
+            }
+            let index = racine.join(".classement/index.json");
+            if index.exists() {
+                fs::remove_file(&index).unwrap();
+            }
+            let t = Instant::now();
+            let avant = bibliotheque.inventaire();
+            let base = mesurer(t);
+            assert_eq!(avant.captures.len(), n);
+            let t = Instant::now();
+            let trouve = avant
+                .captures
+                .iter()
+                .filter(|f| correspond(f, "commande ete"))
+                .count();
+            let recherche_avant = mesurer(t);
+            let t = Instant::now();
+            let projet_avant = avant
+                .captures
+                .iter()
+                .filter(|f| f.projet.as_deref() == Some("Projet-02"))
+                .count();
+            let changer_avant = mesurer(t);
+            let t = Instant::now();
+            for frame in 0..120 {
+                let premier = frame * (n - 30) / 120;
+                for k in 0..n {
+                    if black_box(k) >= premier && k < premier + 30 {
+                        black_box(&avant.captures[k]);
+                    }
+                }
+            }
+            let defilement_avant = mesurer(t) / 120.;
+            drop(avant);
+            let t = Instant::now();
+            let froid = indexe();
+            let premier = mesurer(t);
+            assert_eq!(froid.actualisees, n);
+            drop(froid);
+            let taille = fs::metadata(&index).unwrap().len();
+            let t = Instant::now();
+            let chaud = indexe();
+            let ouverture = mesurer(t);
+            assert_eq!(chaud.actualisees, 0);
+            assert_eq!(chaud.captures.len(), n);
+            let q = Criteres {
+                texte: "commande ete".into(),
+                ..Default::default()
+            }
+            .preparer();
+            let vide = Infos::default();
+            let t = Instant::now();
+            let apres = chaud
+                .captures
+                .iter()
+                .filter(|f| {
+                    q.examiner(
+                        &f.nom,
+                        f.projet.as_deref().unwrap_or_default(),
+                        &f.mois,
+                        &f.releve,
+                        &vide,
+                        false,
+                    )
+                    .retenu
+                })
+                .count();
+            let recherche = mesurer(t);
+            assert_eq!(trouve, apres);
+            assert_eq!(apres, n * 3 / 4);
+            let t = Instant::now();
+            let projet = chaud
+                .captures
+                .iter()
+                .filter(|f| f.projet.as_deref() == Some("Projet-02"))
+                .count();
+            let changer = mesurer(t);
+            assert_eq!(projet, projet_avant);
+            let t = Instant::now();
+            for frame in 0..120 {
+                let premier = frame * (n - 30) / 120;
+                for k in premier..premier + 30 {
+                    black_box(&chaud.captures[k]);
+                }
+            }
+            let defilement = mesurer(t) / 120.;
+            drop(chaud);
+            creer(n);
+            precedent = n + 1;
+            let t = Instant::now();
+            let prise = indexe();
+            let mise_a_jour = mesurer(t);
+            assert_eq!(prise.actualisees, 1);
+            println!(
+                "MESURE n={n} png={} index={taille} base={base:.2} froid={premier:.2} chaud={ouverture:.2} recherches={recherche_avant:.2}/{recherche:.2} projets={changer_avant:.2}/{changer:.2} defilement={defilement_avant:.5}/{defilement:.5} apres_prise={mise_a_jour:.2}",
+                original.len()
+            );
+        }
+        fs::remove_dir_all(&racine).unwrap();
+    }
+    #[test]
+    fn le_catalogue_reconstruit_garde_le_classement_et_les_liens() {
+        use crate::catalogue as cat;
+        use ccraft_coeur::classement::*;
+        let racine = dossier("index-classement");
+        let b = Bibliotheque::a(racine.clone());
+        let e = b
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let f = cat::Fichiers::de(&racine, &e.visible).unwrap();
+        let parcourir = || b.parcourir(Some(cat::Index::lire(&racine)), true, true, |_, _| {});
+        assert_eq!(parcourir().actualisees, 1);
+        assert_eq!(parcourir().actualisees, 0);
+        let releve = parcourir().captures[0].releve.clone();
+        let guide = racine.join("guide.json");
+        fs::write(&guide, b"{}").unwrap();
+        let avant = cat::bilan(&racine, &Registre::default(), &f).unwrap();
+        assert!(!avant.bloque);
+        cat::rattacher(
+            &racine,
+            &f,
+            Usage {
+                document: guide,
+                lieu: "3".into(),
+                genre: Lien::Guide,
+                version: releve.version.clone(),
+                approuve: None,
+            },
+        )
+        .unwrap();
+        let reg = cat::lire(&racine).unwrap();
+        let apres = cat::bilan(&racine, &reg, &f).unwrap();
+        assert!(apres.bloque);
+        assert_ne!(avant.etat, apres.etat);
+        let info = Modification {
+            favori: Some(true),
+            ajouter: vec!["Été".into(), "ete".into()],
+            note: Some("note privée".into()),
+            projet: Some("Support".into()),
+            ..Default::default()
+        };
+        let plan = cat::plan(&racine, &reg, &f, &info, true).unwrap();
+        let verrou = cat::garder(&racine, &f).unwrap();
+        assert!(cat::appliquer(&racine, &plan).is_err());
+        drop(verrou);
+        let nouveau = cat::appliquer(&racine, &plan).unwrap();
+        assert!(!e.visible.exists());
+        let doc = cat::resoudre(&e.document);
+        assert!(doc.is_file());
+        assert_ne!(doc, e.document);
+        let index = racine.join(".classement/index.json");
+        fs::write(&index, b"incomplet").unwrap();
+        for _ in 0..2 {
+            let inv = parcourir();
+            assert_eq!(inv.actualisees, 1);
+            let f = &inv.captures[0];
+            assert_eq!(f.visible, nouveau);
+            assert_eq!(f.id, plan.id);
+            let s = &inv.registre.fiches[&f.cle];
+            assert_eq!(s.usages.len(), 1);
+            assert_eq!(s.infos.etiquettes.len(), 1);
+            assert!(s.infos.favori);
+            assert!(!s.revoir(&f.releve));
+            assert_eq!(s.infos.note, "note privée");
+            assert!(!String::from_utf8_lossy(&fs::read(&nouveau).unwrap()).contains("note privée"));
+            fs::remove_file(&index).unwrap();
+        }
+        let _ = fs::remove_dir_all(&racine);
+    }
+    #[test]
+    fn les_sources_incompletes_et_les_originaux_voisins_restent_hors_du_nettoyage() {
+        use crate::catalogue as cat;
+        use ccraft_coeur::classement::{Modification, Registre};
+        let r = dossier("bilan-incomplet");
+        let e = Bibliotheque::a(r.clone())
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let f = cat::Fichiers::de(&r, &e.visible).unwrap();
+        let reg = Registre::default();
+        let bloque = || cat::bilan(&r, &reg, &f).unwrap().bloque;
+        let doc = fs::read(&e.document).unwrap();
+        let original = &f.chemins[0];
+        let png = fs::read(original).unwrap();
+        assert!(!bloque());
+        fs::write(&e.document, b"{").unwrap();
+        assert!(bloque());
+        fs::write(&e.document, &doc).unwrap();
+        fs::write(original, b"autre").unwrap();
+        assert!(bloque());
+        fs::remove_file(original).unwrap();
+        assert!(bloque());
+        fs::remove_file(&e.document).unwrap();
+        assert!(!bloque());
+        let plan = cat::plan(&r, &reg, &f, &Modification::default(), true).unwrap();
+        let mut i = cat::Index::default();
+        assert!(!i.mettre_a_jour(&f, true).erreur);
+        let signature = crate::apercus::signature_protegee(&e.visible);
+        fs::write(e.visible.with_extension("json"), &doc).unwrap();
+        assert_ne!(signature, crate::apercus::signature_protegee(&e.visible));
+        assert!(crate::apercus::protegee(&e.visible).is_err());
+        assert!(f.rendu().is_err());
+        assert!(i.mettre_a_jour(&f, true).erreur);
+        assert!(bloque());
+        assert!(cat::appliquer(&r, &plan).is_err());
+        fs::remove_file(e.visible.with_extension("json")).unwrap();
+        fs::write(original, &png).unwrap();
+        assert!(bloque());
+        fs::write(&e.document, &doc).unwrap();
+        assert!(!bloque());
+        fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn un_masque_invalide_les_anciennes_images_meme_si_le_png_visible_reste_identique() {
+        use crate::catalogue as cat;
+        let r = dossier("index-protection");
+        let b = Bibliotheque::a(r.clone());
+        let e = b
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let f = cat::Fichiers::de(&r, &e.visible).unwrap();
+        cat::observer(&r, &f, true).unwrap();
+        let mut i = cat::Index::default();
+        let a = i.mettre_a_jour(&f, true);
+        let s = cat::lire(&r).unwrap().fiches[&f.cle].clone();
+        let ancien = crate::apercus::signature_protegee(&e.visible);
+        let mut d = Document::lire(&fs::read_to_string(&e.document).unwrap()).unwrap();
+        d.annotations.push(masque());
+        fs::write(&e.document, d.ecrire()).unwrap();
+        assert_ne!(ancien, crate::apercus::signature_protegee(&e.visible));
+        assert_ne!(a.aspect, i.mettre_a_jour(&f, true).aspect);
+        assert!(cat::image_version(&r, &f, &s, &s.versions[0]).is_err());
+        let image = crate::apercus::protegee(&e.visible).unwrap();
+        assert_eq!(image.pixel(3, 3), [0, 0, 0, 255]);
+        let _ = fs::remove_dir_all(&r);
+    }
+    #[test]
+    fn une_regle_ne_se_rejoue_pas_sur_la_destination() {
+        use ccraft_coeur::classement::*;
+        let r = dossier("regles-initiales");
+        fs::create_dir(&r).unwrap();
+        crate::catalogue::modifier(&r, |reg| {
+            for (p, d) in [("", "Support"), ("Support", "Retour")] {
+                reg.regles.push(Regle {
+                    nom: d.into(),
+                    active: true,
+                    test: Criteres {
+                        projet: Some(p.into()),
+                        ..Default::default()
+                    },
+                    faire: Modification {
+                        ajouter: vec![d.into()],
+                        projet: Some(d.into()),
+                        ..Default::default()
+                    },
+                });
+            }
+            Ok(())
+        })
+        .unwrap();
+        let b = Bibliotheque::a(r.clone());
+        let e = b
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        assert!(e.visible.starts_with(r.join("Support")));
+        assert!(e.document.is_file());
+        assert_eq!(b.inventaire().captures.len(), 1);
+        assert!(!r.join("Retour").exists());
+        let _ = fs::remove_dir_all(&r);
     }
 }

@@ -8,11 +8,8 @@
   var doc = document;
   var racine = doc.documentElement;
   racine.classList.add('js');
-  var mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)');
 
   var borne = function (x, a, b) { return x < a ? a : x > b ? b : x; };
-  var lerp = function (a, b, t) { return a + (b - a) * t; };
-  var sortie = function (t) { t = borne(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
   var tous = function (sel, dans) { return Array.prototype.slice.call((dans || doc).querySelectorAll(sel)); };
 
   function lire(cle) { try { return localStorage.getItem(cle); } catch (e) { return null; } }
@@ -77,30 +74,20 @@
     });
   }
 
-  // ------------------------------------------------- le sommaire du guide --
-  var sommaire = doc.querySelector('[data-sommaire]');
-  if (sommaire && 'IntersectionObserver' in window) {
-    var liensSommaire = tous('a', sommaire);
-    var io = new IntersectionObserver(function (entrees) {
-      entrees.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        liensSommaire.forEach(function (a) {
-          if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'step');
-          else a.removeAttribute('aria-current');
-        });
-      });
-    }, { rootMargin: '-30% 0px -60% 0px' });
-    var etapes = tous('.etape-guide');
-    etapes.forEach(function (s) { io.observe(s); });
-    // Au-dessus de la première étape (au chargement, ou d'un saut en haut), c'est elle qui est en cours.
-    var enTete = function () {
-      if (!etapes.length || etapes[0].getBoundingClientRect().top < window.innerHeight * 0.3) return;
-      liensSommaire.forEach(function (a, i) {
-        if (i === 0) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
-      });
+  // Navigation compacte. Les liens ordinaires restent disponibles sans script.
+  const menu = doc.querySelector('.menu-site');
+  if (menu) {
+    const entete = menu.closest('header');
+    const ouvrir = ouvert => {
+      menu.setAttribute('aria-expanded', String(ouvert));
+      entete.classList.toggle('menu-ouvert', ouvert);
     };
-    enTete();
-    window.addEventListener('scroll', enTete, { passive: true });
+    menu.addEventListener('click', () => ouvrir(!entete.classList.contains('menu-ouvert')));
+    doc.addEventListener('click', e => { if (!menu.contains(e.target)) ouvrir(false); });
+    entete.addEventListener('focusout', e => { if (!entete.contains(e.relatedTarget)) ouvrir(false); });
+    doc.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && entete.classList.contains('menu-ouvert')) { ouvrir(false); menu.focus(); }
+    });
   }
 
   // ---------------------------------------------------------------- la chaîne --
@@ -139,140 +126,6 @@
       ev.preventDefault();
     });
   }
-
-  // -------------------------------------------------------- le champ de signes --
-  // Le champ du thème : des caractères sur la cellule de --cell-w × --cell-h, absents autour du
-  // texte, denses vers l'éditeur. Sous le pointeur, une loupe grossit deux fois les cellules,
-  // comme la loupe de la sélection dans l'application. 30 images par seconde, à l'arrêt hors de l'écran ; une seule image fixe, sans
-  // loupe, sous le mouvement réduit.
-  var RAMPE = ' .:-=+*#%@';
-  function bruit(x, y) {
-    var h = function (i, j) { var s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-    var ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-    return lerp(lerp(h(ix, iy), h(ix + 1, iy), ux), lerp(h(ix, iy + 1), h(ix + 1, iy + 1), ux), uy);
-  }
-  function champ(canvas) {
-    var ctx = canvas.getContext('2d');
-    var hote = canvas.parentElement;
-    if (!ctx || !hote) return;
-    var styles = getComputedStyle(racine);
-    var jeton = function (n) { return styles.getPropertyValue(n).trim(); };
-    var teintes = [], bord = '';
-    // Les teintes suivent le mode : mode.js annonce chaque bascule par l'événement cc-mode.
-    function lireLesTeintes() {
-      teintes = ['--color-glyph-1', '--color-glyph-2', '--color-glyph-3', '--color-glyph-4', '--color-accent-deep'].map(jeton);
-      bord = jeton('--color-accent');
-    }
-    lireLesTeintes();
-    var police = jeton('--font-outlier');
-    var CW = parseFloat(jeton('--cell-w')) || 8, CH = parseFloat(jeton('--cell-h')) || 16, LOUPE = 84;
-    var l = 0, h = 0, dpr = 1, visible = false, pointeur = null, dernier = 0, raf = 0, t0 = performance.now();
-    var calme = [], cols = 0, rangs = 0;
-
-    // Aucun signe sous le texte : chaque cellule garde sa distance aux blocs marqués
-    // data-champ-calme, et le champ ne s'épaissit qu'à 72 px de leurs bords.
-    function mesurerLeCalme() {
-      var o = hote.getBoundingClientRect();
-      var blocs = tous('[data-champ-calme]', hote).map(function (b) {
-        var r = b.getBoundingClientRect();
-        return { g: r.left - o.left, d: r.right - o.left, h: r.top - o.top, b: r.bottom - o.top };
-      });
-      cols = Math.ceil(l / CW); rangs = Math.ceil(h / CH);
-      calme = new Float32Array(cols * rangs);
-      for (var r = 0; r < rangs; r++) {
-        for (var c = 0; c < cols; c++) {
-          var x = c * CW + CW / 2, y = r * CH + CH / 2, f = 1;
-          blocs.forEach(function (b) {
-            var dx = Math.max(b.g - x, 0, x - b.d), dy = Math.max(b.h - y, 0, y - b.b);
-            f = Math.min(f, borne((Math.hypot(dx, dy) - 12) / 72, 0, 1));
-          });
-          calme[r * cols + c] = f;
-        }
-      }
-    }
-    function niveau(x, y, t, c, r) {
-      var rampe = l < 900 ? 0.8 : borne((x / l - 0.25) * 2, 0, 1);
-      var densite = rampe * (calme[r * cols + c] || 0);
-      if (densite <= 0) return 0;
-      var n = bruit(x / 46 + t * 0.12, y / 30) * 0.65 + bruit(x / 13 - t * 0.05, y / 9 + t * 0.04) * 0.35;
-      return borne((n - 0.32) * 1.9 * densite, 0, 1);
-    }
-    function dessiner(maintenant) {
-      var t = mouvementReduit.matches ? 0 : (maintenant - t0) / 1000;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, l, h);
-      ctx.font = '400 12px ' + police;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      var lots = teintes.map(function () { return []; });
-      var p = mouvementReduit.matches ? null : pointeur;
-      for (var r = 0; r < rangs; r++) {
-        for (var c = 0; c < cols; c++) {
-          var x = c * CW + CW / 2, y = r * CH + CH / 2, sx = x, sy = y, renfort = 0;
-          if (p) {
-            var dx = x - p.x, dy = y - p.y;
-            if (dx * dx + dy * dy < LOUPE * LOUPE) { sx = p.x + dx / 2; sy = p.y + dy / 2; renfort = 0.22; }
-          }
-          var k = niveau(sx, sy, t, borne(Math.floor(sx / CW), 0, cols - 1), borne(Math.floor(sy / CH), 0, rangs - 1));
-          if (renfort && k > 0) k = borne(k + renfort, 0, 1);
-          var i = Math.floor(k * (RAMPE.length - 1));
-          if (i <= 0) continue;
-          var teinte = Math.min(teintes.length - 1, Math.floor(k * teintes.length));
-          lots[teinte].push(x, y, i);
-        }
-      }
-      lots.forEach(function (lot, n) {
-        ctx.fillStyle = teintes[n];
-        for (var j = 0; j < lot.length; j += 3) ctx.fillText(RAMPE[lot[j + 2]], lot[j], lot[j + 1]);
-      });
-      if (p) {
-        ctx.strokeStyle = bord;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, LOUPE, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    function boucle(maintenant) {
-      raf = 0;
-      if (!visible || doc.hidden || mouvementReduit.matches) return;
-      if (maintenant - dernier >= 1000 / 30) { dernier = maintenant; dessiner(maintenant); }
-      raf = requestAnimationFrame(boucle);
-    }
-    function relancer() {
-      if (mouvementReduit.matches || !visible) { dessiner(performance.now()); return; }
-      if (!raf) raf = requestAnimationFrame(boucle);
-    }
-    function mesurer() {
-      var r = hote.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      l = Math.max(1, Math.round(r.width));
-      h = Math.max(1, Math.round(r.height));
-      canvas.width = Math.round(l * dpr);
-      canvas.height = Math.round(h * dpr);
-      mesurerLeCalme();
-      dessiner(performance.now());
-    }
-    racine.classList.add('a-champ');
-    mesurer();
-    // La première image, et la seule sous le mouvement réduit, attend la police mono.
-    if (doc.fonts && doc.fonts.load) doc.fonts.load('400 12px ' + police).then(function () { dessiner(performance.now()); }, function () {});
-    if ('ResizeObserver' in window) new ResizeObserver(mesurer).observe(hote);
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (e) { visible = e[0].isIntersecting; relancer(); }).observe(hote);
-    } else { visible = true; relancer(); }
-    hote.addEventListener('pointermove', function (ev) {
-      if (ev.pointerType !== 'mouse') return;
-      var r = hote.getBoundingClientRect();
-      pointeur = { x: ev.clientX - r.left, y: ev.clientY - r.top };
-    });
-    hote.addEventListener('pointerleave', function () { pointeur = null; if (mouvementReduit.matches) dessiner(0); });
-    doc.addEventListener('visibilitychange', relancer);
-    doc.addEventListener('cc-mode', function () { lireLesTeintes(); dessiner(performance.now()); });
-    if (mouvementReduit.addEventListener) mouvementReduit.addEventListener('change', relancer);
-  }
-  tous('[data-champ]').forEach(champ);
 
   // ======================================================================
   // L'essai : l'écran figé, la zone, six outils. Rien ne quitte la page.

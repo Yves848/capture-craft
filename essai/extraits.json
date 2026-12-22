@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "empreinte_source": "a7b8dafcf0261f995964c74c74acd2aec967e2e0bf362370119a9f32d90c2ec6",
+  "recadrage": {
+    "x": 0,
+    "y": 0,
+    "largeur": 1280,
+    "hauteur": 560
+  },
+  "etat": {
+    "extraits": [
+      {
+        "nom": "Incident",
+        "plan": {
+          "bandes": [
+            {
+              "axe": "lignes",
+              "debut": 268,
+              "fin": 360
+            },
+            {
+              "axe": "colonnes",
+              "debut": 740,
+              "fin": 816
+            }
+          ],
+          "garder": false,
+          "protections": [],
+          "mode": "documentation",
+          "raccord": "legende",
+          "sans_loupes": false
+        },
+        "revoir": false,
+        "issu_modele": false
+      },
+      {
+        "nom": "Preuve",
+        "plan": {
+          "bandes": [
+            {
+              "axe": "lignes",
+              "debut": 165,
+              "fin": 260
+            },
+            {
+              "axe": "lignes",
+              "debut": 368,
+              "fin": 456
+            }
+          ],
+          "garder": true,
+          "protections": [],
+          "mode": "preuve",
+          "raccord": "invisible",
+          "sans_loupes": true
+        },
+        "revoir": false,
+        "issu_modele": false
+      }
+    ],
+    "actif": 0
+  },
+  "avant": [
+    {
+      "extraits": [
+        {
+          "nom": "Incident",
+          "plan": {
+            "bandes": [],
+            "garder": false,
+            "protections": [],
+            "mode": "presentation",
+            "raccord": "invisible",
+            "sans_loupes": false
+          },
+          "revoir": false,
+          "issu_modele": false
+        }
+      ],
+      "actif": 0
+    },
+    {
+      "extraits": [
+        {
+          "nom": "Incident",
+          "plan": {
+            "bandes": [
+              {
+                "axe": "lignes",
+                "debut": 268,
+                "fin": 360
+              },
+              {
+                "axe": "colonnes",
+                "debut": 740,
+                "fin": 816
+              }
+            ],
+            "garder": false,
+            "protections": [],
+            "mode": "documentation",
+            "raccord": "legende",
+            "sans_loupes": false
+          },
+          "revoir": false,
+          "issu_modele": false
+        }
+      ],
+      "actif": 0
+    }
+  ],
+  "apres": []
+}

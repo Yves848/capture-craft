@@ -1,0 +1,13 @@
+# Exemple à inclure dans un projet de test avec un runner Rust.
+# La seconde image porte délibérément un filigrane différent.
+regression-visuelle:
+  script:
+    - cargo build --locked --release -p ccraft
+    - target/release/ccraft rendre essai/capture.json --filigrane essai/configuration.json --sortie candidat.png
+    - target/release/ccraft comparer essai/capture.json candidat.png --rapport ecarts.png > bilan.json
+  artifacts:
+    when: always
+    access: developer
+    paths:
+      - bilan.json
+      - ecarts.png

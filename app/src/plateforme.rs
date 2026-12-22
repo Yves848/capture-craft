@@ -598,8 +598,8 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
     };
     use windows::Win32::UI::Controls::MARGINS;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, SetLayeredWindowAttributes, SetWindowLongW,
-        WS_EX_LAYERED, WS_EX_TRANSPARENT,
+        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, LWA_COLORKEY, SetLayeredWindowAttributes,
+        SetWindowLongW, WS_EX_LAYERED, WS_EX_TRANSPARENT,
     };
     let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
         return;
@@ -639,11 +639,20 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
         );
         let _ = DwmExtendFrameIntoClientArea(hwnd, &marges);
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if alpha < 255 || allure.verrouillee {
+        if alpha < 255 || allure.verrouillee || allure.contours {
             if style & WS_EX_LAYERED.0 == 0 {
                 SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_LAYERED.0) as i32);
             }
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+            let _ = SetLayeredWindowAttributes(
+                hwnd,
+                COLORREF(0xff00ff),
+                alpha,
+                if allure.contours {
+                    LWA_ALPHA | LWA_COLORKEY
+                } else {
+                    LWA_ALPHA
+                },
+            );
         } else if style & WS_EX_LAYERED.0 != 0 && style & WS_EX_TRANSPARENT.0 == 0 {
             SetWindowLongW(hwnd, GWL_EXSTYLE, (style & !WS_EX_LAYERED.0) as i32);
         }
@@ -1319,7 +1328,7 @@ pub fn copier_image(
     let dossier = crate::copie::dossier_du_systeme()?;
     let maintenant = std::time::SystemTime::now();
     let fichier = crate::copie::ecrire(&dossier, nom, png, maintenant)?;
-    poser_la_copie(image, png, &fichier)?;
+    poser_la_copie(image, png, Some(&fichier))?;
     // Après la pose seulement : une copie refusée laisse au presse-papiers la précédente,
     // qui doit pouvoir se coller encore.
     crate::copie::elaguer(&dossier, &fichier, maintenant);
@@ -1335,6 +1344,23 @@ pub fn copier_image(
 ) -> Result<(), String> {
     copier_image_d_essai(interface, image);
     Ok(())
+}
+
+/// Une copie confidentielle ne demande même pas l'adresse du cache.
+pub fn copier_image_en_memoire(
+    _ctx: &eframe::egui::Context,
+    image: &ccraft_coeur::ImageRvba,
+) -> Result<(), String> {
+    #[cfg(test)]
+    {
+        copier_image_d_essai(_ctx, image);
+        Ok(())
+    }
+    #[cfg(not(test))]
+    {
+        let png = ccraft_coeur::encoder_png(image).map_err(|e| e.to_string())?;
+        poser_la_copie(image, &png, None)
+    }
 }
 
 /// Sous test, une copie d'image passe par egui, sur les trois systèmes : les essais lisent
@@ -1408,7 +1434,7 @@ fn sous_wayland() -> bool {
 fn poser_la_copie(
     image: &ccraft_coeur::ImageRvba,
     png: &[u8],
-    fichier: &Path,
+    fichier: Option<&Path>,
 ) -> Result<(), String> {
     if sous_wayland() {
         return crate::linux::presse_papiers::copier_l_image(png, fichier);
@@ -1433,7 +1459,7 @@ fn poser_la_copie(
 fn poser_la_copie(
     _image: &ccraft_coeur::ImageRvba,
     png: &[u8],
-    fichier: &Path,
+    fichier: Option<&Path>,
 ) -> Result<(), String> {
     ecrire_png_et_fichier(
         &objc2_app_kit::NSPasteboard::generalPasteboard(),
@@ -1448,7 +1474,7 @@ fn poser_la_copie(
 fn ecrire_png_et_fichier(
     presse_papiers: &objc2_app_kit::NSPasteboard,
     png: &[u8],
-    fichier: &Path,
+    fichier: Option<&Path>,
 ) -> Result<(), String> {
     use objc2::runtime::ProtocolObject;
     use objc2_app_kit::{
@@ -1456,15 +1482,18 @@ fn ecrire_png_et_fichier(
     };
     use objc2_foundation::{NSArray, NSData, NSString, NSURL};
     let refus = || crate::langue::tr().systeme.presse_papiers_refuse.to_owned();
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&fichier.to_string_lossy()));
-    let adresse = url.absoluteString().ok_or_else(refus)?;
     let element = NSPasteboardItem::new();
     // SAFETY : des constantes d'AppKit, lues seulement.
     let (type_png, type_fichier) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeFileURL) };
-    if !(element.setData_forType(&NSData::with_bytes(png), type_png)
-        && element.setString_forType(&adresse, type_fichier))
-    {
+    if !element.setData_forType(&NSData::with_bytes(png), type_png) {
         return Err(refus());
+    }
+    if let Some(fichier) = fichier {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&fichier.to_string_lossy()));
+        let adresse = url.absoluteString().ok_or_else(refus)?;
+        if !element.setString_forType(&adresse, type_fichier) {
+            return Err(refus());
+        }
     }
     let elements: objc2::rc::Retained<NSArray<ProtocolObject<dyn NSPasteboardWriting>>> =
         NSArray::from_retained_slice(&[ProtocolObject::from_retained(element)]);
@@ -1483,7 +1512,7 @@ fn ecrire_png_et_fichier(
 fn poser_la_copie(
     image: &ccraft_coeur::ImageRvba,
     png: &[u8],
-    fichier: &Path,
+    fichier: Option<&Path>,
 ) -> Result<(), String> {
     use clipboard_win::{Clipboard, formats, options::NoClear, raw};
     let refus = |e: clipboard_win::ErrorCode| {
@@ -1498,7 +1527,9 @@ fn poser_la_copie(
         .ok_or_else(|| crate::langue::tr().systeme.presse_papiers_refuse.to_owned())?;
     raw::set_without_clear(format_png.get(), png).map_err(refus)?;
     raw::set_without_clear(formats::CF_DIBV5, &crate::copie::dibv5(image)).map_err(refus)?;
-    raw::set_file_list_with(&[fichier.to_string_lossy()], NoClear).map_err(refus)?;
+    if let Some(fichier) = fichier {
+        raw::set_file_list_with(&[fichier.to_string_lossy()], NoClear).map_err(refus)?;
+    }
     Ok(())
 }
 
@@ -1928,7 +1959,7 @@ mod tests {
         .unwrap();
 
         let presse_papiers = NSPasteboard::pasteboardWithUniqueName();
-        let resultat = ecrire_png_et_fichier(&presse_papiers, &png, &fichier);
+        let resultat = ecrire_png_et_fichier(&presse_papiers, &png, Some(&fichier));
         let (type_png, type_tiff, type_fichier) = unsafe {
             (
                 NSPasteboardTypePNG,

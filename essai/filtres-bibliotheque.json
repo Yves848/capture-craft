@@ -1,0 +1,4 @@
+{
+  "texte": "commande",
+  "champs": {"identite": true, "ocr": true, "annotations": true, "notes": false}
+}

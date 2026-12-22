@@ -1,0 +1,182 @@
+//! Une prise limitée à une fenêtre. Aucun chemin de repli vers une image
+//! de moniteur. Une identité incertaine, une autre fenêtre par-dessus ou
+//! un changement de géométrie invalide la prise entière.
+#[cfg(target_os = "linux")]
+use super::linux as natif;
+#[cfg(target_os = "macos")]
+use super::macos as natif;
+#[cfg(target_os = "windows")]
+use super::windows as natif;
+use crate::langue::tr;
+use ccraft_coeur::ImageRvba;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cible {
+    pub id: String,
+    pub pid: u32,
+    pub application: String,
+    pub titre: String,
+    pub cadre: [f64; 4],
+}
+
+impl Cible {
+    fn contient(&self, [x, y]: [f64; 2]) -> bool {
+        let [a, b, w, h] = self.cadre;
+        x >= a && x < a + w && y >= b && y < b + h
+    }
+    fn recouvre(&self, autre: &Self) -> bool {
+        let [x, y, w, h] = self.cadre;
+        let [a, b, l, k] = autre.cadre;
+        x < a + l && a < x + w && y < b + k && b < y + h
+    }
+    pub fn relatif(&self, p: [f64; 2]) -> Option<[f32; 2]> {
+        let [x, y, w, h] = self.cadre;
+        self.contient(p)
+            .then(|| [((p[0] - x) / w) as f32, ((p[1] - y) / h) as f32])
+    }
+}
+
+/// Les tests et les copies d'écran de démonstration n'interrogent jamais le
+/// bureau de la machine hôte.
+fn factice() -> bool {
+    cfg!(test) || std::env::args_os().any(|a| a == "--factice")
+}
+
+pub fn lister() -> Vec<Cible> {
+    if factice() || !super::du_systeme(false).autorisation().accordee {
+        return vec![];
+    }
+    natif::cibles()
+        .into_iter()
+        .filter(|c| {
+            c.pid != std::process::id()
+                && c.pid > 0
+                && !c.id.is_empty()
+                && c.cadre[2] > 0.
+                && c.cadre[3] > 0.
+        })
+        .collect()
+}
+
+fn visible(cible: &Cible, pile: &[Cible]) -> bool {
+    let mut memes = pile.iter().enumerate().filter(|(_, c)| c.id == cible.id);
+    let Some((i, actuelle)) = memes.next() else {
+        return false;
+    };
+    actuelle == cible && memes.next().is_none() && !pile[..i].iter().any(|f| f.recouvre(cible))
+}
+
+pub fn pointeur() -> Option<([f64; 2], bool)> {
+    if factice() { None } else { natif::bouton() }
+}
+
+pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
+    if factice()
+        || !super::du_systeme(false).autorisation().accordee
+        || !visible(cible, &natif::cibles())
+    {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let image = natif::isoler(cible)?;
+    if !visible(cible, &natif::cibles()) {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let [_, _, l, h] = cible.cadre;
+    if ((image.largeur() as f64 / l) / (image.hauteur() as f64 / h) - 1.).abs() > 0.03 {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    Ok(image)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn couverture_disparition_et_reutilisation_d_un_identifiant_suspendent_la_session() {
+        let a = Cible {
+            id: "1".into(),
+            pid: 1,
+            application: "A".into(),
+            titre: "Test".into(),
+            cadre: [-500., 0., 500., 800.],
+        };
+        assert_eq!(a.relatif([-250., 200.]), Some([0.5, 0.25]));
+        assert!(a.relatif([0., 200.]).is_none());
+        let b = Cible {
+            id: "2".into(),
+            pid: 3,
+            cadre: [-25., 25., 50., 50.],
+            ..a.clone()
+        };
+        assert!(visible(&a, &[a.clone(), b.clone()]));
+        assert!(!visible(&a, &[b.clone(), a.clone()]));
+        assert!(!visible(&a, &[b]));
+        assert!(!visible(
+            &a,
+            &[Cible {
+                pid: 42,
+                ..a.clone()
+            }]
+        ));
+        assert!(!visible(&a, &[a.clone(), a.clone()]));
+        assert!(prise(&a).is_err());
+    }
+}
+
+/// L'accord est consommé par l'appel à contrôler. L'interface ne peut
+/// réutiliser cette valeur pour une autre observation.
+pub struct Perimetre {
+    pub cible: Cible,
+    pub pixels: [u32; 2],
+    pub echelle: f64,
+}
+impl Perimetre {
+    pub fn proposer(cible: Cible) -> Option<Self> {
+        if factice() {
+            return None;
+        }
+        let (pixels, echelle) = natif::dimensions_cible(&cible)?;
+        (pixels[0] > 0 && pixels[1] > 0 && echelle.is_finite() && echelle > 0.).then_some(Self {
+            cible,
+            pixels,
+            echelle,
+        })
+    }
+    pub fn controler(self) -> Option<ImageRvba> {
+        if factice() || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle) {
+            return None;
+        }
+        let image = prise(&self.cible).ok()?;
+        if [image.largeur(), image.hauteur()] != self.pixels
+            || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle)
+        {
+            return None;
+        }
+        Some(image)
+    }
+}
+
+/// Vérifie les deux coins avant de lier le suivi à cette seule fenêtre.
+pub fn pour_defilement([x, y, w, h]: [f64; 4]) -> Option<Cible> {
+    if w < 2. || h < 2. {
+        return None;
+    }
+    let c = lister()
+        .into_iter()
+        .find(|c| c.contient([x + w / 2., y + h / 2.]))?;
+    (c.contient([x, y]) && c.contient([x + w - 0.01, y + h - 0.01])).then_some(c)
+}
+pub fn pilotage() -> bool {
+    !factice() && natif::pilotage()
+}
+pub fn avancer(cible: &Cible, zone: [f64; 4], horizontal: bool, pas: i32) -> bool {
+    if !pilotage()
+        || !super::du_systeme(false).autorisation().accordee
+        || !visible(cible, &natif::cibles())
+    {
+        return false;
+    }
+    let [x, y, w, h] = zone;
+    let centre = [x + w * 0.5, y + h * 0.5];
+    cible.contient(centre) && natif::avancer(cible, centre, horizontal, pas.clamp(1, 8))
+}

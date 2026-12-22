@@ -11,5 +11,6 @@ repository = "https://gitlab.yg-devworks.com/yves/capture-craft"
 publish = false
 
 [workspace.dependencies]
+rust_xlsxwriter = "0.106"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

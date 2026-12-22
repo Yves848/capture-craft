@@ -534,8 +534,33 @@ struct AnimationDite {
     overridden: bool,
 }
 
-/// De quoi rendre ces animations et cet assombrissement.
-fn rendre_les_reglages(animations: &[AnimationDite], assombrissement: f64) -> String {
+/// Coupe ou non le pavé tactile pendant la frappe, en Lua.
+fn couper_le_pave(oui: bool) -> String {
+    format!(" hl.config({{input={{touchpad={{disable_while_typing={oui}}}}}}})")
+}
+
+/// Ce que la sélection suspend, en Lua. `pave_coupe` : le pavé tactile se coupe pendant la
+/// frappe, le défaut de Hyprland. Une touche tenue compte pour de la frappe : Espace tenue, le
+/// pavé ne bougerait plus rien, et la zone ne se déplacerait qu'à la souris (issue #241).
+fn suspendre_les_reglages(pave_coupe: bool) -> String {
+    let mut lua = format!(
+        "hl.config({{decoration={{dim_special=0}}}}) {}",
+        ANIMATIONS
+            .map(|nom| format!("hl.animation({{leaf={}, enabled=false}})", texte_lua(nom)))
+            .join(" ")
+    );
+    if pave_coupe {
+        lua += &couper_le_pave(false);
+    }
+    lua
+}
+
+/// De quoi rendre ces animations, cet assombrissement et la coupure du pavé tactile.
+fn rendre_les_reglages(
+    animations: &[AnimationDite],
+    assombrissement: f64,
+    pave_coupe: bool,
+) -> String {
     let reglee = |nom: &str| animations.iter().find(|a| a.name == nom && a.overridden);
     let mut lua = format!("hl.config({{decoration={{dim_special={assombrissement}}}}})");
     for nom in ANIMATIONS {
@@ -559,6 +584,9 @@ fn rendre_les_reglages(animations: &[AnimationDite], assombrissement: f64) -> St
         }
         lua += "})";
     }
+    if pave_coupe {
+        lua += &couper_le_pave(true);
+    }
     lua
 }
 
@@ -570,20 +598,22 @@ fn suspendre(ecrans: Vec<(String, Option<String>, String)>) -> Result<(), String
     struct Reglage {
         float: f64,
     }
+    #[derive(Deserialize)]
+    struct Coupure {
+        bool: bool,
+    }
     // Une sélection dont les espaces sont restés : ce qu'elle a suspendu est encore à rendre.
     fermer_la_selection();
     let (animations, _): (Vec<AnimationDite>, serde_json::Value) = lire("animations")?;
     let assombrissement = lire::<Reglage>("getoption decoration:dim_special")?.float;
+    // Illisible, il reste tel quel : la capture n'en dépend pas.
+    let pave_coupe = lire::<Coupure>("getoption input:touchpad:disable_while_typing")
+        .is_ok_and(|reglage| reglage.bool);
     *verrou(&REMPLACE) = Some(Remplace {
         ecrans,
-        reglages: rendre_les_reglages(&animations, assombrissement),
+        reglages: rendre_les_reglages(&animations, assombrissement, pave_coupe),
     });
-    evaluer(&format!(
-        "hl.config({{decoration={{dim_special=0}}}}) {}",
-        ANIMATIONS
-            .map(|nom| format!("hl.animation({{leaf={}, enabled=false}})", texte_lua(nom)))
-            .join(" ")
-    ))
+    evaluer(&suspendre_les_reglages(pave_coupe))
 }
 
 /// Ferme l'espace de la sélection sur chaque écran, en y rendant l'espace spécial d'avant.
@@ -1462,6 +1492,7 @@ mod tests {
                 dite("specialWorkspaceOut", false, 0.0, ""),
             ],
             0.6,
+            false,
         );
         assert!(lua.contains("dim_special=0.6"), "{lua}");
         assert!(
@@ -1478,6 +1509,20 @@ mod tests {
             "{lua}"
         );
         assert!(!lua.contains(r#"leaf="global""#), "{lua}");
+        // Que la personne l'ait coupé ou non, son pavé tactile ne change pas.
+        assert!(!lua.contains("touchpad"), "{lua}");
+        assert!(!suspendre_les_reglages(false).contains("touchpad"));
+    }
+
+    /// Issue #241 : un pavé tactile qui se coupe pendant la frappe ne bouge plus rien tant
+    /// qu'Espace est tenue, et la zone ne se déplace pas.
+    #[test]
+    fn le_pave_tactile_suit_pendant_qu_espace_est_tenue() {
+        let coupure = |oui: bool| format!("input={{touchpad={{disable_while_typing={oui}}}}}");
+        let lua = suspendre_les_reglages(true);
+        assert!(lua.contains(&coupure(false)), "{lua}");
+        let lua = rendre_les_reglages(&[], 0.6, true);
+        assert!(lua.contains(&coupure(true)), "{lua}");
     }
 
     /// Une épingle doit être détachée avant de partir, et rattachée à son retour, à la même
@@ -1593,4 +1638,39 @@ mod tests {
         assert_eq!(touche.ecrite(), "CTRL + SHIFT + code:54");
         assert_eq!(impr().ecrite(), "code:107");
     }
+}
+
+/// Les couches supérieures, par exemple une notification. Si le format
+/// change, la vérification ciblée doit échouer sans prendre d'image.
+pub fn superpositions() -> Option<Vec<[f64; 4]>> {
+    let etat: serde_json::Value = lire("layers").ok()?;
+    let mut cadres = Vec::new();
+    for m in etat.as_object()?.values() {
+        let niveaux = m.get("levels")?.as_object()?;
+        for niveau in ["2", "3"] {
+            for f in niveaux.get(niveau)?.as_array()? {
+                cadres.push([
+                    f.get("x")?.as_f64()?,
+                    f.get("y")?.as_f64()?,
+                    f.get("w")?.as_f64()?,
+                    f.get("h")?.as_f64()?,
+                ]);
+            }
+        }
+    }
+    Some(cadres)
+}
+
+pub fn echelle_de_la_fenetre([x, y, w, h]: [f64; 4]) -> Option<f64> {
+    let moniteurs: Vec<MoniteurDit> = lire("monitors").ok()?;
+    let mut echelles = moniteurs
+        .into_iter()
+        .filter(|m| !m.disabled)
+        .filter_map(|m| {
+            let k = m.scale;
+            let [a, b, l, u] = Moniteur::from(m).cadre;
+            (x >= a && y >= b && x + w <= a + l && y + h <= b + u).then_some(k)
+        });
+    let k = echelles.next()?;
+    echelles.next().is_none().then_some(k)
 }

@@ -16,6 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Profils;
 use crate::prereglage::{self, Actions, Prereglage};
 use crate::theme::{self, Theme};
 use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret, ProfilDeFleche};
@@ -24,7 +25,8 @@ use crate::{Cote, Couleur, Erreur, Filigrane, FiligranePret, ProfilDeFleche};
 pub const FORMAT_CONFIGURATION: &str = "capture-craft/configuration";
 /// La plus récente version du format de la configuration : ce code lit les versions 1 à
 /// celle-ci.
-pub const VERSION_CONFIGURATION: u32 = 11;
+pub const VERSION_CONFIGURATION: u32 = 12;
+const VERSION_DES_PROFILS: u32 = 12;
 /// Ce qui suit une capture nomme l'annotation sur l'écran figé (issue #83, ADR 0060).
 const VERSION_DE_L_ANNOTATION_SUR_L_ECRAN: u32 = 11;
 /// Un thème emploie un profil de flèche effilé ou ouvert (issue #74).
@@ -116,6 +118,7 @@ pub struct Configuration {
     /// machine à l'autre (ADR 0019), et un nom qu'un des trois systèmes refuserait pour un
     /// dossier y ferait échouer chaque capture.
     pub projet: Option<String>,
+    pub profils: Profils,
 }
 
 /// Le texte reconnu dans une zone de l'écran (issue #35, ADR 0039).
@@ -295,6 +298,8 @@ struct Ecrite<'a> {
     theme: &'a Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     projet: &'a Option<String>,
+    #[serde(skip_serializing_if = "Profils::par_defaut")]
+    profils: &'a Profils,
 }
 
 fn sans_theme(themes: &&Vec<Theme>) -> bool {
@@ -335,6 +340,7 @@ impl Serialize for Configuration {
             themes: &self.themes,
             theme: &self.theme,
             projet: &self.projet,
+            profils: &self.profils,
         }
         .serialize(s)
     }
@@ -382,6 +388,7 @@ impl Default for Configuration {
             themes: Vec::new(),
             theme: None,
             projet: None,
+            profils: Profils::default(),
         }
     }
 }
@@ -437,6 +444,8 @@ struct Lue {
     /// De même, la version 7.
     #[serde(default)]
     projet: Option<String>,
+    #[serde(default)]
+    profils: Option<Profils>,
 }
 
 /// Un code de langue ISO 639 : deux ou trois lettres minuscules — `fr`, `en`, `de`. Ni région
@@ -500,7 +509,11 @@ impl Configuration {
     /// La version dans laquelle cette configuration s'écrit : la plus ancienne qui contient
     /// tout ce qu'elle règle.
     pub fn version(&self) -> u32 {
-        if self.nomme_l_annotation_sur_l_ecran() || self.apres_capture == LA_VIGNETTE_ET_LA_COPIE {
+        if !self.profils.par_defaut() || self.prereglages.iter().any(|p| p.profil.is_some()) {
+            VERSION_DES_PROFILS
+        } else if self.nomme_l_annotation_sur_l_ecran()
+            || self.apres_capture == LA_VIGNETTE_ET_LA_COPIE
+        {
             VERSION_DE_L_ANNOTATION_SUR_L_ECRAN
         } else if let Some(version) = version_des_profils_de_fleche(&self.themes) {
             version
@@ -653,6 +666,15 @@ impl Configuration {
             )));
         }
         prereglage::verifier(&prereglages).map_err(illisible)?;
+        if lue.version < VERSION_DES_PROFILS
+            && (lue.profils.is_some() || prereglages.iter().any(|p| p.profil.is_some()))
+        {
+            return Err(illisible(format!(
+                "les profils demandent la version {VERSION_DES_PROFILS} du format"
+            )));
+        }
+        let profils = lue.profils.unwrap_or_default();
+        profils.verifier(&prereglages).map_err(illisible)?;
         // Et pour le texte reconnu : la 0.6.0, en version 5, refuserait le champ.
         if let Some(texte_reconnu) = &lue.texte_reconnu {
             if lue.version < VERSION_DU_TEXTE_RECONNU {
@@ -726,6 +748,7 @@ impl Configuration {
             themes,
             theme: lue.theme,
             projet: lue.projet,
+            profils,
         };
         configuration.filigrane.dessin.preparer()?;
         Ok(configuration)
@@ -1394,6 +1417,7 @@ mod tests {
             },
             prereglages: vec![
                 Prereglage {
+                    profil: None,
                     nom: "Zone, puis copier".into(),
                     raccourci: Some(Accord::lire("commande+maj+C").unwrap()),
                     mode: ModeDeCapture::Zone,
@@ -1405,6 +1429,7 @@ mod tests {
                     },
                 },
                 Prereglage {
+                    profil: None,
                     nom: "Fenêtre, puis annoter".into(),
                     raccourci: Some(Accord::lire("option+maj+F5").unwrap()),
                     mode: ModeDeCapture::Fenetre,
@@ -1416,6 +1441,7 @@ mod tests {
                     },
                 },
                 Prereglage {
+                    profil: None,
                     nom: "Ranger seulement".into(),
                     raccourci: None,
                     mode: ModeDeCapture::Zone,

@@ -108,7 +108,7 @@ fn en_paragraphes(legende: &str) -> String {
 /// Une ligne de texte, déjà sans blanc aux bouts, échappée pour que Markdown — CommonMark, et
 /// ce qu'y ajoutent GitLab et GitHub : tableaux, texte barré, formules — la rende telle
 /// quelle. `titre` : la ligne d'un intitulé, où un `#` final serait effacé.
-fn echapper(ligne: &str, titre: bool) -> String {
+pub(crate) fn echapper(ligne: &str, titre: bool) -> String {
     let caracteres: Vec<char> = ligne.chars().collect();
     // `1.` ou `12)` en tête : une liste numérotée. Le point ou la parenthèse s'échappe.
     let chiffres = caracteres.iter().take_while(|c| c.is_ascii_digit()).count();

@@ -1,0 +1,405 @@
+//! Dossier de travail privé d'un guide. Le manifeste ne contient aucun chemin
+//! vers les fichiers à exporter. Chaque nom de sortie vient du rang courant.
+//! Le lien à la source vivante est indépendant de l'instantané de la révision.
+pub mod fusion;
+pub mod langues;
+pub mod parcours;
+use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+pub const FORMAT: &str = "capture-craft/guide";
+pub const VERSION: u32 = 2;
+/// Une nouvelle prise approuvée ne dépend plus de la capture remplacée.
+pub const INTERNE: &str = "@revision";
+pub const MANIFESTE: &str = "guide.json";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Guide {
+    pub format: String,
+    pub version: u32,
+    pub id: String,
+    pub revision: String,
+    pub parent: Option<String>,
+    pub date: String,
+    pub titre: String,
+    pub terme: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fusion: Option<fusion::Fusion>,
+    pub etapes: Vec<Etape>,
+    /// L'accord porte sur le titre, l'ordre et toutes les décisions individuelles.
+    pub approbation: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Etape {
+    pub id: String,
+    pub nom: String,
+    pub legende: String,
+    pub source: PathBuf,
+    pub capture: Capture,
+    pub etat: Etat,
+    pub approbation: Option<String>,
+    pub masque_verifie: Option<String>,
+    pub conflit: bool,
+    pub ajout: Option<String>,
+    pub zone: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "parcours::Parcours::vide")]
+    pub parcours: parcours::Parcours,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub origine: String,
+    pub document: Option<String>,
+    pub rendu: String,
+    pub masques: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Etat {
+    Inchangee,
+    ARevoir,
+    NonVerifiee,
+    Confidentialite,
+    Validee,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motif {
+    SourceAbsente,
+    SourceModifiee,
+    InstantaneInvalide,
+    MasqueAControler,
+    ConflitDeTexte,
+    VerificationRequise,
+    AccordPerime,
+    AucuneValidation,
+}
+
+/// Déplacer un document et son PNG dans un autre projet ne change pas
+/// l'identité de son contenu. Les annotations et la provenance, elles, comptent.
+pub fn identite(document: &Document) -> String {
+    let mut d = document.clone();
+    d.origine.fichier = "origine.png".into();
+    empreinte_sha256(d.ecrire().as_bytes())
+}
+
+fn marque<T: Serialize>(v: &T) -> String {
+    empreinte_sha256(&serde_json::to_vec(v).expect("contenu JSON du guide"))
+}
+
+pub fn identifiant_valide(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+}
+
+impl Capture {
+    pub fn nouvelle(d: Option<&Document>, original: &[u8], rendu: &[u8]) -> Self {
+        Self {
+            origine: empreinte_sha256(original),
+            document: d.map(identite),
+            rendu: empreinte_sha256(rendu),
+            masques: d.map_or(0, |d| {
+                d.annotations.iter().filter(|a| a.est_un_masque()).count()
+            }),
+        }
+    }
+    pub fn verifier(&self, d: Option<&Document>, original: &[u8], rendu: &[u8]) -> bool {
+        if d.is_some_and(|d| d.origine.verifier(original).is_err()) {
+            return false;
+        }
+        *self == Self::nouvelle(d, original, rendu)
+    }
+}
+
+impl Etape {
+    fn identite(&self) -> String {
+        let initiale = marque(&(
+            &self.id,
+            &self.legende,
+            &self.capture,
+            &self.ajout,
+            &self.zone,
+        ));
+        if self.parcours.vide() {
+            initiale
+        } else {
+            marque(&(&initiale, &self.parcours))
+        }
+    }
+    pub fn masque_a_controler(&self) -> bool {
+        self.capture.masques > 0
+            && self.masque_verifie.as_ref() != Some(&marque(&(&self.id, &self.capture)))
+    }
+    pub fn verifier_masques(&mut self) {
+        self.masque_verifie = Some(marque(&(&self.id, &self.capture)));
+        self.etat = Etat::ARevoir;
+        self.approbation = None;
+    }
+    pub fn valider(&mut self) -> bool {
+        if self.masque_a_controler() || self.conflit || self.etat == Etat::NonVerifiee {
+            return false;
+        }
+        self.etat = Etat::Validee;
+        self.approbation = Some(self.identite());
+        true
+    }
+    pub fn rouvrir(&mut self) {
+        self.approbation = None;
+        self.etat = Etat::ARevoir;
+    }
+    pub fn analyser(&self, incident: Option<Motif>) -> (Etat, Option<Motif>) {
+        if let Some(m) = incident {
+            let etat = match m {
+                Motif::SourceModifiee if self.capture.masques > 0 => Etat::Confidentialite,
+                Motif::SourceModifiee => Etat::ARevoir,
+                _ => Etat::NonVerifiee,
+            };
+            return (etat, Some(m));
+        }
+        if self.masque_a_controler() || self.etat == Etat::Confidentialite {
+            return (Etat::Confidentialite, Some(Motif::MasqueAControler));
+        }
+        if self.conflit {
+            return (Etat::ARevoir, Some(Motif::ConflitDeTexte));
+        }
+        if self.etat == Etat::NonVerifiee {
+            return (Etat::NonVerifiee, Some(Motif::VerificationRequise));
+        }
+        if self.approbation.as_ref() == Some(&self.identite())
+            && matches!(self.etat, Etat::Validee | Etat::Inchangee)
+        {
+            return (self.etat, None);
+        }
+        (
+            Etat::ARevoir,
+            Some(if self.approbation.is_some() {
+                Motif::AccordPerime
+            } else {
+                Motif::AucuneValidation
+            }),
+        )
+    }
+}
+
+impl Guide {
+    pub fn lire(texte: &str) -> Result<Self, String> {
+        let g: Self = serde_json::from_str(texte).map_err(|_| "guide illisible")?;
+        let mut vus = BTreeSet::new();
+        if g.format != FORMAT
+            || (g.version != VERSION
+                && !(g.version == 1 && g.etapes.iter().all(|e| e.parcours.vide())))
+            || !identifiant_valide(&g.id)
+            || !identifiant_valide(&g.revision)
+            || g.parent.as_deref().is_some_and(|p| !identifiant_valide(p))
+            || g.etapes.is_empty()
+            || g.etapes.iter().any(|e| {
+                !identifiant_valide(&e.id)
+                    || !vus.insert(e.id.to_ascii_lowercase())
+                    || e.source.as_os_str().is_empty()
+                    || e.parcours
+                        .traductions
+                        .iter()
+                        .any(|(code, t)| !langues::LANGUES.contains(&code.as_str()) || t.sensible())
+            })
+        {
+            return Err("guide invalide ou version inconnue".into());
+        }
+        Ok(g)
+    }
+
+    pub fn ecrire(&self) -> Result<String, String> {
+        let texte = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        Self::lire(&texte)?;
+        Ok(texte)
+    }
+
+    fn identite(&self) -> String {
+        let initiale = marque(&(
+            &self.id,
+            &self.revision,
+            &self.parent,
+            &self.titre,
+            &self.terme,
+            &self.etapes,
+        ));
+        if let Some(f) = &self.fusion {
+            marque(&(&initiale, f))
+        } else {
+            initiale
+        }
+    }
+
+    pub fn texte_verifie(&self) -> bool {
+        self.fusion
+            .as_ref()
+            .is_none_or(|f| f.prete(&self.plan_brut()))
+    }
+
+    pub fn approuver(&mut self) -> bool {
+        if self.verifier_parcours().is_err()
+            || !self.texte_verifie()
+            || self.etapes.is_empty()
+            || self.etapes.iter().any(|e| e.analyser(None).1.is_some())
+        {
+            return false;
+        }
+        self.approbation = Some(self.identite());
+        true
+    }
+
+    pub fn valide(&self) -> bool {
+        self.verifier_parcours().is_ok()
+            && self.texte_verifie()
+            && self.approbation.as_ref() == Some(&self.identite())
+            && !self.etapes.is_empty()
+            && self.etapes.iter().all(|e| e.analyser(None).1.is_none())
+    }
+
+    pub fn plan(&self) -> ModeOperatoire {
+        let mut plan = self.plan_brut();
+        if let Some(f) = &self.fusion
+            && f.prete(&plan)
+        {
+            plan.texte = f.texte();
+        }
+        plan
+    }
+    pub fn plan_brut(&self) -> ModeOperatoire {
+        let legendes: Vec<_> = self.etapes.iter().map(|e| self.consigne(e)).collect();
+        let mut p = mode_operatoire(&self.titre, &self.terme, &legendes);
+        // Les blocs Markdown que l'auteur a acceptés suivent leur étape,
+        // y compris si plusieurs légendes ou images sont identiques.
+        for (e, image) in self.etapes.iter().zip(&p.images).rev() {
+            if let Some(ajout) = &e.ajout
+                && !ajout.is_empty()
+                && let Some(fin) = p.texte.rfind(&format!("]({image})\n"))
+            {
+                p.texte
+                    .insert_str(fin + image.len() + 4, &format!("\n{ajout}\n"));
+            }
+        }
+        p
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn exemple() -> Guide {
+        let e = Etape {
+            id: "e1".into(),
+            nom: "Capture".into(),
+            legende: "Essayer".into(),
+            source: "abc.json".into(),
+            capture: Capture {
+                origine: "a".into(),
+                document: Some("d".into()),
+                rendu: "p".into(),
+                masques: 1,
+            },
+            etat: Etat::ARevoir,
+            approbation: None,
+            masque_verifie: None,
+            conflit: false,
+            parcours: Default::default(),
+            ajout: None,
+            zone: None,
+        };
+        Guide {
+            format: FORMAT.into(),
+            version: VERSION,
+            id: "g1".into(),
+            revision: "r1".into(),
+            parent: None,
+            date: String::new(),
+            titre: "Test".into(),
+            terme: "Étape".into(),
+            fusion: None,
+            etapes: vec![e],
+            approbation: None,
+        }
+    }
+
+    #[test]
+    fn une_validation_est_liee_a_son_image_sa_legende_et_sa_version() {
+        let mut g = exemple();
+        assert!(!g.etapes[0].valider());
+        g.etapes[0].verifier_masques();
+        assert!(g.etapes[0].valider());
+        assert!(g.approuver());
+        let mut g = Guide::lire(&g.ecrire().unwrap()).unwrap();
+        assert!(g.valide());
+        g.etapes[0].legende.push('!');
+        assert!(!g.valide());
+        assert!(!g.approuver());
+        assert!(g.etapes[0].valider());
+        assert!(g.approuver());
+        g.etapes[0].capture.document = Some("nouveau masque".into());
+        assert!(g.etapes[0].masque_a_controler());
+        assert!(!g.approuver());
+        assert_eq!(
+            g.etapes[0].analyser(Some(Motif::SourceAbsente)).0,
+            Etat::NonVerifiee
+        );
+    }
+
+    #[test]
+    fn deux_etapes_de_meme_source_restent_distinctes() {
+        let mut g = exemple();
+        g.etapes.push(g.etapes[0].clone());
+        assert!(g.ecrire().is_err());
+        g.etapes[1].id = "e2".into();
+        g.etapes[1].ajout = Some("Voir [les options](#options).".into());
+        assert!(g.ecrire().is_ok());
+        g.etapes.reverse();
+        assert!(
+            g.plan()
+                .texte
+                .contains("(01.png)\n\nVoir [les options](#options).\n")
+        );
+        g.etapes[0].id = "../sortie".into();
+        assert!(g.ecrire().is_err());
+    }
+    #[test]
+    fn le_texte_manuel_et_les_liens_suivent_les_identifiants() {
+        let mut g = exemple();
+        g.etapes[0].legende = "Exporter la liste.".into();
+        let mut e = g.etapes[0].clone();
+        e.id = "e2".into();
+        e.legende = "Terminer".into();
+        g.etapes.push(e);
+        let manuel = g.plan().texte.replace(
+            "Exporter la liste.",
+            "Exporter la liste.\n\nVoir le [CSV](#csv).",
+        );
+        let mut suite = g.clone();
+        suite.etapes[0].legende = "Télécharger la liste.".into();
+        suite.etapes.reverse();
+        let mut f = fusion::Fusion::nouvelle("README.md".into(), &manuel, &g, &suite);
+        assert!(f.blocs.iter().all(|b| !b.conflit));
+        assert!(!f.prete(&suite.plan_brut()));
+        for b in &mut f.blocs {
+            b.resolu = true;
+        }
+        suite.fusion = Some(f);
+        let texte = suite.plan().texte;
+        assert!(texte.contains(
+            "## Étape 2\n\nTélécharger la liste.\n\nVoir le [CSV](#csv).\n\n![Étape 2](02.png)"
+        ));
+        suite.etapes[0].legende.push('!');
+        assert!(!suite.texte_verifie());
+        let modifie = manuel.replace("01.png", "autre.png");
+        let manuel = fusion::Fusion::nouvelle("README.md".into(), &modifie, &g, &suite);
+        assert!(manuel.blocs[0].conflit && !manuel.blocs[0].resolu);
+    }
+}

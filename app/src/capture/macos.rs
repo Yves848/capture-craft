@@ -261,11 +261,18 @@ fn capturer(
         )
     };
 
+    image_du_filtre(&filtre, false)
+}
+
+fn image_du_filtre(
+    filtre: &SCContentFilter,
+    fenetre: bool,
+) -> (Result<ImageRvba, String>, Vec<String>) {
     // La taille en pixels vient du filtre lui-même : c'est la seule source qui tienne
     // compte du mode d'affichage réel de l'écran. Une taille lue ailleurs — celle de
     // l'écran en points, multipliée par la densité d'un autre écran — ferait une image
     // floue, rééchantillonnée par le système.
-    let info = unsafe { SCShareableContent::infoForFilter(&filtre) };
+    let info = unsafe { SCShareableContent::infoForFilter(filtre) };
     let densite = unsafe { info.pointPixelScale() };
     let zone = unsafe { info.contentRect() };
     let densite_utile = if densite > 0.0 {
@@ -284,6 +291,9 @@ fn capturer(
         reglages.setWidth(largeur);
         reglages.setHeight(hauteur);
         reglages.setShowsCursor(false);
+        if fenetre {
+            reglages.setIgnoreShadowsSingleWindow(true);
+        }
         // La garde du gamut large : des pixels en sRGB, quel que soit l'écran.
         reglages.setColorSpaceName(kCGColorSpaceSRGB);
     }
@@ -298,7 +308,7 @@ fn capturer(
     });
     unsafe {
         SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(
-            &filtre,
+            filtre,
             &reglages,
             Some(&bloc),
         );
@@ -317,6 +327,13 @@ fn capturer(
 /// Le titre d'une fenêtre n'est donné qu'avec l'autorisation d'enregistrer l'écran : sans
 /// elle, il manque, et la provenance n'a que le nom de l'application.
 fn fenetres_a_l_ecran() -> Vec<Fenetre> {
+    inventaire_des_fenetres(false)
+        .into_iter()
+        .map(|(f, _, _)| f)
+        .collect()
+}
+
+fn inventaire_des_fenetres(toutes: bool) -> Vec<(Fenetre, u32, u32)> {
     let options =
         CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
     let Some(liste) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {
@@ -348,12 +365,12 @@ fn fenetres_a_l_ecran() -> Vec<Fenetre> {
         };
         // Les fenêtres des applications sont au niveau 0 ; la barre des menus, le Dock et
         // les menus déroulants au-dessus.
-        if nombre(unsafe { kCGWindowLayer }) != Some(0) {
+        if !toutes && nombre(unsafe { kCGWindowLayer }) != Some(0) {
             continue;
         }
         let titre = texte(unsafe { kCGWindowName });
         let a_nous = nombre(unsafe { kCGWindowOwnerPID }) == Some(pid);
-        if !se_choisit(a_nous, titre.as_deref()) {
+        if !toutes && !se_choisit(a_nous, titre.as_deref()) {
             continue;
         }
         let mut cadre = CGRect::default();
@@ -365,16 +382,113 @@ fn fenetres_a_l_ecran() -> Vec<Fenetre> {
         if !lu {
             continue;
         }
-        fenetres.push(Fenetre {
-            application: texte(unsafe { kCGWindowOwnerName }),
-            titre,
-            cadre: [
-                cadre.origin.x,
-                cadre.origin.y,
-                cadre.size.width,
-                cadre.size.height,
-            ],
-        });
+        let numero =
+            nombre(unsafe { objc2_core_graphics::kCGWindowNumber }).unwrap_or_default() as u32;
+        let proprietaire =
+            if toutes && (numero == 0 || nombre(unsafe { kCGWindowLayer }) != Some(0)) {
+                0
+            } else {
+                nombre(unsafe { kCGWindowOwnerPID }).unwrap_or_default() as u32
+            };
+        fenetres.push((
+            Fenetre {
+                application: texte(unsafe { kCGWindowOwnerName }),
+                titre,
+                cadre: [
+                    cadre.origin.x,
+                    cadre.origin.y,
+                    cadre.size.width,
+                    cadre.size.height,
+                ],
+            },
+            numero,
+            proprietaire,
+        ));
     }
     fenetres
+}
+
+pub(super) fn cibles() -> Vec<super::ciblee::Cible> {
+    inventaire_des_fenetres(true)
+        .into_iter()
+        .map(|(f, id, pid)| super::ciblee::Cible {
+            id: id.to_string(),
+            pid,
+            application: f.application.unwrap_or_default(),
+            titre: f.titre.unwrap_or_default(),
+            cadre: f.cadre,
+        })
+        .collect()
+}
+
+pub(super) fn bouton() -> Option<([f64; 2], bool)> {
+    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGMouseButton};
+    Some((
+        ScreenCaptureKit.pointeur()?,
+        CGEventSource::button_state(
+            CGEventSourceStateID::CombinedSessionState,
+            CGMouseButton::Left,
+        ),
+    ))
+}
+
+fn filtre_cible(cible: &super::ciblee::Cible) -> Result<Retained<SCContentFilter>, String> {
+    if !CGPreflightScreenCaptureAccess() {
+        return Err(tr().capture.ecran_non_autorise.into());
+    }
+    let contenu = contenu_partageable()?;
+    let fenetre = unsafe { contenu.windows() }
+        .iter()
+        .find(|f| unsafe {
+            f.isOnScreen()
+                && f.windowLayer() == 0
+                && f.windowID().to_string() == cible.id
+                && f.owningApplication()
+                    .is_some_and(|a| a.processID() as u32 == cible.pid)
+        })
+        .ok_or(tr().procedure.hors_perimetre)?;
+    let filtre = unsafe {
+        SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &fenetre)
+    };
+    Ok(filtre)
+}
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+    let filtre = filtre_cible(cible)?;
+    image_du_filtre(&filtre, true).0
+}
+pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
+    let filtre = filtre_cible(cible).ok()?;
+    let info = unsafe { SCShareableContent::infoForFilter(&filtre) };
+    let k = unsafe { info.pointPixelScale() } as f64;
+    let dimensions = unsafe { info.contentRect() }.size;
+    Some((
+        [
+            (dimensions.width * k).round() as u32,
+            (dimensions.height * k).round() as u32,
+        ],
+        k,
+    ))
+}
+
+pub(super) fn pilotage() -> bool {
+    objc2_core_graphics::CGPreflightPostEventAccess()
+}
+pub(super) fn avancer(
+    c: &super::ciblee::Cible,
+    [x, y]: [f64; 2],
+    horizontal: bool,
+    pas: i32,
+) -> bool {
+    use objc2_core_graphics::CGScrollEventUnit;
+    let (a, b) = if horizontal { (0, -pas) } else { (-pas, 0) };
+    let Some(event) = CGEvent::new_scroll_wheel_event2(None, CGScrollEventUnit::Line, 2, a, b, 0)
+    else {
+        return false;
+    };
+    let mut point = CGEvent::location(Some(&event));
+    point.x = x;
+    point.y = y;
+    CGEvent::set_location(Some(&event), point);
+    CGEvent::post_to_pid(c.pid as i32, Some(&event));
+    true
 }

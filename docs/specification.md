@@ -231,6 +231,24 @@ mémoire. L'outil doit les deux.
 - Bibliothèque permanente : rien ne s'efface de soi-même.
 - Des fichiers PNG ordinaires dans un dossier, lisibles sans l'outil.
 - Provenance relevée d'office : application, titre de la fenêtre, date.
+- [Saisir l’instant](instant.md) en essai (#204 à #215). Une session visible
+  et volontaire limite les prises à une fenêtre choisie. L’historique glissant
+  et les séries programmées restent en mémoire. Les règles de détection se
+  rejouent localement. Les seules sorties sont explicites, contrôlées et
+  aplaties pour les images. Le profil Confidentiel exclut cet atelier.
+- [Démo courte](demo-courte.md) en essai (#216 à #227). Une fenêtre ou une
+  zone de cette fenêtre fournit jusqu’à 30 secondes de prises. La pellicule
+  peut aussi servir de source. L’atelier distingue temps observés, arrêts sur
+  image et clics ajoutés. Il contrôle les masques avant de préparer et relire
+  un GIF ou un MP4 silencieux local. Le dossier facultatif réunit cette
+  animation, trois vues aplaties, un ticket et un guide.
+- [Montrer en direct](montrer-en-direct.md) en essai (#228 à #239). Le
+  présentateur travaille sur un aperçu privé. Une seconde fenêtre montre
+  uniquement le rendu contrôlé ou un écran d’attente. Les masques opaques
+  précèdent les effets. Le gel et le tableau détachent la vue de la source.
+  Seules les commandes explicites gardent des étapes dans un brouillon privé
+  ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
+  cette présentation.
 - Une fenêtre de bibliothèque : les captures par mois ; la recherche sur la provenance et
   sur le texte des images ; d'une capture, ce que fait la vignette ; la corbeille, qui prend
   une capture entière
@@ -295,7 +313,6 @@ mémoire. L'outil doit les deux.
 
 ### 4.3 Plus tard — non décidé
 
-- Enregistrement court en GIF ou MP4, sans montage.
 - Habillage au-delà du cadre : papier peint, rapports d'aspect imposés, gabarits de mise en
   page. Le fond dégradé, lui, est fait (issue #44).
 - Outils de mesure.
@@ -323,6 +340,9 @@ Elles valent pour toute fonction, présente ou à venir.
 2. **Ce qui sort de l'outil est aplati.** Une capture ré-éditable garde l'image d'origine
    sous ses annotations, donc sous ses masques. Presse-papiers, glisser-déposer, destinations
    et fichiers de la bibliothèque ne portent que l'image aplatie.
+   L’export explicite d’une illustration autonome peut écrire un dessin SVG
+   reconstruit uniquement avec ses formes visibles, sans aucun pixel source ni
+   contenu sous les masques ([ADR 0072](adr/0072-illustrations.md)).
 3. **Un masque détruit l'information.** L'outil de masquage produit un aplat opaque ou une
    mosaïque non reconstituable, et c'est ce qu'il propose d'abord. Il propose aussi, sous son
    nom et averti de ce qu'elle laisse, une pixelisation, qui garde la teinte de la zone et se

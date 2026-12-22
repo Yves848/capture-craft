@@ -6,13 +6,13 @@
   "pages": {
     "accueil": {
       "chemin": "",
-      "titre": "Capture-Craft · Capture d’écran et annotation, sur Mac et sur PC",
-      "description": "Capture-Craft fige l’écran, prend une zone ou une fenêtre, l’annote et la range dans un dossier chez vous. Le même outil sous macOS et sous Windows, sans compte, sans nuage, sans abonnement."
+      "titre": "Capture-Craft · Capture et annotation sur macOS, Windows et Linux",
+      "description": "Capturez une zone ou une fenêtre, masquez les détails privés et annotez vos images. Un outil libre pour macOS, Windows et Linux avec Hyprland."
     },
     "guide": {
       "chemin": "guide",
-      "titre": "Le guide · Capture-Craft",
-      "description": "Préparer, capturer une zone ou une fenêtre, annoter, retrouver ses captures et piloter Capture-Craft en ligne de commande, étape par étape."
+      "titre": "Guide utilisateur · Capture-Craft",
+      "description": "Du premier raccourci aux tests visuels. Retrouvez les gestes, réglages et exemples de Capture-Craft, avec les nouveautés en essai."
     },
     "telecharger": {
       "chemin": "telecharger",
@@ -24,10 +24,14 @@
     "evitement": "Aller au contenu",
     "nav": {
       "nom": "Navigation principale",
-      "guide": "Guide",
+      "guide": "Guide utilisateur",
       "telecharger": "Télécharger",
       "langues": "Langue",
-      "sombre": "Mode sombre"
+      "sombre": "Mode sombre",
+      "accueil": "Présentation",
+      "fonctions": "Fonctionnalités",
+      "questions": "FAQ",
+      "menu": "Menu"
     },
     "touches": {
       "impr": "Impr. écran"
@@ -51,8 +55,8 @@
     "mentions": {
       "licence": "Capture-Craft : licence MIT ou Apache 2.0, au choix. © 2026 Yves Godart.",
       "traceurs": "Aucun cookie, aucune mesure d’audience.",
-      "scenes": "Les écrans montrés sont dessinés ; noms, adresses et tickets sont inventés.",
-      "credits": "Polices Familjen Grotesk, IBM Plex Sans et JetBrains Mono (SIL OFL 1.1). Icônes <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a>, de Microsoft, et <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> (MIT)."
+      "scenes": "Les exemples et les captures utilisent des données fictives.",
+      "credits": "Polices Inter et JetBrains Mono (SIL OFL 1.1). Icônes <a href=\"{{actif icones/LICENCE-FLUENT.txt}}\">Fluent UI System</a>, de Microsoft, et <a href=\"{{actif icones/LICENCE-PHOSPHOR.txt}}\">Phosphor</a> (MIT)."
     },
     "etat": "Version publique : {{config version}}.",
     "langue": "L’application parle français et anglais."
@@ -88,22 +92,30 @@
   },
   "accueil": {
     "ouverture": {
-      "titre": "Un geste, deux systèmes.",
-      "phrase": "Figez l’écran, prenez une zone, annotez-la, sur Mac comme sur PC.",
-      "linux": "Sous Linux : la capture aussi, avec Hyprland",
-      "note": "Version {{config version}}, au code ouvert, sans compte.",
-      "ecran": "L’éditeur de Capture-Craft, dessiné. Sur la capture d’un ticket : un projecteur sur le bouton Enregistrer, deux étapes numérotées, une loupe reliée à la roue d’attente, une bulle « Rien ne se passe » et une mosaïque sur l’adresse électronique."
+      "titre": "Capturez l’écran.<br><span>Montrez l’essentiel.</span>",
+      "phrase": "Annotez, masquez et partagez vos captures.<br>Sur macOS, Windows et Linux avec Hyprland.",
+      "demo": "Essayer la démo",
+      "note": "Version {{config version}} · Logiciel libre, sans compte ni abonnement",
+      "ecran": "Exemple de capture annotée dans Capture-Craft. Une flèche pointe vers le prix du trajet et le nom du voyageur est masqué.",
+      "original": "Original",
+      "apres": "Annoté",
+      "annotation": "Vérifier le tarif",
+      "trajet": "Mon voyage",
+      "date": "Samedi 12 juin",
+      "duree": "1 h 56 · Direct",
+      "voyageur": "Voyageur",
+      "prix": "64,00 €",
+      "voir": "Comparer avec l’original"
     },
     "editeur": {
       "copier": "Copier",
-      "suivant": "Suivant",
-      "etat": "1500 × 1130 px · 6 annotations",
+      "etat": "Réservation.png · 1440 × 540 px",
       "zoom": "100 %"
     },
     "pourquoi": {
-      "titre": "Pourquoi pas l’outil du système ?",
-      "texte": "Le Mac et le PC capturent chacun à leur façon : d’autres gestes, d’autres dossiers, des annotations qu’on ne reprend pas. Capture-Craft met le même outil des deux côtés.",
-      "legende": "Le même outil sur les deux systèmes",
+      "titre": "Les mêmes gestes sur vos trois systèmes",
+      "texte": "Changez de poste sans réapprendre vos outils. Retrouvez les mêmes lettres pour annoter et le même dossier pour reprendre une capture. Sous Linux, la prise d’écran utilise Hyprland.",
+      "legende": "Raccourcis sur macOS, Windows et Linux",
       "raccourci": "Raccourci",
       "dossier": "Dossier",
       "lettres": "Outils"
@@ -166,7 +178,7 @@
       "ecran": "La capture du ticket, annotée de l’outil choisi."
     },
     "essai": {
-      "titre": "Et à la main ?",
+      "titre": "Essayez sur une capture",
       "chapeau": "Tracez une zone sur cet écran figé, puis annotez-la avec les lettres de l’application. Rien n’est capturé, rien n’est envoyé.",
       "outils": "Outils",
       "zone": "Zone",
@@ -276,7 +288,7 @@
       },
       "essai": {
         "titre": "À l’essai",
-        "texte": "Tout ce qui touche au système (capture, raccourci, glisser-déposer) n’a encore tourné que sur les machines de l’auteur. Les essais ont lieu maintenant, sur la version publique : ce qui cloche se signale <a href=\"{{config issues}}\">par un ticket</a>."
+        "texte": "Le guide distingue les nouveautés en essai de la version {{config version}}. Elles comprennent notamment la capture défilante, la vérification avant partage et les contrôles visuels."
       },
       "prevu": {
         "titre": "Prévu",
@@ -287,15 +299,25 @@
       "titre": "La version {{config version}} est publiée.",
       "chapeau": "Pour macOS, Windows et Linux, à télécharger sans compte. Ensuite, Capture-Craft installe lui-même les versions suivantes ; le flux des versions les annonce aussi, sans courriel.",
       "note": "Le flux s’ouvre dans n’importe quel lecteur de flux Atom."
+    },
+    "decouvrir": {
+      "titre": "Que voulez-vous faire ?",
+      "lire": "Parcourir tout le guide",
+      "annoter": "Annoter une capture",
+      "proteger": "Masquer des informations",
+      "defilement": "Capturer une page entière",
+      "extraire": "Extraire un tableau",
+      "recette": "Vérifier une correction",
+      "guide": "Enregistrer une procédure"
     }
   },
   "guide": {
-    "titre": "Le guide",
-    "chapeau": "De la préparation à la ligne de commande, en neuf étapes. Chaque étape a son adresse : envoyez le lien de celle qui sert.",
-    "sommaire": "Étapes",
+    "titre": "Guide utilisateur",
+    "chapeau": "Les fiches « En essai » décrivent des fonctions qui ne sont pas incluses dans la version {{config version}}.",
+    "sommaire": "Sommaire",
     "preparer": {
-      "titre": "Préparer, une fois",
-      "texte": "Capture-Craft vit en tâche de fond : son icône dans la barre des menus sous macOS, dans la zone de notification sous Windows et Linux. Il prend le raccourci du système à sa place ; il faut donc le lui laisser.",
+      "titre": "Configurer la capture",
+      "texte": "L’icône de Capture-Craft reste dans la barre des menus sous macOS ou dans la zone de notification sous Windows et Linux. Pour lancer une prise au clavier, libérez le raccourci de capture de votre système.",
       "mac1": "<strong>Le raccourci.</strong> Dans <em>Réglages Système › Clavier › Raccourcis clavier… › Captures d’écran</em>, décochez « Enregistrer une image de la zone sélectionnée dans un fichier ».",
       "mac2": "<strong>L’enregistrement de l’écran.</strong> À la première capture, macOS le demande. Accordez-le dans <em>Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran et de l’audio du système</em>, puis relancez Capture-Craft.",
       "win1": "<strong>Le raccourci.</strong> Windows 11 garde <kbd>Impr. écran</kbd> pour son outil Capture. Dans <em>Paramètres › Accessibilité › Clavier</em>, désactivez « Utiliser la touche Impr. écran pour ouvrir la capture d’écran ».",
@@ -420,7 +442,7 @@
     },
     "bibliotheque": {
       "titre": "La bibliothèque",
-      "texte": "Chaque capture est un fichier, rangé chez vous :",
+      "texte": "Par défaut, vos captures se trouvent dans le dossier Images. Les originaux et les annotations modifiables restent dans un dossier caché.",
       "arbre": "Images/Capture-Craft/\n  2026-11/\n    2026-11-19 14.02.11 Firefox.png\n    2026-11-18 16.40.27 Excalidraw.png\n  <span class=\"commentaire\"># caché : originaux et annotations</span>\n  .originaux/",
       "p1": "<strong>La fenêtre de la bibliothèque</strong> s’ouvre depuis le menu de l’icône : les captures par mois, la plus récente en tête, et vos projets à gauche. Dans l’éditeur, le tiroir de gauche (<kbd>⌘</kbd> <kbd>B</kbd>, <kbd>Ctrl</kbd> <kbd>B</kbd>) la porte aussi.",
       "p2": "<strong>Chercher</strong> (<kbd>⌘</kbd> <kbd>F</kbd>, <kbd>Ctrl</kbd> <kbd>F</kbd>) : par application, titre de fenêtre ou date, et dans le texte des images, lu sur votre machine.",
@@ -458,5 +480,33 @@
       "mac": "Les exécutables sont dans <code>target/release/</code> : <code>capture-craft</code> et <code>ccraft</code>. L’application pour macOS se construit sur un Mac, avec les outils de ligne de commande d’Xcode ; pour une application signée qui garde l’autorisation d’enregistrer l’écran, le dépôt fournit <code>scripts/construire-sur-mac.sh</code>.",
       "suite": "Un problème, une question ? <a href=\"{{config issues}}\">Ouvrez un ticket</a>."
     }
+  },
+  "manuel": {
+    "essai": "En essai",
+    "recherche": "Rechercher dans le guide",
+    "exemple": "Rechercher dans le guide…",
+    "tous": "Tout le guide",
+    "stable": "Version {{config version}}",
+    "aucun": "Aucune fiche trouvée. Essayez un autre terme ou retirez le filtre.",
+    "effacer": "Effacer la recherche et les filtres",
+    "resultats": "Résultats",
+    "suivant": "Fiche suivante",
+    "precedent": "Fiche précédente",
+    "lien": "Copier le lien",
+    "copie": "Lien copié",
+    "voir": "Voir aussi",
+    "sujets": "Parcourir les rubriques",
+    "agrandir": "Agrandir l’image",
+    "filtrer": "Filtrer par version",
+    "index": "Toutes les fiches",
+    "imprimer": "Imprimer",
+    "reference": "Référence",
+    "livraison": "Livraison",
+    "correction": "Correction",
+    "exercice": "Télécharger les images de l’exercice",
+    "lienManuel": "Copiez le lien de la fiche",
+    "interfaceFr": "Interface en français",
+    "fermer": "Fermer",
+    "original": "Image en taille réelle"
   }
 }

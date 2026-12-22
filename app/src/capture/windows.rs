@@ -342,6 +342,14 @@ fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
 /// Les fenêtres visibles, de la plus en avant à la plus en arrière — l'ordre
 /// d'`EnumWindows` —, celles des nôtres qui servent à capturer exceptées.
 fn fenetres_a_l_ecran() -> Vec<Fenetre> {
+    let nous = std::process::id();
+    poignees()
+        .into_iter()
+        .filter_map(|hwnd| fenetre(hwnd, nous))
+        .collect()
+}
+
+fn poignees() -> Vec<HWND> {
     unsafe extern "system" fn une(hwnd: HWND, donnees: LPARAM) -> BOOL {
         let liste = unsafe { &mut *(donnees.0 as *mut Vec<HWND>) };
         liste.push(hwnd);
@@ -349,11 +357,7 @@ fn fenetres_a_l_ecran() -> Vec<Fenetre> {
     }
     let mut poignees: Vec<HWND> = Vec::new();
     let _ = unsafe { EnumWindows(Some(une), LPARAM(&mut poignees as *mut Vec<HWND> as isize)) };
-    let nous = std::process::id();
     poignees
-        .into_iter()
-        .filter_map(|hwnd| fenetre(hwnd, nous))
-        .collect()
 }
 
 fn fenetre(hwnd: HWND, nous: u32) -> Option<Fenetre> {
@@ -361,7 +365,7 @@ fn fenetre(hwnd: HWND, nous: u32) -> Option<Fenetre> {
         if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
             return None;
         }
-        if GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 {
+        if nous != 0 && GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 {
             return None;
         }
         // Une fenêtre « masquée » par le gestionnaire de bureaux — une application du
@@ -397,7 +401,7 @@ fn fenetre(hwnd: HWND, nous: u32) -> Option<Fenetre> {
                 String::from_utf16_lossy(&tampon[..lus.max(0) as usize])
             })
             .filter(|t| !t.trim().is_empty());
-        if !se_choisit(pid == nous, titre.as_deref()) {
+        if nous != 0 && !se_choisit(pid == nous, titre.as_deref()) {
             return None;
         }
         Some(Fenetre {
@@ -526,5 +530,120 @@ mod tests {
         assert!(titres.contains(&editeur), "l'éditeur manque : {titres:?}");
         assert!(!titres.iter().any(|t| t == ACCUEIL), "{titres:?}");
         assert!(!titres.contains(&vignette), "{titres:?}");
+    }
+}
+
+pub(super) fn cibles() -> Vec<super::ciblee::Cible> {
+    poignees()
+        .into_iter()
+        .filter_map(|hwnd| {
+            let f = fenetre(hwnd, 0)?;
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+            Some(super::ciblee::Cible {
+                // Une palette peut cacher la cible sans être une cible elle-même.
+                id: if unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_TOOLWINDOW.0 != 0
+                {
+                    String::new()
+                } else {
+                    (hwnd.0 as usize).to_string()
+                },
+                pid,
+                application: f.application.unwrap_or_default(),
+                titre: f.titre.unwrap_or_default(),
+                cadre: f.cadre,
+            })
+        })
+        .collect()
+}
+
+pub(super) fn bouton() -> Option<([f64; 2], bool)> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    Some((
+        GraphicsCapture.pointeur()?,
+        unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0,
+    ))
+}
+
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+    use windows_capture::window::Window;
+    let hwnd = cible
+        .id
+        .parse::<usize>()
+        .map_err(|_| tr().procedure.hors_perimetre)?;
+    let fenetre = Window::from_raw_hwnd(hwnd as *mut std::ffi::c_void);
+    if !fenetre.is_valid() || fenetre.process_id().ok() != Some(cible.pid) {
+        return Err(tr().procedure.hors_perimetre.into());
+    }
+    let (vers, depuis) = mpsc::channel();
+    let reglages = Settings::new(
+        fenetre,
+        CursorCaptureSettings::WithoutCursor,
+        DrawBorderSettings::Default,
+        SecondaryWindowSettings::Exclude,
+        MinimumUpdateIntervalSettings::Default,
+        DirtyRegionSettings::Default,
+        ColorFormat::Rgba8,
+        vers,
+    );
+    let fil = std::thread::spawn(move || UneImage::start(reglages).map_err(|e| e.to_string()));
+    let image = super::attendre(&depuis, fil, Duration::from_secs(10))?;
+    ImageRvba::new(image.largeur, image.hauteur, image.octets).map_err(|e| e.to_string())
+}
+
+pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
+    let hwnd = HWND(cible.id.parse::<usize>().ok()? as *mut std::ffi::c_void);
+    let ppp = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+    let [_, _, l, h] = cible.cadre;
+    (ppp > 0).then_some(([l as u32, h as u32], ppp as f64 / 96.))
+}
+
+pub(super) fn pilotage() -> bool {
+    true
+}
+pub(super) fn avancer(
+    c: &super::ciblee::Cible,
+    point: [f64; 2],
+    horizontal: bool,
+    pas: i32,
+) -> bool {
+    use windows::Win32::{
+        Foundation::{LPARAM, POINT, WPARAM},
+        UI::WindowsAndMessaging::{
+            GA_ROOT, GetAncestor, PostMessageW, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WindowFromPoint,
+        },
+    };
+    let p = POINT {
+        x: point[0].round() as i32,
+        y: point[1].round() as i32,
+    };
+    if i16::try_from(p.x).is_err() || i16::try_from(p.y).is_err() {
+        return false;
+    }
+    // Destinataire explicite, jamais d'événement global sous le curseur.
+    unsafe {
+        let enfant = WindowFromPoint(p);
+        if enfant.0.is_null() {
+            return false;
+        }
+        let racine = GetAncestor(enfant, GA_ROOT);
+        let mut pid = 0;
+        GetWindowThreadProcessId(enfant, Some(&mut pid));
+        if pid != c.pid || Some(racine.0 as usize) != c.id.parse::<usize>().ok() {
+            return false;
+        }
+        let distance = if horizontal { 120 * pas } else { -120 * pas };
+        let position = (p.x as u16 as u32) | ((p.y as u16 as u32) << 16);
+        PostMessageW(
+            Some(enfant),
+            if horizontal {
+                WM_MOUSEHWHEEL
+            } else {
+                WM_MOUSEWHEEL
+            },
+            WPARAM((distance as u16 as usize) << 16),
+            LPARAM(position as isize),
+        )
+        .is_ok()
     }
 }

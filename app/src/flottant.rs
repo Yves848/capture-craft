@@ -50,6 +50,76 @@ pub const ECART_DE_LA_ZONE: f32 = RETRAIT_DE_LA_POIGNEE + POIGNEE;
 
 // --- La place, sur l'écran figé ----------------------------------------------------------------
 
+/// Le choix du côté ne dépend ni de l'outil ni de la sélection d'annotations.
+/// Les dimensions sont celles de l'écran actif en points logiques.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BordDeBarre {
+    Dessous,
+    Dessus,
+    Gauche,
+    Droite,
+    Haut,
+    Bas,
+}
+
+pub const LARGEUR_LATERALE: f32 = 204.0;
+
+pub fn bord_de_barre(utile: Rect, zone: Rect, inverse: bool) -> BordDeBarre {
+    use BordDeBarre::*;
+    if !zone.is_positive() || !zone.is_finite() {
+        return Haut;
+    }
+    let bas = utile.bottom() - zone.bottom() >= ECART_DE_LA_ZONE + HAUTEUR_DES_DEUX;
+    let haut = zone.top() - utile.top() >= ECART_DE_LA_ZONE + HAUTEUR_DES_DEUX;
+    let gauche = zone.left() - utile.left() - ECART_DE_LA_ZONE;
+    let droite = utile.right() - zone.right() - ECART_DE_LA_ZONE;
+    if (zone.height() > zone.width() || !(bas || haut))
+        && gauche.max(droite) >= LARGEUR_LATERALE
+        && utile.height() >= 190.0
+    {
+        let a_droite = droite >= gauche;
+        if a_droite ^ (inverse && gauche.min(droite) >= LARGEUR_LATERALE) {
+            Droite
+        } else {
+            Gauche
+        }
+    } else if bas {
+        Dessous
+    } else if haut {
+        Dessus
+    } else if inverse {
+        Bas
+    } else {
+        Haut
+    }
+}
+
+impl BordDeBarre {
+    pub fn lateral(self) -> bool {
+        matches!(self, Self::Droite | Self::Gauche)
+    }
+    pub fn place(self, utile: Rect, zone: Rect, taille: Vec2) -> Rect {
+        let taille = taille.min(utile.size());
+        let x = match self {
+            Self::Droite => zone.right() + ECART_DE_LA_ZONE,
+            Self::Gauche => zone.left() - ECART_DE_LA_ZONE - taille.x,
+            _ if zone.is_positive() => zone.center().x - taille.x / 2.0,
+            _ => utile.center().x - taille.x / 2.0,
+        };
+        let y = match self {
+            Self::Dessus => zone.top() - ECART_DE_LA_ZONE - taille.y,
+            Self::Dessous => zone.bottom() + ECART_DE_LA_ZONE,
+            Self::Gauche | Self::Droite => zone.center().y - taille.y / 2.0,
+            Self::Haut => utile.top(),
+            Self::Bas => utile.bottom() - taille.y,
+        };
+        let coin = egui::pos2(x.round(), y.round())
+            .min(utile.max - taille)
+            .max(utile.min);
+        Rect::from_min_size(coin, taille)
+    }
+}
+
 /// Où se tient une barre de `taille` qui sert `zone` (issue #87) : contre elle et centrée sur
 /// elle, dessous, ou dessus si le bas manque. `utile` est ce que la barre peut occuper de
 /// l'écran. Une zone qui tient toute la hauteur a forcément la barre sur elle : en haut. Sans
@@ -623,6 +693,7 @@ impl<'a> Bouton<'a> {
 
 /// Ce que montre le bouton d'un menu, avant son chevron.
 pub enum Apercu<'a> {
+    Profil(&'a str),
     Icone(Icone),
     Couleurs(&'a [Color32]),
     /// Une icône, et le nom de ce qui est en vigueur : un thème.
@@ -637,10 +708,21 @@ fn nom_d_un_menu(ctx: &egui::Context, nom: &str) -> std::sync::Arc<egui::Galley>
     composants::ligne_coupee(ctx, nom, police, Color32::PLACEHOLDER, 120.0)
 }
 
+fn nom_du_profil(ctx: &egui::Context, texte: &str) -> std::sync::Arc<egui::Galley> {
+    composants::ligne_coupee(
+        ctx,
+        texte,
+        apparence::gras(apparence::mesures().texte),
+        Color32::PLACEHOLDER,
+        108.0,
+    )
+}
+
 /// La largeur du bouton d'un menu.
 pub fn largeur_de_menu(ctx: &egui::Context, apercu: &Apercu) -> f32 {
     CHEVRON
         + match apercu {
+            Apercu::Profil(texte) => (nom_du_profil(ctx, texte).size().x + 14.0).ceil(),
             Apercu::Icone(icone) => largeur(*icone),
             Apercu::Couleurs(_) => COTE,
             Apercu::Nom(_, nom) => (COTE + nom_d_un_menu(ctx, nom).size().x + 4.0).ceil(),
@@ -671,6 +753,11 @@ pub fn menu(ui: &mut Ui, apercu: Apercu, nom: &str) -> Response {
         icones::dessiner(ui.painter(), carre, icone, t.encre, dessous(&t));
     };
     match apercu {
+        Apercu::Profil(texte) => {
+            let nom = nom_du_profil(ui.ctx(), texte);
+            ui.painter()
+                .galley(place.center() - nom.size() / 2.0, nom, t.encre);
+        }
         Apercu::Chevron => {}
         Apercu::Icone(i) => icone(i, place, icones::taille(i)),
         Apercu::Nom(i, texte) => {
@@ -896,6 +983,62 @@ mod tests {
         for ecran in [Color32::BLACK, Color32::WHITE] {
             let c = contraste(t.encre, ecran.blend(t.fond));
             assert!(c >= 4.5, "sur {ecran:?} : {c:.2}:1");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests_de_placement {
+    use super::*;
+    use BordDeBarre::*;
+    use egui::{pos2, vec2};
+    #[test]
+    fn les_poignees_restent_libres_aux_quatre_bords_et_a_toute_densite() {
+        for echelle in [1.0, 1.5, 2.0] {
+            let ecran = Rect::from_min_size(pos2(40.0, 25.0), vec2(1280.0, 720.0));
+            let utile = ecran.shrink(MARGE).with_min_y(ecran.top() + 48.0);
+            for (p, taille, attendu) in [
+                ((0., 0.), (330., 165.), Dessous),
+                ((950., 555.), (330., 165.), Dessus),
+                ((0., 1.), (320., 719.), Droite),
+                ((960., 1.), (320., 719.), Gauche),
+                ((480., 0.), (320., 719.), Droite),
+                ((0., 0.), (1280., 720.), Haut),
+            ] {
+                let px = |x: f32| (x * echelle).round() / echelle;
+                let zone = Rect::from_min_size(
+                    ecran.min + vec2(px(p.0), px(p.1)),
+                    vec2(px(taille.0), px(taille.1)),
+                );
+                let bord = bord_de_barre(utile, zone, false);
+                assert_eq!(bord, attendu);
+                for inverse in [false, true] {
+                    let cote = bord_de_barre(utile, zone, inverse);
+                    let dimensions = if cote.lateral() {
+                        vec2(LARGEUR_LATERALE, 620.0)
+                    } else {
+                        vec2(580.0, HAUTEUR_DES_DEUX)
+                    };
+                    let barre = cote.place(utile, zone, dimensions);
+                    assert!(utile.contains_rect(barre));
+                    if attendu == Haut {
+                        assert_eq!(cote, if inverse { Bas } else { Haut });
+                    } else {
+                        assert!(!barre.intersects(zone));
+                        for (centre, _) in poignees(zone, false) {
+                            assert!(
+                                !barre.intersects(Rect::from_center_size(
+                                    centre,
+                                    Vec2::splat(POIGNEE)
+                                ))
+                            );
+                        }
+                        if p.0 == 480.0 && inverse {
+                            assert_eq!(cote, Gauche);
+                        }
+                    }
+                }
+            }
         }
     }
 }

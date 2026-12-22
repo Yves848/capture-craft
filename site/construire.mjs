@@ -13,6 +13,8 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, rea
 import { dirname, join, relative, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { composerGuide } from './manuel.mjs';
+
 const ICI = dirname(fileURLToPath(import.meta.url));
 
 /** Les icônes de l'application, sous leurs noms : scripts/icones/au-trait.py écrit icones.json
@@ -186,6 +188,7 @@ export function construire(racine = ICI) {
       const chemin = cheminDePage(dictionnaire, langue, page);
       const corps = readFileSync(join(racine, 'gabarits', `${page}.html`), 'utf8');
       const contexte = { dictionnaire, langue, chemin, config, fragments, icones: lesIcones };
+      if (page === 'guide') contexte.variables = composerGuide(racine, contexte);
       const { alternatives: alt, langues } = alternatives(config, dictionnaires, page, chemin);
       const titre = valeurA(dictionnaire, `pages.${page}.titre`);
       const description = valeurA(dictionnaire, `pages.${page}.description`);

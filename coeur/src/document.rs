@@ -44,7 +44,9 @@ pub const FORMAT: &str = "capture-craft/document";
 /// - version 9 — figée par la 0.14.0 : les profils de flèche élégant et chevron, ceux des styles de CleanShot
 ///   (issue #75, ADR 0055) ;
 /// - version 10 — figée par la 0.16.0 : le rognage, la part de la capture qui reste (issue #83, ADR 0059).
-pub const VERSION: u32 = 10;
+/// - version 11 — les formes de simplification indépendantes des masques, les cotations et les propriétés des objets.
+pub const VERSION: u32 = 11;
+const VERSION_ILLUSTRATION: u32 = 11;
 
 const VERSION_DES_PROFILS_DE_FLECHE: u32 = 8;
 
@@ -86,6 +88,8 @@ pub struct Document {
     pub provenance: Option<Provenance>,
     /// Dans l'ordre où elles se dessinent : la dernière est au-dessus.
     pub annotations: Vec<Annotation>,
+    /// Propriétés facultatives, indexées par le rang dans la pile des annotations.
+    pub objets: Objets,
     /// Ce qui entoure la capture dans l'image aplatie, posé après les annotations — depuis la
     /// version 2 du format.
     pub cadre: Option<Cadre>,
@@ -93,9 +97,90 @@ pub struct Document {
     /// depuis la version 10 du format. Elle se découpe après les annotations et les masques,
     /// avant le filigrane et le cadre (ADR 0059) ; `None`, la capture entière.
     pub rognage: Option<RectPx>,
+    pub illustration: Option<crate::illustration::Illustration>,
+    pub cotes: Vec<crate::mesures::Cote>,
     /// Les repères tirés des règles de l'éditeur, pour y aligner les annotations — depuis la
     /// version 5 du format. Ils ne se dessinent pas.
     pub reperes: Option<Reperes>,
+}
+
+/// Une entrée absente correspond à un objet visible, libre et indépendant.
+pub type Objets = std::collections::BTreeMap<usize, ObjetAnnotation>;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ObjetAnnotation {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub nom: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cache: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub verrouille: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub groupe: Option<u32>,
+}
+
+impl Document {
+    /// Les masques restent présents même pendant la vérification d'un document.
+    pub fn pile_visible(&self) -> impl Iterator<Item = &Annotation> {
+        self.annotations.iter().enumerate().filter_map(|(i, a)| {
+            (a.est_un_masque() || !self.objets.get(&i).is_some_and(|o| o.cache)).then_some(a)
+        })
+    }
+
+    /// Le rendu, les loupes et les projecteurs doivent tous voir la même pile.
+    pub fn annotations_visibles(&self) -> std::borrow::Cow<'_, [Annotation]> {
+        if self.objets.values().any(|o| o.cache) {
+            std::borrow::Cow::Owned(self.pile_visible().cloned().collect())
+        } else {
+            std::borrow::Cow::Borrowed(&self.annotations)
+        }
+    }
+
+    /// Après une suppression ou une découpe, le dernier membre d’un groupe
+    /// redevient indépendant. Ne jamais corriger silencieusement un fichier lu.
+    pub fn nettoyer_objets(&mut self) {
+        let mut tailles = std::collections::BTreeMap::new();
+        for g in self.objets.values().filter_map(|o| o.groupe) {
+            *tailles.entry(g).or_insert(0) += 1;
+        }
+        self.objets.retain(|_, o| {
+            if o.groupe.is_some_and(|g| tailles[&g] < 2) {
+                o.groupe = None;
+            }
+            *o != ObjetAnnotation::default()
+        });
+    }
+
+    fn valider_objets(&self) -> Result<(), Erreur> {
+        let mut groupes = std::collections::BTreeMap::new();
+        for (&i, o) in &self.objets {
+            if self
+                .annotations
+                .get(i)
+                .is_none_or(Annotation::est_un_masque)
+                || o.nom.chars().count() > 96
+                || o.nom.chars().any(char::is_control)
+            {
+                return Err(Erreur::DocumentInvalide(format!(
+                    "propriétés de l’objet {i} invalides ou masque protégé"
+                )));
+            }
+            if let Some(g) = o.groupe {
+                let (cache, verrouille, n) = groupes.entry(g).or_insert((o.cache, o.verrouille, 0));
+                if g == 0 || o.cache != *cache || o.verrouille != *verrouille {
+                    return Err(Erreur::DocumentInvalide(format!(
+                        "état incohérent du groupe {g}"
+                    )));
+                }
+                *n += 1;
+            }
+        }
+        if groupes.values().any(|(_, _, n)| *n < 2) {
+            return Err(Erreur::DocumentInvalide("groupe sans second membre".into()));
+        }
+        Ok(())
+    }
 }
 
 /// Les repères d'un document (issue #47) : des droites verticales, chacune à son abscisse, et
@@ -154,10 +239,16 @@ struct Ecrit<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     provenance: &'a Option<Provenance>,
     annotations: &'a [Annotation],
+    #[serde(skip_serializing_if = "Objets::is_empty")]
+    objets: &'a Objets,
     #[serde(skip_serializing_if = "Option::is_none")]
     cadre: &'a Option<Cadre>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rognage: &'a Option<RectPx>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    illustration: &'a Option<crate::illustration::Illustration>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cotes: &'a Vec<crate::mesures::Cote>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reperes: &'a Option<Reperes>,
 }
@@ -173,9 +264,15 @@ struct Lu {
     provenance: Option<Provenance>,
     annotations: Vec<Annotation>,
     #[serde(default)]
+    objets: Objets,
+    #[serde(default)]
     cadre: Option<Cadre>,
     #[serde(default)]
     rognage: Option<RectPx>,
+    #[serde(default)]
+    illustration: Option<crate::illustration::Illustration>,
+    #[serde(default)]
+    cotes: Vec<crate::mesures::Cote>,
     #[serde(default)]
     reperes: Option<Reperes>,
 }
@@ -188,8 +285,11 @@ impl Serialize for Document {
             origine: &self.origine,
             provenance: &self.provenance,
             annotations: &self.annotations,
+            objets: &self.objets,
             cadre: &self.cadre,
             rognage: &self.rognage,
+            illustration: &self.illustration,
+            cotes: &self.cotes,
             reperes: &self.reperes,
         }
         .serialize(s)
@@ -993,8 +1093,11 @@ impl Document {
             origine,
             provenance: None,
             annotations: Vec::new(),
+            objets: Objets::new(),
             cadre: None,
             rognage: None,
+            illustration: None,
+            cotes: vec![],
             reperes: None,
         }
     }
@@ -1011,6 +1114,8 @@ impl Document {
             .chain(cadre)
             .chain(reperes)
             .chain(rognage)
+            .chain((!self.cotes.is_empty() || !self.objets.is_empty()).then_some(11))
+            .chain(self.illustration.as_ref().map(|_| VERSION_ILLUSTRATION))
             .max()
             .unwrap_or(1)
     }
@@ -1093,6 +1198,21 @@ impl Document {
                 lu.version
             )));
         }
+        if !lu.objets.is_empty() && lu.version < 11 {
+            return Err(Erreur::DocumentInvalide(
+                "les propriétés des objets exigent la version 11".into(),
+            ));
+        }
+        if !lu.cotes.is_empty() && lu.version < 11 {
+            return Err(Erreur::DocumentInvalide(
+                "les cotes exigent la version 11".into(),
+            ));
+        }
+        if lu.illustration.is_some() && lu.version < VERSION_ILLUSTRATION {
+            return Err(Erreur::DocumentInvalide(
+                "la simplification est de la version 11 du format".into(),
+            ));
+        }
         if lu.rognage.is_some() && lu.version < VERSION_DU_ROGNAGE {
             return Err(Erreur::DocumentInvalide(format!(
                 "le rognage est de la version {VERSION_DU_ROGNAGE} du format, et le document se \
@@ -1105,8 +1225,11 @@ impl Document {
             origine: lu.origine,
             provenance: lu.provenance,
             annotations: lu.annotations,
+            objets: lu.objets,
             cadre: lu.cadre,
             rognage: lu.rognage,
+            illustration: lu.illustration,
+            cotes: lu.cotes,
             reperes: lu.reperes,
         };
         document.valider()?;
@@ -1147,6 +1270,7 @@ impl Document {
     /// avant chaque rendu : un document construit en mémoire n'est pas passé par la lecture.
     pub fn valider(&self) -> Result<(), Erreur> {
         let invalide = |m: String| Err(Erreur::DocumentInvalide(m));
+        self.valider_objets()?;
         if self.format != FORMAT {
             return invalide(format!("format « {} », attendu « {FORMAT} »", self.format));
         }
@@ -1196,6 +1320,13 @@ impl Document {
             reperes
                 .valider(o.largeur, o.hauteur)
                 .map_err(|raison| Erreur::DocumentInvalide(format!("repères : {raison}")))?;
+        }
+        if self.cotes.len() > 512 || !self.cotes.iter().all(|c| c.valide(o.largeur, o.hauteur)) {
+            return Err(Erreur::DocumentInvalide("cotation incorrecte".into()));
+        }
+        if let Some(i) = &self.illustration {
+            i.verifier(o.largeur, o.hauteur)
+                .map_err(Erreur::DocumentInvalide)?;
         }
         if let Some(z) = self.rognage {
             // Une zone qui sort de l'image n'est pas ramenée à elle : on montrerait moins, ou
@@ -1343,7 +1474,7 @@ fn valider_points(points: &[Point], minimum: usize) -> Result<(), String> {
 }
 
 impl Annotation {
-    fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
+    pub(crate) fn valider(&self, largeur: u32, hauteur: u32) -> Result<(), String> {
         match self {
             Annotation::Ligne {
                 de, vers, trace, ..
@@ -2026,7 +2157,7 @@ mod tests {
             assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
             // Recadrée, en version 10 (ADR 0059).
             document.rognage = Some(document.zone_gardee());
-            assert_eq!(version_ecrite(&document), u64::from(VERSION));
+            assert_eq!(version_ecrite(&document), u64::from(VERSION_DU_ROGNAGE));
             assert_eq!(Document::lire(&document.ecrire()).unwrap(), document);
             let trop_ancien = exemple.replace(r#""version": 9"#, r#""version": 8"#);
             let message = refus(&trop_ancien).to_string();

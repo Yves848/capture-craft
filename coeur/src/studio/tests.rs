@@ -1,0 +1,198 @@
+use super::*;
+fn scene() -> (Projet, Images) {
+    let mut p = Projet::default();
+    let s = &mut p.actuel;
+    let mut pixels = [40, 86, 142, 255].repeat(220 * 120);
+    for y in 40..86 {
+        for x in 44..101 {
+            pixels[4 * (y * 220 + x)] = 235
+        }
+    }
+    let png = crate::encoder_png(&ImageRvba::new(220, 120, pixels).unwrap()).unwrap();
+    let source = Source::png(&png).unwrap();
+    s.ressources.push(Ressource {
+        id: 2,
+        chemin: "vue.png".into(),
+        langue: None,
+        usage: Usage::Capture,
+        empreinte: source.empreinte.clone(),
+    });
+    s.formats = vec![
+        Format::nouveau("paysage", 640, 360),
+        Format::nouveau("carre", 360, 360),
+        Format::nouveau("portrait", 360, 450),
+    ];
+    s.langues.push("en".into());
+    s.charte.marge = 20;
+    s.charte.ecart = 12;
+    s.charte.titre = 23;
+    s.charte.legende = 16;
+    s.charte.ombre = 6;
+    s.ajouter(
+        0,
+        Nature::Capture,
+        Some(Contenu {
+            ressource: Some(2),
+            confirme: true,
+            ..Default::default()
+        }),
+    );
+    s.ajouter(
+        0,
+        Nature::Titre,
+        Some(Contenu {
+            langue: "fr".into(),
+            texte: "Réessayer".into(),
+            confirme: true,
+            ..Default::default()
+        }),
+    );
+    s.pages[0].blocs[1].associer(Contenu {
+        langue: "en".into(),
+        texte: "Then send it again".into(),
+        confirme: true,
+        ..Default::default()
+    });
+    (p, Images::from([(2, Arc::new(source))]))
+}
+fn valider(s: &mut Composition, i: &Images) {
+    for k in s.cles() {
+        s.approuver(&k, i, true).unwrap();
+    }
+}
+#[test]
+fn six_sorties_et_seul_le_portrait_anglais_demande_une_correction() {
+    let (mut p, i) = scene();
+    let mut s = p.actuel.clone();
+    let cles = s.cles();
+    let portrait = &cles[5];
+    let titre = s.pages[0].blocs[1].id;
+    let correction = s.corriger(portrait, titre);
+    correction.cadre = Some(RectPx {
+        x: 20,
+        y: 20,
+        largeur: 168,
+        hauteur: 70,
+    });
+    for k in &cles[..5] {
+        s.approuver(k, &i, false).unwrap();
+    }
+    assert_eq!(s.approuver(portrait, &i, false), Err(Incident::Debordement));
+    let lot = preparer_lot(&s, &i, &cles, |_, _| Ok(false));
+    assert_eq!(lot.iter().filter(|r| r.etat == Etat::Pret).count(), 5);
+    assert_eq!(code(&lot), 3);
+    p.modifier(s.clone());
+    s.corriger(portrait, titre).corps = Some(15);
+    assert!(!s.rendre(portrait, &i).unwrap().valide);
+    s.approuver(portrait, &i, false).unwrap();
+    p.modifier(s);
+    p.annuler();
+    assert_eq!(p.actuel.sortie(portrait, &i).0.etat, Etat::ARevoir);
+    p.retablir();
+    let mut copie = Projet::lire(&serde_json::to_string(&p).unwrap()).unwrap();
+    let lot = preparer_lot(&copie.actuel, &i, &cles, |_, _| Ok(true));
+    assert_eq!(lot.iter().filter(|r| r.etat == Etat::Inchange).count(), 6);
+    copie.actuel.pages[0].blocs[1].contenus[1].texte = "Another title".into();
+    for k in &cles {
+        assert_eq!(copie.actuel.rendre(k, &i).unwrap().valide, k.langue == "fr");
+    }
+}
+#[test]
+fn le_modele_part_sans_capture_et_sans_historique_ni_texte_prive() {
+    let (mut p, i) = scene();
+    valider(&mut p.actuel, &i);
+    p.actuel.pages[0].blocs[0].adresse = "adresse-privee.test".into();
+    p.actuel.ressources[0].chemin = "/dossier/prive/source.png".into();
+    p.actuel.charte.fond = Fond::Image(2);
+    let modele = p.actuel.modele();
+    let json = serde_json::to_string(&modele).unwrap();
+    for secret in [
+        "Then send",
+        "Réessayer",
+        "adresse-privee",
+        "dossier/prive",
+        &p.actuel.ressources[0].empreinte,
+    ] {
+        assert!(!json.contains(secret))
+    }
+    assert!(modele.actuel.ressources.is_empty());
+    assert!(modele.passe.is_empty());
+    assert!(Projet::lire(&json).is_some());
+}
+#[test]
+fn un_masque_revu_invalide_les_agrandissements_et_les_anciens_pixels() {
+    let (mut p, mut i) = scene();
+    let s = &mut p.actuel;
+    let id = s.pages[0].blocs[0].id;
+    let detail = s.ajouter(
+        0,
+        Nature::Detail(id),
+        Some(Contenu {
+            cible: Some(RectPx {
+                x: 30,
+                y: 20,
+                largeur: 64,
+                hauteur: 60,
+            }),
+            confirme: true,
+            ..Default::default()
+        }),
+    );
+    let k = &s.cles()[0];
+    s.approuver(k, &i, true).unwrap();
+    let image = Arc::get_mut(i.get_mut(&2).unwrap()).unwrap();
+    image.empreinte = "a".repeat(64);
+    image.masques = vec![RectPx {
+        x: 36,
+        y: 10,
+        largeur: 5,
+        hauteur: 30,
+    }];
+    assert_eq!(s.sortie(k, &i).0.etat, Etat::Echec);
+    let mut r = s.ressources[0].clone();
+    r.empreinte = "a".repeat(64);
+    s.remplacer(2, r);
+    for b in &mut s.pages[0].blocs {
+        for c in &mut b.contenus {
+            c.confirme = true;
+        }
+    }
+    let nouveau = s.rendre(k, &i).unwrap();
+    assert!(!nouveau.valide);
+    assert!(nouveau.alertes.contains(&(detail, Incident::Cible)));
+    assert!(s.approuver(k, &i, true).is_err());
+}
+#[test]
+fn les_habillages_fonds_carrousels_et_ressources_restent_independants() {
+    let (mut p, i) = scene();
+    let s = &mut p.actuel;
+    let k = s.cles().remove(0);
+    for d in [
+        Decor::Aucun,
+        Decor::Macos,
+        Decor::Windows,
+        Decor::Linux,
+        Decor::Navigateur,
+        Decor::Ordinateur,
+        Decor::Tablette,
+        Decor::Telephone,
+    ] {
+        s.pages[0].blocs[0].decor = d;
+        let r = s.rendre(&k, &i).unwrap();
+        assert!(r.alertes.is_empty(), "{d:?} {:?}", r.alertes);
+    }
+    for f in [Fond::Transparent, Fond::Degrade, Fond::Uni, Fond::Texture] {
+        s.charte.fond = f;
+        let r = s.rendre(&k, &i).unwrap();
+        assert_eq!(r.image.pixel(0, 0)[3] == 0, f == Fond::Transparent)
+    }
+    s.dupliquer_page(0);
+    assert_ne!(s.pages[0].id, s.pages[1].id);
+    s.charte.police = "introuvable".into();
+    assert_eq!(s.approuver(&k, &i, true), Err(Incident::Police));
+    s.charte.police = "Inter".into();
+    s.charte.fond = Fond::Image(44);
+    assert_eq!(s.sortie(&k, &i).0.etat, Etat::Echec);
+    s.formats[0].largeur = u32::MAX;
+    assert!(!s.valide());
+}

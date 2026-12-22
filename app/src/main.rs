@@ -25,6 +25,7 @@
 // Sous Windows, pas de console noire derrière la fenêtre.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod actualisation;
 mod apercus;
 mod apparence;
 mod appkit;
@@ -33,26 +34,35 @@ mod bibliotheque;
 mod cadres;
 mod capture;
 mod carte;
+#[path = "../../commun/catalogue.rs"]
+mod catalogue;
 mod chaine;
 mod chrome;
+mod comparaison;
 mod composants;
 mod configuration;
 mod copie;
+mod defilement;
 mod dialogues;
 mod disque;
 mod epingle;
+mod extraction;
 mod fichiers;
 mod flottant;
 mod formulaire;
 mod gestionnaire;
 mod icone_application;
 mod icones;
+mod illustration;
+mod instant;
 mod langue;
 mod lecture;
 #[cfg(target_os = "linux")]
 mod linux;
+mod maquette;
 mod masquage_assiste;
 mod menu_de_l_icone;
+mod mesures;
 mod mise_a_jour;
 mod mise_en_page;
 mod mode_operatoire;
@@ -61,10 +71,13 @@ mod natif;
 mod pile;
 mod plateforme;
 mod raccourci;
+mod recette;
 mod reglages;
 mod rendu;
 mod selection;
+mod studio;
 mod styles;
+mod synthese;
 mod tampons;
 mod textes;
 mod volante;

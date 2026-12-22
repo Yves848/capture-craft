@@ -23,7 +23,10 @@ done
 # renommé ou jamais écrit est la seule chose qui puisse y casser — et elle casse sans bruit.
 # Portée : l'existence du fichier visé. L'ancre (#titre) n'est pas vérifiée, les liens
 # externes non plus ; les blocs de code et le code en ligne sont ignorés.
-find . -name '*.md' ! -path './.git/*' ! -path './target/*' | while IFS= read -r doc; do
+# Le journal privé ignoré par Git contient les demandes brutes (liens GitLab
+# et chemins relatifs à la racine). Il ne fait pas partie de la documentation.
+find . \( -path ./.git -o -path ./target -o -path ./docs/historique \) -prune -o \
+  -type f -name '*.md' -print | while IFS= read -r doc; do
   dossier=$(dirname "$doc")
   awk '/^[[:space:]]*```/ { bloc = !bloc; next } !bloc' "$doc" \
     | sed 's/`[^`]*`//g' \
@@ -87,7 +90,8 @@ done
 cibles_sautees=""
 installees=$(rustup target list --installed 2>/dev/null || true)
 journal=$(mktemp)
-trap 'rm -f "$echecs" "$journal"' EXIT
+diagnostics=$(mktemp)
+trap 'rm -f "$echecs" "$journal" "$diagnostics"' EXIT
 
 en_echec() {
   signaler "$1"
@@ -112,7 +116,9 @@ controler_rust() {
 
   for cible in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
     if (cd "$dossier" && cargo tree --workspace --locked --target "$cible" --prefix none \
-          --format '{p}|{l}') > "$journal" 2>&1; then
+          --format '{p}|{l}') > "$journal" 2> "$diagnostics"; then
+      # Seule la sortie standard contient des paquets. Une attente du verrou
+      # Cargo pendant une autre construction arrive sur la sortie d'erreur.
       sed 's/ (\*)$//' "$journal" | sort -u | awk -F'|' '
         $1 ~ /^(ccraft|ccraft-coeur|ccraft-app) v/ { next }
         $1 == "" { next }
@@ -125,6 +131,7 @@ controler_rust() {
           signaler "$nom, cible $cible : $ligne"
         done
     else
+      cat "$diagnostics" >> "$journal"
       en_echec "$nom : arbre des dépendances illisible pour $cible"
     fi
   done

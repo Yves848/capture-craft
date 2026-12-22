@@ -66,18 +66,35 @@ impl OrigineChargee {
         let modifiables = document
             .annotations
             .iter()
-            .filter_map(|a| coupee(a, zone))
+            .enumerate()
+            .filter_map(|(i, a)| coupee(a, zone).map(|v| v.map(|a| (i, a))))
             .collect::<Option<Vec<_>>>();
-        if let Some(annotations) = modifiables {
+        if document.cotes.is_empty()
+            && document.illustration.is_none()
+            && let Some(annotations) = modifiables
+        {
             let (origine, chargee) =
                 OrigineChargee::en_memoire(nom, decouper(self.image(), Some(zone))?.into());
-            let detache = Document {
+            let mut objets = crate::Objets::new();
+            let annotations = annotations
+                .into_iter()
+                .enumerate()
+                .map(|(rang, (i, a))| {
+                    if let Some(o) = document.objets.get(&i) {
+                        objets.insert(rang, o.clone());
+                    }
+                    a
+                })
+                .collect();
+            let mut detache = Document {
                 origine,
                 annotations,
+                objets,
                 rognage: None,
                 reperes: document.reperes_ramenes(PointPx::new(0, 0)),
                 ..document.clone()
             };
+            detache.nettoyer_objets();
             // Un lasso peut n'avoir plus un seul pixel dans la zone que son rectangle touche :
             // le document le refuserait, et il entre dans l'image comme le reste.
             if detache.valider().is_ok() {
@@ -99,6 +116,9 @@ impl OrigineChargee {
                 origine,
                 annotations: Vec::new(),
                 rognage: None,
+                illustration: None,
+                cotes: vec![],
+                objets: Default::default(),
                 reperes: document.reperes_ramenes(PointPx::new(0, 0)),
                 ..document.clone()
             },
@@ -280,6 +300,32 @@ mod tests {
             "mesurée depuis le coin de la zone"
         );
         assert!(!d.aplaties);
+    }
+
+    #[test]
+    fn les_objets_detaches_gardent_leur_nom_et_leur_visibilite() {
+        let (mut d, image) = session(vec![
+            fleche((2., 2.), (8., 8.)),
+            fleche((50., 40.), (90., 70.)),
+        ]);
+        for i in [0, 1] {
+            d.objets.insert(
+                i,
+                crate::ObjetAnnotation {
+                    groupe: Some(12),
+                    cache: true,
+                    nom: format!("Flèche {i}"),
+                    ..Default::default()
+                },
+            );
+        }
+        let sortie = image.detacher(&d).unwrap();
+        assert!(!sortie.aplaties);
+        assert_eq!(sortie.document.annotations.len(), 1);
+        assert_eq!(sortie.document.objets[&0].nom, "Flèche 1");
+        assert_eq!(sortie.document.objets[&0].groupe, None);
+        assert!(sortie.document.annotations_visibles().is_empty());
+        assert!(rendre(&sortie) == image.aplatir(&d).unwrap());
     }
 
     /// Ce qu'on voit est ce qu'on garde : le document détaché se rend comme la session

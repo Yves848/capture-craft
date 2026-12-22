@@ -55,6 +55,7 @@ langue qui manque, si.
 | 9 | Le `profil` de flèche effilé ou ouvert dans un thème | 0.13.0 |
 | 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | 0.14.0 |
 | 11 | L'annotation sur l'écran figé parmi ce qui suit une capture, l'action `sur_l_ecran` ([ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)) | 0.17.0 |
+| 12 | Les profils d’annotation et le profil d’un préréglage ([ADR 0068](adr/0068-profils-et-barre-adaptative.md)) | Non publié |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en
@@ -68,6 +69,7 @@ projet est en cours, en version 8 dès que le délai de la vignette d'une captur
 presse-papiers est écrit, en version 9 si un thème emploie un profil de flèche effilé ou ouvert,
 en version 10 s'il emploie un profil élégant ou chevron, en version 11 si une liste d'actions
 nomme `sur_l_ecran`, ou si chaque capture montre la vignette et copie, sans rien d'autre.
+Un profil personnalisé, un profil actif autre que Complet ou une association à un préréglage demande la version 12.
 Une version précédente de l'outil lit donc la configuration de qui garde ce qu'elle connaît,
 filigrane compris ; celle de qui choisit ce qu'elle ignore, elle la refuse en entier, et le
 dit.
@@ -99,7 +101,7 @@ dit.
 
 ## Les champs
 
-**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `11` —
+**L'en-tête** : `format` vaut `capture-craft/configuration`, `version` vaut de `1` à `12` —
 voir *Les versions*.
 
 **`langue`** — version 2, facultatif : la langue de l'application, en code ISO 639 de deux ou
@@ -355,3 +357,41 @@ l'ombre ou le creux d'une déchirure.
 Un filigrane sans texte ni logo ne pose rien, même demandé. Trop grand pour l'image, un
 filigrane seul est réduit jusqu'à tenir entre ses marges. Une mosaïque pose au plus 4 096
 filigranes : au-delà, l'écart s'élargit.
+
+## Les profils d’annotation
+
+Le champ facultatif `profils` contient `actif`, le rang à partir de zéro, et `liste`.
+Les quatre premiers profils se nomment `Ticket`, `Documentation`, `Complet` et `Confidentiel`, dans cet
+ordre. Vingt profils personnels peuvent suivre. Le nom est unique sans égard à la
+casse, sans espace aux extrémités ni caractère de contrôle et comporte de 1 à 40
+caractères. Les noms anglais `Full` et `Confidential` sont réservés.
+
+Chaque entrée comporte `nom` et `outils`, une liste ordonnée sans doublon parmi
+`selection`, `fleche`, `ligne`, `rectangle`, `ellipse`, `crayon`, `surligneur`,
+`texte`, `bulle`, `numero`, `masque`, `projecteur`, `loupe`, `tampon`, `cadre` et
+`rogner`. Sur l’écran figé, les poignées remplacent ce dernier outil. Un profil
+peut conserver ses `styles` sous la forme d’un thème complet. Sans ce champ, il
+prend le thème en cours. Les thèmes enregistrés restent indépendants.
+
+Le champ facultatif `profil` d’un préréglage désigne un rang de cette liste.
+Sans le champ `profils`, les rangs 0 à 3 restent disponibles. Un rang inconnu,
+un outil inconnu ou un doublon fait refuser la configuration. Les réglages
+d’origine continuent de s’écrire dans leur ancienne version.
+
+### Règles de partage
+
+Le champ facultatif `partage` de chaque profil accepte `ouverture` (`sur_demande`,
+`sur_alerte` ou `toujours`) et cinq booléens. Chaque valeur vraie bloque la sortie
+si le risque correspondant est constaté. La valeur fausse prévient dans l’aperçu.
+
+| Champ | Risque |
+| --- | --- |
+| `secret` | Le rendu contient encore une information potentiellement sensible. |
+| `pixelisation` | Un masque visible conserve un échantillon de l’image. |
+| `filigrane` | Les destinations diffèrent ou le filigrane est illisible. |
+| `coupure` | Le cadrage coupe une annotation. |
+| `lecture` | Le texte n’a pas pu être vérifié. |
+
+En l’absence de règles, l’ouverture est à la demande sans blocage. Le profil fourni
+Confidentiel impose toujours l’aperçu. Il bloque par défaut les secrets détectés et la
+pixelisation. Un changement de profil conserve ses protections pour la capture en cours.

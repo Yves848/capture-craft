@@ -160,8 +160,12 @@ impl Apercus {
 
     /// L'aperçu de l'image `chemin` dans sa version `signature` : demandé s'il ne l'est pas
     /// encore, et marqué comme vu à cette image.
-    pub fn apercu(&mut self, chemin: &Path, signature: Signature) -> Apercu<'_> {
+    pub fn apercu(&mut self, chemin: &Path, _signature: Signature) -> Apercu<'_> {
         let image = self.image;
+        // Une nouvelle protection révoque immédiatement la texture précédente.
+        let Some(signature) = signature_protegee(chemin) else {
+            return Apercu::Echec(crate::langue::tr().classement.indisponible);
+        };
         let etat = self.etats.entry(chemin.to_path_buf()).or_default();
         etat.vue = image;
         if etat.lue != Some(signature) {
@@ -189,7 +193,7 @@ impl Apercus {
         match (&etat.texture, &etat.echec) {
             (Some(texture), _) if etat.lue == Some(signature) => Apercu::Pret(texture),
             (_, Some(echec)) if etat.lue == Some(signature) => Apercu::Echec(echec),
-            (texture, _) => Apercu::Attente(texture.as_ref()),
+            _ => Apercu::Attente(None),
         }
     }
 }
@@ -253,10 +257,43 @@ fn travailler(
     }
 }
 
-/// Lit une image et la réduit à la taille d'un aperçu.
-fn lire(chemin: &Path, cadre: [u32; 2]) -> Result<ImageRvba, String> {
+/// L'arrivée d'un document ou d'un original suffit à invalider la miniature,
+/// même si le PNG visible n'a pas changé.
+pub fn signature_protegee(chemin: &Path) -> Option<Signature> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let s = crate::bibliotheque::signature(chemin)?;
+    s.hash(&mut h);
+    crate::bibliotheque::signature(&chemin.with_extension("json")).hash(&mut h);
+    for doc in crate::bibliotheque::documents_possibles(chemin) {
+        crate::bibliotheque::signature(&doc).hash(&mut h);
+        crate::bibliotheque::signature(&doc.with_extension("png")).hash(&mut h);
+    }
+    Some((h.finish(), s.1))
+}
+pub fn protegee(chemin: &Path) -> Result<ImageRvba, String> {
+    if let Some((r, f)) = crate::bibliotheque::localiser(chemin) {
+        return f
+            .securiser(&r)
+            .and_then(|_| f.rendu())
+            .map(|(_, i)| i)
+            .map_err(|e| e.to_string());
+    }
+    if chemin
+        .components()
+        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+        || crate::bibliotheque::documents_possibles(chemin)
+            .iter()
+            .any(|d| d.is_file() || d.with_extension("png").is_file())
+        || chemin.with_extension("json").try_exists().unwrap_or(true)
+    {
+        return Err(crate::langue::tr().classement.protection.into());
+    }
     let octets = std::fs::read(chemin).map_err(|e| e.to_string())?;
-    let image = decoder_png(&octets).map_err(|e| e.to_string())?.image;
+    Ok(decoder_png(&octets).map_err(|e| e.to_string())?.image)
+}
+fn lire(chemin: &Path, cadre: [u32; 2]) -> Result<ImageRvba, String> {
+    let image = protegee(chemin)?;
     Ok(cadrer(&image, cadre))
 }
 

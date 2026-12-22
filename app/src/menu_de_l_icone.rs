@@ -499,6 +499,7 @@ mod tests {
     fn seul_un_raccourci_qui_marche_se_montre() {
         use ccraft_coeur::{Actions, ModeDeCapture};
         let prereglage = |nom: &str, raccourci| Prereglage {
+            profil: None,
             nom: nom.into(),
             raccourci,
             mode: ModeDeCapture::Zone,

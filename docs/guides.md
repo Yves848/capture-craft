@@ -1,0 +1,218 @@
+# Conserver et réviser un guide
+
+Dans la bibliothèque, choisis les captures puis **Exporter un mode opératoire**.
+Pour un export ponctuel, donne un titre, écris les légendes puis exporte. Pour y
+revenir, clique sur **Garder un brouillon**. Le bouton dossier **Guides et versions**
+ouvre aussi l’historique quand aucune capture n’est sélectionnée.
+
+Duplique une étape pour réutiliser son image avec une autre légende. Les flèches
+déplacent l’étape entière. Une source déplacée dans un autre projet est retrouvée
+quand une seule capture possède le même original et les mêmes annotations. Si
+l’association est incertaine, utilise **Rattacher** et garde un nouveau brouillon.
+Un PNG autonome ne contient aucune annotation modifiable.
+
+**À traiter seulement** et F6 facilitent la relecture. Examine les rendus et confirme
+les masques de chaque capture concernée avant de la valider. Vérifie le titre,
+l’ordre et les légendes dans **Aperçu du guide**. **Créer la version validée**
+conserve une nouvelle révision. Ouvrir une révision antérieure puis enregistrer crée
+une autre branche de l’historique. Le profil Confidentiel empêche l’écriture du guide.
+
+## Ligne de commande
+
+Dans le dossier d’une révision, commence par lire ses identifiants. Le second exemple
+associe une nouvelle image à l’étape nommée `e1`. Remplace ce nom par l’identifiant
+affiché dans ton premier résultat. Répète `--etape` pour associer d’autres candidats.
+
+```sh
+ccraft guide analyser guide.json
+ccraft guide analyser guide.json --etape e1 candidat.png
+ccraft guide regenerer guide.json --sortie lecture
+```
+
+L’analyse compare chaque candidat au rendu conservé, au pixel près. Elle ne modifie
+aucune décision. Les résultats JSON indiquent `guide`, `revision`, `verdict`, `ecrit`
+et `etapes`. Une étape porte un `id`, un `etat`, un `motif` éventuel et, quand une
+comparaison réussit, le verdict et les nombres de pixels et régions concernés.
+Un contrôle impossible demande une intervention. Le rapport ne reproduit ni texte
+reconnu, ni légende, ni image.
+
+| Code | Signification |
+| --- | --- |
+| 0 | Version validée. Pour une régénération, le dossier a été écrit. |
+| 1 | Guide illisible ou destination indisponible, dont un nom déjà pris. |
+| 2 | Appel incorrect, étape inconnue ou dupliquée. |
+| 3 | Révision humaine nécessaire. Aucun dossier produit. |
+
+## Format de travail privé
+
+Le dossier `guides` est à côté du fichier de configuration. Chaque sous-dossier
+`revision-…` contient son propre `guide.json` au format `capture-craft/guide`,
+version 2. Les guides linéaires de version 1 restent lisibles. Le bloc facultatif
+`parcours` porte les résultats, les zones et les choix. Une illustration de
+résultat est liée à l’identifiant de son étape et à l’empreinte de son rendu.
+Le manifeste conserve les identifiants du guide, de la révision et du
+parent éventuel, la date, le titre, le terme utilisé pour numéroter les étapes,
+les étapes dans l’ordre et l’empreinte d’approbation éventuelle.
+
+Chaque entrée associe l’identifiant de l’étape à sa source, son nom, sa légende, son
+état, ses contrôles et les empreintes des fichiers. Le sous-dossier de même identifiant
+contient le rendu `rendu.png`, l’original `.originaux/capture.png` et, pour une
+capture modifiable, `capture.json`. Le SHA-256 du document est calculé avec un chemin
+d’origine normalisé pour suivre les déplacements. Les empreintes détectent les
+modifications accidentelles. Elles ne prouvent pas l’identité de l’auteur.
+
+**Garde ce dossier privé.** Il contient les pixels d’origine sous les masques et les
+informations de provenance. Le dossier de lecture, créé à part, contient uniquement
+`README.md` et les PNG aplatis numérotés.
+
+## Actualiser une capture
+
+Dans l’éditeur, le menu de **Copier** propose **Actualiser la capture**. Dans un
+brouillon, **Actualiser la capture** concerne une étape. **Actualiser la série**
+prépare une file d’identifiants. Suspendre permet de reprendre la série dans le
+dialogue. Sauter laisse l’étape non vérifiée. Après chaque prise acceptée, un
+nouveau brouillon garde le résultat. Les révisions déjà écrites restent disponibles.
+
+Choisis une image, colle-la ou reprends la zone de cette étape. En cas de doute
+sur l’écran, refais la sélection ou annule. Les objets viennent du document en
+cours. Si la source était aplatie, on ne peut pas retrouver les objets qu’elle
+contenait. À dimensions exactement doubles ou moitié, les coordonnées sont
+reportées à la nouvelle échelle. Un cadrage que le document ne permet pas
+de reprendre doit être corrigé avant la nouvelle prise.
+
+Examine **Avant** et **Après**. Vérifie les masques avant de chercher les autres
+cibles. Même un masque pixelisé est rendu opaque pour cette recherche. La lecture
+de texte et la recherche d’un motif dans le voisinage s’effectuent en mémoire.
+Les boutons de même nom sont proposés séparément. Clique dans **Après** pour
+désigner une cible à la main. Le centre de la lentille se règle indépendamment du
+détail agrandi. Une correction de libellé porte sur une occurrence de la consigne ou
+du texte associé à l’objet.
+
+Une prise acceptée dans l’éditeur ouvre un document distinct en mémoire. Dans un
+guide, `source` vaut alors `@revision` et les pixels de l’étape appartiennent
+à cette révision. La vérification porte sur son original, son document et son
+rendu. Le champ `zone` permet de reprendre la même sélection si l’écran convient.
+
+## Rapprocher un README retouché
+
+Ouvre la version ayant servi à l’export puis prépare les nouvelles légendes et
+l’ordre souhaité. **Rapprocher un README** demande la copie modifiée par
+l’auteur. L’application montre la version de départ, le texte de l’auteur et la
+proposition. Les ajouts indépendants suivent l’étape concernée. Les titres et
+liens d’illustration générés sont renumérotés. Une structure qu’on ne reconnaît
+plus demande de rapprocher les textes complets à la main.
+
+Choisis la formulation voulue pour chaque bloc ou réécris son résultat Markdown.
+Les légendes ordinaires restent échappées. Les décisions figurent dans `fusion`
+avec l’empreinte du README et celle du plan proposé. Elles peuvent rester en
+attente dans un brouillon. Une modification ultérieure du plan ou du fichier
+invalide le rapprochement. L’export crée un nouveau dossier et laisse le
+README de l’auteur intact.
+
+## Enregistrer une procédure
+
+Ouvre **Guides et versions → Enregistrer une procédure**. Tu peux commencer
+sans autorisation avec **Ajouter à la main**. Choisis une image de la bibliothèque
+et clique sur une commande, ou trace le trajet d’un glissement. La nouvelle étape
+reprend les pixels visibles de l’image, y compris les protections déjà appliquées.
+
+Pour une nouvelle prise, clique sur **Choisir les fenêtres** et coche celles que
+tu veux utiliser. Dégage chaque fenêtre avant la prise. Si elle a changé de titre,
+de place ou de taille, refais la sélection. Sur Mac et PC, **Démarrer** ouvre un
+panneau flottant. Mets l’enregistrement en pause avant de saisir des informations
+privées. Le texte saisi peut rester visible à la reprise. Un clic très bref peut
+échapper à la détection et un menu peut disparaître avant la prise. Vérifie chaque
+image et remplace au besoin celle de l’étape.
+
+| Système | Prise ciblée | Suivi des gestes |
+| --- | --- | --- |
+| macOS | [Une seule fenêtre ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init(desktopindependentwindow:)) après autorisation | Position et état du bouton gauche |
+| Windows | [Une fenêtre désignée par son HWND](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) avec les fenêtres secondaires exclues | Position et état du bouton gauche |
+| Linux avec Hyprland | Uniquement si Wayland fournit une identité unique à `grim -T` et que les fenêtres et couches visibles peuvent être vérifiées | Prise à la demande puis geste indiqué sur l’image |
+
+Une erreur d’identification, une superposition détectée ou un refus du système
+interrompt la prise. Le logiciel n’essaie jamais de photographier un écran entier
+pour en extraire la fenêtre. La liste de fenêtres et les gestes servent uniquement
+à la session. Les prises ne suivent aucune destination automatique.
+
+**Arrêter et relire** conserve les gestes en mémoire. Les numéros permettent de
+les parcourir. **Lire le nom de la commande** cherche localement un intitulé
+courant et isolé près du clic. Clique sur la suggestion pour l’insérer ou saisis
+ta propre consigne. Les regroupements et doublons restent à décider. Après un
+regroupement, **Changer d’image** alterne entre les deux prises. **Séparer**
+retrouve les gestes initiaux. **Annuler le retrait** restaure une étape supprimée.
+
+**Créer les étapes** écrit le brouillon privé avec ses originaux. **Annoter** ouvre
+une copie pour déplacer la flèche, changer le numéro ou poser un masque opaque.
+Chaque correction enregistrée crée un brouillon à vérifier. Relis les masques et
+les légendes avant d’approuver le guide. En profil Confidentiel, l’écriture des
+guides et l’enregistreur sont indisponibles.
+
+## Documenter un résultat et ses alternatives
+
+Dans une révision, ouvre **Résultats et parcours**, puis sélectionne l’action.
+L’image du résultat est celle d’une autre étape du même guide. Ajoute-la au
+brouillon ou recapture-la et enregistre la révision avant de la choisir.
+Quand l’image change, sélectionne-la de nouveau et revois la conclusion.
+
+Dans **Comparer avant et après**, marque une zone stricte pour la commande
+concernée et les zones à ignorer pour les données dynamiques. Clique sur
+**Garder les zones strictes et ignorées** pour conserver ces règles. Le lecteur
+compare la fenêtre entière, au pixel près, en excluant les zones ignorées.
+La zone stricte ne peut pas chevaucher une exclusion.
+
+**Chercher un message dans le résultat** lit uniquement l’illustration protégée.
+Une ligne isolée comme « Fichier prêt » ou « Accès refusé » peut être proposée
+si la reconnaissance locale est disponible. La suggestion est à confirmer.
+Une attente et une réponse inconnue restent signalées comme non vérifiées.
+Le dépannage est un texte indépendant de la consigne.
+
+Sans choix, la lecture continue à l’étape suivante. Ajoute des choix pour
+indiquer plusieurs suites ou une fin. Par exemple, « Fichier prêt » termine la
+procédure et « Accès refusé » ouvre le dépannage. Ajoute au dépannage un choix
+de retour à la première action et un choix pour quitter. Un chemin sans sortie,
+un renvoi cassé, un choix sans nom ou une étape inaccessible bloque l’approbation.
+L’export Markdown reprend les alternatives et leurs numéros à jour.
+
+## Suivre un guide
+
+**Essayer le parcours** ouvre un aperçu sans enregistrer la progression.
+**Suivre le guide** ouvre la révision validée. La flèche droite confirme une
+étape linéaire et la flèche gauche revient sur la réponse précédente. Espace
+suspend ou reprend, Échap quitte. On peut déplacer, réduire ou redimensionner
+le panneau et désactiver son maintien au premier plan. Seules les étapes
+parcourues comptent. Une réponse inconnue interrompt la lecture sans valider
+l’action.
+
+La lecture manuelle ne demande aucune autorisation de capture. Pour comparer
+une image de résultat, ouvre **Vérifier une fenêtre**, choisis une fenêtre et
+vérifie sa position, ses dimensions et son échelle. **Vérifier une seule fois**
+donne accès à cette fenêtre entière pour cette comparaison. La vérification
+est indisponible pour une sélection partielle. En cas d’identité incertaine,
+de changement de taille, de refus ou d’absence de prise ciblée, réponds à la
+main. Même en cas de correspondance, toi seul choisis la suite.
+
+Le fichier privé `progression.json` ne garde que les identifiants du guide,
+de la révision, des étapes visitées et de l’étape courante, les indices de
+choix et les états de lecture. La progression d’une autre révision ne se
+transfère pas. Les images du lecteur ne sont jamais enregistrées. La CLI
+ignore la progression du lecteur.
+
+## Décliner une étape dans plusieurs langues
+
+Dans le parcours d’une révision enregistrée, ouvre **Versions linguistiques**.
+Précise la langue de l’application illustrée. Renseigne la consigne, la légende,
+la description pour le lecteur d’écran et les éventuels résultats et choix.
+Les textes restent indépendants de la langue de Capture-Craft. Relis les
+données sensibles, y compris les libellés encore visibles dans l’image.
+Une autre disposition peut renvoyer à l’image protégée d’une autre étape.
+
+La version 2 du guide range ces textes dans `parcours.traductions` par code.
+La validation de chaque traduction porte sur ses textes et la source commune.
+Un changement de la source impose une nouvelle relecture. Le texte Markdown
+manuel appartient à l’original et reste intact. L’export d’une traduction
+conserve le titre commun et emploie les textes saisis pour cette langue.
+Un guide multilingue exige un choix explicite. Par exemple, lance
+`ccraft guide regenerer guide.json --langue de --sortie lecture-de`.
+Les autres choix sont `fr`, `en` et `original`. Une traduction manquante ou
+périmée bloque la sortie demandée. Les PNG communs restent identiques.

@@ -1,0 +1,822 @@
+{
+  "rubriques": {
+    "debut": "Getting started",
+    "prises": "Screen capture",
+    "edition": "Annotations and editing",
+    "protection": "Privacy and sharing",
+    "lecture": "Text and data",
+    "classement": "Library and projects",
+    "documentation": "Guides and procedures",
+    "conception": "Mockups and Studio",
+    "controle-visuel": "Measurement and comparison",
+    "recettes": "Pins and visual review",
+    "aide": "Commands and troubleshooting"
+  },
+  "fiches": {
+    "premiere": {
+      "titre": "Your first screenshot",
+      "intro": "Make an image for a message. For this exercise, open a page that contains no personal information.",
+      "etapes": [
+        "Launch Capture-Craft. Press **⇧ ⌘ 4** on Mac or **Print Screen** on Windows and Linux. If another tool opens, go to the setup article.",
+        "Draw a box around the detail you want to show. Release the mouse, choose the arrow and drag its tip to the detail.",
+        "Press **Enter** to copy. Paste the image into your message with **⌘ V** or **Ctrl V** and check it before sending."
+      ],
+      "note": "By default the screenshot stays in your library. Double-click it to move the arrow or change its colour."
+    },
+    "prereglages": {
+      "titre": "Choose what a shortcut does",
+      "intro": "Use a preset to send a region to the clipboard or open a window directly in the editor.",
+      "etapes": [
+        "Open **Settings** from the app icon. Under the after-capture options, set your usual action, such as annotating in place or showing the thumbnail.",
+        "In **Presets**, name your alternative workflow. Choose whether to start with a region or window, then pick the action to take afterwards.",
+        "Assign an available shortcut. Run the preset from the icon menu to check the result, then try the keyboard."
+      ],
+      "note": "If there is no key next to its name in the menu, check for shortcut conflicts. You can still click the menu item."
+    },
+    "maj": {
+      "titre": "Language and updates",
+      "intro": "Settings show your installed version and let you decide when to check for updates.",
+      "etapes": [
+        "Choose **System**, **Français** or **English**. Quit from the app menu and restart to apply the language.",
+        "Under updates, choose automatic for daily checks, prompted to confirm installation, or manual to check only on request.",
+        "Check for updates now. After installation, restart the app and check its version number."
+      ],
+      "note": "Only published releases update themselves. A test build stays on its own version."
+    },
+    "dimensions": {
+      "titre": "Full screen, sizes and last region",
+      "intro": "Set dimensions during selection to make a series of images the same size.",
+      "etapes": [
+        "Start a capture and move the pointer to the right display. Press **F** then **Enter** to capture that whole display.",
+        "For a region, open the free-size menu. Pick a ratio such as 16:9 or enter a size such as 800 × 600, confirm and click where you want it.",
+        "On the next capture, press **L** to recall the last region. Move with the arrow keys, holding **Shift** for ten-pixel steps, then press **Enter**."
+      ],
+      "note": "The ratio or size stays active until you switch back to free selection. Oversized regions stop at the edge of the display."
+    },
+    "pipette": {
+      "titre": "Copy a colour",
+      "intro": "Read a button’s hexadecimal colour without saving a screenshot.",
+      "etapes": [
+        "Start a capture and move the pointer near the colour you want.",
+        "Watch the centre pixel in the magnifier. Aim at a flat area away from the smoothed edge of a letter.",
+        "Press **C**. Paste the value into your design tool, for example `#ed1c24`."
+      ],
+      "note": "Selection closes without adding an image to the library. The same key can do something different in the editor."
+    },
+    "presse-papiers": {
+      "titre": "Copy without keeping the capture",
+      "intro": "Send a temporary image to the clipboard without adding it to the library.",
+      "etapes": [
+        "Draw the region. Just before releasing, hold **Control ⌃** on Mac or **Ctrl** on PC.",
+        "Look for the clipboard-only indicator, then release the mouse. The thumbnail confirms the copy.",
+        "Paste into your app. If you change your mind, annotate or save from the thumbnail before it disappears."
+      ],
+      "note": "Your system clipboard history can retain a copy. Redact sensitive details before copying."
+    },
+    "defilement": {
+      "titre": "Capture a scrolling page",
+      "intro": "Combine a long article or a table wider than your display into one image.",
+      "etapes": [
+        "Press **D** during selection. Frame the scrolling area in a single window. Move the tracking panel aside and mark fixed bands such as the table header.",
+        "Start and scroll in small steps. Keep about a third of the previous image in view. For a table, move horizontally as well.",
+        "Watch the map. If a gap appears, pause, scroll back and resume at an intermediate position. Finish when coverage is complete."
+      ],
+      "note": "Automatic control depends on the system and permissions. When scrolling manually, wait for each frame to join the mosaic."
+    },
+    "pagination": {
+      "titre": "Split and paginate a PDF",
+      "intro": "Make a long screenshot legible in print without cutting through important rows.",
+      "etapes": [
+        "In the editor, redact private information on the full image, then open the split and paginate tool.",
+        "Move breaks between rows and repeat the header. Check both pages on each side of a break.",
+        "Use local search to find the last row. Export a PDF or numbered images and check the result in another viewer."
+      ],
+      "note": "If a mask crosses a page break, inspect both pieces in the final file."
+    },
+    "instant": {
+      "titre": "Recover a missed moment",
+      "intro": "Find a message that disappeared during a session you had already started.",
+      "etapes": [
+        "Open the **Library** and click the **Catch the moment** crosshair in the toolbar. Choose **Try a sample alert** to explore the tool without accessing your desktop.",
+        "For a live capture, click **Refresh** and select a fully visible window. Keep it clear of other windows, including the floating controls. Choose **Rewind**, select 5, 10 or 30 seconds and click **Start**.",
+        "After the action, click **Stop and review**. Use the left and right arrows to browse frames. Consecutive identical shots share a thumbnail. Check the count, timestamps and 100% or 200% zoom.",
+        "Choose **Copy frame** or **Export frame** to keep one image. **Pause** suspends capture. **Clear all** discards the images, reference and session settings."
+      ],
+      "note": "The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
+    },
+    "rafale": {
+      "titre": "Set up a delay or a burst",
+      "intro": "Choose a sampling interval that suits the action.",
+      "etapes": [
+        "In **Catch the moment**, refresh the list and choose a window. Select **Delay** for one shot after a countdown in seconds.",
+        "For multiple shots, choose **Burst** or **Intervals**. Set the initial delay, shot count and interval in milliseconds. One thousand milliseconds equal one second.",
+        "Click **Start** and perform the action. The floating panel shows the shot count. Capture stops at the requested count. You can also stop early or clear the sequence."
+      ],
+      "note": "Scheduled captures keep their frames up to the memory limit. If capture stops early, try a smaller window or fewer frames. Changes to the window or an overlap may interrupt capture."
+    },
+    "declencheur": {
+      "titre": "Capture a change in an area",
+      "intro": "Choose the detail that should trigger a capture.",
+      "etapes": [
+        "Start with a **Delay** shot. Open **Trigger**, select **Watch area** and draw the frame. Use **Ignore** to exclude animations. Ignored regions remain visible in exports.",
+        "Choose **Visual change**, **Colour**, **Recognised text** or **Reference image**. For a reference, display the state to match and click **Use this frame as reference**. For text, enter a fragment. Recognition runs locally.",
+        "For a colour, text or reference, select **Appearance** or **Disappearance**. The first state sets the baseline. For visual comparisons, set RGB tolerance and pixel share in parts per thousand. A reference matches below the difference limit.",
+        "Increase **Minimum duration** to filter out flicker. Click **Set up automatic capture** and start a new sequence. Keep the same window visible. The tool also retains frames following the change."
+      ],
+      "note": "Starting a new sequence replaces the previous one. The reference stays in memory. Linux capture requires Hyprland and a uniquely identifiable window. Missing permissions or unreadable text can prevent detection."
+    },
+    "rejouer-instant": {
+      "titre": "Test a rule without repeating a failure",
+      "intro": "Try several criteria against one sequence before reusing them.",
+      "etapes": [
+        "Choose **Try a sample alert**, then **Test on filmstrip**. The alert colour triggers at three seconds. Select the timestamp to review that frame.",
+        "Set the minimum duration to 2,000 ms and try again. The alert disappears before that threshold. Return to 0 ms and try **Recognised text** with `E42` if text recognition is available.",
+        "Choose **Save rule**. To reuse it, open a shot with matching dimensions, click **Load rule**, check the rectangles and run the test again. Select a new reference image if needed."
+      ],
+      "note": "The JSON file stores the criteria, including the search text for a text rule. It contains no images or capture permission. Loading it preserves masks already applied to the sequence."
+    },
+    "sequence": {
+      "titre": "Prepare a three-frame report",
+      "intro": "Show the sequence of events in a ticket or a guide.",
+      "etapes": [
+        "In **Filmstrip**, select the central frame and click **Set as incident**. In **Sequence**, review **Before**, **Incident** and **After**. To change a neighbour, select a thumbnail and assign it to the relevant step.",
+        "Turn on **Show changes** to locate changed pixels. Timestamps mark the first and last samples of each state. A single shot cannot establish the true duration.",
+        "Select **Mask** and drag over private data. The same coordinates are covered in every frame. If content moves, cover every location. Review each frame and tick the confirmation box.",
+        "Choose **Export ticket** or **Export guide** and select a parent folder. Open `ticket-instant/ticket.md` or `guide-instant/README.md` beside the three flattened PNGs. No ticket is sent automatically."
+      ],
+      "note": "If a neighbour is missing, choose a different incident or export a single frame. The output folder must be new. Profile sharing checks still apply."
+    },
+    "demo-courte": {
+      "titre": "Record a short demo",
+      "intro": "Show a few seconds of one window or use a sequence already in memory.",
+      "etapes": [
+        "In the **Library**, click the **Catch the moment** crosshair. Choose **Try the short demo** for a five-second simulation. If you already have two or more shots spanning up to 30 seconds, go straight to the **Short demo** tab.",
+        "To record, click **Refresh** in **Set up**. Choose a fully visible window. To limit the recording to part of it, take one shot with **Delay** first. In **Filmstrip**, select **Watch area** and draw the frame. Return to **Set up**.",
+        "Choose **Short demo**. If you drew a frame, tick **Record only the marked area**. Select 5, 10, 15 or 30 seconds, the start delay and the interval between shots. Start recording. A new sequence replaces the previous one.",
+        "Keep the panel clear of the target window. Use **Pause**, **Resume** or **Stop and review**. **Clear all** discards the sequence. During review, press Space to play or pause and the arrow keys to step through frames."
+      ],
+      "note": "The filmstrip stays in memory up to 256 MiB. Image size affects the capture rate. Missed events cannot be reconstructed. Window capture on Linux requires Hyprland. The Confidential profile disables this tool."
+    },
+    "gestes-demo": {
+      "titre": "Highlight a click or an alert",
+      "intro": "The E42 error in the example lasts 400 ms. Give readers time to see it.",
+      "etapes": [
+        "On macOS or Windows, enable **Capture the pointer and clicks within the window** before recording if needed. A click between shots can be missed. On Linux, use manual markers.",
+        "In **Settings**, turn on the pointer, halo or trail. To mark an action, select a frame, click **Add click**, then click the image. An orange marker indicates a manual addition. Choose **Remove marker** to undo it.",
+        "Select the incident. Try 150% or 200% zoom. It centres on the interaction or visible change. Add a click if there is no target. Other states keep the full view. Select 100% to turn zoom off.",
+        "Switch from **Real time** to **Guided playback**. Set **Hold incident** to 2,000 ms. In the example, a caption identifies the extra 1.600 seconds on top of the observed 0.400 seconds. Playback lasts 6.600 seconds."
+      ],
+      "note": "Source time starts with the first retained shot. The longest gap between shots gives an idea of timing precision. Audio and keystrokes are never recorded. Typed characters may still be visible on screen."
+    },
+    "masques-demo": {
+      "titre": "Review a mask after content moves",
+      "intro": "A file name can move when a transfer finishes. Check both locations.",
+      "etapes": [
+        "Open **Masks** in **Short demo**. Drag a rectangle over private content. It covers the same coordinates throughout the series. The app also searches for exact copies of the pattern from the first frame.",
+        "In the simulation, open state 5. Two rectangles should hide the name at its initial position and to the right after it moves. Additional masks apply to the demo.",
+        "Use the arrows to check unflagged states too. If a name changes shape or appears later, draw another rectangle. Review the result and tick **I reviewed this state** for each flagged state.",
+        "In **Export**, confirm your review of the entire series. After changing a mask or setting, review it again before preparing the file."
+      ],
+      "note": "Resized, obscured or changed content and details missing from the first frame can evade matching. Opaque masks are applied before zoom and resizing."
+    },
+    "gif": {
+      "titre": "Reduce GIF size and check the result",
+      "intro": "Keep the incident and recovery visible in a smaller file.",
+      "etapes": [
+        "In **Export**, select **GIF**. Set the maximum width, then try 64, 128 or 256 colours. Choose continuous looping or 1, 3 or 5 plays.",
+        "Select **All shots** or a base rate of 10, 5, 2 or 1 frame per second. Identical frames are grouped. The incident, recovery and clicks may add frames between scheduled samples.",
+        "After reviewing the masks, tick **I reviewed the states and masks** and click **Prepare preview**. Play the encoded file. Check its size, the text colours and how long the alert stays visible.",
+        "Choose **Save animation** and a new name ending in .gif. To adjust quality, click **Back to shots**, change the settings and prepare another preview."
+      ],
+      "note": "GIF rounds times to hundredths of a second. If frames are too close, use MP4. If the preview exceeds the memory budget, reduce width or frame rate."
+    },
+    "mp4": {
+      "titre": "Export a silent MP4",
+      "intro": "Keep precise timing and check small text after compression.",
+      "etapes": [
+        "In **Export**, select **MP4**. Set the maximum width and frame rate. Start with **Standard** quality.",
+        "Check the states and masks. Click **Prepare preview**. The app encodes and decodes the H.264 video on your computer. Inspect the text, mask edges and timing around the incident.",
+        "For blurry details, click **Back to shots**, try **High** quality and prepare another preview. For a smaller file, try **Compact** or a smaller width.",
+        "Choose **Save animation**, then a new name ending in .mp4. Check playback in the player your recipient uses."
+      ],
+      "note": "The video has no audio track. Dimensions are rounded to even numbers. A strip below the image identifies added time or manual markers."
+    },
+    "dossier-demo": {
+      "titre": "Attach a demo to a ticket",
+      "intro": "Package the animation, three stills and two documents that readers can open without Capture-Craft.",
+      "etapes": [
+        "Select an incident with a distinct state before and after it. Review all three in **Sequence**. Return to **Short demo** and inspect the masks.",
+        "In **Export**, choose GIF or MP4 and prepare the preview. After reviewing it, click **Export full folder**. Select a parent folder that does not already contain a `demo-courte` folder.",
+        "Open `ticket.md` to see the incident or `README.md` for the three steps. Compare source and playback times. Added clicks are identified.",
+        "Send both documents together with `01.png`, `02.png`, `03.png` and `demo.gif` or `demo.mp4`. Links are relative. The PNG files come from the decoded animation."
+      ],
+      "note": "If the button is unavailable, choose an incident with two distinct neighbours or save the animation alone. Existing files are never replaced."
+    },
+    "direct": {
+      "titre": "Present a window live",
+      "intro": "Rehearse with two windows before joining a call.",
+      "etapes": [
+        "In the **Library**, click the screen next to the viewfinder or press **Ctrl + Shift + F8**. If the shortcut is taken, use the button or the library menu.",
+        "Choose **Try with E42**. The transfer is simulated. Click **Open audience window**. Place the two windows side by side. Only your private preview shows the error.",
+        "Click **Floating toolbar** and drag the title bar to move it. **Collapse** keeps the essential controls. **Expand** brings the tools back and **Dock** returns them to the library.",
+        "To use an application, click **Change source**, then **Refresh**. Select a fully visible window. Check the masks before showing its contents."
+      ],
+      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** discards work held in memory. Create a draft or export the demo before you leave."
+    },
+    "dessiner-direct": {
+      "titre": "Draw and return control",
+      "intro": "Annotate the preview while the source app remains usable.",
+      "etapes": [
+        "Draw with **Pen** or **Highlighter**. Drag an **Arrow** towards its target or outline an area with **Rectangle** or **Ellipse**. Choose a colour and width before drawing.",
+        "Choose **Text**, type an instruction and click to place it. Use **Edit last text** to correct your last label. Choose **Number** and click to add a numbered marker.",
+        "Select **Keep**, **2 s**, **5 s** or **10 s**. Check **Keep tool active** to repeat the gesture. Otherwise the **Interact** mode returns after each drawing. Press Esc to return at any time.",
+        "Drag an object with **Move a drawing**. **Undo drawing** removes the last object. **Clear drawings** clears the current view and keeps its masks."
+      ],
+      "note": "Use the actual source window to click in the app. Preview clicks are never forwarded. Keep a step before a timed drawing disappears to preserve it."
+    },
+    "pointer-direct": {
+      "titre": "Point with the laser and magnifier",
+      "intro": "Draw attention to a control without leaving a permanent mark.",
+      "etapes": [
+        "Choose **Laser pointer** and a colour. Move over the preview and click. Try **Trail**, **Halo** and **Click pulse** separately.",
+        "Choose **Spotlight** to dim the surroundings or **Magnifier** to enlarge a detail in place. Move the lens over a mask to check that the pixels stay hidden.",
+        "**Temporary zoom** enlarges the area under the pointer to fill the window. Move outside the preview or press Esc to restore the full frame."
+      ],
+      "note": "On macOS and Windows, **Follow the source pointer** lets you point in the source window while live. On Linux, point on the preview. Record a demo to capture these effects. Editable steps keep the drawings."
+    },
+    "figer-direct": {
+      "titre": "Freeze an alert and switch to a board",
+      "intro": "Keep an error visible while you fix the problem.",
+      "etapes": [
+        "In the E42 simulation, check the mask and click **Show to audience**, then **Freeze for audience**. Click **Retry**. The audience should still see E42.",
+        "Circle the error on the frozen frame. Choose **White**, **Black** or **Grid** and sketch the next steps. The three backgrounds share the same drawings.",
+        "Click **Source**. If you froze the view, the error and circle return. **Resume live view** shows the transfer continuing. Switch back to the board to find your sketch."
+      ],
+      "note": "The source keeps running while the view is frozen. Use **Standby screen** to hide the whole image, including a frozen frame."
+    },
+    "public": {
+      "titre": "Protect the audience window",
+      "intro": "Share only the dedicated window in Teams, Zoom or Meet.",
+      "etapes": [
+        "Keep the private preview, toolbar and **Capture-Craft · Audience** clear of the source. In the meeting, choose **Capture-Craft · Audience** as the only shared window. Keep your desktop, controls and source private.",
+        "In the private preview, click **Opaque mask** and drag a rectangle over each sensitive detail. Use **Remove last mask** to try again. Check **I checked the frame and masks** and click **Show to audience**.",
+        "Use **Standby screen** before opening another folder or scrolling through private content. Click **Review masks** and check the frame again before resuming.",
+        "If the source is covered, moved or lost, uncover it and select it again. Grant screen capture permission if needed. The Confidential profile prevents live presentations. Sharing rules may also block a frame."
+      ],
+      "note": "Masks stay fixed. Information can appear elsewhere. Sharing your entire desktop would also expose the preview. Capture-Craft does not start a meeting."
+    },
+    "etapes-direct": {
+      "titre": "Keep steps or record a presentation",
+      "intro": "Turn an explanation into an editable draft or an animated demo.",
+      "etapes": [
+        "Click **Keep step** at key moments. Click its number to pause the audience view and review this copy. Move a drawing, correct text and enter a **Caption**. **Show source** returns to the presentation.",
+        "Enter the **Guide title** and click **Create draft**. Find the private copy in **Guides and versions**. Masks are baked into the pixels. Drawings remain editable.",
+        "Click **Record demo** while live. Draw, freeze a frame or switch to the board. Click **Stop recording** or put the audience on standby to end the recording. The limit is 30 seconds without sound.",
+        "Click **Open in Short demo**. Review the images, check the masks and export a GIF or MP4. With a distinct state on either side of the incident, the complete folder adds three PNGs, a ticket and a guide."
+      ],
+      "note": "The recording moves to Short demo. Save it before closing that workspace. **Replace demo** starts a new recording and discards the previous one."
+    },
+    "rogner": {
+      "titre": "Zoom and crop",
+      "intro": "Magnify the view for pixel-level work, then choose the part to export.",
+      "etapes": [
+        "In the editor, click the percentage and choose **100%** to see individual pixels. Pinch to zoom around the pointer. Hold **Shift** while scrolling to move horizontally.",
+        "Press **X**. Drag the handles or the centre, or fine-tune the position with the arrows. The outside area dims.",
+        "Press **Enter** and choose **Fit** to check the image. Reopen the crop tool and keep the whole image to restore the edges."
+      ],
+      "note": "Cropping stays editable in the private document. To conceal a secret in the shared image, apply a mask too."
+    },
+    "raccourcir": {
+      "titre": "Shorten a screenshot",
+      "intro": "Remove unneeded sections from a long page or a wide table.",
+      "etapes": [
+        "Open **Shorten** from the editor’s output menu, with **⌘ K** or **Ctrl K**, or by right-clicking a library selection.",
+        "Choose **Rows** or **Columns** and drag over the source. Hatching marks the parts to remove. Adjust the handles or enter pixel values. Hold **Alt** to suspend snapping.",
+        "Choose **Keep** to select useful passages. They retain their original order. If you select both rows and columns, only their intersections remain.",
+        "Under **Style**, choose **Presentation** for a subtle join, **Documentation** for a visible break or **Evidence** to mark every omission. Compare **Source** and **Result**."
+      ],
+      "note": "Evidence uses original coordinates. The end pixel is excluded. It indicates edits and does not certify authenticity."
+    },
+    "passages": {
+      "titre": "Condense a log or a table",
+      "intro": "Keep the context around an error or the references needed to read the figures.",
+      "etapes": [
+        "In **Suggestions**, review **Gaps and repetitions**. Tick only the bands you wish to remove, then choose **Apply selection**.",
+        "Choose **Recognise text** and open **Log**. Set the number of lines before and after each alert. Nearby passages merge. Select the passages to keep.",
+        "In **Table**, select the headers, totals or reference column to preserve. Adjust their boundaries under **Keep visible** in **Cut**."
+      ],
+      "note": "Suggestions depend on visible content. Gaps can be found without text recognition. Check the result, particularly for tables with multi-level headings."
+    },
+    "variantes-extraits": {
+      "titre": "Save extracts and check magnifiers",
+      "intro": "Prepare several variants from one saved document.",
+      "etapes": [
+        "Name an extract and choose **Duplicate**. Edit the copy and check any clipped or removed annotations. Masks remain opaque.",
+        "If a magnifier shows an omitted area, choose **Keep source areas** or **Remove magnifiers**. If the area lies outside the crop, review the crop in the editor.",
+        "Choose **Project** and **Save project**. To recover the extracts and their history, open the same capture followed by the project. **Undo** and **Redo** remain available."
+      ],
+      "note": "Keep the private project with its exact source. If the document changes, review the anchors on the new capture."
+    },
+    "modele-extrait": {
+      "titre": "Reuse cuts across a batch",
+      "intro": "Apply a template to new captures and review each result before sharing.",
+      "etapes": [
+        "Under **Project**, choose **Save as template**. Open a new capture or select several in the library, then choose **Shorten** and **Apply template**.",
+        "Step through the batch. If an anchor is ambiguous, choose **Adjust manually** and redraw the bands. Open **Result** and approve each extract.",
+        "Copy an extract or export a PNG, send it to Studio or create a Markdown guide. The guide includes every extract of the active capture. A batch uses the active extract of each capture."
+      ],
+      "note": "For automated checks, see `ccraft aide raccourcir`. Each new batch needs its own confirmation. Shorten is unavailable in confidential mode and the command does not apply editor profile settings."
+    },
+    "themes": {
+      "titre": "Arrows, shadows and themes",
+      "intro": "Keep a consistent style across captures without setting each tool up again.",
+      "etapes": [
+        "Open the arrow style menu. Try a curved arrow to avoid a label and move its tip to the button.",
+        "Set colour and thickness, then try a drop shadow to lift the arrow off the background. Set text and rectangle styles independently.",
+        "Save the set under a name in **Theme**, then recall it on a second capture. Rename or remove it in settings."
+      ],
+      "note": "Shadows are available for shapes, text and stamps. Masks, magnifiers and highlighters keep their own rendering."
+    },
+    "assembler": {
+      "titre": "Join and frame two images",
+      "intro": "Place two screens side by side to illustrate a process or show a before and after.",
+      "etapes": [
+        "Open the first capture. Drag the second from the drawer or file manager to the edge where it should go.",
+        "Wait for the correct edge to light up, then drop. Undo to change sides. Turn on rulers, drag out a guide and enable snapping to align annotations.",
+        "Choose **Frame** with **B** and adjust the presentation. Copy the result and inspect both images and their masks."
+      ],
+      "note": "Return a guide to its ruler to remove it. Guides help with placement and stay out of the illustration."
+    },
+    "barre": {
+      "titre": "Move the annotation toolbar",
+      "intro": "Clear the area you need to mark, even at the edge of a window.",
+      "etapes": [
+        "Draw a narrow region. Locate the toolbar that adapts to the available space and the selection handles.",
+        "Move the toolbar to the other side. In full screen, choose a different edge.",
+        "Hold **Space** to peek underneath the controls. Release it to bring the tools back."
+      ],
+      "note": "Dragging while holding Space also moves the selection."
+    },
+    "profils": {
+      "titre": "Customise a profile",
+      "intro": "Keep the right tools and styles ready for a ticket or a document.",
+      "etapes": [
+        "Outside a text field, switch profiles with **J** or **Shift + J**. Try a red arrow in **Ticket** and a blue one in **Documentation**.",
+        "Duplicate a profile and rename it. Drag tools or move them with the ordering buttons. A tool removed from the bar still works via its letter.",
+        "Link the copy to a capture preset. Trigger the preset to check the profile and tool order."
+      ],
+      "note": "Switching profiles preserves existing annotations. Resetting the original profile leaves your copy intact."
+    },
+    "objets": {
+      "titre": "Organise objects and groups",
+      "intro": "Find an annotation on a busy image and align several elements.",
+      "etapes": [
+        "In the **Documentation** workspace, filter by name or content. Choose a callout, edit its name and text, then apply.",
+        "Use the lock to prevent accidental edits and the eye to hide an object in the output. Masks have a separate list and their location markers stay out of exports.",
+        "Use **Shift + click** to select several objects, then group them. Set stacking order and align groups. Select at least three items for equal gaps."
+      ],
+      "note": "An object hidden with the eye remains in the private document. Use a mask to remove information from the pixels."
+    },
+    "espaces": {
+      "titre": "Commands, panels and focus mode",
+      "intro": "Adapt the editor to your display and find commands without browsing menus.",
+      "etapes": [
+        "Open **Actions** with **⌘ K** or **Ctrl K**. Type “fit”, move with the arrows and press **Enter**. Unavailable commands are identified.",
+        "Below the tools, choose Express, Documentation, Confidential, Comparison, Studio or Custom. Use the title to switch panels and **•••** to dock at the bottom or on either side. Resize as needed.",
+        "Press **F10** to work without panels, then **Escape** to restore your selection and zoom. On some Macs, use **Fn + F10**."
+      ],
+      "note": "Reset affects the current workspace on this display. The confidential layout alone does not activate the protection profile."
+    },
+    "masques": {
+      "titre": "Redact sensitive information",
+      "intro": "Remove names, tokens and contact details from an image before sharing it.",
+      "etapes": [
+        "In the editor press **M** and start assisted masking. Local recognition suggests areas such as emails, IP addresses and numbers. Select the relevant suggestions and apply them.",
+        "Finish by hand. Pick a suitable shape and cover the entire secret with a solid opaque mask, including a margin. Look for repetitions in titles, tabs and notifications.",
+        "Export the PNG, open it at 100% and check the edges. Send only this flattened image. Keep the editable document and originals folder private."
+      ],
+      "note": "Detection can miss a value. Pixelation can leave a short string recognisable. Prefer a solid fill."
+    },
+    "filigrane": {
+      "titre": "Add a watermark",
+      "intro": "Sign saved images while keeping clipboard copies clean for internal use.",
+      "etapes": [
+        "Open **Watermark** in settings. Enter up to five lines of text, pick a PNG logo or combine both.",
+        "Adjust size, placement and opacity. Check that the outline and lettering remain legible on both light and dark backgrounds.",
+        "Enable the watermark on save, on copy or both. Compare a pasted image with the exported file."
+      ],
+      "note": "Dragging transfers the saved file. The watermark is applied at output and leaves the original intact."
+    },
+    "controle": {
+      "titre": "Check before sharing",
+      "intro": "Inspect the exact image that will go to each destination.",
+      "etapes": [
+        "Open the pre-share checks in the profile. For a ticket, try blocking pixelation.",
+        "Open the preview with **⌘ Shift P** or **Ctrl Shift P**. Compare clipboard and PNG file output. Check the watermark and warnings, then legibility at 320, 640, 960 pixels and 100%.",
+        "Replace flagged areas with solid masks and recheck before copying, dragging or exporting. If recognition failed, review the entire image manually."
+      ],
+      "note": "Yellow markers and preview size leave the PNG unchanged. A blocking alert also prevents drag and drop."
+    },
+    "confidentiel": {
+      "titre": "Work in memory",
+      "intro": "Limit local traces when a capture must stay out of the library.",
+      "etapes": [
+        "Activate the **Confidential profile** before capturing. Check the active profile indicator even if the protection panel is already visible.",
+        "Annotate and mask private details. Review the output. Changing workspace or profile does not remove protection from the current capture.",
+        "Discard the capture to keep nothing, or explicitly copy or export a PNG. Tools requiring private storage may be unavailable."
+      ],
+      "note": "The exported file and clipboard leave the protected session. Remember that your system may keep a history or sync the clipboard."
+    },
+    "texte": {
+      "titre": "Copy text or read a QR code",
+      "intro": "Pick up a passage from the screen without typing an address by hand.",
+      "etapes": [
+        "Start capture and press **T** before drawing the region. Enclose the text or a single QR code.",
+        "Release to copy the recognised lines. Hold **Shift** on release to join them. The result card lets you copy the other format.",
+        "Paste into a text editor. Check digits, accents and the destination of a link before opening it."
+      ],
+      "note": "Optical character recognition (OCR) runs locally. On Linux, install Tesseract with the language data you need."
+    },
+    "extraits": {
+      "titre": "Collect OCR excerpts",
+      "intro": "Pick words from several protected images and arrange them in reading order.",
+      "etapes": [
+        "In the editor search for “extract” with **⌘ K** or **Ctrl K**. In the library, select captures and choose **Extract** from the context menu.",
+        "Drag from the first to the last word or draw a region. Add the selection to your excerpts, then add another capture to continue.",
+        "Reorder the passages and copy the excerpts. To correct batch output instead, switch to **Text** and apply your correction."
+      ],
+      "note": "The rectangle includes each word it touches in full. Direct excerpts retain the original reading even after a batch correction."
+    },
+    "tableaux": {
+      "titre": "Extract a table to Excel",
+      "intro": "Turn a screenshot into reviewable cells before creating an XLSX, CSV or TSV file.",
+      "etapes": [
+        "Open **Extract** and choose **Table**. Check rows spanning columns and blank cells. C1 and C2 are column markers.",
+        "Click a cell to inspect its magnified source. Split merged cells before changing columns. Correct the value and apply.",
+        "Go through the warnings and exclude stray rows. Check totals in the preview. Export to XLSX to keep merged cells or use CSV or TSV for text exchange."
+      ],
+      "note": "In text formats, cells covered by a merge stay blank. Verify numbers even if there is no warning."
+    },
+    "donnees": {
+      "titre": "Read code, logs and links",
+      "intro": "Choose the right view for an error trace in **Extract**.",
+      "etapes": [
+        "In **Code**, check estimated indentation, quotes and symbols. Adjust the language before copying the Markdown block.",
+        "In **Logs**, match the timestamp, level, correlation ID and message. Lines without time or level continue the preceding entry.",
+        "In **Data**, select a URL, IP address, path, UUID, ticket reference or colour. Copy only the verified value."
+      ],
+      "note": "The tool does not run code or open links. Remove secrets from logs before forwarding them."
+    },
+    "lot": {
+      "titre": "Extract a batch with a template",
+      "intro": "Locate the same field on multiple invoices even when a banner moves the total.",
+      "etapes": [
+        "Select captures and open **Extract** then **Template**. Add a named field and choose its type. Keep **Text** for references starting with zero.",
+        "Select a stable label such as “Total due” and specify where the value lies relative to this anchor. Test on the batch.",
+        "Step through warnings, check source images, then correct or exclude uncertain cases. Verify the row count before exporting."
+      ],
+      "note": "Retesting the template recalculates results. The command line requires Tesseract and language data even on Mac and Windows."
+    },
+    "collections": {
+      "titre": "Search and create a collection",
+      "intro": "Gather screenshots for an incident while leaving the destination for new captures unchanged.",
+      "etapes": [
+        "Choose a project to browse. Check the destination for new captures separately. Switch between grid, list and timeline. **Space** opens preview, the arrows move between results and **Escape** returns to the selection.",
+        "Use the organising controls to apply a common tag or favourite. Add a note to one capture. In filters, combine the project, words and tags you need.",
+        "Name and save the collection. If results appear incomplete, rebuild the index from **•••**."
+      ],
+      "note": "OCR can find a masked word in the original. Saved searches stay private. Deleting a collection keeps the images."
+    },
+    "classement-auto": {
+      "titre": "Simulate an organisation rule",
+      "intro": "Tag new captures from a particular application, for example Terminal.",
+      "etapes": [
+        "Filter by app and select a few results. In the organising panel, choose a tag or destination project.",
+        "Create a rule from these criteria. Simulate it and review the summary before activation. Check conflicts with other rules and manual corrections.",
+        "Enable it and take a sample capture. For a text-based criterion, simulate again after recognition finishes."
+      ],
+      "note": "Manual corrections take precedence. Incompatible actions block automatic filing. Titles and notes are excluded from the rule."
+    },
+    "piles": {
+      "titre": "Compare duplicates and make a stack",
+      "intro": "Group variations of a screen while preserving each capture.",
+      "etapes": [
+        "Under **•••**, open similar images and choose a reference capture or PNG file.",
+        "Compare matches, particularly bursts. Inspect small differences before treating two images as equivalent.",
+        "Select the future cover first, then the remaining members. Create a stack. Expand it before selecting multiple members."
+      ],
+      "note": "An action on the cover affects that image alone. A search may surface an individual member."
+    },
+    "nettoyage": {
+      "titre": "Check usage before cleanup",
+      "intro": "Find images still used in a guide or presentation.",
+      "etapes": [
+        "Under **•••**, open versions and usage. Review linked documents. After changing a mask, check items marked for review.",
+        "Request the storage summary. Check every file and project, including originals. Known uses or uncertain checks protect the capture.",
+        "Confirm only items you no longer need. If cleanup stops, run the summary again before continuing. The commands below read the specified library."
+      ],
+      "note": "Replace RACINE with the library path. External uses can be missing. Reported size does not predict freed space and the trash can still contain private data."
+    },
+    "mode-operatoire": {
+      "titre": "Export a step-by-step guide",
+      "intro": "Turn a sequence of captures into a Markdown folder anyone can read without Capture-Craft.",
+      "etapes": [
+        "In the library, hold **⌘** or **Ctrl** to select several captures. **Shift + click** selects a continuous range.",
+        "Right-click and choose the step-by-step guide export. Give it a title and write one instruction per image. Reorder with the arrows and remove unnecessary steps.",
+        "Check redactions and export to an unused folder. Open `README.md` and check its images. Share the entire folder to keep relative links working."
+      ],
+      "note": "Captures start in chronological order. Moving a step also moves its caption."
+    },
+    "revisions": {
+      "titre": "Save and approve a guide",
+      "intro": "Keep a private draft and distribute a reviewed revision.",
+      "etapes": [
+        "In the guide export, duplicate a step if one image should appear twice. Save a draft.",
+        "Reopen it from guides and versions. Filter to outstanding items and use **F6**. Review redactions, approve steps and check the title, captions and order in preview.",
+        "Create the approved version and export it. To regenerate it, run these commands from the private folder containing its `guide.json`."
+      ],
+      "note": "An unapproved draft returns code 3 without creating a reading folder. Keep source material and history private."
+    },
+    "actualiser": {
+      "titre": "Refresh images and Markdown",
+      "intro": "Update a procedure after an interface change without losing text edits.",
+      "etapes": [
+        "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. A standalone PNG has no editable objects.",
+        "In the draft, refresh the series. Pause if needed and revisit skipped steps. Relink the source if its identity is uncertain.",
+        "Reconcile the edited README with the new guide. Compare captions, manual additions and image links. Resolve conflicts before creating the revision."
+      ],
+      "note": "If the README changes after preview, review it again before exporting."
+    },
+    "procedure": {
+      "titre": "Record a procedure",
+      "intro": "Turn clicks and drags into steps you can edit before sharing.",
+      "etapes": [
+        "In guides and versions, choose to record a procedure. Authorise only the intended window, or start with library images and mark gestures manually.",
+        "Click, then drag. Pause before sensitive forms. If the window is covered, moved or changes scale, check the target before resuming.",
+        "Stop recording. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
+      ],
+      "note": "Capture options depend on permissions. On Hyprland, use on-demand capture when offered or provide the images yourself."
+    },
+    "parcours": {
+      "titre": "Plan for different outcomes",
+      "intro": "Guide the reader according to what appears after each action.",
+      "etapes": [
+        "Attach an expected result image to a step. Compare it with the starting image and exclude variable areas such as a clock.",
+        "Add concrete choices such as “File ready” and “Access denied”. Link the latter to a troubleshooting step.",
+        "Provide a way back or an exit. Follow each branch in preview and repair broken links after deleting steps."
+      ],
+      "note": "Check Markdown separately if people will also read the guide outside the interactive reader."
+    },
+    "lecteur": {
+      "titre": "Follow a guide step by step",
+      "intro": "Read an approved version at your own pace and resume where you left off.",
+      "etapes": [
+        "Open the approved revision in the reader. Navigate with the arrows, choose the branch matching your screen and skip optional steps if needed.",
+        "Pause and reopen the same revision to resume. Reading alone requires no screen capture permission.",
+        "To check an on-screen result, select the window and trigger a capture. If it moved, select it again."
+      ],
+      "note": "The comparison reports a possible match. You always perform the action yourself in the target window."
+    },
+    "illustration": {
+      "titre": "Simplify a capture and make an SVG",
+      "intro": "Replace distracting details with shapes to highlight a button or route.",
+      "etapes": [
+        "In the simplification tool compare with the protected capture. Run detection and accept only useful shapes.",
+        "Group and move shapes, choose a palette and approve. In a guide, apply the style to the series and exclude steps that need their own appearance.",
+        "For a standalone SVG, use a plain background and verify element compatibility. Export and inspect the file in an SVG viewer."
+      ],
+      "note": "A magnifier can prevent vector output. Keep masks in place and use raster output if the illustration relies on pixels."
+    },
+    "traduire": {
+      "titre": "Translate a guide",
+      "intro": "Localise a revision without overwriting captions in other languages.",
+      "etapes": [
+        "Save the revision and open language versions in the walkthrough. Choose the target language.",
+        "Enter translations. Inspect instructions, captions and images, especially phrases that wrap onto two lines.",
+        "Approve each language and compare the exported folders. After an edit, revisit any approvals flagged for review."
+      ],
+      "note": "Editing a local caption affects only its variant. Changing a shared instruction can require review in several languages."
+    },
+    "maquette": {
+      "titre": "Retouch a copy",
+      "intro": "Illustrate a proposed interface change while preserving the original observation.",
+      "etapes": [
+        "In the editor output menu, choose to retouch a copy. Compare **Observed** and **Proposed**. Draw a region in the proposal or detect components.",
+        "Click a component or hold **Alt** to target its group. Duplicate with **⌘ D** or **Ctrl D**. Move with arrows and resize with **Alt**.",
+        "Change text or use the eraser. Inspect the reconstructed background and overlaps, especially on gradients. Name the variant and save a private copy."
+      ],
+      "note": "The eraser estimates the background. Use a real mask for sensitive data. To resume, open the capture first and then the mockup."
+    },
+    "ticket": {
+      "titre": "Prepare a correction ticket",
+      "intro": "Explain what you observed and what you want changed.",
+      "etapes": [
+        "In the mockup, select a variant, write the ticket and inspect masks on both renders. Approve this version of the proposal.",
+        "Create the local ticket. Open both PNGs and ensure each role is clear before sending any attachments.",
+        "When the fix arrives, load the new capture as the delivery and compare it with the proposal. If needed, revise the variant to clarify your request."
+      ],
+      "note": "Editing the source or variant requires fresh approval. Keep private projects out of the ticket."
+    },
+    "studio": {
+      "titre": "Compose a presentation",
+      "intro": "Build a presentation visual from one or more protected screenshots.",
+      "etapes": [
+        "Open the presentation Studio from the editor or right-click multiple library captures. Add a page in the composition panel and pick a format.",
+        "In the brand settings, set background, colours, type and spacing. Choose a layout such as a grid or a comparison.",
+        "In elements, combine titles, images and magnified details. Extend selection with **Shift**, move with arrows and resize with **Alt**. Check cropping at actual size."
+      ],
+      "note": "Projects link to captures. Missing or changed sources suspend affected visuals. A mask over a target prevents magnification."
+    },
+    "variantes": {
+      "titre": "Adapt formats and languages",
+      "intro": "Produce six visuals from three formats and two languages.",
+      "etapes": [
+        "In composition, add landscape, square and portrait, then both languages. Enter local text and mark only genuinely shared content as common.",
+        "Switch to portrait. If a title overflows, adjust line breaks or size in this variant. Restore shared placement to remove an exception.",
+        "Check the batch and export. To reuse the layout, create a template without content and reopen it before sharing."
+      ],
+      "note": "A template removes private images and text. A saved project keeps its links and should stay private. The command below reuses unchanged outputs."
+    },
+    "mesurer": {
+      "titre": "Measure a distance or angle",
+      "intro": "Distinguish physical pixels from logical units on a high-density display.",
+      "etapes": [
+        "Press **M** during selection or open **Measure** from the editor output menu. Draw from A to B. For an angle, move C around vertex A.",
+        "Adjust the active point with the arrows. **Shift** multiplies the step by ten and **Alt** suspends snapping. Confirm the system and calibrate density.",
+        "Check with 24 pixels. At 2× you should see 12 units, at 1.5× you should see 16. Keep the dimensions you need and return to the editor to apply them."
+      ],
+      "note": "If density is uncertain, use pixels. Zoom does not change the measurement. In the editor, M alone selects the mask tool."
+    },
+    "contraste": {
+      "titre": "Check contrast",
+      "intro": "Test text legibility using the colours actually captured.",
+      "etapes": [
+        "In **Measure**, sample text and background on two flat areas. Check the number of pixels included. Masked pixels are excluded.",
+        "Open **Contrast** and specify the text category. Compare the ratio with the AA and AAA thresholds shown for that case.",
+        "Switch between vision simulations and return to the original. If the background varies, repeat at the least legible spot."
+      ],
+      "note": "As a check, compare #767676 on white for normal text. The result reaches AA but falls short of AAA."
+    },
+    "charte": {
+      "titre": "Replay design rules",
+      "intro": "Apply the same criteria across systems while accounting for their different scales.",
+      "etapes": [
+        "In **Measure**, open the rules file. Confirm the source platform of each view and its pixels per logical unit.",
+        "Check a known colour or distance. Review results and uncertain cases before saving the review in a new folder.",
+        "For automation, substitute your paths and densities in this example. Compare the resulting diagrams by platform."
+      ],
+      "note": "The Confidential profile prevents saving the review. A rule without a reliable measurement needs manual review."
+    },
+    "comparer": {
+      "titre": "Compare two captures",
+      "intro": "Locate a change between two annotated renders.",
+      "etapes": [
+        "In the library, select two images with **⌘** or **Ctrl** and click, then choose **Compare**. Check the side order and masks on each image.",
+        "Move the divider with left and right arrows. Try the overlay, zoom with the wheel and navigate changed regions with up and down.",
+        "Set a strict region for a button and exclude the clock. Remove overlaps before drawing a conclusion, then export the report under a new name."
+      ],
+      "note": "Masks on the left do not protect the right. Areas excluded from calculations can remain visible in the report."
+    },
+    "tests": {
+      "titre": "Replay a visual test",
+      "intro": "Keep a reference to detect regressions between releases.",
+      "etapes": [
+        "In visual tests, name and save the reference together with comparison regions and tolerances. The Confidential profile prevents saving this test.",
+        "Replay on a selection or recapture the region on its original display. If that display is missing, verify the new target first.",
+        "Reopen the test in history. Examine differences before confirming a replacement. The previous reference remains available."
+      ],
+      "note": "In the folder containing the practice images from “Check a button’s displacement”, the command below creates a report and returns code 3 for the detected regression. Choose an unused report name."
+    },
+    "epingler": {
+      "titre": "Keep an image on screen",
+      "intro": "Keep a detail in view while working in another application.",
+      "etapes": [
+        "Choose **Pin** on the thumbnail. You can also pin a file or the clipboard from the app icon menu.",
+        "Drag to move and scroll to resize. Hold **Option** or **Alt** while scrolling to adjust opacity.",
+        "Right-click to change corners, border and shadow. Lock the pin to click through it. On an unlocked pin, double-click to annotate or press **Escape** to close."
+      ],
+      "note": "Before pinning on a shared display, check everything that will be visible."
+    },
+    "epingles": {
+      "titre": "Pin a detail and follow a window",
+      "intro": "Overlay references on an application to check placement.",
+      "etapes": [
+        "Open **Actions** with **⌘ K** or **Ctrl K** and find the visual review tool. Draw a rectangle, name a group and pin the selection.",
+        "Enable the floating bar. Try the divider, edges and alternating views. Switch back to **Image** to move the pin. Save the group to restore its placement and zoom later.",
+        "Refresh the window list and choose a target. If tracking pauses, check its identity. Taking a capture requires a separate action."
+      ],
+      "note": "Pins retain the flattened pixels from their creation. If you add a mask later, close and recreate old pins. A restored group needs to be attached again."
+    },
+    "recette": {
+      "titre": "Check a button’s displacement",
+      "intro": "In this exercise the window moved 24 px and the button moved 36 px. Measure the 12 px difference left after alignment.",
+      "etapes": [
+        "Download the three sample images. Open the reference in the editor. Use **⌘ K** or **Ctrl K** to find Pins and visual review. Open the delivered image as the observation.",
+        "Choose automatic alignment. In regions, enter x = 40, y = 224, width = 520, height = 60. Choose the geometric rule with a tolerance of 2 px and add it.",
+        "Run the check. The 12 px local difference exceeds tolerance. Save this check, open the corrected image as the observation and check again. The result should now pass and identify a correction."
+      ],
+      "note": "If alignment is unverified, select two distinctive corners A and B at least 16 px apart outside the check regions. Both must indicate the same shift within ±48 px on each axis."
+    },
+    "regles": {
+      "titre": "Choose review rules",
+      "intro": "Decide what may change in each non-overlapping region of the reference.",
+      "etapes": [
+        "For pixel equality, use the strict rule with identical densities. For a colour tolerance, choose the chromatic rule and set a maximum difference per RGBA channel.",
+        "Choose geometric to check edges, dynamic for variable content in a fixed frame, or mobile to allow movement without changing size or content.",
+        "Ignore a clock. Use a confidential region over every possible location of a secret. Inspect the common area and uncertain results."
+      ],
+      "note": "Ignored regions remain visible in evidence. Confidential regions are covered by a solid fill. Check both images after alignment."
+    },
+    "preuves": {
+      "titre": "Export evidence and replay a check",
+      "intro": "Attach a reproducible finding to a ticket while keeping the working project private.",
+      "etapes": [
+        "After checking, open the evidence view. Inspect the reference, aligned observation and differences. Copy the ticket and review the text before sending.",
+        "Export evidence to a new folder. Inspect the three PNGs, `controle.json` and `ticket.md`. Save the check to keep a local history.",
+        "Reopen the same reference. From results, reuse its rules and check a new observation to distinguish a correction from a regression."
+      ],
+      "note": "Changing the capture or criteria invalidates the current evidence. Nothing is sent automatically. The Confidential profile prevents using this tool."
+    },
+    "depannage": {
+      "titre": "Troubleshoot common problems",
+      "intro": "Isolate the problem before changing several settings at once.",
+      "etapes": [
+        "**The shortcut does nothing.** Try the app icon menu. If capture works, release the system shortcut and retry from the welcome window.",
+        "**Capture is unavailable.** On Mac, check screen recording permission, then restart. On Linux, check Hyprland and grim. On other desktops, open a PNG in the editor to continue.",
+        "**Text is missing or incorrect.** Select a tighter region, enlarge text at the source and capture again. On Linux, check Tesseract and language data."
+      ],
+      "note": "When requesting help, include the version, system, shortcut and what appears on screen. Reproduce the problem with fictional data."
+    },
+    "retina": {
+      "titre": "Size Retina captures for messaging",
+      "intro": "If a pasted image appears too large, check how the receiving app interprets display density.",
+      "etapes": [
+        "Copy a capture into the target application. Compare the displayed size with the original window.",
+        "In capture settings, enable reduction of high-density captures to 1×. Copy the same image again and compare.",
+        "Disable the option to deliver all pixels, for example for detail review or printing."
+      ],
+      "note": "The editor retains the original resolution. The setting affects outgoing images and leaves previously sent copies unchanged."
+    },
+    "numeros": {
+      "titre": "Number steps in an image",
+      "intro": "Show the order in which to use form controls.",
+      "etapes": [
+        "In the editor press **N** for the number tool. Set its size, colour and round or square shape.",
+        "Click beside each control in sequence. The number advances with every click. To continue a series on another capture, enter the next number in the field.",
+        "To correct a marker, press **V** for selection, then move it or edit its value. Make sure each number leaves the label visible."
+      ],
+      "note": "Placed a step in the wrong spot? Undo with **⌘ Z** or **Ctrl Z** to reuse its number."
+    },
+    "tampons": {
+      "titre": "Make a stamp from a capture",
+      "intro": "Reuse an icon or button like a sticker in your illustrations.",
+      "etapes": [
+        "Press **I** to open stamps. Choose an icon, a pre-made stamp or the option to cut out part of the capture.",
+        "For a new stamp, outline the object with a plain margin around it. Adjust tolerance while watching the transparency grid and add the result to your stamps.",
+        "Click to place it at its original size or drag to scale proportionally. Adjust opacity under **Style**."
+      ],
+      "note": "The placed drawing travels with the document. A “Confidential” stamp is a visual label. Redact private information separately."
+    },
+    "projets": {
+      "titre": "Organise captures by project",
+      "intro": "Separate work for two clients and choose where future captures go.",
+      "etapes": [
+        "Open projects from the app icon menu and create a project. Pick a name such as “Client A” that does not resemble a month, then press **Enter**.",
+        "Check the active project in the library sidebar. Make a sample capture. To move an image, close it in the editor and use the move command in its context menu.",
+        "Choose no project to return to the default monthly folders. To reactivate a project, set it as the destination for new captures."
+      ],
+      "note": "Move images from the library so originals, annotations and search data follow. Check the contents before sharing a folder."
+    },
+    "reperes": {
+      "titre": "Place and check a mask with ccraft",
+      "intro": "Use a working grid to check annotation coordinates in a JSON document.",
+      "etapes": [
+        "Start in a private folder with the document associated with your image. **ccraft aide document** describes the format read by your executable. Keep a copy before editing.",
+        "Create a grid with **reperer**, read the coordinates and adjust the annotation in the document. Replace the four example numbers with the position and size of the region to check.",
+        "Inspect the enlarged detail. Once the mask covers the text and its edges, use **rendre** to render the final PNG. Open it one last time before sharing."
+      ],
+      "note": "A grid made from a source image can expose all original data. Keep grids, JSON and originals out of the delivery folder."
+    },
+    "clavier": {
+      "titre": "Shortcuts by context",
+      "intro": "A letter can change meaning between selection and editing. First check whether you have already drawn a region.",
+      "etapes": [
+        "**Start selection.** Use ⇧ ⌘ 4 on macOS or Print Screen on Windows and Linux. Before drawing, **F** selects a display, **W** a window, **L** the last region, **T** text and **C** a colour.",
+        "**On the frozen screen.** Once you have drawn the region, press **F** for an arrow, **M** for a mask or **N** for a number. Press **Enter** to copy and file, or **⌘ S** or **Ctrl S** to file without copying.",
+        "**In the editor.** Use **V** to select, **X** to crop, **⌘ Z** or **Ctrl Z** to undo and **⌘ E** or **Ctrl E** to export. The editor article lists all sixteen tools.",
+        "**In the library.** **⌘ F** or **Ctrl F** starts a search. Press **Enter** to reopen a capture. In the editor, **⌘ B** or **Ctrl B** opens the library drawer."
+      ],
+      "note": "When editing text, letters go into the text field. Finish typing before choosing another tool."
+    },
+    "agents": {
+      "titre": "Annotate with a coding assistant",
+      "intro": "The source repository includes a skill for an agent that can run ccraft. Start with a fictional image in a separate working folder.",
+      "etapes": [
+        "Locate `skills/capture-craft` in the source tree. For Claude Code, copy that folder into `~/.claude/skills/` or, on Windows, `%USERPROFILE%\\.claude\\skills\\`. Start a new session.",
+        "Make sure **ccraft aide document** works in the agent’s terminal. If needed, give it the path to the executable.",
+        "Try asking “Circle the Retry button, hide the order number with a solid mask and inspect each mask up close before rendering a PNG.” Check the output file before sharing it."
+      ],
+      "note": "ccraft renders locally. A connected assistant may send images and text it reads to its provider. Review what it can access."
+    }
+  }
+}

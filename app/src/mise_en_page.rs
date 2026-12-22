@@ -611,12 +611,25 @@ fn sur(r: Rect, horizontal: bool) -> (f32, f32) {
     }
 }
 
-/// Les boîtes des annotations choisies, avec leur indice.
-fn boites(annotations: &[Annotation], selection: &[usize]) -> Vec<(usize, Rect)> {
-    selection
-        .iter()
-        .filter_map(|&i| Some((i, annotations.get(i)?.boite()?)))
-        .collect()
+/// Chaque groupe compte pour une seule boîte. Conserver l’ordre pour les ex æquo.
+pub(crate) fn boites(doc: &ccraft_coeur::Document, selection: &[usize]) -> Vec<(Vec<usize>, Rect)> {
+    let mut resultat: Vec<(Vec<usize>, Rect)> = vec![];
+    let mut groupes = std::collections::BTreeMap::new();
+    for &i in selection {
+        let Some(r) = doc.annotations.get(i).and_then(Annotation::boite) else {
+            continue;
+        };
+        if let Some(g) = doc.objets.get(&i).and_then(|o| o.groupe) {
+            let k = *groupes.entry(g).or_insert(resultat.len());
+            if let Some((ids, zone)) = resultat.get_mut(k) {
+                ids.push(i);
+                *zone = union(*zone, r);
+                continue;
+            }
+        }
+        resultat.push((vec![i], r));
+    }
+    resultat
 }
 
 /// Les repères dans un sens : verticaux pour l'alignement horizontal.
@@ -637,14 +650,14 @@ fn reperes_du_sens(reperes: Option<&Reperes>, horizontal: bool) -> Vec<f32> {
 /// Aligne les annotations choisies sur `bord`. Rend chacune déplacée, avec son indice ;
 /// rien si l'alignement n'a pas de quoi se faire — des repères absents.
 pub fn aligner(
-    annotations: &[Annotation],
+    doc: &ccraft_coeur::Document,
     selection: &[usize],
     bord: Bord,
     reference: Reference,
     image: Image,
     reperes: Option<&Reperes>,
 ) -> Vec<(usize, Annotation)> {
-    let boites = boites(annotations, selection);
+    let boites = boites(doc, selection);
     let Some(ensemble) = boites.iter().map(|(_, r)| *r).reduce(union) else {
         return Vec::new();
     };
@@ -672,16 +685,18 @@ pub fn aligner(
     };
     boites
         .into_iter()
-        .filter_map(|(i, r)| {
+        .flat_map(|(ids, r)| {
             let (debut, long) = sur(r, h);
             let d = cible - (debut + long * bord.part());
-            (d.abs() >= 0.05).then(|| {
-                let (dx, dy) = if h { (d, 0.0) } else { (0.0, d) };
-                (
-                    i,
-                    crate::modele::deplacee(&annotations[i], dx, dy, image.dimensions),
-                )
-            })
+            let (dx, dy) = if h { (d, 0.) } else { (0., d) };
+            ids.into_iter()
+                .filter(move |_| d.abs() >= 0.05)
+                .map(move |i| {
+                    (
+                        i,
+                        crate::modele::deplacee(&doc.annotations[i], dx, dy, image.dimensions),
+                    )
+                })
         })
         .collect()
 }
@@ -691,7 +706,7 @@ pub fn aligner(
 /// marges comprises — pour l'image ou les deux repères extrêmes. Avec `ecart`, chacune suit
 /// la précédente à `ecart` pixels, à partir de la première.
 pub fn repartir(
-    annotations: &[Annotation],
+    doc: &ccraft_coeur::Document,
     selection: &[usize],
     axe: Axe,
     ecart: Option<f32>,
@@ -700,7 +715,7 @@ pub fn repartir(
     reperes: Option<&Reperes>,
 ) -> Vec<(usize, Annotation)> {
     let h = axe == Axe::Horizontal;
-    let mut boites = boites(annotations, selection);
+    let mut boites = boites(doc, selection);
     boites.sort_by(|a, b| sur(a.1, h).0.total_cmp(&sur(b.1, h).0));
     let n = boites.len();
     let total: f32 = boites.iter().map(|(_, r)| sur(*r, h).1).sum();
@@ -741,15 +756,17 @@ pub fn repartir(
     };
     let mut ici = depart;
     let mut rendues = Vec::new();
-    for (i, r) in boites {
+    for (ids, r) in boites {
         let (debut, long) = sur(r, h);
         let d = ici - debut;
         if d.abs() >= 0.05 {
             let (dx, dy) = if h { (d, 0.0) } else { (0.0, d) };
-            rendues.push((
-                i,
-                crate::modele::deplacee(&annotations[i], dx, dy, image.dimensions),
-            ));
+            for i in ids {
+                rendues.push((
+                    i,
+                    crate::modele::deplacee(&doc.annotations[i], dx, dy, image.dimensions),
+                ));
+            }
         }
         ici += long + vide;
     }

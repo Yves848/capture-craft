@@ -74,6 +74,9 @@ pub fn lire(image: &ImageRvba, langue: Option<&str>) -> Result<Lu, String> {
 /// Le moteur ne voit que le contenu, le fond uni autour rogné : Vision perd un texte court au
 /// milieu d'une grande zone vide (`cadre_du_texte`).
 pub fn lire_le_texte(image: &ImageRvba, langue: Option<&str>) -> Result<TexteReconnu, String> {
+    if image.largeur() > 2048 || image.hauteur() > 2048 {
+        return Ok(TexteReconnu::ranger(lire_les_mots(image, langue)?));
+    }
     let rognee;
     let a_lire = match cadre_du_texte(image) {
         Some(cadre) => {
@@ -90,6 +93,18 @@ pub fn lire_le_texte(image: &ImageRvba, langue: Option<&str>) -> Result<TexteRec
 /// rogné, comme pour [`lire`] ; les cadres reviennent ensuite à l'image entière. Une image sans
 /// texte rend une liste vide : ce n'est pas un échec, il n'y a rien à proposer.
 pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<LigneLue>, String> {
+    if image.largeur() > 2048 || image.hauteur() > 2048 {
+        let mut index = ccraft_coeur::defilement::Index::default();
+        let zones = ccraft_coeur::defilement::plages(image.largeur(), image.hauteur());
+        if zones.is_empty() {
+            return Err(tr().defilement.budget.into());
+        }
+        for z in zones {
+            let lignes = lire_les_mots(&rogner(image, z)?, langue)?;
+            index.remplacer(z, lignes);
+        }
+        return Ok(index.lignes());
+    }
     let cadre = cadre_du_texte(image);
     let rognee;
     let a_lire = match cadre {

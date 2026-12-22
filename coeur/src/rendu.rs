@@ -178,7 +178,6 @@ impl OrigineChargee {
     }
 }
 
-#[cfg(test)]
 pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRvba, Erreur> {
     rendre_avec(
         document,
@@ -186,6 +185,52 @@ pub(crate) fn rendre(document: &Document, origine: &ImageRvba) -> Result<ImageRv
         |cadre, largeur, hauteur| Entour::preparer(cadre, largeur, hauteur).map(Arc::new),
         None,
     )
+}
+
+/// Compose une vue temporaire en mémoire, sans fabriquer de fichier origine.
+/// Les occultations du direct ont déjà détruit les pixels sensibles.
+pub fn annoter_direct(image: &ImageRvba, annotations: &[Annotation]) -> Result<ImageRvba, Erreur> {
+    for a in annotations {
+        a.valider(image.largeur(), image.hauteur())
+            .map_err(Erreur::DocumentInvalide)?;
+    }
+    let mut toile = vers_toile(image)?;
+    peindre_annotations(&mut toile, annotations)?;
+    depuis_toile(&toile, image)
+}
+
+fn peindre_annotations(toile: &mut Pixmap, annotations: &[Annotation]) -> Result<(), Erreur> {
+    // La même toile, sans le voile des projecteurs : celle que lisent les loupes qui le
+    // suivent, pour que le détail qu'elles agrandissent reste net — une loupe met en avant,
+    // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
+    // ce qui suit le voile s'y dessine aussi, masques compris : ce qu'un masque y détruit,
+    // une loupe ne le lit pas davantage.
+    let mut sans_voile: Option<Pixmap> = None;
+    for (i, annotation) in annotations.iter().enumerate() {
+        let en_dire = |raison: String| {
+            Erreur::DocumentInvalide(format!(
+                "annotation n° {} ({}) : {raison}",
+                i + 1,
+                annotation.nom()
+            ))
+        };
+        let projecteur = matches!(annotation, Annotation::Projecteur { .. });
+        if projecteur
+            && sans_voile.is_none()
+            && annotations[i..]
+                .iter()
+                .any(|a| matches!(a, Annotation::Loupe { .. }))
+        {
+            sans_voile = Some(toile.clone());
+        }
+        dessiner(toile, sans_voile.as_ref(), annotations, i).map_err(en_dire)?;
+        if let Some(sans_voile) = &mut sans_voile
+            && !projecteur
+        {
+            dessiner(sans_voile, None, annotations, i).map_err(en_dire)?;
+        }
+    }
+    Ok(())
 }
 
 /// Le rendu, l'entour du cadre venant de `entour` : préparé à chaque fois, ou gardé d'un
@@ -206,37 +251,16 @@ fn rendre_avec(
     }
 
     let mut toile = vers_toile(origine)?;
-    // La même toile, sans le voile des projecteurs : celle que lisent les loupes qui le
-    // suivent, pour que le détail qu'elles agrandissent reste net — une loupe met en avant,
-    // comme un projecteur. Tenue seulement quand une loupe suit le premier projecteur. Tout
-    // ce qui suit le voile s'y dessine aussi, masques compris : ce qu'un masque y détruit,
-    // une loupe ne le lit pas davantage.
-    let annotations = &document.annotations;
-    let mut sans_voile: Option<Pixmap> = None;
-    for (i, annotation) in annotations.iter().enumerate() {
-        let en_dire = |raison: String| {
-            Erreur::DocumentInvalide(format!(
-                "annotation n° {} ({}) : {raison}",
-                i + 1,
-                annotation.nom()
-            ))
-        };
-        let projecteur = matches!(annotation, Annotation::Projecteur { .. });
-        if projecteur
-            && sans_voile.is_none()
-            && annotations[i..]
-                .iter()
-                .any(|a| matches!(a, Annotation::Loupe { .. }))
-        {
-            sans_voile = Some(toile.clone());
-        }
-        dessiner(&mut toile, sans_voile.as_ref(), annotations, i).map_err(en_dire)?;
-        if let Some(sans_voile) = &mut sans_voile
-            && !projecteur
-        {
-            dessiner(sans_voile, None, annotations, i).map_err(en_dire)?;
+    if let Some(illustration) = &document.illustration {
+        illustration.peindre(&mut toile, document);
+    }
+    for cote in &document.cotes {
+        let traits = cote.annotations(document.zone_gardee());
+        for i in 0..traits.len() {
+            dessiner(&mut toile, None, &traits, i).map_err(Erreur::DocumentInvalide)?;
         }
     }
+    peindre_annotations(&mut toile, document.annotations_visibles().as_ref())?;
     let annotee = depuis_toile(&toile, origine)?;
     // Le rognage découpe l'image annotée et masquée : ce qu'une loupe ou une pixelisation
     // lisait hors de ce qui reste, elle l'a lu. Le filigrane et le cadre viennent après, sur
@@ -988,6 +1012,9 @@ mod tests {
             annotations,
             cadre: None,
             rognage: None,
+            illustration: None,
+            cotes: vec![],
+            objets: Default::default(),
             reperes: None,
         }
     }

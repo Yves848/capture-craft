@@ -28,6 +28,22 @@ premiers essais ; sous Linux, elle demande Hyprland, celui d'Omarchy par exemple
 Voir aussi la [description du projet](DESCRIPTION.md) et le
 [journal des décisions](docs/adr/README.md).
 
+Pour [extraire du texte, des tableaux et des données](docs/extraction.md),
+ouvre **Extraire** depuis l’éditeur ou la bibliothèque. Deux commandes fictives
+et leur modèle permettent de tester le traitement par lots.
+
+En essai, [Saisir l’instant](docs/instant.md) permet de retrouver une alerte
+dans les dernières secondes d’une session et d’en préparer un ticket illustré.
+Ouvre le viseur de la bibliothèque pour essayer une simulation locale.
+
+Avec [Démo courte](docs/demo-courte.md), en essai, transforme la série en
+GIF ou MP4 silencieux. Le scénario E42 permet d’essayer le guidage, le suivi
+d’un nom masqué et l’export du dossier complet sans filmer le bureau.
+
+Pour expliquer une manipulation, ouvre [Montrer en direct](docs/montrer-en-direct.md)
+dans la bibliothèque. Cet atelier en essai sépare ton aperçu de la fenêtre
+**Public** et permet de garder des étapes rééditables ou une démo annotée.
+
 ## Ligne de commande
 
 ```sh
@@ -42,7 +58,9 @@ forme sous laquelle une capture sort de l'outil. `--filigrane CONFIGURATION.json
 filigrane d'une configuration : voir [le format de la configuration](docs/format-configuration.md). Les annotations s'écrivent à la main dans
 le document, en attendant l'éditeur : voir [le format du document](docs/format-document.md).
 Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
-si réussi, 1 si refusé, 2 si mal appelée.
+si réussi, 1 si refusé, 2 si mal appelée. [Comparer deux captures](docs/comparaison.md)
+rend aussi le code 3 pour une régression visuelle. Les commandes de
+[révision des guides](docs/guides.md) renvoient 3 quand une intervention est nécessaire.
 
 `reperer` écrit une image de travail quadrillée, chaque ligne marquée de sa coordonnée en
 pixels de l'image — `--zone X,Y,LARGEUR,HAUTEUR` en agrandit une région ; `aide document`

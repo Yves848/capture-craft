@@ -27,6 +27,7 @@
 //! Le cœur ne touche ni aux fichiers ni à l'écran : il travaille sur des octets et des
 //! chaînes. Lire et écrire les fichiers revient à qui l'appelle.
 
+pub mod actualisation;
 mod alea;
 mod assemblage;
 mod base64;
@@ -35,28 +36,41 @@ mod boite;
 mod bulle;
 mod cadre;
 mod chemin;
+pub mod classement;
+pub mod comparaison;
 mod configuration;
 mod couleur;
+pub mod defilement;
 mod detachement;
 mod detourage;
 mod document;
 mod erreur;
 mod etape;
+pub mod extraction;
 mod filigrane;
 mod fleche;
 mod geometrie;
+pub mod guide;
+pub mod illustration;
 mod image;
+pub mod instant;
 mod lecture;
 mod lien;
 mod loupe;
+pub mod maquette;
 mod masquage_assiste;
 mod masque;
+pub mod mesures;
 mod mode_operatoire;
 mod modeles;
 mod ombre;
 mod prereglage;
+mod profils;
 mod projecteur;
+pub mod recette;
 mod rendu;
+pub mod studio;
+pub mod synthese;
 mod tampon;
 mod texte;
 mod theme;
@@ -81,9 +95,9 @@ pub use detachement::Detachee;
 pub use detourage::{Detourage, TOLERANCE_PAR_DEFAUT, decouper, detourer};
 pub use document::{
     Alignement, Annotation, Document, FORMAT, FormeDeBulle, GRAIN_MIN_PIXELISATION,
-    GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, Origine, Provenance, Queue,
-    REPERES_MAX, ROTATION_MAX, Reperes, Silhouette, TAILLE_MAX_TEXTE, Trace, VERSION, ZoneMasque,
-    empreinte_sha256,
+    GROSSISSEMENT_MAX, GROSSISSEMENT_MIN, GenreMasque, Lien, ObjetAnnotation, Objets, Origine,
+    Provenance, Queue, REPERES_MAX, ROTATION_MAX, Reperes, Silhouette, TAILLE_MAX_TEXTE, Trace,
+    VERSION, ZoneMasque, empreinte_sha256,
 };
 pub use erreur::Erreur;
 pub use etape::FormeEtape;
@@ -106,6 +120,9 @@ pub use modeles::{ENCREURS, Encreur, Tampon, encreur, icones, standards};
 pub use prereglage::{
     Accord, Actions, FONCTION_MAX, LETTRES_STABLES, ModeDeCapture, Modificateur, NOM_MAX,
     PREREGLAGES_MAX, Prereglage, Touche, verifier as verifier_les_prereglages,
+};
+pub use profils::{
+    CONFIDENTIEL, Outil, OuvertureApercu, PROFILS_MAX, Profil, Profils, ReglesPartage,
 };
 pub use rendu::{Aplatie, OrigineChargee, aplatir, aplatir_avec};
 pub use tampon::{

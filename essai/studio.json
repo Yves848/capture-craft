@@ -1,0 +1,253 @@
+{
+  "format": "capture-craft/studio",
+  "version": 1,
+  "actuel": {
+    "projet": "local",
+    "nom": "relance",
+    "modele": "libre",
+    "revision_modele": 1,
+    "charte": {
+      "nom": "studio",
+      "revision": 1,
+      "police": "Inter",
+      "couleurs": [
+        "#dbe8f8",
+        "#a5c3e8",
+        "#13233f",
+        "#f8faff",
+        "#3464ce"
+      ],
+      "fond": "texture",
+      "titre": 56,
+      "legende": 28,
+      "marge": 64,
+      "ecart": 34,
+      "minimum": 14,
+      "coins": 20,
+      "bord": 7,
+      "ombre": 22,
+      "logos": []
+    },
+    "ressources": [
+      {
+        "id": 2,
+        "usage": "capture",
+        "chemin": "studio-fr.png",
+        "empreinte": "5eea6e8b0b1fd35bf950b0032bbd9aa430649b0dfc4ae325279ef37cfeff09bc",
+        "langue": "fr"
+      },
+      {
+        "id": 3,
+        "usage": "capture",
+        "chemin": "studio-en.png",
+        "empreinte": "6d81a5e7bdd2d2725b66e0554a84d1fc4759c751f9b514b651755cba2ea4a2b0",
+        "langue": "en"
+      }
+    ],
+    "communs": [],
+    "pages": [
+      {
+        "id": 1,
+        "disposition": "grille",
+        "blocs": [
+          {
+            "id": 4,
+            "nature": "capture",
+            "cadre": {
+              "x": 1000,
+              "y": 1200,
+              "largeur": 8000,
+              "hauteur": 7600
+            },
+            "visible": true,
+            "verrou": false,
+            "groupe": null,
+            "decor": "navigateur",
+            "barre": true,
+            "adresse": "exemple.test",
+            "remplir": false,
+            "teinte": null,
+            "corps": null,
+            "contenus": [
+              {
+                "langue": "fr",
+                "ressource": 2,
+                "texte": "",
+                "alternatif": "",
+                "cible": null,
+                "confirme": true
+              },
+              {
+                "langue": "en",
+                "ressource": 3,
+                "texte": "",
+                "alternatif": "",
+                "cible": null,
+                "confirme": true
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "nature": "titre",
+            "cadre": {
+              "x": 1000,
+              "y": 1200,
+              "largeur": 8000,
+              "hauteur": 7600
+            },
+            "visible": true,
+            "verrou": false,
+            "groupe": null,
+            "decor": "aucun",
+            "barre": true,
+            "adresse": "",
+            "remplir": false,
+            "teinte": null,
+            "corps": null,
+            "contenus": [
+              {
+                "langue": "fr",
+                "ressource": null,
+                "texte": "Réessayer",
+                "alternatif": "",
+                "cible": null,
+                "confirme": true
+              },
+              {
+                "langue": "en",
+                "ressource": null,
+                "texte": "Then send it again",
+                "alternatif": "",
+                "cible": null,
+                "confirme": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "formats": [
+      {
+        "nom": "paysage",
+        "largeur": 1920,
+        "hauteur": 1080,
+        "marge": null,
+        "disposition": null
+      },
+      {
+        "nom": "carre",
+        "largeur": 1080,
+        "hauteur": 1080,
+        "marge": null,
+        "disposition": null
+      },
+      {
+        "nom": "portrait",
+        "largeur": 1080,
+        "hauteur": 1350,
+        "marge": null,
+        "disposition": null
+      }
+    ],
+    "langues": [
+      "fr",
+      "en"
+    ],
+    "variantes": [
+      {
+        "cle": {
+          "page": 1,
+          "format": "portrait",
+          "langue": "en"
+        },
+        "corrections": [
+          {
+            "id": 5,
+            "cadre": {
+              "x": 64,
+              "y": 64,
+              "largeur": 418,
+              "hauteur": 204
+            },
+            "corps": 42,
+            "cible": null,
+            "verrou": false
+          }
+        ],
+        "accord": "b1c7c59d23b24f74d67283cb5862b941adc2b3b4ea8c1e3061922bdf8db110d2",
+        "recu": {
+          "plan": "0360b7bb4088dd25a3a12374ddc3275129da407f5be53e2e8e57e8108149b77a",
+          "png": "733fff7d64b542d97d2ceaab6a8a5b15fa70d45cd5c50e8fb05cd2aa313b337e"
+        }
+      },
+      {
+        "cle": {
+          "page": 1,
+          "format": "paysage",
+          "langue": "fr"
+        },
+        "corrections": [],
+        "accord": "4c73470a2a50eb610e67faa76611de4380e10081cf2be2bc4fc9304c32f6d222",
+        "recu": {
+          "plan": "9ca5748f638b59d608eb343f52ac1e9c0ee2f1ef9cb403ca2759cf9211dd5e9d",
+          "png": "7f66ec5ce1a7a0a99449ae7f932e414f1948a8e470e1df5adf9aba189a1330cc"
+        }
+      },
+      {
+        "cle": {
+          "page": 1,
+          "format": "paysage",
+          "langue": "en"
+        },
+        "corrections": [],
+        "accord": "5a0e8f0e4e4a4ec8b2c251f2796a6dd222dcdb438a29ba3cb4d02690cf648423",
+        "recu": {
+          "plan": "800b795cc16fa8493735a1faa6e278e05a26f2c12a66ffe4d288743d74405752",
+          "png": "44d7f48dc14e2748c71061b99b9bac9c05a13c82dad041fb7a96fb01402bd74f"
+        }
+      },
+      {
+        "cle": {
+          "page": 1,
+          "format": "carre",
+          "langue": "fr"
+        },
+        "corrections": [],
+        "accord": "f793e58a5bec7825600782471187400f7850b42c27e9f1a34181feb13d68b643",
+        "recu": {
+          "plan": "a636c1a23f776ea28b6a8a38b034aec5e8100f9b68b0b7e213526cf456c8107c",
+          "png": "5534eca5a978e84fd4aa48c5fd6f54f58fb841b0afc42c01a02709996dfafa55"
+        }
+      },
+      {
+        "cle": {
+          "page": 1,
+          "format": "carre",
+          "langue": "en"
+        },
+        "corrections": [],
+        "accord": "9b394b249269ca41f4d1fb217e8559f29fa3dc21e2b03133244dea1cb330c1e8",
+        "recu": {
+          "plan": "67e3b7cfdb0ca0f6cb08d9137fa93f48ef850959805bf682a81ab327a3e9a2f2",
+          "png": "f1c4b43b2ef2aaad9ca2db75f05a6318c8f157016ab7309094051201801d0da5"
+        }
+      },
+      {
+        "cle": {
+          "page": 1,
+          "format": "portrait",
+          "langue": "fr"
+        },
+        "corrections": [],
+        "accord": "2624c1f8be3ab95cf36e524664fc9a28df30a9ff5f42bd9337cd2aacfffbc78b",
+        "recu": {
+          "plan": "a468da3e836b5efa9d7466668a81bd4c5fc41095db24782b1a9a72663dc7f71d",
+          "png": "beabf4445c5646856d526e43e0875e5d144c73cd87e371cce62e84fcb3f585a9"
+        }
+      }
+    ]
+  },
+  "passe": [],
+  "futur": []
+}

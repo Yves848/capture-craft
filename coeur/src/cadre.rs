@@ -1209,6 +1209,9 @@ mod tests {
             annotations,
             cadre: Some(cadre),
             rognage: None,
+            illustration: None,
+            cotes: vec![],
+            objets: Default::default(),
             reperes: None,
         }
     }

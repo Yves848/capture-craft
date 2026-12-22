@@ -22,6 +22,8 @@ skrifa = { version = "0.50", default-features = false, features = ["std"] }
 # Les codes QR, lus par le cœur sur les trois systèmes — ADR 0039. Sans `image`, qu'il
 # tirerait dans une autre version.
 rqrr = { version = "0.11", default-features = false }
+regex = "1.12"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # Fabrique les codes QR que les essais font relire.

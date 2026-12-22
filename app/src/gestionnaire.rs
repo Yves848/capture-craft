@@ -200,6 +200,14 @@ enum Geste {
     ToutChoisir,
     /// Exporter les captures choisies en mode opératoire (issue #67).
     ModeOperatoire,
+    Recette,
+    Extraire,
+    Raccourcir,
+    Studio,
+    Guides,
+    Instant,
+    Direct,
+    Comparer,
     Copier,
     Glisser,
     Annoter,
@@ -228,7 +236,9 @@ enum Case {
     Capture(usize),
 }
 
+mod classement;
 pub struct Gestionnaire {
+    classement: classement::Panneau,
     ctx: egui::Context,
     forme: Forme,
     /// La fenêtre qui le montre : celle que réveillent la lecture et les aperçus.
@@ -245,7 +255,7 @@ pub struct Gestionnaire {
     focaliser_le_nom: bool,
     corbeille: Box<dyn Corbeille + Send>,
     bibliotheque: Bibliotheque,
-    inventaire: Option<Inventaire>,
+    inventaire: Option<Arc<Inventaire>>,
     /// Le numéro de la lecture montrée, pour savoir quand refaire le filtre.
     lecture_montree: u64,
     lecture: Option<Receiver<Inventaire>>,
@@ -261,6 +271,13 @@ pub struct Gestionnaire {
     choisies: Vec<PathBuf>,
     /// Le dialogue d'export d'un mode opératoire, ouvert.
     mode_operatoire: Option<mode_operatoire::Dialogue>,
+    direct: Option<Box<crate::instant::direct::Presentation>>,
+    instant: Option<crate::instant::Atelier>,
+    pub(crate) recette: Option<crate::recette::Atelier>,
+    synthese: Option<crate::synthese::Atelier>,
+    extraction: Option<crate::extraction::Atelier>,
+    studio: Option<crate::studio::Atelier>,
+    comparaison: Option<crate::comparaison::Comparaison>,
     /// Le dossier où l'on a exporté le dernier : le prochain s'y propose.
     dossier_d_export: Option<PathBuf>,
     /// Le dialogue qui choisit où exporter le mode opératoire, ouvert.
@@ -315,6 +332,7 @@ impl Gestionnaire {
         configuration: Partage,
     ) -> Gestionnaire {
         let mut gestionnaire = Gestionnaire {
+            classement: Default::default(),
             ctx: ctx.clone(),
             forme,
             hote,
@@ -334,6 +352,13 @@ impl Gestionnaire {
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
+            instant: None,
+            direct: None,
+            recette: None,
+            synthese: None,
+            extraction: None,
+            studio: None,
+            comparaison: None,
             dossier_d_export: None,
             choix_du_dossier: None,
             apercus: Apercus::lancer(ctx, hote, apercus::CADRE),
@@ -378,10 +403,32 @@ impl Gestionnaire {
         let racine = self.bibliotheque.racine().to_path_buf();
         let ctx = self.ctx.clone();
         let hote = self.hote;
+        let persister = !self.configuration.profils().confidentiel();
+        let aspect = self.classement.visuel || !self.classement.criteres.couleur.is_empty();
+        let reconstruire = std::mem::take(&mut self.classement.reconstruire);
+        let progression = self.classement.progression.clone();
+        progression.store(0, std::sync::atomic::Ordering::Relaxed);
         let lancee = std::thread::Builder::new()
             .name("lecture-de-la-bibliotheque".into())
             .spawn(move || {
-                let _ = envoi.send(Bibliotheque::a(racine).inventaire());
+                let index = if persister && !reconstruire {
+                    crate::catalogue::Index::lire(&racine)
+                } else {
+                    Default::default()
+                };
+                let inventaire = Bibliotheque::a(racine).parcourir(
+                    Some(index),
+                    persister,
+                    aspect,
+                    |n, total| {
+                        progression
+                            .store(100 * n / total.max(1), std::sync::atomic::Ordering::Relaxed);
+                        if n % 1024 == 0 {
+                            ctx.request_repaint_of(hote);
+                        }
+                    },
+                );
+                let _ = envoi.send(inventaire);
                 ctx.request_repaint_of(hote);
             });
         match lancee {
@@ -391,6 +438,24 @@ impl Gestionnaire {
     }
 
     /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
+    pub(crate) fn actualisation(&mut self) -> Option<&mut crate::actualisation::Actualisation> {
+        self.mode_operatoire.as_mut()?.actualisation()
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+        if let Some(a) = &mut self.recette {
+            return a.demande_de_prise();
+        }
+        if let Some(a) = self.actualisation() {
+            return a.demande_de_prise();
+        }
+        self.comparaison()?.demande_de_prise()
+    }
+
+    pub(crate) fn comparaison(&mut self) -> Option<&mut crate::comparaison::Comparaison> {
+        self.comparaison.as_mut()
+    }
+
     pub fn requetes(&mut self) -> Vec<Requete> {
         std::mem::take(&mut self.requetes)
     }
@@ -489,8 +554,11 @@ impl Gestionnaire {
         {
             self.vue = Vue::Toutes;
         }
-        self.choisies
-            .retain(|choisie| inventaire.captures.iter().any(|f| &f.visible == choisie));
+        if !self.choisies.is_empty() {
+            let noms: std::collections::HashSet<_> =
+                inventaire.captures.iter().map(|f| &f.visible).collect();
+            self.choisies.retain(|choisie| noms.contains(choisie));
+        }
         if let Some(preparee) = &self.preparee
             && !inventaire
                 .captures
@@ -499,7 +567,7 @@ impl Gestionnaire {
         {
             self.preparee = None;
         }
-        self.inventaire = Some(inventaire);
+        self.inventaire = Some(Arc::new(inventaire));
         if std::mem::take(&mut self.relire_ensuite) {
             self.relire();
         }
@@ -515,22 +583,39 @@ impl Gestionnaire {
             && self.filtre.1 == self.lecture_montree
             && self.vue_du_filtre == self.vue
         {
+            if let Some((rangs, selection)) = self.classement.recevoir_filtre() {
+                self.filtre.2 = rangs;
+                self.choisies = selection;
+            }
             return;
         }
-        let rangs = inventaire
-            .captures
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| self.vue.montre(f) && bibliotheque::correspond(f, &self.recherche))
-            .map(|(i, _)| i)
-            .collect::<Vec<_>>();
+        if inventaire.captures.len() >= 5000 {
+            self.classement.lancer_filtre(
+                Arc::clone(inventaire),
+                self.vue.clone(),
+                self.recherche.clone(),
+                std::mem::take(&mut self.choisies),
+                self.ctx.clone(),
+                self.hote,
+            );
+            self.filtre = (self.recherche.clone(), self.lecture_montree, vec![]);
+            self.vue_du_filtre = self.vue.clone();
+            return;
+        }
+        self.classement.oublier_filtre(&mut self.choisies);
+        let rangs = self
+            .classement
+            .filtrer(inventaire, &self.vue, &self.recherche);
         // Une capture que la recherche cache n'est plus choisie : la barre agirait sur une
         // image qu'on ne voit pas — la corbeille surtout, et l'export d'un mode opératoire.
-        self.choisies.retain(|choisie| {
-            rangs
+        if !self.choisies.is_empty() {
+            let visibles: std::collections::HashSet<_> = rangs
                 .iter()
-                .any(|&i| &inventaire.captures[i].visible == choisie)
-        });
+                .map(|&i| &inventaire.captures[i].visible)
+                .collect();
+            self.choisies.retain(|choisie| visibles.contains(choisie));
+        }
+        self.classement.indexer(&rangs, inventaire);
         self.filtre = (self.recherche.clone(), self.lecture_montree, rangs);
         self.vue_du_filtre = self.vue.clone();
     }
@@ -586,7 +671,16 @@ impl Gestionnaire {
             Geste::Basculer(visible) | Geste::Etendre(visible) if self.forme == Forme::Tiroir => {
                 self.choisies = vec![visible];
             }
-            Geste::ToutChoisir | Geste::ModeOperatoire if self.forme == Forme::Tiroir => {}
+            Geste::ToutChoisir
+            | Geste::ModeOperatoire
+            | Geste::Direct
+            | Geste::Instant
+            | Geste::Guides
+            | Geste::Studio
+            | Geste::Recette
+            | Geste::Raccourcir
+            | Geste::Extraire
+                if self.forme == Forme::Tiroir => {}
             Geste::Basculer(visible) => {
                 if let Some(rang) = self.choisies.iter().position(|c| c == &visible) {
                     self.choisies.remove(rang);
@@ -608,7 +702,79 @@ impl Gestionnaire {
                         .collect();
                 }
             }
+            Geste::Direct => self.presenter(),
+            Geste::Instant => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().instant.confidentiel);
+                } else {
+                    self.instant = Some(crate::instant::Atelier::nouveau(&self.configuration));
+                }
+            }
+            Geste::Recette => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().recette.confidentiel)
+                } else if let Some(p) = self.choisies.first() {
+                    let source = |p: &std::path::Path| {
+                        crate::comparaison::Source::fichier(p, &self.configuration)
+                    };
+                    match source(p)
+                        .and_then(|a| Ok((a, self.choisies.get(1).map(|p| source(p)).transpose()?)))
+                    {
+                        Ok((a, b)) => {
+                            let mut v = crate::recette::Atelier::nouveau(a, &self.configuration);
+                            if let Some(b) = b {
+                                v.observer(b)
+                            }
+                            self.recette = Some(v)
+                        }
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Geste::Raccourcir => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().synthese.confidentiel);
+                } else {
+                    match crate::synthese::Atelier::bibliotheque(&self.choisies) {
+                        Ok(a) => self.synthese = Some(a),
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
+            Geste::Extraire => {
+                if self.configuration.profils().confidentiel() {
+                    self.signaler(tr().extraction.confidentiel);
+                } else if let Ok(a) = crate::extraction::Atelier::bibliotheque(&self.choisies) {
+                    self.extraction = Some(a)
+                } else {
+                    self.signaler(tr().extraction.limite)
+                }
+            }
+            Geste::Studio => {
+                match crate::studio::Atelier::bibliotheque(&self.choisies, &self.configuration) {
+                    Ok(s) => self.studio = Some(s),
+                    Err(e) => self.signaler(crate::studio::incident(e)),
+                }
+            }
             Geste::ModeOperatoire => self.ouvrir_le_mode_operatoire(),
+            Geste::Guides => self.mode_operatoire = Some(mode_operatoire::Dialogue::new(vec![])),
+            Geste::Comparer => {
+                if let [a, b] = self.choisies.as_slice() {
+                    let source = |p: &std::path::Path| {
+                        crate::comparaison::Source::fichier(p, &self.configuration)
+                    };
+                    match source(a).and_then(|a| Ok((a, source(b)?))) {
+                        Ok((a, b)) => {
+                            self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+                                a,
+                                b,
+                                &self.configuration,
+                            ))
+                        }
+                        Err(e) => self.signaler(e),
+                    }
+                }
+            }
             Geste::Copier => self.copier(),
             Geste::Glisser => self.glisser(),
             Geste::Annoter => {
@@ -648,9 +814,10 @@ impl Gestionnaire {
     fn preparer(&mut self) -> Option<&Preparee> {
         let fiche = self.fiche_choisie()?.clone();
         let generation = self.configuration.generation();
+        let signature = apercus::signature_protegee(&fiche.visible)?;
         let a_jour = self.preparee.as_ref().is_some_and(|p| {
             p.visible == fiche.visible
-                && p.signature == fiche.signature
+                && p.signature == Some(signature)
                 && p.generation == generation
         });
         if !a_jour {
@@ -660,7 +827,7 @@ impl Gestionnaire {
                     .map_err(|e| e.to_string())?;
                 Ok(Preparee {
                     visible: fiche.visible.clone(),
-                    signature: fiche.signature,
+                    signature: apercus::signature_protegee(&fiche.visible),
                     generation,
                     sortie,
                     apercu,
@@ -691,10 +858,11 @@ impl Gestionnaire {
     fn copier(&mut self) {
         let ctx = self.ctx.clone();
         let tampon = self.configuration.tampon(SortieDeLImage::Copie);
+        let configuration = self.configuration.clone();
         let Some(preparee) = self.preparer() else {
             return;
         };
-        match preparee.sortie.copier(&ctx, &tampon) {
+        match preparee.sortie.copier_controlee(&ctx, &configuration) {
             Ok(texte) => {
                 composants::confirmer(&ctx, composants::cle(COPIE));
                 if tampon.alerte() {
@@ -708,10 +876,15 @@ impl Gestionnaire {
     }
 
     fn glisser(&mut self) {
+        let configuration = self.configuration.clone();
         let ctx = self.ctx.clone();
         let Some(preparee) = self.preparer() else {
             return;
         };
+        if let Err(e) = preparee.sortie.verifier_le_glisser(&configuration) {
+            self.signaler(e);
+            return;
+        }
         // Le glisser-déposer exige un chemin absolu.
         let fichier = std::fs::canonicalize(&preparee.sortie.fichier)
             .unwrap_or_else(|_| preparee.sortie.fichier.clone());
@@ -726,6 +899,18 @@ impl Gestionnaire {
         let Some(fiche) = self.fiche_choisie().cloned() else {
             return;
         };
+        let r = self.bibliotheque.racine();
+        let controle = || -> std::io::Result<bool> {
+            let f = crate::catalogue::Fichiers::de(r, &fiche.visible)?;
+            let reg = crate::catalogue::lire(r)?;
+            Ok(crate::catalogue::bilan(r, &reg, &f)?.bloque || reg.fiches.contains_key(&f.cle))
+        };
+        if self.ouverte.as_ref() == Some(&fiche.visible) || controle().unwrap_or(true) {
+            self.signaler(tr().classement.verrou);
+            self.classement.ouvrir_nettoyage();
+            self.preparer_nettoyage();
+            return;
+        }
         // La suivante dans la grille prend sa place, ou la précédente au bout.
         let rangs = &self.filtre.2;
         let captures = self.inventaire.as_ref().map(|i| &i.captures);
@@ -825,9 +1010,21 @@ impl Gestionnaire {
             .as_ref()
             .map(|i| i.orphelines.clone())
             .unwrap_or_default();
+        let r = self.bibliotheque.racine();
+        let reg = crate::catalogue::lire(r);
         let echecs: Vec<String> = orphelines
             .iter()
-            .filter_map(|f| bibliotheque::jeter(f, self.corbeille.as_ref()).err())
+            .filter_map(|f| {
+                if reg.as_ref().is_err()
+                    || reg
+                        .as_ref()
+                        .is_ok_and(|reg| reg.fiches.contains_key(&f.cle))
+                    || Some(&f.visible) == self.ouverte.as_ref()
+                {
+                    return Some(tr().classement.verrou.into());
+                }
+                bibliotheque::jeter(f, self.corbeille.as_ref()).err()
+            })
             .collect();
         if echecs.is_empty() {
             self.dire(tr().bibliotheque.originaux_a_la_corbeille);
@@ -909,11 +1106,7 @@ impl Gestionnaire {
                     Some(quand) => format!("{titre} · {quand}"),
                     None => titre,
                 };
-                Etape {
-                    fiche: fiche.clone(),
-                    nom,
-                    legende: String::new(),
-                }
+                Etape::nouvelle(fiche.clone(), nom)
             })
             .collect();
         if !etapes.is_empty() {
@@ -951,13 +1144,15 @@ impl Gestionnaire {
             // L'échec est dans le dialogue, qui reste ouvert avec ce qu'on y a tapé.
             Some(Err(_)) | None => {}
         }
-        let issue = dialogue.afficher(ctx, &mut self.apercus);
+        let Some(inventaire) = &self.inventaire else {
+            return;
+        };
+        let issue = dialogue.afficher(ctx, &mut self.apercus, inventaire, &self.configuration);
         self.repondre_au_mode_operatoire(issue);
         let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
         if let Some(((), Some(parent))) = choisi {
-            let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
             if let Some(dialogue) = &mut self.mode_operatoire {
-                dialogue.lancer(parent.clone(), tampon, ctx, self.hote);
+                dialogue.lancer(parent.clone(), self.configuration.clone(), ctx, self.hote);
             }
             self.dossier_d_export = Some(parent);
         }
@@ -1080,6 +1275,12 @@ impl Gestionnaire {
                             .raccourci(Some("↩".into())),
                         chrome::Article::new(Icone::Exporter, tr().mode_operatoire.exporter)
                             .permis(a_exporter),
+                        chrome::Article::new(Icone::Images, tr().comparaison.comparer)
+                            .permis(libre && self.choisies.len() == 2),
+                        chrome::Article::new(Icone::Dossier, tr().mode_operatoire.guides)
+                            .permis(libre && self.inventaire.is_some()),
+                        chrome::Article::new(Icone::Viseur, tr().instant.titre).permis(libre),
+                        chrome::Article::new(Icone::Ecran, tr().direct.titre).permis(libre),
                     ],
                 )),
                 Element::Principal {
@@ -1110,6 +1311,10 @@ impl Gestionnaire {
                 Evenement::Clic { cle: GESTES, index } => gestes.push(match index {
                     0 => Geste::Jeter,
                     1 => Geste::Annoter,
+                    3 => Geste::Comparer,
+                    4 => Geste::Guides,
+                    5 => Geste::Instant,
+                    6 => Geste::Direct,
                     _ => Geste::ModeOperatoire,
                 }),
                 Evenement::Clic { cle: COPIER, .. } => gestes.push(Geste::Copier),
@@ -1335,16 +1540,13 @@ impl Gestionnaire {
             noms.push(projet.to_owned());
             noms.sort_by(|a, b| bibliotheque::ordre_des_projets(a, b));
         }
-        let mut nombres: std::collections::HashMap<Option<&str>, usize> = Default::default();
-        for fiche in &inventaire.captures {
-            *nombres.entry(fiche.projet.as_deref()).or_default() += 1;
-        }
+        let nombres = &inventaire.par_projet;
         let mut rangees = vec![
             (Vue::Toutes, inventaire.captures.len()),
             (Vue::Projet(None), nombres.get(&None).copied().unwrap_or(0)),
         ];
         for nom in noms {
-            let n = nombres.get(&Some(nom.as_str())).copied().unwrap_or(0);
+            let n = nombres.get(&Some(nom.clone())).copied().unwrap_or(0);
             rangees.push((Vue::Projet(Some(nom)), n));
         }
         rangees
@@ -1512,6 +1714,10 @@ impl Gestionnaire {
             );
             return Vec::new();
         };
+        if self.classement.calcul_en_cours() {
+            centre(ui, &j, Icone::Chercher, tr().classement.analyse, "");
+            return Vec::new();
+        }
         if inventaire.captures.is_empty()
             && inventaire.orphelines.is_empty()
             && inventaire.echecs.is_empty()
@@ -1527,6 +1733,21 @@ impl Gestionnaire {
             return Vec::new();
         }
         let sans_recherche = self.recherche.trim().is_empty();
+        if self.filtre.2.is_empty() && self.classement.filtree() {
+            let t = &tr().classement;
+            centre(
+                ui,
+                &j,
+                Icone::Chercher,
+                t.aucun,
+                if self.classement.partiels > 0 {
+                    t.partiels
+                } else {
+                    ""
+                },
+            );
+            return Vec::new();
+        }
         if let Vue::Projet(projet) = &self.vue
             && self.filtre.2.is_empty()
             && sans_recherche
@@ -1573,10 +1794,20 @@ impl Gestionnaire {
         };
         let largeur = ui.available_width();
         let utile = largeur - 2.0 * marge;
-        let colonnes = (((utile + ecart.x) / (TUILE_MIN + ecart.x)).floor() as usize).max(1);
+        let liste = self.classement.vue == classement::VueCatalogue::Liste;
+        let taille = self.classement.taille.unwrap_or(TUILE_MIN);
+        let colonnes = if liste {
+            1
+        } else {
+            (((utile + ecart.x) / (taille + ecart.x)).floor() as usize).max(1)
+        };
         let large = (utile - (colonnes - 1) as f32 * ecart.x) / colonnes as f32;
         // Un nombre entier de points : les images d'une rangée ont toutes la même largeur.
-        let case = taille_de_tuile(large.min(TUILE_MAX).floor(), forme);
+        let case = if liste {
+            Vec2::new(utile, (taille * 0.32).clamp(48., 96.))
+        } else {
+            taille_de_tuile(large.min(taille + 44.).floor(), forme)
+        };
         self.colonnes = colonnes;
 
         // L'avis, en tête : ce qui ne se lit pas, et les originaux sans image visible.
@@ -1614,19 +1845,38 @@ impl Gestionnaire {
             y += hauteur + 8.0;
         }
         let rangs = &self.filtre.2;
-        let mut i = 0;
-        while i < rangs.len() {
+        let cible = self
+            .en_evidence()
+            .and_then(|p| self.classement.positions.get(p))
+            .copied();
+        let ancre = self
+            .classement
+            .ancre
+            .take()
+            .and_then(|p| self.classement.positions.get(&p).copied());
+        let deb = ui.clip_rect().top() - ui.cursor().min.y;
+        let bas = deb + ui.clip_rect().height();
+        let premiere =
+            |v: f32| ((v / (case.y + ecart.y)).floor().max(0.) as usize).saturating_mul(colonnes);
+        for &(i, fin) in &self.classement.sections {
             let mois = &inventaire.captures[rangs[i]].mois;
-            let fin = rangs[i..]
-                .iter()
-                .position(|&r| &inventaire.captures[r].mois != mois)
-                .map_or(rangs.len(), |n| i + n);
             cases.push((
                 Rect::from_min_size(Pos2::new(marge, y), Vec2::new(utile, entete_du_mois)),
                 Case::Mois { mois: mois.clone() },
             ));
             y += entete_du_mois;
-            for (n, &rang) in rangs[i..fin].iter().enumerate() {
+            let debut = (i + premiere(deb - y)).min(fin);
+            let stop = (i + premiere(bas - y) + colonnes).min(fin);
+            for k in (debut..stop)
+                .chain(cible.filter(|&k| {
+                    self.defiler_vers_la_choisie
+                        && (i..fin).contains(&k)
+                        && !(debut..stop).contains(&k)
+                }))
+                .chain(ancre.filter(|&k| (i..fin).contains(&k) && !(debut..stop).contains(&k)))
+            {
+                let rang = rangs[k];
+                let n = k - i;
                 let (ligne, colonne) = (n / colonnes, n % colonnes);
                 let coin = Pos2::new(
                     marge + colonne as f32 * (case.x + ecart.x),
@@ -1636,7 +1886,6 @@ impl Gestionnaire {
             }
             let lignes = (fin - i).div_ceil(colonnes);
             y += lignes as f32 * (case.y + ecart.y);
-            i = fin;
         }
         let (cadre, _) = ui.allocate_exact_size(Vec2::new(largeur, y + marge), Sense::hover());
         let origine = cadre.min.to_vec2();
@@ -1660,27 +1909,44 @@ impl Gestionnaire {
         let defiler = std::mem::take(&mut self.defiler_vers_la_choisie);
         let en_evidence = self.en_evidence().cloned();
         let plusieurs = forme == Forme::Fenetre && self.choisies.len() > 1;
+        let mut premiere_visible = None;
+        let selection: std::collections::HashSet<_> = self.choisies.iter().collect();
         for (rect, quoi) in &cases {
             let rect = rect.translate(origine);
             match quoi {
                 Case::Capture(rang) => {
                     let fiche = &inventaire.captures[*rang];
                     let choisie = match forme {
-                        Forme::Fenetre => self.choisies.contains(&fiche.visible),
+                        Forme::Fenetre => selection.contains(&fiche.visible),
                         Forme::Tiroir => en_evidence.as_ref() == Some(&fiche.visible),
                     };
                     if en_evidence.as_ref() == Some(&fiche.visible) && defiler {
                         ui.scroll_to_rect(rect.expand(ecart.y), None);
+                    } else if ancre.is_some_and(|k| rangs[k] == *rang) {
+                        ui.scroll_to_rect(rect, Some(Align::Min));
                     }
                     if !ui.is_rect_visible(rect) {
                         continue;
                     }
+                    premiere_visible.get_or_insert_with(|| fiche.visible.clone());
                     let apercu = fiche
                         .signature
                         .map(|s| self.apercus.apercu(&fiche.visible, s));
                     let parmi = plusieurs && choisie;
                     gestes.extend(tuile(
-                        ui, &j, ppp, rect, fiche, choisie, parmi, apercu, forme, &projets,
+                        ui,
+                        &j,
+                        ppp,
+                        rect,
+                        fiche,
+                        choisie,
+                        parmi,
+                        apercu,
+                        forme,
+                        &projets,
+                        liste,
+                        inventaire.registre.fiches.get(&fiche.cle),
+                        self.classement.couvertures.get(&fiche.id).copied(),
                     ));
                 }
                 Case::Mois { mois } => {
@@ -1707,7 +1973,20 @@ impl Gestionnaire {
                 }
             }
         }
+        self.classement.premiere = premiere_visible;
         gestes
+    }
+
+    pub(crate) fn presenter(&mut self) {
+        if self.configuration.profils().confidentiel() {
+            self.signaler(tr().direct.confidentiel);
+        } else if let Some(p) = &mut self.direct {
+            p.suspendre();
+        } else if self.instant.is_none() && self.recette.is_none() {
+            self.direct = Some(Box::new(crate::instant::direct::Presentation::nouvelle(
+                &self.configuration,
+            )));
+        }
     }
 
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
@@ -1717,8 +1996,88 @@ impl Gestionnaire {
             self.fermer = true;
         }
         self.suivre_le_disque(&ctx);
+        if let Some(a) = &mut self.instant {
+            if self.fermer
+                || !egui::CentralPanel::default()
+                    .show(ui, |ui| a.afficher(ui, &self.configuration))
+                    .inner
+            {
+                self.instant = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(p) = &mut self.direct {
+            use crate::instant::direct::Suite;
+            let suite = if self.fermer {
+                Suite::Fermer
+            } else {
+                egui::CentralPanel::default()
+                    .show(ui, |ui| p.afficher(ui, &self.configuration))
+                    .inner
+            };
+            match suite {
+                Suite::Fermer => self.direct = None,
+                Suite::Demo(a) => self.instant = Some(*a),
+                Suite::Attendre => return !self.fermer,
+            }
+            ctx.request_repaint();
+            return !self.fermer;
+        }
+        if let Some(a) = &mut self.recette {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.recette = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.configuration.profils().confidentiel() {
+            self.synthese = None;
+        }
+        if let Some(a) = &mut self.synthese {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.synthese = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(v) = &mut self.extraction {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| v.afficher(ui, &self.configuration, None))
+                .inner
+            {
+                self.extraction = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(v) = &mut self.studio {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| v.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.studio = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if let Some(v) = &mut self.comparaison {
+            if !v.afficher(ui, &self.configuration) {
+                self.comparaison = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.rapide(ui) {
+            return !self.fermer;
+        }
         self.clavier(&ctx);
-
         plateforme::fondre_les_barres_de_titre();
         flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
         let tete = self.tete(&ctx);
@@ -1741,6 +2100,7 @@ impl Gestionnaire {
             .show_separator_line(false)
             .frame(Frame::new())
             .show(ui, |ui| self.pied(ui));
+        self.outils_catalogue(ui);
         egui::CentralPanel::default()
             .frame(Frame::new())
             .show(ui, |ui| gestes.extend(self.toile(ui)));
@@ -1774,6 +2134,7 @@ impl Gestionnaire {
             .show_separator_line(false)
             .frame(chrome)
             .show(ui, |ui| self.pied_du_tiroir(ui));
+        self.outils_catalogue(ui);
         egui::CentralPanel::default()
             .frame(chrome)
             .show(ui, |ui| gestes.extend(self.toile(ui)));
@@ -1890,11 +2251,7 @@ fn centre(ui: &mut egui::Ui, j: &Jetons, icone: Icone, titre: &str, phrase: &str
 /// Les captures dont le texte n'est pas encore lu : la recherche ne les trouve pas encore
 /// par lui.
 fn textes_a_lire(inventaire: &Inventaire) -> usize {
-    inventaire
-        .captures
-        .iter()
-        .filter(|f| f.texte_a_lire())
-        .count()
+    inventaire.en_attente
 }
 
 /// Ce qu'on dit sous « Rien ne répond » : sur quoi porte la recherche, et ce qu'elle ne
@@ -2089,6 +2446,9 @@ fn tuile(
     apercu: Option<Apercu<'_>>,
     forme: Forme,
     projets: &[String],
+    liste: bool,
+    suivi: Option<&ccraft_coeur::classement::Suivi>,
+    pile: Option<usize>,
 ) -> Vec<Geste> {
     let mut gestes = Vec::new();
     // L'identifiant porte la forme : la fenêtre et le tiroir peuvent montrer la même
@@ -2103,7 +2463,17 @@ fn tuile(
     let m = apparence::mesures();
     let ppp_ = |v: f32| (v * ppp).round() / ppp;
     let coin = Pos2::new(ppp_(rect.left()), ppp_(rect.top()));
-    let case = Rect::from_min_size(coin, image_de_tuile(rect.width()));
+    let case = Rect::from_min_size(
+        coin,
+        if liste {
+            Vec2::new(
+                (rect.height() * 1.5).min(rect.width() * 0.38),
+                rect.height(),
+            )
+        } else {
+            image_de_tuile(rect.width())
+        },
+    );
     let coins = CornerRadius::same(ARRONDI_DE_TUILE);
     let ombre = Shadow {
         offset: [0, 2],
@@ -2176,8 +2546,37 @@ fn tuile(
 
     // La légende : l'application, et quand ; dans la fenêtre, ce que porte la capture aussi.
     let ctx = ui.ctx().clone();
-    let titre = fiche.application().unwrap_or_else(|| fiche.nom.clone());
-    let haut = case.bottom() + AVANT_LA_LEGENDE;
+    let titre = suivi
+        .map(|s| &s.infos.titre)
+        .filter(|s| !s.is_empty())
+        .cloned()
+        .unwrap_or_else(|| {
+            if liste {
+                fiche.nom.clone()
+            } else {
+                fiche.application().unwrap_or_else(|| fiche.nom.clone())
+            }
+        });
+    let titre = format!(
+        "{}{}{}",
+        if suivi.is_some_and(|s| s.infos.favori) {
+            "★ "
+        } else {
+            ""
+        },
+        titre,
+        pile.map(|n| format!(" ×{n}")).unwrap_or_default()
+    );
+    let case = if liste {
+        Rect::from_min_max(Pos2::new(case.right() + 12., rect.top() + 5.), rect.max)
+    } else {
+        case
+    };
+    let haut = if liste {
+        case.top()
+    } else {
+        case.bottom() + AVANT_LA_LEGENDE
+    };
     let gras = apparence::gras(m.texte);
     // Un document illisible se signale par une icône : la couleur seule ne suffit pas.
     let alerte = fiche.probleme.is_some();
@@ -2190,6 +2589,11 @@ fn tuile(
         (None, Forme::Tiroir) => String::new(),
         (None, _) if !fiche.avec_document => tr().bibliotheque.sans_document.to_owned(),
         (None, _) => fiche.nom.clone(),
+    };
+    let detail = if let Some(p) = &fiche.projet {
+        format!("{p} · {detail}")
+    } else {
+        detail
     };
     let icone = if alerte { 16.0 + 4.0 } else { 0.0 };
     let petite = FontId::proportional(m.petit);
@@ -2264,6 +2668,22 @@ fn tuile(
     }
     reponse.context_menu(|ui| {
         if parmi {
+            if ui.button(tr().recette.titre).clicked() {
+                gestes.push(Geste::Recette);
+                ui.close();
+            }
+            if ui.button(tr().synthese.titre).clicked() {
+                gestes.push(Geste::Raccourcir);
+                ui.close();
+            }
+            if ui.button(tr().extraction.titre).clicked() {
+                gestes.push(Geste::Extraire);
+                ui.close();
+            }
+            if ui.button(tr().studio.titre).clicked() {
+                gestes.push(Geste::Studio);
+                ui.close();
+            }
             if ui.button(tr().mode_operatoire.exporter).clicked() {
                 gestes.push(Geste::ModeOperatoire);
                 ui.close();
@@ -2277,6 +2697,10 @@ fn tuile(
                 Some((nom_du_gestionnaire_de_fichiers(), Geste::Montrer)),
                 None,
                 Some((tr().mode_operatoire.exporter, Geste::ModeOperatoire)),
+                Some((tr().studio.titre, Geste::Studio)),
+                Some((tr().synthese.titre, Geste::Raccourcir)),
+                Some((tr().extraction.titre, Geste::Extraire)),
+                Some((tr().recette.titre, Geste::Recette)),
             ],
             Forme::Tiroir => &[
                 Some((tr().bibliotheque.ouvrir_dans_l_editeur, Geste::Annoter)),
@@ -2900,5 +3324,71 @@ mod tests {
         assert_eq!(partage.projet().as_deref(), Some("Client A"));
         let _ = std::fs::remove_dir_all(&racine);
         let _ = std::fs::remove_dir_all(&configuration);
+    }
+    #[test]
+    fn une_pile_filtree_revele_le_seul_membre_visible_et_oublie_les_autres() {
+        let r = dossier("pile-filtree");
+        let b = Bibliotheque::a(r.clone());
+        let a = ranger(&b, 5, "Terminal");
+        let v = ranger(&b, 6, "Mail");
+        let mut g = Gestionnaire::new(
+            &egui::Context::default(),
+            &r,
+            Partage::depuis(Err(String::new())),
+        );
+        lire(&mut g);
+        g.choisies = vec![a.clone(), v.clone()];
+        let ids: Vec<_> = g.fiches().iter().map(|f| f.id.clone()).collect();
+        crate::catalogue::modifier(&r, |reg| {
+            reg.empiler(&ids);
+            Ok(())
+        })
+        .unwrap();
+        g.relire();
+        lire(&mut g);
+        assert_eq!(g.filtre.2.len(), 1);
+        assert_eq!(g.choisies, vec![v]);
+        g.recherche = "Terminal".into();
+        g.filtrer();
+        assert!(g.choisies.is_empty());
+        g.faire(Geste::ToutChoisir);
+        assert_eq!(g.choisies, vec![a]);
+        assert_eq!(g.configuration.projet(), None);
+        let _ = std::fs::remove_dir_all(&r);
+    }
+    #[test]
+    fn un_lien_cree_apres_le_bilan_suspend_la_corbeille() {
+        use ccraft_coeur::classement::{Lien, Usage};
+        let r = dossier("corbeille-suspendue");
+        let b = Bibliotheque::a(r.clone());
+        let v = ranger(&b, 6, "Terminal");
+        let mut g = Gestionnaire::new(
+            &egui::Context::default(),
+            &r,
+            Partage::depuis(Err(String::new())),
+        );
+        lire(&mut g);
+        let carnet = Carnet::default();
+        g.corbeille = Box::new(carnet.clone());
+        g.choisies = vec![v.clone()];
+        g.preparer_nettoyage();
+        let fichiers = crate::catalogue::Fichiers::de(&r, &v).unwrap();
+        crate::catalogue::rattacher(
+            &r,
+            &fichiers,
+            Usage {
+                document: r.join("guide.json"),
+                lieu: "3".into(),
+                genre: Lien::Guide,
+                version: g.fiches()[0].releve.version.clone(),
+                approuve: None,
+            },
+        )
+        .unwrap();
+        g.confirmer_nettoyage();
+        lire(&mut g);
+        assert!(carnet.jetes().is_empty());
+        assert!(v.is_file());
+        let _ = std::fs::remove_dir_all(&r);
     }
 }
