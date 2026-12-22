@@ -12,7 +12,7 @@
     "guide": {
       "chemin": "guide",
       "titre": "Guide utilisateur · Capture-Craft",
-      "description": "Du premier raccourci aux tests visuels. Retrouvez les gestes, réglages et exemples de Capture-Craft, avec les nouveautés en essai."
+      "description": "Apprenez à capturer une fenêtre, masquer des données, créer une démo et actualiser les illustrations de vos documents avec Capture-Craft."
     },
     "telecharger": {
       "chemin": "telecharger",
@@ -278,21 +278,21 @@
         "r": "Français et anglais : celle du système, ou celle choisie dans ses réglages. Code source ouvert, sous licence MIT ou Apache 2.0, au choix."
       },
       "etat": {
-        "q": "Qu’est-ce qui est fait, à l’essai, prévu ?"
+        "q": "Que puis-je faire avec la version {{config version}} ?"
       }
     },
     "etat": {
-      "fait": {
-        "titre": "Fait",
-        "liste": "<li>Capture d’une zone, d’une fenêtre ou de l’écran entier, sur l’écran figé ; la fenêtre détourée, avec son ombre ; celles de Capture-Craft aussi</li><li>Annotation sur place, sur l’écran figé ; seule la zone est gardée</li><li>Préréglages : un raccourci, un mode, ce qui suit la capture</li><li>Texte reconnu et codes QR, copiés d’un geste</li><li>Capture pour le presse-papiers seulement, sans rien ranger</li><li>Vignettes empilées : copier l’image et son fichier, glisser, annoter, épingler, fermer</li><li>Image épinglée au-dessus des fenêtres</li><li>Captures Retina à leur taille d’écran, ou réduites à 1×</li><li>Capture sous Linux, avec Hyprland</li><li>Éditeur à seize outils sur une rangée, leurs réglages à découvert : l’étape numérotée, le projecteur, la loupe reliée à son détail, le phylactère, le tampon ; flèches classique, standard, élégante, courbe ou double, texte encadré ou en bulle</li><li>Thèmes d’annotation : le style de chaque outil, sous un nom</li><li>Mise en page : poignées, rotation, alignement, règles, repères et grille aimantée</li><li>Recadrage par poignées, l’image entière gardée</li><li>Captures assemblées, bord à bord</li><li>Un cadre posé sur chaque capture, au choix ; un fond dégradé</li><li>Masque en mosaïque, en aplat ou pixelisé, de toute forme</li><li>Masquage assisté : l’image lue, les zones à masquer proposées</li><li>Filigrane, posé à la copie ou à l’enregistrement</li><li>Bibliothèque, en fenêtre et en tiroir dans l’éditeur ; la recherche lit aussi le texte des images</li><li>La même application de nuit sur chaque système</li><li>Mises à jour automatiques, réglables</li><li>Ligne de commande <code>ccraft</code></li>"
+      "capturer": {
+        "titre": "Capturer et annoter",
+        "liste": "<li>Figez une zone, une fenêtre ou tout l’écran pour annoter sur place.</li><li>Capturez une page défilante et exportez-la en PNG ou en PDF.</li><li>Retrouvez une alerte dans les dernières secondes d’une session.</li><li>Extrayez le texte ou un tableau d’une image.</li><li>Comparez deux captures et mesurez les écarts.</li><li>Classez les captures par projet, collection ou étiquette.</li>"
       },
-      "essai": {
-        "titre": "À l’essai",
-        "texte": "Le guide distingue les nouveautés en essai de la version {{config version}}. Elles comprennent notamment la capture défilante, la vérification avant partage et les contrôles visuels."
+      "documenter": {
+        "titre": "Montrer une manipulation",
+        "texte": "Créez un guide pas à pas, une démo en GIF ou en MP4, ou annotez une fenêtre en direct. Après une modification de l’interface, retrouvez les articles Markdown concernés et choisissez ceux à réviser."
       },
-      "prevu": {
-        "titre": "Prévu",
-        "liste": "<li>Retirer une bande au milieu d’une capture</li>"
+      "partager": {
+        "titre": "Partager",
+        "liste": "<li>Masquez les informations privées.</li><li>Recueillez les avis hors ligne.</li><li>Préparez les pièces d’un ticket.</li>"
       }
     },
     "plaque": {
@@ -313,7 +313,7 @@
   },
   "guide": {
     "titre": "Guide utilisateur",
-    "chapeau": "Les fiches « En essai » décrivent des fonctions qui ne sont pas incluses dans la version {{config version}}.",
+    "chapeau": "Version {{config version}} · Recherchez un outil ou choisissez une tâche dans le sommaire.",
     "sommaire": "Sommaire",
     "preparer": {
       "titre": "Configurer la capture",
@@ -507,6 +507,7 @@
     "lienManuel": "Copiez le lien de la fiche",
     "interfaceFr": "Interface en français",
     "fermer": "Fermer",
-    "original": "Image en taille réelle"
+    "original": "Image en taille réelle",
+    "exemples": "Télécharger les fichiers des exercices (ZIP)"
   }
 }

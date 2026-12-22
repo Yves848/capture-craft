@@ -12,7 +12,7 @@
     "guide": {
       "chemin": "guide",
       "titre": "User guide · Capture-Craft",
-      "description": "From your first shortcut to visual tests. Find instructions, settings and examples for Capture-Craft, including features in testing."
+      "description": "Learn how to capture a window, hide sensitive information, make a short demo and update the screenshots in your documentation with Capture-Craft."
     },
     "telecharger": {
       "chemin": "download",
@@ -278,21 +278,21 @@
         "r": "English and French: the system’s language, or the one chosen in its settings. Open source, under the MIT or Apache 2.0 licence, your choice."
       },
       "etat": {
-        "q": "What’s done, being tried, planned?"
+        "q": "What can I do with version {{config version}}?"
       }
     },
     "etat": {
-      "fait": {
-        "titre": "Done",
-        "liste": "<li>Capture of a region, a window or the full screen, on the frozen screen; the window cut out, with its shadow; Capture-Craft’s own windows too</li><li>Annotating in place, on the frozen screen; only the region is kept</li><li>Presets: a shortcut, a mode, what follows the capture</li><li>Recognised text and QR codes, copied in one gesture</li><li>Clipboard-only capture, nothing filed</li><li>Stacked thumbnails: copy the image and its file, drag, annotate, pin, close</li><li>Image pinned above other windows</li><li>Retina captures at their on-screen size, or downscaled to 1×</li><li>Capture on Linux, with Hyprland</li><li>Sixteen-tool editor on one row, settings in plain sight: numbered steps, spotlight, linked magnifier, speech bubble, stamp; classic, standard, fancy, curved or double arrows, boxed or callout text</li><li>Annotation themes: each tool’s style, under one name</li><li>Layout: handles, rotation, alignment, rulers, guides and a snapping grid</li><li>Crop with handles, the whole image kept</li><li>Captures joined edge to edge</li><li>A frame on every capture, if you choose; a gradient backdrop</li><li>Mosaic, solid or pixelated mask, in any shape</li><li>Assisted redaction: the image is read, and areas to mask are suggested</li><li>Watermark, applied on copy or on save</li><li>Library, in its own window and as a drawer in the editor; search reads the text in images too</li><li>The same night-coloured app on every system</li><li>Automatic updates, adjustable</li><li>Command line <code>ccraft</code></li>"
+      "capturer": {
+        "titre": "Capture and annotate",
+        "liste": "<li>Freeze a region, a window or the entire screen and annotate in place.</li><li>Capture a scrolling page and export a PNG or PDF.</li><li>Recover a brief alert from the last seconds of a session.</li><li>Extract text or a table from a screenshot.</li><li>Compare screenshots and measure differences.</li><li>Organize captures by project, collection or tag.</li>"
       },
-      "essai": {
-        "titre": "Being tried",
-        "texte": "The guide marks features in testing separately from version {{config version}}. These include scrolling capture, pre-share checks and visual testing."
+      "documenter": {
+        "titre": "Show how it works",
+        "texte": "Build a step-by-step guide, create a short GIF or MP4, or annotate a window live. When the interface changes, find the Markdown articles using a screenshot and choose which ones to revise."
       },
-      "prevu": {
-        "titre": "Planned",
-        "liste": "<li>Cutting a strip out of the middle of a capture</li>"
+      "partager": {
+        "titre": "Share",
+        "liste": "<li>Hide sensitive information.</li><li>Collect feedback offline.</li><li>Prepare issue attachments.</li>"
       }
     },
     "plaque": {
@@ -313,7 +313,7 @@
   },
   "guide": {
     "titre": "User guide",
-    "chapeau": "Topics marked “In testing” describe features not included in version {{config version}}.",
+    "chapeau": "Version {{config version}} · Search for a tool or choose a task from the contents.",
     "sommaire": "Contents",
     "preparer": {
       "titre": "Set up screen capture",
@@ -507,6 +507,7 @@
     "lienManuel": "Copy the link to this topic",
     "interfaceFr": "French interface",
     "fermer": "Close",
-    "original": "View full-size image"
+    "original": "View full-size image",
+    "exemples": "Download the practice files (ZIP)"
   }
 }

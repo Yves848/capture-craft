@@ -65,7 +65,11 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
    informations visibles avant de copier un écran d’essai. Les trois PNG de
    `actifs/images/exercice/` reproduisent exactement les fichiers fictifs de `essai/recette/`.
 5. Essayer les liens `/fr/guide/#recette`, `/en/guide/#recette` et `/fr/guide/?v=essai`.
-   Vérifier la recherche « geometrique bouton », les deux filtres, le changement de langue,
+   Quand toutes les fiches sont publiées, les filtres de version disparaissent et les anciens
+   liens avec `?v=essai` restent utilisables. Quand des fiches en essai sont ajoutées, vérifier
+   les deux filtres. Pour un exercice qui utilise `essai/`, le champ `"exemples": true` de la
+   fiche propose uniquement ce sous-dossier public au tag de la version. Vérifier le ZIP
+   sur GitLab avant la mise en ligne. Vérifier la recherche « geometrique bouton », le changement de langue,
    l’impression et le retour du navigateur. Sur téléphone, ouvrir le sommaire et agrandir
    une capture. Sans scripts, vérifier qu’on peut encore suivre les renvois.
 

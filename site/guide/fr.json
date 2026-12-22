@@ -906,7 +906,7 @@
       "titre": "Réunir les retours",
       "intro": "Rassemblez les avis de plusieurs personnes tout en conservant les désaccords et les réponses.",
       "etapes": [
-        "Ouvrez **Faire relire**, puis **Ouvrir un dossier privé**. Choisissez le JSON conservé avant l’envoi. Pour un essai, prenez **essai/relecture.json** dans la version testable.",
+        "Ouvrez **Faire relire**, puis **Ouvrir un dossier privé**. Choisissez le JSON conservé avant l’envoi. Pour cet exercice, décompressez les fichiers proposés ci-dessous et ouvrez **essai/relecture.json**.",
         "Dans **Retours**, choisissez **Importer un retour** pour chaque fichier. Essayez **essai/retour.json**. Vous obtenez trois remarques et une réponse. Importez à nouveau ce fichier pour constater que le nombre de nouveaux messages est nul.",
         "Si un fichier est refusé, vérifiez le dossier de départ et sa révision. Un changement de vue, de titre, de légende ou de version peut expliquer le refus. Rouvrez la copie effectivement transmise.",
         "Enregistrez le dossier enrichi sous un nom neuf. Les avis contradictoires restent visibles. Chaque personne choisit librement son nom."
@@ -973,7 +973,7 @@
       "intro": "Un bouton a changé. Retrouvez les pages qui utilisent l’ancienne vue, y compris quand plusieurs articles partagent le même PNG.",
       "etapes": [
         "Dans la bibliothèque, sélectionnez l’ancienne vue puis la correction. Ouvrez **••• → Répercuter une correction**. Sans sélection, les deux vues du billet Paris–Lyon sont déjà chargées.",
-        "Dans **Actualiser les documents**, choisissez **Dossier des documents…** et désignez le dossier commun aux articles et aux images. Pour l’exercice, travaillez dans une copie de **essai/diffusion** fournie avec la version testable.",
+        "Dans **Actualiser les documents**, choisissez **Dossier des documents…** et désignez le dossier commun aux articles et aux images. Pour l’exercice, décompressez les fichiers proposés ci-dessous et travaillez dans une copie du dossier **essai/diffusion**.",
         "Lancez **Rechercher les usages**. Avec **Suivant**, retrouvez achat.md, support.md et la preuve du ticket 84. Vérifiez le document et la ligne de chaque occurrence. Une même page peut apparaître plusieurs fois.",
         "Vérifiez le contexte avant de rattacher une image absente, déplacée, modifiée ou ambiguë. Le même nom ne démontre pas qu’il s’agit de la bonne capture. Les liens connus de la bibliothèque restent consultables séparément."
       ],

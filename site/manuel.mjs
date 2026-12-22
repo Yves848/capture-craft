@@ -60,6 +60,7 @@ export function composerGuide(racine, { langue, dictionnaire, fragments }) {
       <div class="rubrique">${texte(rubriques[g.id])} ${badge(f)}</div>
       <div class="explication">${corps.replace('<h2>', `<h2 id="t-${id}" tabindex="-1">`)}</div>
       ${image ? `<a class="illustration" href="${image}"><img loading="lazy" src="${image}" alt="${texte(fiches[id]?.titre ?? dictionnaire.guide[id].titre)}"><span>{{icone loupe}}{{t manuel.agrandir}}${precision}</span></a>` : ''}
+      ${f.exemples ? '<p><a class="lien-exemples" href="{{config depot}}/-/archive/v{{config version}}/capture-craft-v{{config version}}.zip?path=essai">{{icone dossier}}{{t manuel.exemples}}</a></p>' : ''}
       ${id === 'recette' ? exercice() : ''}
       <aside class="voir"><h3>{{t manuel.voir}}</h3>${f.voir.map(lien).join('')}</aside>
     </article>`;
