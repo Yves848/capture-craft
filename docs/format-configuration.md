@@ -55,7 +55,7 @@ langue qui manque, si.
 | 9 | Le `profil` de flèche effilé ou ouvert dans un thème | 0.13.0 |
 | 10 | Le `profil` de flèche élégant ou chevron dans un thème, ceux des styles de CleanShot ([ADR 0055](adr/0055-les-styles-de-fleche-de-cleanshot-sont-des-reglages-de-l-edi.md)) | 0.14.0 |
 | 11 | L'annotation sur l'écran figé parmi ce qui suit une capture, l'action `sur_l_ecran` ([ADR 0060](adr/0060-l-annotation-se-fait-sur-l-ecran-fige-et-la-capture-n-en-gar.md)) | 0.17.0 |
-| 12 | Les profils d’annotation et le profil d’un préréglage ([ADR 0068](adr/0068-profils-et-barre-adaptative.md)) | Non publié |
+| 12 | Les profils d’annotation et le profil d’un préréglage ([ADR 0068](adr/0068-profils-et-barre-adaptative.md)) | 1.0.0 |
 
 La configuration s'écrit dans **la plus ancienne version qui la contient**, comme le document
 ([ADR 0017](adr/0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md)) : en

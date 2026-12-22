@@ -1,6 +1,6 @@
 # Données d’exemple
 
-Atelier en essai du brainstorm nº 19, issues #243 à #254.
+Depuis la version 1.0.0 · Issues #243 à #254.
 
 Pour expliquer un échec d’envoi, tu veux montrer qui relance le transfert.
 Un rectangle noir suffit dans un ticket d’assistance. Dans un tutoriel, deux

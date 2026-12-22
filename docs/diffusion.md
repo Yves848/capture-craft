@@ -1,4 +1,4 @@
-# Répercuter une correction · en essai
+# Répercuter une correction
 
 Les issues #267 à #278 couvrent le dépôt d’une image protégée, les références
 Markdown, les brouillons de tickets et la révision de plusieurs documents.

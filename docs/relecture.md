@@ -1,6 +1,6 @@
 # Faire relire une capture
 
-Atelier en essai du brainstorm nº 20, issues #255 à #266.
+Depuis la version 1.0.0 · Issues #255 à #266.
 
 Trois fichiers ont des destinataires différents. Conserve le **dossier privé**
 JSON. Donne le **lecteur** HTML aux personnes qui doivent commenter. Elles

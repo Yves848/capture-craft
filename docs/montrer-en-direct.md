@@ -1,6 +1,6 @@
 # Montrer en direct
 
-**En essai** · Issues #228 à #239 · [Démo courte](demo-courte.md)
+Depuis la version 1.0.0 · Issues #228 à #239 · [Démo courte](demo-courte.md)
 
 Tu veux expliquer pourquoi un transfert s’arrête. Garde son message d’erreur
 à l’écran pendant que tu le relances, puis montre la reprise. La bibliothèque

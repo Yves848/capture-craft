@@ -1,14 +1,13 @@
 # Capture-Craft
 
-Outil de capture d'écran (screen-shot) commun à macOs et Windows
+Capture-Craft permet de capturer, annoter et partager des images sur macOS,
+Windows et Linux avec Hyprland. Un raccourci fige les écrans. Trace une zone,
+annote-la et appuie sur Entrée pour la copier et la ranger dans la bibliothèque.
+Tu peux aussi passer par la vignette ou ouvrir l’éditeur pour poursuivre le travail.
 
-Le projet en est à ses débuts. L'application `capture-craft` vit en tâche de fond : un
-raccourci fige les écrans, on trace une zone, on l'annote à sa place sur l'écran figé, et Entrée
-la copie et la range dans la bibliothèque — `Images/Capture-Craft`. Un réglage montre à la place
-une vignette, d'où on la copie, la glisse ou l'annote dans l'éditeur. La bibliothèque a sa fenêtre, où l'on retrouve et cherche ses captures, et
-l'éditeur la porte en tiroir, à gauche. Sous macOS et Windows, cette chaîne attend encore ses
-premiers essais ; sous Linux, elle demande Hyprland, celui d'Omarchy par exemple
-([ADR 0057](docs/adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)).
+[Télécharger Capture-Craft](https://capture-craft.yg-devworks.com/fr/telecharger/) ·
+[Guide utilisateur](https://capture-craft.yg-devworks.com/fr/guide/) ·
+[Notes de version](CHANGELOG.md)
 
 [Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
 [Sous-titres français](docs/presentation/presentation.fr.srt) ·
@@ -32,22 +31,26 @@ Pour [extraire du texte, des tableaux et des données](docs/extraction.md),
 ouvre **Extraire** depuis l’éditeur ou la bibliothèque. Deux commandes fictives
 et leur modèle permettent de tester le traitement par lots.
 
-En essai, [Saisir l’instant](docs/instant.md) permet de retrouver une alerte
+[Saisir l’instant](docs/instant.md) permet de retrouver une alerte
 dans les dernières secondes d’une session et d’en préparer un ticket illustré.
 Ouvre le viseur de la bibliothèque pour essayer une simulation locale.
 
-Avec [Démo courte](docs/demo-courte.md), en essai, transforme la série en
+Avec [Démo courte](docs/demo-courte.md), transforme la série en
 GIF ou MP4 silencieux. Le scénario E42 permet d’essayer le guidage, le suivi
 d’un nom masqué et l’export du dossier complet sans filmer le bureau.
 
 Pour expliquer une manipulation, ouvre [Montrer en direct](docs/montrer-en-direct.md)
-dans la bibliothèque. Cet atelier en essai sépare ton aperçu de la fenêtre
+dans la bibliothèque. Cet atelier sépare ton aperçu de la fenêtre
 **Public** et permet de garder des étapes rééditables ou une démo annotée.
 
 Pour documenter des captures réelles, essaie [Données d’exemple](docs/donnees-exemple.md).
 Remplace les noms et coordonnées dans une sélection, un guide ou une
 démo enregistrée. Sans sélection, l’atelier ouvre un exemple avec deux
 personnes à distinguer et une notification à vérifier.
+
+Pour [faire relire](docs/relecture.md) tes images, prépare un lecteur hors ligne.
+Après validation, [répercute une correction](docs/diffusion.md) sur les articles
+Markdown de ton choix ou prépare un complément de ticket.
 
 ## Ligne de commande
 

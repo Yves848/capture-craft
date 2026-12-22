@@ -1,6 +1,6 @@
 # Démo courte
 
-**En essai** · Issues #216 à #227 · [Saisir l’instant](instant.md)
+Depuis la version 1.0.0 · Issues #216 à #227 · [Saisir l’instant](instant.md)
 
 Une opération a échoué et le message s’est effacé presque aussitôt. Pour le
 montrer à quelqu’un, tu peux conserver le rythme observé ou laisser l’erreur
