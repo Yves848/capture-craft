@@ -8,9 +8,10 @@ pas signés pour être distribués.
 
 ## Éditeur de Capture-Craft
 
-Dans **Réglages → Mises à jour**, vérifie que **Capture-Craft · yg-devworks**
-apparaît au-dessus de la version, en français et en anglais. Sur le Mac,
-vérifie aussi la mention **yg-devworks** dans les informations de l’application.
+Ouvre **Réglages** sur Mac ou **Paramètres** sous Windows et Linux. Dans
+**Mises à jour**, vérifie que **Capture-Craft · yg-devworks** apparaît au-dessus
+de la version, en français et en anglais. Sur le Mac, vérifie aussi la mention
+**yg-devworks** dans les informations de l’application.
 
 ## Répercuter une correction · #267 à #278
 
