@@ -906,7 +906,7 @@
       "titre": "Combine feedback files",
       "intro": "Collect reviews from several people while keeping different opinions and replies.",
       "etapes": [
-        "Open **Request feedback**, then **Open private review**. Choose the JSON file saved before sharing. For a test, use **essai/relecture.json** in the test build.",
+        "Open **Request feedback**, then **Open private review**. Choose the JSON file saved before sharing. For this exercise, unzip the practice files below and open **essai/relecture.json**.",
         "In **Feedback**, choose **Import feedback** for each file. Try **essai/retour.json**. It contains three comments and one reply. Import it again and check that no new messages were added.",
         "If a file is rejected, check the review and revision. A different view, title, caption or version may explain the mismatch. Reopen the private copy that matches the page you sent.",
         "Save the combined review under a new name. Conflicting opinions are preserved. Authors choose their own names."
@@ -973,7 +973,7 @@
       "intro": "A button has changed. Find the pages that show its previous label, even when several articles share one image.",
       "etapes": [
         "In the library, select the old screenshot first, then its correction. Choose **••• → Apply a correction**. With no selection, both views of the Paris–Lyon train ticket are already loaded.",
-        "In **Update documents**, choose **Documents folder…**. Select the folder containing the articles and images. For this exercise, use a copy of **essai/diffusion** from the test build.",
+        "In **Update documents**, choose **Documents folder…**. Select the folder containing the articles and images. For this exercise, unzip the practice files below and work in a copy of the **essai/diffusion** folder.",
         "Select **Find uses**. Choose **Next** to see achat.md, support.md and the evidence for issue 84. Check the document and line for each occurrence. One article can appear more than once.",
         "Check the context before linking a missing, moved, modified or ambiguous image. Its file name alone cannot establish a match. Known library links are available separately."
       ],

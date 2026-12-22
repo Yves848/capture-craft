@@ -209,6 +209,8 @@ test('la version du site est une version publiée', () => {
 test('la page Télécharger mène aux archives de cette version, sous les noms que la publication leur donne', () => {
   const release = `${config.depot}/-/releases/v${config.version}`;
   const attendus = archivesDeLaPublication().map((c) => `${release}/downloads/${c}`);
+  // Archive GitLab du seul dossier d’exemples public, sans les exécutables des jobs privés.
+  const exemples = `${config.depot}/-/archive/v${config.version}/capture-craft-v${config.version}.zip?path=essai`;
   const binaires = /\.(dmg|pkg|zip|exe|msi|msix|appimage|deb|rpm|app|tar\.gz|tgz)(?:[?#]|$)/i;
   for (const langue of config.langues) {
     const page = `${cheminDePage(dictionnaires[langue], langue, 'telecharger')}index.html`;
@@ -220,7 +222,7 @@ test('la page Télécharger mène aux archives de cette version, sous les noms q
   for (const [chemin, html] of pagesHtml) {
     for (const lien of liens(html)) {
       if (lien.includes('/-/releases') && !(lien === release || lien.startsWith(`${release}/`))) fautes.push(`${chemin} → ${lien}`);
-      if (binaires.test(lien) && !attendus.includes(lien)) fautes.push(`${chemin} → ${lien}`);
+      if (binaires.test(lien) && lien !== exemples && !attendus.includes(lien)) fautes.push(`${chemin} → ${lien}`);
     }
   }
   assert.deepEqual(fautes, []);
@@ -403,6 +405,9 @@ test('mêmes fiches, mêmes renvois et même repère de version dans toutes les 
     const badge = '<span class="essai-badge">' + d.manuel.essai + '</span>';
     for (const [i, f] of fiches.entries()) {
       const [, id, version, corps] = articles[i];
+      const exemples = `${config.depot}/-/archive/v${config.version}/capture-craft-v${config.version}.zip?path=essai`;
+      assert.equal(corps.includes(`href="${exemples}"`), !!f.exemples, id);
+      if (JSON.stringify(textes.fiches[id] ?? {}).includes('essai/')) assert.ok(f.exemples, id);
       assert.equal(version, f.essai ? 'essai' : 'stable', id);
       assert.equal(liens[i][2].includes(badge), !!f.essai, id);
       assert.equal(corps.split('<h2')[0].includes(badge), !!f.essai, id);

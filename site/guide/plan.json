@@ -119,7 +119,7 @@
           131,
           132
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "pagination",
@@ -132,7 +132,7 @@
           134,
           135
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "instant",
@@ -147,7 +147,7 @@
           206,
           215
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "rafale",
@@ -159,7 +159,7 @@
         "issues": [
           207
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "declencheur",
@@ -173,7 +173,7 @@
           209,
           210
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "rejouer-instant",
@@ -185,7 +185,7 @@
         "issues": [
           211
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "sequence",
@@ -199,7 +199,7 @@
           213,
           214
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "demo-courte",
@@ -213,7 +213,7 @@
           217,
           218
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "gestes-demo",
@@ -227,7 +227,7 @@
           220,
           221
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "masques-demo",
@@ -240,7 +240,7 @@
           222,
           223
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "gif",
@@ -253,7 +253,7 @@
           224,
           225
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "mp4",
@@ -265,7 +265,7 @@
         "issues": [
           226
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "dossier-demo",
@@ -277,7 +277,7 @@
         "issues": [
           227
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "direct",
@@ -289,7 +289,7 @@
         "issues": [
           228
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "dessiner-direct",
@@ -303,7 +303,7 @@
           230,
           231
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "pointer-direct",
@@ -316,7 +316,7 @@
           232,
           233
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "figer-direct",
@@ -329,7 +329,7 @@
           234,
           235
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "public",
@@ -342,7 +342,7 @@
           236,
           237
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "etapes-direct",
@@ -355,7 +355,7 @@
           238,
           239
         ],
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -398,7 +398,7 @@
           193,
           194
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "passages",
@@ -413,7 +413,7 @@
           198,
           199
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "variantes-extraits",
@@ -427,7 +427,7 @@
           200,
           201
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "modele-extrait",
@@ -440,7 +440,7 @@
           202,
           203
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "themes",
@@ -481,7 +481,7 @@
         "issues": [
           90
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "profils",
@@ -494,7 +494,7 @@
           91,
           92
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "objets",
@@ -507,7 +507,7 @@
           161,
           162
         ],
-        "essai": true,
+        "essai": false,
         "image": "objets"
       },
       {
@@ -524,7 +524,7 @@
           166,
           167
         ],
-        "essai": true,
+        "essai": false,
         "image": "espaces"
       }
     ]
@@ -559,7 +559,7 @@
           94,
           96
         ],
-        "essai": true,
+        "essai": false,
         "image": "controle",
         "langueImage": "fr"
       },
@@ -572,7 +572,7 @@
         "issues": [
           95
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "donnees-exemple",
@@ -585,7 +585,7 @@
           243,
           248
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "remplacements",
@@ -600,7 +600,7 @@
           246,
           250
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "correspondances",
@@ -613,7 +613,7 @@
           247,
           249
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "guide-protege",
@@ -625,7 +625,7 @@
         "issues": [
           251
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "demo-protegee",
@@ -637,7 +637,7 @@
         "issues": [
           252
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "relire-exemples",
@@ -650,7 +650,7 @@
           253,
           254
         ],
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -677,7 +677,7 @@
           168,
           169
         ],
-        "essai": true,
+        "essai": false,
         "image": "extraits"
       },
       {
@@ -691,7 +691,7 @@
           171,
           172
         ],
-        "essai": true,
+        "essai": false,
         "image": "tableaux",
         "langueImage": "fr"
       },
@@ -706,7 +706,7 @@
           174,
           175
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "lot",
@@ -721,7 +721,7 @@
           179
         ],
         "code": "ccraft aide extraction\nccraft extraire verifier commandes --modele extraction.json --langue fr --format xlsx",
-        "essai": true,
+        "essai": false,
         "image": "lot",
         "langueImage": "fr"
       }
@@ -759,7 +759,7 @@
           152,
           153
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "classement-auto",
@@ -771,7 +771,7 @@
           154,
           155
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "piles",
@@ -783,7 +783,7 @@
           156,
           157
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "nettoyage",
@@ -796,7 +796,7 @@
           159
         ],
         "code": "ccraft bibliotheque inventaire RACINE --limite 10\nccraft bibliotheque usages RACINE\nccraft bibliotheque doublons RACINE\nccraft bibliotheque stockage RACINE",
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -825,7 +825,7 @@
           107
         ],
         "code": "ccraft guide analyser guide.json\nccraft guide regenerer guide.json --sortie lecture",
-        "essai": true,
+        "essai": false,
         "image": "revisions",
         "langueImage": "fr"
       },
@@ -841,7 +841,7 @@
           104,
           105
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "procedure",
@@ -854,7 +854,7 @@
           109,
           110
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "parcours",
@@ -866,7 +866,7 @@
           111,
           112
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "lecteur",
@@ -878,7 +878,7 @@
           113,
           114
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "illustration",
@@ -894,7 +894,7 @@
           119
         ],
         "code": "ccraft illustration illustration.json --format svg --sortie dessins",
-        "essai": true,
+        "essai": false,
         "image": "illustration",
         "langueImage": "fr"
       },
@@ -908,7 +908,7 @@
           120,
           121
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "faire-relire",
@@ -921,7 +921,7 @@
           255,
           256
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "lecteur-avis",
@@ -934,7 +934,7 @@
           257,
           258
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "retour-avis",
@@ -947,7 +947,8 @@
           260,
           261
         ],
-        "essai": true
+        "essai": false,
+        "exemples": true
       },
       {
         "id": "decider-avis",
@@ -961,7 +962,7 @@
           262,
           263
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "suivre-avis",
@@ -974,7 +975,8 @@
           264,
           265
         ],
-        "essai": true
+        "essai": false,
+        "exemples": true
       },
       {
         "id": "rapport-avis",
@@ -987,7 +989,7 @@
         "issues": [
           266
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "deposer-image",
@@ -1001,7 +1003,7 @@
           268,
           269
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "joindre-ticket",
@@ -1014,7 +1016,7 @@
           270,
           277
         ],
-        "essai": true,
+        "essai": false,
         "image": "diffusion-ticket"
       },
       {
@@ -1028,8 +1030,9 @@
           271,
           272
         ],
-        "essai": true,
-        "code": "ccraft diffusion examiner essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --details"
+        "essai": false,
+        "code": "ccraft diffusion examiner essai/diffusion/billet.png essai/diffusion/correction.png essai/diffusion --details",
+        "exemples": true
       },
       {
         "id": "legendes-liees",
@@ -1041,7 +1044,7 @@
         "issues": [
           273
         ],
-        "essai": true,
+        "essai": false,
         "image": "diffusion"
       },
       {
@@ -1056,7 +1059,7 @@
           275,
           276
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "retirer-lot",
@@ -1068,7 +1071,7 @@
         "issues": [
           278
         ],
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -1088,7 +1091,7 @@
           124,
           125
         ],
-        "essai": true,
+        "essai": false,
         "image": "maquette",
         "langueImage": "fr"
       },
@@ -1104,7 +1107,7 @@
           128
         ],
         "code": "ccraft maquette ticket maquette.json capture.json --variante 1 --sortie ticket",
-        "essai": true
+        "essai": false
       },
       {
         "id": "studio",
@@ -1118,7 +1121,7 @@
           145,
           146
         ],
-        "essai": true,
+        "essai": false,
         "image": "studio",
         "langueImage": "fr"
       },
@@ -1135,7 +1138,7 @@
           150
         ],
         "code": "ccraft studio exporter studio.json --sortie visuels",
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -1153,7 +1156,7 @@
           136,
           137
         ],
-        "essai": true,
+        "essai": false,
         "image": "mesurer",
         "langueImage": "fr"
       },
@@ -1167,7 +1170,7 @@
           138,
           139
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "charte",
@@ -1181,7 +1184,7 @@
           142
         ],
         "code": "ccraft inspecter regles.json --vue macos 2 mac.json --vue windows 1.5 pc.json --vue linux 1 linux.json --rapport schemas",
-        "essai": true
+        "essai": false
       },
       {
         "id": "comparer",
@@ -1194,7 +1197,7 @@
           98,
           99
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "tests",
@@ -1209,7 +1212,7 @@
           101
         ],
         "code": "ccraft comparer reference.png livraison.png --strict 40,224,520,60 --rapport ecarts.png",
-        "essai": true
+        "essai": false
       }
     ]
   },
@@ -1236,7 +1239,7 @@
           182,
           183
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "recette",
@@ -1250,7 +1253,7 @@
           185,
           186
         ],
-        "essai": true,
+        "essai": false,
         "image": "recette",
         "langueImage": "fr"
       },
@@ -1265,7 +1268,7 @@
           188,
           189
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "preuves",
@@ -1277,7 +1280,7 @@
           190,
           191
         ],
-        "essai": true
+        "essai": false
       }
     ]
   },

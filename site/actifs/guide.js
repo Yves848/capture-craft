@@ -23,6 +23,9 @@
     return { article, lien, nom, extrait, mots: normaliser([nom, groupe, contenu].join(' ')) };
   });
 
+  // Un ancien favori ?v=essai doit encore ouvrir la fiche une fois publiée.
+  const versions = new Set(articles.map(a => a.dataset.version));
+  trouver('.recherche-guide [role="group"]').hidden = versions.size < 2;
   function replier() {
     menu.setAttribute('aria-expanded', 'false');
     trouver('.sommaire').classList.remove('deplie');
@@ -34,6 +37,11 @@
 
   function afficher(deplacement = false) {
     const url = new URL(location.href);
+    const version = url.searchParams.get('v');
+    if (version !== null && (versions.size < 2 || !versions.has(version))) {
+      url.searchParams.delete('v');
+      history.replaceState(null, '', url);
+    }
     const filtre = url.searchParams.get('v') || 'tout';
     const termes = normaliser(recherche.value.trim()).split(/\s+/);
     const selection = sujets.filter(({ article }) => !['essai', 'stable'].includes(filtre) || article.dataset.version === filtre);
