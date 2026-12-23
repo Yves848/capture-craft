@@ -135,7 +135,7 @@
       },
       "e2": {
         "titre": "Draw the region.",
-        "texte": "The dimension label gives the size in real pixels; the loupe shows pixels one by one. Holding <kbd>Space</kbd> moves it without resizing. <kbd>W</kbd> takes a window, <kbd>T</kbd> reads the text."
+        "texte": "The label shows the size in actual pixels. The loupe shows individual pixels. Hold <kbd>Space</kbd> to move the region. Press <kbd>Z</kbd> to draw several regions, <kbd>W</kbd> to capture a window or <kbd>T</kbd> to read text."
       },
       "e3": {
         "titre": "Annotate in place.",
@@ -302,6 +302,8 @@
     "decouvrir": {
       "titre": "What would you like to do?",
       "lire": "Browse the full guide",
+      "multizone": "Capture multiple regions",
+      "montage": "Combine screenshots",
       "annoter": "Annotate a screenshot",
       "proteger": "Hide sensitive details",
       "defilement": "Capture a scrolling page",

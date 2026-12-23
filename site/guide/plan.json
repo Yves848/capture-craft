@@ -75,7 +75,7 @@
           282,
           287
         ],
-        "essai": true,
+        "essai": false,
         "image": "multizone"
       },
       {
@@ -91,7 +91,7 @@
           284,
           285
         ],
-        "essai": true,
+        "essai": false,
         "image": "montage-zones"
       },
       {
@@ -104,7 +104,7 @@
         "issues": [
           288
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "modeles-zones",
@@ -115,7 +115,7 @@
         "issues": [
           289
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "png-zones",
@@ -128,7 +128,7 @@
           286,
           290
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "fenetre",
@@ -467,7 +467,7 @@
           291,
           292
         ],
-        "essai": true,
+        "essai": false,
         "image": "montage-evolutif"
       },
       {
@@ -481,7 +481,7 @@
           293,
           295
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "montage-disposition",
@@ -494,7 +494,7 @@
           296,
           297
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "montage-projet",
@@ -507,7 +507,7 @@
           294,
           298
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "montage-reprise",
@@ -521,7 +521,7 @@
           300,
           301
         ],
-        "essai": true
+        "essai": false
       },
       {
         "id": "montage-png",
@@ -533,7 +533,7 @@
         "issues": [
           302
         ],
-        "essai": true,
+        "essai": false,
         "image": "montage-png"
       },
       {
