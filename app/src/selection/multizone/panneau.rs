@@ -377,6 +377,9 @@ impl Session {
                 (Volet::Modeles, t.modeles),
                 (Volet::Export, t.export),
             ] {
+                if self.retour.is_some() && v == Volet::Export {
+                    continue;
+                }
                 if ui.selectable_label(v == self.volet, nom).clicked() {
                     self.ouvrir(v);
                 }
@@ -413,7 +416,7 @@ impl Session {
                 Err(s) => ui.colored_label(j.erreur, s),
             };
         }
-        if self.controle {
+        if self.controle && self.retour.is_none() {
             ui.label(t.protege);
         }
         if self.volet == Volet::Export && !self.controle {
@@ -452,6 +455,8 @@ impl Session {
                     },
                     if self.a_revoir() {
                         t.revoir
+                    } else if let Some(retour) = self.retour {
+                        retour
                     } else if self.controle {
                         t.controle
                     } else {

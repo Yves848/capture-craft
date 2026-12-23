@@ -6,6 +6,24 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Montage évolutif · #291 à #302
+
+1. Ouvre `essai/capture.json` sur Mac, Windows ou Linux. Avec ⌘ K ou Ctrl K,
+   cherche **Montage évolutif**. Nomme le projet « Incident de commande ».
+2. Passe en **Plateau flottant**, choisis **Capturer** et appuie sur **Z**.
+   Trace deux zones puis **Ajouter au plateau**. Vérifie les trois miniatures.
+   Reviens au montage, déplace une miniature puis essaie Alt + flèche haut.
+3. Légende un extrait, duplique-le et recadre la copie. Dessine un masque
+   puis une flèche. Compare les dispositions et les repères en mode **Libre**
+   avec et sans Alt. Essaie **Annuler** puis **Rétablir**.
+4. Avec **Reprendre cet extrait**, change une des zones. Vérifie le masque,
+   corrige la flèche sur la nouvelle vue et confirme. Restaure une version
+   précédente et vérifie que les autres miniatures restent identiques.
+5. Enregistre le projet privé sous un nouveau nom, puis rouvre-le. Vérifie
+   le contrôle obligatoire dans **Aperçu du PNG**, y compris après une
+   modification. Compare le PNG et les fichiers séparés. Essaie aussi le
+   profil Confidentiel, qui doit empêcher la copie et l’écriture.
+
 ## Capture multizone · #279 à #290
 
 1. Sur Mac, Windows ou Linux avec Hyprland, ouvre `essai/capture.json` dans

@@ -363,6 +363,10 @@ fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DerniereZone {
+    // Réservée au projet de montage. Ne pas copier le titre dans les autres
+    // formats qui mémorisent seulement des coordonnées.
+    #[serde(skip)]
+    pub(crate) fenetre: Option<(String, String)>,
     nom: String,
     cadre: Option<[f64; 4]>,
     image: [u32; 2],
@@ -372,11 +376,43 @@ pub struct DerniereZone {
 impl DerniereZone {
     pub fn de(fige: &EcranFige, zone: RectPx) -> DerniereZone {
         DerniereZone {
+            fenetre: None,
             nom: fige.ecran.nom.clone(),
             cadre: fige.ecran.cadre,
             image: fige.taille(),
             zone,
         }
+    }
+
+    /// Une fenêtre identifiée suit son déplacement. Un titre ambigu, une
+    /// fenêtre à cheval sur deux écrans ou une autre taille imposent un choix.
+    pub(crate) fn retrouver_prise(
+        &self,
+        ecrans: &[EcranFige],
+        fenetres: &[Fenetre],
+    ) -> Option<(usize, RectPx, Option<usize>)> {
+        let Some((app, titre)) = &self.fenetre else {
+            return self.retrouver(ecrans).map(|(i, r)| (i, r, None));
+        };
+        if app.trim().is_empty() || titre.trim().is_empty() {
+            return None;
+        }
+        let mut candidats = fenetres.iter().enumerate().filter(|(_, f)| {
+            f.application.as_ref() == Some(app) && f.titre.as_ref() == Some(titre)
+        });
+        let (rang, _) = candidats.next()?;
+        if candidats.next().is_some() {
+            return None;
+        }
+        let mut vues = ecrans.iter().enumerate().flat_map(|(i, e)| {
+            e.fenetres
+                .iter()
+                .filter(move |v| v.rang == rang)
+                .map(move |v| (i, v.zone))
+        });
+        let (i, r) = vues.next()?;
+        (vues.next().is_none() && r.largeur == self.zone.largeur && r.hauteur == self.zone.hauteur)
+            .then_some((i, r, Some(rang)))
     }
 
     /// Ce que devient la dernière zone après cette décision, prise sur ces écrans : une zone
@@ -454,6 +490,19 @@ impl Commun {
     pub fn regler_multizone(&mut self, controle: bool, tampon: crate::configuration::Tampon) {
         self.multi.controle = controle;
         self.multi.tampon = Some(tampon);
+    }
+
+    pub fn retour_montage(&mut self, collecte: bool) {
+        self.multi.controle = true;
+        self.multi.retour = Some(if collecte {
+            tr().montage.ajouter
+        } else {
+            tr().montage.comparer
+        });
+    }
+
+    pub fn zones_montage(&self) -> Vec<ccraft_coeur::multizone::Zone> {
+        self.multi.zones()
     }
 
     pub fn montage(&mut self) -> Option<ImageRvba> {
@@ -2939,6 +2988,26 @@ mod tests {
 
     /// La dernière zone se retrouve sur le même écran, et sur lui seul : un écran qui a
     /// changé de taille ou de place ne la reçoit pas.
+    #[test]
+    fn montage_une_fenetre_identifiable_se_deplace_une_ambiguite_redemande_la_zone() {
+        let mut e = ecran();
+        let mut z = DerniereZone::de(&e, e.fenetres[0].zone);
+        z.fenetre = Some(("Notes".into(), "Billet".into()));
+        let f = Fenetre {
+            application: Some("Notes".into()),
+            titre: Some("Billet".into()),
+            cadre: [510., 200., 200., 100.],
+        };
+        e.fenetres[0].zone.x = 510;
+        let ecrans = [e];
+        assert_eq!(
+            z.retrouver_prise(&ecrans, std::slice::from_ref(&f)),
+            Some((0, ecrans[0].fenetres[0].zone, Some(0)))
+        );
+        assert!(z.retrouver_prise(&ecrans, &[f.clone(), f]).is_none());
+        assert!(z.retrouver_prise(&ecrans, &[]).is_none());
+    }
+
     #[test]
     fn la_derniere_zone_se_retrouve_sur_son_ecran() {
         let zone = rect(10, 20, 100, 50);

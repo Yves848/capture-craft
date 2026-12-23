@@ -68,6 +68,7 @@ mod mise_a_jour;
 mod mise_en_page;
 mod mode_operatoire;
 mod modele;
+mod montage;
 mod natif;
 mod pile;
 mod plateforme;

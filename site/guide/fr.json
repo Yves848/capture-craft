@@ -1065,6 +1065,70 @@
         "Ouvrez les images et vérifiez le filigrane ou la réduction à 1× si vous les avez demandés. Appuyez sur **Échap** pour quitter sans ajouter de montage à la bibliothèque."
       ],
       "note": "Les PNG séparés ne reprennent ni les marges ni les numéros du montage. Un profil protégé réserve les sorties à l’éditeur. Les pixels exclus du montage ne sont transmis ni à la bibliothèque ni à la reconnaissance de texte."
+    },
+    "montage-evolutif": {
+      "titre": "Réunir des captures prises à différents moments",
+      "intro": "Un message d’erreur disparaît dès que vous relancez une commande. Gardez le message et le résultat de la relance dans une seule image.",
+      "etapes": [
+        "Ouvrez la première capture dans l’éditeur. Appuyez sur **⌘ K** ou **Ctrl K**, recherchez **Montage évolutif** et validez. Donnez un nom au montage en haut de la fenêtre.",
+        "Choisissez **Plateau flottant** pour garder les miniatures à portée de main. Passez dans l’application à montrer et cliquez sur **Capturer**. Le plateau disparaît pendant la prise et revient avec le nouvel extrait.",
+        "Pour prendre plusieurs zones à la fois, appuyez sur **Z** pendant la sélection. Tracez les rectangles et choisissez **Ajouter au plateau**. Chaque zone devient un extrait indépendant.",
+        "Choisissez **Revenir au montage**. **Bibliothèque** ouvre le dossier des captures, **Fichier** accepte un PNG ou un document JSON et **Coller** ajoute l’image ou le fichier du presse-papiers."
+      ],
+      "note": "**Échap** annule la sélection en cours. Les documents originaux restent intacts. Le plateau accepte jusqu’à 48 extraits."
+    },
+    "montage-plateau": {
+      "titre": "Légender et modifier un seul extrait",
+      "intro": "Montrez la cause et la solution en recadrant deux copies de la même capture.",
+      "etapes": [
+        "Sélectionnez la miniature puis **Dupliquer**. Choisissez la première copie et saisissez « Identifier la cause » dans **Légende de l’extrait**. Donnez une autre légende à la seconde.",
+        "Choisissez **Modifier cet extrait** puis **Recadrer**. Tracez le rectangle à conserver. **Rétablir le cadrage** retrouve l’image entière.",
+        "Tracez une flèche, une ellipse, un rectangle ou un masque dans l’extrait. Avec **Sélection**, déplacez une annotation. Vérifiez à nouveau les formes si une illustration est présente, puis choisissez **Terminer**.",
+        "Glissez une miniature sur une autre ou utilisez **Monter** et **Descendre**. Au clavier, maintenez **Alt** ou **Option** et appuyez sur la flèche haut ou bas. **Retirer** enlève l’extrait du plateau."
+      ],
+      "note": "La légende suit son extrait. La numérotation se met à jour dans le plateau et sert aussi à nommer les PNG séparés."
+    },
+    "montage-disposition": {
+      "titre": "Aligner les images et régler leur présentation",
+      "intro": "Gardez deux montants côte à côte ou disposez les étapes d’une procédure de haut en bas.",
+      "etapes": [
+        "Essayez **Ligne**, **Colonne** et **Grille**. Ajustez **Espacement** pour modifier les intervalles et la marge extérieure.",
+        "Choisissez **Libre** pour partir de cette disposition. Glissez une image près d’une autre pour aligner les bords ou les centres. Maintenez **Alt** ou **Option** pour ignorer les repères.",
+        "Sélectionnez chaque extrait. Ajustez **Taille** en pourcentage, **Bordure** en pixels et **Ombre**. Cliquez sur **Voir à 100 %** pour contrôler les petits caractères, puis sur **Ajuster** pour retrouver la vue entière."
+      ],
+      "note": "En cas de chevauchement, le dernier extrait de la liste apparaît au premier plan. Si le montage est trop grand, réduisez les images, recadrez les sources ou répartissez-les en deux projets."
+    },
+    "montage-projet": {
+      "titre": "Retrouver un montage ou une version précédente",
+      "intro": "Conservez une session privée pour mettre à jour un tutoriel sans devoir reconstituer les étapes.",
+      "etapes": [
+        "Utilisez **Annuler** et **Rétablir** pour parcourir les modifications récentes. Pour revenir sur un seul extrait, sélectionnez-le puis ouvrez **Versions précédentes**. Restaurez le cadrage et les annotations voulus.",
+        "Nommez le montage puis choisissez **Enregistrer sous…** et **Enregistrer le projet privé**. Utilisez un nom de fichier libre dans un dossier protégé.",
+        "Dans **Montage évolutif**, choisissez **Ouvrir un montage** et sélectionnez le fichier **.ccmontage**. Vérifiez les légendes, l’ordre et les versions avant de poursuivre."
+      ],
+      "note": "Les 32 dernières opérations restent en mémoire. Le projet non chiffré contient les originaux, même sous les masques, et jusqu’à huit versions antérieures par extrait. Avec le profil Confidentiel, le montage reste en mémoire et la copie est bloquée."
+    },
+    "montage-reprise": {
+      "titre": "Remplacer une prise et vérifier ses annotations",
+      "intro": "Un bouton a changé de place dans une procédure. Reprenez uniquement l’extrait concerné.",
+      "etapes": [
+        "Choisissez la miniature puis **Reprendre cet extrait**. Relancez la capture, ouvrez une image ou collez-la. Une fenêtre peut être retrouvée si son application et son titre sont uniques et si sa taille est inchangée.",
+        "Si le repère est incertain, sélectionnez la zone à la main. Comparez les deux vues. Vérifiez les masques en premier pour permettre la recherche locale de texte et de détails visuels.",
+        "Si le même montant apparaît deux fois, comparez les libellés voisins. Choisissez la bonne proposition ou cliquez sur la cible dans la nouvelle image. Cochez **Position vérifiée** pour chaque annotation.",
+        "Choisissez **Créer la révision**. Vérifiez aussi l’illustration si le montage le demande. Contrôlez que les autres extraits sont restés en place."
+      ],
+      "note": "**Annuler** conserve la prise précédente. Si le nouveau cadre coupe les annotations, refaites une sélection plus large."
+    },
+    "montage-png": {
+      "titre": "Vérifier et exporter le montage",
+      "intro": "Préparez un seul PNG ou plusieurs pièces jointes dans l’ordre du plateau.",
+      "etapes": [
+        "Vérifiez les légendes et les masques de chaque extrait. Pour les fichiers séparés, contrôlez également les parties cachées par un chevauchement en passant temporairement en **Colonne**.",
+        "Choisissez **Aperçu du PNG**, puis **Voir à 100 %**. Les masques deviennent opaques. Si nécessaire, choisissez **Modifier le montage**, corrigez puis rouvrez l’aperçu.",
+        "Cochez **J’ai vérifié chaque extrait, les légendes et les masques.** Choisissez **Copier l’image**, **Exporter le PNG** ou **PNG séparés**.",
+        "Pour des fichiers séparés, choisissez un dossier où les noms **montage-01.png**, **montage-02.png** et suivants sont libres. Les images gardent leurs légendes et leur présentation."
+      ],
+      "note": "Les PNG aplatis excluent les originaux et l’historique. Une modification ou une réouverture impose un nouveau contrôle. Les règles de partage du profil restent actives."
     }
   }
 }

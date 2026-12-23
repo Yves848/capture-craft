@@ -190,12 +190,12 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
 }
 
 #[derive(Default)]
-struct Vue {
+pub(crate) struct Vue {
     tuiles: Vec<(Rect, egui::TextureHandle)>,
     taille: Vec2,
 }
 impl Vue {
-    fn montrer(
+    pub(crate) fn montrer(
         &mut self,
         ui: &mut egui::Ui,
         prise: &Prise,

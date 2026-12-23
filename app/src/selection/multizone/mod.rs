@@ -62,6 +62,7 @@ pub(super) struct Session {
     choix: Choix,
     historique: Vec<Choix>,
     volet: Volet,
+    pub(super) retour: Option<&'static str>,
     pub(super) controle: bool,
     pub(super) tampon: Option<Tampon>,
     pub(super) sortie: Option<ImageRvba>,
@@ -81,6 +82,10 @@ pub(super) struct Session {
 }
 
 impl Session {
+    pub(super) fn zones(&self) -> Vec<ccraft_coeur::multizone::Zone> {
+        self.choix.montage.zones.clone()
+    }
+
     pub(super) fn nouvelle(figes: &[EcranFige]) -> Self {
         Self {
             sources: figes

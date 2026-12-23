@@ -249,6 +249,10 @@ mémoire. L'outil doit les deux.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Montage évolutif](montage.md) (#291 à #302). Un plateau garde des prises
+  successives et des zones indépendantes. La reprise d’un extrait exige la
+  vérification de ses protections et de ses annotations. Le projet autonome
+  est privé. Seules les images aplaties sont destinées au partage.
 - [Capture multizone](multizone.md) (#279 à #290). **Z** ouvre la sélection
   de plusieurs rectangles dans les écrans figés. Le relâchement ajoute un
   extrait. La validation détache le montage, sans les pixels entre les zones.
