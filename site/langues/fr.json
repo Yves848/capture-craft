@@ -135,7 +135,7 @@
       },
       "e2": {
         "titre": "Tracez la zone.",
-        "texte": "La cote donne la taille en pixels réels, la loupe montre les pixels un à un. <kbd>Espace</kbd> tenu la déplace sans changer sa taille. <kbd>W</kbd> prend une fenêtre, <kbd>T</kbd> lit le texte."
+        "texte": "La cote indique la taille en pixels réels. La loupe montre chaque pixel. Maintenez <kbd>Espace</kbd> pour déplacer la zone. <kbd>Z</kbd> permet de tracer plusieurs zones, <kbd>W</kbd> de capturer une fenêtre et <kbd>T</kbd> de lire le texte."
       },
       "e3": {
         "titre": "Annotez sur place.",
@@ -302,6 +302,8 @@
     "decouvrir": {
       "titre": "Que voulez-vous faire ?",
       "lire": "Parcourir tout le guide",
+      "multizone": "Capturer plusieurs zones",
+      "montage": "Assembler des captures",
       "annoter": "Annoter une capture",
       "proteger": "Masquer des informations",
       "defilement": "Capturer une page entière",
