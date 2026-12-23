@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [1.0.2] — 2026-12-23
+
 ### Ajouté
 
 - **Montage évolutif** réunit des prises successives dans un plateau
