@@ -94,6 +94,7 @@ impl Appli {
                     .iter()
                     .any(Annotation::est_un_masque)
             }),
+            Sortie(17) => true,
             _ => edition.is_some(),
         }
     }
@@ -189,6 +190,7 @@ impl Appli {
             (14, tr().synthese.titre),
             (15, tr().relecture.titre),
             (16, tr().diffusion.titre),
+            (17, tr().montage.titre),
         ] {
             ajouter(Action::Sortie(index), nom.into(), String::new());
         }

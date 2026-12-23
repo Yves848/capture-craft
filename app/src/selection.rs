@@ -2,7 +2,7 @@
 //! trace une zone, on y choisit une fenêtre ou l'écran ; `Échap` annule, depuis n'importe
 //! laquelle.
 //!
-//! **Quatre modes**, partagés par toutes les fenêtres de sélection (spécification, § 3 et
+//! **Sept modes**, partagés par toutes les fenêtres de sélection (spécification, § 3 et
 //! § 6 : un seul raccourci global, le mode se choisit dans la sélection). Une lettre fait
 //! passer à chacun, la même ramène à la zone, et la barre des modes la montre sur son
 //! bouton (ADR 0046) :
@@ -18,7 +18,10 @@
 //!   `T` y fait passer. ⇧ tenue au moment de lâcher met le texte sur une seule ligne : le
 //!   second raccourci de CleanShot X, ici dans le même geste.
 //!
-//! **Ce que pose la souris part au relâché ; ce que pose le clavier attend `Entrée`**
+//! En **multizone** (Z), chaque relâchement ajoute une zone. Seule la validation
+//! détache le montage, sans titre de fenêtre ni pixels entre les rectangles.
+//!
+//! **Dans les modes simples, ce que pose la souris part au relâché ; ce que pose le clavier attend `Entrée`**
 //! (issue #59, ADR 0046). Un tracé, un clic sur une fenêtre ou sur un écran, une taille
 //! imposée se prennent au relâché, comme sous ⇧⌘4. `L` pose la dernière zone capturée, sur
 //! l'écran où elle l'a été : elle reste, les flèches la déplacent d'un pixel — de dix avec
@@ -61,6 +64,8 @@
 //! est cachée pendant la capture, et eframe 0.37, quand il la réveille sur une minuterie, ne
 //! sait pas y créer de fenêtre fille — il s'arrête net (« the user callback was never
 //! called »). Une fenêtre différée est créée ailleurs, là où il a la boucle d'événements.
+
+mod multizone;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -223,17 +228,19 @@ pub enum Mode {
     Texte,
     Defilement,
     Mesures,
+    Multizone,
 }
 
 impl Mode {
     /// Dans l'ordre de la barre des modes.
-    const TOUS: [Mode; 6] = [
+    const TOUS: [Mode; 7] = [
         Mode::Zone,
         Mode::Fenetre,
         Mode::Ecran,
         Mode::Texte,
         Mode::Defilement,
         Mode::Mesures,
+        Mode::Multizone,
     ];
 
     /// Le mode où mène sa touche : y passer, ou, si l'on y est déjà, revenir à la zone.
@@ -260,6 +267,7 @@ impl Mode {
             Mode::Texte => Some(Key::T),
             Mode::Defilement => Some(Key::D),
             Mode::Mesures => Some(Key::M),
+            Mode::Multizone => Some(Key::Z),
         }
     }
 }
@@ -304,6 +312,7 @@ pub enum Action {
     Choisie(RectPx),
     Defilement(RectPx),
     Mesures(RectPx),
+    Montage,
     /// Une fenêtre choisie : ce qu'elle occupe dans l'image, et son rang dans la liste des
     /// fenêtres de la préparation.
     Fenetre {
@@ -327,7 +336,7 @@ impl Action {
     pub fn capture(&self) -> bool {
         matches!(
             self,
-            Action::Choisie(_) | Action::Fenetre { .. } | Action::Ecran
+            Action::Choisie(_) | Action::Fenetre { .. } | Action::Ecran | Action::Montage
         )
     }
 }
@@ -354,6 +363,10 @@ fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DerniereZone {
+    // Réservée au projet de montage. Ne pas copier le titre dans les autres
+    // formats qui mémorisent seulement des coordonnées.
+    #[serde(skip)]
+    pub(crate) fenetre: Option<(String, String)>,
     nom: String,
     cadre: Option<[f64; 4]>,
     image: [u32; 2],
@@ -363,11 +376,43 @@ pub struct DerniereZone {
 impl DerniereZone {
     pub fn de(fige: &EcranFige, zone: RectPx) -> DerniereZone {
         DerniereZone {
+            fenetre: None,
             nom: fige.ecran.nom.clone(),
             cadre: fige.ecran.cadre,
             image: fige.taille(),
             zone,
         }
+    }
+
+    /// Une fenêtre identifiée suit son déplacement. Un titre ambigu, une
+    /// fenêtre à cheval sur deux écrans ou une autre taille imposent un choix.
+    pub(crate) fn retrouver_prise(
+        &self,
+        ecrans: &[EcranFige],
+        fenetres: &[Fenetre],
+    ) -> Option<(usize, RectPx, Option<usize>)> {
+        let Some((app, titre)) = &self.fenetre else {
+            return self.retrouver(ecrans).map(|(i, r)| (i, r, None));
+        };
+        if app.trim().is_empty() || titre.trim().is_empty() {
+            return None;
+        }
+        let mut candidats = fenetres.iter().enumerate().filter(|(_, f)| {
+            f.application.as_ref() == Some(app) && f.titre.as_ref() == Some(titre)
+        });
+        let (rang, _) = candidats.next()?;
+        if candidats.next().is_some() {
+            return None;
+        }
+        let mut vues = ecrans.iter().enumerate().flat_map(|(i, e)| {
+            e.fenetres
+                .iter()
+                .filter(move |v| v.rang == rang)
+                .map(move |v| (i, v.zone))
+        });
+        let (i, r) = vues.next()?;
+        (vues.next().is_none() && r.largeur == self.zone.largeur && r.hauteur == self.zone.hauteur)
+            .then_some((i, r, Some(rang)))
     }
 
     /// Ce que devient la dernière zone après cette décision, prise sur ces écrans : une zone
@@ -407,8 +452,9 @@ impl DerniereZone {
 
 /// Ce que les fenêtres de sélection partagent : le mode, l'écran où est le pointeur, ce que
 /// la barre a fixé, la zone posée, et la décision que la chaîne attend.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Commun {
+    multi: multizone::Session,
     pub mode: Mode,
     /// Ce qu'une fenêtre de sélection a décidé, et sur quel écran ; la chaîne le prend.
     pub issue: Option<(usize, Action)>,
@@ -441,6 +487,28 @@ pub struct Commun {
 }
 
 impl Commun {
+    pub fn regler_multizone(&mut self, controle: bool, tampon: crate::configuration::Tampon) {
+        self.multi.controle = controle;
+        self.multi.tampon = Some(tampon);
+    }
+
+    pub fn retour_montage(&mut self, collecte: bool) {
+        self.multi.controle = true;
+        self.multi.retour = Some(if collecte {
+            tr().montage.ajouter
+        } else {
+            tr().montage.comparer
+        });
+    }
+
+    pub fn zones_montage(&self) -> Vec<ccraft_coeur::multizone::Zone> {
+        self.multi.zones()
+    }
+
+    pub fn montage(&mut self) -> Option<ImageRvba> {
+        self.multi.sortie.take()
+    }
+
     /// Toutes les fenêtres se repeignent : un écran ne se repeint pas de lui-même quand une
     /// autre fenêtre change ce qu'il montre — la barre, la zone posée.
     fn repeindre_tout(&self, ctx: &egui::Context) {
@@ -511,6 +579,7 @@ impl Commun {
                 Mode::Texte => s.consigne_texte.to_owned(),
                 Mode::Defilement => tr().defilement.aide.into(),
                 Mode::Mesures => tr().mesures.aide.into(),
+                Mode::Multizone => tr().multizone.aide.into(),
             }
         }
     }
@@ -534,6 +603,7 @@ pub type Partage = Arc<Mutex<Commun>>;
 /// de l'écran où était le pointeur au moment du raccourci.
 pub fn partage(ecrans: &[EcranFige], ecran_du_pointeur: usize) -> Partage {
     Arc::new(Mutex::new(Commun {
+        multi: multizone::Session::nouvelle(ecrans),
         identifiants: ecrans.iter().map(EcranFige::identifiant).collect(),
         images: ecrans.iter().map(EcranFige::taille).collect(),
         ecran_du_pointeur,
@@ -559,7 +629,7 @@ pub fn montrer(ctx: &egui::Context, indice: usize, fige: &Arc<Mutex<EcranFige>>,
     ctx.show_viewport_deferred(identifiant, constructeur, move |ui, _| {
         let (ecran, action) = vue(ui, indice, &mut verrou(&fige), &commun);
         if !matches!(action, Action::Rien) {
-            verrou(&commun).issue = Some((ecran, action));
+            verrou(&commun).issue.get_or_insert((ecran, action));
             ui.ctx().request_repaint_of(ViewportId::ROOT);
         }
     });
@@ -581,7 +651,7 @@ enum Element {
 /// la consigne (issue #83, ADR 0058).
 struct Barre {
     cadre: Rect,
-    modes: [(Mode, Rect); 6],
+    modes: [(Mode, Rect); 7],
     compact: bool,
     /// Le bouton des proportions et son libellé : en mode zone seulement.
     proportions: Option<(Rect, String)>,
@@ -620,6 +690,7 @@ fn libelle(mode: Mode) -> &'static str {
         Mode::Texte => tr().selection.texte,
         Mode::Defilement => tr().defilement.titre,
         Mode::Mesures => tr().mesures.titre,
+        Mode::Multizone => tr().multizone.titre,
     }
 }
 
@@ -666,7 +737,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
         egui::pos2(cadre.left() + MARGE_BARRE, cadre.top() + HAUT_DE_LA_BARRE),
         egui::pos2(cadre.right() - MARGE_BARRE, cadre.bottom() - MARGE_BARRE),
     );
-    // Les six boutons conservent leur surface de clic. Quand le texte
+    // Les sept boutons conservent leur surface de clic. Quand le texte
     // et les touches ne tiennent plus, les icônes passent au premier plan.
     // Les proportions occupent une seconde rangée si nécessaire.
     let compact = largeur_complete > utile.width();
@@ -1010,6 +1081,9 @@ pub fn vue(
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
     let montre_la_barre = c.ecran_du_pointeur == indice;
+    if c.mode == Mode::Multizone {
+        return multizone::vue(ui, indice, fige, &mut c, &entree);
+    }
     // La barre et le menu tels qu'on les voyait : c'est sur eux que tombe un clic. Ils se
     // reposent après les gestes de cette passe, pour être dessinés tels qu'ils sont devenus.
     // Contre une zone posée, la barre serait en travers pendant qu'on la déplace ou qu'on
@@ -1321,6 +1395,7 @@ pub fn vue(
         peintre.image(texture.id(), cadre, tout, Color32::WHITE);
 
         match c.mode {
+            Mode::Multizone => ctx.request_repaint(),
             Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures => {
                 // Ce qu'on montre : le tracé en cours, la zone posée qu'on déplace ou qui
                 // attend, ou la taille imposée sous le pointeur ; et si elle attend.
@@ -1416,7 +1491,7 @@ pub fn vue(
             || entree
                 .pointeur
                 .is_some_and(|p| b.pastille.expand(24.0).contains(p));
-        if !au_travail {
+        if !au_travail && c.mode != Mode::Multizone {
             let t = flottant::pastille_sur_l_ecran();
             flottant::poser(&peintre, b.pastille, flottant::ARRONDI_PASTILLE, &t);
             peintre.galley(b.consigne, Arc::clone(&b.texte), t.encre);
@@ -1462,7 +1537,9 @@ pub fn vue(
             {
                 CursorIcon::Grab
             }
-            (Mode::Zone | Mode::Defilement | Mode::Mesures, Some(_)) => CursorIcon::Crosshair,
+            (Mode::Zone | Mode::Defilement | Mode::Mesures | Mode::Multizone, Some(_)) => {
+                CursorIcon::Crosshair
+            }
             (Mode::Texte, Some(_)) => CursorIcon::Text,
             (Mode::Fenetre | Mode::Ecran, Some(_)) => CursorIcon::PointingHand,
         });
@@ -1545,6 +1622,7 @@ fn dessiner_la_barre(
             Mode::Texte => Icone::Texte,
             Mode::Defilement => Icone::Images,
             Mode::Mesures => Icone::Regles,
+            Mode::Multizone => Icone::Grille,
         };
         let t = fond(r, mode_ici == mode, survol);
         if b.compact {
@@ -2249,7 +2327,7 @@ mod tests {
     fn la_barre_montre_la_lettre_de_chaque_mode() {
         let mut banc = Banc::new();
         banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
-        for lettre in ["W", "F", "T", "D", "M"] {
+        for lettre in ["W", "F", "T", "D", "M", "Z"] {
             assert!(
                 banc.textes.iter().any(|t| t == lettre),
                 "{lettre} : {:?}",
@@ -2259,9 +2337,9 @@ mod tests {
     }
 
     /// Sur un écran étroit, la consigne passe à la ligne plutôt que d'être rognée ou tue ; la
-    /// barre, qui ne la porte plus, garde ses six modes et le bouton des proportions.
+    /// barre, qui ne la porte plus, garde ses sept modes et le bouton des proportions.
     #[test]
-    fn les_six_modes_restent_accessibles_sur_une_capture_etroite() {
+    fn les_sept_modes_restent_accessibles_sur_une_capture_etroite() {
         let mut banc = Banc::new();
         banc.passe(vec![]);
         for largeur in [290., 390., 580., 760.] {
@@ -2911,6 +2989,26 @@ mod tests {
     /// La dernière zone se retrouve sur le même écran, et sur lui seul : un écran qui a
     /// changé de taille ou de place ne la reçoit pas.
     #[test]
+    fn montage_une_fenetre_identifiable_se_deplace_une_ambiguite_redemande_la_zone() {
+        let mut e = ecran();
+        let mut z = DerniereZone::de(&e, e.fenetres[0].zone);
+        z.fenetre = Some(("Notes".into(), "Billet".into()));
+        let f = Fenetre {
+            application: Some("Notes".into()),
+            titre: Some("Billet".into()),
+            cadre: [510., 200., 200., 100.],
+        };
+        e.fenetres[0].zone.x = 510;
+        let ecrans = [e];
+        assert_eq!(
+            z.retrouver_prise(&ecrans, std::slice::from_ref(&f)),
+            Some((0, ecrans[0].fenetres[0].zone, Some(0)))
+        );
+        assert!(z.retrouver_prise(&ecrans, &[f.clone(), f]).is_none());
+        assert!(z.retrouver_prise(&ecrans, &[]).is_none());
+    }
+
+    #[test]
     fn la_derniere_zone_se_retrouve_sur_son_ecran() {
         let zone = rect(10, 20, 100, 50);
         let derniere = DerniereZone::de(&ecran_b(), zone);
@@ -3264,6 +3362,75 @@ mod tests {
         banc.passe(vec![Event::PointerGone]);
         assert_eq!(banc.touche(Key::C), Action::Rien);
         assert_eq!(banc.mode(), Mode::Zone);
+    }
+
+    #[test]
+    fn multizone_garde_les_traces_et_valide_uniquement_a_entree() {
+        let mut b = Banc::sur(ecran_code(1));
+        b.touche(Key::Z);
+        assert_eq!(b.mode(), Mode::Multizone);
+        assert_eq!(b.touche(Key::Enter), Action::Rien);
+        for x in [100., 800.] {
+            assert_eq!(
+                b.glisser(
+                    Pos2::new(x, 200.),
+                    Pos2::new(x + 100., 240.),
+                    Modifiers::NONE
+                ),
+                Action::Rien
+            );
+        }
+        b.touche(Key::ArrowRight);
+        b.touche_sur(0, Key::ArrowDown, Modifiers::ALT);
+        b.touche(Key::Delete);
+        b.touche_sur(0, Key::Z, Modifiers::CTRL);
+        b.touche_sur(0, Key::PageUp, Modifiers::CTRL);
+        assert_eq!(
+            b.touche_sur(0, Key::Enter, Modifiers::CTRL).1,
+            Action::Montage
+        );
+        assert!(presse_papiers(&b));
+        let im = verrou(&b.commun).montage().unwrap();
+        assert_eq!((im.largeur(), im.hauteur()), (100, 93));
+        assert_eq!(im.pixel(0, 0), b.fige.image.pixel(801, 200));
+        assert_eq!(im.pixel(0, 53), b.fige.image.pixel(100, 200));
+    }
+
+    #[test]
+    fn multizone_deplace_et_etire_chaque_zone_sans_la_prendre() {
+        let mut b = Banc::sur(ecran_code(1));
+        b.touche(Key::Z);
+        let glisser =
+            |b: &mut Banc, x, y, u, v| b.glisser(Pos2::new(x, y), Pos2::new(u, v), Modifiers::NONE);
+        glisser(&mut b, 100., 140., 220., 200.);
+        glisser(&mut b, 160., 170., 200., 200.);
+        glisser(&mut b, 260., 230., 280., 240.);
+        assert_eq!(b.touche(Key::Enter), Action::Montage);
+        assert!(!presse_papiers(&b));
+        let im = verrou(&b.commun).montage().unwrap();
+        assert_eq!((im.largeur(), im.hauteur()), (140, 70));
+        assert_eq!(im.pixel(0, 0), b.fige.image.pixel(140, 170));
+    }
+
+    #[test]
+    fn multizone_deux_ecrans_au_clavier_ou_annulation_sans_sortie() {
+        let mut b = Banc::a_deux_ecrans(0);
+        let bouton = b.barre().modes[6].1.center();
+        b.clic(bouton);
+        assert_eq!(b.mode(), Mode::Multizone);
+        b.touche(Key::N);
+        b.touche(Key::E);
+        b.touche(Key::N);
+        assert_eq!(
+            b.touche_sur(1, Key::Enter, Modifiers::NONE).1,
+            Action::Montage
+        );
+        assert_eq!(verrou(&b.commun).montage().unwrap().hauteur(), 300);
+        let mut b = Banc::new();
+        b.touche(Key::Z);
+        b.touche(Key::N);
+        assert_eq!(b.touche(Key::Escape), Action::Annulee);
+        assert!(verrou(&b.commun).montage().is_none());
     }
 
     #[test]

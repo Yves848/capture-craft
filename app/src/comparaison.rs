@@ -31,6 +31,24 @@ pub struct Source {
     pub(crate) document: Option<Document>,
 }
 
+pub(crate) fn ouvrir_protege(chemin: &Path) -> Result<fichiers::Ouvert, String> {
+    let chemin = std::fs::canonicalize(chemin).map_err(|e| e.to_string())?;
+    if !chemin
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        && chemin
+            .components()
+            .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+        || (chemin
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+            && bibliotheque::document_d_origine(&chemin).is_some())
+    {
+        return Err(tr().comparaison.original.into());
+    }
+    fichiers::ouvrir(&chemin)
+}
+
 impl Source {
     pub fn nouvelle(image: ImageRvba, nom: String, document: Option<Document>) -> Self {
         Self {
@@ -42,21 +60,7 @@ impl Source {
         }
     }
     pub fn fichier(chemin: &Path, configuration: &Partage) -> Result<Self, String> {
-        let chemin = std::fs::canonicalize(chemin).map_err(|e| e.to_string())?;
-        if !chemin
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
-            && chemin
-                .components()
-                .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-            || (chemin
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("png"))
-                && bibliotheque::document_d_origine(&chemin).is_some())
-        {
-            return Err(tr().comparaison.original.into());
-        }
-        let ouvert = fichiers::ouvrir(&chemin)?;
+        let ouvert = ouvrir_protege(chemin)?;
         let tampon = configuration.tampon(SortieDeLImage::Enregistrement);
         let document = ouvert.document.clone();
         let image = if ouvert.chemin.as_deref().is_some_and(Path::is_file) {

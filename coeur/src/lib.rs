@@ -66,6 +66,8 @@ mod masque;
 pub mod mesures;
 mod mode_operatoire;
 mod modeles;
+pub mod montage;
+pub mod multizone;
 mod ombre;
 mod prereglage;
 mod profils;

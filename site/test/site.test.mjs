@@ -382,12 +382,12 @@ test('un bloc en double arrête la mise en ligne', unix, () => {
 const plan = JSON.parse(readFileSync(join(RACINE, 'guide', 'plan.json'), 'utf8'));
 const fiches = plan.flatMap(g => g.fiches);
 
-test('les ateliers 90 à 239 et 243 à 278 sont tous rattachés au guide, une seule fois', () => {
+test('les ateliers 90 à 239 et 243 à 302 sont tous rattachés au guide, une seule fois', () => {
   const issues = fiches.flatMap(f => f.issues ?? []).filter(n => n >= 90);
   // Les tickets 240 à 242 concernent Linux en dehors des ateliers.
   assert.deepEqual(issues.sort((a, b) => a - b), [
     ...Array.from({ length: 150 }, (_, i) => 90 + i),
-    ...Array.from({ length: 36 }, (_, i) => 243 + i)
+    ...Array.from({ length: 60 }, (_, i) => 243 + i)
   ]);
   assert.equal(new Set(fiches.map(f => f.id)).size, fiches.length);
   for (const f of fiches) {

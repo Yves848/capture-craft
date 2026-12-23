@@ -1011,6 +1011,124 @@
         "To test the safeguard, create a new batch, add a note to its revision and check removal again. Your note should still be there."
       ],
       "note": "Withdrawing a batch does not permanently erase data. History stays private on this device. Creating and withdrawing files requires a folder that supports hard links."
+    },
+    "multizone": {
+      "titre": "Capture multiple regions at once",
+      "intro": "Show the quoted price and the total for a booking while leaving out the passenger details between them.",
+      "etapes": [
+        "Start a capture and choose **Multi-region** or press **Z**. Drag the first rectangle, release, then draw the second one. Each region gets a number.",
+        "A green outline suggests an interface element. Click to accept it or drag your own rectangle. Press **A** to toggle local edge detection.",
+        "Click a region to move it or drag a handle to resize it. Press **Delete** to remove it. Use **⌘ Z** on Mac or **Ctrl Z** elsewhere to undo. Press **H** to hide the controls and press it again to bring them back.",
+        "Press **P** for **Preview**. Check the contents, then press **Enter** to copy and save the image or **Ctrl Enter** to copy only. On Mac, use **⌃** for that shortcut."
+      ],
+      "note": "**Esc** cancels the selection. Files and templates already saved stay on disk. A profile that requires review opens the image in the editor before sharing."
+    },
+    "montage-zones": {
+      "titre": "Arrange and number the regions",
+      "intro": "Put regions side by side, close the gaps or keep their original positions.",
+      "etapes": [
+        "Drag one thumbnail onto another to reorder them. You can also select a region with **Page Up** or **Page Down**, then hold **Ctrl** with the same keys to move it in the list.",
+        "Under **Layout**, try **Column**, **Row** and **Grid**. Adjust outer margins, spacing and alignment within the cells. Measurements are in pixels.",
+        "Choose **Original positions** to keep the desktop arrangement. The gaps are transparent. Clear **Transparent background** and click the colour swatch to choose a solid background.",
+        "Select **Number the regions in the image** to keep the numbers. Make sure they leave important details visible. Choose **Preview** to check the result before any output effects."
+      ],
+      "note": "If the image is too large, switch from **Original positions** to **Grid**, reduce margins or export separate files."
+    },
+    "zones-ecrans": {
+      "titre": "Select across displays with the keyboard",
+      "intro": "Combine a detail from a Retina display with one from a standard display in the same capture.",
+      "etapes": [
+        "In **Multi-region**, press **E** to target the next display. Press **N** to add a rectangle in the centre of that display. With a mouse, draw directly on each monitor.",
+        "Move the region with the arrow keys. Hold **Alt** or **Option** to move its right or bottom edge. Hold **Shift** to adjust by ten pixels at a time instead of one.",
+        "Check the screen number and pixel size below the thumbnails. Use **Tab** and **Shift Tab** to move between controls. Choose **Original positions** when the space between regions matters."
+      ],
+      "note": "Each rectangle stays on a single display. Draw two to cover a boundary. Compact layouts retain native pixels. Original positions uses desktop coordinates and may enlarge a lower-density region."
+    },
+    "modeles-zones": {
+      "titre": "Reuse regions for a regular report",
+      "intro": "Collect the figures from the same areas of a dashboard every week.",
+      "etapes": [
+        "Draw the rectangles, check the thumbnail order and set the **Layout**. Under **Templates**, name the template and choose **Save template**.",
+        "The next time you start a capture, press **Z**, open **Templates** and choose **Reuse** beside the name. The preview shows what is in those regions now.",
+        "Inspect each region, especially after changing display resolution or moving the window. Adjust the rectangles. If a display is missing, reconnect it and start a fresh capture or draw new regions.",
+        "Under **Preview**, tick **I checked these regions**. Further changes require another check. Copy the image or open **Separate PNGs**."
+      ],
+      "note": "A local template stores positions, display sizes, order and layout. It contains no screenshot. Give a variant a different name to keep both."
+    },
+    "png-zones": {
+      "titre": "Save a separate PNG for each region",
+      "intro": "Prepare several attachments in order and leave the rest of the desktop out of the files.",
+      "etapes": [
+        "Review each thumbnail and remove unwanted regions. Anything inside the rectangles will be visible. Adjust the selection if it contains sensitive information.",
+        "Under **Separate PNGs**, check the full path of an existing folder and customise the file prefix. With **ticket**, the files are named **ticket-01.png**, **ticket-02.png** and so on.",
+        "Choose **Save PNGs**. If a name is taken, use another prefix. If writing fails, check which files have already been created before trying again.",
+        "Open the files and check the watermark or 1× scaling if enabled. Press **Esc** to leave without adding a combined image to the library."
+      ],
+      "note": "Separate files omit the layout margins and number badges. Protected profiles require review in the editor. Excluded pixels are never sent to the library or text recognition."
+    },
+    "montage-evolutif": {
+      "titre": "Collect captures taken at different times",
+      "intro": "An error disappears as soon as you retry an order. Keep the error and the result of the retry in one image.",
+      "etapes": [
+        "Open the first capture in the editor. Press **⌘ K** or **Ctrl K**, search for **Living montage** and press Enter. Name the montage at the top of the window.",
+        "Choose **Floating tray** to keep thumbnails on hand. Switch to the application you want to show and click **Capture**. The tray hides during capture and returns with the new item.",
+        "For several regions at once, press **Z** while selecting. Draw the rectangles and choose **Add to tray**. Each region becomes an independent item.",
+        "Choose **Back to montage**. **Library** opens your captures folder, **File** accepts a PNG or a JSON document and **Paste** adds an image or file from the clipboard."
+      ],
+      "note": "**Esc** cancels the current selection. The original documents remain intact. A tray holds up to 48 items."
+    },
+    "montage-plateau": {
+      "titre": "Caption and edit a single item",
+      "intro": "Show the cause and the solution by cropping two copies of the same capture.",
+      "etapes": [
+        "Select a thumbnail and choose **Duplicate**. Choose the first copy and type “Find the cause” in **Item caption**. Give the second copy a different caption.",
+        "Choose **Edit this item** then **Crop**. Draw the area to keep. **Reset crop** restores the whole image.",
+        "Draw an arrow, ellipse, rectangle or mask on the item. Use **Select** to move an annotation. Review any illustration shapes again and choose **Done**.",
+        "Drag one thumbnail onto another or use **Move up** and **Move down**. On the keyboard, hold **Alt** or **Option** and press the up or down arrow. **Remove** takes an item out of the tray."
+      ],
+      "note": "Captions stay with their items. Tray numbers update automatically and determine the names of separate PNG files."
+    },
+    "montage-disposition": {
+      "titre": "Align images and adjust their appearance",
+      "intro": "Place two prices side by side or arrange the steps of a procedure from top to bottom.",
+      "etapes": [
+        "Try **Row**, **Column** and **Grid**. Adjust **Spacing** to change the gaps and outer margin.",
+        "Choose **Free** to start with the current layout. Drag an image near another to align edges or centres. Hold **Alt** or **Option** to ignore the guides.",
+        "Select each item. Adjust **Scale** as a percentage, **Border** in pixels and **Shadow**. Use **View at 100%** to inspect small print and **Fit** to see the entire image again."
+      ],
+      "note": "If items overlap, the last item in the list appears in front. For an oversized montage, scale down the images, crop the sources or split them into two projects."
+    },
+    "montage-projet": {
+      "titre": "Reopen a montage or restore an earlier version",
+      "intro": "Save a private session to update a tutorial without rebuilding all the steps.",
+      "etapes": [
+        "Use **Undo** and **Redo** to step through recent changes. To restore a single item, select it and open **Previous versions**. Restore the crop and annotations you want.",
+        "Name the montage and choose **Save as…** then **Save private project**. Pick an unused file name in a protected folder.",
+        "In **Living montage**, choose **Open montage** and select the **.ccmontage** file. Check captions, order and versions before continuing."
+      ],
+      "note": "The last 32 operations stay in memory. The unencrypted project includes originals, even behind masks, and up to eight earlier versions per item. With the Confidential profile the montage stays in memory and copying is disabled."
+    },
+    "montage-reprise": {
+      "titre": "Replace a capture and review annotations",
+      "intro": "A button has moved in a procedure. Retake only the item that shows it.",
+      "etapes": [
+        "Choose the thumbnail and click **Retake this item**. Capture again, open an image or paste one. A window can be identified if its application and title are unique and its size is unchanged.",
+        "Select the area manually when the location is uncertain. Compare the two views. Check masks first to allow local text and visual detail matching.",
+        "If the same amount appears twice, compare nearby labels. Choose the right suggestion or click the target in the new image. Tick **Position checked** for each annotation.",
+        "Choose **Create revision**. Check any illustration when prompted. Verify that the other items stayed in place."
+      ],
+      "note": "**Cancel** keeps the previous capture. If the new frame cuts off annotations, select a larger area."
+    },
+    "montage-png": {
+      "titre": "Check and export the montage",
+      "intro": "Prepare one PNG or several attachments in tray order.",
+      "etapes": [
+        "Check captions and masks on each item. For separate files, temporarily switch to **Column** to inspect any parts hidden by overlap.",
+        "Choose **Preview PNG**, then **View at 100%**. Masks become opaque. If necessary, choose **Edit montage**, make corrections and reopen the preview.",
+        "Tick **I checked every item, caption and mask.** Choose **Copy image**, **Export PNG** or **Separate PNGs**.",
+        "For separate files, choose a folder where **montage-01.png**, **montage-02.png** and subsequent names are available. Each image keeps its caption and styling."
+      ],
+      "note": "Flattened PNGs exclude originals and history. Editing or reopening requires another check. Profile sharing rules still apply."
     }
   }
 }

@@ -435,6 +435,7 @@ pub struct Appli {
     diffusion: Option<Box<crate::diffusion::Atelier>>,
     extraction: Option<crate::extraction::Atelier>,
     studio: Option<crate::studio::Atelier>,
+    pub(crate) montage: Option<crate::montage::Atelier>,
     pub(crate) actualisation: Option<crate::actualisation::Actualisation>,
     choix_du_depot: Option<(PathBuf, Option<Cote>)>,
     pub(crate) recapturer: bool,
@@ -555,6 +556,7 @@ impl Appli {
             diffusion: None,
             extraction: None,
             studio: None,
+            montage: None,
             actualisation: None,
             choix_du_depot: None,
             recapturer: false,
@@ -612,8 +614,8 @@ impl Appli {
         self.ouvrir(Source::Fichier(chemin.to_path_buf()));
     }
 
-    /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
-    pub(crate) fn ouvrir_defilement(&mut self, p: crate::actualisation::Prise) {
+    /// Une prise défilante ou multizone à vérifier dans l’éditeur avant toute sortie.
+    pub(crate) fn ouvrir_prise_en_memoire(&mut self, p: crate::actualisation::Prise) {
         self.ouvrir(Source::Actualisee(Box::new(p)));
     }
     pub(crate) fn ouvrir_mesures(&mut self, p: crate::actualisation::Prise) {
@@ -657,6 +659,10 @@ impl Appli {
     /// Demande la fermeture, comme le bouton de la fenêtre : la question d'enregistrer est
     /// posée s'il le faut.
     pub fn demander_la_fermeture(&mut self) {
+        if let Some(a) = &mut self.montage {
+            a.demander_fermeture();
+            return;
+        }
         if self.dialogue_ouvert() {
             self.apres_le_dialogue = Some(EnAttente::Fermer);
         } else if self.a_perdre() {
@@ -669,6 +675,9 @@ impl Appli {
     /// La fermeture demandée attend une réponse : à la question d'enregistrer, ou à un
     /// dialogue de fichiers.
     pub fn attend_une_reponse(&self) -> bool {
+        if let Some(a) = &self.montage {
+            return a.attend_une_reponse();
+        }
         let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
             SuiteDuDialogue::Enregistrer(ensuite) => ensuite.as_ref(),
             SuiteDuDialogue::Ouvrir | SuiteDuDialogue::Comparer | SuiteDuDialogue::Exporter(..) => {
@@ -1785,6 +1794,9 @@ impl Appli {
         if let Some(a) = &mut self.recette {
             return a.demande_de_prise();
         }
+        if let Some(a) = &mut self.montage {
+            return a.demande_de_prise();
+        }
         if let Some(a) = &mut self.actualisation {
             return a.demande_de_prise();
         }
@@ -1827,6 +1839,11 @@ impl Appli {
 
     fn fermeture(&mut self, ctx: &egui::Context) {
         if !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        if let Some(a) = &mut self.montage {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            a.demander_fermeture();
             return;
         }
         if !self.fermeture_permise && (self.a_perdre() || self.dialogue_ouvert()) {
@@ -2030,6 +2047,7 @@ impl Appli {
                                 .permis(ouverte && !self.confidentielle()),
                             chrome::Article::new(Icone::Images, tr().diffusion.titre)
                                 .permis(ouverte && !self.confidentielle()),
+                            chrome::Article::new(Icone::Images, tr().montage.titre),
                         ],
                     )))],
                 }),
@@ -3129,6 +3147,21 @@ impl Appli {
             } => {
                 self.recapturer = true;
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            Evenement::Clic {
+                cle: AUTRES_SORTIES,
+                index: 17,
+            } => {
+                let prise = self.capture.as_ref().map(|c| crate::actualisation::Prise {
+                    document: c.edition.document().clone(),
+                    png: c.ouvert.png.clone(),
+                    zone: c.prise.clone(),
+                    prive: c.confidentielle,
+                });
+                self.montage = Some(crate::montage::Atelier::nouveau(
+                    prise,
+                    self.confidentielle(),
+                ));
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5333,6 +5366,18 @@ impl Appli {
                 .inner
             {
                 self.extraction = None;
+                ctx.request_repaint();
+            }
+            return !self.fermer;
+        }
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.montage
+        {
+            if !egui::CentralPanel::default()
+                .show(ui, |ui| a.afficher(ui, &self.configuration))
+                .inner
+            {
+                self.montage = None;
                 ctx.request_repaint();
             }
             return !self.fermer;

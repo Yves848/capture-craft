@@ -6,6 +6,48 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Montage évolutif · #291 à #302
+
+1. Ouvre `essai/capture.json` sur Mac, Windows ou Linux. Avec ⌘ K ou Ctrl K,
+   cherche **Montage évolutif**. Nomme le projet « Incident de commande ».
+2. Passe en **Plateau flottant**, choisis **Capturer** et appuie sur **Z**.
+   Trace deux zones puis **Ajouter au plateau**. Vérifie les trois miniatures.
+   Reviens au montage, déplace une miniature puis essaie Alt + flèche haut.
+3. Légende un extrait, duplique-le et recadre la copie. Dessine un masque
+   puis une flèche. Compare les dispositions et les repères en mode **Libre**
+   avec et sans Alt. Essaie **Annuler** puis **Rétablir**.
+4. Avec **Reprendre cet extrait**, change une des zones. Vérifie le masque,
+   corrige la flèche sur la nouvelle vue et confirme. Restaure une version
+   précédente et vérifie que les autres miniatures restent identiques.
+5. Enregistre le projet privé sous un nouveau nom, puis rouvre-le. Vérifie
+   le contrôle obligatoire dans **Aperçu du PNG**, y compris après une
+   modification. Compare le PNG et les fichiers séparés. Essaie aussi le
+   profil Confidentiel, qui doit empêcher la copie et l’écriture.
+
+## Capture multizone · #279 à #290
+
+1. Sur Mac, Windows ou Linux avec Hyprland, ouvre `essai/capture.json` dans
+   l’éditeur. Lance la capture avec ⇧⌘4 ou Impr. écran, puis appuie sur **Z**.
+   Trace un rectangle autour du titre et un autre autour de « Commande perdue ».
+   Garde le texte situé entre les deux hors des zones.
+2. Clique sur un contour vert, puis retire cet extrait avec **Suppr**.
+   Annule avec ⌘ Z ou Ctrl Z. Essaie les poignées, les flèches et Alt + flèches.
+   Avec **H**, masque et réaffiche les barres. Ajoute une zone sur un autre
+   écran si tu en as un. Essaie aussi **E** puis **N** au clavier.
+3. Inverse deux miniatures par glissement, puis avec Ctrl + Page précédente.
+   Vérifie la renumérotation dans **Disposition**. Compare ligne, colonne,
+   grille et positions. Règle marges, alignement, fond et numéros. Dans
+   **Aperçu**, vérifie que le texte exclu reste absent entre les extraits.
+4. Enregistre le modèle **Commande**. Dans **PNG séparés**, désigne un
+   dossier de test existant et le préfixe **commande**. Vérifie l’ordre des
+   PNG puis réessaie sans changer le nom. Le premier lot doit rester intact.
+   Échap quitte sans créer de montage dans la bibliothèque.
+5. Déplace la fenêtre et rappelle le modèle dans une nouvelle capture. Vérifie
+   que la copie est bloquée avant le contrôle. Ajuste les rectangles et coche
+   **J’ai vérifié ces zones** dans **Aperçu**. Ctrl + Entrée copie seulement.
+   Recommence avec Entrée et vérifie l’original du montage dans la bibliothèque.
+   Le profil Confidentiel doit ouvrir le montage en mémoire avant toute sortie.
+
 ## Éditeur de Capture-Craft
 
 Ouvre **Réglages** sur Mac ou **Paramètres** sous Windows et Linux. Dans
