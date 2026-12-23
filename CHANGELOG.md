@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [1.0.1] — 2026-12-23
+
 ### Corrigé
 
 - Le site et l’application identifient **yg-devworks** comme éditeur de Capture-Craft.
