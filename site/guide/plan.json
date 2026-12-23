@@ -66,7 +66,8 @@
         "voir": [
           "montage-zones",
           "zones-ecrans",
-          "zone"
+          "zone",
+          "montage-evolutif"
         ],
         "issues": [
           279,
@@ -456,6 +457,86 @@
         ]
       },
       {
+        "id": "montage-evolutif",
+        "voir": [
+          "multizone",
+          "montage-plateau",
+          "montage-projet"
+        ],
+        "issues": [
+          291,
+          292
+        ],
+        "essai": true,
+        "image": "montage-evolutif"
+      },
+      {
+        "id": "montage-plateau",
+        "voir": [
+          "montage-evolutif",
+          "montage-disposition",
+          "rogner"
+        ],
+        "issues": [
+          293,
+          295
+        ],
+        "essai": true
+      },
+      {
+        "id": "montage-disposition",
+        "voir": [
+          "montage-plateau",
+          "montage-projet",
+          "montage-png"
+        ],
+        "issues": [
+          296,
+          297
+        ],
+        "essai": true
+      },
+      {
+        "id": "montage-projet",
+        "voir": [
+          "montage-evolutif",
+          "montage-reprise",
+          "confidentiel"
+        ],
+        "issues": [
+          294,
+          298
+        ],
+        "essai": true
+      },
+      {
+        "id": "montage-reprise",
+        "voir": [
+          "montage-projet",
+          "actualiser",
+          "montage-png"
+        ],
+        "issues": [
+          299,
+          300,
+          301
+        ],
+        "essai": true
+      },
+      {
+        "id": "montage-png",
+        "voir": [
+          "montage-disposition",
+          "masques",
+          "filigrane"
+        ],
+        "issues": [
+          302
+        ],
+        "essai": true,
+        "image": "montage-png"
+      },
+      {
         "id": "raccourcir",
         "voir": [
           "passages",
@@ -538,7 +619,8 @@
         "id": "assembler",
         "voir": [
           "annoter",
-          "mode-operatoire"
+          "mode-operatoire",
+          "montage-evolutif"
         ]
       },
       {

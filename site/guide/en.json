@@ -1065,6 +1065,70 @@
         "Open the files and check the watermark or 1× scaling if enabled. Press **Esc** to leave without adding a combined image to the library."
       ],
       "note": "Separate files omit the layout margins and number badges. Protected profiles require review in the editor. Excluded pixels are never sent to the library or text recognition."
+    },
+    "montage-evolutif": {
+      "titre": "Collect captures taken at different times",
+      "intro": "An error disappears as soon as you retry an order. Keep the error and the result of the retry in one image.",
+      "etapes": [
+        "Open the first capture in the editor. Press **⌘ K** or **Ctrl K**, search for **Living montage** and press Enter. Name the montage at the top of the window.",
+        "Choose **Floating tray** to keep thumbnails on hand. Switch to the application you want to show and click **Capture**. The tray hides during capture and returns with the new item.",
+        "For several regions at once, press **Z** while selecting. Draw the rectangles and choose **Add to tray**. Each region becomes an independent item.",
+        "Choose **Back to montage**. **Library** opens your captures folder, **File** accepts a PNG or a JSON document and **Paste** adds an image or file from the clipboard."
+      ],
+      "note": "**Esc** cancels the current selection. The original documents remain intact. A tray holds up to 48 items."
+    },
+    "montage-plateau": {
+      "titre": "Caption and edit a single item",
+      "intro": "Show the cause and the solution by cropping two copies of the same capture.",
+      "etapes": [
+        "Select a thumbnail and choose **Duplicate**. Choose the first copy and type “Find the cause” in **Item caption**. Give the second copy a different caption.",
+        "Choose **Edit this item** then **Crop**. Draw the area to keep. **Reset crop** restores the whole image.",
+        "Draw an arrow, ellipse, rectangle or mask on the item. Use **Select** to move an annotation. Review any illustration shapes again and choose **Done**.",
+        "Drag one thumbnail onto another or use **Move up** and **Move down**. On the keyboard, hold **Alt** or **Option** and press the up or down arrow. **Remove** takes an item out of the tray."
+      ],
+      "note": "Captions stay with their items. Tray numbers update automatically and determine the names of separate PNG files."
+    },
+    "montage-disposition": {
+      "titre": "Align images and adjust their appearance",
+      "intro": "Place two prices side by side or arrange the steps of a procedure from top to bottom.",
+      "etapes": [
+        "Try **Row**, **Column** and **Grid**. Adjust **Spacing** to change the gaps and outer margin.",
+        "Choose **Free** to start with the current layout. Drag an image near another to align edges or centres. Hold **Alt** or **Option** to ignore the guides.",
+        "Select each item. Adjust **Scale** as a percentage, **Border** in pixels and **Shadow**. Use **View at 100%** to inspect small print and **Fit** to see the entire image again."
+      ],
+      "note": "If items overlap, the last item in the list appears in front. For an oversized montage, scale down the images, crop the sources or split them into two projects."
+    },
+    "montage-projet": {
+      "titre": "Reopen a montage or restore an earlier version",
+      "intro": "Save a private session to update a tutorial without rebuilding all the steps.",
+      "etapes": [
+        "Use **Undo** and **Redo** to step through recent changes. To restore a single item, select it and open **Previous versions**. Restore the crop and annotations you want.",
+        "Name the montage and choose **Save as…** then **Save private project**. Pick an unused file name in a protected folder.",
+        "In **Living montage**, choose **Open montage** and select the **.ccmontage** file. Check captions, order and versions before continuing."
+      ],
+      "note": "The last 32 operations stay in memory. The unencrypted project includes originals, even behind masks, and up to eight earlier versions per item. With the Confidential profile the montage stays in memory and copying is disabled."
+    },
+    "montage-reprise": {
+      "titre": "Replace a capture and review annotations",
+      "intro": "A button has moved in a procedure. Retake only the item that shows it.",
+      "etapes": [
+        "Choose the thumbnail and click **Retake this item**. Capture again, open an image or paste one. A window can be identified if its application and title are unique and its size is unchanged.",
+        "Select the area manually when the location is uncertain. Compare the two views. Check masks first to allow local text and visual detail matching.",
+        "If the same amount appears twice, compare nearby labels. Choose the right suggestion or click the target in the new image. Tick **Position checked** for each annotation.",
+        "Choose **Create revision**. Check any illustration when prompted. Verify that the other items stayed in place."
+      ],
+      "note": "**Cancel** keeps the previous capture. If the new frame cuts off annotations, select a larger area."
+    },
+    "montage-png": {
+      "titre": "Check and export the montage",
+      "intro": "Prepare one PNG or several attachments in tray order.",
+      "etapes": [
+        "Check captions and masks on each item. For separate files, temporarily switch to **Column** to inspect any parts hidden by overlap.",
+        "Choose **Preview PNG**, then **View at 100%**. Masks become opaque. If necessary, choose **Edit montage**, make corrections and reopen the preview.",
+        "Tick **I checked every item, caption and mask.** Choose **Copy image**, **Export PNG** or **Separate PNGs**.",
+        "For separate files, choose a folder where **montage-01.png**, **montage-02.png** and subsequent names are available. Each image keeps its caption and styling."
+      ],
+      "note": "Flattened PNGs exclude originals and history. Editing or reopening requires another check. Profile sharing rules still apply."
     }
   }
 }

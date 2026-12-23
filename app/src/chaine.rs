@@ -464,10 +464,15 @@ fn prise_a_comparer(
         fenetre,
         &configuration.habillage(),
     )?;
-    Ok(crate::actualisation::Prise::de(
-        v,
-        Some(DerniereZone::de(&preparation.ecrans[indice], zone)),
-    ))
+    let mut reference = DerniereZone::de(&preparation.ecrans[indice], zone);
+    let zone = if let Some(rang) = fenetre {
+        let f = &preparation.fenetres[rang];
+        reference.fenetre = f.application.clone().zip(f.titre.clone());
+        reference.fenetre.is_some().then_some(reference)
+    } else {
+        Some(reference)
+    };
+    Ok(crate::actualisation::Prise::de(v, zone))
 }
 
 /// La fenêtre dont vient `zone`, prise sur `fige` : celle qu'on a `choisie`, sinon celle que
@@ -1326,13 +1331,13 @@ impl Chaine {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(mut preparation) => {
                 if suite.cible.comparaison().is_some()
-                    && let Some((indice, zone)) = self
+                    && let Some((indice, zone, fenetre)) = self
                         .zone_de_comparaison
                         .take()
-                        .and_then(|z| z.retrouver(&preparation.ecrans))
+                        .and_then(|z| z.retrouver_prise(&preparation.ecrans, &preparation.fenetres))
                 {
                     let prise =
-                        prise_a_comparer(&preparation, indice, zone, None, &self.configuration);
+                        prise_a_comparer(&preparation, indice, zone, fenetre, &self.configuration);
                     self.rendre_la_comparaison(ctx, suite, Some(prise));
                     return;
                 }
@@ -1360,6 +1365,12 @@ impl Chaine {
                         profils.controle_requis(),
                         self.configuration.tampon(SortieDeLImage::Enregistrement),
                     );
+                    if suite.cible == Cible::Comparer
+                        && let Some(editeur) = &self.editeur
+                        && let Some(a) = &verrou(editeur).appli.montage
+                    {
+                        c.retour_montage(a.collecte());
+                    }
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
                     if suite.cible.comparaison().is_none() {
@@ -1460,6 +1471,8 @@ impl Chaine {
             let mut e = verrou(editeur);
             if let Some(a) = &mut e.appli.recette {
                 a.recevoir(resultat, &self.configuration, ctx);
+            } else if let Some(a) = &mut e.appli.montage {
+                a.recevoir(resultat, &self.configuration, ctx);
             } else if let Some(a) = &mut e.appli.actualisation {
                 if let Some(prise) = resultat {
                     a.recevoir(prise, &self.configuration, ctx);
@@ -1554,6 +1567,38 @@ impl Chaine {
         };
         if let Some((indice, Action::Montage)) = decision {
             plateforme::fermer_la_selection();
+            if suite.cible == Cible::Comparer
+                && let Some(editeur) = &self.editeur
+                && verrou(editeur)
+                    .appli
+                    .montage
+                    .as_ref()
+                    .is_some_and(|m| m.collecte())
+            {
+                // Seule la sélection est copiée. Le bureau figé et l'aplat
+                // multizone restent dans la préparation, détruite au retour.
+                let zones = verrou(commun).zones_montage();
+                let prises = zones
+                    .into_iter()
+                    .map(|z| {
+                        let mut p = prise_a_comparer(
+                            preparation,
+                            z.ecran,
+                            z.rect,
+                            None,
+                            &self.configuration,
+                        )?;
+                        p.prive = suite.confidentielle();
+                        Ok(p)
+                    })
+                    .collect();
+                if let Some(a) = &mut verrou(editeur).appli.montage {
+                    a.ajouter(prises);
+                }
+                let suite = *suite;
+                self.rendre_la_comparaison(ctx, suite, None);
+                return;
+            }
             let Some(image) = verrou(commun).montage() else {
                 self.signaler(tr().multizone.erreur);
                 self.montrer_l_accueil(ctx);
