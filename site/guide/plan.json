@@ -55,10 +55,79 @@
       {
         "id": "zone",
         "voir": [
+          "multizone",
           "dimensions",
           "fenetre",
           "sur-place"
         ]
+      },
+      {
+        "id": "multizone",
+        "voir": [
+          "montage-zones",
+          "zones-ecrans",
+          "zone"
+        ],
+        "issues": [
+          279,
+          280,
+          282,
+          287
+        ],
+        "essai": true,
+        "image": "multizone"
+      },
+      {
+        "id": "montage-zones",
+        "voir": [
+          "multizone",
+          "png-zones",
+          "modeles-zones"
+        ],
+        "issues": [
+          281,
+          283,
+          284,
+          285
+        ],
+        "essai": true,
+        "image": "montage-zones"
+      },
+      {
+        "id": "zones-ecrans",
+        "voir": [
+          "multizone",
+          "retina",
+          "montage-zones"
+        ],
+        "issues": [
+          288
+        ],
+        "essai": true
+      },
+      {
+        "id": "modeles-zones",
+        "voir": [
+          "multizone",
+          "png-zones"
+        ],
+        "issues": [
+          289
+        ],
+        "essai": true
+      },
+      {
+        "id": "png-zones",
+        "voir": [
+          "montage-zones",
+          "presse-papiers",
+          "filigrane"
+        ],
+        "issues": [
+          286,
+          290
+        ],
+        "essai": true
       },
       {
         "id": "fenetre",

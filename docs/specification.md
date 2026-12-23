@@ -249,6 +249,11 @@ mémoire. L'outil doit les deux.
   Seules les commandes explicites gardent des étapes dans un brouillon privé
   ou remettent une série annotée à Démo courte. Le profil Confidentiel exclut
   cette présentation.
+- [Capture multizone](multizone.md) (#279 à #290). **Z** ouvre la sélection
+  de plusieurs rectangles dans les écrans figés. Le relâchement ajoute un
+  extrait. La validation détache le montage, sans les pixels entre les zones.
+  Un modèle mémorise uniquement la géométrie et les réglages. Sa reprise
+  exige de revoir le contenu actuel avant toute sortie.
 - [Répercuter une correction](diffusion.md) (#267 à #278). Le
   dépôt d’une capture aplatie fournit un lien relatif ou un brouillon local
   de ticket. L’analyse se limite au dossier autorisé. La lecture des vues

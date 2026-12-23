@@ -1011,6 +1011,60 @@
         "Pour tester le blocage, créez un nouveau lot, ajoutez une note dans sa révision et relancez la vérification. La note doit rester en place."
       ],
       "note": "Le retrait ne supprime pas définitivement les données. Le journal est privé sur cet appareil. La création et le retrait exigent un dossier qui accepte les liens physiques."
+    },
+    "multizone": {
+      "titre": "Capturer plusieurs zones en une seule fois",
+      "intro": "Montrez le prix annoncé et le total d’une réservation sans inclure les coordonnées du voyageur qui les séparent.",
+      "etapes": [
+        "Lancez la capture puis choisissez **Multizone** ou appuyez sur **Z**. Tracez le premier rectangle. Relâchez, puis tracez le second. Chaque zone reçoit un numéro.",
+        "Une bordure verte suggère un élément de l’interface. Cliquez pour prendre cette proposition ou tracez votre rectangle. **A** active ou désactive la détection locale des contours.",
+        "Cliquez sur une zone puis déplacez-la ou tirez une poignée. **Suppr** la retire. **⌘ Z** sur Mac ou **Ctrl Z** ailleurs annule le dernier geste. **H** masque puis réaffiche les barres pour atteindre les bords.",
+        "Ouvrez **Aperçu** avec **P**. Vérifiez le contenu, puis appuyez sur **Entrée** pour copier le montage et le ranger ou sur **Ctrl Entrée** pour le copier seulement. Sur Mac, utilisez la touche **⌃** pour cette copie."
+      ],
+      "note": "**Échap** abandonne la sélection. Les modèles et fichiers déjà enregistrés restent sur le disque. Un profil qui impose un contrôle ouvre le montage dans l’éditeur avant toute sortie."
+    },
+    "montage-zones": {
+      "titre": "Composer et numéroter le montage",
+      "intro": "Placez les extraits côte à côte, rapprochez-les ou gardez leur distance d’origine.",
+      "etapes": [
+        "Glissez une miniature sur une autre pour changer l’ordre. Vous pouvez aussi sélectionner la zone avec **Page précédente** ou **Page suivante**, puis utiliser les mêmes touches avec **Ctrl** pour la déplacer dans la liste.",
+        "Dans **Disposition**, essayez **Colonne**, **Ligne** puis **Grille**. Réglez la marge extérieure, l’espacement entre les zones et l’alignement dans les cases. Les mesures sont en pixels.",
+        "Pour garder les emplacements du bureau, choisissez **Positions**. Les intervalles sont transparents. Décochez **Fond transparent** et cliquez sur la couleur pour choisir un fond uni.",
+        "Cochez **Numéroter le montage** pour conserver les numéros sur l’image. Vérifiez qu’aucun numéro ne masque un détail. Cliquez sur **Aperçu** pour voir le résultat avant les éventuels effets de sortie."
+      ],
+      "note": "Si le montage est trop grand, passez de **Positions** à **Grille**, réduisez les marges ou exportez les extraits séparément."
+    },
+    "zones-ecrans": {
+      "titre": "Sélectionner sur plusieurs écrans au clavier",
+      "intro": "Réunissez un détail d’un écran Retina et un autre d’un écran standard, sans changer de fenêtre entre les prises.",
+      "etapes": [
+        "Dans **Multizone**, appuyez sur **E** pour choisir le prochain écran. **N** ajoute un rectangle au centre de cet écran. À la souris, tracez directement sur chaque moniteur.",
+        "Déplacez le rectangle avec les flèches. Maintenez **Alt** ou **Option** pour déplacer son bord droit ou inférieur. Avec **Maj**, le pas passe de un à dix pixels.",
+        "Vérifiez le numéro d’écran et les dimensions de chaque zone sous les miniatures. Utilisez **Tab** et **Maj Tab** pour parcourir les commandes. Choisissez **Positions** si la distance entre les extraits est importante."
+      ],
+      "note": "Un rectangle reste sur son moniteur. Tracez-en deux pour couvrir une frontière. Les dispositions compactes gardent les pixels d’origine. En mode Positions, Capture-Craft utilise le repère du bureau et peut agrandir un extrait moins dense."
+    },
+    "modeles-zones": {
+      "titre": "Réutiliser les zones d’un rapport",
+      "intro": "Retrouvez les chiffres d’un tableau de bord au même endroit chaque semaine.",
+      "etapes": [
+        "Tracez vos rectangles, vérifiez l’ordre des miniatures et réglez **Disposition**. Dans **Modèles**, donnez un nom au modèle, puis choisissez **Enregistrer le modèle**.",
+        "Lors de la prochaine capture, appuyez sur **Z**, ouvrez **Modèles** et choisissez **Réutiliser** à côté du nom. L’aperçu montre le contenu actuel des rectangles.",
+        "Vérifiez chaque extrait, en particulier si les écrans ont changé de résolution ou si la fenêtre a bougé. Corrigez les rectangles. Si un écran manque, rebranchez-le puis relancez la capture ou tracez de nouvelles zones.",
+        "Dans **Aperçu**, cochez **J’ai vérifié ces zones**. Une nouvelle modification demande un nouveau contrôle. Copiez le montage ou ouvrez **PNG séparés**."
+      ],
+      "note": "Un modèle local conserve les positions, les tailles des écrans, l’ordre et la mise en page. Il ne contient aucune capture. Pour conserver une variante, donnez-lui un autre nom."
+    },
+    "png-zones": {
+      "titre": "Enregistrer chaque zone dans son propre PNG",
+      "intro": "Préparez plusieurs pièces jointes dans l’ordre voulu, sans conserver le reste de l’écran dans les fichiers.",
+      "etapes": [
+        "Vérifiez chaque miniature et retirez les zones inutiles. Le contenu à l’intérieur des rectangles reste visible. Corrigez la sélection si une donnée sensible apparaît.",
+        "Dans **PNG séparés**, vérifiez le chemin complet du dossier existant et personnalisez le préfixe. Avec **billet**, les fichiers s’appellent **billet-01.png**, **billet-02.png**, etc.",
+        "Cliquez sur **Enregistrer les PNG**. Si un nom est occupé, choisissez un autre préfixe. En cas d’erreur d’écriture, vérifiez les fichiers déjà créés avant de reprendre.",
+        "Ouvrez les images et vérifiez le filigrane ou la réduction à 1× si vous les avez demandés. Appuyez sur **Échap** pour quitter sans ajouter de montage à la bibliothèque."
+      ],
+      "note": "Les PNG séparés ne reprennent ni les marges ni les numéros du montage. Un profil protégé réserve les sorties à l’éditeur. Les pixels exclus du montage ne sont transmis ni à la bibliothèque ni à la reconnaissance de texte."
     }
   }
 }

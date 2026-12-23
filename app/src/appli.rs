@@ -612,8 +612,8 @@ impl Appli {
         self.ouvrir(Source::Fichier(chemin.to_path_buf()));
     }
 
-    /// Ouvre une capture faite pour le presse-papiers seulement (issue #73), en mémoire.
-    pub(crate) fn ouvrir_defilement(&mut self, p: crate::actualisation::Prise) {
+    /// Une prise défilante ou multizone à vérifier dans l’éditeur avant toute sortie.
+    pub(crate) fn ouvrir_prise_en_memoire(&mut self, p: crate::actualisation::Prise) {
         self.ouvrir(Source::Actualisee(Box::new(p)));
     }
     pub(crate) fn ouvrir_mesures(&mut self, p: crate::actualisation::Prise) {

@@ -5,6 +5,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Multizone** rassemble plusieurs extraits d’un ou plusieurs écrans figés.
+  Appuie sur **Z**, trace les rectangles, puis compose une image ou enregistre
+  un PNG par zone. Les modèles se réutilisent après vérification. Les portions
+  de bureau entre les zones restent hors de la capture
+  ([manuel](docs/multizone.md), #279 à #290).
+
 ## [1.0.1] — 2026-12-23
 
 ### Corrigé

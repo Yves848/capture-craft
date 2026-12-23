@@ -322,6 +322,21 @@ pub struct Preparation {
     pub avertissements: Vec<String>,
 }
 
+impl Preparation {
+    /// Seul le montage devient une origine. Les extraits ne doivent pas hériter du titre
+    /// de la fenêtre couvrant la même position sur le bureau ni de ses pixels.
+    fn detacher_montage(&mut self, indice: usize, image: ImageRvba) -> RectPx {
+        let mut fige = self.ecrans.swap_remove(indice);
+        fige.image = Arc::new(image);
+        fige.fenetres.clear();
+        let zone = toute_l_image(&fige);
+        self.ecrans = vec![fige];
+        self.ecran_du_pointeur = 0;
+        self.fenetres.clear();
+        zone
+    }
+}
+
 /// L'instant, pour nommer la capture (ADR 0011) et dater sa provenance.
 pub(crate) fn instant(maintenant: &DateTime<Local>) -> (Horodatage, String) {
     let quand = Horodatage::new(
@@ -1337,6 +1352,14 @@ impl Chaine {
                     let mut c = verrou(&commun);
                     // Le mode du préréglage ; les lettres de la sélection en changent toujours.
                     c.mode = mode;
+                    let mut profils = self.configuration.profils();
+                    if let Some(i) = suite.profil {
+                        profils.actif = i;
+                    }
+                    c.regler_multizone(
+                        profils.controle_requis(),
+                        self.configuration.tampon(SortieDeLImage::Enregistrement),
+                    );
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
                     if suite.cible.comparaison().is_none() {
@@ -1529,6 +1552,32 @@ impl Chaine {
             let mut c = verrou(commun);
             (c.issue.take(), c.contrainte, c.presse_papiers)
         };
+        if let Some((indice, Action::Montage)) = decision {
+            plateforme::fermer_la_selection();
+            let Some(image) = verrou(commun).montage() else {
+                self.signaler(tr().multizone.erreur);
+                self.montrer_l_accueil(ctx);
+                return;
+            };
+            let zone = preparation.detacher_montage(indice, image);
+            let mut prochaine = *suite;
+            if prochaine.cible.comparaison().is_some() {
+                let v =
+                    prendre_la_zone(preparation, 0, zone, None, &self.configuration.habillage());
+                self.rendre_la_comparaison(
+                    ctx,
+                    prochaine,
+                    Some(v.map(|v| crate::actualisation::Prise::de(v, None))),
+                );
+                return;
+            }
+            prochaine.cible = Cible::Selection(Mode::Multizone);
+            prochaine.actions.sur_l_ecran = false;
+            prochaine.actions.copier = true;
+            *suite = prochaine;
+            self.choisir(ctx, 0, zone, None, presse_papiers);
+            return;
+        }
         if suite.cible.comparaison().is_some()
             && let Some((indice, action)) = decision
             && !matches!(action, Action::Rien)
@@ -1669,7 +1718,7 @@ impl Chaine {
                     self.au_repos(ctx);
                 }
             }
-            Some((_, Action::Rien)) | None => {}
+            Some((_, Action::Rien | Action::Montage)) | None => {}
         }
     }
 
@@ -1706,6 +1755,34 @@ impl Chaine {
                 self.montrer_l_accueil(ctx);
                 return;
             }
+        }
+        // Un profil protégé revoit le montage en mémoire. Reprendre le plein écran
+        // pour l’annotation sur place réintroduirait des données exclues.
+        if suite.cible == Cible::Selection(Mode::Multizone)
+            && (suite.confidentielle() || self.configuration.profils().controle_requis())
+        {
+            match prendre_la_zone(
+                &preparation,
+                indice,
+                zone,
+                None,
+                &self.configuration.habillage(),
+            ) {
+                Ok(v) => {
+                    let mut prise = crate::actualisation::Prise::de(v, None);
+                    prise.prive = suite.confidentielle();
+                    self.ouvrir_l_editeur(ctx, None);
+                    if let Some(e) = &self.editeur {
+                        verrou(e).appli.ouvrir_prise_en_memoire(prise);
+                    }
+                    self.au_repos(ctx);
+                }
+                Err(e) => {
+                    self.signaler(e);
+                    self.montrer_l_accueil(ctx);
+                }
+            }
+            return;
         }
         if presse_papiers && !suite.confidentielle() {
             self.pour_le_presse_papiers(ctx, preparation, indice, zone, fenetre);
@@ -3104,7 +3181,7 @@ impl eframe::App for Chaine {
                         Ok(Some(prise)) => {
                             self.ouvrir_l_editeur(&ctx, None);
                             if let Some(e) = &self.editeur {
-                                verrou(e).appli.ouvrir_defilement(prise);
+                                verrou(e).appli.ouvrir_prise_en_memoire(prise);
                             }
                             self.au_repos(&ctx);
                         }
@@ -3141,6 +3218,24 @@ mod tests {
     use crate::capture::geometrie::zone_dans_l_image;
     use crate::capture::{Autorisation, Ecran, Placement, Prise};
     use ccraft_coeur::{Document, ImageRvba, decoder_png, encoder_png};
+
+    #[test]
+    fn multizone_ne_transmet_que_le_montage_sans_fenetre_ni_bureau() {
+        let mut preparation =
+            preparer(&capture::factice::Factice::accordee(), Local::now()).unwrap();
+        let pixels = [30, 72, 64, 255].repeat(32 * 18);
+        let image = ImageRvba::new(32, 18, pixels.clone()).unwrap();
+        let zone = preparation.detacher_montage(1, image);
+        assert_eq!(preparation.ecrans.len(), 1);
+        assert!(preparation.fenetres.is_empty());
+        assert!(preparation.ecrans[0].fenetres.is_empty());
+        let v = prendre_la_zone(&preparation, 0, zone, None, &Habillage::detoure()).unwrap();
+        assert_eq!(
+            ccraft_coeur::decoder_png(&v.png).unwrap().image.octets(),
+            pixels
+        );
+        assert_eq!(v.document.origine.largeur, 32);
+    }
 
     #[test]
     fn une_capture_confidentielle_garde_la_main_meme_prise_en_plein_ecran() {

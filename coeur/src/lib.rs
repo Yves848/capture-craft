@@ -64,6 +64,7 @@ pub mod relecture;
 pub use masquage_assiste::exemples;
 mod masque;
 pub mod mesures;
+pub mod multizone;
 mod mode_operatoire;
 mod modeles;
 mod ombre;

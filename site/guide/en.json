@@ -1011,6 +1011,60 @@
         "To test the safeguard, create a new batch, add a note to its revision and check removal again. Your note should still be there."
       ],
       "note": "Withdrawing a batch does not permanently erase data. History stays private on this device. Creating and withdrawing files requires a folder that supports hard links."
+    },
+    "multizone": {
+      "titre": "Capture multiple regions at once",
+      "intro": "Show the quoted price and the total for a booking while leaving out the passenger details between them.",
+      "etapes": [
+        "Start a capture and choose **Multi-region** or press **Z**. Drag the first rectangle, release, then draw the second one. Each region gets a number.",
+        "A green outline suggests an interface element. Click to accept it or drag your own rectangle. Press **A** to toggle local edge detection.",
+        "Click a region to move it or drag a handle to resize it. Press **Delete** to remove it. Use **⌘ Z** on Mac or **Ctrl Z** elsewhere to undo. Press **H** to hide the controls and press it again to bring them back.",
+        "Press **P** for **Preview**. Check the contents, then press **Enter** to copy and save the image or **Ctrl Enter** to copy only. On Mac, use **⌃** for that shortcut."
+      ],
+      "note": "**Esc** cancels the selection. Files and templates already saved stay on disk. A profile that requires review opens the image in the editor before sharing."
+    },
+    "montage-zones": {
+      "titre": "Arrange and number the regions",
+      "intro": "Put regions side by side, close the gaps or keep their original positions.",
+      "etapes": [
+        "Drag one thumbnail onto another to reorder them. You can also select a region with **Page Up** or **Page Down**, then hold **Ctrl** with the same keys to move it in the list.",
+        "Under **Layout**, try **Column**, **Row** and **Grid**. Adjust outer margins, spacing and alignment within the cells. Measurements are in pixels.",
+        "Choose **Original positions** to keep the desktop arrangement. The gaps are transparent. Clear **Transparent background** and click the colour swatch to choose a solid background.",
+        "Select **Number the regions in the image** to keep the numbers. Make sure they leave important details visible. Choose **Preview** to check the result before any output effects."
+      ],
+      "note": "If the image is too large, switch from **Original positions** to **Grid**, reduce margins or export separate files."
+    },
+    "zones-ecrans": {
+      "titre": "Select across displays with the keyboard",
+      "intro": "Combine a detail from a Retina display with one from a standard display in the same capture.",
+      "etapes": [
+        "In **Multi-region**, press **E** to target the next display. Press **N** to add a rectangle in the centre of that display. With a mouse, draw directly on each monitor.",
+        "Move the region with the arrow keys. Hold **Alt** or **Option** to move its right or bottom edge. Hold **Shift** to adjust by ten pixels at a time instead of one.",
+        "Check the screen number and pixel size below the thumbnails. Use **Tab** and **Shift Tab** to move between controls. Choose **Original positions** when the space between regions matters."
+      ],
+      "note": "Each rectangle stays on a single display. Draw two to cover a boundary. Compact layouts retain native pixels. Original positions uses desktop coordinates and may enlarge a lower-density region."
+    },
+    "modeles-zones": {
+      "titre": "Reuse regions for a regular report",
+      "intro": "Collect the figures from the same areas of a dashboard every week.",
+      "etapes": [
+        "Draw the rectangles, check the thumbnail order and set the **Layout**. Under **Templates**, name the template and choose **Save template**.",
+        "The next time you start a capture, press **Z**, open **Templates** and choose **Reuse** beside the name. The preview shows what is in those regions now.",
+        "Inspect each region, especially after changing display resolution or moving the window. Adjust the rectangles. If a display is missing, reconnect it and start a fresh capture or draw new regions.",
+        "Under **Preview**, tick **I checked these regions**. Further changes require another check. Copy the image or open **Separate PNGs**."
+      ],
+      "note": "A local template stores positions, display sizes, order and layout. It contains no screenshot. Give a variant a different name to keep both."
+    },
+    "png-zones": {
+      "titre": "Save a separate PNG for each region",
+      "intro": "Prepare several attachments in order and leave the rest of the desktop out of the files.",
+      "etapes": [
+        "Review each thumbnail and remove unwanted regions. Anything inside the rectangles will be visible. Adjust the selection if it contains sensitive information.",
+        "Under **Separate PNGs**, check the full path of an existing folder and customise the file prefix. With **ticket**, the files are named **ticket-01.png**, **ticket-02.png** and so on.",
+        "Choose **Save PNGs**. If a name is taken, use another prefix. If writing fails, check which files have already been created before trying again.",
+        "Open the files and check the watermark or 1× scaling if enabled. Press **Esc** to leave without adding a combined image to the library."
+      ],
+      "note": "Separate files omit the layout margins and number badges. Protected profiles require review in the editor. Excluded pixels are never sent to the library or text recognition."
     }
   }
 }
