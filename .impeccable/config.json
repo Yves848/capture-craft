@@ -41,6 +41,15 @@
         ],
         "createdAt": "2026-12-21T10:23:28.632Z",
         "reason": "Agent : Inter est la police choisie pour la parenté visuelle avec RelyoHub, qui charge inter.woff2. La charte site/DESIGN.md la prévoit pour les titres et le texte du site."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "site/gabarits/404.html"
+        ],
+        "createdAt": "2026-12-22T15:17:20.443Z",
+        "reason": "Agent : le gabarit brut ne résout pas {{actif site.css}}. Sur la page 404 publiée, Chromium mesure des paragraphes de 16 px, un h1 de 36 à 60 px et un h2 de 31,248 px entre 320 et 1440 px de largeur."
       }
     ]
   },
