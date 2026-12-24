@@ -15,6 +15,24 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Le classement de la bibliothèque n’est plus refusé par moments quand
   Capture-Craft lance un autre programme, comme la lecture du texte, pendant
   une écriture (#270).
+- **Partage protégé** : les règles du profil valent aussi pour **Enregistrer
+  sous…**, **Enregistrer** et **Épingler** depuis une vignette, et pour l’épingle
+  d’un fichier ou du presse-papiers. En Confidentiel, détourer un tampon
+  n’écrit plus rien sur le disque. Une illustration à revoir ne sort plus
+  par une vignette (#94, #95).
+- **Arrêt imprévu** : si la carte graphique se perd, Capture-Craft se relance et
+  l’accueil le dit. La cause s’écrit dans `incidents.log`, à côté de la
+  configuration, et reste sur la machine (#85).
+- Sous Windows, l’écran figé ne descend plus d’un pixel et sa dernière ligne se
+  voit (#84).
+- Sous Linux, le pointeur n’entre plus dans la capture d’un écran virtuel, et
+  la zone s’annote dès son ouverture, sans attendre un mouvement de souris (#242).
+- `ccraft` enregistre sur un volume réseau monté sur un Mac, même s’il refuse
+  l’écriture forcée jusqu’au disque (#81).
+- Le détourage d’un tampon prend le bon morceau sur l’écran figé et sur une
+  capture recadrée.
+- Ancré en bas, le panneau Objets se redimensionne même avec un objet caché ou
+  verrouillé (#165).
 
 ## [1.0.2] — 2026-12-23
 
