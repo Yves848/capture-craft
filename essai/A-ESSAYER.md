@@ -55,6 +55,18 @@ Ouvre **Réglages** sur Mac ou **Paramètres** sous Windows et Linux. Dans
 de la version, en français et en anglais. Sur le Mac, vérifie aussi la mention
 **yg-devworks** dans les informations de l’application.
 
+## Pièce jointe pour Jira, GitLab ou GitHub · #270
+
+1. Dans la bibliothèque, sans sélection, ouvre **••• → Répercuter une correction →
+   Déposer et joindre**. Choisis **Jira**, puis un dossier vide avec **Dossier des
+   documents…**.
+2. Décris : `Panne {code} [ici] http://exemple.be/a_b`. **Vérifier le lot** montre le
+   texte exact. Rien n’est encore écrit dans le dossier.
+3. Coche et crée. Le dossier contient le PNG et le brouillon, rien d’autre.
+4. Dans un ticket Jira, en mode **Texte**, joins le PNG et colle le brouillon.
+   L’aperçu doit montrer `Panne {code} [ici]`, un lien entier et la capture.
+   Recommence avec **GitLab** ou **GitHub**.
+
 ## Répercuter une correction · #267 à #278
 
 1. Copie le dossier `essai/diffusion` dans tes documents. Dans la bibliothèque,

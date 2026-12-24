@@ -5,6 +5,14 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Corrigé
+
+- **Pièce jointe pour Jira** : la description s’affiche telle que saisie. Avant,
+  `{code}`, `!image!` ou `*mot*` étaient interprétés par Jira et pouvaient cacher
+  la capture ([manuel](docs/diffusion.md#déposer-et-joindre), #270).
+- Une adresse web dans la description d’un ticket GitLab, GitHub ou Jira garde un
+  lien valide. Des espaces en tête ne la transforment plus en bloc de code (#270).
+
 ## [1.0.2] — 2026-12-23
 
 ### Ajouté

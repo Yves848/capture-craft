@@ -42,6 +42,15 @@ cachés par la transparence.
    fourni par la forge. GitLab et GitHub reçoivent du Markdown, Jira un fichier
    texte en notation wiki. L’envoi et la publication restent manuels.
 
+La description du ticket s’affiche telle que tu l’as saisie : les signes que la
+destination interpréterait sont échappés selon ses propres règles. Pour Jira, colle
+le brouillon en mode **Texte**. En mode visuel, les échappements restent visibles.
+Une adresse `http://` ou `https://` garde ses signes et reste cliquable. Si un signe
+à échapper la touche, une espace les sépare. Laisse une espace entre une adresse et
+une émoticône. Sur GitHub, deux `$` dans la même description peuvent encore
+s’afficher en formule. Les [essais de la pièce jointe](verification-270.md)
+détaillent ces règles et ce qui n’a pas été vérifié.
+
 ## Actualiser les documents
 
 Choisis le plus petit dossier qui contient les documents et leurs images.
