@@ -2294,6 +2294,37 @@ pub static TEXTES: Textes = Textes {
     },
     defilement: Defilement {
         unite: "MiB",
+        acquises: |n| {
+            if n == 1 {
+                format!("{n} view captured")
+            } else {
+                format!("{n} views captured")
+            }
+        },
+        direction: |x, y| {
+            let cote = ["left", "right"][usize::from(x > 0)];
+            let sens = ["up", "down"][usize::from(y > 0)];
+            match (x, y) {
+                (_, 0) => format!("Scroll {cote}."),
+                (0, _) => format!("Scroll {sens}."),
+                _ => format!("Scroll {cote}, then {sens}."),
+            }
+        },
+        sans_trou: "Nothing is missing between the captured views.",
+        colonne_estimee: |n| {
+            format!("Fixed column estimated at {n} px. Set the header and footer yourself.")
+        },
+        entete_estime: |haut, bas| {
+            format!(
+                "Fixed header estimated at {haut} px, footer at {bas} px. Set the column yourself."
+            )
+        },
+        ne_defile_pas: "This area does not scroll in this direction. Change the axis, or scroll it yourself.",
+        sans_fin: "Time limit reached while content keeps arriving. The page may be endless: keep what is captured, or resume.",
+        deja: "Already joined",
+        nouvelle: "New view",
+        a_verifier: "View to check, outlined on the map.",
+        bloc_droite: "The right break cuts through content. Check the neighbouring page.",
 
         titre: "Scrolling",
         aide: "Draw the scrolling area inside one window.",
@@ -2315,7 +2346,7 @@ pub static TEXTES: Textes = Textes {
         manque: "No overlap. Scroll back and capture an intermediate view.",
         doute: "Several joins possible. Find a distinctive feature.",
         change: "Content changed. Inspect both views before continuing.",
-        trou: "Missing area. Revisit the empty part of the map.",
+        trou: "Missing area, hatched on the map.",
         budget: "Memory limit reached. Finish the verified part or reduce the area.",
         taille: "Incompatible dimensions or density. Select the area again.",
         cible: "Select an area in one visible window and allow capture of that window.",
@@ -2328,6 +2359,7 @@ pub static TEXTES: Textes = Textes {
         bas: "Footer",
         garder: "Keep fixed bands once",
         estimer: "Estimate boundaries",
+        aide_estimer: "Starting sideways gives the column. Starting down gives the header and footer.",
         horizontal: "Horizontal",
         vertical: "Vertical",
         carte: "Capture map",
@@ -2357,7 +2389,7 @@ pub static TEXTES: Textes = Textes {
         vide: "No text recognized",
         arreter: "Stop reading",
         complet: "Reading complete",
-        bloc: "A break still cuts through content. Check the next page.",
+        bloc: "The bottom break cuts through content. Check the next page.",
     },
     montage: Montage {
         valider: "I checked this illustration",
@@ -3078,6 +3110,29 @@ pub static TEXTES: Textes = Textes {
         aucun_objet: "No matching objects",
     },
     maquette: Maquette {
+        haut: "Top",
+        milieu: "Middle",
+        bas: "Bottom",
+        sur: "Align to",
+        premiere: "The first edit",
+        repere: |texte, x, y| format!("“{texte}” · {x}, {y}"),
+        voisins: |cote, hauteur| {
+            let n = |n: Option<u32>| n.map_or("–".into(), |n| format!("{n} px"));
+            format!("Nearest neighbours · ↔ {} · ↕ {}", n(cote), n(hauteur))
+        },
+        a_revoir: "to review",
+        rattachee: "The document or its masks changed. Review and approve each variant.",
+        touchees: |n| {
+            if n == 1 {
+                "One edit touches a protected area. Move it or turn it off.".into()
+            } else {
+                format!("{n} edits touch a protected area. Move them or turn them off.")
+            }
+        },
+        pertinente: "Still to do · one place found",
+        ambigue: "Several possible places. Pick the right one.",
+        liste: "List of edits, correct as needed",
+        liste_proposee: "Restore the suggested list",
         titre: "Retouch a copy",
         observer: "Observed",
         proposer: "Proposed",
@@ -3116,7 +3171,7 @@ pub static TEXTES: Textes = Textes {
         gauche: "Left",
         centre: "Center",
         droite: "Right",
-        aligner: "Align to first",
+        aligner: "Align and distribute",
         repartir: "Distribute row",
         alerte: "Review the result before approving this variant.",
         valider: "Approve variant",
@@ -3138,13 +3193,13 @@ pub static TEXTES: Textes = Textes {
         accepter: "Accept this overlap",
         confidentiel: "Privacy or sharing settings prevent writing.",
         controle_manuel: "Visual check only. Test behavior separately.",
-        explication: "Comment notes",
-        notes: "Ticket title and description",
+        explication: "Comment to review and correct",
+        notes: "Ticket title and description, correct as needed",
 
         reprendre: "Reapply on new screenshot",
         suite: "Separate new mockup",
-        deja: "Already matches · edit skipped",
-        incertain: "Confirm target",
+        deja: "Already done, according to the check. Tick it if you still see it.",
+        incertain: "Target not found. Set its place, or leave it out.",
         masques: "I reviewed the masks on the new screenshot",
         garder: "Reapply this edit",
 
@@ -3162,7 +3217,6 @@ pub static TEXTES: Textes = Textes {
         controle_titre: "Comments and check",
         aucun: "No components found. Draw a manual selection.",
         entrer: "Use recognized text",
-        distance: "Horizontal gap",
         reference: "Compare to variant",
         format: "Local folder · no upload to GitLab",
         analyse_erreur: "Calculation stopped. Run detection again.",

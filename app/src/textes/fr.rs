@@ -2389,6 +2389,35 @@ pub static TEXTES: Textes = Textes {
     },
     defilement: Defilement {
         unite: "Mio",
+        acquises: |n| {
+            if n <= 1 {
+                format!("{n} vue acquise")
+            } else {
+                format!("{n} vues acquises")
+            }
+        },
+        direction: |x, y| {
+            let cote = ["la gauche", "la droite"][usize::from(x > 0)];
+            let sens = ["le haut", "le bas"][usize::from(y > 0)];
+            match (x, y) {
+                (_, 0) => format!("Défile vers {cote}."),
+                (0, _) => format!("Défile vers {sens}."),
+                _ => format!("Défile vers {cote}, puis vers {sens}."),
+            }
+        },
+        sans_trou: "Rien ne manque entre les vues prises.",
+        colonne_estimee: |n| {
+            format!("Colonne fixe estimée à {n} px. Règle toi-même l’en-tête et le pied.")
+        },
+        entete_estime: |haut, bas| {
+            format!("En-tête fixe estimé à {haut} px, pied à {bas} px. Règle toi-même la colonne.")
+        },
+        ne_defile_pas: "Cette zone ne défile pas dans ce sens. Change d’axe, ou fais défiler toi-même.",
+        sans_fin: "Limite de durée atteinte, et du contenu arrive encore. La page est peut-être sans fin : garde ce qui est pris, ou reprends.",
+        deja: "Déjà assemblé",
+        nouvelle: "Nouvelle vue",
+        a_verifier: "Vue à vérifier, entourée sur la carte.",
+        bloc_droite: "La coupure de droite traverse du contenu. Vérifie la page voisine.",
 
         titre: "Défilement",
         aide: "Trace la zone à faire défiler dans une seule fenêtre.",
@@ -2410,7 +2439,7 @@ pub static TEXTES: Textes = Textes {
         manque: "Aucun repère commun. Reviens en arrière et prends une zone intermédiaire.",
         doute: "Plusieurs raccords possibles. Cherche un repère distinctif.",
         change: "Le contenu a changé. Vérifie les deux vues avant de reprendre.",
-        trou: "Zone manquante. Reviens sur la partie vide de la carte.",
+        trou: "Zone manquante, hachurée sur la carte.",
         budget: "Limite mémoire atteinte. Termine sur la partie vérifiée ou réduis la zone.",
         taille: "Dimensions ou densité incompatibles. Reprends la sélection.",
         cible: "Choisis une zone dans une seule fenêtre visible et autorise la capture de cette fenêtre.",
@@ -2423,6 +2452,7 @@ pub static TEXTES: Textes = Textes {
         bas: "Pied",
         garder: "Conserver les bandes une fois",
         estimer: "Estimer les limites",
+        aide_estimer: "Un départ de côté donne la colonne. Vers le bas, il donne l’en-tête et le pied.",
         horizontal: "Horizontal",
         vertical: "Vertical",
         carte: "Carte des prises",
@@ -2452,7 +2482,7 @@ pub static TEXTES: Textes = Textes {
         vide: "Aucun texte reconnu",
         arreter: "Arrêter la lecture",
         complet: "Lecture terminée",
-        bloc: "Une coupure traverse encore du contenu. Vérifie la page suivante.",
+        bloc: "La coupure du bas traverse du contenu. Vérifie la page suivante.",
     },
     montage: Montage {
         valider: "J’ai vérifié cette illustration",
@@ -3173,6 +3203,33 @@ pub static TEXTES: Textes = Textes {
         aucun_objet: "Aucun objet correspondant",
     },
     maquette: Maquette {
+        haut: "Haut",
+        milieu: "Milieu",
+        bas: "Bas",
+        sur: "Aligner sur",
+        premiere: "La première retouche",
+        repere: |texte, x, y| format!("« {texte} » · {x}, {y}"),
+        voisins: |cote, hauteur| {
+            let n = |n: Option<u32>| n.map_or("–".into(), |n| format!("{n} px"));
+            format!(
+                "Voisins les plus proches · ↔ {} · ↕ {}",
+                n(cote),
+                n(hauteur)
+            )
+        },
+        a_revoir: "à revoir",
+        rattachee: "Le document ou ses masques ont changé. Revois et valide chaque variante.",
+        touchees: |n| {
+            if n == 1 {
+                "Une retouche touche une zone protégée. Déplace-la ou désactive-la.".into()
+            } else {
+                format!("{n} retouches touchent une zone protégée. Déplace-les ou désactive-les.")
+            }
+        },
+        pertinente: "Encore à faire · une place trouvée",
+        ambigue: "Plusieurs places possibles. Choisis la bonne.",
+        liste: "Liste des retouches, à corriger au besoin",
+        liste_proposee: "Revenir à la liste proposée",
         titre: "Retoucher une copie",
         observer: "Observé",
         proposer: "Proposé",
@@ -3211,7 +3268,7 @@ pub static TEXTES: Textes = Textes {
         gauche: "Gauche",
         centre: "Centrer",
         droite: "Droite",
-        aligner: "Aligner sur la première",
+        aligner: "Aligner et répartir",
         repartir: "Répartir la rangée",
         alerte: "Revois le résultat avant de valider la variante.",
         valider: "Valider la variante",
@@ -3233,13 +3290,13 @@ pub static TEXTES: Textes = Textes {
         accepter: "Accepter ce chevauchement",
         confidentiel: "La confidentialité ou les règles de sortie empêchent l’écriture.",
         controle_manuel: "Contrôle visuel uniquement. Teste le comportement séparément.",
-        explication: "Ajout au commentaire",
-        notes: "Titre et description du ticket",
+        explication: "Commentaire à relire et à corriger",
+        notes: "Titre et description du ticket, à corriger au besoin",
 
         reprendre: "Reprendre sur la nouvelle capture",
         suite: "Nouvelle maquette indépendante",
-        deja: "Déjà conforme · opération ignorée",
-        incertain: "Cible à confirmer",
+        deja: "Déjà faite d’après le contrôle. Coche-la si tu la vois encore.",
+        incertain: "Cible introuvable. Donne sa place, ou laisse-la.",
         masques: "J’ai vérifié les masques de la nouvelle capture",
         garder: "Reprendre cette retouche",
 
@@ -3257,7 +3314,6 @@ pub static TEXTES: Textes = Textes {
         controle_titre: "Commentaires et contrôle",
         aucun: "Aucun élément repéré. Trace la sélection à la main.",
         entrer: "Choisir le texte détecté",
-        distance: "Écart horizontal",
         reference: "Comparer à la variante",
         format: "Dossier local · aucun envoi à GitLab",
         analyse_erreur: "Calcul interrompu. Relance la détection.",

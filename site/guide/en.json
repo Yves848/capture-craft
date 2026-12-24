@@ -79,7 +79,7 @@
       "etapes": [
         "Press **D** during selection. Frame the scrolling area in a single window. Move the tracking panel aside and mark fixed bands such as the table header.",
         "Start and scroll in small steps. Keep about a third of the previous image in view. For a table, move horizontally as well.",
-        "Watch the map. If a gap appears, pause, scroll back and resume at an intermediate position. Finish when coverage is complete."
+        "Watch the map: it numbers the views, hatches what is missing and tells you which way to scroll. If content changed between two views, compare the two extracts shown. Finish when coverage is complete."
       ],
       "note": "Automatic control depends on the system and permissions. When scrolling manually, wait for each frame to join the mosaic."
     },
@@ -673,9 +673,9 @@
       "titre": "Prepare a correction ticket",
       "intro": "Explain what you observed and what you want changed.",
       "etapes": [
-        "In the mockup, select a variant, write the ticket and inspect masks on both renders. Approve this version of the proposal.",
+        "In the mockup, select a variant. The title and the list of edits are suggested: correct them, then explain why you want the change. Inspect masks on both renders and approve this version.",
         "Create the local ticket. Open both PNGs and ensure each role is clear before sending any attachments.",
-        "When the fix arrives, load the new capture as the delivery and compare it with the proposal. If needed, revise the variant to clarify your request."
+        "When the fix arrives, load the new capture as the delivery and compare it with the proposal. Frame the same page: an empty or scrolled page gives “Unverified”. Review the suggested comment before exporting it."
       ],
       "note": "Editing the source or variant requires fresh approval. Keep private projects out of the ticket."
     },

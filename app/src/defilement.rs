@@ -1,5 +1,6 @@
 //! Une session appartient à une seule fenêtre. Une seule prise peut être
 //! en vol et le pilotage n'envoie jamais une file de gestes à l'avance.
+mod carte;
 mod pages;
 use crate::{
     actualisation::Prise,
@@ -13,6 +14,7 @@ use crate::{
     langue::tr,
     volante::Volante,
 };
+use carte::Desaccord;
 use ccraft_coeur::{Horodatage, ImageRvba, Provenance, RectPx, defilement::*};
 use eframe::egui::{self, Color32, Rect, Stroke, StrokeKind, Vec2};
 pub use pages::Pagination;
@@ -81,12 +83,15 @@ pub struct Session {
     horizontal: bool,
     pas: i32,
     immobile: u8,
+    /// Le contenu a déjà bougé dans cette session : en hauteur, de côté.
+    avance: [bool; 2],
     essais: u8,
     prochain: Instant,
     debut: Instant,
     duree: u32,
     pages: Option<Pagination>,
     detail: Option<(RectPx, egui::TextureHandle)>,
+    desaccord: Option<Desaccord>,
 }
 impl Session {
     pub fn nouvelle(
@@ -121,12 +126,14 @@ impl Session {
             horizontal: false,
             pas: 3,
             immobile: 0,
+            avance: [false; 2],
             essais: 0,
             prochain: Instant::now(),
             debut: Instant::now(),
             duree: 120,
             pages: None,
             detail: None,
+            desaccord: None,
         }
     }
     pub fn suspendre(&mut self) {
@@ -204,7 +211,12 @@ impl Session {
                 self.immobile += 1;
                 if self.immobile >= 6 {
                     self.suspendre();
-                    self.message = t.fin.into()
+                    self.message = if self.avance[usize::from(self.horizontal)] {
+                        t.fin
+                    } else {
+                        t.ne_defile_pas
+                    }
+                    .into()
                 }
             }
             return;
@@ -227,14 +239,34 @@ impl Session {
             && self.planche.as_ref().is_some_and(|p| p.vues().count() == 1)
             && let Some(a) = &self.derniere
         {
-            self.estimer = false;
-            let b = Bandes::estimer(a, &image);
-            if b != self.bandes {
-                self.bandes = b;
+            // Un déplacement ne montre que les bandes de son axe : l'autre garde son réglage.
+            let estimation = Bandes::estimer(a, &image);
+            let bandes = estimation.map_or(self.bandes, |e| {
+                self.estimer = false;
+                if e.horizontal {
+                    Bandes {
+                        gauche: e.bandes.gauche,
+                        ..self.bandes
+                    }
+                } else {
+                    Bandes {
+                        gauche: self.bandes.gauche,
+                        ..e.bandes
+                    }
+                }
+            });
+            if let Some(e) = estimation
+                && bandes != self.bandes
+            {
+                self.bandes = bandes;
                 self.attente = Some(image.clone());
                 self.vues = Some([miniature(ctx, a), miniature(ctx, &image)]);
                 self.suspendre();
-                self.message = t.bandes.into();
+                self.message = if e.horizontal {
+                    (t.colonne_estimee)(bandes.gauche)
+                } else {
+                    (t.entete_estime)(bandes.haut, bandes.bas)
+                };
                 return;
             }
         }
@@ -250,9 +282,12 @@ impl Session {
                 self.derniere = Some(travail.image);
                 self.incident = None;
                 self.vues = None;
+                self.desaccord = None;
                 self.immobile = 0;
                 self.message = match r {
                     Raccord::Ajout { dx, dy, pixels } => {
+                        self.avance[0] |= dy != 0;
+                        self.avance[1] |= dx != 0;
                         if dx != 0 || dy != 0 {
                             let taille = if self.horizontal {
                                 self.derniere.as_ref().unwrap().largeur()
@@ -282,6 +317,10 @@ impl Session {
                 self.pas = (self.pas / 2).max(1);
                 self.incident = Some(e);
                 self.message = erreur(e).into();
+                self.desaccord = self
+                    .planche
+                    .as_ref()
+                    .and_then(|p| Desaccord::de(p, &travail.image));
                 if let Some(a) = &self.derniere {
                     self.vues = Some([miniature(ctx, a), miniature(ctx, &travail.image)]);
                     if self.attente.is_none() {
@@ -330,8 +369,11 @@ impl Session {
             return;
         }
         if self.debut.elapsed() > Duration::from_secs(u64::from(self.duree)) {
+            let t = &tr().defilement;
+            let arrive =
+                self.automatique && self.immobile == 0 && self.avance[usize::from(self.horizontal)];
             self.suspendre();
-            self.message = tr().defilement.limite.into();
+            self.message = if arrive { t.sans_fin } else { t.limite }.into();
             return;
         }
         let maintenant = Instant::now();
@@ -352,6 +394,17 @@ impl Session {
             self.prochain = maintenant + Duration::from_millis(attente);
         }
         ctx.request_repaint_after(Duration::from_millis(70));
+    }
+    /// Renonce à la vue refusée : la prise repart de ce qui est vérifié.
+    fn garder_la_portion(&mut self) {
+        if let Some(p) = &self.planche {
+            self.bandes = p.bandes()
+        }
+        self.attente = None;
+        self.vues = None;
+        self.desaccord = None;
+        self.incident = None;
+        self.message.clear();
     }
     fn terminer(&self) -> Result<Prise, String> {
         let p = self.planche.as_ref().ok_or(tr().defilement.manque)?;
@@ -471,6 +524,7 @@ impl Session {
                 self.attente = None;
                 self.incident = None;
                 self.vues = None;
+                self.desaccord = None;
             }
         });
         if !self.actif
@@ -515,7 +569,9 @@ impl Session {
             if !self.message.is_empty() {
                 ui.strong(&self.message);
             }
-            if let Some([a, b]) = &self.vues {
+            if let Some(d) = &mut self.desaccord {
+                d.afficher(ui);
+            } else if let Some([a, b]) = &self.vues {
                 ui.columns(2, |colonnes| {
                     for (u, (nom, tex)) in colonnes.iter_mut().zip([(t.fiable, a), (t.conflit, b)])
                     {
@@ -540,13 +596,7 @@ impl Session {
                         }
                     }
                     if ui.button(t.portion).clicked() {
-                        if let Some(p) = &self.planche {
-                            self.bandes = p.bandes()
-                        }
-                        self.attente = None;
-                        self.vues = None;
-                        self.incident = None;
-                        self.message.clear();
+                        self.garder_la_portion();
                     }
                 });
             }
@@ -559,6 +609,9 @@ impl Session {
                         ui.strong(t.bandes);
                         ui.checkbox(&mut self.estimer, t.estimer);
                     });
+                    if self.estimer {
+                        ui.weak(t.aide_estimer);
+                    }
                     ui.horizontal_wrapped(|ui| {
                         for (nom, n) in [
                             (t.haut, &mut self.bandes.haut),
@@ -585,45 +638,17 @@ impl Session {
                     p.octets() as f32 / 1048576.,
                     t.unite
                 ));
-                if !p.complete() {
-                    ui.colored_label(apparence::jetons().erreur, t.trou);
-                }
                 if u64::from(w) * u64::from(h) > LIMITE_IMAGE {
                     ui.label(t.budget);
                 }
                 if let Some(tex) = &self.tuiles {
                     ui.strong(t.carte);
-                    let rep = ui.add(
-                        egui::Image::new(tex)
-                            .max_size(Vec2::new(ui.available_width(), 260.))
-                            .sense(egui::Sense::click_and_drag()),
-                    );
-                    let z = p.cadre();
-                    let v = p.derniere();
-                    let k = rep.rect.width() / w as f32;
-                    let b = if self.garder {
-                        self.bandes
-                    } else {
-                        Bandes::default()
-                    };
-                    let r = Rect::from_min_size(
-                        rep.rect.min
-                            + Vec2::new(
-                                (v.x - z.x) as f32 + b.gauche as f32,
-                                (v.y - z.y) as f32 + b.haut as f32,
-                            ) * k,
-                        Vec2::new(v.largeur as f32, v.hauteur as f32) * k,
-                    );
-                    ui.painter().rect_stroke(
-                        r,
-                        0.,
-                        Stroke::new(2., Color32::from_rgb(35, 149, 255)),
-                        StrokeKind::Inside,
-                    );
+                    let conflit = self.desaccord.as_ref().map(|d| &d.conflit);
+                    let (place, rep) = carte::dessiner(ui, p, self.garder, tex, conflit);
                     if (rep.clicked() || rep.dragged())
                         && let Some(souris) = rep.interact_pointer_pos()
                     {
-                        let point = (rep.rect.clamp(souris) - rep.rect.min) / rep.rect.size();
+                        let point = (place.clamp(souris) - place.min) / place.size();
                         let largeur = w.min(410);
                         let hauteur = h.min(210);
                         let x = ((point.x * w as f32) as u32)
@@ -654,3 +679,6 @@ impl Session {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;

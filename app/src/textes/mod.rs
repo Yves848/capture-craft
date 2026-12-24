@@ -1961,6 +1961,21 @@ pub struct LectureGuide {
 
 pub struct Defilement {
     pub unite: S,
+    /// Le nombre de vues qui ont apporté du contenu.
+    pub acquises: fn(usize) -> String,
+    /// Où défiler, par le signe : de côté, puis en hauteur. Au moins l'un des deux compte.
+    pub direction: fn(i32, i32) -> String,
+    pub sans_trou: S,
+    /// La colonne estimée ; l'en-tête et le pied restent à régler.
+    pub colonne_estimee: fn(u32) -> String,
+    /// L'en-tête et le pied estimés ; la colonne reste à régler.
+    pub entete_estime: fn(u32, u32) -> String,
+    pub ne_defile_pas: S,
+    pub sans_fin: S,
+    pub deja: S,
+    pub nouvelle: S,
+    pub a_verifier: S,
+    pub bloc_droite: S,
 
     pub titre: S,
     pub aide: S,
@@ -1995,6 +2010,7 @@ pub struct Defilement {
     pub bas: S,
     pub garder: S,
     pub estimer: S,
+    pub aide_estimer: S,
     pub horizontal: S,
     pub vertical: S,
     pub carte: S,
@@ -2624,6 +2640,25 @@ pub struct Espaces {
 }
 
 pub struct Maquette {
+    pub haut: S,
+    pub milieu: S,
+    pub bas: S,
+    /// Sur quoi aligner : la première retouche, ou un composant repéré.
+    pub sur: S,
+    pub premiere: S,
+    /// Un composant repéré, par son texte et sa place.
+    pub repere: fn(&str, u32, u32) -> String,
+    /// L'espace jusqu'aux voisins, de côté et en hauteur.
+    pub voisins: fn(Option<u32>, Option<u32>) -> String,
+    /// Une variante qui était validée avant que la protection du document change.
+    pub a_revoir: S,
+    pub rattachee: S,
+    /// Combien de retouches touchent une zone désormais protégée.
+    pub touchees: fn(usize) -> String,
+    pub pertinente: S,
+    pub ambigue: S,
+    pub liste: S,
+    pub liste_proposee: S,
     pub titre: S,
     pub observer: S,
     pub proposer: S,
@@ -2708,7 +2743,6 @@ pub struct Maquette {
     pub controle_titre: S,
     pub aucun: S,
     pub entrer: S,
-    pub distance: S,
     pub reference: S,
     pub format: S,
     pub analyse_erreur: S,

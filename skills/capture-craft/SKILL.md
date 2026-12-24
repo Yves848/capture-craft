@@ -408,7 +408,10 @@ ccraft maquette controle maquette.json capture.json --variante 2 --nouvelle livr
 ```
 
 Demande des dossiers neufs. Lis `ecrit`, `fichiers` et `controle.criteres`.
-Le code 3 demande une révision, même si le constat existe. Les codes 1 et 2
+Le code 3 demande une révision, même si le constat existe. Les motifs
+`contexte_different` et `sans_repere` veulent dire que rien ne prouve que la
+zone est la bonne : demande une capture de la même page, sans conclure que la
+correction manque ou qu’elle est faite. Les codes 1 et 2
 signalent une erreur. Relis le Markdown et les PNG identifiés avant de les
 proposer à la personne. Ne joins ni projet ni source. Ne déduis aucun
 comportement de la comparaison. N’envoie rien à GitLab sans accord explicite.

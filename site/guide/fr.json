@@ -79,7 +79,7 @@
       "etapes": [
         "Pendant la sélection, appuyez sur **D**. Cadrez la zone défilante dans une seule fenêtre. Placez le suivi à côté et indiquez les bandes fixes, comme l’en-tête du tableau.",
         "Démarrez et faites défiler par petits pas. Gardez environ un tiers de l’image précédente dans la suivante. Pour un tableau, progressez aussi horizontalement.",
-        "Surveillez la carte. Si un trou apparaît, mettez en pause, revenez en arrière et reprenez à un point intermédiaire. Terminez quand toute la zone est couverte."
+        "Surveillez la carte : elle numérote les vues, hachure ce qui manque et indique dans quel sens défiler. Si un contenu a changé entre deux vues, comparez les deux extraits affichés. Terminez quand toute la zone est couverte."
       ],
       "note": "Le pilotage dépend du système et des autorisations. En mode manuel, laissez à chaque prise le temps de rejoindre la mosaïque."
     },
@@ -673,9 +673,9 @@
       "titre": "Préparer un ticket de correction",
       "intro": "Expliquez ce qui a été constaté et ce que vous demandez de changer.",
       "etapes": [
-        "Dans la maquette, choisissez la variante, rédigez le ticket et vérifiez les masques des deux rendus. Validez cette version de la proposition.",
+        "Dans la maquette, choisissez la variante. Le titre et la liste des retouches sont proposés : corrigez-les, puis expliquez pourquoi vous demandez ce changement. Vérifiez les masques des deux rendus et validez cette version.",
         "Créez le ticket local. Ouvrez ses deux PNG et vérifiez que le rôle de chacun est clair avant de transmettre les pièces.",
-        "À réception de la correction, ouvrez la nouvelle capture comme livraison et comparez-la à la proposition. Si nécessaire, repartez de la variante pour préciser la demande."
+        "À réception de la correction, ouvrez la nouvelle capture comme livraison et comparez-la à la proposition. Cadrez la même page : une page vide ou défilée donne « Non vérifié ». Relisez le commentaire proposé avant de l’exporter."
       ],
       "note": "Une modification de la source ou de la variante demande une nouvelle validation. Gardez les projets privés hors du ticket."
     },

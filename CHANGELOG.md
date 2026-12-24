@@ -65,6 +65,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Enregistreur de procédure** : un geste dont la prise a manqué est gardé, le double
   clic est accepté, et **Utiliser ce message** reprend le message lu (#109, #110, #111).
 - **Exporter…** s’ouvre même si le dernier dossier a disparu.
+- **Masquage assisté** : sur une grande image, une adresse, un jeton ou un IBAN à
+  cheval sur deux zones de lecture est couvert en entier (#134).
+- **Capture en défilant** : les marges blanches n’empêchent plus l’assemblage, et une
+  vue blanche ne se colle plus au mauvais endroit. Revenir en arrière ne passe plus
+  pour une modification (#129, #130, #131).
+- La carte du défilement numérote les vues, hachure les trous et dit où aller. Une
+  zone qui ne défile pas et une page sans fin s’annoncent (#130, #131, #132, #135).
+- **Contrôle d’une maquette** : une page vide ou défilée n’est plus déclarée conforme, et
+  `ccraft maquette controle` rend alors le code 3 (#127).
+- **Retoucher une copie** : un libellé s’estime sur le texte réel, l’alignement va aussi
+  en hauteur et sur un composant. Le ticket et le commentaire sont proposés dans la
+  langue de l’interface. Une maquette se rouvre après un changement de masque, à
+  valider de nouveau (#27, #124, #125, #126, #127, #128).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

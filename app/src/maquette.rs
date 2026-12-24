@@ -52,7 +52,8 @@ struct Apercu {
     images: Vec<(ImageRvba, Tuiles)>,
     index: usize,
     largeur: f32,
-    notes: String,
+    /// Le Markdown qui sortira. Celui d'un contrôle se corrige ici.
+    texte: String,
 }
 pub struct Atelier {
     scene: Arc<Scene>,
@@ -79,6 +80,14 @@ pub struct Atelier {
     reference: usize,
     reprise: Option<reprise::Reprise>,
     precedent: Option<(Arc<Scene>, Projet, usize)>,
+    /// Le composant repéré sur lequel aligner ; sans lui, la première retouche.
+    repere: Option<RectPx>,
+    /// Les variantes qui étaient validées avant un changement de protection.
+    a_revoir: Vec<u64>,
+}
+/// Le ticket s'écrit dans la langue de l'interface.
+fn en() -> bool {
+    crate::langue::courante() == crate::langue::Langue::Anglais
 }
 fn motif(e: Refus) -> &'static str {
     let t = &tr().maquette;
@@ -132,6 +141,8 @@ impl Atelier {
             reference: 0,
             reprise: None,
             precedent: None,
+            repere: None,
+            a_revoir: vec![],
         })
     }
     fn variante(&self) -> &Variante {
@@ -140,13 +151,37 @@ impl Atelier {
     fn etat(&self) -> &EtatPrive {
         self.variante().etat()
     }
+    /// La variante était validée avant que la protection du document change, et ne l'est plus.
+    fn a_revoir(&self, v: &Variante) -> bool {
+        self.a_revoir.contains(&v.id) && v.etat().accord.is_none()
+    }
+    /// Ce qui se lit sous la toile : le refus du rendu, puis le dernier message ; sans rien à
+    /// dire, le rappel.
+    fn annonces(&self) -> Vec<(egui::Color32, &str)> {
+        let (t, j) = (&tr().maquette, apparence::jetons());
+        let refus = self.refus.map(motif);
+        let mut v: Vec<_> = refus.map(|s| (j.erreur, s)).into_iter().collect();
+        if let Some(s) = self.message.as_deref().filter(|s| refus != Some(s)) {
+            v.push((j.texte, s))
+        }
+        if v.is_empty() {
+            let rappel = if self.prive {
+                t.confidentiel
+            } else {
+                t.avertir
+            };
+            v.push((j.texte_second, rappel))
+        }
+        v
+    }
     fn invalider(&mut self) {
         self.toile = Toile::default();
         self.refus = None;
         self.message = None;
         self.selection = self.selection.filter(|&i| i < self.etat().operations.len());
     }
-    fn modifier(&mut self, e: EtatPrive) {
+    fn modifier(&mut self, mut e: EtatPrive) {
+        e.suivre(self.etat(), en());
         if *self.etat() != e {
             self.projet.variantes[self.active].modifier(e);
             self.modifie = true;
@@ -226,9 +261,16 @@ impl Atelier {
                 .width(176.)
                 .show_ui(ui, |ui| {
                     for (i, v) in self.projet.variantes.iter().enumerate() {
-                        ui.selectable_value(&mut self.active, i, format!("{} · {}", v.id, v.nom));
+                        let mut nom = format!("{} · {}", v.id, v.nom);
+                        if self.a_revoir(v) {
+                            nom.push_str(&format!(" · {}", t.a_revoir))
+                        }
+                        ui.selectable_value(&mut self.active, i, nom);
                     }
                 });
+            if self.a_revoir(self.variante()) {
+                ui.colored_label(apparence::jetons().erreur, t.a_revoir);
+            }
             if ui.button(t.creer).clicked()
                 && let Ok(i) = self.projet.dupliquer(self.active)
             {
@@ -378,8 +420,20 @@ impl Atelier {
             return false;
         }
         ui.separator();
-        let hauteur = (ui.available_height() - 77.).max(118.);
         let largeur = ui.available_width();
+        // Sous la toile : un trait, les boutons, et ce qu'il y a à dire en entier.
+        let police = egui::TextStyle::Body.resolve(ui.style());
+        let dire: f32 = self
+            .annonces()
+            .into_iter()
+            .map(|(couleur, texte)| {
+                let lignes = ui
+                    .painter()
+                    .layout(texte.into(), police.clone(), couleur, largeur);
+                lignes.size().y + ui.spacing().item_spacing.y
+            })
+            .sum();
+        let hauteur = (ui.available_height() - 53. - dire).max(118.);
         let panneau = (largeur * 0.28).clamp(240., 330.);
         let place = Vec2::new((largeur - panneau - 16.).max(110.), hauteur);
         ui.horizontal_top(|ui| {
@@ -439,10 +493,14 @@ impl Atelier {
                     if v.etat().accord.is_none() {
                         continue;
                     }
-                    match self
-                        .projet
-                        .produire(v.id, &self.scene, Sortie::Rendu, None, &self.regles)
-                    {
+                    match self.projet.produire(
+                        v.id,
+                        &self.scene,
+                        Sortie::Rendu,
+                        None,
+                        &self.regles,
+                        en(),
+                    ) {
                         Ok(d) => vues.push((v.nom.clone(), d.fichiers[0].octets.clone())),
                         Err(e) => {
                             r = Err(e);
@@ -473,20 +531,12 @@ impl Atelier {
             }
         });
         self.essayer(r);
-        if let Some(e) = self.refus {
-            ui.colored_label(j.erreur, motif(e));
-        } else if let Some(s) = &self.message {
-            ui.label(s);
-        } else {
-            ui.colored_label(
-                j.texte_second,
-                if self.prive {
-                    t.confidentiel
-                } else {
-                    t.avertir
-                },
-            );
+        for (couleur, texte) in self.annonces() {
+            ui.colored_label(couleur, texte);
         }
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

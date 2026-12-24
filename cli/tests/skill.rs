@@ -619,7 +619,7 @@ fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
     };
     assert_eq!(appel("ticket", "1", "ticket", &[]).0, 0);
     let reference = m
-        .produire(1, &s, Sortie::Ticket, None, &Regles::default())
+        .produire(1, &s, Sortie::Ticket, None, &Regles::default(), false)
         .unwrap();
     for f in &reference.fichiers {
         assert_eq!(fs::read(temp.join("ticket").join(f.nom)).unwrap(), f.octets);
@@ -641,6 +641,89 @@ fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
     fs::write(&fichier, m.ecrire().unwrap()).unwrap();
     assert_eq!(appel("ticket", "1", "refus", &[]).0, 3);
     assert!(!temp.join("refus").exists());
+    fs::remove_dir_all(&temp).unwrap();
+}
+
+/// Critère 127.3 : une page vide ressemble à un bouton retiré. Sans rien qui prouve que c'est
+/// la même page, le contrôle ne dit pas « conforme ».
+#[test]
+fn maquette_ne_declare_pas_conforme_une_page_vide() {
+    use ccraft_coeur::{
+        Document, OrigineChargee, RectPx,
+        maquette::{Action, Operation, Projet, Scene},
+    };
+    const L: usize = 400;
+    let temp = std::env::temp_dir().join(format!("ccraft-page-vide-{}", std::process::id()));
+    fs::create_dir_all(&temp).unwrap();
+    // Un bouton et une ligne de texte ; puis la même page, sans rien.
+    let vide = [248, 250, 253, 255].repeat(L * 240);
+    let mut page = vide.clone();
+    for (x, y, l, h, c) in [(40, 120, 64, 28, [37, 99, 235])]
+        .into_iter()
+        .chain((0..9).map(|k| (150 + 9 * k, 40, 2 + k % 4, 8, [30, 41, 66])))
+    {
+        for v in y..y + h {
+            for u in x..x + l {
+                page[4 * (v * L + u)..][..3].copy_from_slice(&c);
+            }
+        }
+    }
+    let ecrire = |nom: &str, pixels| {
+        let png = encoder_png(&ImageRvba::new(L as u32, 240, pixels).unwrap()).unwrap();
+        let (d, _) = Document::nouveau(&format!("{nom}.png"), &png).unwrap();
+        fs::write(temp.join(format!("{nom}.png")), &png).unwrap();
+        let fichier = temp.join(format!("{nom}.json"));
+        fs::write(&fichier, d.ecrire()).unwrap();
+        (
+            Scene::nouvelle(&d, OrigineChargee::charger(&d.origine, &png).unwrap()).unwrap(),
+            fichier,
+        )
+    };
+    let (s, source) = ecrire("page", page.clone());
+    let mut m = Projet::nouveau(s.document());
+    let mut e = m.variantes[0].etat().clone();
+    e.titre = "Retirer le bouton".into();
+    e.operations = vec![Operation::nouvelle(
+        Action::Effacer,
+        RectPx {
+            x: 40,
+            y: 120,
+            largeur: 64,
+            hauteur: 28,
+        },
+    )];
+    let livree = s.rendre(&e, false).unwrap().octets().to_vec();
+    m.variantes[0].modifier(e);
+    m.valider(0, &s).unwrap();
+    let projet = temp.join("projet.json");
+    fs::write(&projet, m.ecrire().unwrap()).unwrap();
+    let controler = |nom: &str, pixels| {
+        let (_, nouvelle) = ecrire(nom, pixels);
+        let r = ccraft(&[
+            "maquette",
+            "controle",
+            projet.to_str().unwrap(),
+            source.to_str().unwrap(),
+            "--variante",
+            "1",
+            "--nouvelle",
+            nouvelle.to_str().unwrap(),
+            "--sortie",
+            temp.join(format!("constat-{nom}")).to_str().unwrap(),
+        ]);
+        let bilan: Value = serde_json::from_slice(&r.stdout).unwrap();
+        assert_eq!(bilan["ecrit"], true, "{bilan}");
+        let verdict = bilan["controle"]["criteres"][0]["verdict"].clone();
+        (verdict, bilan["verdict"].clone(), r.status.code())
+    };
+    assert_eq!(
+        controler("livree", livree),
+        (json!("conforme"), json!("pret"), Some(0))
+    );
+    assert_eq!(
+        controler("vide", vide),
+        (json!("non_verifie"), json!("a_revoir"), Some(3))
+    );
     fs::remove_dir_all(&temp).unwrap();
 }
 

@@ -2,6 +2,9 @@
 //! capture, ni tampon de pixels, ni chemin vers une image. Chaque rendu est
 //! reconstruit avec le document fourni et sa protection actuelle.
 mod dessin;
+mod estimation;
+mod placement;
+mod repere;
 mod ticket;
 use crate::{
     Alignement, Couleur, Document, Graisse, ImageRvba, OrigineChargee, RectPx, empreinte_sha256,
@@ -9,6 +12,7 @@ use crate::{
     masquage_assiste::sensible,
 };
 pub use dessin::{Scene, dimensions_texte};
+pub use placement::{aligner, ecarts};
 use serde::{Deserialize, Serialize};
 pub use ticket::{Constat, Controle, Dossier, Fichier, Sortie, Verdict};
 pub const FORMAT: &str = "capture-craft/maquette";
@@ -115,6 +119,10 @@ pub struct EtatPrive {
     pub description: String,
     pub reperes: bool,
     pub accord: Option<String>,
+    /// La liste des retouches réécrite par l'auteur, une par ligne. Sans elle, le ticket
+    /// porte [`EtatPrive::resume`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub descriptif: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -217,8 +225,8 @@ impl Projet {
                             || !e.operations.iter().all(Operation::valide)
                             || e.titre.len() > 512
                             || e.description.len() > 16384
-                            || sensible(&e.titre)
-                            || sensible(&e.description)
+                            || e.descriptif.as_ref().is_some_and(|s| s.len() > 65536)
+                            || e.textes_sensibles()
                     })
             })
         {
@@ -258,6 +266,32 @@ impl Projet {
         }
         Ok(())
     }
+    /// Reprend le projet sur la même image, dont le document ou les masques ont changé : tout
+    /// accord tombe, l'historique reste. Rend les variantes qui étaient validées, `None` si
+    /// rien n'a changé. Une opération qui touche une zone protégée reste refusée au rendu
+    /// ([`Scene::permet`]).
+    pub fn rattacher(&mut self, scene: &Scene) -> Resultat<Option<Vec<u64>>> {
+        let d = scene.document();
+        if self.origine != d.origine.sha256 {
+            return Err(Refus::Source);
+        }
+        if self.verifier(d).is_ok() {
+            return Ok(None);
+        }
+        self.document = crate::guide::identite(d);
+        self.zone = d.zone_gardee();
+        self.verifier(d)?;
+        let revoir = self
+            .variantes
+            .iter()
+            .filter(|v| v.etat().accord.is_some())
+            .map(|v| v.id)
+            .collect();
+        for e in self.variantes.iter_mut().flat_map(|v| &mut v.historique) {
+            e.accord = None;
+        }
+        Ok(Some(revoir))
+    }
     fn signature(&self, v: &Variante, image: &ImageRvba) -> Resultat<String> {
         let mut e = v.etat().clone();
         e.accord = None;
@@ -275,7 +309,7 @@ impl Projet {
         self.verifier(scene.document())?;
         let v = self.variantes.get(i).ok_or(Refus::Fichier)?;
         let e = v.etat();
-        if sensible(&e.titre) || sensible(&e.description) {
+        if e.textes_sensibles() {
             return Err(Refus::Confidentiel);
         }
         let image = scene.rendre(e, false)?;

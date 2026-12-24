@@ -1,7 +1,7 @@
 use super::*;
 use crate::{Point, illustration, texte::mettre_en_page};
 use tiny_skia::{FillRule, Paint, Transform};
-type Pixel = [u8; 4];
+pub(super) type Pixel = [u8; 4];
 
 /// Les positions du projet restent dans le repère du document. La lecture
 /// d'un pixel, y compris au bord d'une gomme, passe par la vue protégée.
@@ -20,7 +20,7 @@ fn melanger(a: Pixel, b: Pixel, n: u32, d: u32) -> Pixel {
             / u64::from(d)) as u8
     })
 }
-fn distance(a: Pixel, b: Pixel) -> u32 {
+pub(super) fn distance(a: Pixel, b: Pixel) -> u32 {
     (0..3).map(|i| u32::from(a[i].abs_diff(b[i]))).sum()
 }
 pub fn dimensions_texte(o: &Operation) -> Resultat<(u32, u32)> {
@@ -127,7 +127,11 @@ impl Scene {
             && contient(self.zone(), z)
             && !self.interdits.iter().any(|m| touche(z, *m))
     }
-    fn lire(&self, x: u32, y: u32) -> Option<Pixel> {
+    /// L'opération reste-t-elle hors des zones protégées ?
+    pub fn permet(&self, o: &Operation) -> bool {
+        self.libre(o.source) && self.libre(o.destination)
+    }
+    pub(super) fn lire(&self, x: u32, y: u32) -> Option<Pixel> {
         let z = self.zone();
         if !self.libre(RectPx {
             x,
@@ -206,32 +210,6 @@ impl Scene {
             }
         }
         Ok(())
-    }
-    pub fn estimer(&self, z: RectPx) -> Resultat<Operation> {
-        if !self.libre(z) {
-            return Err(Refus::Protection);
-        }
-        let mut o = Operation::nouvelle(Action::Libelle, z);
-        let fond = self.lire(z.x, z.y).ok_or(Refus::Fond)?;
-        let mut max = 0;
-        let mut fonces = 0;
-        for y in z.y..z.y + z.hauteur {
-            for x in z.x..z.x + z.largeur {
-                let Some(p) = self.lire(x, y) else { continue };
-                let d = distance(fond, p);
-                if d > max {
-                    max = d;
-                    o.encre = Couleur::opaque(p[0], p[1], p[2])
-                }
-                if d > 160 {
-                    fonces += 1
-                }
-            }
-        }
-        if fonces as f64 > z.largeur as f64 * z.hauteur as f64 * 0.26 {
-            o.graisse = Graisse::Grasse
-        }
-        Ok(o)
     }
     fn coller(&self, buf: &mut [u8], o: &Operation) -> Resultat<()> {
         let (s, z) = (o.source, o.destination);

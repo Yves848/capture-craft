@@ -82,7 +82,8 @@ pub struct Pagination {
     zoom: f32,
     apercu: Option<(Vec2, Vec<(Rect, egui::TextureHandle)>)>,
     message: String,
-    risque: bool,
+    /// La page affichée est coupée à travers du contenu : en bas, à droite.
+    tranche: [bool; 2],
     lecture: Lecture,
     dialogue: Option<Dialogue<()>>,
     ecriture: Option<Ecriture>,
@@ -153,7 +154,7 @@ impl Pagination {
             zoom: 1.,
             apercu: None,
             message: String::new(),
-            risque: false,
+            tranche: [false; 2],
             lecture: Lecture::default(),
             dialogue: None,
             ecriture: None,
@@ -441,10 +442,9 @@ impl Pagination {
         if self.apercu.is_none() {
             match self.source.page(d, self.rang) {
                 Ok(page) => {
-                    self.risque = d.nombre() > 1
-                        && (1..page.largeur()).any(|x| {
-                            page.pixel(x, page.hauteur() - 1) != page.pixel(0, page.hauteur() - 1)
-                        });
+                    self.tranche = d
+                        .tranche(self.rang, |z| self.source.region(z))
+                        .unwrap_or_default();
                     self.apercu = Some((
                         Vec2::new(page.largeur() as f32, page.hauteur() as f32),
                         partage::charger(&ctx, &page),
@@ -455,8 +455,10 @@ impl Pagination {
                 }
             }
         }
-        if self.risque {
-            ui.label(t.bloc);
+        for (tranche, texte) in self.tranche.into_iter().zip([t.bloc, t.bloc_droite]) {
+            if tranche {
+                ui.label(texte);
+            }
         }
         ui.separator();
         let disponible = ui.available_size();
@@ -502,10 +504,8 @@ impl Pagination {
                                 && d.nombre() > 1
                             {
                                 ui.strong(t.coupures);
-                                if let Source::Rendu { image, .. } = &*self.source
-                                    && ui.button(t.espaces).clicked()
-                                {
-                                    d.ajuster(image);
+                                if ui.button(t.espaces).clicked() {
+                                    d.ajuster(|z| self.source.region(z));
                                     self.apercu = None
                                 }
                                 for axe in [false, true] {

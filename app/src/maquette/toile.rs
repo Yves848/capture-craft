@@ -144,6 +144,9 @@ impl Atelier {
                         }
                     })
                     .map(|(i, _)| i);
+                if let Some(r) = self.repere {
+                    p.rect_stroke(vue(r), 2., Stroke::new(2., accent), StrokeKind::Outside);
+                }
                 for (i, c) in self.candidats.iter().enumerate() {
                     p.rect_stroke(
                         vue(c.zone),
