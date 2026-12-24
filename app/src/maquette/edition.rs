@@ -466,7 +466,11 @@ impl Atelier {
                     Calage::Aucun
                 };
             }
-            ui.add(egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0).suffix(" %"));
+            ui.add(
+                egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0)
+                    .suffix(" %")
+                    .decimales(),
+            );
         }
         self.modifier(e);
     }

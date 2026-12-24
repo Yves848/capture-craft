@@ -160,7 +160,7 @@ fn ticket(r: &Revue, p: &Plan, date: &str, destination: Destination) -> String {
         (t.contexte[1], lisible(date)),
         (
             t.contexte[3],
-            format!("{}× → {}×", p.echelles[0], p.echelles[1]),
+            a_la_virgule(format_args!("{}× → {}×", p.echelles[0], p.echelles[1])),
         ),
         (t.translation, format!("{:?} px", b.translation)),
         (t.mesure[6], cadre(b.comparable)),

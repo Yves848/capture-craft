@@ -937,6 +937,7 @@ pub static TEXTES: Textes = Textes {
         sans_filigrane: |raison| format!("without a watermark: {raison}"),
         decimal: |v| format!("{v:.1}"),
         centiemes: |v| format!("{v:.2}"),
+        virgule: ".",
         lire_un_decimal: |texte| texte.trim().parse().ok(),
         pourcent: |v| format!("{v}%"),
         suffixe_pourcent: "%",

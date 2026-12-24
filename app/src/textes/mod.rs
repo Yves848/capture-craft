@@ -770,6 +770,8 @@ pub struct Commun {
     pub decimal: fn(f32) -> String,
     /// Le même, à deux décimales : pour ce qui pèse moins d'un dixième.
     pub centiemes: fn(f32) -> String,
+    /// Ce qui sépare les unités des décimales.
+    pub virgule: S,
     /// Lit un nombre écrit dans cette langue.
     pub lire_un_decimal: fn(&str) -> Option<f64>,
     /// Le pourcentage d'une échelle : `150 %`.

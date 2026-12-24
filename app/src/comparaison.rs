@@ -9,6 +9,7 @@ use crate::{
     configuration::Partage,
     dialogues::{self, Dialogue, Place},
     fichiers,
+    formulaire::Decimales,
     langue::{Langue, courante, tr},
 };
 use ccraft_coeur::{
@@ -424,7 +425,8 @@ impl Comparaison {
                             .speed(0.01)
                             .range(0.0..=100.0)
                             .fixed_decimals(4)
-                            .suffix(" %"),
+                            .suffix(" %")
+                            .decimales(),
                     );
                     let mut rang = match self.regles.calage {
                         Calage::Aucun => 0,
@@ -474,7 +476,7 @@ impl Comparaison {
                         } else {
                             (t.opacite, &mut self.opacite)
                         };
-                        ui.add(egui::Slider::new(taux, 0.0..=1.0).text(nom));
+                        ui.add(egui::Slider::new(taux, 0.0..=1.0).text(nom).decimales());
                     }
                     if self.regles != avant {
                         self.recalculer();

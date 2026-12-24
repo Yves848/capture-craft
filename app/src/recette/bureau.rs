@@ -231,7 +231,8 @@ impl Atelier {
             .add(
                 egui::Slider::new(&mut zoom, 0.1..=4.)
                     .text(t.taille)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             )
             .changed();
         let mut palette = e.bureau.palette == Some(ctx.viewport_id());
@@ -288,7 +289,8 @@ impl Atelier {
                         .add(
                             egui::DragValue::new(d)
                                 .prefix(prefixe)
-                                .range(-65536.0..=65536.0),
+                                .range(-65536.0..=65536.0)
+                                .decimales(),
                         )
                         .changed();
                 }

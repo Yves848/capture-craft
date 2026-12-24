@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     composants::{bouton_icone, bouton_principal},
+    formulaire::Decimales,
     icones::Icone,
 };
 use scene::COULEURS;
@@ -236,7 +237,8 @@ impl Presentation {
                 ui.add(
                     egui::DragValue::new(&mut s.largeur)
                         .range(1.0..=12.0)
-                        .speed(0.2),
+                        .speed(0.2)
+                        .decimales(),
                 );
                 if self.revue.is_none() {
                     ui.label(t.duree);

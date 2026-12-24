@@ -238,7 +238,11 @@ impl Atelier {
         ui.horizontal_wrapped(|ui| {
             ui.label(t.format);
             ui.label(t.lecture);
-            ui.add(egui::Slider::new(&mut a.largeur, 240.0..=2400.0).suffix(" px"));
+            ui.add(
+                egui::Slider::new(&mut a.largeur, 240.0..=2400.0)
+                    .suffix(" px")
+                    .decimales(),
+            );
         });
         if let Some(m) = &self.message {
             ui.label(m);

@@ -38,12 +38,21 @@ fn critere(ui: &mut egui::Ui, p: Propriete, v: &mut f64, tol: &mut f64) {
     if let Propriete::Contraste { usage, aaa } = p {
         *v = usage.seuil(aaa).unwrap_or_default();
         *tol = 0.;
-        ui.strong(format!("{} ≥ {}", if aaa { "AAA" } else { "AA" }, v));
+        ui.strong(format!(
+            "{} ≥ {}",
+            if aaa { "AAA" } else { "AA" },
+            a_la_virgule(v)
+        ));
     } else {
         if p != Propriete::Couleur {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.exigence);
-                ui.add(egui::DragValue::new(v).speed(0.1).range(0.0..=1e8));
+                ui.add(
+                    egui::DragValue::new(v)
+                        .speed(0.1)
+                        .range(0.0..=1e8)
+                        .decimales(),
+                );
             });
         }
         ui.horizontal_wrapped(|ui| {
@@ -52,7 +61,8 @@ fn critere(ui: &mut egui::Ui, p: Propriete, v: &mut f64, tol: &mut f64) {
                 egui::DragValue::new(tol)
                     .speed(0.1)
                     .range(0.0..=1e8)
-                    .prefix("± "),
+                    .prefix("± ")
+                    .decimales(),
             );
         });
     }
@@ -396,7 +406,7 @@ impl Inspecteur {
         {
             ui.strong(verdict(s.verdict));
             if let Some(m) = s.mesure {
-                ui.label(format!("{m:.3}"));
+                ui.label(a_la_virgule(format_args!("{m:.3}")));
             } else {
                 ui.weak(motif(s.motif));
             }
@@ -510,10 +520,10 @@ impl Inspecteur {
             for x in &r.resultats {
                 ui.strong(format!("{} · {}", x.id, verdict(x.verdict)));
                 if let Some(v) = x.mesure {
-                    ui.label(format!(
+                    ui.label(a_la_virgule(format_args!(
                         "{v:.3}   /   {:.3} ± {:.3}",
                         x.attendu, x.tolerance
-                    ));
+                    )));
                 } else {
                     ui.weak(motif(x.motif));
                 }

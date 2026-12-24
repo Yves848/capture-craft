@@ -12,6 +12,7 @@ use crate::{
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
     epingle::{Partagee, atelier},
+    formulaire::{Decimales, a_la_virgule},
     langue::tr,
     plateforme,
     selection::{DerniereZone, verrou},
@@ -367,7 +368,8 @@ impl Atelier {
                         .fixed_decimals(2)
                         .speed(0.01)
                         .range(0.25..=8.)
-                        .suffix("×"),
+                        .suffix("×")
+                        .decimales(),
                 );
             });
         }
@@ -577,7 +579,8 @@ impl Atelier {
             ui.add(
                 egui::Slider::new(&mut self.zoom, 0.5..=12.)
                     .logarithmic(true)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             );
             if ui.small_button(t.plein).clicked() {
                 self.zoom = 1.

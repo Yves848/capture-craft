@@ -2,6 +2,7 @@
 //! Le texte reconnu reste en mémoire et ne passe jamais dans le PDF.
 use super::*;
 use crate::dialogues::{self, Demande, Dialogue, Place};
+use crate::formulaire::Decimales;
 use ccraft_coeur::{Document, LigneLue, OrigineChargee, SortieDeLImage, decouper, encoder_png};
 use std::{
     fs,
@@ -416,7 +417,11 @@ impl Pagination {
                     self.apercu = None
                 }
             }
-            ui.add(egui::Slider::new(&mut self.zoom, 0.5..=6.).suffix("×"));
+            ui.add(
+                egui::Slider::new(&mut self.zoom, 0.5..=6.)
+                    .suffix("×")
+                    .decimales(),
+            );
             if crate::composants::bouton_principal(
                 ui,
                 None,

@@ -5,6 +5,7 @@ use crate::{
     appli::partage,
     configuration::Partage,
     dialogues::{self, Dialogue, Place},
+    formulaire::Decimales,
     langue::tr,
     modele, plateforme,
     selection::DerniereZone,
@@ -625,16 +626,26 @@ impl Actualisation {
         ui.horizontal_wrapped(|ui| {
             if let Some(mut pt) = actualisation::cible(&objet) {
                 ui.label(t.cible);
-                let x = ui.add(egui::DragValue::new(&mut pt.x).prefix("x ").speed(1.));
-                let y = ui.add(egui::DragValue::new(&mut pt.y).prefix("y ").speed(1.));
+                let x = ui.add(
+                    egui::DragValue::new(&mut pt.x)
+                        .prefix("x ")
+                        .speed(1.)
+                        .decimales(),
+                );
+                let y = ui.add(
+                    egui::DragValue::new(&mut pt.y)
+                        .prefix("y ")
+                        .speed(1.)
+                        .decimales(),
+                );
                 if x.changed() || y.changed() {
                     poser = Some(pt);
                 }
             }
             if let Annotation::Loupe { centre, .. } = &mut modifie {
                 ui.label(t.lentille);
-                ui.add(egui::DragValue::new(&mut centre.x).prefix("x "));
-                ui.add(egui::DragValue::new(&mut centre.y).prefix("y "));
+                ui.add(egui::DragValue::new(&mut centre.x).prefix("x ").decimales());
+                ui.add(egui::DragValue::new(&mut centre.y).prefix("y ").decimales());
             }
             ui.label(t.replacer);
         });

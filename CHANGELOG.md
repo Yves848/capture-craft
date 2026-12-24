@@ -106,6 +106,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   manquantes, et retrouve une commande partout dans l’écran (#120).
 - La planche de comparaison et les schémas de contrôle suivent la langue de l’interface
   (#27).
+- En français, un nombre se tape avec une virgule dans chaque champ : « 1,5 » était ignoré
+  sans un mot. L’écran l’écrit de la même façon (#225).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

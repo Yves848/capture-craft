@@ -8,6 +8,7 @@ use crate::{
         ciblee::{self, Cible},
     },
     configuration::Partage,
+    formulaire::Decimales,
 };
 use ccraft_coeur::{decoder_png, empreinte_sha256, encoder_png, recette};
 use serde::{Deserialize, Serialize};
@@ -284,7 +285,11 @@ pub fn commandes(ui: &mut egui::Ui, e: &mut Epingle) {
                 t.opacite
             };
             change |= ui
-                .add(egui::Slider::new(&mut valeur, 0.1..=1.).text(nom))
+                .add(
+                    egui::Slider::new(&mut valeur, 0.1..=1.)
+                        .text(nom)
+                        .decimales(),
+                )
                 .changed();
         }
         Vue::Contours => {

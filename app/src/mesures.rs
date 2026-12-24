@@ -9,6 +9,7 @@ use crate::{
     appli::partage,
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
+    formulaire::{Decimales, a_la_virgule},
     langue::tr,
 };
 use ccraft_coeur::{Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*};
@@ -236,7 +237,11 @@ impl Inspecteur {
         }
         if let Some(k) = contexte.echelle {
             ui.horizontal_wrapped(|ui| {
-                ui.strong(format!("{}  {k:.3}×", t.densite));
+                ui.strong(format!(
+                    "{}  {}×",
+                    t.densite,
+                    a_la_virgule(format_args!("{k:.3}"))
+                ));
                 let mut logique = self.selection.echelle.is_some();
                 if ui.checkbox(&mut logique, t.logique).changed() {
                     self.selection.echelle = logique.then_some(k);
@@ -250,7 +255,8 @@ impl Inspecteur {
                 egui::DragValue::new(&mut self.etalonnage)
                     .speed(0.01)
                     .range(0.01..=100.)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             );
             if ui.button(t.etalonnage).clicked() {
                 contexte.echelle = Some(self.etalonnage);
@@ -409,8 +415,12 @@ impl Inspecteur {
             return;
         }
         ui.strong(format!("{} × {} px", z.largeur, z.hauteur));
-        let fmt =
-            |v: Option<f64>| v.map_or_else(|| t.indetermine.to_owned(), |v| format!("{v:.1} px"));
+        let fmt = |v: Option<f64>| {
+            v.map_or_else(
+                || t.indetermine.to_owned(),
+                |v| a_la_virgule(format_args!("{v:.1} px")),
+            )
+        };
         ui.label(format!("{} · {}", t.rayon, fmt(self.vue.photo.rayon(z))));
         ui.strong(t.typo);
         if self.vue.lue.as_ref().is_none_or(|(lue, _)| *lue != z) {
@@ -418,7 +428,11 @@ impl Inspecteur {
         }
         if let Some((_, Some(f))) = &self.vue.lue {
             // Deux corps possibles se montrent tous les deux : l'image ne les départage pas.
-            let tailles: Vec<_> = f.tailles.iter().map(|v| format!("{v:.1}")).collect();
+            let tailles: Vec<_> = f
+                .tailles
+                .iter()
+                .map(|v| a_la_virgule(format_args!("{v:.1}")))
+                .collect();
             let taille = if tailles.is_empty() {
                 t.indetermine.to_owned()
             } else {
@@ -551,7 +565,8 @@ impl Inspecteur {
             ui.add(
                 egui::Slider::new(&mut self.zoom, 0.5..=12.)
                     .suffix("×")
-                    .logarithmic(true),
+                    .logarithmic(true)
+                    .decimales(),
             );
         });
         ui.separator();

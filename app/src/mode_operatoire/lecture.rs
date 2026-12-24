@@ -5,6 +5,7 @@ use super::*;
 use crate::{
     appli::partage,
     capture::ciblee::{self, Cible, Perimetre},
+    formulaire::Decimales,
 };
 use ccraft_coeur::{
     ImageRvba,
@@ -454,7 +455,11 @@ impl Lecteur {
                 });
             ui.horizontal(|ui| {
                 ui.label(RichText::new(tr().mode_operatoire.agrandir).color(j.texte_second));
-                ui.add(egui::Slider::new(&mut self.zoom, 1.0..=6.).suffix("×"));
+                ui.add(
+                    egui::Slider::new(&mut self.zoom, 1.0..=6.)
+                        .suffix("×")
+                        .decimales(),
+                );
             });
             if !p.resultat.is_empty() {
                 ui.strong(match p.observation {

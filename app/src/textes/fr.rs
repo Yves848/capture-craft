@@ -808,7 +808,9 @@ pub static TEXTES: Textes = Textes {
         position: "Position du volet",
         opacite: "Opacité",
         invalide: "Les réglages ont changé. Rouvre la comparaison.",
-        bilan: |n, d, p, taux| format!("{n} régions   ·   {d} / {p} pixels   ·   {taux:.4} %"),
+        bilan: |n, d, p, taux| {
+            format!("{n} régions   ·   {d} / {p} pixels   ·   {taux:.4} %").replace('.', ",")
+        },
         deplacement: |x, y, p| format!("Décalage ({x}, {y})   ·   {p} px sans correspondance"),
         densite: |n| format!("{n:.0} ppp"),
         dimensions: |l, h| format!("{l} × {h} px"),
@@ -950,6 +952,7 @@ pub static TEXTES: Textes = Textes {
         sans_filigrane: |raison| format!("sans filigrane : {raison}"),
         decimal: |v| format!("{v:.1}").replace('.', ","),
         centiemes: |v| format!("{v:.2}").replace('.', ","),
+        virgule: ",",
         lire_un_decimal: |texte| texte.trim().replace(',', ".").parse().ok(),
         pourcent: |v| format!("{v}\u{202f}%"),
         suffixe_pourcent: " %",

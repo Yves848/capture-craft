@@ -12,6 +12,7 @@ use crate::{
     composants,
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
+    formulaire::Decimales,
     langue::tr,
 };
 use ccraft_coeur::{
@@ -675,7 +676,11 @@ impl Atelier {
                     }
                 }
             }
-            ui.add(egui::Slider::new(&mut self.zoom, 0.5..=6.).suffix("×"));
+            ui.add(
+                egui::Slider::new(&mut self.zoom, 0.5..=6.)
+                    .suffix("×")
+                    .decimales(),
+            );
         });
         ui.weak(t.avis);
         if illustration::conflit(&self.prise.document) {

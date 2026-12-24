@@ -11,6 +11,7 @@ use crate::{
     appli::partage,
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
+    formulaire::Decimales,
     langue::tr,
 };
 use ccraft_coeur::{
@@ -396,7 +397,8 @@ impl Atelier {
                 ui.add(
                     egui::Slider::new(&mut self.zoom, 0.5..=4.)
                         .logarithmic(true)
-                        .suffix("×"),
+                        .suffix("×")
+                        .decimales(),
                 );
             }
             ui.checkbox(&mut self.guide, t.guide);
