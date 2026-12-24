@@ -84,6 +84,9 @@ plusieurs tickets d'un coup. Même façon de répondre : « PC : 12 bon ».
 21. **PC : la carte graphique.** Une capture ouverte dans l'éditeur, `Ctrl+Win+Maj+B`. L'écran
     clignote ; l'outil continue, ou revient et l'accueil le dit. (#85)
 
+22. **L'éditeur au clavier.** `Ctrl+K` ou `⌘K`, tape « grouper », `Entrée` ; puis `F10`, `Échap`.
+    Ferme et relance : le panneau Objets est resté à sa place. (#160 à #167)
+
 ## Préparer, une fois
 
 **macOS** — rien à débloquer si la version a été déposée sur le Mac. Deux réglages :

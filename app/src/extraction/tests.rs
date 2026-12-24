@@ -78,6 +78,28 @@ fn selection_entre_deux_images_et_invalidation() {
     assert!(a.fiches[0].page.is_none());
     assert!(a.consolider().is_err());
 }
+/// Trois passages de trois captures, l'un remonté, un autre retiré : la copie suit la liste.
+#[test]
+fn les_passages_se_copient_dans_l_ordre_choisi_sans_celui_qu_on_retire() {
+    use crate::composants::banc::Fenetre;
+    let t = &tr().extraction;
+    let c = Partage::depuis(Ok(std::env::temp_dir().join("extraits/c.json")));
+    let mut a = atelier(3);
+    let mut f = Fenetre::nouvelle();
+    for source in 0..3 {
+        a.choisir(source);
+        a.zone = Some(a.fiches[source].page.as_ref().unwrap().zone);
+        f.cliquer(t.extraire_zone, |ui| a.extraits(ui, &c));
+    }
+    assert_eq!(a.reunis(), "48Z00\n48Z01\n48Z02");
+    // La dernière monte d'un rang, puis la première part.
+    f.cliquer_le(2, t.monter, |ui| a.extraits(ui, &c));
+    assert_eq!(a.reunis(), "48Z00\n48Z02\n48Z01");
+    f.cliquer_le(0, t.retirer, |ui| a.extraits(ui, &c));
+    assert_eq!(a.reunis(), "48Z02\n48Z01");
+    f.cliquer_le(0, t.descendre, |ui| a.extraits(ui, &c));
+    assert_eq!(a.reunis(), "48Z01\n48Z02");
+}
 #[test]
 fn doublons_et_reprise_sans_nouvelle_lecture() {
     let mut a = atelier(50);

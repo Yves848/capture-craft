@@ -1371,9 +1371,23 @@ pub mod banc {
         }
 
         /// Un clic au milieu de `texte`, tel qu'il est affiché.
-        pub fn cliquer<R>(&mut self, texte: &str, mut contenu: impl FnMut(&mut Ui) -> R) {
+        pub fn cliquer<R>(&mut self, texte: &str, contenu: impl FnMut(&mut Ui) -> R) {
+            self.cliquer_le(0, texte, contenu);
+        }
+
+        /// Le même, sur le `rang`-ième des textes identiques : les boutons d'une liste.
+        pub fn cliquer_le<R>(
+            &mut self,
+            rang: usize,
+            texte: &str,
+            mut contenu: impl FnMut(&mut Ui) -> R,
+        ) {
             self.passe(vec![], &mut contenu);
-            let pos = self.texte(texte).place.center();
+            let mut memes = self.textes.iter().filter(|t| t.texte == texte);
+            let pos = match memes.nth(rang) {
+                Some(t) => t.place.center(),
+                None => self.texte(texte).place.center(),
+            };
             self.passe(vec![Event::PointerMoved(pos)], &mut contenu);
             for pressed in [true, false] {
                 let bouton = Event::PointerButton {
