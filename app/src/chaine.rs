@@ -2027,6 +2027,8 @@ impl Chaine {
         let mut vignette = verrou(carte);
         match rangee {
             Ok((entree, tampon)) => {
+                let bibliotheque = self.bibliotheque.as_ref().ok();
+                let sans_effet = bibliotheque.and_then(|b| b.regles_sans_effet(&entree));
                 let nom = entree
                     .visible
                     .file_name()
@@ -2043,8 +2045,15 @@ impl Chaine {
                 );
                 vignette.message = Some(match relue {
                     Err(e) => Message::signaler((tr().accueil.vignette_ne_relit_pas)(&e)),
-                    Ok(()) if tampon.alerte() => Message::signaler(texte),
-                    Ok(()) => Message::dire(texte),
+                    Ok(()) => match sans_effet {
+                        // Un tampon refusé se dit toujours, même quand des règles se contredisent.
+                        Some(regles) if tampon.alerte() => {
+                            Message::signaler(format!("{texte}\n{regles}"))
+                        }
+                        Some(regles) => Message::signaler(regles),
+                        None if tampon.alerte() => Message::signaler(texte),
+                        None => Message::dire(texte),
+                    },
                 });
                 ctx.request_repaint_of(vignette.identifiant());
                 drop(vignette);
@@ -2088,9 +2097,12 @@ impl Chaine {
             entree,
             ecran,
             voisins,
-            avertissements,
+            mut avertissements,
             tampon,
         } = rangee;
+        if let Ok(b) = &self.bibliotheque {
+            avertissements.extend(b.regles_sans_effet(&entree));
+        }
         let mut a_dire: Vec<Message> = Vec::new();
         let carte = if suite.actions.vignette {
             match Vignette::new(ctx, entree.clone(), ecran, voisins, &configuration) {

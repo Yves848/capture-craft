@@ -1,12 +1,15 @@
 //! Navigation, requêtes et aperçus. Les outils de classement s'appliquent
 //! uniquement à la sélection visible, dans l'ordre choisi.
 use super::*;
-use crate::catalogue::{self, Bilan, Fichiers, Plan};
+use crate::catalogue::{self, Bilan, Fichiers, Motif, Plan};
 use ccraft_coeur::classement::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod actions;
+#[cfg(test)]
+mod essais;
 mod suivi;
+pub(super) use suivi::motif;
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum VueCatalogue {
     #[default]
@@ -61,16 +64,21 @@ pub(super) struct Panneau {
     identites: Vec<PathBuf>,
     ajouter: String,
     retirer: String,
-    plans: Vec<(PathBuf, Option<Plan>)>,
+    /// Le plan de chaque capture ; sans plan, le rang des règles qui se contredisent.
+    plans: Vec<(PathBuf, Result<Plan, Vec<usize>>)>,
     bilans: Vec<(PathBuf, Option<Bilan>)>,
     messages: Vec<(String, bool)>,
+    /// Le lien rompu dont le retrait attend sa confirmation.
+    a_detacher: Option<Usage>,
     image: Option<(Option<String>, Aspect)>,
     dialogue: Option<Dialogue<Option<Lien>>>,
     portee: Option<Vec<PathBuf>>,
     suggestion: Option<String>,
     volumes: Option<Receiver<BTreeMap<String, catalogue::Volume>>>,
     montants: BTreeMap<String, catalogue::Volume>,
-    simulation: Option<(Regle, usize, usize)>,
+    /// La règle à activer, combien de captures elle classe, combien elle bloque, et les règles
+    /// qui la contredisent.
+    simulation: Option<(Regle, usize, usize, BTreeSet<usize>)>,
     distances: HashMap<String, u32>,
 
     proposees: Vec<(PathBuf, Proximite)>,

@@ -196,3 +196,32 @@ fn les_habillages_fonds_carrousels_et_ressources_restent_independants() {
     s.formats[0].largeur = u32::MAX;
     assert!(!s.valide());
 }
+/// Un fichier d'avant ne porte qu'un verrou et un cadre, sans place retenue : il se rend comme
+/// avant, l'élément à son cadre et les autres rangés sans lui.
+#[test]
+fn un_verrou_d_avant_garde_son_cadre() {
+    let (mut p, _) = scene();
+    let s = &mut p.actuel;
+    let k = s.cles().remove(0);
+    let seul = {
+        let mut s = s.clone();
+        s.pages[0].blocs.pop();
+        s.places(&k).unwrap()[0].1
+    };
+    let titre = &mut s.pages[0].blocs[1];
+    titre.verrou = true;
+    titre.cadre = RectPx {
+        x: 5000,
+        y: 0,
+        largeur: 2500,
+        hauteur: 1000,
+    };
+    let places: Vec<_> = s.places(&k).unwrap().iter().map(|e| e.1).collect();
+    let attendu = RectPx {
+        x: 320,
+        y: 0,
+        largeur: 160,
+        hauteur: 36,
+    };
+    assert_eq!(places, [seul, attendu]);
+}

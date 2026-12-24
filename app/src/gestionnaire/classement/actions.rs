@@ -7,6 +7,7 @@ impl Gestionnaire {
             p.modif = Modification::default();
             p.plans.clear();
             p.bilans.clear();
+            p.a_detacher = None;
             p.ajouter.clear();
             p.retirer.clear();
             p.simulation = None;
@@ -96,7 +97,7 @@ impl Gestionnaire {
             self.relire();
         }
     }
-    fn simuler(&mut self, regles: bool) {
+    pub(super) fn simuler(&mut self, regles: bool) {
         let Some(inv) = &self.inventaire else { return };
         let r = self.bibliotheque.racine();
         let p = &mut self.classement;
@@ -104,19 +105,26 @@ impl Gestionnaire {
         p.plans.clear();
         let vide = Infos::default();
         for v in &self.choisies {
+            let mut conflit = vec![];
             let plan = (|| {
                 let f = &inv.captures[*self.filtre.2.get(*p.positions.get(v)?)?];
                 let info = inv.registre.fiches.get(&f.cle).map_or(&vide, |s| &s.infos);
                 let m = if regles {
-                    simulation(
+                    let decision = simulation(
                         &inv.registre.regles,
                         &f.nom,
                         f.projet.as_deref().unwrap_or(""),
                         &f.mois,
                         &f.releve,
                         info,
-                    )
-                    .ok()??
+                    );
+                    match decision {
+                        Ok(m) => m?,
+                        Err(rangs) => {
+                            conflit = rangs;
+                            return None;
+                        }
+                    }
                 } else {
                     &p.modif
                 };
@@ -126,7 +134,7 @@ impl Gestionnaire {
                 let fichiers = Fichiers::de(r, v).ok()?;
                 catalogue::plan(r, &inv.registre, &fichiers, m, !regles).ok()
             })();
-            p.plans.push((v.clone(), plan));
+            p.plans.push((v.clone(), plan.ok_or(conflit)));
         }
     }
     fn appliquer_plans(&mut self) {
@@ -141,6 +149,7 @@ impl Gestionnaire {
         let mut selection = Vec::new();
         for (v, plan) in std::mem::take(&mut p.plans) {
             let resultat = plan
+                .ok()
                 .filter(|plan| {
                     !plan.bloque
                         && (plan.destination.is_none() || self.ouverte.as_ref() != Some(&v))
@@ -370,10 +379,17 @@ impl Gestionnaire {
             ui.strong(t.simuler);
             for (v, plan) in &self.classement.plans {
                 ui.label(catalogue::cle(self.bibliotheque.racine(), v).unwrap_or_default());
-                if let Some(m) = plan.as_ref().filter(|p| !p.bloque).map(|p| &p.action) {
-                    ui.weak(description(m));
-                } else {
-                    ui.strong(t.refus);
+                match (plan, &self.inventaire) {
+                    (Ok(p), _) if !p.bloque => {
+                        ui.weak(description(&p.action));
+                    }
+                    (Err(rangs), Some(inv)) if !rangs.is_empty() => {
+                        let regles = &inv.registre.regles;
+                        ui.strong(bibliotheque::dire_le_conflit(regles, rangs));
+                    }
+                    _ => {
+                        ui.strong(t.refus);
+                    }
                 }
             }
             ui.horizontal_wrapped(|ui| {
@@ -450,10 +466,10 @@ impl Gestionnaire {
         }
         if let Some(mut g) = candidate {
             g.active = true;
-            liste.retain(|v| v.nom != g.nom);
-            liste.push(g.clone());
+            poser(&mut liste, g.clone());
             let mut nb = 0;
             let mut conflits = 0;
+            let mut contraires = BTreeSet::new();
             let test = g.test.preparer();
             for f in &inv.captures {
                 let info = inv
@@ -474,37 +490,51 @@ impl Gestionnaire {
                         )
                         .retenu
                 {
-                    if simulation(
+                    match simulation(
                         &liste,
                         &f.nom,
                         f.projet.as_deref().unwrap_or(""),
                         &f.mois,
                         &f.releve,
                         &info,
-                    )
-                    .is_err()
-                    {
-                        conflits += 1
-                    } else {
-                        nb += 1
+                    ) {
+                        Err(rangs) => {
+                            conflits += 1;
+                            contraires.extend(rangs);
+                        }
+                        Ok(_) => nb += 1,
                     }
                 }
             }
-            self.classement.simulation = Some((g, nb, conflits));
+            self.classement.simulation = Some((g, nb, conflits, contraires));
         }
-        if let Some((g, n, c)) = self.classement.simulation.clone() {
+        if let Some((g, n, c, contraires)) = self.classement.simulation.clone() {
             ui.label(format!("{} · {n}   {} · {c}", t.cibles, t.refus));
+            if !contraires.is_empty()
+                && let Some(inv) = &self.inventaire
+            {
+                // Les rangs sont ceux de la liste où la règle est déjà posée.
+                let mut liste = inv.registre.regles.clone();
+                poser(&mut liste, g.clone());
+                let rangs: Vec<_> = contraires.into_iter().collect();
+                ui.strong(bibliotheque::dire_le_conflit(&liste, &rangs));
+            }
             if ui.button(t.activer).clicked() {
-                self.modifier_registre(|r| {
-                    r.regles.retain(|v| v.nom != g.nom);
-                    r.regles.push(g);
-                });
+                self.modifier_registre(|r| poser(&mut r.regles, g));
                 self.classement.simulation = None;
             }
         }
         if ui.button(t.appliquer).clicked() {
             self.simuler(true)
         }
+    }
+}
+/// Pose `g` à la place de la règle du même nom, ou en dernier : réactiver une règle, ou la
+/// reprendre, ne change pas l'ordre que la personne lui a donné.
+fn poser(regles: &mut Vec<Regle>, g: Regle) {
+    match regles.iter_mut().find(|v| v.nom == g.nom) {
+        Some(place) => *place = g,
+        None => regles.push(g),
     }
 }
 fn description(m: &Modification) -> String {

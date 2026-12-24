@@ -46,6 +46,37 @@ fn boite(z: RectPx, l: u32, h: u32) -> RectPx {
         hauteur,
     }
 }
+/// Une image posée dans un visuel : où tombe chacun de ses pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Projection {
+    /// Le coin de l'image, en pixels du visuel. Une image recadrée peut en sortir.
+    origine: [f32; 2],
+    /// Les pixels du visuel par pixel de la source.
+    echelle: f32,
+}
+impl Projection {
+    fn nouvelle(cible: RectPx, z: RectPx, remplir: bool) -> Self {
+        let (a, b) = (
+            z.largeur as f32 / cible.largeur as f32,
+            z.hauteur as f32 / cible.hauteur as f32,
+        );
+        let echelle = if remplir { a.max(b) } else { a.min(b) };
+        Self {
+            origine: [
+                z.x as f32 + (z.largeur as f32 - echelle * cible.largeur as f32) * 0.5,
+                z.y as f32 + (z.hauteur as f32 - echelle * cible.hauteur as f32) * 0.5,
+            ],
+            echelle,
+        }
+    }
+    /// Un point de la source, dans le visuel, et l'inverse.
+    pub fn vers_le_visuel(&self, p: [f32; 2]) -> [f32; 2] {
+        std::array::from_fn(|i| self.origine[i] + p[i] * self.echelle)
+    }
+    pub fn vers_la_source(&self, p: [f32; 2]) -> [f32; 2] {
+        std::array::from_fn(|i| (p[i] - self.origine[i]) / self.echelle)
+    }
+}
 fn image(
     t: &mut Pixmap,
     s: &Source,
@@ -73,13 +104,8 @@ fn image(
             )
             .ok_or(Incident::Cible)?
     };
-    let (a, b) = (
-        z.largeur as f32 / cible.largeur as f32,
-        z.hauteur as f32 / cible.hauteur as f32,
-    );
-    let k = if remplir { a.max(b) } else { a.min(b) };
-    let x = z.x as f32 + (z.largeur as f32 - k * cible.largeur as f32) * 0.5;
-    let y = z.y as f32 + (z.hauteur as f32 - k * cible.hauteur as f32) * 0.5;
+    let p = Projection::nouvelle(cible, z, remplir);
+    let (k, [x, y]) = (p.echelle, p.origine);
     let mut masque = Mask::new(t.width(), t.height()).ok_or(Incident::Format)?;
     masque.fill_path(
         &arrondi(z, rayon).ok_or(Incident::Format)?,
@@ -216,26 +242,11 @@ fn decor(
         return image(t, s, cible, z, false, 0);
     }
     let genre = b.decor;
-    let conteneur = match genre {
-        Decor::Tablette => boite(z, 3, 4),
-        Decor::Telephone => boite(z, 9, 19),
-        Decor::Ordinateur => boite(z, 16, 11),
-        _ if b.remplir => z,
-        _ => boite(
-            z,
-            cible.largeur,
-            cible.hauteur
-                + if b.barre && genre != Decor::Aucun {
-                    36
-                } else {
-                    0
-                },
-        ),
-    };
-    let mut ecran = conteneur;
+    let pose = poser_l_image(b, z, c, cible)?;
+    let mut ecran = pose.conteneur;
     let surface = b.teinte.unwrap_or(c.couleurs[3]);
     let encre = surface.encre_lisible();
-    let r = c.coins.min(ecran.hauteur.min(ecran.largeur) / 2);
+    let r = pose.rayon;
     let ombre = c.ombre.min(128);
     if ombre > 0 {
         for i in (0..=12).rev() {
@@ -260,8 +271,8 @@ fn decor(
         }
     }
     if genre == Decor::Ordinateur {
-        let pied = ecran.hauteur / 10;
-        ecran.hauteur -= pied;
+        let pied = ecran.hauteur - pose.ecran.hauteur;
+        ecran = pose.ecran;
         aplat(
             t,
             RectPx {
@@ -288,26 +299,8 @@ fn decor(
     if genre != Decor::Aucun || c.bord > 0 {
         aplat(t, ecran, r, surface);
     }
-    let bord = c.bord
-        + if matches!(
-            genre,
-            Decor::Tablette | Decor::Telephone | Decor::Ordinateur
-        ) {
-            (ecran.largeur.min(ecran.hauteur) / 36).max(5)
-        } else {
-            0
-        };
-    let mut zone = reduire(ecran, bord, bord)?;
-    if b.barre
-        && matches!(
-            genre,
-            Decor::Macos | Decor::Linux | Decor::Windows | Decor::Navigateur
-        )
-    {
-        let barre = (zone.hauteur / 10).clamp(24, 44);
-        if zone.largeur < 106 || zone.hauteur <= barre + 16 {
-            return Err(Incident::Illisible);
-        }
+    if let Some(barre) = pose.barre {
+        let zone = pose.interieur;
         let y = zone.y + barre / 2;
         for i in 0..3 {
             let x = if genre == Decor::Macos || genre == Decor::Navigateur {
@@ -356,28 +349,114 @@ fn decor(
                 false,
             )?;
         }
-        zone.y += barre;
-        zone.hauteur -= barre;
-    }
-    if zone.largeur.min(zone.hauteur) < 14 {
-        return Err(Incident::Illisible);
-    }
-    // L'ajustement intégral réserve les coins du décor hors de l'image.
-    let coins = r.saturating_sub(bord);
-    if !b.remplir && coins > 0 {
-        let retrait = (coins * 3).div_ceil(10);
-        zone = reduire(zone, retrait, retrait)?;
     }
     image(
         t,
         s,
         cible,
-        zone,
+        pose.image,
         b.remplir,
-        if b.remplir { coins } else { 0 },
+        if b.remplir { pose.coins } else { 0 },
     )
 }
+/// Les cadres emboîtés d'un habillage, de l'appareil à l'image.
+struct Pose {
+    conteneur: RectPx,
+    ecran: RectPx,
+    interieur: RectPx,
+    barre: Option<u32>,
+    rayon: u32,
+    coins: u32,
+    image: RectPx,
+}
+fn poser_l_image(b: &Bloc, z: RectPx, c: &Charte, cible: RectPx) -> Result<Pose, Incident> {
+    let genre = b.decor;
+    let conteneur = match genre {
+        Decor::Tablette => boite(z, 3, 4),
+        Decor::Telephone => boite(z, 9, 19),
+        Decor::Ordinateur => boite(z, 16, 11),
+        _ if b.remplir => z,
+        _ => boite(
+            z,
+            cible.largeur,
+            cible.hauteur
+                + if b.barre && genre != Decor::Aucun {
+                    36
+                } else {
+                    0
+                },
+        ),
+    };
+    let mut ecran = conteneur;
+    let rayon = c.coins.min(ecran.hauteur.min(ecran.largeur) / 2);
+    if genre == Decor::Ordinateur {
+        ecran.hauteur -= ecran.hauteur / 10;
+    }
+    let bord = c.bord
+        + if matches!(
+            genre,
+            Decor::Tablette | Decor::Telephone | Decor::Ordinateur
+        ) {
+            (ecran.largeur.min(ecran.hauteur) / 36).max(5)
+        } else {
+            0
+        };
+    let interieur = reduire(ecran, bord, bord)?;
+    let mut image = interieur;
+    let mut barre = None;
+    if b.barre
+        && matches!(
+            genre,
+            Decor::Macos | Decor::Linux | Decor::Windows | Decor::Navigateur
+        )
+    {
+        let hauteur = (image.hauteur / 10).clamp(24, 44);
+        if image.largeur < 106 || image.hauteur <= hauteur + 16 {
+            return Err(Incident::Illisible);
+        }
+        image.y += hauteur;
+        image.hauteur -= hauteur;
+        barre = Some(hauteur);
+    }
+    if image.largeur.min(image.hauteur) < 14 {
+        return Err(Incident::Illisible);
+    }
+    // L'ajustement intégral réserve les coins du décor hors de l'image.
+    let coins = rayon.saturating_sub(bord);
+    if !b.remplir && coins > 0 {
+        let retrait = (coins * 3).div_ceil(10);
+        image = reduire(image, retrait, retrait)?;
+    }
+    Ok(Pose {
+        conteneur,
+        ecran,
+        interieur,
+        barre,
+        rayon,
+        coins,
+        image,
+    })
+}
 impl Composition {
+    /// Où tombe, dans le visuel `k`, chaque pixel de la capture `id`.
+    pub fn projeter(&self, k: &Cle, id: Id, images: &Images) -> Option<Projection> {
+        let places = self.places(k).ok()?;
+        let (b, z) = places
+            .into_iter()
+            .find(|(b, _)| b.id == id && b.nature == Nature::Capture)?;
+        let source = self
+            .assurer(b.contenu(&k.langue)?.ressource?, images)
+            .ok()?;
+        let cible = source.zone();
+        let pose = poser_l_image(b, z, &self.charte, cible).ok()?;
+        Some(Projection::nouvelle(cible, pose.image, b.remplir))
+    }
+    /// La cible d'un agrandissement dans ce visuel, corrigée ou non.
+    pub fn cible(&self, k: &Cle, b: &Bloc) -> Option<RectPx> {
+        self.correction(k, b.id)
+            .and_then(|c| c.cible)
+            .or(b.contenu(&k.langue)?.cible)
+    }
     pub fn rendre(&self, k: &Cle, images: &Images) -> Result<Rendu, Incident> {
         if !self.valide() || !self.langues.contains(&k.langue) {
             return Err(Incident::Format);
@@ -396,7 +475,8 @@ impl Composition {
             largeur: f.largeur,
             hauteur: f.hauteur,
         };
-        let places = self.places(k)?;
+        let emplacements = self.emplacements(k)?;
+        let places: Vec<_> = emplacements.iter().map(|e| (e.bloc, e.place)).collect();
         let mut alertes = vec![];
         let mut dependances = vec![];
         if c.police != "Inter" {
@@ -421,7 +501,7 @@ impl Composition {
             if b.remplir {
                 alertes.push((b.id, Incident::Coupe));
             }
-            let correction = v.and_then(|v| v.corrections.iter().find(|r| r.id == b.id));
+            let correction = self.correction(k, b.id);
             let verifier = |s: &str| crate::maquette::Operation::texte_sensible(s);
             let mut poser = || -> Result<(), Incident> {
                 if b.nature == Nature::Forme {
@@ -445,8 +525,9 @@ impl Composition {
                     }
                     alertes.push((b.id, Incident::Relecture));
                 }
+                let effet = correction.and_then(|c| c.effet(emplacements[i].case));
                 dependances.push(empreinte_sha256(
-                    &serde_json::to_vec(&(b.id, b.nature, contenu, z, correction))
+                    &serde_json::to_vec(&(b.id, b.nature, contenu, z, effet))
                         .map_err(|_| Incident::Format)?,
                 ));
                 if b.nature.texte() {

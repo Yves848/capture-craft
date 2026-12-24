@@ -51,6 +51,7 @@ use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
     self, Bibliotheque, Corbeille, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
+use crate::catalogue::{self, Fichiers, Motif};
 use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
 use crate::configuration::{self, Partage};
@@ -240,6 +241,7 @@ enum Case {
 }
 
 mod classement;
+use classement::motif;
 pub struct Gestionnaire {
     classement: classement::Panneau,
     ctx: egui::Context,
@@ -946,18 +948,40 @@ impl Gestionnaire {
         }
     }
 
+    /// Ce qui retient `fiche` hors de la corbeille, et si le bilan doit se confirmer d'abord :
+    /// le registre la connaît, ou une suppression s'est arrêtée en route.
+    fn retenue(&self, fiche: &Fiche) -> (Vec<Motif>, bool) {
+        let r = self.bibliotheque.racine();
+        let Ok(reg) = catalogue::lire(r) else {
+            return (vec![Motif::Bibliotheque], true);
+        };
+        let bilan = Fichiers::de(r, &fiche.visible).and_then(|f| {
+            Ok((
+                catalogue::bilan(r, &reg, &f)?,
+                reg.fiches.contains_key(&f.cle),
+            ))
+        });
+        let Ok((bilan, connue)) = bilan else {
+            return (vec![Motif::Illisible], true);
+        };
+        let mut motifs = bilan.motifs;
+        if self.ouverte.as_ref() == Some(&fiche.visible) && !motifs.contains(&Motif::Ouverte) {
+            motifs.insert(0, Motif::Ouverte);
+        }
+        (motifs, bilan.reprise || connue)
+    }
+
     fn jeter(&mut self) {
         let Some(fiche) = self.fiche_choisie().cloned() else {
             return;
         };
-        let r = self.bibliotheque.racine();
-        let controle = || -> std::io::Result<bool> {
-            let f = crate::catalogue::Fichiers::de(r, &fiche.visible)?;
-            let reg = crate::catalogue::lire(r)?;
-            Ok(crate::catalogue::bilan(r, &reg, &f)?.bloque || reg.fiches.contains_key(&f.cle))
-        };
-        if self.ouverte.as_ref() == Some(&fiche.visible) || controle().unwrap_or(true) {
-            self.signaler(tr().classement.verrou);
+        let (motifs, a_confirmer) = self.retenue(&fiche);
+        if !motifs.is_empty() || a_confirmer {
+            if motifs.is_empty() {
+                self.dire(tr().classement.a_confirmer);
+            } else {
+                self.signaler(dire_les_motifs(&motifs));
+            }
             self.classement.ouvrir_nettoyage();
             self.preparer_nettoyage();
             return;
@@ -1062,21 +1086,30 @@ impl Gestionnaire {
             .map(|i| i.orphelines.clone())
             .unwrap_or_default();
         let r = self.bibliotheque.racine();
-        let reg = crate::catalogue::lire(r);
-        let echecs: Vec<String> = orphelines
-            .iter()
-            .filter_map(|f| {
-                if reg.as_ref().is_err()
-                    || reg
-                        .as_ref()
-                        .is_ok_and(|reg| reg.fiches.contains_key(&f.cle))
-                    || Some(&f.visible) == self.ouverte.as_ref()
-                {
-                    return Some(tr().classement.verrou.into());
+        let reg = catalogue::lire(r);
+        let jeter = |f: &Fiche| -> Result<(), String> {
+            if Some(&f.visible) == self.ouverte.as_ref() {
+                return Err(motif(Motif::Ouverte).into());
+            }
+            let Ok(reg) = &reg else {
+                return Err(motif(Motif::Bibliotheque).into());
+            };
+            if !reg.fiches.contains_key(&f.cle) {
+                return bibliotheque::jeter(f, self.corbeille.as_ref());
+            }
+            // Le registre la connaît : ses protections valent encore, et sa fiche part avec elle.
+            catalogue::modifier(r, |reg| {
+                let motifs = catalogue::protections(r, reg, &Fichiers::nouveau(r, &f.cle)?)?;
+                if !motifs.is_empty() {
+                    return Err(std::io::Error::other(dire_les_motifs(&motifs)));
                 }
-                bibliotheque::jeter(f, self.corbeille.as_ref()).err()
+                bibliotheque::jeter(f, self.corbeille.as_ref()).map_err(std::io::Error::other)?;
+                reg.fiches.remove(&f.cle);
+                Ok(())
             })
-            .collect();
+            .map_err(|e| e.to_string())
+        };
+        let echecs: Vec<String> = orphelines.iter().filter_map(|f| jeter(f).err()).collect();
         if echecs.is_empty() {
             self.dire(tr().bibliotheque.originaux_a_la_corbeille);
         } else {
@@ -1564,7 +1597,8 @@ impl Gestionnaire {
         (self.nombre_montre(inventaire), racine)
     }
 
-    /// Combien la grille montre de captures, et ce que la recherche ne voit pas encore.
+    /// Combien la grille montre de captures, texte cherché ou filtre, et ce que la recherche
+    /// ne voit pas encore.
     fn nombre_montre(&self, inventaire: &Inventaire) -> String {
         let b = &tr().bibliotheque;
         let total = match self.forme {
@@ -1576,8 +1610,11 @@ impl Gestionnaire {
             Forme::Tiroir => inventaire.captures.len(),
         };
         let mut texte = (b.nombre_de_captures)(total);
-        if !self.recherche.trim().is_empty() {
+        let cherche = !self.recherche.trim().is_empty();
+        if cherche || self.classement.filtree() {
             texte.push_str(&(b.affichees)(self.filtre.2.len()));
+        }
+        if cherche {
             let a_lire = textes_a_lire(inventaire);
             if a_lire > 0 {
                 texte.push_str(&(b.texte_a_lire_court)(a_lire));
@@ -2282,6 +2319,12 @@ impl Gestionnaire {
     }
 }
 
+/// Les motifs qui retiennent une capture, en un message.
+fn dire_les_motifs(motifs: &[Motif]) -> String {
+    let motifs: Vec<_> = motifs.iter().map(|m| motif(*m)).collect();
+    motifs.join(" ")
+}
+
 /// La touche qui met à la corbeille, comme chaque système la nomme.
 fn touche_de_la_corbeille() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -2869,7 +2912,7 @@ mod tests {
 
     use super::*;
 
-    fn dossier(nom: &str) -> PathBuf {
+    pub(super) fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
             "capture-craft-gestionnaire-{}-{nom}",
             std::process::id()
@@ -2915,7 +2958,7 @@ mod tests {
     }
 
     /// Range une capture de `application`, prise à 14 h `minute`.
-    fn ranger(bibliotheque: &Bibliotheque, minute: u8, application: &str) -> PathBuf {
+    pub(super) fn ranger(bibliotheque: &Bibliotheque, minute: u8, application: &str) -> PathBuf {
         let image = ImageRvba::new(4, 3, [90u8, 120, 200, 255].repeat(12)).unwrap();
         let provenance = Provenance {
             date: format!("2026-11-19T14:{minute:02}:00+01:00"),
@@ -2929,7 +2972,7 @@ mod tests {
             .visible
     }
 
-    fn lire(gestionnaire: &mut Gestionnaire) {
+    pub(super) fn lire(gestionnaire: &mut Gestionnaire) {
         gestionnaire.attendre_la_lecture();
     }
 

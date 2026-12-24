@@ -3,6 +3,7 @@
 #[path = "../../commun/studio.rs"]
 pub(crate) mod disque;
 mod edition;
+mod essais;
 mod fichiers;
 mod toile;
 use crate::{
@@ -105,9 +106,19 @@ struct Proposition {
     cle: Cle,
     id: Id,
     corps: u32,
+    /// La disposition où le texte tient, quand ce n'est pas celle de la page, et les places
+    /// qu'elle donne dans ce visuel.
+    disposition: Option<Disposition>,
+    places: Vec<(Id, RectPx)>,
     tuiles: Tuiles,
 }
 type Miniatures = std::collections::BTreeMap<Cle, egui::TextureHandle>;
+/// Une composition du même projet, lue sur le disque : sa charte se reprend ou se compare.
+struct Parente {
+    chemin: PathBuf,
+    racine: PathBuf,
+    composition: Composition,
+}
 struct Export {
     lecture: mpsc::Receiver<(Vec<Sortie>, Miniatures)>,
     annuler: Arc<std::sync::atomic::AtomicBool>,
@@ -145,7 +156,16 @@ pub struct Atelier {
     signatures: Vec<(PathBuf, Option<crate::bibliotheque::Signature>)>,
     debut: Option<Composition>,
     deplacement: Option<Pos2>,
-    propositions: Vec<(Id, RectPx)>,
+    recherches: Vec<fichiers::Recherche>,
+    /// La bibliothèque, qui connaît les compositions enregistrées.
+    bibliotheque: Option<PathBuf>,
+    /// Le fichier de cette composition, qui n'est pas une autre.
+    fichier: Option<PathBuf>,
+    /// Les compositions du projet, relues quand il change ou après un enregistrement.
+    parentes: Option<(String, Vec<Parente>)>,
+    /// Le prochain tracé sur la capture donne la cible de l'agrandissement choisi.
+    viser: bool,
+    visee: Option<toile::Visee>,
 }
 impl Atelier {
     fn vide(c: &Partage, prive: bool) -> Self {
@@ -187,7 +207,14 @@ impl Atelier {
             signatures: vec![],
             debut: None,
             deplacement: None,
-            propositions: vec![],
+            recherches: vec![],
+            bibliotheque: (!cfg!(test))
+                .then(crate::bibliotheque::Bibliotheque::du_systeme)
+                .and_then(|b| Some(b.ok()?.racine().to_owned())),
+            fichier: None,
+            parentes: None,
+            viser: false,
+            visee: None,
         }
     }
     pub fn editeur(
@@ -470,11 +497,19 @@ impl Atelier {
         let mut lot = false;
         ui.horizontal_wrapped(|ui| {
             if let Some(e) = &self.essai {
-                ui.strong(format!("{} · {} px", t.correction, e.corps));
+                let mut titre = vec![t.correction.to_owned()];
+                titre.extend(
+                    e.disposition
+                        .map(|d| edition::nom_de_la_disposition(d).to_owned()),
+                );
+                titre.push(format!("{} px", e.corps));
+                ui.strong(titre.join(" · "));
                 if ui.button(t.accepter).clicked()
                     && let Some(p) = self.essai.take()
                 {
-                    self.projet.actuel.corriger(&p.cle, p.id).corps = Some(p.corps);
+                    let s = &mut self.projet.actuel;
+                    s.placer(&p.cle, &p.places, true);
+                    s.corriger(&p.cle, p.id).corps = Some(p.corps);
                 }
                 if ui.button(t.rejeter).clicked() {
                     self.essai = None

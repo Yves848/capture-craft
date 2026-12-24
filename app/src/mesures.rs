@@ -1,6 +1,7 @@
 //! Un seul repère (celui du fichier), même après rognage ou zoom.
 //! Les traits deviennent des cotations uniquement sur demande.
 mod couleurs;
+mod essais;
 mod regles;
 mod toile;
 use crate::{
@@ -33,6 +34,8 @@ struct Vue {
     doc: Document,
     photo: Observation,
     contexte: Contexte,
+    /// La dernière zone lue : l'écran se repeint bien plus souvent qu'elle ne change.
+    lue: Option<(RectPx, Option<Typographie>)>,
 }
 struct Groupe {
     cadre: RectPx,
@@ -108,6 +111,16 @@ fn editer(ui: &mut egui::Ui, p: &mut Position, z: RectPx) {
             .range(z.y..=z.y + z.hauteur),
     );
 }
+/// Le vide entre deux composants, dans une direction. `None` s'ils se recouvrent dans cette
+/// direction : côte à côte, ils n'ont pas d'espacement en hauteur.
+fn vide(a: RectPx, b: RectPx, en_hauteur: bool) -> Option<u32> {
+    let bornes = |z: RectPx| match en_hauteur {
+        true => (z.y, z.y + z.hauteur),
+        false => (z.x, z.x + z.largeur),
+    };
+    let (a, b) = (bornes(a), bornes(b));
+    b.0.checked_sub(a.1).or_else(|| a.0.checked_sub(b.1))
+}
 fn cote_initiale(z: RectPx) -> Cote {
     let a = [z.x + z.largeur / 4, z.y + z.hauteur / 2];
     Cote {
@@ -159,6 +172,7 @@ impl Inspecteur {
                     echelle,
                     ..Default::default()
                 },
+                lue: None,
             },
             depart: None,
             prive,
@@ -399,13 +413,25 @@ impl Inspecteur {
             |v: Option<f64>| v.map_or_else(|| t.indetermine.to_owned(), |v| format!("{v:.1} px"));
         ui.label(format!("{} · {}", t.rayon, fmt(self.vue.photo.rayon(z))));
         ui.strong(t.typo);
-        if let Some(f) = self.vue.photo.typographie(z) {
+        if self.vue.lue.as_ref().is_none_or(|(lue, _)| *lue != z) {
+            self.vue.lue = Some((z, self.vue.photo.typographie(z)));
+        }
+        if let Some((_, Some(f))) = &self.vue.lue {
+            // Deux corps possibles se montrent tous les deux : l'image ne les départage pas.
+            let tailles: Vec<_> = f.tailles.iter().map(|v| format!("{v:.1}")).collect();
+            let taille = if tailles.is_empty() {
+                t.indetermine.to_owned()
+            } else {
+                format!("{} px", tailles.join(&format!(" {} ", t.ou)))
+            };
+            let graisse = match f.grasse {
+                Some(true) => t.grasse,
+                Some(false) => t.normale,
+                None => t.indetermine,
+            };
             ui.label(format!(
-                "{} ≈ {:.1} px · {} ≈ {}",
-                t.taille,
-                f.taille,
-                t.graisse,
-                if f.grasse { t.grasse } else { t.normale }
+                "{} ≈ {taille} · {} ≈ {graisse}",
+                t.taille, t.graisse
             ));
             ui.label(format!(
                 "{} ≈ {} · {} ≈ {} px",
@@ -434,9 +460,18 @@ impl Inspecteur {
             editer(ui, &mut self.repere, self.vue.photo.zone());
         });
         ui.horizontal_wrapped(|ui| {
-            for (i, n) in [t.gauche, t.haut, t.a_droite, t.bas, t.centre, t.espacement]
-                .into_iter()
-                .enumerate()
+            for (i, n) in [
+                t.gauche,
+                t.haut,
+                t.a_droite,
+                t.bas,
+                t.centre,
+                t.centre_haut,
+                t.espacement,
+                t.espacement_haut,
+            ]
+            .into_iter()
+            .enumerate()
             {
                 ui.selectable_value(&mut self.axe, i, n);
             }
@@ -452,19 +487,22 @@ impl Inspecteur {
         let mut precedent = None;
         for (i, g) in self.groupe.iter_mut().enumerate() {
             let z = g.cadre;
+            let [x, y] = self.repere;
             let valeur = match self.axe {
-                0 => z.x.abs_diff(self.repere[0]),
-                1 => z.y.abs_diff(self.repere[1]),
-                2 => (z.x + z.largeur).abs_diff(self.repere[0]),
-                3 => (z.y + z.hauteur).abs_diff(self.repere[1]),
-                4 => (z.x + z.largeur / 2).abs_diff(self.repere[0]),
-                _ => z.x.abs_diff(precedent.unwrap_or(self.repere[0])),
+                0 => Some(z.x.abs_diff(x)),
+                1 => Some(z.y.abs_diff(y)),
+                2 => Some((z.x + z.largeur).abs_diff(x)),
+                3 => Some((z.y + z.hauteur).abs_diff(y)),
+                4 => Some((z.x + z.largeur / 2).abs_diff(x)),
+                5 => Some((z.y + z.hauteur / 2).abs_diff(y)),
+                axe => precedent.and_then(|p| vide(p, z, axe == 7)),
             };
+            let lue = valeur.map_or_else(|| "—".to_owned(), |v| format!("{v} px"));
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .selectable_label(
                         z == rectangle(self.selection.a, self.selection.b),
-                        format!("{} · {valeur} px", i + 1),
+                        format!("{} · {lue}", i + 1),
                     )
                     .clicked()
                 {
@@ -476,8 +514,8 @@ impl Inspecteur {
                 }
             });
             if !g.exclu {
-                liste.push(valeur);
-                precedent = Some(z.x + z.largeur);
+                liste.extend(valeur);
+                precedent = Some(z);
             }
         }
         if let Some(z) = choix {

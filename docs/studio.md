@@ -19,16 +19,35 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
 - Maj étend la sélection. Les flèches déplacent les éléments, Alt et les
   flèches les redimensionnent. Maj multiplie le pas par dix. Déplacer un
   élément au pointeur le fait passer au placement libre. Alt suspend
-  l’aimantation. Un groupe peut se verrouiller, s’aligner et se répartir.
+  l’aimantation. Un groupe peut se verrouiller, s’aligner à gauche ou en
+  haut, et se répartir en largeur ou en hauteur.
+- **Verrouiller** retient la place montrée dans chaque variante. Changer de
+  disposition, ajouter un calque, un format ou une langue ne déplace plus
+  l’élément. Avec **Cette variante uniquement**, le verrou ne vaut que pour
+  le visuel courant.
+- **Toutes les pages** place un titre, un logo ou une capture sur chaque page.
+  La page passe en disposition libre et ses éléments gardent leur place, pour
+  que rien ne vienne sous l’élément commun.
 - Le détail possède une cible en pixels de sa source et un emplacement
-  dans le visuel. Après remplacement, corriger ou confirmer la cible dans
-  chaque langue. Le moteur suggère des positions par voisinage lorsque
-  l’ancienne version protégée est encore fiable. Un masque sur la cible
-  bloque l’agrandissement.
+  dans le visuel. **Tracer la cible** la dessine sur la capture. Elle s’y
+  déplace et s’y taille ensuite, et un trait la relie à son agrandissement.
+  Un masque sur la cible bloque l’agrandissement.
+- Après remplacement d’une capture, le Studio cherche la cible dans chaque
+  page et chaque langue où elle sert. Il montre l’ancien extrait et le
+  nouveau côte à côte. **Placer la cible ici** l’accepte. Sans zone assez
+  ressemblante, ou sans ancienne version protégée fiable, tracer la cible.
 - Vérifier les contenus par langue. Seul un contenu explicitement commun
   peut servir dans plusieurs langues. Les retours à la ligne restent
   manuels. La proposition de taille respecte le minimum de la charte.
+  Quand aucune taille ne tient, le Studio propose une autre disposition.
   L’accepter modifie le seul visuel courant. Le refus ne change rien.
+- **Vérifier le lot** range les visuels par format, puis par langue et par
+  page. Un défaut propre au portrait se voit ainsi d’un bloc.
+- **Charte** liste les compositions du même projet, quand leurs captures sont
+  rangées dans la bibliothèque, et signale celles qui ont une autre charte.
+  **Reprendre cette charte** copie ses réglages, ses logos et son fond dans la
+  composition ouverte. L’autre composition ne change jamais. Une charte garde
+  cinq couleurs : importer une palette plus longue le dit.
 - **Enregistrer sous…** garde le travail privé. Ranger les ressources
   graphiques avec le projet copie ses logos et fonds PNG dans un nouveau
   dossier. Les captures restent liées. **Créer un modèle sans contenu**

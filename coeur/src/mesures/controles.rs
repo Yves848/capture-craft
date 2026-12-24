@@ -119,6 +119,26 @@ pub enum Motif {
     Conflit,
     Indetermine,
 }
+impl Motif {
+    /// Ce que le schéma d'un contrôle incomplet donne à lire à la place de la mesure.
+    pub(super) fn incomplet(self) -> String {
+        let raison = match self {
+            Motif::Source => "prise absente ou illisible",
+            Motif::Contexte => "système, thème ou état non précisé",
+            Motif::Densite => "échelle de la prise inconnue",
+            Motif::Masque => "zone masquée",
+            Motif::HorsChamp => "zone hors de la capture",
+            Motif::Ambigu => "plusieurs repères possibles",
+            Motif::Absent => "repère introuvable",
+            Motif::Conflit => "exceptions en conflit",
+            Motif::Indetermine => "valeur non déterminée",
+            Motif::Conforme | Motif::DansTolerance | Motif::HorsTolerance => {
+                return "Contrôle incomplet".into();
+            }
+        };
+        format!("Contrôle incomplet · {raison}")
+    }
+}
 #[derive(Clone, Debug, Serialize)]
 pub struct Resultat {
     pub id: String,
@@ -405,7 +425,7 @@ impl Regle {
                 o.verifier_zone(z)?;
                 let t = o.typographie(z).ok_or(Motif::Indetermine)?;
                 match self.propriete {
-                    Taille => t.taille,
+                    Taille => t.taille().ok_or(Motif::Indetermine)?,
                     Interligne => t.interligne.ok_or(Motif::Indetermine)?,
                     _ => f64::from(t.base - z.y),
                 }
@@ -575,14 +595,8 @@ impl Resultat {
                 None,
             ));
         } else {
-            d.annotations.push(texte(
-                24.,
-                105.,
-                format!("Contrôle incomplet · {:?}", self.motif),
-                19.,
-                encre,
-                None,
-            ));
+            d.annotations
+                .push(texte(24., 105., self.motif.incomplet(), 19., encre, None));
         }
         chargee.aplatir(&d).ok()
     }

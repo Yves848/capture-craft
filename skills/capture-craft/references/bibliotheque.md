@@ -41,7 +41,7 @@ ccraft bibliotheque classer RACINE --id ID --regles
 ccraft bibliotheque classer RACINE --id ID --modification action.json --appliquer PLAN
 ```
 
-Les deux premières commandes simulent. Ne lance la troisième que pour le classement explicitement demandé, après vérification de la sélection, des actions et du bilan. Reprends le `plan` de la simulation correspondante. Ne contourne jamais un blocage avec un déplacement manuel. Les fichiers restent groupés. Le nettoyage exige la confirmation de la personne dans la fenêtre de bibliothèque.
+Les deux premières commandes simulent. Ne lance la troisième que pour le classement explicitement demandé, après vérification de la sélection, des actions et du bilan. Reprends le `plan` de la simulation correspondante. Ne contourne jamais un blocage avec un déplacement manuel. Avec `--regles`, `conflit` donne le rang et le nom des règles qui se contredisent : cite-les, la personne les corrige dans la fenêtre de bibliothèque. Les fichiers restent groupés. Le nettoyage exige la confirmation de la personne dans la fenêtre de bibliothèque.
 
 ## Retrouver un rendu partageable
 

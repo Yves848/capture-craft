@@ -32,7 +32,142 @@ fn dates(c: &Composition, base: &Path) -> Vec<(PathBuf, Option<crate::bibliotheq
     }
     v
 }
+/// Une cible cherchée dans une image nouvelle : ce qu'elle montrait, et les zones qui lui
+/// ressemblent. Les deux viennent de rendus protégés.
+pub(super) struct Recherche {
+    pub page: Id,
+    pub langue: String,
+    pub id: Id,
+    pub cible: RectPx,
+    pub extrait: egui::TextureHandle,
+    pub trouvees: Vec<(RectPx, egui::TextureHandle)>,
+}
+/// Une zone d'une image, réduite pour tenir dans `max` points.
+fn vignette(image: &ImageRvba, z: RectPx, max: [f32; 2]) -> egui::ColorImage {
+    let k = (max[0] / z.largeur as f32)
+        .min(max[1] / z.hauteur as f32)
+        .min(1.);
+    let w = (z.largeur as f32 * k).round().max(1.) as usize;
+    let h = (z.hauteur as f32 * k).round().max(1.) as usize;
+    let mut pixels = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            pixels.extend(image.pixel(
+                z.x + (x * z.largeur as usize / w) as u32,
+                z.y + (y * z.hauteur as usize / h) as u32,
+            ));
+        }
+    }
+    egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels)
+}
+/// Cherche dans `nouvelle` les cibles des agrandissements dont la capture répond à `qui`,
+/// dans toutes les pages et toutes les langues.
+fn chercher(
+    ctx: &egui::Context,
+    s: &Composition,
+    [ancienne, nouvelle]: [&Source; 2],
+    qui: impl Fn(&Page, &str, &Bloc) -> bool,
+) -> Vec<Recherche> {
+    let texture = |s: &Source, z| {
+        let image = vignette(&s.image, z, [150., 110.]);
+        ctx.load_texture("studio-cible", image, egui::TextureOptions::LINEAR)
+    };
+    // Plusieurs langues partagent souvent la même cible : une recherche par zone suffit.
+    let mut connues: Vec<(RectPx, egui::TextureHandle, Vec<_>)> = vec![];
+    let mut recherches = vec![];
+    for page in &s.pages {
+        let blocs = || page.blocs.iter().chain(&s.communs);
+        for (langue, b) in s.langues.iter().flat_map(|l| blocs().map(move |b| (l, b))) {
+            let Nature::Detail(parent) = b.nature else {
+                continue;
+            };
+            if !blocs().any(|p| p.id == parent && qui(page, langue, p)) {
+                continue;
+            }
+            let mut cibles = vec![];
+            for f in &s.formats {
+                let k = Cle {
+                    page: page.id,
+                    format: f.nom.clone(),
+                    langue: langue.clone(),
+                };
+                cibles.extend(s.cible(&k, b).filter(|z| !cibles.contains(z)));
+            }
+            for cible in cibles {
+                let zone = ancienne.zone();
+                if cible.x + cible.largeur > zone.largeur || cible.y + cible.hauteur > zone.hauteur
+                {
+                    continue;
+                }
+                let n = connues
+                    .iter()
+                    .position(|c| c.0 == cible)
+                    .unwrap_or_else(|| {
+                        let trouvees = ancienne.retrouver(nouvelle, cible).into_iter();
+                        let trouvees = trouvees.map(|z| (z, texture(nouvelle, z))).collect();
+                        connues.push((cible, texture(ancienne, cible), trouvees));
+                        connues.len() - 1
+                    });
+                recherches.push(Recherche {
+                    page: page.id,
+                    langue: langue.clone(),
+                    id: b.id,
+                    cible,
+                    extrait: connues[n].1.clone(),
+                    trouvees: connues[n].2.clone(),
+                });
+            }
+        }
+    }
+    recherches
+}
 impl Atelier {
+    /// Relit les compositions du projet que la bibliothèque connaît. Une composition sans
+    /// capture rangée, ou enregistrée ailleurs, peut lui échapper.
+    pub(super) fn relire_les_parentes(&mut self) {
+        let projet = &self.projet.actuel.projet;
+        if self.parentes.as_ref().is_some_and(|(p, _)| p == projet) {
+            return;
+        }
+        let registre = self.bibliotheque.as_ref();
+        let registre = registre.and_then(|r| crate::catalogue::lire(r).ok());
+        let chemins: BTreeSet<_> = registre
+            .iter()
+            .flat_map(|r| r.fiches.values())
+            .flat_map(|s| &s.usages)
+            .filter(|u| u.genre == ccraft_coeur::classement::Lien::Studio)
+            .filter_map(|u| u.document.canonicalize().ok())
+            .filter(|f| self.fichier.as_ref() != Some(f))
+            .collect();
+        let parentes = chemins.into_iter().filter_map(|chemin| {
+            let (p, racine) = disque::ouvrir(&chemin).ok()?;
+            (p.actuel.projet == *projet).then_some(Parente {
+                chemin,
+                racine,
+                composition: p.actuel,
+            })
+        });
+        self.parentes = Some((projet.clone(), parentes.collect()));
+    }
+    /// Prend la charte d'une composition du projet, et charge ses logos et son fond.
+    pub(super) fn reprendre_la_charte(&mut self, rang: usize) {
+        let Some((_, parentes)) = &self.parentes else {
+            return;
+        };
+        let p = &parentes[rang];
+        let s = &mut self.projet.actuel;
+        for id in s.reprendre_la_charte(&p.composition, &p.racine) {
+            let r = s.ressources.iter().find(|r| r.id == id);
+            if let Some(Ok(source)) = r.map(|r| disque::charger(&r.chemin)) {
+                self.images.insert(id, Arc::new(source));
+            }
+        }
+        self.signatures = self.dates();
+    }
+    /// L'image d'une source, si elle est encore celle que la composition a vérifiée.
+    fn verifiee(&self, id: Id) -> Option<Arc<Source>> {
+        self.projet.actuel.assurer(id, &self.images).ok()
+    }
     pub(super) fn dates(&self) -> Vec<(PathBuf, Option<crate::bibliotheque::Signature>)> {
         dates(&self.projet.actuel, &self.racine)
     }
@@ -56,7 +191,7 @@ impl Atelier {
         self.signatures = self.dates();
         self.invalider();
         self.lot = None;
-        self.propositions.clear();
+        self.recherches.clear();
     }
     pub(super) fn demander(&mut self, choix: Fichier) {
         if self.dialogue.is_some() {
@@ -174,13 +309,20 @@ impl Atelier {
         }
         Ok(())
     }
-    fn charger(&mut self, choix: Fichier, f: &Path) -> Resultat<()> {
+    pub(super) fn charger(
+        &mut self,
+        ctx: &egui::Context,
+        choix: Fichier,
+        f: &Path,
+    ) -> Resultat<()> {
         let t = &tr().studio;
         match choix {
             Fichier::Ouvrir => {
                 let (p, racine) = disque::ouvrir(f)?;
                 self.projet = p;
                 self.racine = racine;
+                self.fichier = f.canonicalize().ok();
+                self.parentes = None;
                 self.page = 0;
                 self.format = 0;
                 self.langue = 0;
@@ -209,10 +351,14 @@ impl Atelier {
                     matches!(choix, Fichier::Modele),
                     matches!(choix, Fichier::Ressources),
                 )?;
+                if matches!(choix, Fichier::Sauver) {
+                    self.fichier = f.canonicalize().ok();
+                }
                 if !matches!(choix, Fichier::Modele) {
                     self.fermer = false;
                     self.modifie = false;
                 }
+                self.parentes = None;
                 self.avis = Some(t.ecrit);
                 return Ok(());
             }
@@ -221,7 +367,7 @@ impl Atelier {
         }
         let avant = self.projet.actuel.clone();
         let k = self.cle();
-        self.propositions.clear();
+        let mut recherches = vec![];
         match choix {
             Fichier::Palette => {
                 let v: serde_json::Value =
@@ -245,6 +391,9 @@ impl Atelier {
                         .parse()
                         .map_err(|_| Incident::Format)?;
                 }
+                if couleurs.len() > palette.len() {
+                    self.avis = Some(t.palette_coupee);
+                }
                 self.projet.actuel.charte.couleurs = palette;
                 self.projet.actuel.charte.revision += 1;
             }
@@ -256,6 +405,7 @@ impl Atelier {
             Fichier::Remplacer(id) => {
                 let chemin = lier(f)?;
                 let s = disque::charger(&chemin)?;
+                let ancienne = self.verifiee(id);
                 let p = &mut self.projet.actuel;
                 let r = p
                     .ressources
@@ -263,23 +413,10 @@ impl Atelier {
                     .find(|r| r.id == id)
                     .ok_or(Incident::Source)?
                     .clone();
-                if let Some(ancienne) = self.images.get(&id).filter(|s| s.empreinte == r.empreinte)
-                {
-                    let blocs = &p.pages[self.page].blocs;
-                    for b in blocs {
-                        if let Nature::Detail(parent) = b.nature
-                            && blocs
-                                .iter()
-                                .find(|v| v.id == parent)
-                                .and_then(|v| v.contenu(&k.langue))
-                                .and_then(|c| c.ressource)
-                                == Some(id)
-                            && let Some(z) = b.contenu(&k.langue).and_then(|c| c.cible)
-                        {
-                            self.propositions
-                                .extend(ancienne.retrouver(&s, z).into_iter().map(|z| (b.id, z)));
-                        }
-                    }
+                if let Some(ancienne) = &ancienne {
+                    recherches = chercher(ctx, p, [ancienne, &s], |_, langue, b| {
+                        b.contenu(langue).and_then(|c| c.ressource) == Some(id)
+                    });
                 }
                 p.remplacer(
                     id,
@@ -294,6 +431,19 @@ impl Atelier {
             Fichier::Localiser(id) => {
                 let chemin = lier(f)?;
                 let s = disque::charger(&chemin)?;
+                let p = &self.projet.actuel;
+                let page = &p.pages[self.page];
+                let commun = p.communs.iter().any(|b| b.id == id);
+                let mut blocs = page.blocs.iter().chain(&p.communs);
+                let ancienne = blocs
+                    .find(|b| b.id == id)
+                    .and_then(|b| b.contenu(&k.langue)?.ressource)
+                    .and_then(|r| self.verifiee(r));
+                if let Some(ancienne) = &ancienne {
+                    recherches = chercher(ctx, p, [ancienne, &s], |p, langue, b| {
+                        b.id == id && langue == k.langue && (commun || p.id == k.page)
+                    });
+                }
                 let p = &mut self.projet.actuel;
                 let num = p.numero();
                 let b = p.pages[self.page]
@@ -341,6 +491,7 @@ impl Atelier {
             return Err(Incident::Format);
         }
         self.projet.modifier(n);
+        self.recherches = recherches;
         self.signatures = self.dates();
         self.modifie = true;
         self.invalider();
@@ -353,7 +504,7 @@ impl Atelier {
             self.avis = None;
             if matches!(choix, Fichier::Sortie) {
                 self.lancer(Some(f), c, ui)
-            } else if let Err(e) = self.charger(choix, &f) {
+            } else if let Err(e) = self.charger(ui.ctx(), choix, &f) {
                 self.erreur(e)
             }
         }
@@ -423,25 +574,17 @@ impl Atelier {
                         && let Some(image) =
                             rendu.or_else(|| s.rendre(k, &images).ok().map(|r| r.image))
                     {
-                        let kx = (260. / image.largeur() as f32)
-                            .min(178. / image.hauteur() as f32)
-                            .min(1.);
-                        let w = (image.largeur() as f32 * kx).round().max(1.) as usize;
-                        let h = (image.hauteur() as f32 * kx).round().max(1.) as usize;
-                        let mut pixels = Vec::with_capacity(w * h * 4);
-                        for y in 0..h {
-                            for x in 0..w {
-                                pixels.extend(image.pixel(
-                                    (x * image.largeur() as usize / w) as u32,
-                                    (y * image.hauteur() as usize / h) as u32,
-                                ));
-                            }
-                        }
+                        let tout = RectPx {
+                            x: 0,
+                            y: 0,
+                            largeur: image.largeur(),
+                            hauteur: image.hauteur(),
+                        };
                         miniatures.insert(
                             k.clone(),
                             ctx.load_texture(
                                 "studio",
-                                egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels),
+                                vignette(&image, tout, [260., 178.]),
                                 egui::TextureOptions::LINEAR,
                             ),
                         );
@@ -505,8 +648,19 @@ impl Atelier {
             }
         });
         if let Some(lot) = &self.lot {
+            // Les pages d'un même format et d'une même langue à la suite, comme on les lira.
+            // L'export garde son ordre et ses noms.
+            let p = &self.projet.actuel;
+            let mut lus: Vec<_> = lot.iter().collect();
+            lus.sort_by_key(|s| {
+                (
+                    p.formats.iter().position(|f| f.nom == s.cle.format),
+                    p.langues.iter().position(|l| *l == s.cle.langue),
+                    s.rang,
+                )
+            });
             egui::ScrollArea::vertical().show(ui, |ui| {
-                for s in lot {
+                for s in lus {
                     ui.separator();
                     ui.horizontal_wrapped(|ui| {
                         if let Some(tex) = self.miniatures.get(&s.cle)

@@ -277,6 +277,203 @@ fn les_suggestions_ne_creent_pas_de_regle() {
     let t = v.typographie(v.zone()).unwrap();
     assert_eq!(t.lignes.len(), 2);
     assert_eq!(t.interligne, Some(16.));
-    assert_eq!(t.taille, 12.);
+    // Des signes tous de la même hauteur : capitales ou minuscules, rien ne le dit.
+    assert_eq!((t.tailles.len(), t.taille()), (2, None));
     assert!(v.typographie(rectangle([6, 3], [33, 20])).is_none());
+}
+/// De vrais textes, dessinés ligne par ligne par la police embarquée. Rend la capture et la
+/// première rangée sous chaque ligne, lue sur un « H » posé à la même place.
+fn ecrit(
+    lignes: &[&str],
+    graisse: crate::Graisse,
+    corps: f32,
+    interligne: f32,
+) -> (Document, OrigineChargee, Vec<f32>) {
+    // Un corps multiple de huit s'écrit en clair sur fond sombre.
+    let sombre = corps % 8. == 0.;
+    use tiny_skia::{FillRule, Paint, Pixmap, Transform};
+    let marge = corps.round();
+    let mises: Vec<_> = lignes
+        .iter()
+        .map(|l| crate::texte::mettre_en_page(l, graisse).unwrap())
+        .collect();
+    let large = mises
+        .iter()
+        .map(|m| m.dimensions(corps).0)
+        .fold(0., f32::max);
+    let (w, h) = (
+        (large + 2. * marge) as u32,
+        (interligne * lignes.len() as f32 + 2. * marge) as u32,
+    );
+    let mut toile = Pixmap::new(w, h).unwrap();
+    let mut bases = vec![];
+    for (i, m) in mises.iter().enumerate() {
+        let coin = Point::new(marge, marge + i as f32 * interligne);
+        let encre = m.chemin(coin, corps).unwrap().unwrap();
+        toile.fill_path(
+            &encre,
+            &Paint::default(),
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+        let h = crate::texte::mettre_en_page("H", graisse).unwrap();
+        bases.push(h.chemin(coin, corps).unwrap().unwrap().bounds().bottom());
+    }
+    let (d, o) = photo(w, h, |x, y| {
+        let encre = toile.pixel(x, y).unwrap().alpha();
+        let c = if sombre {
+            20 + (f32::from(encre) * 0.85) as u8
+        } else {
+            255 - encre
+        };
+        Couleur::opaque(c, c, c)
+    });
+    (d, o, bases)
+}
+/// #139 : ni un accent, ni un jambage, ni une seconde ligne ne changent ce qui est lu.
+#[test]
+fn la_typographie_ne_depend_ni_des_accents_ni_des_jambages() {
+    use crate::Graisse::{Grasse, Normale};
+    let textes: [&[&str]; 14] = [
+        &["Billet"],
+        &["Réglages"],
+        &["Élément"],
+        &["École générale"],
+        &["Copier le lien"],
+        &["Glisse, puis dépose."],
+        &["Le menu", "principal"],
+        &["État élevé", "École générale"],
+        &["Une seule ligne", "sans rien de plus"],
+        &["Le menu du haut", "État élevé"],
+        &["Élégant jambage", "Âge moyen", "dernier"],
+        &["PARTAGER"],
+        &["ÉTÉ PASSÉ"],
+        &["annexe annexe"],
+    ];
+    let mut faux = vec![];
+    for graisse in [Normale, Grasse] {
+        // 12, 16 et 20 unités à 1×, 1,5× et 2×.
+        for corps in [12f32, 16., 18., 20., 24., 30., 32., 40.] {
+            for lignes in textes {
+                let interligne = (corps * 1.5).round();
+                let (d, o, bases) = ecrit(lignes, graisse, corps, interligne);
+                let v = Observation::nouvelle(&d, &o).unwrap();
+                let Some(t) = v.typographie(v.zone()) else {
+                    faux.push(format!("{lignes:?} {graisse:?} {corps} : rien"));
+                    continue;
+                };
+                let ecart = t
+                    .tailles
+                    .iter()
+                    .map(|t| (t - f64::from(corps)).abs())
+                    .fold(f64::MAX, f64::min);
+                // Une rangée de plus sur une lettre vaut deux pixels de corps.
+                let admis = (f64::from(corps) * 0.12).max(2.5);
+                let suivante = (lignes.len() > 1).then_some(f64::from(interligne));
+                if ecart > admis
+                    || (f64::from(t.base) - f64::from(bases[0])).abs() > 1.
+                    || t.interligne.is_some() != suivante.is_some()
+                    || t.interligne
+                        .zip(suivante)
+                        .is_some_and(|(a, b)| (a - b).abs() > 1.)
+                    || t.grasse.is_some_and(|g| g != (graisse == Grasse))
+                {
+                    faux.push(format!(
+                        "{lignes:?} {graisse:?} {corps} : tailles {:.1?}, interligne {:?} pour {suivante:?}, base {} pour {:.1}, grasse {:?}",
+                        t.tailles, t.interligne, t.base, bases[0], t.grasse
+                    ));
+                }
+            }
+        }
+    }
+    assert!(faux.is_empty(), "{} faux\n{}", faux.len(), faux.join("\n"));
+}
+#[test]
+fn une_typographie_ambigue_ne_se_tranche_pas() {
+    use crate::Graisse::Normale;
+    let lire = |lignes: &[&str], corps, interligne| {
+        let (d, o, _) = ecrit(lignes, Normale, corps, interligne);
+        let v = Observation::nouvelle(&d, &o).unwrap();
+        v.typographie(v.zone()).unwrap()
+    };
+    // Rien ne distingue des capitales de minuscules sans hampe ni jambage.
+    for texte in ["PARTAGER", "annexe annexe"] {
+        let t = lire(&[texte], 16., 24.);
+        assert_eq!((t.tailles.len(), t.taille()), (2, None), "{texte}");
+    }
+    assert!(lire(&["groupe"], 16., 24.).taille().is_some());
+    // Un paragraphe sauté n'est pas un interligne.
+    let (d, o) = photo(60, 80, |x, y| {
+        let rangee = [4, 20, 52].iter().any(|h| (*h..h + 9).contains(&y));
+        if (4..46).contains(&x) && x % 6 < 2 && rangee {
+            BLANC
+        } else {
+            NOIR
+        }
+    });
+    let v = Observation::nouvelle(&d, &o).unwrap();
+    let t = v.typographie(v.zone()).unwrap();
+    assert_eq!((t.lignes.len(), t.interligne), (3, None));
+    // Un titre et sa légende n'ont pas le même corps.
+    let (d, o) = photo(80, 60, |x, y| {
+        let titre = (4..24).contains(&y) && x % 12 < 4;
+        let legende = (34..42).contains(&y) && x % 6 < 2;
+        if (4..70).contains(&x) && (titre || legende) {
+            BLANC
+        } else {
+            NOIR
+        }
+    });
+    let v = Observation::nouvelle(&d, &o).unwrap();
+    let t = v.typographie(v.zone()).unwrap();
+    assert_eq!((t.lignes.len(), t.tailles.len(), t.grasse), (2, 0, None));
+}
+/// Le coin d'un bouton arrondi est lissé : le fond est la couleur du contour, pas du coin.
+#[test]
+fn le_coin_lisse_d_un_bouton_ne_change_pas_la_graisse() {
+    let (d, o, _) = ecrit(&["Partager"], crate::Graisse::Normale, 16., 24.);
+    let v = Observation::nouvelle(&d, &o).unwrap();
+    let nette = v.typographie(v.zone()).unwrap();
+    assert_eq!(nette.grasse, Some(false));
+    let (d, o) = photo(v.zone().largeur, v.zone().hauteur, |x, y| match [x, y] {
+        [0, 0] => Couleur::opaque(50, 50, 50),
+        p => v.pixel(p).unwrap(),
+    });
+    let v = Observation::nouvelle(&d, &o).unwrap();
+    let lissee = v.typographie(v.zone()).unwrap();
+    assert_eq!(
+        (lissee.grasse, lissee.tailles),
+        (nette.grasse, nette.tailles)
+    );
+}
+/// #141 : le schéma dit pourquoi rien n'a été mesuré, jamais un nom du code.
+#[test]
+fn un_controle_incomplet_dit_sa_raison() {
+    let motifs = [
+        Motif::Conforme,
+        Motif::DansTolerance,
+        Motif::HorsTolerance,
+        Motif::Source,
+        Motif::Contexte,
+        Motif::Densite,
+        Motif::Masque,
+        Motif::HorsChamp,
+        Motif::Ambigu,
+        Motif::Absent,
+        Motif::Conflit,
+        Motif::Indetermine,
+    ];
+    let mut textes = std::collections::BTreeSet::new();
+    for m in motifs {
+        let texte = m.incomplet();
+        let nom = format!("{m:?}");
+        assert!(!texte.contains(&nom), "{texte}");
+        // Le schéma fait 700 px de large, et le texte part à 24 px.
+        let mise = crate::texte::mettre_en_page(&texte, crate::Graisse::Normale).unwrap();
+        assert!(mise.dimensions(19.).0 < 652., "{texte} déborde");
+        textes.insert(texte);
+    }
+    // Les verdicts mesurés n'arrivent pas ici : ils gardent la phrase nue.
+    assert_eq!(textes.len(), 10, "{textes:#?}");
 }

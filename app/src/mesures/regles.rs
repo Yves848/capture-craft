@@ -159,6 +159,7 @@ impl Inspecteur {
                     photo: Observation::nouvelle(&ouvert.document, &ouvert.origine).ok()?,
                     doc: ouvert.document,
                     contexte: Contexte::default(),
+                    lue: None,
                 };
                 let ancienne = std::mem::replace(&mut self.vue, autre);
                 self.depart.get_or_insert(ancienne);

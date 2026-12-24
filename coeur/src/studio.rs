@@ -9,6 +9,7 @@ use crate::{
     illustration::{contient, touche},
     mesures::identifiant,
 };
+pub use dessin::Projection;
 pub use lot::*;
 use serde::{Deserialize, Serialize};
 use std::{

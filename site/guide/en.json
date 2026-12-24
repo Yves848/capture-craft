@@ -554,7 +554,7 @@
       "intro": "Tag new captures from a particular application, for example Terminal.",
       "etapes": [
         "Filter by app and select a few results. In the organising panel, choose a tag or destination project.",
-        "Create a rule from these criteria. Simulate it and review the summary before activation. Check conflicts with other rules and manual corrections.",
+        "Create a rule from these criteria. Simulate it and review the summary before activation. The summary names conflicting rules. Check manual corrections too.",
         "Enable it and take a sample capture. For a text-based criterion, simulate again after recognition finishes."
       ],
       "note": "Manual corrections take precedence. Incompatible actions block automatic filing. Titles and notes are excluded from the rule."
@@ -573,9 +573,9 @@
       "titre": "Check usage before cleanup",
       "intro": "Find images still used in a guide or presentation.",
       "etapes": [
-        "Under **•••**, open versions and usage. Review linked documents. After changing a mask, check items marked for review.",
-        "Request the storage summary. Check every file and project, including originals. Known uses or uncertain checks protect the capture.",
-        "Confirm only items you no longer need. If cleanup stops, run the summary again before continuing. The commands below read the specified library."
+        "Under **•••**, open versions and usage. Review linked documents. After changing a mask, check items marked for review. If a document is gone, **Remove this link** forgets it.",
+        "Request the storage summary. Check every file and project, including originals. The summary says what holds a capture back: a known use, a kept version, a favorite or a stack.",
+        "Confirm only items you no longer need. If cleanup stops, run the summary again: it offers to trash what is left. The commands below read the specified library."
       ],
       "note": "Replace RACINE with the library path. External uses can be missing. Reported size does not predict freed space and the trash can still contain private data."
     },
@@ -684,8 +684,8 @@
       "intro": "Build a presentation visual from one or more protected screenshots.",
       "etapes": [
         "Open the presentation Studio from the editor or right-click multiple library captures. Add a page in the composition panel and pick a format.",
-        "In the brand settings, set background, colours, type and spacing. Choose a layout such as a grid or a comparison.",
-        "In elements, combine titles, images and magnified details. Extend selection with **Shift**, move with arrows and resize with **Alt**. Check cropping at actual size."
+        "In the brand settings, set background, colours, type and spacing. Choose a layout such as a grid or a comparison. **Use this brand** copies the one from another composition in the project.",
+        "In elements, combine titles, images and magnified details. Extend selection with **Shift**, move with arrows and resize with **Alt**. **Draw the target** marks the area to magnify on the capture. **Lock** keeps an element in place in every variant."
       ],
       "note": "Projects link to captures. Missing or changed sources suspend affected visuals. A mask over a target prevents magnification."
     },
@@ -694,8 +694,8 @@
       "intro": "Produce six visuals from three formats and two languages.",
       "etapes": [
         "In composition, add landscape, square and portrait, then both languages. Enter local text and mark only genuinely shared content as common.",
-        "Switch to portrait. If a title overflows, adjust line breaks or size in this variant. Restore shared placement to remove an exception.",
-        "Check the batch and export. To reuse the layout, create a template without content and reopen it before sharing."
+        "Switch to portrait. If a title overflows, adjust its line breaks or choose **Suggest a fitting size**. If no size works, another layout is suggested for this visual only. Restore shared placement to remove an exception.",
+        "Check the batch, sorted by format then language, and export. To reuse the layout, create a template without content and reopen it before sharing."
       ],
       "note": "A template removes private images and text. A saved project keeps its links and should stay private. The command below reuses unchanged outputs."
     },

@@ -554,7 +554,7 @@
       "intro": "Appliquez une étiquette aux nouvelles prises d’une application, par exemple Terminal.",
       "etapes": [
         "Filtrez sur l’application puis sélectionnez quelques résultats. Dans **Classer**, définissez l’étiquette ou le projet de destination.",
-        "Créez une règle avec ces critères. Simulez-la et relisez le bilan avant activation. Vérifiez les conflits avec les autres règles et les corrections manuelles.",
+        "Créez une règle avec ces critères. Simulez-la et relisez le bilan avant activation. Le bilan nomme les règles qui se contredisent. Vérifiez aussi les corrections manuelles.",
         "Activez la règle puis faites une prise témoin. Pour un critère fondé sur le texte, relancez la simulation une fois la reconnaissance terminée."
       ],
       "note": "Les corrections manuelles priment. Deux actions incompatibles bloquent le classement automatique. Les titres et notes ne sont pas repris dans la règle."
@@ -573,9 +573,9 @@
       "titre": "Vérifier les usages avant nettoyage",
       "intro": "Repérez les images encore utilisées dans un guide ou une présentation.",
       "etapes": [
-        "Dans **•••**, ouvrez **Versions et usages**. Consultez les documents liés. Après un changement de masque, examinez les éléments **À revoir**.",
-        "Demandez le bilan de stockage. Vérifiez chaque fichier et son projet, originaux compris. Un usage connu ou un diagnostic incertain protège la prise.",
-        "Confirmez uniquement les prises devenues inutiles. Si le traitement s’interrompt, refaites le bilan avant de reprendre. Les commandes ci-dessous lisent la bibliothèque indiquée."
+        "Dans **•••**, ouvrez **Versions et usages**. Consultez les documents liés. Après un changement de masque, examinez les éléments **À revoir**. Si un document a disparu, **Retirer ce lien** l’oublie.",
+        "Demandez le bilan de stockage. Vérifiez chaque fichier et son projet, originaux compris. Le bilan dit ce qui retient une prise : un usage connu, une version conservée, un favori ou une pile.",
+        "Confirmez uniquement les prises devenues inutiles. Si le traitement s’interrompt, refaites le bilan : il propose de jeter ce qui reste. Les commandes ci-dessous lisent la bibliothèque indiquée."
       ],
       "note": "Remplacez RACINE par son chemin. Les usages externes peuvent manquer. Le volume recensé ne prédit pas la place libérée et la corbeille peut encore contenir des données privées."
     },
@@ -684,8 +684,8 @@
       "intro": "Créez un visuel de présentation à partir d’une ou plusieurs captures protégées.",
       "etapes": [
         "Ouvrez **Studio de présentation** depuis l’éditeur ou le clic droit sur plusieurs captures. Dans **Composition**, ajoutez une page et choisissez un format.",
-        "Dans **Charte**, définissez le fond, les couleurs, la typographie et les espacements. Choisissez une disposition, par exemple une grille ou une comparaison.",
-        "Dans **Éléments**, combinez titres, images et détails agrandis. Sélectionnez avec **Maj**, déplacez avec les flèches et redimensionnez avec **Alt**. Vérifiez le cadrage à taille réelle."
+        "Dans **Charte**, définissez le fond, les couleurs, la typographie et les espacements. Choisissez une disposition, par exemple une grille ou une comparaison. **Reprendre cette charte** copie celle d’une autre composition du projet.",
+        "Dans **Éléments**, combinez titres, images et détails agrandis. Sélectionnez avec **Maj**, déplacez avec les flèches et redimensionnez avec **Alt**. **Tracer la cible** désigne sur la capture la zone à agrandir. **Verrouiller** retient la place d’un élément dans chaque variante."
       ],
       "note": "Le projet garde des liens vers les prises. Une source absente ou modifiée suspend les visuels concernés. Un masque sur la cible empêche l’agrandissement."
     },
@@ -694,8 +694,8 @@
       "intro": "Produisez par exemple six visuels avec trois formats et deux langues.",
       "etapes": [
         "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager.",
-        "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou sa taille dans cette variante. Rétablissez le placement partagé pour annuler une exception.",
-        "Vérifiez le lot puis exportez. Pour réutiliser la mise en page, choisissez **Créer un modèle sans contenu** et rouvrez-le avant de le transmettre."
+        "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou choisissez **Proposer une taille qui tient**. Si aucune taille ne convient, une autre disposition est proposée pour ce seul visuel. Rétablissez le placement partagé pour annuler une exception.",
+        "Vérifiez le lot, rangé par format puis par langue, et exportez. Pour réutiliser la mise en page, choisissez **Créer un modèle sans contenu** et rouvrez-le avant de le transmettre."
       ],
       "note": "Un modèle retire les textes et images privés. Un projet enregistré conserve ses liens et doit rester chez vous. La commande ci-dessous réutilise les sorties inchangées."
     },

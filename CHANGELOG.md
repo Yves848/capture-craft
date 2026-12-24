@@ -78,6 +78,21 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   en hauteur et sur un composant. Le ticket et le commentaire sont proposés dans la
   langue de l’interface. Une maquette se rouvre après un changement de masque, à
   valider de nouveau (#27, #124, #125, #126, #127, #128).
+- **Bibliothèque** : une suppression interrompue se reprend, et une capture annotée peut
+  aller à la corbeille. Le bilan dit ce qui retient chaque capture. Un lien vers un
+  document disparu se retire, une version conservée se libère (#156, #157).
+- Des règles de classement qui se contredisent sont nommées, à l’écran, à la prise et
+  dans `ccraft`. Le pied compte les captures affichées dès qu’un filtre est actif, et
+  `ccraft bibliotheque doublons` ne manque plus deux fichiers identiques (#153, #154, #159).
+- **Studio** : verrouiller un élément ne le déplace plus, et le verrou peut ne valoir que
+  pour une variante. **Aligner en haut** et **Répartir en hauteur** s’ajoutent. Une autre
+  disposition est proposée quand un texte ne tient pas (#145, #148).
+- La cible d’un agrandissement se trace sur la capture et le trait y mène. Après un
+  remplacement, l’ancienne et la nouvelle cible se comparent (#146, #149).
+- La charte d’une autre composition du projet se reprend sur demande (#147).
+- **Mesurer** : taille, graisse, interligne et ligne de base ne changent plus avec un
+  accent ou un jambage. Centre et espacement se mesurent aussi en hauteur, et un
+  contrôle incomplet dit pourquoi (#139, #141).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

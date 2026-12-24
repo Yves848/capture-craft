@@ -20,12 +20,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ccraft_coeur::classement::{Modification, Registre, Regle, simulation};
 use ccraft_coeur::{
     DOSSIER_DES_ORIGINAUX, Document, Emplacement, Horodatage, ImageRvba, OrigineChargee,
     Provenance, TexteDeCapture, decoder_png, encoder_png, est_un_mois, est_un_projet,
     nom_de_projet,
 };
 
+use crate::catalogue::Fichiers;
 use crate::configuration::{self, Tampon};
 use crate::disque;
 use crate::fichiers::ecrire;
@@ -327,14 +329,24 @@ impl Bibliotheque {
     }
     fn regles_initiales(&self, e: &Entree) -> Option<Entree> {
         use crate::catalogue as cat;
-        use ccraft_coeur::classement::{Infos, simulation};
         let r = &self.racine;
-        let reg = cat::lire(r).ok()?;
+        let (reg, f, decision) = self.decision_des_regles(e)?;
+        let plan = cat::plan(r, &reg, &f, &decision.ok()?, false).ok()?;
+        let visible = cat::appliquer(r, &plan).ok()?;
+        let document = plan
+            .destination
+            .map_or_else(|| e.document.clone(), |d| d.chemins[2].clone());
+        Some(Entree { visible, document })
+    }
+    /// Ce que les règles actives décident pour `e`, ou le rang de celles qui se contredisent.
+    /// `None` quand aucune ne la concerne.
+    fn decision_des_regles(&self, e: &Entree) -> Option<(Registre, Fichiers, Decision)> {
+        let reg = crate::catalogue::lire(&self.racine).ok()?;
         if !reg.regles.iter().any(|g| g.active) {
             return None;
         }
-        let f = cat::Fichiers::de(r, &e.visible).ok()?;
-        let releve = cat::Index::default()
+        let f = Fichiers::de(&self.racine, &e.visible).ok()?;
+        let releve = crate::catalogue::Index::default()
             .mettre_a_jour(&f, reg.regles.iter().any(|g| !g.test.couleur.is_empty()));
         if releve.erreur {
             return None;
@@ -343,15 +355,37 @@ impl Bibliotheque {
             .fiches
             .get(&f.cle)
             .map(|s| s.infos.clone())
-            .unwrap_or_else(Infos::default);
-        let m = simulation(&reg.regles, &f.nom, &f.projet, &f.mois, &releve, &infos).ok()??;
-        let plan = cat::plan(r, &reg, &f, m, false).ok()?;
-        let visible = cat::appliquer(r, &plan).ok()?;
-        let document = plan
-            .destination
-            .map_or_else(|| e.document.clone(), |d| d.chemins[2].clone());
-        Some(Entree { visible, document })
+            .unwrap_or_default();
+        let decision = match simulation(&reg.regles, &f.nom, &f.projet, &f.mois, &releve, &infos) {
+            Ok(m) => Ok(m?.clone()),
+            Err(rangs) => Err(rangs),
+        };
+        Some((reg, f, decision))
     }
+    /// Ce que les règles n'ont pas pu faire de `e`, qui vient d'être rangée : sans cela, une
+    /// prise resterait à sa place sans qu'on sache pourquoi. Une règle appliquée laisse une
+    /// fiche au registre ; sans fiche, la même décision se relit telle quelle.
+    pub fn regles_sans_effet(&self, e: &Entree) -> Option<String> {
+        let (reg, f, decision) = self.decision_des_regles(e)?;
+        if reg.fiches.contains_key(&f.cle) {
+            return None;
+        }
+        Some(match decision {
+            Err(rangs) => dire_le_conflit(&reg.regles, &rangs),
+            Ok(_) => tr().classement.regle_sans_effet.to_owned(),
+        })
+    }
+}
+
+type Decision = Result<Modification, Vec<usize>>;
+
+/// Les règles qui se contredisent, chacune par son rang et son nom.
+pub fn dire_le_conflit(regles: &[Regle], rangs: &[usize]) -> String {
+    let noms: Vec<_> = rangs
+        .iter()
+        .filter_map(|n| Some(format!("{n}. {}", regles.get(n - 1)?.nom)))
+        .collect();
+    (tr().classement.regles_en_conflit)(&noms.join(", "))
 }
 
 /// Le nom que porterait, dans la bibliothèque, une capture prise à `quand` si c'était la
@@ -3569,7 +3603,7 @@ mod tests {
         let guide = racine.join("guide.json");
         fs::write(&guide, b"{}").unwrap();
         let avant = cat::bilan(&racine, &Registre::default(), &f).unwrap();
-        assert!(!avant.bloque);
+        assert!(!avant.bloque());
         cat::rattacher(
             &racine,
             &f,
@@ -3584,7 +3618,7 @@ mod tests {
         .unwrap();
         let reg = cat::lire(&racine).unwrap();
         let apres = cat::bilan(&racine, &reg, &f).unwrap();
-        assert!(apres.bloque);
+        assert!(apres.bloque());
         assert_ne!(avant.etat, apres.etat);
         let info = Modification {
             favori: Some(true),
@@ -3631,7 +3665,7 @@ mod tests {
             .unwrap();
         let f = cat::Fichiers::de(&r, &e.visible).unwrap();
         let reg = Registre::default();
-        let bloque = || cat::bilan(&r, &reg, &f).unwrap().bloque;
+        let bloque = || cat::bilan(&r, &reg, &f).unwrap().bloque();
         let doc = fs::read(&e.document).unwrap();
         let original = &f.chemins[0];
         let png = fs::read(original).unwrap();
@@ -3641,9 +3675,24 @@ mod tests {
         fs::write(&e.document, &doc).unwrap();
         fs::write(original, b"autre").unwrap();
         assert!(bloque());
+        // Sans son original, elle est ce que laisse une suppression interrompue : elle se
+        // reprend (ADR 0014), mais ne se classe pas.
         fs::remove_file(original).unwrap();
+        let interrompue = cat::bilan(&r, &reg, &f).unwrap();
+        assert!(interrompue.reprise && !interrompue.bloque());
+        let ranger = Modification::default();
+        assert!(cat::plan(&r, &reg, &f, &ranger, true).unwrap().bloque);
+        // Un document qui nomme un autre original n'en est pas une.
+        let mut autre = Document::lire(std::str::from_utf8(&doc).unwrap()).unwrap();
+        autre.origine.fichier = "ailleurs.png".into();
+        fs::write(&e.document, autre.ecrire()).unwrap();
+        assert!(bloque());
+        fs::write(&e.document, b"{").unwrap();
         assert!(bloque());
         fs::remove_file(&e.document).unwrap();
+        fs::write(&f.chemins[1], b"texte seul").unwrap();
+        assert!(bloque());
+        fs::remove_file(&f.chemins[1]).unwrap();
         assert!(!bloque());
         let plan = cat::plan(&r, &reg, &f, &Modification::default(), true).unwrap();
         let mut i = cat::Index::default();
