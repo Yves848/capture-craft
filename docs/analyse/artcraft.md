@@ -5,10 +5,15 @@
 - **Relevé :** le 2026-11-19, revu le 2026-11-20, sur les dépôts publics de l'organisation
   GitHub `storytold`, par leur API et leurs fichiers. Les chiffres et les états de demandes
   changent vite : ils valent pour ces jours-là.
-- **Statut :** décisions prises le 2026-11-20 ; **le premier message est prêt, pas envoyé** —
-  il part du compte GitHub d'Yves : voir [le commentaire à poster](#commentaire-sur-artcraft2148-prêt-à-poster).
-  La demande d'entrée au lanceur attend deux travaux : les *releases* GitHub au format du
-  lanceur (#25) et l'interface en anglais (#26).
+- **Statut au 2026-12-24 :** le premier message est parti le 2026-11-20, du compte GitHub
+  d'Yves ([plan de diffusion](../plan-de-diffusion.md)). L'interface en anglais est livrée
+  ([ADR 0025](../adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)). La
+  demande d'entrée au lanceur n'attend plus que les *releases* GitHub à son format (#25), donc le
+  dépôt GitHub et le jeton du pipeline, qu'Yves crée.
+- **Ce que le relevé ci-dessous ne dit plus :** la capture se fait aussi sous Linux, avec Hyprland
+  ([ADR 0057](../adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)), et une
+  démo courte sort en GIF ou en MP4 muet ([manuel](../demo-courte.md)) ; le montage vidéo reste hors
+  du périmètre. Le brouillon de la demande au lanceur est à reprendre sur ces deux points.
 
 ## En bref
 
