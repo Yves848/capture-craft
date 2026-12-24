@@ -459,6 +459,7 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Resume",
         active: "Capturing",
         attente: "Starting in",
+        prochaine: "Next shot in",
 
         preparer: "Set up",
         regles: "Trigger",

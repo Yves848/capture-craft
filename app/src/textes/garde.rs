@@ -119,6 +119,8 @@ const PERMISES: &[&str] = &[
     // Le début des messages du cœur qui nomment une annotation : on l'ôte pour qui la saisit
     // encore. Le cœur, et la ligne de commande, ne sont pas traduits (ADR 0025).
     "annotation n°",
+    // Une durée, dont les unités sont les mêmes dans les deux langues.
+    "{} min {:02} s",
 ];
 
 /// Une chaîne littérale relevée dans une source.

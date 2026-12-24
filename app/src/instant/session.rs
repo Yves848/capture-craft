@@ -135,6 +135,15 @@ impl Session {
         self.depart
             .saturating_duration_since(self.pause.unwrap_or_else(Instant::now))
     }
+    /// Ce qui reste avant la prise suivante d'une série, quand l'intervalle est assez long pour
+    /// qu'on se demande si elle continue.
+    fn avant_la_prochaine(&self) -> Option<Duration> {
+        let long = self.programme.mode == Mode::Intervalle && self.programme.pas >= 1000;
+        let reste = self
+            .prochaine
+            .saturating_duration_since(self.pause.unwrap_or_else(Instant::now));
+        (long && self.restant().is_zero() && !reste.is_zero()).then_some(reste)
+    }
     // Une série programmée conserve toutes ses prises ou signale une
     // capacité insuffisante. L'historique glissant, lui, expire normalement.
     fn recevoir(&mut self, f: &mut Film, e: Echantillon) -> Resultat<bool> {
@@ -437,6 +446,13 @@ impl Atelier {
                 t.unite,
                 s.programme.cadence(&self.film)
             ));
+            if let Some(reste) = s.avant_la_prochaine() {
+                let duree = match reste.as_secs() {
+                    0..60 => format!("{} s", (tr().commun.decimal)(reste.as_secs_f32())),
+                    n => format!("{} min {:02} s", n / 60, n % 60),
+                };
+                ui.weak(format!("{} {duree}", t.prochaine));
+            }
             if s.programme.mode == Mode::Demo {
                 let temps = s
                     .pause
@@ -745,6 +761,43 @@ mod tests {
                 f.textes.iter().any(|t| t.texte.starts_with(&debut)),
                 "{debut}"
             );
+        }
+    }
+
+    /// Un intervalle va jusqu'à une heure : sans l'attente à l'écran, la série paraît arrêtée.
+    #[test]
+    fn un_long_intervalle_dit_quand_vient_la_prochaine_prise() {
+        let dir = std::env::temp_dir().join(format!("cc-intervalle-{}", std::process::id()));
+        let c = Partage::depuis(Ok(dir.join("c.json")));
+        // Entre la prise et la pause, l'essai laisse passer un instant : la durée commence par
+        // l'un de ces nombres.
+        for (mode, pas, voulues) in [
+            (Mode::Intervalle, 30_000, &["30,0 s", "29,"][..]),
+            (Mode::Intervalle, 3_630_000, &["60 min "][..]),
+            (Mode::Intervalle, 500, &[][..]),
+            (Mode::Manuel, 30_000, &[][..]),
+        ] {
+            let mut a = Atelier::nouveau(&c);
+            let mut s = Session::nouvelle(Programme {
+                mode,
+                pas,
+                delai: 0,
+                ..Default::default()
+            });
+            s.recevoir(&mut a.film, prise(1, None)).unwrap();
+            // En pause, l'attente se fige et aucune prise ne part.
+            s.suspendre();
+            a.session = Some(s);
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            f.passe(vec![], |ui| a.afficher(ui, &c));
+            let vue = f.textes.iter().find_map(|t| {
+                let duree = t.texte.strip_prefix(tr().instant.prochaine)?;
+                Some(duree.trim_start().to_owned())
+            });
+            assert_eq!(vue.is_some(), !voulues.is_empty(), "{mode:?} {pas}");
+            if let Some(duree) = vue {
+                assert!(voulues.iter().any(|v| duree.starts_with(v)), "{duree}");
+            }
         }
     }
 }

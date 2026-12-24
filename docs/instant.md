@@ -43,7 +43,8 @@ déjà créés restent à leur destination.
 
 Le délai initial va de 0 à 600 secondes. La rafale et les intervalles
 acceptent 2 à 600 prises. L’intervalle demandé va de 50 à 2 000 ms, jusqu’à
-3 600 000 ms en mode Intervalles. Une seule prise peut être en cours. Si la
+3 600 000 ms en mode Intervalles. À partir d’une seconde,
+le panneau dit quand vient la prochaine prise. Une seule prise peut être en cours. Si la
 capture ou la lecture prend plus longtemps, le panneau indique la cadence
 demandée adaptée à la mémoire. Une série indique aussi les prises faites sur
 le nombre demandé, comme 2 / 5. Les horaires des prises montrent la cadence

@@ -458,6 +458,7 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Reprendre",
         active: "Capture en cours",
         attente: "Départ dans",
+        prochaine: "Prochaine prise dans",
 
         preparer: "Préparer",
         regles: "Déclencheur",

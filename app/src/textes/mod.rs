@@ -3262,6 +3262,8 @@ pub struct Instantanes {
     pub reprendre: S,
     pub active: S,
     pub attente: S,
+    /// L'attente avant la prise suivante d'une série à intervalles.
+    pub prochaine: S,
 
     pub preparer: S,
     pub regles: S,
