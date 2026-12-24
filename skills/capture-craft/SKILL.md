@@ -28,6 +28,8 @@ en découlent, et tout ce skill les sert :
    `ccraft aide document`. C'est la référence complète — champs, valeurs admises, versions.
    Ne te fie pas à ta mémoire du format : il a des versions, et ce `ccraft` refuse ce qu'il
    ne connaît pas. Les exemples plus bas en sont un résumé, pas le tout.
+   Une commande a aussi son manuel : `ccraft aide comparer`, `guide`, `inspecter`,
+   `maquette`, `studio`… `ccraft aide` en donne la liste.
 3. **L'image doit être un PNG.** Une autre image se convertit d'abord (`sips -s format png`
    sous macOS, `magick` ailleurs) — dis-le à l'utilisateur.
 

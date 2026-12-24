@@ -55,6 +55,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   un dossier déjà pris s’expliquent dans ta langue (#207, #209, #213, #214, #215, #227).
 - **Démo courte** et **Montrer en direct** : le poids s’écrit avec une virgule, et
   le choix actif se lit (#225, #231).
+- `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
+  `studio` (#142).
 
 ## [1.0.2] — 2026-12-23
 
