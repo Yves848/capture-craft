@@ -24,6 +24,11 @@ La variable `CAPTURE_CRAFT_CONFIGURATION` désigne un autre fichier. Un fichier 
 configuration par défaut : aucun filigrane nulle part. `ccraft rendre DOCUMENT
 --filigrane CONFIGURATION.json` pose le filigrane d'un tel fichier sur l'image rendue.
 
+À côté de ce fichier, `incidents.log` paraît après un arrêt imprévu de l'application : la date, la
+version, la cause, et les derniers avertissements des bibliothèques graphiques. Il garde 64 Kio, ne
+part nulle part de lui-même et peut s'effacer sans risque
+([ADR 0080](adr/0080-un-arret-imprevu-s-ecrit-sur-la-machine-et-l-application-se.md)).
+
 ## Ce qu'elle refuse
 
 Comme le document, la configuration refuse ce qu'elle ne connaît pas : un champ inconnu, une

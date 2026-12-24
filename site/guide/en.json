@@ -805,7 +805,8 @@
       "etapes": [
         "**The shortcut does nothing.** Try the app icon menu. If capture works, release the system shortcut and retry from the welcome window.",
         "**Capture is unavailable.** On Mac, check screen recording permission, then restart. On Linux, check Hyprland and grim. On other desktops, open a PNG in the editor to continue.",
-        "**Text is missing or incorrect.** Select a tighter region, enlarge text at the source and capture again. On Linux, check Tesseract and language data."
+        "**Text is missing or incorrect.** Select a tighter region, enlarge text at the source and capture again. On Linux, check Tesseract and language data.",
+        "**The app stopped suddenly.** It restarts on its own and the welcome window says so. Saved captures are intact, an unsaved annotation is lost. The cause is written to `incidents.log`, next to the configuration. This file stays on your machine."
       ],
       "note": "When requesting help, include the version, system, shortcut and what appears on screen. Reproduce the problem with fictional data."
     },

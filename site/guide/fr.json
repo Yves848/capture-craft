@@ -805,7 +805,8 @@
       "etapes": [
         "**Rien ne se passe au raccourci.** Essayez le menu de l’icône. Si la capture fonctionne, libérez le raccourci système et choisissez **Réessayer** dans l’accueil.",
         "**La capture est indisponible.** Sur Mac, vérifiez la permission d’enregistrement de l’écran puis relancez. Sous Linux, vérifiez Hyprland et grim. Sur un autre bureau, ouvrez un PNG dans l’éditeur pour continuer.",
-        "**Le texte manque ou contient des erreurs.** Cadrez plus près, augmentez la taille du texte à la source puis refaites la prise. Sous Linux, vérifiez Tesseract et les données de langue."
+        "**Le texte manque ou contient des erreurs.** Cadrez plus près, augmentez la taille du texte à la source puis refaites la prise. Sous Linux, vérifiez Tesseract et les données de langue.",
+        "**L’application s’est arrêtée d’un coup.** Elle se relance seule et l’accueil l’indique. Les captures rangées sont intactes, une annotation non enregistrée est perdue. La cause est écrite dans `incidents.log`, à côté de la configuration. Ce fichier reste sur votre machine."
       ],
       "note": "Pour demander de l’aide, indiquez la version, le système, le raccourci utilisé et ce qui apparaît à l’écran. Reproduisez le problème avec des données fictives."
     },
