@@ -19,6 +19,7 @@ pub(super) struct Auteur {
     examen: Option<Comparaison>,
     message: Option<String>,
     suggestion: Option<(Observation, String)>,
+    restants: super::restants::Restants,
 }
 
 pub(super) fn rendu(dir: &Path, info: &ccraft_coeur::guide::Etape) -> Result<ImageRvba, String> {
@@ -298,7 +299,19 @@ impl Auteur {
         let mut p = e.parcours.clone();
         ui.separator();
         ui.strong(&e.legende);
-        super::langues::editer(ui, etapes, self.rang, &mut p, &mut self.langue);
+        let dossier = d.atelier.version.as_ref().map(|v| v.dossier.as_path());
+        super::langues::editer(
+            ui,
+            etapes,
+            self.rang,
+            &mut p,
+            &mut self.langue,
+            &mut |ui, info| {
+                if let Some(dossier) = dossier {
+                    self.restants.afficher(ui, dossier, info, c);
+                }
+            },
+        );
         ui.checkbox(&mut p.facultative, t.facultative);
         ui.horizontal_wrapped(|ui| {
             ui.label(t.image);

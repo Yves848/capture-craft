@@ -603,7 +603,7 @@
       "titre": "Actualiser les images et le Markdown",
       "intro": "Mettez une procédure à jour après un changement d’interface, sans perdre les corrections de texte.",
       "etapes": [
-        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Un PNG isolé ne contient aucun objet modifiable.",
+        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Pour une illustration, chaque forme est dite en place, déplacée, ambiguë ou manquante. Un PNG isolé ne contient aucun objet modifiable.",
         "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées. Si une source est ambiguë, utilisez **Rattacher**.",
         "Rapprochez le README modifié du nouveau guide. Comparez légendes et ajouts manuels. Les liens vers une étape déplacée suivent, et ceux qui restent incertains sont signalés. Résolvez les désaccords avant de créer la révision."
       ],
@@ -644,7 +644,7 @@
       "intro": "Remplacez les détails inutiles par des formes pour faire ressortir un bouton ou un trajet.",
       "etapes": [
         "Dans **Simplifier la capture**, comparez avec la prise protégée. Lancez la détection et acceptez uniquement les formes utiles.",
-        "Groupez et déplacez les formes, choisissez la palette et validez. Dans un guide, appliquez le style à la série et excluez les étapes qui doivent conserver leur aspect.",
+        "Groupez et déplacez les formes, choisissez la palette et validez. Dans un guide, passez la série en revue et excluez les étapes qui doivent conserver leur aspect. Pour une étape déjà illustrée, choisissez entre ses réglages et ceux de la série.",
         "Pour un SVG autonome, utilisez un fond uni et vérifiez la compatibilité des éléments. Exportez le dessin et contrôlez le fichier dans un lecteur SVG."
       ],
       "note": "Une loupe peut interdire la sortie vectorielle. Conservez les masques et choisissez une sortie matricielle si le dessin dépend de pixels."
@@ -653,7 +653,7 @@
       "titre": "Traduire un guide",
       "intro": "Déclinez une révision sans écraser les légendes des autres langues.",
       "etapes": [
-        "Enregistrez la révision et ouvrez **Versions linguistiques** dans le parcours. Choisissez la langue à travailler.",
+        "Enregistrez la révision et ouvrez **Versions linguistiques** dans le parcours. Choisissez la langue à travailler. Les textes encore lisibles dans l’image sont signalés.",
         "Saisissez les textes traduits. Examinez les consignes, légendes et images, notamment les phrases qui occupent deux lignes.",
         "Validez chaque langue puis comparez les dossiers exportés. Après une modification, reprenez les validations signalées."
       ],

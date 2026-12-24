@@ -5,6 +5,7 @@ use crate::{
     actualisation::{Actualisation, Issue as Decision, Prise},
     fichiers,
 };
+use ccraft_coeur::{guide::parcours::Reference, illustration::Illustration};
 
 #[derive(Default)]
 pub(super) struct Serie {
@@ -67,6 +68,7 @@ impl Dialogue {
             e.nom
         ));
         a.legende = Some(e.legende.clone());
+        a.usages = usages(&self.etapes, i);
         a.lot = self.atelier.serie.lot;
         self.atelier.serie.en_cours = Some((id, a));
         Ok(())
@@ -147,7 +149,66 @@ impl Dialogue {
     }
 }
 
+/// Les étapes et les langues qui montrent la même capture que l'étape `rang` : `Étape 3
+/// (EN, DE)`. Vide quand l'étape est seule à la montrer.
+fn usages(etapes: &[Etape], rang: usize) -> Vec<String> {
+    let Some(source) = etapes[rang].source() else {
+        return vec![];
+    };
+    let montre = |r: &Reference| {
+        etapes
+            .iter()
+            .any(|e| e.id == r.etape && e.source() == Some(source))
+    };
+    let mut lignes = vec![];
+    for (i, e) in etapes.iter().enumerate() {
+        let p = &e.parcours;
+        let langues: Vec<_> = p
+            .traductions
+            .iter()
+            .filter(|(_, t)| match &t.illustration {
+                Some(r) => montre(r),
+                None => e.source() == Some(source),
+            })
+            .map(|(code, _)| code.to_uppercase())
+            .collect();
+        let resultats = p.choix.iter().map(|c| &c.image).chain([&p.image]);
+        if e.source() != Some(source) && langues.is_empty() && !resultats.flatten().any(&montre) {
+            continue;
+        }
+        let mut ligne = format!("{} {}", tr().mode_operatoire.etape, i + 1);
+        if !langues.is_empty() {
+            ligne.push_str(&format!(" ({})", langues.join(", ")));
+        }
+        lignes.push(ligne);
+    }
+    if lignes.len() == 1 && etapes[rang].parcours.traductions.is_empty() {
+        lignes.clear();
+    }
+    lignes
+}
+
 impl Etape {
+    /// L'empreinte de la capture d'origine : deux étapes qui la partagent montrent la même.
+    pub(super) fn source(&self) -> Option<&str> {
+        if let Some(p) = &self.variante {
+            return Some(&p.document.origine.sha256);
+        }
+        match &self.suivi {
+            Some(s) => Some(&s.info.capture.origine),
+            None => self.fiche.empreinte.as_deref(),
+        }
+    }
+    /// Son illustration, sans charger les pixels.
+    pub(super) fn illustration(&self) -> Option<Illustration> {
+        if let Some(p) = &self.variante {
+            return p.document.illustration.clone();
+        }
+        let texte = (self.fiche.avec_document)
+            .then(|| fs::read_to_string(&self.fiche.document).ok())
+            .flatten()?;
+        ccraft_coeur::Document::lire(&texte).ok()?.illustration
+    }
     pub(crate) fn prise(&self) -> Result<Prise, String> {
         let e = self;
         let prise = if let Some(p) = &e.variante {
@@ -171,5 +232,127 @@ impl Etape {
             }
         };
         Ok(prise)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ccraft_coeur::guide::langues::Traduction;
+
+    #[test]
+    fn les_etapes_et_les_langues_qui_montrent_la_capture_se_nomment() {
+        let etape = |id: &str, empreinte: &str| {
+            let fiche =
+                versions::representation(Path::new(""), id, true, Some(empreinte.to_owned()));
+            let mut e = Etape::nouvelle(fiche, id.into());
+            e.id = id.into();
+            e
+        };
+        let vers = |id: &str| Reference {
+            etape: id.into(),
+            rendu: String::new(),
+        };
+        let traduite = |image: Option<Reference>| Traduction {
+            illustration: image,
+            ..Default::default()
+        };
+        // La première et la troisième montrent la même capture ; la deuxième en montre une
+        // autre, sauf en allemand ; la quatrième la donne pour résultat.
+        let mut etapes = vec![
+            etape("a", "ecran"),
+            etape("b", "autre"),
+            etape("c", "ecran"),
+            etape("d", "encore"),
+            etape("e", "seule"),
+        ];
+        let langues = &mut etapes[0].parcours.traductions;
+        langues.insert("en".into(), traduite(None));
+        langues.insert("de".into(), traduite(Some(vers("b"))));
+        let langues = &mut etapes[1].parcours.traductions;
+        langues.insert("en".into(), traduite(None));
+        langues.insert("de".into(), traduite(Some(vers("c"))));
+        etapes[3].parcours.image = Some(vers("a"));
+        let nom = |n: usize| format!("{} {n}", tr().mode_operatoire.etape);
+        assert_eq!(
+            usages(&etapes, 0),
+            [
+                format!("{} (EN)", nom(1)),
+                format!("{} (DE)", nom(2)),
+                nom(3),
+                nom(4)
+            ]
+        );
+        assert!(usages(&etapes, 4).is_empty());
+    }
+
+    /// La fenêtre s'ouvre avant la nouvelle prise, donc presque vide. Elle prend quand même la
+    /// hauteur de l'écran : sinon les deux vues restent des vignettes, et la liste des formes
+    /// à revoir se cache sous une fente.
+    #[test]
+    fn la_liste_des_formes_se_voit_des_que_la_prise_arrive() {
+        use ccraft_coeur::{
+            ImageRvba, RectPx,
+            illustration::{Forme, Objet},
+        };
+        fn dessine(forme: &egui::Shape, texte: &str) -> bool {
+            match forme {
+                egui::Shape::Text(t) => t.galley.text() == texte,
+                egui::Shape::Vec(formes) => formes.iter().any(|f| dessine(f, texte)),
+                _ => false,
+            }
+        }
+        let image = ImageRvba::new(400, 240, [240; 400 * 240 * 4].to_vec()).unwrap();
+        let mut avant = Prise::image(&image).unwrap();
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 54.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        let cadre = RectPx {
+            x: 40,
+            y: 40,
+            largeur: 28,
+            hauteur: 28,
+        };
+        avant.document.illustration = Some(Illustration {
+            objets: vec![Objet::nouveau(1, cadre, Forme::Image, 2)],
+            ..Default::default()
+        });
+        let fiche = versions::representation(Path::new(""), "a", true, None);
+        let mut etape = Etape::nouvelle(fiche, "a".into());
+        etape.variante = Some(avant);
+        let mut dialogue = Dialogue::new(vec![etape]);
+        dialogue.actualiser(Some(0));
+
+        let c = Partage::depuis(Err("vierge".into()));
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let mut visible = false;
+        for passe in 0..8 {
+            if passe == 3 {
+                let prise = Prise::image(&image).unwrap();
+                dialogue
+                    .actualisation()
+                    .unwrap()
+                    .recevoir(Ok(prise), &c, &ctx);
+            }
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::Vec2::new(1280., 900.),
+                )),
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                dialogue.suivre_actualisation(ui.ctx(), &c);
+            });
+            sortie.textures_delta.clear();
+            let titre = tr().illustration.trouver;
+            visible = sortie.shapes.iter().any(|f| dessine(&f.shape, titre));
+        }
+        assert!(visible);
     }
 }

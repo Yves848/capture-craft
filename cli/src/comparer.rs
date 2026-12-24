@@ -167,7 +167,7 @@ fn executer(options: Options) -> Result<(Value, u8), Echec> {
         {
             return Err(Echec::Usage("--rapport attend un fichier PNG".into()));
         }
-        let pixels = comparaison::rapport(&a, &b, &regles, &bilan)?;
+        let pixels = comparaison::rapport(&a, &b, &regles, &bilan, false)?;
         let png = encoder_png(&pixels)?;
         // Création exclusive, y compris si un lien ou une autre commande
         // occupe le nom après l'analyse. Aucune option de remplacement.

@@ -204,7 +204,7 @@ fn trois_systemes_deux_revisions_et_une_exception_en_conflit() {
     ] {
         assert_eq!(r.resultats[0].mesure, Some(12.));
         assert_eq!(r.code(), 0);
-        assert!(r.resultats[0].schema(r.contexte.systeme).is_some());
+        assert!(r.resultats[0].schema(r.contexte.systeme, false).is_some());
     }
     p.regles[0].tolerance = 2.;
     p.revision += 1;
@@ -465,8 +465,8 @@ fn un_controle_incomplet_dit_sa_raison() {
         Motif::Indetermine,
     ];
     let mut textes = std::collections::BTreeSet::new();
-    for m in motifs {
-        let texte = m.incomplet();
+    for (m, en) in motifs.into_iter().flat_map(|m| [(m, false), (m, true)]) {
+        let texte = m.incomplet(en);
         let nom = format!("{m:?}");
         assert!(!texte.contains(&nom), "{texte}");
         // Le schéma fait 700 px de large, et le texte part à 24 px.
@@ -475,5 +475,5 @@ fn un_controle_incomplet_dit_sa_raison() {
         textes.insert(texte);
     }
     // Les verdicts mesurés n'arrivent pas ici : ils gardent la phrase nue.
-    assert_eq!(textes.len(), 10, "{textes:#?}");
+    assert_eq!(textes.len(), 2 * 10, "{textes:#?}");
 }

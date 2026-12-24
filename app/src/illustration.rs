@@ -2,6 +2,8 @@
 //! jusqu'à acceptation. Un changement complet entre dans l'historique de
 //! l'éditeur en une seule opération.
 mod styles;
+#[cfg(test)]
+mod tests;
 mod toile;
 use crate::{
     actualisation::Prise,
@@ -34,6 +36,13 @@ struct Vue {
     tuiles: Vec<(Rect, egui::TextureHandle)>,
     debut: Option<(Point, bool)>,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Affichage {
+    Originale,
+    Commune,
+    #[default]
+    Variante,
+}
 pub struct Atelier {
     pub prise: Prise,
     pub courant: Illustration,
@@ -42,7 +51,10 @@ pub struct Atelier {
     selection: Vec<u64>,
     outil: Option<Forme>,
     encre: usize,
-    originale: bool,
+    vue_choisie: Affichage,
+    /// Ce que partagent les étapes d'un guide qui montrent la même capture. Elle se regarde ;
+    /// seule la variante se modifie.
+    pub(crate) commune: Option<Illustration>,
     zoom: f32,
     vue: Vue,
     analyse: Option<Receiver<Result<Resultat, String>>>,
@@ -51,6 +63,8 @@ pub struct Atelier {
     message: Option<&'static str>,
     dialogue: Option<Dialogue<(String, u64)>>,
     styles: styles::Catalogue,
+    /// L'auteur a préféré garder les réglages d'une version dépassée de son préréglage.
+    ancien_garde: bool,
 }
 fn nom(f: Forme) -> &'static str {
     let t = &tr().illustration;
@@ -82,7 +96,8 @@ impl Atelier {
             selection: vec![],
             outil: Some(Forme::Barre),
             encre: 2,
-            originale: false,
+            vue_choisie: Affichage::default(),
+            commune: None,
             zoom: 1.,
             vue: Default::default(),
             analyse: None,
@@ -91,6 +106,7 @@ impl Atelier {
             message: None,
             dialogue: None,
             styles,
+            ancien_garde: false,
         }
     }
     fn document(&self) -> Document {
@@ -135,7 +151,7 @@ impl Atelier {
             self.analyse = None;
         }
         self.invalider_vue();
-        self.originale = false;
+        self.vue_choisie = Affichage::Variante;
         self.message = None;
     }
     fn annuler(&mut self, retablir: bool) {
@@ -195,6 +211,10 @@ impl Atelier {
             Err(TryRecvError::Disconnected) | Ok(Err(_)) => self.message = Some(t.indisponible),
             Ok(Ok(r)) => {
                 self.palette = Some(r.palette);
+                let cadres: Vec<_> = (r.objets.iter().chain(&self.courant.objets))
+                    .map(|o| o.cadre)
+                    .collect();
+                let vues = illustration::viser(&self.prise.document, &cadres);
                 self.suggestions = r
                     .objets
                     .into_iter()
@@ -210,10 +230,29 @@ impl Atelier {
                     self.message = Some(t.ocr)
                 } else if self.suggestions.is_empty() {
                     self.message = Some(t.aucune);
+                } else if self.courant.style.garder_cibles && vues.sans_forme > 0 {
+                    self.message = Some(t.sans_forme);
                 }
             }
         }
         self.analyse = None;
+    }
+    /// Fait des formes du moment l'illustration commune.
+    pub(crate) fn partager(&mut self) -> Illustration {
+        self.commune = Some(self.courant.clone());
+        self.vue = Vue::default();
+        self.courant.clone()
+    }
+    /// Restaure le détail de ce que montrent les annotations de l'étape.
+    pub(crate) fn garder_les_cibles(&mut self) {
+        let cadres: Vec<_> = self.courant.objets.iter().map(|o| o.cadre).collect();
+        let vues = illustration::viser(&self.prise.document, &cadres);
+        self.modifier(|i, _| {
+            for (o, visee) in i.objets.iter_mut().zip(&vues.formes) {
+                o.conserve |= visee;
+            }
+        });
+        self.message = (vues.sans_forme > 0).then_some(tr().illustration.sans_forme);
     }
     fn accepter(&mut self, choix: Option<usize>) {
         let objets = if let Some(i) = choix {
@@ -543,6 +582,27 @@ impl Atelier {
         }
     }
 
+    /// Un préréglage modifié depuis ne change pas l'illustration : l'auteur le décide ici.
+    fn proposer_le_prereglage(&mut self, ui: &mut egui::Ui) {
+        if self.prise.prive || self.ancien_garde || self.courant.objets.is_empty() {
+            return;
+        }
+        let Some((nom, style)) = self.styles.remplacement(&self.courant.style) else {
+            return;
+        };
+        let (question, style) = ((tr().illustration.style_change)(nom), style.clone());
+        let t = &tr().illustration;
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(apparence::jetons().erreur, question);
+            if ui.button(t.style_actuel).clicked() {
+                self.modifier(|i, _| i.restyler(&style));
+            }
+            if ui.button(t.style_garder).clicked() {
+                self.ancien_garde = true;
+            }
+        });
+    }
+
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage, lot: bool) -> Option<Issue> {
         self.prise.prive |= c.profils().confidentiel();
         self.recevoir();
@@ -552,9 +612,21 @@ impl Atelier {
         let mut issue = None;
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);
-            for (original, label) in [(true, t.originale), (false, t.simplifiee)] {
+            let variante = if self.commune.is_some() {
+                t.variante_vue
+            } else {
+                t.simplifiee
+            };
+            for (vue, label) in [
+                (Affichage::Originale, t.originale),
+                (Affichage::Commune, t.commune_vue),
+                (Affichage::Variante, variante),
+            ] {
+                if vue == Affichage::Commune && self.commune.is_none() {
+                    continue;
+                }
                 if ui
-                    .selectable_value(&mut self.originale, original, label)
+                    .selectable_value(&mut self.vue_choisie, vue, label)
                     .changed()
                 {
                     self.invalider_vue();
@@ -612,6 +684,7 @@ impl Atelier {
         if let Some(m) = self.message {
             ui.label(m);
         }
+        self.proposer_le_prereglage(ui);
         ui.separator();
         let hauteur = (ui.available_height() - 94.).max(95.);
         let largeur = ui.available_width();

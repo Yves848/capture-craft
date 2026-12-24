@@ -90,16 +90,52 @@ nombre d’objets à vérifier.
 
 Examine **Avant** et **Après**. Vérifie les masques avant de chercher les autres
 cibles. Même un masque pixelisé est rendu opaque pour cette recherche. La lecture
-de texte et la recherche d’un motif dans le voisinage s’effectuent en mémoire.
+de texte et la recherche d’un motif sur tout l’écran s’effectuent en mémoire.
 Les boutons de même nom sont proposés séparément. Clique dans **Après** pour
 désigner une cible à la main. Le centre de la lentille se règle indépendamment du
 détail agrandi. Une correction de libellé porte sur une occurrence de la consigne ou
 du texte associé à l’objet.
 
+Quand la capture porte une illustration, un bilan dit ce que chaque forme est devenue.
+Survole une ligne de **Retrouver les formes déplacées** pour l’entourer dans les deux vues.
+
+| État | Ce que la recherche a trouvé |
+| --- | --- |
+| En place | Le même élément, au même endroit |
+| Déplacée | Le même élément ailleurs. Sa nouvelle position est proposée |
+| Ambiguë | Plusieurs endroits possibles. Choisis le bon |
+| Manquante | Rien de semblable dans la nouvelle prise |
+| Sans repère | La forme couvre un aplat, sans texte ni détail à reconnaître |
+| Non cherchée | La forme est hors du cadre, sous un masque, ou au-delà de 128 recherches par le dessin |
+
+**Nouveaux éléments** liste ce qui n’existait pas avant. Les étapes et les langues qui
+montrent la même capture sont nommées : elles gardent l’ancienne image jusqu’à leur propre
+actualisation.
+
 Une prise acceptée dans l’éditeur ouvre un document distinct en mémoire. Dans un
 guide, `source` vaut alors `@revision` et les pixels de l’étape appartiennent
 à cette révision. La vérification porte sur son original, son document et son
 rendu. Le champ `zone` permet de reprendre la même sélection si l’écran convient.
+
+## Simplifier les captures d’un guide
+
+**Simplifier la série** passe chaque étape en revue. Une étape déjà illustrée garde ses
+formes. Le panneau compte celles qui sont posées, celles que tu as retouchées et celles
+qu’un masque ou le cadre rend inutilisables. Si ses réglages diffèrent de ceux de la série,
+tu choisis : **Appliquer ceux de la série** ou **Garder ceux de l’étape**.
+
+Quand plusieurs étapes montrent la même capture, **Illustration commune** affiche les
+formes qu’elles partagent et **Variante de l’étape** ce que celle-ci en fait. La vue commune
+se déduit des étapes : une forme présente dans une seule n’y figure pas.
+
+Les annotations gardent visible ce qu’elles désignent. Si l’une d’elles ne montre aucune
+forme, un message le dit.
+
+Quand tu modifies un préréglage, les illustrations qui le suivaient proposent **Passer à la
+version actuelle** à leur prochaine ouverture. Tes retouches restent, l’accord est à redonner.
+Une illustration dont tu as changé la palette ou le détail ne suit plus son préréglage.
+Les préréglages sont dans `simplifications.json`, à côté de la configuration, avec les 32
+dernières versions remplacées.
 
 ## Rapprocher un README retouché
 
@@ -224,6 +260,11 @@ la description pour le lecteur d’écran et les éventuels résultats et choix.
 Les textes restent indépendants de la langue de Capture-Craft. Relis les
 données sensibles, y compris les libellés encore visibles dans l’image.
 Une autre disposition peut renvoyer à l’image protégée d’une autre étape.
+
+Sous la langue, l’application dit quels textes se lisent encore dans l’image. Une
+illustration sur papier uni qui n’en garde aucun convient à toutes les langues. Sinon, la
+lecture se fait en mémoire et peut manquer un libellé. Vérifie d’abord les masques : une
+image dont ils attendent une relecture n’est pas lue.
 
 La version 2 du guide range ces textes dans `parcours.traductions` par code.
 La validation de chaque traduction porte sur ses textes et la source commune.

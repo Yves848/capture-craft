@@ -24,6 +24,7 @@ mod markdown;
 mod numeros;
 mod parcours;
 mod procedure;
+mod restants;
 mod revision;
 mod versions;
 use crate::{bibliotheque::Inventaire, configuration::Partage};

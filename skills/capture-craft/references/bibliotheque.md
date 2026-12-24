@@ -1,6 +1,6 @@
 # Retrouver et classer des captures
 
-Utilise la commande §ccraft bibliotheque§. Elle fonctionne localement, sans écran. Garde le registre, le cache et tous les originaux privés. Ne modifie jamais directement les fichiers de la bibliothèque.
+Utilise la commande `ccraft bibliotheque`. Elle fonctionne localement, sans écran. Garde le registre, le cache et tous les originaux privés. Ne modifie jamais directement les fichiers de la bibliothèque.
 
 ## Où elle est
 

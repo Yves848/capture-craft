@@ -1,4 +1,5 @@
 use super::*;
+use crate::langue::{Langue, courante};
 use std::{fs, io::Write, path::Path};
 fn ecrire(f: &Path, octets: &[u8]) -> Option<()> {
     let mut op = fs::OpenOptions::new();
@@ -176,7 +177,8 @@ impl Inspecteur {
                     return None;
                 }
                 for (i, r) in r.resultats.iter().enumerate() {
-                    let image = r.schema(self.historique[self.revue?].1.contexte.systeme)?;
+                    let systeme = self.historique[self.revue?].1.contexte.systeme;
+                    let image = r.schema(systeme, courante() == Langue::Anglais)?;
                     partage::verifier_sortie(c, None, &image).ok()?;
                     fichiers.push((
                         format!("{:03}.png", i + 1),

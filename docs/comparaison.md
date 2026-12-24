@@ -20,7 +20,8 @@ ccraft comparer avant.png candidat.png --reference reference.json
 Les deux arguments sont des PNG autonomes ou des documents Capture-Craft. L’image
 d’origine identifiable est refusée. Le traitement ne lit jamais l’écran. Le filigrane
 optionnel de `--filigrane CONFIG.json` s’applique aux deux rendus. `--rapport` crée
-un PNG opaque sous un nouveau nom. Il ne contient aucun calque ni texte OCR.
+un PNG opaque sous un nouveau nom. Il ne contient aucun calque ni texte OCR. La planche
+exportée par l’application suit la langue de l’interface. Celle de `ccraft` est en français.
 
 Les zones sont répétables, en pixels de l’image de gauche, dans l’ordre x, y, largeur,
 hauteur. `--standard` suit le seuil global. `--strict` impose zéro différence.

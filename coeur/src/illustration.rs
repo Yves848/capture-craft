@@ -1,14 +1,20 @@
 //! Des primitives opaques, sans texte ni pixels de la capture. Ce calque
 //! s'intercale entre la capture et les annotations. Il ne fait jamais office
 //! de masque. Le rendu SVG autonome ne dispose d'aucune donnée de l'image.
+mod colonnes;
 mod dessin;
 mod detection;
+mod elements;
+#[cfg(test)]
+mod essais;
+mod visees;
 use crate::{Annotation, Couleur, Document, Point, RectPx, empreinte_sha256};
 pub use dessin::svg;
 pub(crate) use detection::image_protegee;
 pub use detection::{analyse, palette, propositions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+pub use visees::{Visees, viser};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -108,6 +114,16 @@ impl Default for Style {
     }
 }
 impl Style {
+    /// La forme qu'il donne à un rôle. Une icône reste un disque, et une forme tracée à la main
+    /// ce que l'auteur a choisi.
+    fn forme(&self, role: Role) -> Option<Forme> {
+        match role {
+            Role::Texte | Role::Entete | Role::Tableau => Some(self.forme_texte),
+            Role::Bouton => Some(self.forme_bouton),
+            Role::Image => Some(self.forme_image),
+            Role::Icone | Role::Manuel => None,
+        }
+    }
     pub fn valide(&self) -> bool {
         (1..=3).contains(&self.detail) && self.palette.iter().all(|c| c.est_opaque())
     }
@@ -155,6 +171,31 @@ pub fn conflit(doc: &Document) -> bool {
     cibles(doc).any(|p| masques(doc).any(|r| dans(r, p)))
 }
 
+/// Ce que partagent les variantes d'une même capture : les formes présentes dans chacune, au même
+/// endroit. Une forme n'y garde son détail que si toutes le gardent, car le rendre à une étape
+/// est l'exception de cette étape. L'ordre des variantes n'y change rien.
+pub fn commune(variantes: &[Illustration]) -> Option<Illustration> {
+    if variantes.len() < 2 {
+        return None;
+    }
+    // Le style et l'ordre de peinture viennent d'une seule variante, la même quel que soit le
+    // rang des étapes.
+    let mut commune = variantes
+        .iter()
+        .min_by_key(|v| serde_json::to_string(v).unwrap_or_default())?
+        .clone();
+    commune.approbation = None;
+    commune.autonome = variantes.iter().all(|v| v.autonome);
+    commune.objets.retain_mut(|o| {
+        variantes.iter().all(|v| {
+            let pareil = v.objets.iter().find(|p| p.cadre == o.cadre);
+            o.conserve &= pareil.is_some_and(|p| p.conserve);
+            pareil.is_some()
+        })
+    });
+    (!commune.objets.is_empty()).then_some(commune)
+}
+
 impl Illustration {
     pub fn verifier(&self, l: u32, h: u32) -> Result<(), String> {
         if self.objets.len() > 8192 || !self.style.valide() {
@@ -193,6 +234,20 @@ impl Illustration {
                 .find(|i| self.objets.iter().all(|o| o.id != *i))
                 .unwrap()
         })
+    }
+    /// Passe à un autre style. Une forme que l'auteur a changée à la main ne suit plus l'ancien
+    /// style : elle ne suit pas non plus le nouveau. L'accord donné tombe.
+    pub fn restyler(&mut self, style: &Style) {
+        let ancien = std::mem::replace(&mut self.style, style.clone());
+        for o in &mut self.objets {
+            if ancien.forme(o.role) == Some(o.forme) {
+                o.forme = style.forme(o.role).unwrap_or(o.forme);
+            }
+            if o.role == Role::Entete && o.conserve == ancien.garder_entetes {
+                o.conserve = style.garder_entetes;
+            }
+        }
+        self.approbation = None;
     }
     pub fn ajuster(&mut self, ids: &[u64], dx: i64, dy: i64, l: u32, h: u32) {
         let (mut x, mut y) = (dx, dy);

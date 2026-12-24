@@ -93,6 +93,19 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Mesurer** : taille, graisse, interligne et ligne de base ne changent plus avec un
   accent ou un jambage. Centre et espacement se mesurent aussi en hauteur, et un
   contrôle incomplet dit pourquoi (#139, #141).
+- **Simplifier la capture** repère boutons, icônes et images sur un écran sombre comme sur
+  un clair, à 1× et à 2×. Les colonnes d’un tableau restent séparées (#116, #123).
+- Une forme désignée par une flèche, un encadrement ou un numéro reste visible. Dans un
+  guide, la série montre l’illustration commune, tes retouches et les réglages en conflit
+  avant de rien appliquer (#117, #118).
+- Un préréglage modifié se propose aux illustrations qui le suivaient, sans rien changer
+  seul (#118). Une version plus ancienne de l’application ne lit plus les préréglages une
+  fois l’un d’eux modifié.
+- **Versions linguistiques** nomme les textes encore lisibles dans l’image (#119).
+- **Actualiser la capture** dit quelles formes sont en place, déplacées, ambiguës ou
+  manquantes, et retrouve une commande partout dans l’écran (#120).
+- La planche de comparaison et les schémas de contrôle suivent la langue de l’interface
+  (#27).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

@@ -586,13 +586,90 @@ pub(crate) fn contour(x: i32, y: i32, r: RectPx, couleur: Couleur, epaisseur: f3
     }
 }
 
+/// Les phrases de la planche. Les lettres `S`, `N` et `I` sont celles qu'elle pose sur les zones.
+#[derive(Debug, PartialEq)]
+struct Mots {
+    verdict: String,
+    avant: String,
+    apres: String,
+    legende: String,
+    calage: String,
+}
+impl Mots {
+    fn de(bilan: &Bilan, en: bool) -> Self {
+        let ([l, h], [lb, hb]) = (bilan.avant, bilan.apres);
+        let t = bilan.transformation;
+        if en {
+            let verdict = match bilan.verdict {
+                Verdict::Identique => "Identical",
+                Verdict::AccepteAvecEcarts => "Accepted with differences",
+                Verdict::Regression => "Regression",
+            };
+            let echelle = if t.reechelonnee {
+                "    ·    rescaled"
+            } else {
+                ""
+            };
+            let regions = match bilan.regions.len() {
+                1 => "1 region".into(),
+                n => format!("{n} regions"),
+            };
+            return Self {
+                verdict: format!(
+                    "{verdict}    ·    {} / {} pixels    ·    {:.4}%    ·    threshold {}%",
+                    bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
+                ),
+                avant: format!("BEFORE    {l} × {h}"),
+                apres: format!("AFTER    {lb} × {hb}{echelle}"),
+                legende: format!(
+                    "{regions}    ·    S strict    ·    N standard    ·    I ignored    ·    {} ignored pixels",
+                    bilan.ignores
+                ),
+                calage: format!(
+                    "Offset ({}, {})    ·    {} unmatched pixels",
+                    t.dx, t.dy, bilan.sans_correspondance
+                ),
+            };
+        }
+        let verdict = match bilan.verdict {
+            Verdict::Identique => "Identique",
+            Verdict::AccepteAvecEcarts => "Accepté avec écarts",
+            Verdict::Regression => "Régression",
+        };
+        let echelle = if t.reechelonnee {
+            "    ·    remis à l’échelle"
+        } else {
+            ""
+        };
+        Self {
+            verdict: format!(
+                "{verdict}    ·    {} / {} pixels    ·    {:.4} %    ·    seuil {} %",
+                bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
+            ),
+            avant: format!("AVANT    {l} × {h}"),
+            apres: format!("APRÈS    {lb} × {hb}{echelle}"),
+            legende: format!(
+                "{} régions    ·    S stricte    ·    N standard    ·    I ignorée    ·    {} pixels ignorés",
+                bilan.regions.len(),
+                bilan.ignores
+            ),
+            calage: format!(
+                "Décalage ({}, {})    ·    {} pixels sans correspondance",
+                t.dx, t.dy, bilan.sans_correspondance
+            ),
+        }
+    }
+}
+
 /// Une planche est un nouveau rendu, opaque, sans métadonnées ni pixels
-/// transparents récupérables. Aucune entrée ne fournit de calque au rapport.
+/// transparents récupérables. Aucune entrée ne fournit de calque au rapport. Elle s'écrit en
+/// anglais si `en`, sinon en français.
 pub fn rapport(
     a: &ImageRvba,
     b: &ImageRvba,
     regles: &Regles,
     bilan: &Bilan,
+    en: bool,
 ) -> Result<ImageRvba, String> {
     if dimensions(a) != bilan.avant || dimensions(b) != bilan.apres {
         return Err(Refus::Dimensions.to_string());
@@ -637,42 +714,15 @@ pub fn rapport(
     let bleu = Couleur::opaque(93, 187, 255);
     let gris = Couleur::opaque(169, 182, 203);
     let nuit = Couleur::opaque(18, 23, 32);
-    let verdict = match bilan.verdict {
-        Verdict::Identique => "Identique",
-        Verdict::AccepteAvecEcarts => "Accepté avec écarts",
-        Verdict::Regression => "Régression",
-    };
-    d.annotations.push(texte(
-        18.,
-        12.,
-        format!(
-            "{verdict}    ·    {} / {} pixels    ·    {:.4} %    ·    seuil {} %",
-            bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
-        ),
-        20.,
-        blanc,
-        None,
-    ));
-    let [lb, hb] = bilan.apres;
-    d.annotations.push(texte(
-        18.,
-        49.,
-        format!("AVANT    {l} × {h}"),
-        16.,
-        gris,
-        None,
-    ));
+    let mots = Mots::de(bilan, en);
+    d.annotations
+        .push(texte(18., 12., mots.verdict, 20., blanc, None));
+    d.annotations
+        .push(texte(18., 49., mots.avant, 16., gris, None));
     d.annotations.push(texte(
         colonne as f32 + 18.,
         49.,
-        format!(
-            "APRÈS    {lb} × {hb}{}",
-            if t.reechelonnee {
-                "    ·    remis à l’échelle"
-            } else {
-                ""
-            }
-        ),
+        mots.apres,
         16.,
         gris,
         None,
@@ -729,18 +779,10 @@ pub fn rapport(
             }
         }
     }
-    d.annotations.push(texte(18.,(h+99) as f32,format!("{} régions    ·    S stricte    ·    N standard    ·    I ignorée    ·    {} pixels ignorés",bilan.regions.len(),bilan.ignores),16.,blanc,None));
-    d.annotations.push(texte(
-        18.,
-        (h + 126) as f32,
-        format!(
-            "Décalage ({}, {})    ·    {} pixels sans correspondance",
-            t.dx, t.dy, bilan.sans_correspondance
-        ),
-        14.,
-        gris,
-        None,
-    ));
+    d.annotations
+        .push(texte(18., (h + 99) as f32, mots.legende, 16., blanc, None));
+    d.annotations
+        .push(texte(18., (h + 126) as f32, mots.calage, 14., gris, None));
     chargee.aplatir(&d).map_err(|e| e.to_string())
 }
 
@@ -785,8 +827,42 @@ mod tests {
         let bilan = comparer(&a, &b, &r).unwrap();
         assert_eq!(bilan.zones_en_ecart, [0]);
         assert!(bilan.regions[0].strict);
-        let planche = rapport(&a, &b, &r, &bilan).unwrap();
+        let planche = rapport(&a, &b, &r, &bilan, false).unwrap();
         assert!(planche.octets().chunks_exact(4).all(|p| p[3] == 255));
+    }
+
+    #[test]
+    fn la_planche_s_ecrit_dans_la_langue_demandee() {
+        let a = image(20, 10, &[]);
+        let b = image(20, 10, &[(9, 3)]);
+        let mut bilan = comparer(&a, &b, &Regles::default()).unwrap();
+        bilan.transformation.reechelonnee = true;
+        let mots = Mots::de(&bilan, true);
+        assert_eq!(
+            [
+                mots.verdict,
+                mots.avant,
+                mots.apres,
+                mots.legende,
+                mots.calage
+            ],
+            [
+                "Regression    ·    1 / 200 pixels    ·    0.5000%    ·    threshold 0%",
+                "BEFORE    20 × 10",
+                "AFTER    20 × 10    ·    rescaled",
+                "1 region    ·    S strict    ·    N standard    ·    I ignored    ·    0 ignored pixels",
+                "Offset (0, 0)    ·    0 unmatched pixels",
+            ]
+        );
+        bilan.verdict = Verdict::Identique;
+        assert!(Mots::de(&bilan, true).verdict.starts_with("Identical "));
+        assert!(Mots::de(&bilan, false).verdict.starts_with("Identique "));
+        bilan.verdict = Verdict::AccepteAvecEcarts;
+        let accepte = Mots::de(&bilan, true).verdict;
+        assert!(
+            accepte.starts_with("Accepted with differences "),
+            "{accepte}"
+        );
     }
 
     #[test]

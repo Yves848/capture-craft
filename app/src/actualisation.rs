@@ -1,5 +1,6 @@
 //! Une nouvelle prise reste en mémoire le temps de revoir les objets. Les
 //! recherches lisent les rendus masqués et recadrés, sans cadres décoratifs.
+mod formes;
 use crate::{
     appli::partage,
     configuration::Partage,
@@ -95,7 +96,7 @@ struct Indices {
 }
 
 struct Analyse {
-    placements: Vec<(u64, Vec<Point>)>,
+    suivi: actualisation::Suivi,
     indices: Vec<Indices>,
     ocr: bool,
     translation: Option<(i32, i32)>,
@@ -131,12 +132,8 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
             {
                 return info;
             }
-            if let Some((l, choix)) = actualisation::par_texte(p, &a_texte, &b_texte, k) {
-                info.libelle = Some(l);
-                info.choix = choix;
-            } else {
-                info.choix = actualisation::par_voisinage(p, &avant, &apres, k);
-            }
+            (info.libelle, info.choix) =
+                actualisation::chercher(p, (&avant, &a_texte), (&apres, &b_texte), k);
             for proposition in &mut info.choix {
                 proposition.point.x += nouveau.x as f32;
                 proposition.point.y += nouveau.y as f32;
@@ -154,37 +151,15 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
         .map(|b| [b.transformation.dx, b.transformation.dy].map(|d| (d as f32 * k) as i32))
         .map(|[dx, dy]| (dx, dy))
         .filter(|&t| t != (0, 0));
-    let mut placements = vec![];
-    if let Some(i) = &a.document.illustration {
-        for objet in i.objets.iter().take(128) {
-            let r = objet.cadre;
-            if !ccraft_coeur::illustration::contient(ancien, r)
-                || ccraft_coeur::illustration::masques(&a.document)
-                    .any(|m| ccraft_coeur::illustration::touche(m, r))
-            {
-                continue;
-            }
-            let point = Point::new(
-                (r.x - ancien.x) as f32 + r.largeur as f32 / 2.,
-                (r.y - ancien.y) as f32 + r.hauteur as f32 / 2.,
-            );
-            let candidats = actualisation::par_texte(point, &a_texte, &b_texte, k)
-                .map(|p| p.1)
-                .unwrap_or_else(|| actualisation::par_voisinage(point, &avant, &apres, k));
-            let points = candidats
-                .into_iter()
-                .map(|p| Point::new(p.point.x + nouveau.x as f32, p.point.y + nouveau.y as f32))
-                .filter(|p| {
-                    !ccraft_coeur::illustration::masques(&b.document)
-                        .any(|m| ccraft_coeur::illustration::dans(m, *p))
-                })
-                .take(4)
-                .collect();
-            placements.push((objet.id, points));
-        }
-    }
+    let suivi = actualisation::suivre(
+        &a.document,
+        (&avant, &a_texte),
+        &b.document,
+        (&apres, &b_texte),
+        k,
+    );
     Ok(Analyse {
-        placements,
+        suivi,
         indices,
         ocr,
         translation,
@@ -275,6 +250,10 @@ pub struct Actualisation {
     pub legende: Option<String>,
     pub titre: Option<String>,
     pub lot: bool,
+    /// Les étapes et les langues qui montrent la même capture : elles aussi sont à revoir.
+    pub usages: Vec<String>,
+    /// La forme survolée dans la liste, à sa place d'avant et à celle d'après.
+    montree: Option<[Option<Point>; 2]>,
     erreur: Option<String>,
 }
 
@@ -296,6 +275,8 @@ impl Actualisation {
             legende: None,
             titre: None,
             lot: false,
+            usages: vec![],
+            montree: None,
             erreur: None,
         }
     }
@@ -674,7 +655,7 @@ impl Actualisation {
                     if ui
                         .button(format!(
                             "{}  ({:.0}, {:.0})",
-                            candidat.libelle.as_deref().unwrap_or("◉"),
+                            candidat.libelle.as_deref().unwrap_or("●"),
                             p.x,
                             p.y
                         ))
@@ -739,53 +720,6 @@ impl Actualisation {
         });
     }
 
-    fn formes(&mut self, ui: &mut egui::Ui) {
-        if self.masque_en_attente() {
-            return;
-        }
-        let Some(b) = self.apres.as_mut() else { return };
-        let Some(i) = &mut b.document.illustration else {
-            return;
-        };
-        let t = &tr().illustration;
-        let mut change = false;
-        ui.collapsing(t.trouver, |ui| {
-            ui.label(t.alerte);
-            for o in &mut i.objets {
-                ui.horizontal_wrapped(|ui| {
-                    ui.strong(format!("{} · {}", t.objets, o.id));
-                    if let Some((_, points)) = self
-                        .analyse
-                        .as_ref()
-                        .and_then(|a| a.placements.iter().find(|(id, _)| *id == o.id))
-                    {
-                        for p in points {
-                            if ui
-                                .button(format!("{} ({:.0}, {:.0})", t.proposition, p.x, p.y))
-                                .clicked()
-                            {
-                                let r = &mut o.cadre;
-                                r.x = ((p.x - r.largeur as f32 / 2.).round() as u32)
-                                    .min(b.document.origine.largeur.saturating_sub(r.largeur));
-                                r.y = ((p.y - r.hauteur as f32 / 2.).round() as u32)
-                                    .min(b.document.origine.hauteur.saturating_sub(r.hauteur));
-                                o.a_revoir = true;
-                                change = true;
-                            }
-                        }
-                    }
-                    let mut confirme = !o.a_revoir;
-                    if ui.checkbox(&mut confirme, t.verifier).changed() {
-                        o.a_revoir = !confirme;
-                    }
-                });
-            }
-        });
-        if change {
-            self.vues[1] = Vue::default();
-        }
-    }
-
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> Option<Issue> {
         self.suivre(ui.ctx(), c);
         let t = &tr().actualisation;
@@ -810,11 +744,14 @@ impl Actualisation {
                 };
                 ui.strong(nom);
                 if let Some(prise) = s {
-                    let point = prise
-                        .document
-                        .annotations
-                        .get(self.rang)
-                        .and_then(actualisation::cible);
+                    let point = match self.montree {
+                        Some(places) => places[i],
+                        None => prise
+                            .document
+                            .annotations
+                            .get(self.rang)
+                            .and_then(actualisation::cible),
+                    };
                     match self.vues[i].montrer(ui, prise, point, place, i == 1) {
                         Ok(Some(p)) => destination = Some(p),
                         Ok(None) => {}
@@ -970,7 +907,7 @@ mod tests {
         a.verifies = vec![true; 3];
         assert_eq!(a.attente().as_deref(), Some(t.chercher));
         a.analyse = Some(Analyse {
-            placements: vec![],
+            suivi: Default::default(),
             indices: vec![],
             ocr: false,
             translation: None,
@@ -988,5 +925,141 @@ mod tests {
         let mut a = Actualisation::nouvelle(p);
         a.recevoir(Ok(prise(80)), &c, &egui::Context::default());
         assert!(a.apres.unwrap().prive);
+    }
+
+    /// Une page unie et un dessin par place : un damier irrégulier, propre à son `motif`.
+    fn page(dessins: &[(u32, u32, u32)]) -> ImageRvba {
+        let (l, h) = (480_u32, 300_u32);
+        let mut pixels = [250, 251, 253, 255].repeat((l * h) as usize);
+        for &(x, y, motif) in dessins {
+            for v in 0..28 {
+                for u in 0..28 {
+                    let n = (u / 4 * 7 + v / 4 * 13 + motif * 5) * (motif + 3) % 11;
+                    let i = (((y + v) * l + x + u) * 4) as usize;
+                    let c = if n < 5 { [24, 86, 196] } else { [255; 3] };
+                    pixels[i..i + 3].copy_from_slice(&c);
+                }
+            }
+        }
+        ImageRvba::new(l, h, pixels).unwrap()
+    }
+    fn textes(sortie: &egui::FullOutput) -> Vec<String> {
+        fn lire(forme: &egui::Shape, vers: &mut Vec<String>) {
+            match forme {
+                egui::Shape::Text(t) => vers.push(t.galley.text().to_owned()),
+                egui::Shape::Vec(formes) => formes.iter().for_each(|f| lire(f, vers)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        for c in &sortie.shapes {
+            lire(&c.shape, &mut v);
+        }
+        v
+    }
+
+    /// Une forme déménage à l'autre bout de l'écran, une disparaît, une reste, et la dernière
+    /// couvre un aplat : le panneau dit laquelle est laquelle, et ce qui vient d'arriver.
+    #[test]
+    fn le_panneau_dit_ce_que_chaque_forme_est_devenue() {
+        use ccraft_coeur::illustration::{Forme, Illustration, Objet};
+        let mut avant = Prise::image(&page(&[(40, 40, 1), (120, 40, 2), (200, 40, 3)])).unwrap();
+        let apres = Prise::image(&page(&[(400, 230, 1), (200, 40, 3), (60, 220, 6)])).unwrap();
+        let forme = |id, x, y| {
+            let cadre = RectPx {
+                x,
+                y,
+                largeur: 28,
+                hauteur: 28,
+            };
+            Objet::nouveau(id, cadre, Forme::Image, 2)
+        };
+        avant.document.illustration = Some(Illustration {
+            objets: vec![
+                forme(1, 40, 40),
+                forme(2, 120, 40),
+                forme(3, 200, 40),
+                forme(4, 320, 140),
+            ],
+            ..Default::default()
+        });
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let ctx = egui::Context::default();
+        crate::apparence::installer(&ctx);
+        let mut a = Actualisation::nouvelle(avant.clone());
+        a.usages = vec!["Étape 4 (EN)".into()];
+        a.recevoir(Ok(apres), &c, &ctx);
+        a.analyse = Some(analyser(avant, a.apres.clone().unwrap(), 1., None).unwrap());
+        let mut sortie = ctx.run_ui(Default::default(), |ui| a.formes(ui));
+        sortie.textures_delta.clear();
+        let vus = textes(&sortie);
+        let t = &tr().actualisation;
+        for (rang, n) in [(0, 1), (1, 1), (3, 1), (4, 1)] {
+            let attendu = format!("{} · {n}", t.bilan_formes[rang]);
+            assert!(vus.contains(&attendu), "{attendu} manque : {vus:?}");
+        }
+        assert!(vus.contains(&t.forme_sans_indice.to_owned()));
+        assert!(!vus.contains(&t.forme_non_cherchee.to_owned()));
+        // Le dessin arrivé peut compter pour plusieurs éléments ; rien d'autre n'est neuf.
+        let apparues = &a.analyse.as_ref().unwrap().suivi.apparues;
+        let dessin = Rect::from_min_size(Pos2::new(60., 220.), Vec2::splat(28.)).expand(8.);
+        assert!(!apparues.is_empty());
+        for r in apparues {
+            assert!(dessin.contains(Pos2::new(r.x as f32, r.y as f32)), "{r:?}");
+        }
+        let titre = format!("{} · {}", t.apparues, apparues.len());
+        assert!(vus.contains(&titre), "{vus:?}");
+        assert!(vus.iter().any(|v| v.ends_with("Étape 4 (EN)")), "{vus:?}");
+    }
+
+    /// Une flèche garde sa cible quand la commande est passée à l'autre bout de l'écran.
+    #[test]
+    fn la_cible_d_une_fleche_se_cherche_sur_tout_l_ecran() {
+        let mut avant = Prise::image(&page(&[(40, 40, 1)])).unwrap();
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 54.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        let apres = Prise::image(&page(&[(400, 230, 1)])).unwrap();
+        let r = analyser(avant, apres, 1., None).unwrap();
+        let points: Vec<_> = r.indices[0].choix.iter().map(|p| p.point).collect();
+        assert_eq!(points, [Point::new(414., 244.)]);
+    }
+
+    /// Une position trouvée au dessin n'a pas de texte à montrer : un signe le remplace, que
+    /// la police doit avoir.
+    #[test]
+    fn une_position_sans_texte_se_montre_par_un_signe_de_la_police() {
+        let mut avant = Prise::image(&page(&[(40, 40, 1)])).unwrap();
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 54.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        let apres = Prise::image(&page(&[(400, 230, 1)])).unwrap();
+        let ctx = egui::Context::default();
+        crate::apparence::installer(&ctx);
+        let mut a = Actualisation::nouvelle(avant.clone());
+        a.recevoir(
+            Ok(apres.clone()),
+            &Partage::depuis(Err("vierge".into())),
+            &ctx,
+        );
+        a.analyse = Some(analyser(avant, apres, 1., None).unwrap());
+        let mut sortie = ctx.run_ui(Default::default(), |ui| a.objets(ui));
+        sortie.textures_delta.clear();
+        let vus = textes(&sortie);
+        let position = vus.iter().find(|v| v.ends_with("(414, 244)")).unwrap();
+        let police = egui::FontId::proportional(14.);
+        let absents: String = position
+            .chars()
+            .filter(|c| !ctx.fonts_mut(|f| f.has_glyph(&police, *c)))
+            .collect();
+        assert_eq!(absents, "");
     }
 }

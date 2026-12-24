@@ -9,13 +9,14 @@
 //!   accepte et que les agents ne tronquent pas ;
 //! - **chaque exemple JSON** du skill se rend : posé sur une capture de 1920 × 1080, il
 //!   passe `ccraft rendre` ;
-//! - **chaque commande et chaque option** que le skill fait taper existe dans `ccraft`.
+//! - **chaque ligne de commande** que le skill fait taper s'appelle comme `ccraft` l'attend :
+//!   la commande, ses options et leurs valeurs.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use ccraft_coeur::{ImageRvba, encoder_png};
+use ccraft_coeur::{ImageRvba, classement::Registre, encoder_png};
 use serde_json::{Value, json};
 
 fn dossier_du_skill() -> PathBuf {
@@ -252,12 +253,74 @@ fn chaque_exemple_du_skill_se_rend() {
     assert!(eprouves > 0, "aucun exemple JSON trouvé dans le skill");
 }
 
-/// Chaque ligne `ccraft …` d'un bloc de commandes du skill nomme une commande et des options
-/// que ce `ccraft` connaît. L'aide se lance telle quelle ; pour les autres, chaque option est
-/// essayée seule : un refus pour « option inconnue » ou « commande inconnue » la condamne,
-/// un refus pour un fichier manquant non.
+/// Les mots d'une ligne de commande, comme un shell les coupe : un texte entre guillemets n'en
+/// fait qu'un, et `#` ouvre un commentaire.
+fn mots(ligne: &str) -> Vec<String> {
+    let (mut mots, mut mot) = (Vec::new(), None::<String>);
+    let mut guillemets = false;
+    for c in ligne.chars() {
+        match c {
+            '"' => {
+                guillemets = !guillemets;
+                mot.get_or_insert_default();
+            }
+            '#' if !guillemets && mot.is_none() => break,
+            c if c.is_whitespace() && !guillemets => mots.extend(mot.take()),
+            c => mot.get_or_insert_default().push(c),
+        }
+    }
+    assert!(!guillemets, "un guillemet n'est pas fermé : {ligne}");
+    mots.extend(mot);
+    mots
+}
+
+/// Un dossier où les lignes du skill se jouent sans rien toucher d'autre. Il ne contient que
+/// ce que `ccraft` ouvre en lisant ses arguments : sans ces fichiers, il s'arrêterait dessus
+/// avant d'avoir lu les options qui suivent.
+fn dossier_d_essai() -> PathBuf {
+    let essai = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai");
+    let dossier = std::env::temp_dir().join(format!("ccraft-commandes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dossier);
+    for d in ["essai", "RACINE/.classement"] {
+        fs::create_dir_all(dossier.join(d)).unwrap();
+    }
+    for (source, copie) in [
+        ("classement.json", "action.json"),
+        ("filtres-bibliotheque.json", "filtres.json"),
+        ("extraction.json", "essai/extraction.json"),
+    ] {
+        fs::copy(essai.join(source), dossier.join(copie)).unwrap();
+    }
+    let mut registre = Registre::default();
+    registre
+        .collections
+        .insert("Incidents".into(), Default::default());
+    fs::write(
+        dossier.join("RACINE/.classement/registre.json"),
+        json!({"format":"capture-craft/classement","version":1,"registre":registre}).to_string(),
+    )
+    .unwrap();
+    dossier
+}
+
+/// Chaque ligne `ccraft …` d'un bloc de commandes du skill s'appelle comme ce `ccraft`
+/// l'attend. La ligne se joue en entier, dans un dossier où ses captures manquent : elle peut
+/// échouer pour cela, jamais pour sa syntaxe, que toutes les commandes refusent du code 2.
+/// Puis une option inventée s'ajoute au bout, et doit être refusée : une commande qui la
+/// laisserait passer, ou qui s'arrêterait avant de la lire, ne serait gardée par rien.
 #[test]
 fn chaque_commande_du_skill_existe() {
+    const SYNTAXE: Option<i32> = Some(2);
+    let dossier = dossier_d_essai();
+    let jouer = |mots: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ccraft"))
+            .args(mots)
+            .current_dir(&dossier)
+            // Ni la configuration ni le journal de qui lance l'essai.
+            .env("CAPTURE_CRAFT_CONFIGURATION", dossier.join("conf.json"))
+            .output()
+            .unwrap()
+    };
     let mut eprouvees = 0;
     for page in pages() {
         let nom = page
@@ -270,47 +333,68 @@ fn chaque_commande_du_skill_existe() {
                 continue;
             }
             for commande in contenu.lines() {
-                let commande = commande.split('#').next().unwrap();
-                let mots: Vec<&str> = commande.split_whitespace().collect();
+                let mots = mots(commande);
                 let Some(position) = mots
                     .iter()
-                    .position(|m| *m == "ccraft" || m.ends_with("/ccraft") || *m == "ccraft.exe")
+                    .position(|m| m == "ccraft" || m.ends_with("/ccraft") || m == "ccraft.exe")
                 else {
                     continue;
                 };
-                let mots = &mots[position + 1..];
+                let mut mots: Vec<&str> = mots[position + 1..]
+                    .iter()
+                    // La bibliothèque vérifie la forme d'un identifiant en le lisant.
+                    .map(|m| {
+                        if m == "ID" {
+                            "0123456789abcdef01234567"
+                        } else {
+                            m
+                        }
+                    })
+                    .collect();
                 let ou = format!("{nom}, bloc de la ligne {ligne} : {}", commande.trim());
-                let Some(&sous_commande) = mots.first() else {
-                    panic!("{ou} : ccraft sans commande");
-                };
-                if sous_commande == "aide" || sous_commande.starts_with('-') {
-                    let sortie = ccraft(mots);
+                assert!(!mots.is_empty(), "{ou} : ccraft sans commande");
+                let sortie = jouer(&mots);
+                let erreur = String::from_utf8_lossy(&sortie.stderr).into_owned();
+                assert_ne!(
+                    sortie.status.code(),
+                    SYNTAXE,
+                    "{ou} : ccraft ne comprend pas cette ligne — {}",
+                    erreur.lines().next().unwrap_or_default()
+                );
+                if mots[0] == "aide" || mots[0].starts_with('-') {
                     assert!(sortie.status.success(), "{ou}");
-                } else {
-                    let mut essais = vec![vec![sous_commande]];
-                    essais.extend(
-                        mots.iter()
-                            .filter(|m| m.starts_with("--"))
-                            .map(|option| vec![sous_commande, option]),
-                    );
-                    for essai in essais {
-                        let erreur = String::from_utf8_lossy(&ccraft(&essai).stderr).into_owned();
-                        assert!(
-                            !erreur.contains("commande inconnue")
-                                && !erreur.contains("option inconnue"),
-                            "{ou} : {}",
-                            erreur.lines().next().unwrap_or_default()
-                        );
-                    }
                 }
+                mots.extend(["--option-inventee", "1"]);
+                assert_eq!(
+                    jouer(&mots).status.code(),
+                    SYNTAXE,
+                    "{ou} : une option inventée au bout de la ligne n'est pas refusée"
+                );
                 eprouvees += 1;
             }
         }
     }
+    let _ = fs::remove_dir_all(&dossier);
     assert!(
         eprouvees > 0,
         "aucune commande ccraft trouvée dans le skill"
     );
+}
+
+/// Une commande citée dans le texte se reconnaît à ses accents graves. Un autre signe à leur
+/// place la laisse au milieu de la phrase, et rien d'autre ne le dirait.
+#[test]
+fn une_commande_citee_l_est_entre_accents_graves() {
+    for page in pages() {
+        for (n, ligne) in fs::read_to_string(&page).unwrap().lines().enumerate() {
+            assert!(
+                !ligne.contains('§'),
+                "{}, ligne {} : {ligne}",
+                page.display(),
+                n + 1
+            );
+        }
+    }
 }
 
 #[test]

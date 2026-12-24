@@ -9,7 +9,7 @@ use crate::{
     configuration::Partage,
     dialogues::{self, Dialogue, Place},
     fichiers,
-    langue::tr,
+    langue::{Langue, courante, tr},
 };
 use ccraft_coeur::{
     Document, ImageRvba, RectPx, SortieDeLImage,
@@ -294,6 +294,7 @@ impl Comparaison {
             &self.sources[1].image,
             &self.regles,
             bilan,
+            courante() == Langue::Anglais,
         )?;
         let png = ccraft_coeur::encoder_png(&image).map_err(|e| e.to_string())?;
         if configuration.generation() != self.configuration {

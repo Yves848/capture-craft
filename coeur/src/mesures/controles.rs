@@ -120,23 +120,27 @@ pub enum Motif {
     Indetermine,
 }
 impl Motif {
-    /// Ce que le schéma d'un contrôle incomplet donne à lire à la place de la mesure.
-    pub(super) fn incomplet(self) -> String {
+    /// Ce que le schéma d'un contrôle incomplet donne à lire à la place de la mesure, en
+    /// anglais si `en`.
+    pub(super) fn incomplet(self, en: bool) -> String {
+        let choisir = |fr, anglais| if en { anglais } else { fr };
+        let titre = choisir("Contrôle incomplet", "Incomplete check");
         let raison = match self {
-            Motif::Source => "prise absente ou illisible",
-            Motif::Contexte => "système, thème ou état non précisé",
-            Motif::Densite => "échelle de la prise inconnue",
-            Motif::Masque => "zone masquée",
-            Motif::HorsChamp => "zone hors de la capture",
-            Motif::Ambigu => "plusieurs repères possibles",
-            Motif::Absent => "repère introuvable",
-            Motif::Conflit => "exceptions en conflit",
-            Motif::Indetermine => "valeur non déterminée",
-            Motif::Conforme | Motif::DansTolerance | Motif::HorsTolerance => {
-                return "Contrôle incomplet".into();
-            }
+            Motif::Source => choisir("prise absente ou illisible", "missing or unreadable image"),
+            Motif::Contexte => choisir(
+                "système, thème ou état non précisé",
+                "system, theme or state not given",
+            ),
+            Motif::Densite => choisir("échelle de la prise inconnue", "unknown image scale"),
+            Motif::Masque => choisir("zone masquée", "masked area"),
+            Motif::HorsChamp => choisir("zone hors de la capture", "area outside the screenshot"),
+            Motif::Ambigu => choisir("plusieurs repères possibles", "multiple possible guides"),
+            Motif::Absent => choisir("repère introuvable", "missing guide"),
+            Motif::Conflit => choisir("exceptions en conflit", "conflicting exceptions"),
+            Motif::Indetermine => choisir("valeur non déterminée", "undetermined value"),
+            Motif::Conforme | Motif::DansTolerance | Motif::HorsTolerance => return titre.into(),
         };
-        format!("Contrôle incomplet · {raison}")
+        format!("{titre} · {raison}")
     }
 }
 #[derive(Clone, Debug, Serialize)]
@@ -470,10 +474,38 @@ impl Observation {
     }
 }
 
+/// Les mots d'un schéma, dans sa langue.
+#[derive(Debug)]
+struct Mots {
+    verdict: &'static str,
+    canal: &'static str,
+    mesure: &'static str,
+    cible: &'static str,
+    incomplet: String,
+}
+impl Mots {
+    fn de(verdict: Verdict, motif: Motif, en: bool) -> Self {
+        let choisir = |fr, anglais| if en { anglais } else { fr };
+        Self {
+            verdict: match verdict {
+                Verdict::Exact => choisir("Conforme", "Pass"),
+                Verdict::Tolere => choisir("Écart toléré", "Within tolerance"),
+                Verdict::Ecart => choisir("À corriger", "Needs correction"),
+                Verdict::NonVerifie => choisir("Non vérifié", "Not checked"),
+            },
+            canal: choisir("Δ canal", "Δ channel"),
+            mesure: choisir("Mesure", "Measured"),
+            cible: choisir("Cible", "Target"),
+            incomplet: motif.incomplet(en),
+        }
+    }
+}
+
 impl Resultat {
     /// Schéma de la paire observée, sans sous-image source, même dans
     /// les marges. La capture n'est nécessaire que pour l'inspection privée.
-    pub fn schema(&self, systeme: Option<Systeme>) -> Option<ImageRvba> {
+    /// Il s'écrit en anglais si `en`, sinon en français.
+    pub fn schema(&self, systeme: Option<Systeme>, en: bool) -> Option<ImageRvba> {
         use crate::comparaison::texte;
         let fond = Couleur::opaque(245, 248, 255);
         let encre = Couleur::opaque(18, 34, 60);
@@ -488,16 +520,11 @@ impl Resultat {
             Some(Systeme::Linux) => "Linux",
             None => "?",
         };
-        let titre = match self.verdict {
-            Verdict::Exact => "Conforme",
-            Verdict::Tolere => "Écart toléré",
-            Verdict::Ecart => "À corriger",
-            Verdict::NonVerifie => "Non vérifié",
-        };
+        let mots = Mots::de(self.verdict, self.motif, en);
         d.annotations.push(texte(
             18.,
             12.,
-            format!("{plateforme}  /  {}  /  {titre}", self.id),
+            format!("{plateforme}  /  {}  /  {}", self.id, mots.verdict),
             16.,
             encre,
             None,
@@ -505,7 +532,7 @@ impl Resultat {
         let unite = match self.unite {
             Unite::Px => "px",
             Unite::Logique => "u",
-            Unite::Canal => "Δ canal",
+            Unite::Canal => mots.canal,
             Unite::Rapport => ":1",
         };
         d.annotations.push(texte(
@@ -522,8 +549,15 @@ impl Resultat {
         if let (Some([a, b]), Some(v)) = (self.points, self.mesure) {
             if let (Some(x), Some(y)) = (self.observee, self.fond.or(self.teinte)) {
                 for (i, (c, role)) in [
-                    (x, if self.fond.is_some() { "A" } else { "Mesure" }),
-                    (y, if self.fond.is_some() { "B" } else { "Cible" }),
+                    (
+                        x,
+                        if self.fond.is_some() {
+                            "A"
+                        } else {
+                            mots.mesure
+                        },
+                    ),
+                    (y, if self.fond.is_some() { "B" } else { mots.cible }),
                 ]
                 .into_iter()
                 .enumerate()
@@ -596,8 +630,49 @@ impl Resultat {
             ));
         } else {
             d.annotations
-                .push(texte(24., 105., self.motif.incomplet(), 19., encre, None));
+                .push(texte(24., 105., mots.incomplet, 19., encre, None));
         }
         chargee.aplatir(&d).ok()
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    #[test]
+    fn le_schema_s_ecrit_dans_la_langue_demandee() {
+        let verdicts = [
+            Verdict::Exact,
+            Verdict::Tolere,
+            Verdict::Ecart,
+            Verdict::NonVerifie,
+        ];
+        let titres = |en| verdicts.map(|v| Mots::de(v, Motif::Source, en).verdict);
+        assert_eq!(
+            titres(true),
+            [
+                "Pass",
+                "Within tolerance",
+                "Needs correction",
+                "Not checked"
+            ]
+        );
+        assert_eq!(
+            titres(false),
+            ["Conforme", "Écart toléré", "À corriger", "Non vérifié"]
+        );
+        let m = Mots::de(Verdict::NonVerifie, Motif::HorsChamp, true);
+        assert_eq!(
+            [m.canal, m.mesure, m.cible],
+            ["Δ channel", "Measured", "Target"]
+        );
+        assert_eq!(
+            m.incomplet,
+            "Incomplete check · area outside the screenshot"
+        );
+        // Le motif se lit, au lieu du nom que lui donne le code.
+        let m = Mots::de(Verdict::NonVerifie, Motif::HorsChamp, false);
+        assert_eq!(m.incomplet, "Contrôle incomplet · zone hors de la capture");
     }
 }

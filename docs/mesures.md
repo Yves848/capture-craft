@@ -132,6 +132,7 @@ Les codes sont 0 pour un lot conforme, 1 pour un contrôle impossible,
 2 pour une syntaxe incorrecte et 3 pour un écart. Un contrôle incomplet
 prime sur un écart, et les deux figurent dans les résultats. Les diagnostics
 techniques vont sur la sortie d'erreur. `--rapport` exige un dossier neuf
-et crée le bilan et un schéma PNG par contrôle. Le schéma d'un contrôle
-incomplet dit sa raison. Le [job GitLab CI](../essai/inspection.gitlab-ci.yml)
+et crée le bilan et un schéma PNG par contrôle, en français. Le schéma d'un contrôle
+incomplet dit sa raison. Exporté par l'application, il suit la langue de l'interface.
+Le [job GitLab CI](../essai/inspection.gitlab-ci.yml)
 utilise des données fictives et des artefacts privés même en cas d'échec.
