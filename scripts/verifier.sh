@@ -146,13 +146,15 @@ controler_rust() {
 # système — fenêtres, presse-papiers, capture —, dont les paquets `-sys` sont la trace.
 controler_coeur() {
   if cargo tree -p ccraft-coeur --locked --target all -e normal,build --prefix none \
-       --format '{p}' > "$journal" 2>&1; then
+       --format '{p}' > "$journal" 2> "$diagnostics"; then
+    # Comme pour les licences : seule la sortie standard contient des paquets.
     sed 's/ (\*)$//' "$journal" | sort -u | grep -E \
       '^([a-z0-9_-]+-sys|windows|windows-[a-z0-9_-]+|objc2|objc2-[a-z0-9_-]+|core-foundation|core-graphics|x11|x11rb|wayland-[a-z0-9_-]+|winit|egui|eframe|wgpu|glow) v' \
       | while IFS= read -r paquet; do
           signaler "le cœur dépend d’un système : $paquet — ADR 0004"
         done
   else
+    cat "$diagnostics" >> "$journal"
     en_echec "cœur : arbre des dépendances illisible"
   fi
 }
