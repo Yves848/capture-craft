@@ -470,7 +470,7 @@ pub struct Appli {
     /// L'image visible de la bibliothèque que le dernier enregistrement a réécrite : la
     /// vignette qui la montre la relit.
     visible_reecrite: Option<PathBuf>,
-    garde_catalogue: Option<std::fs::File>,
+    garde_catalogue: Option<crate::catalogue::Verrou>,
     /// Le tiroir de la bibliothèque, ou ce qui l'empêche : pas de dossier Images.
     tiroir: Result<Gestionnaire, String>,
     /// La racine de la bibliothèque, où s'enregistre une capture faite pour le presse-papiers

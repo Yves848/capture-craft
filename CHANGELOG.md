@@ -12,6 +12,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   la capture ([manuel](docs/diffusion.md#déposer-et-joindre), #270).
 - Une adresse web dans la description d’un ticket GitLab, GitHub ou Jira garde un
   lien valide. Des espaces en tête ne la transforment plus en bloc de code (#270).
+- Le classement de la bibliothèque n’est plus refusé par moments quand
+  Capture-Craft lance un autre programme, comme la lecture du texte, pendant
+  une écriture (#270).
 
 ## [1.0.2] — 2026-12-23
 

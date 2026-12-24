@@ -74,6 +74,20 @@ La même demande, `essai/capture.json` vers Jira avec la description
 | macOS 27, Apple Silicon | 684 tests de l’éditeur réussis, 2 ignorés. Les 8 tests du moteur et les 7 de la commande sur cette fonction réussis |
 | Windows x86-64, sous Wine | Les 8 tests du moteur et les 6 de la commande réussis. Le septième, sur les liens symboliques, est réservé aux systèmes Unix |
 
+## Un verrou qui survivait
+
+Le premier passage du pipeline a échoué sur deux tests de révisions de guide, avec
+« entity already exists ». L’échec par moments était connu, sa cause non. Le classement de la
+bibliothèque se protège par un verrou de fichier, levé en fermant ce fichier. Sous Linux et
+macOS, un programme lancé au même instant hérite du fichier jusqu’à son démarrage : le verrou
+lui survivait et l’écriture suivante était refusée. Dans l’application, une pièce jointe créée
+pouvait alors rester sans lien dans la bibliothèque. Le verrou se lève maintenant
+explicitement. Le test ajouté reproduit cet héritage. Il échouait avant la correction.
+
+Pendant que huit fils lançaient des programmes sans arrêt, 20 000 prises du verrou ont donné
+9 146 refus à tort sans la correction, aucun avec elle. L’échec du pipeline a aussi été
+reproduit deux fois sur 82 passages courts sans elle, jamais sur 82 avec elle.
+
 ## Les limites
 
 - Aucun brouillon n’a été collé dans un vrai ticket Jira, ni en mode **Texte** ni en mode

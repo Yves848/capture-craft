@@ -68,7 +68,8 @@ Le contrôle général `sh scripts/verifier.sh` a réussi. Lors d’un premier
 passage à forte concurrence, un essai du catalogue et un essai de révisions
 de guide ont échoué dans deux exécutions différentes. Les deux tests ont
 ensuite réussi douze fois de suite et les suites complètes sont passées
-sous Linux avec huit tests simultanés. La cause exacte reste à confirmer.
+sous Linux avec huit tests simultanés. La cause a été trouvée depuis, avec
+l’[issue 270](verification-270.md#un-verrou-qui-survivait).
 
 L’atelier ajoute quinze tests sous Linux et macOS. Cinq couvrent le moteur,
 trois l’éditeur et sept la ligne de commande. Le test des liens symboliques
