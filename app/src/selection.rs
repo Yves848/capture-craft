@@ -202,7 +202,9 @@ impl EcranFige {
             Placement::Geometrie { origine, taille } => {
                 base.with_position(origine).with_inner_size(taille)
             }
-            Placement::Moniteur(rang) => base.with_monitor(rang),
+            // Le plein écran se dit aussi à part : sans lui, egui demande pour cette fenêtre une
+            // ombre qui la décale d'une ligne sous Windows (issue #84).
+            Placement::Moniteur(rang) => base.with_monitor(rang).with_fullscreen(true),
         }
     }
 

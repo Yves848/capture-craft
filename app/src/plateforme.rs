@@ -590,7 +590,7 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
 
 #[cfg(target_os = "windows")]
 pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
-    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::Foundation::COLORREF;
     use windows::Win32::Graphics::Dwm::{
         DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
@@ -604,7 +604,10 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
     let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
         return;
     };
-    let hwnd = HWND(poignee.0.get() as *mut std::ffi::c_void);
+    let hwnd = poignee.hwnd();
+    // Épinglée où elle était, l'image y est au pixel (issue #84). Son ombre vient des marges
+    // posées plus bas, pas de la ligne que winit prend.
+    montrer_ligne_pour_ligne(hwnd);
     let coins: DWM_WINDOW_CORNER_PREFERENCE = if allure.coins {
         DWMWCP_ROUND
     } else {
@@ -1065,11 +1068,85 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     ))
 }
 
-/// Sous Windows, la boîte à outils pose la fenêtre en plein écran sur son moniteur, au premier
-/// plan : il n'y a rien à reprendre.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
-    Pose::Posee
+/// Sous Windows, la boîte à outils pose la fenêtre sur son moniteur, au premier plan. Reste à
+/// montrer l'écran figé ligne pour ligne ([`montrer_ligne_pour_ligne`]).
+#[cfg(target_os = "windows")]
+pub fn poser_au_dessus_de_tout(titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
+    let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
+        return Pose::Attendue;
+    };
+    if montrer_ligne_pour_ligne(poignee.hwnd()) {
+        Pose::Posee
+    } else {
+        Pose::Attendue
+    }
+}
+
+/// Fait de la fenêtre entière sa zone dessinée : son premier pixel est celui de l'écran.
+///
+/// La panne de l'issue #84 : egui demande à winit l'ombre des fenêtres sans bord, et winit la
+/// paie d'une ligne. Il descend la zone dessinée d'un pixel ; l'image sautait vers le bas à
+/// l'ouverture de la sélection, un liseré paraissait en haut, et la dernière ligne sortait de
+/// l'écran. `with_has_shadow(false)` ne vaut que pour macOS.
+///
+/// La réponse à `WM_NCCALCSIZE` passe donc avant celle de winit. À appeler du fil de la
+/// fenêtre, autant de fois qu'on veut : Windows garde une seule de ces réponses par fenêtre,
+/// et elle n'est posée de nouveau dans son cadre que si elle est encore décalée.
+#[cfg(target_os = "windows")]
+fn montrer_ligne_pour_ligne(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+        WM_NCCALCSIZE, WM_NCDESTROY,
+    };
+    const REPONSE: usize = 84;
+
+    unsafe extern "system" fn repondre(
+        hwnd: HWND,
+        message: u32,
+        w: WPARAM,
+        l: LPARAM,
+        reponse: usize,
+        _donnees: usize,
+    ) -> LRESULT {
+        // Avec `w` vrai, zéro veut dire : la zone dessinée est le rectangle proposé, entier.
+        if message == WM_NCCALCSIZE && w.0 != 0 {
+            return LRESULT(0);
+        }
+        // SAFETY: les messages d'une fenêtre vivante, rendus à qui les traitait.
+        unsafe {
+            if message == WM_NCDESTROY {
+                let _ = RemoveWindowSubclass(hwnd, Some(repondre), reponse);
+            }
+            DefSubclassProc(hwnd, message, w, l)
+        }
+    }
+
+    // SAFETY: une fenêtre de ce processus, sur le fil qui l'a créée ; Windows refuse sinon.
+    unsafe {
+        if !SetWindowSubclass(hwnd, Some(repondre), REPONSE, 0).as_bool() {
+            return false;
+        }
+        let (mut fenetre, mut dessinee) = (RECT::default(), POINT::default());
+        if GetWindowRect(hwnd, &mut fenetre).is_ok()
+            && ClientToScreen(hwnd, &mut dessinee).as_bool()
+            && (fenetre.left, fenetre.top) == (dessinee.x, dessinee.y)
+        {
+            return true;
+        }
+        SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+        .is_ok()
+    }
 }
 
 /// Où est le pointeur dans la fenêtre de `ctx`, en points d'egui, lu du système.
@@ -1593,6 +1670,10 @@ impl Poignee {
             .map(Poignee)
             .ok_or_else(|| (crate::langue::tr().systeme.fenetre_introuvable)(titre))
     }
+
+    fn hwnd(&self) -> windows::Win32::Foundation::HWND {
+        windows::Win32::Foundation::HWND(self.0.get() as *mut std::ffi::c_void)
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -1846,6 +1927,66 @@ mod tests {
         assert_eq!(texte_pour_muda("Zone & copier"), "Zone && copier");
         assert_eq!(texte_pour_muda("R&D"), "R&&D");
         assert_eq!(texte_pour_muda("Capturer une zone"), "Capturer une zone");
+    }
+
+    /// Issue #84, sur une fenêtre de winit faite comme egui fait celle de la sélection : sans
+    /// bord, l'ombre demandée. Sa zone dessinée commence une ligne trop bas — c'est ce que
+    /// ce test constate d'abord —, puis couvre la fenêtre au pixel, et le reste quand la
+    /// fenêtre change de place et de taille.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn sous_windows_une_fenetre_sans_bord_se_montre_ligne_pour_ligne() {
+        use windows::Win32::Foundation::{HWND, POINT, RECT};
+        use windows::Win32::Graphics::Gdi::ClientToScreen;
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
+        use winit::platform::windows::{EventLoopBuilderExtWindows, WindowAttributesExtWindows};
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+        /// Le rectangle de la fenêtre, et celui de sa zone dessinée, à l'écran.
+        fn cadres(hwnd: HWND) -> [[i32; 4]; 2] {
+            let (mut fenetre, mut zone, mut coin) =
+                (RECT::default(), RECT::default(), POINT::default());
+            // SAFETY: une fenêtre de ce fil, vivante.
+            unsafe {
+                GetWindowRect(hwnd, &mut fenetre).unwrap();
+                GetClientRect(hwnd, &mut zone).unwrap();
+                assert!(ClientToScreen(hwnd, &mut coin).as_bool());
+            }
+            [
+                [fenetre.left, fenetre.top, fenetre.right, fenetre.bottom],
+                [coin.x, coin.y, coin.x + zone.right, coin.y + zone.bottom],
+            ]
+        }
+
+        let boucle = winit::event_loop::EventLoop::builder()
+            .with_any_thread(true)
+            .build()
+            .unwrap();
+        let attributs = winit::window::Window::default_attributes()
+            .with_decorations(false)
+            .with_undecorated_shadow(true)
+            .with_visible(false)
+            .with_position(winit::dpi::PhysicalPosition::new(40, 30))
+            .with_inner_size(winit::dpi::PhysicalSize::new(300, 200));
+        #[allow(deprecated)]
+        let fenetre = boucle.create_window(attributs).unwrap();
+        let RawWindowHandle::Win32(w) = fenetre.window_handle().unwrap().as_raw() else {
+            unreachable!()
+        };
+        let hwnd = HWND(w.hwnd.get() as *mut std::ffi::c_void);
+
+        let [entiere, dessinee] = cadres(hwnd);
+        assert_eq!(dessinee[1], entiere[1] + 1, "winit ne décale plus : retirer la réponse");
+        for _ in 0..2 {
+            assert!(montrer_ligne_pour_ligne(hwnd));
+            let [entiere, dessinee] = cadres(hwnd);
+            assert_eq!(dessinee, entiere);
+        }
+        fenetre.set_outer_position(winit::dpi::PhysicalPosition::new(10, 20));
+        let _ = fenetre.request_inner_size(winit::dpi::PhysicalSize::new(120, 90));
+        let [entiere, dessinee] = cadres(hwnd);
+        assert_eq!(dessinee, entiere);
+        assert_eq!(entiere, [10, 20, 130, 110]);
     }
 
     fn alpha(octets: &[u8], cote: u32, x: u32, y: u32) -> u8 {
