@@ -695,9 +695,9 @@
       "etapes": [
         "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager.",
         "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou choisissez **Proposer une taille qui tient**. Si aucune taille ne convient, une autre disposition est proposée pour ce seul visuel. Rétablissez le placement partagé pour annuler une exception.",
-        "Vérifiez le lot, rangé par format puis par langue, et exportez. Pour réutiliser la mise en page, choisissez **Créer un modèle sans contenu** et rouvrez-le avant de le transmettre."
+        "Vérifiez le lot, rangé par format puis par langue, et exportez. Pour réutiliser la mise en page, ouvrez **Charte**, choisissez **Ranger comme modèle** et donnez-lui un nom. **Nouvelle composition** repart de ce modèle."
       ],
-      "note": "Un modèle retire les textes et images privés. Un projet enregistré conserve ses liens et doit rester chez vous. La commande ci-dessous réutilise les sorties inchangées."
+      "note": "Un modèle ne garde ni textes ni images. Le modifier ne change pas les visuels déjà validés. **Exporter un modèle sans contenu…** sert à le transmettre. Un projet enregistré conserve ses liens et doit rester chez vous. La commande ci-dessous réutilise les sorties inchangées."
     },
     "mesurer": {
       "titre": "Mesurer une distance ou un angle",

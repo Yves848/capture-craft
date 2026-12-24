@@ -2,6 +2,7 @@
 //! ses variantes ne modifient jamais un document de capture.
 mod dessin;
 mod lot;
+mod modeles;
 mod placement;
 
 use crate::{
@@ -11,6 +12,7 @@ use crate::{
 };
 pub use dessin::Projection;
 pub use lot::*;
+pub use modeles::{nom_rangeable, projet_du_studio};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},

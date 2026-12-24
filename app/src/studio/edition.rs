@@ -289,8 +289,12 @@ impl Atelier {
         let s = &mut self.projet.actuel;
         champ(ui, tr().mesures.projet, &mut s.projet);
         champ(ui, t.modele, &mut s.modele);
+        if s.modele != Projet::default().actuel.modele {
+            ui.weak((t.revision)(s.revision_modele));
+        }
         ui.separator();
         self.parentes(ui);
+        self.modeles_ui(ui);
         self.logos(ui);
         let s = &mut self.projet.actuel;
         let c = &mut s.charte;

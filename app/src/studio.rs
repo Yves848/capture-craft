@@ -4,7 +4,10 @@
 pub(crate) mod disque;
 mod edition;
 mod essais;
+mod essais_modeles;
 mod fichiers;
+mod modeles;
+mod rangement;
 mod toile;
 use crate::{
     apparence,
@@ -164,6 +167,8 @@ pub struct Atelier {
     fichier: Option<PathBuf>,
     /// Les compositions du projet, relues quand il change ou après un enregistrement.
     parentes: Option<(String, Vec<Parente>)>,
+    /// Les modèles du projet, et celui qu'on modifie.
+    modeles: modeles::Modeles,
     /// Le prochain tracé sur la capture donne la cible de l'agrandissement choisi.
     viser: bool,
     visee: Option<toile::Visee>,
@@ -172,8 +177,8 @@ impl Atelier {
     fn vide(c: &Partage, prive: bool) -> Self {
         let mut projet = Projet::default();
         projet.actuel.langues = vec![crate::langue::courante().code().to_owned()];
-        if let Some(n) = c.projet().filter(|s| identifiant(s)) {
-            projet.actuel.projet = n;
+        if let Some(n) = c.projet() {
+            projet.actuel.projet = projet_du_studio(&n);
         }
         Self {
             projet,
@@ -214,6 +219,7 @@ impl Atelier {
                 .and_then(|b| Some(b.ok()?.racine().to_owned())),
             fichier: None,
             parentes: None,
+            modeles: modeles::Modeles::default(),
             viser: false,
             visee: None,
         }
@@ -440,6 +446,7 @@ impl Atelier {
         let t = &tr().studio;
         self.prive |= c.profils().confidentiel();
         self.suivre(ui, c);
+        self.suivre_les_modeles();
         if self.export.is_some() || self.lot.is_some() {
             self.montrer_lot(ui, c);
             return true;

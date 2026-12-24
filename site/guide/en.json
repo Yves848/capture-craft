@@ -695,9 +695,9 @@
       "etapes": [
         "In composition, add landscape, square and portrait, then both languages. Enter local text and mark only genuinely shared content as common.",
         "Switch to portrait. If a title overflows, adjust its line breaks or choose **Suggest a fitting size**. If no size works, another layout is suggested for this visual only. Restore shared placement to remove an exception.",
-        "Check the batch, sorted by format then language, and export. To reuse the layout, create a template without content and reopen it before sharing."
+        "Check the batch, sorted by format then language, and export. To reuse the layout, open **Brand**, choose **Save as template** and give it a name. **New composition** starts from that template."
       ],
-      "note": "A template removes private images and text. A saved project keeps its links and should stay private. The command below reuses unchanged outputs."
+      "note": "A template keeps no images or text. Editing it does not change visuals you already approved. Use **Export template without content…** to share one. A saved project keeps its links and should stay private. The command below reuses unchanged outputs."
     },
     "mesurer": {
       "titre": "Measure a distance or angle",

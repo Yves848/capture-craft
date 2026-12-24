@@ -1,21 +1,21 @@
 //! Le Studio manié dans sa fenêtre : ce qui s'y clique, ce qui s'y trace, et ce que les
 //! visuels montrent ensuite dans chaque format et chaque langue.
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::*;
     use std::collections::BTreeMap;
 
     /// L'atelier, peint dans 1 600 × 1 400 points.
-    struct Table {
-        ctx: egui::Context,
-        a: Atelier,
-        c: Partage,
-        peints: Vec<(String, Rect)>,
+    pub struct Table {
+        pub ctx: egui::Context,
+        pub a: Atelier,
+        pub c: Partage,
+        pub peints: Vec<(String, Rect)>,
         toile: Rect,
         traits: Vec<[Pos2; 2]>,
         cadres: Vec<Rect>,
     }
-    fn image(l: u32, h: u32, teinte: u8, carre: Option<RectPx>) -> ImageRvba {
+    pub fn image(l: u32, h: u32, teinte: u8, carre: Option<RectPx>) -> ImageRvba {
         let mut p = [teinte, 86, 142, 255].repeat((l * h) as usize);
         if let Some(z) = carre {
             // Un motif sans répétition : la recherche par voisinage a de quoi s'accrocher.
@@ -30,10 +30,10 @@ mod tests {
         }
         ImageRvba::new(l, h, p).unwrap()
     }
-    fn source(image: &ImageRvba) -> Source {
+    pub fn source(image: &ImageRvba) -> Source {
         Source::png(&ccraft_coeur::encoder_png(image).unwrap()).unwrap()
     }
-    fn titre(texte: &str) -> Option<Contenu> {
+    pub fn titre(texte: &str) -> Option<Contenu> {
         Some(Contenu {
             texte: texte.into(),
             confirme: true,
@@ -41,7 +41,7 @@ mod tests {
         })
     }
     impl Table {
-        fn avec(captures: usize) -> Self {
+        pub fn avec(captures: usize) -> Self {
             let ctx = egui::Context::default();
             apparence::installer(&ctx);
             let c = Partage::depuis(Err("pas de configuration".into()));
@@ -71,7 +71,7 @@ mod tests {
                 cadres: vec![],
             }
         }
-        fn passe(&mut self, evenements: Vec<egui::Event>) {
+        pub fn passe(&mut self, evenements: Vec<egui::Event>) {
             let entree = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1600., 1400.))),
                 events: evenements,
@@ -106,13 +106,13 @@ mod tests {
                 }
             }
         }
-        fn montre(&self, morceau: &str) -> bool {
+        pub fn montre(&self, morceau: &str) -> bool {
             self.peints.iter().any(|(t, _)| t.contains(morceau))
         }
-        fn textes(&self) -> Vec<&str> {
+        pub fn textes(&self) -> Vec<&str> {
             self.peints.iter().map(|(t, _)| t.as_str()).collect()
         }
-        fn poser(&mut self, points: &[Pos2]) {
+        pub fn poser(&mut self, points: &[Pos2]) {
             let bouton = |pos, pressed| egui::Event::PointerButton {
                 pos,
                 button: egui::PointerButton::Primary,
@@ -129,7 +129,7 @@ mod tests {
             self.passe(vec![]);
         }
         /// Clique le texte qui vaut exactement `texte`, ou l'un d'eux par son rang.
-        fn cliquer(&mut self, texte: &str) {
+        pub fn cliquer(&mut self, texte: &str) {
             self.cliquer_le(texte, 0);
         }
         fn cliquer_le(&mut self, texte: &str, rang: usize) {
@@ -169,7 +169,7 @@ mod tests {
                 .map(|((_, id), z)| (id, z))
                 .collect()
         }
-        fn valider(&mut self) {
+        pub fn valider(&mut self) {
             let s = &mut self.a.projet.actuel;
             for k in s.cles() {
                 s.approuver(&k, &self.a.images, true).unwrap();
@@ -184,7 +184,7 @@ mod tests {
             };
             s.cles().into_iter().filter(porte).collect()
         }
-        fn valides(&self) -> usize {
+        pub fn valides(&self) -> usize {
             let s = &self.a.projet.actuel;
             let v = |k: &Cle| s.rendre(k, &self.a.images).unwrap().valide;
             s.cles().iter().filter(|k| v(k)).count()

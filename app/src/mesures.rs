@@ -12,7 +12,9 @@ use crate::{
     formulaire::{Decimales, a_la_virgule},
     langue::tr,
 };
-use ccraft_coeur::{Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*};
+use ccraft_coeur::{
+    Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*, studio::projet_du_studio,
+};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 use std::sync::Arc;
 type Tuiles = Vec<(Rect, egui::TextureHandle)>;
@@ -160,10 +162,10 @@ impl Inspecteur {
                 break;
             }
         }
+        // Le même nom que dans le Studio : deux projets accentués ne se confondent pas.
         let projet = c
             .projet()
-            .filter(|s| identifiant(s))
-            .unwrap_or_else(|| "local".into());
+            .map_or_else(|| "local".into(), |n| projet_du_studio(&n));
         Some(Self {
             vue: Vue {
                 doc: d.clone(),

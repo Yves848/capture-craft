@@ -84,6 +84,7 @@ fn les_passages_se_copient_dans_l_ordre_choisi_sans_celui_qu_on_retire() {
     use crate::composants::banc::Fenetre;
     let t = &tr().extraction;
     let c = Partage::depuis(Ok(std::env::temp_dir().join("extraits/c.json")));
+    let copie = |a: &Atelier| a.reunis().lines().map(str::to_owned).collect::<Vec<_>>();
     let mut a = atelier(3);
     let mut f = Fenetre::nouvelle();
     for source in 0..3 {
@@ -91,14 +92,14 @@ fn les_passages_se_copient_dans_l_ordre_choisi_sans_celui_qu_on_retire() {
         a.zone = Some(a.fiches[source].page.as_ref().unwrap().zone);
         f.cliquer(t.extraire_zone, |ui| a.extraits(ui, &c));
     }
-    assert_eq!(a.reunis(), "48Z00\n48Z01\n48Z02");
+    assert_eq!(copie(&a), ["48Z00", "48Z01", "48Z02"]);
     // La dernière monte d'un rang, puis la première part.
     f.cliquer_le(2, t.monter, |ui| a.extraits(ui, &c));
-    assert_eq!(a.reunis(), "48Z00\n48Z02\n48Z01");
+    assert_eq!(copie(&a), ["48Z00", "48Z02", "48Z01"]);
     f.cliquer_le(0, t.retirer, |ui| a.extraits(ui, &c));
-    assert_eq!(a.reunis(), "48Z02\n48Z01");
+    assert_eq!(copie(&a), ["48Z02", "48Z01"]);
     f.cliquer_le(0, t.descendre, |ui| a.extraits(ui, &c));
-    assert_eq!(a.reunis(), "48Z01\n48Z02");
+    assert_eq!(copie(&a), ["48Z01", "48Z02"]);
 }
 #[test]
 fn doublons_et_reprise_sans_nouvelle_lecture() {

@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Studio** : l’onglet Charte range les modèles de chaque projet, avec vignette, nom et
+  catégorie. Ils se renomment, se dupliquent, se modifient et donnent une nouvelle
+  composition. Modifier un modèle ne change pas les visuels déjà validés
+  ([manuel](docs/studio.md#modèles-du-projet), #147).
+
 ### Corrigé
 
 - **Pièce jointe pour Jira** : la description s’affiche telle que saisie. Avant,
@@ -114,6 +121,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   étaient écrits en bleu sur bleu (#119, #124).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
+- **Studio** et **Mesurer** : deux projets dont le nom porte une espace ou un accent ne se
+  confondent plus (#147).
 
 ## [1.0.2] — 2026-12-23
 

@@ -87,6 +87,13 @@ plusieurs tickets d'un coup. Même façon de répondre : « PC : 12 bon ».
 22. **L'éditeur au clavier.** `Ctrl+K` ou `⌘K`, tape « grouper », `Entrée` ; puis `F10`, `Échap`.
     Ferme et relance : le panneau Objets est resté à sa place. (#160 à #167)
 
+23. **Le profil Confidentiel.** Choisis-le, capture, masque un nom, copie, colle, glisse. Tout part ;
+    la bibliothèque n'a rien gardé. (#92 à #96, #140)
+24. **Mesurer et présenter.** Pendant la sélection, `C` copie la couleur visée et `M` mesure. Puis
+    le Studio, avec `essai/studio.json` : exporte ses images. (#136 à #150)
+25. **La bibliothèque.** Modifie une image hors de l'outil, reviens : la vignette suit. Mets une
+    capture à la corbeille, restaure-la. (#10, #151 à #159)
+
 ## Préparer, une fois
 
 **macOS** — rien à débloquer si la version a été déposée sur le Mac. Deux réglages :

@@ -319,19 +319,7 @@ impl Atelier {
         match choix {
             Fichier::Ouvrir => {
                 let (p, racine) = disque::ouvrir(f)?;
-                self.projet = p;
-                self.racine = racine;
-                self.fichier = f.canonicalize().ok();
-                self.parentes = None;
-                self.page = 0;
-                self.format = 0;
-                self.langue = 0;
-                self.debut = None;
-                self.selection.clear();
-                self.actualiser();
-                self.fermer = false;
-                self.modifie = false;
-                self.avis = None;
+                self.installer(p, racine, f.canonicalize().ok());
                 return Ok(());
             }
             Fichier::Sauver | Fichier::Ressources | Fichier::Modele => {

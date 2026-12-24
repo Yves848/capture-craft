@@ -26,7 +26,7 @@ fn horloge() -> u64 {
         .as_secs()
 }
 const DOSSIER: &str = ".classement";
-fn dossier(r: &Path) -> Resultat<PathBuf> {
+pub(crate) fn dossier(r: &Path) -> Resultat<PathBuf> {
     let d = r.join(DOSSIER);
     match fs::symlink_metadata(&d) {
         Ok(m) if m.is_dir() => Ok(d),
@@ -35,7 +35,7 @@ fn dossier(r: &Path) -> Resultat<PathBuf> {
         Err(e) => Err(e),
     }
 }
-fn preparer(r: &Path) -> Resultat<PathBuf> {
+pub(crate) fn preparer(r: &Path) -> Resultat<PathBuf> {
     let d = dossier(r)?;
     let mut b = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -76,7 +76,7 @@ impl Drop for Verrou {
         let _ = self.0.unlock();
     }
 }
-fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
+pub(crate) fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
     let p = d.join(nom);
     verifier(&p)?;
     let mut o = fs::OpenOptions::new();
@@ -90,7 +90,7 @@ fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
     f.try_lock().map_err(|_| conflit())?;
     Ok(Verrou(f))
 }
-fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
+pub(crate) fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     verifier(p)?;
     let tmp = p.with_extension(format!(
         "{}-{}.tmp",

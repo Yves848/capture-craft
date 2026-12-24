@@ -181,6 +181,13 @@ const DECLAREES: &[(&str, &str, Raison)] = &[
         ),
     ),
     (
+        "studio/modeles.rs",
+        "fiche",
+        Libre(
+            "un modèle vidé de ses images, textes et chemins par modele(). Confidentiel n'en écrit aucun",
+        ),
+    ),
+    (
         "synthese/fichiers.rs",
         "copier",
         Par("synthese/fichiers.rs", "image"),

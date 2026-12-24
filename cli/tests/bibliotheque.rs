@@ -150,3 +150,38 @@ fn un_conflit_nomme_ses_regles() {
     );
     fs::remove_dir_all(r).unwrap();
 }
+
+/// Les modèles du Studio vivent dans `.classement/modeles` (ADR 0082). La commande n'y voit ni
+/// projet, ni capture, ni fichier inconnu : ses rapports restent les mêmes, code compris, et
+/// un classement appliqué n'y touche pas.
+#[test]
+fn les_modeles_du_studio_ne_sont_pas_des_captures() {
+    let r = racine("modeles");
+    let image = ImageRvba::new(12, 9, [9, 2, 3, 255].repeat(12 * 9)).unwrap();
+    poser(&r, "2026-11/a.png", &encoder_png(&image).unwrap());
+    let rapports = || {
+        let v = |verbe: &str| commande(&r, verbe, &[], 0);
+        ["inventaire", "stockage", "doublons", "usages"].map(v)
+    };
+    let avant = rapports();
+    let d = r.join(".classement/modeles/Acme/salons");
+    fs::create_dir_all(&d).unwrap();
+    let studio = fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../essai/studio.json")).unwrap();
+    fs::write(d.join("annonce.json"), &studio).unwrap();
+    fs::write(r.join(".classement/modeles.ecriture"), "").unwrap();
+    assert_eq!(rapports(), avant);
+    let id = avant[0]["resultats"][0]["id"].as_str().unwrap().to_owned();
+    let vers = r.join("vers.json");
+    fs::write(&vers, json!({"projet": "Acme"}).to_string()).unwrap();
+    let classer = ["--id", &id, "--modification", vers.to_str().unwrap()];
+    let plan = commande(&r, "classer", &classer, 0);
+    let mut suite = classer.to_vec();
+    suite.extend(["--appliquer", plan["plan"].as_str().unwrap()]);
+    commande(&r, "classer", &suite, 0);
+    assert!(r.join("Acme/2026-11/a.png").is_file());
+    assert!(fs::read(d.join("annonce.json")).unwrap() == studio);
+    // Le dossier privé ne se lit pas comme une bibliothèque.
+    let dedans = r.join(".classement/modeles/Acme");
+    commande(&dedans, "inventaire", &[], 1);
+    fs::remove_dir_all(r).unwrap();
+}

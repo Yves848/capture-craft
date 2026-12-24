@@ -50,11 +50,42 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
   cinq couleurs : importer une palette plus longue le dit.
 - **Enregistrer sous…** garde le travail privé. Ranger les ressources
   graphiques avec le projet copie ses logos et fonds PNG dans un nouveau
-  dossier. Les captures restent liées. **Créer un modèle sans contenu**
-  retire textes, images, adresses, cibles, approbations et historique.
+  dossier. Les captures restent liées. **Exporter un modèle sans contenu…**
+  écrit dans un fichier la mise en page et la charte, sans textes, images,
+  adresses, cibles, approbations ni historique.
   Seule la police Inter intégrée est disponible. Une substitution demande
   de relire la composition. Le profil Confidentiel interdit l’écriture et
   l’export dans le Studio.
+
+## Modèles du projet
+
+**Charte** liste les modèles rangés pour le projet de la composition, par
+catégorie, chacun avec sa vignette, son nom et sa révision. La vignette
+montre la charte et les emplacements. Elle ne reprend rien de l’exemple.
+
+- **Ranger comme modèle** garde la mise en page et la charte de la composition
+  ouverte, sous un nom et une catégorie facultative. La composition ne change
+  pas. Un nom ne sert qu’une fois par projet, sans tenir compte de la casse ni
+  de la catégorie. Un nom déjà pris se refuse, et rien n’est remplacé.
+- **Nouvelle composition** part du modèle, vide, dans le même projet. Elle en
+  retient le nom et la révision. Ajouter ensuite les captures et les textes.
+- **Modifier** ouvre le modèle. **Enregistrer le modèle** écrit la révision
+  suivante. Les textes et les images d’essai n’y entrent pas. Une composition
+  déjà faite garde sa charte, sa révision et ses validations.
+- **Dupliquer** crée une copie à part, à la révision 1. **Nom et catégorie**
+  renomme ou classe sans changer le contenu.
+- Un modèle changé dans une autre fenêtre se signale. Rien n’est écrit
+  par-dessus. Le rouvrir, ou ranger sa version sous un autre nom.
+- Un fichier abîmé ou écrit par une version plus récente reste dans la liste,
+  tel quel. Les autres modèles restent utilisables.
+- Le profil Confidentiel consulte et utilise les modèles. Il n’en écrit aucun.
+
+Les modèles sont des fichiers `capture-craft/studio` dans le dossier privé de
+la bibliothèque, `.classement/modeles/<projet>/`. Le nom du fichier est celui
+du modèle, et son sous-dossier sa catégorie. Pour retirer un modèle, effacer
+son fichier. Un projet dont le nom porte une espace ou un accent prend dans le
+Studio un nom sans eux, suivi d’une courte empreinte. Voir
+l’[ADR 0082](adr/0082-les-modeles-d-un-projet-se-rangent-a-cote-du-registre-au-f.md).
 
 ## Formats privés
 
