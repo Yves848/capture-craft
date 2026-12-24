@@ -1275,3 +1275,137 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
         *message = None;
     }
 }
+
+/// Le message d'un atelier, au-dessus de ses champs. Vide, il compte encore pour un objet :
+/// egui numérote ce qui suit, et un champ en cours de saisie dont le numéro change perd la
+/// main. C'est ce qui arrivait quand la première lettre tapée effaçait le message.
+pub fn annonce(ui: &mut Ui, message: &str) {
+    if message.is_empty() {
+        ui.skip_ahead_auto_ids(1);
+    } else {
+        ui.label(message);
+    }
+}
+
+/// Une fenêtre simulée, pour les tests qui cliquent et tapent.
+#[cfg(test)]
+pub mod banc {
+    use eframe::egui::{
+        self, Color32, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, Ui, vec2,
+    };
+
+    pub struct Texte {
+        pub texte: String,
+        pub place: Rect,
+        pub couleur: Color32,
+    }
+
+    pub struct Fenetre {
+        ctx: egui::Context,
+        /// Les textes de la dernière passe, et leur place.
+        pub textes: Vec<Texte>,
+        temps: f64,
+    }
+
+    impl Fenetre {
+        pub fn nouvelle() -> Self {
+            let ctx = egui::Context::default();
+            crate::apparence::installer(&ctx);
+            Self {
+                ctx,
+                textes: Vec::new(),
+                temps: 0.0,
+            }
+        }
+
+        pub fn passe<R>(&mut self, events: Vec<Event>, mut contenu: impl FnMut(&mut Ui) -> R) {
+            fn relever(forme: Shape, vers: &mut Vec<Texte>) {
+                match forme {
+                    Shape::Vec(formes) => formes.into_iter().for_each(|f| relever(f, vers)),
+                    Shape::Text(t) => {
+                        let section = t.galley.job.sections.first();
+                        let couleur = section.map_or(t.fallback_color, |s| s.format.color);
+                        let couleur = t.override_text_color.unwrap_or(couleur);
+                        vers.push(Texte {
+                            texte: t.galley.text().to_owned(),
+                            place: t.visual_bounding_rect(),
+                            couleur: if couleur == Color32::PLACEHOLDER {
+                                t.fallback_color
+                            } else {
+                                couleur
+                            },
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            // Un appui de plus de 0,8 s n'est plus un clic.
+            self.temps += 0.1;
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 900.0))),
+                time: Some(self.temps),
+                events,
+                ..Default::default()
+            };
+            let mut sortie = self.ctx.run_ui(entree, |ui| {
+                contenu(ui);
+            });
+            sortie.textures_delta.clear();
+            self.textes.clear();
+            for forme in sortie.shapes {
+                relever(forme.shape, &mut self.textes);
+            }
+        }
+
+        pub fn affiche(&self, texte: &str) -> bool {
+            self.textes.iter().any(|t| t.texte == texte)
+        }
+
+        /// Le texte affiché à la dernière passe.
+        pub fn texte(&self, texte: &str) -> &Texte {
+            let trouve = self.textes.iter().find(|t| t.texte == texte);
+            trouve.unwrap_or_else(|| {
+                let tous: Vec<_> = self.textes.iter().map(|t| &t.texte).collect();
+                panic!("« {texte} » n'est pas dans {tous:?}")
+            })
+        }
+
+        /// Un clic au milieu de `texte`, tel qu'il est affiché.
+        pub fn cliquer<R>(&mut self, texte: &str, mut contenu: impl FnMut(&mut Ui) -> R) {
+            self.passe(vec![], &mut contenu);
+            let pos = self.texte(texte).place.center();
+            self.passe(vec![Event::PointerMoved(pos)], &mut contenu);
+            for pressed in [true, false] {
+                let bouton = Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                self.passe(vec![bouton], &mut contenu);
+            }
+            self.passe(vec![], &mut contenu);
+        }
+
+        pub fn touche<R>(&mut self, key: Key, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for pressed in [true, false] {
+                let touche = Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                };
+                self.passe(vec![touche], &mut contenu);
+            }
+        }
+
+        /// Une lettre par passe, comme au clavier.
+        pub fn taper<R>(&mut self, texte: &str, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for lettre in texte.chars() {
+                self.passe(vec![Event::Text(lettre.into())], &mut contenu);
+            }
+            self.passe(vec![], &mut contenu);
+        }
+    }
+}

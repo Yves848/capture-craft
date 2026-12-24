@@ -159,6 +159,59 @@ fn zone_exclue_masquee_recadree_et_lecture_locale() {
     });
     assert_eq!(r.pour_lecture(&image(2)), Err(Refus::Zone));
 }
+/// Un pourcentage, une barre et une alerte changent ; le titre qui les sépare, non.
+#[test]
+fn chaque_endroit_qui_change_a_son_cadre() {
+    let (l, h) = (400u32, 300u32);
+    let peindre = |zones: &[RectPx]| {
+        let octets = (0..l * h).flat_map(|i| {
+            let (x, y) = (i % l, i / l);
+            let dedans = zones
+                .iter()
+                .any(|r| x >= r.x && x < r.x + r.largeur && y >= r.y && y < r.y + r.hauteur);
+            if dedans { [200, 0, 0, 255] } else { [9; 4] }
+        });
+        ImageRvba::new(l, h, octets.collect()).unwrap()
+    };
+    let r = |x, y, largeur, hauteur| RectPx {
+        x,
+        y,
+        largeur,
+        hauteur,
+    };
+    let regle = Regle::default();
+    let vide = peindre(&[]);
+    let changes = [r(300, 10, 40, 12), r(20, 100, 350, 8), r(20, 220, 180, 50)];
+    let (e, zones) = regle.localiser(&vide, &peindre(&changes)).unwrap();
+    assert_eq!(zones, changes);
+    assert_eq!(e, regle.ecart(&vide, &peindre(&changes)).unwrap());
+    // Deux lettres voisines ne font pas deux endroits.
+    let lettres = peindre(&[r(100, 50, 6, 10), r(110, 50, 6, 10), r(120, 50, 6, 10)]);
+    assert_eq!(
+        regle.localiser(&vide, &lettres).unwrap().1,
+        [r(100, 50, 26, 10)]
+    );
+    assert_eq!(regle.localiser(&vide, &vide).unwrap().1, []);
+    // Un changement ignoré ou masqué n'a pas de cadre.
+    let sans = Regle {
+        ignorees: vec![changes[0]],
+        masques: vec![changes[1]],
+        ..Default::default()
+    };
+    assert_eq!(
+        sans.localiser(&vide, &peindre(&changes)).unwrap().1,
+        [changes[2]]
+    );
+    // Des points partout : quelques cadres, et chaque point dans l'un d'eux.
+    let points: Vec<_> = (0..70).map(|i| r(i % 10 * 40, i / 10 * 40, 1, 1)).collect();
+    let (_, zones) = regle.localiser(&vide, &peindre(&points)).unwrap();
+    assert!((1..=24).contains(&zones.len()), "{zones:?}");
+    assert!(points.iter().all(|p| {
+        zones
+            .iter()
+            .any(|z| z.x <= p.x && p.x < z.x + z.largeur && z.y <= p.y && p.y < z.y + z.hauteur)
+    }));
+}
 #[test]
 fn proportion_pixels_et_seuil_rgb() {
     let mut r = Regle {

@@ -284,15 +284,19 @@ impl Champ {
                 let Some(i) = self.reperer(r) else { continue };
                 let repere = r[i - 1].zone;
                 let suite = &r[i..];
+                // Le blanc au-delà duquel un mot n'appartient plus à la valeur.
+                let blanc = repere.hauteur * 2;
                 let limite = suite
                     .windows(2)
-                    .position(|p| {
-                        p[1].zone.x.saturating_sub(droite(p[0].zone)) > repere.hauteur * 2
-                    })
+                    .position(|p| p[1].zone.x.saturating_sub(droite(p[0].zone)) > blanc)
                     .map_or(suite.len(), |i| i + 1);
                 let mut c = Cellule::structuree(&suite[..limite]);
                 let depart = droite(repere);
-                let fin = c.zone.map_or(page.zone.largeur, droite);
+                // Un masque à cette portée cache la suite de la valeur : la
+                // partie lisible ne doit pas sortir comme une valeur complète.
+                let fin = c
+                    .zone
+                    .map_or(page.zone.largeur, |z| droite(z).saturating_add(blanc + 1));
                 let couloir = RectPx {
                     x: depart,
                     largeur: fin.saturating_sub(depart),

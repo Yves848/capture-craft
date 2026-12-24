@@ -1,14 +1,16 @@
 use super::*;
 use crate::{LigneLue, encoder_png, extraction::Page};
-fn pixels(w: u32, h: u32, mut f: impl FnMut(u32, u32) -> [u8; 4]) -> Prise {
+fn image(w: u32, h: u32, mut f: impl FnMut(u32, u32) -> [u8; 4]) -> ImageRvba {
     let mut octets = vec![];
     for y in 0..h {
         for x in 0..w {
             octets.extend(f(x, y))
         }
     }
-    let i = ImageRvba::new(w, h, octets).unwrap();
-    Prise::png(&encoder_png(&i).unwrap()).unwrap()
+    ImageRvba::new(w, h, octets).unwrap()
+}
+fn pixels(w: u32, h: u32, f: impl FnMut(u32, u32) -> [u8; 4]) -> Prise {
+    Prise::png(&encoder_png(&image(w, h, f)).unwrap()).unwrap()
 }
 fn prise() -> Prise {
     pixels(16, 12, |x, y| [x as u8, y as u8, 17, 255])
@@ -213,6 +215,100 @@ fn suggerer_marges_blancs_et_blocs_sans_rien_appliquer() {
     assert_eq!(a.ajuster(Axe::Lignes, 26, 4), 25);
     assert_eq!(a.ajuster(Axe::Lignes, 26, 0), 26);
 }
+/// Quatre lignes de tableau de même modèle, dont la troisième porte un autre
+/// chiffre, puis un signe isolé dans le blanc. Le détail ne fait que quatre
+/// pixels de large : il doit compter où qu'il tombe, et quelle que soit la
+/// largeur de la capture.
+#[test]
+fn ne_proposer_que_des_bandes_vides_ou_repetees_au_pixel_pres() {
+    let mut fausses = vec![];
+    for largeur in [1920, 3840] {
+        for detail in (101..117).step_by(3) {
+            let trait_ = |x: u32, debut: u32, n: u32| (debut..debut + n).contains(&x);
+            let i = image(largeur, 260, |x, y| {
+                let noir = match y {
+                    20..140 => {
+                        let (rang, dy) = ((y - 20) / 30, (y - 20) % 30);
+                        // Le libellé, commun aux quatre lignes, puis le chiffre.
+                        (4..18).contains(&dy) && (trait_(x, 20, 60) && (x * 7 + dy * dy) % 23 < 9)
+                            || rang == 2 && (6..9).contains(&dy) && trait_(x, detail, 4)
+                    }
+                    200..212 => trait_(x, detail, 4),
+                    _ => false,
+                };
+                if noir { [20, 20, 20, 255] } else { [255; 4] }
+            });
+            let source = Source {
+                image: i,
+                masques: vec![],
+                empreinte: String::new(),
+            };
+            let ligne = |k: u32| {
+                let n = largeur as usize * 4;
+                &source.image.octets()[k as usize * n..][..n]
+            };
+            let mut vides = 0;
+            for s in Analyse::lire(&source, None).propositions {
+                if s.bande.axe != Axe::Lignes {
+                    continue;
+                }
+                let b = s.bande.debut..s.bande.fin;
+                let juste = if s.nature == Nature::Repetition {
+                    (1..=s.bande.debut).any(|pas| b.clone().all(|k| ligne(k) == ligne(k - pas)))
+                } else {
+                    vides += 1;
+                    b.clone().all(|k| ligne(k).iter().all(|c| *c == 255))
+                };
+                if !juste {
+                    fausses.push(format!(
+                        "{largeur} px, détail à {detail} : {:?} {b:?}",
+                        s.nature
+                    ));
+                }
+            }
+            assert!(vides > 0, "les blancs restent proposés");
+        }
+    }
+    assert!(
+        fausses.is_empty(),
+        "{} fausses :\n{}",
+        fausses.len(),
+        fausses.join("\n")
+    );
+}
+/// Les colonnes se lisent autrement que les lignes, pour rester dans l'ordre
+/// de la mémoire : la même image couchée doit donner les mêmes bandes.
+#[test]
+fn une_image_couchee_donne_les_memes_propositions() {
+    let dessin = |x: u32, y: u32| {
+        if (30..90).contains(&y) && (40..300).contains(&x) && (x * 7 + (y % 15).pow(2)) % 23 < 9 {
+            [20, 20, 20, 255]
+        } else {
+            [255; 4]
+        }
+    };
+    let bandes = |image: ImageRvba, couchee: bool| {
+        let source = Source {
+            image,
+            masques: vec![],
+            empreinte: String::new(),
+        };
+        let mut v: Vec<_> = Analyse::lire(&source, None)
+            .propositions
+            .iter()
+            .map(|s| {
+                let b = s.bande;
+                let lignes = (b.axe == Axe::Lignes) != couchee;
+                (lignes, b.debut, b.fin, format!("{:?}", s.nature))
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let droite = bandes(image(420, 160, dessin), false);
+    assert!(droite.len() >= 5, "{droite:?}");
+    assert_eq!(droite, bandes(image(160, 420, |x, y| dessin(y, x)), true));
+}
 #[test]
 fn contexte_regroupe_alertes_et_preserve_les_reperes_du_tableau() {
     let p = pixels(120, 180, |_, _| [255; 4]);
@@ -244,5 +340,68 @@ fn contexte_regroupe_alertes_et_preserve_les_reperes_du_tableau() {
     assert_eq!(
         Analyse::lire(&p.source, Some(&page)).ajuster(Axe::Lignes, 30, 7),
         24
+    );
+}
+/// Une ligne d'alerte que l'extrait oublie disparaît de la preuve.
+#[test]
+fn les_alertes_d_un_journal_sous_toutes_leurs_formes() {
+    let source = Source {
+        image: image(700, 20, |_, _| [255; 4]),
+        masques: vec![],
+        empreinte: String::new(),
+    };
+    let reperee = |texte: &str| {
+        let page = Page::lire(
+            &source,
+            vec![LigneLue {
+                texte: texte.into(),
+                cadre: [0., 0., 600., 12.],
+                mots: vec![],
+            }],
+        );
+        !journal(&page, 0).is_empty()
+    };
+    let alertes = [
+        "10:00:01 ERROR refus",
+        "Errors",
+        "errors: 3",
+        "SEVERE: arrêt du service",
+        "10:00:01 [crit] 812#0: accept() failed",
+        "3 Warnings",
+        "Avertissements",
+        "ÉCHEC du paiement",
+        "ECHEC DU PAIEMENT",
+        "Le paiement a échoué",
+        "2 tâches échouées",
+        "java.lang.NullPointerException",
+        "java.io.IOException: refus",
+        "TypeError: x is undefined",
+        "AVERTISSEMENT disque",
+        "2 erreurs",
+        "Fatal error",
+        "task failed",
+        "thread 'main' panicked at src/main.rs:12",
+        "npm ERR! code E404",
+        "on_error",
+    ];
+    let ordinaires = [
+        "10:00:01 INFO Démarrage",
+        "DEBUG connexion ouverte",
+        "TRACE requête 12",
+        "Compte-rendu du critère 3",
+        "critique littéraire",
+        "Mirror synchronisé",
+        "journal de terreur",
+        "warm start",
+        "berrichon",
+        "GET /commandes 200",
+        "Progression 100 %",
+        "at pay (/app/pay.js:40:9)",
+    ];
+    let oubliees: Vec<_> = alertes.iter().filter(|s| !reperee(s)).collect();
+    let en_trop: Vec<_> = ordinaires.iter().filter(|s| reperee(s)).collect();
+    assert!(
+        oubliees.is_empty() && en_trop.is_empty(),
+        "oubliées {oubliees:?}, en trop {en_trop:?}"
     );
 }

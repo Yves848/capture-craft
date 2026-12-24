@@ -16,7 +16,9 @@ use crate::{
     plateforme,
     selection::{DerniereZone, verrou},
 };
-use ccraft_coeur::{ImageRvba, RectPx, empreinte_sha256, recette::*};
+use ccraft_coeur::{
+    ImageRvba, RectPx, diffusion::Cible as Destination, empreinte_sha256, recette::*,
+};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use preuves::Suivi;
 pub(crate) use preuves::dossier_neuf;
@@ -105,6 +107,7 @@ pub struct Atelier {
     message: String,
     demande: bool,
     date: String,
+    destination: Destination,
     derniere_cible: Option<Cible>,
     pub cible_demandee: Option<Cible>,
     derniere: Option<DerniereZone>,
@@ -144,6 +147,7 @@ impl Atelier {
             message: String::new(),
             demande: false,
             date: String::new(),
+            destination: Destination::GitLab,
             derniere_cible: None,
             cible_demandee: None,
             derniere: None,

@@ -395,11 +395,7 @@ impl Presentation {
             .clicked()
             {
                 self.fenetres = Atelier::lister();
-                self.message = if self.fenetres.is_empty() {
-                    tr().instant.perdu.into()
-                } else {
-                    String::new()
-                };
+                self.message = Atelier::constat(&self.fenetres, ciblee::refus());
             }
             if ui.button(t.essai).clicked()
                 && let Err(e) = self.simuler()
@@ -640,6 +636,7 @@ impl Presentation {
     }
     fn contenu(&mut self, ui: &mut egui::Ui, c: &Partage, ms: u64) -> Suite {
         let t = &tr().direct;
+        ui.visuals_mut().selection.stroke.color = crate::apparence::jetons().sur_accent;
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);

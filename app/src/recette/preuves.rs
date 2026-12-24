@@ -1,6 +1,6 @@
 use super::*;
 use crate::disque;
-use ccraft_coeur::encoder_png;
+use ccraft_coeur::{diffusion::ligne_jira, encoder_png};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 use std::fs;
@@ -15,9 +15,12 @@ fn maintenant() -> String {
         .to_string()
 }
 
-/// Un nouveau répertoire privé, jamais de fichier remplacé dans un ancien rapport.
+/// Un nouveau répertoire privé, jamais de fichier remplacé dans un ancien rapport. Quand le
+/// système refuse, `refus` le dit dans la langue de l'interface ; la raison que `remplir`
+/// donne lui-même passe telle quelle.
 pub(crate) fn dossier_neuf(
     d: &Path,
+    refus: &str,
     remplir: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let mut constructeur = fs::DirBuilder::new();
@@ -28,10 +31,14 @@ pub(crate) fn dossier_neuf(
     }
     #[cfg(not(unix))]
     let _ = &mut constructeur;
-    constructeur.create(d).map_err(erreur)?;
+    let dire = |e: std::io::Error| {
+        e.get_ref()
+            .map_or_else(|| refus.into(), ToString::to_string)
+    };
+    constructeur.create(d).map_err(dire)?;
     if let Err(e) = remplir(d) {
         let _ = fs::remove_dir_all(d);
-        return Err(erreur(e));
+        return Err(dire(e));
     }
     Ok(())
 }
@@ -136,10 +143,18 @@ fn mesures(m: &Mesure, d: [i32; 2], echelle: f64) -> Vec<String> {
     }
     lignes
 }
-fn ticket(r: &Revue, p: &Plan, date: &str) -> String {
+/// Jira lit « # » comme une liste et « [0, 24] » comme un lien : son brouillon
+/// prend la notation de Jira, comme celui d'une pièce jointe.
+fn ticket(r: &Revue, p: &Plan, date: &str, destination: Destination) -> String {
     let t = &tr().recette;
     let b = &r.bilan;
-    let mut s = format!("## {} — {}\n\n", t.controle, verdict(b.etat));
+    let jira = destination == Destination::Jira;
+    let [titre, regle] = if jira { ["h2.", "h3."] } else { ["##", "###"] };
+    let texte = |s: String| if jira { ligne_jira(&s) } else { s };
+    let mut s = format!(
+        "{titre} {}\n\n",
+        texte(format!("{} — {}", t.controle, verdict(b.etat)))
+    );
     for (nom, v) in [
         (t.contexte[0], std::env::consts::OS.to_owned()),
         (t.contexte[1], date.to_owned()),
@@ -150,29 +165,29 @@ fn ticket(r: &Revue, p: &Plan, date: &str) -> String {
         (t.translation, format!("{:?} px", b.translation)),
         (t.mesure[6], cadre(b.comparable)),
     ] {
-        let _ = writeln!(s, "- {nom} · {v}");
+        let _ = writeln!(s, "- {}", texte(format!("{nom} · {v}")));
     }
     if let Some(ab) = b.reperes {
         for (nom, p) in ["A", "B"].into_iter().zip(ab) {
-            let _ = writeln!(s, "- {nom} {p:?}");
+            let _ = writeln!(s, "- {}", texte(format!("{nom} {p:?}")));
         }
     }
     for (n, m) in b.mesures.iter().enumerate() {
-        let _ = writeln!(
-            s,
-            "\n### {} {} · {} · {} (±{})",
+        let ligne = format!(
+            "{} {} · {} · {} (±{})",
             t.contexte[2],
             n + 1,
             t.types[m.zone.regle as usize],
             verdict(m.etat),
             m.zone.tolerance
         );
+        let _ = writeln!(s, "\n{regle} {}", texte(ligne));
         for ligne in mesures(m, b.translation, p.echelles[0]) {
-            let _ = writeln!(s, "- {ligne}");
+            let _ = writeln!(s, "- {}", texte(ligne));
         }
     }
     if b.mesures.is_empty() {
-        s.push_str(t.rien)
+        s.push_str(&texte(t.rien.into()))
     }
     s
 }
@@ -208,17 +223,22 @@ impl Atelier {
             observation: empreinte_sha256(&b),
         };
         let json = serde_json::to_vec_pretty(&meta).map_err(erreur)?;
-        let texte = ticket(r, &self.plan, &self.date);
+        let texte = ticket(r, &self.plan, &self.date, self.destination);
+        let brouillon = if self.destination == Destination::Jira {
+            "ticket.txt"
+        } else {
+            "ticket.md"
+        };
         let d = dossier.join(format!("recette-{}", maintenant()));
         if self.generation != c.generation() {
             return Err(tr().recette.perime.into());
         }
-        dossier_neuf(&d, |dir| {
+        dossier_neuf(&d, tr().instant.destination, |dir| {
             for (nom, octets) in [
                 ("reference.png", a.as_slice()),
                 ("observation.png", &b),
                 ("ecarts.png", &preuve),
-                ("ticket.md", texte.as_bytes()),
+                (brouillon, texte.as_bytes()),
                 ("controle.json", &json),
             ] {
                 disque::ecrire(&dir.join(nom), octets)?;
@@ -290,11 +310,20 @@ impl Atelier {
             ui.separator();
             ui.label(t.alerte);
             ui.horizontal_wrapped(|ui| {
+                ui.label(tr().diffusion.cible);
+                for d in [Destination::GitLab, Destination::GitHub, Destination::Jira] {
+                    ui.selectable_value(&mut self.destination, d, d.nom());
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(t.ticket).clicked() {
                     self.message = self
                         .autoriser(c)
                         .and_then(|r| {
-                            plateforme::copier_texte(&ctx, &ticket(r, &self.plan, &self.date))
+                            plateforme::copier_texte(
+                                &ctx,
+                                &ticket(r, &self.plan, &self.date, self.destination),
+                            )
                         })
                         .map_or_else(|e| e, |_| t.copie.into());
                 }
@@ -400,6 +429,43 @@ mod tests {
         );
         fs::remove_dir_all(d).unwrap();
     }
+    /// Jira lit « ## » comme une liste numérotée et « [0, 24] » comme un lien.
+    #[test]
+    fn le_ticket_s_ecrit_dans_la_notation_de_sa_destination() {
+        let (d, c, mut a) = essai();
+        calculer(&mut a);
+        let texte = |cible| ticket(a.revue.as_ref().unwrap(), &a.plan, "2026", cible);
+        let titres = |t: &str, n2: &str, n3: &str| {
+            let n = |debut: &str| t.lines().filter(|l| l.starts_with(debut)).count();
+            (n(n2), n(n3), n("- ") > 8)
+        };
+        for cible in [Destination::GitLab, Destination::GitHub] {
+            let t = texte(cible);
+            assert_eq!(titres(&t, "## ", "### "), (1, 1, true), "{t}");
+            assert!(t.contains("[0, 24] px"), "{t}");
+        }
+        let t = texte(Destination::Jira);
+        assert_eq!(titres(&t, "h2. ", "h3. "), (1, 1, true), "{t}");
+        assert!(!t.contains('#'), "{t}");
+        assert!(t.contains(r"\[0, 24] px"), "{t}");
+        assert_eq!(t.matches('[').count(), t.matches(r"\[").count(), "{t}");
+        // Le fichier du dossier suit la même destination.
+        for (cible, nom, absent) in [
+            (Destination::Jira, "ticket.txt", "ticket.md"),
+            (Destination::GitHub, "ticket.md", "ticket.txt"),
+        ] {
+            a.destination = cible;
+            let dossier = a.exporter(&c, &d).unwrap();
+            let ecrit = fs::read_to_string(dossier.join(nom)).unwrap();
+            assert_eq!(
+                ecrit.starts_with("h2. "),
+                cible == Destination::Jira,
+                "{ecrit}"
+            );
+            assert!(!dossier.join(absent).exists());
+        }
+        fs::remove_dir_all(d).unwrap();
+    }
     #[test]
     fn les_deux_prises_du_rapport_cachent_les_informations_privees() {
         let (d, c, mut a) = essai();
@@ -470,16 +536,18 @@ mod tests {
     #[test]
     fn echec_sans_rapport_partiel_ni_remplacement() {
         let dir = std::env::temp_dir().join(format!("recette-{}", maintenant()));
-        assert!(
-            dossier_neuf(&dir, |p| {
-                fs::write(p.join("a"), b"a")?;
-                Err(std::io::Error::other("x"))
-            })
-            .is_err()
-        );
+        let raison = dossier_neuf(&dir, "refus", |p| {
+            fs::write(p.join("a"), b"a")?;
+            Err(std::io::Error::other("x"))
+        });
+        assert_eq!(raison, Err("x".into()));
         assert!(!dir.exists());
-        dossier_neuf(&dir, |p| fs::write(p.join("a"), b"a")).unwrap();
-        assert!(dossier_neuf(&dir, |_| Ok(())).is_err());
+        let refus = dossier_neuf(&dir, "refus", |p| fs::write(p.join("absent/a"), b"a"));
+        assert_eq!(refus, Err("refus".into()));
+        assert!(!dir.exists());
+        dossier_neuf(&dir, "refus", |p| fs::write(p.join("a"), b"a")).unwrap();
+        let refus = dossier_neuf(&dir, "refus", |_| Ok(()));
+        assert_eq!(refus, Err("refus".into()));
         assert_eq!(fs::read(dir.join("a")).unwrap(), b"a");
         fs::remove_dir_all(dir).unwrap()
     }

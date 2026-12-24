@@ -398,11 +398,11 @@ impl Demo {
             let img = &l.animation.images[0];
             ui.heading(t.relu);
             ui.label(format!(
-                "{} · {} × {} · {:.2} {}",
+                "{} · {} × {} · {} {}",
                 self.extension().to_uppercase(),
                 img.largeur(),
                 img.hauteur(),
-                l.animation.octets.len() as f64 / 1048576.,
+                (tr().commun.centiemes)(l.animation.octets.len() as f32 / 1048576.),
                 s.unite
             ));
             ui.label(format!("{} {}", l.animation.octets.len(), t.octets));

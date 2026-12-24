@@ -768,6 +768,8 @@ pub struct Commun {
     pub sans_filigrane: fn(&str) -> String,
     /// Le nombre écrit comme dans cette langue : la virgule du français.
     pub decimal: fn(f32) -> String,
+    /// Le même, à deux décimales : pour ce qui pèse moins d'un dixième.
+    pub centiemes: fn(f32) -> String,
     /// Lit un nombre écrit dans cette langue.
     pub lire_un_decimal: fn(&str) -> Option<f64>,
     /// Le pourcentage d'une échelle : `150 %`.

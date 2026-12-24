@@ -126,6 +126,14 @@ impl Atelier {
         }
         ciblee::lister()
     }
+    /// Ce qui se dit d'une liste qu'on vient d'actualiser.
+    fn constat(fenetres: &[Cible], refus: Option<String>) -> String {
+        if fenetres.is_empty() {
+            refus.unwrap_or_else(|| tr().instant.perdu.into())
+        } else {
+            String::new()
+        }
+    }
     fn choisir(&mut self, i: usize) {
         self.courant = i;
         self.vue.aller = true;

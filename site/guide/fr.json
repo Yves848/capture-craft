@@ -110,7 +110,7 @@
       "etapes": [
         "Dans **Saisir l’instant**, actualisez la liste et sélectionnez une fenêtre. Utilisez **Différé** pour une seule prise après un délai en secondes.",
         "Pour plusieurs prises, choisissez **Rafale** ou **Intervalles**. Réglez le délai initial, le nombre de prises et l’intervalle en millisecondes. Mille millisecondes correspondent à une seconde.",
-        "Cliquez sur **Démarrer**, puis réalisez le geste. Le panneau affiche le nombre de prises. La série s’arrête au nombre demandé. Vous pouvez aussi l’arrêter plus tôt ou l’effacer."
+        "Cliquez sur **Démarrer**, puis réalisez le geste. Le panneau affiche les prises faites sur le nombre demandé. La série s’arrête au nombre demandé. Vous pouvez aussi l’arrêter plus tôt ou l’effacer."
       ],
       "note": "Les prises programmées gardent leurs images jusqu’à la limite de mémoire. En cas de refus, réduisez la taille de la fenêtre ou le nombre de prises. Un changement de fenêtre ou une superposition peut interrompre la série."
     },
@@ -140,7 +140,7 @@
       "intro": "Montrez le déroulement d’un incident dans un ticket ou un guide.",
       "etapes": [
         "Dans **Pellicule**, sélectionnez la prise centrale et cliquez sur **Retenir comme incident**. Dans **Séquence**, relisez **Avant**, **Incident** et **Après**. Pour changer un voisin, choisissez une miniature puis affectez-la à l’étape voulue.",
-        "Activez **Montrer les écarts** pour situer les pixels modifiés. Les horaires indiquent le premier et le dernier échantillon de chaque état. Une seule prise ne permet pas de mesurer sa durée réelle.",
+        "Activez **Montrer les écarts** pour situer les pixels modifiés. Chaque endroit qui change a son cadre. Pour ne suivre qu’un détail, tracez **Zone à observer** autour de lui. Les horaires indiquent le premier et le dernier échantillon de chaque état. Une seule prise ne permet pas de mesurer sa durée réelle.",
         "Choisissez **Masquer** et tracez un rectangle sur les données privées. Il couvre les mêmes coordonnées sur toutes les vues. Si le contenu se déplace, couvrez toutes ses positions. Relisez chaque vue puis cochez la confirmation.",
         "Choisissez **Exporter le ticket** ou **Exporter le guide** et sélectionnez un dossier parent. Ouvrez `ticket-instant/ticket.md` ou `guide-instant/README.md` avec les trois PNG aplatis. Aucun ticket n’est envoyé automatiquement."
       ],
@@ -517,14 +517,14 @@
         "Cliquez sur une cellule pour revoir sa source agrandie. Séparez les cellules fusionnées avant de modifier les colonnes. Corrigez la valeur et cliquez sur **Appliquer**.",
         "Parcourez **Alerte suivante** et écartez les lignes parasites. Contrôlez les totaux dans l’aperçu. Exportez en XLSX pour conserver les fusions, ou en CSV ou TSV pour un échange texte."
       ],
-      "note": "Dans les formats texte, les cases couvertes par une fusion restent vides. Vérifiez les chiffres même en l’absence d’alerte."
+      "note": "Dans les formats texte, les cases couvertes par une fusion restent vides. Vérifiez les chiffres même en l’absence d’alerte. Une cellule coupée par un masque porte une alerte et bloque l’export."
     },
     "donnees": {
       "titre": "Lire du code, des journaux et des liens",
       "intro": "Choisissez la lecture adaptée à une trace d’erreur dans **Extraire**.",
       "etapes": [
         "En **Code**, contrôlez l’indentation estimée, les guillemets et les symboles. Ajustez le langage avant de copier le bloc Markdown.",
-        "Dans **Journaux**, rapprochez heure, niveau, identifiant de corrélation et message. Les lignes sans heure ni niveau prolongent l’entrée précédente.",
+        "Dans **Journaux**, rapprochez heure, niveau, identifiant de corrélation et message. Les lignes sans heure ni niveau en tête prolongent l’entrée précédente.",
         "Dans **Données**, sélectionnez une URL, une adresse IP, un chemin, un UUID, une référence de ticket ou une couleur. Copiez seulement la valeur vérifiée."
       ],
       "note": "L’outil n’exécute pas le code et n’ouvre pas les liens. Retirez les secrets des journaux avant de les transmettre."
@@ -783,7 +783,7 @@
       "titre": "Choisir les règles de contrôle",
       "intro": "Définissez ce qui peut changer dans chaque zone non chevauchante de la référence.",
       "etapes": [
-        "Pour une identité au pixel près, choisissez **Stricte** avec des densités identiques. Pour tolérer un écart de couleur, utilisez **Chromatique** et fixez l’écart maximal par canal RGBA.",
+        "Pour une identité au pixel près, choisissez **Stricte**. Comme **Mobile**, elle demande des densités identiques, sinon le résultat reste **Non vérifié**. Pour tolérer un écart de couleur, utilisez **Chromatique** et fixez l’écart maximal par canal RGBA.",
         "Choisissez **Géométrique** pour contrôler les bords, **Dynamique** pour accepter un contenu variable dans un cadre fixe, **Mobile** pour tolérer un déplacement sans changement de taille ni de contenu.",
         "Écartez une horloge avec **Ignorée**. Couvrez un secret avec **Confidentielle** sur toutes ses positions possibles. Examinez la zone commune et les résultats incertains."
       ],
@@ -793,8 +793,8 @@
       "titre": "Exporter les preuves et rejouer le contrôle",
       "intro": "Joignez au ticket un constat reproductible sans transmettre le projet de travail.",
       "etapes": [
-        "Après vérification, ouvrez **Preuve**. Examinez la référence, l’observation recalée et les écarts. Utilisez **Copier le ticket** pour relire le texte avant envoi.",
-        "Choisissez **Exporter les preuves** dans un nouveau dossier. Contrôlez les trois PNG, `controle.json` et `ticket.md`. **Conserver ce contrôle** en garde un historique local.",
+        "Après vérification, ouvrez **Preuve**. Examinez la référence, l’observation recalée et les écarts. Choisissez la **Destination**, puis utilisez **Copier le ticket** pour relire le texte avant envoi.",
+        "Choisissez **Exporter les preuves** dans un nouveau dossier. Contrôlez les trois PNG, `controle.json` et `ticket.md`, ou `ticket.txt` pour Jira. **Conserver ce contrôle** en garde un historique local.",
         "Rouvrez la même référence. Dans **Résultats**, choisissez **Reprendre ces règles**, puis vérifiez une nouvelle observation pour distinguer correction et régression."
       ],
       "note": "Un changement de prise ou de critères invalide la preuve courante. Rien n’est envoyé automatiquement. Le profil Confidentiel interdit cet atelier."

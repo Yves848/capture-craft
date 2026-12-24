@@ -500,7 +500,7 @@ pub fn sauver(ctx: &egui::Context, c: &Partage, groupe: &str) -> Result<(), Stri
     if d.exists() {
         return Err(tr().recette.existe.into());
     }
-    crate::recette::dossier_neuf(&d, |dir| {
+    crate::recette::dossier_neuf(&d, tr().recette.invalide, |dir| {
         for (n, png) in images.iter().enumerate() {
             crate::disque::ecrire(&dir.join(format!("{n}.png")), png)?
         }

@@ -58,6 +58,15 @@ pub fn lister() -> Vec<Cible> {
         .collect()
 }
 
+/// Pourquoi le système refuse la capture, s'il la refuse : une liste vide ne le dit pas.
+pub fn refus() -> Option<String> {
+    if factice() {
+        return None;
+    }
+    let autorisation = super::du_systeme(false).autorisation();
+    (!autorisation.accordee).then_some(autorisation.detail)
+}
+
 fn visible(cible: &Cible, pile: &[Cible]) -> bool {
     let mut memes = pile.iter().enumerate().filter(|(_, c)| c.id == cible.id);
     let Some((i, actuelle)) = memes.next() else {

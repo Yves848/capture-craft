@@ -1,7 +1,7 @@
 //! L’atelier est temporaire. Le projet privé, le lecteur et le compte rendu
 //! ont chacun une destination explicite. Aucun original n’est conservé ici.
 use crate::{
-    composants::bouton_principal,
+    composants::{annonce, bouton_principal},
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
     langue::{Langue, courante, tr},
@@ -194,9 +194,7 @@ impl Atelier {
             if self.generation != c.generation() {
                 ui.label(t.generation);
             }
-            if !s.message.is_empty() {
-                ui.label(&s.message);
-            }
+            annonce(ui, &s.message);
             if s.onglet == Onglet::Retours {
                 s.filtres(ui, d)
             } else {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::composants::banc::Fenetre;
 use std::fs;
 struct Essai(std::path::PathBuf);
 impl Essai {
@@ -55,7 +56,8 @@ fn un_masque_pour_trois_vues_et_aucune_donnee_ocr_dans_les_sorties() {
         (Sortie::Guide, "guide-instant", "README.md"),
     ] {
         a.executer(&c, choix, &d.0).unwrap();
-        assert!(a.executer(&c, choix, &d.0).is_err());
+        let refus = a.executer(&c, choix, &d.0).unwrap_err();
+        assert_eq!(refus, tr().instant.destination);
         let repertoire = d.0.join(nom);
         let texte = fs::read_to_string(repertoire.join(md)).unwrap();
         assert!(!texte.contains("secret") && !texte.contains(tr().instant.archive));
@@ -143,4 +145,57 @@ fn la_regle_livree_detecte_l_alerte_et_protege_le_nom_sur_les_cinq_vues() {
         assert_eq!(rendu.pixel(54, 100), [21, 26, 42, 255]);
         assert_eq!(rendu.pixel(52, 151), v.image.pixel(52, 151));
     }
+}
+
+/// La première lettre efface le message affiché au-dessus. Le champ ne doit
+/// pas y perdre la main, ni pour un texte ni pour une valeur.
+#[test]
+fn la_saisie_d_une_regle_survit_au_message_qui_s_efface() {
+    let (_d, c, mut a) = Essai::de("saisie");
+    let t = &tr().instant;
+    let mut f = Fenetre::nouvelle();
+    a.regle.critere = Critere::Texte;
+    a.message = t.aucune.into();
+    f.cliquer(t.lecture, |ui| a.afficher(ui, &c));
+    assert_eq!(a.message, t.aucune, "le clic seul n'efface rien");
+    f.taper("perdue", |ui| a.afficher(ui, &c));
+    assert_eq!(a.regle.texte, "perdue");
+    assert!(a.message.is_empty());
+
+    a.regle = Regle {
+        critere: Critere::Couleur,
+        couleur: [11, 12, 13],
+        tolerance: 14,
+        pour_mille: 15,
+        maintien_ms: 16,
+        ..a.regle.clone()
+    };
+    for (affiche, lire) in [
+        ("11", (|r| r.couleur[0].into()) as fn(&Regle) -> u64),
+        ("14", |r| r.tolerance.into()),
+        ("15", |r| r.pour_mille.into()),
+        ("16", |r| r.maintien_ms),
+    ] {
+        a.message = t.aucune.into();
+        f.cliquer(affiche, |ui| a.afficher(ui, &c));
+        f.taper("123", |ui| a.afficher(ui, &c));
+        assert_eq!(lire(&a.regle), 123, "{affiche}");
+        assert!(a.message.is_empty());
+    }
+}
+/// Sans autorisation, aucune fenêtre ne se liste : la raison du système passe avant
+/// « indisponible ou modifiée », qui ferait chercher une fenêtre perdue.
+#[test]
+fn une_liste_vide_dit_pourquoi_quand_la_capture_est_refusee() {
+    let detail = tr().capture.ecran_non_autorise;
+    assert_eq!(Atelier::constat(&[], Some(detail.into())), detail);
+    assert_eq!(Atelier::constat(&[], None), tr().instant.perdu);
+    let fenetre = Cible {
+        id: "1".into(),
+        pid: 1,
+        application: String::new(),
+        titre: String::new(),
+        cadre: [0., 0., 10., 10.],
+    };
+    assert_eq!(Atelier::constat(&[fenetre], None), "");
 }

@@ -138,6 +138,10 @@ fn description(s: &str, arret: &str, echapper: impl Fn(&str, bool) -> String) ->
     ajouter(&mut sortie, &s[debut..], debut == 0);
     sortie
 }
+/// Une ligne que Jira affiche telle quelle, pour tout brouillon qui lui est destiné.
+pub fn ligne_jira(s: &str) -> String {
+    description(s, "<>[]{}|*`\"\\$", jira::echapper)
+}
 pub fn ticket(cible: Cible, fichier: &str, alt: &str, complement: bool, en: bool) -> Bilan<String> {
     let alt = alt.trim();
     let image = lien(fichier, alt)?;
@@ -148,7 +152,7 @@ pub fn ticket(cible: Cible, fichier: &str, alt: &str, complement: bool, en: bool
         (false, false) => "Preuve",
     };
     let description = match cible {
-        Cible::Jira => description(alt, "<>[]{}|*`\"\\$", jira::echapper),
+        Cible::Jira => ligne_jira(alt),
         _ => description(alt, "<>[]|*`\"\\$", |s, _| echapper(s, true)),
     };
     let note = if en {

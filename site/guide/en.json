@@ -110,7 +110,7 @@
       "etapes": [
         "In **Catch the moment**, refresh the list and choose a window. Select **Delay** for one shot after a countdown in seconds.",
         "For multiple shots, choose **Burst** or **Intervals**. Set the initial delay, shot count and interval in milliseconds. One thousand milliseconds equal one second.",
-        "Click **Start** and perform the action. The floating panel shows the shot count. Capture stops at the requested count. You can also stop early or clear the sequence."
+        "Click **Start** and perform the action. The floating panel shows shots taken out of the number requested. Capture stops at the requested count. You can also stop early or clear the sequence."
       ],
       "note": "Scheduled captures keep their frames up to the memory limit. If capture stops early, try a smaller window or fewer frames. Changes to the window or an overlap may interrupt capture."
     },
@@ -140,7 +140,7 @@
       "intro": "Show the sequence of events in a ticket or a guide.",
       "etapes": [
         "In **Filmstrip**, select the central frame and click **Set as incident**. In **Sequence**, review **Before**, **Incident** and **After**. To change a neighbour, select a thumbnail and assign it to the relevant step.",
-        "Turn on **Show changes** to locate changed pixels. Timestamps mark the first and last samples of each state. A single shot cannot establish the true duration.",
+        "Turn on **Show changes** to locate changed pixels. Each place that changes has its own frame. To follow a single detail, draw a **Watch area** around it. Timestamps mark the first and last samples of each state. A single shot cannot establish the true duration.",
         "Select **Mask** and drag over private data. The same coordinates are covered in every frame. If content moves, cover every location. Review each frame and tick the confirmation box.",
         "Choose **Export ticket** or **Export guide** and select a parent folder. Open `ticket-instant/ticket.md` or `guide-instant/README.md` beside the three flattened PNGs. No ticket is sent automatically."
       ],
@@ -517,14 +517,14 @@
         "Click a cell to inspect its magnified source. Split merged cells before changing columns. Correct the value and apply.",
         "Go through the warnings and exclude stray rows. Check totals in the preview. Export to XLSX to keep merged cells or use CSV or TSV for text exchange."
       ],
-      "note": "In text formats, cells covered by a merge stay blank. Verify numbers even if there is no warning."
+      "note": "In text formats, cells covered by a merge stay blank. Verify numbers even if there is no warning. A cell cut by a mask carries a warning and blocks the export."
     },
     "donnees": {
       "titre": "Read code, logs and links",
       "intro": "Choose the right view for an error trace in **Extract**.",
       "etapes": [
         "In **Code**, check estimated indentation, quotes and symbols. Adjust the language before copying the Markdown block.",
-        "In **Logs**, match the timestamp, level, correlation ID and message. Lines without time or level continue the preceding entry.",
+        "In **Logs**, match the timestamp, level, correlation ID and message. Lines that do not start with a time or level continue the preceding entry.",
         "In **Data**, select a URL, IP address, path, UUID, ticket reference or colour. Copy only the verified value."
       ],
       "note": "The tool does not run code or open links. Remove secrets from logs before forwarding them."
@@ -783,7 +783,7 @@
       "titre": "Choose review rules",
       "intro": "Decide what may change in each non-overlapping region of the reference.",
       "etapes": [
-        "For pixel equality, use the strict rule with identical densities. For a colour tolerance, choose the chromatic rule and set a maximum difference per RGBA channel.",
+        "For pixel equality, use the strict rule. Like the mobile rule, it needs identical densities, otherwise the result stays **Not verified**. For a colour tolerance, choose the chromatic rule and set a maximum difference per RGBA channel.",
         "Choose geometric to check edges, dynamic for variable content in a fixed frame, or mobile to allow movement without changing size or content.",
         "Ignore a clock. Use a confidential region over every possible location of a secret. Inspect the common area and uncertain results."
       ],
@@ -793,8 +793,8 @@
       "titre": "Export evidence and replay a check",
       "intro": "Attach a reproducible finding to a ticket while keeping the working project private.",
       "etapes": [
-        "After checking, open the evidence view. Inspect the reference, aligned observation and differences. Copy the ticket and review the text before sending.",
-        "Export evidence to a new folder. Inspect the three PNGs, `controle.json` and `ticket.md`. Save the check to keep a local history.",
+        "After checking, open the evidence view. Inspect the reference, aligned observation and differences. Pick the **Destination**, then copy the ticket and review the text before sending.",
+        "Export evidence to a new folder. Inspect the three PNGs, `controle.json` and `ticket.md`, or `ticket.txt` for Jira. Save the check to keep a local history.",
         "Reopen the same reference. From results, reuse its rules and check a new observation to distinguish a correction from a regression."
       ],
       "note": "Changing the capture or criteria invalidates the current evidence. Nothing is sent automatically. The Confidential profile prevents using this tool."

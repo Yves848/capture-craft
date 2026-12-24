@@ -1,5 +1,5 @@
 use super::*;
-use crate::extraction::{Page, cadre, joindre};
+use crate::extraction::{Page, cadre, grave, joindre};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Nature {
@@ -17,30 +17,33 @@ pub struct Suggestion {
     pub bande: Bande,
 }
 
-/// Un profil borné à 256 échantillons par ligne. Les propositions issues
-/// d'un échantillonnage ne s'appliquent jamais seules.
-fn profil(i: &ImageRvba, a: Axe, k: u32) -> (u64, bool) {
-    let n = if a == Axe::Lignes {
-        i.largeur()
-    } else {
-        i.hauteur()
-    };
-    let mut debut = None;
-    let mut uni = true;
-    let mut h = 0xcbf29ce484222325u64;
-    for j in (0..n).step_by(n.div_ceil(256) as usize) {
-        let px = if a == Axe::Lignes {
-            i.pixel(j, k)
-        } else {
-            i.pixel(k, j)
-        };
-        let c = u32::from_le_bytes(px);
-        if *debut.get_or_insert(c) != c {
-            uni = false
-        }
-        h = (h ^ u64::from(c)).wrapping_mul(0x100000001b3);
+const EMPREINTE: u64 = 0xcbf29ce484222325;
+fn melanger(h: u64, c: u32) -> u64 {
+    (h ^ u64::from(c)).wrapping_mul(0x100000001b3)
+}
+/// L'empreinte de chaque ligne ou colonne, et si elle est d'une seule couleur.
+/// Tous les pixels comptent : un chiffre qui diffère tombe entre deux points
+/// d'un échantillon. L'image se lit dans l'ordre de la mémoire pour les deux
+/// axes, une seule fois.
+fn profils(i: &ImageRvba, axe: Axe) -> Vec<(u64, bool)> {
+    fn pixels(r: &[u8]) -> impl Iterator<Item = u32> {
+        r.as_chunks::<4>().0.iter().map(|&p| u32::from_le_bytes(p))
     }
-    (h, uni)
+    let n = i.largeur() as usize * 4;
+    let mut rangees = i.octets().chunks_exact(n).peekable();
+    if axe == Axe::Lignes {
+        return rangees
+            .map(|r| (pixels(r).fold(EMPREINTE, melanger), r[4..] == r[..n - 4]))
+            .collect();
+    }
+    let premiere: Vec<_> = rangees.peek().map_or(vec![], |r| pixels(r).collect());
+    let mut v = vec![(EMPREINTE, true); premiere.len()];
+    for r in rangees {
+        for ((p, c), haut) in v.iter_mut().zip(pixels(r)).zip(&premiere) {
+            *p = (melanger(p.0, c), p.1 & (c == *haut));
+        }
+    }
+    v
 }
 #[derive(Default)]
 pub struct Analyse {
@@ -52,7 +55,7 @@ impl Analyse {
         let mut r = Self::default();
         for axe in AXES {
             let n = axe.taille(s.zone());
-            let profils = (0..n).map(|k| profil(&s.image, axe, k)).collect::<Vec<_>>();
+            let profils = profils(&s.image, axe);
             let mut k = 0;
             while k < n {
                 let debut = k;
@@ -139,6 +142,30 @@ impl Analyse {
             .unwrap_or(px)
     }
 }
+/// Une ligne à garder : un niveau d'alerte du journal, les mots qui disent un
+/// échec, au pluriel ou sans accent, et les classes comme NullPointerException.
+fn alerte(texte: &str) -> bool {
+    texte
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|mot| {
+            let mot = mot.trim_end_matches('s').replace('é', "e");
+            grave(&mot)
+                || mot.ends_with("error")
+                || mot.ends_with("exception")
+                || matches!(
+                    mot.as_str(),
+                    "erreur"
+                        | "avertissement"
+                        | "echec"
+                        | "echoue"
+                        | "echouee"
+                        | "failed"
+                        | "panic"
+                        | "panicked"
+                )
+        })
+}
 pub fn journal(p: &Page, contexte: usize) -> Vec<Suggestion> {
     let lignes: Vec<_> = p
         .mots
@@ -147,28 +174,7 @@ pub fn journal(p: &Page, contexte: usize) -> Vec<Suggestion> {
         .collect();
     let mut passages = vec![];
     for (i, (_, texte)) in lignes.iter().enumerate() {
-        if texte
-            .to_lowercase()
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|m| {
-                matches!(
-                    m,
-                    "erreur"
-                        | "erreurs"
-                        | "error"
-                        | "err"
-                        | "warn"
-                        | "warning"
-                        | "avertissement"
-                        | "fatal"
-                        | "panic"
-                        | "exception"
-                        | "échec"
-                        | "failed"
-                        | "critical"
-                )
-            })
-        {
+        if alerte(texte) {
             let a = i.saturating_sub(contexte);
             let b = i.saturating_add(contexte).min(lignes.len() - 1);
             // Séparer deux lignes par le milieu du blanc qui les sépare.
@@ -243,6 +249,22 @@ pub fn tableau(p: &Page) -> Vec<Suggestion> {
     }
     v
 }
+/// L'empreinte d'une ligne pour un modèle, sur 256 points au plus. Elle est
+/// écrite dans les modèles enregistrés : la changer les rendrait introuvables.
 pub(super) fn signature(i: &ImageRvba, axe: Axe, k: u32) -> u64 {
-    profil(i, axe, k).0
+    let n = if axe == Axe::Lignes {
+        i.largeur()
+    } else {
+        i.hauteur()
+    };
+    (0..n)
+        .step_by(n.div_ceil(256) as usize)
+        .map(|j| {
+            u32::from_le_bytes(if axe == Axe::Lignes {
+                i.pixel(j, k)
+            } else {
+                i.pixel(k, j)
+            })
+        })
+        .fold(EMPREINTE, melanger)
 }

@@ -33,6 +33,28 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   capture recadrée.
 - Ancré en bas, le panneau Objets se redimensionne même avec un objet caché ou
   verrouillé (#165).
+- **Données d’exemple** : une personne déjà remplacée l’est aussi sous son
+  identifiant ou avec son nom en premier. Adresses, téléphones et noms belges se
+  relèvent mieux, et le remplacement garde la graisse du texte (#243, #246, #247, #249).
+- **Répercuter une correction** ne réécrit que les mots changés. Une image en note
+  de bas de page est retrouvée, et un fichier encore lié ne se retire plus.
+  `ccraft diffusion actualiser --texte` décrit une image sans texte alternatif
+  (#257, #266, #271, #273).
+- **Faire relire** : une arobase dans un avis ne prévient plus personne, et les
+  flèches parcourent l’image agrandie (#274, #275, #278).
+- **Extraire** : une valeur coupée par un masque demande une relecture au lieu de
+  sortir comme complète. Journaux et Données confondent moins les traces, chemins,
+  tickets et couleurs (#170, #172, #173, #178).
+- Un nombre négatif reste un nombre en CSV et TSV (#179).
+- **Raccourcir** ne propose que des bandes vides ou répétées au pixel près, et
+  reconnaît les alertes au pluriel, sans accent ou en `…Exception` (#196, #198).
+- **Recette graphique** : la règle Mobile exige des densités identiques. Le ticket
+  s’écrit pour GitLab, GitHub ou Jira (#185, #190).
+- **Saisir l’instant** : chaque endroit qui change a son cadre, une série affiche
+  « 2 / 5 », et la saisie continue quand un message s’efface. Une capture refusée ou
+  un dossier déjà pris s’expliquent dans ta langue (#207, #209, #213, #214, #215, #227).
+- **Démo courte** et **Montrer en direct** : le poids s’écrit avec une virgule, et
+  le choix actif se lit (#225, #231).
 
 ## [1.0.2] — 2026-12-23
 

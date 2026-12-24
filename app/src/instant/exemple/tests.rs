@@ -84,7 +84,8 @@ fn les_png_sont_aplatis_numerotes_et_le_dossier_est_exclusif() {
     assert!(s.fichier(&c, g, Action::Png, &d.0).is_err());
     relire(&mut s);
     s.fichier(&c, g, Action::Png, &d.0).unwrap();
-    assert!(s.fichier(&c, g, Action::Png, &d.0).is_err());
+    let refus = s.fichier(&c, g, Action::Png, &d.0).unwrap_err();
+    assert_eq!(refus, tr().instant.destination);
     assert_eq!(fs::read_dir(d.0.join("exemples")).unwrap().count(), 3);
     let p = d.0.join("exemples/exemple-001.png");
     let o = crate::fichiers::ouvrir(&p).unwrap();

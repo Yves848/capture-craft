@@ -426,10 +426,12 @@ impl Atelier {
                     );
                 }
             });
+            let demandees = s.programme.limite();
             ui.label(format!(
-                "{} {}   ·   {}   ·   {} {}   ·   {} ms",
+                "{} {}{}   ·   {}   ·   {} {}   ·   {} ms",
                 t.nombre,
                 self.film.nombre(),
+                demandees.map_or_else(String::new, |n| format!(" / {n}")),
                 (t.seconde)(self.film.duree()),
                 (tr().commun.decimal)(self.film.octets() as f32 / 1048576.),
                 t.unite,
@@ -703,5 +705,42 @@ mod tests {
         let s = a.session.unwrap();
         assert_eq!(s.zone, Some(zone));
         assert_eq!(s.origine_image, Some([800, 278]));
+    }
+    /// Une série connaît son nombre de prises : le panneau dit où elle en est. Un historique,
+    /// lui, n'a pas de fin.
+    #[test]
+    fn une_serie_affiche_ses_prises_sur_le_nombre_demande() {
+        let dir = std::env::temp_dir().join(format!("cc-serie-{}", std::process::id()));
+        let c = Partage::depuis(Ok(dir.join("c.json")));
+        for (mode, voulu) in [
+            (Mode::Rafale, "2 / 5"),
+            (Mode::Intervalle, "2 / 5"),
+            (Mode::Manuel, "2"),
+        ] {
+            let mut a = Atelier::nouveau(&c);
+            a.cible = Some(Cible {
+                id: "1".into(),
+                pid: 1,
+                application: String::new(),
+                titre: String::new(),
+                cadre: [0., 0., 10., 10.],
+            });
+            let mut s = Session::nouvelle(Programme {
+                mode,
+                delai: 60,
+                ..Default::default()
+            });
+            for ms in [1, 101] {
+                s.recevoir(&mut a.film, prise(ms, None)).unwrap();
+            }
+            a.session = Some(s);
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            f.passe(vec![], |ui| a.afficher(ui, &c));
+            let debut = format!("{} {voulu}   ·", tr().instant.nombre);
+            assert!(
+                f.textes.iter().any(|t| t.texte.starts_with(&debut)),
+                "{debut}"
+            );
+        }
     }
 }

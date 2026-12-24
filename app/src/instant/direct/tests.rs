@@ -1,4 +1,5 @@
 use super::*;
+use crate::composants::banc::Fenetre;
 use std::fs;
 
 struct Dossier(std::path::PathBuf);
@@ -276,4 +277,19 @@ fn la_limite_du_film_ne_depasse_jamais_trente_secondes() {
     assert_eq!(e.film.duree(), DUREE);
     assert_eq!(e.film.vues().len(), 1);
     assert_eq!(e.film.retirees(), 0);
+}
+/// Un choix actif s'écrit sur l'accent : en couleur d'accent, il ne se lirait pas.
+#[test]
+fn les_choix_actifs_se_lisent() {
+    let (_d, c, mut p) = essai("contraste");
+    let t = &tr().direct;
+    let lisible = crate::apparence::jetons().sur_accent;
+    let mut f = Fenetre::nouvelle();
+    p.choisir(Mode::Ellipse);
+    f.passe(vec![], |ui| p.afficher(ui, &c));
+    assert_eq!(f.texte(t.permanent).couleur, lisible);
+    p.garder().unwrap();
+    p.revue = Some(0);
+    f.passe(vec![], |ui| p.afficher(ui, &c));
+    assert_eq!(f.texte("1").couleur, lisible);
 }
