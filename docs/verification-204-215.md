@@ -3,7 +3,7 @@
 Les versions d’essai de **Saisir l’instant** correspondent au commit
 `7ed52e4`. Depuis la bibliothèque, ouvrir le viseur, puis **Essayer avec une
 alerte**. Ce parcours utilise un transfert fictif et fonctionne sans accès au
-bureau. Voir la [prise en main](../essai/A-ESSAYER.md), la [règle fournie](../essai/instant.json)
+bureau. Voir la [prise en main](../essai/NOTES-PAR-VERSION.md), la [règle fournie](../essai/instant.json)
 et le [manuel](instant.md).
 
 ## Parcours à essayer

@@ -1,6 +1,6 @@
 # Vérifier les issues 192 à 203
 
-La [prise en main](../essai/A-ESSAYER.md), le [manuel](raccourcir.md) et
+La [prise en main](../essai/NOTES-PAR-VERSION.md), le [manuel](raccourcir.md) et
 les versions d’essai de Raccourcir correspondent au commit `8c4727c`.
 Ouvrir `essai/capture.json` puis, dans l’atelier, `essai/extraits.json`.
 Le journal, les personnes et les commandes de cet exemple sont fictifs.

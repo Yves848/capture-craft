@@ -96,4 +96,4 @@ dossiers examinés par référence et écarte les images dont l’empreinte a ch
 Le profil Confidentiel interdit l’atelier. Il ne supprime pas les archives déjà
 enregistrées sous un autre profil.
 
-Retrouve l’[essai de réservation](../essai/A-ESSAYER.md) et ses trois images.
+Retrouve l’[essai de réservation](../essai/NOTES-PAR-VERSION.md) et ses trois images.

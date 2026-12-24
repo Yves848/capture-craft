@@ -3,7 +3,7 @@
 Le commit `865b505` contient **Montrer en direct**. Depuis la bibliothèque,
 choisir l’écran à droite du viseur puis **Essayer avec E42**. La simulation
 utilise des images fictives. Voir le [manuel](montrer-en-direct.md) et le
-[parcours d’essai](../essai/A-ESSAYER.md).
+[parcours d’essai](../essai/NOTES-PAR-VERSION.md).
 
 ## Parcours à essayer
 

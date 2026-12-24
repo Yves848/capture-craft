@@ -1,6 +1,6 @@
 # Vérifier les issues 168 à 179
 
-La version testable vient de la révision `72132a9`. Le [parcours de prise en main](../essai/A-ESSAYER.md)
+La version testable vient de la révision `72132a9`. Le [parcours de prise en main](../essai/NOTES-PAR-VERSION.md)
 utilise deux commandes fictives. Le [guide d’extraction](extraction.md) décrit
 les règles, les sorties et les limites de la reconnaissance.
 

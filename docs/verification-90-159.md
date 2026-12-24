@@ -1,6 +1,6 @@
 # Vérifier les issues 90 à 159
 
-La version d’essai vient de la révision `abfa765`. Les fichiers factices et le [parcours de prise en main](../essai/A-ESSAYER.md) accompagnent les exécutables. Utiliser une bibliothèque de test séparée. Le contrôle automatique ne vaut ni validation sur un poste physique ni autorisation de publier.
+La version d’essai vient de la révision `abfa765`. Les fichiers factices et le [parcours de prise en main](../essai/NOTES-PAR-VERSION.md) accompagnent les exécutables. Utiliser une bibliothèque de test séparée. Le contrôle automatique ne vaut ni validation sur un poste physique ni autorisation de publier.
 
 ## Où essayer chaque changement
 
