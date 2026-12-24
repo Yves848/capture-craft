@@ -193,8 +193,8 @@ impl Controle {
                 let [x, y, w, h] = p.cible.cadre;
                 let [a, b] = p.pixels;
                 ui.label(format!(
-                    "({x}, {y}) · {w} × {h} · {a} × {b} px · {:.2}×",
-                    p.echelle
+                    "({x}, {y}) · {w} × {h} · {a} × {b} px · {}×",
+                    (tr().commun.centiemes)(p.echelle as f32)
                 ));
                 if ui.button(t.confirmer).clicked() {
                     self.fenetres.clear();

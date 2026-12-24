@@ -633,9 +633,9 @@ impl Session {
             if let Some(p) = &self.planche {
                 let [w, h] = p.dimensions(self.garder);
                 ui.label(format!(
-                    "{w} × {h} px · {} · {:.1} / 192 {}",
+                    "{w} × {h} px · {} · {} / 192 {}",
                     t.memoire,
-                    p.octets() as f32 / 1048576.,
+                    (tr().commun.decimal)(p.octets() as f32 / 1048576.),
                     t.unite
                 ));
                 if u64::from(w) * u64::from(h) > LIMITE_IMAGE {

@@ -121,10 +121,10 @@ fn mesures(m: &Mesure, d: [i32; 2], echelle: f64) -> Vec<String> {
                 y + d[1] as i64
             ));
             lignes.push(format!(
-                "{} · {x:+}, {y:+} px · {:.2}, {:.2} (1×)",
+                "{} · {x:+}, {y:+} px · {} / {} (1×)",
                 t.mesure[2],
-                x as f64 / echelle,
-                y as f64 / echelle
+                (tr().commun.centiemes)((x as f64 / echelle) as f32),
+                (tr().commun.centiemes)((y as f64 / echelle) as f32)
             ));
             lignes.push(format!(
                 "{} · {:+} × {:+} px",
@@ -475,6 +475,7 @@ mod tests {
         let avant = fs::read(p.join("reference.png")).unwrap();
         let t = fs::read_to_string(p.join("ticket.md")).unwrap();
         assert!(t.contains("+36 px") && t.contains("+12 px"));
+        assert!(t.contains(" · 0,00 / 12,00 (1×)"), "{t}");
         a.observer(source("correction.png", &c));
         assert!(a.exporter(&c, &d).is_err());
         calculer(&mut a);
