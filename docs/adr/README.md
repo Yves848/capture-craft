@@ -83,5 +83,6 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0077](0077-catalogue-prive.md) | Séparer le classement privé de l’index reconstructible | retenu pour essai | 2026-12-21 |
 | [0078](0078-espaces-et-objets.md) | Les propriétés suivent le document, les panneaux suivent l’écran | retenu pour essai | 2026-12-21 |
 | [0079](0079-recette.md) | Mesurer sur deux vues figées et indépendantes du bureau | retenu pour essai | 2026-12-21 |
+| [0080](0080-un-arret-imprevu-s-ecrit-sur-la-machine-et-l-application-se.md) | Un arrêt imprévu s'écrit sur la machine et l'application se relance | proposé | 2026-12-24 |
 
-<!-- Dernier numéro attribué : 79 -->
+<!-- Dernier numéro attribué : 80 -->
