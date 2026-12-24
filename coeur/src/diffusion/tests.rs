@@ -83,3 +83,59 @@ fn tickets_et_complements_ne_contiennent_que_des_fichiers_relatifs() {
         );
     }
 }
+/// La description seule, sans le titre, l'image ni la note.
+fn description(c: Cible, alt: &str) -> String {
+    let t = ticket(c, "action.png", alt, false, false).unwrap();
+    t.split("\n\n").nth(1).unwrap().to_owned()
+}
+/// Attendus relevés avec le moteur de Jira 9.12 : chacun s'y affiche comme le texte saisi.
+#[test]
+fn jira_affiche_la_description_telle_que_saisie() {
+    for (saisi, attendu) in [
+        ("Écran_paiement, mi-juin : 2 * 3 < 7 & #12", None),
+        ("Panne {code} ici", Some("Panne &#123;code&#125; ici")),
+        (
+            "!img.png! puis attention !",
+            Some("\\!img.png! puis attention !"),
+        ),
+        (
+            "[bouton] *gras* -barré-",
+            Some("\\[bouton] \\*gras* \\-barré-"),
+        ),
+        ("??cité?? x^2^", Some("\\??cité\\?? x\\^2^")),
+        ("h1. Panne", Some("&#104;1. Panne")),
+        ("bq. Panne", Some("&#98;q. Panne")),
+        ("- Panne", Some("\\- Panne")),
+        ("# Panne", Some("\\# Panne")),
+        ("|a|b|", Some("\\|a|b|")),
+        ("C:\\Temp et C:\\\\x", Some("C:\\Temp et C:&#92;\\x")),
+        ("&nbsp; reste", Some("&amp;nbsp; reste")),
+        (
+            "Fini :) (y) type:Payer",
+            Some("Fini &#58;) \\(y) type:Payer"),
+        ),
+        ("http://a.be/x_y/_z_?a=1&b=2#c", None),
+        ("http://a.be/{id}", Some("http://a.be/ &#123;id&#125;")),
+    ] {
+        assert_eq!(description(Cible::Jira, saisi), attendu.unwrap_or(saisi));
+    }
+}
+/// GitLab et GitHub reconnaissent une adresse nue avant de lever les échappements : une
+/// barre oblique y entrerait dans le lien.
+#[test]
+fn une_adresse_dans_la_description_reste_utilisable() {
+    let saisi =
+        "Voir _ici_ http://a.be/x_y?a=1&b=2#c_d, *puis* https://b.be/~u|v (https://c.be/A_(b)_c)";
+    for c in [Cible::GitLab, Cible::GitHub] {
+        assert_eq!(
+            description(c, saisi),
+            "Voir \\_ici\\_ http://a.be/x_y?a=1&b=2#c_d, \\*puis\\* https://b.be/~u \\|v (https://c.be/A_(b)_c)"
+        );
+    }
+}
+#[test]
+fn des_espaces_en_tete_ne_deviennent_ni_code_ni_puce() {
+    for c in [Cible::GitLab, Cible::Jira] {
+        assert_eq!(description(c, "    - Panne  "), "\\- Panne");
+    }
+}
