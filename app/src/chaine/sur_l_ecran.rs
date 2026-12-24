@@ -14,6 +14,7 @@ use eframe::egui::{self, Pos2, ViewportCommand, ViewportId};
 
 use super::{
     Chaine, Etat, Preparation, Rangee, Suite, ce_qui_detoure, fenetre_de_la_zone, provenance_de,
+    zone_en_points,
 };
 use crate::appli::Appli;
 use crate::appli::sur_l_ecran::{Depart, Encadrement, Issue};
@@ -352,7 +353,9 @@ impl Chaine {
                     && let Ok((volante, ..)) = &finie
                 {
                     let copie = self.configuration.tampon(SortieDeLImage::Copie);
-                    let faite = volante.sortie(&tampon).and_then(|s| s.copier(ctx, &copie));
+                    let faite = volante
+                        .sortie(&tampon)
+                        .and_then(|s| s.copier_controlee(ctx, &self.configuration));
                     dire.push(pile::message_de_la_copie(faite, &copie).texte);
                 }
                 verrou(&annotation.partage)
@@ -394,20 +397,29 @@ impl Chaine {
         if issue == Issue::Epingler
             && let Ok((_, zone, emprise)) = finie
         {
-            match a_sa_place(&ecran, largeur, zone, emprise) {
-                None => self.epingler_la_capture(ctx, &entree, &ecran),
-                Some(coin) => match bibliotheque::sortie(&entree, &tampon) {
-                    Ok(sortie) => {
-                        let densite = Chaine::densite_de_l_ecran(ctx);
-                        let document = entree.document.clone();
-                        let epingle = Epingle::a_sa_place(ctx, sortie, document, densite, coin);
-                        self.poser_l_epingle(ctx, epingle);
-                    }
-                    Err(e) => {
-                        self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
-                        self.montrer_l_accueil(ctx);
-                    }
-                },
+            // Accordée dans l'aperçu si le profil l'exige : elle ne se contrôle pas deux fois,
+            // un accord donné sous un profil qui demande « toujours » serait refusé.
+            match bibliotheque::sortie(&entree, &tampon) {
+                Ok(sortie) => {
+                    let densite = Chaine::densite_de_l_ecran(ctx);
+                    let document = entree.document.clone();
+                    let epingle = match a_sa_place(&ecran, largeur, zone, emprise) {
+                        Some(coin) => Epingle::a_sa_place(ctx, sortie, document, densite, coin),
+                        None => Epingle::de_la_sortie(
+                            ctx,
+                            sortie,
+                            Some(document),
+                            densite,
+                            zone_en_points(&ecran),
+                            None,
+                        ),
+                    };
+                    self.poser_l_epingle(ctx, epingle);
+                }
+                Err(e) => {
+                    self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                    self.montrer_l_accueil(ctx);
+                }
             }
         }
     }

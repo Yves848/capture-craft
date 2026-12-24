@@ -415,7 +415,7 @@
         "Ouvrez l’aperçu avec **⌘ Maj P** ou **Ctrl Maj P**. Comparez **Presse-papiers** et **Fichier PNG**. Examinez le filigrane et les alertes, puis la lisibilité à 320, 640, 960 pixels et à 100 %.",
         "Remplacez les zones signalées par des aplats, puis recommencez le contrôle avant de copier, glisser ou exporter. Si la lecture a échoué, relisez toute l’image."
       ],
-      "note": "Les repères jaunes et la taille de prévisualisation ne changent pas le PNG. Une alerte bloquante empêche aussi le glisser-déposer."
+      "note": "Les repères jaunes et la taille de prévisualisation ne changent pas le PNG. Une alerte bloquante empêche aussi, depuis une vignette, de glisser, d’enregistrer et d’épingler. Passez alors par l’éditeur."
     },
     "confidentiel": {
       "titre": "Travailler en mémoire",
@@ -425,7 +425,7 @@
         "Annotez et masquez les informations privées. Vérifiez le rendu. Un changement d’espace ou de profil ne lève pas la protection de cette prise.",
         "Abandonnez pour ne rien conserver ou choisissez explicitement une copie ou un export PNG. Les ateliers qui exigent un stockage privé peuvent être indisponibles."
       ],
-      "note": "Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
+      "note": "Rien ne rejoint vos tampons, qui s’écrivent sur le disque. Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
     },
     "donnees-exemple": {
       "titre": "Protéger une série de captures",
@@ -757,7 +757,7 @@
         "Glissez l’image pour la déplacer et tournez la molette pour la redimensionner. Maintenez **Option** ou **Alt** avec la molette pour régler l’opacité.",
         "Au clic droit, réglez les coins, la bordure et l’ombre. Verrouillez pour cliquer au travers. Sur une épingle déverrouillée, double-cliquez pour annoter ou fermez avec **Échap**."
       ],
-      "note": "Avant d’épingler sur un écran partagé, vérifiez toutes les données visibles."
+      "note": "Avant d’épingler sur un écran partagé, vérifiez toutes les données visibles. Un profil qui exige un contrôle peut refuser l’épingle. Le profil Confidentiel refuse d’épingler un fichier ou le presse-papiers."
     },
     "epingles": {
       "titre": "Épingler un détail et suivre une fenêtre",
@@ -838,7 +838,7 @@
         "Pour un nouveau tampon, entourez l’objet en gardant un bord de fond uni. Réglez la tolérance en regardant le damier de transparence puis ajoutez-le à **Mes tampons**.",
         "Cliquez pour le poser à sa taille ou faites glisser pour conserver ses proportions à une autre taille. Ajustez l’opacité dans **Style**."
       ],
-      "note": "Le dessin posé voyage avec le document. Un tampon « Confidentiel » reste une indication visuelle. Masquez séparément les données privées."
+      "note": "Le dessin posé voyage avec le document. Un tampon « Confidentiel » reste une indication visuelle. Masquez séparément les données privées. Le profil Confidentiel n’ajoute aucun tampon, et une règle de partage peut en bloquer un."
     },
     "projets": {
       "titre": "Ranger les prises par projet",

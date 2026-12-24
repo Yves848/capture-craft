@@ -820,6 +820,8 @@ pub static TEXTES: Textes = Textes {
         verification_requise: "Ce profil exige une vérification. Ouvre la capture dans l’éditeur pour la vérifier avant partage.",
         sans_archive: "En mémoire · Pas d’archivage",
         impossible: "Impossible d’ouvrir l’annotation sécurisée. Aucune capture enregistrée.",
+        tampon_confidentiel: "Capture confidentielle : un tampon s’écrirait sur le disque. Rien n’est ajouté.",
+        tampon_bloque: "Ce profil bloque ce tampon. Ouvre l’aperçu avant partage pour voir l’alerte. Rien n’est ajouté.",
         fermeture: "Abandonner la capture en mémoire ?",
         ignorer: "Abandonner",
 

@@ -807,6 +807,8 @@ pub static TEXTES: Textes = Textes {
         verification_requise: "This profile requires a check. Open the capture in the editor to review it before sharing.",
         sans_archive: "In memory · No archive",
         impossible: "Cannot start protected annotation. No capture was saved.",
+        tampon_confidentiel: "Confidential capture: a stamp would be written to disk. Nothing was added.",
+        tampon_bloque: "This profile blocks this stamp. Open the share preview to see the alert. Nothing was added.",
         fermeture: "Discard the in-memory capture?",
         ignorer: "Discard",
 

@@ -2949,6 +2949,8 @@ pub struct PartageImage {
     pub verification_requise: S,
     pub sans_archive: S,
     pub impossible: S,
+    pub tampon_confidentiel: S,
+    pub tampon_bloque: S,
     pub fermeture: S,
     pub ignorer: S,
 

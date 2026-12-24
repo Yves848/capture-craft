@@ -7,6 +7,9 @@ use super::*;
 use ccraft_coeur::{OrigineChargee, OuvertureApercu, ReglesPartage};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
+#[cfg(test)]
+mod garde;
+
 pub(super) const APERCU: &str = "apercu-partage";
 
 fn raccourci() -> KeyboardShortcut {
@@ -665,6 +668,38 @@ impl Appli {
         r
     }
 
+    /// Un tampon est un PNG du disque, qui survit à la capture dont il est tiré. Le profil
+    /// Confidentiel ne laisse écrire que le fichier choisi à l'export (ADR 0069) : le
+    /// détourage se refuse, et le dit.
+    pub(super) fn refuser_un_tampon_confidentiel(&mut self) -> bool {
+        let refuse = self.confidentielle();
+        if refuse {
+            self.signaler(tr().partage.tampon_confidentiel);
+        }
+        refuse
+    }
+
+    /// Le dialogue du détourage montre le tampon et attend un accord : il vaut aperçu. Il ne
+    /// lève pas pour autant ce que le profil bloque. Seul compte ce que `zone` contient.
+    pub(super) fn tampon_bloque(&self, morceau: &ImageRvba, zone: RectPx) -> bool {
+        let regles = self.regles_partage();
+        let Some(c) = &self.capture else {
+            return true;
+        };
+        let mut doc = c.edition.document().clone();
+        doc.rognage = Some(zone);
+        doc.cadre = None;
+        let mut alertes = Alertes::default();
+        reperes(&doc, &mut alertes);
+        // Découper une partie de l'image, c'est la couper : ce n'est pas une alerte ici.
+        alertes.coupure = false;
+        if regles.secret || regles.lecture {
+            let langue = self.configuration.langue_du_texte();
+            alertes.examiner(morceau, langue.as_deref(), Some(&doc));
+        }
+        alertes.bloque(regles)
+    }
+
     pub(super) fn apercu_au_clavier(&mut self, ctx: &egui::Context) -> bool {
         if ctx.input_mut(|i| i.consume_shortcut(&raccourci())) {
             self.ouvrir_apercu(But::Apercu);
@@ -1103,5 +1138,65 @@ mod tests {
         assert!(!a.montrer(r));
         r.ouverture = OuvertureApercu::Toujours;
         assert!(a.montrer(r));
+    }
+
+    /// Une annotation que le bord de l'image coupe se signale, et bloque si le profil le dit.
+    /// Entière, ou tout entière hors du cadrage, elle ne coûte aucune alerte.
+    #[test]
+    fn une_annotation_coupee_par_le_cadrage_bloque_la_sortie() {
+        let (depart, origine) = document();
+        let config = Partage::depuis(Err("sans fichier".into()));
+        let mut c = Configuration::default();
+        c.profils.liste[c.profils.actif].partage.coupure = true;
+        config.appliquer(c).unwrap();
+        // La zone gardée va de 40 à 200 en largeur, de 20 à 120 en hauteur.
+        for (x, coupee) in [(60.0, false), (180.0, true), (20.0, true), (205.0, false)] {
+            let mut d = depart.clone();
+            d.annotations = vec![Annotation::Rectangle {
+                zone: ccraft_coeur::Rect {
+                    x,
+                    y: 40.0,
+                    largeur: 30.0,
+                    hauteur: 30.0,
+                },
+                trace: None,
+                fond: Some(ccraft_coeur::Couleur::opaque(0, 0, 0)),
+                rotation: 0.0,
+                ombre: false,
+            }];
+            let mut alertes = Alertes::default();
+            reperes(&d, &mut alertes);
+            assert_eq!(alertes.coupure, coupee, "x = {x}");
+            let image = origine.aplatir(&d).unwrap();
+            assert_eq!(
+                verifier_sortie(&config, Some(&d), &image).is_err(),
+                coupee,
+                "x = {x}"
+            );
+        }
+    }
+
+    /// Un filigrane sur une seule des deux destinations se signale, dans un sens comme dans
+    /// l'autre ; sur les deux ou sur aucune, il n'y a rien à dire.
+    #[test]
+    fn un_filigrane_sur_une_seule_destination_bloque_la_sortie() {
+        let (d, origine) = document();
+        let image = origine.aplatir(&d).unwrap();
+        let config = Partage::depuis(Err("sans fichier".into()));
+        for copie in [false, true] {
+            for enregistrement in [false, true] {
+                let mut c = Configuration::default();
+                c.profils.liste[c.profils.actif].partage.filigrane = true;
+                c.filigrane.dessin.texte = "Essai".into();
+                c.filigrane.a_la_copie = copie;
+                c.filigrane.a_l_enregistrement = enregistrement;
+                config.appliquer(c).unwrap();
+                assert_eq!(
+                    verifier_sortie(&config, Some(&d), &image).is_err(),
+                    copie != enregistrement,
+                    "copie : {copie}, enregistrement : {enregistrement}"
+                );
+            }
+        }
     }
 }

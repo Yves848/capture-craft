@@ -583,6 +583,7 @@ impl Tiroir {
 /// La partie de la capture que `zone` découpe, à détourer : l'image telle qu'on la voit —
 /// annotations et masques posés —, sans le cadre, dont la marge décalerait la zone. Prise sur
 /// l'image d'origine, elle rendrait lisible dans un tampon ce qu'un masque cache (ADR 0042).
+/// `zone` est en coordonnées de l'image d'origine, dans la zone gardée.
 pub fn morceau_a_detourer(
     origine: &OrigineChargee,
     document: &Document,
@@ -590,6 +591,14 @@ pub fn morceau_a_detourer(
 ) -> Result<ImageRvba, Erreur> {
     let mut vue = document.clone();
     vue.cadre = None;
+    // L'image aplatie commence au coin de la zone gardée, la zone tracée à celui de l'origine :
+    // sans ce décalage, une capture rognée donnerait le morceau d'à côté, ou aucun.
+    let garde = document.zone_gardee();
+    let zone = RectPx {
+        x: zone.x.saturating_sub(garde.x),
+        y: zone.y.saturating_sub(garde.y),
+        ..zone
+    };
     decouper(&origine.aplatir(&vue)?, Some(zone))
 }
 
@@ -604,6 +613,8 @@ pub enum Issue {
 /// tolérance et le fond enfermé règlent ; on la range parmi ses tampons, ou on y renonce.
 pub struct Detourage {
     morceau: ImageRvba,
+    /// D'où il vient dans l'image d'origine : de quoi le vérifier avant de le ranger.
+    zone: RectPx,
     reglage: ccraft_coeur::Detourage,
     resultat: Option<ImageRvba>,
     texture: Option<egui::TextureHandle>,
@@ -614,10 +625,11 @@ pub struct Detourage {
 const APERCU: f32 = 280.0;
 
 impl Detourage {
-    /// Le dialogue, sur `morceau` : la partie de l'image rendue que la zone découpe.
-    pub fn nouveau(morceau: ImageRvba) -> Detourage {
+    /// Le dialogue, sur `morceau` : la partie de l'image rendue que `zone` découpe.
+    pub fn nouveau(morceau: ImageRvba, zone: RectPx) -> Detourage {
         Detourage {
             morceau,
+            zone,
             reglage: ccraft_coeur::Detourage {
                 tolerance: TOLERANCE_PAR_DEFAUT,
                 partout: false,
@@ -626,6 +638,11 @@ impl Detourage {
             texture: None,
             calcule: false,
         }
+    }
+
+    /// La partie de la capture, avant détourage, et d'où elle vient.
+    pub fn morceau(&self) -> (&ImageRvba, RectPx) {
+        (&self.morceau, self.zone)
     }
 
     fn calculer(&mut self, ctx: &egui::Context) {
@@ -903,6 +920,37 @@ mod tests {
         assert_eq!(pixel(1, 1), &origine_octet(&png)[i..i + 4]);
     }
 
+    /// La zone se trace en coordonnées de l'image d'origine. Une capture rognée — et toute
+    /// capture sur l'écran figé, dont la zone est un rognage de l'écran — doit donner le même
+    /// morceau que la capture entière, pas celui d'à côté.
+    #[test]
+    fn le_morceau_a_detourer_d_une_capture_rognee_est_celui_qu_on_a_trace() {
+        let (l, h) = (40u32, 30u32);
+        let octets = (0..l * h)
+            .flat_map(|i| [(i % l) as u8, (i / l) as u8, 40, 255])
+            .collect();
+        let png = encoder_png(&ImageRvba::new(l, h, octets).unwrap()).unwrap();
+        let (mut document, _) = Document::nouveau("capture.png", &png).unwrap();
+        let origine = OrigineChargee::charger(&document.origine, &png).unwrap();
+        let zone = RectPx {
+            x: 24,
+            y: 18,
+            largeur: 8,
+            hauteur: 6,
+        };
+        let entier = morceau_a_detourer(&origine, &document, zone).unwrap();
+        document.rognage = Some(RectPx {
+            x: 10,
+            y: 12,
+            largeur: 25,
+            hauteur: 15,
+        });
+        let rogne = morceau_a_detourer(&origine, &document, zone).unwrap();
+        assert_eq!((rogne.largeur(), rogne.hauteur()), (8, 6));
+        assert_eq!(&rogne.octets()[..4], &[24, 18, 40, 255]);
+        assert_eq!(rogne.octets(), entier.octets());
+    }
+
     fn origine_octet(png: &[u8]) -> Vec<u8> {
         decoder_png(png).unwrap().image.octets().to_vec()
     }
@@ -921,7 +969,13 @@ mod tests {
                 });
             }
         }
-        let mut dialogue = Detourage::nouveau(ImageRvba::new(30, 20, octets).unwrap());
+        let zone = RectPx {
+            x: 0,
+            y: 0,
+            largeur: 30,
+            hauteur: 20,
+        };
+        let mut dialogue = Detourage::nouveau(ImageRvba::new(30, 20, octets).unwrap(), zone);
         let png = dialogue.png(&egui::Context::default()).unwrap();
         let image = decoder_png(&png).unwrap().image;
         assert_eq!((image.largeur(), image.hauteur()), (8, 7));

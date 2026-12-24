@@ -415,7 +415,7 @@
         "Open the preview with **⌘ Shift P** or **Ctrl Shift P**. Compare clipboard and PNG file output. Check the watermark and warnings, then legibility at 320, 640, 960 pixels and 100%.",
         "Replace flagged areas with solid masks and recheck before copying, dragging or exporting. If recognition failed, review the entire image manually."
       ],
-      "note": "Yellow markers and preview size leave the PNG unchanged. A blocking alert also prevents drag and drop."
+      "note": "Yellow markers and preview size leave the PNG unchanged. A blocking alert also prevents dragging, saving and pinning from a thumbnail. Use the editor instead."
     },
     "confidentiel": {
       "titre": "Work in memory",
@@ -425,7 +425,7 @@
         "Annotate and mask private details. Review the output. Changing workspace or profile does not remove protection from the current capture.",
         "Discard the capture to keep nothing, or explicitly copy or export a PNG. Tools requiring private storage may be unavailable."
       ],
-      "note": "The exported file and clipboard leave the protected session. Remember that your system may keep a history or sync the clipboard."
+      "note": "Nothing is added to your stamps, which are written to disk. The exported file and clipboard leave the protected session. Remember that your system may keep a history or sync the clipboard."
     },
     "donnees-exemple": {
       "titre": "Protect a series of captures",
@@ -757,7 +757,7 @@
         "Drag to move and scroll to resize. Hold **Option** or **Alt** while scrolling to adjust opacity.",
         "Right-click to change corners, border and shadow. Lock the pin to click through it. On an unlocked pin, double-click to annotate or press **Escape** to close."
       ],
-      "note": "Before pinning on a shared display, check everything that will be visible."
+      "note": "Before pinning on a shared display, check everything that will be visible. A profile that requires a check can refuse the pin. The Confidential profile refuses to pin a file or the clipboard."
     },
     "epingles": {
       "titre": "Pin a detail and follow a window",
@@ -838,7 +838,7 @@
         "For a new stamp, outline the object with a plain margin around it. Adjust tolerance while watching the transparency grid and add the result to your stamps.",
         "Click to place it at its original size or drag to scale proportionally. Adjust opacity under **Style**."
       ],
-      "note": "The placed drawing travels with the document. A “Confidential” stamp is a visual label. Redact private information separately."
+      "note": "The placed drawing travels with the document. A “Confidential” stamp is a visual label. Redact private information separately. The Confidential profile adds no stamp, and a sharing rule can block one."
     },
     "projets": {
       "titre": "Organise captures by project",

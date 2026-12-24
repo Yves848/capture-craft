@@ -392,7 +392,10 @@ fn sources(dossier: &Path, toutes: &mut Vec<PathBuf>) {
                 continue;
             }
             sources(&chemin, toutes);
-        } else if chemin.extension().is_some_and(|e| e == "rs") {
+        } else if chemin.extension().is_some_and(|e| e == "rs")
+            // Une garde parle à qui lit le code, comme un message de panique.
+            && chemin.file_name().is_some_and(|n| n != "garde.rs")
+        {
             toutes.push(chemin);
         }
     }

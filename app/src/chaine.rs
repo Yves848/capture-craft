@@ -50,7 +50,7 @@ use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
 use crate::dialogues::{self, Demande, Dialogue, Place};
-use crate::epingle::{self, Epingle, Epingles};
+use crate::epingle::{self, AEpingler, Epingle, Epingles};
 use crate::flottant;
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
@@ -775,6 +775,19 @@ fn sans_raccourci_pour_quitter(ctx: &egui::Context) {
     ctx.options_mut(|o| o.quit_shortcuts.clear());
 }
 
+/// La partie d'un écran que la barre et le dock laissent libre, en points d'egui : là où une
+/// épingle se centre.
+fn zone_en_points(ecran: &capture::Ecran) -> Option<egui::Rect> {
+    ecran.zone_utile.or(ecran.cadre).map(|[x, y, l, h]| {
+        let unite = ecran.unite_par_point.max(0.1);
+        let [x, y] = plateforme::vers_points([x, y], unite as f32);
+        egui::Rect::from_min_size(
+            egui::pos2(x, y),
+            egui::vec2((l / unite) as f32, (h / unite) as f32),
+        )
+    })
+}
+
 impl Chaine {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
@@ -1009,8 +1022,8 @@ impl Chaine {
         if let Some(carte) = &suite.ranger {
             self.ranger_la_volante(ctx, carte);
         }
-        for (entree, ecran) in suite.epingler {
-            self.epingler_la_capture(ctx, &entree, &ecran);
+        for carte in &suite.epingler {
+            suite.changee |= self.epingler_la_carte(ctx, carte);
         }
         if suite.changee {
             if !self.pile.est_vide() {
@@ -1054,7 +1067,10 @@ impl Chaine {
                     self.epingler(ctx, plateforme::DuPressePapiers::Fichier(chemin));
                 }
                 Some((SuiteDuDialogue::EnregistrerSous(suite), choisi)) => {
-                    if let Some(echec) = self.pile.enregistrer_en(ctx, *suite, choisi) {
+                    if let Some(echec) =
+                        self.pile
+                            .enregistrer_en(ctx, &self.configuration, *suite, choisi)
+                    {
                         self.signaler(echec);
                         self.montrer_l_accueil(ctx);
                     }
@@ -1103,57 +1119,50 @@ impl Chaine {
     }
 
     /// Épingle la capture d'une carte, au milieu de l'écran de sa carte : l'image que rend
-    /// son document, comme la vignette la montrait.
-    fn epingler_la_capture(
-        &mut self,
-        ctx: &egui::Context,
-        entree: &Entree,
-        ecran: &capture::Ecran,
-    ) {
-        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-        let sortie = match bibliotheque::sortie(entree, &tampon) {
-            Ok(sortie) => sortie,
-            Err(e) => {
-                self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
-                self.montrer_l_accueil(ctx);
-                return;
-            }
+    /// son document, comme la vignette la montrait. L'épingle remplace la carte ; refusée,
+    /// elle la laisse, qui dit pourquoi et d'où l'éditeur s'ouvre. Rend vrai si la pile a
+    /// changé.
+    fn epingler_la_carte(&mut self, ctx: &egui::Context, carte: &pile::Carte) -> bool {
+        let Some((entree, ecran)) = verrou(carte).a_epingler() else {
+            return false;
         };
-        let zone = ecran.zone_utile.or(ecran.cadre).map(|[x, y, l, h]| {
-            let unite = ecran.unite_par_point.max(0.1);
-            let [x, y] = plateforme::vers_points([x, y], unite as f32);
-            egui::Rect::from_min_size(
-                egui::pos2(x, y),
-                egui::vec2((l / unite) as f32, (h / unite) as f32),
-            )
-        });
-        let epingle = Epingle::de_la_sortie(
+        let epingle = Epingle::controlee(
             ctx,
-            sortie,
-            Some(entree.document.clone()),
+            AEpingler::Capture(&entree),
+            &self.configuration,
             Chaine::densite_de_l_ecran(ctx),
-            zone,
+            zone_en_points(&ecran),
             None,
         );
-        self.poser_l_epingle(ctx, epingle);
+        match epingle {
+            Ok(epingle) => {
+                self.poser_l_epingle(ctx, epingle);
+                self.pile.epinglee(carte)
+            }
+            Err(e) => {
+                let mut vignette = verrou(carte);
+                vignette.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                ctx.request_repaint_of(vignette.identifiant());
+                false
+            }
+        }
     }
 
     /// Épingle un fichier, ou ce que porte le presse-papiers : le système la place, et
     /// l'écran de la fenêtre principale la borne.
     fn epingler(&mut self, ctx: &egui::Context, depuis: plateforme::DuPressePapiers) {
-        let ecran = ctx.input(|i| i.viewport().monitor_size);
-        let densite = Chaine::densite_de_l_ecran(ctx);
-        let epingle = match depuis {
-            plateforme::DuPressePapiers::Fichier(chemin) => {
-                let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-                bibliotheque::a_epingler(&chemin, &tampon).map(|(sortie, document)| {
-                    Epingle::de_la_sortie(ctx, sortie, document, densite, None, ecran)
-                })
-            }
-            plateforme::DuPressePapiers::Image(image) => {
-                Ok(Epingle::new(ctx, &image, None, None, densite, None, ecran))
-            }
+        let depuis = match &depuis {
+            plateforme::DuPressePapiers::Fichier(chemin) => AEpingler::Fichier(chemin),
+            plateforme::DuPressePapiers::Image(image) => AEpingler::Image(image),
         };
+        let epingle = Epingle::controlee(
+            ctx,
+            depuis,
+            &self.configuration,
+            Chaine::densite_de_l_ecran(ctx),
+            None,
+            ctx.input(|i| i.viewport().monitor_size),
+        );
         match epingle {
             Ok(epingle) => self.poser_l_epingle(ctx, epingle),
             Err(e) => {
@@ -2008,17 +2017,16 @@ impl Chaine {
         let Some(volante) = verrou(carte).la_volante().cloned() else {
             return;
         };
-        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => volante.ranger(
+            Ok(bibliotheque) => volante.ranger_controlee(
                 &bibliotheque.dans_le_projet(self.configuration.projet().as_deref()),
-                &tampon,
+                &self.configuration,
             ),
             Err(e) => Err(e.clone()),
         };
         let mut vignette = verrou(carte);
         match rangee {
-            Ok(entree) => {
+            Ok((entree, tampon)) => {
                 let nom = entree
                     .visible
                     .file_name()

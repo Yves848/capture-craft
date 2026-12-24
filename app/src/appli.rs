@@ -3806,20 +3806,34 @@ impl Appli {
     /// dialogue du détourage.
     fn suivre_les_tampons(&mut self, ctx: &egui::Context) {
         self.tampons.recevoir_l_import(ctx);
-        if let Some(c) = &mut self.capture
-            && let Some(zone) = c.edition.prendre_la_zone_a_detourer()
-        {
+        let tracee = self
+            .capture
+            .as_mut()
+            .and_then(|c| c.edition.prendre_la_zone_a_detourer());
+        if let Some(zone) = tracee {
             self.reglages.detourer = false;
-            match tampons::morceau_a_detourer(&c.ouvert.origine, c.edition.document(), zone) {
-                Ok(morceau) => self.detourage = Some(tampons::Detourage::nouveau(morceau)),
-                Err(e) => self.signaler((tr().editeur.rendu_echoue)(&e.to_string())),
+            if !self.refuser_un_tampon_confidentiel()
+                && let Some(c) = &self.capture
+            {
+                match tampons::morceau_a_detourer(&c.ouvert.origine, c.edition.document(), zone) {
+                    Ok(morceau) => {
+                        self.detourage = Some(tampons::Detourage::nouveau(morceau, zone));
+                    }
+                    Err(e) => self.signaler((tr().editeur.rendu_echoue)(&e.to_string())),
+                }
             }
         }
         if let Some(dialogue) = &mut self.detourage
             && let Some(issue) = dialogue.afficher(ctx)
+            && let Some(dialogue) = self.detourage.take()
+            && let Issue::Ajouter(image) = issue
+            // Le profil a pu changer dans les réglages, dialogue ouvert.
+            && !self.refuser_un_tampon_confidentiel()
         {
-            self.detourage = None;
-            if let Issue::Ajouter(image) = issue {
+            let (morceau, zone) = dialogue.morceau();
+            if self.tampon_bloque(morceau, zone) {
+                self.signaler(tr().partage.tampon_bloque);
+            } else {
                 self.tampons.ajouter_un_detourage(&image);
             }
         }
@@ -3830,7 +3844,8 @@ impl Appli {
                     self.reglages.detourer = false;
                 }
                 Demande::Detourer(oui) => {
-                    self.reglages.detourer = oui && self.capture.is_some();
+                    self.reglages.detourer =
+                        oui && self.capture.is_some() && !self.refuser_un_tampon_confidentiel();
                     if let Some(c) = &mut self.capture {
                         c.edition.abandonner_geste();
                     }

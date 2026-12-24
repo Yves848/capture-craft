@@ -400,3 +400,10 @@ si le risque correspondant est constaté. La valeur fausse prévient dans l’ap
 En l’absence de règles, l’ouverture est à la demande sans blocage. Le profil fourni
 Confidentiel impose toujours l’aperçu. Il bloque par défaut les secrets détectés et la
 pixelisation. Un changement de profil conserve ses protections pour la capture en cours.
+
+Les règles valent aussi hors de l’éditeur. Sur une vignette, *Copier*, *Glisser*,
+*Enregistrer*, *Enregistrer sous…* et *Épingler* attendent le même contrôle, comme
+l’épingle d’un fichier ou du presse-papiers. Un refus renvoie vers l’éditeur, où l’aperçu
+permet de décider. Un tampon détouré dans la capture suit les blocages, sans second aperçu :
+son dialogue montre déjà le morceau. En Confidentiel, aucun tampon ne s’ajoute, parce qu’il
+s’écrirait sur le disque.

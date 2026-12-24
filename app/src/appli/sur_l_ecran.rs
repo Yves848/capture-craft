@@ -1579,6 +1579,119 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// Les trois moments d'un détourage, par les gestes de l'écran figé.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Moment {
+        Bouton,
+        Trace,
+        Dialogue,
+    }
+
+    /// Détoure ce que TRACE entoure et l'ajoute aux tampons ; `avant` agit juste avant chaque
+    /// moment. S'arrête au premier refus. Rend ce que le dossier des tampons contient ensuite.
+    fn detourer(
+        banc: &mut Banc,
+        dossier: &std::path::Path,
+        mut avant: impl FnMut(&mut Banc, Moment),
+    ) -> Vec<std::path::PathBuf> {
+        let t = &tr().tampons;
+        banc.appli.choisir_outil(Outil::Tampon);
+        banc.passe(vec![]);
+        banc.passe(vec![]);
+        avant(banc, Moment::Bouton);
+        let bouton = banc.texte(t.detourer).expect("le bouton du détourage");
+        banc.cliquer(bouton.center());
+        if banc.appli.reglages.detourer {
+            avant(banc, Moment::Trace);
+            banc.glisser(TRACE.0 - vec2(10.0, 10.0), TRACE.1 + vec2(10.0, 10.0));
+            banc.passe(vec![]);
+        }
+        if banc.appli.detourage.is_some() {
+            avant(banc, Moment::Dialogue);
+            let ajouter = banc.texte(t.ajouter).expect("le bouton d'ajout");
+            banc.cliquer(ajouter.center());
+        }
+        assert!(banc.appli.detourage.is_none() && !banc.appli.reglages.detourer);
+        std::fs::read_dir(dossier)
+            .into_iter()
+            .flatten()
+            .map(|e| e.unwrap().path())
+            .collect()
+    }
+
+    /// Une session annotée, dont la configuration et les tampons vivent dans `dossier`.
+    fn annote_dans(dossier: &std::path::Path) -> Banc {
+        let _ = std::fs::remove_dir_all(dossier);
+        std::fs::create_dir_all(dossier).unwrap();
+        let mut banc = annote();
+        banc.appli.configuration = Partage::depuis(Ok(dossier.join("reglages.json")));
+        banc.appli.tampons = tampons::Tiroir::new(Ok(dossier.join("tampons")));
+        banc.appli.tampons.sans_import();
+        banc
+    }
+
+    /// Un tampon s'écrit sur le disque et y reste après la capture. En Confidentiel, rien ne
+    /// s'y écrit, même revenu sur un autre profil ; ailleurs, le morceau tracé s'y range.
+    #[test]
+    fn le_detourage_n_ecrit_rien_de_confidentiel() {
+        let d = std::env::temp_dir().join(format!("ccraft-tampon-prive-{}", std::process::id()));
+        let tampons = d.join("tampons");
+        let mut banc = annote_dans(&d);
+        let ranges = detourer(&mut banc, &tampons, |_, _| {});
+        assert_eq!(ranges.len(), 1, "le détourage ordinaire se range");
+        let image = ccraft_coeur::decoder_png(&std::fs::read(&ranges[0]).unwrap())
+            .unwrap()
+            .image;
+        // Le contour tracé, à deux pixels par point : pas un morceau voisin.
+        let (l, h) = (image.largeur() as f32, image.hauteur() as f32);
+        let trace = (TRACE.1 - TRACE.0) * 2.0;
+        assert!((l - trace.x).abs() < 20.0 && (h - trace.y).abs() < 20.0);
+
+        // Confidentielle avant le geste, pendant, ou dialogue ouvert : le profil peut changer
+        // dans la fenêtre des réglages.
+        for moment in [Moment::Bouton, Moment::Trace, Moment::Dialogue] {
+            let mut banc = annote_dans(&d);
+            let ranges = detourer(&mut banc, &tampons, |banc, m| {
+                // Refusé au plus tôt : rien à régler dans un dialogue qui n'aboutira pas.
+                assert!(m == moment || m != Moment::Dialogue, "{moment:?}");
+                if m == moment {
+                    banc.appli.activer_le_profil(ccraft_coeur::CONFIDENTIEL);
+                    // Revenue sur un autre profil, la capture reste confidentielle.
+                    banc.appli.activer_le_profil(0);
+                    banc.appli.message = None;
+                }
+            });
+            assert!(ranges.is_empty(), "{moment:?} : {ranges:?}");
+            let dit = banc.appli.message.as_ref().expect("le refus se dit");
+            assert!(dit.erreur, "{moment:?}");
+            assert_eq!(dit.texte, tr().partage.tampon_confidentiel, "{moment:?}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Un profil qui bloque une alerte bloque aussi le tampon qui la porte, et le dit. Le
+    /// dialogue du détourage vaut aperçu : une ouverture « toujours », sans blocage, n'empêche
+    /// pas de ranger ce qu'on vient d'y accepter.
+    #[test]
+    fn un_profil_bloquant_refuse_le_tampon_qu_il_bloque_et_lui_seul() {
+        let d = std::env::temp_dir().join(format!("ccraft-tampon-bloque-{}", std::process::id()));
+        let tampons = d.join("tampons");
+        for (lecture, ranges_attendus) in [(true, 0), (false, 1)] {
+            let mut banc = annote_dans(&d);
+            let mut c = ccraft_coeur::Configuration::default();
+            let partage = &mut c.profils.liste[2].partage;
+            partage.ouverture = ccraft_coeur::OuvertureApercu::Toujours;
+            partage.lecture = lecture;
+            banc.appli.configuration.appliquer(c).unwrap();
+            let ranges = detourer(&mut banc, &tampons, |_, _| {});
+            assert_eq!(ranges.len(), ranges_attendus, "lecture bloquée : {lecture}");
+            let dit = banc.appli.message.as_ref().unwrap();
+            assert_eq!(dit.erreur, lecture);
+            assert_eq!(dit.texte == tr().partage.tampon_bloque, lecture);
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn le_blocage_ocr_interdit_entree_et_copie_et_reagit_aux_reglages() {
         let mut banc = annote();
@@ -1598,6 +1711,99 @@ mod tests {
         assert!(banc.texte(tr().partage.revoir).is_some());
         assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
         assert_eq!(banc.annotations().len(), 1);
+    }
+
+    /// Un rendu qui échoue se lit dans l'aperçu, ne laisse rien sortir, et rend l'annotation.
+    #[test]
+    fn un_rendu_qui_echoue_se_dit_et_ne_laisse_rien_sortir() {
+        let mut banc = annote();
+        // Une autre image que celle du document : le cœur refuse de rendre.
+        let autre = ImageRvba::new(8, 8, [9, 9, 9, 255].repeat(64)).unwrap();
+        let (_, autre) = ccraft_coeur::OrigineChargee::en_memoire("autre.png", Arc::new(autre));
+        banc.appli.capture.as_mut().unwrap().ouvert.origine = Arc::new(autre);
+        banc.appli
+            .ouvrir_apercu(crate::appli::partage::But::Finir(Issue::Copier));
+        let debut = (tr().editeur.rendu_echoue)("");
+        let lu = |banc: &mut Banc| {
+            banc.passe(vec![]);
+            banc.formes
+                .iter()
+                .any(|f| matches!(f, egui::Shape::Text(t) if t.galley.text().starts_with(&debut)))
+        };
+        let depart = std::time::Instant::now();
+        while !lu(&mut banc) {
+            assert!(
+                depart.elapsed() < Duration::from_secs(20),
+                "l'échec doit se lire"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Le bouton qui valide reste là, éteint : un clic n'y fait rien.
+        assert!(banc.texte(tr().partage.continuer).is_none());
+        let valider = banc
+            .texte(tr().partage.ranger_copier)
+            .expect("le bouton éteint");
+        assert_eq!(banc.cliquer(valider.center()), None);
+        assert!(lu(&mut banc), "le clic ne ferme pas l'aperçu");
+        assert_eq!(banc.touche(Key::Enter, Modifiers::NONE), None);
+        assert_eq!(banc.passe(vec![Event::Copy]), None);
+        assert!(lu(&mut banc), "l'aperçu reste ouvert sur l'échec");
+        assert_eq!(banc.touche(Key::Escape, Modifiers::NONE), None);
+        assert!(banc.appli.apercu_partage.is_none());
+        assert_eq!(banc.annotations().len(), 1);
+    }
+
+    /// L'aperçu montre l'alerte du filigrane avant toute copie, avec ce qui la corrige.
+    #[test]
+    fn l_apercu_signale_un_filigrane_sur_une_seule_destination() {
+        for a_l_enregistrement in [true, false] {
+            let mut banc = annote();
+            let mut c = ccraft_coeur::Configuration::default();
+            c.filigrane.dessin.texte = "Essai".into();
+            c.filigrane.a_la_copie = true;
+            c.filigrane.a_l_enregistrement = a_l_enregistrement;
+            banc.appli.configuration.appliquer(c).unwrap();
+            banc.appli.ouvrir_apercu(crate::appli::partage::But::Apercu);
+            attendre_la_verification(&mut banc);
+            assert_eq!(
+                banc.texte(tr().partage.conseils[2]).is_some(),
+                !a_l_enregistrement
+            );
+        }
+    }
+
+    /// Un caractère qui se compose — touche morte, méthode de saisie — passe par la touche J
+    /// sans être un J tapé : le profil ne bouge pas, et rien ne devient confidentiel.
+    #[test]
+    fn un_caractere_qui_se_compose_ne_change_pas_de_profil() {
+        let dossier = std::env::temp_dir().join(format!("ccraft-compose-{}", std::process::id()));
+        let mut banc = annote_dans(&dossier);
+        // Relâchée à chaque fois : tenue, egui la dirait répétée, et le test passerait à vide.
+        let j = |pressed| Event::Key {
+            key: Key::J,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        let depart = banc.appli.profils.actif;
+        for compose in [
+            egui::ImeEvent::Preedit {
+                text: "^".into(),
+                active_range_chars: None,
+            },
+            egui::ImeEvent::Commit("ĵ".into()),
+        ]
+        .map(Event::Ime)
+        {
+            assert_eq!(banc.passe(vec![compose, j(true)]), None);
+            assert_eq!(banc.passe(vec![j(false)]), None);
+            assert_eq!(banc.appli.profils.actif, depart);
+            assert!(!banc.appli.confidentielle());
+        }
+        assert_eq!(banc.passe(vec![j(true)]), None);
+        assert_ne!(banc.appli.profils.actif, depart, "seul, J change de profil");
+        std::fs::remove_dir_all(&dossier).unwrap();
     }
 
     #[test]

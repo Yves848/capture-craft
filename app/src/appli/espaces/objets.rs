@@ -120,7 +120,10 @@ fn bascule(ui: &mut egui::Ui, verrou: bool, actif: bool, permis: bool, nom: &str
 }
 
 impl Appli {
-    pub(super) fn liste_objets(&mut self, ui: &mut egui::Ui, en_bas: bool) {
+    /// La liste des objets. `en_bas` : la hauteur qu'elle tient, dans le panneau ancré en bas ;
+    /// ailleurs, elle partage la colonne avec les détails.
+    pub(super) fn liste_objets(&mut self, ui: &mut egui::Ui, en_bas: Option<f32>) {
+        let haut = ui.cursor().top();
         let t = &tr().espaces;
         let j = apparence::jetons();
         let Some(c) = &self.capture else {
@@ -130,9 +133,26 @@ impl Appli {
         let d = c.edition.document();
         let masques = d.annotations.iter().filter(|a| a.est_un_masque()).count();
         let nb = d.annotations.len() - masques;
-        ui.horizontal(|ui| {
+        let caches = d.objets.values().filter(|v| v.cache).count();
+        let verrous = d.objets.values().filter(|v| v.verrouille).count();
+        let comptes = |ui: &mut egui::Ui| {
+            if caches > 0 {
+                ui.weak(format!("{} · {caches}", t.caches))
+                    .on_hover_text(t.pas_de_sortie);
+            }
+            if verrous > 0 {
+                ui.weak(format!("{} · {verrous}", t.verrouilles));
+            }
+        };
+        ui.horizontal_wrapped(|ui| {
             ui.strong(t.annotation);
             ui.weak(nb.to_string()).on_hover_text(t.aide_choix);
+            // Le panneau du bas est court : sous la liste, les comptes n'y laisseraient pas
+            // un objet entier.
+            if en_bas.is_some() {
+                ui.add_space(12.);
+                comptes(ui);
+            }
         });
         if masques > 0 {
             let nom = if self.poste.reperer {
@@ -177,8 +197,8 @@ impl Appli {
         let mut prop = None;
         let mut vus = 0;
         // Les actions ne doivent pas s’éloigner de la sélection sur une grande capture.
-        let hauteur = if en_bas {
-            ui.available_height()
+        let hauteur = if let Some(tenue) = en_bas {
+            (tenue - (ui.cursor().top() - haut)).max(64.)
         } else {
             (ui.available_height() * 0.46).max(128.)
         };
@@ -272,14 +292,8 @@ impl Appli {
         if vus == 0 {
             ui.weak(t.aucun_objet);
         }
-        let caches = d.objets.values().filter(|v| v.cache).count();
-        let verrous = d.objets.values().filter(|v| v.verrouille).count();
-        if caches > 0 {
-            ui.weak(format!("{} · {caches}", t.caches))
-                .on_hover_text(t.pas_de_sortie);
-        }
-        if verrous > 0 {
-            ui.weak(format!("{} · {verrous}", t.verrouilles));
+        if en_bas.is_none() {
+            comptes(ui);
         }
         if let Some((i, plus)) = choix {
             self.choisir_outil(Outil::Selection);
@@ -296,7 +310,7 @@ impl Appli {
         {
             c.edition.modifier_objet(i, v);
         }
-        if !en_bas {
+        if en_bas.is_none() {
             ui.separator();
             self.details_objets(ui);
         }

@@ -97,6 +97,13 @@ impl Sortie {
         }
     }
 
+    /// Contrôle l'image telle qu'elle s'écrirait ailleurs, se rangerait ou s'épinglerait : ces
+    /// gestes n'ont pas d'aperçu où demander un accord. Un profil qui en exige un renvoie vers
+    /// l'éditeur (ADR 0069), et une illustration à revoir ne sort sous aucun.
+    pub fn verifier(&self, configuration: &configuration::Partage) -> Result<(), String> {
+        crate::appli::partage::verifier_sortie(configuration, self.document(), &self.image)
+    }
+
     pub fn verifier_le_glisser(
         &self,
         configuration: &configuration::Partage,
@@ -107,9 +114,8 @@ impl Sortie {
             if self.png != octets {
                 return Err(tr().partage.verification_requise.into());
             }
-            crate::appli::partage::verifier_sortie(configuration, self.document(), &self.image)?;
         }
-        Ok(())
+        self.verifier(configuration)
     }
 
     pub fn copier_controlee(
@@ -121,6 +127,8 @@ impl Sortie {
         if configuration.profils().controle_requis() {
             let (image, _) = self.pour_la_copie(&copie)?;
             crate::appli::partage::verifier_sortie(configuration, self.document(), &image)?;
+        } else {
+            self.verifier(configuration)?;
         }
         self.copier(ctx, &copie)
     }
@@ -144,12 +152,8 @@ impl Sortie {
     }
 
     /// Copie l'image dans le presse-papiers, avec le filigrane `copie` ; rend le message à
-    /// montrer.
-    pub fn copier(
-        &self,
-        interface: &eframe::egui::Context,
-        copie: &Tampon,
-    ) -> Result<String, String> {
+    /// montrer. Privée : au-dehors, une copie passe par le contrôle.
+    fn copier(&self, interface: &eframe::egui::Context, copie: &Tampon) -> Result<String, String> {
         let (image, png) = self.pour_la_copie(copie)?;
         let nom = self
             .fichier
@@ -1633,6 +1637,29 @@ mod tests {
         }
     }
 
+    /// Une illustration dont les formes n'ont pas été relues peut encore montrer la donnée
+    /// qu'elle devait remplacer. L'éditeur la retient sous tous les profils ; une carte aussi.
+    #[test]
+    fn une_illustration_a_revoir_ne_sort_d_aucune_carte() {
+        let racine = dossier("illustration-a-revoir");
+        let entree = Bibliotheque::a(racine.clone())
+            .ranger(&capture(), quand(), provenance(), &Tampon::AUCUN)
+            .unwrap();
+        let mut document =
+            Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+        document.illustration = Some(ccraft_coeur::illustration::Illustration::default());
+        fs::write(&entree.document, document.ecrire()).unwrap();
+        let partage = configuration::Partage::depuis(Ok(racine.join("reglages.json")));
+        assert!(!partage.profils().controle_requis());
+        let sortie = sortie(&entree, &Tampon::AUCUN).unwrap();
+        let revoir = Err(tr().illustration.revoir.to_owned());
+        assert_eq!(sortie.verifier(&partage), revoir);
+        assert_eq!(sortie.verifier_le_glisser(&partage), revoir);
+        let ctx = eframe::egui::Context::default();
+        assert_eq!(sortie.copier_controlee(&ctx, &partage).map(drop), revoir);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
     #[test]
     fn une_capture_se_range_avec_sa_provenance_et_son_original_a_l_ecart() {
         let racine = dossier("ranger");
@@ -1692,6 +1719,7 @@ mod tests {
         reglage.profils.liste[2].partage.lecture = true;
         c.appliquer(reglage.clone()).unwrap();
         assert!(sortie.verifier_le_glisser(&c).is_err());
+        assert!(sortie.verifier(&c).is_err());
         assert!(
             sortie
                 .copier_controlee(&eframe::egui::Context::default(), &c)
