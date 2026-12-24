@@ -11,7 +11,12 @@ quand une seule capture possède le même original et les mêmes annotations. Si
 l’association est incertaine, utilise **Rattacher** et garde un nouveau brouillon.
 Un PNG autonome ne contient aucune annotation modifiable.
 
-**À traiter seulement** et F6 facilitent la relecture. Examine les rendus et confirme
+Le nom « Étape 2 » et le numéro posés par l’enregistreur suivent l’ordre du guide.
+Après un déplacement, l’étape concernée le signale. Garde un brouillon pour redessiner
+le numéro puis relis l’image. Un nom ou un numéro que tu as réécrit reste le tien.
+
+**À traiter seulement** et F6 facilitent la relecture. **Inchangée** désigne une étape
+reprise telle quelle d’une version validée. Examine les rendus et confirme
 les masques de chaque capture concernée avant de la valider. Vérifie le titre,
 l’ordre et les légendes dans **Aperçu du guide**. **Créer la version validée**
 conserve une nouvelle révision. Ouvrir une révision antérieure puis enregistrer crée
@@ -80,6 +85,9 @@ contenait. À dimensions exactement doubles ou moitié, les coordonnées sont
 reportées à la nouvelle échelle. Un cadrage que le document ne permet pas
 de reprendre doit être corrigé avant la nouvelle prise.
 
+À côté de **Créer la révision**, une ligne dit ce qui manque encore, par exemple le
+nombre d’objets à vérifier.
+
 Examine **Avant** et **Après**. Vérifie les masques avant de chercher les autres
 cibles. Même un masque pixelisé est rendu opaque pour cette recherche. La lecture
 de texte et la recherche d’un motif dans le voisinage s’effectuent en mémoire.
@@ -98,9 +106,15 @@ rendu. Le champ `zone` permet de reprendre la même sélection si l’écran con
 Ouvre la version ayant servi à l’export puis prépare les nouvelles légendes et
 l’ordre souhaité. **Rapprocher un README** demande la copie modifiée par
 l’auteur. L’application montre la version de départ, le texte de l’auteur et la
-proposition. Les ajouts indépendants suivent l’étape concernée. Les titres et
-liens d’illustration générés sont renumérotés. Une structure qu’on ne reconnaît
-plus demande de rapprocher les textes complets à la main.
+proposition. La version de départ est la dernière version validée, même si des
+brouillons ont été gardés depuis. Les ajouts indépendants suivent l’étape concernée
+et restent dans les révisions suivantes. Les titres, les liens d’illustration et les
+renvois générés sont renumérotés. Une structure qu’on ne reconnaît plus demande de
+rapprocher les textes complets à la main.
+
+Les liens de l’auteur vers une étape (`#étape-2`) et ses images (`02.png`) suivent
+l’étape visée, et chaque bloc montre ce qui a changé. Un renvoi vers une étape
+retirée, ou un numéro cité dans une phrase, est à vérifier avant de continuer.
 
 Choisis la formulation voulue pour chaque bloc ou réécris son résultat Markdown.
 Les légendes ordinaires restent échappées. Les décisions figurent dans `fusion`
@@ -131,13 +145,16 @@ image et remplace au besoin celle de l’étape.
 | Linux avec Hyprland | Uniquement si Wayland fournit une identité unique à `grim -T` et que les fenêtres et couches visibles peuvent être vérifiées | Prise à la demande puis geste indiqué sur l’image |
 
 Une erreur d’identification, une superposition détectée ou un refus du système
-interrompt la prise. Le logiciel n’essaie jamais de photographier un écran entier
+interrompt la prise. Le geste reste dans la liste, sans image. Choisis
+**Fournir une image** ou retire-le avant de créer les étapes. Un second appui
+pendant une prise attend son tour. Le logiciel n’essaie jamais de photographier un écran entier
 pour en extraire la fenêtre. La liste de fenêtres et les gestes servent uniquement
 à la session. Les prises ne suivent aucune destination automatique.
 
 **Arrêter et relire** conserve les gestes en mémoire. Les numéros permettent de
 les parcourir. **Lire le nom de la commande** cherche localement un intitulé
-courant et isolé près du clic. Clique sur la suggestion pour l’insérer ou saisis
+courant et isolé près du clic. Le nom d’un menu courant peut être proposé avec
+l’option choisie. Clique sur la suggestion pour l’insérer ou saisis
 ta propre consigne. Les regroupements et doublons restent à décider. Après un
 regroupement, **Changer d’image** alterne entre les deux prises. **Séparer**
 retrouve les gestes initiaux. **Annuler le retrait** restaure une étape supprimée.
@@ -163,7 +180,8 @@ La zone stricte ne peut pas chevaucher une exclusion.
 
 **Chercher un message dans le résultat** lit uniquement l’illustration protégée.
 Une ligne isolée comme « Fichier prêt » ou « Accès refusé » peut être proposée
-si la reconnaissance locale est disponible. La suggestion est à confirmer.
+si la reconnaissance locale est disponible. **Utiliser ce message** la reprend,
+**Ignorer** l’écarte.
 Une attente et une réponse inconnue restent signalées comme non vérifiées.
 Le dépannage est un texte indépendant de la consigne.
 

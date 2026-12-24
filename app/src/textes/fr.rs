@@ -2298,6 +2298,10 @@ pub static TEXTES: Textes = Textes {
         arreter: "Arrêter la série",
         masque: "Contrôler le masque",
         lentille: "Lentille",
+        reste_a_verifier: |n| match n {
+            1 => "Vérifie encore 1 objet.".into(),
+            n => format!("Vérifie encore {n} objets."),
+        },
         retour: "Annuler le déplacement",
         vue: "Nouvelle prise",
         choix_zone: "Sélectionner une autre zone",
@@ -2349,6 +2353,7 @@ pub static TEXTES: Textes = Textes {
         charge: "Chargement en cours",
         aucun: "Aucune réponse certaine. Décris ce que tu observes.",
         controle: "La suggestion reste à confirmer. Un clic seul ne prouve pas le résultat.",
+        adopter: "Utiliser ce message",
         manque: "La destination de ce choix n’existe plus.",
         impasse: "Ce parcours ne permet pas de sortir.",
         inaccessible: "Aucun choix ne mène à cette étape.",
@@ -3331,7 +3336,7 @@ pub static TEXTES: Textes = Textes {
     procedure: Procedure {
         pause_action: "Mettre en pause",
         proposer: "Lire le nom de la commande",
-        libelles: "format|csv|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok",
+        libelles: "format|csv|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|édition|affichage|insertion|outils|fenêtre|aide|view|insert|tools|window|help",
         aucun: "Libellé incertain. Saisis la consigne à la main.",
         choix: "Clique sur « {} ».",
         menu: "Menu et option possibles",
@@ -3366,6 +3371,13 @@ pub static TEXTES: Textes = Textes {
         terminer: "Terminer la sélection",
         meme_image: "Doublon possible",
         perimetre: "Fenêtres autorisées",
+        sans_image: "Image manquante. Fournis-en une pour cette étape, ou retire-la.",
+        fournir: "Fournir une image",
+        images_manquantes: |n| match n {
+            1 => "Il manque l’image d’une étape.".into(),
+            n => format!("Il manque l’image de {n} étapes."),
+        },
+        menus: "fichier|édition|affichage|insertion|format|outils|fenêtre|aide|file|edit|view|insert|tools|window|help",
     },
     mode_operatoire: ModeOperatoire {
         rapprocher: "Rapprocher un README…",
@@ -3381,6 +3393,10 @@ pub static TEXTES: Textes = Textes {
         refuser: "Utiliser la proposition",
         conserver: "Utiliser le texte de l’auteur",
         texte_perime: "Le plan a changé. Rapproche à nouveau le README avant de valider.",
+        numero_perime: "Le numéro a changé. Garde un brouillon pour le redessiner.",
+        renvoi_suivi: "Renvois mis à jour",
+        renvoi_a_verifier: "Renvois à vérifier",
+        etape_retiree: "étape retirée",
 
         guides: "Guides et versions",
         guide_invalide: "Guide incomplet ou modifié. Vérifie les fichiers de cette révision.",

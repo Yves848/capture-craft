@@ -170,10 +170,31 @@ fn branches(ui: &mut egui::Ui, p: &mut Parcours, etapes: &[Etape], rang: usize) 
 }
 
 fn reconnaitre(image: &ImageRvba, c: &Partage) -> Option<(Observation, String)> {
-    let t = &tr().lecture_guide;
     let lignes = crate::lecture::lire_les_mots(image, c.langue_du_texte().as_deref()).ok()?;
-    let mut reconnues = lignes.iter().filter_map(|l| {
-        let s = l.texte.trim().trim_end_matches(['.', '…']).to_lowercase();
+    message(lignes.iter().map(|l| l.texte.as_str()))
+}
+
+/// Une pastille numérotée se lit « © », « [2] » ou « Q ». Un chiffre nu reste : « 0 fichier »
+/// dit autre chose.
+fn sans_pastille(ligne: &str) -> &str {
+    match ligne.split_once(' ') {
+        Some((signe, reste))
+            if signe.chars().filter(|c| c.is_alphanumeric()).count() <= 1
+                && !signe.chars().all(|c| c.is_numeric()) =>
+        {
+            reste.trim_start()
+        }
+        _ => ligne,
+    }
+}
+
+/// Le seul message connu parmi les lignes lues. Deux messages, ou aucun : rien à proposer.
+fn message<'a>(lignes: impl Iterator<Item = &'a str>) -> Option<(Observation, String)> {
+    let t = &tr().lecture_guide;
+    let mut reconnues = lignes.filter_map(|l| {
+        let s = sans_pastille(l.trim())
+            .trim_end_matches(['.', '…'])
+            .to_lowercase();
         [
             (t.pret, Observation::Reponse),
             (t.refus, Observation::Erreur),
@@ -185,6 +206,31 @@ fn reconnaitre(image: &ImageRvba, c: &Partage) -> Option<(Observation, String)> 
     });
     let r = reconnues.next()?;
     reconnues.next().is_none().then_some(r)
+}
+
+/// Le message lu dans l'image du résultat. Rien ne s'écrit avant que l'auteur ne le prenne.
+fn proposer(ui: &mut egui::Ui, suggestion: &mut Option<(Observation, String)>, p: &mut Parcours) {
+    if let Some((etat, texte)) = &*suggestion {
+        let mut terminer = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(texte);
+            if ui.button(tr().lecture_guide.adopter).clicked() {
+                p.observation = *etat;
+                if *etat == Observation::Erreur {
+                    p.depannage = texte.clone();
+                } else {
+                    p.resultat = texte.clone();
+                }
+                terminer = true;
+            }
+            if ui.button(tr().classement.ignorer).clicked() {
+                terminer = true;
+            }
+        });
+        if terminer {
+            *suggestion = None;
+        }
+    }
 }
 
 impl Auteur {
@@ -298,26 +344,7 @@ impl Auteur {
             }
         }
         ui.weak(t.controle);
-        if let Some((etat, texte)) = &self.suggestion {
-            let mut terminer = false;
-            ui.horizontal(|ui| {
-                if ui.button(texte).clicked() {
-                    p.observation = *etat;
-                    if *etat == Observation::Erreur {
-                        p.depannage = texte.clone();
-                    } else {
-                        p.resultat = texte.clone();
-                    }
-                    terminer = true;
-                }
-                if ui.button(m.refuser).clicked() {
-                    terminer = true;
-                }
-            });
-            if terminer {
-                self.suggestion = None;
-            }
-        }
+        proposer(ui, &mut self.suggestion, &mut p);
         ui.horizontal_wrapped(|ui| {
             for (etat, nom) in [
                 (Observation::Inconnue, t.inconnue),
@@ -405,5 +432,99 @@ impl Dialogue {
             self.atelier.parcours = Some(auteur);
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Clique sur le bouton `libelle`, à la souris. Faux s'il n'est pas à l'écran.
+    fn cliquer(
+        libelle: &str,
+        suggestion: &mut Option<(Observation, String)>,
+        p: &mut Parcours,
+    ) -> bool {
+        let ctx = egui::Context::default();
+        let mut passe = |events: Vec<egui::Event>| {
+            let entree = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800., 200.))),
+                events,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| proposer(ui, suggestion, p));
+            sortie.textures_delta.clear();
+            sortie.shapes
+        };
+        passe(vec![]);
+        let place = passe(vec![]).iter().find_map(|f| match &f.shape {
+            egui::Shape::Text(t) if t.galley.text() == libelle => {
+                Some(t.visual_bounding_rect().center())
+            }
+            _ => None,
+        });
+        let Some(pos) = place else {
+            return false;
+        };
+        let bouton = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        passe(vec![egui::Event::PointerMoved(pos)]);
+        passe(vec![bouton(true)]);
+        passe(vec![bouton(false)]);
+        true
+    }
+
+    /// 111.4 : le bouton qui dit « utiliser » reprend le message, l'autre l'écarte.
+    #[test]
+    fn utiliser_la_suggestion_l_ecrit_et_l_ignorer_ne_change_rien() {
+        let t = &tr().lecture_guide;
+        for (etat, message) in [
+            (Observation::Reponse, t.pret),
+            (Observation::Erreur, t.refus),
+        ] {
+            let lue = || Some((etat, message.to_owned()));
+            let (mut suggestion, mut p) = (lue(), Parcours::default());
+            assert!(cliquer(t.adopter, &mut suggestion, &mut p));
+            assert!(suggestion.is_none());
+            assert_eq!(p.observation, etat);
+            assert_eq!(format!("{}{}", p.resultat, p.depannage), message);
+            assert_eq!(p.depannage.is_empty(), etat == Observation::Reponse);
+
+            let (mut suggestion, mut p) = (lue(), Parcours::default());
+            assert!(cliquer(tr().classement.ignorer, &mut suggestion, &mut p));
+            assert!(suggestion.is_none());
+            assert_eq!(p, Parcours::default());
+        }
+    }
+
+    /// 111.3 : la pastille numérotée posée à côté du message se lit comme un signe ou une
+    /// lettre seule. Elle ne cache pas le message ; tout autre mot en fait une autre phrase.
+    #[test]
+    fn une_pastille_devant_le_message_ne_le_cache_pas() {
+        let t = &tr().lecture_guide;
+        // Ce que Tesseract rend pour des pastilles 1, 2, 3, 7 et 12, à trois tailles.
+        for signe in ["", "© ", "@ ", "[2] ", "(:] ", "Q ", "ô ", "i "] {
+            let lue = format!("{signe}{}", t.pret);
+            assert_eq!(
+                message(["Export", &lue, "Fermer"].into_iter()),
+                Some((Observation::Reponse, t.pret.to_owned())),
+                "{lue}"
+            );
+        }
+        for autre in [
+            format!("0 {}", t.pret),
+            format!("Aucun {}", t.pret),
+            format!("{} ?", t.pret),
+            format!("{} demain", t.pret),
+            "©".to_owned(),
+            String::new(),
+        ] {
+            assert_eq!(message([autre.as_str()].into_iter()), None, "{autre}");
+        }
+        assert_eq!(message([t.pret, t.refus].into_iter()), None);
     }
 }

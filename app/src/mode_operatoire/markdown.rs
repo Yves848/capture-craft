@@ -33,6 +33,21 @@ impl Dialogue {
         Some(g)
     }
 
+    fn rapprocher(&mut self, fichier: PathBuf) {
+        if let (Ok(texte), Some(v), Some(suite)) = (
+            fs::read_to_string(&fichier),
+            self.atelier.version.as_ref(),
+            self.proposition(),
+        ) {
+            let base = versions::exportee(v).unwrap_or_else(|| v.guide.clone());
+            self.atelier.fusion = Some(Fusion::nouvelle(fichier, &texte, &base, &suite));
+            self.atelier.comparer_texte = true;
+            self.echec = None;
+        } else {
+            self.echec = Some(tr().mode_operatoire.texte_change.into());
+        }
+    }
+
     pub(super) fn commandes_texte(&mut self, ui: &mut egui::Ui) {
         let t = &tr().mode_operatoire;
         let j = apparence::jetons();
@@ -42,17 +57,7 @@ impl Dialogue {
         if let Some(((), Some(fichier))) =
             dialogues::suivre(&mut self.atelier.dialogue_texte, ui.ctx(), Place::Fenetre)
         {
-            if let (Ok(texte), Some(v), Some(suite)) = (
-                fs::read_to_string(&fichier),
-                self.atelier.version.as_ref(),
-                self.proposition(),
-            ) {
-                self.atelier.fusion = Some(Fusion::nouvelle(fichier, &texte, &v.guide, &suite));
-                self.atelier.comparer_texte = true;
-                self.echec = None;
-            } else {
-                self.echec = Some(t.texte_change.into());
-            }
+            self.rapprocher(fichier);
         }
         ui.horizontal_wrapped(|ui| {
             self.commandes_serie(ui);
@@ -130,6 +135,25 @@ impl Dialogue {
                                 col.add(egui::Label::new(texte.as_str()).wrap());
                             }
                         });
+                        for (suivi, titre, couleur) in [
+                            (true, t.renvoi_suivi, j.texte_second),
+                            (false, t.renvoi_a_verifier, j.erreur),
+                        ] {
+                            let liste: Vec<_> = b
+                                .renvois
+                                .iter()
+                                .filter(|r| r.suivi == suivi)
+                                .map(|r| {
+                                    let devient = r.devient.as_deref().unwrap_or(t.etape_retiree);
+                                    format!("{} → {devient}", r.ecrit)
+                                })
+                                .collect();
+                            if !liste.is_empty() {
+                                let texte =
+                                    (tr().commun.deux_points)(titre, &liste.join("   ·   "));
+                                ui.colored_label(couleur, texte);
+                            }
+                        }
                         ui.label(t.fusion);
                         if ui
                             .add(
@@ -161,5 +185,65 @@ impl Dialogue {
                     ui.add(egui::Label::new(f.texte()).wrap());
                 });
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bibliotheque::Bibliotheque;
+    use ccraft_coeur::ImageRvba;
+
+    /// Actualiser une capture garde un brouillon à chaque prise. Le README de l'auteur vient
+    /// pourtant de la dernière version validée : la seule qui s'exporte.
+    #[test]
+    fn un_brouillon_garde_entre_temps_ne_ramene_pas_l_ancienne_consigne() {
+        let dir = std::env::temp_dir().join(versions::identifiant());
+        let c = Partage::depuis(Ok(dir.join("prive/configuration.json")));
+        let inv = Bibliotheque::a(dir.join("images")).inventaire();
+        let etape = |legende: &str| {
+            let image = ImageRvba::new(12, 8, [80, 90, 30, 255].repeat(96)).unwrap();
+            let mut e = Etape::nouvelle(
+                versions::representation(Path::new(""), legende, true, None),
+                legende.into(),
+            );
+            e.legende = legende.into();
+            e.variante = Some(crate::actualisation::Prise::image(&image).unwrap());
+            e
+        };
+        let mut d = Dialogue::new(vec![etape("Exporter."), etape("Fermer.")]);
+        let garder = |d: &mut Dialogue, valider| {
+            let parent = d.atelier.version.as_ref().map(|v| v.guide.revision.clone());
+            let titre = "Notice".to_owned();
+            let v =
+                versions::sauver(&c, "g".into(), parent, titre, &d.etapes, None, valider).unwrap();
+            d.ouvrir_version(v, &inv);
+        };
+        garder(&mut d, false);
+        for e in &mut d.etapes {
+            assert!(e.suivi.as_mut().unwrap().info.valider());
+        }
+        garder(&mut d, true);
+        let exporte = d.atelier.version.as_ref().unwrap().guide.plan().texte;
+        let readme = dir.join("README.md");
+        fs::write(
+            &readme,
+            exporte.replace("Exporter.\n", "Exporter.\n\nAu format `CSV`.\n"),
+        )
+        .unwrap();
+        d.etapes[0].legende = "Télécharger.".into();
+        d.monter(1);
+        garder(&mut d, false);
+        d.rapprocher(readme);
+        let texte = d.atelier.fusion.as_ref().unwrap().texte();
+        assert!(
+            texte.contains("## Étape 1\n\nFermer.\n") || texte.contains("## Step 1\n\nFermer.\n"),
+            "{texte}"
+        );
+        assert!(
+            texte.contains("2\n\nTélécharger.\n\nAu format `CSV`.\n"),
+            "{texte}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }

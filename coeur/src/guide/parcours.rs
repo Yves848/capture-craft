@@ -87,6 +87,22 @@ impl Parcours {
         }
         r
     }
+    /// L'image de l'étape `id` a été redessinée sans changer de contenu : ce qui la montre
+    /// garde son lien.
+    pub fn suivre_le_rendu(&mut self, id: &str, avant: &str, apres: &str) {
+        let choix = self.choix.iter_mut().filter_map(|c| c.image.as_mut());
+        let traductions = self.traductions.values_mut();
+        for r in self
+            .image
+            .iter_mut()
+            .chain(choix)
+            .chain(traductions.filter_map(|t| t.illustration.as_mut()))
+        {
+            if r.etape == id && r.rendu == avant {
+                r.rendu = apres.into();
+            }
+        }
+    }
     pub fn references(&self) -> impl Iterator<Item = &Reference> {
         self.image
             .iter()

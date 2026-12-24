@@ -9,7 +9,8 @@ use crate::{
     styles::Styles,
 };
 use ccraft_coeur::{Annotation, ImageRvba, LigneLue, Outil, Point};
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 type Repere = [f32; 2];
@@ -17,7 +18,9 @@ type Tuiles = Vec<(Rect, egui::TextureHandle)>;
 
 #[derive(Clone)]
 struct Geste {
-    image: Arc<ImageRvba>,
+    /// Absente quand la prise a échoué : le geste reste, à reprendre avec une autre image.
+    image: Option<Arc<ImageRvba>>,
+    taille: [f32; 2],
     de: Repere,
     vers: Repere,
     serie: u64,
@@ -27,24 +30,43 @@ struct Geste {
 
 impl Geste {
     fn nouveau(image: Arc<ImageRvba>, de: Repere, vers: Repere, serie: u64) -> Self {
-        let t = &tr().procedure;
+        let taille = [image.largeur() as f32, image.hauteur() as f32];
+        Self::de(Some(image), taille, de, vers, serie)
+    }
+
+    fn a_reprendre(e: &EnCours) -> Self {
+        let [_, _, l, h] = e.cible.cadre;
+        let vers = e.arrivee.unwrap_or(e.de);
+        Self::de(None, [l as f32, h as f32], e.de, vers, e.serie)
+    }
+
+    fn de(
+        image: Option<Arc<ImageRvba>>,
+        taille: [f32; 2],
+        de: Repere,
+        vers: Repere,
+        serie: u64,
+    ) -> Self {
         let mut g = Self {
             image,
+            taille,
             de,
             vers,
             serie,
             legende: String::new(),
             nom: None,
         };
-        g.legende = if g.glissement() { t.glisser } else { t.clic }.into();
+        g.legende = g.consigne().into();
         g
     }
 
+    fn consigne(&self) -> &'static str {
+        let t = &tr().procedure;
+        if self.glissement() { t.glisser } else { t.clic }
+    }
+
     fn pixels(&self, p: Repere) -> Point {
-        Point::new(
-            p[0] * self.image.largeur() as f32,
-            p[1] * self.image.hauteur() as f32,
-        )
+        Point::new(p[0] * self.taille[0], p[1] * self.taille[1])
     }
 
     fn glissement(&self) -> bool {
@@ -70,14 +92,14 @@ impl Geste {
         .then(|| nom.to_owned())
     }
     fn annoter(&self, numero: u32, styles: &Styles) -> Result<Prise, String> {
-        let mut p = Prise::image(&self.image)?;
+        let image = self.image.as_ref().ok_or(tr().procedure.sans_image)?;
+        let mut p = Prise::image(image)?;
         let n = styles.reglages_de(Outil::Numero, &Reglages::default());
         let f = styles.reglages_de(Outil::Fleche, &Reglages::default());
         let de = self.pixels(self.de);
         let vers = self.pixels(self.vers);
-        let w = self.image.largeur() as f32;
-        let h = self.image.hauteur() as f32;
-        let echelle = (self.image.densite().map_or(1., |d| d.ppp() as f32 / 96.)).clamp(1., 3.);
+        let [w, h] = self.taille;
+        let echelle = (image.densite().map_or(1., |d| d.ppp() as f32 / 96.)).clamp(1., 3.);
         let taille = (n.taille_d_etape() * echelle)
             .min(w / 3.)
             .min(h / 3.)
@@ -159,7 +181,25 @@ impl Groupe {
     }
     fn doublon(&self, suite: &Self) -> bool {
         let (a, b) = (self.choix(), suite.choix());
-        self.lier(suite) && a.de == b.de && a.vers == b.vers && a.image == b.image
+        self.lier(suite)
+            && a.de == b.de
+            && a.vers == b.vers
+            && a.image.is_some()
+            && a.image == b.image
+    }
+    /// Un menu courant, puis une commande reconnue. Deux menus de suite sont un auteur qui
+    /// cherche, pas un choix.
+    fn menu_et_option(&self, suite: &Self) -> bool {
+        let menu = |nom: &str| {
+            let nom = nom.to_lowercase();
+            tr().procedure.menus.split('|').any(|m| m == nom)
+        };
+        self.lier(suite)
+            && self.choix().nom.as_deref().is_some_and(menu)
+            && suite.choix().nom.as_deref().is_some_and(|n| !menu(n))
+    }
+    fn a_reprendre(&self) -> bool {
+        self.choix().image.is_none()
     }
 }
 
@@ -177,6 +217,9 @@ struct EnCours {
     de: Repere,
     arrivee: Option<Repere>,
     pixels: Receiver<Result<ImageRvba, String>>,
+    /// Lâché avec le geste : une prise qui attend encore son tour ne se fait plus.
+    _attendue: Arc<()>,
+    serie: u64,
 }
 #[derive(Default)]
 pub(super) struct Session {
@@ -186,30 +229,79 @@ pub(super) struct Session {
     dernier_id: Option<String>,
     serie: u64,
     presse: bool,
-    en_cours: Option<EnCours>,
+    /// Les gestes dont l'image n'est pas encore là, dans leur ordre.
+    en_cours: VecDeque<EnCours>,
     groupes: Vec<Groupe>,
     retraits: Vec<(usize, Groupe)>,
     propositions: bool,
     manuelle: Option<Arc<ImageRvba>>,
+    /// L'étape à reprendre à laquelle va l'image choisie.
+    reprise: Option<usize>,
     debut: Option<Repere>,
     vue: Option<(Arc<ImageRvba>, Tuiles)>,
     message: Option<String>,
     index: usize,
 }
 
+/// Les prises se suivent, même quand les gestes se pressent : les captures ciblées des
+/// systèmes ne sont pas faites pour se chevaucher.
+fn photographier(cible: Cible, attendue: Weak<()>) -> Receiver<Result<ImageRvba, String>> {
+    static TOUR: Mutex<()> = Mutex::new(());
+    let (tx, pixels) = mpsc::channel();
+    // Un fil qui ne démarre pas ferme le canal : la prise compte pour manquée.
+    let _ = std::thread::Builder::new().spawn(move || {
+        let _tour = TOUR.lock().unwrap_or_else(PoisonError::into_inner);
+        // La session s'est arrêtée entre-temps : plus rien ne se photographie.
+        if attendue.upgrade().is_some() {
+            let _ = tx.send(ciblee::prise(&cible));
+        }
+    });
+    pixels
+}
+
 impl Session {
     fn interrompre(&mut self, phase: Phase) {
         // Fermer le récepteur invalide aussi une prise encore dans le système.
-        self.en_cours = None;
+        self.en_cours.clear();
         self.dernier_id = None;
         self.presse = true;
         self.phase = phase;
         self.serie += 1;
     }
 
+    /// Une erreur interrompt la prise. Les gestes dont l'image n'est pas venue restent, à
+    /// reprendre : l'auteur les a faits, et rien ne dirait qu'il en manque un.
+    fn echouer(&mut self, e: String) {
+        for g in std::mem::take(&mut self.en_cours) {
+            self.ajouter(Geste::a_reprendre(&g));
+        }
+        self.interrompre(Phase::Relecture);
+        self.message = Some(e);
+    }
+
     fn ajouter(&mut self, g: Geste) {
         self.index = self.groupes.len();
         self.groupes.push(Groupe::de(g));
+    }
+    /// Le geste montré sur une image choisie : une nouvelle étape, ou celle à reprendre, qui
+    /// garde alors la consigne que l'auteur a écrite.
+    fn placer(&mut self, mut g: Geste) {
+        let Some(groupe) = self.reprise.take().and_then(|i| self.groupes.get_mut(i)) else {
+            return self.ajouter(g);
+        };
+        let ancien = &mut groupe.gestes[groupe.image];
+        if groupe.legende == ancien.consigne() {
+            groupe.legende = g.legende.clone();
+        }
+        if ancien.legende != ancien.consigne() {
+            g.legende = ancien.legende.clone();
+        }
+        g.serie = ancien.serie;
+        *ancien = g;
+    }
+    /// Les étapes sans image ne se créent pas.
+    fn a_reprendre(&self) -> usize {
+        self.groupes.iter().filter(|g| g.a_reprendre()).count()
     }
     fn retirer(&mut self, i: usize) {
         if i < self.groupes.len() {
@@ -233,7 +325,8 @@ impl Session {
         suite.gestes[0].legende = suite.legende.clone();
         g.gestes.append(&mut suite.gestes);
         g.legende = format!("{} {}", g.legende, suite.legende);
-        g.image = 1;
+        // L'option choisie montre d'ordinaire le menu ouvert, sauf si sa prise a manqué.
+        g.image = usize::from(g.gestes[1].image.is_some());
     }
     fn separer(&mut self, i: usize) {
         if self.groupes[i].gestes.len() != 2 {
@@ -252,64 +345,78 @@ impl Session {
         if self.phase != Phase::Active {
             return Ok(());
         }
-        let t = &tr().procedure;
-        let (point, appui) = ciblee::pointeur().ok_or(t.indisponible)?;
+        let (point, appui) = ciblee::pointeur().ok_or(tr().procedure.indisponible)?;
         ctx.request_repaint_after(Duration::from_millis(20));
+        self.pointer(point, appui, photographier)
+    }
+
+    fn pointer(
+        &mut self,
+        point: [f64; 2],
+        appui: bool,
+        prendre: impl FnOnce(Cible, Weak<()>) -> Receiver<Result<ImageRvba, String>>,
+    ) -> Result<(), String> {
+        let t = &tr().procedure;
         if appui && !self.presse {
             if let Some((f, de)) = self
                 .permises
                 .iter()
                 .find_map(|f| Some((f.clone(), f.relatif(point)?)))
             {
-                if self.en_cours.is_some() {
-                    return Err(t.hors_perimetre.into());
-                }
-                let memoire: usize = self
+                // Un double clic, ou un geste plus rapide que la prise : chacun attend son
+                // image, et compte déjà pour elle.
+                let images: Vec<usize> = self
                     .groupes
                     .iter()
                     .flat_map(|g| &g.gestes)
                     .chain(self.retraits.iter().flat_map(|(_, g)| &g.gestes))
-                    .map(|g| g.image.octets().len())
-                    .sum();
-                if memoire >= 512 * 1024 * 1024 {
-                    return Err(t.memoire.into());
-                }
+                    .filter_map(|g| g.image.as_ref())
+                    .map(|i| i.octets().len())
+                    .collect();
+                let attendues = self.en_cours.len() * images.iter().max().unwrap_or(&0);
+                let plein = images.iter().sum::<usize>() + attendues >= 512 * 1024 * 1024;
                 if self.dernier_id.as_ref() != Some(&f.id) {
                     self.serie += 1;
                     self.dernier_id = Some(f.id.clone());
                 }
-                let (tx, pixels) = mpsc::channel();
-                let cible = f.clone();
-                std::thread::Builder::new()
-                    .spawn(move || {
-                        let _ = tx.send(ciblee::prise(&f));
-                    })
-                    .map_err(|_| t.indisponible)?;
-                self.en_cours = Some(EnCours {
-                    cible,
+                let attendue = Arc::new(());
+                self.en_cours.push_back(EnCours {
+                    cible: f.clone(),
                     de,
                     arrivee: None,
-                    pixels,
+                    pixels: if plein {
+                        mpsc::channel().1
+                    } else {
+                        prendre(f, Arc::downgrade(&attendue))
+                    },
+                    _attendue: attendue,
+                    serie: self.serie,
                 });
+                if plein {
+                    return Err(t.memoire.into());
+                }
             } else {
                 self.dernier_id = None;
             }
         }
         self.presse = appui;
-        if let Some(e) = &mut self.en_cours {
-            if !appui && e.arrivee.is_none() {
-                e.arrivee = Some(e.cible.relatif(point).ok_or(t.hors_perimetre)?);
-            }
-            if let Some(vers) = e.arrivee {
-                let image = match e.pixels.try_recv() {
-                    Ok(r) => r?,
-                    Err(TryRecvError::Disconnected) => return Err(t.indisponible.into()),
-                    Err(TryRecvError::Empty) => return Ok(()),
-                };
-                let g = Geste::nouveau(Arc::new(image), e.de, vers, self.serie);
-                self.en_cours = None;
-                self.ajouter(g);
-            }
+        if let Some(e) = self.en_cours.back_mut()
+            && !appui
+            && e.arrivee.is_none()
+        {
+            e.arrivee = Some(e.cible.relatif(point).ok_or(t.hors_perimetre)?);
+        }
+        while let Some(e) = self.en_cours.front()
+            && let Some(vers) = e.arrivee
+        {
+            let image = match e.pixels.try_recv() {
+                Ok(r) => r?,
+                Err(TryRecvError::Disconnected) => return Err(t.indisponible.into()),
+                Err(TryRecvError::Empty) => break,
+            };
+            let g = Geste::nouveau(Arc::new(image), e.de, vers, e.serie);
+            self.en_cours.pop_front();
+            self.ajouter(g);
         }
         Ok(())
     }
@@ -470,7 +577,7 @@ impl Session {
                 self.debut.take()
             };
             if let (Some(de), Some(vers)) = (debut, fin) {
-                self.ajouter(Geste::nouveau(image, de, vers, self.serie));
+                self.placer(Geste::nouveau(image, de, vers, self.serie));
                 self.manuelle = None;
                 self.message = None;
             }
@@ -533,7 +640,24 @@ impl Session {
         }
     }
 
-    fn relire(&mut self, ui: &mut egui::Ui, c: &Partage) {
+    /// L'image choisie dans la bibliothèque, à montrer pour y indiquer le geste.
+    fn depuis_la_bibliotheque(&mut self, f: &Fiche, reprise: Option<usize>, c: &Partage) -> bool {
+        match crate::comparaison::Source::fichier(&f.visible, c) {
+            Ok(s) => {
+                self.manuelle = Some(s.image);
+                self.reprise = reprise;
+                self.message = None;
+                self.phase = Phase::Relecture;
+                true
+            }
+            Err(e) => {
+                self.message = Some(e);
+                false
+            }
+        }
+    }
+
+    fn relire(&mut self, ui: &mut egui::Ui, inv: &Inventaire, c: &Partage) {
         let t = &tr().procedure;
         let m = &tr().mode_operatoire;
         ui.horizontal_wrapped(|ui| {
@@ -554,13 +678,27 @@ impl Session {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     for i in 0..self.groupes.len() {
-                        ui.selectable_value(&mut self.index, i, format!("{}", i + 1));
+                        let alerte = if self.groupes[i].a_reprendre() {
+                            " !"
+                        } else {
+                            ""
+                        };
+                        ui.selectable_value(&mut self.index, i, format!("{}{alerte}", i + 1));
                     }
                 });
             });
         let i = self.index;
         let g = self.groupes[i].choix().clone();
-        self.montrer(ui, g.image.clone(), Some(&g));
+        if let Some(image) = &g.image {
+            self.montrer(ui, image.clone(), Some(&g));
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(apparence::jetons().erreur, t.sans_image);
+                if let Some(f) = revision::choix(ui, t.fournir, inv) {
+                    self.depuis_la_bibliotheque(&f, Some(i), c);
+                }
+            });
+        }
         ui.add(
             egui::TextEdit::singleline(&mut self.groupes[i].legende).desired_width(f32::INFINITY),
         );
@@ -570,12 +708,7 @@ impl Session {
             let b = suivant.unwrap();
             if self.groupes[i].doublon(b) {
                 ui.label(t.meme_image);
-            } else if g
-                .nom
-                .as_deref()
-                .is_some_and(|n| n.eq_ignore_ascii_case("format"))
-                && b.choix().nom.is_some()
-            {
+            } else if self.groupes[i].menu_et_option(b) {
                 ui.label(t.menu);
             }
             ui.label(format!("{} · {}", i + 2, b.legende));
@@ -589,11 +722,13 @@ impl Session {
                     self.separer(i)
                 }
             } else {
-                if !g.glissement() && ui.button(t.proposer).clicked() {
-                    let nom =
-                        crate::lecture::lire_les_mots(&g.image, c.langue_du_texte().as_deref())
-                            .ok()
-                            .and_then(|l| g.libelle(&l));
+                if g.image.is_some() && !g.glissement() && ui.button(t.proposer).clicked() {
+                    let langue = c.langue_du_texte();
+                    let nom = g
+                        .image
+                        .as_ref()
+                        .and_then(|i| crate::lecture::lire_les_mots(i, langue.as_deref()).ok())
+                        .and_then(|l| g.libelle(&l));
                     self.message = nom.is_none().then(|| t.aucun.to_owned());
                     self.groupes[i].gestes[0].nom = nom;
                 }
@@ -636,6 +771,7 @@ impl Session {
             self.montrer(ui, image.clone(), None);
             if ui.button(tr().commun.annuler).clicked() {
                 self.manuelle = None;
+                self.reprise = None;
                 self.debut = None;
             }
             return action;
@@ -648,25 +784,19 @@ impl Session {
             self.fenetres.clear();
         }
         ui.horizontal_wrapped(|ui| {
-            if let Some(f) = revision::choix(ui, t.manuel, inv) {
-                match crate::comparaison::Source::fichier(&f.visible, c) {
-                    Ok(s) => {
-                        self.manuelle = Some(s.image);
-                        self.message = None;
-                        self.phase = Phase::Relecture;
-                        // La provenance de la bibliothèque reste locale au brouillon.
-                        let source = f
-                            .provenance
-                            .and_then(|p| p.application)
-                            .filter(|a| !a.is_empty())
-                            .map(|a| format!("bibliotheque-{a}"));
-                        if source.is_none() || self.dernier_id != source {
-                            self.serie += 1;
-                        }
-                        self.dernier_id = source;
-                    }
-                    Err(e) => self.message = Some(e),
+            if let Some(f) = revision::choix(ui, t.manuel, inv)
+                && self.depuis_la_bibliotheque(&f, None, c)
+            {
+                // La provenance de la bibliothèque reste locale au brouillon.
+                let source = f
+                    .provenance
+                    .and_then(|p| p.application)
+                    .filter(|a| !a.is_empty())
+                    .map(|a| format!("bibliotheque-{a}"));
+                if source.is_none() || self.dernier_id != source {
+                    self.serie += 1;
                 }
+                self.dernier_id = source;
             }
             if self.phase == Phase::Choix
                 && !self.groupes.is_empty()
@@ -677,16 +807,21 @@ impl Session {
             if ui.button(t.abandonner).clicked() {
                 action = Action::Abandonner;
             }
+            let manquantes = self.a_reprendre();
+            let pret = !self.groupes.is_empty() && manquantes == 0;
             if ui
-                .add_enabled(!self.groupes.is_empty(), egui::Button::new(t.affecter))
+                .add_enabled(pret, egui::Button::new(t.affecter))
                 .clicked()
             {
                 action = Action::Creer;
             }
+            if manquantes > 0 {
+                ui.label((t.images_manquantes)(manquantes));
+            }
         });
         ui.weak(t.protection);
         ui.separator();
-        self.relire(ui, c);
+        self.relire(ui, inv, c);
         action
     }
 }
@@ -720,8 +855,7 @@ impl Dialogue {
                 },
             );
             if let Err(e) = s.suivre(ctx) {
-                s.interrompre(Phase::Relecture);
-                s.message = Some(e);
+                s.echouer(e);
             }
             if s.phase == Phase::Relecture {
                 ctx.request_repaint();
@@ -824,20 +958,155 @@ mod tests {
             };
             let mut s = Session {
                 phase: Phase::Active,
-                en_cours: Some(EnCours {
+                en_cours: VecDeque::from([EnCours {
                     cible,
                     de: [0.5; 2],
                     arrivee: None,
                     pixels,
-                }),
+                    _attendue: Arc::new(()),
+                    serie: 0,
+                }]),
                 ..Default::default()
             };
             s.interrompre(phase);
-            assert!(tx.send(Ok((*clic(1).image).clone())).is_err());
+            assert!(tx.send(Ok((*clic(1).image.unwrap()).clone())).is_err());
             assert!(s.suivre(&egui::Context::default()).is_ok());
             assert!(s.groupes.is_empty());
         }
     }
+    type Envoi = mpsc::Sender<Result<ImageRvba, String>>;
+
+    /// Une session active sur une fenêtre de 200 × 100, et de quoi appuyer et relâcher.
+    fn active() -> Session {
+        let cible = Cible {
+            id: "1".into(),
+            pid: 1,
+            application: String::new(),
+            titre: String::new(),
+            cadre: [0., 0., 200., 100.],
+        };
+        Session {
+            phase: Phase::Active,
+            permises: vec![cible],
+            ..Default::default()
+        }
+    }
+    fn cliquer(s: &mut Session, p: [f64; 2]) -> Result<Envoi, String> {
+        let (tx, rx) = mpsc::channel();
+        s.pointer(p, true, |_, _| rx)?;
+        s.pointer(p, false, |_, _| panic!("une prise par appui"))?;
+        Ok(tx)
+    }
+    fn image() -> Result<ImageRvba, String> {
+        Ok((*clic(1).image.unwrap()).clone())
+    }
+
+    /// 110.6 : un double clic, ou un geste plus rapide que la prise, n'arrête rien.
+    #[test]
+    fn un_second_appui_pendant_une_prise_attend_son_tour() {
+        let mut s = active();
+        let premier = cliquer(&mut s, [60., 60.]).unwrap();
+        let second = cliquer(&mut s, [60., 60.]).unwrap();
+        let ailleurs = cliquer(&mut s, [120., 20.]).unwrap();
+        // Les images arrivent dans le désordre, les gestes restent dans le leur.
+        ailleurs.send(image()).unwrap();
+        second.send(image()).unwrap();
+        s.pointer([0., 0.], false, |_, _| unreachable!()).unwrap();
+        assert!(s.groupes.is_empty());
+        premier.send(image()).unwrap();
+        s.pointer([0., 0.], false, |_, _| unreachable!()).unwrap();
+        assert!(s.phase == Phase::Active && s.en_cours.is_empty());
+        let x: Vec<_> = s.groupes.iter().map(|g| g.choix().de[0]).collect();
+        assert_eq!(x, [0.3, 0.3, 0.6]);
+        // Le double clic se propose comme doublon. Rien ne se retire seul.
+        assert!(s.groupes[0].doublon(&s.groupes[1]));
+        assert!(!s.groupes[1].doublon(&s.groupes[2]));
+    }
+
+    /// 109.1 : une prise manquée interrompt la session, et le geste reste, à reprendre.
+    #[test]
+    fn une_prise_manquee_garde_le_geste_a_reprendre() {
+        let mut s = active();
+        cliquer(&mut s, [60., 60.]).unwrap().send(image()).unwrap();
+        let ratee = cliquer(&mut s, [120., 20.]).unwrap();
+        let _suivante = cliquer(&mut s, [20., 20.]).unwrap();
+        ratee.send(Err("fermée".into())).unwrap();
+        let e = s
+            .pointer([0., 0.], false, |_, _| unreachable!())
+            .unwrap_err();
+        s.echouer(e);
+        assert!(s.phase == Phase::Relecture);
+        assert_eq!(s.message.as_deref(), Some("fermée"));
+        let etat: Vec<_> = s
+            .groupes
+            .iter()
+            .map(|g| (g.choix().de[0], g.a_reprendre()))
+            .collect();
+        assert_eq!(etat, [(0.3, false), (0.6, true), (0.1, true)]);
+
+        // Relâché hors de la fenêtre : l'arrivée est inconnue, le départ reste.
+        let mut s = active();
+        let (_tx, rx) = mpsc::channel();
+        s.pointer([60., 60.], true, |_, _| rx).unwrap();
+        let e = s
+            .pointer([900., 60.], false, |_, _| unreachable!())
+            .unwrap_err();
+        s.echouer(e);
+        assert_eq!(s.groupes.len(), 1);
+        assert!(s.groupes[0].a_reprendre());
+
+        // Sans image, l'étape ne se crée pas. Celle qu'on fournit prend sa place, sous la
+        // consigne déjà écrite.
+        let c = Partage::depuis(Err("sans configuration".into()));
+        assert_eq!(s.a_reprendre(), 1);
+        assert!(s.convertir(0, &c).is_err());
+        s.groupes[0].legende = "Ouvre Format.".into();
+        s.reprise = Some(0);
+        s.placer(clic(9));
+        assert_eq!((s.groupes.len(), s.a_reprendre()), (1, 0));
+        assert_eq!(s.groupes[0].legende, "Ouvre Format.");
+        assert_eq!(s.convertir(0, &c).unwrap().len(), 1);
+    }
+
+    /// 110.2 : un menu courant et son option se proposent ensemble, dans la même suite.
+    #[test]
+    fn un_menu_courant_et_son_option_se_proposent() {
+        let paire = |a: Option<&str>, b: Option<&str>, serie: u64| {
+            let groupe = |nom: Option<&str>, serie| {
+                let mut g = clic(serie);
+                g.nom = nom.map(str::to_owned);
+                Groupe::de(g)
+            };
+            groupe(a, 1).menu_et_option(&groupe(b, serie))
+        };
+        for (menu, option) in [
+            ("Format", "CSV"),
+            ("Édition", "Copier"),
+            ("Fichier", "Enregistrer"),
+            ("Edit", "Copy"),
+            ("File", "Export"),
+        ] {
+            assert!(paire(Some(menu), Some(option), 1), "{menu}, {option}");
+            // Chaque nom est de ceux que la lecture reconnaît.
+            for nom in [menu, option] {
+                let nom = nom.to_lowercase();
+                assert!(
+                    tr().procedure.libelles.split('|').any(|l| l == nom),
+                    "{nom}"
+                );
+            }
+        }
+        for (a, b) in [
+            (Some("Copier"), Some("Coller")),
+            (Some("Fichier"), Some("Édition")),
+            (Some("Format"), None),
+            (None, Some("CSV")),
+        ] {
+            assert!(!paire(a, b, 1), "{a:?}, {b:?}");
+        }
+        assert!(!paire(Some("Format"), Some("CSV"), 2));
+    }
+
     #[test]
     fn les_objets_du_glissement_restent_editables_dans_la_revision_privee() {
         let dir = std::env::temp_dir().join(versions::identifiant());

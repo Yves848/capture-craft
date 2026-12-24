@@ -150,7 +150,9 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
     };
     let translation = ccraft_coeur::comparaison::comparer(&avant, &apres, &regles)
         .ok()
-        .map(|b| (b.transformation.dx, b.transformation.dy))
+        // Mesuré sur l'ancienne image, appliqué sur la nouvelle.
+        .map(|b| [b.transformation.dx, b.transformation.dy].map(|d| (d as f32 * k) as i32))
+        .map(|[dx, dy]| (dx, dy))
         .filter(|&t| t != (0, 0));
     let mut placements = vec![];
     if let Some(i) = &a.document.illustration {
@@ -342,6 +344,26 @@ impl Actualisation {
         self.apres = Some(b);
         ctx.request_repaint();
         Ok(())
+    }
+
+    /// Ce qui manque encore pour créer la révision ; `None` : rien.
+    fn attente(&self) -> Option<String> {
+        let t = &tr().actualisation;
+        let b = self.apres.as_ref()?;
+        let restants = self.verifies.iter().filter(|v| !**v).count();
+        if b.prive && self.legende.is_some() {
+            Some(t.prive.into())
+        } else if let Some(e) = &self.erreur {
+            Some(e.clone())
+        } else if restants > 0 {
+            Some((t.reste_a_verifier)(restants))
+        } else if self.lecture.is_some()
+            || (self.analyse.is_none() && !self.initial.iter().all(Annotation::est_un_masque))
+        {
+            Some(t.chercher.into())
+        } else {
+            b.document.valider().err().map(|e| e.to_string())
+        }
     }
 
     fn masque_en_attente(&self) -> bool {
@@ -819,28 +841,27 @@ impl Actualisation {
             }
         });
         let mut adopter = false;
-        egui::ScrollArea::vertical()
-            .id_salt("choix-objets")
-            .max_height((ui.available_height() - 48.).max(60.))
-            .show(ui, |ui| {
-                self.objets(ui);
-                self.formes(ui);
-            });
-        if let Some(b) = &self.apres {
-            let prive = b.prive && self.legende.is_some();
-            if prive {
-                ui.label(t.prive);
-            }
-            let ok = !prive
-                && self.verifies.iter().all(|v| *v)
-                && self.lecture.is_none()
-                && (self.initial.iter().all(Annotation::est_un_masque) || self.analyse.is_some())
-                && self.erreur.is_none()
-                && b.document.valider().is_ok();
+        ui.scope(|ui| {
+            // Dans une petite fenêtre, la case à cocher passe sous le bord : la barre reste
+            // visible, sinon rien ne dit qu'il y a une suite.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+            egui::ScrollArea::vertical()
+                .id_salt("choix-objets")
+                .max_height((ui.available_height() - 48.).max(60.))
+                .show(ui, |ui| {
+                    self.objets(ui);
+                    self.formes(ui);
+                });
+        });
+        ui.horizontal_wrapped(|ui| {
+            let attente = self.attente();
             adopter = ui
-                .add_enabled(ok, egui::Button::new(t.conserver_objets))
+                .add_enabled(attente.is_none(), egui::Button::new(t.conserver_objets))
                 .clicked();
-        }
+            if let Some(raison) = attente {
+                ui.label(raison);
+            }
+        });
         if adopter {
             return self.apres.take().map(Issue::Accepter);
         }
@@ -893,6 +914,71 @@ mod tests {
         assert_eq!(a.avant.document, original);
         a.recevoir(Err("capture absente".into()), &c, &ctx);
         assert!(a.apres.is_none());
+    }
+    /// Le décalage d'ensemble se propose dans les pixels de la nouvelle image, où vivent les
+    /// objets : à une autre densité, il n'est pas celui de l'ancienne.
+    #[test]
+    fn le_decalage_d_ensemble_suit_la_densite() {
+        let points: Vec<_> = (0..40usize)
+            .map(|i| (4 + (i * 37) % 80, 4 + (i * 53) % 80))
+            .collect();
+        let vue = |k: usize, dx: usize, dy: usize| {
+            let cote = 100 * k;
+            let mut p = [12, 13, 14, 255u8].repeat(cote * cote);
+            for (x, y) in &points {
+                for i in 0..k * k {
+                    let (x, y) = ((x + dx) * k + i % k, (y + dy) * k + i / k);
+                    p[(y * cote + x) * 4] = 250;
+                }
+            }
+            let image = ImageRvba::new(cote as u32, cote as u32, p)
+                .unwrap()
+                .avec_densite(ccraft_coeur::Densite::depuis_ppp(96. * k as f64));
+            Prise::image(&image).unwrap()
+        };
+        for (a, b, k, attendu) in [
+            (vue(1, 0, 0), vue(1, 3, 2), 1., (3, 2)),
+            (vue(1, 0, 0), vue(2, 3, 2), 2., (6, 4)),
+            (vue(2, 0, 0), vue(1, 3, 2), 0.5, (3, 2)),
+        ] {
+            assert_eq!(analyser(a, b, k, None).unwrap().translation, Some(attendu));
+        }
+    }
+
+    /// 103.1 : « Créer la révision » ne reste jamais gris sans dire ce qui manque.
+    #[test]
+    fn la_revision_dit_ce_qu_elle_attend() {
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let ctx = egui::Context::default();
+        let t = &tr().actualisation;
+        let mut avant = privee();
+        for x in [20., 60.] {
+            avant.document.annotations.push(Annotation::Etape {
+                numero: 1,
+                centre: Point::new(x, 60.),
+                taille: 12.,
+                forme: ccraft_coeur::FormeEtape::Cercle,
+                couleur: ccraft_coeur::Couleur::opaque(0, 0, 0),
+                ombre: false,
+            });
+        }
+        let mut a = Actualisation::nouvelle(avant);
+        a.recevoir(Ok(prise(80)), &c, &ctx);
+        assert_eq!(a.attente(), Some((t.reste_a_verifier)(3)));
+        a.verifies = vec![true, true, false];
+        assert_eq!(a.attente(), Some((t.reste_a_verifier)(1)));
+        a.verifies = vec![true; 3];
+        assert_eq!(a.attente().as_deref(), Some(t.chercher));
+        a.analyse = Some(Analyse {
+            placements: vec![],
+            indices: vec![],
+            ocr: false,
+            translation: None,
+        });
+        assert_eq!(a.attente(), None);
+        a.legende = Some(String::new());
+        a.apres.as_mut().unwrap().prive = true;
+        assert_eq!(a.attente().as_deref(), Some(t.prive));
     }
     #[test]
     fn une_capture_privee_ne_change_pas_de_statut_en_changeant_de_source() {

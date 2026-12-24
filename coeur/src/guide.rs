@@ -4,6 +4,7 @@
 pub mod fusion;
 pub mod langues;
 pub mod parcours;
+mod renvois;
 use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -152,6 +153,13 @@ impl Etape {
         self.etat = Etat::Validee;
         self.approbation = Some(self.identite());
         true
+    }
+    /// L'étape reprise d'une version validée. Tant que son image, sa consigne et ses masques
+    /// sont ceux de cette version, elle est inchangée : la revoir n'apprendrait rien.
+    pub fn reprendre(&mut self) {
+        if self.etat == Etat::Validee && self.analyser(None).1.is_none() {
+            self.etat = Etat::Inchangee;
+        }
     }
     pub fn rouvrir(&mut self) {
         self.approbation = None;

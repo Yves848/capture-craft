@@ -1236,7 +1236,12 @@ impl Gestionnaire {
                 }
             }
             Some(Issue::Exporter) => {
-                let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
+                // Le dossier du dernier export a pu disparaître : on repart des documents.
+                let depart = self
+                    .dossier_d_export
+                    .clone()
+                    .filter(|d| d.is_dir())
+                    .or_else(dirs::document_dir);
                 let demande = Demande::dossier(tr().mode_operatoire.choisir_le_dossier)
                     .depuis(depart.as_deref());
                 self.choix_du_dossier = Some(Dialogue::nouveau(demande, ()));

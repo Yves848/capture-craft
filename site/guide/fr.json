@@ -605,7 +605,7 @@
       "etapes": [
         "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Un PNG isolé ne contient aucun objet modifiable.",
         "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées. Si une source est ambiguë, utilisez **Rattacher**.",
-        "Rapprochez le README modifié du nouveau guide. Comparez légendes, ajouts manuels et liens d’images. Résolvez les désaccords avant de créer la révision."
+        "Rapprochez le README modifié du nouveau guide. Comparez légendes et ajouts manuels. Les liens vers une étape déplacée suivent, et ceux qui restent incertains sont signalés. Résolvez les désaccords avant de créer la révision."
       ],
       "note": "Si le README change après la prévisualisation, relisez-le avant de relancer l’export."
     },
@@ -615,7 +615,7 @@
       "etapes": [
         "Dans **Guides et versions**, choisissez **Enregistrer une procédure**. Autorisez uniquement la fenêtre voulue ou partez d’images de la bibliothèque et indiquez les gestes manuellement.",
         "Effectuez un clic puis un glissement. Suspendez avant un formulaire sensible. Si la fenêtre est recouverte, déplacée ou change d’échelle, vérifiez la cible avant de reprendre.",
-        "Arrêtez la prise. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
+        "Arrêtez la prise. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
       ],
       "note": "Les possibilités de prise dépendent des permissions. Sur Hyprland, utilisez la prise à la demande si elle est proposée ou fournissez les images vous-même."
     },

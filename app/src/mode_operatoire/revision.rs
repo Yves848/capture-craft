@@ -37,6 +37,7 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
         s.info.rouvrir();
     }
     let etat = e.etat();
+    let a_redessiner = e.a_redessiner().is_some();
     ui.horizontal_wrapped(|ui| {
         let (indice, couleur) = match etat {
             Etat::Inchangee => (0, j.reussite),
@@ -66,6 +67,9 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
             } else {
                 let masque = s.info.masque_a_controler();
                 let valide = matches!(etat, Etat::Validee | Etat::Inchangee);
+                if a_redessiner {
+                    ui.label(t.numero_perime);
+                }
                 let label = if masque {
                     t.masques
                 } else if valide {
@@ -75,7 +79,7 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
                 };
                 if ui
                     .add_enabled(
-                        !s.info.conflit,
+                        !s.info.conflit && !a_redessiner,
                         egui::Button::new(label).min_size(Vec2::new(192., 24.)),
                     )
                     .clicked()

@@ -96,6 +96,9 @@ impl Dialogue {
         let issue = egui::Modal::new(Id::unique("recapture-guide"))
             .show(ctx, |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(380., 1280.));
+                // Sans hauteur, une fenêtre modale se cale sur son contenu : les images, qui
+                // prennent la place restante, s'y réduisent à leur minimum.
+                ui.set_height((ctx.content_rect().height() - 76.).max(200.));
                 a.afficher(ui, c)
             })
             .inner;

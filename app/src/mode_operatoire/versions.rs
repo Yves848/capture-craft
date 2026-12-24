@@ -27,6 +27,8 @@ pub(super) fn identifiant() -> String {
 pub(super) struct Suivi {
     pub info: guide::Etape,
     pub incident: Option<Motif>,
+    /// L'image porte le numéro de l'étape : il suit son rang.
+    pub numerotee: bool,
 }
 
 impl Etape {
@@ -53,9 +55,14 @@ impl Etape {
     }
 
     pub(super) fn etat(&self) -> Etat {
-        self.suivi
+        let etat = self
+            .suivi
             .as_ref()
-            .map_or(Etat::NonVerifiee, |s| s.info.analyser(s.incident).0)
+            .map_or(Etat::NonVerifiee, |s| s.info.analyser(s.incident).0);
+        match etat {
+            Etat::Validee | Etat::Inchangee if self.a_redessiner().is_some() => Etat::ARevoir,
+            etat => etat,
+        }
     }
 }
 
@@ -99,6 +106,24 @@ fn racine(configuration: &Partage) -> Result<PathBuf, String> {
 fn lire(dossier: &Path) -> Result<Guide, String> {
     let texte = fs::read_to_string(dossier.join(guide::MANIFESTE)).map_err(|e| e.to_string())?;
     Guide::lire(&texte).map_err(|_| tr().mode_operatoire.guide_invalide.to_string())
+}
+
+/// La version d'où vient le README que l'auteur a retouché : la dernière validée de la
+/// lignée, seule une version validée s'exporte. Un brouillon gardé depuis a déjà les
+/// nouvelles consignes et le nouvel ordre ; pris pour base, il rendrait les anciennes à
+/// l'auteur comme si elles étaient ses retouches, et sous d'autres étapes.
+pub(super) fn exportee(v: &Version) -> Option<Guide> {
+    let racine = v.dossier.parent()?;
+    let mut g = v.guide.clone();
+    let mut vues = std::collections::BTreeSet::new();
+    while !g.valide() {
+        let parent = g.parent.clone().filter(|p| vues.insert(p.clone()))?;
+        g = lire(&racine.join(format!("revision-{parent}"))).ok()?;
+        if g.id != v.guide.id {
+            return None;
+        }
+    }
+    Some(g)
 }
 
 pub(super) fn catalogue(configuration: &Partage) -> Result<Vec<(PathBuf, String)>, String> {
@@ -302,6 +327,20 @@ impl Images {
         };
         faire().map_err(|e| e.to_string())
     }
+    fn redessiner(&mut self, avant: u32, apres: u32, c: &Partage) -> Result<(), String> {
+        let Some(doc) = &mut self.doc else {
+            return Ok(());
+        };
+        numeros::redessiner(doc, avant, apres);
+        let origine = ccraft_coeur::OrigineChargee::charger(&doc.origine, &self.originale)
+            .map_err(|e| e.to_string())?;
+        let image = c
+            .tampon(SortieDeLImage::Enregistrement)
+            .aplatir(&origine, doc)
+            .map_err(|e| e.to_string())?;
+        self.rendu = encoder_png(&image).map_err(|e| e.to_string())?;
+        Ok(())
+    }
     fn verifier_sortie(&self, c: &Partage) -> Result<(), String> {
         let image = decoder_png(&self.rendu).map_err(|e| e.to_string())?.image;
         crate::appli::partage::verifier_sortie(c, self.doc.as_ref(), &image)
@@ -346,11 +385,12 @@ pub(super) fn sauver(
             .map_err(|e| e.to_string())?;
     }
     let mut operation = || {
+        let mut redessinees = Vec::new();
         for etape in etapes {
             if !guide::identifiant_valide(&etape.id) {
                 return Err(t.guide_invalide.to_string());
             }
-            let images = if let Some(p) = &etape.variante {
+            let mut images = if let Some(p) = &etape.variante {
                 if p.prive || valider {
                     return Err(t.prive.into());
                 }
@@ -401,8 +441,23 @@ pub(super) fn sauver(
                         .and_then(|z| serde_json::to_value(z).ok()),
                 }
             };
+            info.nom = etape.nom.clone();
             info.legende = etape.legende.clone();
             info.parcours = etape.parcours.clone();
+            if let Some((avant, apres)) = etape.a_redessiner() {
+                if valider {
+                    return Err(t.revision_requise.into());
+                }
+                images.redessiner(avant, apres, c)?;
+                let ancien = std::mem::replace(
+                    &mut info.capture,
+                    Capture::nouvelle(images.doc.as_ref(), &images.originale, &images.rendu),
+                );
+                if info.etat != Etat::NonVerifiee {
+                    info.rouvrir();
+                }
+                redessinees.push((info.id.clone(), ancien.rendu, info.capture.rendu.clone()));
+            }
             if valider {
                 if info.analyser(None).1.is_some() || !source_intacte(&info) {
                     return Err(t.revision_requise.into());
@@ -411,6 +466,13 @@ pub(super) fn sauver(
             }
             images.ecrire(&temporaire.join(&info.id))?;
             guide.etapes.push(info);
+        }
+        // La même image, à son numéro près : le résultat qui la montre la retrouve. Son
+        // étape a changé, elle se relit donc aussi.
+        for (id, avant, apres) in &redessinees {
+            for e in &mut guide.etapes {
+                e.parcours.suivre_le_rendu(id, avant, apres);
+            }
         }
         if valider && (!guide.approuver() || !super::markdown::intact(&guide)) {
             return Err(t.revision_requise.into());
@@ -429,6 +491,12 @@ pub(super) fn sauver(
     }
     for (n, e) in guide.etapes.iter().enumerate() {
         if let Some((r, f)) = bibliotheque::localiser(&e.source) {
+            // La révision est écrite, avec sa copie de l'image. Une capture abîmée depuis n'a
+            // plus de version à relier : l'échec annoncé ferait croire le brouillon perdu.
+            let lisible = f.stamp().and_then(|s| f.lecture(&s));
+            if !lisible.is_ok_and(|r| !r.erreur) {
+                continue;
+            }
             let usage = ccraft_coeur::classement::Usage {
                 document: dossier.join(guide::MANIFESTE),
                 lieu: (n + 1).to_string(),
@@ -450,6 +518,7 @@ impl Dialogue {
     pub(super) fn ouvrir_version(&mut self, v: Version, inventaire: &Inventaire) {
         self.atelier.langue = None;
         self.titre = v.guide.titre.clone();
+        let validee = v.guide.valide();
         self.etapes = v
             .guide
             .etapes
@@ -465,13 +534,20 @@ impl Dialogue {
                 } else {
                     retrouver(&mut info, inventaire)
                 };
+                if validee && incident.is_none() {
+                    info.reprendre();
+                }
                 Etape {
                     id: info.id.clone(),
                     parcours: info.parcours.clone(),
                     nom: info.nom.clone(),
                     legende: info.legende.clone(),
+                    suivi: Some(Suivi {
+                        numerotee: numeros::numerotee(&info, &f.document),
+                        info,
+                        incident,
+                    }),
                     fiche: f,
-                    suivi: Some(Suivi { info, incident }),
                     variante: None,
                 }
             })
@@ -481,6 +557,11 @@ impl Dialogue {
             version: Some(v),
             ..Default::default()
         };
+        // Un brouillon d'avant la renumérotation peut porter des numéros croisés. Une
+        // version validée reste telle qu'on l'a validée.
+        if !validee {
+            self.renumeroter();
+        }
         self.echec = None;
     }
 

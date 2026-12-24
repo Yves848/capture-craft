@@ -2203,6 +2203,10 @@ pub static TEXTES: Textes = Textes {
         arreter: "Stop sequence",
         masque: "Review mask",
         lentille: "Lens",
+        reste_a_verifier: |n| match n {
+            1 => "1 object left to check.".into(),
+            n => format!("{n} objects left to check."),
+        },
         retour: "Undo move",
         vue: "New capture",
         choix_zone: "Select a different area",
@@ -2254,6 +2258,7 @@ pub static TEXTES: Textes = Textes {
         charge: "Loading",
         aucun: "No reliable answer. Describe what you see.",
         controle: "Confirm the suggestion. A click alone does not establish a result.",
+        adopter: "Use this message",
         manque: "This choice points to a missing step.",
         impasse: "This path has no exit.",
         inaccessible: "No path reaches this step.",
@@ -3236,7 +3241,7 @@ pub static TEXTES: Textes = Textes {
     procedure: Procedure {
         pause_action: "Pause",
         proposer: "Read control name",
-        libelles: "format|csv|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer",
+        libelles: "format|csv|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|édition|affichage|insertion|outils|fenêtre|aide|view|insert|tools|window|help",
         aucun: "Uncertain label. Enter the instruction manually.",
         choix: "Click “{}”.",
         menu: "Possible menu and option",
@@ -3271,6 +3276,13 @@ pub static TEXTES: Textes = Textes {
         terminer: "Finish selection",
         meme_image: "Possible duplicate",
         perimetre: "Allowed windows",
+        sans_image: "Missing image. Provide one for this step, or remove it.",
+        fournir: "Provide an image",
+        images_manquantes: |n| match n {
+            1 => "One step has no image.".into(),
+            n => format!("{n} steps have no image."),
+        },
+        menus: "file|edit|view|insert|format|tools|window|help|fichier|édition|affichage|insertion|outils|fenêtre|aide",
     },
     mode_operatoire: ModeOperatoire {
         rapprocher: "Compare with a README…",
@@ -3286,6 +3298,10 @@ pub static TEXTES: Textes = Textes {
         refuser: "Use new version",
         conserver: "Use author’s text",
         texte_perime: "The guide changed. Compare the README again before approving.",
+        numero_perime: "The number changed. Save a draft to redraw it.",
+        renvoi_suivi: "Updated references",
+        renvoi_a_verifier: "References to check",
+        etape_retiree: "step removed",
 
         guides: "Guides and versions",
         guide_invalide: "Incomplete or altered guide. Check the files for this revision.",

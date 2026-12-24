@@ -55,6 +55,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   un dossier déjà pris s’expliquent dans ta langue (#207, #209, #213, #214, #215, #227).
 - **Démo courte** et **Montrer en direct** : le poids s’écrit avec une virgule, et
   le choix actif se lit (#225, #231).
+- **Guides** : les ajouts faits dans le README restent d’une révision à l’autre, et les
+  liens vers une étape déplacée la suivent ou se signalent. Le numéro dessiné et le nom
+  d’une étape suivent l’ordre du guide. Une capture abîmée ne bloque plus le brouillon
+  (#103, #105, #106, #109, #110).
+- **Actualiser la capture** montre Avant et Après en grand et dit ce qui manque. Une
+  capture à 1× se compare à la même à 2×, dans les deux sens (#99, #103, #104).
+- **Enregistreur de procédure** : un geste dont la prise a manqué est gardé, le double
+  clic est accepté, et **Utiliser ce message** reprend le message lu (#109, #110, #111).
+- **Exporter…** s’ouvre même si le dernier dossier a disparu.
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

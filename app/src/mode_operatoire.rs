@@ -21,6 +21,7 @@ mod illustrations;
 mod langues;
 mod lecture;
 mod markdown;
+mod numeros;
 mod parcours;
 mod procedure;
 mod revision;
@@ -97,18 +98,26 @@ impl Dialogue {
     pub fn monter(&mut self, rang: usize) {
         if rang > 0 && rang < self.etapes.len() {
             self.etapes.swap(rang - 1, rang);
+            self.renumeroter();
         }
     }
 
     pub fn descendre(&mut self, rang: usize) {
         if rang + 1 < self.etapes.len() {
             self.etapes.swap(rang, rang + 1);
+            self.renumeroter();
         }
+    }
+
+    fn inserer(&mut self, rang: usize, etape: Etape) {
+        self.etapes.insert(rang, etape);
+        self.renumeroter();
     }
 
     pub fn retirer(&mut self, rang: usize) {
         if rang < self.etapes.len() {
             self.etapes.remove(rang);
+            self.renumeroter();
         }
     }
 
@@ -364,7 +373,7 @@ impl Dialogue {
                 match geste {
                     Some((rang, 2)) => {
                         let e = self.etapes[rang].dupliquer();
-                        self.etapes.insert(rang + 1, e);
+                        self.inserer(rang + 1, e);
                     }
                     Some((rang, 3)) => self.examiner(rang, configuration),
                     Some((rang, 4)) => self.actualiser(Some(rang)),
@@ -920,6 +929,44 @@ mod tests {
         assert!(!dialogue.version_prete());
         assert_eq!(versions::catalogue(&c).unwrap().len(), 2);
         let _ = fs::remove_dir_all(&d);
+    }
+
+    /// 103.3 : une capture abîmée hors de l'application ne retient pas le brouillon des
+    /// autres étapes. Le guide garde sa propre copie de chaque image.
+    #[test]
+    fn une_source_illisible_ne_retient_pas_le_brouillon() {
+        type Degat = fn(&Fiche);
+        let degats: [Degat; 3] = [
+            |f| fs::remove_file(&f.document).unwrap(),
+            |f| fs::remove_file(&f.visible).unwrap(),
+            |f| fs::write(&f.document, "{").unwrap(),
+        ];
+        for (n, degat) in degats.iter().enumerate() {
+            let d = dossier(&format!("source-{n}"));
+            let b = Bibliotheque::a(d.join("images"));
+            let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+            ranger(&b, 1, 77, false);
+            ranger(&b, 2, 78, false);
+            let inv = b.inventaire();
+            let etapes: Vec<_> = inv
+                .captures
+                .iter()
+                .map(|f| Etape::nouvelle(f.clone(), f.nom.clone()))
+                .collect();
+            let garder = |parent, etapes: &[Etape]| {
+                versions::sauver(&c, "g".into(), parent, "N".into(), etapes, None, false)
+            };
+            let v = garder(None, &etapes).unwrap();
+            degat(&inv.captures[0]);
+            let mut dialogue = Dialogue::new(vec![]);
+            let parent = v.guide.revision.clone();
+            dialogue.ouvrir_version(v, &b.inventaire());
+            dialogue.etapes[1].legende = "Suite".into();
+            let v = garder(Some(parent), &dialogue.etapes).unwrap();
+            assert_eq!(v.guide.etapes[1].legende, "Suite");
+            assert_eq!(versions::catalogue(&c).unwrap().len(), 2);
+            let _ = fs::remove_dir_all(&d);
+        }
     }
 
     #[test]

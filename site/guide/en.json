@@ -605,7 +605,7 @@
       "etapes": [
         "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. A standalone PNG has no editable objects.",
         "In the draft, refresh the series. Pause if needed and revisit skipped steps. Relink the source if its identity is uncertain.",
-        "Reconcile the edited README with the new guide. Compare captions, manual additions and image links. Resolve conflicts before creating the revision."
+        "Reconcile the edited README with the new guide. Compare captions and manual additions. Links to a moved step follow it, and uncertain ones are flagged. Resolve conflicts before creating the revision."
       ],
       "note": "If the README changes after preview, review it again before exporting."
     },
@@ -615,7 +615,7 @@
       "etapes": [
         "In guides and versions, choose to record a procedure. Authorise only the intended window, or start with library images and mark gestures manually.",
         "Click, then drag. Pause before sensitive forms. If the window is covered, moved or changes scale, check the target before resuming.",
-        "Stop recording. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
+        "Stop recording. Supply an image for any gesture whose capture failed. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
       ],
       "note": "Capture options depend on permissions. On Hyprland, use on-demand capture when offered or provide the images yourself."
     },

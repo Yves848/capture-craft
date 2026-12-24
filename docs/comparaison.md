@@ -29,7 +29,7 @@ une zone stricte, une zone hors image et une surface entièrement exclue sont re
 
 `--aligner aucun` exige les mêmes dimensions. `--aligner auto` recherche un déplacement
 global dans une limite de 32 pixels ou un rapport de densité 1×/2× confirmé par les deux
-PNG. `--aligner DX,DY` situe le contenu de la seconde image par rapport à la première.
+PNG, dans un sens comme dans l’autre. `--aligner DX,DY` situe le contenu de la seconde image par rapport à la première.
 Les bords sans correspondance sont comptés séparément. La zone stricte doit rester
 entièrement comparable sans rééchantillonnage.
 

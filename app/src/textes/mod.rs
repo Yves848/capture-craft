@@ -1869,6 +1869,8 @@ pub struct Actualisation {
     pub arreter: S,
     pub masque: S,
     pub lentille: S,
+    /// Pourquoi « Créer la révision » attend.
+    pub reste_a_verifier: fn(usize) -> String,
     pub retour: S,
     pub vue: S,
     pub choix_zone: S,
@@ -1921,6 +1923,8 @@ pub struct LectureGuide {
     pub charge: S,
     pub aucun: S,
     pub controle: S,
+    /// Reprendre le message lu dans l’image du résultat.
+    pub adopter: S,
     pub manque: S,
     pub impasse: S,
     pub inaccessible: S,
@@ -2820,6 +2824,12 @@ pub struct Procedure {
     pub terminer: S,
     pub meme_image: S,
     pub perimetre: S,
+    /// Une prise manquée : le geste attend une image.
+    pub sans_image: S,
+    pub fournir: S,
+    pub images_manquantes: fn(usize) -> String,
+    /// Les menus courants, pour proposer de réunir un menu et son option.
+    pub menus: S,
 }
 
 pub struct ModeOperatoire {
@@ -2865,6 +2875,12 @@ pub struct ModeOperatoire {
     pub agrandir: S,
     pub progression: S,
     pub etats: [S; 5],
+    /// L'étape a changé de rang, son image porte encore l'ancien numéro.
+    pub numero_perime: S,
+    /// Les renvois du README vers une étape renumérotée : suivis, puis à vérifier.
+    pub renvoi_suivi: S,
+    pub renvoi_a_verifier: S,
+    pub etape_retiree: S,
 
     /// Le bouton de la barre et l'entrée du menu d'une capture.
     pub exporter: S,

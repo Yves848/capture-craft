@@ -25,6 +25,23 @@ pub struct Zone {
     pub cadre: RectPx,
 }
 
+impl Zone {
+    /// La même zone sur l'image réduite de moitié, sans rien perdre de ses bords.
+    fn reduite(&self) -> Self {
+        let (droite, bas) = bornes(self.cadre);
+        let (x, y) = (self.cadre.x / 2, self.cadre.y / 2);
+        Self {
+            regle: self.regle,
+            cadre: RectPx {
+                x,
+                y,
+                largeur: droite.div_ceil(2) - x,
+                hauteur: bas.div_ceil(2) - y,
+            },
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Calage {
@@ -295,6 +312,7 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
         return Err(Refus::TropGrand);
     }
     let reechelonnee = avant != apres;
+    let candidate = b;
     let ramenee;
     let b = if reechelonnee {
         let [lb, hb] = apres;
@@ -316,6 +334,15 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
     };
     let (dx, dy) = match regles.calage {
         Calage::Aucun => (0, 0),
+        // Ramenée à 2×, une image à 1× répète chaque pixel : décalée d'un pixel, elle se
+        // ressemble autant qu'à sa place, et le calage paraît douteux. Le déplacement se
+        // cherche donc à la plus petite des deux tailles, dans un sens comme dans l'autre.
+        Calage::Automatique if apres[0] < avant[0] => {
+            let reduite = ramener(a, apres)?;
+            let zones: Vec<_> = regles.zones.iter().map(Zone::reduite).collect();
+            let (dx, dy) = translation(&reduite, candidate, &zones)?;
+            (dx * 2, dy * 2)
+        }
         Calage::Automatique => translation(a, b, &regles.zones)?,
         Calage::Manuel { dx, dy } => (dx, dy),
     };
@@ -834,6 +861,113 @@ mod tests {
             comparer(&a, &b, &r).unwrap().transformation,
             Transformation::default()
         );
+    }
+
+    /// Un écran à `k` fois sa taille : un cadre, des textes lissés comme le système le fait
+    /// à chaque densité, un bouton. `dx` et `dy` déplacent le tout.
+    fn ecran(k: u32, lignes: &[&str], bouton: f32, dx: f32, dy: f32) -> ImageRvba {
+        let (l, h) = (400 * k, 250 * k);
+        let fond = [240, 242, 246, 255u8].repeat((l * h) as usize);
+        let png = crate::encoder_png(&ImageRvba::new(l, h, fond).unwrap()).unwrap();
+        let (mut d, _) = Document::nouveau("fond.png", &png).unwrap();
+        let k = k as f32;
+        let noir = Couleur::opaque(20, 24, 32);
+        for (i, ligne) in lignes.iter().enumerate() {
+            let (x, y) = ((30. + dx) * k, (20. + 45. * i as f32 + dy) * k);
+            d.annotations
+                .push(texte(x, y, (*ligne).into(), 16. * k, noir, None));
+        }
+        d.annotations.push(Annotation::Rectangle {
+            zone: Rect {
+                x: (bouton + dx) * k,
+                y: (200. + dy) * k,
+                largeur: 90. * k,
+                hauteur: 26. * k,
+            },
+            trace: None,
+            fond: Some(Couleur::opaque(48, 98, 220)),
+            rotation: 0.,
+            ombre: false,
+        });
+        OrigineChargee::charger(&d.origine, &png)
+            .unwrap()
+            .aplatir(&d)
+            .unwrap()
+            .avec_densite(Densite::depuis_ppp(96. * k as f64))
+    }
+
+    /// 99.1 : le même écran à 1× et à 2× se compare dans les deux sens, déplacé ou non. Un
+    /// autre écran, ou un bouton déplacé, reste une régression dans les deux sens.
+    #[test]
+    fn une_paire_a_deux_densites_se_compare_dans_les_deux_sens() {
+        let commande = [
+            "Commande 4821",
+            "Casque audio",
+            "Étui rigide",
+            "Total 129,90",
+        ];
+        let autre = ["Réglages", "Clavier et souris", "Langue", "Réseau local"];
+        let r = Regles {
+            calage: Calage::Automatique,
+            seuil_pourcent: 5.,
+            ..Default::default()
+        };
+        let (une, deux) = (
+            ecran(1, &commande, 280., 0., 0.),
+            ecran(2, &commande, 280., 0., 0.),
+        );
+        for (a, b) in [(&une, &deux), (&deux, &une)] {
+            let bilan = comparer(a, b, &r).unwrap();
+            assert_eq!(bilan.verdict, Verdict::AccepteAvecEcarts);
+            assert_eq!((bilan.transformation.dx, bilan.transformation.dy), (0, 0));
+            assert!(bilan.transformation.reechelonnee);
+        }
+        // Un écran différent, et un seul bouton déplacé : jamais acceptés à un seuil serré.
+        let serre = |a: &ImageRvba, b: &ImageRvba, reference: &Bilan| {
+            let regles = Regles {
+                seuil_pourcent: reference.pourcentage + 0.2,
+                ..r.clone()
+            };
+            comparer(a, b, &regles).map(|b| b.verdict)
+        };
+        let differents = [
+            ecran(1, &autre, 280., 0., 0.),
+            ecran(1, &commande, 90., 0., 0.),
+        ];
+        let aller = comparer(&une, &deux, &r).unwrap();
+        let retour = comparer(&deux, &une, &r).unwrap();
+        for d in &differents {
+            assert_eq!(serre(d, &deux, &aller), Ok(Verdict::Regression));
+            assert_eq!(serre(&deux, d, &retour), Ok(Verdict::Regression));
+        }
+    }
+
+    /// Le déplacement se cherche à la plus petite des deux tailles et se rend dans les
+    /// pixels de la référence, exclusions comprises.
+    #[test]
+    fn le_deplacement_se_retrouve_a_travers_un_changement_de_densite() {
+        let points: Vec<_> = (0..40u32)
+            .map(|i| (4 + (i * 37) % 80, 4 + (i * 53) % 80))
+            .collect();
+        let une = image(100, 100, &points).avec_densite(Densite::depuis_ppp(96.));
+        let doubles: Vec<_> = points
+            .iter()
+            .flat_map(|(x, y)| {
+                let (x, y) = (2 * (x + 3), 2 * (y + 2));
+                [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
+            })
+            .collect();
+        let deux = image(200, 200, &doubles).avec_densite(Densite::depuis_ppp(192.));
+        let mut r = Regles {
+            calage: Calage::Automatique,
+            ..Default::default()
+        };
+        for (a, b, dx, dy) in [(&une, &deux, 3, 2), (&deux, &une, -6, -4)] {
+            r.zones = vec![zone(Regle::Ignoree, 1, 1, 3, 3)];
+            let bilan = comparer(a, b, &r).unwrap();
+            let t = bilan.transformation;
+            assert_eq!((t.dx, t.dy, bilan.differents), (dx, dy, 0));
+        }
     }
 
     #[test]
