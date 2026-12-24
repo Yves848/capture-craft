@@ -61,8 +61,11 @@ Le lanceur d'ArtCraft ne télécharge que des *releases* GitHub, et n'y lit que 
 la forme `<app>-<version>-<os>-<arch>[-portable].<ext>` : un DMG sous macOS, `windows-x64`
 et non `windows-x86_64`, `SHA256SUMS.txt`. Il écarte tout autre fichier sans un mot : aucun
 paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit-au-fichier-près)).
-GitLab reste la source. **En attente d'Yves** : le dépôt GitHub, et le jeton du pipeline,
-qu'il dépose lui-même au coffre.
+GitLab reste la source. Les paquets à son format sont prêts : `scripts/lanceur/` les refait de ceux
+de GitLab, dont les noms ne changent pas, et ses essais les lisent comme lui
+([ADR 0081](docs/adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)). Le DMG a
+été construit sur le Mac avec la 1.0.2, sans être signé. **En attente d'Yves** : le dépôt GitHub, et
+le jeton du pipeline, qu'il dépose lui-même au coffre. Suivront le miroir et la publication.
 
 ## En cours
 

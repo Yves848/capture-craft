@@ -18,7 +18,7 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0012](0012-les-versions-de-developpement-pour-macos-se-signent-d-une-id.md) | Les versions de développement pour macOS se signent d'une identité stable | proposé, revu en partie par ADR 0044 (l'identifiant de l'essai) | 2026-11-19 |
 | [0013](0013-la-capture-d-une-fenetre-se-decoupe-dans-l-ecran-fige.md) | La capture d'une fenêtre se découpe dans l'écran figé | proposé | 2026-11-19 |
 | [0014](0014-supprimer-une-capture-ses-trois-fichiers-a-la-corbeille-l-or.md) | Supprimer une capture : ses trois fichiers à la corbeille, l'original d'abord | proposé, complété par ADR 0048 | 2026-11-19 |
-| [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté, complété par ADR 0047 (la signature sous Windows) | 2026-11-19 |
+| [0015](0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md) | Une version se publie par un tag : le pipeline construit les trois systèmes et crée la release | accepté, complété par ADR 0047 (la signature sous Windows) et ADR 0081 (le lanceur d'ArtCraft) | 2026-11-19 |
 | [0016](0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md) | Le site est fait de pages statiques construites sans dépendance et servies par le Caddy du homelab | proposé | 2026-11-19 |
 | [0017](0017-le-format-passe-en-version-2-et-un-document-s-ecrit-dans-la.md) | Le format passe en version 2, et un document s'écrit dans la plus ancienne version qui le contient | proposé | 2026-11-19 |
 | [0018](0018-le-cadre-est-un-champ-du-document-fait-de-cinq-elements-pose.md) | Le cadre est un champ du document fait de cinq éléments, posé après les annotations sans lire l'image | proposé | 2026-11-19 |
@@ -84,5 +84,6 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0078](0078-espaces-et-objets.md) | Les propriétés suivent le document, les panneaux suivent l’écran | retenu pour essai | 2026-12-21 |
 | [0079](0079-recette.md) | Mesurer sur deux vues figées et indépendantes du bureau | retenu pour essai | 2026-12-21 |
 | [0080](0080-un-arret-imprevu-s-ecrit-sur-la-machine-et-l-application-se.md) | Un arrêt imprévu s'écrit sur la machine et l'application se relance | proposé | 2026-12-24 |
+| [0081](0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md) | Le lanceur d'ArtCraft reçoit ses propres paquets, refaits de ceux de GitLab | proposé | 2026-12-24 |
 
-<!-- Dernier numéro attribué : 80 -->
+<!-- Dernier numéro attribué : 81 -->

@@ -172,8 +172,9 @@ et la 0.2.0 (2026-11-20) sont publiques, téléchargeables sans compte, avec leu
 ([ADR 0015](../adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
 Elles ont figé les versions 1 et 2 du format ; l'ADR 0017 dit comment il continue — un ajout
 ouvre la version suivante. Reste ce
-que lit le lanceur, [au fichier près](#ce-quil-lit-au-fichier-près) : un dépôt GitHub, trois
-paquets renommés ou refaits, un DMG — **#25**.
+que lit le lanceur, [au fichier près](#ce-quil-lit-au-fichier-près) : un dépôt GitHub — **#25**. Ses
+trois paquets, DMG compris, sont prêts depuis le 2026-12-24
+([ADR 0081](../adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)).
 
 **3. La signature macOS — faite.** La version publiée est signée Developer ID et notarisée par
 le pipeline du tag (A-7). La demande au lanceur donnera l'identifiant d'équipe. Windows n'est

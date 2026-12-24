@@ -185,6 +185,17 @@ if [ -d site/test ]; then
   fi
 fi
 
+# Les paquets du lanceur d'ArtCraft (ADR 0081) : un nom qu'il ne lit pas est écarté sans un mot.
+lanceur_saute=""
+if [ -f scripts/lanceur/essais.py ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -B scripts/lanceur/essais.py > "$journal" 2>&1 \
+      || en_echec "paquets du lanceur : tests en échec"
+  else
+    lanceur_saute="les paquets du lanceur (python3 introuvable)"
+  fi
+fi
+
 # Le code est désormais jugé par les contrôles ci-dessus : le marqueur est à 0.
 MARQUEUR_CONTROLES_A_ECRIRE=0
 # ---------------------------------------------------------------------------------
@@ -193,6 +204,9 @@ MARQUEUR_CONTROLES_A_ECRIRE=0
 site_non_controle() {
   if [ -n "$site_saute" ]; then
     echo "Non contrôlé ici : $site_saute. Installer node pour lancer node --test site/test/."
+  fi
+  if [ -n "$lanceur_saute" ]; then
+    echo "Non contrôlé ici : $lanceur_saute."
   fi
 }
 
