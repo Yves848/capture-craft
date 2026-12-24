@@ -742,8 +742,14 @@ mod tests {
     /// version simulée d'un essai.
     #[test]
     fn la_version_relancee_attend_celle_ci() {
+        // Sous macOS, une installation est toujours un paquet.
+        let application = if cfg!(target_os = "macos") {
+            "/essai/Capture-Craft.app"
+        } else {
+            "/essai/capture-craft"
+        };
         let installation = Installation {
-            application: PathBuf::from("/essai/capture-craft"),
+            application: PathBuf::from(application),
             dossier: PathBuf::from("/essai"),
         };
         let commande = installation.commande_de_relance();
@@ -751,12 +757,9 @@ mod tests {
         if cfg!(target_os = "macos") {
             let arguments: Vec<_> = commande.get_args().collect();
             let attendue = format!("{}={pid}", super::super::VARIABLE_ATTENDRE);
-            assert_eq!(
-                arguments,
-                ["-n", "--env", attendue.as_str(), "/essai/capture-craft"]
-            );
+            assert_eq!(arguments, ["-n", "--env", attendue.as_str(), application]);
         } else {
-            assert_eq!(commande.get_program(), "/essai/capture-craft");
+            assert_eq!(commande.get_program(), application);
             let environnement: Vec<_> = commande.get_envs().collect();
             assert!(environnement.contains(&(
                 std::ffi::OsStr::new(super::super::VARIABLE_ATTENDRE),
