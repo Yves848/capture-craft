@@ -564,13 +564,14 @@ mod tests {
                     events,
                     ..Default::default()
                 };
-                let sortie = ctx.run_ui(entree, |ui| {
+                let mut sortie = ctx.run_ui(entree, |ui| {
                     if glissiere {
                         ui.add(egui::Slider::new(&mut k, 0.0..=12.0).decimales());
                     } else {
                         ui.add(egui::DragValue::new(&mut k).decimales());
                     }
                 });
+                sortie.textures_delta.clear();
                 if vus.is_empty() {
                     vus = format!("{:?}", sortie.shapes);
                 }

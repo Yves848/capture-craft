@@ -10,8 +10,8 @@
 //! Le même moteur lit, en tâche de fond, le texte de chaque capture de la bibliothèque, que
 //! la recherche y trouve ([`fond`] ; issue #63, ADR 0048).
 //!
-//! Les moteurs de macOS et de Windows ne se contrôlent ici qu'en types ; celui de macOS a
-//! son essai, qui tourne sur le Mac. Chacun rend la raison de ce qui échoue — une langue que
+//! Les moteurs de macOS et de Windows ne se contrôlent ici qu'en types ; leurs essais ([`essais`])
+//! tournent sur le Mac et sur un PC. Chacun rend la raison de ce qui échoue — une langue que
 //! le système ne lit pas, surtout (spécification, § 5.5) —, jamais un texte vide.
 
 pub mod fond;
@@ -21,6 +21,8 @@ mod linux;
 mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod essais;
 
 use std::sync::mpsc::{self, Receiver};
 

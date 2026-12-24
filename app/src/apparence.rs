@@ -792,13 +792,14 @@ mod tests {
     fn ce_qui_est_choisi_se_lit() {
         let ctx = egui::Context::default();
         installer(&ctx);
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
             let v = &ui.visuals().selection;
             for dessous in [jetons().fenetre, jetons().chrome, jetons().champ] {
                 let lu = contraste(v.stroke.color, pose_sur(dessous, v.bg_fill));
                 assert!(lu >= 4.5, "choisi : {lu:.2}:1");
             }
         });
+        sortie.textures_delta.clear();
     }
 
     /// Toute l'application est de nuit, même sous un système au thème clair (issue #89, ADR

@@ -49,6 +49,41 @@ Chaque ligne dit sur quel système elle se regarde.
 - **PC et Mac : l'arrêt imprévu.** Rien à provoquer. Si l'outil s'arrête tout seul, il revient et
   l'accueil le dit ; joins `incidents.log`, rangé à côté de la configuration.
 
+- **PC et Mac : un nombre à virgule.** Dans **Mesurer**, **Étalonner**, tape `1,5`. Il compte ;
+  il était ignoré sans un mot.
+- **PC et Mac : une liste.** Ouvre n'importe quelle liste déroulante : le choix courant est blanc sur
+  bleu, il se lit.
+
+## Un geste par atelier, quand tu en ouvres un
+
+Ceux-ci demandent un vrai bureau : ni Wine ni un écran simulé n'y répondent. Chacun répond à
+plusieurs tickets d'un coup. Même façon de répondre : « PC : 12 bon ».
+
+11. **Une longue page.** Capture, `D`, trace une zone dans un navigateur, **Démarrer**, défile
+    lentement, termine. L'image est d'un seul tenant, sans ligne doublée ni perdue. (#129 à #135)
+12. **Une procédure.** **Guides et versions**, **Enregistrer une procédure**, trois clics dans une
+    application, dont un menu. Trois étapes, chacune avec sa cible encore visible. (#108 à #114)
+13. **Une capture à rafraîchir.** Rouvre une capture annotée d'un écran qui a changé,
+    **Actualiser la capture**. Les flèches retrouvent leur bouton, ou disent qu'elles hésitent.
+    (#97 à #107, #115 à #121)
+14. **Une épingle attachée.** Épingle une zone, **Attacher à la fenêtre**, déplace puis réduis cette
+    fenêtre. L'épingle suit, se cache, revient. Clique au travers. (#180 à #191)
+15. **Une démo courte.** Cinq secondes d'une vraie fenêtre, avec deux clics, puis le GIF et le MP4.
+    Couvre la fenêtre pendant la prise : la démo s'arrête et le dit. (#204 à #227, #252)
+16. **Montrer en direct.** `Ctrl+Maj+F8` depuis une autre application, dessine, fige, puis ferme la
+    fenêtre montrée. Le public voit l'écran d'attente, jamais autre chose. (#228 à #239)
+17. **Des données d'exemple.** Une vraie capture avec des noms et des adresses, **Données
+    d'exemple**. Rien de personnel n'est oublié ; dis ce qui l'est. (#168 à #179, #243 à #254)
+18. **Une copie retouchée.** **Retoucher une copie**, repère les composants, déplace un bouton,
+    puis exporte le ticket. (#122 à #128)
+19. **Faire relire, puis répercuter.** Avec l'exemple de réservation, ouvre la page produite dans ton
+    navigateur, laisse une remarque, reprends-la, puis **Répercuter une correction** sur une copie
+    du dossier d'essai `diffusion`. (#255 à #278)
+20. **Deux écrans.** Refais 2, 11 et 14 en passant d'un écran à l'autre, de densités différentes.
+    Rien ne change de taille ni de place. (#84, #90, #113, #166)
+21. **PC : la carte graphique.** Une capture ouverte dans l'éditeur, `Ctrl+Win+Maj+B`. L'écran
+    clignote ; l'outil continue, ou revient et l'accueil le dit. (#85)
+
 ## Préparer, une fois
 
 **macOS** — rien à débloquer si la version a été déposée sur le Mac. Deux réglages :

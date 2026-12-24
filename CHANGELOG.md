@@ -39,9 +39,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Répercuter une correction** ne réécrit que les mots changés. Une image en note
   de bas de page est retrouvée, et un fichier encore lié ne se retire plus.
   `ccraft diffusion actualiser --texte` décrit une image sans texte alternatif
-  (#257, #266, #271, #273).
+  (#271, #273, #274, #275, #278).
 - **Faire relire** : une arobase dans un avis ne prévient plus personne, et les
-  flèches parcourent l’image agrandie (#274, #275, #278).
+  flèches parcourent l’image agrandie (#257, #266).
 - **Extraire** : une valeur coupée par un masque demande une relecture au lieu de
   sortir comme complète. Journaux et Données confondent moins les traces, chemins,
   tickets et couleurs (#170, #172, #173, #178).

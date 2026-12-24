@@ -421,7 +421,8 @@ fn la_comparaison_du_skill_est_rejouable_sans_ecran() {
 #[test]
 fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
     use ccraft_coeur::{
-        ImageRvba, encoder_png,
+        Annotation, Couleur, Document, GenreMasque, ImageRvba, RectPx, ZoneMasque, aplatir,
+        encoder_png,
         guide::{Capture, Etape, Etat, FORMAT, Guide, VERSION},
     };
     let d = std::env::temp_dir().join(format!(
@@ -568,6 +569,41 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
     g.etapes[0].legende.push('!');
     ecrire(&g);
     assert_eq!(appeler("analyser", &[]).0, 3);
+    // Un masque se contrôle avant tout accord : la commande le dit et n'écrit rien.
+    let mut masque = g.clone();
+    let (mut document, _) = Document::nouveau(".originaux/capture.png", &png).unwrap();
+    document.annotations.push(Annotation::Masque {
+        zone: ZoneMasque::Rectangle(RectPx {
+            x: 1,
+            y: 1,
+            largeur: 4,
+            hauteur: 4,
+        }),
+        motif: GenreMasque::Aplat {
+            couleur: Couleur::opaque(0, 0, 0),
+        },
+    });
+    let rendu = encoder_png(&aplatir(&document, &png).unwrap().image).unwrap();
+    fs::write(d.join("e1/capture.json"), document.ecrire()).unwrap();
+    fs::write(d.join("e1/rendu.png"), &rendu).unwrap();
+    masque.etapes[0].capture = Capture::nouvelle(Some(&document), &png, &rendu);
+    masque.etapes[0].source = "e1/capture.json".into();
+    ecrire(&masque);
+    let (code, bilan) = appeler("analyser", &[]);
+    assert_eq!(
+        (code, &bilan["etapes"][0]["motif"]),
+        (3, &serde_json::json!("masque_a_controler"))
+    );
+    let refusee = d.join("refusee");
+    let refus = appeler("regenerer", &["--sortie", refusee.to_str().unwrap()]);
+    assert_eq!(refus.0, 3);
+    assert!(!refusee.exists());
+    masque.etapes[0].verifier_masques();
+    assert!(masque.etapes[0].valider() && masque.approuver());
+    ecrire(&masque);
+    assert_eq!(appeler("analyser", &[]).0, 0);
+    fs::remove_file(d.join("e1/capture.json")).unwrap();
+    fs::write(d.join("e1/rendu.png"), &png).unwrap();
     fs::write(&guide, approuve).unwrap();
     fs::write(d.join("exemple.png"), b"modifie").unwrap();
     assert_eq!(

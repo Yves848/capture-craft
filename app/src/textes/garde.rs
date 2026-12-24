@@ -415,6 +415,10 @@ fn aucune_phrase_de_l_interface_hors_des_catalogues() {
     let mut fautes = Vec::new();
     for fichier in &fichiers {
         let source = std::fs::read_to_string(fichier).expect("une source se lit");
+        // Un fichier entier d'essais : rien n'en paraît à l'écran.
+        if source.lines().any(|l| l == "#![cfg(test)]") {
+            continue;
+        }
         for l in litteraux(&source) {
             if ressemble_a_du_texte(&l.texte) && !PERMISES.contains(&l.texte.as_str()) {
                 fautes.push(format!(
