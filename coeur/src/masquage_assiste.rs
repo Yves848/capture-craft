@@ -1018,9 +1018,10 @@ fn iban_valide(iban: &str) -> bool {
 
 /// Un numéro de carte de paiement — 13 à 19 chiffres, par groupes d'espaces ou de tirets,
 /// que vérifie la clé de Luhn — ou de téléphone : 9 à 15 chiffres, commençant par `+`, `0`
-/// ou une parenthèse, ou coupés en trois groupes au moins par autre chose que des points. Un nombre collé à une lettre, à
-/// des deux-points — l'heure qui suit une date, `2026-11-18 14:02` — ou à une barre
-/// oblique n'en est pas un.
+/// ou une parenthèse, ou coupés en trois groupes au moins par autre chose que des points. Un
+/// nombre collé à une lettre, à des deux-points — l'heure qui suit une date,
+/// `2026-11-18 14:02` — ou à une barre oblique n'en est pas un, sauf la barre qui suit
+/// l'indicatif d'un numéro belge, `0475/12.34.56`.
 fn numeros(c: &[char], t: &mut Vec<Trouvaille>) {
     let separateur = |c: char| matches!(c, ' ' | '.' | '-' | '(' | ')' | '\u{a0}' | '\u{202f}');
     let mut i = 0;
@@ -1037,6 +1038,7 @@ fn numeros(c: &[char], t: &mut Vec<Trouvaille>) {
         let mut j = if c[i] == '+' { i + 1 } else { i };
         let (mut chiffres, mut groupes, mut separateurs_de_suite) = (0, 0, 0);
         let mut dernier_chiffre = None;
+        let mut barre = None;
         while j < c.len() {
             if c[j].is_ascii_digit() {
                 if separateurs_de_suite > 0 || dernier_chiffre.is_none() {
@@ -1045,6 +1047,9 @@ fn numeros(c: &[char], t: &mut Vec<Trouvaille>) {
                 chiffres += 1;
                 dernier_chiffre = Some(j);
                 separateurs_de_suite = 0;
+            } else if c[j] == '/' && barre.is_none() && indicatif_belge(&c[debut..j]).is_some() {
+                barre = Some(j);
+                separateurs_de_suite = 1;
             } else if separateur(c[j]) {
                 separateurs_de_suite += 1;
                 if separateurs_de_suite > 2 {
@@ -1061,6 +1066,18 @@ fn numeros(c: &[char], t: &mut Vec<Trouvaille>) {
         };
         let fin = dernier + 1;
         i = fin;
+        if let Some(b) = barre {
+            // `03/2026 125` : quatre chiffres après la barre sont une année.
+            let suite = c[b + 1..].iter().take_while(|c| c.is_ascii_digit());
+            if indicatif_belge(&c[debut..b]) != Some(chiffres)
+                || !matches!(suite.count(), 2 | 3 | 6 | 7)
+            {
+                // Une date ou un compte de pages : reprendre après la barre, où un vrai
+                // numéro peut encore commencer.
+                i = b;
+                continue;
+            }
+        }
         let fin_permise = fin == c.len() || {
             let apres = c[fin];
             apres.is_whitespace()
@@ -1097,6 +1114,31 @@ fn numeros(c: &[char], t: &mut Vec<Trouvaille>) {
             });
         }
     }
+}
+
+/// `c`, ce qui précède une barre oblique, est-il l'indicatif d'un numéro belge ? Rend alors
+/// le nombre de chiffres du numéro entier : neuf pour un fixe, `02/123.45.67`, dix pour un
+/// mobile, `0475/12.34.56`. Précédé du pays, le zéro peut manquer, `+32 475/12.34.56`.
+fn indicatif_belge(c: &[char]) -> Option<usize> {
+    let chiffres: String = c.iter().filter(|c| c.is_ascii_digit()).collect();
+    let local = |s: &str| match (s.len(), s.as_bytes()) {
+        (1, b"2" | b"3" | b"4" | b"9") => Some(8),
+        (2, [b'1' | b'5'..=b'8', _]) => Some(8),
+        (3, [b'4', b'5'..=b'9', _]) => Some(9),
+        _ => None,
+    };
+    if let Some(suite) = chiffres
+        .strip_prefix("0032")
+        .or(chiffres.strip_prefix("32").filter(|_| c[0] == '+'))
+    {
+        let pays = chiffres.len() - suite.len();
+        let zero = usize::from(suite.starts_with('0'));
+        return local(&suite[zero..]).map(|n| n + pays + zero);
+    }
+    if c.iter().all(char::is_ascii_digit) {
+        return local(chiffres.strip_prefix('0')?).map(|n| n + 1);
+    }
+    None
 }
 
 /// La clé de Luhn des chiffres de `numero`, les autres caractères ignorés.
@@ -1387,6 +1429,25 @@ mod tests {
         );
         assert_eq!(lu("ou 555-123-4567"), un(Genre::Numero, "555-123-4567"));
         assert_eq!(lu("tel:+33612345678"), un(Genre::Numero, "+33612345678"));
+        // L'indicatif belge se sépare souvent d'une barre oblique.
+        for numero in [
+            "0475/12.34.56",
+            "0475/123456",
+            "02/123.45.67",
+            "010/12 34 56",
+            "+32 (0)475/12.34.56",
+            "0032 2/123 45 67",
+        ] {
+            assert_eq!(
+                lu(&format!("GSM {numero}, merci")),
+                un(Genre::Numero, numero)
+            );
+        }
+        // La barre d'une date n'avale pas le numéro qui la suit.
+        assert_eq!(
+            lu("01/2026 0475 12 34 56"),
+            un(Genre::Numero, "0475 12 34 56")
+        );
     }
 
     /// Les lignes de la capture d'essai : une date et une heure, une version, une commande,
@@ -1398,6 +1459,10 @@ mod tests {
             "délai dépassé : commande n° 48213 non transmise",
             "réponse lente de l'API facturation (2 400 ms)",
             "le 01/12/2026 à 14h30",
+            "le 01/12/2026 14 000 200",
+            "03/2026 125 dossiers",
+            "page 02/125 000 12",
+            "0475/2026/12",
             "identifiant 123456789",
             "ISBN978207036822",
         ] {

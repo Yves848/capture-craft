@@ -355,7 +355,9 @@ impl Atelier {
                     })
                     .and_then(|f| f.file_name()?.to_str())
                     .ok_or(Refus::Source)?;
-                ui.label(format!("{} · {}", t.remplacer, lien(png, &u.alt)?));
+                let texte = &a.inv.documents[&u.document];
+                let lien = balise(texte, &u.reference, png, &u.alt)?;
+                ui.label(format!("{} · {lien}", t.remplacer));
                 if !u.legende.is_empty() {
                     ui.label(&u.legende);
                 }
@@ -388,7 +390,7 @@ impl Atelier {
             return Ok(());
         }
         ui.weak(t.conserver);
-        let mut fin = false;
+        let mut fin = None;
         for (id, j) in &self.historique {
             ui.separator();
             let action = match j.operation.as_str() {
@@ -415,9 +417,7 @@ impl Atelier {
                 if courant == id {
                     ui.label(t.precaution);
                     if principal(ui, t.confirmer, true) {
-                        self.verifier(c)?;
-                        disque::annuler(p, &self.prive, id, Some(visa))?;
-                        fin = true;
+                        fin = Some((id.clone(), visa.clone()));
                     }
                     if ui.button(t.modifier).clicked() {
                         self.retrait = None
@@ -427,10 +427,8 @@ impl Atelier {
                 self.retrait = Some((id.clone(), disque::annuler(p, &self.prive, id, None)?));
             }
         }
-        if fin {
-            self.invalider();
-            self.actualiser_journal()?;
-            self.message = t.retire.into();
+        if let Some((id, visa)) = fin {
+            self.retirer(c, &id, &visa)?
         }
         Ok(())
     }

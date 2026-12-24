@@ -91,6 +91,7 @@ pub static TEXTES: Textes = Textes {
         lot: "Fichiers à créer",
         conserver: "Le retrait est refusé si un fichier a changé ou si un nouveau document utilise l’image.",
         aucun_lien: "Le fichier a été créé, mais le lien de bibliothèque n’a pas pu être enregistré.",
+        liens_gardes: "Lot retiré, mais la bibliothèque cite encore ses fichiers.",
         erreur_favoris: "Impossible de lire ou de sauvegarder les favoris.",
         dossier_choisi: "Dossier autorisé",
         ancien: "Ancien lien",

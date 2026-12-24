@@ -550,7 +550,8 @@ ccraft diffusion annuler essai/diffusion LOT
 
 Présente les images, textes et noms de sortie avant l’accord. Demande quelles
 occurrences conserver, lesquelles réviser et lesquelles rattacher explicitement
-avec `--rattacher`. Laisse les preuves figées et propose un complément local
+avec `--rattacher`. Si une image cochée n’a pas de texte alternatif, demande-le et
+donne-le par `--texte`. Laisse les preuves figées et propose un complément local
 séparé. Répète la commande approuvée avec `--confirmer VISA` en reprenant
 `confirmation` de la simulation. Pour un retrait, utilise le véritable identifiant
 `lot` et demande un accord distinct. À tout refus, vérifie les changements

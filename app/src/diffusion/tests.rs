@@ -63,3 +63,73 @@ fn le_document_est_relu_meme_apres_avoir_coche_l_accord() {
     assert_eq!(a.historique.len(), 1);
     fs::remove_dir_all(p).unwrap();
 }
+/// Une bibliothèque d'une capture, un document qui l'emploie, et le lot créé par l'atelier.
+fn revision(nom: &str, article: &str) -> (PathBuf, PathBuf, Partage, Box<Atelier>) {
+    use crate::{bibliotheque::Bibliotheque, configuration::Tampon};
+    let p = std::env::temp_dir().join(format!("diffusion-{nom}-{}", std::process::id()));
+    fs::create_dir(&p).unwrap();
+    let p = fs::canonicalize(p).unwrap();
+    let (r, docs) = (p.join("captures"), p.join("docs"));
+    fs::create_dir(&r).unwrap();
+    fs::create_dir(&docs).unwrap();
+    let image = |b: &[u8]| decoder_png(b).unwrap().image;
+    let avant = include_bytes!("../../../essai/diffusion/billet.png");
+    let apres = include_bytes!("../../../essai/diffusion/correction.png");
+    let e = Bibliotheque::a(r.clone())
+        .ranger(
+            &image(apres),
+            ccraft_coeur::Horodatage::new(2026, 11, 19, 14, 2, 11).unwrap(),
+            ccraft_coeur::Provenance {
+                date: "2026-11-19T14:02:11+01:00".into(),
+                application: None,
+                fenetre: None,
+            },
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+    fs::write(docs.join("billet.png"), avant).unwrap();
+    fs::write(docs.join("article.md"), article).unwrap();
+    let c = Partage::depuis(Ok(p.join("c.json")));
+    let mut a = Atelier::bibliotheque(&c, &r, &[]);
+    a.dossier = Some(docs.clone());
+    a.source = Some(Image::ouvrir(&docs.join("billet.png")).unwrap());
+    a.correction = Some(Image::ouvrir(&e.visible).unwrap());
+    a.onglet = Onglet::Actualiser;
+    let (i, j) = (a.source.as_ref().unwrap(), a.correction.as_ref().unwrap());
+    let mut inv = disque::chercher(&docs, &i.pixels, &j.pixels, &a.prive).unwrap();
+    inv.usages.iter_mut().for_each(|u| u.choisi = true);
+    a.analyse = Some(Analyse {
+        inv,
+        mots: [vec![], vec![]],
+    });
+    (p, r, c, a)
+}
+#[test]
+fn un_lot_retire_ne_reste_pas_lie_a_la_bibliotheque() {
+    let (p, r, c, mut a) = revision("retrait", "![a](billet.png)\n");
+    let liens = || -> usize {
+        let reg = crate::catalogue::lire(&r).unwrap();
+        reg.fiches.values().map(|s| s.usages.len()).sum()
+    };
+    a.preparer().unwrap();
+    a.accord = true;
+    a.appliquer(&c).unwrap();
+    assert_eq!(liens(), 2);
+    let id = a.historique[0].0.clone();
+    let base = a.dossier.clone().unwrap();
+    let visa = disque::annuler(&base, &a.prive, &id, None).unwrap();
+    a.retirer(&c, &id, &visa).unwrap();
+    assert!(!base.join("article-v2.md").exists());
+    assert_eq!((liens(), a.connus.len()), (0, 0));
+    assert_eq!(a.message, tr().diffusion.retire);
+    fs::remove_dir_all(p).unwrap();
+}
+#[test]
+fn un_texte_alternatif_vide_montre_l_usage_a_completer() {
+    let (p, _, _, mut a) = revision("muet", "![a](billet.png)\n\n![](billet.png)\n");
+    assert_eq!(a.preparer(), Err(Refus::Texte));
+    assert_eq!(a.rang, 1);
+    a.analyse.as_mut().unwrap().inv.usages[1].alt = "CTA-3".into();
+    a.preparer().unwrap();
+    fs::remove_dir_all(p).unwrap();
+}

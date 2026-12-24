@@ -446,6 +446,7 @@ pub struct Diffusion {
     pub lot: S,
     pub conserver: S,
     pub aucun_lien: S,
+    pub liens_gardes: S,
     pub erreur_favoris: S,
     pub dossier_choisi: S,
     pub ancien: S,

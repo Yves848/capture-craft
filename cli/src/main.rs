@@ -126,7 +126,7 @@ USAGE
     ccraft diffusion deposer SOURCE DOCUMENT.md --texte DESCRIPTION [--confirmer VISA]
     ccraft diffusion ticket SOURCE DOSSIER --texte DESCRIPTION --cible gitlab|github|jira [--complement]
     ccraft diffusion examiner AVANT APRES DOSSIER [--ocr LANGUE] [--details]
-    ccraft diffusion actualiser AVANT APRES DOSSIER --choix NUMEROS [--confirmer VISA]
+    ccraft diffusion actualiser AVANT APRES DOSSIER --choix NUMEROS [--texte DESCRIPTION] [--confirmer VISA]
     ccraft diffusion historique DOSSIER
     ccraft diffusion annuler DOSSIER LOT [--confirmer VISA]
         Exports locaux et révisions. Voir ccraft aide diffusion.

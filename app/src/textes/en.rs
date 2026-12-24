@@ -92,6 +92,7 @@ pub static TEXTES: Textes = Textes {
         lot: "Files to create",
         conserver: "Removal is blocked if a file has changed or a new document uses the image.",
         aucun_lien: "The file was created but the library link could not be saved.",
+        liens_gardes: "Batch withdrawn, but the library still lists its files.",
         erreur_favoris: "Could not load or save favorites.",
         dossier_choisi: "Allowed folder",
         ancien: "Current link",

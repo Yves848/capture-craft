@@ -61,10 +61,14 @@ emploient le domaine example.org. Les numéros suivent la plage fictive
 +1 202 555 0100 à 0199, puis reçoivent une extension.
 
 La lecture rapproche un prénom et un nom de la partie du courriel qui
-précède @. Elle ignore la casse, les accents français usuels et les
-séparateurs dans ce rapprochement. Deux adresses qui donnent le même nom
-créent une ambiguïté. Une initiale sans correspondance unique reste
-masquée. Vérifie les rapprochements, surtout lorsque plusieurs personnes
+précède @. Elle ignore la casse, les accents et les séparateurs dans ce
+rapprochement. Une personne relevée quelque part dans la série se retrouve
+aussi sous son identifiant, `lea.martin`, et avec le nom en premier,
+« Martin, Léa ». Un prénom ou un nom isolé, une initiale ou un identifiant
+abrégé comme `lmartin` ne suffisent pas : l’occurrence est signalée et reste
+masquée jusqu’à ton choix. Une civilité n’est pas une initiale. « M. Martin »
+ne devient jamais Marie Martin de lui-même. Deux adresses qui donnent le même
+nom créent une ambiguïté. Vérifie les rapprochements, surtout lorsque plusieurs personnes
 utilisent une boîte commune. Une adresse sans rapport avec le nom ou un
 pseudonyme ne suffit pas pour déduire une identité. **Associer à…** permet
 de rectifier l’occurrence. Dans un texte ambigu, la proposition prudente
@@ -73,8 +77,11 @@ est **[masqué]**. Tu peux aussi reformuler le texte.
 ## Contrôler les copies
 
 La lecture utilise le moteur local du système ou Tesseract sous Linux.
-Elle recherche des motifs et peut rater un nom isolé, un texte flou, des
-initiales ou une adresse inhabituelle. Les cadres de l’essai intégré sont
+Elle recherche des motifs, dont les formes belges usuelles : « Rue de la
+Loi 16, 1000 Bruxelles », « 0475/12.34.56 », « Jan Van den Berghe ». Elle
+peut rater le nom isolé d’une personne qui n’apparaît nulle part ailleurs, un
+texte flou, des initiales sans points, un numéro de client ou de TVA, ou une
+adresse inhabituelle. Les cadres de l’essai intégré sont
 fournis pour que le scénario fonctionne même sans moteur. Sur tes images,
 vérifie aussi les avatars, les codes QR, les barres de titre et les
 notifications. Examine les petits caractères à **100 %**. Trace un

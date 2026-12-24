@@ -1,10 +1,12 @@
 //! Une série privée. Ni les valeurs lues, ni les associations, ni les décisions
 //! ponctuelles ne sont sérialisables. Seule la grille de règles passe sur disque.
+mod personnes;
 mod rendu;
 use super::{Genre, Observation, chercher, retenir};
 use crate::{ImageRvba, LigneLue, RectPx};
+use personnes::{Civilite, Forme, Formes, civilite, formes, ordinaire};
 use regex::Regex;
-pub use rendu::{composer, texte};
+pub use rendu::{Remplacement, composer, texte};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -105,14 +107,68 @@ fn type_secret(g: Genre, v: &str) -> Nature {
     }
 }
 
+/// Un mot de nom, et les particules qui peuvent le précéder. « le » n'en est pas : « Voir le
+/// Guide » se lirait comme un nom.
+const MOT: &str = r"\p{Lu}[\p{L}\p{M}’'-]+";
+const LIENS: &str = r"(?:(?:de|du|des|la|van|von|der|den|ten|ter|dos|da|del|della|di|el|al|und|zu|y|[’']t)\s+){0,3}(?:d[’'])?";
+/// Une adresse commence par son numéro, ou finit par lui comme en Belgique.
+static ADRESSES: LazyLock<Regex> = LazyLock::new(|| {
+    let localite = r"(?:BE?-)?\d{4,5}\s+(?:(?:La|Le|Les|De|Den|Het|Sint|Saint|Sainte|Mont)\s+)?\p{L}[\p{L}\p{M}’'-]*";
+    let numero = r"\d{1,4}(?:\s?[a-zA-Z]\b)?(?:\s?[-/]\s?\d{1,4}\b)?(?:,?\s*\b(?i:bte|boîte|boite|bus|box)\.?\s*\w{1,5})?";
+    let fin = format!(r"(?:[,\s]+{localite}|,?\s+{numero}\b(?:[,\s]+(?:-\s*)?{localite})?)");
+    let formes = [
+        // 14 rue des Lilas, 25 Plum Street
+        format!(
+            r"\b(?i:\d{{1,5}}[, ]+((rue|place|avenue|av\.|boulevard|bd|chemin|allée|impasse|route|quai|chaussée|square|clos|drève)\s+(\p{{L}}[\p{{L}}\p{{M}}’'\-]*\s*){{1,5}}|([\p{{L}}.'-]+\s+){{1,4}}(street|road|avenue|lane|drive|blvd|st\.|rd\.)))([, ]+{localite})?"
+        ),
+        // Rue de la Loi 16, 1000 Bruxelles. Le nom de la voie porte une capitale : « place
+        // disponible 12 » n'est pas une adresse.
+        format!(
+            r"\b(?i:rue|place|avenue|av\.|boulevard|bd\.?|chemin|allée|impasse|route|quai|chaussée|square|clos|drève|sentier|venelle|parvis|esplanade|cours|résidence)\s+(?:(?:de|du|des|la|le|les|à|aux|en|et|sur|sous|lez)\s+|[ld][’'])*{MOT}(?:[\s-]+[\p{{L}}\p{{M}}’'.-]+){{0,5}}?{fin}"
+        ),
+        // Kerkstraat 12, 9000 Gent ; Grote Markt 1
+        format!(
+            r"\b(?:\p{{Lu}}[\p{{L}}\p{{M}}’'.-]*\s+){{0,3}}(?:[\p{{L}}\p{{M}}-]{{2,}}(?i:straat|strasse|straße|laan|plein|steenweg|dreef|markt|kaai|singel|gracht|baan|weg|lei)|\p{{Lu}}[\p{{L}}\p{{M}}’'.-]+\s+(?:Markt|Steenweg|Dreef|Kaai|Baan|Weg|Laan)){fin}"
+        ),
+    ];
+    Regex::new(&formes.map(|m| format!("(?:{m})")).join("|")).unwrap()
+});
+static CIVILITES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r"\b(?:{})\s+{LIENS}{MOT}(?:\s+{LIENS}{MOT}){{0,4}}\b",
+        personnes::CIVILITES
+    ))
+    .unwrap()
+});
+static NOMS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r"\b(?:{MOT}|\p{{Lu}}\.(?:-?\p{{Lu}}\.)*)(?:\s+{LIENS}{MOT}){{1,5}}\b"
+    ))
+    .unwrap()
+});
 static MOTIFS: LazyLock<Vec<(Nature, Regex)>> = LazyLock::new(|| {
     [
-    (Nature::Adresse,r"(?i)\b\d{1,5}[, ]+((rue|place|avenue|av\.|boulevard|bd|chemin|allée|impasse|route|quai)\s+(\p{L}[\p{L}’'\-]*\s*){1,5}|([\p{L}.'-]+\s+){1,4}(street|road|avenue|lane|drive|blvd|st\.|rd\.))([, ]+\d{4,5}\s+[\p{L}-]+)?"),
     (Nature::Reference,r"(?i)\b(?:[a-z]{2,10}[-_/]\d[\w\-/]*|(?:ref|réf|invoice|commande|order|facture|ticket)\.?[ #:°-]*[a-z]*\d[\w\-/]*)\b|#\d{3,}"),
     (Nature::Identifiant,r"(?i)(?:\b(?:matricule|id|uid|login|identifiant|username|user id)(?:\s*[:=#-]\s*|\s+)[\w.\-]+|@[\w.\-]{2,}|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b)"),
-    (Nature::Nom,r"\b(?:\p{Lu}[\p{L}’'-]+|\p{Lu}\.)(?:\s+(?:(?:de|du|van|von|des|la)\s+){0,2}\p{Lu}[\p{L}’'-]+){1,5}\b"),
 ].into_iter().map(|(n,r)|(n,Regex::new(r).unwrap())).collect()
 });
+
+/// Ce qui reste de `r` une fois `pris` reconnu dedans : « Livraison » devant une adresse
+/// s'écarte, « Dupont » se garde.
+fn restes(s: &str, r: &Range<usize>, pris: &Range<usize>) -> Vec<Range<usize>> {
+    if r.end <= pris.start || pris.end <= r.start {
+        return vec![r.clone()];
+    }
+    [r.start..pris.start.max(r.start), pris.end.min(r.end)..r.end]
+        .into_iter()
+        .filter(|r| !ordinaire(&s[r.clone()]))
+        .map(|r| {
+            let brut = &s[r.clone()];
+            let debut = r.start + brut.len() - brut.trim_start().len();
+            debut..debut + brut.trim().len()
+        })
+        .collect()
+}
 
 /// Les intervalles sont exprimés en octets UTF-8. Deux motifs en conflit
 /// ne doivent jamais laisser apparaître la fin du plus long.
@@ -120,63 +176,19 @@ pub fn relever(s: &str) -> Vec<Mention> {
     Connus::default().mentions(s)
 }
 
-/// Deuxième passe sur la série. Un nom déjà repéré dans une vue est
-/// recherché aussi dans les autres vues et les textes écrits en minuscules.
+/// Deuxième passe sur la série. Une personne déjà repérée dans une vue est
+/// recherchée aussi dans les autres vues et les textes, sous ses autres écritures.
 #[derive(Default)]
 pub struct Connus {
-    noms: HashSet<String>,
-    adresses: HashSet<String>,
+    formes: Formes,
 }
 impl Connus {
     pub fn de<'a>(donnees: impl IntoIterator<Item = &'a Donnee>) -> Self {
         let mut d = Self::default();
         for v in donnees {
-            match v.nature {
-                Nature::Nom => {
-                    d.noms.insert(cle(&v.valeur));
-                }
-                Nature::Courriel => {
-                    d.adresses.insert(cle(v.valeur.split('@').next().unwrap()));
-                }
-                _ => {}
-            }
+            d.formes.ajouter(v);
         }
         d
-    }
-    /// Les mots de « Compte de Camille Roy » se chevauchent avec un nom
-    /// possible. Chercher toutes les positions, en ignorant accents et casse.
-    /// Préférer un courriel concordant, puis les noms courts déjà rencontrés.
-    fn personnes(&self, s: &str) -> Vec<Range<usize>> {
-        if self.noms.is_empty() && self.adresses.is_empty() {
-            return vec![];
-        }
-        static MOT: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\b\p{L}[\p{L}’'-]*\.?").unwrap());
-        let mots: Vec<_> = MOT.find_iter(s).collect();
-        let mut candidats = vec![];
-        for (i, premier) in mots.iter().enumerate() {
-            let mut k = cle(premier.as_str());
-            for j in i + 1..(i + 6).min(mots.len()) {
-                let avant = &s[mots[j - 1].end()..mots[j].start()];
-                if avant.is_empty() || !avant.chars().all(char::is_whitespace) {
-                    break;
-                }
-                k.push_str(&cle(mots[j].as_str()));
-                let mail = self.adresses.contains(&k);
-                if mail || self.noms.contains(&k) {
-                    let fin = mots[j].end() - usize::from(mots[j].as_str().ends_with('.'));
-                    candidats.push((!mail, j - i, premier.start()..fin));
-                }
-            }
-        }
-        candidats.sort_by_key(|(sans_mail, n, _)| (*sans_mail, *n));
-        let mut ranges: Vec<Range<usize>> = vec![];
-        for (_, _, r) in candidats {
-            if !ranges.iter().any(|a| a.start < r.end && r.start < a.end) {
-                ranges.push(r)
-            }
-        }
-        ranges
     }
     pub fn mentions(&self, s: &str) -> Vec<Mention> {
         let o = Observation {
@@ -190,21 +202,80 @@ impl Connus {
             let nature = type_secret(t.genre, &s[plage.clone()]);
             m.push((plage, nature))
         }
+        let surs: Vec<_> = m.iter().map(|(r, _)| r.clone()).collect();
+        let motif = |re: &Regex| -> Vec<Range<usize>> {
+            re.find_iter(s)
+                .map(|r| {
+                    // Le point qui finit la phrase ne fait pas partie de l'identifiant.
+                    let lu = r.as_str().trim_end_matches(|c: char| {
+                        c.is_whitespace() || matches!(c, '.' | '-' | '\'' | '’')
+                    });
+                    r.start()..r.start() + lu.len()
+                })
+                .collect()
+        };
+        let adresses = motif(&ADRESSES);
+        // Le nom s'arrête où commence l'adresse, et « Contacter » à la civilité.
+        let retrancher = |noms: Vec<Range<usize>>, pris: &[Range<usize>]| {
+            pris.iter().fold(noms, |noms, a| {
+                noms.iter().flat_map(|r| restes(s, r, a)).collect()
+            })
+        };
+        let civils = retrancher(motif(&CIVILITES), &adresses);
+        let simples = retrancher(retrancher(motif(&NOMS), &adresses), &civils);
+        m.extend(adresses.into_iter().map(|r| (r, Nature::Adresse)));
         for (n, re) in MOTIFS.iter() {
-            for r in re.find_iter(s) {
-                m.push((r.start()..r.start() + r.as_str().trim_end().len(), *n))
-            }
+            m.extend(motif(re).into_iter().map(|r| (r, *n)));
         }
-        let noms = self.personnes(s);
-        // Une fin de nom déjà reconnue prime sur le verbe ou le libellé
-        // en tête de phrase. Ne jamais retrancher un suffixe non identifié.
-        m.retain(|(r, n)| {
-            *n != Nature::Nom
-                || !noms
-                    .iter()
-                    .any(|p| r.start <= p.start && p.start < r.end && r.end <= p.end)
-        });
-        m.extend(noms.into_iter().map(|r| (r, Nature::Nom)));
+        m.extend(civils.into_iter().chain(simples).map(|r| {
+            let lu = &s[r.clone()];
+            let nom = lu
+                .strip_suffix("'s")
+                .or(lu.strip_suffix("’s"))
+                .unwrap_or(lu);
+            (r.start..r.start + nom.len(), Nature::Nom)
+        }));
+        let mut noms: Vec<(Range<usize>, Nature)> = vec![];
+        for t in self.formes.chercher(s, &surs) {
+            let p = &t.plage;
+            if noms.iter().any(|(a, _)| a.start < p.end && p.start < a.end) {
+                continue;
+            }
+            // Une fin de nom déjà reconnue prime sur le verbe ou le libellé
+            // en tête de phrase. Ne jamais retrancher un suffixe non identifié. Un
+            // abrégé, moins sûr, ne retranche que des mots ordinaires : dans « Paul
+            // Martin », « Martin » ne doit pas laisser voir « Paul ».
+            let entier = t.forme <= Forme::Collee;
+            let remplace = |r: &Range<usize>, n: Nature| {
+                r.start <= p.start
+                    && p.start < r.end
+                    && (r.end <= p.end
+                        || (entier && n == Nature::Nom && ordinaire(&s[p.end..r.end])))
+                    && (entier || n == Nature::Identifiant || ordinaire(&s[r.start..p.start]))
+            };
+            let concurrents: Vec<bool> = m
+                .iter()
+                .map(|(r, n)| {
+                    matches!(n, Nature::Nom | Nature::Identifiant)
+                        && r.start < p.end
+                        && p.start < r.end
+                        && remplace(r, *n)
+                })
+                .collect();
+            let garde = m.iter().zip(&concurrents).any(|((r, _), remplace)| {
+                !entier && !remplace && r.start < p.end && p.start < r.end
+            });
+            if garde {
+                continue;
+            }
+            let mut i = 0;
+            m.retain(|_| {
+                i += 1;
+                !concurrents[i - 1]
+            });
+            noms.push((t.plage, t.nature));
+        }
+        m.extend(noms);
         m.sort_by_key(|(r, _)| r.start);
         let mut resultat: Vec<Mention> = vec![];
         for (plage, nature) in m {
@@ -275,19 +346,33 @@ pub fn reperer(image: &ImageRvba, lignes: &[LigneLue]) -> Vec<Zone> {
 }
 
 fn cle(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'à' | 'â' | 'ä' => 'a',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            _ => c,
-        })
-        .filter(|c| c.is_alphanumeric())
-        .collect()
+    let mut k = String::with_capacity(s.len());
+    for c in s.to_lowercase().chars() {
+        match c {
+            'à'..='å' | 'ā' | 'ă' | 'ą' => k.push('a'),
+            'ç' | 'ć' | 'č' => k.push('c'),
+            'ď' | 'đ' => k.push('d'),
+            'è'..='ë' | 'ē' | 'ė' | 'ę' | 'ě' => k.push('e'),
+            'ğ' => k.push('g'),
+            'ì'..='ï' | 'ī' | 'į' | 'ı' => k.push('i'),
+            'ł' | 'ľ' => k.push('l'),
+            'ñ' | 'ń' | 'ň' => k.push('n'),
+            'ò'..='ö' | 'ø' | 'ō' | 'ő' => k.push('o'),
+            'ř' => k.push('r'),
+            'ś' | 'š' | 'ş' | 'ș' => k.push('s'),
+            'ť' | 'ţ' | 'ț' => k.push('t'),
+            'ù'..='ü' | 'ū' | 'ů' | 'ű' => k.push('u'),
+            'ý' | 'ÿ' => k.push('y'),
+            'ź' | 'ż' | 'ž' => k.push('z'),
+            'æ' => k.push_str("ae"),
+            'œ' => k.push_str("oe"),
+            'ß' => k.push_str("ss"),
+            // Un accent écrit à part, « e » puis U+0301, tombe avec la ponctuation.
+            c if c.is_alphanumeric() => k.push(c),
+            _ => {}
+        }
+    }
+    k
 }
 fn initiale(s: &str) -> bool {
     s.split_whitespace()
@@ -296,29 +381,43 @@ fn initiale(s: &str) -> bool {
 }
 fn correspond(nom: &str, autre: &str) -> bool {
     let v = cle(autre);
-    if initiale(nom) {
-        let s = cle(nom);
-        v.starts_with(s.chars().next().unwrap_or(' '))
-            && v.ends_with(&cle(nom.split_once(' ').map_or("", |(_, n)| n)))
-    } else {
-        cle(nom) == v
-    }
+    let s = cle(nom);
+    v.starts_with(s.chars().next().unwrap_or(' '))
+        && v.ends_with(&cle(nom.split_once(' ').map_or("", |(_, n)| n)))
 }
 #[derive(Default)]
 pub struct Dictionnaire {
     entites: Vec<Donnee>,
     indices: HashMap<(Nature, String), Vec<usize>>,
+    personnes: HashMap<(Forme, String), Vec<usize>>,
     reserve: HashSet<String>,
     identites: Vec<(String, String)>,
+}
+/// « Mme Dupont » : une civilité et un seul nom, sans prénom pour lever le doute.
+fn civil(v: &Donnee) -> Option<(Civilite, String, String)> {
+    let (genre, forme, nom) = civilite(&v.valeur).filter(|_| v.nature == Nature::Nom)?;
+    match personnes::mots_du_nom(nom).as_slice() {
+        [seul] => Some((genre, format!("{forme} {seul}"), seul.clone())),
+        _ => None,
+    }
 }
 fn index(v: &Donnee) -> (Nature, String) {
     (
         v.nature,
         match v.nature {
-            Nature::Nom | Nature::Telephone => cle(&v.valeur),
+            Nature::Nom => civil(v).map_or_else(|| cle(&v.valeur), |(_, k, _)| k),
+            Nature::Telephone => cle(&v.valeur),
             _ => v.valeur.to_lowercase(),
         },
     )
+}
+/// Un morceau de nom ne fait pas une personne de plus : il reste à rattacher.
+fn incomplet(v: &Donnee) -> bool {
+    v.nature == Nature::Nom
+        && match civil(v) {
+            Some((genre, ..)) => genre == Civilite::Incertaine,
+            None => initiale(&v.valeur) || v.valeur.split_whitespace().nth(1).is_none(),
+        }
 }
 impl Dictionnaire {
     pub fn nouveau<'a>(donnees: impl IntoIterator<Item = &'a Donnee>) -> Self {
@@ -326,27 +425,31 @@ impl Dictionnaire {
         let liste: Vec<_> = donnees.into_iter().collect();
         // Une adresse est plus précise qu'un nom. Deux adresses distinctes
         // au même nom constituent deux candidats, même sur des vues éloignées.
-        for n in [
-            Nature::Courriel,
-            Nature::Nom,
-            Nature::Telephone,
-            Nature::Adresse,
-            Nature::Reference,
-            Nature::Identifiant,
-            Nature::Secret,
+        // « Mme Dupont » attend que tous les prénoms soient connus.
+        for (n, civile) in [
+            (Nature::Courriel, false),
+            (Nature::Nom, false),
+            (Nature::Nom, true),
+            (Nature::Telephone, false),
+            (Nature::Adresse, false),
+            (Nature::Reference, false),
+            (Nature::Identifiant, false),
+            (Nature::Secret, false),
         ] {
             for &v in &liste {
                 if n == v.nature
-                    && !(n == Nature::Nom && initiale(&v.valeur))
+                    && !incomplet(v)
+                    && civil(v).is_some() == civile
                     && d.candidats(v).is_empty()
                 {
                     let i = d.entites.len();
                     d.indices.entry(index(v)).or_default().push(i);
                     d.reserve.insert(cle(&v.valeur));
                     if n == Nature::Courriel {
-                        let pseudo = cle(v.valeur.split('@').next().unwrap());
-                        d.reserve.insert(pseudo.clone());
-                        d.indices.entry((Nature::Nom, pseudo)).or_default().push(i);
+                        d.reserve.insert(cle(v.valeur.split('@').next().unwrap()));
+                    }
+                    for f in formes(v) {
+                        d.personnes.entry(f).or_default().push(i);
                     }
                     d.entites.push(v.clone());
                 }
@@ -359,6 +462,9 @@ impl Dictionnaire {
             .iter()
             .map(|s| s.trim_end_matches(|c: char| c.is_ascii_digit()))
             .collect();
+        // « Camille Roy » donné à Paul Roy laisserait son nom lisible. Quand la série
+        // emploie tous les noms du répertoire, il ne reste que la règle précédente.
+        let connue = |k: &str| d.personnes.contains_key(&(Forme::Seule, k.to_owned()));
         let noms = [
             "Camille Roy",
             "Noé Vidal",
@@ -373,17 +479,21 @@ impl Dictionnaire {
             "Jade Simon",
             "Sacha Leroy",
         ];
+        let (mut libres, mut partages) = (vec![], vec![]);
         for tour in 0..noms.len() {
             for (i, nom) in noms.iter().enumerate() {
                 let prenom = nom.split_once(' ').unwrap().0;
                 let famille = noms[(i + tour) % noms.len()].split_once(' ').unwrap().1;
                 let nom = format!("{prenom} {famille}");
-                if !racines.contains(cle(&nom).as_str()) {
-                    d.identites
-                        .push((nom, format!("{}.{}", cle(prenom), cle(famille))));
+                if racines.contains(cle(&nom).as_str()) {
+                    continue;
                 }
+                let partage = connue(&cle(prenom)) || connue(&cle(famille));
+                let liste = if partage { &mut partages } else { &mut libres };
+                liste.push((nom, format!("{}.{}", cle(prenom), cle(famille))));
             }
         }
+        d.identites = if libres.is_empty() { partages } else { libres };
         d
     }
     pub fn contient_une_valeur(&self, s: &str) -> bool {
@@ -396,30 +506,82 @@ impl Dictionnaire {
         &self.entites
     }
     pub fn candidats(&self, v: &Donnee) -> Vec<usize> {
-        if v.nature != Nature::Nom || !initiale(&v.valeur) {
-            return self.indices.get(&index(v)).cloned().unwrap_or_default();
+        self.rapprocher(v).0
+    }
+    /// Les entités que `v` peut désigner, et si l'écriture suffit à choisir quand il n'en
+    /// reste qu'une.
+    fn rapprocher(&self, v: &Donnee) -> (Vec<usize>, bool) {
+        let exact = self.indices.get(&index(v)).cloned().unwrap_or_default();
+        if !matches!(v.nature, Nature::Nom | Nature::Identifiant) {
+            return (exact, true);
         }
-        self.entites
-            .iter()
-            .enumerate()
-            .filter(|(_, e)| {
-                if v.nature == Nature::Nom && matches!(e.nature, Nature::Nom | Nature::Courriel) {
-                    correspond(&v.valeur, e.valeur.split('@').next().unwrap_or_default())
-                } else {
-                    v.nature == e.nature && e.valeur.to_lowercase() == v.valeur.to_lowercase()
+        let par = |f: Forme, k: &str| self.personnes.get(&(f, k.to_owned()));
+        if let Some((genre, _, nom)) = civil(v) {
+            if !exact.is_empty() {
+                return (exact, true);
+            }
+            // Le nom seul ne dit pas qui : Marie Dupont, ou son frère. Une autre civilité
+            // l'exclut.
+            let mut v = par(Forme::Seule, &nom).cloned().unwrap_or_default();
+            v.retain(|&i| {
+                !matches!(
+                    (genre, civil(&self.entites[i]).map(|c| c.0)),
+                    (Civilite::Monsieur, Some(Civilite::Madame))
+                        | (Civilite::Madame, Some(Civilite::Monsieur))
+                )
+            });
+            return (v, false);
+        }
+        let mut lettres = v.valeur.split(|c: char| !c.is_alphabetic());
+        if v.nature == Nature::Nom && lettres.all(|l| l.chars().count() < 2) {
+            let v = par(Forme::Initiales, &cle(&v.valeur));
+            return (v.cloned().unwrap_or_default(), false);
+        }
+        if v.nature == Nature::Nom && initiale(&v.valeur) {
+            let connues = par(Forme::Initiale, &cle(&v.valeur));
+            let v = self.entites.iter().enumerate().filter(|(i, e)| {
+                matches!(e.nature, Nature::Nom | Nature::Courriel)
+                    && (connues.is_some_and(|c| c.contains(i))
+                        || correspond(&v.valeur, e.valeur.split('@').next().unwrap_or_default()))
+            });
+            return (v.map(|(i, _)| i).collect(), true);
+        }
+        if v.nature == Nature::Nom && !exact.is_empty() {
+            // Le même nom porté par un courriel : ce sont autant de personnes possibles.
+            return (exact, true);
+        }
+        // `jean.martin2` peut être un homonyme : le numéro laisse la personne à choisir.
+        let k = cle(&v.valeur);
+        let sans_numero = k.trim_end_matches(char::is_numeric);
+        for (k, entier) in [(k.as_str(), true), (sans_numero, false)] {
+            for f in [
+                Forme::Adresse,
+                Forme::Complete,
+                Forme::Inversee,
+                Forme::Boite,
+                Forme::Initiale,
+                Forme::Abregee,
+                Forme::Seule,
+            ] {
+                if let Some(trouvees) = par(f, k) {
+                    return (trouvees.clone(), entier && f.sure(v.nature));
                 }
-            })
-            .map(|(i, _)| i)
-            .collect()
+            }
+        }
+        (exact, true)
     }
     pub fn automatique(&self, v: &Donnee) -> Option<usize> {
-        match self.candidats(v).as_slice() {
-            [i] => Some(*i),
+        match self.rapprocher(v) {
+            (v, true) if v.len() == 1 => Some(v[0]),
             _ => None,
         }
     }
     pub fn exemple(&self, i: usize, n: Nature, graine: usize) -> String {
-        if matches!(n, Nature::Nom | Nature::Courriel) {
+        let personne = self
+            .entites
+            .get(i)
+            .is_some_and(|e| matches!(e.nature, Nature::Nom | Nature::Courriel));
+        if matches!(n, Nature::Nom | Nature::Courriel) || (n == Nature::Identifiant && personne) {
             if self.identites.is_empty() {
                 return String::new();
             }
@@ -431,10 +593,11 @@ impl Dictionnaire {
             } else {
                 format!("{}", tour + 1)
             };
-            return if n == Nature::Nom {
-                format!("{nom}{suffixe}")
-            } else {
-                format!("{adresse}{suffixe}@example.org")
+            return match n {
+                Nature::Nom => format!("{nom}{suffixe}"),
+                // L'identifiant d'une personne suit son nom d'exemple, comme son courriel.
+                Nature::Identifiant => format!("{adresse}{suffixe}"),
+                _ => format!("{adresse}{suffixe}@example.org"),
             };
         }
         let mut cycle = graine;
@@ -464,168 +627,4 @@ impl Dictionnaire {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn un_libelle_ne_doit_pas_emporter_le_prenom_et_laisser_le_nom() {
-        let essais = [
-            ("Compte de Camille Roy", "Camille Roy"),
-            ("Contacter Noe Vidal", "Noe Vidal"),
-            ("Contact noé vidal.", "noé vidal"),
-            ("Client Camille Roy", "Camille Roy"),
-        ];
-        let emails = relever("noe.vidal@example.org · camille.roy@example.org");
-        for (s, nom) in essais {
-            let m = relever(s);
-            let d = Connus::de(m.iter().chain(&emails).map(|m| &m.donnee));
-            let x = d.mentions(s);
-            assert_eq!(x.len(), 1, "{x:?}");
-            assert_eq!(x[0].donnee.valeur, nom);
-            assert_eq!(x[0].donnee.nature, Nature::Nom);
-        }
-        assert_eq!(
-            relever("Contacter Noe Vidal")[0].donnee.valeur,
-            "Contacter Noe Vidal"
-        )
-    }
-    #[test]
-    fn six_familles_et_secrets_dans_le_texte() {
-        for (nature, s) in [
-            (Nature::Nom, "Léa Martin"),
-            (Nature::Courriel, "lea.martin@example.org"),
-            (Nature::Telephone, "+33 6 22 33 44 55"),
-            (Nature::Adresse, "14 rue des Lilas"),
-            (Nature::Adresse, "25 Plum Street"),
-            (Nature::Reference, "FAC-1234"),
-            (Nature::Identifiant, "@lucas"),
-            (Nature::Identifiant, "ID:lucas"),
-            (Nature::Secret, "192.168.10.17"),
-        ] {
-            let m = relever(s);
-            assert_eq!(m.len(), 1, "{s} {m:?}");
-            assert_eq!(m[0].donnee.nature, nature, "{s}");
-            assert_eq!(m[0].donnee.valeur, s)
-        }
-    }
-    #[test]
-    fn meme_identite_et_initiales_ambigues() {
-        let m = relever(
-            "Léa Martin · lea.martin@example.org · Louis Martin · louis.martin@example.org · L. Martin",
-        );
-        let d = Dictionnaire::nouveau(m.iter().map(|m| &m.donnee));
-        assert_eq!(d.entites().len(), 2, "{m:?}");
-        assert_eq!(d.automatique(&m[0].donnee), Some(0));
-        assert_eq!(d.automatique(&m[1].donnee), Some(0));
-        assert_eq!(d.automatique(&m[2].donnee), Some(1));
-        assert_eq!(d.candidats(&m[4].donnee), vec![0, 1]);
-        assert_eq!(d.automatique(&m[4].donnee), None);
-        assert_eq!(d.exemple(0, Nature::Nom, 0), "Camille Roy");
-        assert_eq!(d.exemple(0, Nature::Courriel, 0), "camille.roy@example.org");
-        assert_ne!(d.exemple(1, Nature::Nom, 0), d.exemple(1, Nature::Nom, 1));
-    }
-    #[test]
-    fn une_identite_presente_dans_la_source_est_exclue_meme_avec_un_suffixe() {
-        let m =
-            relever("Camille Roy · camille.roy@example.org · Noé Vidal · noe.vidal@example.org");
-        let d = Dictionnaire::nouveau(m.iter().map(|m| &m.donnee));
-        for graine in 0..300 {
-            let nom = d.exemple(0, Nature::Nom, graine);
-            let mail = d.exemple(0, Nature::Courriel, graine);
-            assert!(!d.contient_une_valeur(&nom), "{nom}");
-            assert!(!d.contient_une_valeur(&mail), "{mail}");
-            assert_eq!(cle(&nom), cle(mail.split('@').next().unwrap()));
-            assert_ne!(nom, d.exemple(1, Nature::Nom, graine));
-        }
-    }
-    #[test]
-    fn un_homonyme_ne_choisit_pas_le_premier_courriel() {
-        let m = relever("Camille Roy · camille.roy@example.org · camille.roy@example.com");
-        let d = Dictionnaire::nouveau(m.iter().map(|m| &m.donnee));
-        assert_eq!(d.candidats(&m[0].donnee).len(), 2);
-        assert_ne!(d.exemple(0, Nature::Nom, 0), "Camille Roy");
-        assert_ne!(d.exemple(0, Nature::Courriel, 0), "camille.roy@example.org");
-    }
-    #[test]
-    fn couverture_par_mots_et_doute_du_moteur() {
-        use crate::MotLu;
-        let i = ImageRvba::new(280, 40, [240; 4].repeat(280 * 40)).unwrap();
-        let ligne = LigneLue {
-            texte: String::new(),
-            cadre: [0., 0., 270., 36.],
-            mots: ["pour", "Léa", "Martin"]
-                .into_iter()
-                .enumerate()
-                .map(|(i, s)| MotLu {
-                    texte: s.into(),
-                    confiance: Some(if i == 1 { 43 } else { 99 }),
-                    cadre: [10. + 80. * i as f32, 6., 66., 24.],
-                })
-                .collect(),
-        };
-        let z = reperer(&i, &[ligne]);
-        assert_eq!(z.len(), 1);
-        assert!(z[0].doute);
-        assert!(z[0].rect.x > 70 && z[0].rect.x <= 90 && z[0].rect.x + z[0].rect.largeur >= 236);
-    }
-    #[test]
-    fn le_fond_uni_recoit_le_libelle_et_le_fond_complexe_reste_opaque() {
-        let r = RectPx {
-            x: 4,
-            y: 4,
-            largeur: 143,
-            hauteur: 32,
-        };
-        let fabriquer = |simple: bool| {
-            let mut pixels = [236, 244, 251, 255].repeat(300 * 60);
-            for y in 8..32 {
-                for x in 12..145 {
-                    let a = (y * 300 + x) * 4;
-                    if !simple || x % 6 == 0 {
-                        pixels[a..a + 4].copy_from_slice(&[21, 50, 80, 255]);
-                    }
-                }
-            }
-            let i = ImageRvba::new(300, 60, pixels).unwrap();
-            composer(&i, &[(r, "Camille".into(), false)], "Données d’exemple").unwrap()
-        };
-        let a = fabriquer(true);
-        assert_eq!(a.pixel(132, 17), [236, 244, 251, 255]);
-        assert!((4..36).any(|y| (4..108).any(|x| a.pixel(x, y)[0] < 80)));
-        let b = fabriquer(false);
-        assert_eq!(b.pixel(132, 17), [21, 26, 42, 255]);
-    }
-    #[test]
-    fn une_zone_opaque_detruit_aussi_les_canaux_invisibles() {
-        let r = RectPx {
-            x: 4,
-            y: 4,
-            largeur: 18,
-            hauteur: 12,
-        };
-        let resultat = |couleur| {
-            let mut i = [242, 240, 255, 255].repeat(400 * 80);
-            for y in 4..16 {
-                for x in 4..22 {
-                    let k = (y * 400 + x) * 4;
-                    i[k..k + 4].copy_from_slice(couleur)
-                }
-            }
-            let i = ImageRvba::new(400, 80, i).unwrap();
-            composer(
-                &i,
-                &[(r, "un libellé qui ne tient pas".into(), true)],
-                "Données d’exemple",
-            )
-            .unwrap()
-        };
-        let a = resultat(&[102, 35, 90, 0]);
-        let b = resultat(&[230, 15, 20, 255]);
-        assert_eq!(a.octets(), b.octets());
-        assert_eq!(a.pixel(7, 7), [21, 26, 42, 255]);
-        assert_eq!(a.hauteur(), 112);
-        let reprise = composer(&a, &[], "Données d’exemple").unwrap();
-        assert_eq!(a.hauteur(), reprise.hauteur());
-        assert_eq!(a.octets(), reprise.octets());
-        assert!(a.octets()[400 * 80 * 4..].contains(&255))
-    }
-}
+mod tests;

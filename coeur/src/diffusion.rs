@@ -1,7 +1,8 @@
 //! Destinations, texte accessible et révisions locales. Les positions sont celles du
 //! document vérifié, jamais celles d'une recherche/remplacement sur tout le fichier.
 use crate::{ImageRvba, LigneLue, mode_operatoire::echapper};
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use correction::Source;
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
@@ -87,6 +88,9 @@ pub fn texte(s: &str) -> Bilan<()> {
 /// Les seules valeurs passées ici sont des noms de sortie sans répertoire.
 pub fn lien(fichier: &str, alt: &str) -> Bilan<String> {
     texte(alt)?;
+    Ok(format!("![{}]({})", echapper(alt, true), adresse(fichier)?))
+}
+fn adresse(fichier: &str) -> Bilan<String> {
     nom_sortie(fichier.strip_suffix(".png").ok_or(Refus::Nom)?)?;
     let mut url = String::new();
     for b in fichier.bytes() {
@@ -96,7 +100,7 @@ pub fn lien(fichier: &str, alt: &str) -> Bilan<String> {
             url.push_str(&format!("%{b:02X}"))
         }
     }
-    Ok(format!("![{}]({url})", echapper(alt, true)))
+    Ok(url)
 }
 /// Une adresse nue reste telle quelle : GitLab, GitHub et Jira la reconnaissent avant de
 /// lever les échappements, qui entreraient dans le lien. Elle s'arrête à un signe de `arret`.
@@ -204,11 +208,36 @@ pub struct Reference {
     pub plage: Range<usize>,
     pub contexte: Option<Range<usize>>,
     pub ligne: usize,
+    /// Le texte alternatif tel qu'il est écrit, signe par signe.
+    source: Source,
+    genre: LinkType,
 }
 impl Reference {
     pub fn legende<'a>(&self, s: &'a str) -> &'a str {
         self.contexte.as_ref().map_or("", |r| &s[r.clone()])
     }
+}
+/// Les extensions communes à GitLab et GitHub qui changent la place d'une image. Un seul jeu
+/// pour toute lecture : ce qu'une recherche voit, un retrait doit le voir aussi.
+fn lecteur(s: &str) -> Parser<'_> {
+    Parser::new_ext(
+        s,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES,
+    )
+}
+/// Tout ce que le document appelle, images et simples liens, tel qu'écrit.
+pub fn cibles(s: &str) -> Bilan<Vec<String>> {
+    if s.len() > 4 * 1024 * 1024 {
+        return Err(Refus::Limite);
+    }
+    Ok(lecteur(s)
+        .filter_map(|ev| match ev {
+            Event::Start(Tag::Image { dest_url, .. } | Tag::Link { dest_url, .. }) => {
+                Some(dest_url.into_string())
+            }
+            _ => None,
+        })
+        .collect())
 }
 /// Une légende hors de l'image n'est modifiable que si elle est un paragraphe
 /// simple adjacent à une image isolée. Ne jamais réécrire listes, code ou HTML.
@@ -223,9 +252,7 @@ pub fn references(s: &str) -> Bilan<Vec<Reference>> {
     let mut simple = false;
     let mut profondeur = 0;
     let (mut curseur, mut ligne) = (0, 1);
-    for (ev, plage) in Parser::new_ext(s, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH)
-        .into_offset_iter()
-    {
+    for (ev, mut plage) in lecteur(s).into_offset_iter() {
         match ev {
             Event::Start(Tag::Paragraph) => {
                 simple = true;
@@ -240,7 +267,10 @@ pub fn references(s: &str) -> Bilan<Vec<Reference>> {
                 });
             }
             Event::Start(Tag::Image {
-                dest_url, title, ..
+                link_type,
+                dest_url,
+                title,
+                ..
             }) => {
                 simple = false;
                 profondeur += 1;
@@ -249,6 +279,10 @@ pub fn references(s: &str) -> Bilan<Vec<Reference>> {
                 }
                 if v.len() >= 4096 {
                     return Err(Refus::Limite);
+                }
+                // `![r][]` : le lecteur s'arrête avant les crochets vides.
+                if link_type == LinkType::Collapsed && s[plage.end..].starts_with("[]") {
+                    plage.end += 2;
                 }
                 let contexte = precedent.clone().filter(|avant| {
                     avant.end <= plage.start
@@ -268,6 +302,8 @@ pub fn references(s: &str) -> Bilan<Vec<Reference>> {
                     url: dest_url.into_string(),
                     alt: String::new(),
                     titre: title.into_string(),
+                    source: Source::de(plage.start + 2),
+                    genre: link_type,
                     plage,
                     contexte,
                     ligne,
@@ -281,41 +317,139 @@ pub fn references(s: &str) -> Bilan<Vec<Reference>> {
                     v.push(im)
                 }
             }
-            Event::Text(t) | Event::Code(t) if image.is_some() => {
+            ev if image.is_some() => {
                 let r = image.as_mut().unwrap();
-                if r.alt.len() + t.len() > 4096 {
+                let lu = match &ev {
+                    Event::Text(t) | Event::Code(t) => t.as_ref(),
+                    // Un retour à la ligne se lit comme une espace.
+                    Event::SoftBreak | Event::HardBreak => " ",
+                    Event::FootnoteReference(_) => &s[plage.clone()],
+                    Event::End(_) => {
+                        r.source.clore(plage.end);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                if r.alt.len() + lu.len() > 4096 {
                     return Err(Refus::Limite);
                 }
-                r.alt.push_str(&t)
+                r.alt.push_str(lu);
+                r.source.ajouter(s, lu, plage)
             }
-            Event::Text(_) => {}
+            // Un appel de note se garde comme le reste du paragraphe.
+            Event::Text(_) | Event::FootnoteReference(_) => {}
             _ => simple = false,
         }
     }
     Ok(v)
 }
+/// Le lien d'une occurrence : seuls l'adresse et les mots changés du texte alternatif sont
+/// réécrits. Ce qui en sort est relu, et le texte est échappé en entier si la lecture diffère.
+pub fn balise(s: &str, r: &Reference, nom: &str, alt: &str) -> Bilan<String> {
+    texte(alt)?;
+    let url = adresse(nom)?;
+    let titre = if r.titre.is_empty() {
+        String::new()
+    } else {
+        texte(&r.titre)?;
+        format!(
+            " \"{}\"",
+            r.titre
+                .replace('&', "&amp;")
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+        )
+    };
+    // La fin d'un lien en ligne se garde aussi : son titre, ses espaces.
+    let relu = |b: &str, alt: &str| {
+        matches!(references(b).as_deref(), Ok([lue]) if lue.plage == (0..b.len())
+            && lue.url == url
+            && lue.alt == alt
+            && lue.titre == r.titre)
+    };
+    let fin = (r.genre == LinkType::Inline)
+        .then(|| fin_du_lien(&s[r.source.fin()..r.plage.end]))
+        .flatten()
+        .filter(|fin| relu(&format!("![x]({url}{fin}"), "x"))
+        .map_or_else(|| format!("{titre})"), str::to_owned);
+    let texte = r.source.corriger(s, alt, |mots, _| echapper(mots, true));
+    let b = format!("![{texte}]({url}{fin}");
+    // Un texte intact garde jusqu'à ses retours à la ligne dans une citation, qu'on ne peut
+    // pas relire hors d'elle.
+    Ok(if alt == r.alt || relu(&b, alt) {
+        b
+    } else {
+        format!("![{}]({url}{fin}", echapper(alt, true))
+    })
+}
+/// Ce qui suit l'adresse dans `](adresse "titre")`.
+fn fin_du_lien(s: &str) -> Option<&str> {
+    let s = s.strip_prefix("](")?.trim_start();
+    let mut signes = s.char_indices();
+    if s.starts_with('<') {
+        while let Some((i, c)) = signes.next() {
+            match c {
+                '\\' => drop(signes.next()),
+                '>' => return Some(&s[i + 1..]),
+                _ => {}
+            }
+        }
+        return None;
+    }
+    let mut ouvertes = 0;
+    while let Some((i, c)) = signes.next() {
+        match c {
+            '\\' => drop(signes.next()),
+            '(' => ouvertes += 1,
+            ')' if ouvertes == 0 => return Some(&s[i..]),
+            ')' => ouvertes -= 1,
+            c if c.is_whitespace() => return Some(&s[i..]),
+            _ => {}
+        }
+    }
+    None
+}
+/// Une légende corrigée. Le champ montre la source du paragraphe : ce qui n'a pas changé y
+/// reste, le reste s'affiche tel qu'il a été saisi.
+fn legende(ancienne: &str, nouvelle: &str) -> Bilan<String> {
+    texte(nouvelle)?;
+    let sure = |s: &str, tete: bool| {
+        description(s, "<>[]|*`\"\\$", |s, debut| {
+            if tete && debut {
+                echapper(s, true)
+            } else {
+                // Une lettre devant : ni puce ni numéro au milieu d'une ligne.
+                echapper(&format!("x{s}"), true).split_off(1)
+            }
+        })
+    };
+    let corrigee = Source::brute(ancienne).corriger(ancienne, nouvelle, sure);
+    Ok(if simple(&corrigee) {
+        corrigee
+    } else {
+        sure(nouvelle, true)
+    })
+}
+/// Un seul paragraphe, et rien que du texte : la règle de `references` pour une légende.
+fn simple(s: &str) -> bool {
+    let mut blocs = 0;
+    lecteur(s).all(|ev| match ev {
+        Event::Start(Tag::Paragraph) => {
+            blocs += 1;
+            blocs == 1
+        }
+        Event::End(TagEnd::Paragraph) | Event::Text(_) | Event::FootnoteReference(_) => true,
+        _ => false,
+    })
+}
 pub fn modifier(s: &str, changements: &[(&Reference, &str, &str, &str)]) -> Bilan<String> {
     let mut morceaux = vec![];
-    for &(r, nom, alt, legende) in changements {
-        let mut balise = lien(nom, alt)?;
-        if !r.titre.is_empty() {
-            texte(&r.titre)?;
-            balise.pop();
-            balise.push_str(&format!(
-                " \"{}\")",
-                r.titre
-                    .replace('&', "&amp;")
-                    .replace('\\', "\\\\")
-                    .replace('"', "\\\"")
-            ));
-        }
-        morceaux.push((r.plage.clone(), balise));
-        if legende != r.legende(s) {
-            texte(legende)?;
-            morceaux.push((
-                r.contexte.clone().ok_or(Refus::Choix)?,
-                echapper(legende, true),
-            ));
+    for &(r, nom, alt, nouvelle) in changements {
+        morceaux.push((r.plage.clone(), balise(s, r, nom, alt)?));
+        let ancienne = r.legende(s);
+        if nouvelle != ancienne {
+            let plage = r.contexte.clone().ok_or(Refus::Choix)?;
+            morceaux.push((plage, legende(ancienne, nouvelle)?));
         }
     }
     morceaux.sort_by_key(|(r, _)| r.start);
@@ -366,6 +500,7 @@ pub fn suggestion(
     None
 }
 
+mod correction;
 mod jira;
 #[cfg(test)]
 mod tests;

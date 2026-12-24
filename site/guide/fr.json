@@ -454,7 +454,7 @@
       "intro": "Dans la série fictive, Léa Martin et Louis Martin partagent la même initiale.",
       "etapes": [
         "Comparez les deux premières vues. Les lignes ont changé de place. Le nom et le courriel de chaque personne conservent leur correspondance. Dépliez **Correspondances de la série** pour les relire.",
-        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Deux courriels distincts pour un même nom peuvent aussi demander un choix.",
+        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Un prénom seul, un identifiant abrégé ou deux courriels distincts pour un même nom demandent aussi un choix.",
         "Utilisez **Associer à…** pour choisir la bonne personne ou **Garder masqué** si vous hésitez. Une décision sur la notification concerne cette occurrence. Vérifiez les autres alertes avec **À corriger**."
       ],
       "note": "Un libellé ou un changement de modèle s’applique à la série et demande une nouvelle relecture. Fermer l’atelier efface le dictionnaire."
@@ -896,7 +896,7 @@
       "titre": "Commenter une page hors ligne",
       "intro": "Vous avez reçu une page de relecture. Vous pouvez donner votre avis dans un navigateur sans installer Capture-Craft.",
       "etapes": [
-        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. **0** ajuste la capture.",
+        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. Une fois l’image agrandie, les quatre flèches la parcourent. **0** ajuste la capture.",
         "Saisissez votre nom ou votre pseudonyme. Choisissez **Vue entière**, **Point** ou **Rectangle**. Cliquez sur un détail ou tracez une zone de la capture. Choisissez une suggestion, une question, un problème ou un blocage.",
         "Saisissez votre texte et cliquez sur **Ajouter**. Cliquez sur un numéro ou sa remarque pour **Répondre**. **Nouveau** commence un autre fil. **Annuler** efface le texte en cours.",
         "Cliquez sur **Télécharger mes retours** avant de fermer la page. Pour poursuivre plus tard, ouvrez la même page et choisissez **Reprendre un retour** avec votre fichier JSON. Renvoyez le dernier JSON à la personne qui a demandé votre avis."
@@ -986,7 +986,7 @@
       "etapes": [
         "Après la recherche des usages, ouvrez **achat.md** dans la liste. Comparez les vues **En place** et **Correction**. Lisez le texte de départ près du numéro de ligne.",
         "Si la lecture locale retrouve un seul libellé à cet endroit, vérifiez la proposition avant de choisir **Utiliser la suggestion**. Pour garder la formulation actuelle, laissez simplement la proposition de côté.",
-        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
+        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Seuls les mots modifiés sont réécrits. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
         "Cochez **Créer une révision pour cet usage** quand le résultat convient. Si vous modifiez encore le texte, cochez à nouveau la case. Passez à la fiche support et décidez séparément."
       ],
       "note": "Les titres, listes et paragraphes éloignés peuvent encore mentionner l’ancien bouton. Relisez l’article entier avant diffusion."
@@ -1007,7 +1007,7 @@
       "intro": "Revenez sur un essai sans perdre une modification faite ensuite par un autre auteur.",
       "etapes": [
         "Dans **Répercuter une correction**, ouvrez **Historique**. Sélectionnez le même dossier que lors de la création. Identifiez l’opération par sa date, son type et ses fichiers.",
-        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou reprise dans un autre article Markdown détecté bloque le retrait.",
+        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou appelée par un autre article Markdown détecté, même par un simple lien, bloque le retrait.",
         "Si tout est en ordre, choisissez **Confirmer le retrait**. Le journal indique **Lot retiré**. Les documents de départ restent disponibles, et les fichiers retirés sont conservés sous des noms cachés dans leur dossier.",
         "Pour tester le blocage, créez un nouveau lot, ajoutez une note dans sa révision et relancez la vérification. La note doit rester en place."
       ],

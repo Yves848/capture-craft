@@ -48,7 +48,9 @@ configuration de filigrane. Une règle de partage peut refuser la diffusion.
 Ouvre la page dans un navigateur local avec JavaScript activé. Autorise le
 téléchargement du fichier de retour. Aucun compte ni serveur requis. La page
 ne dépend d’aucune police ou bibliothèque distante. Les flèches gauche et
-droite changent de vue, + et − règlent le zoom, 0 ajuste l’image.
+droite changent de vue, + et − règlent le zoom, 0 ajuste l’image. Quand
+l’image agrandie dépasse son cadre, les quatre flèches la parcourent et la vue
+ne change plus. Appuie sur 0 pour revenir au passage d’une vue à l’autre.
 
 Indique un nom ou un pseudonyme, choisis **Vue entière**, **Point** ou
 **Rectangle** puis, si nécessaire, clique ou dessine sur l’image. Choisis
@@ -99,6 +101,8 @@ Dans **Vérifier et partager**, relis toutes les discussions et les motifs.
 choisi. Le fichier `README.md` donne les points ouverts, les avis, les
 décisions et les positions en pixels. Les PNG numérotés montrent la dernière
 version de chaque vue. Les anciennes images restent dans le dossier privé.
+Un nom précédé d’une arobase dans un avis s’affiche mais ne prévient personne
+quand tu colles le compte rendu dans GitLab ou GitHub.
 
 ## Commandes
 

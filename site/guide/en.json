@@ -454,7 +454,7 @@
       "intro": "In the example, Léa Martin and Louis Martin share an initial.",
       "etapes": [
         "Compare the first two views. The rows have moved. Each person keeps the same name and email mapping. Expand **Series mappings** to review them.",
-        "At **2.8 s**, click the outlined notification. **L. Martin** could refer to either person. Two different email addresses for one name can also prompt a decision.",
+        "At **2.8 s**, click the outlined notification. **L. Martin** could refer to either person. A first name alone, a shortened username or two different email addresses for one name also prompt a decision.",
         "Choose **Link to…** to select a person or **Keep hidden** if unsure. Your decision applies to that occurrence. Use **To resolve** to visit the remaining alerts."
       ],
       "note": "Changing a shared label or preset requires reviewing the series again. Closing the workshop discards the dictionary."
@@ -896,7 +896,7 @@
       "titre": "Comment on an offline page",
       "intro": "Open a review in your browser and give feedback without installing Capture-Craft.",
       "etapes": [
-        "Open the received HTML file in a browser with JavaScript enabled. Switch languages if needed. Choose a view by name or use the left and right arrow keys. Use **+** and **−** to zoom and **0** to fit.",
+        "Open the received HTML file in a browser with JavaScript enabled. Switch languages if needed. Choose a view by name or use the left and right arrow keys. Use **+** and **−** to zoom. Once the image is enlarged, all four arrow keys pan it. Press **0** to fit.",
         "Enter a name or nickname. Choose **Whole view**, **Point** or **Rectangle**. Click a detail or drag over the screenshot. Choose suggestion, question, issue or blocker.",
         "Write a comment and choose **Add**. Click a numbered marker or its comment to **Reply**. **New** starts another thread. **Cancel** clears the draft.",
         "Choose **Download my feedback** before closing. To continue later, open the same page and use **Load feedback** with the saved JSON file. Send your latest JSON file back to the person who requested feedback."
@@ -986,7 +986,7 @@
       "etapes": [
         "After finding uses, select **achat.md** in the list. Compare **Current** with **Correction**. Read the original text near the line number.",
         "If local text recognition finds a unique replacement at that position, review it before choosing **Use suggestion**. To keep the current wording, leave the suggestion alone.",
-        "Read **Alt text** and **Preceding caption** separately. If recognition is unavailable or inaccurate, type the correction yourself. The second field appears for a simple paragraph immediately before a standalone image.",
+        "Read **Alt text** and **Preceding caption** separately. If recognition is unavailable or inaccurate, type the correction yourself. Only the words you change are rewritten. The second field appears for a simple paragraph immediately before a standalone image.",
         "Select **Create a revision for this use** when satisfied. Editing the text clears this choice. Move on to the support article and review it separately."
       ],
       "note": "Headings, lists and more distant paragraphs may still mention the old button. Read the entire article before sharing."
@@ -1007,7 +1007,7 @@
       "intro": "Undo a trial run without losing edits made by another author afterwards.",
       "etapes": [
         "In **Apply a correction**, open **History**. Select the same folder used when creating the files. Identify the operation by its date, type and file list.",
-        "Check for uses outside this folder and any attachments already shared. Select **Check removal**. A missing or modified output or another detected Markdown article using the image blocks removal.",
+        "Check for uses outside this folder and any attachments already shared. Select **Check removal**. A missing or modified output blocks removal. So does another detected Markdown article that shows or links to a created file.",
         "If everything checks out, select **Confirm removal**. The history shows **Batch withdrawn**. Source articles remain available. Withdrawn files stay in the same folder under hidden names.",
         "To test the safeguard, create a new batch, add a note to its revision and check removal again. Your note should still be there."
       ],

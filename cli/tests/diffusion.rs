@@ -234,3 +234,63 @@ fn ignore_liens_symboliques_et_sorties_de_racine() {
     assert_eq!(r["usages"].as_array().unwrap().len(), 3);
     assert!(r["ignores"].as_u64().unwrap() >= 4);
 }
+#[test]
+fn une_image_sans_texte_alternatif_se_nomme_et_se_corrige() {
+    let e = Essai::nouveau("muette");
+    fs::write(e.0.join("docs/a.md"), "![](billet.png)\n").unwrap();
+    let mut a = LOT.to_vec();
+    a[7] = "1,2";
+    let r = e.lancer(&a, false);
+    assert_eq!(r["refus"], "Texte");
+    assert_eq!(r["usages"], serde_json::json!([1]));
+    a.extend(["--texte", "Bouton *Réserver*"]);
+    // Le texte ne remplace jamais celui d'une image qui en a un.
+    a[7] = "2";
+    e.lancer(&a, false);
+    a[7] = "1,2";
+    let sim = e.lancer(&a, true);
+    e.confirmer(&a, &sim, true);
+    assert_eq!(
+        e.lire("a-v2.md"),
+        "![Bouton \\*Réserver\\*](billet-v2.png)\n"
+    );
+    assert!(e.lire("achat-v2.md").contains("![Bouton Réserver]"));
+}
+#[test]
+fn une_image_dans_une_note_de_bas_de_page_est_un_usage() {
+    let e = Essai::nouveau("note");
+    fs::write(
+        e.0.join("docs/a.md"),
+        "texte[^1]\n\n[^1]: ![a](billet.png)\n",
+    )
+    .unwrap();
+    let r = e.lancer(&EXAMEN, true);
+    assert_eq!(r["usages"].as_array().unwrap().len(), 4);
+    let sim = e.lancer(&LOT, true);
+    e.confirmer(&LOT, &sim, true);
+    assert_eq!(
+        e.lire("a-v2.md"),
+        "texte[^1]\n\n[^1]: ![a](billet-v2.png)\n"
+    );
+}
+#[test]
+fn un_lien_vers_un_fichier_cree_bloque_son_retrait() {
+    let e = Essai::nouveau("repris");
+    let d = e.0.join("docs");
+    let sim = e.lancer(&LOT, true);
+    let lot = e.confirmer(&LOT, &sim, true);
+    let a = ["annuler", "docs", lot["lot"].as_str().unwrap()];
+    let visa = e.lancer(&a, true);
+    for repris in [
+        "[la capture](billet-v2.png)",
+        "[la page](achat-v2.md#suite)",
+        "note[^1]\n\n[^1]: ![a](billet-v2.png)",
+    ] {
+        fs::write(d.join("ailleurs.md"), repris).unwrap();
+        e.confirmer(&a, &visa, false);
+        assert!(d.join("billet-v2.png").exists(), "{repris}");
+    }
+    fs::write(d.join("ailleurs.md"), "[autre](billet.png)").unwrap();
+    e.confirmer(&a, &visa, true);
+    assert!(!d.join("billet-v2.png").exists());
+}
