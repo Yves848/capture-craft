@@ -121,6 +121,8 @@ struct Calcul {
 pub struct Comparaison {
     essais: essais::Essais,
     prive: bool,
+    /// Deux propositions diffèrent ; aucune n'est la référence de l'autre.
+    constat: bool,
     sources: [Source; 2],
     vue: Vue,
     volet: f32,
@@ -149,6 +151,7 @@ impl Comparaison {
         Self {
             essais: Default::default(),
             prive: configuration.profils().confidentiel(),
+            constat: false,
             sources: [a, b],
             vue: Vue::Cote,
             volet: 0.5,
@@ -182,6 +185,11 @@ impl Comparaison {
     pub fn proteger(&mut self) {
         self.prive = true;
         self.essais.memoriser = false;
+    }
+
+    /// Nomme les deux images et dit ce qui diffère, sans parler de régression.
+    pub(crate) fn constater(&mut self) {
+        self.constat = true;
     }
 
     pub fn signaler(&mut self, e: String) {
@@ -535,6 +543,7 @@ impl Comparaison {
                         let (nom, c) = match b.verdict {
                             Verdict::Identique => (t.verdicts[0], j.reussite),
                             Verdict::AccepteAvecEcarts => (t.verdicts[1], j.lien),
+                            Verdict::Regression if self.constat => (t.differences, j.lien),
                             Verdict::Regression => (t.verdicts[2], j.erreur),
                         };
                         ui.colored_label(c, nom);
@@ -593,6 +602,13 @@ impl Comparaison {
         ui.columns(2, |colonnes| {
             for (i, col) in colonnes.iter_mut().enumerate() {
                 col.horizontal(|ui| {
+                    if self.constat {
+                        ui.add(egui::Label::new(
+                            RichText::new(&self.sources[i].nom).strong(),
+                        ));
+                        ui.label(self.sources[i].detail());
+                        return;
+                    }
                     ui.strong(if i == 0 { t.avant } else { t.apres });
                     ui.label(self.sources[i].detail());
                     ui.add(

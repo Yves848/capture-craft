@@ -21,6 +21,22 @@ fn enregistrer(f: &Path, octets: &[u8]) -> Resultat<()> {
     }
     Ok(())
 }
+/// Pourquoi ce fichier ne s'ouvre pas comme nouvelle capture, et lequel choisir : une image
+/// d'origine montre ce que cachent les masques de son document.
+fn original(chemin: &Path) -> Option<String> {
+    let t = &tr().maquette;
+    if chemin
+        .components()
+        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+    {
+        return Some(t.originaux.into());
+    }
+    let document = chemin
+        .extension()
+        .filter(|s| s.eq_ignore_ascii_case("png"))
+        .and_then(|_| crate::bibliotheque::document_d_origine(chemin))?;
+    Some((t.a_un_document)(&document.file_name()?.to_string_lossy()))
+}
 impl Atelier {
     pub(super) fn demander(&mut self, action: Demarche, c: &Partage) {
         if self.dialogue.is_some() {
@@ -109,6 +125,7 @@ impl Atelier {
                 self.reference = 0;
                 self.selection = None;
                 self.projet = p;
+                self.retirees.clear();
                 self.invalider();
                 self.modifie = changee.is_some();
                 self.message = changee.as_ref().map(|_| {
@@ -130,15 +147,9 @@ impl Atelier {
             }
             Demarche::Candidate => {
                 let chemin = fs::canonicalize(f).map_err(|_| Refus::Source)?;
-                if chemin
-                    .components()
-                    .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-                    || (chemin
-                        .extension()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("png"))
-                        && crate::bibliotheque::document_d_origine(&chemin).is_some())
-                {
-                    return Err(Refus::Protection);
+                if let Some(raison) = original(&chemin) {
+                    self.message = Some(raison);
+                    return Ok(());
                 }
                 let ouvert = crate::fichiers::ouvrir(&chemin).map_err(|_| Refus::Fichier)?;
                 self.nouvelle = Some(Arc::new(Scene::nouvelle(
@@ -173,14 +184,7 @@ impl Atelier {
         }
     }
     pub(super) fn preparer(&mut self, ui: &egui::Ui, mode: Sortie) -> Resultat<()> {
-        let d = self.projet.produire(
-            self.variante().id,
-            &self.scene,
-            mode,
-            self.nouvelle.as_deref(),
-            &self.regles,
-            en(),
-        )?;
+        let d = self.produire(self.variante().id, mode)?;
         let mut images = vec![];
         for fichier in d.fichiers.iter().filter(|f| f.nom.ends_with(".png")) {
             let image = decoder_png(&fichier.octets)

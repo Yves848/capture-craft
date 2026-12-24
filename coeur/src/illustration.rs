@@ -12,6 +12,7 @@ use crate::{Annotation, Couleur, Document, Point, RectPx, empreinte_sha256};
 pub use dessin::svg;
 pub(crate) use detection::image_protegee;
 pub use detection::{analyse, palette, propositions};
+pub(crate) use elements::pas;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 pub use visees::{Visees, viser};

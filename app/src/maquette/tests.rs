@@ -1,4 +1,5 @@
 //! L'atelier de maquette, sans fenêtre : une page faite de mots, un bouton, et sa livraison.
+mod gestes;
 use super::reprise::Place;
 use super::*;
 use ccraft_coeur::{Annotation, GenreMasque, ZoneMasque, encoder_png};

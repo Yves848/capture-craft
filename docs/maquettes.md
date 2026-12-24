@@ -6,7 +6,15 @@ Le menu de sortie de l’éditeur ouvre **Retoucher une copie**. La vue
 **Repérer les composants**. Un clic choisit le petit composant, Alt le
 groupe qui le contient. La poignée change la taille. Les flèches déplacent
 la sélection d’un pixel et Maj de dix. Alt ajuste les dimensions.
-Ctrl+D ou Cmd+D duplique le composant. Suppr le retire de la proposition.
+Ctrl+D ou Cmd+D duplique le composant, à la première place libre à côté.
+Suppr le retire de la proposition, même s’il a été déplacé. La croix de la
+liste retire la retouche seule, et le composant reprend sa place.
+
+Une retouche qui en chevauche une autre se signale, pendant le geste et
+après. Celle qui recouvre un élément resté en place aussi. Poser un bouton
+dans une carte ou une icône dans un bouton ne se signale pas. La variante ne
+se valide qu’une fois la retouche déplacée ou le chevauchement accepté. Une
+retouche refusée dit pourquoi dans la liste, et les autres restent visibles.
 
 Les zones sont en pixels du document avant cadrage. La gomme prolonge
 les bords visibles. Une rupture qui se retrouve sur les deux côtés peut
@@ -16,7 +24,9 @@ des détails simplifiés s’appliquent aux deux positions et aux prélèvements
 Le texte utilise Inter incorporée. La taille, la graisse, la couleur et
 l’alignement d’un libellé se déduisent de l’encre qui se détache du fond,
 que la sélection soit serrée ou large. Un texte reconnu affine la mesure.
-Tout reste ajustable.
+L’icône d’un bouton reste hors du libellé. Tout reste ajustable.
+Dans **Apparence**, **Fond uni** repeint le fond du bouton. Ses coins
+arrondis, son bord, son texte et son icône restent.
 
 **Aligner et répartir** place une retouche sur un bord ou au milieu, en
 largeur comme en hauteur. Le repère est la première retouche ou un composant
@@ -26,7 +36,9 @@ se lisent sous la destination.
 Chaque variante garde son nom, son identifiant numérique et ses 128 derniers
 états. L’accord porte sur les opérations actives et inactives, le texte du
 ticket, le rendu et l’identité du document, y compris les masques. Une
-duplication exige une nouvelle validation. **Enregistrer une copie privée**
+duplication exige une nouvelle validation. **Annuler** rend la variante qui
+vient d’être retirée. **Comparer** nomme les deux variantes et montre ce qui
+diffère. **Enregistrer une copie privée**
 crée un fichier neuf. Pour le reprendre, ouvre la capture puis la maquette.
 Si les masques, les annotations ou le cadrage ont changé depuis, la maquette
 se rouvre avec ses retouches. Tous les accords tombent, les variantes qui en

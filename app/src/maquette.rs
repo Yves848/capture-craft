@@ -16,7 +16,7 @@ use crate::{
 use ccraft_coeur::{
     Alignement, Couleur, Document, Graisse, ImageRvba, OrigineChargee, RectPx, SortieDeLImage,
     comparaison::{Calage, Regles},
-    illustration,
+    illustration::{self, Role},
     maquette::*,
 };
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
@@ -56,6 +56,24 @@ struct Apercu {
     /// Le Markdown qui sortira. Celui d'un contrôle se corrige ici.
     texte: String,
 }
+/// Une variante retirée, gardée le temps qu'Annuler puisse la rendre.
+#[derive(Clone)]
+struct Retiree {
+    variante: Variante,
+    rang: usize,
+    reference: usize,
+    /// Où en étaient les autres : ce qu'on y a fait depuis se défait d'abord.
+    positions: Vec<(u64, usize)>,
+}
+/// Une maquette et sa scène, mises de côté pendant qu'on travaille sur l'autre.
+struct Precedent {
+    scene: Arc<Scene>,
+    projet: Projet,
+    active: usize,
+    retirees: Vec<Retiree>,
+    /// C'est la nouvelle qui attend : on est revenu à l'ancienne.
+    nouvelle: bool,
+}
 pub struct Atelier {
     scene: Arc<Scene>,
     projet: Projet,
@@ -71,6 +89,9 @@ pub struct Atelier {
     sortir: bool,
     message: Option<String>,
     refus: Option<Refus>,
+    /// Les retouches que la vue de travail signale, par leur rang.
+    fautives: Vec<(usize, Refus)>,
+    retirees: Vec<Retiree>,
     detecter: Option<mpsc::Receiver<Detection>>,
     candidats: Vec<Candidat>,
     dialogue: Option<Dialogue<(Demarche, u64)>>,
@@ -80,7 +101,7 @@ pub struct Atelier {
     regles: Regles,
     reference: usize,
     reprise: Option<reprise::Reprise>,
-    precedent: Option<(Arc<Scene>, Projet, usize)>,
+    precedent: Option<Precedent>,
     /// Le composant repéré sur lequel aligner ; sans lui, la première retouche.
     repere: Option<RectPx>,
     /// Les variantes qui étaient validées avant un changement de protection.
@@ -99,6 +120,7 @@ fn motif(e: Refus) -> &'static str {
         Refus::Fond => t.texture,
         Refus::Libelle => t.deborde,
         Refus::Collision => t.chevauche,
+        Refus::Recouvrement => t.recouvre,
         Refus::Revision => t.alerte,
         Refus::AucunChangement => t.vide,
         Refus::Confidentiel => t.confidentiel,
@@ -113,6 +135,11 @@ fn nom(a: Action) -> &'static str {
         Action::Libelle => t.libelle,
         Action::Aspect => t.aspect,
     }
+}
+/// Une variante telle que l'en-tête la nomme.
+fn designation(v: &Variante) -> String {
+    let nom: String = v.nom.chars().take(24).collect();
+    format!("{} {} · {nom}", tr().maquette.variante, v.id)
 }
 impl Atelier {
     pub fn nouveau(d: &Document, o: OrigineChargee, prive: bool) -> Result<Self, &'static str> {
@@ -132,6 +159,8 @@ impl Atelier {
             sortir: false,
             message: None,
             refus: None,
+            fautives: vec![],
+            retirees: vec![],
             detecter: None,
             candidats: vec![],
             dialogue: None,
@@ -178,6 +207,7 @@ impl Atelier {
     fn invalider(&mut self) {
         self.toile = Toile::default();
         self.refus = None;
+        self.fautives.clear();
         self.message = None;
         self.selection = self.selection.filter(|&i| i < self.etat().operations.len());
     }
@@ -189,6 +219,67 @@ impl Atelier {
             self.vue = Vue::Proposee;
             self.invalider();
         }
+    }
+    fn retirer_la_variante(&mut self) {
+        let variante = self.projet.variantes.remove(self.active);
+        let message = (tr().maquette.retiree)(&variante.nom);
+        self.retirees.push(Retiree {
+            variante,
+            rang: self.active,
+            reference: self.reference,
+            positions: self
+                .projet
+                .variantes
+                .iter()
+                .map(|v| (v.id, v.position))
+                .collect(),
+        });
+        self.active = 0;
+        self.reference = 0;
+        self.modifie = true;
+        self.invalider();
+        self.message = Some(message);
+    }
+    /// La dernière chose faite est-elle le retrait d'une variante ?
+    fn retrait_a_annuler(&self) -> bool {
+        let v = self.variante();
+        self.projet.variantes.len() < 64
+            && self.retirees.last().is_some_and(|r| {
+                let alors = r.positions.iter().find(|p| p.0 == v.id);
+                v.position <= alors.map_or(0, |p| p.1)
+            })
+    }
+    fn annuler(&mut self) {
+        if self.retrait_a_annuler()
+            && let Some(r) = self.retirees.pop()
+        {
+            let n = self.projet.variantes.len();
+            self.active = r.rang.min(n);
+            self.projet.variantes.insert(self.active, r.variante);
+            self.reference = r.reference.min(n);
+            self.selection = None;
+        } else {
+            self.projet.variantes[self.active].annuler()
+        }
+    }
+    /// Ce que le projet produit pour une variante validée. Le rendu a pu changer depuis son
+    /// accord, d'une version à l'autre : il se redonne alors après un nouveau regard.
+    fn produire(&mut self, id: u64, mode: Sortie) -> Resultat<Dossier> {
+        let r = self.projet.produire(
+            id,
+            &self.scene,
+            mode,
+            self.nouvelle.as_deref(),
+            &self.regles,
+            en(),
+        );
+        if matches!(r, Err(Refus::Revision))
+            && let Some(v) = self.projet.variantes.iter_mut().find(|v| v.id == id)
+        {
+            v.historique[v.position].accord = None;
+            self.modifie = true;
+        }
+        r
     }
     fn essayer(&mut self, r: Resultat<()>) {
         if let Err(e) = r {
@@ -214,25 +305,22 @@ impl Atelier {
                         .into_iter()
                         .filter(|o| s.libre(o.cadre))
                         .map(|o| Candidat {
-                            zone: o.cadre,
+                            // Déplacé, le composant part avec ses bords, et sans la page.
+                            zone: match o.role {
+                                Role::Bouton | Role::Icone | Role::Image => s.caler(o.cadre),
+                                _ => o.cadre,
+                            },
                             texte: None,
                         })
                         .collect();
-                for l in &lignes {
-                    let [x, y, w, h] = l.cadre;
-                    let zone = RectPx {
-                        x: s.zone().x.saturating_add(x.max(0.) as u32),
-                        y: s.zone().y.saturating_add(y.max(0.) as u32),
-                        largeur: w.ceil() as u32,
-                        hauteur: h.ceil() as u32,
-                    };
-                    if s.libre(zone) && !Operation::texte_sensible(&l.texte) {
-                        objets.push(Candidat {
+                objets.extend(
+                    s.libelles(&lignes)
+                        .into_iter()
+                        .map(|(zone, texte)| Candidat {
                             zone,
-                            texte: Some(l.texte.clone()),
-                        });
-                    }
-                }
+                            texte: Some(texte),
+                        }),
+                );
                 objets.sort_by_key(|o| {
                     (
                         u64::from(o.zone.largeur) * u64::from(o.zone.hauteur),
@@ -253,12 +341,7 @@ impl Atelier {
             ui.heading(t.titre);
             let ancien = self.active;
             egui::ComboBox::from_id_salt("variante")
-                .selected_text(format!(
-                    "{} {} · {}",
-                    t.variante,
-                    self.variante().id,
-                    self.variante().nom.chars().take(24).collect::<String>()
-                ))
+                .selected_text(designation(self.variante()))
                 .width(176.)
                 .show_ui(ui, |ui| {
                     for (i, v) in self.projet.variantes.iter().enumerate() {
@@ -339,7 +422,11 @@ impl Atelier {
             }
             ui.separator();
             for (retour, label, actif) in [
-                (true, t.avant, self.variante().position > 0),
+                (
+                    true,
+                    t.avant,
+                    self.variante().position > 0 || self.retrait_a_annuler(),
+                ),
                 (
                     false,
                     t.apres,
@@ -353,11 +440,10 @@ impl Atelier {
                 });
                 if (ui.add_enabled(actif, egui::Button::new(label)).clicked() || raccourci) && actif
                 {
-                    let v = &mut self.projet.variantes[self.active];
                     if retour {
-                        v.annuler()
+                        self.annuler()
                     } else {
-                        v.retablir()
+                        self.projet.variantes[self.active].retablir()
                     }
                     self.invalider();
                     self.modifie = true;
@@ -489,19 +575,16 @@ impl Atelier {
                 .clicked()
             {
                 let mut vues = Vec::new();
-                for v in &self.projet.variantes {
-                    if v.etat().accord.is_none() {
-                        continue;
-                    }
-                    match self.projet.produire(
-                        v.id,
-                        &self.scene,
-                        Sortie::Rendu,
-                        None,
-                        &self.regles,
-                        en(),
-                    ) {
-                        Ok(d) => vues.push((v.nom.clone(), d.fichiers[0].octets.clone())),
+                let validees: Vec<_> = self
+                    .projet
+                    .variantes
+                    .iter()
+                    .filter(|v| v.etat().accord.is_some())
+                    .map(|v| (v.id, v.nom.clone()))
+                    .collect();
+                for (id, nom) in validees {
+                    match self.produire(id, Sortie::Rendu) {
+                        Ok(d) => vues.push((nom, d.fichiers[0].octets.clone())),
                         Err(e) => {
                             r = Err(e);
                             break;
@@ -526,7 +609,15 @@ impl Atelier {
                     r = self.preparer_reprise()
                 }
             }
-            if self.precedent.is_some() && ui.button(t.original).clicked() {
+            if let Some(p) = &self.precedent
+                && ui
+                    .button(if p.nouvelle {
+                        t.vers_la_suite
+                    } else {
+                        t.original
+                    })
+                    .clicked()
+            {
                 self.revenir()
             }
         });

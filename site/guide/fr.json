@@ -664,7 +664,7 @@
       "intro": "Illustrez une proposition d’interface en gardant la capture observée comme témoin.",
       "etapes": [
         "Dans le menu de sortie de l’éditeur, choisissez **Retoucher une copie**. Comparez **Observé** et **Proposé**. Dans la proposition, tracez une zone ou choisissez **Repérer les composants**.",
-        "Cliquez sur le composant ou maintenez **Alt** pour viser son groupe. Dupliquez avec **⌘ D** ou **Ctrl D**. Déplacez avec les flèches et redimensionnez avec **Alt**.",
+        "Cliquez sur le composant ou maintenez **Alt** pour viser son groupe. Dupliquez avec **⌘ D** ou **Ctrl D**, retirez avec **Suppr**. Déplacez avec les flèches et redimensionnez avec **Alt**. Un composant posé sur un autre se signale en orange.",
         "Modifiez le texte ou utilisez la gomme. Vérifiez le fond reconstitué et les superpositions, notamment sur un dégradé. Nommez la variante et enregistrez une copie privée."
       ],
       "note": "La gomme reconstitue un fond plausible. Utilisez un vrai masque pour les données sensibles. Pour reprendre le projet, ouvrez d’abord la capture puis la maquette."

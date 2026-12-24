@@ -1,8 +1,11 @@
 //! Maquettes privées de l'interface observée. Le fichier ne contient ni
 //! capture, ni tampon de pixels, ni chemin vers une image. Chaque rendu est
 //! reconstruit avec le document fourni et sa protection actuelle.
+mod aspect;
+mod composants;
 mod dessin;
 mod estimation;
+mod libelles;
 mod placement;
 mod repere;
 mod ticket;
@@ -176,6 +179,8 @@ pub enum Refus {
     Fond,
     Libelle,
     Collision,
+    /// Une retouche recouvre un élément de l'observation resté en place.
+    Recouvrement,
     Revision,
     AucunChangement,
     Rendu,
@@ -313,6 +318,13 @@ impl Projet {
             return Err(Refus::Confidentiel);
         }
         let image = scene.rendre(e, false)?;
+        // Deux retouches qui se chevauchent sont déjà refusées au rendu. Un élément recouvert
+        // l'est ici seulement : une variante validée auparavant garde son accord.
+        if (0..e.operations.len())
+            .any(|i| !e.operations[i].superposer && scene.recouvre(e, i).is_some())
+        {
+            return Err(Refus::Recouvrement);
+        }
         if image == scene.observee()? {
             return Err(Refus::AucunChangement);
         }

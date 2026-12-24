@@ -776,6 +776,7 @@ pub static TEXTES: Textes = Textes {
             "Regression",
             "Unable to compare",
         ],
+        differences: "Differences",
         erreurs: [
             "Incompatible dimensions",
             "Threshold out of range",
@@ -3285,6 +3286,7 @@ pub static TEXTES: Textes = Textes {
         texture: "Ambiguous background. Adjust the selection or choose solid fill.",
         deborde: "Empty, sensitive, oversized or unsupported text. Adjust the area or the label.",
         chevauche: "Edits overlap. Check their positions.",
+        recouvre: "An edit overlaps an item left in place. Check its position.",
         accepter: "Accept this overlap",
         confidentiel: "Privacy or sharing settings prevent writing.",
         controle_manuel: "Visual check only. Test behavior separately.",
@@ -3298,7 +3300,15 @@ pub static TEXTES: Textes = Textes {
         masques: "I reviewed the masks on the new screenshot",
         garder: "Reapply this edit",
 
-        original: "Back to first mockup",
+        original: "Back to previous mockup",
+        vers_la_suite: "Go to new mockup",
+        retiree: |nom| format!("Variant “{nom}” removed. Undo brings it back."),
+        a_un_document: |nom| {
+            format!(
+                "This image has a document that holds its masks. Open “{nom}” instead, right next to it."
+            )
+        },
+        originaux: "The “.originaux” folder keeps screenshots without their masks. Choose the visible image from the library.",
         suivi: "Compare another screenshot…",
         auto: "Global alignment",
         absent: "Unverified",

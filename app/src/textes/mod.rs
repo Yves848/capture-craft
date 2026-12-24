@@ -2791,6 +2791,7 @@ pub struct Maquette {
     pub texture: S,
     pub deborde: S,
     pub chevauche: S,
+    pub recouvre: S,
     pub accepter: S,
     pub confidentiel: S,
     pub controle_manuel: S,
@@ -2805,6 +2806,12 @@ pub struct Maquette {
     pub garder: S,
 
     pub original: S,
+    pub vers_la_suite: S,
+    /// Une variante retirée, par son nom.
+    pub retiree: fn(&str) -> String,
+    /// Une image dont le document, nommé, porte les masques.
+    pub a_un_document: fn(&str) -> String,
+    pub originaux: S,
     pub suivi: S,
     pub auto: S,
     pub absent: S,
@@ -3065,6 +3072,8 @@ pub struct Comparaison {
     pub incompatible: S,
     pub attente: S,
     pub verdicts: [S; 4],
+    /// Entre deux propositions, à la place d'une régression.
+    pub differences: S,
     pub erreurs: [S; 9],
     pub exporter: S,
     pub exporte: S,

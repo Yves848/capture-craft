@@ -1,10 +1,14 @@
 use super::*;
 use crate::{Annotation, GenreMasque, ZoneMasque, comparaison::Regles, encoder_png};
+mod apercu;
+mod aspect;
+mod composants;
 mod controle;
 mod estimation;
+mod libelles;
 mod placement;
 mod ticket;
-fn zone(x: u32, y: u32, w: u32, h: u32) -> RectPx {
+const fn zone(x: u32, y: u32, w: u32, h: u32) -> RectPx {
     RectPx {
         x,
         y,

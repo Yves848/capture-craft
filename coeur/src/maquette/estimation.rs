@@ -1,12 +1,13 @@
 //! Ce qu'un libellé laisse deviner de lui-même : sa taille, sa graisse, son encre, son
 //! alignement et sa ligne de base. L'encre se mesure à part de ce qui l'entoure, et les
 //! métriques d'Inter la ramènent à une taille. C'est une estimation : tout reste réglable.
+use super::aspect::Grille;
 use super::dessin::{Pixel, distance};
 use super::*;
 use crate::{Point, texte::mettre_en_page};
 
 /// L'écart de couleur, de 0 à 765, à partir duquel un pixel n'est plus le fond.
-const ECART: u32 = 48;
+pub(super) const ECART: u32 = 48;
 /// Au-delà, un trait est gras : sa largeur, en cadratins. Celui d'Inter fait 0,10 en
 /// normal et 0,16 en gras.
 const GRAS: f32 = 0.128;
@@ -109,9 +110,43 @@ fn metriques(texte: &str, graisse: Graisse) -> Option<[f32; 4]> {
     Some([b.top(), b.bottom(), b.left(), b.right()].map(|n| n / 100.))
 }
 
+/// Ce qu'enferme un bord qui fait le tour de la sélection : un trait d'un seul tenant, avec
+/// d'autre encre à l'intérieur. Une lettre ronde n'enferme que du fond.
+fn anneau(ecarts: &[u32], l: usize, h: usize) -> Option<Vec<bool>> {
+    let g = Grille { l, h };
+    let mut reste: Vec<bool> = ecarts.iter().map(|e| *e > ECART).collect();
+    for i in 0..l * h {
+        if !reste[i] {
+            continue;
+        }
+        let trace = g.atteindre([i].into_iter(), true, |j| reste[j]);
+        let mut libre = vec![true; l * h];
+        for &j in &trace {
+            (reste[j], libre[j]) = (false, false)
+        }
+        let etendue = |f: &dyn Fn(usize) -> usize| {
+            let v = trace.iter().map(|i| f(*i));
+            v.clone().max().unwrap_or(0) + 1 - v.min().unwrap_or(0)
+        };
+        if etendue(&|i| i % l) * 4 < l * 3 || etendue(&|i| i / l) * 4 < h * 3 {
+            continue;
+        }
+        // Le dehors s'atteint depuis les côtés de la sélection, sans passer le trait.
+        let mut enferme = libre.clone();
+        for j in g.atteindre(g.bord(), false, |j| libre[j]) {
+            enferme[j] = false
+        }
+        let texte = (0..l * h).filter(|j| enferme[*j] && ecarts[*j] > ECART);
+        if texte.count() > 3 {
+            return Some(enferme);
+        }
+    }
+    None
+}
+
 impl Scene {
     /// Le fond de la sélection : sa couleur la plus répandue.
-    fn fond_dominant(&self, z: RectPx) -> Option<Pixel> {
+    pub(super) fn fond_dominant(&self, z: RectPx) -> Option<Pixel> {
         let mut paniers = std::collections::BTreeMap::<[u8; 3], (u32, Pixel)>::new();
         for y in z.y..z.y + z.hauteur {
             for x in z.x..z.x + z.largeur {
@@ -173,15 +208,44 @@ impl Scene {
                 forme.into_iter().for_each(|i| ecarts[i] = 0);
             }
         }
+        // Sur une page presque de son ton, un bouton n'a que son bord, et ses coins arrondis ne
+        // s'en détachent pas.
+        let enferme = if cadre { None } else { anneau(&ecarts, l, h) };
+        if let Some(enferme) = &enferme {
+            cadre = true;
+            for i in (0..l * h).filter(|i| !enferme[*i]) {
+                ecarts[i] = 0
+            }
+        }
         let interieur = cadre.then(|| {
             let dedans: Vec<usize> = (0..l * h)
-                .filter(|&i| distance(fond, lire(i % l, i / l)) <= ECART)
+                .filter(|&i| match &enferme {
+                    Some(enferme) => enferme[i],
+                    None => distance(fond, lire(i % l, i / l)) <= ECART,
+                })
                 .collect();
             let bornes = |f: &dyn Fn(usize) -> usize| {
                 let v = dedans.iter().map(|i| f(*i));
                 (v.clone().min().unwrap_or(0), v.max().unwrap_or(0) + 1)
             };
             let ((x0, x1), (y0, y1)) = (bornes(&|i| i % l), bornes(&|i| i / l));
+            // Un bord aux coins arrondis mord sur ce rectangle : il se resserre en largeur
+            // jusqu'à les laisser entiers, sans entamer le texte.
+            let colonne = |n: usize| [x0 + n, x1 - 1 - n];
+            let retrait = enferme.as_ref().and_then(|enferme| {
+                (0..(x1 - x0) / 3)
+                    .take_while(|n| {
+                        n.checked_sub(1).is_none_or(|n| {
+                            (y0..y1).all(|y| colonne(n).iter().all(|x| ecarts[y * l + x] <= ECART))
+                        })
+                    })
+                    .find(|n| {
+                        let [a, b] = colonne(*n);
+                        (a..=b).all(|x| enferme[y0 * l + x] && enferme[(y1 - 1) * l + x])
+                    })
+            });
+            let retrait = retrait.unwrap_or(0);
+            let (x0, x1) = (x0 + retrait, x1 - retrait);
             RectPx {
                 x: z.x + x0 as u32,
                 y: z.y + y0 as u32,
@@ -200,8 +264,39 @@ impl Scene {
         (encre, interieur, couleur)
     }
 
+    /// Les groupes d'encre d'une sélection, de gauche à droite : ses mots, ses icônes. Le bord
+    /// d'un bouton n'en fait pas partie.
+    pub(super) fn groupes(&self, z: RectPx, fond: Pixel) -> Vec<RectPx> {
+        let encre = self.encre(z, fond).0;
+        let mut groupes: Vec<[usize; 4]> = vec![];
+        let hauteur = (0..encre.h)
+            .filter(|y| (0..encre.l).any(|x| encre.part(x, *y) > 0.2))
+            .count();
+        for x in 0..encre.l {
+            let mut ys = (0..encre.h).filter(|y| encre.part(x, *y) > 0.2);
+            let Some(haut) = ys.next() else { continue };
+            let bas = ys.next_back().unwrap_or(haut) + 1;
+            match groupes.last_mut() {
+                // Deux lettres d'un mot se suivent de plus près.
+                Some(g) if (x - g[2]) * 5 <= hauteur => {
+                    *g = [g[0], g[1].min(haut), x + 1, g[3].max(bas)]
+                }
+                _ => groupes.push([x, haut, x + 1, bas]),
+            }
+        }
+        groupes
+            .into_iter()
+            .map(|g| RectPx {
+                x: z.x + g[0] as u32,
+                y: z.y + g[1] as u32,
+                largeur: (g[2] - g[0]) as u32,
+                hauteur: (g[3] - g[1]) as u32,
+            })
+            .collect()
+    }
+
     /// La place libre d'un côté d'une ligne de texte, jusqu'au premier trait, bord ou texte.
-    fn marge(&self, z: RectPx, fond: Pixel, vers_la_gauche: bool) -> u32 {
+    pub(super) fn marge(&self, z: RectPx, fond: Pixel, vers_la_gauche: bool) -> u32 {
         (1..)
             .take_while(|n| {
                 let x = if vers_la_gauche {
@@ -215,6 +310,26 @@ impl Scene {
                 })
             })
             .count() as u32
+    }
+
+    /// Le `fond` de la sélection s'arrête-t-il avec elle, d'un côté au moins ? Elle a alors les
+    /// limites d'un composant, et ce qui l'entoure n'est pas son fond.
+    fn s_arrete(&self, z: RectPx, fond: Pixel) -> bool {
+        let (droite, bas) = (z.x + z.largeur, z.y + z.hauteur);
+        let part = |points: &mut dyn Iterator<Item = (Option<u32>, Option<u32>)>, n: u32| {
+            let autres = points
+                .filter_map(|(x, y)| self.lire(x?, y?))
+                .filter(|p| distance(*p, fond) > ECART);
+            autres.count() as u32 * 4 > n * 3
+        };
+        let rangee = |y: Option<u32>| part(&mut (z.x..droite).map(|x| (Some(x), y)), z.largeur);
+        let colonne = |x: Option<u32>| part(&mut (z.y..bas).map(|y| (x, Some(y))), z.hauteur);
+        let dehors = rangee(z.y.checked_sub(1))
+            || rangee(Some(bas))
+            || colonne(z.x.checked_sub(1))
+            || colonne(Some(droite));
+        // Un trait en haut ou en bas de la sélection est un bord, pas la fin du fond.
+        dehors && !rangee(Some(z.y)) && !rangee(Some(bas - 1))
     }
 
     /// Une retouche du libellé que `z` contient, réglée pour que le même texte retombe à sa
@@ -234,6 +349,8 @@ impl Scene {
             // Le composant entier : son fond se repeint, celui de la page ne le remplace pas.
             o.source = r;
             o.destination = r;
+            o.fond = Some(Couleur::opaque(fond[0], fond[1], fond[2]));
+        } else if self.s_arrete(z, fond) {
             o.fond = Some(Couleur::opaque(fond[0], fond[1], fond[2]));
         }
         // Du haut des capitales à la ligne de base, ou toute l'encre d'un texte connu.

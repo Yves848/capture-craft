@@ -26,7 +26,7 @@ fn echelle(image: &ImageRvba) -> f64 {
 
 /// Le côté d'une case, en pixels. Il suit la densité : le même écran donne les mêmes cases à
 /// 1× et à 2×, donc les mêmes éléments.
-pub(super) fn pas(image: &ImageRvba) -> u32 {
+pub(crate) fn pas(image: &ImageRvba) -> u32 {
     let plus_grand = image.largeur().max(image.hauteur());
     ((4. * echelle(image)).round() as u32).max(plus_grand / 640)
 }

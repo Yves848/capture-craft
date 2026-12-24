@@ -789,6 +789,7 @@ pub static TEXTES: Textes = Textes {
             "Régression",
             "Comparaison impossible",
         ],
+        differences: "Différences",
         erreurs: [
             "Dimensions incompatibles",
             "Seuil hors limites",
@@ -3384,6 +3385,7 @@ pub static TEXTES: Textes = Textes {
         texture: "Fond ambigu. Modifie la sélection ou choisis un fond uni.",
         deborde: "Texte vide, sensible, trop long ou non représentable. Ajuste la zone ou le texte.",
         chevauche: "Des retouches se chevauchent. Vérifie les positions.",
+        recouvre: "Une retouche chevauche un élément resté en place. Vérifie sa position.",
         accepter: "Accepter ce chevauchement",
         confidentiel: "La confidentialité ou les règles de sortie empêchent l’écriture.",
         controle_manuel: "Contrôle visuel uniquement. Teste le comportement séparément.",
@@ -3397,7 +3399,15 @@ pub static TEXTES: Textes = Textes {
         masques: "J’ai vérifié les masques de la nouvelle capture",
         garder: "Reprendre cette retouche",
 
-        original: "Retour à la première maquette",
+        original: "Retour à la maquette précédente",
+        vers_la_suite: "Aller à la nouvelle maquette",
+        retiree: |nom| format!("Variante « {nom} » retirée. Annuler la rend."),
+        a_un_document: |nom| {
+            format!(
+                "Cette image a un document, qui porte ses masques. Ouvre plutôt « {nom} », juste à côté."
+            )
+        },
+        originaux: "Le dossier « .originaux » garde les captures sans leurs masques. Choisis l’image visible de la bibliothèque.",
         suivi: "Comparer une autre capture…",
         auto: "Alignement global",
         absent: "Non vérifié",

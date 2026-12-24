@@ -85,6 +85,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   en hauteur et sur un composant. Le ticket et le commentaire sont proposés dans la
   langue de l’interface. Une maquette se rouvre après un changement de masque, à
   valider de nouveau (#27, #124, #125, #126, #127, #128).
+- **Retoucher une copie** : `Suppr` retire le composant, et **Annuler** le rend, comme une
+  variante retirée. Un bouton emporte tout son bord, la copie se pose à côté, et une
+  retouche posée sur un élément resté en place se signale avant l’accord (#123, #124).
+- **Fond uni** repeint le bouton, ni ses coins ni son icône, et un nouveau libellé les garde
+  aussi. Une apparence déjà validée est à valider de nouveau (#124, #125).
+- Une retouche refusée ne cache plus les autres. Deux variantes se comparent par leur nom,
+  et une image qui a son document y renvoie (#123, #125, #127).
 - **Bibliothèque** : une suppression interrompue se reprend, et une capture annotée peut
   aller à la corbeille. Le bilan dit ce qui retient chaque capture. Un lien vers un
   document disparu se retire, une version conservée se libère (#156, #157).

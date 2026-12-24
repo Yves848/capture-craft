@@ -21,12 +21,12 @@ fn cadre(ui: &mut egui::Ui, z: &mut RectPx) {
         }
     });
 }
-/// Le texte reconnu dans une sélection.
-fn texte_lu(candidats: &[Candidat], z: RectPx) -> Option<&str> {
+/// Les textes reconnus dans une sélection, et leur place.
+fn textes_lus(candidats: &[Candidat], z: RectPx) -> impl Iterator<Item = (RectPx, &str)> {
     candidats
         .iter()
-        .filter(|c| illustration::contient(z, c.zone))
-        .find_map(|c| c.texte.as_deref())
+        .filter(move |c| illustration::contient(z, c.zone))
+        .filter_map(|c| Some((c.zone, c.texte.as_deref()?)))
 }
 fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
     let t = &tr().maquette;
@@ -62,7 +62,7 @@ fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
         });
     }
     if o.action == Action::Libelle {
-        if let Some(s) = texte_lu(candidats, o.source)
+        if let Some((_, s)) = textes_lus(candidats, o.source).next()
             && ui.button(t.entrer).clicked()
         {
             o.texte = s.into()
@@ -171,6 +171,23 @@ fn designer(c: &Candidat) -> String {
     }
 }
 impl Atelier {
+    /// Prend un composant repéré avec l'outil en main. D'un bouton, le libellé laisse l'icône ;
+    /// une zone tracée à la main reste celle qu'on a tracée.
+    pub(super) fn prendre(&mut self, i: usize) {
+        let Candidat {
+            mut zone,
+            ref texte,
+        } = self.candidats[i];
+        let texte = texte.clone();
+        if self.outil == Action::Libelle && texte.is_none() {
+            let mut lus = textes_lus(&self.candidats, zone).map(|l| l.0);
+            zone = match (lus.next(), lus.next()) {
+                (lu, None) => self.scene.sans_icone(zone, lu),
+                _ => zone,
+            }
+        }
+        self.ajouter(zone, texte)
+    }
     pub(super) fn ajouter(&mut self, z: RectPx, texte: Option<String>) {
         if !self.scene.libre(z) {
             self.message = Some(tr().maquette.conflit.into());
@@ -178,7 +195,9 @@ impl Atelier {
         }
         let mut o = if self.outil == Action::Libelle {
             // Un texte reconnu dans la sélection affine la mesure.
-            let lu = texte.as_deref().or_else(|| texte_lu(&self.candidats, z));
+            let lu = texte
+                .as_deref()
+                .or_else(|| textes_lus(&self.candidats, z).next().map(|l| l.1));
             self.scene
                 .estimer(z, lu)
                 .unwrap_or_else(|_| Operation::nouvelle(self.outil, z))
@@ -193,7 +212,7 @@ impl Atelier {
             o.encre = Couleur::opaque(39, 112, 225)
         }
         if self.outil == Action::Dupliquer {
-            o.destination.x = o.destination.x.saturating_add(z.largeur + 8)
+            self.poser_a_cote(self.etat(), &mut o)
         }
         let mut e = self.etat().clone();
         if e.operations.len() >= 512 {
@@ -207,7 +226,7 @@ impl Atelier {
         let t = &tr().maquette;
         let (image, nom) = if autre {
             let v = &self.projet.variantes[self.reference];
-            (self.scene.rendre(v.etat(), false)?, v.nom.clone())
+            (self.scene.rendre(v.etat(), false)?, designation(v))
         } else {
             (self.scene.observee()?, t.observer.into())
         };
@@ -215,12 +234,13 @@ impl Atelier {
             Source::nouvelle(image, nom, Some(self.scene.document().clone())),
             Source::nouvelle(
                 self.scene.rendre(self.etat(), false)?,
-                t.proposer.into(),
+                designation(self.variante()),
                 Some(self.scene.document().clone()),
             ),
             c,
         );
         comparaison.proteger();
+        comparaison.constater();
         self.comparaison = Some(comparaison);
         Ok(())
     }
@@ -265,11 +285,7 @@ impl Atelier {
                 supprimer = ui.button(t.supprimer).clicked();
             });
             if supprimer {
-                self.projet.variantes.remove(self.active);
-                self.active = 0;
-                self.reference = 0;
-                self.modifie = true;
-                self.invalider();
+                self.retirer_la_variante();
                 return;
             }
         }
@@ -283,6 +299,11 @@ impl Atelier {
                 }
             });
         } else if ui.button(t.detecter).clicked() {
+            // Les contours se choisissent dans la proposition.
+            if self.vue != Vue::Proposee {
+                self.vue = Vue::Proposee;
+                self.invalider()
+            }
             self.detecter(ui, c)
         }
         ui.label(RichText::new(t.choisir).color(apparence::jetons().texte_second));
@@ -306,8 +327,10 @@ impl Atelier {
                         retirer = Some(i)
                     }
                 });
-                if o.active && !self.scene.permet(o) {
-                    ui.colored_label(apparence::jetons().erreur, t.conflit);
+                let signalee = self.fautives.iter().find(|f| f.0 == i).map(|f| f.1);
+                let protegee = (o.active && !self.scene.permet(o)).then_some(Refus::Protection);
+                if let Some(r) = signalee.or(protegee) {
+                    ui.colored_label(apparence::jetons().erreur, motif(r));
                 }
             });
         }
@@ -342,7 +365,10 @@ impl Atelier {
                 ui.label((t.voisins)(cote, hauteur));
             }
             let o = &mut e.operations[i];
-            if self.refus == Some(Refus::Collision) || o.superposer {
+            let chevauche = |f: &(usize, Refus)| {
+                f.0 == i && matches!(f.1, Refus::Collision | Refus::Recouvrement)
+            };
+            if self.fautives.iter().any(chevauche) || o.superposer {
                 ui.checkbox(&mut o.superposer, t.accepter);
             }
         }
@@ -466,11 +492,15 @@ impl Atelier {
                     Calage::Aucun
                 };
             }
-            ui.add(
-                egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0)
-                    .suffix(" %")
-                    .decimales(),
-            );
+            ui.horizontal(|ui| {
+                let nom = ui.label(tr().comparaison.seuil).id;
+                ui.add(
+                    egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0)
+                        .suffix(" %")
+                        .decimales(),
+                )
+                .labelled_by(nom);
+            });
         }
         self.modifier(e);
     }

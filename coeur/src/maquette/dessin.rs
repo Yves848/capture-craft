@@ -10,8 +10,9 @@ pub struct Scene {
     origine: OrigineChargee,
     lecture: ImageRvba,
     interdits: Vec<RectPx>,
+    pub(super) composants: std::sync::OnceLock<Vec<super::composants::Composant>>,
 }
-fn pixel(c: Couleur) -> Pixel {
+pub(super) fn pixel(c: Couleur) -> Pixel {
     [c.r, c.v, c.b, 255]
 }
 fn melanger(a: Pixel, b: Pixel, n: u32, d: u32) -> Pixel {
@@ -105,6 +106,7 @@ impl Scene {
             origine: o,
             lecture,
             interdits,
+            composants: Default::default(),
         })
     }
     pub fn document(&self) -> &Document {
@@ -214,21 +216,31 @@ impl Scene {
     fn coller(&self, buf: &mut [u8], o: &Operation) -> Resultat<()> {
         let (s, z) = (o.source, o.destination);
         let l = self.d.origine.largeur;
+        let aspect = o.action == Action::Aspect;
+        let repeint = match o.fond.filter(|_| aspect) {
+            Some(f) => Some(self.repeindre(s, f)?),
+            None => None,
+        };
+        // La page visible dans les coins d'un bouton arrondi ne prend pas son état.
+        let page = if aspect && matches!(o.etat, Etat::Actif | Etat::Desactive) {
+            self.coins(s)?
+        } else {
+            vec![]
+        };
         for y in 0..z.hauteur {
             for x in 0..z.largeur {
                 let sx = s.x + (u64::from(x) * u64::from(s.largeur) / u64::from(z.largeur)) as u32;
                 let sy = s.y + (u64::from(y) * u64::from(s.hauteur) / u64::from(z.hauteur)) as u32;
                 let mut couleur = self.lire(sx, sy).ok_or(Refus::Protection)?;
-                if o.action == Action::Aspect {
+                if aspect {
+                    let ici = ((sy - s.y) * s.largeur + sx - s.x) as usize;
                     let bord = x.min(z.largeur - 1 - x).min(y.min(z.hauteur - 1 - y)) < 2;
                     let c = pixel(o.encre);
-                    if let Some(f) = o.fond {
-                        let fond = self.lire(s.x, s.y).ok_or(Refus::Fond)?;
-                        if distance(fond, couleur) < 55 {
-                            couleur = pixel(f)
-                        }
+                    if let Some(repeint) = &repeint {
+                        couleur = repeint[ici]
                     }
                     couleur = match o.etat {
+                        _ if page.get(ici) == Some(&true) => couleur,
                         Etat::Desactive => melanger(couleur, [245, 245, 245, 255], 2, 3),
                         Etat::Selectionne if bord => c,
                         Etat::Actif => melanger(couleur, c, 1, 5),
@@ -254,41 +266,45 @@ impl Scene {
         }
         Ok(())
     }
-    pub fn rendre(&self, e: &EtatPrive, sans_cadre: bool) -> Resultat<ImageRvba> {
-        let image = self.origine.image();
-        let mut buf = image.octets().to_vec();
-        let mut cibles = vec![];
-        let mut budget = u64::from(image.largeur()) * u64::from(image.hauteur()) * 16;
-        for op in e.operations.iter().filter(|o| o.active) {
-            if !op.valide() {
-                return Err(Refus::Libelle);
-            }
-            if !self.libre(op.source) || !self.libre(op.destination) {
-                return Err(Refus::Protection);
-            }
-            for z in op.zones() {
-                budget = budget
-                    .checked_sub(u64::from(z.largeur) * u64::from(z.hauteur))
-                    .ok_or(Refus::Selection)?;
-                if !op.superposer && cibles.iter().any(|&a| touche(a, z)) {
-                    return Err(Refus::Collision);
-                }
-            }
-            cibles.extend(op.zones());
-            if !matches!(op.action, Action::Dupliquer | Action::Aspect) {
-                self.effacer(&mut buf, op.source, op.fond)?
-            }
-            match op.action {
-                Action::Effacer => {}
-                Action::Libelle => {
-                    if op.destination != op.source {
-                        self.effacer(&mut buf, op.destination, op.fond)?
-                    }
-                    libelle(&mut buf, image.largeur(), op)?;
-                }
-                _ => self.coller(&mut buf, op)?,
-            }
+    /// Une retouche peut-elle se rendre, vu les `cibles` de celles d'avant ?
+    fn verifier(&self, op: &Operation, cibles: &[RectPx], budget: &mut u64) -> Resultat<()> {
+        if !op.valide() {
+            return Err(Refus::Libelle);
         }
+        if !self.permet(op) {
+            return Err(Refus::Protection);
+        }
+        let aire = |z: RectPx| u64::from(z.largeur) * u64::from(z.hauteur);
+        *budget = budget
+            .checked_sub(op.zones().map(aire).sum())
+            .ok_or(Refus::Selection)?;
+        if !op.superposer && op.zones().any(|z| cibles.iter().any(|&a| touche(a, z))) {
+            return Err(Refus::Collision);
+        }
+        Ok(())
+    }
+    fn appliquer(&self, buf: &mut [u8], op: &Operation) -> Resultat<()> {
+        if !matches!(op.action, Action::Dupliquer | Action::Aspect) {
+            self.effacer(buf, op.source, op.fond)?
+        }
+        match op.action {
+            Action::Effacer => Ok(()),
+            Action::Libelle => {
+                if op.destination != op.source {
+                    self.effacer(buf, op.destination, op.fond)?
+                }
+                libelle(buf, self.d.origine.largeur, op)
+            }
+            _ => self.coller(buf, op),
+        }
+    }
+    fn budget(&self) -> u64 {
+        let image = self.origine.image();
+        u64::from(image.largeur()) * u64::from(image.hauteur()) * 16
+    }
+    /// Les pixels retouchés, sous les annotations et les masques du document.
+    fn finir(&self, buf: Vec<u8>, sans_cadre: bool) -> Resultat<ImageRvba> {
+        let image = self.origine.image();
         let base = ImageRvba::new(image.largeur(), image.hauteur(), buf)
             .map_err(|_| Refus::Rendu)?
             .avec_densite(image.densite());
@@ -297,5 +313,71 @@ impl Scene {
             d.cadre = None
         }
         crate::rendu::rendre(&d, &base).map_err(|_| Refus::Rendu)
+    }
+    /// Le rendu qui se valide et qui sort : une seule retouche refusée le refuse en entier.
+    pub fn rendre(&self, e: &EtatPrive, sans_cadre: bool) -> Resultat<ImageRvba> {
+        let mut buf = self.origine.image().octets().to_vec();
+        let (mut cibles, mut budget) = (vec![], self.budget());
+        for op in e.operations.iter().filter(|o| o.active) {
+            self.verifier(op, &cibles, &mut budget)?;
+            cibles.extend(op.zones());
+            self.appliquer(&mut buf, op)?;
+        }
+        self.finir(buf, sans_cadre)
+    }
+    /// La vue de travail, sans cadre : les retouches valables, et pour chaque autre son rang et
+    /// ce qui la retient. Une retouche qui en chevauche une autre se montre quand même, pour
+    /// qu'on voie où. Rien d'ici ne se valide ni ne sort : c'est l'affaire de
+    /// [`Scene::rendre`].
+    pub fn apercu(&self, e: &EtatPrive) -> Resultat<(ImageRvba, Vec<(usize, Refus)>)> {
+        let mut buf = self.origine.image().octets().to_vec();
+        let (mut cibles, mut budget) = (vec![], self.budget());
+        let mut refus = vec![];
+        for (i, op) in e.operations.iter().enumerate().filter(|(_, o)| o.active) {
+            match self.verifier(op, &cibles, &mut budget) {
+                Ok(()) => {
+                    // Un élément recouvert est accepté avec la variante.
+                    if e.accord.is_none() && !op.superposer && self.recouvre(e, i).is_some() {
+                        refus.push((i, Refus::Recouvrement))
+                    }
+                }
+                Err(Refus::Collision) => refus.push((i, Refus::Collision)),
+                Err(r) => {
+                    refus.push((i, r));
+                    continue;
+                }
+            }
+            let avant = [op.source, op.destination].map(|z| (z, self.morceau(&buf, z)));
+            match self.appliquer(&mut buf, op) {
+                Ok(()) => cibles.extend(op.zones()),
+                // Arrêtée en route, elle a pu effacer sans rien poser.
+                Err(r) => {
+                    for (z, octets) in avant {
+                        self.remettre(&mut buf, z, &octets)
+                    }
+                    refus.retain(|(j, _)| *j != i);
+                    refus.push((i, r));
+                }
+            }
+        }
+        Ok((self.finir(buf, true)?, refus))
+    }
+    fn rangees(&self, z: RectPx) -> impl Iterator<Item = std::ops::Range<usize>> {
+        let l = self.d.origine.largeur as usize;
+        (z.y..z.y + z.hauteur).map(move |y| {
+            let debut = 4 * (y as usize * l + z.x as usize);
+            debut..debut + 4 * z.largeur as usize
+        })
+    }
+    fn morceau(&self, buf: &[u8], z: RectPx) -> Vec<u8> {
+        self.rangees(z).flat_map(|r| buf[r].to_vec()).collect()
+    }
+    fn remettre(&self, buf: &mut [u8], z: RectPx, octets: &[u8]) {
+        for (r, o) in self
+            .rangees(z)
+            .zip(octets.chunks_exact(4 * z.largeur as usize))
+        {
+            buf[r].copy_from_slice(o)
+        }
     }
 }

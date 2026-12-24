@@ -130,11 +130,21 @@ impl Atelier {
         self.invalider();
         self.modifie = true;
     }
+    fn mettre_de_cote(&mut self, nouvelle: bool) -> Precedent {
+        Precedent {
+            scene: self.scene.clone(),
+            projet: self.projet.clone(),
+            active: self.active,
+            retirees: std::mem::take(&mut self.retirees),
+            nouvelle,
+        }
+    }
     pub(super) fn revenir(&mut self) {
-        if let Some((s, p, i)) = self.precedent.take() {
-            let suite = (self.scene.clone(), self.projet.clone(), self.active);
-            self.basculer(s, p, i);
-            self.precedent = Some(suite);
+        if let Some(p) = self.precedent.take() {
+            let ici = self.mettre_de_cote(!p.nouvelle);
+            self.basculer(p.scene, p.projet, p.active);
+            self.retirees = p.retirees;
+            self.precedent = Some(ici);
         }
     }
     pub(super) fn reprendre(&mut self, ui: &mut egui::Ui) {
@@ -234,8 +244,9 @@ impl Atelier {
         if conserver {
             let mut p = Projet::nouveau(n.document());
             p.variantes[0].modifier(e);
-            self.precedent = Some((self.scene.clone(), self.projet.clone(), self.active));
-            self.basculer(n.clone(), p, 0);
+            let n = n.clone();
+            self.precedent = Some(self.mettre_de_cote(false));
+            self.basculer(n, p, 0);
         } else if !annuler {
             self.reprise = Some(r)
         }

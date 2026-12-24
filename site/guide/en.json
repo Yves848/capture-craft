@@ -664,7 +664,7 @@
       "intro": "Illustrate a proposed interface change while preserving the original observation.",
       "etapes": [
         "In the editor output menu, choose to retouch a copy. Compare **Observed** and **Proposed**. Draw a region in the proposal or detect components.",
-        "Click a component or hold **Alt** to target its group. Duplicate with **⌘ D** or **Ctrl D**. Move with arrows and resize with **Alt**.",
+        "Click a component or hold **Alt** to target its group. Duplicate with **⌘ D** or **Ctrl D**, remove with **Delete**. Move with arrows and resize with **Alt**. A component placed over another one is flagged in orange.",
         "Change text or use the eraser. Inspect the reconstructed background and overlaps, especially on gradients. Name the variant and save a private copy."
       ],
       "note": "The eraser estimates the background. Use a real mask for sensitive data. To resume, open the capture first and then the mockup."
