@@ -157,7 +157,7 @@ fn ticket(r: &Revue, p: &Plan, date: &str, destination: Destination) -> String {
     );
     for (nom, v) in [
         (t.contexte[0], std::env::consts::OS.to_owned()),
-        (t.contexte[1], date.to_owned()),
+        (t.contexte[1], lisible(date)),
         (
             t.contexte[3],
             format!("{}× → {}×", p.echelles[0], p.echelles[1]),
@@ -476,6 +476,7 @@ mod tests {
         let t = fs::read_to_string(p.join("ticket.md")).unwrap();
         assert!(t.contains("+36 px") && t.contains("+12 px"));
         assert!(t.contains(" · 0,00 / 12,00 (1×)"), "{t}");
+        assert!(t.contains(&format!(" · {}\n", lisible(&a.date))), "{t}");
         a.observer(source("correction.png", &c));
         assert!(a.exporter(&c, &d).is_err());
         calculer(&mut a);
