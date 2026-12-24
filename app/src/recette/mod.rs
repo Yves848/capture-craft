@@ -92,6 +92,8 @@ pub struct Atelier {
     zoom: f32,
     opacite: f32,
     selection: RectPx,
+    /// La règle que la sélection corrige.
+    choisie: Option<usize>,
     depart: Option<Point>,
     pose: Option<usize>,
     points: [Option<Point>; 2],
@@ -132,6 +134,7 @@ impl Atelier {
             zoom: 1.,
             opacite: 0.5,
             selection,
+            choisie: None,
             depart: None,
             pose: None,
             points: [None; 2],
@@ -372,6 +375,23 @@ impl Atelier {
             ui.label(format!("{}   {:?} px", t.translation, r.bilan.translation));
         }
     }
+    /// La règle que « Mettre à jour » remplace : celle du même cadre, ou celle qu'on a
+    /// choisie, tant que la sélection la recoupe encore. Deux règles ne se chevauchent pas :
+    /// la même sélection ne pourrait pas en ajouter une autre.
+    fn corrigee(&self) -> Option<usize> {
+        let s = self.selection;
+        let recoupe = |z: RectPx| {
+            s.x < z.x + z.largeur
+                && z.x < s.x + s.largeur
+                && s.y < z.y + z.hauteur
+                && z.y < s.y + s.hauteur
+        };
+        let zones = &self.plan.zones;
+        let meme = zones.iter().position(|z| z.cadre == s);
+        meme.or(self
+            .choisie
+            .filter(|&n| zones.get(n).is_some_and(|z| recoupe(z.cadre))))
+    }
     fn zones(&mut self, ui: &mut egui::Ui) {
         let t = &tr().recette;
         ui.label(t.zone);
@@ -388,11 +408,7 @@ impl Atelier {
         ) {
             ui.add(egui::Slider::new(&mut self.tolerance, 0..=255).text(t.tolerance));
         }
-        let meme = self
-            .plan
-            .zones
-            .iter()
-            .position(|z| z.cadre == self.selection);
+        let meme = self.corrigee();
         if ui
             .button(if meme.is_some() {
                 t.actualiser
@@ -417,7 +433,10 @@ impl Atelier {
                 nouvelle.zones.push(zone);
             }
             match verifier_plan(&nouvelle, entier(&self.a.image)) {
-                Ok(()) => self.plan = nouvelle,
+                Ok(()) => {
+                    self.choisie = meme.or(Some(self.plan.zones.len()));
+                    self.plan = nouvelle
+                }
                 Err(m) => self.message = motif(m).into(),
             }
         }
@@ -426,18 +445,20 @@ impl Atelier {
         if self.plan.zones.is_empty() {
             ui.label(t.automatique);
         }
+        let corrigee = self.corrigee();
         let mut supprimer = None;
         for (n, z) in self.plan.zones.iter().enumerate() {
             ui.push_id(n, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .selectable_label(
-                            z.cadre == self.selection,
+                            corrigee == Some(n),
                             format!("{} · {}", n + 1, t.types[z.regle as usize]),
                         )
                         .clicked()
                     {
                         self.selection = z.cadre;
+                        self.choisie = Some(n);
                         self.regle = z.regle;
                         self.tolerance = z.tolerance
                     }
@@ -450,6 +471,10 @@ impl Atelier {
         }
         if let Some(n) = supprimer {
             self.plan.zones.remove(n);
+            self.choisie = self
+                .choisie
+                .filter(|&c| c != n)
+                .map(|c| if c > n { c - 1 } else { c });
         }
     }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {

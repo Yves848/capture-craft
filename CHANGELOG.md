@@ -49,7 +49,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Raccourcir** ne propose que des bandes vides ou répétées au pixel près, et
   reconnaît les alertes au pluriel, sans accent ou en `…Exception` (#196, #198).
 - **Recette graphique** : la règle Mobile exige des densités identiques. Le ticket
-  s’écrit pour GitLab, GitHub ou Jira (#185, #190).
+  s’écrit pour GitLab, GitHub ou Jira (#185, #190). Une règle choisie se corrige sur
+  place, sans la retirer, et l’historique dit l’heure en clair (#187, #191).
 - **Saisir l’instant** : chaque endroit qui change a son cadre, une série affiche
   « 2 / 5 », et la saisie continue quand un message s’efface. Une capture refusée ou
   un dossier déjà pris s’expliquent dans ta langue (#207, #209, #213, #214, #215, #227).

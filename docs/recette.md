@@ -55,7 +55,8 @@ la preuve restent figées pendant que tu travailles dans l’autre application.
    le résultat est **Non vérifié**. En Chromatique, un écart entre deux
    densités ne compte que sur un aplat : les bords changent avec l’échelle.
 3. Dans **Zones**, encadre chaque composant et ajoute sa règle. Deux zones
-   ne peuvent pas se chevaucher. Sans règle de composant, l’atelier cherche
+   ne peuvent pas se chevaucher. Pour ajuster une règle, clique dessus, change
+   ses valeurs ou retrace-la, puis **Mettre à jour la règle**. Sans règle de composant, l’atelier cherche
    les régions différentes dans la surface commune hors exclusions.
 4. Clique sur **Vérifier**. Les flèches parcourent les mesures. Le déplacement
    brut inclut le mouvement global. L’écart local est mesuré après recalage,

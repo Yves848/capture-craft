@@ -191,6 +191,16 @@ fn ticket(r: &Revue, p: &Plan, date: &str, destination: Destination) -> String {
     }
     s
 }
+/// La date gardée avec un contrôle, à la seconde et à l'heure d'ici.
+fn lisible(date: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(date).map_or_else(
+        |_| date.to_owned(),
+        |d| {
+            let d = d.with_timezone(&chrono::Local);
+            format!("{} {}", d.format("%F"), d.format("%T"))
+        },
+    )
+}
 impl Atelier {
     fn autoriser(&self, c: &Partage) -> Result<&Revue, String> {
         let r = self.revue.as_ref().ok_or(tr().recette.perime)?;
@@ -351,12 +361,13 @@ impl Atelier {
         ui.strong(t.historique);
         for (n, (chemin, a)) in self.suivi.anciens.iter().enumerate() {
             ui.push_id(n, |ui| {
-                ui.label(format!("{} · {}", a.date, verdict(a.bilan.etat)));
+                ui.label(format!("{} · {}", lisible(&a.date), verdict(a.bilan.etat)));
                 if ui
                     .selectable_label(self.suivi.base == Some(n), t.reprendre)
                     .clicked()
                 {
                     self.plan = a.plan.clone();
+                    self.choisie = None;
                     self.suivi.base = Some(n);
                     self.points = a.bilan.reperes.map_or([None; 2], |ab| ab.map(Some));
                 }
@@ -395,6 +406,57 @@ mod tests {
         });
         a.observer(source("livraison.png", &c));
         (dir, c, a)
+    }
+    /// « Bords incertains. Ajuste la zone » : l'ajustement reste celui de la règle choisie.
+    #[test]
+    fn une_regle_choisie_se_corrige_au_clavier_et_en_retracant() {
+        let (d, _, mut a) = essai();
+        let t = &tr().recette;
+        let choisir = format!("1 · {}", t.types[Regle::Geometrie as usize]);
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        f.cliquer(&choisir, |ui| a.zones(ui));
+        a.selection.hauteur = 61;
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser) && !f.affiche(t.ajouter));
+        f.cliquer(t.actualiser, |ui| a.zones(ui));
+        assert_eq!((a.plan.zones.len(), a.plan.zones[0].cadre.hauteur), (1, 61));
+        // Retracée sur le même composant, c'est toujours elle ; ailleurs, une autre règle.
+        a.selection = RectPx {
+            x: 38,
+            y: 222,
+            ..a.selection
+        };
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser));
+        let ailleurs = RectPx {
+            x: 440,
+            y: 140,
+            largeur: 100,
+            hauteur: 36,
+        };
+        a.selection = ailleurs;
+        f.cliquer(t.ajouter, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones.len(), 2);
+        // La règle ajoutée est la règle choisie, même quand on en retire une autre.
+        a.selection.largeur = 90;
+        f.cliquer(t.actualiser, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones[1].cadre.largeur, 90);
+        f.cliquer(t.retirer, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones.len(), 1);
+        assert_eq!(a.plan.zones[0].cadre.largeur, 90);
+        a.selection.largeur = 80;
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser));
+        f.cliquer(t.retirer, |ui| a.zones(ui));
+        assert!(a.plan.zones.is_empty() && f.affiche(t.ajouter));
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn l_historique_dit_l_heure_sans_fuseau_ni_nanosecondes() {
+        let ici = chrono::Local::now();
+        let attendu = format!("{} {}", ici.format("%F"), ici.format("%T"));
+        assert_eq!(lisible(&ici.to_rfc3339()), attendu);
+        assert_eq!(lisible("illisible"), "illisible");
     }
     fn calculer(a: &mut Atelier) {
         let b = &a.b.as_ref().unwrap().image;
