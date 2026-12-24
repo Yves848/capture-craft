@@ -254,6 +254,10 @@ impl Chaine {
         if annotation.focaliser > 0 {
             annotation.focaliser -= 1;
             plateforme::donner_le_clavier(ctx, fenetre);
+            // La fenêtre est celle de la sélection : redessinée avant de recevoir la vue de la
+            // session, elle garderait l'image de la sélection jusqu'au premier mouvement de la
+            // souris. On la redemande donc une fois la vue en place.
+            ctx.request_repaint_of(fenetre);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }

@@ -158,10 +158,13 @@ pub struct Moniteur {
     /// Son pointeur est dessiné dans l'image de l'écran, et pas posé par-dessus par la carte
     /// graphique : une capture l'emporte.
     pub pointeur_dessine: bool,
+    /// Un écran sans carte graphique derrière lui : celui d'un bureau à distance.
+    pub sans_carte: bool,
 }
 
 impl From<MoniteurDit> for Moniteur {
     fn from(m: MoniteurDit) -> Moniteur {
+        let sans_carte = m.name.starts_with("HEADLESS");
         // Un quart de tour échange la largeur et la hauteur : les transformations impaires.
         let (l, h) = if m.transform % 2 == 1 {
             (m.height, m.width)
@@ -184,7 +187,9 @@ impl From<MoniteurDit> for Moniteur {
             actif: m.focused,
             espace: m.active_workspace.name,
             special: Some(m.special_workspace.name).filter(|n| !n.is_empty()),
-            pointeur_dessine: !m.pointeur_materiel,
+            // Un écran sans carte se dit « matériel » lui aussi, et le dessine pourtant.
+            pointeur_dessine: !m.pointeur_materiel || sans_carte,
+            sans_carte,
         }
     }
 }
@@ -718,6 +723,9 @@ pub fn fermer_la_selection() {
 
 // --- Le pointeur des captures --------------------------------------------------------------------
 
+/// Ce que met un écran sans carte à se redessiner sans son pointeur.
+const IMAGE_SUIVANTE: std::time::Duration = std::time::Duration::from_millis(450);
+
 /// Le pointeur, caché tant que ceci vit.
 pub struct SansPointeur(());
 
@@ -734,10 +742,21 @@ impl SansPointeur {
         }
         let deja =
             lire::<Reglage>("getoption cursor:invisible").is_ok_and(|r| r.bool || r.int != 0);
-        (moniteurs.iter().any(|m| m.pointeur_dessine)
+        let cache = moniteurs.iter().any(|m| m.pointeur_dessine)
             && !deja
-            && evaluer("hl.config({cursor={invisible=true}})").is_ok())
-        .then_some(SansPointeur(()))
+            && evaluer("hl.config({cursor={invisible=true}})").is_ok();
+        // Un écran sans carte ne se redessine pas aussitôt : son image garde le pointeur
+        // jusqu'à 0,4 s. On ne paie cette attente que si le pointeur y est.
+        if cache
+            && let Ok([x, y]) = pointeur()
+            && moniteurs.iter().any(|m| {
+                let [gauche, haut, l, h] = m.cadre;
+                m.sans_carte && (gauche..gauche + l).contains(&x) && (haut..haut + h).contains(&y)
+            })
+        {
+            std::thread::sleep(IMAGE_SUIVANTE);
+        }
+        cache.then_some(SansPointeur(()))
     }
 }
 
@@ -1257,6 +1276,24 @@ mod tests {
 
     pub fn ecrans() -> Vec<Moniteur> {
         ranger_les_moniteurs(serde_json::from_str(MONITEURS).unwrap())
+    }
+
+    /// Hyprland 0.57 dit « matériel » le pointeur d'un écran sans carte graphique, et le dessine
+    /// pourtant dans son image : la capture l'emportait.
+    #[test]
+    fn un_ecran_sans_carte_dessine_le_pointeur_dans_son_image() {
+        let lire = |nom: &str, materiel: bool| {
+            let dit: MoniteurDit = serde_json::from_value(serde_json::json!({
+                "id": 0, "name": nom, "x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1.0,
+                "transform": 0, "focused": true, "activeWorkspace": {"id": 1, "name": "1"},
+                "hardwareCursorsInUse": materiel,
+            }))
+            .unwrap();
+            Moniteur::from(dit).pointeur_dessine
+        };
+        assert!(!lire("eDP-1", true));
+        assert!(lire("eDP-1", false));
+        assert!(lire("HEADLESS-2", true));
     }
 
     #[test]

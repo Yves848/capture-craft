@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from banc import ICI, RACINE, Banc, attendre  # noqa: E402
+from banc import ICI, RACINE, Banc, Delai, attendre  # noqa: E402
 
 SORTIE = RACINE / "target/banc/verifier"
 VERIFICATIONS = []
@@ -48,11 +48,46 @@ def reglages(b, version, **champs):
     (b.travail / "configuration.json").write_text(json.dumps({**configuration, **champs}))
 
 
+BLANC = (255, 255, 255)
+# Le fond des menus et des cartes : `apparence::PANNEAU`, tel que l'écran le rend.
+FOND_DU_MENU = bytes((30, 36, 56))
+CTRL, MAJ = 4, 1
+
+
+def touches(b):
+    """Les raccourcis pris à Hyprland : la touche et ses modificateurs, triés."""
+    return sorted((r["keycode"], r["modmask"]) for r in b.raccourcis())
+
+
+def reglages_du_bureau(b):
+    """Ce que la sélection change le temps de s'ouvrir, tel que le bureau s'en sert : l'animation
+    que chacune suit, héritée ou écrite, et le voile. Hyprland 0.57 dit en plus si une valeur a
+    été écrite ; une fois écrite, rien ne la « désécrit » avant la relecture de sa configuration."""
+    toutes = {a["name"]: a for groupe in b.json("animations") for a in groupe if "enabled" in a}
+
+    def suivie(nom, *parents):
+        a = toutes[nom]
+        if not a["overridden"] and parents:
+            return suivie(*parents)
+        return a["enabled"], a["speed"], a["bezier"], a["style"]
+
+    return (suivie("specialWorkspaceIn", "specialWorkspace", "workspaces", "global"),
+            suivie("specialWorkspaceOut", "specialWorkspace", "workspaces", "global"),
+            b.json("getoption decoration:dim_special")["float"])
+
+
 def vignette_d_abord(b, **champs):
     """La capture se range au relâché, et sa vignette paraît : ce que suppose toute vérification
-    qui ne porte pas sur l'annotation à l'écran, le défaut."""
+    qui ne porte pas sur l'annotation à l'écran, le défaut.
+
+    Le filigrane est le seul champ qu'une configuration ne peut pas taire. Sans lui, elle est
+    illisible en entier : l'application le dit à l'accueil et prend ses défauts, dont
+    l'annotation à l'écran (issue #242)."""
+    dessin = json.loads((RACINE / "essai/configuration.json").read_text())["filigrane"]["dessin"]
+    sans_filigrane = {"a_la_copie": False, "a_l_enregistrement": False, "dessin": dessin}
     (b.travail / "configuration.json").write_text(json.dumps(
-        {"format": "capture-craft/configuration", "version": 6, "apres_capture": ["vignette"], **champs}))
+        {"format": "capture-craft/configuration", "version": 6, "filigrane": sans_filigrane,
+         "apres_capture": ["vignette"], **champs}))
 
 
 class Essai(Banc):
@@ -89,7 +124,13 @@ class Essai(Banc):
         connues = {c["title"] for c in self.fenetres("capture-craft-vignette-")}
         self.selection()
         self.glisser(de, a)
-        attendre("la capture rangée", lambda: len(self.captures()) == avant + 1)
+        try:
+            attendre("la capture rangée", lambda: len(self.captures()) == avant + 1)
+        except Delai as e:
+            if self.montrees("capture-craft-selection-"):
+                raise Delai(f"{e} ; la zone s'annote à l'écran, la configuration du banc "
+                            "n'est pas appliquée") from None
+            raise
         # Les cartes d'avant se rouvrent avec la nouvelle, et parfois avant elle.
         attendre("la nouvelle vignette", lambda: {
             c["title"] for c in self.fenetres("capture-craft-vignette-")} - connues)
@@ -135,7 +176,7 @@ class Essai(Banc):
         time.sleep(0.8)
         assert self.pixel(100, 100) == (255, 255, 255), "le menu voile l'écran"
         largeur, pixels = self.ecran()
-        fond = bytes((54, 54, 58))
+        fond = FOND_DU_MENU
         siens = [i // 3 for i in range(0, len(pixels), 3) if pixels[i:i + 3] == fond]
         assert siens, "aucun menu à l'écran"
         colonnes, rangs = [i % largeur for i in siens], [i // largeur for i in siens]
@@ -163,7 +204,11 @@ class Essai(Banc):
         self.processus.append(subprocess.Popen(
             [sys.executable, ICI / "voisine.py", fichier], env={**self.env, "GDK_BACKEND": "wayland"},
             stdout=journal, stderr=subprocess.STDOUT, start_new_session=True))
-        return self.fenetre("Voisine", 20)
+        voisine = self.fenetre("Voisine", 20)
+        # Elle s'ouvre en fondu : ses couleurs ne servent de repère qu'une fois pleines.
+        x, y = voisine["at"]
+        attendre("la voisine à ses couleurs", lambda: self.pixel(x + 40, y + 60) == BLANC)
+        return voisine
 
     def deposes(self):
         texte = (self.travail / "voisine.log").read_text()
@@ -200,8 +245,9 @@ class Essai(Banc):
 def lancement(b):
     b.lancer()
     accueil = b.montrees("Capture-Craft")[0]
-    assert accueil["floating"] and accueil["size"][0] == 600, accueil
-    assert [(r["keycode"], r["modmask"]) for r in b.raccourcis()] == [(107, 0)]
+    assert accueil["floating"] and accueil["size"][0] == 520, accueil
+    # La capture, et Montrer en direct.
+    assert touches(b) == [(74, CTRL | MAJ), (107, 0)], b.raccourcis()
     b.image("accueil.png")
 
 
@@ -225,7 +271,7 @@ def bureau_rendu(b):
     b.lancer()
     time.sleep(0.5)
     clair = b.pixel(100, 100)
-    avant = b.json("animations"), b.json("getoption decoration:dim_special")
+    avant = reglages_du_bureau(b)
     for n in range(3):
         carte = b.capturer()
         assert b.pixel(100, 100) == clair == (255, 255, 255), (n, clair, b.pixel(100, 100))
@@ -238,7 +284,7 @@ def bureau_rendu(b):
         image = subprocess.run(["magick", capture, "-format", "%[fx:maxima]", "info:"],
                                capture_output=True, text=True, check=True).stdout
         assert float(image) == 1, f"{capture.name} est assombrie : {image}"
-    assert (b.json("animations"), b.json("getoption decoration:dim_special")) == avant
+    assert reglages_du_bureau(b) == avant, (avant, reglages_du_bureau(b))
 
 
 def devant_un_bloc_notes(b):
@@ -301,8 +347,10 @@ def annoter_puis_copier(b):
     sur_l_ecran(b)
     clair = b.pixel(100, 100)
     annoter(b)
+    # La sélection assombrit un peu tout l'écran, l'annotation bien plus, et hors de la zone
+    # seulement : la première image de la session se reconnaît à cela.
+    attendre("le reste de l'écran voilé", lambda: max(b.pixel(100, 700)) < 150)
     b.image("session.png")
-    assert b.pixel(100, 700) < clair, "le reste de l'écran n'est pas voilé"
     avant = b.pixel(400, 300)
     b.touche("r")
     b.glisser((260, 260), (420, 360))
@@ -326,7 +374,8 @@ def annoter_puis_copier(b):
     attendre("le bureau rendu", lambda: b.pixel(100, 100) == clair)
     assert b.speciaux() == ["", ""], b.speciaux()
     assert not b.fenetres("capture-craft-vignette-"), "la vignette paraît aussi"
-    assert avant == b.pixel(400, 300), "la zone a changé de place ou de couleur"
+    apres = b.pixel(400, 300)
+    assert avant == apres, f"la zone a changé de place ou de couleur : {avant}, puis {apres}"
 
 
 def pave_coupe(b):
@@ -689,7 +738,8 @@ def glisser_vers_une_application(b):
 def glisser_vers_l_editeur(b):
     b.lancer()
     accueil = b.montrees("Capture-Craft")[0]
-    b.clic(*b.milieu(accueil, 0.535, 0.82))
+    # Le bouton *Éditeur* : compté du haut, un message fait grandir la fenêtre par le bas.
+    b.clic(accueil["at"][0] + 380, accueil["at"][1] + 205)
     editeur = attendre("l'éditeur", lambda: next(
         (f for f in b.montrees() if f["class"] == "capture-craft" and f["size"][0] > 700), None))
     attendre("l'accueil effacé", lambda: not b.montrees("Capture-Craft"))
@@ -807,7 +857,7 @@ def menu_de_l_epingle(b):
     time.sleep(0.6)
     l, pixels = b.ecran()
     a_droite = [i for i in range(0, len(pixels), 3)
-                if pixels[i:i + 3] == bytes((54, 54, 58)) and (i // 3) % l > (x1 + 20) * l / 1440]
+                if pixels[i:i + 3] == FOND_DU_MENU and (i // 3) % l > (x1 + 20) * l / 1440]
     b.image("menu.png")
     assert a_droite, "le sous-menu ne s'est pas ouvert"
     b.choisir(cadre, 0.75)
@@ -829,7 +879,7 @@ def prereglage(b):
     """Un préréglage : sa touche, et ce qu'il fait à la place de la vignette."""
     reglages(b, 6, prereglages=[{"nom": "Copier", "raccourci": "option+maj+F9", "actions": ["copier"]}])
     b.lancer()
-    assert sorted(r["keycode"] for r in b.raccourcis()) == [75, 107], b.raccourcis()
+    assert [t for t, _ in touches(b)] == [74, 75, 107], b.raccourcis()
     b.selection("f9", "alt", "maj")
     b.glisser((200, 200), (600, 450))
     attendre("l'image copiée", lambda: "image/png" in b.presse_papiers())
@@ -869,21 +919,6 @@ def lire_a_l_ecran(b, largeur, hauteur, x, y):
                           env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
 
 
-def dernier_avant_le_vide(b):
-    """Le milieu du dernier bouton de la barre de l'éditeur, avant le vide qui précède ceux de
-    droite : le masquage assisté, avec l'outil masque. La barre change ; lui reste le dernier."""
-    largeur, pixels = b.ecran()
-    echelle = largeur / 1440
-    rang = int(40 * echelle) * largeur * 3
-    ligne = [pixels[rang + i * 3:rang + i * 3 + 3] for i in range(largeur)]
-    fond = ligne[int(30 * echelle)]
-    # egui trame ses aplats : un vide varie d'une unité ou deux.
-    pleines = [i for i in range(int(30 * echelle), int(1410 * echelle))
-               if max(abs(x - y) for x, y in zip(ligne[i], fond)) > 6]
-    avant = max(zip(pleines, pleines[1:]), key=lambda p: p[1] - p[0])[0]
-    return avant / echelle - 18, 40
-
-
 def ouvrir_un_fichier_a_lire(b):
     """Lance l'application sur une image, comme le gestionnaire de fichiers ; rend l'éditeur."""
     v = b.voisine()
@@ -913,20 +948,23 @@ def masquage_assiste(b):
     b.va(800, 700)
     b.touche("m")
     time.sleep(0.5)
-    b.clic(*dernier_avant_le_vide(b))
-    attendre("une proposition", lambda: "propos" in lire_a_l_ecran(b, 400, 960, 1510, 80), 30)
-    toile = (420, 130, 490, 480)
+    # Le masquage assisté, au bout des réglages de l'outil ; puis, dans son panneau, la première
+    # famille et *Masquer*.
+    b.clic(951, 147)
+    attendre("une proposition", lambda: "propos" in lire_a_l_ecran(b, 400, 800, 1492, 160), 30)
+    toile = (420, 130, 520, 570)
     avant = lire_a_l_ecran(b, *toile)
     assert "alice" in avant and "Capture-Craft" in avant, avant
-    b.clic(1148, 176)
+    b.clic(1140, 211)
     time.sleep(0.3)
-    b.clic(1197, 314)
+    b.clic(1187, 367)
     attendre("le courriel masqué", lambda: "alice" not in (lu := lire_a_l_ecran(b, *toile)) and "Capture-Craft" in lu)
     b.image("masque.png")
 
 
 @verifie
 def enregistrer_sous(b):
+    debut = time.time()
     maison = b.bureau()
     b.voisine()
     b.lancer()
@@ -937,11 +975,15 @@ def enregistrer_sous(b):
     time.sleep(1)
     b.image("selecteur.png")
     b.touche("entree")
-    # Le sélecteur d'Omarchy s'ouvre au dossier personnel, celui de GTK au dossier courant.
+    # Le sélecteur d'Omarchy s'ouvre au dossier personnel, celui de GTK au dossier courant de
+    # l'application.
     ecrite = attendre("l'image écrite", lambda: next(
-        (p for d in (maison, b.travail) for p in d.glob("2*.png")), None))
+        (p for d in (maison, b.travail, Path.cwd()) for p in d.glob("2*.png")
+         if p.stat().st_mtime >= debut), None))
     attendre("le sélecteur fermé", lambda: not b.fenetres("Enregistrer l'image"))
     assert taille(ecrite) == taille(b.captures()[0])
+    if ecrite.parent == Path.cwd():
+        ecrite.unlink()
 
 
 @verifie
@@ -955,9 +997,9 @@ def montrer_dans_le_dossier(b):
     b.choisir_dans_l_icone("Ouvrir la bibliothèque")
     attendre("la bibliothèque", lambda: b.montrees("Bibliothèque"))
     time.sleep(1.5)
-    b.clic(326, 203)
-    time.sleep(0.4)
-    b.clic(1133, 64)
+    b.clic(396, 253, nom="droit")
+    time.sleep(0.6)
+    b.clic(468, 348)
     b.fenetre(b.captures()[0].parent.name, 20)
     time.sleep(1)
     b.image("dossier.png")
@@ -1007,11 +1049,11 @@ def touche_tenue_par_omarchy(b):
     b.image("refusee.png")
     hauteur = b.montrees("Capture-Craft")[0]["size"][1]
     assert hauteur > 388, f"l'accueil n'a pas grandi pour son message : {hauteur}"
-    assert not b.raccourcis()
+    assert 107 not in dict(touches(b)), b.raccourcis()
     # Le conseil suivi : la touche est prise sans relancer l'application.
     configuration.write_text(configuration.read_text() + '\nhl.unbind("PRINT")\n')
     b.hypr("reload")
-    attendre("la touche prise", b.raccourcis)
+    attendre("la touche prise", lambda: 107 in dict(touches(b)))
     b.capturer()
 
 
