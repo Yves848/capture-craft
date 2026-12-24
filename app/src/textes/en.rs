@@ -1287,6 +1287,7 @@ pub static TEXTES: Textes = Textes {
         },
         non_capture: |e| format!("not captured — {e}"),
         ecran_inconnu: "unknown screen",
+        selection_jamais_ouverte: "The selection could not open. Your screen is back: try again.",
         selection_introuvable: |nom| {
             format!("{nom}: the selection window couldn't be found to place it above the menu bar")
         },
@@ -2027,6 +2028,21 @@ pub static TEXTES: Textes = Textes {
             ),
         },
         fil_arrete: "Reading stopped without returning anything.",
+    },
+    incident: Incident {
+        titre: "Capture-Craft has stopped",
+        relancee: |journal| {
+            format!(
+                "Capture-Craft stopped unexpectedly and restarted. Unsaved annotations are lost; \
+                 filed captures are intact. Details: {journal}"
+            )
+        },
+        arretee: |journal| {
+            format!(
+                "Capture-Craft stopped several times in a row and will not restart itself. Open it again \
+                 to get the shortcut back. Details: {journal}"
+            )
+        },
     },
     mise_a_jour: MiseAJour {
         titre: "Updates",

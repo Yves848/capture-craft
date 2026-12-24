@@ -573,6 +573,19 @@ enum Etat {
     SurLEcran(Box<sur_l_ecran::Annotation>),
 }
 
+/// Le système a-t-il refusé toutes les fenêtres de la sélection ? eframe n'en dit rien ; mais une
+/// fenêtre qui existe a toujours une densité.
+fn aucune_ouverte(ctx: &egui::Context, fenetres: &[Arc<Mutex<EcranFige>>]) -> bool {
+    ctx.input(|i| {
+        fenetres.iter().all(|f| {
+            i.raw
+                .viewports
+                .get(&verrou(f).identifiant())
+                .is_none_or(|v| v.native_pixels_per_point.is_none())
+        })
+    })
+}
+
 impl Etat {
     /// L'écran figé est montré : rien d'autre ne doit paraître, ni une autre capture partir.
     fn ecran_fige(&self) -> bool {
@@ -838,6 +851,10 @@ impl Chaine {
         }
         if let Err(e) = regles {
             chaine.signaler(e);
+        }
+
+        if let Some(m) = crate::incident::message_de_l_accueil() {
+            chaine.signaler(m);
         }
 
         if let Some(chemin) = a_ouvrir {
@@ -1526,6 +1543,14 @@ impl Chaine {
                     *pose = plateforme::poser_au_dessus_de_tout(&titre, cadre);
                     a_poser |= *pose != Pose::Posee;
                 }
+            }
+            if *passes == LIMITE_DE_POSE && aucune_ouverte(ctx, fenetres) {
+                // Rien à l'écran où presser Échap : sans ceci, la sélection attendrait pour
+                // toujours, et le raccourci avec elle (issue #85).
+                plateforme::fermer_la_selection();
+                self.signaler(tr().accueil.selection_jamais_ouverte);
+                self.montrer_l_accueil(ctx);
+                return;
             }
             if a_poser && *passes == LIMITE_DE_POSE {
                 // Un échec se voit : il sera dit avec la capture.
@@ -3306,6 +3331,41 @@ mod tests {
             ..rapide
         };
         assert_eq!(par_prereglage.proteger(&profils), protegee);
+    }
+
+    /// Une sélection dont aucune fenêtre n'existe se rend ; une seule suffit pour qu'elle
+    /// continue (issue #85).
+    #[test]
+    fn une_selection_sans_aucune_fenetre_se_reconnait() {
+        let preparation = preparer(&Factice::accordee(), Local::now()).unwrap();
+        let ctx = egui::Context::default();
+        let fenetres: Vec<_> = preparation
+            .ecrans
+            .into_iter()
+            .map(|e| Arc::new(Mutex::new(e)))
+            .collect();
+        let voir = |ouvertes: usize| {
+            let mut entree = egui::RawInput::default();
+            for (n, f) in fenetres.iter().enumerate() {
+                let densite = (n < ouvertes).then_some(1.5);
+                entree.viewports.insert(
+                    verrou(f).identifiant(),
+                    egui::ViewportInfo {
+                        native_pixels_per_point: densite,
+                        ..Default::default()
+                    },
+                );
+            }
+            let mut vu = None;
+            let mut sortie =
+                ctx.run_ui(entree, |ui| vu = Some(aucune_ouverte(ui.ctx(), &fenetres)));
+            sortie.textures_delta.clear();
+            vu.unwrap()
+        };
+        assert!(fenetres.len() > 1);
+        assert!(voir(0));
+        assert!(!voir(1));
+        assert!(!voir(fenetres.len()));
     }
 
     // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------

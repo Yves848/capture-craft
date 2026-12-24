@@ -25,6 +25,8 @@ eframe = "0.37"
 global-hotkey = "0.10"
 # L'heure locale, qui date et nomme les captures (ADR 0011).
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Les avertissements de wgpu et de winit, gardés pour le journal des incidents (ADR 0080).
+log = "0.4"
 # Le dossier Images de l'utilisateur, sur les trois systèmes.
 dirs = "6"
 # La corbeille du système, où le gestionnaire de bibliothèque jette une capture (ADR 0014).

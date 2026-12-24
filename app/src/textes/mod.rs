@@ -703,6 +703,7 @@ pub struct Textes {
     pub fichiers: Fichiers,
     pub configuration: Configuration,
     pub mise_a_jour: MiseAJour,
+    pub incident: Incident,
     pub tampons: Tampons,
     pub themes: Themes,
     pub masquage_assiste: MasquageAssiste,
@@ -1101,6 +1102,8 @@ pub struct Accueil {
     pub images_unies: fn(&str, &str) -> String,
     pub non_capture: fn(&str) -> String,
     pub ecran_inconnu: S,
+    /// Aucune fenêtre de sélection n'a pu s'ouvrir : on la rend (issue #85).
+    pub selection_jamais_ouverte: S,
     pub selection_introuvable: fn(&str) -> String,
     pub selection_sous_la_barre: fn(&str, &str) -> String,
     pub rangee: S,
@@ -1604,6 +1607,15 @@ pub struct Capture {
 }
 
 /// Ce que le système refuse : fenêtres, presse-papiers, glisser-déposer.
+/// L'arrêt imprévu (issue #85). Le paramètre est l'emplacement du journal.
+pub struct Incident {
+    pub titre: S,
+    /// À l'accueil de l'instance relancée.
+    pub relancee: fn(&str) -> String,
+    /// Dans un message du système : l'application ne se relance plus.
+    pub arretee: fn(&str) -> String,
+}
+
 pub struct Systeme {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub hors_du_fil_principal: S,

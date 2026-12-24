@@ -471,32 +471,64 @@ impl Installation {
 
     fn commande_de_relance(&self) -> Command {
         let attendre = std::process::id().to_string();
-        #[cfg(target_os = "macos")]
-        {
-            // `open -n` : une nouvelle instance, et pas l'activation de celle qui tourne.
-            // L'application ouverte ne reçoit que l'environnement donné par `--env`.
-            let mut commande = Command::new(outil("open"));
-            commande
-                .arg("-n")
-                .arg("--env")
-                .arg(format!("{}={attendre}", super::VARIABLE_ATTENDRE))
-                .arg(&self.application);
-            commande
-        }
+        #[allow(unused_mut)]
+        let mut commande = commande_de_relance(
+            &self.application,
+            &[(super::VARIABLE_ATTENDRE, &attendre)],
+            &[],
+        );
+        // La version simulée d'un essai ne passe pas à la version relancée : elle se
+        // croirait encore ancienne, et reprendrait celle qu'elle vient d'installer.
         #[cfg(not(target_os = "macos"))]
-        {
-            // La version simulée d'un essai ne passe pas à la version relancée : elle se
-            // croirait encore ancienne, et reprendrait celle qu'elle vient d'installer.
-            let mut commande = Command::new(&self.application);
-            commande
-                .env(super::VARIABLE_ATTENDRE, attendre)
-                .env_remove(super::VARIABLE_VERSION)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            commande
-        }
+        commande.env_remove(super::VARIABLE_VERSION);
+        commande
     }
+}
+
+/// Ce qui se relance de ce processus : le paquet `.app` qui le contient sous macOS, ou
+/// l'exécutable. À la différence d'une mise à jour, une copie en lecture seule convient.
+pub fn application_a_relancer() -> std::io::Result<PathBuf> {
+    let executable = std::env::current_exe()?;
+    #[cfg(target_os = "macos")]
+    if let Some(paquet) = executable
+        .ancestors()
+        .skip(1)
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+    {
+        return Ok(paquet.to_path_buf());
+    }
+    Ok(executable)
+}
+
+/// Une nouvelle instance de l'application, avec ces variables et ces arguments.
+pub fn commande_de_relance(
+    application: &Path,
+    variables: &[(&str, &str)],
+    arguments: &[&str],
+) -> Command {
+    #[cfg(target_os = "macos")]
+    if application.extension().is_some_and(|e| e == "app") {
+        // `open -n` : une nouvelle instance, et pas l'activation de celle qui tourne.
+        // L'application ouverte ne reçoit que l'environnement donné par `--env`.
+        let mut commande = Command::new(outil("open"));
+        commande.arg("-n");
+        for (nom, valeur) in variables {
+            commande.arg("--env").arg(format!("{nom}={valeur}"));
+        }
+        commande.arg(application);
+        if !arguments.is_empty() {
+            commande.arg("--args").args(arguments);
+        }
+        return commande;
+    }
+    let mut commande = Command::new(application);
+    commande
+        .envs(variables.iter().copied())
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    commande
 }
 
 /// Le système réel.

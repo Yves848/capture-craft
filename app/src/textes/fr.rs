@@ -1320,6 +1320,7 @@ pub static TEXTES: Textes = Textes {
         },
         non_capture: |e| format!("non capturé — {e}"),
         ecran_inconnu: "écran inconnu",
+        selection_jamais_ouverte: "La sélection n'a pas pu s'ouvrir. L'écran est rendu : réessaie.",
         selection_introuvable: |nom| {
             format!(
                 "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser au-dessus de \
@@ -2107,6 +2108,21 @@ pub static TEXTES: Textes = Textes {
             ),
         },
         fil_arrete: "La lecture s'est arrêtée sans rien rendre.",
+    },
+    incident: Incident {
+        titre: "Capture-Craft s'est arrêté",
+        relancee: |journal| {
+            format!(
+                "Capture-Craft s'est arrêté d'un coup et s'est relancé. Une annotation non \
+                 enregistrée est perdue ; les captures rangées sont intactes. Détail : {journal}"
+            )
+        },
+        arretee: |journal| {
+            format!(
+                "Capture-Craft s'est arrêté plusieurs fois de suite et ne se relance plus. Ouvre-le à \
+                 nouveau pour retrouver le raccourci. Détail : {journal}"
+            )
+        },
     },
     mise_a_jour: MiseAJour {
         titre: "Mises à jour",

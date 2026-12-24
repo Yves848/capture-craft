@@ -69,6 +69,14 @@ const PERMISES: &[&str] = &[
     "configuration illisible.json",
     "configuration illisible {n}.json",
     "AAAA-MM-JJ HH.MM.SS",
+    // Le journal des incidents (ADR 0080), qui se lit avec le code et ne se traduit pas, et le
+    // script d'une ligne qui montre une alerte de macOS — le texte montré, lui, est traduit.
+    "PANIC {infos}",
+    "carte graphique perdue ({raison:?}) : {message}",
+    "%Y-%m-%d %H:%M:%S",
+    "on run argv",
+    "display alert (item 1 of argv) message (item 2 of argv)",
+    "end run",
     // Polices et dossiers du système.
     "/System/Library/Fonts/SFNS.ttf",
     "SystemRoot",
