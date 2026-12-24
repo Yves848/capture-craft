@@ -964,7 +964,7 @@
         "Ouvrez **Répercuter une correction → Déposer et joindre**. Sélectionnez la capture à joindre, puis la destination et le dossier. Pour illustrer un correctif, sélectionnez la nouvelle capture avec **Choisir la capture…**.",
         "Décrivez le résultat observé. Pour un ticket déjà documenté, cochez **Préparer un complément à une preuve figée**. Donnez au nouveau fichier un nom explicite, par exemple billet-corrige.",
         "Vérifiez le PNG et le texte avant de créer les fichiers. Vous obtenez un brouillon Markdown pour GitLab ou GitHub, ou un fichier texte en notation wiki pour Jira.",
-        "Dans le ticket, joignez le PNG. Utilisez **Copier le texte**, puis adaptez la référence locale à celle fournie par votre outil. Vérifiez le rendu du commentaire avant de l’envoyer."
+        "Dans le ticket, joignez le PNG. Utilisez **Copier le texte**, puis adaptez la référence locale à celle fournie par votre outil. Dans Jira, collez-le en mode **Texte**. Vérifiez le rendu du commentaire avant de l’envoyer."
       ],
       "note": "Aucune connexion ni publication automatique. Un complément reste distinct du signalement initial. Ne joignez ni le document de travail ni le dossier des originaux."
     },

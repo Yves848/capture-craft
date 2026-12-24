@@ -964,7 +964,7 @@
         "Open **Apply a correction → Save and attach**. Select the screenshot, destination and folder. To show a fix, load the new image with **Choose screenshot…**.",
         "Describe what happened. If the original issue already has evidence, tick **Prepare a follow-up to frozen evidence**. Give the new image a clear name such as corrected-ticket.",
         "Review both the PNG and the draft before creating the files. GitLab and GitHub use a Markdown draft. Jira gets a plain text file with wiki markup.",
-        "Attach the PNG in your issue tracker. Select **Copy text**, paste the draft and replace the local reference with the uploaded attachment link. Preview the comment before sending it."
+        "Attach the PNG in your issue tracker. Select **Copy text**, paste the draft and replace the local reference with the uploaded attachment link. In Jira, paste it in **Text** mode. Preview the comment before sending it."
       ],
       "note": "Capture-Craft stays offline. A follow-up is separate from the original report. Keep editable files and original screenshots private."
     },

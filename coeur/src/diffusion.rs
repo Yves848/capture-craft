@@ -98,7 +98,44 @@ pub fn lien(fichier: &str, alt: &str) -> Bilan<String> {
     }
     Ok(format!("![{}]({url})", echapper(alt, true)))
 }
+/// Une adresse nue reste telle quelle : GitLab, GitHub et Jira la reconnaissent avant de
+/// lever les échappements, qui entreraient dans le lien. Elle s'arrête à un signe de `arret`.
+/// Le reste passe par `echapper`, qui apprend si le morceau ouvre la ligne. Un échappement
+/// collé à l'adresse en est séparé par une espace, pour la même raison.
+fn description(s: &str, arret: &str, echapper: impl Fn(&str, bool) -> String) -> String {
+    let mot = |s: &str| s.split_whitespace().next().unwrap_or_default().to_owned();
+    let mut sortie = String::new();
+    let (mut debut, mut cherche) = (0, 0);
+    let ajouter = |sortie: &mut String, brut: &str, tete: bool| {
+        let sur = echapper(brut, tete);
+        if !tete && !brut.starts_with(char::is_whitespace) && mot(brut) != mot(&sur) {
+            sortie.push(' ');
+        }
+        sortie.push_str(&sur);
+    };
+    while let Some(n) = s[cherche..].find("http") {
+        let a = cherche + n;
+        cherche = a + 4;
+        let libre = !s[..a].ends_with(|c: char| c.is_ascii_alphanumeric());
+        if !libre
+            || !["http://", "https://"]
+                .iter()
+                .any(|p| s[a..].starts_with(p))
+        {
+            continue;
+        }
+        let fin = s[a..]
+            .find(|c: char| c.is_whitespace() || arret.contains(c))
+            .map_or(s.len(), |n| a + n);
+        ajouter(&mut sortie, &s[debut..a], debut == 0);
+        sortie.push_str(&s[a..fin]);
+        (debut, cherche) = (fin, fin);
+    }
+    ajouter(&mut sortie, &s[debut..], debut == 0);
+    sortie
+}
 pub fn ticket(cible: Cible, fichier: &str, alt: &str, complement: bool, en: bool) -> Bilan<String> {
+    let alt = alt.trim();
     let image = lien(fichier, alt)?;
     let titre = match (complement, en) {
         (true, true) => "Follow-up",
@@ -106,7 +143,10 @@ pub fn ticket(cible: Cible, fichier: &str, alt: &str, complement: bool, en: bool
         (false, true) => "Evidence",
         (false, false) => "Preuve",
     };
-    let description = echapper(alt, true);
+    let description = match cible {
+        Cible::Jira => description(alt, "<>[]{}|*`\"\\$", jira::echapper),
+        _ => description(alt, "<>[]|*`\"\\$", |s, _| echapper(s, true)),
+    };
     let note = if en {
         "Attach the PNG before posting."
     } else {
@@ -326,5 +366,6 @@ pub fn suggestion(
     None
 }
 
+mod jira;
 #[cfg(test)]
 mod tests;

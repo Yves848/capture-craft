@@ -16,7 +16,7 @@ donnent le parcours court.
 | [267](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/267) | Ouvre `essai/capture.json` et dépose une copie avec bordure à côté de la fiche support. Vérifie les masques et l’intégrité du document. |
 | [268](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/268) | Nomme l’image « billet été » et saisis une description contenant des crochets. Le lien doit rester relatif et désigner une seule image. |
 | [269](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/269) | Enregistre puis rappelle le favori. Le nom, le dossier, la destination et le style reviennent. La description reste privée. Retire le favori et retrouve le PNG intact. |
-| [270](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/270) | Essaie GitLab, GitHub puis Jira. Ouvre le brouillon et le PNG. Les deux premiers utilisent Markdown et le troisième la notation wiki. L’envoi reste manuel. |
+| [270](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/270) | Essaie GitLab, GitHub puis Jira. Ouvre le brouillon et le PNG. Les deux premiers utilisent Markdown et le troisième la notation wiki. L’envoi reste manuel. Voir la [vérification détaillée](verification-270.md). |
 | [271](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/271) | Cherche les usages dans la copie d’essai. Trois documents pointent vers le billet. La première image figure à la ligne 7 de la fiche d’achat. |
 | [272](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/272) | Déplace le PNG dans un sous-dossier puis duplique-le. Vérifie le passage de « Déplacement possible » à « Plusieurs images possibles ». Le rattachement exige un choix. |
 | [273](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/273) | Accepte « Choisir ma place » à la place de « Réserver ». Compare le texte alternatif et le paragraphe précédent. Essaie aussi une saisie manuelle. |
@@ -68,7 +68,8 @@ Le contrôle général `sh scripts/verifier.sh` a réussi. Lors d’un premier
 passage à forte concurrence, un essai du catalogue et un essai de révisions
 de guide ont échoué dans deux exécutions différentes. Les deux tests ont
 ensuite réussi douze fois de suite et les suites complètes sont passées
-sous Linux avec huit tests simultanés. La cause exacte reste à confirmer.
+sous Linux avec huit tests simultanés. La cause a été trouvée depuis, avec
+l’[issue 270](verification-270.md#un-verrou-qui-survivait).
 
 L’atelier ajoute quinze tests sous Linux et macOS. Cinq couvrent le moteur,
 trois l’éditeur et sept la ligne de commande. Le test des liens symboliques

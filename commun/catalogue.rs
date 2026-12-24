@@ -67,7 +67,16 @@ fn priver(o: &mut fs::OpenOptions) {
     #[cfg(not(unix))]
     let _ = o;
 }
-fn verrou(d: &Path, nom: &str) -> Resultat<fs::File> {
+/// Le verrou se lève à la main : fermer le fichier ne suffit pas quand un programme lancé
+/// entre-temps en a hérité, jusqu'à son `exec`. L'écriture suivante serait refusée à tort.
+#[derive(Debug)]
+pub struct Verrou(fs::File);
+impl Drop for Verrou {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
     let p = d.join(nom);
     verifier(&p)?;
     let mut o = fs::OpenOptions::new();
@@ -79,7 +88,7 @@ fn verrou(d: &Path, nom: &str) -> Resultat<fs::File> {
         .write(true)
         .open(p)?;
     f.try_lock().map_err(|_| conflit())?;
-    Ok(f)
+    Ok(Verrou(f))
 }
 fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     verifier(p)?;
@@ -405,7 +414,7 @@ impl Index {
 
 /// Seul le processus qui détient le verrou de l'image peut la déplacer.
 /// Les lectures seules ne créent pas de fichier, même lors d'une simulation.
-pub fn garder(r: &Path, f: &Fichiers) -> Resultat<fs::File> {
+pub fn garder(r: &Path, f: &Fichiers) -> Resultat<Verrou> {
     verrou(
         &preparer(r)?,
         &format!("ouvert-{}", empreinte_sha256(f.cle.as_bytes())),
@@ -416,8 +425,8 @@ fn occupe(r: &Path, f: &Fichiers) -> Resultat<bool> {
     if !verifier(&p)? {
         return Ok(false);
     }
-    let v = fs::OpenOptions::new().read(true).write(true).open(p)?;
-    Ok(v.try_lock().is_err())
+    let v = Verrou(fs::OpenOptions::new().read(true).write(true).open(p)?);
+    Ok(v.0.try_lock().is_err())
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
@@ -729,4 +738,23 @@ pub fn resoudre(p: &Path) -> PathBuf {
         }
     }
     p.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Un programme lancé pendant l'écriture hérite du descripteur jusqu'à son `exec` :
+    /// une copie du descripteur, comme ici. Le verrou ne doit pas lui survivre.
+    #[test]
+    fn le_verrou_ne_survit_pas_dans_un_programme_lance_entre_temps() {
+        let d = std::env::temp_dir().join(format!("catalogue-verrou-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let v = verrou(&d, "ecriture").unwrap();
+        assert!(verrou(&d, "ecriture").is_err());
+        let heritee = v.0.try_clone().unwrap();
+        drop(v);
+        assert!(verrou(&d, "ecriture").is_ok());
+        drop(heritee);
+        fs::remove_dir_all(d).unwrap();
+    }
 }
