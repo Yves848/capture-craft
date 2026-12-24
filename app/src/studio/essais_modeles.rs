@@ -41,7 +41,8 @@ mod tests {
                         vus.push((p.clone(), vec![]));
                         a_lire.push(p);
                     } else {
-                        vus.push((p.clone(), fs::read(&p).unwrap()));
+                        // Windows refuse de lire un verrou tenu. Il est vide, un modèle ne l'est pas.
+                        vus.push((p.clone(), fs::read(&p).unwrap_or_default()));
                     }
                 }
             }
