@@ -676,7 +676,7 @@ fn ecrire_svg(f: &std::path::Path, svg: &str) -> std::io::Result<()> {
     let mut fichier = std::fs::File::create_new(f)?;
     let resultat = fichier
         .write_all(svg.as_bytes())
-        .and_then(|_| fichier.sync_all());
+        .and_then(|_| crate::disque::forcer(&fichier));
     if resultat.is_err() {
         drop(fichier);
         let _ = std::fs::remove_file(f);

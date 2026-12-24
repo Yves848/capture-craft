@@ -12,7 +12,7 @@ fn enregistrer(f: &Path, octets: &[u8]) -> Resultat<()> {
     let mut flux = options.open(f).map_err(|_| Refus::Fichier)?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);

@@ -175,7 +175,7 @@ fn executer(options: Options) -> Result<(Value, u8), Echec> {
             .write(true)
             .create_new(true)
             .open(&fichier)?;
-        if let Err(e) = f.write_all(&png).and_then(|_| f.sync_all()) {
+        if let Err(e) = f.write_all(&png).and_then(|_| crate::disque::forcer(&f)) {
             drop(f);
             let _ = fs::remove_file(&fichier);
             return Err(e.into());

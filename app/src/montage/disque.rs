@@ -59,7 +59,7 @@ fn creer(chemin: &Path, octets: &[u8]) -> Result<(), String> {
         options.mode(0o600);
     }
     let mut f = options.open(chemin).map_err(io)?;
-    if let Err(e) = f.write_all(octets).and_then(|_| f.sync_all()) {
+    if let Err(e) = f.write_all(octets).and_then(|_| crate::disque::forcer(&f)) {
         drop(f);
         let _ = fs::remove_file(chemin);
         return Err(io(e));

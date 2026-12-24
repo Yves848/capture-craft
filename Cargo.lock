@@ -659,6 +659,7 @@ dependencies = [
  "ccraft-coeur",
  "dirs 6.0.0",
  "image",
+ "libc",
  "rust_xlsxwriter",
  "same-file",
  "serde",

@@ -11,7 +11,7 @@ fn ecrire(f: &Path, octets: &[u8]) -> Option<()> {
     let mut flux = op.open(f).ok()?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);

@@ -71,7 +71,7 @@ pub fn ecrire(f: &Path, octets: &[u8]) -> Result<(), Incident> {
     let mut flux = op.open(f).map_err(|_| Incident::Destination)?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);

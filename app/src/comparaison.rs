@@ -304,7 +304,7 @@ impl Comparaison {
             .create_new(true)
             .open(chemin)
             .map_err(|e| e.to_string())?;
-        if let Err(e) = f.write_all(&png).and_then(|_| f.sync_all()) {
+        if let Err(e) = f.write_all(&png).and_then(|_| crate::disque::forcer(&f)) {
             drop(f);
             let _ = std::fs::remove_file(chemin);
             return Err(e.to_string());

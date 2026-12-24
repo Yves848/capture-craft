@@ -18,6 +18,8 @@ mod bibliotheque;
 mod catalogue;
 mod comparer;
 mod diffusion;
+#[path = "../../commun/disque.rs"]
+mod disque;
 mod extraire;
 mod guide;
 mod illustrer;
@@ -509,17 +511,8 @@ fn ecrire(chemin: &Path, octets: &[u8], ecraser: bool) -> Result<(), Echec> {
         .expect("un chemin absolu à venir a un nom")
         .to_string_lossy();
     let provisoire = chemin.with_file_name(format!(".{nom}.ccraft-{}", std::process::id()));
-    let resultat = (|| {
-        let mut fichier = fs::File::create(&provisoire)?;
-        fichier.write_all(octets)?;
-        fichier.sync_all()?;
-        fs::rename(&provisoire, chemin)
-    })();
-    if let Err(e) = resultat {
-        let _ = fs::remove_file(&provisoire);
-        return Err(Echec::Refus(format!("{} : {e}", chemin.display())));
-    }
-    Ok(())
+    disque::poser(&provisoire, chemin, octets)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))
 }
 
 /// Le chemin de `cible` vu depuis le dossier `depuis`, séparé par des `/` — la forme que
@@ -1564,11 +1557,9 @@ fn ecrire_le_dossier(dossier: &Path, fichiers: &[(&str, &[u8])]) -> Result<(), E
     fs::create_dir(&provisoire).map_err(|e| Echec::Refus(e.to_string()))?;
     let resultat = (|| {
         for (nom, octets) in fichiers {
-            let mut fichier = fs::File::create(provisoire.join(nom))?;
-            fichier.write_all(octets)?;
-            fichier.sync_all()?;
+            disque::ecrire(&provisoire.join(nom), octets)?;
         }
-        fs::rename(&provisoire, dossier)
+        disque::renommer(&provisoire, dossier)
     })();
     if let Err(e) = resultat {
         let _ = fs::remove_dir_all(&provisoire);

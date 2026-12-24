@@ -103,7 +103,7 @@ fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     let mut options = fs::OpenOptions::new();
     priver(&mut options);
     let mut f = options.write(true).create_new(true).open(&tmp)?;
-    let fin = f.write_all(s).and_then(|_| f.sync_all());
+    let fin = f.write_all(s).and_then(|_| crate::disque::forcer(&f));
     drop(f);
     let fin = fin.and_then(|_| fs::rename(&tmp, p));
     if fin.is_err() {

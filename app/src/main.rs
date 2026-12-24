@@ -45,6 +45,7 @@ mod copie;
 mod defilement;
 mod dialogues;
 mod diffusion;
+#[path = "../../commun/disque.rs"]
 mod disque;
 mod epingle;
 mod extraction;
