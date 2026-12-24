@@ -85,5 +85,6 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0079](0079-recette.md) | Mesurer sur deux vues figées et indépendantes du bureau | retenu pour essai | 2026-12-21 |
 | [0080](0080-un-arret-imprevu-s-ecrit-sur-la-machine-et-l-application-se.md) | Un arrêt imprévu s'écrit sur la machine et l'application se relance | proposé | 2026-12-24 |
 | [0081](0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md) | Le lanceur d'ArtCraft reçoit ses propres paquets, refaits de ceux de GitLab | proposé | 2026-12-24 |
+| [0082](0082-les-modeles-d-un-projet-se-rangent-a-cote-du-registre-au-f.md) | Les modèles d'un projet se rangent à côté du registre, au format du Studio | proposé | 2026-12-24 |
 
-<!-- Dernier numéro attribué : 81 -->
+<!-- Dernier numéro attribué : 82 -->
