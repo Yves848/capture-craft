@@ -398,7 +398,6 @@ impl Verification {
                     .inner_margin(Margin::symmetric(16, 10)),
             )
             .show(ui, |ui| {
-                ui.visuals_mut().selection.stroke.color = j.texte;
                 ui.horizontal_wrapped(|ui| {
                     if composants::bouton_secondaire(ui, t.retour).clicked() {
                         action = Some(Action::Retour);

@@ -607,7 +607,6 @@ impl Atelier {
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage, lot: bool) -> Option<Issue> {
         self.prise.prive |= c.profils().confidentiel();
         self.recevoir();
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
         let t = &tr().illustration;
         let j = apparence::jetons();
         let mut issue = None;

@@ -450,7 +450,11 @@ impl Atelier {
                         (tr().commun.decimal)((temps.min(total) * 10.).round() / 10.),
                         s.programme.secondes
                     ));
-                    ui.add(egui::ProgressBar::new((temps / total).min(1.)).desired_height(8.));
+                    ui.add(
+                        egui::ProgressBar::new((temps / total).min(1.))
+                            .fill(crate::apparence::jetons().accent)
+                            .desired_height(8.),
+                    );
                 });
             }
             ui.horizontal_wrapped(|ui| {

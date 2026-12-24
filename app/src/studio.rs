@@ -438,7 +438,6 @@ impl Atelier {
     }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         let t = &tr().studio;
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
         self.prive |= c.profils().confidentiel();
         self.suivre(ui, c);
         if self.export.is_some() || self.lot.is_some() {

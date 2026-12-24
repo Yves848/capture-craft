@@ -421,7 +421,6 @@ impl Session {
         let ctx = ui.ctx().clone();
         let t = &tr().defilement;
         self.prive |= c.profils().confidentiel();
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
         if let Some(pages) = &mut self.pages {
             if !pages.afficher(ui, c)
                 && let Some(p) = pages.recuperer()

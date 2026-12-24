@@ -611,7 +611,8 @@ fn visuels(j: &Jetons, m: &Mesures) -> Visuals {
     v.hyperlink_color = j.accent;
     v.error_fg_color = j.erreur;
     v.selection.bg_fill = j.accent.gamma_multiply(0.55);
-    v.selection.stroke = Stroke::new(1.0, j.accent);
+    // egui écrit le choix courant et le texte sélectionné dans la couleur de ce trait.
+    v.selection.stroke = Stroke::new(1.0, j.texte);
     v.text_cursor.stroke = Stroke::new(
         if m.dialogue == Dialogue::Contenu {
             1.0
@@ -783,6 +784,21 @@ mod tests {
             .map(|(nom, encre, fond, _)| format!("{nom} : {:.2}:1", contraste(encre, fond)))
             .collect();
         assert!(echecs.is_empty(), "{}", echecs.join("\n"));
+    }
+
+    /// Le choix courant d'une liste et le texte sélectionné d'un champ se lisent. Un menu ouvert ne
+    /// reçoit que le style de l'application, pas celui de la fenêtre qui l'ouvre.
+    #[test]
+    fn ce_qui_est_choisi_se_lit() {
+        let ctx = egui::Context::default();
+        installer(&ctx);
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let v = &ui.visuals().selection;
+            for dessous in [jetons().fenetre, jetons().chrome, jetons().champ] {
+                let lu = contraste(v.stroke.color, pose_sur(dessous, v.bg_fill));
+                assert!(lu >= 4.5, "choisi : {lu:.2}:1");
+            }
+        });
     }
 
     /// Toute l'application est de nuit, même sous un système au thème clair (issue #89, ADR

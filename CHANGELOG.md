@@ -108,6 +108,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   (#27).
 - En français, un nombre se tape avec une virgule dans chaque champ : « 1,5 » était ignoré
   sans un mot. L’écran l’écrit de la même façon (#225).
+- Le choix courant d’une liste et le texte sélectionné dans un champ se lisent : ils
+  étaient écrits en bleu sur bleu (#119, #124).
 - `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
   `studio` (#142).
 

@@ -374,8 +374,6 @@ impl Atelier {
     }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         let t = &tr().maquette;
-        let j = apparence::jetons();
-        ui.visuals_mut().selection.stroke.color = j.sur_accent;
         self.prive |= c.profils().confidentiel();
         if let Some(a) = &mut self.relecture {
             if !a.afficher(ui, c) {

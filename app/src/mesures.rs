@@ -544,7 +544,6 @@ impl Inspecteur {
         self.suivre(ui, c);
         let t = &tr().mesures;
         let mut fin = None;
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);
             for (vue, nom) in [
