@@ -55,7 +55,7 @@ lancées dans un espace sans réseau. Les fichiers ont été créés normalement
 l’application, et la commande y a préparé son lot.
 
 **L’interface et le guide dans les deux langues.** Le parcours complet a été fait en français
-vers Jira et en anglais vers GitHub, de la bibliothèque à **Copier le texte**. La fiche
+vers Jira et en anglais vers GitHub, de la bibliothèque à la création des fichiers. La fiche
 « Joindre une preuve à un ticket » existe dans les deux langues.
 
 ## Les trois systèmes
@@ -76,7 +76,8 @@ La même demande, `essai/capture.json` vers Jira avec la description
 
 ## Les limites
 
-- Aucun brouillon n’a été collé dans un vrai ticket Jira. Le rendu vient du moteur de
+- Aucun brouillon n’a été collé dans un vrai ticket Jira, ni en mode **Texte** ni en mode
+  visuel. Le conseil du manuel vient du fonctionnement connu de l’éditeur. Le rendu vient du moteur de
   Jira 9.12, sans ses macros ni ses extensions. Le nouvel éditeur de Jira Cloud n’a pas été
   essayé : il peut laisser la notation wiki telle quelle.
 - La référence à l’image est locale. Sur GitLab et GitHub, remplace-la par le lien donné après
