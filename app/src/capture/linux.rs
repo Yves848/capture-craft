@@ -334,13 +334,14 @@ pub(super) fn bouton() -> Option<([f64; 2], bool)> {
     None
 }
 
-pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<(ImageRvba, Option<f64>), String> {
     if cible.id.is_empty() || cible.id.starts_with('-') {
         return Err(tr().procedure.hors_perimetre.into());
     }
     let mut grim = Command::new("grim");
     grim.args(["-t", "ppm", "-T", &cible.id, "-"]);
-    image_d_une_fenetre(&mut grim, DELAI_D_UNE_FENETRE)
+    let image = image_d_une_fenetre(&mut grim, DELAI_D_UNE_FENETRE)?;
+    Ok((image, hyprland::echelle_de_la_fenetre(cible.cadre)))
 }
 
 fn image_d_une_fenetre(grim: &mut Command, delai: Duration) -> Result<ImageRvba, String> {

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod actions;
 #[cfg(test)]
-mod essais;
+pub(super) mod essais;
 mod essais_suivi;
 mod requete;
 mod saisie;

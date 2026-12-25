@@ -456,6 +456,44 @@ pub fn montrer_l_accueil(oui: bool) -> bool {
     }
 }
 
+/// Montre l'accueil devant tout, à côté de `zone`, dans le repère des écrans, là où egui ne le
+/// peut pas ; rend la place où le tenir. Rien ailleurs : c'est à egui de le faire.
+pub fn montrer_l_accueil_a_cote(zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        use crate::capture::nos_fenetres::ACCUEIL;
+        return crate::linux::hyprland::montrer_a_cote(ACCUEIL, zone, taille);
+    }
+    let _ = (zone, taille);
+    None
+}
+
+/// Où ouvrir une fenêtre de cette `taille` à côté de `zone`, là où l'application la place.
+pub fn place_a_cote(zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        return crate::linux::hyprland::a_cote(zone, taille);
+    }
+    let _ = (zone, taille);
+    None
+}
+
+/// L'accueil n'a plus à rester devant.
+pub fn ne_plus_tenir_l_accueil_devant() {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::tenir_devant(crate::capture::nos_fenetres::ACCUEIL, false);
+}
+
+/// Amène notre fenêtre `id` là où l'on est, et lui donne le clavier : sous Hyprland, une fenêtre
+/// restée sur un autre espace n'en vient pas d'elle-même.
+pub fn amener(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) {
+    #[cfg(target_os = "linux")]
+    if let Some(titre) = ctx.input(|i| i.raw.viewports.get(&id).and_then(|v| v.title.clone())) {
+        crate::linux::hyprland::amener(&titre);
+    }
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Focus);
+}
+
 /// Écarte notre fenêtre `id` avant une prise demandée depuis elle, et dit combien de temps
 /// attendre de plus que ce qu'on laisse à toute fenêtre pour disparaître. À défaire par
 /// [`ramener`], quoi qu'il arrive de la prise.

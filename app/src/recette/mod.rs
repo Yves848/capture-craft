@@ -28,7 +28,7 @@ use std::sync::{Arc, mpsc};
 
 pub fn prendre(cible: Cible) -> Result<Prise, String> {
     let erreur = || tr().recette.limite.to_owned();
-    let actuelle = atelier::suivre(&cible, &ciblee::lister()).ok_or_else(erreur)?;
+    let actuelle = ciblee::suivre(&cible, &ciblee::lister()).ok_or_else(erreur)?;
     if actuelle.cadre[2..] != cible.cadre[2..] {
         return Err(erreur());
     }

@@ -288,6 +288,7 @@ pub(super) struct Lecteur {
     sauvegarde: Option<PathBuf>,
     pause: bool,
     reduit: bool,
+    suivi: crate::plateforme::Suivi,
     devant: bool,
     message: Option<&'static str>,
     controle: Controle,
@@ -339,6 +340,7 @@ impl Lecteur {
             sauvegarde,
             pause,
             reduit: false,
+            suivi: Default::default(),
             devant: true,
             message,
             controle: Default::default(),
@@ -377,12 +379,6 @@ impl Lecteur {
                 .clicked()
             {
                 self.reduit = !self.reduit;
-                ui.ctx()
-                    .send_viewport_cmd(egui::ViewportCommand::InnerSize(if self.reduit {
-                        Vec2::new(385., 146.)
-                    } else {
-                        Vec2::new(440., 670.)
-                    }));
             }
             ui.checkbox(&mut self.devant, t.devant);
         });
@@ -603,10 +599,19 @@ impl Dialogue {
         if self.atelier.prive {
             return false;
         }
+        let titre = tr().lecture_guide.lire;
+        let taille = if lecteur.reduit {
+            [385., 146.]
+        } else {
+            [440., 670.]
+        };
+        if crate::plateforme::tenir_la_taille(titre, taille.map(f64::from), &mut lecteur.suivi) {
+            ctx.request_repaint();
+        }
         let continuer = ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("lecture-guide"),
-            crate::plateforme::panneau(tr().lecture_guide.lire, lecteur.devant)
-                .with_inner_size([440., 670.])
+            crate::plateforme::panneau(titre, lecteur.devant)
+                .with_inner_size(taille)
                 .with_min_inner_size([300., 120.]),
             |ui, _| {
                 egui::CentralPanel::default()

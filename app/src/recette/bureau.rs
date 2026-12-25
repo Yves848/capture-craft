@@ -285,6 +285,8 @@ impl Atelier {
                 }
             });
         if let Some(cible) = e.bureau.cible.clone() {
+            // Glissée à la main, elle a changé de décalage.
+            self.bureau.decalage = e.bureau.decalage;
             let mut placer = false;
             ui.horizontal_wrapped(|ui| {
                 for (prefixe, d) in crate::textes::AXES_RECETTE

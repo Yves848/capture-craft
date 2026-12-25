@@ -1,3 +1,4 @@
+#![cfg(test)]
 use super::*;
 use crate::composants::banc::Fenetre;
 use std::fs;
@@ -198,4 +199,94 @@ fn une_liste_vide_dit_pourquoi_quand_la_capture_est_refusee() {
         cadre: [0., 0., 10., 10.],
     };
     assert_eq!(Atelier::constat(&[fenetre], None), "");
+}
+
+/// Fermer la bibliothèque perdait une série de prises sans un mot.
+#[test]
+fn fermer_retient_une_fois_une_serie_dont_rien_n_est_sorti() {
+    let (d, c, mut a) = Essai::de("retenue");
+    assert!(!a.retenir(), "la simulation n'est à personne");
+    let mut a2 = Atelier::avec_des_prises(&c);
+    assert!(a2.retenir());
+    assert!(!a2.retenir(), "la redemande abandonne");
+    // Une vue exportée : la série a servi.
+    let mut a3 = Atelier::avec_des_prises(&c);
+    a3.sortir(&c, Sortie::Png, &d.0.join("vue.png"));
+    assert_eq!(a3.message, tr().instant.succes);
+    assert!(!a3.retenir());
+    // Une règle enregistrée ne garde aucune prise.
+    let mut a4 = Atelier::avec_des_prises(&c);
+    a4.regle.zone = Some(cadre(&a4.film.vues()[0].image));
+    a4.sortir(&c, Sortie::Regle, &d.0.join("regle.json"));
+    assert_eq!(a4.message, tr().instant.succes);
+    assert!(a4.retenir());
+    a = a4;
+    // Une autre série n'a rien d'exporté.
+    a.retenue.sortie = true;
+    let film = a.film.clone();
+    a.remplacer(film, 0);
+    assert!(a.retenir());
+}
+
+/// Des prises en cours s'arrêtent, et se relisent, au lieu de disparaître.
+#[test]
+fn fermer_pendant_les_prises_les_arrete_et_les_garde() {
+    let (_d, c, _) = Essai::de("prises-en-cours");
+    let mut a = Atelier::avec_des_prises(&c);
+    a.session = Some(Session::nouvelle(Programme::default()));
+    assert!(a.retenir());
+    assert!(
+        a.session.is_none(),
+        "les prises continuent derrière la question"
+    );
+    assert_eq!(a.film.nombre(), 2);
+    assert!(a.onglet == Onglet::Film);
+}
+
+#[test]
+fn fermer_et_effacer_une_serie_se_confirme() {
+    let (_d, c, _) = Essai::de("effacer");
+    let t = &tr().instant;
+    let mut a = Atelier::avec_des_prises(&c);
+    let mut f = Fenetre::nouvelle();
+    let mut ouvert = true;
+    f.cliquer(t.abandon, |ui| ouvert &= a.afficher(ui, &c));
+    assert!(ouvert && f.affiche(t.a_perdre), "la série part sans un mot");
+    f.cliquer(tr().direct.rester, |ui| ouvert &= a.afficher(ui, &c));
+    assert!(ouvert && !f.affiche(t.a_perdre));
+    f.cliquer(t.abandon, |ui| ouvert &= a.afficher(ui, &c));
+    f.cliquer(t.abandon, |ui| ouvert &= a.afficher(ui, &c));
+    assert!(!ouvert);
+}
+
+/// 237.2, le même défaut pour une série : la fenêtre a bougé entre le choix et le départ.
+#[test]
+fn une_serie_part_de_la_place_actuelle_de_la_fenetre() {
+    let fenetre = |x| Cible {
+        id: "4".into(),
+        pid: 41,
+        application: "suivi".into(),
+        titre: "Colis".into(),
+        cadre: [x, 0., 640., 400.],
+    };
+    let mut a = Atelier::nouveau(&Partage::depuis(Err(String::new())));
+    a.cible = Some(fenetre(0.));
+    a.retrouver(&[fenetre(700.)]);
+    assert_eq!(a.cible, Some(fenetre(700.)));
+    // Introuvable : la prise le dira.
+    a.retrouver(&[]);
+    assert_eq!(a.cible, Some(fenetre(700.)));
+}
+
+/// 96.5 : l'image de dimensions impaires se posait sur un demi-pixel.
+#[test]
+fn a_100_pour_cent_une_vue_est_nette_quelle_que_soit_la_fenetre() {
+    let (_d, c, mut a) = Essai::de("nette");
+    a.vue.zoom = 1.;
+    let mut f = Fenetre::nouvelle();
+    for plus in [0., 1.] {
+        f.taille = Vec2::new(1280. + plus, 900. + plus);
+        f.reposer(|ui| a.afficher(ui, &c));
+        assert!(f.montre_nette(Vec2::new(800., 278.)), "fenêtre + {plus}");
+    }
 }

@@ -32,6 +32,7 @@ la déplacer. La commande de déverrouillage de l’accueil reste accessible.
 
 **Actualiser les fenêtres** propose les cibles disponibles sur macOS,
 Windows et Hyprland. Choisis-en une, puis ajuste la position de l’épingle.
+L’ajustement reste quand la fenêtre se déplace ensuite.
 Le suivi consulte la liste des fenêtres. Il suspend l’épingle si la cible
 disparaît, change de taille, de titre ou de densité. Sélectionne à nouveau
 la fenêtre après avoir vérifié son identité. Si le bureau ne permet pas

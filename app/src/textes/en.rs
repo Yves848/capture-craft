@@ -214,6 +214,22 @@ pub static TEXTES: Textes = Textes {
         retirer: "Remove last mask",
         perdu: "Presentation paused. Check the window and masks before resuming.",
         quitter: "Close and clear",
+        a_perdre: |etapes, demo| {
+            let mut dit = match etapes {
+                0 => String::new(),
+                1 => "One step is not saved: “Create draft” keeps it.".into(),
+                n => format!("{n} steps are not saved: “Create draft” keeps them."),
+            };
+            if demo {
+                if !dit.is_empty() {
+                    dit.push(' ');
+                }
+                dit.push_str("The demo is not exported: start with “Open in Short demo”.");
+            }
+            dit
+        },
+        rester: "Continue",
+        fermer_la_palette: "Close the toolbar",
         autre: "Change source",
         palette: "Floating toolbar",
         ranger: "Collapse",
@@ -525,6 +541,7 @@ pub static TEXTES: Textes = Textes {
         confidentiel: "Sequence capture is unavailable in the Confidential profile.",
         retour: "Library",
         abandon: "Close and clear",
+        a_perdre: "This series is not exported. Keep a frame, the sequence or the demo before closing.",
         indicateur: "Capture stops if the window can no longer be identified or seen.",
 
         temps: "Time since start",
@@ -1810,6 +1827,7 @@ pub static TEXTES: Textes = Textes {
             "" => "Hyprland already uses it for something else".into(),
             par => format!("Hyprland already uses it for “{par}”"),
         },
+        deja_ouverte: "Capture-Craft is already open, and the other one answers",
         reglage_hyprland: "To give it to Capture-Craft: add the line hl.unbind(\"PRINT\") to \
                            ~/.config/hypr/bindings.lua",
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys isn't a dictionary",
@@ -2429,6 +2447,8 @@ pub static TEXTES: Textes = Textes {
         a_verifier: "View to check, outlined on the map.",
         bloc_droite: "The right break cuts through content. Check the neighbouring page.",
         panneau_devant: "The Capture-Craft panel covers the drawn area. Move it aside, then resume.",
+        derangee: "The window moved, or another one covers it. Clear it, then click “Resume”.",
+        autre_fenetre: "The window changed size or title, or was closed. Put it back as it was, or abandon and draw the area again.",
         mesures: |l, h, mpx, mio| {
             format!("{l} × {h} px · Image {mpx} / 32 MP · Memory {mio} / 192 MiB")
         },

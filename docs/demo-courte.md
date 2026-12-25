@@ -46,6 +46,7 @@ Ce que tu saisis peut néanmoins être lisible à l’écran.
 Le panneau indique la progression, les prises et la mémoire consommée.
 **Pause** suspend le décompte et **Reprendre** le poursuit. **Arrêter et
 relire** conserve la partie déjà enregistrée. **Tout effacer** l’abandonne.
+Fermer la bibliothèque avant d’avoir exporté te le rappelle une fois.
 La perte de la fenêtre interrompt les prises. Le profil Confidentiel exclut
 cet atelier.
 

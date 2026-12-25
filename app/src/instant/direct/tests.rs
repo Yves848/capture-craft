@@ -1,3 +1,4 @@
+#![cfg(test)]
 use super::*;
 use crate::composants::banc::Fenetre;
 use std::fs;
@@ -292,4 +293,137 @@ fn les_choix_actifs_se_lisent() {
     p.revue = Some(0);
     f.passe(vec![], |ui| p.afficher(ui, &c));
     assert_eq!(f.texte("1").couleur, lisible);
+}
+
+/// Critères 228.2 et 237.2 : la croix de la palette effaçait la présentation et ses étapes.
+#[test]
+fn la_croix_de_la_palette_ne_ferme_que_la_palette() {
+    let (_d, c, mut p) = essai("croix");
+    p.garder().unwrap();
+    p.palette = true;
+    let mut f = Fenetre::nouvelle();
+    f.reposer(|ui| p.afficher(ui, &c));
+    // La croix suit « Rattacher », le dernier peint : la palette passe au-dessus.
+    let voisin = f.textes.iter().rfind(|t| t.texte == tr().direct.ancrer);
+    let croix = voisin.unwrap().place.right_center() + egui::vec2(28., 0.);
+    f.cliquer_a(croix, |ui| {
+        assert!(
+            matches!(p.afficher(ui, &c), Suite::Attendre),
+            "la session se ferme"
+        );
+    });
+    assert!(!p.palette, "la croix a été manquée");
+    assert_eq!(p.etapes.len(), 1);
+}
+
+/// Fermer retient une fois les étapes qu'aucun brouillon ne porte, et une démo pas encore
+/// ouverte ; la diffusion s'arrête à chaque demande.
+#[test]
+fn fermer_retient_une_fois_ce_que_rien_ne_garde() {
+    let (_d, c, mut p) = essai("retenue");
+    assert!(!p.retenir(), "rien à perdre");
+    p.garder().unwrap();
+    let diffuser = |p: &mut Presentation| {
+        p.revue = None;
+        p.apercu();
+        p.verifie = true;
+        p.montrer(&c);
+        assert!(p.direct);
+    };
+    diffuser(&mut p);
+    assert!(p.retenir(), "une étape se perdrait");
+    assert!(!p.direct, "le public voit encore la source");
+    diffuser(&mut p);
+    assert!(!p.retenir(), "la redemande abandonne");
+    assert!(!p.direct);
+    // Écrites, elles ne retiennent plus ; corrigées ou suivies d'une autre, elles recommencent.
+    p.guide(&c).unwrap();
+    assert!(!p.retenir());
+    p.etapes[0].legende = "Relance l’envoi".into();
+    assert!(p.retenir());
+    p.guide(&c).unwrap();
+    tracer(&mut p.etapes[0], &mut p.stylet, Mode::Fleche);
+    assert!(p.retenir());
+    p.guide(&c).unwrap();
+    p.enregistrement.debut = Some(0);
+    let image = p.source.as_ref().unwrap().base.clone();
+    p.enregistrement.ajouter(100, image).unwrap();
+    assert!(p.retenir(), "la démo se perdrait");
+    assert!(p.enregistrement.debut.is_none());
+}
+
+#[test]
+fn fermer_et_effacer_se_confirme_s_il_y_a_de_quoi_perdre() {
+    let (_d, c, mut p) = essai("effacer");
+    let t = &tr().direct;
+    let mut f = Fenetre::nouvelle();
+    p.garder().unwrap();
+    p.verifie = true;
+    p.montrer(&c);
+    p.fenetre_public = false;
+    let mut fini = false;
+    let mut passe = |ui: &mut egui::Ui, p: &mut Presentation| {
+        fini |= matches!(p.afficher(ui, &c), Suite::Fermer);
+        fini
+    };
+    // La première image montrée change l'en-tête, et la place du bouton.
+    for _ in 0..3 {
+        f.passe(vec![], |ui| passe(ui, &mut p));
+    }
+    f.cliquer(t.quitter, |ui| passe(ui, &mut p));
+    assert!(!p.direct, "le public attend, quelle que soit la réponse");
+    assert!(f.affiche(&(t.a_perdre)(1, false)));
+    f.cliquer(t.rester, |ui| passe(ui, &mut p));
+    assert!(!f.affiche(&(t.a_perdre)(1, false)) && p.etapes.len() == 1);
+    f.cliquer(t.quitter, |ui| passe(ui, &mut p));
+    f.passe(vec![], |ui| {
+        assert!(!passe(ui, &mut p), "sans réponse, rien ne se ferme")
+    });
+    f.cliquer_le(1, t.quitter, |ui| passe(ui, &mut p));
+    assert!(fini);
+}
+
+/// 228.2 : Hyprland range une fenêtre qu'il ne reconnaît pas au nom de l'application : celle du
+/// public prenait la moitié de l'écran, et la source se redimensionnait.
+#[test]
+fn la_fenetre_du_public_se_reconnait() {
+    let f = interface::fenetre_du_public();
+    assert_eq!(f.title.as_deref(), Some(tr().direct.public));
+    assert_eq!(f.app_id.as_deref(), Some(crate::plateforme::APPLICATION));
+}
+
+fn fenetre_a(titre: &str, x: f64) -> Cible {
+    Cible {
+        id: "4".into(),
+        pid: 41,
+        application: "suivi".into(),
+        titre: titre.into(),
+        cadre: [x, 0., 640., 400.],
+    }
+}
+
+/// 237.2 : la source déplacée se choisissait de nouveau dans l'ancienne liste, à son ancienne
+/// place : le même refus revenait tant qu'on n'avait pas cliqué sur « Actualiser ».
+#[test]
+fn choisir_une_fenetre_deplacee_la_prend_ou_elle_est() {
+    let c = Partage::depuis(Err(String::new()));
+    let mut p = Presentation::nouvelle(&c);
+    p.fenetres = vec![fenetre_a("Colis", 0.)];
+    let ici = vec![fenetre_a("Colis", 700.)];
+    p.prendre_pour_source(&fenetre_a("Colis", 0.), ici.clone());
+    assert_eq!(p.cible, Some(ici[0].clone()));
+    assert_eq!(p.fenetres, ici);
+}
+
+/// 237.2 : la fenêtre n'est plus la même : la liste montre ce qui est ouvert maintenant, et le
+/// message y renvoie.
+#[test]
+fn choisir_une_fenetre_partie_montre_celles_qui_restent() {
+    let c = Partage::depuis(Err(String::new()));
+    let mut p = Presentation::nouvelle(&c);
+    let ici = vec![fenetre_a("Boutique", 0.)];
+    p.prendre_pour_source(&fenetre_a("Colis", 0.), ici.clone());
+    assert_eq!((&p.cible, p.prise.is_none()), (&None, true));
+    assert_eq!(p.fenetres, ici);
+    assert_eq!(p.message, tr().instant.perdu);
 }

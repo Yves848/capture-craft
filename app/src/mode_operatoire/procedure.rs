@@ -271,7 +271,7 @@ fn photographier(cible: Cible, attendue: Weak<()>) -> Receiver<Result<ImageRvba,
         let _tour = TOUR.lock().unwrap_or_else(PoisonError::into_inner);
         // La session s'est arrêtée entre-temps : plus rien ne se photographie.
         if attendue.upgrade().is_some() {
-            let _ = tx.send(ciblee::prise_a_annoter(&cible));
+            let _ = tx.send(ciblee::prise(&cible));
         }
     });
     pixels
@@ -670,7 +670,7 @@ impl Session {
                                 }
                             }
                             if choisie && ui.button(t.prendre).clicked() {
-                                match ciblee::prise_a_annoter(f) {
+                                match ciblee::prise(f) {
                                     Ok(image) => {
                                         self.manuelle = Some(Arc::new(image));
                                         self.message = None;

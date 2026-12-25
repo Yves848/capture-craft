@@ -81,6 +81,12 @@ struct Travail {
     /// La vue attendait depuis un saut : elle se retente après chaque ajout.
     mise_de_cote: bool,
 }
+/// Un geste fait pendant une vue ou un raccord, qui ne peut rien avant leur fin.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Demande {
+    Ouvrir,
+    Reprendre,
+}
 pub struct Session {
     cible: Cible,
     zone: [f64; 4],
@@ -122,6 +128,7 @@ pub struct Session {
     vise: Option<Vec2>,
     detail: Option<(RectPx, egui::TextureHandle)>,
     desaccord: Option<Desaccord>,
+    demande: Option<Demande>,
 }
 impl Session {
     pub fn nouvelle(
@@ -167,9 +174,11 @@ impl Session {
             vise: None,
             detail: None,
             desaccord: None,
+            demande: None,
         }
     }
     pub fn suspendre(&mut self) {
+        self.demande = None;
         self.actif = false;
         self.piloter = false;
         self.paire = None;
@@ -440,10 +449,12 @@ impl Session {
                     self.capture = None;
                     match r {
                         Ok(image) => self.recue(ctx, image),
-                        Err(e) => {
+                        Err(e) if self.actif => {
                             self.suspendre();
                             self.message = e;
                         }
+                        // Partie avant la pause : son résultat ne compte plus.
+                        Err(_) => {}
                     }
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -611,6 +622,7 @@ impl Session {
             return None;
         }
         let occupe = self.capture.is_some() || self.calcul.is_some();
+        let demande = self.demande.take_if(|_| !occupe);
         let mut fermer = false;
         let mut terminer = false;
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -623,16 +635,19 @@ impl Session {
                     self.suspendre()
                 }
             } else if ui
-                .add_enabled(
-                    !occupe,
-                    egui::Button::new(if self.carte.is_some() {
-                        t.reprendre
-                    } else {
-                        t.depart
-                    }),
-                )
+                .button(if self.carte.is_some() {
+                    t.reprendre
+                } else {
+                    t.depart
+                })
                 .clicked()
             {
+                if occupe {
+                    self.demande = Some(Demande::Reprendre);
+                } else {
+                    self.demarrer(&ctx);
+                }
+            } else if demande == Some(Demande::Reprendre) {
                 self.demarrer(&ctx);
             }
             fermer = ui.button(t.abandon).clicked();
@@ -646,7 +661,7 @@ impl Session {
                 ui,
                 None,
                 t.terminer,
-                !occupe && refus.is_none(),
+                refus.is_none(),
                 None,
                 refus,
             );
@@ -671,7 +686,10 @@ impl Session {
                 return None;
             }
         }
-        if terminer {
+        if terminer && occupe {
+            self.suspendre();
+            self.demande = Some(Demande::Ouvrir);
+        } else if refus.is_none() && (terminer || demande == Some(Demande::Ouvrir)) {
             self.suspendre();
             return Some(self.terminer().map(Some));
         }
@@ -680,8 +698,28 @@ impl Session {
         egui::ScrollArea::vertical().show(ui, |ui| self.suivi(ui, &ctx, occupe));
         None
     }
+    /// Suit la fenêtre visée là où elle est maintenant, et la zone avec elle. Rend faux si ce
+    /// n'est plus la même.
+    fn retrouver(&mut self, pile: &[Cible]) -> bool {
+        let Some(ici) = ciblee::suivre(&self.cible, pile) else {
+            return false;
+        };
+        let [x, y, l, h] = self.cible.cadre;
+        if ici.cadre[2..] != [l, h] {
+            return false;
+        }
+        self.zone[0] += ici.cadre[0] - x;
+        self.zone[1] += ici.cadre[1] - y;
+        self.cible = ici;
+        true
+    }
     /// Lance la prise, ou la reprend.
     fn demarrer(&mut self, ctx: &egui::Context) {
+        let pile = ciblee::lister();
+        if !pile.is_empty() && !self.retrouver(&pile) {
+            self.message = tr().defilement.autre_fenetre.into();
+            return;
+        }
         // La prise continue sur l'assemblage entier.
         self.limiter(ctx, false);
         self.actif = true;

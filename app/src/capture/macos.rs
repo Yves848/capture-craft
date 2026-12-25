@@ -452,9 +452,11 @@ fn filtre_cible(cible: &super::ciblee::Cible) -> Result<Retained<SCContentFilter
     };
     Ok(filtre)
 }
-pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<(ImageRvba, Option<f64>), String> {
     let filtre = filtre_cible(cible)?;
-    image_du_filtre(&filtre, true).0
+    let echelle = unsafe { SCShareableContent::infoForFilter(&filtre).pointPixelScale() };
+    let image = image_du_filtre(&filtre, true).0?;
+    Ok((image, Some(f64::from(echelle))))
 }
 pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
     let filtre = filtre_cible(cible).ok()?;

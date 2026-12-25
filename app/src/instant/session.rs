@@ -199,8 +199,17 @@ impl Session {
 }
 
 impl Atelier {
+    /// Suit la fenêtre choisie là où elle est maintenant : la liste a pu vieillir.
+    pub(super) fn retrouver(&mut self, pile: &[Cible]) {
+        if let Some(c) = &mut self.cible
+            && let Some(ici) = ciblee::suivre(c, pile)
+        {
+            *c = ici;
+        }
+    }
     pub(super) fn demarrer(&mut self) -> Resultat<()> {
         let t = &tr().instant;
+        self.retrouver(&ciblee::lister());
         if self.cible.is_none() {
             return Err(t.vide.into());
         }
@@ -521,50 +530,56 @@ impl Atelier {
             }
         }
         if arreter {
-            let session = self.session.take().unwrap();
-            let evenement = session.evenement.and_then(|ms| self.film.index(ms));
-            let apres = evenement
-                .filter(|_| session.detecteur.cible_quittee())
-                .and_then(|n| self.film.vues().len().checked_sub(1).filter(|k| *k > n));
-            let i = evenement.unwrap_or_else(|| self.film.vues().len().saturating_sub(1));
-            self.dimensions = self
-                .film
-                .vues()
-                .front()
-                .map(|v| taille(&v.image))
-                .or(self.dimensions);
-            self.choisir(i);
-            if let Some(k) = apres {
-                self.sequence[2] = Some(k)
-            }
-            self.evenements = evenement.into_iter().collect();
-            if session.zone.is_some() {
-                self.cible = None
-            }
-            if session.programme.mode == Mode::Demo && self.film.nombre() > 0 {
-                self.gestes = session.gestes;
-                let ecoule = session
-                    .pause
-                    .unwrap_or_else(Instant::now)
-                    .saturating_duration_since(session.depart)
-                    .as_millis() as u64;
-                self.fin_demo = Some(ecoule.min(session.programme.secondes * 1000));
-                if self.film.vues().len() >= 3 {
-                    self.choisir(self.film.vues().len() / 2)
-                }
-                self.onglet = Onglet::Demo;
-                ctx.request_repaint();
-                return;
-            }
-            self.onglet = if self.film.nombre() > 0 {
-                Onglet::Film
-            } else {
-                Onglet::Prise
-            };
+            self.relire();
             ctx.request_repaint();
         } else {
             ctx.request_repaint_after(Duration::from_millis(32))
         }
+    }
+
+    /// Les prises s'arrêtent : la série s'ouvre sur l'événement, ou sur la dernière vue.
+    pub(super) fn relire(&mut self) {
+        let Some(session) = self.session.take() else {
+            return;
+        };
+        let evenement = session.evenement.and_then(|ms| self.film.index(ms));
+        let apres = evenement
+            .filter(|_| session.detecteur.cible_quittee())
+            .and_then(|n| self.film.vues().len().checked_sub(1).filter(|k| *k > n));
+        let i = evenement.unwrap_or_else(|| self.film.vues().len().saturating_sub(1));
+        self.dimensions = self
+            .film
+            .vues()
+            .front()
+            .map(|v| taille(&v.image))
+            .or(self.dimensions);
+        self.choisir(i);
+        if let Some(k) = apres {
+            self.sequence[2] = Some(k)
+        }
+        self.evenements = evenement.into_iter().collect();
+        if session.zone.is_some() {
+            self.cible = None
+        }
+        if session.programme.mode == Mode::Demo && self.film.nombre() > 0 {
+            self.gestes = session.gestes;
+            let ecoule = session
+                .pause
+                .unwrap_or_else(Instant::now)
+                .saturating_duration_since(session.depart)
+                .as_millis() as u64;
+            self.fin_demo = Some(ecoule.min(session.programme.secondes * 1000));
+            if self.film.vues().len() >= 3 {
+                self.choisir(self.film.vues().len() / 2)
+            }
+            self.onglet = Onglet::Demo;
+            return;
+        }
+        self.onglet = if self.film.nombre() > 0 {
+            Onglet::Film
+        } else {
+            Onglet::Prise
+        };
     }
 }
 

@@ -1327,6 +1327,14 @@ pub fn fixe<R>(ui: &mut Ui, nom: &str, contenu: impl FnOnce(&mut Ui) -> R) -> R 
         .inner
 }
 
+/// Où poser une image au milieu de `cadre`, son coin sur un pixel de l'écran : au milieu exact,
+/// une image de dimensions impaires tombe entre deux pixels, et paraît floue à 100 %.
+pub fn au_milieu(cadre: egui::Rect, taille: egui::Vec2, pixels_par_point: f32) -> egui::Rect {
+    use egui::emath::GuiRounding as _;
+    let coin = cadre.center() - taille / 2.0;
+    egui::Rect::from_min_size(coin.round_to_pixels(pixels_par_point), taille)
+}
+
 /// Une fenêtre simulée, pour les tests qui cliquent et tapent.
 #[cfg(test)]
 pub mod banc {
@@ -1345,6 +1353,8 @@ pub mod banc {
         ctx: egui::Context,
         /// Les textes de la dernière passe, et leur place.
         pub textes: Vec<Texte>,
+        /// Les images de la dernière passe, tuile par tuile.
+        pub images: Vec<Rect>,
         /// Celle d'un écran courant ; un essai la réduit pour voir ce qui déborde.
         pub taille: Vec2,
         temps: f64,
@@ -1359,16 +1369,24 @@ pub mod banc {
             Self {
                 ctx,
                 textes: Vec::new(),
+                images: Vec::new(),
                 taille: vec2(1280.0, 900.0),
                 temps: 0.0,
                 suite: false,
             }
         }
 
+        pub fn contexte(&self) -> egui::Context {
+            self.ctx.clone()
+        }
+
         pub fn passe<R>(&mut self, events: Vec<Event>, mut contenu: impl FnMut(&mut Ui) -> R) {
-            fn relever(forme: Shape, vers: &mut Vec<Texte>) {
+            fn relever(forme: Shape, vers: &mut Vec<Texte>, images: &mut Vec<Rect>) {
                 match forme {
-                    Shape::Vec(formes) => formes.into_iter().for_each(|f| relever(f, vers)),
+                    Shape::Vec(formes) => {
+                        formes.into_iter().for_each(|f| relever(f, vers, images));
+                    }
+                    Shape::Mesh(m) => images.push(m.calc_bounds()),
                     Shape::Text(t) => {
                         let section = t.galley.job.sections.first();
                         let couleur = section.map_or(t.fallback_color, |s| s.format.color);
@@ -1400,8 +1418,9 @@ pub mod banc {
             sortie.textures_delta.clear();
             self.suite = (sortie.viewport_output.values()).any(|v| v.repaint_delay.is_zero());
             self.textes.clear();
+            self.images.clear();
             for forme in sortie.shapes {
-                relever(forme.shape, &mut self.textes);
+                relever(forme.shape, &mut self.textes, &mut self.images);
             }
         }
 
@@ -1415,6 +1434,17 @@ pub mod banc {
                 }
             }
             panic!("la fenêtre se redessine sans fin");
+        }
+
+        /// Une image de cette taille est à l'écran, son coin sur un pixel : à 100 %, elle est
+        /// nette.
+        pub fn montre_nette(&self, taille: Vec2) -> bool {
+            let image = self
+                .images
+                .iter()
+                .find(|r| (r.size() - taille).length() < 0.01);
+            let coin = image.expect("l'image n'est pas à l'écran").min;
+            (coin - coin.round()).length() < 0.01
         }
 
         pub fn affiche(&self, texte: &str) -> bool {

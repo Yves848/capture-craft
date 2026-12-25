@@ -1,7 +1,7 @@
 //! Les outils de classement maniés dans la fenêtre : ce qui s'y lit, ce qui s'y clique, et
 //! ce qui part vraiment à la corbeille.
 #[cfg(test)]
-pub(super) mod tests {
+pub(in crate::gestionnaire) mod tests {
     use super::super::*;
     use crate::gestionnaire::tests::{dossier, lire, ranger};
 

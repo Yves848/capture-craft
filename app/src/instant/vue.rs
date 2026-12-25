@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 #[derive(Default)]
 pub(super) struct Affichage {
     pub aller: bool,
-    zoom: f32,
+    pub zoom: f32,
     texture: Option<(usize, egui::TextureHandle)>,
     miniatures: BTreeMap<usize, egui::TextureHandle>,
     origine: Option<Pos2>,
@@ -68,9 +68,8 @@ impl Atelier {
         }
         let presente = self.film.nombre() > 0;
         ui.horizontal_wrapped(|ui| {
-            retour = ui
-                .button(if presente { t.abandon } else { t.retour })
-                .clicked();
+            let nom = if presente { t.abandon } else { t.retour };
+            retour = bouton(ui, nom, !self.retenue.posee);
             ui.separator();
             ui.heading(t.titre);
             if presente {
@@ -95,7 +94,7 @@ impl Atelier {
                 ui.ctx().request_repaint()
             }
         });
-        if retour {
+        if retour && self.peut_finir() {
             return false;
         }
         ui.separator();
@@ -394,10 +393,13 @@ impl Atelier {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             if ui.button(t.copier).clicked() {
-                self.message = self
-                    .copier(ui.ctx(), c)
-                    .err()
-                    .unwrap_or_else(|| t.copie.into())
+                self.message = match self.copier(ui.ctx(), c) {
+                    Ok(()) => {
+                        self.noter_la_sortie(Sortie::Png);
+                        t.copie.into()
+                    }
+                    Err(e) => e,
+                }
             }
             if ui.button(t.png).clicked() {
                 self.demander(Sortie::Png)
@@ -711,7 +713,8 @@ impl Atelier {
                     .show(ui, |ui| {
                         let (r, rep) = ui
                             .allocate_exact_size(fenetre.max(taille * k), Sense::click_and_drag());
-                        let image_rect = Rect::from_center_size(r.center(), taille * k);
+                        let ppp = ui.ctx().pixels_per_point();
+                        let image_rect = crate::composants::au_milieu(r, taille * k, ppp);
                         let paint = ui.painter();
                         paint.image(
                             tex,

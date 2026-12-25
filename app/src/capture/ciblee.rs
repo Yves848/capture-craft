@@ -62,6 +62,17 @@ pub fn lister() -> Vec<Cible> {
         .collect()
 }
 
+/// Où est maintenant la fenêtre `c`, si c'est encore elle, et elle seule.
+pub fn suivre(c: &Cible, pile: &[Cible]) -> Option<Cible> {
+    let mut memes = pile.iter().filter(|v| v.id == c.id);
+    let trouve = memes.next()?;
+    (memes.next().is_none()
+        && trouve.pid == c.pid
+        && trouve.application == c.application
+        && trouve.titre == c.titre)
+        .then(|| trouve.clone())
+}
+
 /// Pourquoi le système refuse la capture, s'il la refuse : une liste vide ne le dit pas.
 pub fn refus() -> Option<String> {
     if factice() {
@@ -76,6 +87,8 @@ pub fn refus() -> Option<String> {
 enum Obstacle {
     /// Une autre fenêtre est devant, ou la cible a changé.
     Fenetre,
+    /// La même, pendant une prise qui sait la retrouver.
+    Derangee,
     /// Notre panneau couvre la zone tracée.
     Panneau,
 }
@@ -83,6 +96,7 @@ impl Obstacle {
     fn dit(self) -> String {
         match self {
             Obstacle::Fenetre => tr().procedure.hors_perimetre,
+            Obstacle::Derangee => tr().defilement.derangee,
             Obstacle::Panneau => tr().defilement.panneau_devant,
         }
         .into()
@@ -123,13 +137,6 @@ pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
     isoler(cible, None)
 }
 
-/// La fenêtre entière et la densité de son écran : les repères qu'on y pose en prennent la
-/// taille.
-pub fn prise_a_annoter(cible: &Cible) -> Result<ImageRvba, String> {
-    let echelle = natif::dimensions_cible(cible).map(|(_, k)| k);
-    Ok(dense(prise(cible)?, echelle))
-}
-
 /// À 1×, l'image ne porte pas de densité, comme toute capture (ADR 0028).
 fn dense(image: ImageRvba, echelle: Option<f64>) -> ImageRvba {
     let ppp = echelle
@@ -145,6 +152,7 @@ pub fn prise_autour(cible: &Cible, zone: [f64; 4]) -> Result<ImageRvba, String> 
 
 fn isoler(cible: &Cible, zone: Option<[f64; 4]>) -> Result<ImageRvba, String> {
     let degagee = || match obstacle(cible, zone, &natif::cibles(), std::process::id()) {
+        Some(Obstacle::Fenetre) if zone.is_some() => Err(Obstacle::Derangee.dit()),
         Some(o) => Err(o.dit()),
         None => Ok(()),
     };
@@ -152,25 +160,42 @@ fn isoler(cible: &Cible, zone: Option<[f64; 4]>) -> Result<ImageRvba, String> {
         return Err(Obstacle::Fenetre.dit());
     }
     degagee()?;
-    let image = natif::isoler(cible)?;
+    let prise = natif::isoler(cible)?;
     degagee()?;
+    accepter(cible, prise)
+}
+
+/// L'image que le système a rendue de cette fenêtre, et l'échelle de son écran, qu'aucun des
+/// trois n'écrit dans l'image. Elle entre ici, une fois pour tous : la capture défilante, le
+/// direct, la démo et les étapes.
+fn accepter(cible: &Cible, prise: (ImageRvba, Option<f64>)) -> Result<ImageRvba, String> {
+    let (image, echelle) = prise;
     let [_, _, l, h] = cible.cadre;
     if ((image.largeur() as f64 / l) / (image.hauteur() as f64 / h) - 1.).abs() > 0.03 {
         return Err(tr().procedure.hors_perimetre.into());
     }
-    Ok(image)
+    Ok(dense(image, echelle))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// 109.2 : sans densité, le numéro d'une étape prise à 2× paraît deux fois trop petit.
+    /// 109.2, 129.5 : sans densité, le numéro d'une étape prise à 2× paraît deux fois trop petit,
+    /// et un assemblage enregistré s'ouvre deux fois trop grand.
     #[test]
-    fn une_fenetre_a_annoter_garde_la_densite_de_son_ecran() {
+    fn une_fenetre_prise_garde_la_densite_de_son_ecran() {
+        let cible = Cible {
+            id: "1".into(),
+            pid: 1,
+            application: "firefox".into(),
+            titre: "Tableau".into(),
+            cadre: [0., 0., 2., 2.],
+        };
         let ppp = |echelle| {
             let image = ImageRvba::new(4, 4, vec![255; 64]).unwrap();
-            dense(image, echelle).densite().map(|d| d.ppp().round())
+            let image = accepter(&cible, (image, echelle)).unwrap();
+            image.densite().map(|d| d.ppp().round())
         };
         assert_eq!(ppp(Some(2.)), Some(2. * crate::plateforme::PPP_DE_BASE));
         assert_eq!(ppp(Some(1.)), None);

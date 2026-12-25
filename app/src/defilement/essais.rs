@@ -726,3 +726,77 @@ fn une_prise_confidentielle_dit_pourquoi_l_export_est_ferme() {
         b.textes()
     );
 }
+
+/// 129.4 : une vue est en cours plus de la moitié du temps, et un clic tombé là se perdait. Il
+/// arrête la prise, attend la fin de la vue, puis ouvre l'éditeur.
+#[test]
+fn ouvrir_pendant_une_vue_ou_un_raccord_s_ouvre_ensuite() {
+    let page = page(600);
+    let ouvrir = tr().defilement.terminer;
+    let en_prise = || {
+        let mut b = Banc::avec(PANNEAU, &page, [0, 60]);
+        b.s.actif = true;
+        b.s.prochain = Instant::now() + Duration::from_secs(600);
+        b
+    };
+    let ouvert = |b: &mut Banc| {
+        for _ in 0..200 {
+            if let Some(r) = b.reponse.take() {
+                return r.unwrap().is_some();
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            b.passe(vec![]);
+        }
+        false
+    };
+
+    let mut b = en_prise();
+    let (tx, rx) = mpsc::channel();
+    b.s.capture = Some(rx);
+    b.passe(vec![]);
+    b.cliquer(ouvrir);
+    assert!(b.reponse.is_none(), "la vue n'est pas arrivée");
+    tx.send(Ok(vue(&page, 120))).unwrap();
+    assert!(ouvert(&mut b), "le clic pendant une vue est perdu");
+
+    let mut b = en_prise();
+    let ctx = b.ctx.clone();
+    b.s.joindre(&ctx, Arc::new(vue(&page, 120)), false);
+    b.passe(vec![]);
+    b.cliquer(ouvrir);
+    assert!(ouvert(&mut b), "le clic pendant un raccord est perdu");
+}
+
+/// 129.4 : la même promesse pour la reprise, juste après une pause.
+#[test]
+fn reprendre_pendant_une_vue_reprend_ensuite() {
+    let mut b = Banc::avec(PANNEAU, &page(600), [0, 60]);
+    let (tx, rx) = mpsc::channel();
+    b.s.capture = Some(rx);
+    b.passe(vec![]);
+    b.cliquer(tr().defilement.reprendre);
+    tx.send(Err(String::new())).unwrap();
+    b.passe(vec![]);
+    b.passe(vec![]);
+    assert!(b.s.actif, "la reprise demandée est perdue");
+}
+
+/// 129.4 : le message demandait de choisir de nouveau la fenêtre, et rien ne le permettait.
+/// **Reprendre** la retrouve où elle est, si c'est encore elle.
+#[test]
+fn reprendre_suit_la_fenetre_deplacee_et_elle_seule() {
+    let ici = |f: fn(&mut Cible)| {
+        let mut s = session();
+        s.zone = [10., 20., 100., 80.];
+        let mut c = s.cible.clone();
+        f(&mut c);
+        (s.retrouver(&[c.clone()]), s.cible == c, s.zone)
+    };
+    let deplacee = ici(|c| c.cadre = [300., -40., 240., 160.]);
+    assert_eq!(deplacee, (true, true, [310., -20., 100., 80.]));
+    let intacte = [10., 20., 100., 80.];
+    let agrandie = ici(|c| c.cadre = [300., -40., 250., 160.]);
+    assert_eq!(agrandie, (false, false, intacte));
+    let autre = ici(|c| c.titre = "autre".into());
+    assert_eq!(autre, (false, false, intacte));
+}

@@ -95,6 +95,12 @@ impl Scene {
         p.document.valider().map_err(|e| e.to_string())?;
         Ok((p, self.legende.clone()))
     }
+    /// La même image, les mêmes dessins et la même légende.
+    pub fn pareille(&self, autre: &Self) -> bool {
+        Arc::ptr_eq(&self.base, &autre.base)
+            && self.legende == autre.legende
+            && self.objets() == autre.objets()
+    }
     fn objets(&self) -> Vec<Annotation> {
         self.dessins.iter().map(|d| d.objet.clone()).collect()
     }

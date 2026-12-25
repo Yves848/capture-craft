@@ -77,7 +77,7 @@
       "titre": "Capture a scrolling page",
       "intro": "Combine a long article or a table wider than your display into one image.",
       "etapes": [
-        "Press **D** during selection. Frame the scrolling area in a single window. Move the tracking panel beside that area and mark fixed bands such as the table header.",
+        "Press **D** during selection. Frame the scrolling area in a single window. Keep the tracking panel beside that area and mark fixed bands such as the table header.",
         "Start and scroll in small steps. Keep about a third of the previous image in view. For a table, move horizontally as well.",
         "Watch the map: it numbers the views, hatches what is missing and tells you which way to scroll. If content changed between two views, compare the two extracts, undo the last capture, then resume. Finish when coverage is complete, or keep the complete part."
       ],
@@ -102,7 +102,7 @@
         "After the action, click **Stop and review**. Use the left and right arrows to browse frames. Consecutive identical shots share a thumbnail. Check the count, timestamps and 100% or 200% zoom.",
         "Choose **Copy frame** or **Export frame** to keep one image. **Pause** suspends capture. **Clear all** discards the images, reference and session settings."
       ],
-      "note": "The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
+      "note": "Closing the library with an unexported series warns you once. The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
     },
     "rafale": {
       "titre": "Set up a delay or a burst",
@@ -218,10 +218,10 @@
       "etapes": [
         "In the **Library**, click the screen next to the viewfinder or press **Ctrl + Shift + F8**. If the shortcut is taken, use the button or the library menu.",
         "Choose **Try with E42**. The transfer is simulated. Click **Open audience window**. Place the two windows side by side. Only your private preview shows the error.",
-        "Click **Floating toolbar** and drag the title bar to move it. **Collapse** keeps the essential controls. **Expand** brings the tools back and **Dock** returns them to the library.",
+        "Click **Floating toolbar** and drag its title bar or an empty spot to move it. **Collapse** keeps the essential controls. **Expand** brings the tools back. **Dock** or the close button returns them to the library without ending the session.",
         "To use an application, click **Change source**, then **Refresh**. Select a fully visible window. Check the masks before showing its contents."
       ],
-      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** discards work held in memory. Create a draft or export the demo before you leave."
+      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** or closing the library stops the broadcast. If steps are not saved, a message tells you once: create the draft, or close again to discard them."
     },
     "dessiner-direct": {
       "titre": "Draw and return control",
@@ -261,7 +261,7 @@
         "Keep the private preview, toolbar and **Capture-Craft · Audience** clear of the source. In the meeting, choose **Capture-Craft · Audience** as the only shared window. Keep your desktop, controls and source private.",
         "In the private preview, click **Opaque mask** and drag a rectangle over each sensitive detail. Use **Remove last mask** to try again. Check **I checked the frame and masks** and click **Show to audience**.",
         "Use **Standby screen** before opening another folder or scrolling through private content. Click **Review masks** and check the frame again before resuming.",
-        "If the source is covered, moved or lost, uncover it and select it again. Grant screen capture permission if needed. The Confidential profile prevents live presentations. Sharing rules may also block a frame."
+        "If the source is covered or moved, uncover it and choose it again in the list. Grant screen capture permission if needed. The Confidential profile prevents live presentations. Sharing rules may also block a frame."
       ],
       "note": "Masks stay fixed. Information can appear elsewhere. Sharing your entire desktop would also expose the preview. Capture-Craft does not start a meeting."
     },
@@ -765,7 +765,7 @@
       "etapes": [
         "Open **Actions** with **⌘ K** or **Ctrl K** and find the visual review tool. Draw a rectangle, name a group and pin the selection.",
         "Enable the floating bar. Try the divider, edges and alternating views. Switch back to **Image** to move the pin. Save the group to restore its placement and zoom later.",
-        "Refresh the window list and choose a target. If tracking pauses, check its identity. Taking a capture requires a separate action."
+        "Refresh the window list and choose a target. The pin follows it and keeps the position you adjust by hand. If tracking pauses, check its identity. Taking a capture requires a separate action."
       ],
       "note": "Pins retain the flattened pixels from their creation. If you add a mask later, close and recreate old pins. A restored group needs to be attached again."
     },

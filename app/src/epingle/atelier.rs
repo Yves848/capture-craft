@@ -5,7 +5,7 @@ use crate::{
     appli::partage,
     capture::{
         self,
-        ciblee::{self, Cible},
+        ciblee::{self, Cible, suivre},
     },
     configuration::Partage,
     formulaire::Decimales,
@@ -27,6 +27,8 @@ pub struct Disposition {
     pub traces: Option<egui::TextureHandle>,
     part: Option<f32>,
     pub decalage: [f32; 2],
+    /// Où elle était quand on l'a posée ailleurs : le système l'y porte un peu plus tard.
+    partie_de: Option<[f32; 2]>,
     generation: u64,
     densite: Option<f64>,
     sensibilite: u8,
@@ -35,6 +37,9 @@ pub struct Disposition {
     pub palette: Option<ViewportId>,
     pub preuve_disponible: bool,
     pub afficher_preuve: bool,
+    /// Ce que tient la palette flottante, et le suivi de sa fenêtre.
+    hauteur: Option<f32>,
+    suivi: plateforme::Suivi,
 }
 impl Disposition {
     pub(super) fn autorisee(&self, c: &Partage) -> bool {
@@ -82,15 +87,6 @@ fn reveiller(ctx: &egui::Context) {
     );
     ctx.request_repaint_of(egui::ViewportId::ROOT);
 }
-pub fn suivre(c: &Cible, pile: &[Cible]) -> Option<Cible> {
-    let mut memes = pile.iter().filter(|v| v.id == c.id);
-    let trouve = memes.next()?;
-    (memes.next().is_none()
-        && trouve.pid == c.pid
-        && trouve.application == c.application
-        && trouve.titre == c.titre)
-        .then(|| trouve.clone())
-}
 impl Epingles {
     pub(super) fn reception(&mut self, ctx: &egui::Context, config: &Partage) {
         let registre = bureau(ctx);
@@ -128,44 +124,100 @@ impl Epingles {
         self.prochain_suivi = Some(Instant::now() + periode);
         let pile = ciblee::lister();
         for p in &self.epingles {
-            let mut e = verrou(p);
-            let Some(c) = e.bureau.cible.clone() else {
-                continue;
-            };
-            let Some(actuelle) = suivre(&c, &pile) else {
-                e.bureau.suspendue = true;
-                continue;
-            };
-            if actuelle.cadre[2..] != c.cadre[2..] {
-                e.bureau.suspendue = true;
-                continue;
-            }
-            let Some(perimetre) = ciblee::Perimetre::proposer(actuelle.clone()) else {
-                e.bureau.suspendue = true;
-                continue;
-            };
-            if e.bureau.densite.is_some_and(|k| k != perimetre.echelle) {
-                e.bureau.suspendue = true;
-                continue;
-            }
-            if actuelle.cadre != c.cadre || e.bureau.suspendue || e.bureau.densite.is_none() {
-                e.bureau.densite = Some(perimetre.echelle);
-                let [x, y, _, _] = actuelle.cadre;
-                let [px, py] = plateforme::vers_points([x, y], perimetre.echelle as f32);
-                let [dx, dy] = e.bureau.decalage;
-                let place = egui::pos2(px + dx, py + dy);
-                e.position = Some(place.into());
-                e.bureau.cible = Some(actuelle);
-                e.bureau.suspendue = false;
-                ctx.send_viewport_cmd_to(e.identifiant(), ViewportCommand::OuterPosition(place));
+            suivre_une(ctx, p, &pile, |c| {
+                ciblee::Perimetre::proposer(c.clone()).map(|p| p.echelle)
+            });
+        }
+    }
+}
+fn suivre_une(
+    ctx: &egui::Context,
+    p: &Partagee,
+    pile: &[Cible],
+    echelle: impl FnOnce(&Cible) -> Option<f64>,
+) {
+    let mut e = verrou(p);
+    if e.bureau.cible.is_none() {
+        return;
+    }
+    let reelle = if e.bureau.masquee {
+        None
+    } else {
+        place_reelle(&e)
+    };
+    let avant = (e.bureau.suspendue, e.bureau.decalage);
+    if let Some(place) = e.suivre(pile, reelle, echelle) {
+        ctx.send_viewport_cmd_to(e.identifiant(), ViewportCommand::OuterPosition(place));
+    }
+    // L'atelier et la palette le disent, dans leurs fenêtres : elles ne se redessinent d'elles-
+    // mêmes qu'au passage du pointeur.
+    if avant != (e.bureau.suspendue, e.bureau.decalage) {
+        let fenetres: Vec<_> = ctx.input(|i| i.raw.viewports.keys().copied().collect());
+        for id in fenetres {
+            ctx.request_repaint_of(id);
+        }
+    }
+}
+/// Où est vraiment l'épingle : Wayland ne le dit pas à sa fenêtre.
+fn place_reelle(e: &Epingle) -> Option<[f32; 2]> {
+    #[cfg(target_os = "linux")]
+    if let Some([x, y, ..]) = crate::linux::hyprland::cadre_de(&e.titre()) {
+        return Some([x as f32, y as f32]);
+    }
+    e.bureau.derniere_position
+}
+impl Epingle {
+    /// Où poser l'épingle attachée pour suivre sa cible dans `pile`, si elle doit bouger.
+    /// `reelle` : où elle est vraiment.
+    fn suivre(
+        &mut self,
+        pile: &[Cible],
+        reelle: Option<[f32; 2]>,
+        echelle: impl FnOnce(&Cible) -> Option<f64>,
+    ) -> Option<egui::Pos2> {
+        let b = &mut self.bureau;
+        let c = b.cible.clone()?;
+        if let Some(reelle) = reelle
+            && let Some(k) = b.densite
+            && !b.suspendue
+        {
+            let [x, y] = plateforme::vers_points([c.cadre[0], c.cadre[1]], k as f32);
+            let vaut = |[a, b]: [f32; 2]| (a - reelle[0]).abs().max((b - reelle[1]).abs()) <= 1.5;
+            if vaut([x + b.decalage[0], y + b.decalage[1]]) {
+                b.partie_de = None;
+            } else if !b.partie_de.is_some_and(vaut) {
+                // Ni où on l'a posée, ni encore là d'où elle part : la main l'a déplacée.
+                b.decalage = [reelle[0] - x, reelle[1] - y];
+                b.partie_de = None;
             }
         }
+        let trouvee = suivre(&c, pile)
+            .filter(|ici| ici.cadre[2..] == c.cadre[2..])
+            .and_then(|ici| Some((echelle(&ici)?, ici)))
+            .filter(|(k, _)| b.densite.is_none_or(|d| d == *k));
+        let Some((k, ici)) = trouvee else {
+            b.suspendue = true;
+            return None;
+        };
+        if ici.cadre == c.cadre && !b.suspendue && b.densite.is_some() {
+            return None;
+        }
+        let [px, py] = plateforme::vers_points([ici.cadre[0], ici.cadre[1]], k as f32);
+        let [dx, dy] = b.decalage;
+        let place = egui::pos2(px + dx, py + dy);
+        b.densite = Some(k);
+        b.cible = Some(ici);
+        b.suspendue = false;
+        b.partie_de = reelle;
+        self.position = Some(place.into());
+        Some(place)
     }
 }
 pub fn attacher(e: &mut Epingle, cible: Option<Cible>, decalage: [f32; 2]) {
     e.bureau.cible = cible;
     e.bureau.decalage = decalage;
     e.bureau.suspendue = false;
+    e.bureau.partie_de = None;
     e.bureau.densite = None;
     if e.bureau.cible.is_some() {
         e.allure.verrouillee = true;
@@ -326,67 +378,92 @@ pub fn commandes(ui: &mut egui::Ui, e: &mut Epingle) {
         regler(ui.ctx(), e, vue, valeur, seuil, masquer);
     }
 }
-pub(super) fn montrer_palette(ctx: &egui::Context, p: &Partagee) {
-    let (parent, numero) = {
-        let e = verrou(p);
-        let Some(parent) = e.bureau.palette else {
-            return;
-        };
-        (parent, e.numero)
-    };
-    let id = ViewportId::from_hash_of(("palette-recette", numero));
-    let fenetre = ViewportBuilder::default()
-        .with_title(Ephemere::Menu.titre(u64::MAX - numero))
-        .with_always_on_top()
+/// La fenêtre de la palette de l'épingle `numero`.
+fn fenetre_de_la_palette(numero: u64, taille: Vec2) -> ViewportBuilder {
+    let base = plateforme::panneau(&Ephemere::Palette.titre(numero), true)
         .with_taskbar(false)
         .with_decorations(false)
-        .with_inner_size([475., 118.])
-        .with_resizable(false);
+        .with_resizable(false)
+        .with_inner_size(taille);
+    // Sous Wayland, « pas redimensionnable » fige pour de bon la taille de l'ouverture.
+    if cfg!(target_os = "linux") {
+        base.with_min_inner_size(taille).with_max_inner_size(taille)
+    } else {
+        base
+    }
+}
+/// La hauteur que ses commandes ont prise ; à la première passe, celle de la vue simple.
+fn taille_de_la_palette(e: &Epingle) -> Vec2 {
+    vec2(475., e.bureau.hauteur.unwrap_or(118.))
+}
+/// Montre la palette ouverte sur cette épingle. Rend vrai s'il faut une autre passe.
+pub(super) fn montrer_palette(ctx: &egui::Context, p: &Partagee) -> bool {
+    let (numero, taille, encore) = {
+        let mut e = verrou(p);
+        if e.bureau.palette.is_none() {
+            e.bureau.suivi = plateforme::Suivi::default();
+            return false;
+        }
+        let taille = taille_de_la_palette(&e);
+        let titre = Ephemere::Palette.titre(e.numero);
+        let voulue = [f64::from(taille.x), f64::from(taille.y)];
+        let encore = plateforme::tenir_la_taille(&titre, voulue, &mut e.bureau.suivi);
+        (e.numero, taille, encore)
+    };
+    let id = ViewportId::from_hash_of(("palette-recette", numero));
+    let fenetre = fenetre_de_la_palette(numero, taille);
     let p = p.clone();
-    ctx.show_viewport_deferred(id, fenetre, move |ui, _| {
-        let ctx = ui.ctx().clone();
-        let mut e = verrou(&p);
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
-        let mut fermer =
-            ctx.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape));
-        egui::Frame::window(ui.style()).show(ui, |ui| {
-            ui.set_min_size(ui.available_size());
-            ui.horizontal(|ui| {
-                if ui
-                    .add(
-                        egui::Label::new(
-                            egui::RichText::new(format!(
-                                "⠿  {} · #{}",
-                                tr().recette.palette,
-                                numero + 1
-                            ))
-                            .strong(),
-                        )
-                        .sense(Sense::drag()),
-                    )
-                    .on_hover_cursor(CursorIcon::Grab)
-                    .drag_started()
-                {
-                    ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-                }
-                fermer |= ui.button(tr().commun.fermer).clicked();
-            });
-            commandes(ui, &mut e);
+    ctx.show_viewport_deferred(id, fenetre, move |ui, _| dessiner_la_palette(ui, &p));
+    encore
+}
+fn dessiner_la_palette(ui: &mut egui::Ui, p: &Partagee) {
+    let ctx = ui.ctx().clone();
+    let mut e = verrou(p);
+    let Some(parent) = e.bureau.palette else {
+        return;
+    };
+    ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
+    let mut fermer =
+        ctx.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape));
+    // Le fond jusqu'aux coins : c'est le système qui arrondit la fenêtre, s'il le veut.
+    let style = ui.visuals();
+    let (fond, bord) = (style.window_fill, style.window_stroke);
+    ui.painter()
+        .rect(ui.max_rect(), 0, fond, bord, StrokeKind::Inside);
+    let cadre = egui::Frame::new().inner_margin(ui.spacing().window_margin);
+    let commandes = cadre.show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.horizontal(|ui| {
+            let titre = format!("⠿  {} · #{}", tr().recette.palette, e.numero + 1);
+            if ui
+                .add(egui::Label::new(egui::RichText::new(titre).strong()).sense(Sense::drag()))
+                .on_hover_cursor(CursorIcon::Grab)
+                .drag_started()
+            {
+                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+            }
+            fermer |= ui.button(tr().commun.fermer).clicked();
         });
-        if fermer {
-            e.bureau.palette = None;
-            reveiller(&ctx);
-        }
-        if e.bureau.afficher_preuve {
-            ctx.send_viewport_cmd_to(parent, ViewportCommand::Focus);
-        }
-        if fermer
-            || e.bureau.afficher_preuve
-            || ctx.input(|i| i.pointer.any_down() || i.pointer.any_released())
-        {
-            ctx.request_repaint_of(parent);
-        }
+        commandes(ui, &mut e);
     });
+    let hauteur = commandes.response.rect.height().ceil();
+    if e.bureau.hauteur != Some(hauteur) {
+        e.bureau.hauteur = Some(hauteur);
+        reveiller(&ctx);
+    }
+    if fermer {
+        e.bureau.palette = None;
+        reveiller(&ctx);
+    }
+    if e.bureau.afficher_preuve {
+        ctx.send_viewport_cmd_to(parent, ViewportCommand::Focus);
+    }
+    if fermer
+        || e.bureau.afficher_preuve
+        || ctx.input(|i| i.pointer.any_down() || i.pointer.any_released())
+    {
+        ctx.request_repaint_of(parent);
+    }
 }
 fn nouvelle(ctx: &egui::Context, config: &Partage, i: ImageRvba, groupe: String) -> Epingle {
     let mut e = Epingle::new(
@@ -622,6 +699,75 @@ mod tests {
             Some([-500., 22.])
         );
     }
+    fn cible_a(x: f64, y: f64) -> Cible {
+        Cible {
+            id: "1".into(),
+            pid: 82,
+            application: "app".into(),
+            titre: "a".into(),
+            cadre: [x, y, 100., 100.],
+        }
+    }
+    fn attachee(ctx: &egui::Context) -> Partagee {
+        let c = Partage::depuis(Err(String::new()));
+        let image = ImageRvba::new(4, 4, vec![255; 64]).unwrap();
+        let p = poser(ctx, &c, image, "page".into());
+        attacher(&mut verrou(&p), Some(cible_a(100., 100.)), [10., 10.]);
+        p
+    }
+
+    /// 182.1 : glissée à la main, l'épingle revenait à son ancien décalage dès que la fenêtre
+    /// bougeait.
+    #[test]
+    fn l_epingle_deplacee_a_la_main_garde_sa_nouvelle_place() {
+        let p = attachee(&egui::Context::default());
+        let mut e = verrou(&p);
+        let mut suivre = |x, y, reelle| {
+            let place = e.suivre(&[cible_a(x, y)], Some(reelle), |_| Some(1.));
+            (place.map(<[f32; 2]>::from), e.bureau.decalage)
+        };
+        let d = [10., 10.];
+        // Attachée ailleurs : elle vient se poser, et ce trajet n'est pas un geste.
+        assert_eq!(suivre(100., 100., [0., 0.]), (Some([110., 110.]), d));
+        assert_eq!(suivre(100., 100., [0., 0.]), (None, d));
+        assert_eq!(suivre(100., 100., [110., 110.]), (None, d));
+        // Glissée, puis la fenêtre bouge.
+        let d = [50., 20.];
+        assert_eq!(suivre(100., 100., [150., 120.]), (None, d));
+        assert_eq!(suivre(300., 300., [150., 120.]), (Some([350., 320.]), d));
+        // Le système l'y porte avec un temps de retard.
+        assert_eq!(suivre(300., 300., [150., 120.]), (None, d));
+        assert_eq!(suivre(300., 300., [350.4, 319.8]), (None, d));
+        // Glissée pendant que la fenêtre bouge.
+        let d = [0., 0.];
+        assert_eq!(suivre(400., 300., [300., 300.]), (Some([400., 300.]), d));
+    }
+
+    /// 182.1 : la suspension ne se voyait dans l'atelier qu'au passage du pointeur.
+    #[test]
+    fn l_atelier_dit_aussitot_que_le_suivi_se_suspend_et_reprend() {
+        let ctx = egui::Context::default();
+        let p = attachee(&ctx);
+        verrou(&p).bureau.densite = Some(1.);
+        let atelier = ViewportId::from_hash_of("atelier");
+        let vues = [ViewportId::ROOT, atelier].map(|id| (id, Default::default()));
+        let entree = egui::RawInput {
+            viewports: vues.into_iter().collect(),
+            ..Default::default()
+        };
+        let reveillee = |pile: &[Cible]| {
+            let mut dit = false;
+            let mut sortie = ctx.run_ui(entree.clone(), |ui| {
+                suivre_une(ui.ctx(), &p, pile, |_| Some(1.));
+                dit = ui.ctx().has_requested_repaint_for(&atelier);
+            });
+            sortie.textures_delta.clear();
+            (dit, verrou(&p).bureau.suspendue)
+        };
+        assert_eq!(reveillee(&[]), (true, true));
+        assert_eq!(reveillee(&[cible_a(100., 100.)]), (true, false));
+    }
+
     #[test]
     fn une_cible_ambigue_reduite_ou_remplacee_ne_se_suit_pas() {
         let c = Cible {
@@ -685,5 +831,50 @@ mod groupes {
         liste.reception(&ctx, &c);
         assert!(actives(&ctx).is_empty());
         fs::remove_dir_all(dir).unwrap()
+    }
+}
+#[cfg(test)]
+mod palette {
+    use super::*;
+    use crate::{capture::nos_fenetres::est_ephemere, composants::banc::Fenetre};
+
+    /// 183.1 : Hyprland ne tient devant que les fenêtres reconnues au nom de l'application, et
+    /// celles du nom du menu prennent tout l'écran.
+    #[test]
+    fn la_palette_se_reconnait_et_n_est_pas_un_menu() {
+        let f = fenetre_de_la_palette(3, vec2(475., 118.));
+        let titre = f.title.unwrap();
+        assert_eq!(f.app_id.as_deref(), Some(plateforme::APPLICATION));
+        assert!(!titre.starts_with(Ephemere::Menu.prefixe()), "{titre}");
+        assert!(est_ephemere(&titre), "{titre} entrerait dans l'image");
+    }
+
+    /// 183.1 : ce que règle chaque vue se voit en entier, jusqu'au bord de la palette.
+    #[test]
+    fn la_palette_a_la_hauteur_de_ses_commandes() {
+        let mut f = Fenetre::nouvelle();
+        let ctx = f.contexte();
+        let c = Partage::depuis(Err(String::new()));
+        let image = ImageRvba::new(40, 20, [1, 2, 3, 255].repeat(800)).unwrap();
+        let p = poser(&ctx, &c, image, "page".into());
+        verrou(&p).bureau.palette = Some(ViewportId::ROOT);
+        for (vue, dernier) in [
+            (Vue::Image, tr().recette.vues[Vue::Ecarts as usize]),
+            (Vue::Volet, tr().recette.volet),
+            (Vue::Alternance, tr().recette.basculer),
+            (Vue::Contours, tr().recette.seuil),
+        ] {
+            regler(&ctx, &mut verrou(&p), vue, 0.5, 40, false);
+            for _ in 0..3 {
+                f.taille = taille_de_la_palette(&verrou(&p));
+                f.passe(vec![], |ui| dessiner_la_palette(ui, &p));
+            }
+            let bas = f.texte(dernier).place.bottom();
+            let marge = f.taille.y - bas;
+            assert!(
+                (4.0..=30.).contains(&marge),
+                "« {dernier} » : il reste {marge}"
+            );
+        }
     }
 }

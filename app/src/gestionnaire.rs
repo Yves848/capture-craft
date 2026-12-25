@@ -241,6 +241,7 @@ enum Case {
 }
 
 mod classement;
+mod retenue;
 use classement::motif;
 pub struct Gestionnaire {
     classement: classement::Panneau,
@@ -2127,14 +2128,6 @@ impl Gestionnaire {
         }
     }
 
-    /// Vrai, une seule fois, si se fermer perdrait un travail : la fenêtre dit lequel, et
-    /// comment le garder.
-    pub fn retient_la_fermeture(&mut self) -> bool {
-        self.saisie_retient_la_fermeture()
-            || self.studio.as_mut().is_some_and(|a| a.retenir())
-            || self.mode_operatoire.as_mut().is_some_and(|g| g.retenir())
-    }
-
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
@@ -2174,7 +2167,11 @@ impl Gestionnaire {
                     .show(ui, |ui| a.afficher(ui, &self.configuration))
                     .inner
             {
+                let fermait = a.ferme_la_fenetre();
                 self.instant = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                }
                 ctx.request_repaint();
             }
             return !self.fermer;
@@ -2189,7 +2186,13 @@ impl Gestionnaire {
                     .inner
             };
             match suite {
-                Suite::Fermer => self.direct = None,
+                Suite::Fermer => {
+                    let fermait = p.ferme_la_fenetre();
+                    self.direct = None;
+                    if fermait {
+                        self.reprendre_la_fermeture();
+                    }
+                }
                 Suite::Demo(a) => self.instant = Some(*a),
                 Suite::Attendre => return !self.fermer,
             }

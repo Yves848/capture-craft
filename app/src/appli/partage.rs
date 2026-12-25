@@ -535,7 +535,7 @@ impl Verification {
                         .show(ui, |ui| {
                             let (espace, _) =
                                 ui.allocate_exact_size(place.max(taille), Sense::hover());
-                            let zone = Rect::from_center_size(espace.center(), taille);
+                            let zone = composants::au_milieu(espace, taille, densite);
                             let surface = Rect::from_min_size(Pos2::ZERO, dimensions);
                             let un = Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.));
                             let peintre = ui.painter();
@@ -1196,6 +1196,47 @@ mod tests {
                     "copie : {copie}, enregistrement : {enregistrement}"
                 );
             }
+        }
+    }
+
+    /// 96.5 : à 100 %, une image de dimensions impaires se posait sur un demi-pixel, et son texte
+    /// était flou dans l'aperçu qui sert à en juger.
+    #[test]
+    fn a_100_pour_cent_l_apercu_est_net_quelle_que_soit_la_taille() {
+        let (doc, origine) = document();
+        let image = ImageRvba::new(661, 281, vec![90; 661 * 281 * 4]).unwrap();
+        let (vie, tampon) = (Arc::new(()), Partage::depuis(Err(String::new())));
+        let mut v = Verification {
+            _vie: vie,
+            demande: Demande {
+                origine: Arc::new(origine),
+                doc,
+                generation: 0,
+                sortie: SortieDeLImage::Copie,
+                tampon: tampon.tampon(SortieDeLImage::Copie),
+                regles: Default::default(),
+            },
+            etat: Etat::Pret(Rendu {
+                image,
+                poids: 0,
+                masques: vec![],
+                alertes: Alertes::default(),
+            }),
+            affichage: Affichage {
+                vue: Vue::Pixels,
+                largeur: 640,
+                contours: false,
+            },
+            tuiles: vec![],
+            but: But::Apercu,
+            explicite: true,
+            rafraichi: false,
+        };
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        for plus in [0., 1.] {
+            f.taille = Vec2::new(1280. + plus, 900. + plus);
+            f.reposer(|ui| v.presenter(ui, false, None));
+            assert!(f.montre_nette(Vec2::new(661., 281.)), "fenêtre + {plus}");
         }
     }
 }

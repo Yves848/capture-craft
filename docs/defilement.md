@@ -2,7 +2,8 @@
 
 Lance une sélection, presse **D** ou choisis **Défilement**. Trace une zone
 entièrement contenue dans une seule fenêtre. Laisse la fenêtre au premier
-plan et place le panneau de suivi à côté de la zone tracée. Il peut couvrir le
+plan et garde le panneau de suivi à côté de la zone tracée. Sous Hyprland, il
+s’y ouvre de lui-même et reste devant les autres fenêtres. Il peut couvrir le
 reste de la fenêtre, comme une page en plein écran l’y oblige. Sur la zone, il
 arrête la prise et le dit. Toute autre fenêtre posée devant la cible, même
 hors de la zone, arrête la prise. Le panneau ne demande aucune image tant que
@@ -43,12 +44,16 @@ les limites avant de reprendre le raccord.
   écarté pendant la pause. **Abandonner** libère la session sans écrire.
 - **Ouvrir dans l’éditeur** remet une image en mémoire avec sa densité. Pose les
   masques et les annotations dans l’éditeur avant toute diffusion. Une capture
-  confidentielle reste protégée en changeant de profil.
+  confidentielle reste protégée en changeant de profil. **Ouvrir** et
+  **Reprendre** répondent aussi pendant une vue : ils s’exécutent dès qu’elle
+  est raccordée.
 
 ## Pilotage et autorisations
 
 La capture ciblée garde l’identifiant, le processus, le titre et la géométrie
-de la fenêtre. Un changement demande de revoir la cible. Une permission de
+de la fenêtre. Un changement suspend la prise. Si la fenêtre a seulement été
+déplacée, dégage-la et choisis **Reprendre** : la zone la suit. Si sa taille ou
+son titre a changé, remets-les comme avant, ou retrace la zone. Une permission de
 capture n’accorde aucun droit de piloter la molette.
 
 | Système | Prise | Pilotage |

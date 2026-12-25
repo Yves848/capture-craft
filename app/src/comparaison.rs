@@ -19,6 +19,7 @@ use ccraft_coeur::{
 };
 use eframe::egui::{
     self, Color32, Frame, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2,
+    emath::GuiRounding as _,
 };
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
@@ -723,7 +724,10 @@ impl Comparaison {
             } else {
                 self.centre
             };
-            let origine = v.center() - (centre + offset) * zoom;
+            // Sur un pixel de l'écran, et les deux images du même pas : elles restent calées.
+            let ppp = ui.ctx().pixels_per_point();
+            let coin = (v.center() - centre * zoom).round_to_pixels(ppp);
+            let origine = coin - offset * zoom;
             let source = &mut self.sources[i];
             if source.tuiles.is_empty() {
                 source.tuiles = partage::charger(ui.ctx(), &source.image);
@@ -952,6 +956,27 @@ mod tests {
                 let e = comparaison::comparer(&une, &b, &regles).unwrap_err();
                 assert_eq!(raison(e, [&une, &b]), attendu, "{calage:?} {e:?}");
             }
+        }
+    }
+
+    /// 96.5 : à 100 %, chaque pixel d'une image tombe sur un pixel de l'écran.
+    #[test]
+    fn a_100_pour_cent_la_comparaison_est_nette_quelle_que_soit_la_fenetre() {
+        let source = |teinte| {
+            let image = ImageRvba::new(91, 61, [teinte, 9, 9, 255].repeat(91 * 61)).unwrap();
+            Source::nouvelle(image, "a.png".into(), None)
+        };
+        let c = Partage::depuis(Err(String::new()));
+        let mut a = Comparaison::nouvelle(source(10), source(90), &c);
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        f.passe(vec![], |ui| a.afficher(ui, &c));
+        a.zoom = Some(1.);
+        for plus in [0., 1.] {
+            f.taille = Vec2::new(1280. + plus, 900. + plus);
+            for _ in 0..4 {
+                f.passe(vec![], |ui| a.afficher(ui, &c));
+            }
+            assert!(f.montre_nette(Vec2::new(91., 61.)), "fenêtre + {plus}");
         }
     }
 }

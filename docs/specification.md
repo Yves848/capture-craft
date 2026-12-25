@@ -425,6 +425,9 @@ Elles valent pour toute fonction, présente ou à venir.
   l'application se quitte depuis le menu de son icône, ou en fermant l'accueil
   sous Linux quand la barre du bureau n'a pas de zone de notification
   (issue #65).
+- **Ouverte deux fois sous Hyprland, l'application ne pose ses raccourcis qu'une fois.** La
+  première instance les tient. La seconde le dit à l'accueil, et « Réessayer » les prend quand
+  la première est fermée (issue #228).
 - **⌘= et ⌘- zooment la toile de l'éditeur**, jamais l'interface entière ; ni `=` ni `-` ne
   demandent ⇧, en AZERTY comme en QWERTY. *Ajuster* n'a pas de raccourci : ⌘0 est sur la
   rangée des chiffres, et ne fait rien (issue #56).

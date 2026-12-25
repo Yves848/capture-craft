@@ -39,7 +39,8 @@ est inscrit auprès du compositeur au démarrage et réinscrit après un
 rechargement de sa configuration. En cas de conflit, passe par la bibliothèque.
 
 Place la palette, la bibliothèque et la fenêtre du public à côté de la
-source. Deux écrans facilitent cette disposition. Dans Teams, Zoom ou Meet,
+source. Sous Hyprland, la palette s’y ouvre d’elle-même. Deux écrans
+facilitent cette disposition. Dans Teams, Zoom ou Meet,
 partage **uniquement Capture-Craft · Public**. Vérifie le nom dans l’aperçu
 de la visioconférence. Partager l’écran entier exposerait tes commandes,
 la source originale et tes aperçus privés. Capture-Craft n’établit aucun
@@ -54,7 +55,9 @@ aucune étape déjà gardée. L’effacement des tracés préserve les masques.
 
 Si la source est recouverte, déplacée ou fermée, l’acquisition s’arrête
 dès que la vérification échoue. Le public retrouve le message d’attente.
-Dégage la fenêtre et sélectionne-la de nouveau. Pendant un gel ou sur le
+Dégage la fenêtre et choisis-la de nouveau : sa position actuelle est relue,
+sans passer par **Actualiser**. Si elle a disparu, la liste montre celles qui
+restent. Pendant un gel ou sur le
 tableau, il n’y a aucune nouvelle prise. Au retour au direct, la source
 doit passer à nouveau les contrôles. Un changement de configuration ferme
 la session. Le profil Confidentiel empêche son ouverture. Une vérification
@@ -63,10 +66,15 @@ empêcher la diffusion.
 
 ## Annoter et guider l’attention
 
-La **Palette flottante** se déplace par sa barre de titre. **Réduire**
-conserve les commandes de pause et de fermeture. **Déployer** retrouve les
-outils. **Rattacher** ou la fermeture de la palette ramène les outils dans
-la bibliothèque. **Fermer et effacer** met fin à toute la session.
+La **Palette flottante** se déplace par sa barre de titre ou par un endroit
+vide. **Réduire** la rend plus petite et conserve les commandes de pause et
+de fermeture. **Déployer** retrouve les outils. **Rattacher** ou la croix de
+la palette ramène les outils dans la bibliothèque : la session continue.
+
+**Fermer et effacer**, la fermeture de la bibliothèque et **Quitter**
+arrêtent d’abord la diffusion. Si une étape ou une démo n’est pas
+enregistrée, la session reste et te le dit une fois. **Créer le brouillon**
+garde les étapes. Fermer de nouveau les efface.
 
 | Pour… | Geste |
 | --- | --- |

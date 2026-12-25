@@ -565,7 +565,7 @@ pub(super) fn bouton() -> Option<([f64; 2], bool)> {
     ))
 }
 
-pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<(ImageRvba, Option<f64>), String> {
     use windows_capture::window::Window;
     let hwnd = cible
         .id
@@ -588,7 +588,9 @@ pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> 
     );
     let fil = std::thread::spawn(move || UneImage::start(reglages).map_err(|e| e.to_string()));
     let image = super::attendre(&depuis, fil, Duration::from_secs(10))?;
-    ImageRvba::new(image.largeur, image.hauteur, image.octets).map_err(|e| e.to_string())
+    let echelle = dimensions_cible(cible).map(|(_, k)| k);
+    let image = ImageRvba::new(image.largeur, image.hauteur, image.octets);
+    Ok((image.map_err(|e| e.to_string())?, echelle))
 }
 
 pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {

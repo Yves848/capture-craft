@@ -213,6 +213,26 @@ pub static TEXTES: Textes = Textes {
         retirer: "Retirer le dernier masque",
         perdu: "Présentation suspendue. Vérifie la fenêtre et les protections avant de reprendre.",
         quitter: "Fermer et effacer",
+        a_perdre: |etapes, demo| {
+            let mut dit = match etapes {
+                0 => String::new(),
+                1 => "Une étape n’est pas enregistrée : « Créer le brouillon » la garde.".into(),
+                n => format!(
+                    "{n} étapes ne sont pas enregistrées : « Créer le brouillon » les garde."
+                ),
+            };
+            if demo {
+                if !dit.is_empty() {
+                    dit.push(' ');
+                }
+                dit.push_str(
+                    "La démo n’est pas exportée : commence par « Ouvrir dans Démo courte ».",
+                );
+            }
+            dit
+        },
+        rester: "Continuer",
+        fermer_la_palette: "Fermer la palette",
         autre: "Changer de source",
         palette: "Palette flottante",
         ranger: "Réduire",
@@ -524,6 +544,7 @@ pub static TEXTES: Textes = Textes {
         confidentiel: "La capture en série est indisponible dans le profil Confidentiel.",
         retour: "Bibliothèque",
         abandon: "Fermer et effacer",
+        a_perdre: "Cette série n’est pas exportée. Garde une vue, la séquence ou la démo avant de fermer.",
         indicateur: "La capture cesse si la fenêtre n’est plus identifiable ou visible.",
 
         temps: "Temps depuis le départ",
@@ -1878,6 +1899,7 @@ pub static TEXTES: Textes = Textes {
             "" => "Hyprland la donne déjà à autre chose".into(),
             par => format!("Hyprland la donne déjà à « {par} »"),
         },
+        deja_ouverte: "Capture-Craft est déjà ouvert, et c'est l'autre qui répond",
         reglage_hyprland: "Pour la donner à Capture-Craft : ajouter la ligne hl.unbind(\"PRINT\") \
                            à ~/.config/hypr/bindings.lua",
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys n'est pas un dictionnaire",
@@ -2526,6 +2548,8 @@ pub static TEXTES: Textes = Textes {
         a_verifier: "Vue à vérifier, entourée sur la carte.",
         bloc_droite: "La coupure de droite traverse du contenu. Vérifie la page voisine.",
         panneau_devant: "Le panneau de Capture-Craft couvre la zone tracée. Écarte-le, puis reprends.",
+        derangee: "La fenêtre a bougé, ou une autre la couvre. Dégage-la, puis clique sur « Reprendre ».",
+        autre_fenetre: "La fenêtre a changé de taille ou de titre, ou s’est fermée. Remets-la comme avant, ou abandonne et retrace la zone.",
         mesures: |l, h, mpx, mio| {
             format!("{l} × {h} px · Image {mpx} / 32 Mpx · Mémoire {mio} / 192 Mio")
         },

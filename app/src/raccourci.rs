@@ -302,15 +302,15 @@ impl Etats {
 /// Pourquoi un raccourci n'a pas été enregistré.
 struct Rejet {
     raison: String,
-    /// Le système donne cette touche à autre chose : un réglage peut la rendre.
-    tenue: bool,
+    /// Ce que l'on sait du réglage qui la garde. Sans lui, on le lit dans le système.
+    reglage: Option<EtatSysteme>,
 }
 
 impl From<global_hotkey::Error> for Rejet {
     fn from(erreur: global_hotkey::Error) -> Rejet {
         Rejet {
             raison: raison(&erreur),
-            tenue: false,
+            reglage: None,
         }
     }
 }
@@ -342,11 +342,16 @@ impl Gestionnaire {
                     match refus {
                         Refus::Tenue(par) => Rejet {
                             raison: (tr().raccourci.hyprland_la_donne)(&par),
-                            tenue: true,
+                            reglage: Some(EtatSysteme::Actif),
+                        },
+                        Refus::DejaOuverte => Rejet {
+                            raison: tr().raccourci.deja_ouverte.into(),
+                            // Rien à régler : l'autre instance les rend en se fermant.
+                            reglage: Some(EtatSysteme::Desactive),
                         },
                         Refus::Echec(raison) => Rejet {
                             raison,
-                            tenue: false,
+                            reglage: None,
                         },
                     }
                 })
@@ -490,12 +495,8 @@ impl Raccourcis {
     pub fn reessayer(&mut self) {
         self.verdict = match self.enregistrer_le_principal() {
             Ok(()) => juger(Systeme::ICI, Ok(()), &reglage_du_systeme()),
-            Err(Rejet { raison, tenue }) => {
-                let reglage = if tenue {
-                    EtatSysteme::Actif
-                } else {
-                    reglage_du_systeme()
-                };
+            Err(Rejet { raison, reglage }) => {
+                let reglage = reglage.unwrap_or_else(reglage_du_systeme);
                 juger(Systeme::ICI, Err(raison), &reglage)
             }
         };
@@ -613,12 +614,12 @@ impl Raccourcis {
             }
             if self.direct && evenement.id == touche_direct().id() {
                 presse = Some(Declencheur::Direct);
-            } else if evenement.id == self.touche.id() {
+            } else if self.enregistre && evenement.id == self.touche.id() {
                 presse = Some(Declencheur::Principal);
             } else if let Some(inscription) = self
                 .prereglages
                 .iter()
-                .find(|i| i.touche.id() == evenement.id)
+                .find(|i| i.enregistre && i.touche.id() == evenement.id)
             {
                 presse = Some(Declencheur::Prereglage(inscription.accord));
             }
@@ -963,6 +964,48 @@ mod macos {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Critère 228.1 : l'événement d'un raccourci arrive à toutes les instances. Celle qui ne l'a
+    /// pas posé n'y répond pas, sinon une pression lance deux captures.
+    #[test]
+    fn une_touche_qu_on_ne_tient_pas_ne_declenche_rien() {
+        let (vers, presses) = mpsc::channel();
+        let accord = Accord::nouveau(Modificateur::Commande, Touche::Lettre('C')).unwrap();
+        let mut r = Raccourcis {
+            direct: false,
+            gestionnaire: None,
+            touche: touche(),
+            enregistre: false,
+            presses,
+            oublies: Default::default(),
+            verdict: Verdict::Pret,
+            prereglages: vec![Inscription {
+                accord,
+                touche: touche_de(accord, Systeme::ICI),
+                enregistre: false,
+                verdict: Verdict::Pret,
+            }],
+            etats: Etats::default(),
+        };
+        let presser = |touche: HotKey| {
+            let state = HotKeyState::Pressed;
+            vers.send(GlobalHotKeyEvent {
+                id: touche.id(),
+                state,
+            })
+            .unwrap();
+        };
+        for touche in [r.touche, touche_direct(), r.prereglages[0].touche] {
+            presser(touche);
+            assert_eq!(r.presse(), None);
+        }
+        r.enregistre = true;
+        r.prereglages[0].enregistre = true;
+        presser(r.touche);
+        assert_eq!(r.presse(), Some(Declencheur::Principal));
+        presser(r.prereglages[0].touche);
+        assert_eq!(r.presse(), Some(Declencheur::Prereglage(accord)));
+    }
 
     /// La garde du raccourci déjà pris. Sous macOS, l'enregistrement réussit alors que le
     /// système garde ⇧⌘4 : un verdict tiré du seul enregistrement dirait « prêt », et la

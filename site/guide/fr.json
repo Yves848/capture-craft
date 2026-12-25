@@ -77,7 +77,7 @@
       "titre": "Capturer une page qui défile",
       "intro": "Réunissez un long article ou un tableau plus large que l’écran en une seule image.",
       "etapes": [
-        "Pendant la sélection, appuyez sur **D**. Cadrez la zone défilante dans une seule fenêtre. Placez le suivi à côté de cette zone et indiquez les bandes fixes, comme l’en-tête du tableau.",
+        "Pendant la sélection, appuyez sur **D**. Cadrez la zone défilante dans une seule fenêtre. Gardez le panneau de suivi à côté de cette zone et indiquez les bandes fixes, comme l’en-tête du tableau.",
         "Démarrez et faites défiler par petits pas. Gardez environ un tiers de l’image précédente dans la suivante. Pour un tableau, progressez aussi horizontalement.",
         "Surveillez la carte : elle numérote les vues, hachure ce qui manque et indique dans quel sens défiler. Si un contenu a changé entre deux vues, comparez les deux extraits, annulez la dernière prise, puis reprenez. Terminez quand toute la zone est couverte, ou gardez la partie complète."
       ],
@@ -102,7 +102,7 @@
         "Après le geste, cliquez sur **Arrêter et relire**. Parcourez les miniatures avec les flèches gauche et droite. Les vues identiques successives partagent une miniature. Vérifiez le nombre de prises, les horaires et le zoom à 100 % ou 200 %.",
         "Utilisez **Copier cette vue** ou **Exporter cette vue** pour ne garder qu’une image. **Pause** suspend les prises. **Tout effacer** abandonne les images, le témoin et les réglages de la session."
       ],
-      "note": "La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
+      "note": "Fermer la bibliothèque avec une série non exportée vous avertit une fois. La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
     },
     "rafale": {
       "titre": "Préparer un retardateur ou une rafale",
@@ -218,10 +218,10 @@
       "etapes": [
         "Dans la **Bibliothèque**, choisissez l’écran à droite du viseur ou utilisez **Ctrl + Maj + F8**. Si la combinaison est indisponible, passez par le bouton ou le menu de la bibliothèque.",
         "Choisissez **Essayer avec E42**. Le transfert est fictif. Cliquez sur **Ouvrir la fenêtre du public**. Placez les deux fenêtres côte à côte. Seul votre aperçu montre l’erreur.",
-        "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils et **Rattacher** les ramène dans la bibliothèque.",
+        "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre ou un endroit vide. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils. **Rattacher** ou la croix les ramène dans la bibliothèque sans fermer la session.",
         "Pour passer à une vraie application, choisissez **Changer de source**, puis **Actualiser**. Sélectionnez une fenêtre entièrement visible. Vérifiez les protections avant de montrer son contenu."
       ],
-      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** supprime le travail en mémoire. Créez le brouillon ou exportez la démo avant de quitter."
+      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** ou la fermeture de la bibliothèque arrête la diffusion. Si des étapes ne sont pas enregistrées, un message vous le dit une fois : créez le brouillon, ou fermez de nouveau pour les effacer."
     },
     "dessiner-direct": {
       "titre": "Dessiner et rendre la main",
@@ -261,7 +261,7 @@
         "Placez l’aperçu privé, la palette et **Capture-Craft · Public** à côté de la source. Dans la visioconférence, partagez uniquement **Capture-Craft · Public**. Gardez le bureau, la source et les commandes hors du partage.",
         "Dans l’aperçu privé, cliquez sur **Masque opaque** puis faites glisser un rectangle sur chaque information sensible. **Retirer le dernier masque** permet de recommencer. Cochez **J’ai vérifié le cadre et les masques** et cliquez sur **Montrer au public**.",
         "Cliquez sur **Écran d’attente** avant d’ouvrir un autre dossier ou de faire défiler du contenu privé. Sélectionnez **Revoir les protections** puis vérifiez de nouveau le cadre avant de reprendre.",
-        "Si la source est recouverte, déplacée ou perdue, dégagez-la et sélectionnez-la de nouveau. Accordez au besoin la permission de capture au système. Le profil Confidentiel interdit le direct. Les règles de partage peuvent également bloquer une image."
+        "Si la source est recouverte ou déplacée, dégagez-la et choisissez-la de nouveau dans la liste. Accordez au besoin la permission de capture au système. Le profil Confidentiel interdit le direct. Les règles de partage peuvent également bloquer une image."
       ],
       "note": "Les masques restent fixes. Une donnée peut apparaître ailleurs. Le partage de tout le bureau exposerait aussi votre aperçu. Capture-Craft ne lance aucune visioconférence."
     },
@@ -765,7 +765,7 @@
       "etapes": [
         "Dans l’éditeur, ouvrez **Actions** avec **⌘ K** ou **Ctrl K**, puis cherchez « recette ». Tracez un rectangle, nommez le groupe et choisissez **Épingler la sélection**.",
         "Activez **Barre flottante**. Essayez le volet, les contours et l’alternance. Revenez à **Image** pour déplacer l’épingle. Enregistrez le groupe pour retrouver son placement et son zoom.",
-        "Actualisez la liste des fenêtres et choisissez une cible. Si le suivi se suspend, vérifiez son identité. Une prise nécessite **Capturer cette fenêtre**."
+        "Actualisez la liste des fenêtres et choisissez une cible. L’épingle la suit et garde la position que vous ajustez à la main. Si le suivi se suspend, vérifiez son identité. Une prise nécessite **Capturer cette fenêtre**."
       ],
       "note": "Les épingles gardent les pixels d’origine de leur rendu aplati. Si vous ajoutez un masque plus tard, fermez les anciennes épingles et recréez-les. Un groupe restauré nécessite un nouveau rattachement."
     },

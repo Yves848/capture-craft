@@ -219,6 +219,10 @@ pub struct Direct {
     pub retirer: S,
     pub perdu: S,
     pub quitter: S,
+    /// Les étapes hors de tout brouillon, puis si une démo attend d'être ouverte.
+    pub a_perdre: fn(usize, bool) -> String,
+    pub rester: S,
+    pub fermer_la_palette: S,
     pub autre: S,
     pub palette: S,
     pub ranger: S,
@@ -1470,6 +1474,9 @@ pub struct Raccourci {
     /// Ce que Hyprland lance déjà de cette touche, d'après la description de son raccourci.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub hyprland_la_donne: fn(&str) -> String,
+    /// L'application est ouverte deux fois : la première garde ses raccourcis.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub deja_ouverte: S,
     /// La ligne de configuration qui rend la touche, sous Omarchy.
     pub reglage_hyprland: S,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -2037,6 +2044,8 @@ pub struct Defilement {
     pub bloc_droite: S,
     /// Notre panneau couvre la zone tracée.
     pub panneau_devant: S,
+    pub derangee: S,
+    pub autre_fenetre: S,
     /// Les dimensions, puis les mégapixels et les mébioctets pris, déjà écrits.
     pub mesures: fn(u32, u32, &str, &str) -> String,
     pub image_proche: S,
@@ -3516,6 +3525,7 @@ pub struct Instantanes {
     pub confidentiel: S,
     pub retour: S,
     pub abandon: S,
+    pub a_perdre: S,
     pub indicateur: S,
 
     pub temps: S,

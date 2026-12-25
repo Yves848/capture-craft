@@ -172,6 +172,20 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Versions linguistiques** nomme les textes encore lisibles dans l’image (#119).
 - **Actualiser la capture** dit quelles formes sont en place, déplacées, ambiguës ou
   manquantes, et retrouve une commande partout dans l’écran (#120).
+- **Montrer en direct**, **Démo courte** et **Saisir l’instant** : fermer la bibliothèque ou
+  quitter arrête la diffusion et prévient avant de perdre les étapes, la démo ou la série. La
+  croix de la palette ne ferme que la palette (#228, #237).
+- Sous Hyprland, Capture-Craft ouvert deux fois ne perd plus ses raccourcis : la première
+  instance les garde, la seconde le dit. `Ctrl+Maj+F8` amène la bibliothèque où tu es (#228).
+- Sous Hyprland, la palette du direct, la fenêtre du public, la barre d’une épingle et le panneau
+  du défilement s’ouvrent entiers, à côté de ce que tu captures (#129, #183).
+- **Capture en défilant** : **Ouvrir** et **Reprendre** répondent aussi pendant une vue, et la
+  reprise suit une fenêtre déplacée. Une fenêtre prise à 2× garde sa densité (#129).
+- Une épingle attachée garde l’écart que tu lui donnes à la main, et la suspension du suivi se
+  voit aussitôt (#182).
+- Les aperçus à 100 % sont nets quelle que soit la taille de la fenêtre (#96). L’éditeur retrouve
+  sa disposition quand un écran est débranché (#166).
+- Le bilan d’espace de la bibliothèque s’accorde : « 1 fichier » (#157).
 - La planche de comparaison et les schémas de contrôle suivent la langue de l’interface
   (#27).
 - En français, un nombre se tape avec une virgule dans chaque champ : « 1,5 » était ignoré

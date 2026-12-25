@@ -58,6 +58,11 @@ Chaque ligne dit sur quel système elle se regarde.
 - **PC et Mac : quitter sans perdre.** Dans la bibliothèque, tape une note dans **Classer** sans
   l'appliquer, puis **Quitter** depuis le menu de l'icône. La bibliothèque passe devant et dit ce
   qui se perdrait. Un second **Quitter** quitte.
+- **PC et Mac : le direct ne perd plus rien.** **Montrer en direct**, garde deux étapes, puis ferme
+  la bibliothèque. Le public passe sur l'écran d'attente, et la fenêtre dit que deux étapes ne sont
+  pas enregistrées. La croix de la palette, elle, ne ferme que la palette.
+- **PC et Mac : reprendre une longue page.** Pendant une capture en défilant, déplace la fenêtre.
+  Le panneau le dit ; **Reprendre** la suit. À 2×, l'image enregistrée garde sa taille à l'écran.
 - **PC et Mac : un modèle de visuel.** Studio, onglet **Charte** : enregistre un modèle, duplique-le,
   puis repars de lui. La composition de départ ne change pas.
 - **PC et Mac : un bouton recopié.** **Retoucher une copie**, **Fond uni** sur un bouton arrondi avec

@@ -643,6 +643,9 @@ impl Etat {
     }
 }
 
+/// Le panneau de la capture défilante, en points.
+const PANNEAU_DU_DEFILEMENT: [f64; 2] = [475., 560.];
+
 /// L'éditeur, partagé avec sa fenêtre.
 struct Editeur {
     appli: Appli,
@@ -811,6 +814,8 @@ pub struct Chaine {
     hauteur_en_plus: f32,
     /// Là où le système ne suit pas egui, la taille donnée à la fenêtre de l'accueil.
     suivi_de_l_accueil: plateforme::Suivi,
+    /// Où tenir l'accueil devenu le panneau du défilement, à côté de la zone tracée.
+    a_cote: Option<[f64; 2]>,
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
@@ -913,6 +918,7 @@ impl Chaine {
             relancer: false,
             hauteur_en_plus: 0.0,
             suivi_de_l_accueil: plateforme::Suivi::default(),
+            a_cote: None,
             derniere_zone: None,
             reprise: Reprise::default(),
             ecart: Duration::ZERO,
@@ -999,6 +1005,7 @@ impl Chaine {
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
         self.redimensionner_l_accueil(ctx);
         Chaine::montrer_la_racine(ctx, true);
+        plateforme::ne_plus_tenir_l_accueil_devant();
         Chaine::racine(ctx, ViewportCommand::Focus);
         plateforme::au_premier_plan();
         ctx.request_repaint();
@@ -1799,6 +1806,7 @@ impl Chaine {
                 }
             }
             Some((indice, Action::Defilement(zone))) => {
+                let mut a_cote = None;
                 let d = preparation.ecrans.get(indice).and_then(|f| {
                     let cadre = zone_dans_le_repere(
                         zone,
@@ -1806,6 +1814,7 @@ impl Chaine {
                         f.ecran.cadre?,
                     );
                     let cible = capture::ciblee::pour_defilement(cadre)?;
+                    a_cote = Some(cadre);
                     let mut provenance = provenance_de(preparation, None);
                     provenance.application = Some(cible.application.clone());
                     provenance.fenetre = Some(cible.titre.clone());
@@ -1825,7 +1834,13 @@ impl Chaine {
                         Chaine::racine(ctx, ViewportCommand::MaxInnerSize(Vec2::new(1920., 1440.)));
                         Chaine::racine(ctx, ViewportCommand::MinInnerSize(Vec2::new(390., 360.)));
                     }
-                    Chaine::racine(ctx, ViewportCommand::InnerSize(Vec2::new(475., 560.)));
+                    let [l, h] = PANNEAU_DU_DEFILEMENT;
+                    let taille = Vec2::new(l as f32, h as f32);
+                    Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
+                    self.suivi_de_l_accueil = Default::default();
+                    self.a_cote = a_cote.and_then(|zone| {
+                        plateforme::montrer_l_accueil_a_cote(zone, PANNEAU_DU_DEFILEMENT)
+                    });
                     Chaine::montrer_la_racine(ctx, true);
                     ctx.request_repaint();
                 } else {
@@ -2789,7 +2804,7 @@ impl Chaine {
         );
         if self.focaliser_la_bibliotheque > 0 {
             self.focaliser_la_bibliotheque -= 1;
-            ctx.send_viewport_cmd_to(Gestionnaire::identifiant(), ViewportCommand::Focus);
+            plateforme::amener(ctx, Gestionnaire::identifiant());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -3359,6 +3374,14 @@ impl eframe::App for Chaine {
                 }
             }
             Etat::Defilement(ref mut d) => {
+                if let Some(place) = self.a_cote {
+                    use crate::capture::nos_fenetres::ACCUEIL;
+                    let suivi = &mut self.suivi_de_l_accueil;
+                    let encore = plateforme::tenir_la_taille(ACCUEIL, PANNEAU_DU_DEFILEMENT, suivi);
+                    if plateforme::tenir_a(ACCUEIL, place, true, suivi) || encore {
+                        ctx.request_repaint();
+                    }
+                }
                 if let Some(resultat) = d.afficher(ui, &self.configuration) {
                     self.etat = Etat::Repos;
                     Chaine::racine(&ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));

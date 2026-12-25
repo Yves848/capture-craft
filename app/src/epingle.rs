@@ -788,7 +788,7 @@ impl Epingles {
         let mut encore = false;
         for epingle in &self.epingles {
             if visibles && !confidentiel {
-                atelier::montrer_palette(ctx, epingle);
+                encore |= atelier::montrer_palette(ctx, epingle);
             }
             let visibles = visibles && {
                 let e = verrou(epingle);

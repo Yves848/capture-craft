@@ -67,7 +67,7 @@ const PERMISES: &[&str] = &[
     "hl.animation({{leaf={}, enabled=false}})",
     "local p=hl.get_cursor_pos() {} hl.dispatch(hl.dsp.cursor.move({{x=p.x, y=p.y}}))",
     "getoption cursor:invisible",
-    "window.resize({{x={}, y={}, window={}}})",
+    "window.resize({{x={l}, y={h}, window={fenetre}}})",
     // Des fichiers et dossiers sur le disque : leur nom ne change pas avec la langue, sans
     // quoi une configuration mise de côté ou une capture ne se retrouverait plus.
     "configuration illisible.json",

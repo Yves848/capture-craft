@@ -3,6 +3,7 @@
 mod demo;
 pub(crate) mod direct;
 mod exemple;
+mod retenue;
 mod session;
 mod sorties;
 #[cfg(test)]
@@ -104,6 +105,7 @@ pub struct Atelier {
     vue: vue::Affichage,
     message: String,
     dialogue: Option<Dialogue<Sortie>>,
+    retenue: retenue::Retenue,
 }
 impl Atelier {
     pub fn nouveau(c: &Partage) -> Self {
@@ -151,6 +153,7 @@ impl Atelier {
         self.evenements.clear();
     }
     fn remplacer(&mut self, film: Film, i: usize) {
+        self.retenue = Default::default();
         self.protege = false;
         self.invalider();
         self.gestes.clear();
@@ -212,6 +215,9 @@ impl Atelier {
         if c.profils().confidentiel() || self.generation != c.generation() {
             return false;
         }
+        if self.question(ui) {
+            return false;
+        }
         if let Some(mut atelier) = self.donnees.take() {
             let depuis_film = self.film.nombre() > 0;
             match atelier.afficher(ui, c, self.generation) {
@@ -232,17 +238,28 @@ impl Atelier {
         if let Some((action, Some(p))) =
             dialogues::suivre(&mut self.dialogue, ui.ctx(), Place::Fenetre)
         {
-            self.message = match self.executer(c, action, &p) {
-                Ok(()) if action == Sortie::Ouvrir => tr().instant.charge.into(),
-                Ok(()) => tr().instant.succes.into(),
-                Err(e) => e,
-            };
+            self.sortir(c, action, &p);
         }
         let mut continuer = true;
         ui.add_enabled_ui(self.dialogue.is_none(), |ui| {
             continuer = self.contenu(ui, c)
         });
         continuer
+    }
+    fn sortir(&mut self, c: &Partage, action: Sortie, p: &Path) {
+        self.message = match self.executer(c, action, p) {
+            Ok(()) => {
+                self.noter_la_sortie(action);
+                let t = &tr().instant;
+                if action == Sortie::Ouvrir {
+                    t.charge
+                } else {
+                    t.succes
+                }
+                .into()
+            }
+            Err(e) => e,
+        };
     }
     // Une série fictive rend l'atelier accessible sans ouvrir la capture du
     // système. Les pixels et l'OCR suivent ensuite le même chemin que les prises.

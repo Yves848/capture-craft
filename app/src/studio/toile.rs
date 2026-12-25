@@ -301,7 +301,8 @@ impl Atelier {
             .show(ui, |ui| {
                 let (r, rep) =
                     ui.allocate_exact_size((taille * k).max(place), Sense::click_and_drag());
-                let cadre = Rect::from_center_size(r.center(), taille * k);
+                let ppp = ui.ctx().pixels_per_point();
+                let cadre = crate::composants::au_milieu(r, taille * k, ppp);
                 let peintre = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
                 let Some(v) = &self.apercu else { return };
                 let tuiles = self.essai.as_ref().map_or(&v.tuiles, |q| &q.tuiles);
